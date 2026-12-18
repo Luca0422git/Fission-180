@@ -240,6 +240,8 @@ _SETTING_KEYS = {
     "contact_tolerance": (None, "contact_tolerance"),
     "safety_basis": (None, "safety_basis"),
     "keep_results": (None, "keep_results"),
+    "contact_type": (None, "contacts"),
+    "thin_walls": ("mesh", "thin_walls"),
 }
 
 
@@ -266,8 +268,35 @@ def study_settings(ctx, args):
             )
         except _core().SimulationError as exc:
             raise UserError(str(exc))
-    if change:
-        ctx.change(lambda: sim.set_settings(study, change))
+    core = _core()
+    if "contact_type" in args and not core.contact_type_available(args["contact_type"]):
+        raise UserError(core.CONTACT_NOT_AVAILABLE)
+    pairs = []
+    for row in args.get("contacts") or []:
+        names = list(row.get("bodies") or [])
+        if len(names) != 2:
+            raise UserError("A contact names two bodies: %r." % (names,))
+        a, b = (ctx.body_of(n) for n in names)
+        kind = row.get("type")
+        if kind == "automatic":
+            kind = None
+        elif not core.contact_type_available(kind):
+            raise UserError(
+                "%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE)
+            )
+        pairs.append((a, b, kind, row.get("friction")))
+    if change or pairs:
+
+        def work():
+            if change:
+                sim.set_settings(study, change)
+            for a, b, kind, friction in pairs:
+                sim.set_contact(study, a, b, kind, friction)
+
+        try:
+            ctx.change(work)
+        except core.SimulationError as exc:
+            raise UserError(str(exc))
         text = "Done: %s's settings changed." % study.Label
     else:
         text = "%s's settings (nothing changed)." % study.Label
@@ -283,6 +312,15 @@ def study_settings(ctx, args):
         "gravity_direction": s["gravity"]["direction"],
         "remove_rigid_body_modes": s["remove_rigid"],
         "contact_tolerance": s["contact_tolerance"],
+        "contact_type": s["contacts"],
+        "contacts": [
+            dict(
+                {"bodies": [a.Label, b.Label]},
+                **sim.contact_options(study, a, b),
+            )
+            for a, b, _k in sim.contacts(study)
+        ],
+        "thin_walls": s["mesh"]["thin_walls"],
         "safety_basis": s["safety_basis"],
         "keep_results": s["keep_results"],
         "adaptive_refinement": s["adaptive"]["level"],
@@ -1020,9 +1058,7 @@ def study_setup(ctx, args):
     if "contact_tolerance" in args:
         contacts = _contacts_at(study, tolerance)
     else:
-        contacts = [
-            {"bodies": [a.Label, b.Label], "type": "bonded"} for a, b, _k in sim.contacts(study)
-        ]
+        contacts = [{"bodies": [a.Label, b.Label], "type": k} for a, b, k in sim.contacts(study)]
     motions = []
     for piece, centre, modes in sim.free_motions(study):
         size = 1.0
@@ -1112,9 +1148,8 @@ def _contacts_at(study, tolerance):
             except Exception:
                 continue
             if gap <= tolerance + 1e-9:
-                rows.append(
-                    {"bodies": [a.Label, b.Label], "type": "bonded", "gap_mm": round(gap, 4)}
-                )
+                kind = _sim().contact_options(study, a, b)["type"]
+                rows.append({"bodies": [a.Label, b.Label], "type": kind, "gap_mm": round(gap, 4)})
     return rows
 
 

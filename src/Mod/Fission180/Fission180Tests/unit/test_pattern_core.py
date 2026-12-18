@@ -105,5 +105,22 @@ class LimitTests(unittest.TestCase):
         self.assertIn("1000000", str(caught.exception))
 
 
+
+class SecondQuantityTests(unittest.TestCase):
+    """A second direction picked by hand: Quantity 2 takes Direction 1's quantity while it is
+    still the 1 it starts with (Fusion's default there is not documented)."""
+
+    def test_takes_direction_1s_quantity(self):
+        self.assertEqual(core.second_quantity(3, 1), 3)
+        self.assertEqual(core.second_quantity(5, 1), 5)
+
+    def test_at_least_one_copy_that_way(self):
+        self.assertEqual(core.second_quantity(1, 1), 2)
+
+    def test_a_quantity_set_before_stays(self):
+        self.assertIsNone(core.second_quantity(3, 4))
+        self.assertIsNone(core.second_quantity(3, 1, kept=True))
+
+
 if __name__ == "__main__":
     unittest.main()

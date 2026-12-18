@@ -259,7 +259,6 @@ formula is in the model's note.
 - **Twist** works with Orientation Perpendicular only (it is greyed under Parallel).
 - **Objects To Cut** (Sweep, Loft): as for Revolve, editing an older step does not roll the
   timeline back, so a body a later Join merged away cannot be clicked in the row.
-- **Centerline loft** may show a seam line on its sides.
 - **Web One Side** works for lines and arcs. Other curves (splines) are Symmetric only.
 - **Profile Scaling default.** The default is "Scale"; Luca should confirm that this matches
   his Fusion.

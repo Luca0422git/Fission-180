@@ -35,9 +35,9 @@ STILL_PX = 4  # a pointer that moves less than this is still (the expanded one's
 DEFAULT_DELAY_MS = 1000
 WIDTH = tips.PICTURE_SIZE[0]  # the expanded tooltip's text is as wide as its picture
 SMALL_WIDTH = 300
-# Decoded tip pictures kept, the last ones shown (each 320 x 200 takes 250 KB decoded; all
-# 378 would take 94 MB): an older one is read again from its file, well within the wait
-# before the expanded tooltip shows
+# Decoded tip pictures kept, the last ones shown (each takes up to 1 MB decoded, a 640 x 400
+# file; all 378 would take 380 MB): an older one is read again from its file, well within the
+# wait before the expanded tooltip shows
 PICTURES_KEPT = 8
 
 
@@ -151,9 +151,10 @@ class Card(QtWidgets.QFrame):
 
     def picture_of(self, path, ratio=1.0):
         """The picture at `path` for a screen of device pixel ratio `ratio` (Windows' display
-        scaling 150 % = 1.5): in the screen's own pixels (480 x 300 there, enlarged once,
-        smoothly) and marked with the ratio, so it shows 320 x 200 in size and Qt draws it
-        pixel for pixel. (A 320 x 200 picture was enlarged by Qt as it painted: soft.)"""
+        scaling 150 % = 1.5): in the screen's own pixels (the 640 x 400 file as it is at 200 %,
+        scaled smoothly to 480 x 300 at 150 %, 320 x 200 at 100 %) and marked with the ratio,
+        so it shows 320 x 200 in size and Qt draws it pixel for pixel. (A 320 x 200 file was
+        enlarged by Qt as it painted: soft.)"""
         if not path:
             return None
         ratio = tips.screen_ratio(ratio)

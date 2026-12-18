@@ -19,6 +19,12 @@ Gap = 30 mm.
   Q  Change Parameters, Count 5: 4 copies (50, 80, 110, 140); Ctrl+Z: 2 again.
   S  Saved, closed, opened: Change Parameters, Gap 40 and Shift 5: the copies at 60 and 100,
      the Hub at x 5..15.
+  U  The Hub made a component (Spoke, the first component, is grounded: it cannot be
+     moved). M, Move Object Components, the Hub clicked, X Distance typed `Shift`: it moves
+     5 mm, and no formula is listed (without Capture Position the move is no timeline step,
+     so nothing could follow the parameter; Fusion keeps no feature for it either). Capture
+     Position ticked: "X Distance = Shift" listed. OK: a Move step; Shift 9: the Hub goes
+     8 mm (its own Move, Shift * 2) plus 9 mm (the component's Move).
 """
 
 import os
@@ -349,6 +355,94 @@ def s_followed():
     h.check("S: Shift 5: the Hub at x 5", hub_x() == 5, hub_x())
 
 
+# -- U --------------------------------------------------------------------------------------------
+def hub_part():
+    from fission180 import components
+
+    return components.container_of(hub())
+
+
+def u_make():
+    t.row_menu(hub().Label, "Create Components from Bodies")
+
+
+def u_made():
+    part = hub_part()
+    h.check("U: the Hub is in a component", part is not None, part)
+    if part is not None:
+        state["hub_part"] = part.Name
+
+
+def u_open():
+    Gui.Selection.clearSelection()
+    h.click_empty()
+    h.fit()
+    h.press("m")
+
+
+def u_switch():
+    p = c.panel()
+    if h.check("U: Move/Copy open", p is not None and p.title == "Move/Copy", p):
+        c.choose(p.move_object, "Components", closes=True)
+
+
+u_switch.done = lambda: c.component_panel() is not None
+u_switch.done_what = "the components Move dialog"
+
+
+def u_click():
+    h.click(V(10, 65, 10))  # the Hub's top (x 5..15 now)
+
+
+def u_type():
+    p = c.component_panel()
+    part = hub_part()
+    if not h.check("U: the Hub's component picked", p is not None and part is not None
+                   and p.options.get("components") == [part], p and p.options):
+        return
+    state["part_x"] = c.box_of(part)[0]
+    h.check("U: Capture Position off", not p.capture.isChecked())
+    c.type_value(p, "dx", "Shift")
+
+
+def u_typed():
+    p = c.component_panel()
+    if not h.check("U: dialog open", p is not None):
+        return
+    h.check("U: it moved 5 mm (Shift's value)", abs(c.box_of(hub_part())[0] - state["part_x"] - 5) < 1e-6,
+            (c.box_of(hub_part()), state["part_x"]))
+    h.check(
+        "U: no formula listed without Capture Position",
+        not p.formulas.isVisible() and p.formulas.text() == "",
+        p.formulas.text(),
+    )
+    c.toggle(p.capture)
+
+
+def u_captured():
+    p = c.component_panel()
+    if not h.check("U: dialog open", p is not None):
+        return
+    h.check("U: Capture Position ticked", p.capture.isChecked())
+    h.check("U: the formula is listed now", "X Distance = Shift" in p.formulas.text(), p.formulas.text())
+    h.task_button("OK")
+
+
+def u_done():
+    from fission180 import component_move
+
+    h.check("U: dialog closed", c.panel() is None)
+    found = [x for x in component_move.steps(App.ActiveDocument) if component_move._component(x) is hub_part()]
+    h.check("U: a Move step for the Hub's component", len(found) == 1, found)
+
+
+def u_followed():
+    # Shift 5 -> 9: the Hub's own Move (Shift * 2, section E) takes the body 8 mm further,
+    # and the component's captured Move (Shift) takes it 9 mm from where it stood
+    h.check("U: Shift 9: the body's Move and the component's both follow (8 + 9 mm)",
+            abs(c.box_of(hub_part())[0] - state["part_x"] - 17) < 1e-6, (c.box_of(hub_part()), state["part_x"]))
+
+
 h.run(
     "follow_parameters",
     t.watched(
@@ -367,6 +461,9 @@ h.run(
         + [s_save_close, s_open, s_reopened]
         + change("reopened", ("Gap", "40"), ("Shift", "5"))
         + [s_followed]
+        + [u_make, u_made, u_open, u_switch, u_click, u_type, u_typed, u_captured, u_done]
+        + change("shift9", ("Shift", "9"))
+        + [u_followed]
     ),
     paced_by="state",
 )

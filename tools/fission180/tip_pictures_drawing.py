@@ -521,6 +521,76 @@ p_leader = _annotation(
     lambda c, v: (c.circle(v, HOLE1, R), (-23.0, -14.0), (-60.0, -36.0)),
     {"lines": ["2 HOLES"]},
 )
+
+
+def p_hole_note(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_holenote
+
+    anchor = c.anchor(view, c.circle(view, HOLE1, R), (-23.0, -14.0))
+    drawing_holenote.add_note(c.page, view, anchor, c.at(view, -60.0, -36.0))
+    c.doc.recompute()
+    yield
+
+
+def p_hole_table(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_annot, drawing_holetable
+
+    corner = None
+    for name, info in drawing_annot.elements(view):
+        if info["kind"] == "vertex" and _near(info["point"], (-40.0, -25.0), 0.05):
+            corner = c.anchor(view, name, info["point"])
+    drawing_holetable.add_hole_table(c.page, view, corner, c.at(view, -40.0, -40.0))
+    c.doc.recompute()
+    yield
+
+
+def p_revision_marker(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_annot
+
+    data = {"kind": "revmark", "anchor": None, "off": list(c.at(view, 26.0, -12.0)), "rev": "B"}
+    drawing_annot.add_annotation(c.page, data, None)
+    c.doc.recompute()
+    yield
+
+
+def p_revision_cloud(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_annot
+
+    x0, y0 = c.at(view, 10.0, 0.0)
+    x1, y1 = c.at(view, 31.0, 20.0)
+    data = {"kind": "revcloud", "anchor": None, "off": [x0, y0], "size": [x1 - x0, y1 - y0]}
+    data["rev"] = "B"
+    drawing_annot.add_annotation(c.page, data, None)
+    c.doc.recompute()
+    yield
+
+
+def p_revision_table(c):
+    c.base()
+    yield
+    from fission180 import drawing_revisions
+
+    table = drawing_revisions.add_revision_table(c.page)
+    drawing_revisions.add_revision(table, "Holes moved 5 mm", by="LS", date="2026-12-18")
+    x0, y0, x1, y1 = drawing_revisions.rect_of(table)
+    c.region = (x0 - 12.0, y0 - 40.0, x1 + 4.0, y1 + 4.0)  # (the sheet's top right corner)
+    c.doc.recompute()
+    yield
+
+
+p_welding_symbol = _annotation(
+    "weld",
+    lambda c, v: (c.circle(v, HOLE2, R), (23.0, 14.0), (50.0, 36.0)),
+    {"weld": {"type": "fillet", "side": "both", "size": "5", "length": "40", "all_around": True}},
+)
 p_feature_control_frame = _annotation(
     "fcf",
     lambda c, v: (c.circle(v, HOLE2, R), (25.0, 10.0), (46.0, 36.0)),
@@ -776,6 +846,12 @@ PICTURES = {
     "Fission180_DrawingEditDimension": ("plate", p_edit_dimension),
     "Fission180_DrawingText": ("plate", p_text),
     "Fission180_DrawingLeader": ("plate", p_leader),
+    "Fission180_DrawingHoleNote": ("plate", p_hole_note),
+    "Fission180_DrawingRevisionTable": ("plate", p_revision_table),
+    "Fission180_DrawingHoleTable": ("plate", p_hole_table),
+    "Fission180_DrawingRevisionMarker": ("plate", p_revision_marker),
+    "Fission180_DrawingRevisionCloud": ("plate", p_revision_cloud),
+    "Fission180_DrawingWeldingSymbol": ("plate", p_welding_symbol),
     "Fission180_DrawingBendNote": ("flat", p_bend_note),
     "Fission180_DrawingSurfaceTexture": ("plate", p_surface_texture),
     "Fission180_DrawingFeatureControlFrame": ("plate", p_feature_control_frame),
@@ -791,7 +867,7 @@ PICTURES = {
 
 # ---------------------------------------------------------------------------------- the sheet
 SELECT_BLUE = (59, 91, 219)  # Fission 180's selection colour (sketch_mode.SELECT)
-RES = 8.0  # pixels per millimetre of the whole-sheet grabs (cropped and scaled down later)
+RES = 8.0 * tp.K  # pixels per millimetre of the whole-sheet grabs (cropped and scaled down later)
 MARGIN = 6.0  # millimetres of paper round what a picture shows
 
 
@@ -969,23 +1045,24 @@ def draw_marks(image, to_px, marks):
     painter = QtGui.QPainter(image)
     painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
     font = QtGui.QFont("DejaVu Sans")
-    font.setPixelSize(10)
+    font.setPixelSize(tp.px(10))
     font.setBold(True)
     painter.setFont(font)
+    r = 7.0 * tp.K
     for point, label in marks:
         x, y = to_px(point)
-        painter.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255), 1.5))
+        painter.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255), 1.5 * tp.K))
         painter.setBrush(QtGui.QColor(*SELECT_BLUE))
-        painter.drawEllipse(QtCore.QPointF(x, y), 7.0, 7.0)
+        painter.drawEllipse(QtCore.QPointF(x, y), r, r)
         painter.setPen(QtGui.QColor(255, 255, 255))
-        painter.drawText(QtCore.QRectF(x - 7, y - 7, 14, 14), QtCore.Qt.AlignCenter, label)
+        painter.drawText(QtCore.QRectF(x - r, y - r, 2 * r, 2 * r), QtCore.Qt.AlignCenter, label)
     painter.end()
     return image
 
 
 # ---------------------------------------------------------------------------------- the runner
 LABELS = ("Before", "After")
-LABEL_ROOM = 16  # pixels under the paper for the "Before" / "After" captions
+LABEL_ROOM = tp.px(16)  # pixels under the paper for the "Before" / "After" captions
 
 
 def paper_before_after(before, after):
@@ -999,13 +1076,13 @@ def paper_before_after(before, after):
     top = (tp.SIZE[1] - LABEL_ROOM - PAPER[1]) // 2
     out.paste(left, (0, top))
     out.paste(right, (tp.SIZE[0] - PAPER[0], top))
-    tp.arrow(out, PAPER[0] + 6, tp.SIZE[0] - PAPER[0] - 6, top + PAPER[1] // 2)
+    tp.arrow(out, PAPER[0] + tp.px(6), tp.SIZE[0] - PAPER[0] - tp.px(6), top + PAPER[1] // 2)
     for x, words in ((PAPER[0] // 2, LABELS[0]), (tp.SIZE[0] - PAPER[0] // 2, LABELS[1])):
-        tp.text(out, (x, tp.SIZE[1] - 5), words, px=11, anchor="mb")
+        tp.text(out, (x, tp.SIZE[1] - tp.px(5)), words, px=11, anchor="mb")
     return out
 
 
-PAPER = ((tp.SIZE[0] - tp.GAP) // 2, tp.SIZE[1] - LABEL_ROOM - 4)  # (145, 180)
+PAPER = ((tp.SIZE[0] - tp.GAP) // 2, tp.SIZE[1] - LABEL_ROOM - tp.px(4))  # (145, 180) points
 
 
 def paper_alone(image):
@@ -1054,7 +1131,7 @@ def make(design_name, picture):
 def _finish(c, empty, before):
     after = grab_page(c.page)
     if c.single:
-        size = (tp.SIZE[0] - 8, tp.SIZE[1] - 8)
+        size = (tp.SIZE[0] - tp.px(8), tp.SIZE[1] - tp.px(8))
         box = c.region or content_box(c.page, empty, [after])
         last, _to_px = crop(after, c.page, fit_region(box, size), size)
         return paper_alone(tint_new(last, crop(before, c.page, fit_region(box, size), size)[0]))
@@ -1117,6 +1194,18 @@ def _shown_dialog(open_it):
     image = tp.grab(dialog)
     dialog.reject()
     return image
+
+
+@tp.picture("drawing_title_block_layout.png")
+def title_block_layout():
+    _drawing_open()
+    tp.run_command("Fission180_DrawingTitleBlockLayout")
+    panel_widget = tp.wait_for_panel()
+    from fission180 import taskui
+
+    taskui.current()
+    tp.settle()
+    return tp.dialog_picture(tp.grab(panel_widget))
 
 
 @tp.picture("drawing_title_block.png")

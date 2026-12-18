@@ -26,7 +26,7 @@ Make a coil (spring, helix) or a flat spiral (Fusion's Coil): plane and x / y of
 | `section` | `circular` \| `square` \| `tri_ext` \| `tri_int` |  | `"circular"` |  |  |
 | `section_position` | `inside` \| `center` \| `outside` |  | `"inside"` |  |  |
 | `section_size` | number | mm | `2` | > 0 | mm |
-| `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself), join, cut, intersect or new_body |
+| `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself: cut when more than half of it goes into shown bodies of any component, which it then cuts; join when it touches a body of the active component; else new_body), join, cut, intersect or new_body |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 

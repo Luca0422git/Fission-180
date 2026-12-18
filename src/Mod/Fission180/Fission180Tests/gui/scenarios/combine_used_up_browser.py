@@ -9,8 +9,9 @@ Body1 = -20..20 x -15..15 x 10, Body2 = 10..50 x -15..15 x 10 (New Body), Body3 
   U2 another dialog open (Move/Copy, a new Combine): Body2 stays out of the browser (it came back,
      hidden, while any body tool's dialog was open). In the new Combine, Body3 as the target and
      Body1 as a tool: Body1 stays listed while the dialog is open (its own tool); Esc.
-  U3 right-click the design > Show All Bodies: Body2 stays hidden (it was shown); the 3D view's
-     marking menu > Show All: the same.
+  U3 right-click the design > Show All Bodies: Body2 stays hidden (it was shown). Hide Body3 with
+     its eye; the 3D view's marking menu > Show All: Body3 shows, Body2 stays hidden, and no
+     sketch, origin plane or step inside a body is turned on (FreeCAD's Show All Objects did).
   U4 double-click the Combine in the timeline: while it is edited Body2 is listed (Fusion rolls
      back to before the Combine, where it exists); Cancel: out again.
   U5 Roll History Marker to Body2's extrude: Body2 listed and shown; the timeline's end: gone.
@@ -186,7 +187,33 @@ def u3_still_hidden():
     h.check("U3: and out of the browser", listed() == ["Body1", "Body3"], listed())
 
 
+def u3_hide_body3():
+    ti.click_eye("Body3")
+
+
+def _shown_insides():
+    """Names of what Show All must leave as it is: sketches, origin planes and axes, and the
+    steps of each body but its end (its Tip)."""
+    doc = App.ActiveDocument
+    found = set()
+    for obj in doc.Objects:
+        vobj = getattr(obj, "ViewObject", None)
+        if vobj is None or not vobj.Visibility:
+            continue
+        if obj.TypeId == "Sketcher::SketchObject" or getattr(obj, "Role", None) in (
+            "X_Axis", "Y_Axis", "Z_Axis", "XY_Plane", "XZ_Plane", "YZ_Plane", "Origin"
+        ):
+            found.add(obj.Name)
+        elif obj.isDerivedFrom("PartDesign::Feature"):
+            owner = obj.getParentGeoFeatureGroup()
+            if owner is not None and getattr(owner, "Tip", None) is not obj:
+                found.add(obj.Name)
+    return found
+
+
 def u3_marking_show_all():
+    h.check("U3: Body3 hidden by its eye", not solid_shown(body(2)))
+    state["insides"] = _shown_insides()
     h.fit()
     menu = rs.open_marking_menu(V(0, 70, 0))
     if menu is not None:
@@ -194,7 +221,14 @@ def u3_marking_show_all():
 
 
 def u3_marking_done():
+    h.check("U3: marking menu Show All shows the hidden Body3", solid_shown(body(2)))
     h.check("U3: marking menu Show All leaves the used-up Body2 hidden", not solid_shown(body(1)))
+    h.check(
+        "U3: marking menu Show All shows no sketch, origin plane or inner step (Fusion's shows "
+        "bodies and components)",
+        _shown_insides() == state["insides"],
+        sorted(_shown_insides() - state["insides"]),
+    )
     h.check("U3: Body1 still 21000", s.close(s.volume(body(0)), 21000), s.volume(body(0)))
 
 
@@ -358,6 +392,7 @@ h.run(
         u2_back,
         u3_show_all_bodies,
         u3_still_hidden,
+        u3_hide_body3,
         u3_marking_show_all,
         u3_marking_done,
         u4_edit,

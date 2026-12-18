@@ -27,7 +27,7 @@ Fission180Tests/golden/manufacture_schema.py.
       kind      face | adaptive2d | pocket2d | contour2d | slot | trace | engrave |
                 chamfer2d | bore | circular | drill | adaptive3d | pocket3d | parallel |
                 contour3d (manufacture_core.OPERATIONS)
-      tool      type flat | ball | bull | face | chamfer | drill | spot, diameter (mm), and
+      tool      type flat | ball | bull | face | chamfer | drill | spot | tap (pitch), diameter (mm), and
                 anything of manufacture_core.TOOL_DEFAULTS (number, flutes, cutting {...})
       chain     edges: the whole closed loop each picked edge belongs to (as a click does)
       options   the dialog's tabs: geometry, heights {clearance | retract | feed | top |

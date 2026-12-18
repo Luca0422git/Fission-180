@@ -119,7 +119,7 @@ def find_rule(doc, name):
 
 
 def _uses(doc, name):
-    return [b for b in sheet_metal_bodies(doc) if body_rule_name(b) == name]
+    return [b for b in sheet_metal_bodies(doc, used_up=True) if body_rule_name(b) == name]
 
 
 def save_rule(doc, rule):
@@ -216,8 +216,12 @@ def rule_for_body(body):
     return core.evaluated(rule)
 
 
-def sheet_metal_bodies(doc):
-    return [b for b in bodies.list_bodies(doc) if is_sheet_metal_body(b)]
+def sheet_metal_bodies(doc, used_up=False):
+    """The sheet metal bodies of the design; not the ones a step used up (a Combine's tools,
+    Join by Bend's other body: they are not in the design) unless `used_up` (a rule renamed or
+    deleted must follow them too: they come back when that step goes)."""
+    found = bodies.list_bodies(doc) if used_up else bodies.present_bodies(doc)
+    return [b for b in found if is_sheet_metal_body(b)]
 
 
 def find_sheet_body(doc, active=None, component=None, exclude=()):
@@ -238,8 +242,9 @@ def find_sheet_body(doc, active=None, component=None, exclude=()):
         candidates = components.bodies_in(doc, component)
     except Exception:
         candidates = bodies.list_bodies(doc)
+    gone = bodies.unlisted(doc)  # (a used-up body is not in the design)
     for body in candidates:
-        if not is_sheet_metal_body(body) or body in exclude:
+        if not is_sheet_metal_body(body) or body in exclude or body.Name in gone:
             continue
         if body.Tip is None and any(o.isDerivedFrom("PartDesign::Feature") for o in body.Group):
             continue  # rolled back before its first step: not made yet at the marker

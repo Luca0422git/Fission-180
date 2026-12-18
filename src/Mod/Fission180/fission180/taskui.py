@@ -1793,6 +1793,7 @@ def _end_transaction(doc, abort=False):
     from . import edit_rollback, preview
 
     if not abort:
+        preview._parameters_ended(doc, ok=True)  # an unused one it made goes, in this step
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         preview.catch_up(doc)  # the steps after the marker waited: rebuilt in this undo step
         if preview._bakes(doc):
@@ -1801,6 +1802,7 @@ def _end_transaction(doc, abort=False):
         edit_rollback.drop(doc)
         preview.release(doc)
         doc.abortTransaction()
+        preview._parameters_ended(doc, ok=False)  # every one it made goes
     else:
         _claim_new_steps(doc)  # in this undo step
         doc.commitTransaction()
@@ -1870,6 +1872,12 @@ class Panel:
         except Exception as exc:
             warn("undo step watch: %s" % exc)
         doc.openTransaction(transaction)
+        try:  # nothing made by this dialog's boxes yet (parameters.read_in_dialog)
+            from . import parameters
+
+            parameters.dialog_started(doc)
+        except Exception as exc:
+            warn("parameters made in the dialog: %s" % exc)
         self._closed = False
         set_current(self)
         try:  # an edit rolls the marker to its step (in this undo step); the steps after

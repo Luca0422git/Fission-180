@@ -112,7 +112,7 @@ claim proven by writing the file and reading it back, `golden/export_checks.py`)
 | IGES | no components, no colours; the body names are in the file (other programs read them) but Fission 180's own reader brings them back as Body1, Body2 ...; mesh bodies cannot go in |
 | STL | one mesh (several bodies merged: no names, no parts), no colours, no unit; curved faces become triangles |
 | 3MF | names and unit kept; no colours, no components; curved faces become triangles |
-| OBJ | names kept (groups); no colours (no material file), no unit, no components |
+| OBJ | names kept (groups, in UTF-8: FreeCAD's writer wrote "Pi\xe8ce" for "Pièce", fixed by `export._utf8_obj_names`, files bug hunt 2026-12-18); no colours (no material file), no unit, no components |
 | DXF / DWG of a sketch | dimensions, constraints, construction curves, points, projected curves that are only references (Project and Auto project make "defining" curves, which are written); flat in the sketch's own X and Y |
 | Drawing DXF | dimensions and symbols as plain lines and text, curves that are not circles / arcs as short lines, hatching as separate lines, no named font; hidden views; the other sheets with Current Sheet |
 | Drawing PDF | hidden views; the other sheets with Current Sheet |
@@ -210,7 +210,7 @@ says nothing, and the Fusion API reference for defaults:
 |---|---|
 | Pick an STL / OBJ / 3MF file | same (the system file dialog; the folder is remembered) |
 | The mesh body appears at once in the Bodies folder, "Insert Mesh" in the timeline | same: the Bodies folder lists it with a mesh icon, named after the file; the timeline step is "Insert Mesh N" (its tooltip) shown with the file's name |
-| Unit Type: Centimeter, Millimeter, Meter, Inch, Foot; Fusion starts at Centimeter (forum: STLs came in ten times too big until Millimeter was chosen) | same choices, same order; **Fission 180 starts at the design's unit** (Millimeter for a mm design), a deliberate difference: slicer STLs are in mm, and the ten-times-too-big insert is a known Fusion annoyance (Luca to confirm he wants it this way); a change re-scales the triangles |
+| Unit Type: Centimeter, Millimeter, Meter, Inch, Foot; Fusion starts at Centimeter (forum: STLs came in ten times too big until Millimeter was chosen) | same choices, same order; **Fission 180 starts at the design's unit** (Millimeter for a mm design), and a 3MF at the unit it names (`<model unit="inch">`: FreeCAD reads the numbers as they are, so a 3MF exported in inches came back 25.4 times too small; files bug hunt 2026-12-18, scenario `files_insert_3mf_unit`), a deliberate difference: slicer STLs are in mm, and the ten-times-too-big insert is a known Fusion annoyance (Luca to confirm he wants it this way); a change re-scales the triangles |
 | Flip Up Direction: Y and Z swapped (a Y-up file turned Z-up) | same: 90 degrees about X, as a check box **(assumed: Fusion's is a button)** |
 | Center: the box's middle to the origin; Move to Ground: the lowest point on Z = 0 | same |
 | X / Y / Z Distance and Angle fields, manipulator arrows and turn handles, Reset | same: the Move manipulator (three arrows, three turn handles, drawn on top), the fields follow a drag and a drag follows the fields; turns are about the mesh's middle **(assumed)** |
@@ -224,7 +224,8 @@ says nothing, and the Fusion API reference for defaults:
 |---|---|
 | Body: a mesh body (click it) | same; the dialog waits with its box blue; a mesh body picked before the command, or the browser's right-click entry, fills it |
 | Operation: Parametric / Base Feature | same (Parametric follows the mesh body: move the mesh, the solid follows, also after save and reopen) |
-| Method: Faceted / Prismatic / Organic | Faceted (one flat face per triangle) and Prismatic (flat faces merged: a box becomes 6 faces, a cylinder's sides stay faceted: FreeCAD fits no curved surfaces); Organic not offered (Fusion: extension only) |
+| Method: Faceted / Prismatic / Organic | Faceted (one flat face per triangle) and Prismatic (flat faces merged, round areas fitted with one true face each: a hole or boss a cylinder, a chamfer or countersink a cone, a dome a sphere, a round fillet on a turned edge a torus, with exact circles and lines where they meet; free-form and badly fitting areas stay small flat faces; `mesh_fit_core.py` / `mesh_fit.py`, patch 0.1.0-beta.4.5.1) **(which surfaces Fusion's Prismatic fits beyond planes and cylinders is assumed from its help's "prismatic features"; not checked in Fusion)**; Organic not offered (Fusion: extension only) |
+| (big meshes) | the fitting of a mesh over 8,000 triangles shows a progress window with Cancel; Cancel keeps the flat faces **(Fission 180's)**; a ConvertMesh step saved before patch 0.1.0-beta.4.5.1 keeps its flat faces (`FitRound` off) |
 | Live preview; the converted body in the Bodies folder, "Convert Mesh" in the timeline | same; the new body is named "<mesh> (solid)" and becomes the active body |
 | A warning for big meshes | above 10 000 triangles the dialog says the conversion can take a while **(the limit is Fusion's; what it says is Fission 180's)** |
 | Not watertight: cannot convert | the dialog says so and points at MESH > Repair; OK waits (2026-12-18: the conversion itself refuses too, where it made an invalid solid before, e.g. when the timeline rebuilds a step whose mesh was opened by a later edit) |
@@ -249,7 +250,7 @@ says nothing, and the Fusion API reference for defaults:
 | Pick the file, then a planar face or plane (an active sketch is used) | same: the origin squares light up like Create Sketch, flat faces can be clicked; a sketch that is open gets the curves (the sketch is closed while the dialog runs and opened again on OK or Cancel) |
 | The curves appear in a sketch; an SVG "centered on the sketch origin", a DXF's origin at the sketch origin | same (Part 2); Y of an SVG pointing down (as FreeCAD reads SVG and as Fusion's Y Distance says) |
 | X Distance, Y Distance, Z Angle (SVG: positive clockwise), Scale Plane XY, Horizontal Flip, Vertical Flip, manipulators | the fields (live) and the manipulator on the plane: two arrows, a curved handle, a scale arrow, value boxes (Part 2) |
-| DXF: Units (the file's, or a unit the file's numbers count in), Insert Mode Single Sketch / One Sketch per Layer, DXF Layers ticked | same; "As in the file" takes FreeCAD's reading of $INSUNITS; per-layer sketches are named "<file> <layer>" |
+| DXF: Units (the file's, or a unit the file's numbers count in), Insert Mode Single Sketch / One Sketch per Layer, DXF Layers ticked | same; "As in the file" takes the unit the file declares ($INSUNITS), and the design's unit when it declares none, as Fusion's help says ("if the DXF has no units information, the design's units are used"; a unit-less file in an inch design came in 25.4 times too small: files bug hunt 2026-12-18, scenario `files_insert_dxf_inch`); per-layer sketches are named "<file> <layer>" |
 | The geometry is fixed after OK | same: a Block constraint on every curve (green = fixed in Fission 180's sketches) |
 | OK: the sketch is the active sketch | the sketch opens for editing (Finish Sketch, or E to extrude it) |
 | Pixel SVGs come in small (96 px per inch) | same as FreeCAD reads them; Scale fixes it (Fusion users type 0.3528 or 96 in the same case) |
@@ -307,7 +308,7 @@ export. Fusion has no such command (its nearest is File > Export, one format at 
 |---|---|
 | Insert McMaster-Carr | needs McMaster's online catalogue in the program (Fission 180 is offline): a downloaded STEP goes in with Insert STEP; standard hardware: INSERT > Hardware... (parity/hardware.md). Derive, Decal, Insert Component: their own docs (parity/misc.md, Part 2) |
 | STEP body names inside components after a round trip; an inserted design's own components; a linked copy locked against edits; the out-of-date icon | Part 2, Known gaps |
-| Convert Mesh "Organic", surface fitting of round faces (Prismatic keeps them faceted) | FreeCAD has no mesh-to-surface fitting |
+| Convert Mesh "Organic" (free-form surface fitting) | FreeCAD has no free-form mesh-to-surface fitting; Prismatic fits planes, cylinders, cones, spheres and tori (Fission 180's own) |
 | Export: SAT, SMT, F3D, FBX, USD; DWG without a converter | no FreeCAD writers; DWG needs LibreDWG / ODA / QCAD installed (untested here) |
 | 3D Print: Maximum Edge Length, Aspect Ratio, Preview Mesh overlay, Manufacturing preparation | FreeCAD's mesher has no edge length / aspect settings; no CAM |
 | 3D Print: utilities Fusion lists that Fission 180 does not look for (PreForm, Meshmixer, Print Studio...) and slicers beyond the four (Creality Print, Elegoo, SuperSlicer...) | pick them with Other...; more can be added to `slicer_core.SLICERS` (one entry each) |

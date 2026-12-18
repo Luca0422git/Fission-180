@@ -31,6 +31,17 @@ def _yuv(enc, w, h):
     ).astype(np.uint8)
 
 
+def _pan(w, h, count, step, seed=3):
+    """Frames of a random picture sliding by `step` pixels a frame: what is at p in one
+    frame was at p + step in the frame before (the motion is `step`)."""
+    rng = np.random.default_rng(seed)
+    margin = 8 + count * max(abs(step[0]), abs(step[1]))
+    big = rng.integers(0, 256, (h + 2 * margin, w + 2 * margin, 3), dtype=np.uint8)
+    for i in range(count):
+        x, y = margin + i * step[0], margin + i * step[1]
+        yield big[y : y + h, x : x + w].copy()
+
+
 def _decode(path, w, h, fmt="yuv420p"):
     done = subprocess.run(
         [FFMPEG, "-v", "error", "-err_detect", "explode", "-i", path, "-f", "rawvideo",
@@ -183,6 +194,31 @@ class File(unittest.TestCase):
         self.assertLess(sizes[7], 60, sizes)
 
 
+    def test_a_moving_picture_is_followed_by_motion(self):
+        writer = m.Mp4Writer(self.path("e.mp4"), 112, 80, 24)
+        for frame in _pan(112, 80, 4, (4, -2)):
+            writer.add(frame)
+        writer.close()
+        mvs = writer.encoder.mvs[1:-1, 1:-1].reshape(-1, 2)  # (inside: edges may differ)
+        found = sum(1 for v in mvs if tuple(v) == (4, -2))
+        self.assertGreater(found, 0.9 * len(mvs), mvs)
+
+    def test_motion_makes_a_moving_picture_much_smaller(self):
+        sizes = {}
+        saved = m.MOTION_RANGE
+        try:
+            for reach in (0, saved):
+                m.MOTION_RANGE = reach
+                writer = m.Mp4Writer(self.path("f%d.mp4" % reach), 112, 80, 24)
+                for frame in _pan(112, 80, 8, (4, -2)):
+                    writer.add(frame)
+                writer.close()
+                sizes[reach] = sum(m.mp4_info(self.path("f%d.mp4" % reach))["sizes"][1:])
+        finally:
+            m.MOTION_RANGE = saved
+        self.assertLess(sizes[saved] * 2, sizes[0], sizes)
+
+
 @unittest.skipIf(m is None or FFMPEG is None, "numpy or an ffmpeg program is missing")
 class Decoded(unittest.TestCase):
     """What a player sees: ffmpeg decodes the file to exactly the writer's own pictures."""
@@ -234,6 +270,18 @@ class Decoded(unittest.TestCase):
         shown = rgb[29].reshape(120, 176, 3).astype(int)
         self.assertLess(np.abs(shown[70, 80] - (40, 90, 200)).max(), 6)  # the part, at the end
         self.assertLess(np.abs(shown[5, 5] - (200, 200, 200)).max(), 6)  # the background
+
+    def test_motion_decodes_exactly_also_past_the_edges(self):
+        # a slide by an even step (P_Skip takes its neighbours' motion) and an odd one
+        self.exact(112, 80, list(_pan(112, 80, 10, (4, -2))))
+        self.exact(96, 64, list(_pan(96, 64, 10, (-3, 5), seed=4)))
+        frames = []
+        for i in range(20):  # a part crossing the picture's edge
+            f = np.full((64, 96, 3), 60, np.uint8)
+            x = -30 + 8 * i
+            f[20:44, max(0, x) : max(0, min(96, x + 30))] = (200, 120, 40)
+            frames.append(f)
+        self.exact(96, 64, frames)
 
     def test_every_coeff_token_is_used_and_decodes(self):
         """Levels forced at random (sizes a stream from 8-bit pixels can have) so that every

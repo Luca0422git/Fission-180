@@ -174,7 +174,7 @@ def enter(b, ops=()):
         _SAVED["_lines"] = manufacture_view._lines
 
         def wide(polylines, color, width=2.0):
-            return _SAVED["_lines"](polylines, color, width * tp.SCALE)
+            return _SAVED["_lines"](polylines, color, width * tp.SCALE * tp.K)
 
         manufacture_view._lines = wide
     if not manufacture_ui.enter_workspace():

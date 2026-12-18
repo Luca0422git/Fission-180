@@ -15,6 +15,10 @@ B  A block 40 x 40 whose top is an arch drawn as a spline (a freeform face). Q, 
 C  A plate 100 x 80 x 5 with 20 round bosses (r3, 5 high) whose top edges are rounded 1 mm.
    Q, the 20 boss tops clicked one by one, the arrow dragged up: every boss grows by the
    distance with its round kept (pi 3^2 d each), the face count stays. OK.
+D  A cylinder r10 h10 with a half ball on top (a revolve: the ball is tangent to the
+   cylinder). Q, the ball, the arrow dragged up: the ball grows round the same centre and the
+   cylinder goes on up along its own surface until it meets it (Fusion assumption: a face that
+   stays is extended along its own surface; volume worked out by hand), 3 faces. OK.
 """
 
 import math
@@ -279,6 +283,57 @@ def c_ok():
     ok_kept("C", want_c, s["faces"])
 
 
+# -- D: a dome on a cylinder ------------------------------------------------------------------------
+def want_d(d):
+    r = 10.0 + d
+    top = 10.0 + math.sqrt(r * r - 100.0)
+    cap = 10.0 + r - top
+    return math.pi * 100.0 * top + math.pi * cap * cap * (3 * r - cap) / 3.0
+
+
+def d_part():
+    wire = Part.Wire(
+        [
+            Part.makeLine(V(0, 0, 0), V(10, 0, 0)),
+            Part.makeLine(V(10, 0, 0), V(10, 0, 10)),
+            Part.Arc(
+                V(10, 0, 10),
+                V(10 * math.cos(math.pi / 4), 0, 10 + 10 * math.sin(math.pi / 4)),
+                V(0, 0, 20),
+            ).toShape(),
+            Part.makeLine(V(0, 0, 20), V(0, 0, 0)),
+        ]
+    )
+    dome = Part.Face(wire).revolve(V(0, 0, 0), V(0, 0, 1), 360)
+    if dome.ShapeType != "Solid":
+        dome = Part.Solid(Part.Shell(dome.Faces))
+    new_body("Dome", dome)
+
+
+def d_click_ball():
+    h.fit()
+    # a point of the ball facing the isometric camera
+    eye = V(1, -1, 1).normalize()
+    h.click(V(0, 0, 10) + eye * 10.0)
+
+
+def d_picked():
+    p = panel()
+    h.check("D: the ball picked", p is not None and len(p.names) == 1, p and p.names)
+
+
+def d_drag():
+    drag(5.0, "D")
+
+
+def d_dragged():
+    dragged("D", want_d, 3)
+
+
+def d_ok():
+    ok_kept("D", want_d, 3)
+
+
 h.run(
     "presspull_complex_drag",
     [
@@ -306,6 +361,14 @@ h.run(
         c_dragged,
         ok,
         c_ok,
+        d_part,
+        q,
+        d_click_ball,
+        d_picked,
+        d_drag,
+        d_dragged,
+        ok,
+        d_ok,
     ],
     paced_by="state",
 )

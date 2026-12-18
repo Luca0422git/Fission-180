@@ -328,7 +328,7 @@ def _global_box(part):
     import FreeCAD as _App
 
     box = None
-    for body in components.bodies_in(part.Document, part, recursive=True):
+    for body in components.present_bodies_in(part.Document, part, recursive=True):
         try:
             if body.Shape.isNull():
                 continue

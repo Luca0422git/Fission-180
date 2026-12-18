@@ -251,11 +251,6 @@ def _followable(sketch):
         # stick: Finish Sketch puts them back"; Fusion's projected curves are the
         # person's to delete, forum "Help with unwanted auto projected geometry").
         return None
-    if not _one_link(sketch):
-        # Some of them were deleted one by one (delete_projected: the face's link became
-        # one link per edge): the rest stay as the person left them, each linked to its
-        # edge; projecting the face again would bring the deleted ones back.
-        return None
     if sketch.MapMode != "FlatFace" or not sketch.AttachmentSupport:
         return None
     body = hole.owner_body(sketch)
@@ -319,6 +314,7 @@ def delete_projected(sketch, wanted):
             log("sketch: the projected face could not be split: all its edges are deleted")
             continue
         wanted = (wanted - ids) | {twins[i] for i in ids if i in twins}
+    _remember_gone(sketch, wanted)
     gone = 0
     for _ in range(len(wanted) + 1):
         left = [index for index, ident, _ref in _rows(sketch) if ident in wanted]
@@ -329,6 +325,172 @@ def delete_projected(sketch, wanted):
         gone += before - len(sketch.ExternalGeo)
     _forget_gone(sketch)
     return gone
+
+
+GONE = "Fission180AutoProjectedGone"
+
+
+def _three(curve):
+    """Start, middle and end of a curve (sketch coordinates; a point: itself three times)."""
+    if hasattr(curve, "X") and not hasattr(curve, "FirstParameter"):
+        p = App.Vector(curve.X, curve.Y, 0)
+        return [p, p, p]
+    first, last = curve.FirstParameter, curve.LastParameter
+    return [curve.value(first), curve.value((first + last) / 2.0), curve.value(last)]
+
+
+def _curve3(a, m, b, segment=False):
+    """The line, arc or full circle through start `a`, middle `m` and end `b` (as long as
+    its line / circle, or, with `segment`, only from `a` to `b`); None for a point."""
+    import Part
+
+    if (a - b).Length < 1e-7:
+        if (a - m).Length < 1e-7:
+            return None
+        return Part.Circle((a + m) * 0.5, App.Vector(0, 0, 1), (a - m).Length * 0.5)
+    if (m - (a + b) * 0.5).Length < 1e-7:
+        return Part.LineSegment(a, b) if segment else Part.Line(a, b)
+    arc = Part.Arc(a, m, b)
+    return arc if segment else Part.Circle(arc.Center, App.Vector(0, 0, 1), arc.Radius)
+
+
+def _remember_gone(sketch, wanted):
+    """Keep where the Auto-projected curves deleted one by one were (a hidden property of
+    the sketch, kept in the file; start, middle and end of each, sketch coordinates):
+    when the face is projected again (_follow_split) the curves lying along them stay
+    deleted."""
+    try:
+        auto = auto_ids(sketch)
+        geos = list(sketch.ExternalGeo)
+        points = []
+        for index, ident, _ref in _rows(sketch):
+            if ident in wanted and ident in auto:
+                points += _three(geos[index])
+        if not points:
+            return
+        if GONE not in sketch.PropertiesList:
+            sketch.addProperty(
+                "App::PropertyVectorList",
+                GONE,
+                "Fission180",
+                "Where the Auto-projected edges deleted one by one were (start, middle, end)",
+            )
+            sketch.setEditorMode(GONE, 2)
+        setattr(sketch, GONE, list(getattr(sketch, GONE)) + points)
+    except Exception as exc:
+        log("sketch: deleted Auto project edges not kept: %s" % exc)
+
+
+def _gone_curves(sketch):
+    """The deleted ones (_remember_gone) as curves, each as long as its line or circle."""
+    out = []
+    try:
+        points = list(getattr(sketch, GONE, []) or [])
+    except Exception:
+        return out
+    for k in range(0, len(points) - 2, 3):
+        try:
+            out.append(_curve3(*points[k : k + 3]))
+        except Exception:
+            continue
+    return [c for c in out if c is not None]
+
+
+def _along(curve, gone, tol=1e-6):
+    """Does `curve` (sketch coordinates) lie along one of the deleted curves?"""
+    import Part
+
+    points = [Part.Vertex(p) for p in _three(curve)]
+    for g in gone:
+        try:
+            # (an infinite line: a long stretch of it)
+            if isinstance(g, Part.Line):
+                d = g.Direction
+                shape = Part.LineSegment(g.Location - d * 1e6, g.Location + d * 1e6).toShape()
+            else:
+                shape = g.toShape()
+        except Exception:
+            continue
+        if all(shape.distToShape(v)[0] <= tol for v in points):
+            return True
+    return False
+
+
+def _same(a, b, tol=1e-6):
+    """Two curves on one place (either way round; full circles by centre and radius)."""
+    pa, pb = _three(a), _three(b)
+    if (pa[0] - pa[2]).Length <= tol and (pb[0] - pb[2]).Length <= tol:
+        if hasattr(a, "Radius") and hasattr(b, "Radius"):
+            return (a.Center - b.Center).Length <= tol and abs(a.Radius - b.Radius) <= tol
+    same = all((p - q).Length <= tol for p, q in zip(pa, pb))
+    flipped = all((p - q).Length <= tol for p, q in zip(pa, reversed(pb)))
+    return same or flipped
+
+
+def _face_curves(sketch, target):
+    """The edges of `target` (step, "FaceN") as curves in the sketch's coordinates."""
+    inverse = sketch.Placement.inverse()
+    out = []
+    for edge in target[0].Shape.getElement(target[1]).Edges:
+        first, last = edge.ParameterRange
+        pts = [inverse.multVec(edge.valueAt(first + (last - first) * k)) for k in (0.0, 0.5, 1.0)]
+        pts = [App.Vector(p.x, p.y, 0) for p in pts]
+        try:
+            out.append(_curve3(*pts, segment=True))
+        except Exception:
+            out.append(None)
+    return out
+
+
+def _follow_split(sketch, want):
+    """follow() for a face some of whose projected edges were deleted one by one (each left
+    linked to its own edge: delete_projected). Nothing to do while the face at the kept point
+    has exactly the curves left plus the deleted ones (a taller block: the edges moved with
+    it). Else (its outline changed, an edge is missing, or another face stands there now)
+    the face is projected again in their place, as for a whole face (the constraints on the
+    curves left move to the new ones: _reproject), and the new curves lying along the
+    deleted ones are deleted again. True when the curves changed."""
+    import Sketcher
+
+    ids = auto_ids(sketch)
+    geos = list(sketch.ExternalGeo)
+    left, missing = [], False
+    for index, ident, _ref in _rows(sketch):
+        if ident in ids:
+            left.append(geos[index])
+            try:
+                missing = missing or Sketcher.ExternalGeometryFacade(geos[index]).testFlag(
+                    "Missing"
+                )
+            except Exception:
+                pass
+    gone = _gone_curves(sketch)
+    face = _face_curves(sketch, want)
+    if not missing and None not in face:
+        matched = set()
+        fits = True
+        for curve in face:
+            hit = [k for k, c in enumerate(left) if k not in matched and _same(curve, c)]
+            if hit:
+                matched.add(hit[0])
+            elif not _along(curve, gone):
+                fits = False
+                break
+        if fits and len(matched) == len(left):
+            return False  # the face is as the curves say
+        if _built_on(sketch):
+            return False  # (as for a whole face: the areas built on stay)
+    if not _reproject(sketch, want):
+        return False
+    again = [
+        ident
+        for index, ident, _ref in _rows(sketch)
+        if ident in auto_ids(sketch) and _along(list(sketch.ExternalGeo)[index], gone)
+    ]
+    if again:
+        delete_projected(sketch, set(again))
+        sketch.recompute()
+    return True
 
 
 def _rows(sketch):
@@ -553,6 +715,8 @@ def _follow(sketch, body, step):
     want = face_now(sketch, body, step)
     if want is None:
         return False
+    if not _one_link(sketch):
+        return _follow_split(sketch, want)
     obj, sub = source(sketch)
     if obj is want[0] and sub == want[1]:
         return False

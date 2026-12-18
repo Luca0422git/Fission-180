@@ -436,12 +436,7 @@ def key(k, modifiers=QtCore.Qt.NoModifier):
     """Press a key on the keyboard: it goes wherever the keyboard focus is (h.press puts
     the focus on the 3D view first, which a real keyboard does not). k: a Qt.Key or a
     letter. While a drawing tool runs, FreeCAD's on-screen value field has the focus."""
-    target = QtWidgets.QApplication.focusWidget() or h.gl_widget()
-    if isinstance(k, str):
-        QtTest.QTest.keyClicks(target, k, modifiers)
-    else:
-        QtTest.QTest.keyClick(target, k, modifiers)
-    QtWidgets.QApplication.processEvents()
+    h.keyboard(k, modifiers)
 
 
 def focus_class():

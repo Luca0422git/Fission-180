@@ -382,7 +382,12 @@ define(
     "accurate) or linear; curved_elements; gravity on / off (off by default) and "
     "gravity_direction; remove_rigid_body_modes: for a model held by nothing whose loads "
     "balance (off by default); contact_tolerance: bodies closer than this (mm, default 0.1) "
-    "are glued; safety_basis yield / ultimate; keep_results: keep the mesh and results in the "
+    "touch; contact_type: the contact touching bodies get (Fusion's automatic contacts: "
+    "bonded = glued, the default; separation = may open and slide; sliding = slides, never "
+    "opens; rough = may open, never slides; no_contact = no force between them); contacts: "
+    "a type for one pair ([{bodies: [a, b], type, friction}], Fusion's Contact Manager; "
+    "automatic = back to contact_type; friction for separation only); thin_walls: elements at "
+    "most twice a thin wall's thickness (on); safety_basis yield / ultimate; keep_results: keep the mesh and results in the "
     "design file (on; off keeps only the numbers, the file stays small); adaptive_refinement "
     "(Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress "
     "changes the most, solve again until the peak von Mises stress changes by less than "
@@ -400,8 +405,45 @@ define(
             "gravity_direction": dict(kit.vector3("which way gravity pulls [x, y, z]")),
             "remove_rigid_body_modes": boolean("hold free pieces whose loads balance"),
             "contact_tolerance": number(
-                "bodies closer than this are glued (mm)", minimum=0, maximum=10
+                "bodies closer than this touch (mm)", minimum=0, maximum=10
             ),
+            "contact_type": enum(
+                ("bonded", "separation", "sliding", "rough", "no_contact"),
+                "the contact touching bodies get",
+            ),
+            "contacts": {
+                "type": "array",
+                "description": "a contact type for a pair of bodies (Contact Manager)",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "bodies": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "the two bodies",
+                        },
+                        "type": {
+                            "type": "string",
+                            "enum": [
+                                "automatic",
+                                "bonded",
+                                "separation",
+                                "sliding",
+                                "rough",
+                                "no_contact",
+                            ],
+                        },
+                        "friction": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 10,
+                            "description": "separation's friction coefficient (0: none)",
+                        },
+                    },
+                    "required": ["bodies", "type"],
+                },
+            },
+            "thin_walls": boolean("elements at most twice a thin wall's thickness"),
             "safety_basis": enum(("yield", "ultimate"), "what the safety factor divides"),
             "keep_results": boolean("keep the mesh and results in the design file"),
             "adaptive_refinement": enum(
@@ -416,6 +458,10 @@ define(
     examples=[
         example({}, "the settings as they are"),
         example({"mesh_size": 5, "gravity": True}, "a finer mesh and gravity on"),
+        example(
+            {"contacts": [{"bodies": ["Lid", "Box"], "type": "separation"}]},
+            "the lid may lift off the box",
+        ),
     ],
 )
 

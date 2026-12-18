@@ -56,6 +56,7 @@ def end_transaction(doc, abort=False):
     from . import edit_rollback
 
     if not abort:
+        _parameters_ended(doc, ok=True)  # (in this undo step)
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         catch_up(doc)  # the steps after the marker, in this undo step
         if _bakes(doc):
@@ -64,6 +65,7 @@ def end_transaction(doc, abort=False):
         edit_rollback.drop(doc)
         release(doc)
         doc.abortTransaction()
+        _parameters_ended(doc, ok=False)
     else:
         try:  # (assembly context) the open dialog's new steps on another component's
             # body are the active component's, in this undo step
@@ -79,6 +81,19 @@ def end_transaction(doc, abort=False):
         App.closeActiveTransaction(abort)
     except Exception:
         pass
+
+
+def _parameters_ended(doc, ok):
+    """The parameters the dialog's value boxes made: an unused one goes at OK, all at Cancel
+    (parameters.dialog_ended)."""
+    try:
+        from . import parameters
+
+        parameters.dialog_ended(doc, ok)
+    except Exception as exc:
+        from . import warn
+
+        warn("parameters made in the dialog: %s" % exc)
 
 
 def _bakes(doc):
@@ -348,7 +363,8 @@ class FormulaInput:
 
         panel = self.panel
         try:
-            return parameters.read(panel.doc, text, self.unit, create=True)
+            # (the dialog remembers what its boxes made: parameters.dialog_ended)
+            return parameters.read_in_dialog(panel.doc, text, self.unit, box=self)
         except parameters_core.ParameterError as exc:
             panel.formula_failed(self.key, str(exc))
             return None

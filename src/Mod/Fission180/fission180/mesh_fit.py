@@ -1,0 +1,361 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Convert Mesh, Prismatic, with true round faces: the solid built from mesh_fit_core's fitted
+surfaces and outlines (patch 0.1.0-beta.4.5.1, known issue "Convert Mesh (Prismatic) merges
+flat faces only"). Needs FreeCAD; the fitting itself is mesh_fit_core (unit tested without it).
+
+    solid(mesh, tolerance, progress) -> (Part.Solid or None, stats)
+
+None when the mesh has no round area to fit (the flat-faces build then gives exactly what it
+gave before) or when anything about the fitted solid is not right: it must be one closed,
+valid solid whose volume is the mesh's within what the round areas' facets account for. The
+caller (insert.solid_from_mesh) then builds flat faces, as before, and says why in the log.
+
+The faces: a flat region is a plane bounded by its outline; a round one (cylinder, cone,
+sphere, torus) is made by OpenCASCADE's face fixer from the surface and its outline (it adds
+the seam a whole cylinder needs); a single triangle stays a triangle. The edges: one per
+chain of the outline, shared by the two faces on it (a line, an arc or a whole circle, a curve
+through points on both surfaces, or straight pieces along a triangle). The faces are sewn,
+made a solid and given the tolerances their meeting edges need (ShapeFix)."""
+
+import math
+
+from . import log
+
+# progress(fraction) -> False to stop: given by the caller, else the window's own (below)
+PROGRESS = None
+PROGRESS_FROM = 8000  # triangles: a mesh this big shows the progress window with Cancel
+STATE = {"last": None, "windows": 0, "cancelled": False}  # what the tests look at
+
+
+class _Window:
+    """The small window of a long fitting: how far it is, and Cancel (the round areas then
+    stay flat faces). Modal, so nothing else in the window can change the design meanwhile;
+    it shows itself only when the fitting takes longer than a moment (Qt's own timer)."""
+
+    def __init__(self, triangles):
+        import FreeCADGui as Gui
+
+        from .compat import QtCore, QtWidgets
+
+        self.qt = QtWidgets
+        self.main = Gui.getMainWindow()
+        self.focus = QtWidgets.QApplication.focusWidget()
+        dialog = QtWidgets.QProgressDialog(self.main)
+        dialog.setObjectName("Fission180ConvertMeshProgress")
+        dialog.setWindowTitle("Fission 180")
+        dialog.setLabelText(
+            "Convert Mesh: fitting the round faces of %s triangles..." % "{:,}".format(triangles)
+        )
+        dialog.setRange(0, 100)
+        dialog.setWindowModality(QtCore.Qt.ApplicationModal)
+        dialog.setMinimumDuration(700)
+        dialog.setAutoClose(False)
+        dialog.setAutoReset(False)
+        dialog.setCancelButtonText("Cancel")
+        dialog.setValue(0)
+        self.dialog = dialog
+        STATE["windows"] += 1
+        STATE["window"] = self
+
+    def __call__(self, fraction):
+        try:
+            self.dialog.setValue(int(max(0.0, min(1.0, fraction)) * 100))
+            self.qt.QApplication.processEvents()
+            return not self.dialog.wasCanceled()
+        except Exception:
+            return True  # (a window that went away: go on)
+
+    def close(self):
+        STATE["window"] = None
+        try:
+            self.dialog.reset()
+            self.dialog.close()
+            self.dialog.deleteLater()
+        except Exception:
+            pass
+        try:
+            self.main.activateWindow()
+            if self.focus is not None:
+                self.focus.setFocus()
+        except Exception:
+            pass
+
+
+def _window_for(triangles):
+    """The progress window for a big mesh when the window is up, else None."""
+    try:
+        import FreeCAD as App
+
+        if not App.GuiUp or triangles < PROGRESS_FROM:
+            return None
+        return _Window(triangles)
+    except Exception as exc:
+        log("Convert Mesh: no progress window (%s)" % exc)
+        return None
+
+
+def _vec(p):
+    import FreeCAD as App
+
+    return App.Vector(float(p[0]), float(p[1]), float(p[2]))
+
+
+def surface(face):
+    """The OpenCASCADE surface of a fitted face (its own orientation; the face is turned
+    to face out afterwards)."""
+    import Part
+
+    from . import mesh_fit_core as fc
+
+    m = face["model"]
+    if isinstance(m, fc.Plane):
+        return Part.Plane(_vec(m.point), _vec(m.normal_ * face["sense"]))
+    if isinstance(m, fc.Cylinder):
+        s = Part.Cylinder()
+        s.Radius = m.radius
+        s.Center = _vec(m.center)
+        s.Axis = _vec(m.axis)
+        return s
+    if isinstance(m, fc.Sphere):
+        s = Part.Sphere()
+        s.Radius = m.radius
+        s.Center = _vec(m.center)
+        return s
+    if isinstance(m, fc.Torus):
+        s = Part.Toroid()
+        s.MajorRadius = m.major
+        s.MinorRadius = m.minor
+        s.Center = _vec(m.center)
+        s.Axis = _vec(m.axis)
+        return s
+    if isinstance(m, fc.Cone):
+        t = math.tan(m.angle)
+        return Part.Cone(_vec(m.apex + m.axis), _vec(m.apex + 2.0 * m.axis), t, 2.0 * t)
+    raise ValueError("no surface for %s" % m.kind)
+
+
+def _chain_edges(ch, pos, vertex):
+    """The OpenCASCADE edges of one outline chain, in its own direction."""
+    import Part
+    import numpy as np
+
+    kind = ch.get("kind")
+    X = ch["points"]
+    ids = ch["ids"]
+    if kind == "line":
+        if np.linalg.norm(pos[ids[0]] - pos[ids[-1]]) < 1e-9:
+            return []
+        return [Part.Edge(vertex(ids[0]), vertex(ids[-1]))]
+    if kind == "circle":
+        c = np.asarray(ch["center"])
+        e = np.asarray(ch["normal"])
+        if ch["closed"]:
+            turn = sum(
+                float(np.cross(X[i] - c, X[(i + 1) % len(X)] - c) @ e) for i in range(len(X))
+            )
+            if turn < 0:
+                e = -e
+            return [Part.Edge(Part.Circle(_vec(c), _vec(e), float(ch["radius"])))]
+        a, b = X[0], X[-1]
+        middle = X[len(X) // 2] if len(X) > 2 else (a + b) / 2.0
+        d = middle - c
+        d = d - (d @ e) * e
+        size = np.linalg.norm(d)
+        if size > 1e-12:
+            middle = c + float(ch["radius"]) * d / size
+            try:
+                return [Part.Edge(Part.Arc(_vec(a), _vec(middle), _vec(b)))]
+            except Exception:
+                pass  # (three points in a line: the arc is tiny) a curve through them
+        kind = "spline"
+    if kind == "spline":
+        pts = X
+        if len(pts) > 40:  # a smooth curve, not every point a scan's noise put there
+            if ch["closed"]:
+                pts = pts[np.linspace(0, len(pts), 40, endpoint=False).round().astype(int)]
+            else:
+                pts = pts[np.linspace(0, len(pts) - 1, 40).round().astype(int)]
+        keep = [0] + [
+            i for i in range(1, len(pts)) if np.linalg.norm(pts[i] - pts[i - 1]) > 1e-6
+        ]
+        pts = pts[keep]
+        try:
+            if len(pts) < (3 if ch["closed"] else 2):
+                raise ValueError("too few points")
+            curve = Part.BSplineCurve()
+            if ch["closed"]:
+                curve.interpolate([_vec(p) for p in pts], PeriodicFlag=True)
+            else:
+                curve.interpolate([_vec(p) for p in pts])
+            return [Part.Edge(curve)]
+        except Exception:
+            pass  # (points too close or doubling back: straight pieces along the mesh)
+    seq = list(ids) + ([ids[0]] if ch["closed"] else [])
+    return [
+        Part.Edge(vertex(a), vertex(b))
+        for a, b in zip(seq, seq[1:])
+        if np.linalg.norm(pos[a] - pos[b]) > 1e-9
+    ]
+
+
+def _face(f, wires, outline_areas):
+    """One face of the solid from its surface and wires (the outer one first for a plane)."""
+    import Part
+
+    from . import mesh_fit_core as fc
+
+    m = f["model"]
+    if isinstance(m, fc.Plane) and f["exact"]:
+        if len(wires) > 1:
+            order = sorted(range(len(wires)), key=lambda i: -outline_areas[i])
+            wires = [wires[i] for i in order]
+        face = Part.Face(surface(f), wires[0])
+        if len(wires) > 1:
+            face.cutHoles(wires[1:])
+        return face
+    if isinstance(m, fc.Plane):
+        face = Part.Face(wires[0])
+        u0, u1, v0, v1 = face.ParameterRange
+        if face.normalAt((u0 + u1) / 2, (v0 + v1) / 2).dot(_vec(m.normal_)) < 0:
+            face.reverse()
+        return face
+    # a round face: the face fixer builds it from the surface and its wires (adding the seam
+    # of a whole cylinder), on the surface's own side; turned to face out afterwards
+    surf = surface(f)
+    probe = wires[0].Vertexes[0].Point if wires[0].Vertexes else wires[0].Edges[0].valueAt(0)
+    u, v = surf.parameter(probe)
+    natural = surf.normal(u, v)
+    import numpy as np
+
+    outward = m.normal(np.array([[probe.x, probe.y, probe.z]]))[0] * f["sense"]
+    same = natural.dot(_vec(outward)) > 0
+    fixer = Part.ShapeFix.Face(surf, 1e-7, True)
+    for w in wires:
+        if same:
+            fixer.add(w)
+        else:
+            fixer.add(Part.Wire([e.reversed() for e in reversed(w.OrderedEdges)]))
+    fixer.perform()
+    face = fixer.face()
+    if not same:
+        face.reverse()
+    return face
+
+
+def build(found, mesh_points, tolerance=0.0):
+    """The faces of mesh_fit_core.outline's answer, sewn into shells: (faces, shells)."""
+    import Part
+
+    from . import mesh_fit_core as fc
+
+    pos = found["points"]
+    vertices = {}
+
+    def vertex(i):
+        v = vertices.get(i)
+        if v is None:
+            v = vertices[i] = Part.Vertex(_vec(pos[i]))
+        return v
+
+    edges = [_chain_edges(ch, pos, vertex) for ch in found["chains"]]
+    faces = []
+    for r in sorted(found["faces"]):
+        f = found["faces"][r]
+        wires = []
+        for items in f["loops"]:
+            loop = []
+            for c, forward in items:
+                if forward:
+                    loop.extend(edges[c])
+                else:
+                    loop.extend(e.reversed() for e in reversed(edges[c]))
+            wires.append(Part.Wire(loop))
+        areas = [fc.convert._loop_area(mesh_points, lp) for lp in f["outline"]]
+        faces.append(_face(f, wires, areas))
+    joined = Part.Compound(faces)
+    joined.sewShape()
+    if len(joined.Shells) != 1 and tolerance > 0:
+        # (on a noisy mesh a face fixed onto its surface can move an edge by a little of the
+        # fitting tolerance: sewn again with a tenth of it)
+        joined = Part.Compound(faces)
+        joined.sewShape(max(1e-6, 0.1 * tolerance))
+    return faces, joined.Shells
+
+
+def solid(mesh, tolerance=None, progress=None):
+    """The solid of a closed mesh with its round areas fitted (see the module's docstring):
+    (Part.Solid or None, stats). Raises mesh_fit_core.Cancelled when the person stopped it
+    (progress returned False, or Cancel in the window a big mesh shows)."""
+    window = None
+    if progress is None and PROGRESS is None:
+        window = _window_for(int(mesh.CountFacets))
+    try:
+        STATE["cancelled"] = False
+        return _solid(mesh, tolerance, progress or PROGRESS or window)
+    finally:
+        if window is not None:
+            window.close()
+
+
+def _solid(mesh, tolerance, progress):
+    import Part
+
+    from . import mesh_convert_core as convert
+    from . import mesh_fit_core as fc
+
+    points_v, facets_t = mesh.Topology
+    points = [(p.x, p.y, p.z) for p in points_v]
+    facets = [tuple(f) for f in facets_t]
+    stats = {"triangles": len(facets)}
+    STATE["last"] = stats
+    if not convert.closed_two_manifold(facets):
+        stats["why"] = "not a closed mesh"
+        return None, stats
+    region, models, tol, m = fc.segment(points, facets, tolerance, progress)
+    kinds = {}
+    for info in models:
+        if info is not None:
+            kinds[info["kind"]] = kinds.get(info["kind"], 0) + 1
+    stats.update(tolerance=tol, regions=len(models), kinds=kinds)
+    if not any(k != "plane" for k in kinds):
+        stats["why"] = "no round area found"
+        return None, stats
+    models = fc.tidy(m, region, models, tol)
+    found = fc.outline(m, region, models, tol)
+    stats.update(found["stats"])
+    if progress is not None and progress(0.9) is False:
+        raise fc.Cancelled("Convert Mesh was cancelled")
+    faces, shells = build(found, points, tol)
+    if len(shells) != 1 or not shells[0].isClosed() or len(shells[0].Faces) != len(faces):
+        stats["why"] = "the fitted faces do not close into one shell (%d shells)" % len(shells)
+        return None, stats
+    out = Part.Solid(shells[0])
+    if out.Volume < 0:
+        out.reverse()
+    if not out.isValid():
+        out.fix(1e-7, 1e-7, max(10.0 * tol, 1e-5))
+    if not out.isValid() or len(out.Solids) != 1:
+        stats["why"] = "the fitted solid is not valid"
+        return None, stats
+    volume = abs(float(mesh.Volume))
+    allowed = fc.volume_allowance(m, found, tol, volume)
+    stats.update(volume=out.Volume, mesh_volume=volume, allowed=allowed)
+    if abs(out.Volume - volume) > allowed:
+        stats["why"] = "volume %.6g instead of the mesh's %.6g (allowed %.3g)" % (
+            out.Volume,
+            volume,
+            allowed,
+        )
+        return None, stats
+    stats["faces"] = len(out.Faces)
+    stats["round_faces"] = sum(1 for f in out.Faces if f.Surface.TypeId != "Part::GeomPlane")
+    log(
+        "Convert Mesh: %d triangles -> %d faces (%s), %d of them round"
+        % (
+            len(facets),
+            stats["faces"],
+            ", ".join("%d %s" % (n, k) for k, n in sorted(kinds.items())),
+            stats["round_faces"],
+        )
+    )
+    return out, stats

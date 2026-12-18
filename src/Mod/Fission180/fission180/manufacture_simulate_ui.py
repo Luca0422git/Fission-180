@@ -213,13 +213,12 @@ class Player(FocusBack, QtWidgets.QDialog):
                 core.fmt(s["start_volume"] / 1000.0, 2),
             )
         )
+        lines = []
         if play.collisions:
             first = play.collisions[0]
-            self.collisions.setStyleSheet("color: #ff8a80;")
-            self.collisions.setText(
+            lines.append(
                 "%d rapid move%s went into the stock (a crash on a machine). First: %s, toolpath "
-                "line %s, "
-                "%s mm deep at (%s)."
+                "line %s, %s mm deep at (%s)."
                 % (
                     len(play.collisions),
                     "" if len(play.collisions) == 1 else "s",
@@ -229,12 +228,32 @@ class Player(FocusBack, QtWidgets.QDialog):
                     ", ".join(core.fmt(c, 1) for c in first["point"]),
                 )
             )
+        hits = getattr(play, "hits", [])
+        if hits:
+            first = hits[0]
+            lines.append(
+                "The tool's %s went into the stock %d time%s (only the flutes cut: a crash on a "
+                "machine). First: %s, toolpath line %s, %s mm deep at (%s). Use a longer tool, "
+                "Multiple Depths, or a holder that stays above the stock."
+                % (
+                    first["part"],
+                    len(hits),
+                    "" if len(hits) == 1 else "s",
+                    first["label"],
+                    first["line"],
+                    core.fmt(first["depth"], 2),
+                    ", ".join(core.fmt(c, 1) for c in first["point"]),
+                )
+            )
+        if lines:
+            self.collisions.setStyleSheet("color: #ff8a80;")
+            self.collisions.setText("\n".join(lines))
         else:
             self.collisions.setStyleSheet("color: #7bd88f;")
             self.collisions.setText(
-                "No rapid move into the stock so far."
+                "No rapid move into the stock, and no shoulder, shaft or holder in it, so far."
                 if not play.done()
-                else "No rapid move went into the stock."
+                else "No rapid move went into the stock, and no shoulder, shaft or holder did."
             )
 
     def closeEvent(self, event):

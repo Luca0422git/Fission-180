@@ -161,7 +161,8 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   **MP4 (H.264)**, the default as in Fusion, by `mp4_h264_core.Mp4Writer` (plain Python and
   numpy: H.264 Constrained Baseline, CAVLC, no deblocking; key frames every 2 s are Intra
   16x16 DC, the others skip what did not change and code the rest against the frame before
-  with motion 0; a frame the same as the one before is coded 12 QP steps finer, which takes
+  moved by its motion (whole even pixels, a small diamond search where a macroblock
+  changed; the standard's median motion prediction and P_Skip rule); a frame the same as the one before is coded 12 QP steps finer, which takes
   away the coarse step's faint edges at once; the MP4 has the index at the end). It needs no
   install and is the same on every computer. Tested by decoding with ffmpeg, bit for bit
   the writer's own pictures, with every coeff_token table entry used. At most 4096 x 2304
@@ -176,7 +177,11 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   what is inside it too (and remembers it): a part inside a component hidden that way keeps
   its own eye on in the storyboard (Fusion's light bulbs), and showing the component draws
   its bodies as the Design eye would show them again (`animation.design_visible`,
-  `animation.hidden_with`). It is drawn by switching the views' displays on
+  `animation.hidden_with`). That memory of the Design eye is saved with the design (hidden
+  properties `Fission180EyeShown` / `Fission180EyeShownSet` of the component,
+  `eye_memory.py`), so it holds after a reopen, in Design and in Animation. A component
+  only the storyboard shows takes clicks in the 3D view like any other (FreeCAD picks what
+  is drawn). It is drawn by switching the views' displays on
   (`SwitchNode`), never by changing `Visibility`; leaving the workspace switches them back.
 - **A design of plain bodies**: an animation moves components, as in Fusion. Entering the
   workspace (or a command that needs components) offers **Create Components from Bodies**
@@ -233,7 +238,8 @@ machine every frame decoded bit for bit).
 Golden: `anim_auto_explode_one_level`, `anim_sequential_transform_reverse` (hand numbers).
 Scenarios (real input): `book_animation_workspace`, `_transform`, `_storyboards`, `_explode`,
 `_publish`, `_playback`, `_switching`, `_bodies_visibility` (plain bodies, storyboard
-visibility, an MP4 checked frame by frame).
+visibility, an MP4 checked frame by frame), `_eye_reopen` (the Design eye's memory after a
+reopen, a click on a component only the storyboard shows).
 
 ## Gaps
 
@@ -245,8 +251,6 @@ visibility, an MP4 checked frame by frame).
   View actions (the camera).
 - **File > New Drawing > From Animation / Base View of a storyboard** is the drawings
   builder's (the contract above is what it needs).
-- **A component shown by a storyboard while the design hides it** may not take clicks in
-  the 3D view (FreeCAD's picking follows the design's eye); its browser row does.
 - **Trails** are on or off per component (the dialogs' Trail Line Visibility, or
   right-click the row's name); Fusion can also show and hide single trail lines.
 - **Fades** are one see-through amount for the whole component (a material in front of

@@ -14,7 +14,7 @@ import time
 import FreeCAD as App
 import Part
 
-from fission180 import presspull_blends, presspull_core as pp
+from fission180 import presspull_blends, presspull_core as pp, presspull_local
 
 V = App.Vector
 _count = [0]
@@ -167,10 +167,90 @@ def check_freeform():
             "%s: the top is freeform (%s)" % (name, _kind(top[0]) if top else "-"),
         )
         for d in (2.0, -2.0, 5.0, -5.0):
-            # the arch's spline is the circle of radius 50 exactly, so its offset is the circle
-            # of radius 50 + d; the sides stay upright. A push is cut with an interpolated
-            # sheet: 1e-6 of the volume.
-            _run("%s top %+g" % (name, d), part, top, d, arch_volume(50.0 + d), 6, rel=1e-6)
+            # the arch's spline is the circle of radius 50 (to 1e-10 inside its ends), so its
+            # offset is the circle of radius 50 + d; the sides stay upright. A push is cut by
+            # the moved surface continued past the edges, exactly (surface_extend): the moved
+            # face is an offset surface, 1e-9 of the volume (an interpolated sheet was 1e-7).
+            # FreeCAD's volume of a solid bounded by an offset of a B-spline surface is only
+            # good to about 1e-5 (the pieces of a split did not add up to the whole): on the
+            # B-spline block the moved face itself is measured instead.
+            result = _run(
+                "%s top %+g" % (name, d),
+                part,
+                top,
+                d,
+                arch_volume(50.0 + d),
+                6,
+                rel=1e-5 if nurbs else 1e-9,
+            )
+            if result is None:
+                continue
+            moved = [
+                f
+                for f in result.Faces
+                if abs(f.CenterOfMass.x - 20.0) < 1.0
+                and abs(f.CenterOfMass.y - 20.0) < 1.0
+                and f.CenterOfMass.z > 5.0
+            ]
+            _print(
+                len(moved) == 1 and _kind(moved[0]) == "OffsetSurface",
+                "%s top %+g: the moved face is the exact offset (%s)"
+                % (name, d, [_kind(f) for f in moved]),
+            )
+            if moved:
+                points, _tris = moved[0].tessellate(0.05)
+                far = max(abs(math.hypot(p.x - 20.0, p.z + 30.0) - (50.0 + d)) for p in points)
+                xs = [p.x for p in points]
+                _print(
+                    far < 1e-6 and min(xs) < 1e-6 and max(xs) > 40.0 - 1e-6,
+                    "%s top %+g: the moved face is on the circle of radius %g from side to side"
+                    " (%.1e off)" % (name, d, 50.0 + d, far),
+                )
+
+
+def wavy_block():
+    """A block 40 x 40 whose top is a wavy B-spline (z = 20 + 3 sin(x/10) cos(y/10) at the
+    5 x 5 points it goes through), its sides the top's edges extruded down to a copy of it
+    40 mm lower: every face freeform."""
+    points = [
+        [V(x * 10, y * 10, 20 + 3 * math.sin(x) * math.cos(y)) for y in range(5)] for x in range(5)
+    ]
+    surface = Part.BSplineSurface()
+    surface.interpolate(points)
+    column = surface.toShape().extrude(V(0, 0, -40))
+    return column.common(Part.makeBox(40, 40, 100, V(0, 0, -30))).removeSplitter()
+
+
+def check_wavy():
+    """Top and bottom of the wavy block, pulled and pushed 2 mm: the step the moved face would
+    leave (it must grow past its edge to meet the sides) is gone, and a push takes material
+    (the plain cut had come back with +0.003 mm^3 and passed for a result). Volume: the face's
+    area times 2, to the faces' curvature (Steiner: 3 %)."""
+    part = wavy_block()
+    for where in ("top", "bottom"):
+        faces = [
+            f
+            for f in part.Faces
+            if _kind(f) == "BSplineSurface" and ((f.CenterOfMass.z > 0) == (where == "top"))
+        ]
+        area = sum(f.Area for f in faces)
+        for d in (2.0, -2.0):
+            what = "wavy block %s %+g" % (where, d)
+            try:
+                notes = []
+                result = pp.press_pull(part, faces, d, report=notes)
+            except Exception as exc:
+                _print(False, "%s: %s" % (what, exc))
+                continue
+            change = result.Volume - part.Volume
+            _print(result.isValid(), "%s: valid" % what)
+            _print(not notes, "%s: no step left (%s)" % (what, " ".join(notes)))
+            _print(
+                0.97 * area * abs(d) < abs(change) < 1.03 * area * abs(d) and change * d > 0,
+                "%s: %+.1f mm^3, about %+.1f" % (what, change, area * d),
+            )
+            if d < 0:
+                _print(len(result.Faces) == 6, "%s: 6 faces (%d)" % (what, len(result.Faces)))
 
 
 def check_rounds():
@@ -213,7 +293,7 @@ def check_rounds():
     _print(time.time() - start < 1.0, "corner balls alone: refused at once")
 
 
-def check_many(limit_first=20.0, limit_again=8.0):
+def check_many(limit_first=4.5, limit_again=3.0):
     holes = plate()
     walls = [f for f in holes.Faces if _kind(f) == "Cylinder"]
     _print(len(walls) == 100, "plate: 100 holes")
@@ -230,13 +310,16 @@ def check_many(limit_first=20.0, limit_again=8.0):
     rounded = plate(rounded=1.0)
     walls = [f for f in rounded.Faces if _kind(f) == "Cylinder"]
     presspull_blends.forget()
+    presspull_local.forget()
     pp._UNMOVED.clear()
     want = 200 * 200 * 10 - 100 * (math.pi * 2.5**2 * 10 + ring_volume(2.5, 1.0))
     _run("100 rounded holes +0.5 (first)", rounded, walls, 0.5, want, 206, limit=limit_first)
-    # the next drag step: the part and the faces are the same, the rounds are not taken off
-    # again
+    # the next drag step: the part and the faces are the same, the pieces around the holes
+    # are not cut again (presspull_local keeps them for distances up to the next power of 2)
+    want = 200 * 200 * 10 - 100 * (math.pi * 2.55**2 * 10 + ring_volume(2.55, 1.0))
+    _run("100 rounded holes +0.45 (next step)", rounded, walls, 0.45, want, 206, limit=limit_again)
     want = 200 * 200 * 10 - 100 * (math.pi * 2.4**2 * 10 + ring_volume(2.4, 1.0))
-    _run("100 rounded holes +0.6 (next step)", rounded, walls, 0.6, want, 206, limit=limit_again)
+    _run("100 rounded holes +0.6 (past it)", rounded, walls, 0.6, want, 206, limit=limit_first)
     top = [f for f in rounded.Faces if _kind(f) == "Plane" and f.CenterOfMass.z > 9.9]
     want = 200 * 200 * 12 - 100 * (math.pi * 9 * 12 + ring_volume(3.0, 1.0))
     _run(
@@ -250,9 +333,14 @@ def check_many(limit_first=20.0, limit_again=8.0):
     )
 
 
-def check_dome():
-    """A cylinder r10 h10 with a half ball on top (a revolve). Pulled out, the ball's neighbour
-    is the cylinder it is tangent to: valid, more material, the ball r12."""
+def check_tangent():
+    """A face whose neighbour is tangent to it (Fusion assumption: a face that stays is
+    extended along its own surface; when it cannot reach the moved face, the move is refused
+    with the reason, not left with a ledge).
+    A dome: a cylinder r10 h10 with a half ball r10 on top (a revolve). Pulled out, the
+    cylinder goes on up until it meets the larger ball; pushed in it cannot reach the smaller
+    ball: refused. A slot-shaped block: its round end pulled out, the flat sides go on to meet
+    it; pushed in, refused."""
     wire = Part.Wire(
         [
             Part.makeLine(V(0, 0, 0), V(10, 0, 0)),
@@ -269,20 +357,53 @@ def check_dome():
     if dome.ShapeType != "Solid":
         dome = Part.Solid(Part.Shell(dome.Faces))
     ball = [f for f in dome.Faces if _kind(f) == "Sphere"]
-    try:
-        result = pp.press_pull(dome, ball, 2.0)
-        spheres = [f for f in result.Faces if _kind(f) == "Sphere"]
-        _print(result.isValid() and result.Volume > dome.Volume, "dome +2: valid, larger")
-        _print(
-            len(spheres) == 1 and abs(spheres[0].Surface.Radius - 12.0) < 1e-6,
-            "dome +2: the ball is r12",
+    for d in (2.0, 5.0):
+        r = 10.0 + d
+        h = 10.0 + math.sqrt(r * r - 100.0)  # where the cylinder meets the ball
+        cap = 10.0 + r - h
+        want = math.pi * 100.0 * h + math.pi * cap * cap * (3 * r - cap) / 3.0
+        _run("dome %+g: the cylinder goes on to meet the ball" % d, dome, ball, d, want, 3)
+    for d in (-2.0, -0.5):
+        try:
+            pp.press_pull(dome, ball, d)
+            _print(False, "dome %+g: refused" % d)
+        except pp.PressPullError as exc:
+            _print("Tangent Chain" in str(exc), "dome %+g: refused with why (%s)" % (d, exc))
+    end = Part.Face(
+        Part.Wire(
+            [
+                Part.makeLine(V(0, -5, 0), V(20, -5, 0)),
+                Part.Arc(V(20, -5, 0), V(25, 0, 0), V(20, 5, 0)).toShape(),
+                Part.makeLine(V(20, 5, 0), V(0, 5, 0)),
+                Part.Arc(V(0, 5, 0), V(-5, 0, 0), V(0, -5, 0)).toShape(),
+            ]
         )
-    except Exception as exc:
-        _print(False, "dome +2: %s" % exc)
+    ).extrude(V(0, 0, 10))
+    # a top split in two halves on the same plane: the other half is no tangent neighbour to
+    # extend (it lies on the very same plane); the half moved leaves a step wall beside it
+    halves = Part.makeBox(20, 30, 10).fuse(Part.makeBox(20, 30, 10, V(20, 0, 0)))
+    half = [f for f in halves.Faces if f.CenterOfMass.z > 9.9 and f.CenterOfMass.x > 20.0]
+    _run("half of a split top +3", halves, half, 3.0, 12000.0 + 20 * 30 * 3, None)
+    right = [f for f in end.Faces if _kind(f) == "Cylinder" and f.CenterOfMass.x > 10.0]
+    grown = 5.0 * math.sqrt(11.0) + 36.0 * math.asin(5.0 / 6.0) - math.pi * 25.0 / 2.0
+    _run("slot end +1: the sides go on", end, right, 1.0, end.Volume + 10.0 * grown, 6)
+    try:
+        pp.press_pull(end, right, -1.0)
+        _print(False, "slot end -1: refused")
+    except pp.PressPullError as exc:
+        _print("Tangent Chain" in str(exc), "slot end -1: refused with why")
 
 
 def main():
-    for check in (check_cone, check_ring, check_freeform, check_rounds, check_dome, check_many):
+    for check in (
+        check_cone,
+        check_ring,
+        check_freeform,
+        check_wavy,
+        check_rounds,
+        check_tangent,
+        check_many,
+    ):
         try:
             check()
         except Exception as exc:

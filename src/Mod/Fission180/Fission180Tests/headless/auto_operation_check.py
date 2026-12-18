@@ -390,8 +390,102 @@ def gear_front():
     App.closeDocument(doc.Name)
 
 
+AI_STEPS = (
+    # (step, what the step builds when it is inside Block)
+    {
+        "op": "sf_primitive",
+        "id": "b1",
+        "kind": "box",
+        "plane": "XY",
+        "x": 32,
+        "y": -8,
+        "length": 4,
+        "width": 4,
+        "height": 4,
+    },
+    {"op": "sketch", "id": "s3", "plane": "XZ", "geometry": [{"rect": [42, 5, 46, 9]}]},
+    {
+        "op": "sf_revolve",
+        "id": "r1",
+        "profile": "s3",
+        "type": "full",
+        "axis": {"sketch": "s3", "construction": [[40, 0], [40, 20]]},
+    },
+    {
+        "op": "sf_coil",
+        "id": "c1",
+        "plane": "XY",
+        "x": 44,
+        "y": -7,
+        "diameter": 4,
+        "revolutions": 3,
+        "height": 12,
+        "section_size": 1,
+    },
+    {
+        "op": "sf_path_sketch",
+        "id": "p1",
+        "plane": "XZ",
+        "segments": [{"line": [[32, 15], [48, 15]]}],
+    },
+    {"op": "sf_pipe", "id": "pp", "path": {"sketch": "p1", "edge": 1}, "section_size": 3},
+)
+AI_MADE = ("b1", "r1", "c1", "pp")
+
+
+def ai_steps():
+    """The AI tools' steps (the step language): "operation" auto with rules 2 (what the AI
+    tools build with since 2026-12-17: ai/ops/step_rules.py) looks at every shown body, as
+    the dialogs do: a box, a revolve, a coil and a pipe made from Home's planes inside Block
+    cut Block and are made in it. Without rules (the golden models, step lists written
+    before) the same steps make new bodies, as they always did."""
+    from fission180.ai.ops import core, step_rules
+
+    _print(
+        step_rules.with_rules({"op": "x"})["rules"] == step_rules.RULES, "AI calls: newest rules"
+    )
+    for rules in (1, 2):
+        doc = App.newDocument("auto_ai_%d" % rules)
+        builder = core.Builder(doc)
+
+        def run(step):
+            builder.run(dict(step, rules=rules) if rules > 1 else dict(step))
+            doc.recompute()
+
+        run({"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 10, 10]}]})
+        run({"op": "extrude", "id": "e1", "profile": "s1", "distance": 10})
+        run({"op": "sketch", "id": "s2", "plane": "XY", "geometry": [{"rect": [30, -10, 50, 10]}]})
+        run({"op": "extrude", "id": "e2", "profile": "s2", "distance": 20, "operation": "new_body"})
+        home = primitives.owner_body(builder.objects["e1"])
+        block = primitives.owner_body(builder.objects["e2"])
+        for step in AI_STEPS:
+            run({"op": "use_body", "step": "e1"})
+            before = _volume(block)
+            run(step)
+            if step["id"] not in AI_MADE:
+                continue
+            made = builder.objects[step["id"]]
+            inside = primitives.owner_body(made) is block and _volume(block) < before - 1.0
+            want = rules >= 2
+            _print(
+                inside == want,
+                "AI %s with rules %d: %s (Block %.3f less, in %s)"
+                % (
+                    step["op"],
+                    rules,
+                    "cuts Block" if want else "a new body",
+                    before - _volume(block),
+                    primitives.owner_body(made).Label,
+                ),
+            )
+        _print(abs(_volume(home) - 1000.0) < 1e-6, "AI rules %d: Home keeps 1000" % rules)
+        bad = [o.Name for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        _print(not bad, "AI rules %d: no step in error (%s)" % (rules, bad))
+        App.closeDocument(doc.Name)
+
+
 def main():
-    for check in (shapes, coil_gear_pipe, revolve_sweep_loft, gear_front):
+    for check in (shapes, coil_gear_pipe, revolve_sweep_loft, gear_front, ai_steps):
         try:
             check()
         except Exception as exc:

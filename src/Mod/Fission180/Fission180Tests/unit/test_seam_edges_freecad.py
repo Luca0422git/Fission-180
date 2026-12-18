@@ -14,7 +14,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 19  # (every "seam edges ok|BAD" line seam_edges_check.py prints when nothing breaks)
+CHECKS = 27  # (every "seam edges ok|BAD" line seam_edges_check.py prints when nothing breaks)
 
 
 def _command():

@@ -9,6 +9,7 @@ screen's device pixel ratio, and still 320 x 200 in size:
 1. Here (the tests' screen, 100 %): 320 x 200 pixels, ratio 1.
 2. FreeCAD started again with QT_SCALE_FACTOR=2 (as Windows' 200 % display scaling) and a copy
    of this profile (FreeCAD takes a scale only when it starts): 640 x 400 pixels, ratio 2, the
+   picture file's own pixels (the files are made at 640 x 400: sharp, not enlarged), the
    picture's label still 320 x 200. That FreeCAD runs this file too (FISSION180_TIPS_RATIO=2);
    its checks come back here.
 
@@ -100,6 +101,18 @@ def picture():
     h.check("[%g] the picture is %d x %d pixels" % ((RATIO,) + want), got == want, got)
     h.check("[%g] ... marked with ratio %g" % (RATIO, RATIO),
             abs(pixmap.devicePixelRatio() - RATIO) < 0.01, pixmap.devicePixelRatio())
+    if RATIO == 2:
+        # sharp: the file's own pixels (made at 640 x 400), not a smaller picture enlarged
+        path = ((card.info or {}).get("tip") or {}).get("picture_path", "")
+        image = QtGui.QImage(path).convertToFormat(QtGui.QImage.Format_RGB32)
+        shown = pixmap.toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+        same = image.size() == shown.size() and all(
+            image.pixel(x, y) == shown.pixel(x, y)
+            for x in range(3, image.width(), 37)
+            for y in range(3, image.height(), 29)
+        )
+        h.check("[2] ... the picture file's own pixels (made at 640 x 400, not enlarged)", same,
+                (os.path.basename(path), image.width(), image.height()))
     h.check("[%g] ... and shows 320 x 200 in size" % RATIO,
             (label.width(), label.height()) == tuple(tips.PICTURE_SIZE), (label.width(), label.height()))
     # the card as tall as its contents (at 200 % on this 1200-pixel screen Qt's adjustSize()
