@@ -87,7 +87,9 @@ LINE = "Part::GeomLineSegment"
 ARC = "Part::GeomArcOfCircle"
 CIRCLE = "Part::GeomCircle"
 POINT = "Part::GeomPoint"
-KINDS = (LINE, ARC, CIRCLE)
+BSPLINE = "Part::GeomBSplineCurve"
+# (a spline with a line or arc since 2026-12-18: sketch_spline_edit.fillet)
+KINDS = (LINE, ARC, CIRCLE, BSPLINE)
 
 
 
@@ -114,6 +116,17 @@ def curve_of(geometry):
         )
     if kind == CIRCLE:
         return ("circle", _xy(geometry.Center), geometry.Radius)
+    if kind == BSPLINE:
+        if geometry.isPeriodic():
+            return None
+        return (
+            "spline",
+            geometry.Degree,
+            tuple(_xy(p) for p in geometry.getPoles()),
+            tuple(geometry.getKnots()),
+            tuple(geometry.getMultiplicities()),
+            tuple(geometry.getWeights()),
+        )
     return None
 
 
@@ -806,10 +819,12 @@ class SketchFillet(draw.DrawTool):
 
     # -- the corners -------------------------------------------------------------------------
     def _curves_at(self, point):
-        """Lines and arcs of the sketch with an end at `point`."""
+        """Lines, arcs and splines of the sketch with an end at `point` (a spline's own helpers
+        are no curve of the corner)."""
         found = []
+        helpers = {c.First for c in self.sketch.Constraints if c.Type == "InternalAlignment"}
         for i, g in enumerate(self.sketch.Geometry):
-            if g.TypeId not in (LINE, ARC):
+            if g.TypeId not in (LINE, ARC, BSPLINE) or i in helpers:
                 continue
             for end in (g.StartPoint, g.EndPoint):
                 if math.hypot(end.x - point[0], end.y - point[1]) <= 1e-7:
@@ -841,7 +856,10 @@ class SketchFillet(draw.DrawTool):
     def _pair_ok(self, picks, refs):
         c1, c2 = self._curve(picks[0]), self._curve(picks[1])
         if c1 is None or c2 is None:
-            self.say("only lines, arcs and circles can be filleted.")
+            self.say("only lines, arcs, circles and open splines can be filleted.")
+            return False
+        if c1[0] == "spline" and c2[0] == "spline":
+            self.say("a fillet between two splines is not built: a spline and a line or arc.")
             return False
         if not self._any_radius(c1, c2, refs):
             self.say("no arc can touch both of those curves.")  # parallel lines...
@@ -1512,6 +1530,15 @@ class SketchFillet(draw.DrawTool):
         """One fillet (FreeCAD's sketch fillet): returns the new arc's index."""
         sketch = self.sketch
         g1, g2 = picks
+        if any(sketch.Geometry[g].TypeId == BSPLINE for g in (g1, g2)):
+            # a spline and a line or arc: made exactly by Fission 180 (FreeCAD's fillet of a
+            # spline is approximate: its arc missed the spline and the solver moved the line)
+            from . import sketch_spline_edit
+
+            arc = sketch_spline_edit.fillet(sketch, (g1, g2), refs, r)
+            if construction:
+                sketch.toggleConstruction(arc)
+            return arc
         lines = all(sketch.Geometry[g].TypeId == LINE for g in (g1, g2))
         if not lines:
             anticlockwise(sketch, (g1, g2))  # (FreeCAD's fillet reads a clockwise arc wrongly)

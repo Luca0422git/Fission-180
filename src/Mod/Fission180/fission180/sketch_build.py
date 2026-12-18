@@ -497,12 +497,17 @@ def piece_points(sketch, geo, t0, t1, n=32):
 def extend_plan(sketch, geo, point):
     """What Fusion's Extend does with a click on curve `geo` near `point`: the end nearest
     the click grows until it meets another curve. Returns (pos, new end point, the curve
-    it meets, increment for SketchObject.extend) or None (not a line or arc, or nothing
-    to meet)."""
+    it meets, increment for SketchObject.extend) or None (not a line, arc or open spline, or
+    nothing to meet). A spline goes on as its last piece goes on (sketch_spline_edit: its
+    "increment" is how it grows)."""
     import Part
 
     g = sketch.Geometry[geo]
     click = _v(point)
+    if g.TypeId == "Part::GeomBSplineCurve":
+        from . import sketch_spline_edit
+
+        return sketch_spline_edit.extend_plan(sketch, geo, point, curves(sketch))
     if g.TypeId == "Part::GeomLineSegment":
         a, b = g.StartPoint, g.EndPoint
         pos = START if (click - a).Length < (click - b).Length else END
@@ -582,6 +587,10 @@ def extend_curve(sketch, geo, plan):
 
 def _extend_curve(sketch, geo, plan):
     pos, _point, other, increment = plan
+    if sketch.Geometry[geo].TypeId == "Part::GeomBSplineCurve":
+        from . import sketch_spline_edit
+
+        return sketch_spline_edit.extend(sketch, geo, plan)
     if sketch.extend(geo, float(increment), int(pos)) not in (None, 0):
         return False
     try:

@@ -604,6 +604,19 @@ test there only checks that the border is asked for.
   `_helpers_after`). After a change taken back by abortTransaction a helper's own mark of its
   role can read "None": read the role from its InternalAlignment constraint
   (`sketch_draw_helpers.aligned_to`).
+- **A spline from FreeCAD's spline tools comes after its own helpers** (2026-12-18): the
+  tool adds a control circle or fit point at each click and the spline last, so remaking a
+  spline's helpers renumbers the spline itself; follow it by its geometry id
+  (`sketch_spline_edit.close_smooth` returns its new index). To change a spline's shape and
+  keep everything on it, give it a shape with as many poles and knots and move its control
+  circles, fit points and tangent-handle lines with it in one `set_geometry`
+  (`sketch_spline_edit.reshape`); a raised knot (a tangent handle) must stay raised.
+- **During a drag FreeCAD does not change the sketch's Geometry** (it moves its solver's copy
+  and draws that); what it draws is readable: every curve of one layer and kind
+  (normal, construction, internal, external) in one list, in the sketch's order
+  (`CurvesCoordinate<layer x 10 + kind>` / `CurvesLineSet<...>`,
+  EditModeGeometryCoinConverter; `sketch_curvature_ui.drawn_polyline`). Read it from a
+  zero-delay timer after the mouse move, once FreeCAD has drawn.
 - **Never read `edge.Curve` (or `face.Surface`) bare on edges you did not pick yourself.**
   (2026-12-15, Luca's Body1) A degenerated edge (a sphere's pole, where a revolved round runs
   into its axis) and an edge with no 3D curve raise TypeError "undefined curve type", so one
