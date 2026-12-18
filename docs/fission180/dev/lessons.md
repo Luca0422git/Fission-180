@@ -441,6 +441,15 @@ test there only checks that the border is asked for.
   (0.5 % at 50 x E / h, 0.05 % at 500 x E / h). Try every contact formulation on a case with a
   hand answer and read both reactions before trusting one.
 
+- **`shape.translate()` only changes the shape's Placement.** Setting `Placement` right after
+  throws the translation away (a clipping box ended up on the wrong side of a plane): make the
+  box where it goes (`Part.makeBox(..., origin)`) and then place it. And `face.Surface` is a
+  copy: a sheet made from it is a different surface, so `removeSplitter` will not merge the
+  faces cut from it with the original (a seam stays).
+- **A boolean can "succeed" with nothing done.** A cut with a slab that shares a B-spline face
+  came back valid with +0.003 mm^3: compare the volume change with the tool's volume before
+  believing it.
+
 ## Changing files
 
 - **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (2026-12-14: Mesher.cpp,
