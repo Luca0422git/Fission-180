@@ -79,6 +79,8 @@ outside their plane) and grew into a bug hunt through every workspace.
 - **Hardware:** suppressing a Hardware step removes the screws in all its holes.
 - **Revolve and Pipe:** letting go of a blue arrow over the part no longer sometimes picks the
   face under the mouse when the preview took a moment to update.
+- **Motion Link and Motion Study:** a value typed for a sliding joint is kept when you press OK
+  straight away (its box had slipped out of the dialog's layout).
 - **The browser's Origin** stays at the top after the last root body moves into a component.
 - Many more small fixes; the details are in docs/fission180/parity and known-issues.md.
 

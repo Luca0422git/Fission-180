@@ -18,6 +18,9 @@ half his weekly allowance in 3.5 hours.
   picture).
 - [ ] Release 0.1.0-beta.4.5.1. It is a patch: Python only since 4.5.0. Luca gave the go-ahead ("Release what we
   have") once CI is green.
+- After CI on 7dffa89c12 these were fixed too: the empty root body (fix/ci-root-body: only with components,
+  never in a parts list or a copy), the Motion Link value box (fix/ci-joint-formula), a joint's hole rim found
+  again (refind one per axis), and inch fractions keeping every decimal.
 - Decisions (Luca, 12-18): the swarm's (G) guesses about Fusion stand; there is no check list for him. There is
   no render-quality video; the 3D view is enough (parity/animation.md).
 - Not merged, for a later release: each needs its suites run first, and those runs were stopped.
@@ -25,8 +28,8 @@ half his weekly allowance in 3.5 hours.
     - fix/ki-manufacture cf8b983d (stock reach, Face covers the stock, Parallel wall gouge, duplicate tool
       numbers, Tool Library, NC Programs).
     - fix/ki-press-pull-complex ac5a9bbf (preview 1.4 s, Delete Face pocket floor).
-    - fix/hunt-modeling beaffc07 (a REAL bug: slot-pattern half circles leave DoF; full round in Fillet not
-      built).
+    - fix/hunt-modeling a9ff810e (REAL bugs: slot-pattern half circles leave DoF; Fillet full round on split
+      bands; the carabiner replay's click spots).
     - fix/ki-appearances 2004200a0a (edit your own material, thermal values).
     - fix/ki-mesh-combine d119d4de (Remesh volume, Plane Cut root fix).
     - fix/ki-book-rounds 3a4592bf (raw removeSplitter calls left: sheetmetal_corner/weld/relief, drafting,
@@ -35,6 +38,10 @@ half his weekly allowance in 3.5 hours.
     - fix/hunt-sketch-assembly c9dedc76 (Interference after a move, Align in a moved subassembly, copy colours).
     - fix/ki-simulation 0b379db6 (Offset Bonded, Contact Pressure).
     - fix/ki-thread-faces (crest one face: started).
+    - fix/ki-convert-mesh-round 53fe2fe6 (noisy turned scan keeps its round faces; round areas found 40% faster).
+    - fix/ki-animation bc9ee730 (task_button clicks like a mouse; Enter after a formula; Shell of placed
+      holes; exploded view redraw; the AI in inches). Only the exact-text fraction fix is in 4.5.1.
+    - fix/hunt-timeline-3 5f8364d14a (local, WIP: suppressed copies emptied, empty body hidden everywhere).
   - Local branches: fix/ai-front-plane f03542bdaf (Luca approved; it needs a step rules number above 4) and
     feat/external-components-2 8258b7774f (Edit In Place, WIP).
   - Local branches stopped mid-round (worktrees under .claude/worktrees, which a new session does not have):
