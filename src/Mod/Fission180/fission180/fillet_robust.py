@@ -94,7 +94,7 @@ _STATE = {
     "twins": [],
     "between": [],  # the part under a thread with the blends since it (_blank_with_blends)
     "refined": [],
-    "fails": {},
+    "fails": {},  # (part token, kind, sizes) -> True: groups that failed on their own
     "sections": 0,
     "turns": 0,
     "memo": [],
@@ -107,9 +107,12 @@ _STATE = {
     "runout": 0,  # groups fillet_runout built in this blend
     "corners": {},  # (shape, kind, group) -> the one run builds that corner at a small size
     "plain": False,  # the group just built was the kernel's one run of it on the part itself
-    "pick": None,  # (kind, shape, items) of the blend first() / retry() build (_picking)
+    "pick": None,
+    "tokens": [],  # (hash, part, token): _shape_token
+    "next_token": 0,  # (kind, shape, items) of the blend first() / retry() build (_picking)
 }
 _KEEP_CORNERS = 64
+_KEEP_TOKENS = 16
 _KEEP_TWINS = 3
 _KEEP_FAILS = 400
 _KEEP_MEMO = 6
@@ -695,9 +698,44 @@ def _same_surface(a, b):
 
 def _shape_key(shape):
     try:
-        return shape.hashCode()
+        return _hash(shape)
     except Exception:
         return None
+
+
+def _hash(shape):
+    """shape.hashCode(): a number from the shape's address in memory, so a part made after
+    another one was freed can get the same number (a test makes them collide here)."""
+    return shape.hashCode()
+
+
+def _shape_token(shape):
+    """A number for this very part (isSame) that no other part gets, ever: the key of what
+    is remembered about a part's groups (_STATE "fails", "suspects", "corners"). Those were
+    keyed by hashCode() alone, so a new part at a freed part's address would have been
+    refused at sizes the old part failed at. The last _KEEP_TOKENS parts are held (so their
+    addresses cannot be reused while they are); one that drops out takes its number with it.
+    None when the shape gives no hash."""
+    try:
+        code = _hash(shape)
+    except Exception:
+        return None
+    tokens = _STATE["tokens"]
+    for i, (known_code, known, token) in enumerate(tokens):
+        if known_code != code:
+            continue
+        try:
+            same = known.isSame(shape)
+        except Exception:
+            same = False
+        if same:
+            tokens.insert(0, tokens.pop(i))
+            return token
+    _STATE["next_token"] += 1
+    token = _STATE["next_token"]
+    tokens.insert(0, (code, shape, token))
+    del tokens[_KEEP_TOKENS:]
+    return token
 
 
 def _samples(edge, count=5):
@@ -1477,7 +1515,7 @@ def _corner_takes_one_run(kind, shape, items, tag, once):
     """True when the kernel's one run builds this group at a small size (0.1 mm, or half
     the smallest size asked): where its inside corner and outside edge meet is then a limit
     of the size, not a spot the one run cannot go at all. Asked once per part and group."""
-    key = (_shape_key(shape), kind, tuple(sorted(int(i) for i, _a, _b in items)))
+    key = (_shape_token(shape), kind, tuple(sorted(int(i) for i, _a, _b in items)))
     memo = _STATE["corners"]
     if key[0] is not None and key in memo:
         return memo[key]
@@ -1529,7 +1567,7 @@ def _by_groups(kind, shape, items, tag, once, ran=True):
     `ran`: the kernel's one run of the whole pick was tried and failed."""
     parts = groups(shape, items)
     work = shape
-    shape_key = _shape_key(shape)
+    shape_key = _shape_token(shape)
     parts.sort(key=lambda part: 0 if _suspect(shape_key, kind, part) else 1)  # (stable)
     fails = _STATE["fails"]
     for part in parts:
@@ -1737,7 +1775,7 @@ def first(kind, shape, items, tag, once):
 
 def _first(kind, shape, items, tag, once):
     threaded = _thread_source(shape) is not None  # (its bevel lands on the part under it)
-    shape_key = _shape_key(shape)
+    shape_key = _shape_token(shape)
     # No size will do where the two faces run into each other at an end of the edge: said
     # at once (the kernel took 9 to 25 s to give up on the Tesla Turbine's inlet tube, and
     # a search for the largest size that fits would ask it a dozen times)
