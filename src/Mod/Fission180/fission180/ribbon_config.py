@@ -1280,6 +1280,12 @@ DRAWING_MODIFY = group(
             "dw_title_block",
             note="Or double-click the title block",
         ),
+        item(
+            "Title Block Layout",
+            "Fission180_DrawingTitleBlockLayout",
+            "dw_title_block",
+            note="The title block's fields: where they are, how big; save it as a template.",
+        ),
         SEP,
         item(
             "Move",

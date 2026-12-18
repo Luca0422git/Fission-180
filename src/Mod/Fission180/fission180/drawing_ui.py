@@ -954,7 +954,9 @@ def default_key(page, key):
 def in_title_block(page, point):
     if not getattr(page, "Fission180TitleBlock", False):
         return False
-    x0, y0, x1, y1 = core.title_block_rect(drawing.standard_of(page), drawing.sheet_of(page))
+    x0, y0, x1, y1 = core.title_block_rect(
+        drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+    )
     return x0 <= point[0] <= x1 and y0 <= point[1] <= y1
 
 
@@ -1536,7 +1538,9 @@ class CreateDrawingPanel(taskui.Panel):
             self.bodies.addItem(item)
         self.layout.addRow(self.bodies)
         self.bodies.setVisible(False)
-        self.template = _combo(["Fission 180 title block", "Blank sheet (frame only)"])
+        from . import drawing_templates
+
+        self.template = _combo(drawing_templates.choices())
         self.layout.addRow("Template", self.template)
         self.standard = _combo(core.STANDARDS, standard)
         self.layout.addRow("Standard", self.standard)
@@ -1583,14 +1587,18 @@ class CreateDrawingPanel(taskui.Panel):
             sources = drawing.sources_for(
                 self.doc, self.contents.currentText(), self.chosen_bodies()
             )
+            from . import drawing_templates
+
+            title_block, layout = drawing_templates.chosen(self.template.currentText())
             self.page = drawing.create_drawing(
                 self.doc,
                 sources,
                 standard=self.standard.currentText(),
                 units=self.units.currentText(),
                 sheet=self.sheet.currentText(),
-                title_block=self.template.currentIndex() == 0,
+                title_block=title_block,
                 contents=self.contents.currentText(),
+                layout=layout,
             )
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
@@ -1707,7 +1715,9 @@ class BaseViewPanel(DrawingPanel):
             raise drawing.DrawingError("The design has no solid bodies to draw.")
         self.placed = self.editing
         if view is None:
-            x0, y0, x1, y1 = core.drawing_area(drawing.standard_of(page), drawing.sheet_of(page))
+            x0, y0, x1, y1 = core.drawing_area(
+                drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
+            )
             view = drawing.add_base_view(page, sources, (x0 + x1) / 2.0, (y0 + y1) / 2.0)
         self.view = view
         self.orientation = _combo(core.ORIENTATION_NAMES, drawing.orientation_of(view))

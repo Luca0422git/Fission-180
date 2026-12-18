@@ -446,6 +446,48 @@ class HoleTableTests(unittest.TestCase):
         self.assertEqual(rows, [{"Tag": "A1", "X": "8.00", "Y": "35.00", "Size": "6.6"}])
 
 
+class TitleLayoutTests(unittest.TestCase):
+    """Title block layouts a person edits (drawing_templates.py, 2026-12-18)."""
+
+    def test_the_default_layout_draws_the_same_title_block(self):
+        values = {"Title": "PLATE", "Scale": "1:1"}
+        for standard, sheet in (("ISO", "A3"), ("ASME", "B")):
+            ours = core.template_primitives(standard, sheet, values)
+            laid = core.template_primitives(standard, sheet, values, True, core.default_layout())
+            self.assertEqual(ours, laid)
+
+    def test_an_own_field_and_size(self):
+        layout = core.default_layout()
+        layout["height"] = 45.0
+        layout["cells"].append(["Project", "PROJECT", 0.0, 36.0, 180.0, 9.0, 3.5])
+        layout = core.clean_layout(layout)
+        prims = core.template_primitives("ISO", "A3", {"Project": "P-42"}, True, layout)
+        texts = [(p[4], p[5]) for p in prims if p[0] == "text"]
+        self.assertIn(("PROJECT", None), texts)
+        self.assertIn(("P-42", "Project"), texts)  # (an editable field of the template)
+        rect = core.title_block_rect("ISO", "A3", layout)
+        self.assertAlmostEqual(rect[3] - rect[1], 45.0)
+        self.assertGreater(core.drawing_area("ISO", "A3", layout=layout)[1], rect[3])
+        self.assertEqual(core.layout_keys(layout)[-1], "Project")
+        svg = core.template_svg("ISO", "A3", {}, True, layout)
+        self.assertIn('freecad:editable="Project"', svg)
+
+    def test_what_a_layout_refuses(self):
+        layout = core.default_layout()
+        layout["cells"].append(["Project", "PROJECT", 170.0, 0.0, 30.0, 9.0, 3.5])
+        with self.assertRaises(ValueError) as caught:
+            core.clean_layout(layout)
+        self.assertIn("outside the title block", str(caught.exception))
+        layout = core.default_layout()
+        layout["cells"].append(["Title", "AGAIN", 0.0, 0.0, 10.0, 9.0, 3.5])
+        with self.assertRaises(ValueError):
+            core.clean_layout(layout)
+        layout = core.default_layout()
+        layout["cells"].append(["two words", "X", 0.0, 0.0, 10.0, 9.0, 3.5])
+        with self.assertRaises(ValueError):
+            core.clean_layout(layout)
+
+
 class RevisionTests(unittest.TestCase):
     """A drawing's revision table (drawing_revisions.py, 2026-12-18): the next letter."""
 

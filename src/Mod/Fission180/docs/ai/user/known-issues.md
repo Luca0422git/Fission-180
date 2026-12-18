@@ -119,10 +119,9 @@ time you start it, but treat that as a safety net, not a plan.
   Mirror can. An older pattern gets its glyph (double-click it to edit) when Fission 180 can tell
   exactly what it was; one with a spline or ellipse, along a slanted line or with copies to both
   sides of the original stays as it is. *Workaround:* delete its copies and pattern again.
-- **Drawings.** A template's layout cannot be edited (its title block fields can be typed, and
-  a sheet's standard and size changed: right-click its tab > Sheet Settings); there are no
-  revision markers or clouds. (An exploded view shows the end of its storyboard, as Fusion's
-  does: for another stage, make a storyboard that ends at that stage.)
+- **Drawings.** An exploded view shows the end of its storyboard, as Fusion's does: for another
+  stage, make a storyboard that ends at that stage. A title block layout is edited as a list of
+  fields (MODIFY > Title Block Layout), not drawn freehand on the sheet.
 - **A drawing dimension on a part that moves** (Drive Joints, a joint, a drag) can end up on
   another edge of the view (it reads 0 or a wrong size): the view is redrawn with the part
   where it is now, and the dimension keeps the number of the edge it was put on, which is now

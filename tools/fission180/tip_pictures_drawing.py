@@ -1196,6 +1196,18 @@ def _shown_dialog(open_it):
     return image
 
 
+@tp.picture("drawing_title_block_layout.png")
+def title_block_layout():
+    _drawing_open()
+    tp.run_command("Fission180_DrawingTitleBlockLayout")
+    panel_widget = tp.wait_for_panel()
+    from fission180 import taskui
+
+    taskui.current()
+    tp.settle()
+    return tp.dialog_picture(tp.grab(panel_widget))
+
+
 @tp.picture("drawing_title_block.png")
 def title_block():
     _drawing_open()

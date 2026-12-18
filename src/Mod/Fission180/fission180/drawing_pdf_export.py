@@ -304,6 +304,7 @@ def outline_texts(page):
                 drawing.sheet_of(page),
                 drawing.title(page),
                 bool(drawing._get(page, "Fission180TitleBlock", True)),
+                drawing.layout_of(page),
             )
             for prim in prims:
                 if prim[0] == "text":

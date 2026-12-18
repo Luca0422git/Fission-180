@@ -134,6 +134,22 @@ TIPS = {
         ],
         "picture": "drawing_edit_view.png",
     },
+    "Fission180_DrawingTitleBlockLayout": {
+        "summary": "Lay out the title block your way and keep it as a template.",
+        "what": "Lists the title block's fields with where each one sits and how big it is: "
+        "change them, add your own (such as a project number) or delete some, and the "
+        "sheet follows. Save as Template keeps the layout for new drawings.",
+        "steps": [
+            "Change a field's place or size, or click Add Field.",
+            "Type a name and click Save as Template to use it again.",
+            "Click OK. New drawings offer it in Create Drawing's Template list.",
+        ],
+        "tips": [
+            "Fission 180's puts the original title block back.",
+            "Double-click the title block to type what its fields say.",
+        ],
+        "picture": "drawing_title_block_layout.png",
+    },
     "Fission180_DrawingTitleBlock": {
         "summary": "Fill in the title block: title, part number, drawn by, and more.",
         "what": "The title block fills itself from the design (name, material, scale, date). "

@@ -128,6 +128,7 @@ def add_sheet(page, index=None):
         title_block=bool(drawing._get(page, "Fission180TitleBlock", True)),
         label=page_label(main, name),
         contents=drawing._get(main, "Fission180Contents", ""),
+        layout=drawing.layout_of(page),
     )
     drawing._mark(new, SHEET_TYPE)
     drawing._add(new, "App::PropertyString", "Fission180DrawingOf", main.Name)
@@ -171,7 +172,9 @@ def set_sheet_settings(page, standard=None, sheet=None):
     template = drawing._get(page, "Template", None)
     title_block = bool(drawing._get(page, "Fission180TitleBlock", True))
     if template is not None:
-        template.Template = drawing.template_file(standard, sheet, title_block)
+        template.Template = drawing.template_file(
+            standard, sheet, title_block, drawing.layout_of(page)
+        )
     page.Fission180Standard = standard
     page.Fission180Sheet = sheet
     if page.ProjectionType != drawing.core.projection_of(standard):
