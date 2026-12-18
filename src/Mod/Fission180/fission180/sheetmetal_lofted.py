@@ -297,11 +297,11 @@ def _thick_strip(p1, p2, closed, thickness, side, plane1, plane2):
     try:
         if shell.ShapeType != "Shell":
             shell = shell.Shells[0]
-        solid = Part.Solid(shell)
+        from .shell_solid import solid_of
+
+        solid = solid_of(shell)
     except Exception:
         raise sb.SheetMetalError("The facets could not be closed into a sheet.")
-    if solid.Volume < 0:
-        solid.reverse()
     return solid
 
 

@@ -152,6 +152,13 @@ def _native_breaks(shape, names, options):
         return _BREAKS[key]
     try:
         faces = [shape.getElement(n.lstrip("?")) for n in names]
+        if collapse(_kept(solid, faces), offset) is not None or (
+            offset < 0 and _small_rounds(solid, faces, -offset)
+        ):
+            # A wall at least as thick as a round: OpenCASCADE must not be asked (it loops or
+            # crashes FreeCAD); only build() makes it (_without_rounds).
+            _BREAKS[key] = True
+            return True
         result = _kernel_thick(solid, faces, offset, _join(opts))
         broken = not _sound(result, solid, max(offset, 0.0)) or _unchanged(solid, result)
     except Exception:
@@ -341,6 +348,13 @@ def _refuse_collapse(faces, offset, what):
 
 
 def _thick(solid, faces, offset, join, what):
+    if offset < 0:
+        # A wall at least as thick as a round: the round's offset collapses (OpenCASCADE then
+        # loops, crashes or turns the wall inside out); Fusion gives the inside a sharp corner
+        # there. Built as the shell of the part without those rounds, kept where the part is.
+        built = _without_rounds(solid, faces, offset, join, what)
+        if built is not None:
+            return built
     _refuse_collapse(_kept(solid, faces), offset, what)  # (before OpenCASCADE: see collapse)
     try:
         result = _kernel_thick(solid, faces, offset, join)
@@ -379,6 +393,162 @@ def _thick(solid, faces, offset, join, what):
         # whole. build() says why.
         raise Unshelled(too_thick(what, abs(offset)))
     return result
+
+
+# -- walls thicker than the part's rounds -------------------------------------------------------
+# Moved in by t, a round of radius r <= t (an outside round, between two faces it meets
+# smoothly) leaves the sharp corner the two faces would make without it: every point of the
+# part at least t from the round's faces is at least t from the sharp corner's faces too, and
+# the other way round. So the inside is that of the part with the round taken off (FreeCAD's
+# defeaturing: the faces beside it grown to meet), and the walls are the shell of that part,
+# kept where the part itself is (its outside keeps the round).
+ROUND_SURFACES = ("Cylinder", "Toroid", "Sphere")
+
+
+def _round_radius(face):
+    """The radius of a round face (cylinder, torus tube, sphere), or None."""
+    try:
+        surface = face.Surface
+        kind = surface.__class__.__name__
+        if kind == "Cylinder" or kind == "Sphere":
+            return float(surface.Radius)
+        if kind == "Toroid":
+            return float(surface.MinorRadius)
+    except Exception:
+        pass
+    return None
+
+
+def _round_centre(face, point):
+    """The centre of curvature of a round face nearest `point` (its axis, tube or centre)."""
+    import FreeCAD as App
+
+    surface = face.Surface
+    kind = surface.__class__.__name__
+    if kind == "Sphere":
+        return App.Vector(surface.Center)
+    centre, axis = App.Vector(surface.Center), App.Vector(surface.Axis)
+    along = (point - centre).dot(axis)
+    if kind == "Cylinder":
+        return centre + axis * along
+    radial = point - centre - axis * along  # Toroid: the tube's centre circle
+    if radial.Length < 1e-12:
+        return None
+    radial.normalize()
+    return centre + radial * float(surface.MajorRadius)
+
+
+def _is_blend(solid, face):
+    """True when `face` is an outside round: convex, and meeting the faces beside it smoothly
+    along at least two of its edges (a fillet's two sides; a corner patch all round). A pin's
+    or a boss's round side is not: it meets its ends square."""
+    try:
+        u0, u1, v0, v1 = face.ParameterRange
+        point = face.valueAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+        normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+        centre = _round_centre(face, point)
+        if centre is None or (point - centre).dot(normal) <= 0:
+            return False  # an inside round (its centre is outside the part)
+    except Exception:
+        return False
+    smooth = 0
+    for edge in face.Edges:
+        if edge_kind.is_degenerate(edge):
+            continue
+        for other in solid.Faces:
+            if other.isSame(face) or not any(edge.isSame(e) for e in other.Edges):
+                continue
+            if smooth_edge(face, other, edge):
+                smooth += 1
+            break
+    return smooth >= 2
+
+
+def _small_rounds(solid, faces, depth):
+    """The outside rounds of `solid` (not taken away) no larger than a wall `depth` thick."""
+    removed = _by_hash(faces)
+    found = []
+    for face in solid.Faces:
+        if _known(face, removed):
+            continue
+        radius = _round_radius(face)
+        if radius is None or radius > depth + COLLAPSE_TOL:
+            continue
+        if _is_blend(solid, face):
+            found.append(face)
+    return found
+
+
+def _same_plane_face(shape, face):
+    """The flat face of `shape` lying in `face`'s plane, facing the same way, that covers
+    `face`'s middle (where it grew when the rounds beside it were taken off), or None."""
+    normal = _plane_normal(face)
+    if normal is None:
+        return None
+    middle = face.CenterOfMass
+    for other in shape.Faces:
+        other_normal = _plane_normal(other)
+        if other_normal is None or other_normal.getAngle(normal) > 1e-6:
+            continue
+        if abs((other.CenterOfMass - middle).dot(normal)) > 1e-6:
+            continue
+        try:
+            if other.distToShape(_vertex(middle))[0] <= 1e-6:
+                return other
+        except Exception:
+            continue
+    return None
+
+
+def _plain(solid, depth, faces=()):
+    """`solid` with its outside rounds no larger than `depth` taken off (the faces beside
+    them grown to meet), checked: it holds the whole part and has no such round left. None
+    when FreeCAD's defeaturing cannot do that."""
+    try:
+        plain = solid.defeaturing(_small_rounds(solid, list(faces), depth))
+        if plain is None or plain.isNull() or len(plain.Solids) != 1:
+            return None
+        plain = plain.Solids[0]
+        if not plain.isValid() or plain.Volume < solid.Volume - 1e-9 * solid.Volume:
+            return None
+        if solid.cut(plain).Volume > 1e-6 * max(1.0, solid.Volume):
+            return None  # (the part must lie inside the part without its rounds)
+        if _small_rounds(plain, [], depth):
+            return None  # (rounds the defeaturing kept: not built this way)
+        return plain
+    except Exception:
+        return None
+
+
+def _without_rounds(solid, faces, offset, join, what):
+    """The inside wall (`offset` < 0) of `solid` with `faces` taken away, where it is at least
+    as thick as some of the part's rounds (see above); None when there are none, or it is not
+    built that way."""
+    depth = -offset
+    if not _small_rounds(solid, faces, depth):
+        return None
+    try:
+        plain = _plain(solid, depth, faces)
+        if plain is None:
+            return None
+        opened = []
+        for face in faces:
+            grown = _same_plane_face(plain, face)
+            if grown is None:
+                return None
+            opened.append(grown)
+        wall = _thick(plain, opened, offset, join, what)
+        result = solid.common(wall)
+        if result is None or result.isNull() or len(result.Solids) != 1:
+            return None
+        result = result.Solids[0]
+        if not _sound(result, solid, 0.0) or _unchanged(solid, result):
+            return None
+        return result
+    except ShellError:
+        raise
+    except Exception:
+        return None
 
 
 def _kernel_thick(solid, faces, offset, join):
@@ -589,6 +759,12 @@ def _moved(point, normal, depth):
 
 
 def _offset(solid, offset, join, what):
+    if offset < 0 and _small_rounds(solid, [], -offset):
+        # (rounds no larger than the wall: the inside of the part without them; see
+        # _without_rounds)
+        plain = _plain(solid, -offset)
+        if plain is not None:
+            return _offset(plain, offset, join, what)
     _refuse_collapse(solid.Faces, offset, what)  # (before OpenCASCADE: see collapse)
     try:
         result = solid.makeOffsetShape(offset, TOL, False, False, 0, join, False)

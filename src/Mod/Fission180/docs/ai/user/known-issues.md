@@ -28,8 +28,9 @@ time you start it, but treat that as a safety net, not a plan.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
-- **Simulation has Fusion's Static Stress study only**, one set of loads per study (make a
-  second study for another load case). Bodies that touch are glued (Bonded) unless you pick
+- **Simulation has Fusion's Static Stress study only.** A study can hold several load cases
+  (right-click a Load Case in the browser: New Load Case); gravity, when on, acts in every
+  load case. Bodies that touch are glued (Bonded) unless you pick
   another contact type: Separation, Sliding, Rough and No Contact work (Automatic Contacts for
   every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet.
   Separation and Rough take longer to solve (the solver works in steps), and a body held only
@@ -127,10 +128,6 @@ time you start it, but treat that as a safety net, not a plan.
 - **Drawings.** An exploded view shows the end of its storyboard, as Fusion's does: for another
   stage, make a storyboard that ends at that stage. A title block layout is edited as a list of
   fields (MODIFY > Title Block Layout), not drawn freehand on the sheet.
-- **Redo of Drive Joints with a drawing**: the Report view can show a TechDraw message once
-  ("2d reference is a Line", "Invalid selection"): FreeCAD recomputes the drawing's dimensions
-  a moment before TechDraw has drawn the view again. The dimensions are right as soon as the
-  view is drawn. *Workaround:* none needed.
 - **Export DWG needs a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
   on the computer; with one, each sheet is its own DWG. *Workaround:* without one, take the DXF
   the dialog offers: AutoCAD and other DWG programs open it.

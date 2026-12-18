@@ -303,7 +303,9 @@ def get_step(ctx, args):
     if formulas:
         from ... import parameters_core
 
-        info["formulas"] = {p: parameters_core.from_freecad(e) for p, e in formulas.items()}
+        info["formulas"] = {
+            p: parameters_core.from_freecad(e, obj.Name) for p, e in formulas.items()
+        }
     return json_result(info)
 
 

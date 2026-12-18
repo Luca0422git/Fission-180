@@ -228,7 +228,8 @@ says nothing, and the Fusion API reference for defaults:
 | (big meshes) | the fitting of a mesh over 8,000 triangles shows a progress window with Cancel; Cancel keeps the flat faces **(Fission 180's)**; a ConvertMesh step saved before patch 0.1.0-beta.4.5.1 keeps its flat faces (`FitRound` off) |
 | Live preview; the converted body in the Bodies folder, "Convert Mesh" in the timeline | same; the new body is named "<mesh> (solid)" and becomes the active body |
 | A warning for big meshes | above 10 000 triangles the dialog says the conversion can take a while **(the limit is Fusion's; what it says is Fission 180's)** |
-| Not watertight: cannot convert | the dialog says so and points at MESH > Repair; OK waits |
+| Not watertight: cannot convert | the dialog says so and points at MESH > Repair; OK waits (2026-12-18: the conversion itself refuses too, where it made an invalid solid before, e.g. when the timeline rebuilds a step whose mesh was opened by a later edit) |
+| A closed mesh that cuts itself (an STL of parts pushed into each other) | converted as the body it encloses: its crossings untangled by the exact mesh booleans first (`mesh_boolean_core.untangle`; before 2026-12-18 an invalid solid of both parts whole); one that still does not make a valid solid is refused ("its faces cross or fold": Repair, Rebuild) **(Guess: Fusion converts the solid you see)** |
 | The mesh body afterwards | hidden (its eye off) **(assumed)**; Ctrl+Z shows it again |
 
 ### Insert STEP (INSERT > Insert STEP; File menu; Data Panel > Insert into Current Design)
@@ -274,6 +275,7 @@ says nothing, and the Fusion API reference for defaults:
 |---|---|
 | File > Export: Name, Type, Location, Export | the Export dialog: Export (Whole design / Selected bodies with a ticked list / A component), Type (STEP, IGES, STL Binary, STL ASCII, 3MF, OBJ, DXF, DWG), Sketch or face (DXF / DWG, with Use Selection), Name, Location (…), "Open the folder afterwards", Export (Part 2) |
 | Mesh types from Save As Mesh: Unit Type, Structure One File / One File Per Body, Refinement Low / Medium / High / Custom, Surface Deviation, Normal Deviation, Number of Triangles | same rows (shown for mesh types; greyed for STEP); the count follows the refinement |
+| Unit Type's first choice in Export / Save As Mesh: **to check in real Fusion** (no source found: the design's unit, or always the same one?) | Millimeter, whatever the design's unit (files bug hunt 2026-12-18: kept until Luca checks Fusion; Insert Mesh starts at the design's unit, 3D Print always sends millimetres) |
 | Formats Fission 180 does not write | SAT, SMT, F3D, FBX, USD, SketchUp, Inventor (FreeCAD has no writers for them); DWG only through a free converter (Part 2) |
 | A body with no solid | left out of the list; "Whole design" exports the shown bodies **(hidden bodies left out: assumed)**; mesh bodies are listed and written with their own triangles (STEP refuses them: `parity/mesh.md`) |
 

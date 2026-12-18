@@ -45,8 +45,19 @@ def constraint_info(sketch, index, c=None):
         "third_pos": getattr(c, "ThirdPos", 0),
         "value": c.Value,
         "name": c.Name,
+        "dimension": _dimension_name(sketch, index) if c.Type in core.DIMENSIONS else "",
         "driving": c.Driving,
     }
+
+
+def _dimension_name(sketch, index):
+    """The name Change Parameters gives dimension `index` (sketch_dimension_names), or ""."""
+    try:
+        from . import sketch_dimension_names
+
+        return sketch_dimension_names.name_of(sketch, index) or ""
+    except Exception:
+        return ""
 
 
 def names(sketch):

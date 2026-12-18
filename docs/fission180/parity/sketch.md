@@ -776,6 +776,58 @@ Dimension, T Trim, O Offset, P Project, X Normal/Construction (and, everywhere, 
 Q Press Pull, M Move/Copy, S the toolbox). No other sketch tool has a default key. T runs
 Fission 180's Trim and P Fission 180's Project (`config.PREFERRED`).
 
+## Spline tangent handles: design (spec pass, 2026-12-18; not built yet)
+
+Fusion (behaviour only; Autodesk help "Fit Point Spline", tech tips; **Guess** where marked):
+a fit point spline shows a **tangent handle** at each fit point when the spline is selected:
+a short line through the fit point, along the curve's tangent, with a dot at each end. Dragging
+a dot turns the handle (the tangent's direction) and lengthens or shortens it (its
+**magnitude**: a longer handle carries the curve further along the tangent before it bends).
+A handle that was touched stays shown and behaves as a sketch line: it can be dimensioned (its
+angle, its length), constrained (Horizontal, Vertical, Parallel, Collinear / Tangent to another
+curve) and deleted (the fit point goes back to a free tangent). Every change is one undo step.
+
+What FreeCAD's solver can hold (measured headless in FreeCAD 1.1.4, a cubic interpolating
+spline through (0,0), (20,15), (40,0), (60,10), its internal geometry exposed, its fit points
+blocked):
+
+| Model | Result |
+|---|---|
+| A construction line centred on the fit point (Symmetric) with TangentViaPoint to the spline at the fit point | Accepted and solved, but the line only follows the spline: an Angle on it is a **conflict**, a drag of its end moves the fit points (solve -3). The spline as FreeCAD's interpolation tool makes it is C2 (every interior knot simple): with its fit points fixed the tangent there is fully set, a handle has nothing to move |
+| The fit point's knot raised to multiplicity 2 (`BSplineCurve.insertKnot(u, 1)`, the shape unchanged) | The curve is C1 there: the two poles beside the knot lie on the tangent with the fit point between them (cross product 0, opposite sides) |
+| A construction line between those two poles (Coincident to their centres) | Solves, no conflict, no redundancy. **Angle 30 deg on it: the spline's tangent at the fit point is exactly 30 deg**, the fit points do not move. **A length on it**: solves; the curve near the fit point follows (the magnitude) |
+
+So the design (direction **and** magnitude in FreeCAD's own solver, no core change):
+
+1. **Activate a handle** (the first drag of its dot, or right-click the fit point > Tangent
+   Handle): raise the spline's knot at that fit point to multiplicity 2 (Sketcher's own knot
+   multiplicity change: the shape stays), then add a construction line between the two poles
+   beside it, joined to their centres. The magnitude relation is then exact and needs no
+   Fission-side maths: for a cubic, the derivative at the knot is 3 (P_b - P_a) / (span of
+   the two knot intervals), so the handle's length is the tangent's magnitude times a
+   constant of the knots. One undo step "Tangent Handle".
+2. **Show** (Fusion's look): while the spline is selected, an inactive handle of each fit point
+   is drawn as a thin line along the tangent with two dots (no geometry until it is used); an
+   active one is the construction line itself (FreeCAD draws it; its dots are the poles'
+   centres, the control circles stay hidden as Fission already hides them).
+3. **Drag**: a dot of an active handle is a point of a sketch line: FreeCAD's own drag moves it
+   under the solver (the fit point stays, the curve follows). One undo step per drag.
+4. **Dimension / constrain**: the handle is an ordinary construction line: Sketch Dimension
+   gives its angle (to an axis or a line) and its length; Horizontal / Vertical / Parallel /
+   Collinear with another line make the spline leave the fit point along that line (Fusion's
+   "tangent to"); Tangent to an arc: Tangent between the handle and the arc at the fit point.
+5. **Delete** the handle: the line goes; the knot stays doubled (the shape does not jump).
+   **Guess**: Fusion returns to a free tangent; reducing the multiplicity back would move the
+   curve, so Fission keeps the shape.
+6. Older splines (simple knots) get the knot raised only when a handle is activated; nothing
+   changes in a file by opening it.
+
+Tests to write with it: unit (which poles flank a fit point, from knots and multiplicities);
+scenario with real input: a fit point spline drawn by clicks, its fit point's handle dragged
+(direction and length change, the fit points stay), Ctrl+Z, a 30 deg angle dimension on the
+handle (the tangent reads 30), Collinear with a line, save and reopen. They fail on the old
+code (no handle).
+
 ## Known gaps
 
 | Fusion | Why not yet |

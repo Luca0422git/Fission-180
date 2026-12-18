@@ -145,7 +145,7 @@ def get_sketch(ctx, args):
                 if path.lstrip(".") in ("Constraints[%d]" % i, "Constraints.%s" % c.Name):
                     from ... import parameters_core
 
-                    row["expression"] = parameters_core.from_freecad(expr)
+                    row["expression"] = parameters_core.from_freecad(expr, sketch.Name)
         info["constraints"].append(row)
     try:
         dof = sketch.solve()
@@ -433,6 +433,13 @@ def _explained(ctx, sketch, text, culprits):
             " (constraint%s %s of %s: get_sketch lists them, sketch_delete removes one)."
             % ("s" if len(culprits) > 1 else "", ", ".join(str(i) for i in culprits), sketch.Name)
         )
+        if getattr(ctx, "tool", "") == "sketch_dimension":
+            # (a dimension asked for a size another dimension sets: the AI wanted that size,
+            # or a formula on it; set_sketch_dimension changes the one there is)
+            text = text.rstrip(".") + (
+                ". To change that size or drive it with a formula, give it set_sketch_dimension "
+                '{"sketch": "%s", "index": %d, "value" or "expression"}.' % (sketch.Name, culprits[0])
+            )
     return text
 
 
@@ -675,6 +682,38 @@ def _dimension(kind, refs, value):
     return _con(word, g1, p1, g2, p2, value)
 
 
+_CURVE_WORDS = {
+    "LineSegment": "line",
+    "Circle": "circle",
+    "ArcOfCircle": "arc",
+    "Ellipse": "ellipse",
+    "ArcOfEllipse": "elliptical arc",
+    "BSplineCurve": "spline",
+    "Point": "point",
+}
+
+
+def _check_curve_kind(sketch, kind, refs):
+    """A radius or diameter of a line, a length of a circle: refused with the curve's kind
+    (FreeCAD's solver refused it, and the answer said it did not fit the other constraints)."""
+    index, pos = refs[0]
+    if index < 0 or index >= len(sketch.Geometry):
+        return
+    name = type(sketch.Geometry[index]).__name__
+    word = _CURVE_WORDS.get(name, name)
+    if kind in ("radius", "diameter") and name not in ("Circle", "ArcOfCircle"):
+        raise UserError(
+            "Curve %d is a %s: a %s goes on a circle or an arc (get_sketch lists the curves "
+            "with their type)." % (index, word, kind)
+        )
+    if kind in ("distance", "distance_x", "distance_y") and len(refs) == 1 and not pos:
+        if name != "LineSegment":
+            raise UserError(
+                "Curve %d is a %s: a %s of one item is a line's length (a circle takes a "
+                "diameter; give two items for a distance between points)." % (index, word, kind)
+            )
+
+
 @action("sketch_dimension")
 def sketch_dimension(ctx, args):
     from ... import parameters
@@ -683,6 +722,7 @@ def sketch_dimension(ctx, args):
     _check_items(sketch, args["items"])
     refs = [_ref(i) for i in args["items"]]
     kind = args["kind"]
+    _check_curve_kind(sketch, kind, refs)
     doc = sketch.Document
     if "value" in args:
         value = float(args["value"])
@@ -802,7 +842,21 @@ def sketch_delete(ctx, args):
             raise UserError("%s has no constraint %d." % (sketch.Name, index))
     # a point held at an arc's middle goes as one constraint, its hidden helpers with it
     # (sketch_arc_middle.delete_also, as Delete in the window)
-    from ... import sketch_arc_middle
+    from ... import sketch_arc_middle, sketch_dimension_names
+
+    # the dimensions' names kept first: the ones after a deleted one keep theirs
+    sketch_dimension_names.keep(sketch)
+    from ... import parameters
+
+    gone_dims = [
+        i
+        for i, c in enumerate(sketch.Constraints)
+        if c.Type in sketch_dimension_names.DIMENSION_TYPES
+        and (i in constraints or {c.First, c.Second, c.Third} & set(curves))
+    ]
+    refused = parameters.refuse_dimension_delete(sketch, gone_dims) if gone_dims else ""
+    if refused:
+        raise UserError("Not deleted: %s" % refused)
 
     names = ["Edge%d" % (i + 1) for i in curves] + ["Constraint%d" % (i + 1) for i in constraints]
     extra = sketch_arc_middle.delete_also(sketch, names)

@@ -696,6 +696,10 @@ MENUS = {
         "Find in Window",
         "Find in Timeline",
         "-",
+        # (on every body of the component, as Fusion's component menu)
+        "Physical Material",
+        "Appearance",
+        "Remove Appearance Override",
         "Save As Mesh",
         "Break Link",
         "-",
@@ -724,6 +728,7 @@ MENUS = {
         # (the Physical Material and Appearance commands, on the selected bodies)
         "Physical Material",
         "Appearance",
+        "Remove Appearance Override",  # (its Appearance and face looks: the material's shows)
         "Save As Mesh",
         "Properties",  # (wave 7, looks: Fission180_Properties on this body)
         "-",

@@ -15,6 +15,9 @@ lessons.md, "OpenCASCADE's offsets turn a round wall inside out"). Found in the 
 - Ruled, Tangent: a band 30 mm into a disc of radius 10 ran through the centre and out to
   radius 20; 15 folded over itself; exactly 10 gave OpenCASCADE's bare
   "Standard_ConstructionError". Now refused with the reason.
+- Stitch of faces that face in (Patch steps): the solid looked right (+6000) but a fillet on
+  it came back invalid, -5496.58 (shell_solid.solid_of, used wherever a shell is made solid).
+- Unstitch with the whole body picked: one new body for a cylinder's three faces, two lost.
 
 Each check compares with the geometry the case builds (radii, areas), never with the code's
 own reading of it. Prints "surface hunt check OK|BAD <what>" and "surface hunt check done <n>".
@@ -126,8 +129,72 @@ def ruled_into_round_edge():
            "at any distance (%.3f, %.3f)" % (got.Area, want))
 
 
+def stitched_faces_face_out():
+    """Faces that face in (as Patch steps came out), stitched into a closed box: the solid must
+    face out, so a fillet on it is right (it came back invalid, -5496.58)."""
+    box = Part.makeBox(30, 20, 10)
+    want = 6000.0 - 30.0 * 4.0 * (1.0 - math.pi / 4.0)
+    for name, faces in (
+        ("as they are", [f.copy() for f in box.Faces]),
+        ("facing in", [f.reversed() for f in box.Faces]),
+        ("mixed", [f.reversed() if i % 2 else f.copy() for i, f in enumerate(box.Faces)]),
+    ):
+        solid, _open = g.stitch([Part.makeCompound(faces)], 1.0)
+        solid = solid.Solids[0] if solid.Solids else solid
+        edge = [
+            e for e in solid.Edges
+            if abs(e.BoundBox.ZMin - 10) < 1e-6 and abs(e.BoundBox.ZMax - 10) < 1e-6
+            and abs(e.BoundBox.YMax) < 1e-6
+        ][0]
+        filleted = solid.makeFillet(2.0, [edge])
+        _print(filleted.isValid() and abs(filleted.Volume - want) < 1e-6 * want,
+               "stitch: a box of faces %s, filleted 2: valid, %.4f (%.4f)"
+               % (name, filleted.Volume, want))
+    from fission180 import shell_solid
+
+    shell = g.shells_or_faces(g.sew([f.reversed() for f in box.Faces], 0.0))[0]
+    _print(shell.Volume < 0, "shell_solid: a shell facing in has a negative volume")
+    solid = shell_solid.solid_of(shell)
+    centre = V(15, 10, 5)
+    out = []
+    for face in solid.Faces:
+        p = g.face_point(face)
+        out.append(g.face_normal_at(face, p).dot(p - centre) > 0)
+    _print(all(out) and abs(solid.Volume - 6000.0) < 1e-6,
+           "shell_solid: its solid's faces face out (%s), 6000" % out)
+
+
+def unstitch_whole_body():
+    """Unstitch with the whole body picked (its browser row): every face becomes a surface
+    body (one body was made for three faces: two were lost)."""
+    from fission180 import bodies, surface
+
+    doc = App.newDocument("HuntUnstitch")
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    xy = [p for p in body.Origin.OriginFeatures if "XY_Plane" in p.Name][0]
+    sketch.AttachmentSupport = [(xy, "")]
+    sketch.MapMode = "FlatFace"
+    sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 10))
+    doc.recompute()
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sketch
+    pad.Length = 20
+    doc.recompute()
+    whole = body.Shape.Area
+    step = surface.build("unstitch", {"refs": [(body, "")]}, {})
+    doc.recompute()
+    pieces = surface.pieces_of(step)
+    _print(len(pieces) == 2, "unstitch: a cylinder picked whole: 2 new bodies (%d)" % len(pieces))
+    areas = [bodies.body_of(p).Shape.Area for p in pieces] + [body.Shape.Area]
+    _print(abs(sum(areas) - whole) < 1e-6 * whole,
+           "unstitch: every face kept somewhere (%.3f of %.3f)" % (sum(areas), whole))
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for case in (offset_round_faces, taper_past_centre, ruled_into_round_edge):
+    for case in (offset_round_faces, taper_past_centre, ruled_into_round_edge,
+                 stitched_faces_face_out, unstitch_whole_body):
         try:
             case()
         except Exception as exc:

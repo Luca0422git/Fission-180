@@ -56,7 +56,7 @@ DRAGGABLE = ("body", "component")
 SELECTABLE_TYPES = core.BODY_TYPES | core.MESH_TYPES | core.COMPONENT_TYPES
 DROP_TARGETS = ("component", "document")
 # The SIMULATION workspace's rows (simulation_browser.py, beta 3) that can be renamed.
-SIM_RENAMABLE = ("sim_study", "sim_item", "sim_document")
+SIM_RENAMABLE = ("sim_study", "sim_item", "sim_document", "sim_loadcase")
 # The MANUFACTURE workspace's rows (manufacture_browser.py, wave 7 cam): their kinds start with
 # "sim_cam_" so they take the SIMULATION hooks below, which hand them to manufacture_browser.
 SIM_RENAMABLE += ("sim_cam_setup", "sim_cam_op", "sim_cam_document")
@@ -1993,6 +1993,17 @@ class BrowserWidget(QtWidgets.QTreeWidget):
     def _set_visible(self, node, visible, refresh=True):
         node = _with_children(self._tree, node)  # (vex: a row's item keeps no children)
         targets = [n for n in core.walk(node) if n["object"] and n["visible"] is not None]
+        if visible:
+            # a sketch or plane that is off in the timeline (suppressed, or after the marker)
+            # does not exist there (Fusion): its eye shows nothing and says why
+            tl = _timeline_of(self._doc)
+            why = _off_in_timeline(self._doc, self._object(node), tl)
+            if why:
+                commands.tell(why)
+                return
+            targets = [
+                n for n in targets if not _off_in_timeline(self._doc, self._object(n), tl)
+            ]
         if node["kind"] == "component":
             targets = self._component_eye(node, targets, visible)
         for n in targets:
@@ -2551,6 +2562,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 obj, targets, "Fission180_PhysicalMaterial"
             ),
             "Appearance": lambda: self._body_command(obj, targets, "Fission180_Appearance"),
+            "Remove Appearance Override": lambda: self._remove_look_override(obj, targets),
             "Look At": lambda: self._look_at(obj),
             "Create Sketch": lambda: self._create_sketch(obj),
             "Change Active Units": open_units_panel,
@@ -2860,8 +2872,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         types = core.BODY_TYPES if kind == "body" else core.SKETCH_TYPES
         # a body a Combine used up is not in the design (Fusion): Show All Bodies leaves it
         gone = _used_up_bodies(self._doc) if kind == "body" and visible else set()
+        tl = _timeline_of(self._doc) if visible and kind == "sketch" else None
         for obj in self._doc.Objects:
             if obj.TypeId in types and obj.ViewObject is not None and obj.Name not in gone:
+                if tl is not None and _off_in_timeline(self._doc, obj, tl):
+                    continue  # (suppressed, or after the marker: not there to show)
                 body_visibility.set_shown(obj, visible)
         if kind == "body":
             components_ui.ISOLATED.pop(self._doc.Name, None)
@@ -2937,6 +2952,43 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 if o is target or components.is_inside(b if b is not None else o, target)
             ]
         return [target.Name]
+
+    def _remove_look_override(self, obj, nodes):
+        """Fusion's Remove Appearance Override: the bodies of the rows (a component's: all
+        of its bodies) lose the Appearance given to them and to their faces, and show their
+        physical material's look again. One undo step."""
+        try:
+            from . import appearance
+
+            if self._doc is None or not commands.finish_open_dialog():
+                return
+            found = []
+            for n in list(nodes or ()) or ([{"kind": "body", "object": obj.Name}] if obj else []):
+                other = self._object(n)
+                if other is None:
+                    continue
+                if n["kind"] == "component":
+                    found += components.bodies_in(self._doc, other, recursive=True)
+                elif n["kind"] == "body":
+                    found.append(other)
+            doc = self._doc
+            changed = 0
+            doc.openTransaction("Remove Appearance Override")
+            try:
+                for body in found:
+                    data = appearance.get(body)
+                    if data.get("body") or data["faces"]:
+                        appearance.set_body(body, None, keep_faces=False)
+                        changed += 1
+            finally:
+                doc.commitTransaction()
+            appearance.sync(doc)
+            log(
+                "Remove Appearance Override: %d bod%s"
+                % (changed, "y" if changed == 1 else "ies")
+            )
+        except Exception as exc:
+            warn("Remove Appearance Override: %s" % exc)
 
     def _body_command(self, obj, nodes, command):
         """Physical Material / Appearance on the row's body, or on every selected body (and
@@ -3297,6 +3349,38 @@ def rest(on):
         pass  # (the window is closing)
     except Exception as exc:
         warn("browser: %s" % exc)
+
+
+def _timeline_of(doc):
+    try:
+        return ops.timeline(doc, deps=False) if doc is not None else None
+    except Exception:
+        return None
+
+
+def _off_in_timeline(doc, obj, tl=None):
+    """Why a sketch or construction plane cannot be shown now ("" when it can): suppressed,
+    or after the history marker (Fusion: it does not exist there). Its eye showed it all the
+    same, a plane frozen where its face used to be. Other rows: "". `tl`: the timeline, when
+    the caller has it."""
+    if doc is None or obj is None:
+        return ""
+    if obj.TypeId not in core.SKETCH_TYPES and obj.TypeId not in core.CONSTRUCTION_TYPES:
+        return ""
+    tl = tl or _timeline_of(doc)
+    item = tl.find(obj.Name) if tl is not None else None
+    if item is None:
+        return ""
+    if item.suppressed or ops.is_suppressed(obj):
+        return "%s is suppressed: Unsuppress Features in the timeline brings it back." % (
+            item.display
+        )
+    if item.state == "rolled_back":
+        return (
+            "%s is after the history marker: it does not exist there yet. Move the marker "
+            "past it to show it." % item.display
+        )
+    return ""
 
 
 def find(name):

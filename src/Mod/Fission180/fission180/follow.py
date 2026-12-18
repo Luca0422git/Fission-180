@@ -327,3 +327,7 @@ def recompute(doc, records, compute=None, rounds=4):
         if not records or not repair(doc, records):
             break
         compute()
+    from . import timeline_ops
+
+    if timeline_ops.mend_drafts(doc):  # a Draft step the change broke (drafting.mend)
+        compute()
