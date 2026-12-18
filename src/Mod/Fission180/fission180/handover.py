@@ -5,7 +5,7 @@ the whole definition (instances.hand_over calls this; no Qt).
 Fusion keeps a component while one of its occurrences remains, whole: deleting one
 occurrence leaves the others with the component's bodies, features, sketches and joints.
 In Fission 180 the original holds the definition (the bodies with their steps) and every
-occurrence repeats its solids (instances.py: copy bodies). Until 0.1.0-beta.4.5.x the
+occurrence repeats its solids (instances.py: copy bodies). Until 0.1.0-beta.4.5.0 the
 occurrence that took over only kept the solids it showed (a frozen base: the timeline steps,
 sketches, Hardware steps and the joints made inside the component went with the original).
 
@@ -410,54 +410,92 @@ def _same_place(a, b, tol=1e-9):
     return (a.Base - b.Base).Length <= tol and a.Rotation.isSame(b.Rotation, tol)
 
 
-def _same_turn(a, b, tol=1e-9):
-    return a.Rotation.isSame(b.Rotation, tol)
-
-
 def origin_twins(doc, source, heir):
-    """{name of an origin plane or axis of `source`: the one that stands for it once it is
-    gone}: one of another origin at the very same place in the design (the design's own, a
-    root body's, a component's at the origin), else one turned the same way (the heir's
-    first: a direction is all a pattern's Direction needs), else the heir's of the same role.
-    (A pattern of components made along the component's own axis linked the original's.)"""
+    """{name of an origin plane or axis of `source`: another origin's of the same role at
+    the very same place in the design (the design's own, a root body's, a component's at
+    the origin)}. Never an occurrence's (placed by what it repeats) nor the heir's (it can
+    be moved later). Those without one get a stand-in datum (relink_origin)."""
     _origin, planes = _origin_features(source)
     if not planes:
         return {}
-    _heir_origin, heir_planes = _origin_features(heir)
+    _heir_origin, _heir_planes = _origin_features(heir)
     from . import instances
 
     others = []
     for origin in doc.Objects:
-        if origin.TypeId != "App::Origin" or origin is _origin:
+        if origin.TypeId != "App::Origin" or origin in (_origin, _heir_origin):
             continue
         owner = next((o for o in origin.InList if getattr(o, "Origin", None) is origin), None)
-        if owner is not None and owner is not heir and instances.is_instance(owner):
+        if owner is not None and instances.is_instance(owner):
             continue  # an occurrence's origin is placed by what it repeats: no stand-in
-        mine = origin is _heir_origin
-        for feature in getattr(origin, "OriginFeatures", []) or []:
-            others.append((0 if mine else 1, feature))
+        others += list(getattr(origin, "OriginFeatures", []) or [])
     twins = {}
     for name, feature in planes.items():
         try:
             here = feature.getGlobalPlacement()
+            exact = [
+                f
+                for f in others
+                if _role(f) == _role(feature) and _same_place(f.getGlobalPlacement(), here)
+            ]
         except Exception:
             continue
-        same = [(k, f) for k, f in others if _role(f) == _role(feature)]
-        exact = [
-            f
-            for k, f in sorted(same, key=lambda e: -e[0])
-            if _same_place(f.getGlobalPlacement(), here)
-        ]
-        turned = [
-            f
-            for k, f in sorted(same, key=lambda e: e[0])
-            if _same_turn(f.getGlobalPlacement(), here)
-        ]
-        mine = [f for f in heir_planes.values() if _role(f) == _role(feature)]
-        pick = (exact or turned or mine or [None])[0]
-        if pick is not None:
-            twins[name] = pick
+        if exact:
+            twins[name] = exact[0]
     return twins
+
+
+STAND_IN_TYPES = {
+    "App::Line": "Part::DatumLine",
+    "App::Plane": "Part::DatumPlane",
+    "App::Point": "Part::DatumPoint",
+}
+
+
+def stand_in(doc, feature, source):
+    """A hidden construction datum at exactly where `feature` (an origin axis, plane or point
+    of `source`, which goes) stands in the design: what was made on it stays put (a circular
+    pattern about the original's own axis: its copies never move)."""
+    from . import pattern
+
+    kind = STAND_IN_TYPES.get(feature.TypeId)
+    if kind is None:
+        return None
+    here = feature.getGlobalPlacement()
+    datum = doc.addObject(kind, "StandIn")
+    try:
+        datum.MapMode = "Deactivated"
+    except Exception:
+        pass
+    if kind == "Part::DatumLine":
+        # an origin axis runs along its placement's X, a datum line along its Z
+        along = here.Rotation.multVec(App.Vector(1, 0, 0))
+        datum.Placement = App.Placement(here.Base, App.Rotation(App.Vector(0, 0, 1), along))
+    elif kind == "Part::DatumPlane":
+        datum.Placement = App.Placement(here)  # both: the normal is the placement's Z
+    else:
+        datum.Placement = App.Placement(here.Base, App.Rotation())
+    role = _role(feature)
+    datum.Label = "%s of %s" % (pattern.ORIGIN_NAMES.get(role, role or feature.Label), source.Label)
+    if App.GuiUp:
+        try:
+            datum.ViewObject.Visibility = False
+        except Exception:
+            pass
+    return datum
+
+
+def _before(datum, steps):
+    """Put `datum` right before the first of `steps` in the timeline."""
+    try:
+        from . import timeline_ops
+
+        keys = [timeline_ops._key(s) for s in steps]
+        if keys:
+            timeline_ops._add_prop(datum, "App::PropertyFloat", timeline_ops.RANK, "Order")
+            setattr(datum, timeline_ops.RANK, min(keys) - 0.25)
+    except Exception as exc:
+        warn("hand-over: %s stays at the end of the timeline (%s)" % (datum.Label, exc))
 
 
 LINK_TYPES = (
@@ -498,38 +536,76 @@ def relink_origin(doc, source, heir, skip=()):
     attached to it) goes to its twin (origin_twins): the source's origin goes with it.
     Objects in `skip` (names: what moved into the heir, already re-attached) are left."""
     twins = origin_twins(doc, source, heir)
-    if not twins:
+    _origin, planes = _origin_features(source)
+    if not planes:
         return 0
     leaving = _within(doc, source)
+    made = {}  # an origin feature's name -> its stand-in datum
+    owners = {}  # a stand-in's name -> the steps that use it
+
+    def target(value):
+        if value is None:
+            return None
+        if value.Name in twins:
+            return twins[value.Name]
+        if value.Name not in planes:
+            return None
+        datum = made.get(value.Name)
+        if datum is None:
+            datum = made[value.Name] = stand_in(doc, planes[value.Name], source)
+        if datum is not None:
+            owners.setdefault(datum.Name, []).append(obj)
+        return datum
+
     count = 0
-    for obj in doc.Objects:
-        if obj.Name in skip or obj.Name in twins or obj.TypeId == "App::Origin":
+    for obj in list(doc.Objects):
+        if obj.Name in skip or obj.Name in planes or obj.TypeId == "App::Origin":
             continue  # (an origin's own list of planes is never re-linked)
-        if obj.Name in leaving:
+        if obj.Name in leaving or any(obj is d for d in made.values()):
             continue
         for name in obj.PropertiesList:
             try:
                 kind = obj.getTypeIdOfProperty(name)
                 value = getattr(obj, name)
                 new = None
-                if kind in LINK_TYPES and value is not None and value.Name in twins:
-                    new = twins[value.Name]
+                if kind in LINK_TYPES and value is not None and value.Name in planes:
+                    new = target(value)
                 elif kind in SUB_TYPES and value and value[0] is not None:
-                    if value[0].Name in twins:
-                        new = (twins[value[0].Name], value[1])
+                    if value[0].Name in planes:
+                        found = target(value[0])
+                        new = (found, value[1]) if found is not None else None
                 elif kind in LINK_LISTS and value:
-                    if any(v is not None and v.Name in twins for v in value):
-                        new = [twins.get(v.Name, v) if v is not None else v for v in value]
+                    if any(v is not None and v.Name in planes for v in value):
+                        new = [
+                            (target(v) or v) if v is not None and v.Name in planes else v
+                            for v in value
+                        ]
                 elif kind in SUB_LIST_TYPES and value:
-                    if any(v[0] is not None and v[0].Name in twins for v in value):
-                        new = [(twins.get(v[0].Name, v[0]), v[1]) for v in value]
+                    if any(v[0] is not None and v[0].Name in planes for v in value):
+                        new = [
+                            ((target(v[0]) or v[0]) if v[0].Name in planes else v[0], v[1])
+                            for v in value
+                        ]
                 if new is not None:
                     setattr(obj, name, new)
                     count += 1
             except Exception as exc:
                 warn("hand-over: %s %s keeps its link (%s)" % (obj.Label, name, exc))
+    from . import component_pattern
+
+    for datum in made.values():
+        if datum is None:
+            continue
+        users = owners.get(datum.Name, [])
+        for user in users:
+            if component_pattern.is_component_pattern(user):
+                component_pattern.own_stand_in(user, datum)
+        _before(datum, users)
     if count:
-        log("hand-over: %d links to %s's origin moved to stand-ins" % (count, source.Label))
+        log(
+            "hand-over: %d links to %s's origin moved (%d stand-ins made)"
+            % (count, source.Label, len([d for d in made.values() if d is not None]))
+        )
     return count
 
 

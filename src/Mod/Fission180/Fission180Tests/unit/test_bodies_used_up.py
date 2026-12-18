@@ -20,7 +20,7 @@ _SAVED = {}
 
 
 def setUpModule():
-    for name in ("FreeCAD", "fission180.bodies", "fission180.body_visibility"):
+    for name in ("FreeCAD", "fission180.bodies", "fission180.body_visibility", "fission180.components"):
         _SAVED[name] = sys.modules.pop(name, None)
     fake = types.ModuleType("FreeCAD")
     fake.GuiUp = False
@@ -34,7 +34,7 @@ def tearDownModule():
         else:
             sys.modules[name] = module
     package = sys.modules.get("fission180")
-    for short in ("bodies", "body_visibility"):  # the package's attributes as they were
+    for short in ("bodies", "body_visibility", "components"):  # the package's attributes as they were
         module = _SAVED.get("fission180." + short)
         if package is not None:
             if module is None:
@@ -54,6 +54,7 @@ class Shape:
 class Obj:
     def __init__(self, name, ident, type_id="PartDesign::Feature", kind=""):
         self.Name, self.Label, self.ID, self.TypeId = name, name, ident, type_id
+        self.Document = None
         self.Visibility = True
         self.ViewObject = None
         self.Fission180Type = kind
@@ -94,6 +95,11 @@ class Doc:
     def getObject(self, name):
         return next((o for o in self.Objects if o.Name == name), None)
 
+    def attach(self, objects):
+        self.Objects = list(objects)
+        for obj in self.Objects:
+            obj.Document = self
+
 
 class UsedUp(unittest.TestCase):
     def setUp(self):
@@ -106,7 +112,7 @@ class UsedUp(unittest.TestCase):
         self.box3 = self.b3.add(Obj("Box3", 6))
         self.combine = self.b1.add(Obj("Combine", 7, kind=KIND))
         self.combine.uses = [self.b2]
-        doc.Objects = [self.b1, self.b2, self.b3, self.box1, self.box2, self.box3, self.combine]
+        doc.attach([self.b1, self.b2, self.b3, self.box1, self.box2, self.box3, self.combine])
 
     def tearDown(self):
         self.bodies.CONSUMERS.pop(KIND, None)
@@ -189,6 +195,22 @@ class UsedUp(unittest.TestCase):
         self.assertEqual(self.names(b.present_bodies(self.doc)), ["Body1", "Body3", "CopyBody20"])
         self.b1.Tip = self.box1  # rolled back: both Body2s are back
         self.assertEqual(b.unlisted(self.doc), set())
+
+    def test_a_used_up_body_is_found_only_to_edit_its_combine(self):
+        b = self.bodies
+        self.combine.Label = "Combine 1"
+        found, why = b.named(self.doc, "Body2")
+        self.assertEqual(found, [])
+        self.assertIn("Combine 1 used it up", why)
+        self.assertEqual(b.named(self.doc, "Body2", editing=self.combine)[0], [self.b2])
+        self.assertEqual(b.named(self.doc, "Body3")[0], [self.b3])
+        other = self.b3.add(Obj("Combine2", 9, kind=KIND))  # a second Combine uses Body1 up
+        other.uses = [self.b1]
+        self.doc.Objects.append(other)
+        self.assertEqual(b.named(self.doc, "Body1", editing=self.combine)[0], [])
+        self.assertEqual(b.named(self.doc, "Body1", editing=other)[0], [self.b1])
+        self.assertIs(b.used_up_by(self.b2), self.combine)
+        self.assertIsNone(b.used_up_by(self.b3))
 
     def test_a_body_hidden_by_hand_is_left_alone(self):
         b = self.bodies

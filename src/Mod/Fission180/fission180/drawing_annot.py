@@ -586,7 +586,13 @@ def follow(page, geometry=False):
                 in_3d = data.get("kind") == "holenote" and data.get("hole3d")
                 for key in ("anchor", "origin"):
                     if data.get(key) and not (in_3d and key == "anchor"):
-                        new, _moved = resolve_anchor(data[key], elems)
+                        # on the part's edge it was put on, also when the part moved
+                        # (drawing_track); else the most alike element
+                        from . import drawing_track
+
+                        new = drawing_track.follow_anchor(view, data[key], elems)
+                        if new is None:
+                            new, _moved = resolve_anchor(data[key], elems)
                         if new != data[key]:
                             data[key] = new
                             dirty = True

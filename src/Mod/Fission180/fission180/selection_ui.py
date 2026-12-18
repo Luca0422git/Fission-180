@@ -1652,6 +1652,7 @@ class SelectOtherMenu(QtWidgets.QMenu):
             Gui.Selection.clearPreselection()
         except Exception:
             pass
+        QtCore.QTimer.singleShot(0, lambda: _safely(_end_listed_press))
 
     def leaveEvent(self, event):
         try:
@@ -1659,6 +1660,30 @@ class SelectOtherMenu(QtWidgets.QMenu):
         except Exception:
             pass
         super().leaveEvent(event)
+
+
+def _end_listed_press():
+    """The Select Other list closed: the press it opened on is over. The list opens while
+    the button is still held, so a person's release goes to the list (a popup takes the
+    mouse), never to the 3D view: FreeCAD's navigation went on thinking the left button was
+    held (its pointing hand stayed). FreeCAD gets the release it missed (one that selects
+    nothing, as after a box), and the press is forgotten."""
+    filt = _state["filter"]
+    press = getattr(filt, "press", None) if filt is not None else None
+    if press is None or not press.listed:
+        return
+    filt.press = None
+    filt.timer.stop()
+    event = QtGui.QMouseEvent(
+        QtCore.QEvent.MouseButtonRelease,
+        press.pos,
+        press.global_pos,
+        LEFT,
+        QtCore.Qt.NoButton,
+        QtCore.Qt.NoModifier,
+    )
+    filt._release_for_freecad(press.gl, event)
+    log("Select Other: the list closed; FreeCAD got the release of its press")
 
 
 def _select_row(row, plan):
@@ -2180,6 +2205,30 @@ class _ViewFilter(QtCore.QObject):
                     field.setValue(mode)
                 except Exception as exc:
                     warn("selection: %s" % exc)
+        try:
+            self._forward_move(gl, event)
+        except Exception as exc:
+            warn("selection: %s" % exc)
+
+    def _forward_move(self, gl, event):
+        """A move with no button and no key held, after the release above: that release
+        carries Ctrl, and FreeCAD's navigation takes the Ctrl of an event as held until an
+        event without it comes. It kept the pointing hand of a held button, and a sketch
+        tool started next was not seen running (its pointer never showed): after a Select
+        Other list closed with Esc, Project (P) did nothing (select_other_then_project)."""
+        copy = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseMove,
+            QtCore.QPointF(event.position()),
+            QtCore.QPointF(event.globalPosition()),
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier,
+        )
+        self.busy = True
+        try:
+            QtWidgets.QApplication.sendEvent(gl, copy)
+        finally:
+            self.busy = False
 
     def _forward_release(self, gl, event, modifiers):
         copy = QtGui.QMouseEvent(

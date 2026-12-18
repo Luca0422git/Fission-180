@@ -20,7 +20,9 @@ E  Another design (code): a Bracket made from a body with a Rectangular Pattern 
    copies (x 30, 60), a decal on its top, a drawing with a view of it and one of a copy.
    The Bracket row, Delete: the first copy takes the component over and leaves the pattern,
    the pattern keeps repeating it (its other copy where it was, nothing red), the decal is
-   on the moved-in body, both views show what is left (none blank). Undo: all as before.
+   on the moved-in body, both views show what is left (none blank). The pattern's dialog
+   (timeline double-click): its arrows and dots stand where the original stood, as the step
+   builds it; Cancel. Undo: all as before.
 """
 
 import os
@@ -401,6 +403,47 @@ def e_taken_over():
         shown,
     )
     h.shot("E-pattern")
+    from Fission180Tests.gui import bodies_steps as bs
+
+    bs.timeline_double_click(obj(S["e_pattern"]))
+
+
+def pattern_panel():
+    from fission180 import pattern_ui
+
+    p = pattern_ui.PatternPanel.last
+    return p if p is not None and not p._closed else None
+
+
+e_taken_over.done = lambda: pattern_panel() is not None
+e_taken_over.done_what = "the pattern's dialog is open"
+
+
+def e_dialog():
+    p = pattern_panel()
+    h.check("the pattern's dialog is open on it", p is not None and p.target is obj(S["e_pattern"]))
+    if p is None:
+        return
+    center = p._objects_center()[0]
+    h.check(
+        "its arrows start where the original stood (the stored place), not on the copy",
+        (center - V(10, 5, 2.5)).Length < 1e-6,
+        center,
+    )
+    points = p._instance_points()
+    other = gbox(obj(S["e_copies"][1]))
+    h.check(
+        "its copies' dots on the copies: the left-out place (x 40) and the copy (x 70)",
+        [round(q.x, 4) for q in points] == [40.0, 70.0]
+        and abs(points[1].x - (other[0] + other[3]) / 2) < 1e-6,
+        ([round(q.x, 4) for q in points], other),
+    )
+    vx.cancel()
+
+
+def e_cancelled():
+    h.check("Cancel: the dialog closes, nothing changes", pattern_panel() is None)
+    h.check("the copy where it was", gbox(obj(S["e_copies"][1])) == S["e_boxes"][1])
     vx.undo()
 
 
@@ -436,6 +479,8 @@ h.run(
         e_setup,
         e_delete,
         e_taken_over,
+        e_dialog,
+        e_cancelled,
         e_undone,
     ],
     paced_by="state",

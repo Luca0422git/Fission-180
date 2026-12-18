@@ -152,6 +152,18 @@ test there only checks that the border is asked for.
   `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
   Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
   =0.5)` leaves the window's coarsest on it).
+- **A press that opens a popup never gets its release, and a release sent with Ctrl leaves
+  Ctrl "held".** (2026-12-18, select_other_then_project) Select Other opens its list while the
+  button is held: a person's release goes to the list (a popup takes the mouse), not to the
+  3D view, so FreeCAD's navigation went on thinking the button was down. And the release
+  Fission 180 hands FreeCAD after a box or a list (`selection_ui._release_for_freecad`)
+  carries Ctrl so it clears nothing: FreeCAD's navigation takes an event's Ctrl as held
+  until an event without it. Both left FreeCAD's pointing hand on the view; a sketch tool
+  started next was not seen running (`sketch_mode.drawing_cursor` reads the pointer) and
+  Project (P) did nothing until the mouse moved. The list's closing now hands FreeCAD the
+  release it missed, and every such release is followed by a move with no button and no key.
+  QtTest's release reaches the view directly (only the Ctrl half shows): check a popup
+  opened mid-press with real input too (`x_input`).
 - **Coin does not count a polyline of ONE point; FreeCAD names a picked edge from Coin's count.**
   (2026-12-18, seam lines) Hiding an edge by cutting its polyline in FreeCAD's line set
   (`SoBrepEdgeSet.coordIndex`) down to one point (`[p, -1]`) stops it drawing, but Coin's
@@ -213,6 +225,15 @@ test there only checks that the border is asked for.
   is exact; a sharp inside wall on a part with no inside corner is built with the rounded join
   (the same solid). A step whose walls FreeCAD's own Thickness cannot rebuild must be
   Fission 180's own step (`needs_own_feature(..., shape)`), or the preview and the file differ.
+- **The same fold in the SURFACE tab: Sharp Offset, a tapered arc, a Ruled band.** (2026-12-18,
+  the surface bug hunt) OpenCASCADE's intersection-join offset (`makeOffsetShape(..., join=2)`)
+  of a cylinder of radius 10 by -15 gave radius 5, by -25 radius 15, by -10 a face of no area,
+  all `isValid()`; the arc join refuses. Fission 180's own curve offsets (the extrude taper's
+  sampled offset of an open arc, the Ruled band's rulings) passed through the centre the same
+  way. A check of an offset measures it: every offset face has area and its middle lies
+  |d| from the source (`surface_geom._folded`); a curve moved towards its centre of curvature
+  by its radius or more is refused (`_check_past_centre`, the inward part only). Grep for
+  every other place a curve or face is moved "sideways" before trusting OpenCASCADE's answer.
 - **A wall exactly as thick as rounds that meet at a sharp edge: OpenCASCADE never returns, and
   a millionth of a mm off it crashes FreeCAD.** (2026-12-16, Shell) Each round's offset by its
   radius is a line, not a surface; where two such rounds meet at a sharp edge (a box's rounded
@@ -392,6 +413,26 @@ test there only checks that the border is asked for.
   (1 ms on a letter's spline wall). Test boxes first, remember sample points, and count the
   costly calls (`extrude_bodies.WORK`): a test that checks the count is the same on every
   machine, a time limit is not. A check that can still run long gets a budget and a safe answer.
+- **More OpenCASCADE costs that hide in loops** (2026-12-18, fix/ki-slow-steps). On a face with
+  hundreds of holes `face.Surface` and `face.normalAt` go over all its edges on **every call**
+  (3 ms each with 400 holes: a decal asked them for each of 54,000 mesh corners, five minutes);
+  read the surface once and use `surface.normal(u, v)`, turned for a reversed face
+  (`edge_faces.normal_function`). `shape.ancestorsOfType(edge, Part.Face)` builds the map of the
+  whole shape on every call (6.5 ms on 1,700 faces: Design Advice spent 24 s on it); use
+  `edge_faces.EdgeFaces(shape).faces`. `face.tessellate()` uses an angle of 0.1 rad (63 points
+  round a 4 mm hole, 9 s for a face with 400 holes, and a second meshing after the 3D view's);
+  `MeshPart.meshFromShape(..., AngularDeflection=0.5)` is the view's own (1 s).
+- **A slow boolean of many copies: profile inside the kernel before trying tricks.** (2026-12-18,
+  the 25-groove knurl.) py-spy `record --native` (not `--nonblocking`) showed the time in the
+  pave filler's edge/face and face/face tests of copies whose boxes overlap; tried and dropped
+  (no gain or a different solid): fuzzy values, fusing the copies first, cutting in two groups
+  (an invalid solid), splitting the copies' faces, pushing coincident faces apart, mirrored
+  tool solids. What helped: OpenCASCADE's oriented boxes (`SetUseOBB`, through pythonocc, which
+  every FreeCAD build ships: 11.0 -> 8.4 s, the same solid; `pattern_worker.boolean`), not
+  repeating the whole-part booleans of a FreeCAD Mirror (`pattern._differences`).
+- **Neither FreeCAD's Part nor pythonocc lets other Python threads run during a kernel call**:
+  a worker thread does not keep the window alive through one `isValid()`. A command-line
+  FreeCAD does (`kernel_outside.py`, as pattern builds and toolpaths).
 - Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
   test design that has the same trouble (`extrude_beside_check._platter`).
 - **A workspace that only shows the design must switch off Fission's own selection too**, not

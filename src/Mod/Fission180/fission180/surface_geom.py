@@ -792,10 +792,41 @@ def _offset_edge(edge, n, delta):
         u = a + (b - a) * i / float(SAMPLES)
         p = edge.valueAt(u)
         side = unit(n.cross(unit(edge.tangentAt(u))))
+        _check_past_centre(edge, u, side * delta)
         points.append(p + side * delta)
     spline = Part.BSplineCurve()
     spline.interpolate(points)
     return spline.toShape()
+
+
+TAPER_PAST_CENTRE = (
+    "The taper shrinks a curve of the profile past its centre (its radius is %.4g mm, the "
+    "taper takes it in by %.4g mm). Use a smaller angle or distance."
+)
+RULED_PAST_CENTRE = (
+    "The band would run through the centre of a curve it leaves and fold over itself (its "
+    "radius is %.4g mm, the band goes in by %.4g mm). Use a smaller distance."
+)
+
+
+def _check_past_centre(edge, u, move, words=TAPER_PAST_CENTRE):
+    """Refuse moving a bent curve towards its centre of curvature by its radius or more: it
+    would pass through the centre and come out the other side, folded. Measured (FreeCAD
+    1.1.4, "valid" results): an open arc of radius 10 tapered 60 degrees over 20 mm came out as
+    an arc of radius 24.6 on the far side (a closed curve was refused, by OpenCASCADE's
+    offset); a Ruled band (Tangent) 30 mm into a disc of radius 10 ran through the centre out
+    to radius 20, and exactly 10 gave OpenCASCADE's bare "Standard_ConstructionError". Only
+    the part of `move` towards the centre counts (a band leaving at an angle)."""
+    try:
+        k = edge.curvatureAt(u)
+        if k <= 1e-12:
+            return
+        towards = edge.normalAt(u)  # towards the centre of curvature
+    except Exception:
+        return
+    inward = move.dot(towards)
+    if inward > 0 and inward >= 1.0 / k - 1e-7:
+        raise SurfaceError(words % (1.0 / k, inward))
 
 
 def _extrude_to_plane(wires, n, shift, target):
@@ -1747,6 +1778,7 @@ def _ruled_face(edge, rule, d):
     count = SAMPLES if curve.TypeId not in ("Part::GeomLine",) else 8
     for i in range(count + 1):
         u = a + (b - a) * i / float(count)
+        _check_past_centre(edge, u, rule(u) * d, RULED_PAST_CENTRE)
         points.append(edge.valueAt(u) + rule(u) * d)
     if edge.isClosed() and (points[0] - points[-1]).Length < SAME:
         points = points[:-1]
@@ -1838,6 +1870,14 @@ def offset_faces(faces, distance, offset_type="sharp"):
                 raise ValueError("the sharp corners do not close")
             if join == 2 and _runaway(piece, result, d):
                 raise ValueError("OpenCASCADE could not close the sharp corners")
+            folded = _folded(piece, result, d)
+            if folded:
+                raise SurfaceError(
+                    "These faces cannot be offset by %g mm: %s. Use a smaller distance."
+                    % (d, folded)
+                )
+        except SurfaceError:
+            raise
         except Exception as exc:
             if join == 2:
                 raise SurfaceError(
@@ -1850,6 +1890,30 @@ def offset_faces(faces, distance, offset_type="sharp"):
             )
         out.extend(result.Faces)
     return surface_result(sew(out))
+
+
+def _folded(piece, result, d):
+    """Why `result` is no offset of `piece` by `d`, or "" when it is one. OpenCASCADE offsets
+    a round face past its centre of curvature onto the other side and calls the result
+    valid (FreeCAD 1.1.4, Sharp Offset, measured: a cylinder of radius 10 offset -15 came
+    back as a cylinder of radius 5, -25 as radius 15, -10 as a face of no area; a sphere of
+    radius 10 offset -12 as a sphere of radius 2; Rounded refuses them). Every offset face
+    must have an area and lie |d| from the faces (its middle point: a sharp corner's
+    carried-on part lies farther, never nearer)."""
+    try:
+        size = max(abs(d), 1.0)
+        for face in result.Faces:
+            if face.Area <= 1e-9 * max(piece.Area, 1.0):
+                return "a curved face would shrink to nothing (its radius is the distance)"
+            gap = distance(piece, face_point(face))
+            if gap < abs(d) - 1e-4 * size:
+                return (
+                    "a curved face would be turned inside out (its radius is smaller than "
+                    "the distance)"
+                )
+    except Exception:
+        return ""
+    return ""
 
 
 # How far past the picked faces a sharp offset may reach, in offset distances: a sharp corner

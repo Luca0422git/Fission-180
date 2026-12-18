@@ -259,6 +259,18 @@ def bodies_in(doc, component, recursive=False):
     return sorted(found, key=lambda o: o.ID)
 
 
+def present_bodies_in(doc, component, recursive=False):
+    """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off): what
+    the component has now, as the browser lists it (bodies.present_bodies)."""
+    found = bodies_in(doc, component, recursive)
+    if not found:
+        return found
+    from . import bodies
+
+    gone = bodies.unlisted(doc)
+    return [b for b in found if b.Name not in gone] if gone else found
+
+
 def _bodies_under(component):
     """The bodies reached through a component's Group and the groups in it (its components,
     folders): a walk of the component, not a look at every body of the design (an

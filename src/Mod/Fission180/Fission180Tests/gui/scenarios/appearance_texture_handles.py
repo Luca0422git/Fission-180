@@ -63,7 +63,7 @@ def worst_seam():
 
     seen = {}
     worst = 0.0
-    for point, uv in appearance_draw.drawn_points(body().Tip):
+    for point, uv, _layer, _alpha in appearance_draw.drawn_points(body().Tip):
         key = tuple(round(c, 4) for c in point)
         for other in seen.get(key, ()):
             for a, b in zip(uv, other):
@@ -77,7 +77,7 @@ def uv_at(point):
     """The pattern's (u, v) drawn at a corner of the body."""
     from fission180 import appearance_draw
 
-    for where, uv in appearance_draw.drawn_points(body().Tip):
+    for where, uv, _layer, _alpha in appearance_draw.drawn_points(body().Tip):
         if (V(*where) - point).Length < 1e-4:
             return uv
     return None

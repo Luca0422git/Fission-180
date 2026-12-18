@@ -128,7 +128,7 @@ def get_design(ctx, args):
                 {
                     "id": c.Name,
                     "label": c.Label,
-                    "bodies": [b.Name for b in components.bodies_in(doc, c)],
+                    "bodies": [b.Name for b in components.present_bodies_in(doc, c)],
                 }
                 for c in comps
             ]

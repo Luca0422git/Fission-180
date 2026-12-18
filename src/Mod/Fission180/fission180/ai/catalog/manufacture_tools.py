@@ -40,7 +40,7 @@ POSTS = (
     "rrf",
     "refactored_masso_g3",
 )
-TOOL_TYPES = ("flat", "ball", "bull", "face", "chamfer", "drill", "spot")
+TOOL_TYPES = ("flat", "ball", "bull", "face", "chamfer", "drill", "spot", "tap")
 
 SAFETY = (
     " A program must be checked before it runs on a machine: simulate it, read the G-code, "
@@ -66,8 +66,9 @@ WCS_HELP = (
 TOOL_HELP = (
     'tool: either a tool of a library, {"library": "sample:mm" | "sample:in" | "local:<name>" '
     '| "document", "id": its id (cam_tools lists them)}, or one described here, {"type": flat '
-    '| ball | bull | face | chamfer | drill | spot, "diameter": mm} with anything else to '
-    "set (number, flutes, corner_radius, flute_length, cutting {spindle_speed rpm, "
+    '| ball | bull | face | chamfer | drill | spot | tap, "diameter": mm} with anything else to '
+    "set (number, flutes, corner_radius, flute_length, pitch (a tap: mm a turn, for Drill with "
+    "passes.cycle tapping), cutting {spindle_speed rpm, "
     "cutting_feed, leadin_feed, plunge_feed, ramp_feed mm/min, stepdown, stepover mm}); "
     "sizes left out follow from the diameter, speeds and feeds from the tool's size."
 )
