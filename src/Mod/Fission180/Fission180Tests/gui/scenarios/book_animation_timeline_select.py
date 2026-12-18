@@ -6,7 +6,8 @@ The tool is exploded at 2 s (five bars from 0 to 2 s). A box dragged over empty 
 on Lid's row to 1 s on Knob's row) selects the two bars it touches; dragging one of them moves
 both (one undo step, Ctrl+Z takes it back); a click on one of the selected bars leaves it
 alone selected; Ctrl and a box adds to the selection; a click on an empty part of the rows
-moves the playhead there and drops the selection."""
+moves the playhead there and drops the selection. Right-click a bar > Trail Line shows that
+action's trail line, and hides it alone again (Fusion hides single trail lines)."""
 
 from PySide import QtCore
 
@@ -110,6 +111,34 @@ added.done_what = "the playhead at 3.5 s"
 
 def clicked_empty():
     h.check("a click on an empty row drops the selection", not a.canvas().selected)
+    a.right_click_bar(a.actions("transform", "Lid")[0]["id"], "Trail Line")
+
+
+def drawn_trails():
+    state = a.view_module()._STATE.get(a.doc().Name)
+    return state.trails if state is not None else 0
+
+
+clicked_empty.done = lambda: drawn_trails() == 1
+clicked_empty.done_what = "one trail line drawn"
+
+
+def trail_on():
+    h.check("Trail Line on a bar turns on that line", a.board()["trails"] == [a.comp("Lid").Name])
+    a.right_click_bar(a.actions("transform", "Lid")[0]["id"], "Trail Line")
+
+
+trail_on.done = lambda: drawn_trails() == 0
+trail_on.done_what = "no trail line drawn"
+
+
+def trail_off():
+    h.check(
+        "Trail Line again hides that line alone (the component's trails stay on)",
+        a.board()["trails"] == [a.comp("Lid").Name]
+        and a.actions("transform", "Lid")[0].get("trail_hidden") is True,
+        a.actions("transform", "Lid"),
+    )
 
 
 h.run(
@@ -126,6 +155,8 @@ h.run(
         undone,
         added,
         clicked_empty,
+        trail_on,
+        trail_off,
     ],
     paced_by="state",
 )

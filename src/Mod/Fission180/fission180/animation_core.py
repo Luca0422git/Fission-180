@@ -370,6 +370,8 @@ def _action(raw):
         out["angle"] = _float(raw.get("angle"), 0.0)
         out["pivot"] = list(_vec(raw.get("pivot")))
         out["order"] = "mr" if raw.get("order") == "mr" else "rm"
+        if raw.get("trail_hidden"):  # (its own trail line hidden: Fusion hides single ones)
+            out["trail_hidden"] = True
         if not out["target"]:
             return None
     elif kind == "visibility":
@@ -793,6 +795,35 @@ def move_actions(storyboard, action_ids, shift):
             act["end"] = round(_end(act) + shift, 6)
         act["start"] = round(start, 6)
     return shift
+
+
+def trail_shown(storyboard, act):
+    """Whether a transform action's trail line is drawn: its component's Trail Line
+    Visibility is on and the line itself was not hidden."""
+    return (
+        act.get("kind") == "transform"
+        and act.get("target") in storyboard.get("trails", [])
+        and not act.get("trail_hidden")
+    )
+
+
+def set_trail_line(storyboard, action_id, shown):
+    """Show or hide the trail line of one transform action (its component's other lines stay
+    as they are). Turning one on also turns on its component's Trail Line Visibility."""
+    act = action(storyboard, action_id)
+    if act is None or act["kind"] != "transform":
+        raise AnimationError("Only a move or a turn has a trail line.")
+    if shown:
+        act.pop("trail_hidden", None)
+        trails = storyboard.setdefault("trails", [])
+        if act["target"] not in trails:
+            trails.append(act["target"])
+            for other in ordered(storyboard, "transform", act["target"]):  # (only this one)
+                if other is not act:
+                    other["trail_hidden"] = True
+    else:
+        act["trail_hidden"] = True
+    return act
 
 
 def selected_in(storyboard, rows, t0, t1):

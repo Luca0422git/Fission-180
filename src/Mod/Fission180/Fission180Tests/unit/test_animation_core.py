@@ -245,6 +245,25 @@ class StateAtATime(unittest.TestCase):
         self.assertEqual(core.selected_in(board, {"B"}, 4.5, 7.0), [])
         self.assertEqual(core.selected_in(board, {"A", "B"}, 0.0, 9.0), [a["id"], b["id"], c["id"]])
 
+    def test_one_trail_line_can_be_hidden(self):
+        board = core.new_storyboard("S")
+        a = core.add_action(board, move("A", 0.0, 1.0, (5, 0, 0)))
+        b = core.add_action(board, move("A", 1.0, 2.0, (0, 5, 0)))
+        self.assertFalse(core.trail_shown(board, a))
+        core.set_trail_line(board, b["id"], True)  # on: the component's trails, this one only
+        self.assertEqual(board["trails"], ["A"])
+        self.assertEqual((core.trail_shown(board, a), core.trail_shown(board, b)), (False, True))
+        core.set_trail_line(board, a["id"], True)
+        core.set_trail_line(board, b["id"], False)
+        self.assertEqual((core.trail_shown(board, a), core.trail_shown(board, b)), (True, False))
+        # kept through a save
+        data = core.empty()
+        data["storyboards"].append(board)
+        kept = core.normalise(json.loads(json.dumps(data)))["storyboards"][0]
+        self.assertEqual([bool(x.get("trail_hidden")) for x in kept["actions"]], [False, True])
+        with self.assertRaises(core.AnimationError):
+            core.set_trail_line(board, core.record_callout(board, "", (0, 0, 0), "x", 1.0)["id"], True)
+
     def test_callouts_show_from_their_start(self):
         board = core.new_storyboard("S")
         act = core.record_callout(board, "A", (1, 2, 3), " Lid ", 2.0)

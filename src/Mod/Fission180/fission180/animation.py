@@ -994,6 +994,8 @@ def trail_lines(doc, board, t=None, steps=12):
         moved = {c.Name for c in chain if components.alive(c)}  # what placements_of places
         acts = [a for a in core.ordered(board, "transform") if a["target"] in moved]
         for act in core.ordered(board, "transform", name):
+            if act.get("trail_hidden"):  # (that line alone hidden)
+                continue
             start, end = float(act["start"]), float(act["end"])
             if t is not None and start >= t:
                 continue

@@ -41,7 +41,8 @@ choice.
 | The **scratch zone** is the area left of time 0. With the playhead there (or at 0) nothing is recorded as an action, "but the transforms performed are honored": it sets up how the storyboard starts (moved components, hidden components, the first view). | Autodesk (help, blog) |
 | A change made with the playhead at a time T > 0 becomes an **action**: a bar on the row of its component that **ends at the playhead**. | Autodesk blog ("end time at the current location of the playhead") |
 | The bar starts where that component's previous action ended, or at 0. | Guess (the blog says Auto Explode's actions start at 0; tutorials then drag the left end later) |
-| An action is moved by dragging it, and made longer or shorter by dragging either end. Right-click an action: Edit Start/End (type the times; "a change to the duration adds or removes time at the end"), Delete. | Autodesk (help), Tutorial |
+| An action is moved by dragging it, and made longer or shorter by dragging either end. Right-click an action: Edit Start/End (type the times; "a change to the duration adds or removes time at the end"), Delete. Several actions can be selected and moved together. | Autodesk (help), Tutorial |
+| Trail lines are shown per component, and a single trail line can be hidden. | Autodesk (Transformations), Forum |
 | Transport: go to start, previous action, play / pause, next action, go to end. Space plays. | Tutorial; Autodesk support article (space bar) |
 
 ### TRANSFORM
@@ -109,6 +110,14 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   (move: that fraction of the distance; turn: that fraction of the angle about its axis
   through its pivot, which is the slerp between the two orientations). Offsets are in the
   frame of the component's parent, like `Placement`.
+- **Selecting and moving several actions** (ki-animation): Ctrl+click picks bars, a box
+  dragged over empty rows selects the bars it touches (Ctrl adds); dragging one selected bar
+  moves them all, their spacing kept, the earliest stopping at 0 (one undo step, "Move
+  Actions"; `animation_core.move_actions`, `selected_in`). A click on an empty row moves the
+  playhead; a click on one of several selected bars leaves it alone selected.
+- **Trail lines**: per component (the dialogs' Trail Line Visibility, or right-click the
+  row's name), and per action: right-click a move's bar > Trail Line shows or hides that
+  line alone (`animation_core.set_trail_line`).
 - **The playhead and recording**: at 0 (the scratch zone, drawn left of the ruler's 0)
   nothing is recorded as an action: a transform, an explode or a Show/Hide there changes
   how the storyboard starts. Past 0 a change becomes an action that ends at the playhead
@@ -237,20 +246,13 @@ Golden: `anim_auto_explode_one_level`, `anim_sequential_transform_reverse` (hand
 Scenarios (real input): `book_animation_workspace`, `_transform`, `_storyboards`, `_explode`,
 `_publish`, `_playback`, `_switching`, `_bodies_visibility` (plain bodies, storyboard
 visibility, an MP4 checked frame by frame), `_eye_reopen` (the Design eye's memory after a
-reopen, a click on a component only the storyboard shows).
+reopen, a click on a component only the storyboard shows), `_timeline_select` (a box,
+moving selected bars together, single trail lines).
 
 ## Gaps
 
-- **AI tools** (workspaces-2): `anim_storyboard` (new / duplicate / reverse / rename /
-  delete / activate), `anim_transform`, `anim_explode`, `anim_manual_explode`,
-  `anim_show_hide`, `anim_restore_home`, `anim_callout`, `anim_storyboards` (the storyboards,
-  a storyboard's actions, the components' places at a time) and `anim_publish_video` (needs
-  the window). Not yet a tool: editing or deleting one action (its start and end), and the
-  View actions (the camera).
 - **File > New Drawing > From Animation / Base View of a storyboard** is the drawings
   builder's (the contract above is what it needs).
-- **Trails** are on or off per component (the dialogs' Trail Line Visibility, or
-  right-click the row's name); Fusion can also show and hide single trail lines.
 - **Fades** are one see-through amount for the whole component (a material in front of
   it), not per body appearance.
 - **Callouts** are a pin and a text; no leader styles, no font choice.

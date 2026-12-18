@@ -630,6 +630,12 @@ class Canvas(QtWidgets.QWidget):
             act = core.action(self.board, hit[0])
             edit = "Edit Action" if act["kind"] == "visibility" else "Edit Start/End"
             handlers[menu.addAction(edit)] = lambda: self._edit(hit[0])
+            if act["kind"] == "transform":
+                line = menu.addAction("Trail Line")
+                line.setCheckable(True)
+                line.setChecked(core.trail_shown(self.board, act))
+                shown = not core.trail_shown(self.board, act)
+                handlers[line] = lambda: self._trail_line(hit[0], shown)
             menu.addSeparator()
             many = len(self.selected) > 1
             handlers[menu.addAction(ui_icon("delete"), "Delete Actions" if many else "Delete")] = (
@@ -653,6 +659,12 @@ class Canvas(QtWidgets.QWidget):
         chosen = menu.exec_(event.globalPos())
         if chosen in handlers:
             _later(handlers[chosen])
+
+    def _trail_line(self, action_id, shown):
+        """One action's trail line on or off (Fusion: single trail lines can be hidden)."""
+        ui.edit(
+            "Trail Line", lambda board: core.set_trail_line(board, action_id, shown)
+        )
 
     def _toggle_trail(self, row):
         def change(board):
