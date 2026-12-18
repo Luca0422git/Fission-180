@@ -142,6 +142,17 @@ def _fail(where, msg):
     raise ModelError("%s: %s" % (where, msg))
 
 
+# The step language's rules (fission180/ai/ops/step_rules.py): a model or a step that says
+# "rules": N builds with them; one that says nothing with rules 1, as it always did. Only a
+# NEW model asks for newer rules: an existing one must keep building what it built.
+RULES_MAX = 3
+
+
+def _check_rules(where, value):
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= RULES_MAX:
+        _fail(where, "'rules' must be a whole number from 1 to %d" % RULES_MAX)
+
+
 def _check_number(where, value, positive=False):
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         _fail(where, "expected a number, got %r" % (value,))
@@ -302,9 +313,12 @@ def validate(model):
         "xfail",
         "upstream_bug",
         "comment",
+        "rules",
     }
     if unknown_top:
         _fail(where, "unknown top-level keys %s" % sorted(unknown_top))
+    if "rules" in model:
+        _check_rules(where, model["rules"])
     for key in ("xfail", "upstream_bug"):
         if key in model and (not isinstance(model[key], str) or not model[key].strip()):
             _fail(where, "'%s' must be a non-empty explanation" % key)
@@ -324,9 +338,11 @@ def validate(model):
         missing = required - set(step)
         if missing:
             _fail(here, "op %r is missing %s" % (op, sorted(missing)))
-        unknown = set(step) - required - optional - {"op"}
+        unknown = set(step) - required - optional - {"op", "rules"}
         if unknown:
             _fail(here, "op %r does not take %s" % (op, sorted(unknown)))
+        if "rules" in step:
+            _check_rules(here, step["rules"])
         if op == "parameter":
             # A second step with the same name changes the parameter (like editing its value).
             if seen.get(step["name"], "parameter") != "parameter":

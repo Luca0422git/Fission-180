@@ -58,6 +58,9 @@ Autodesk forums, often by Autodesk staff), **Guess** (nothing found; Fission 180
 | In a sketch: clicks (wave 7, the book parity report) | A plain click on a curve, point or dimension makes it the selection (FreeCAD's sketch added it to what was selected), Ctrl+click adds or removes (it selected nothing: the view's pointing-hand cursor during a press was taken for a running tool), Shift+click only adds; a click on empty space clears. Read from FreeCAD's own selection messages after its click (`sketch_select.py`, `sketch_select_core.click_plan`). A double-click inside a sketch command's Objects selection (the patterns, Mirror, Move/Copy, Scale) takes the chain (`sketch_draw.DrawTool.chain_double_click`). While a tool runs, its clicks are the tool's. `book_sketch_a_select` (real input through the X server) |
 | Construction planes, axes, points | Since sketch-2: a window takes the planes, axes and points that are shown (an origin's only while the origin is shown), measured as FreeCAD draws them at rest; a crossing box touching one takes it; whole objects, selected by their path like a click; the Work Geometry filter applies. `sketch2_box_planes` |
 | A click a command's own gate refuses | Since the Pi 5 case test (2026-10-16): when an open command's gate refuses what is nearest the pointer, Fission 180 selects the first thing under the pointer it takes (`getObjectsInfo`, front to back; for a refused corner an edge first), with the click's modifiers (a plain click on a pick drops it). FreeCAD's own pick can also meet a refused corner while `getObjectInfo` reports the edge: when a click inside a command made no selection event at all (`_EventCount`), Fission 180 takes the edge under the pointer the same way. Before, the click selected nothing: the corners of the 2 mm edges of a lid could not be rounded. A refused face, edge or corner also gives the click to a sketch point (else curve) the command takes at the same depth (`_sketch_on`, wave 7, fix-6): a sketch point lying on a face is as near the eye as the face, FreeCAD found either one first (by the camera's float rounding and where in the pixel the click landed), and Hole From Sketch, which takes points only, got nothing. `pi5_case` (lid corners), `replay_manufacture` (Hole From Sketch) |
+| A construction plane or axis in front of the part, in a command that does not take it | The click goes through it to what the command takes behind it (`_behind_glyphs`, with the point it was hit at: Hole drills where the click was), and the hover lights that face, edge or corner as FreeCAD lights what is under the pointer (`_behind_hover`, right after FreeCAD's own preselection of the move). Joint and Joint Origin put the planes aside instead (`planes_aside`). Known issue "Construction geometry can be in the way" (2026-12-18). Scenarios `construction_click_through`, `construction_click_through_draft`, `construction_click_through_hole_thread` |
+| Select Other leaves nothing behind (2026-12-18) | The list opens while the button is held, so the release goes to the list, not to the 3D view: when the list closes, FreeCAD gets the release it missed (one that selects nothing) and a plain move; FreeCAD's pointing hand stayed on the view, and a sketch tool started without moving the mouse (Project, P) was not seen running and did nothing. The same move follows every release Fission 180 keeps from FreeCAD (a box, a list, a Component Drag): that release carries Ctrl, which FreeCAD took as held. `select_other_then_project` (Qt's events and real X input) |
+| No seam lines (known issue "Seam lines", fixed 2026-12-18) | Fusion draws no line where a round face meets itself (a cylinder's or a sphere's seam) nor where two faces of one surface meet, and such a line is no edge. Fission 180 (`seam_edges.py` finds them, `seam_view.py`): they are not drawn in the 3D view (a sensor on FreeCAD's line set shrinks their lines to no length, so every other edge keeps its name), so they are not hovered or picked: the pointer there is on the face (only right at a seam's end, where it meets a round edge, can the shrunk line still be under the pointer: a click there in a sketch counts as the face too). A window box takes no seam either, the dashed edges of the "with Hidden Edges" styles leave them out, and in a sketch they are never projected (a click there is a click on the face: `sketch_project_across._element_of`; P on a round face adds its outline, not its seam). Kept: tangent edges between different surfaces (a fillet's boundaries) and the lines a Split Face drew. A part of more than 300 edges gets its seams a moment after its last change (0.3 s), not at every step of a drag. Since 2026-12-18 (second round): Select Other lists no seam, a click FreeCAD's pick would give to a seam's shrunk spot selects what else is there (the round edge, the corner, the face: `selection_ui._info_at` / `_click`), and a seam picked in the 3D view anyway (a click FreeCAD handles alone) is swapped for its face (`seam_view._Picks`; a script may still select any edge). Faces of a loft or sweep that are two patches of one smooth surface (a centerline loft of two circles: two half tubes) join without a line too: they meet with the same normal and the same bending all along the edge; a round between two free-form faces changes the bending there and keeps its lines. `seam_lines`, `seam_edges_check` |
 
 ## Facts found on the way
 
@@ -89,7 +92,39 @@ Autodesk forums, often by Autodesk staff), **Guess** (nothing found; Fission 180
   made at the press, from the handles' own screen extents (`extrude_presspull_qa` P3
   turned into a box before that).
 
+## Selection Sets (branch `feat/selection-sets-external`, 2026-12-18)
+
+Sources: **Autodesk** help "Create a selection set" and the Fusion browser's Selection Sets
+folder (titles only: help.autodesk.com is not reachable from the sandbox; the workflow below is
+how Fusion is used: select things, right-click > Create Selection Set, the set appears in the
+browser, a click on it selects the same things again, its right-click menu updates, renames or
+deletes it). **Guess**: the folder's place in the browser, the set's tooltip, the wording of the
+messages, and that Update takes what is selected at the moment of the right-click.
+
+| Fusion | Fission 180 |
+|---|---|
+| Select things, right-click > Create Selection Set | The 3D view's right-click list has **Create Selection Set** under its other rows while something is selected (not while a command is open: its list is OK / Cancel). The browser's right-click menu of a component or a body has it too (a set of the selected rows). Also the command `Fission180_CreateSelectionSet`. One undo step "Create Selection Set". Faces, edges and corners are kept on their body (a face picked on a body's step belongs to the body); bodies, components, sketches and planes picked whole are kept whole. |
+| The browser's Selection Sets folder | A **Selection Sets** folder at the top of the design's row (after Named Views), open by default; each set a row with the Select icon, called Selection Set1, Selection Set2... Its tooltip says what it holds ("2 faces, 1 body"). A set is no step of the timeline and has no eye. |
+| A click on a set selects its things again | A click on its row clears the selection and selects its things in the 3D view (through their component path). |
+| Right-click > Update / Rename / Delete | **Update Selection Set** puts what the 3D view had selected when the right button went down into the set (the right-click itself selects the row); Rename (also F2 or a slow second click); Delete (also the Delete key). Each is one undo step. |
+| The set follows the model | The things are kept in FreeCAD's element-mapped links (`App::PropertyLinkSubListGlobal`): a face renumbered by a later hole or boss is still the same face. An element FreeCAD loses track of is found again by what it was (`joints.element_signature`: its kind, place and size). A deleted body leaves the set; undo puts it back. Saved with the design. |
+
+Code: `selection_sets.py` (the document side, no Qt: `create`, `update`, `members`,
+`describe`), `selection_sets_ui.py` (the right-click entry, `reselect`, the undo steps),
+`browser_core.py` (the folder, the `selection_set` menu), `browser_ui.py` (a click reselects;
+the 3D selection taken at the right button's press for Update). Tests: headless
+`selection_external_check.py` (a set through later steps, a lost edge, no timeline step, a
+deleted body, save and open again, Update and its undo; unit wrapper
+`test_selection_external_freecad`); scenario `selection_sets_browser` (real clicks on faces,
+the right-click list, browser clicks, Update, F2, save and open again, Delete, Ctrl+Z / Ctrl+Y,
+a component's menu; 52 checks).
+
 ## Gaps and guesses (check in real Fusion)
+
+- Selection Sets: where Fusion puts the folder, whether a set can be dragged onto or out of,
+  and whether its right-click menu has more (Fusion may offer to select the set's things
+  inside a command too); a set of things in another design (an external component's faces)
+  is kept like any other, but is not checked yet.
 
 - The box's colours and the dashed outline (Fission 180: solid blue / dashed green).
 - Whether a box outside a command takes vertices at all (Fission 180: only with faces and

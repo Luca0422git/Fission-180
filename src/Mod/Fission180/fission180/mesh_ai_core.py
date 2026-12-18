@@ -17,14 +17,22 @@ from . import mesh_core as core
 # the measurements are in docs/fission180/parity/ai.md): Convert Mesh since the shared-edge
 # build (insert.solid_from_mesh), Prismatic 9,000 triangles 1.9 s, 94,000 18.6 s; Faceted
 # 67,000 48 s. Close to linear; a person's PC is usually faster.
-SECONDS_PER_1000 = {"prismatic": 0.25, "faceted": 0.75}
+SECONDS_PER_1000 = {"prismatic": 0.25, "faceted": 0.75, "organic": 1.5}
+# Fitting round and free-form faces (patch 0.1.0-beta.4.5.1, mesh_fit): a CAD export's mesh fits quickly
+# (22,000 triangles of a plate with holes 1 s, 72,000 of a plate with domes 2 s), a noisy scan
+# slowly (its regions grow triangle by triangle, and a region that does not fit is tried
+# again as triangles: 23,000 triangles of a turned part with 0.01 mm noise about 40 s). Added
+# per 1,000 triangles at full roughness (mesh_fit_core.roughness):
+ROUGH_PER_1000 = {"prismatic": 1.5, "organic": 2.0, "faceted": 0.0}
 SLOW = 60.0  # seconds: a conversion estimated longer than this is refused unless allowed
 BIG = 200000  # triangles: inspect_mesh leaves out the slow counts above this
 
 
-def estimate_seconds(triangles, method="prismatic"):
-    """About how long Convert Mesh takes on this many triangles (at least 0.2 s)."""
+def estimate_seconds(triangles, method="prismatic", rough=0.0):
+    """About how long Convert Mesh takes on this many triangles (at least 0.2 s); rough: the
+    mesh's roughness, 0 (a CAD export) to 1 (a noisy scan)."""
     rate = SECONDS_PER_1000.get(method, SECONDS_PER_1000["faceted"])
+    rate += ROUGH_PER_1000.get(method, 0.0) * max(0.0, min(1.0, float(rough or 0.0)))
     return max(0.2, rate * triangles / 1000.0)
 
 
@@ -36,10 +44,11 @@ def seconds_words(seconds):
     return "about %d minutes" % int(round(seconds / 60.0))
 
 
-def triangles_for(seconds, method="prismatic"):
+def triangles_for(seconds, method="prismatic", rough=0.0):
     """About how many triangles Convert Mesh turns into a solid in `seconds` (a round
     number, at least 1,000): the face_count to reduce a big mesh to first."""
     rate = SECONDS_PER_1000.get(method, SECONDS_PER_1000["faceted"])
+    rate += ROUGH_PER_1000.get(method, 0.0) * max(0.0, min(1.0, float(rough or 0.0)))
     return max(1000, int(seconds / rate) * 1000)
 
 
@@ -57,10 +66,10 @@ def repair_type_for(info):
     return "stitch_and_remove"
 
 
-def advice(info, triangles, label="The mesh body"):
+def advice(info, triangles, label="The mesh body", rough=0.0):
     """The sentence inspect_mesh ends with: what to do next, and what it costs."""
     found = problems(info)
-    seconds = estimate_seconds(triangles, "prismatic")
+    seconds = estimate_seconds(triangles, "prismatic", rough)
     if not info.get("closed"):
         return (
             "%s is not closed (%s), so it is no solid yet: mesh_prepare kind repair "
@@ -81,7 +90,7 @@ def advice(info, triangles, label="The mesh body"):
         text += (
             ", and the window waits meanwhile: mesh_modify kind reduce with target face_count "
             "and face_count %d first brings it to %s (or convert_mesh allow_slow: true)"
-            % (triangles_for(15.0), seconds_words(15.0))
+            % (triangles_for(15.0, "prismatic", rough), seconds_words(15.0))
         )
     shells = int(info.get("shells") or 0)
     if shells > 1:

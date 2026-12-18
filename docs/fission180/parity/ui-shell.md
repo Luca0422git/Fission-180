@@ -100,7 +100,8 @@ fusion". Code: `shortcuts_core.py` and `ribbon_pins.py` (the rules, no Qt, unit 
 
 | Fusion | Source | Fission 180 |
 |---|---|---|
-| A command in a panel's drop-down has a three-dot button; its menu: Pin to Toolbar, Pin to Shortcuts, Change Keyboard Shortcut | Autodesk (blog on keyboard shortcuts; forum "Customizable Keyboard Shortcuts") | A small "..." button at the right of every command row in the ribbon drop-downs (and a right-click on the row): Pin to Toolbar / Unpin from Toolbar, Change Keyboard Shortcut... Pin to Shortcuts is not built (see gaps). |
+| A command in a panel's drop-down has a three-dot button; its menu: Pin to Toolbar, Pin to Shortcuts, Change Keyboard Shortcut | Autodesk (blog on keyboard shortcuts; forum "Customizable Keyboard Shortcuts") | A small "..." button at the right of every command row in the ribbon drop-downs (and a right-click on the row): Pin to Toolbar / Unpin from Toolbar, Pin to Shortcuts / Unpin from Shortcuts, Change Keyboard Shortcut... |
+| Pin to Shortcuts: the command shows in the box S opens (Fusion's shortcuts box), above its search; the same menu unpins it | Autodesk (as above) | Since 2026-12-18 (`shortcut_pins.py`, the rule, unit tested; `search_ui.py`, `command_options.py`): pinned from a ribbon row's options or a right-click on a row of the command search (S). As Fusion draws them: their icons in the box's top row, above the search field, in the order they were pinned; the tooltip names each (and its key); a click runs it; one that cannot run now is greyed, its tooltip says why and a click says so in the box (the search's greyed rows' rule); a right-click on an icon unpins it. Per workspace (**Guess**: Fusion's box offers the workspace's commands; Fission 180's search lists only those): Design's pins are not in Manufacture's box. Kept in the user's settings (`Mod/Fission180/Search/Shortcuts`). Scenario `search_pin_shortcuts` |
 | Change Keyboard Shortcut: press one key with optional Shift / Ctrl / Alt; blank = no key; Reset = the default | Autodesk (forum) | Same dialog: one key with modifiers (a chord is refused), Clear = no key, Reset = the default key. Saved in `<user data>/Fission180/shortcuts.json` and bound at once. |
 | A key another command has: the dialog names that command; you can override (it loses the key) | Autodesk (forum) | Same: "X is the key of Fillet. Override gives it to ... and takes it away from Fillet."; OK becomes Override. FreeCAD's own menu commands on a key Fission 180 uses are parked while Fission 180 is on (as before) and given back when it is off. |
 | No list of all shortcuts | Forum (users asked for one) | Beyond Fusion: Preferences > Fission 180 > Keyboard lists every command and its key, with a search box, Change (double-click a row) and Reset All Shortcuts. |
@@ -110,7 +111,9 @@ fusion". Code: `shortcuts_core.py` and `ribbon_pins.py` (the rules, no Qt, unit 
 | Document tabs in the application bar at the top, the active one highlighted, an x on each | Autodesk (UI overview), owner's screenshots | Same: a tab strip in the application bar in place of the plain document name. A click activates the document (or drawing / sheet), the x closes it as FreeCAD's own x did (asks to save when changed). FreeCAD's tab bar under the 3D view is hidden while Fission 180 is on and comes back when it is off. |
 
 Gaps:
-- **Pin to Shortcuts** (the S box) and the drop-down's own pinned section: not built yet.
+- The drop-down's own pinned section (Fusion lists pinned commands at the top of a panel's
+  drop-down, above a line): not built yet; a pinned command keeps its place in the list and
+  gets a big icon on the toolbar (Pin to Toolbar) or an icon in the S box (Pin to Shortcuts).
 - Pins cannot be dragged into another order; they are added at the end of the panel's icons.
 - Document tabs cannot be dragged to reorder or torn off into their own window.
 
@@ -131,8 +134,14 @@ Luca's reports after the CI #131 quick update:
 | Turn handles snap to 0 / 45 / 90 / 135 / 180 ... | Luca (Fusion: rotation increments depend on the zoom, no fixed 45 / 90 snap: Forum, [Smallest rotation unit too large](https://forums.autodesk.com/t5/fusion-support-forum/smallest-rotation-unit-too-large/td-p/11811166)): beyond Fusion | `angle_snap_core.py` (unit `test_angle_snap_core`): the angle is pulled onto the nearest multiple of 45 degrees when the hand is within 6 px of it along the ring as drawn (between 1 and 4 degrees); **Ctrl held: free**; Incremental Move (navigation bar) on: its steps instead. Every turn handle: Move's triad turns and Rotate handle, Revolve, the taper and Draft discs, Plane at Angle, Section, Emboss, the Mesh plane cut, the patterns' angle handle, Insert's and Decal's turn handles. A disc (Coin dragger) keeps the snap at the release too |
 | A protractor wheel while a turn handle is held | Luca: beyond Fusion | `protractor.ProtractorRing`: a ring in the plane the handle turns in, a tick every 15 degrees (longer at every 45, longest at every 90), the tick the angle sits on lit yellow, a dashed needle at the current angle and the angle as text ("90.0 deg"); gone when the handle is let go. Scenario `view_angle_snap` |
 
-Not built: the sketch's own Rotate (FreeCAD's `Sketcher_Rotate`, which snaps with Ctrl) keeps
-FreeCAD's behaviour; the 45-degree snap of sketch lines is the sketch area's (sf/sketch-3).
+The sketch's Rotate: Fusion has none of its own (Move/Copy turns sketch curves). Fission 180's
+sketch Move/Copy (`sketch_move_tool.py`) turns them with the same snap and protractor
+(`protractor.snap_angle`: 45-degree steps by itself, Ctrl held = free) or the Angle typed. The
+command search (S) offers "Rotate (Move/Copy)" (`Fission180_SketchRotate`: Move/Copy started on
+Rotate) in place of FreeCAD's Rotate / Polar Transform (`Sketcher_Rotate`, whose angle snapped
+only with Ctrl held, 5-degree steps), which it no longer lists (`search_ui.REPLACED`; scenario
+`sketch_rotate_search`, 2026-12-18). The 45-degree snap of sketch lines is the sketch area's
+(sf/sketch-3).
 
 ## Drag handles: one look and one screen size (2026-10-18, branch `sf/arrows`)
 
@@ -316,6 +325,51 @@ Gaps (not built, and why):
   class, in other areas).
 - Environment names other than Theme, Photo Booth and Dark Sky, the grid colours, the 1-2-5
   spacing steps and the increments' defaults need a look at real Fusion.
+
+## Nothing stays held (bug hunt with real input, 2026-12-18)
+
+`hunt_navigation` drives the view through the X server (`x_input`), as a person's mouse and
+keys arrive, and checks after each case that nothing is left behind (the plain arrow, no
+button or key down, no popup) and that the view works as at the start (a middle-drag pans,
+Shift + middle-drag orbits, a click replaces the selection). Fixed on the way: a dialog that
+opens in the middle of a middle-drag, a selection box, or a Pan / Zoom Window drag takes the
+mouse and the release never reaches the view; the drag now ends at the next move with the
+button really up, and FreeCAD gets the release it missed (before: moves were swallowed and
+FreeCAD's pan pointer stayed; or FreeCAD went on holding the left button and middle-drags did
+nothing; or Pan's closed hand and Zoom Window's box stayed on the screen). Found fine: the
+wheel zooms about the pointer; Ctrl held over the marking menu and Shift over the ViewCube's
+menu, both let go while the menu is open; a pan and a selection box ended outside the window
+or over the browser; Ctrl let go in another window; a ViewCube drag ended outside the window;
+Named Views kept through save and open. `select_other_then_project` covers the Select Other
+list (the same kind of bug, fixed the same day).
+
+### Second pass (2026-12-18, `hunt_navigation_2`, real input)
+
+Checked with the real pointer and fine: the ViewCube's faces, edges, corners, the four
+triangles and two curved arrows at FRONT, the house; Section Analysis (a middle-drag pans and
+Shift + middle-drag orbits while the cut shows, Esc leaves no cut); the VIEW workspace's full
+screen (navigation works, Esc gives the window back as it was); fine wheel steps (eight
+eighth-notches zoom as one notch, a step at a time) and a touchpad's small scrolls (pan in
+small even steps); display settings through save, close and open (they are Fission 180's
+preferences, not the design's; Object Visibility holds for the session); the camera a design
+was saved with comes back when it is opened (FreeCAD keeps it in the file).
+
+Fixed on the way:
+- **Look At** with nothing selected did nothing (FreeCAD's Align to Selection); it now waits
+  for a click: a face or a plane, and the view turns straight onto it (the click selects
+  nothing); in a sketch a click on nothing turns the view onto the sketch (`look_at_ui.py`).
+  **Guess**: Fusion's Look At asks for a face when nothing is selected; the click on nothing
+  in a sketch is Fission 180's own.
+- **Each design tab keeps its selection**: FreeCAD's click clears the selection of every open
+  design, so picking in one tab emptied the others. A design going to the back keeps its
+  selection; coming to the front with it lost, it gets it back (`selection_ui._tab_changed`).
+- **The Layout Grid on a design opened again**: it was not drawn until the view moved (the
+  design kept its name and its saved camera: the grid's watch saw nothing new).
+
+For Luca to check in Fusion: whether Go to View (a named view) restores the camera type
+(Fission 180 restores the saved camera, perspective or orthographic, whatever the Camera
+setting says); whether Fusion opens a design at the camera it was saved with (Fission 180
+does, as FreeCAD); whether Fusion keeps the display settings per design or for the app.
 
 ## Look, FreeCAD's own tools (2026-10-19, Luca's list on `sf/home-cloud-ai`)
 

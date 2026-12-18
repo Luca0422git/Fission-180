@@ -91,7 +91,7 @@ callers (dialogs, browser) wrap the rest in their own transaction.
 | Component row: eye, icon, name; inside: Origin, Bodies, Sketches, Construction, nested components | Same. The component's Origin folder lists the `App::Part`'s own origin planes and axes (the eye shows and hides them); Create Sketch on one of them puts the sketch on the body's plane of the same role (same place) inside the component. The root's Origin stays the active root body's (as before). |
 | The activate radio button; the active component's name is bold | A ring at the end of every component row and of the design's row, filled blue for the active one; the name is bold. Click the ring (or double-click the row) to activate. Activating a component makes its last active body the active body (bold with a dot) or, with no body yet, none: the next sketch or body is made inside it. |
 | Right-click a component: Activate, New Component, Show/Hide, Isolate / Unisolate, Find in Window, Find in Timeline, Rename, Delete (Fusion also has Ground, Rigid Group, Copy, Paste, Opacity Control, Selectable, Properties...) | Activate (not on the active one), New Component (the new one goes inside this component), Hide / Show, Isolate / Exit Isolate, Find in Window, Find in Timeline (selects the component's step and every step inside it), Move to Component (Fission 180: a submenu with the root and the components it may go to), Rename, Delete. Joints entries belong to the Joints work. |
-| Right-click a body: Create Components from Bodies, ... | Activate Body, Create Components from Bodies (every selected body gets a component named after it, where the body was), Hide / Show, Isolate / Exit Isolate, Find in Window, Find in Timeline, Move to Component, Rename, Delete. |
+| Right-click a body: Create Components from Bodies, ... | Activate Body, Create Components from Bodies (every selected body gets a component named after it, where the body was: a body inside a component gets one inside that component, as Fusion's API says of BRepBody.createComponent, "within the component that currently owns this body"; the AI's components_from_bodies refuses a body that is already the only one of its component, which would leave that component with nothing of its own, and get_design says which component a nested one is in), Hide / Show, Isolate / Exit Isolate, Find in Window, Find in Timeline, Move to Component, Rename, Delete. |
 | Right-click the root row: New Component, Activate ... | Activate (when a sub-component is active), New Component (at the root), Show All Bodies, Show / Hide All Sketches, Rename. |
 | Drag a body onto a component to move it there (also a component into a component) | Same, with a blue frame on the row it can be dropped on; the design's row is the root. One undo step. A component never goes into itself. Fusion refuses a drag while the timeline has errors; Fission 180 moves anyway (features keep their links; FreeCAD's PartDesign allows cross-component links). |
 | A component's eye hides and shows the component; what is inside keeps its own eyes | Hiding sets the rows under it hidden and remembers which were shown; showing it again shows only those (its origin planes and the sketches its extrudes hid stay hidden; journey_plastic). Without a memory (hidden before a reopen) it shows all but the origin, sketches and construction. |
@@ -115,7 +115,7 @@ callers (dialogs, browser) wrap the rest in their own transaction.
 | Fusion | Fission 180 |
 |---|---|
 | One timeline for the design; a component's creation is a step | Same: the component step at its creation, called by its name; Rename / Delete / Roll Here / Find in Browser work on it; double-click activates it; it is never suppressed (greyed out); with the marker before it the component is hidden and gone from the browser (Part 2 below). Create Components from Bodies adds a step per component. |
-| With a component active the timeline shows that component's features | Same: only the steps of the active component and of the components inside it show (the component's own step included); a grey note at the end counts the hidden ones and says how to see all (activate the design's row). The history marker stands before the first shown step after its slot. Dragging the marker or a step still acts on the whole design, as in Fusion. |
+| With a component active the timeline shows that component's features | Same: only the steps of the active component and of the components inside it show (the component's own step included; a step belongs to the component that was active when it was made, also one made on another component's body: Part 5); a grey note at the end counts the hidden ones and says how to see all (activate the design's row). The history marker stands before the first shown step after its slot. Dragging the marker or a step still acts on the whole design, as in Fusion. |
 | Hover a feature: its name | Also "In component: X" for steps inside a component. |
 
 ## Part 2: moving, copying and patterning components (components-2, 2026-10-14)
@@ -189,7 +189,7 @@ Create Copy of a component makes a linked instance; the dimmed transparency (75 
 | Create Copy | The component stays; a linked instance ("Name:2") is moved instead |
 | Ctrl+C / Ctrl+V on a component (also the browser's Copy / Paste) | A linked instance "Name:2" in the active component (or in the component whose row was right-clicked; never inside itself). The browser then names the original "Name:1". It is no timeline step. Move/Copy opens on it; Esc leaves it on the original |
 | Editing one occurrence changes all | The instance's bodies are copies of the original's (`InstanceCopy`): every change to the original (an extrude made longer, a fillet, a new body in it) shows in every instance. Activating an instance (its ring) activates the original, with a note; renaming one renames the component (all occurrences) |
-| Deleting one occurrence keeps the component while another occurrence remains | Same for the occurrences: Delete on the original (or on a component around it) hands over to its first occurrence that stays (`instances.hand_over`; beta 3 VEX QA): it takes the original's name, place and file (Insert STEP of that file is another occurrence of it), its bodies keep the solids they showed, the other occurrences repeat it, it can be copied, duplicated and edited again. One undo step. The original's features go with the original (known gaps) |
+| Deleting one occurrence keeps the component while another occurrence remains | Same for the occurrences: Delete on the original (or on a component around it) hands over to its first occurrence that stays (`instances.hand_over`; beta 3 VEX QA): it takes the original's name, place and file (Insert STEP of that file is another occurrence of it), the other occurrences repeat it, it can be copied, duplicated and edited again. One undo step. **(0.1.0-beta.4.5.1)** It takes the **whole definition** (`handover.py`): the original's bodies with every step, sketch and Hardware step, its nested components, the joints between parts inside it (a hinge in a subassembly), base shapes and datums move into it where its copies stood (a nested part moved on its own in it keeps that move; sketches attached to the original's origin planes take its own), its description, part number, look and file; what was tied to its copies (its joints, ground, rigid groups, a nut put onto a copied screw) is tied to the moved bodies; the joints that tied the deleted occurrence to the rest go. A Hardware part's own record follows (its further places first: the next place becomes the first). Browser and timeline Delete, the AI's delete_step and Remove all do it. **(0.1.0-beta.4.5.1, second pass)** A pattern of components that repeated the original keeps working: it repeats the occurrence that took over, placed as the original stood (`component_pattern.reseed`: its copies stay where they are and follow the component's changes and the pattern's own), and with no other occurrence left a pattern's copy takes the component over and leaves its pattern (its place is left out, as Suppress does; a mirrored copy never takes over); links to the original's own origin planes and axes (a pattern's Direction along the component's X axis, a circular pattern about its Z axis, a mirror across its YZ plane) go to an origin at exactly the same place (the design's, a root body's), else to a hidden stand-in axis, plane or point made exactly there (`handover.stand_in`: a construction step just before the pattern, owned by it, deleted with it), so the copies never move; the pattern's dialog afterwards draws its arrows, dots and path start where the original stood, as the step builds it (`pattern_ui._objects_center`); drawing views and pages that showed the original or the copy that took over show the moved-in bodies; decals go with their bodies. Until then it kept only frozen solids, the features went with the original and the pattern's copies froze |
 | Paste New | An independent component "Name (1)" with copies of every feature (its steps join the timeline, the component step first); Move opens on it |
 | Ctrl+C / Ctrl+V on a body | Move/Copy opens on the body with Create Copy ticked (a copy body) |
 | Pattern Type Components | Rectangular, Circular and Pattern on Path (`parity/patterns.md`): one pattern step; its copies are instances "Name:2" ... placed by the pattern, following edits of the component; Quantity, Distance, Angle, Suppression; edited from the timeline; deleting the step (or undo) takes the copies with it; the marker before it hides them |
@@ -429,13 +429,10 @@ Probed by real input on 3.3.10 + wave 7 before any change (the probe became the 
 | SHEET METAL Flange (an edge) | the sheet metal body of the edge (Guess) | worked, A stayed | the same |
 | Create Sketch, CONSTRUCT, primitives, New Body results | the active component (21, 23) | wave 7: the active component | the same |
 
-Every row: the step itself is in B's body (FreeCAD keeps a step inside its body), so with A
-active it does not show in A's timeline. Fusion lists such a step under the component that
-was active. So that this is never silent, when a dialog closes on OK and a body outside the
-active component was changed, a note next to the mouse says "Body1 is in B, not in the
-active component A: the step changes it there. Activate it there to see the step in its
-timeline." (a new body: "The new body Body5 is in B, beside the body it was made from").
-With the design itself active nothing is said: its timeline shows every step.
+Every row: the step itself is in B's body (FreeCAD keeps a step inside its body). Until
+0.1.0-beta.4.5.1 it was listed in B's timeline, and a note on OK said so; it is now A's
+step, as in Fusion (Part 5). A new body made beside a body of B (Split Body, Mirror) is
+still said: "The new body Body5 is in B, beside the body it was made from".
 
 How: `components.active_component` is now what the person chose (the ring, Activate, New
 Component, a body activated in the browser, an edited step); before, it was read from the
@@ -459,7 +456,7 @@ when a dialog closes (and before the next command).
 | Fusion | Fission 180 |
 |---|---|
 | A pattern's copies, a pasted copy and a Create Copy of a subassembly are occurrences with the components inside (37) | An instance keeps a component per nested component of its source ("holders": `instances.NESTED_OF`), named and nested like it, with the copy bodies inside; the browser shows them as rows. The copy features place the solids, so a part moved inside the original moves in every copy. A holder cannot be moved on its own (refused: "... is part of the copy Stator:2: move Bolt in the original"); its ring activates the original's part. Instances saved before this stay flat (joints made on them keep their references) |
-| A mirrored component is a component of its own (28, 36) | Named "Name (Mirror)" (then "Name (Mirror) (1)"); it is not counted as an occurrence, so the original is not shown as "Name:1" because of it. It still follows the original and is edited through it (a gap, below) |
+| A mirrored component is a component of its own (28, 36) | Named "Name (Mirror)" (then "Name (Mirror) (1)"); it is not counted as an occurrence, so the original is not shown as "Name:1" because of it. It still follows the original and is edited through it (a gap, below). Its Part Number is its own (2026-12-17; it was listed as its original's): the original's with " (Mirror)" (**Guess**: Fusion's wording was not found; a part number starts as the name, and this is the mirror's name), so two mirrors of one original (the same shape) are one row; a number typed on the original carries over ("BRK-100 (Mirror)"); one typed on the mirror in Properties (which shows the mirror itself, not its original) or a name of its own wins (`instances.part_number`, `components_core.mirror_part_number`) |
 | Paste: pasted in place, Move/Copy opens on it; Cancel cancels the Paste (35) | Same: Esc or Cancel in that Move takes the paste away again ("Paste cancelled: the copy was removed"); OK or the next command keeps it |
 | A construction built on another component does not move with that component's later moves (39, Guess) | Same as a sketch's reference: the frame is worked out with the picked bodies where they stood, for the construction's own body, when it was made (`ConstructionFrame.Home / Frames`); it follows the other part's CHANGES, not later MOVES of either component. Constructions saved before this freeze at their first recompute |
 | New Component: Internal / External (38) | "Saved: Internal / External"; External is greyed, with the reason and what to do instead in its tooltip (one design per file; linked designs are locked until Break Link, so an empty one could not be modelled in) |
@@ -475,13 +472,53 @@ itself). A holder is a browser row and nothing more.
 |---|---|---|
 | A drawing's parts list and balloons (`drawing.components_of`) | parts: a body in a holder counts as the component the holder stands for, once per occurrence (a motor inserted twice: Case 2, Cartridge 2, Cap 2) | `_nested_source` |
 | Joints, Component Drag, Duplicate With Joints (`joints.is_part` / `part_of`) | the copy as ONE part, as when it held its bodies flat; a holder is no part | `is_part` |
-| Move/Copy of components | the row clicked; a holder is refused with the reason | `component_move.refusal` |
+| Move/Copy of components | the row clicked; a holder of a pasted copy moves on its own (Part 5); one of a pattern's or a Mirror's copy is refused with the reason | `component_move.refusal`, `instances.moves_on_its_own` |
 | Patterns and Mirror of components | a holder is refused ("... is part of a copy: pattern the original's Bolt") | `component_pattern.check` |
 | New Component's Parent list | no holders (a row inside a copy is no place of its own) | `components_ui` |
 | The ring on a holder's row | activates the original's part | `components.editable` |
 | STEP export, the export report (`exchange._units`, `export_report`) | an occurrence is written as one more occurrence of its original; its inside is not walked | unchanged (`instances.is_instance`) |
 | Properties, mass totals, Manufacture's model bodies | bodies (the same bodies as when a copy was flat) | unchanged |
 | The browser, Isolate, Find in Window, Selectable, Opacity, the Animation workspace's component rows, the AI's design listing, component colours, Derive's list, Assign Plastic Rule's list | occurrences as the person sees them: a holder is a row like any nested component | unchanged |
+
+## Part 5: assembly context and flexible copies (0.1.0-beta.4.5.1, known issues fixed)
+
+### Sources
+
+40. **Autodesk** help, *Activate a component in an assembly*: the timeline "updates to
+    display only features that are associated with the active component", and new
+    elements are "created and contained within the active component"; **Forum** (*Body
+    appears in wrong component*, *Missing features when editing another component*): which
+    component was active when a feature was made decides where it is listed; "only one
+    Timeline per document" (the active component filters it).
+41. **Autodesk** help (quoted in search excerpts of *Fusion 360 Copy & Paste Components
+    Locked Together* and *Instances of the same component have child components in ...*):
+    components in assemblies are flexible, "each instance of a component is flexible,
+    independent of other instances"; staff in source 29: "in Fusion, all sub-assemblies are
+    flexible". So a part inside one pasted copy of a subassembly is moved on its own.
+    Whether a later move of the part in the ORIGINAL still shows in a copy whose part was
+    moved on its own was not found: **Guess** that it does (the copy's own move is kept as
+    an offset on top of it).
+
+### A step made on a body of another component (A active, the step on B's body)
+
+| Fusion | Fission 180 before | Fission 180 now |
+|---|---|---|
+| The step is in A's timeline (40): shown with A active, not with B active, ordered, rolled back, edited, suppressed and deleted there; the body keeps its place in B | in B's timeline; a note on OK said so | the same as Fusion. The step (still in B's body) remembers A (`components.OWNER`, `Fission180StepOwner`: A's Name, "/" for the design) from the dialog's OK, inside its undo step (`taskui._claim_new_steps` -> `components.claim_steps`): steps made by that dialog in a body whose component is not the active one (or, outside the bodies, a Mirror or pattern of bodies, a captured move, standing elsewhere in the tree), unless the command made that component (New Component, Paste New). The timeline lists and hides it by that (`components.step_home`, `timeline_ops.hidden_for`); its tooltip says "In component: A"; Find in Timeline on A selects it; editing it from the timeline keeps A active (`components.keep_active`); no note on OK |
+| With the design active, a step on a body of B is the design's | listed under B | the design's: hidden when B is activated |
+| A design saved before | - | steps without an owner stay in their body's component's timeline (which component was active when they were made was not saved: moving them would be a guess) |
+| The marker dropped just before a step of A that comes after B's steps | (B's steps were never between two of A's) | the marker stands right before that step: B's hidden steps before it stay done (`timeline_ui._slot_at`: the next shown step's slot; a step drag likewise) |
+
+### A part inside a pasted copy of a subassembly (41)
+
+| Fusion | Fission 180 before | Fission 180 now |
+|---|---|---|
+| Move/Copy (Components), a click on a part inside one copy: that part moves, the original and the other copies stay | refused: "... is part of the copy Stator:2: move Bolt in the original" | the same as Fusion for a pasted copy (Copy / Paste, Move's Create Copy): the part's holder takes the move in its own Placement inside the copy (`instances.moves_on_its_own`); `InstanceCopy` builds the copy in the source component's frame, so the holder's Placement is an offset on top of where the original's part stands, and a later move of the original's part still shows in the copy (Guess, 41). Undo, save and reopen keep it. Parts inside a pattern's or a Mirror's copy are still refused (their step places them) |
+| A joint on a part inside one copy | the copy is one part for joints | the same (a gap): making the parts inside a copy parts of their own would change what the joints already made on copies move |
+
+Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_move` (20),
+`book_components2_cross` (each command's step is in A's timeline, B's would not show it),
+`book_components2_structure` (a pattern copy's part is still refused); unit test
+`test_step_owner_freecad.py` (headless `step_owner_check.py`, 28 checks).
 
 ## Known gaps (honest list)
 
@@ -491,15 +528,17 @@ itself). A holder is a browser row and nothing more.
   components), then snap or dimension to the projected curve. The function to call is
   `sketch_external.project_across(sketch, object, "EdgeN")` (the drawing and dimension tools
   are the sketch builders').
-- Wave 7 (components-2): New Component shows Internal / External with External greyed (an
-  External component is a design of its own on disk, edited in place; Insert into Current
-  Design links a saved design, but cannot start an empty one or edit it in place). Create
-  Selection Set is not built (Fission 180 has no selection sets).
-- Wave 7 (components-2): a step made on a body outside the active component (a Hole, a Cut,
-  a Fillet, a Rest on another component's part) is a step of that body's component here
-  (FreeCAD keeps a step inside its body); Fusion lists it under the component that was
-  active. It is said next to the mouse when the dialog closes; the step shows in that
-  component's (and the design's) timeline.
+- Wave 7 (components-2): New Component shows Internal / External with External greyed (it
+  would start an empty component saved as a design of its own). Insert into Current Design
+  gives an external component (linked to its saved design, out of date until Get Latest, not
+  edited in place until Break Link: parity/insert-export.md Part 4, 2026-12-18). Create
+  Selection Set is built (parity/selection.md, Selection Sets, 2026-12-18).
+- Fixed in 0.1.0-beta.4.5.1 (was a wave 7 gap): a step made on a body outside the active
+  component is now listed in the active component's timeline (Part 5). Left: a step made
+  before 0.1.0-beta.4.5.1 stays in its body's component's timeline (which component was
+  active then was not saved); deleting the component whose timeline lists such a step
+  keeps the step (it goes back to its body's component's timeline), where Fusion would
+  delete it with the component's features.
 - Wave 7 (components-2): one Fillet / Chamfer step rounds edges of one body (Fusion's takes
   edges of several bodies); a click on a second body says so.
 - Wave 7 (components-2): "First component Ground to Parent" grounds the first component
@@ -515,7 +554,8 @@ itself). A holder is a browser row and nothing more.
 - A component made from bodies that existed before it (Create Components from Bodies) stays
   shown when the marker stands before its step (Fusion puts the body back at the root): hiding
   it would hide the body.
-- Sheet Metal components, External components (a component as its own file), Opacity Control,
+- Sheet Metal components, New Component > External (an empty component started as its own
+  file; Insert into Current Design gives one from a saved design), Opacity Control,
   Selectable, component colour cycling and Properties are not built.
 - A sketch that sits outside every body cannot exist in FreeCAD's PartDesign, so "a sketch at
   the root while the body goes to a component" (Fusion's Create Components from Bodies) is
@@ -525,15 +565,16 @@ itself). A holder is a browser row and nothing more.
   inside it, activates the original; a sketch put directly on an instance's face goes into
   the instance's copy body only, Fusion would edit the component); a part inside a copy of
   a subassembly cannot be moved or jointed on its own (it stands where the original's part
-  stands; refused with the reason), and the copies have no joints of their own (they show
-  the pose the original's joints give it); instances saved before wave 7 stay flat (no
-  rows for the parts inside);
-  deleting the original hands over to an occurrence, but the original's features (its
-  timeline steps) and decals go with the original: the occurrence that takes over keeps
-  the solids as frozen bases (Fusion keeps the features in the component; Undo brings
-  them back), and a pattern's copies of the original stay frozen; a body deleted from an
-  instance comes back at the next sync.
-- A pattern's copies cannot be moved on their own (refused with the reason). A mirrored
+  stands; refused with the reason; a part of a PASTED copy can be moved on its own since
+  0.1.0-beta.4.5.1, Part 5), and the copies have no joints of their own (they show the
+  pose the original's joints give it; a joint cannot pick a part inside a copy: the copy
+  is one part for joints); instances saved before wave 7 stay flat (no rows for the parts
+  inside);
+  deleting the original hands over the whole component to an occurrence (0.1.0-beta.4.5.1:
+  until then its features went with the original; a pattern of it keeps repeating it); a
+  body deleted from an instance comes back at the next sync.
+- A pattern's copies, and the parts inside them, cannot be moved on their own (refused with
+  the reason: the pattern places them). A mirrored
   component (wave 7) is named "Name (Mirror)" but is still a copy whose solids are
   mirrored and that is edited through its original, not a new component with features of
   its own as in Fusion; joints are not mirrored (Fusion neither).

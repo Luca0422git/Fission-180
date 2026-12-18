@@ -117,6 +117,30 @@ def steps_in(label):
     return sorted(found)
 
 
+def item_names():
+    """Names of every step of the design's timeline."""
+    return [i.name for i in t.tl().items()]
+
+
+def in_a_timeline(tag, names):
+    """The new timeline steps ``names`` (made on B's bodies with A active) are A's: A's
+    timeline shows them, B's would not (assembly context, as in Fusion)."""
+    from fission180 import components, timeline_ops
+
+    w = t.tl()
+    shown = [i.name for i in w.items() if i.name not in w._hidden]
+    lead = list(names)
+    h.check("%s: the step shows in A's timeline" % tag,
+            bool(lead) and all(n in shown for n in lead), (lead, shown))
+    a, b = k.part("A"), k.part("B")  # noqa
+    tl = timeline_ops.timeline(k.doc(), deps=False)
+    h.check("%s: listed under A" % tag,
+            all(components.step_home(k.doc().getObject(n)) is a for n in lead),
+            [getattr(k.doc().getObject(n), components.OWNER, "") for n in lead])
+    h.check("%s: B's timeline would not show it" % tag,
+            all(n in timeline_ops.hidden_for(k.doc(), tl, b) for n in lead))
+
+
 def a_untouched(tag):
     h.check("%s: A is still the active component" % tag, k.active_label() == "A", k.active_label())
     h.check("%s: A's block untouched" % tag, k.close(vol("a"), A_BOX), vol("a"))
@@ -132,6 +156,7 @@ def group(tag, start, pick, value, expect, said=True, target="b", undone=None, e
         h.check("%s: A active before the command" % tag, k.active_label() == "A", k.active_label())
         state["before_a"] = steps_in("A")
         state["before_b"] = steps_in("B")
+        state["before_items"] = item_names()
         state["v0"] = vol(target)
         forget_told()
         Gui.Selection.clearSelection()
@@ -178,8 +203,14 @@ def group(tag, start, pick, value, expect, said=True, target="b", undone=None, e
             (steps_in("B"), state["before_b"]),
         )
         expect()
-        want = NOTE if said is True else said
-        h.check("%s: said next to the mouse where the step went" % tag, want in d.told(), d.told())
+        if said is True:
+            # (assembly context, 0.1.0-beta.4.5.1) Fusion lists the step in the ACTIVE
+            # component's timeline: A's timeline shows it, no note says it went elsewhere
+            h.check("%s: no note about another timeline" % tag, NOTE not in d.told(), d.told())
+        else:
+            h.check("%s: said next to the mouse where the body went" % tag, said in d.told(),
+                    d.told())
+        in_a_timeline(tag, [n for n in item_names() if n not in state["before_items"]])
         k.no_empty_invalid_bodies("%s: no invalid body" % tag)
         t.undo()
 
@@ -423,7 +454,7 @@ def cut_made():
     h.check(
         "Cut: no new body in A", len(k.bodies_of("A")) == 1, [x.Label for x in k.all_bodies_of("A")]
     )
-    h.check("Cut: said next to the mouse where the step went", NOTE in d.told(), d.told())
+    h.check("Cut: no note about another timeline", NOTE not in d.told(), d.told())
     t.undo()
 
 

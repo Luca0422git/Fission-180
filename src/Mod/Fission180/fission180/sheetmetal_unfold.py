@@ -1129,9 +1129,9 @@ def _fold_wire(fmap, wire, base, lo_r, hi_r):
     sides = [Part.makeRuledSurface(a, b) for a, b in zip(rings[0], rings[1])]
     shell = Part.Shell(sides + caps)
     shell.fix(1e-7, 1e-7, 1e-7)
-    tool = Part.Solid(shell)
-    if tool.Volume < 0:
-        tool.reverse()
+    from .shell_solid import solid_of
+
+    tool = solid_of(shell)
     if not tool.isValid() or tool.Volume < 1e-9:
         raise UnfoldError("ruled tool not valid")
     return tool

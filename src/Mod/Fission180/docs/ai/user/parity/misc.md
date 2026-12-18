@@ -240,7 +240,8 @@ exist here).
 | UTILITIES > Add-on Manager | FreeCAD's Add-on Manager (kept) | Fusion's nearest is its App Store (online); the Add-on Manager installs FreeCAD workbenches and macros. Also Get Add-Ons in Scripts and Add-Ins |
 | CONSTRUCT > User Coordinate System | FreeCAD's coordinate system dialog (kept) | No Fusion source shows a coordinate system in Design's Construct menu; left for the CONSTRUCT owner to decide (remove, or build) |
 | File > Open | The system's file dialog (kept) | Fusion opens from its cloud Data Panel; Fission 180's Data Panel (Ctrl+Alt+P) is the Fusion way, Open is the plain way |
-| SELECT > Select All, marking menu Hide / Show All | FreeCAD's commands (no dialog) | They do what Fusion's do |
+| SELECT > Select All, marking menu Hide | FreeCAD's commands (no dialog) | They do what Fusion's do |
+| marking menu Show All (also Simulation's) | Fission 180's (`show_all.py`, 2026-12-18): every body and component shows again (not one the history marker hides, not a body a Combine used up); sketches, construction geometry, the origin and the steps inside a body keep their own eyes (**assumed**: Fusion's Show All is about bodies and components) | FreeCAD's Show All Objects turned on every object of the design: every step of each body (PartDesign then drew the last one, possibly past the marker), every sketch, each body's origin planes, the bodies a Combine used up |
 
 ## Known gaps (never faked: listed here)
 

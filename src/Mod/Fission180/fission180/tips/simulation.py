@@ -110,32 +110,37 @@ TIPS = {
         "picture": "sim_gravity.png",
     },
     "Fission180_SimAutoContacts": {
-        "summary": "Find the bodies that touch: they are glued (bonded) together when it solves.",
+        "summary": "Find the bodies that touch and choose how they act on each other.",
         "what": (
-            "When a study has several bodies, the solver must know which ones touch. Automatic "
-            "Contacts finds faces within the tolerance of each other and bonds them, as if "
-            "glued. The study does this by itself at solve time; this dialog shows them first."
+            "The solver must know which bodies touch. Automatic Contacts finds faces within "
+            "the tolerance of each other and gives each pair the type chosen here: Bonded "
+            "(glued, the usual choice), Separation (may open and slide), Sliding (slides, never "
+            "opens), Rough (may open, never slides) or No Contact. The study does this by "
+            "itself at solve time; this dialog shows the pairs first."
         ),
         "steps": [
             "Click Automatic Contacts.",
-            "Check the tolerance (how close faces must be).",
-            "Click Generate and read the list of bonded pairs with their gap.",
+            "Check the tolerance (how close faces must be) and the contact type.",
+            "Click Generate and read the list of pairs with their gap and type.",
             "Click OK.",
         ],
         "tips": [
-            "Contact Manager lists the pairs again later.",
+            "Contact Manager gives one pair a type of its own.",
+            "Separation and Rough take longer to solve: the solver works in steps.",
         ],
         "picture": "sim_auto_contacts.png",
     },
     "Fission180_SimContactManager": {
-        "summary": "See the list of bodies bonded together in this study.",
+        "summary": "See every pair of touching bodies and change how each pair acts.",
         "what": (
-            "Shows every contact of the study: the two bodies and how they are joined (bonded). "
-            "It is a read-only list; Automatic Contacts makes the pairs."
+            "Shows every contact of the study: the two bodies, their contact type and their "
+            "gap. Pick another type for a pair (Automatic follows Automatic Contacts' choice). "
+            "Separation also takes a friction coefficient (0 = no friction)."
         ),
         "steps": [
             "Click Contact Manager.",
-            "Read the pairs, then click Close.",
+            "Choose a type for a pair (and a friction for Separation).",
+            "Click OK (Cancel changes nothing).",
         ],
         "tips": [
             "Bodies that should not touch? Check their gap with Automatic Contacts' tolerance.",

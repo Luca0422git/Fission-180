@@ -17,7 +17,10 @@ operations on the points it draws anyway):
     nothing (a hole's wall pushed out past its axis, a taper wider than its profile, a shell
     wall thicker than half the part, a fillet's band longer at its far line than its edge);
   * a point that leaves the part where the picture must stay inside it (outside_box): a face
-    pushed in past the opposite one, a shell's inner wall, a round's band.
+    pushed in past the opposite one, a shell's inner wall, a round's band;
+  * two pieces of one outline that meet (meeting): far-apart parts of a tapered profile
+    growing into each other (a U whose arms widen together, a waist pinching shut, a hole
+    widening into the outline or into another hole).
 
 and Stop below keeps the picture at the furthest value on the way there that is still
 possible: found once by bisection over the picture alone (a few milliseconds), then every
@@ -215,6 +218,107 @@ class Outline:
         if skip is not None:
             bad &= ~(skip[self.a] & skip[self.b])
         return bool(bad.any())
+
+
+def _point_piece(p, q0, q1):
+    """Distances from the points p to the pieces q0-q1 (K x 2 each)."""
+    d = q1 - q0
+    dd = _np.einsum("ij,ij->i", d, d)
+    t = _np.einsum("ij,ij->i", p - q0, d) / _np.where(dd > 0.0, dd, 1.0)
+    t = _np.clip(_np.where(dd > 0.0, t, 0.0), 0.0, 1.0)
+    r = p - (q0 + d * t[:, None])
+    return _np.hypot(r[:, 0], r[:, 1])
+
+
+def _apart(a, b, c, d):
+    """Distances between the pieces a-b and c-d (K x 2 each): 0 where they cross."""
+
+    def side(p, q0, q1):
+        u, v = q1 - q0, p - q0
+        return u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+
+    s1, s2 = side(c, a, b), side(d, a, b)
+    t1, t2 = side(a, c, d), side(b, c, d)
+    crossed = (s1 * s2 < 0.0) & (t1 * t2 < 0.0)
+    dist = _np.minimum(
+        _np.minimum(_point_piece(a, c, d), _point_piece(b, c, d)),
+        _np.minimum(_point_piece(c, a, b), _point_piece(d, a, b)),
+    )
+    return _np.where(crossed, 0.0, dist)
+
+
+def _close_pairs(a, b, tol):
+    """(i, j), i < j, of pieces a-b (M x 2 each) whose boxes, grown by `tol`, may overlap:
+    by a grid of cells about twice a typical piece long (a piece goes into every cell its
+    box covers), so pieces only meet the ones in their own cells."""
+    lo, hi = _np.minimum(a, b) - tol, _np.maximum(a, b) + tol
+    span = hi - lo
+    size = max(float(_np.median(_np.maximum(span[:, 0], span[:, 1]))) * 2.0, tol * 4.0, 1e-9)
+    while True:
+        c0 = _np.floor(lo / size).astype(_np.int64)
+        c1 = _np.floor(hi / size).astype(_np.int64)
+        per = (c1[:, 0] - c0[:, 0] + 1) * (c1[:, 1] - c0[:, 1] + 1)
+        if int(per.sum()) <= 8 * len(a) + 1000:
+            break
+        size *= 2.0  # (long pieces over many cells: bigger cells)
+    piece = _np.repeat(_np.arange(len(a)), per)
+    k = _np.arange(len(piece)) - _np.repeat(_np.cumsum(per) - per, per)
+    width = (c1[:, 0] - c0[:, 0] + 1)[piece]
+    cx = c0[piece, 0] + k % width
+    cy = c0[piece, 1] + k // width
+    key = (cx - cx.min()) * (int(cy.max() - cy.min()) + 1) + (cy - cy.min())
+    order = _np.lexsort((piece, key))
+    key, piece = key[order], piece[order]
+    first = _np.r_[0, _np.flatnonzero(key[1:] != key[:-1]) + 1]
+    size_of = _np.diff(_np.r_[first, len(key)])
+    start = _np.repeat(first, size_of)
+    end = start + _np.repeat(size_of, size_of)
+    counts = end - _np.arange(len(key)) - 1
+    n = int(counts.sum())
+    if n == 0:
+        return _np.zeros(0, dtype=int), _np.zeros(0, dtype=int)
+    row = _np.repeat(_np.arange(len(key)), counts)
+    col = row + 1 + (_np.arange(n) - _np.repeat(_np.cumsum(counts) - counts, counts))
+    i, j = piece[row], piece[col]
+    keep = (lo[i, 0] <= hi[j, 0]) & (lo[j, 0] <= hi[i, 0])
+    keep &= (lo[i, 1] <= hi[j, 1]) & (lo[j, 1] <= hi[i, 1])
+    return i[keep], j[keep]
+
+
+def meeting(points, ref, pairs, groups, tol):
+    """True when two pieces of the same group that lie apart in `ref` (more than `tol`) now
+    touch or cross: `points` and `ref` (N x 2, in a plane: the moved outline and the outline
+    as drawn), `pairs` (M x 2, the pieces by point index), `groups` (M: which outline each
+    piece belongs to). Pieces that touch as drawn (the next piece of a polyline, a corner
+    where two edges meet) are left out by `ref`. Pieces only meet the ones near them
+    (_close_pairs): 20,000 pieces cost a few milliseconds."""
+    if _np is None:
+        return False
+    pts = _np.asarray(points, dtype=float).reshape(-1, 2)
+    ref = _np.asarray(ref, dtype=float).reshape(-1, 2)
+    pairs = _np.asarray(pairs, dtype=int).reshape(-1, 2)
+    groups = _np.asarray(groups).reshape(-1)
+    if len(pairs) < 2 or len(pts) == 0:
+        return False
+    a, b = pts[pairs[:, 0]], pts[pairs[:, 1]]
+    i, j = _close_pairs(a, b, tol)
+    pi, pj = pairs[i], pairs[j]
+    keep = groups[i] == groups[j]
+    keep &= ~(  # (the next piece of the same polyline)
+        (pi[:, 0] == pj[:, 0])
+        | (pi[:, 0] == pj[:, 1])
+        | (pi[:, 1] == pj[:, 0])
+        | (pi[:, 1] == pj[:, 1])
+    )
+    i, j = i[keep], j[keep]
+    if len(i) == 0:
+        return False
+    near = _apart(a[i], b[i], a[j], b[j]) <= tol
+    if not near.any():
+        return False
+    i, j = i[near], j[near]
+    ra, rb = ref[pairs[:, 0]], ref[pairs[:, 1]]
+    return bool((_apart(ra[i], rb[i], ra[j], rb[j]) > tol).any())
 
 
 def pairs_of(counts):

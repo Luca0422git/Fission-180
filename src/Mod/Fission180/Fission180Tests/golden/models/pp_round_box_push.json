@@ -1,0 +1,63 @@
+{
+  "id": "pp_round_box_push",
+  "title": "Press Pull: top of a box with every edge rounded r4 pushed -2, the rounds kept",
+  "tags": [
+    "press-pull"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            30
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 20
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "radius": 4,
+      "edges": {
+        "all": true,
+        "count": 12
+      }
+    },
+    {
+      "op": "press_pull",
+      "id": "p1",
+      "distance": -2,
+      "faces": {
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 20477.07345038228,
+    "faces": 26,
+    "source": "analytic",
+    "note": "As pp_round_box_pull for a 40x30x18 box (c = 10). Before: the old top rounds were cut flat (volume 21918.9 instead of 20477.1)."
+  }
+}

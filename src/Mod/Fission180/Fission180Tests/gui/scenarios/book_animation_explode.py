@@ -14,6 +14,7 @@ body, say why there is nothing to explode."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtWidgets
 
 from Fission180Tests.gui import animation_steps as a
 from Fission180Tests.gui import harness as h
@@ -481,8 +482,23 @@ def body_enter():
     a.enter()
 
 
+body_enter.done = lambda: a.ui_module().components_note() is not None
+body_enter.done_what = "the Create Components note is shown"
+
+
 def body_told():
-    h.check("entering says the design has no components", "no components yet" in a.told(), a.told())
+    note = a.ui_module().components_note()
+    text = note.findChild(QtWidgets.QLabel, "Fission180Animation_components_text").text()
+    h.check(
+        "entering says an animation moves components and offers to make them",
+        "moves components" in text and "one body" in text,
+        text,
+    )
+    h.check("in a note: nothing blocks the window", h.popups() == [], h.popups())
+    h.check(
+        "with the button",
+        note.findChild(QtWidgets.QPushButton, "Fission180Animation_make_components") is not None,
+    )
     h.check(
         "the browser's Components folder is empty",
         "Body" not in a.browser_labels(),
@@ -493,7 +509,12 @@ def body_told():
 
 def body_refused():
     h.check("Transform Components opens no dialog", a.panel() is None)
-    h.check("and says how to get components", "Create Components from Bodies" in a.told(), a.told())
+    h.check("and says why", "moves components" in a.told(), a.told())
+    h.check("the note is still there", a.ui_module().components_note() is not None)
+    h.check("nothing was made", a.anim().movables(a.doc()) == [])
+
+
+def body_leave():
     a.leave()
 
 
@@ -560,6 +581,7 @@ h.run(
         body_enter,
         body_told,
         body_refused,
+        body_leave,
         body_left,
     ],
     paced_by="state",

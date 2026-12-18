@@ -17,8 +17,11 @@ A design with the parameters Length = 30 mm, Wide = 18 mm and Dia = 12 mm; a ske
   C  Center Diameter Circle (C): a click, `Dia` + Enter: a circle 12 across that follows Dia
   D  a typo (`Lenght`): the text box stays, marked, and says there is no such parameter
      (with the name it nearly was); Esc closes the text box only, the tool still runs
-  E  a letter that starts no parameter is still a tool's key: `c` while the Line tool's box
-     has the keyboard starts the Circle tool
+  E  a letter that starts no parameter goes into the box too, as in Fission 180's own boxes
+     (Fusion: while a value box is shown the keys go to it; a new name may follow, `Cw=5`):
+     `c` while the Line tool's box has the keyboard opens the text box; Esc closes it, a
+     second Esc ends the Line tool, and then `c` starts the Circle tool (before, `c` started
+     it at once: a new parameter could not be typed there)
   F  Fission 180's own 2-Point Circle: a click, the pointer moved, `Di` typed with no "=" in
      front: its box takes the letters and the list offers Dia; Enter fills it in, Enter draws
      the circle: 12 across, following Dia, in ONE undo step
@@ -322,10 +325,36 @@ def e_key():
     type_chars("c")
 
 
+def e_box():
+    from fission180 import recent
+
+    box = names().box
+    h.check(
+        "E no parameter starts with c, yet the text box for a name opened",
+        box is not None and box.isVisible() and box.text() == "c",
+        box and box.text(),
+    )
+    h.check("E ...and the Line tool still runs", si.drawing(), recent.running_tool())
+    if box is not None:
+        QtTest.QTest.keyClick(box, QtCore.Qt.Key_Escape)
+    h.settle()
+
+
+def e_closed():
+    h.check("E Esc closed the text box", names().box is None)
+    h.check("E ...the Line tool still runs", si.drawing())
+    st.esc()
+
+
+def e_stopped():
+    h.check("E a second Esc ended the Line tool", not si.drawing())
+    type_chars("c")
+
+
 def e_circle():
     from fission180 import recent
 
-    h.check("E no parameter starts with c: no text box", names().box is None)
+    h.check("E no text box without a value box", names().box is None)
     h.check(
         "E ...the key started the Circle tool",
         recent.running_tool() == "Sketcher_CreateCircle",
@@ -431,6 +460,9 @@ h.run(
         d_refused,
         d_escaped,
         e_key,
+        e_box,
+        e_closed,
+        e_stopped,
         e_circle,
         f_tool,
         f_first,

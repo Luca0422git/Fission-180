@@ -35,7 +35,7 @@ imported.
 import FreeCAD as App
 import Part
 
-from . import selectors
+from . import selectors, step_rules
 from .core import Builder, BuildError
 
 OPTION_KEYS = ("type", "direction", "angle", "angle2", "operation")
@@ -117,7 +117,14 @@ def op_sf_revolve(self, step):
         from .inspect_ops import _ref
 
         options["to"] = _ref(self, step["to"], "sf_revolve %r 'to'" % step["id"])
-    if options.get("operation", "auto") == "auto":
+    if options.get("operation", "auto") == "auto" and step_rules.auto_into(step):
+        # (rules 2: every shown body counts, as in the dialog; step_rules.py)
+        try:
+            tool = revolve.tool_shape(profiles, axis, dict(options, operation="join"))
+        except revolve.RevolveError as exc:
+            raise BuildError("sf_revolve %r: %s" % (step["id"], exc))
+        step_rules.choose_bodies(self.doc, tool, options, self.notes)
+    elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
         if tip is not None and not tip.Shape.isNull():

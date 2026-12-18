@@ -55,24 +55,57 @@ def is_replace_face(obj):
 
 
 # -- geometry ----------------------------------------------------------------------------------
-def _direction(faces):
+def _mean_normal(face):
+    """A face's outward normal averaged over it (a flat face's normal for a flat face). The
+    normal at the middle of its parameters was taken before: on a dome that is a point on its
+    side, so the faces were moved sideways (a dome replaced by a plane above it kept a piece
+    of the ball)."""
+    if type(face.Surface).__name__ == "Plane":
+        return pp.face_normal(face)
+    u0, u1, v0, v1 = face.ParameterRange
+    total = App.Vector()
+    for i in range(1, 6):
+        for j in range(1, 6):
+            u, v = u0 + (u1 - u0) * i / 6.0, v0 + (v1 - v0) * j / 6.0
+            point = face.valueAt(u, v)
+            try:
+                if not face.isInside(point, 1e-6, True):
+                    continue
+            except Exception:
+                continue
+            total += face.normalAt(u, v)
+    if total.Length < TOL:
+        return pp.face_normal(face)
+    return total.normalize()
+
+
+def _direction(faces, target=None):
     """The direction the faces are replaced along: the mean outward normal of the faces that
-    face the same way as the first (a flat face's normal for a flat face)."""
-    first = pp.face_normal(faces[0])
+    face the same way as the first; onto a plane that faces about the same way, the plane's
+    normal, for curved faces (a dome is moved straight up onto a flat top; flat faces keep their
+    own normal, also onto a tilted plane)."""
+    first = _mean_normal(faces[0])
     total = App.Vector()
     for face in faces:
-        normal = pp.face_normal(face)
+        normal = _mean_normal(face)
         if normal.dot(first) > 0.1:
             total += normal * face.Area
-    if total.Length < TOL:
-        return App.Vector(first).normalize()
-    return total.normalize()
+    out = App.Vector(first).normalize() if total.Length < TOL else total.normalize()
+    try:
+        curved = any(type(f.Surface).__name__ != "Plane" for f in faces)
+        if curved and target is not None and type(target.Surface).__name__ == "Plane":
+            axis = App.Vector(target.Surface.Axis).normalize()
+            if abs(axis.dot(out)) > 0.5:
+                return axis if axis.dot(out) > 0 else -axis
+    except Exception:
+        pass
+    return out
 
 
 def _movable(faces, direction):
     """The faces a column along ``direction`` can replace (a wall parallel to it cannot: a
     Tangent Chain that reaches the side walls leaves them as they are)."""
-    return [f for f in faces if pp.face_normal(f).dot(direction) > 0.1]
+    return [f for f in faces if _mean_normal(f).dot(direction) > 0.1]
 
 
 def _crossing(target, point, direction, size):
@@ -224,7 +257,10 @@ def replace(base, sources, target, refine=True, report=None):
         return _replace_open(base, sources, target)  # a surface body (surface-4)
     if base.isNull() or not base.Solids:
         raise ReplaceFaceError("There is no solid before this step.")
-    direction = _direction(sources)
+    parallel = _as_press_pull(base, sources, target, refine, report)
+    if parallel is not None:
+        return parallel
+    direction = _direction(sources, target)
     faces = _movable(sources, direction)
     if not faces:
         raise ReplaceFaceError(
@@ -281,7 +317,44 @@ def replace(base, sources, target, refine=True, report=None):
         )
     if not result.isValid():
         raise ReplaceFaceError("The result is not a valid solid. Try another target.")
+    if refine:
+        from . import face_merge
+
+        result = face_merge.merge(result)  # a side wall gone on up in two pieces: one face
     return result
+
+
+def _as_press_pull(base, sources, target, refine, report):
+    """Flat faces onto a parallel plane are moved along their normal by the distance between
+    the planes: that is a Press Pull, which keeps the rounds along the faces, extends sloped
+    and tangent neighbours and leaves no step (the columns below left a lip of the old rounds:
+    a box with rounded edges, its top replaced 5 mm higher, had 30 faces and 2400 mm^3 too
+    little). None when the faces or the target are not so (the general way below)."""
+    try:
+        if type(target.Surface).__name__ != "Plane":
+            return None
+        normal = target.Surface.Axis
+        origin = target.Surface.Position
+        distances = []
+        for face in sources:
+            if type(face.Surface).__name__ != "Plane":
+                return None
+            n = pp.face_normal(face)
+            if abs(abs(n.dot(normal)) - 1.0) > 1e-9:
+                return None
+            point = face.CenterOfMass
+            distances.append((origin - point).dot(n))
+        if max(distances) - min(distances) > 1e-7:
+            return None  # faces at different heights reach it by different distances
+        distance = sum(distances) / len(distances)
+    except Exception:
+        return None
+    if abs(distance) < TOL:
+        return base.copy()
+    try:
+        return pp.press_pull(base, list(sources), distance, refine=refine, report=report)
+    except pp.PressPullError as exc:
+        raise ReplaceFaceError(str(exc))
 
 
 def _replace_open(base, sources, target):

@@ -33,6 +33,26 @@ def letter_starts_name(text):
     return len(text) == 1 and (text.isalpha() or text == "_")
 
 
+FORMULA_GOES_ON = ("+", "-", "*", "/", "(")
+
+
+def field_key_starts_name(text, typed):
+    """True when the key `text`, typed into the on-screen value box of one of FreeCAD's own
+    drawing tools (Line, 2-Point and Center Rectangle, Center Diameter Circle...: number boxes
+    made in C++), starts a parameter's name or a formula; Fission 180's text box over that box
+    then takes it (sketch_field_names.py). The rule of Fission 180's own boxes
+    (letter_starts_name): "=" starts one, and so does a letter or "_", a parameter's name or a
+    new one ("Width=5mm" makes it), whatever key the letter is elsewhere. Before, only a
+    letter that starts an EXISTING parameter did, so the first `Width=5mm` of a design ran
+    Width's letters as tool keys. `typed`: what was typed into the box so far (None or blank:
+    nothing). After a number a letter is its unit ("12 mm"), unless an operator comes before
+    it ("2 * W...": the formula goes on in the text box)."""
+    so_far = (typed or "").rstrip()
+    if so_far:
+        return so_far.endswith(FORMULA_GOES_ON) and letter_starts_name(text)
+    return text == "=" or letter_starts_name(text)
+
+
 # -- 2D vectors ------------------------------------------------------------------------
 def sub(a, b):
     return (a[0] - b[0], a[1] - b[1])

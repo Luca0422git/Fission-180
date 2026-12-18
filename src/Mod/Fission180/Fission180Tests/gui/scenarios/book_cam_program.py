@@ -94,7 +94,7 @@ def all_valid():
         node["status"] == "ok" and "Machining time" in node["tip"],
         node,
     )
-    s["contour"] = cam.stats("2D Contour1")["bounds"]
+    s["contour"] = cam.contour_box("2D Contour1")
 
 
 def generated():
@@ -379,8 +379,10 @@ def posted():
         lines[:2] == ["(Program 2042)", "(longboard)"],
         lines[:3],
     )
+    # (the contour 3 mm out round the plate, -1 to 115 and -1 to 65; its lead arcs, on a
+    # straight side, 3 mm further)
     check = core.check_gcode(
-        text, {"units": "mm", "min_z": -11.0, "safe_z": 0.0, "bounds": [-1, -1, 115, 65]}
+        text, {"units": "mm", "min_z": -11.0, "safe_z": 0.0, "bounds": [-4, -4, 118, 68]}
     )
     h.check(
         "millimetres, spindle on before cutting, safe rapids, inside the box",

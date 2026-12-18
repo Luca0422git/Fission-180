@@ -794,8 +794,12 @@ PROJECT_KINDS = ("project", "include_3d", "intersect", "project_to_surface", "is
 
 def _extra_project(args, problems):
     kind = args.get("kind")
-    if kind in ("project", "include_3d") and not ({"edges", "faces", "body"} & set(args)):
-        problems.append("%s needs edges, faces or body" % kind)
+    if kind == "project" and not ({"edges", "faces", "body"} & set(args)):
+        problems.append("project needs edges, faces or body")
+    if kind == "include_3d" and not ({"edges", "faces", "body", "work"} & set(args)):
+        problems.append("include_3d needs edges, faces, body or work")
+    if "work" in args and kind != "include_3d":
+        problems.append("work (construction points and axes) is for include_3d")
     if kind == "intersect" and not ({"faces", "edges", "body"} & set(args)):
         problems.append("intersect needs faces, edges or body")
     if kind == "project_to_surface" and not ("faces" in args and "curves" in args):
@@ -815,7 +819,9 @@ define(
     "component works too) flattened onto the sketch (purple, they make profiles); "
     "include_3d: the same as reference curves (no profiles) kept where they are in space "
     "(what leaves the sketch plane goes into the sketch's Included Curves, 3D curves that "
-    "follow the model; 3D Sketch lines snap to their points); intersect: where the sketch "
+    "follow the model; 3D Sketch lines snap to their points), also construction points and "
+    "axes (work: their ids); a sketch edited from the timeline takes its own body as it is "
+    "at the sketch (later steps do not exist there yet); intersect: where the sketch "
     "plane cuts faces / edges / body; project_to_surface: the sketch's curves (indexes) "
     "landed on faces as 3D curves (along closest | normal); isoparametric: U or V curves "
     "of one face (direction, fraction 0..1 or count spread evenly). Answers what came in.",
@@ -827,6 +833,10 @@ define(
             "edges": kit.selector("model edges", "edges"),
             "faces": kit.selector("model faces"),
             "body": boolean("every edge of the body", default=False),
+            "work": kit.step_ids(
+                "include_3d: ids of construction points or axes (the origin's too: X_Axis, "
+                "Y_Axis, Z_Axis, Origin), included whole"
+            ),
             "linked": boolean(
                 "project: false copies the edges in as the sketch's own curves, exactly, that do "
                 "not follow the model (Fusion's Projection Link off)",

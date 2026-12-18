@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Fission 180 started again after a real crash, for the scenario files_crash_recover (which
+killed the first Fission 180, files_crash_child.py, with SIGKILL, then starts this one with
+the same profile). Only real input. Its result (files_crash_restart-result.json) is read by
+files_crash_recover.
+
+  - "Recover unsaved work?" comes up by itself, listing Lost Work and Bracket, both ticked;
+    Home shows its banner about unsaved work.
+  - Open (Recover) opens both: Lost Work exactly as it was (its objects, volume, faces), never
+    saved; Bracket under its own file, shown as changed, with the change made after its save
+    (50 long) while the file on disk is as it was saved (40 long: the same bytes).
+Not a scenario of its own (it needs the crash before it)."""
+
+import json
+import os
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import versions_input as vi
+
+FACTS = os.environ.get("FISSION180_CRASH_FACTS", "")
+s = {}
+
+
+def facts(doc):
+    bodies = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"]
+    return {
+        "label": doc.Label,
+        "volume": sum(b.Shape.Volume for b in bodies),
+        "faces": sum(len(b.Shape.Faces) for b in bodies),
+        "objects": sorted(o.Label for o in doc.Objects),
+    }
+
+
+def by_label(label):
+    for doc in App.listDocuments().values():
+        if doc.Label == label:
+            return doc
+    return None
+
+
+def wait_offer():
+    with open(FACTS, encoding="utf-8") as handle:
+        s["facts"] = json.load(handle)
+
+
+wait_offer.done = lambda: vi.recover_dialog() is not None
+wait_offer.done_what = "'Recover unsaved work?' to come up by itself at the start"
+
+
+def offered():
+    d = vi.recover_dialog()
+    h.check("'Recover unsaved work?' comes up by itself", d is not None)
+    entries = vi.recover_entries()
+    for label in ("Lost Work", "Bracket"):
+        h.check("it lists %s" % label, any(e.startswith(label) for e in entries), entries)
+    lst = vi.child(d, "Fission180RecoverList") if d is not None else None
+    from PySide import QtCore
+
+    ticked = lst is not None and all(
+        lst.item(i).checkState() == QtCore.Qt.Checked for i in range(lst.count())
+    )
+    h.check("both ticked", ticked)
+    from fission180 import home_ui
+
+    view = home_ui.view()
+    banner = view.findChild(object, "Fission180HomeRecovery") if view is not None else None
+    h.check("Home shows its banner about unsaved work", banner is not None and banner.isVisible())
+    h.shot("offered")
+    h.check("Open clicked", vi.recover_button("Open"))
+
+
+def recovered():
+    want = s["facts"]
+    lost, bracket = by_label("Lost Work"), by_label("Bracket")
+    h.check("Lost Work is open again", lost is not None, list(App.listDocuments()))
+    h.check("Bracket is open again", bracket is not None, list(App.listDocuments()))
+    for doc, key in ((lost, "lost"), (bracket, "bracket")):
+        if doc is None:
+            continue
+        got, exp = facts(doc), want[key]
+        h.check("%s: the same objects" % exp["label"], got["objects"] == exp["objects"], got["objects"])
+        h.check(
+            "%s: exactly its volume" % exp["label"],
+            abs(got["volume"] - exp["volume"]) < 1e-9,
+            (got["volume"], exp["volume"]),
+        )
+        h.check("%s: the same faces" % exp["label"], got["faces"] == exp["faces"], got["faces"])
+        h.check("%s: shown as changed (to be saved)" % exp["label"], Gui.getDocument(doc.Name).Modified)
+    if lost is not None:
+        h.check("Lost Work: still never saved (no file)", lost.FileName == "", lost.FileName)
+    if bracket is not None:
+        h.check(
+            "Bracket: under its own file",
+            os.path.normcase(bracket.FileName) == os.path.normcase(want["bracket"]["file"]),
+            bracket.FileName,
+        )
+        h.check("Bracket: the change after its save (50 long)", abs(want["bracket"]["volume"] - 2500.0) < 1e-6)
+        from fission180 import versions
+
+        # (read as bytes: versions_ui.volume_of_file reads the open design for its path)
+        same = versions.file_sha1(want["bracket"]["file"]) == os.environ.get("FISSION180_CRASH_FILE_SHA")
+        h.check("the file on disk is as it was saved (recovering does not write it)", same)
+    h.shot("recovered")
+
+
+h.run("files_crash_restart", [wait_offer, offered, recovered], paced_by="state")

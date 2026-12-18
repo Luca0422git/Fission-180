@@ -2,15 +2,18 @@
 """Publish Video (ANIMATION workspace): the storyboards rendered from the 3D view frame by
 frame into a real video file on this computer. Spec: docs/fission180/parity/animation.md.
 
-What can encode: FreeCAD's AppImage and the Windows build carry no ffmpeg program and no Qt
-Multimedia. So:
+What is written (no encoder program, library or install needed: Fission 180 writes them itself):
 
-    AVI (Motion JPEG)   always: every frame is a JPEG picture (Qt writes those) in an AVI
-                        container written by animation_video_core.AviWriter. Plays in VLC,
-                        mpv, Windows' players, ffmpeg.
-    MP4 (H.264)         only when an `ffmpeg` program is found on this computer (PATH and the
-                        usual places): the frames are handed to it.
-    PNG images          always: one picture per frame in a folder.
+    MP4 (H.264)         the default, as in Fusion: mp4_h264_core.Mp4Writer, plain Python and
+                        numpy (both come with FreeCAD on Windows and Linux). Plays in
+                        Windows' Media Player and Photos, phones, browsers, VLC.
+    AVI (Motion JPEG)   every frame is a JPEG picture (Qt writes those) in an AVI container
+                        written by animation_video_core.AviWriter. Plays in VLC, mpv,
+                        Windows' players, ffmpeg.
+    PNG images          one picture per frame in a folder.
+
+(Until 0.1.0-beta.4.5 MP4 needed the ffmpeg program installed: FreeCAD's Windows build has no
+FFmpeg library and no Qt Multimedia.)
 
 The frames are rendered off screen (the view's saveImage) at the size asked, one per timer
 tick, so the window stays alive, shows the progress and Cancel stops it. Nothing of the
@@ -19,7 +22,6 @@ design changes; when it ends the view shows the playhead's moment again.
 
 import os
 import shutil
-import subprocess
 import tempfile
 
 import FreeCAD as App
@@ -30,76 +32,56 @@ from . import animation_video_core as video
 from .compat import QtCore, QtGui
 
 FRAME_RATES = (12, 24, 30, 60)
+MAX_MP4_WIDTH, MAX_MP4_HEIGHT = 4096, 2304  # (mp4_h264_core: what Windows plays)
 EXTENSIONS = {"avi": "avi", "mp4": "mp4", "png": "png"}
 JPEG_QUALITY = 92
 _JOB = [None]
 
 
-FFMPEG_HELP = (
-    "MP4 needs the ffmpeg program, which does not come with Fission 180 and was not found on "
-    'this computer. Get it from ffmpeg.org/download.html (Windows: a "release essentials" '
-    "build, unpacked so that C:\\ffmpeg\\bin\\ffmpeg.exe exists, or `winget install ffmpeg`; "
-    "macOS: `brew install ffmpeg`; Linux: your package manager's ffmpeg), then start Fission "
-    "180 again. AVI (Motion JPEG) needs nothing and plays in VLC and Windows' players."
-)
-
-
-def mp4_help():
-    """Why MP4 is not offered here and where to get ffmpeg (the dialog's greyed entry, the
-    refusal and the AI tool say the same)."""
-    return FFMPEG_HELP
-
-
-def ffmpeg():
-    """The ffmpeg program on this computer, or None."""
-    found = shutil.which("ffmpeg")
-    if found:
-        return found
-    for path in (
-        "/usr/bin/ffmpeg",
-        "/usr/local/bin/ffmpeg",
-        "/opt/homebrew/bin/ffmpeg",
-        "C:/ffmpeg/bin/ffmpeg.exe",
-        "C:/Program Files/ffmpeg/bin/ffmpeg.exe",
-        # (where `winget install ffmpeg` links it, when that folder is not on the PATH yet)
-        os.path.join(
-            os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WinGet", "Links", "ffmpeg.exe"
-        ),
-        os.path.expanduser("~/bin/ffmpeg"),
-    ):
-        if os.path.isfile(path):
-            return path
+def mp4_problem():
+    """Why MP4 cannot be written here (None: it can). It needs numpy, which FreeCAD ships."""
+    try:
+        from . import mp4_h264_core  # noqa: F401  (imports numpy)
+    except Exception as exc:
+        return "MP4 needs the numpy module of FreeCAD's Python, which is missing here (%s)." % exc
     return None
 
 
 def formats():
-    """[(key, text, enabled, tip)] of the file types the dialog offers."""
-    has = ffmpeg() is not None
+    """[(key, text, enabled, tip)] of the file types the dialog offers (MP4 first: Fusion's)."""
+    problem = mp4_problem()
     return [
+        (
+            "mp4",
+            "MP4 video (H.264)",
+            problem is None,
+            problem
+            or (
+                "Written by Fission 180 itself, nothing to install: plays in Windows' Media "
+                "Player and Photos, phones, browsers and VLC (at most %d x %d pixels)"
+                % (MAX_MP4_WIDTH, MAX_MP4_HEIGHT)
+            ),
+        ),
         (
             "avi",
             "AVI video (Motion JPEG)",
             True,
             "Written by Fission 180 itself: plays in VLC, mpv and Windows' players",
         ),
-        (
-            "mp4",
-            "MP4 video (H.264)" if has else "MP4 video (needs ffmpeg installed)",
-            has,
-            ("Encoded by the ffmpeg program found on this computer" if has else FFMPEG_HELP),
-        ),
         ("png", "PNG images (one per frame)", True, "A folder of numbered pictures"),
     ]
 
 
+def default_format():
+    return "mp4" if mp4_problem() is None else "avi"
+
+
 def encoder_note():
-    if ffmpeg() is not None:
-        return "ffmpeg was found on this computer: MP4 is offered too."
-    return (
-        "No video encoder comes with Fission 180: the AVI is written directly (Motion JPEG). "
-        "MP4 is offered once the ffmpeg program is installed (ffmpeg.org/download.html; the "
-        "greyed MP4 entry's tip says how)."
-    )
+    if mp4_problem() is None:
+        return (
+            "Fission 180 writes the video itself: MP4 (H.264) and AVI need nothing installed."
+        )
+    return mp4_problem()
 
 
 def window_size(doc):
@@ -145,17 +127,20 @@ def check(doc, settings):
             "There is nothing to publish: the storyboard has no action yet. Move the playhead "
             "past 0 and transform or explode a component first."
         )
-    kind = settings.get("format") or "avi"
+    kind = settings.get("format") or default_format()
     if kind not in EXTENSIONS:
         raise core.AnimationError("Choose a file type.")
-    if kind == "mp4" and ffmpeg() is None:
-        raise core.AnimationError(FFMPEG_HELP)
+    if kind == "mp4" and mp4_problem() is not None:
+        raise core.AnimationError(mp4_problem() + " Choose AVI instead.")
     path = (settings.get("path") or "").strip()
     if not path:
         raise core.AnimationError("Say where to save the video (Save As).")
     path = os.path.abspath(os.path.expanduser(path))
-    if not os.path.splitext(path)[1]:
+    root, ext = os.path.splitext(path)
+    if not ext:
         path += "." + EXTENSIONS[kind]
+    elif kind != "png" and ext.lower() in (".avi", ".mp4") and ext.lower() != "." + kind:
+        path = root + "." + EXTENSIONS[kind]  # (a .avi name for an MP4: the name follows the type)
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
         raise core.AnimationError('The folder "%s" does not exist.' % folder)
@@ -167,6 +152,11 @@ def check(doc, settings):
     width, height = video.even(settings.get("width") or 0), video.even(settings.get("height") or 0)
     if width < 16 or height < 16 or width > 8192 or height > 8192:
         raise core.AnimationError("The video's size must be between 16 and 8192 pixels a side.")
+    if kind == "mp4" and (width > MAX_MP4_WIDTH or height > MAX_MP4_HEIGHT):
+        raise core.AnimationError(
+            "An MP4 can be at most %d x %d pixels (larger ones do not play in Windows' "
+            "players): make it smaller, or choose AVI or PNG." % (MAX_MP4_WIDTH, MAX_MP4_HEIGHT)
+        )
     return {
         "names": names,
         "format": kind,
@@ -200,6 +190,12 @@ class Job:
         kind = settings["format"]
         if kind == "avi":
             self.writer = video.AviWriter(
+                settings["path"], settings["width"], settings["height"], settings["fps"]
+            )
+        elif kind == "mp4":
+            from . import mp4_h264_core
+
+            self.writer = mp4_h264_core.Mp4Writer(
                 settings["path"], settings["width"], settings["height"], settings["fps"]
             )
         elif kind == "png":
@@ -258,6 +254,10 @@ class Job:
             if not image.save(video.numbered(self.out_folder, index, "png"), "PNG"):
                 raise IOError("frame %d could not be written" % (index + 1))
             return
+        if s["format"] == "mp4":
+            flat = image.convertToFormat(QtGui.QImage.Format_RGB888)
+            self.writer.add(_image_bytes(flat), flat.bytesPerLine())
+            return
         data = QtCore.QByteArray()
         buffer = QtCore.QBuffer(data)
         buffer.open(QtCore.QIODevice.WriteOnly)
@@ -266,43 +266,15 @@ class Job:
             raise IOError("frame %d could not be made a JPEG" % (index + 1))
         buffer.close()
         jpeg = bytes(data.data())
-        if s["format"] == "avi":
-            self.writer.add(jpeg)
-        else:
-            with open(video.numbered(self.folder, index, "jpg"), "wb") as handle:
-                handle.write(jpeg)
+        self.writer.add(jpeg)
 
     def _encode(self):
         s = self.settings
-        if s["format"] == "avi":
+        if s["format"] in ("avi", "mp4"):
             self.writer.close()
             self._end(path=s["path"])
-        elif s["format"] == "png":
-            self._end(path=self.out_folder)
         else:
-            self._ffmpeg()
-
-    def _ffmpeg(self):
-        s = self.settings
-        program = ffmpeg()
-        pattern = os.path.join(self.folder, "frame_%05d.jpg")
-        last = ""
-        for codec in (["-c:v", "libx264", "-pix_fmt", "yuv420p"], ["-c:v", "mpeg4", "-q:v", "3"]):
-            command = [program, "-y", "-loglevel", "error", "-framerate", str(s["fps"])]
-            command += ["-i", pattern] + codec + ["-r", str(s["fps"]), s["path"]]
-            try:
-                done = subprocess.run(
-                    command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=1800
-                )
-            except Exception as exc:
-                last = str(exc)
-                continue
-            if done.returncode == 0 and os.path.isfile(s["path"]):
-                self._end(path=s["path"])
-                return
-            last = done.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
-            last = last[0]
-        self._end(error="ffmpeg could not write the MP4 (%s). AVI needs no ffmpeg." % last)
+            self._end(path=self.out_folder)
 
     def cancel(self):
         if self.finished:
@@ -347,6 +319,19 @@ class Job:
                 self.on_finished(path, error)
             except Exception as exc:
                 warn("publish video: %s" % exc)
+
+
+def _image_bytes(image):
+    """The pixel bytes of a QImage (PySide's bits() differs between versions)."""
+    try:
+        return bytes(image.constBits())
+    except Exception:
+        bits = image.bits()
+        try:
+            bits.setsize(image.sizeInBytes())
+        except Exception:
+            pass
+        return bytes(bits)
 
 
 def start(doc, settings, on_progress=None, on_finished=None):

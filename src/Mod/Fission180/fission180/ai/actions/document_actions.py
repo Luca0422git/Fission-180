@@ -510,7 +510,9 @@ def import_file(ctx, args):
             ), (made.top.Name if made.top is not None else None)
         if ext in (".stl", ".obj", ".3mf"):
             mesh = insert.read_mesh(path)
-            unit = MESH_UNITS[args.get("unit", "mm")]
+            # a 3MF names its unit and comes in at it (unit, often "mm" by habit, would make
+            # a 3MF in inches 25.4 times too small); STL / OBJ count in unit
+            unit = insert.mesh_file_unit(path) or MESH_UNITS[args.get("unit", "mm")]
             obj = insert.make_mesh_body(doc, mesh, path, unit, label=label)
             reports.append(lambda: _mesh_notes(path, mesh, unit))
             return (
@@ -526,9 +528,14 @@ def import_file(ctx, args):
                 raise UserError("The DXF has no curves Fission 180 can read.")
             body = ctx.host.ensure_body(doc)
             sketch = _sketch_on_plane(ctx, body, args.get("sketch_plane", "XY"), label)
-            factor = (
-                insert.unit_scale(MESH_UNITS[args.get("unit", "mm")]) if args.get("unit") else 1.0
-            )
+            # A file that declares its unit is read in mm already: it keeps it (unit is
+            # the mesh files' too, often given as "mm" by habit: dividing by the file's
+            # unit then shrank an inch file 25.4 times). A unit-less one counts in `unit`,
+            # else in the design's unit, as in Fusion (insert.dxf_unit_factor).
+            file_unit = insert.dxf_file_unit(path)
+            chosen = insert.unit_scale(MESH_UNITS[args["unit"]]) if args.get("unit") else None
+            design = insert.unit_scale(insert.design_unit(doc))
+            factor = insert.dxf_unit_factor(file_unit, None if file_unit else chosen, design)
             if abs(factor - 1.0) > 1e-12:
                 import FreeCAD as App2
 

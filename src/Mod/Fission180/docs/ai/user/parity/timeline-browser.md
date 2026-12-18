@@ -289,3 +289,66 @@ Ctrl+Z / Ctrl+Y, the browser's "Sketch 1" / "Sketch 2", Enter renames nothing, p
 
 Scenario `book_modifyc_delete_component_steps` (31 checks). Insert of another design was not
 walked in this pass.
+
+## A step made in one component on another component's body (0.1.0-beta.4.5.1)
+
+Fusion lists a feature in the timeline of the component that was active when it was made,
+also when it changes a body of another component (an assembly-context step). Fission 180
+did list it in the body's component's timeline (a note on OK said so). Now:
+
+| With component A active, a step on a body of B | Fission 180 |
+|---|---|
+| Listed | in A's timeline (and the design's); B's timeline hides it; its tooltip says "In component: A" |
+| Roll back, reorder | the marker or a step dropped just before a shown step lands right before it: steps of other components hidden there that stand before it stay done (`timeline_ui._slot_at`) |
+| Edit (double-click) | A stays the active component while it is edited and after |
+| Suppress, Delete, Undo, save and reopen | as any step of A |
+| Designs saved before | their steps stay where they were listed (which component was active was not saved) |
+
+Details and sources: [components.md](components.md), Part 5. Scenario
+`component_timeline_owner` (49 checks).
+
+## Bug hunt, the timeline and the browser as a beginner meets them (2026-12-18)
+
+Real input on designs with components, pasted occurrences, Hardware, a Combine, a Remove and a
+construction plane. Scenario `timeline_hunt_fixes` (62 checks; every part fails on the code
+before).
+
+| Found | Fusion | Fission 180 now |
+|---|---|---|
+| The marker before a component's step left its occurrences that have no step of their own (a pasted "A:2", the screws Hardware puts in more holes) on show and in the browser | An occurrence cannot exist before its component (**Guess**, from "the marker rolls every feature back") | They are hidden and out of the browser with their original, and come back with it (`timeline_ops._stepless_occurrences`); a pattern's or a mirror's copies still follow their own step |
+| Ctrl+Z after the marker was dragged from before a sketch, a plane or a component to the end put it before the next solid step (the sketch or component shown) | Undo puts the marker back where it was (Path 5 above) | Where the marker stands before a sketch/plane/component is a property of the design's settings object, undone with the Tips (it was a `Document.Meta` note, which Undo does not cover; older designs' note is read until the marker moves). A drag that only moves sketches or components to the other side of the marker is an undo step too (it had none: Ctrl+Z undid the drag before it) |
+| New Component, its dialog finished by another action (a timeline drag, another command): "could not close the open dialog: Internal C++ object (QCheckBox) already deleted", the component left inactive | Starting anything ends the open command (OK) | The dialog is finished and the component made and active (its Activate box was read after the dialog was gone) |
+| The eye (Show, a folder's eye, Show All Sketches) showed a suppressed sketch or plane (frozen where its face was) or one after the marker | It does not exist there | The eye shows nothing and says why (suppressed / after the history marker); a folder's eye and Show All Sketches leave those rows off (`browser_ui._off_in_timeline`) |
+| Find in Browser on a step with no row of its own (Remove of a body) did nothing, without a word | (not documented) | It says that only the timeline lists it |
+
+Checked and found right (no change): a Combine's drag before its tool's extrude refused with
+the reason; Suppress of that extrude takes the Combine along, Unsuppress brings both back with
+the used-up body out again; Delete of it keeps the Combine's result (its frozen tool) and Undo
+brings the step back; a group of the two; Do Not Capture Design History with a Combine (the
+used-up body stays out), save and reopen. The browser: Move to Component of a body (it stays
+where it was), Undo / Redo; Create Components from Bodies, Undo / Redo; Isolate / Exit Isolate;
+a component's eye kept through save and reopen; Find in Timeline from a body or a component;
+Find in Browser from a step of another component; Delete of a component and Undo; Hide / Show,
+Selectable / Unselectable (a click goes through), Find in Window, Copy / Paste (Cancel takes
+the copy away), Look At, Show / Hide All Sketches, Ground / Unground, Move/Copy, the Bodies
+folder's and the Origin's eyes, Appearance, Activate a component (the timeline shows its
+steps) and the design again; a face clicked in the 3D view selects the face, not a row (as
+above). The timeline: an edit that breaks a later step (red, a plain reason on hover, nothing
+in the Report view, no pop-up), Compute All listing it, Undo; Delete of a sketch an extrude
+uses (red, "Its profile is gone"), Undo; Suppress / Unsuppress of a sketch (its extrude and
+round along); drags refused with their reason (a round before its solid, an extrude before its
+sketch), an allowed drag across bodies and its Undo; Create Group; Rename from the timeline
+(a Hardware part's occurrences follow the name) and the browser (a plane); double-click edits;
+a Hardware step rolled back, renamed, deleted (an occurrence takes over), Undo, save and
+reopen; a Remove step rolled back, suppressed, deleted, Undo, save and reopen; a construction
+plane's eye, the marker, Suppress, Rename, save and reopen.
+
+Still different from Fusion (not changed, need a decision):
+- A design whose root has no body (its only body moved into a component, or only components
+  made) shows no Origin at the root: the root's Origin is a root body's (see above). Fusion
+  always shows the root's Origin.
+- Suppress Features is greyed for a component's own step (and a Hardware part's) without a
+  word.
+- A Hardware insert is two steps (the part's component, then "Hardware 1"); with the marker
+  between them the screws stay in their holes.
+

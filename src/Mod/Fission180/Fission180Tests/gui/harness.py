@@ -1596,6 +1596,39 @@ def press(key, modifiers=QtCore.Qt.NoModifier):
     QtWidgets.QApplication.processEvents()
 
 
+def keyboard_target():
+    """The widget a real keyboard types into now: the one with the keyboard focus (a dialog's
+    value box, FreeCAD's on-screen value field next to the pointer while a drawing tool runs,
+    Fission 180's text box for a parameter's name), else the 3D view."""
+    return QtWidgets.QApplication.focusWidget() or gl_widget()
+
+
+def keyboard(key, modifiers=QtCore.Qt.NoModifier):
+    """A key typed on the keyboard, as a real one sends it: to the widget with the keyboard
+    focus, which a key never moves (press() aims at the 3D view and gives it the focus first,
+    so a value box that has the keyboard never sees the key: a test of a key while a drawing
+    tool's value box is shown must use this). key: a Qt.Key or a one-letter string."""
+    target = keyboard_target()
+    if isinstance(key, str):
+        QtTest.QTest.keyClicks(target, key, modifiers)
+    else:
+        QtTest.QTest.keyClick(target, key, modifiers)
+    QtWidgets.QApplication.processEvents()
+    return target
+
+
+def keyboard_text(text):
+    """Keys typed one after the other, each to the widget with the keyboard focus then (a text
+    box the first key opens takes the next ones). "\n" is Enter, "\t" Tab."""
+    for ch in text:
+        if ch == "\n":
+            keyboard(QtCore.Qt.Key_Return)
+        elif ch == "\t":
+            keyboard(QtCore.Qt.Key_Tab)
+        else:
+            keyboard(ch)
+
+
 # input still being played over several timer ticks (arrow_input.HeldDrag): the next step
 # waits for it to end
 BUSY = set()

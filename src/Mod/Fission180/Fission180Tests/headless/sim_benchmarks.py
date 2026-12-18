@@ -732,22 +732,32 @@ def check_cancel(doc, out):
     def background_done(job):
         return job._thread is None or not job._thread.is_alive()
 
-    def results_step(job):
-        step = getattr(job, "_results_step", None)
-        return getattr(getattr(step, "func", None), "__name__", None)
+    def step(job):
+        # (the work on the document is cut into short turns: where it is)
+        return getattr(job, "slice_step", None) if job._slices is not None else None
 
     moments = (
         ("model", lambda job: True),  # before the first turn
         ("model's second turn", lambda job: job.stage == "model" and job._checked),
         ("mesh", lambda job: job.stage == "mesh" and not background_done(job)),
         ("input", lambda job: job.stage == "mesh" and background_done(job)),
-        # (the input is written over two turns, the results read over three)
-        ("input's second turn", lambda job: job.stage == "input" and job._getter is not None),
+        # (the work on the document is cut into turns: the input's, the results')
+        ("input's second turn", lambda job: step(job) == "input: cards"),
         ("solve", lambda job: job.stage == "solve" and not background_done(job)),
         ("results", lambda job: job.stage == "solve" and background_done(job)),
-        ("results' second turn", lambda job: results_step(job) == "_results_compact"),
-        ("results' last turn", lambda job: results_step(job) == "_results_finish"),
+        ("results' mesh", lambda job: step(job) == "results: mesh"),
+        ("results' objects", lambda job: step(job) == "results: objects"),
+        ("results' last turn", lambda job: step(job) == "results: finish"),
     )
+    slice_seconds = sim.SLICE_SECONDS
+    sim.SLICE_SECONDS = 0.0  # (one step of the work cut into turns per turn: each is reached)
+    try:
+        _cancel_at(sim, study, kept, first, objects, moments, out, doc)
+    finally:
+        sim.SLICE_SECONDS = slice_seconds
+
+
+def _cancel_at(sim, study, kept, first, objects, moments, out, doc):
     for stage, ready in moments:
         job = sim.Job(study)
         tries = 0
@@ -1225,6 +1235,8 @@ def check_thin_tube(doc, out):
     tube = Part.makeCylinder(25, 200).cut(Part.makeCylinder(24, 200))
     body = make_body(doc, tube, "Tube")
     study = sim.create_study(doc)
+    # (Size elements to thin walls off: the study's plain 20 mm size, as before it was there)
+    sim.set_settings(study, {"mesh": {"thin_walls": False}})
     sim.add_item(
         study, "constraint", "fixed", [(body, one_face(body, lambda f: near(f.CenterOfMass.z, 0)))]
     )
@@ -1241,6 +1253,59 @@ def check_thin_tube(doc, out):
     notes = " ".join(job.notes)
     out.append(("a note: the elements were made smaller", "times smaller" in notes, job.notes))
     out.append(("a note: stretched elements across the wall", "stretched" in notes, job.notes))
+
+
+@engine_check("a thin plate at the default mesh")
+def check_thin_default(doc, out):
+    """A clamped circular steel plate, 100 mm across and 2.5 mm thick, under 0.1 MPa, at the
+    default mesh: the centre deflection within 3 % of plate theory (Roark's q a^4 / 64 D,
+    Table 11.2 case 10b, plus Mindlin's shear q a^2 / 4 kappa G t) with no thin-wall note.
+    Before 0.1.0-beta.4.5.1 the default elements were 5 times the wall: 10.5 % too stiff, and
+    a note said so. With Size elements to thin walls off it is that again."""
+    import Part
+
+    from fission180 import simulation as sim
+
+    a, t, q = 50.0, 2.5, 0.1
+    body = make_body(doc, Part.makeCylinder(a, t), "Plate")
+    study = sim.create_study(doc)
+    rim = one_face(body, lambda f: f.Surface.TypeId == "Part::GeomCylinder")
+    sim.add_item(study, "constraint", "fixed", [(body, rim)])
+    top = one_face(body, lambda f: near(f.CenterOfMass.z, t))
+    sim.add_item(study, "load", "pressure", [(body, top)], {"magnitude": q})
+    props = material(study, body)
+    E, nu = props["youngs_mpa"], props["poisson"]
+    D = E * t**3 / (12 * (1 - nu**2))
+    w0 = q * a**4 / (64 * D) + q * a**2 / (4 * (5.0 / 6.0) * E / (2 * (1 + nu)) * t)
+    for thin_walls, tolerance in ((True, 3.0), (False, None)):
+        sim.set_settings(study, {"mesh": {"thin_walls": thin_walls}})
+        job = sim.Job(study)
+        job.wait(900)
+        if not job.state == "done":
+            out.append(("solved (thin walls %s)" % thin_walls, False, job.message))
+            continue
+        got = job.summary["stats"]["displacement"]["max"]
+        error = (got - w0) / w0 * 100.0
+        noted = any("too stiff" in n for n in job.notes)
+        if tolerance:
+            out.append(
+                (
+                    "default mesh: %.5f mm, plate theory %.5f mm (%.1f %%, within %.0f %%), "
+                    "no thin-wall note (%d nodes)"
+                    % (got, w0, error, tolerance, job.summary["mesh"]["nodes"]),
+                    abs(error) <= tolerance and not noted,
+                    job.notes,
+                )
+            )
+        else:
+            out.append(
+                (
+                    "thin walls off: the coarse mesh is too stiff (%.1f %%) and the note says so"
+                    % error,
+                    error < -5.0 and noted,
+                    job.notes,
+                )
+            )
 
 
 @engine_check("a change while it solves")
@@ -1584,6 +1649,377 @@ def check_contacts(doc, out):
     doc.recompute()
     shorter = sorted((p.Label, q.Label) for p, q, _k in sim.contacts(study))
     out.append(("B made shorter, 1 mm off A: not glued", ("A", "B") not in shorter, shorter))
+
+
+def _stacked(doc, kind, dz, dx=None, friction=None):
+    """Two steel blocks 20 x 20 x 10 mm, B on A. A slides on the ground (Frictionless base),
+    both are held on their x = 0 and y = 0 sides by Frictionless planes (so each can still
+    grow sideways: a uniaxial stress, no help from the supports), and B's top is moved by dz
+    (and dx: then B's x = 0 side is free). Returns (study, A, B, Young's modulus)."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    a = make_body(doc, Part.makeBox(20, 20, 10), "A")
+    b = make_body(doc, Part.makeBox(20, 20, 10, App.Vector(0, 0, 10)), "B")
+    study = sim.create_study(doc)
+    sim.set_settings(study, {"mesh": {"size_pct": 15.0}})
+    sim.add_item(
+        study, "constraint", "frictionless", [(a, one_face(a, lambda f: near(f.CenterOfMass.z, 0)))]
+    )
+    for body in (a, b):
+        if not (body is b and dx is not None):
+            sim.add_item(
+                study,
+                "constraint",
+                "frictionless",
+                [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 0)))],
+            )
+        sim.add_item(
+            study,
+            "constraint",
+            "frictionless",
+            [(body, one_face(body, lambda f: near(f.CenterOfMass.y, 0)))],
+        )
+    sim.add_item(
+        study,
+        "constraint",
+        "displacement",
+        [(b, one_face(b, lambda f: near(f.CenterOfMass.z, 20)))],
+        {"x": dx, "y": None, "z": dz},
+    )
+    if kind != "bonded":
+        sim.set_contact(study, a, b, kind, friction)
+    return study, a, b, material(study, a)["youngs_mpa"]
+
+
+def _top_force(summary):
+    r = summary["reactions"]["Prescribed Displacement 1"]
+    return r["x"], r["z"]
+
+
+@engine_check("contacts: separation, sliding, rough, no contact")
+def check_contact_types(doc, out):
+    """Fusion's contact types against hand calculations. Two blocks of 10 mm, pressed or
+    pulled 0.01 mm at the top: a uniaxial stress through both, so the force is
+    E * area * 0.01 / 20 mm = 40 000 N (steel) wherever the contact carries it. Separation
+    and Rough carry a push but no pull (pulled: no force, the top block lifts off); Sliding
+    carries both but no sideways force (moved sideways while pressed: no force along x);
+    No Contact carries nothing; Bonded carries everything (sideways too)."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+
+    def solved(kind, dz, dx=None):
+        d = App.newDocument("Contacts")
+        try:
+            study, a, b, E = _stacked(d, kind, dz, dx)
+            hand = E * 400.0 * abs(dz) / 20.0
+            types = [k for _a, _b, k in sim.contacts(study)]
+            job = sim.Job(study)
+            job.wait(600)
+            if job.state != "done":
+                return None, hand, types, job.message
+            return _top_force(job.summary), hand, types, job.summary
+        finally:
+            App.closeDocument(d.Name)
+
+    def close(got, want, pct):
+        return abs(got - want) <= abs(want) * pct / 100.0
+
+    for kind in ("separation", "sliding", "rough", "no_contact"):
+        force, hand, types, detail = solved(kind, -0.01)
+        out.append(("%s: the pair has the type" % kind, types == [kind], types))
+        if force is None:
+            out.append(("%s pressed: solved" % kind, False, detail))
+            continue
+        want = 0.0 if kind == "no_contact" else hand
+        out.append(
+            (
+                "%s pressed 0.01 mm: %.0f N (hand: %.0f N, within 0.5 %%)"
+                % (kind, abs(force[1]), want),
+                close(abs(force[1]), want, 0.5) if want else abs(force[1]) < 1e-6 * hand,
+                force,
+            )
+        )
+        force, hand, _types, detail = solved(kind, 0.01)
+        if force is None:
+            out.append(("%s pulled: solved" % kind, False, detail))
+            continue
+        want = hand if kind == "sliding" else 0.0
+        out.append(
+            (
+                "%s pulled 0.01 mm: %.0f N (hand: %.0f N%s)"
+                % (
+                    kind,
+                    abs(force[1]),
+                    want,
+                    ": it never opens" if want else ": the block lifts off, no pull",
+                ),
+                close(abs(force[1]), want, 0.5) if want else abs(force[1]) < 1e-3 * hand,
+                force,
+            )
+        )
+    # sideways while pressed: Bonded and Rough hold, Sliding and Separation (no friction) let go
+    bonded, _hand, _t, detail = solved("bonded", -0.01, 0.005)
+    out.append(("bonded pressed and moved sideways: solved", bonded is not None, detail))
+    if bonded is not None:
+        out.append(
+            ("bonded: a sideways force (%.0f N)" % abs(bonded[0]), abs(bonded[0]) > 1000.0, bonded)
+        )
+        for kind in ("sliding", "separation", "rough"):
+            force, hand, _t, detail = solved(kind, -0.01, 0.005)
+            if force is None:
+                out.append(("%s sideways: solved" % kind, False, detail))
+                continue
+            if kind == "rough":
+                ok = close(abs(force[0]), abs(bonded[0]), 5.0)
+                text = "rough holds like bonded (%.0f N against %.0f N, within 5 %%)" % (
+                    abs(force[0]),
+                    abs(bonded[0]),
+                )
+            else:
+                ok = abs(force[0]) < 1e-3 * abs(bonded[0])
+                text = "%s slides: no sideways force (%.3g N; bonded %.0f N)" % (
+                    kind,
+                    abs(force[0]),
+                    abs(bonded[0]),
+                )
+            out.append((text, ok, (force, bonded)))
+
+
+@engine_check("contacts: friction and the contact manager's settings")
+def check_contact_settings(doc, out):
+    """A pair's own type wins over the study's automatic type; None goes back to it; an
+    unbuilt type is refused with its sentence; the type is kept by Clone Study; separation's
+    friction coefficient is kept (and only separation has one)."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_core as core
+
+    a = make_body(doc, Part.makeBox(20, 20, 10), "A")
+    b = make_body(doc, Part.makeBox(20, 20, 10, App.Vector(0, 0, 10)), "B")
+    study = sim.create_study(doc)
+    out.append(("automatic: bonded", [k for _a, _b, k in sim.contacts(study)] == ["bonded"], None))
+    sim.set_settings(study, {"contacts": "sliding"})
+    out.append(
+        (
+            "the study's automatic type: sliding",
+            [k for _a, _b, k in sim.contacts(study)] == ["sliding"],
+            [(p.Label, q.Label, k) for p, q, k in sim.contacts(study)],
+        )
+    )
+    got = sim.set_contact(study, b, a, "separation", 0.3)
+    out.append(("the pair's own: separation, friction 0.3", got == {"type": "separation", "friction": 0.3}, got))
+    clone = sim.clone_study(study)
+    out.append(("Clone Study keeps it", sim.contact_options(clone, a, b) == got, sim.contact_options(clone, a, b)))
+    got = sim.set_contact(study, a, b, "rough", 0.3)
+    out.append(("rough has no friction coefficient to set", got["friction"] == 0.0, got))
+    try:
+        sim.set_contact(study, a, b, "offset_bonded")
+        refused = None
+    except sim.SimulationError as exc:
+        refused = str(exc)
+    out.append(("offset bonded refused with its sentence", bool(refused) and core.CONTACT_NOT_AVAILABLE in refused, refused))
+    sim.set_contact(study, a, b, None)
+    out.append(("None: back to the automatic type", sim.contact_options(study, a, b)["type"] == "sliding", sim.contact_options(study, a, b)))
+    checks = sim.precheck(study)
+    out.append(
+        (
+            "the pre-check says what a sliding contact needs",
+            any(l == "warning" and "Sliding contact" in t for l, t in checks),
+            checks,
+        )
+    )
+
+
+@engine_check("several load cases in one study")
+def check_load_cases(doc, out):
+    """Fusion's load cases: one study, one mesh, each case its own constraints and loads. A
+    steel cantilever 100 x 10 x 10 mm: Load Case 1 fixed at x = 0 with 100 N down at x = 100;
+    Load Case 2 (New Load Case) fixed at x = 100 with 300 N up at x = 0. Each case against
+    beam theory, F L^3 / 3EI (within 3 %, as the cantilever benchmark), its own reaction, and
+    the results shown follow the active case without making the study out of date; Clone
+    Load Case copies a case's items; deleting a case takes its items with it."""
+    import Part
+
+    from fission180 import simulation as sim
+
+    body = make_body(doc, Part.makeBox(100, 10, 10))
+    study = sim.create_study(doc)
+    end0 = one_face(body, lambda f: near(f.CenterOfMass.x, 0))
+    end1 = one_face(body, lambda f: near(f.CenterOfMass.x, 100))
+    out.append(("one load case to begin with", [c["label"] for c in sim.load_cases(study)] == ["Load Case 1"], sim.load_cases(study)))
+    sim.add_item(study, "constraint", "fixed", [(body, end0)])
+    sim.add_item(study, "load", "force", [(body, end1)], {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0})
+    second = sim.add_load_case(study)
+    out.append(("New Load Case: Load Case 2, active", sim.active_case(study) == second and sim.case_label(study, second) == "Load Case 2", sim.load_cases(study)))
+    sim.add_item(study, "constraint", "fixed", [(body, end1)])
+    sim.add_item(study, "load", "force", [(body, end0)], {"direction": "vector", "vector": [0, 0, 1], "magnitude": 300.0})
+    labels = lambda case: [i.Label for i in sim.items(study, case=case)]  # noqa: E731
+    out.append(("each case its own items", labels("1") == ["Fixed 1", "Force 1"] and labels(second) == ["Fixed 2", "Force 2"], (labels("1"), labels(second))))
+    job = sim.Job(study)
+    job.wait(600)
+    out.append(("solved", job.state == "done", job.message))
+    if job.state != "done":
+        return
+    props = material(study, body)
+    E, inertia, L = props["youngs_mpa"], 10.0 * 10.0**3 / 12.0, 100.0
+    for case, force, fixed in (("1", 100.0, "Fixed 1"), (second, 300.0, "Fixed 2")):
+        m = sim.summary(study, case)
+        hand = force * L**3 / (3 * E * inertia)
+        tip = m["stats"]["displacement"]["max"]
+        out.append(
+            (
+                "%s: tip %.4f mm, beam theory %.4f (%.1f %%, within 3 %%)"
+                % (sim.case_label(study, case), tip, hand, (tip / hand - 1) * 100),
+                abs(tip / hand - 1) <= 0.03,
+                m["stats"]["displacement"],
+            )
+        )
+        reaction = m["reactions"].get(fixed, {}).get("total")
+        out.append(("%s: %s takes %.0f N" % (sim.case_label(study, case), fixed, force), reaction is not None and abs(reaction - force) <= 0.01 * force, m["reactions"]))
+    first_result = sim.result_object(study, "1")
+    out.append(("a result object per case", first_result is not None and sim.result_object(study, second) is not first_result, None))
+    sim.set_active_case(study, "1")
+    shown = sim.summary(study)
+    out.append(("Load Case 1 active: its results shown", shown.get("case") == "1" and sim.result_object(study) is first_result, shown.get("case")))
+    out.append(("switching cases leaves the results up to date", not sim.out_of_date(study), None))
+    cloned = sim.add_load_case(study, "Copy", copy_from=second)
+    out.append(("Clone Load Case copies its items", len(sim.items(study, case=cloned)) == 2 and sim.case_label(study, cloned) == "Copy", labels(cloned)))
+    out.append(("a new case makes the results out of date", sim.out_of_date(study), None))
+    sim.delete_load_case(study, cloned)
+    out.append(("deleting a case takes its items", len(sim.items(study)) == 4 and cloned not in [c["id"] for c in sim.load_cases(study)], [i.Label for i in sim.items(study)]))
+    try:
+        sim.delete_load_case(study, "1")
+        sim.delete_load_case(study, second)
+        refused = None
+    except sim.SimulationError as exc:
+        refused = str(exc)
+    out.append(("a study keeps one load case", bool(refused) and len(sim.load_cases(study)) == 1, refused))
+
+
+@engine_check("a load case with nothing to hold it is named by the pre-check")
+def check_load_case_precheck(doc, out):
+    """A second load case with a load but no constraint: the solve's pre-check names that
+    case (the first one is fine)."""
+    import Part
+
+    from fission180 import simulation as sim
+
+    body = make_body(doc, Part.makeBox(100, 10, 10))
+    study = sim.create_study(doc)
+    end0 = one_face(body, lambda f: near(f.CenterOfMass.x, 0))
+    end1 = one_face(body, lambda f: near(f.CenterOfMass.x, 100))
+    sim.add_item(study, "constraint", "fixed", [(body, end0)])
+    sim.add_item(study, "load", "force", [(body, end1)], {"magnitude": 10.0})
+    out.append(("one case: ready", not [t for l, t in sim.precheck(study, "every") if l == "error"], sim.precheck(study, "every")))
+    sim.add_load_case(study, "Lifted")
+    sim.add_item(study, "load", "force", [(body, end1)], {"magnitude": 10.0})
+    errors = [t for l, t in sim.precheck(study, "every") if l == "error"]
+    out.append(("the second case is named", errors and all(t.startswith("Lifted: ") for t in errors), errors))
+    job = sim.Job(study)
+    job.wait(300)
+    out.append(("the solve refuses with it", job.state == "failed" and "Lifted:" in job.message, job.message))
+
+
+@engine_check("a study solved before thin-wall sizing is not out of date")
+def check_old_signature(doc, out):
+    """A study saved by a version without "Size elements to thin walls" (its settings have no
+    such key) keeps its fingerprints after the update (its results are not marked out of
+    date); switching the setting off counts as a change, on again is as before."""
+    from fission180 import bodies
+    from fission180 import simulation as sim
+
+    body, study = _cantilever(doc)
+    now = (sim.signature(study), sim.mesh_signature(study))
+    data = sim.study_data(study)
+    data["settings"]["mesh"].pop("thin_walls", None)
+    bodies.save_meta(study, sim.STUDY_PROP, data)
+    out.append(
+        (
+            "saved without the setting: the same fingerprints",
+            (sim.signature(study), sim.mesh_signature(study)) == now,
+            now,
+        )
+    )
+    sim.set_settings(study, {"mesh": {"thin_walls": False}})
+    off = (sim.signature(study), sim.mesh_signature(study))
+    out.append(("switched off: both change", off[0] != now[0] and off[1] != now[1], off))
+    sim.set_settings(study, {"mesh": {"thin_walls": True}})
+    out.append(
+        (
+            "on again: as before",
+            (sim.signature(study), sim.mesh_signature(study)) == now,
+            None,
+        )
+    )
+
+
+@engine_check("a big study is handed over without freezing the window")
+def check_big_handover(doc, out):
+    """A plate with 144 holes meshed fine (about 156 000 nodes): every turn the solve takes on
+    the caller's thread (the window's, through a timer) is timed with the test's own clock.
+    Before 0.1.0-beta.4.5.1 FreeCAD's mesh reader, solver input writer and result import ran
+    there whole: turns of 1 to 2.4 s on a 160 000-node study (about 3 s on a slower PC)."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    plate = Part.makeBox(300, 300, 10)
+    holes = []
+    for i in range(12):
+        for j in range(12):
+            holes.append(Part.makeCylinder(4, 10, App.Vector(15 + i * 270.0 / 11, 15 + j * 270.0 / 11, 0)))
+    plate = plate.cut(Part.makeCompound(holes))
+    body = make_body(doc, plate, "Plate")
+    study = sim.create_study(doc)
+    sim.set_settings(study, {"mesh": {"size_pct": 3.0}})
+    sim.add_item(
+        study, "constraint", "fixed", [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 0)))]
+    )
+    sim.add_item(
+        study,
+        "load",
+        "force",
+        [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 300)))],
+        {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0},
+    )
+    sim.precheck(study)  # (the pre-check runs after every command in the window, not here)
+    job = sim.Job(study)
+    turns = []
+    end = time.time() + 900
+    while job.state == "running" and time.time() < end:
+        if job._thread is not None and job._thread.is_alive():
+            job._thread.join(0.01)
+            continue
+        stage = job.stage
+        t = time.perf_counter()
+        job.poll()
+        turns.append((time.perf_counter() - t, stage))
+    out.append(("solved", job.state == "done", job.message))
+    if job.state != "done":
+        return
+    nodes = job.summary["mesh"]["nodes"]
+    longest = max(turns)
+    limit = BIG_TURN_LIMIT
+    out.append(
+        (
+            "%d nodes: the longest turn on the window's thread %.2f s (%s; at most %.2f s)"
+            % (nodes, longest[0], longest[1], limit),
+            nodes > 40000 and longest[0] <= limit,
+            sorted(turns, reverse=True)[:6],
+        )
+    )
+
+
+# the longest turn a big study may take on the window's thread (s): 0.23 s in the Claude sandbox
+# (4 cores); the old code took 2.2 s there on the same 156 000 nodes
+BIG_TURN_LIMIT = 0.6
 
 
 # -- running ----------------------------------------------------------------------------------

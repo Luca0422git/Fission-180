@@ -1,0 +1,117 @@
+{
+  "id": "book_tesla_inlet_round",
+  "title": "Tesla Turbine housing: the inlet tube's junction rounded 0.25 in",
+  "tags": [
+    "fillet",
+    "book",
+    "runout"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            116.586
+          ],
+          "name": "outside"
+        },
+        {
+          "circle": [
+            0,
+            0,
+            107.95
+          ],
+          "name": "bore"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "direction": "symmetric",
+      "distance": 57.15
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "YZ",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            105.918,
+            13.843
+          ],
+          "name": "inlet"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 101.6
+    },
+    {
+      "op": "sketch",
+      "id": "s3",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            107.95
+          ],
+          "name": "chamber"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e3",
+      "profile": "s3",
+      "operation": "cut",
+      "direction": "symmetric",
+      "extent": "through_all"
+    },
+    {
+      "op": "blend_fillet",
+      "id": "f1",
+      "radius": 6.35,
+      "edges": {
+        "type": "bspline",
+        "on_faces": {
+          "type": "cylinder",
+          "radius": 13.843
+        },
+        "not_on_faces": {
+          "type": "cylinder",
+          "radius": 107.95
+        },
+        "count": 2
+      }
+    }
+  ],
+  "expect": {
+    "volume": 384526.548,
+    "solids": 1,
+    "bbox": [
+      -116.586,
+      -28.575,
+      -116.586,
+      116.586,
+      28.575,
+      119.761
+    ],
+    "rel_tol": 1e-05,
+    "source": "baseline-freecad-1.1.4",
+    "note": "book parity report, project 13 (the Tesla Turbine's housing and inlet tube, replay_13_housing_steps): the housing 9 * 1.02 in across (116.586 mm radius), 2.25 in long, its chamber 8.5 in across; the inlet tube 1.09 in across, its axis 4.17 in up, from the middle of the housing's top out to 4.0 in, so the edge where the tube leaves the housing ends on the tube's end face (a sliver 3.175 mm above the housing). The book rounds that edge 0.25 in (6.35 mm). OpenCASCADE's own fillet refuses 6.35 mm there (it builds 1, 5, 10, 12 mm: chance), and Fission 180 refused it until 0.1.0-beta.4.5.x; Fission 180 builds it from the two cylinders alone (fission180/fillet_runout.py), cut flush with the end face's plane. The part before the round is FreeCAD's number (382459.834: the tube's intersection with the housing has no closed form); the round adds 2066.71, checked against OpenCASCADE's own round of the same tube passed right through the housing (no end to run past): the housing is symmetric about the end face's plane, so the book's round is half of that one (2068.3 by a fine mesh, 2066.38 by OpenCASCADE's volume; Fission180Tests/headless/fillet_runout_check.py). Its round comes in two faces, split where the tube's seam crosses it (on the replay's housing it is one face)."
+  }
+}

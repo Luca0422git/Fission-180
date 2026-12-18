@@ -20,6 +20,8 @@ import FreeCADGui as Gui
 from . import bodies, commands, log, ui_icon, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
+
+SimulationError = core.SimulationError
 from .compat import QtCore, QtWidgets
 
 
@@ -71,8 +73,16 @@ def _study_row(study, units=None):
     units = units or _units(study.Document)
     lost = {i.Name for i in sim.lost_items(study)}
     constraints, loads, local = [], [], []
+    active = sim.active_case(study)
+    cases = [
+        dict(c, active=c["id"] == active, constraints=[], loads=[]) for c in sim.load_cases(study)
+    ]
+    by_id = {c["id"]: c for c in cases}
     for item in sim.items(study):
         row = _item_row(item, lost, units)
+        if row["category"] in ("constraint", "load"):
+            case = by_id.get(sim.case_of(item)) or cases[0]
+            case["constraints" if row["category"] == "constraint" else "loads"].append(row)
         {"constraint": constraints, "load": loads}.get(row["category"], local).append(row)
     settings = sim.settings(study)
     gravity = settings["gravity"]
@@ -114,6 +124,7 @@ def _study_row(study, units=None):
         "type": sim.study_data(study).get("type"),
         "constraints": constraints,
         "loads": loads,
+        "cases": cases,
         "gravity": bool(gravity.get("on")),
         "gravity_text": "Gravity %s along (%s)"
         % (
@@ -125,8 +136,11 @@ def _study_row(study, units=None):
         "solved": solved,
         "out_of_date": solved and sim.out_of_date(study),
         "results_text": results_text,
-        "contacts_text": "Bodies closer than %s are bonded (glued) when it solves"
-        % score.format_quantity(settings["contact_tolerance"], "length", 4, units["length"]),
+        "contacts_text": "Bodies closer than %s touch: %s (Contact Manager: a type per pair)"
+        % (
+            score.format_quantity(settings["contact_tolerance"], "length", 4, units["length"]),
+            core.contact_title(settings.get("contacts", "bonded")),
+        ),
     }
 
 
@@ -382,6 +396,18 @@ def delete(widget, nodes):
 
 def rename(widget, node, text):
     doc = widget._doc
+    if node["kind"] == "sim_loadcase":
+        study = _study_of(doc, node)
+        if study is None or text == node["label"]:
+            return
+        try:
+            _transaction(
+                doc, "Rename", lambda: _sim().rename_load_case(study, node["case"], text)
+            )
+        except SimulationError as exc:
+            commands.tell(str(exc))
+        _ui().refresh()
+        return
     obj = _object(doc, node) if node["kind"] in ("sim_study", "sim_item") else None
     if node["kind"] == "sim_document" and doc is not None:
         doc.Label = text
@@ -390,6 +416,41 @@ def rename(widget, node, text):
         return
     _transaction(doc, "Rename", lambda: setattr(obj, "Label", text))
     _ui().refresh()
+
+
+def load_case(doc, study, action, case=None):
+    """Fusion's load case commands on a study: "new", "clone" (of `case`), "activate",
+    "delete": one undo step each (activate is none: it only changes what is shown)."""
+    if study is None or not commands.finish_open_dialog() or _busy(study):
+        return None
+    sim = _sim()
+    try:
+        if action == "activate":
+            sim.set_active_case(study, case)
+        elif action == "delete":
+            label = sim.case_label(study, case)
+            _transaction(doc, "Delete %s" % label, lambda: sim.delete_load_case(study, case))
+        else:
+            made = {}
+
+            def change():
+                made["case"] = sim.add_load_case(
+                    study, copy_from=case if action == "clone" else None
+                )
+
+            _transaction(doc, "Clone Load Case" if action == "clone" else "New Load Case", change)
+    except SimulationError as exc:
+        commands.tell(str(exc))
+    if _ui().active_study(doc) is not study:
+        _ui().set_active_study(study)
+    _ui().refresh()
+    try:
+        from . import simulation_results_ui
+
+        simulation_results_ui.study_changed(study)
+    except Exception as exc:
+        log("simulation browser: results after a load case change: %s" % exc)
+    return sim.active_case(study)
 
 
 def clone_study(doc, study):
@@ -469,9 +530,19 @@ def handlers(widget, node):
         "Rename": lambda key=node["key"]: widget._rename_key(key),
         "Delete": lambda: delete(widget, [node]),
         "Study Materials": lambda: simulation_dialogs.open_materials(study),
-        "Load Case Attributes": lambda: simulation_dialogs.open_attributes(study),
-        "Structural Constraints": lambda: simulation_panels.open_item(study, "constraint"),
-        "Structural Loads": lambda: simulation_panels.open_item(study, "load"),
+        "Load Case Attributes": lambda: _in_case(
+            doc, study, node, simulation_dialogs.open_attributes, study
+        ),
+        "Structural Constraints": lambda: _in_case(
+            doc, study, node, simulation_panels.open_item, study, "constraint"
+        ),
+        "Structural Loads": lambda: _in_case(
+            doc, study, node, simulation_panels.open_item, study, "load"
+        ),
+        "Activate Load Case": lambda: load_case(doc, study, "activate", node.get("case")),
+        "New Load Case": lambda: load_case(doc, study, "new"),
+        "Clone Load Case": lambda: load_case(doc, study, "clone", node.get("case")),
+        "Delete Load Case": lambda: load_case(doc, study, "delete", node.get("case")),
         "Edit Constraint": lambda: simulation_panels.edit_item(obj),
         "Edit Load": lambda: simulation_panels.edit_item(obj),
         "Edit Local Mesh Control": lambda: simulation_panels.edit_item(obj),
@@ -489,6 +560,15 @@ def handlers(widget, node):
         "Exclude from Study": lambda: set_in_study(doc, obj, False),
         "Include in Study": lambda: set_in_study(doc, obj, True),
     }
+
+
+def _in_case(doc, study, node, fn, *args):
+    """A load case row's command: that load case made active first (the SETUP commands add to
+    the active one)."""
+    if node.get("kind") == "sim_loadcase" and node.get("case") and study is not None:
+        if _sim().active_case(study) != node["case"]:
+            load_case(doc, study, "activate", node["case"])
+    return fn(*args)
 
 
 def _settings_on(study, tab):
@@ -558,7 +638,11 @@ def double_clicked(widget, node):
     elif kind == "sim_results":
         _later(_show_results, study)
     elif kind == "sim_loadcase":
-        _later(simulation_dialogs.open_attributes, study)
+        # Fusion: double-click activates a load case (one case: its attributes, as before)
+        if node.get("only_case"):
+            _later(simulation_dialogs.open_attributes, study)
+        else:
+            _later(load_case, doc, study, "activate", node.get("case"))
 
 
-RENAMABLE = ("sim_study", "sim_item", "sim_document")
+RENAMABLE = ("sim_study", "sim_item", "sim_document", "sim_loadcase")

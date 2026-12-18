@@ -2,8 +2,8 @@
 """Where a live picture stops when its value goes past what the part can take
 (fission180/live_stop.py): the values as numbers and back, the bisection over the picture alone
 (once; a move further the same way is held without looking again), a start when nothing was
-drawn yet, and the two checks of what no solid can have (an outline that turns back, a point
-outside the part). Runs without FreeCAD; against FreeCAD's exact solids:
+drawn yet, and the checks of what no solid can have (an outline that turns back, a point
+outside the part, parts of one outline grown into each other). Runs without FreeCAD; against FreeCAD's exact solids:
 test_live_stop_freecad.py."""
 
 import os
@@ -204,6 +204,88 @@ class Checks(unittest.TestCase):
 
     def test_pairs_of_polylines(self):
         self.assertEqual(live_stop.pairs_of([3, 2]), [(0, 1), (1, 2), (3, 4)])
+
+
+@unittest.skipUnless(HAVE_NUMPY, "numpy")
+class Meeting(unittest.TestCase):
+    """Far-apart parts of one outline grown into each other (live_stop.meeting): a tapered
+    profile's mouth that shuts, two holes widening into each other."""
+
+    # a square with a 20 x 20 room open to the left through an 8 mm mouth (y 16 .. 24)
+    MOUTH = [(0, 0), (40, 0), (40, 40), (0, 40), (0, 24), (10, 24), (10, 30), (30, 30)]
+    MOUTH += [(30, 10), (10, 10), (10, 16), (0, 16)]
+
+    def loop(self, pts):
+        pairs = [(k, (k + 1) % len(pts)) for k in range(len(pts))]
+        return pairs, [0] * len(pairs)
+
+    def widened(self, by):
+        """The mouth's outline moved out by `by` (each corner along its bisector)."""
+        import numpy as np
+
+        pts = np.array(self.MOUTH, dtype=float)
+        n = len(pts)
+        out = []
+        for k in range(n):
+            a, p, b = pts[k - 1], pts[k], pts[(k + 1) % n]
+            normals = []
+            for u, v in ((a, p), (p, b)):
+                d = (v - u) / np.linalg.norm(v - u)
+                normals.append(np.array([d[1], -d[0]]))  # (the loop runs anticlockwise)
+            m1, m2 = normals
+            w = np.linalg.solve(np.array([m1, m2]), np.array([1.0, 1.0]))
+            out.append(p + by * w)
+        return np.array(out)
+
+    def test_a_mouth_that_shuts(self):
+        """Its walls are parallel: they pass each other without a proper crossing; the pieces
+        beside them touch at the moment they meet (offset 4)."""
+        pairs, groups = self.loop(self.MOUTH)
+        ref = self.MOUTH
+        self.assertFalse(live_stop.meeting(self.widened(0.0), ref, pairs, groups, 1e-6))
+        self.assertFalse(live_stop.meeting(self.widened(3.9), ref, pairs, groups, 1e-6))
+        self.assertTrue(live_stop.meeting(self.widened(4.1), ref, pairs, groups, 1e-6))
+        self.assertTrue(live_stop.meeting(self.widened(6.0), ref, pairs, groups, 1e-6))
+
+    def test_pieces_that_cross(self):
+        ref = [(0, 0), (10, 0), (0, 5), (10, 5)]
+        moved = [(0, 0), (10, 6), (0, 5), (10, -1)]
+        pairs, groups = [(0, 1), (2, 3)], [0, 0]
+        self.assertTrue(live_stop.meeting(moved, ref, pairs, groups, 1e-6))
+        self.assertFalse(live_stop.meeting(ref, ref, pairs, groups, 1e-6))
+
+    def test_other_outlines_may_meet(self):
+        """Two profiles that do not touch growing into each other: the solid is both of them
+        (a union), which the picture shows as it is."""
+        ref = [(0, 0), (10, 0), (0, 5), (10, 5)]
+        moved = [(0, 0), (10, 6), (0, 5), (10, -1)]
+        self.assertFalse(live_stop.meeting(moved, ref, [(0, 1), (2, 3)], [0, 1], 1e-6))
+
+    def test_neighbours_that_touch_as_drawn_are_left_out(self):
+        """The next piece of a polyline, a corner where two edges' polylines meet (the same
+        point twice): they touch at rest and go on touching."""
+        ref = [(0, 0), (5, 0), (5, 0), (5, 5)]
+        moved = [(0, -1), (6, -1), (6, -1), (6, 5)]
+        self.assertFalse(live_stop.meeting(moved, ref, [(0, 1), (2, 3)], [0, 0], 1e-6))
+
+    def test_many_pieces(self):
+        """Two circles of 2000 pieces each, in one face: apart, then overlapping."""
+        import math
+
+        def circle(cx, r, n=2000):
+            return [
+                (cx + r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n))
+                for k in range(n)
+            ]
+
+        ref = circle(0.0, 4.0) + circle(12.0, 4.0)
+        pairs = [(k, (k + 1) % 2000) for k in range(2000)]
+        pairs += [(2000 + k, 2000 + (k + 1) % 2000) for k in range(2000)]
+        groups = [0] * len(pairs)
+        apart = circle(0.0, 5.5) + circle(12.0, 5.5)
+        into = circle(0.0, 6.5) + circle(12.0, 6.5)
+        self.assertFalse(live_stop.meeting(apart, ref, pairs, groups, 1e-6))
+        self.assertTrue(live_stop.meeting(into, ref, pairs, groups, 1e-6))
 
 
 if __name__ == "__main__":

@@ -65,7 +65,9 @@ class BodyPanel(Panel):
         self.enter = preview.EnterFinishes(self)
         self.observer = None
         self.target = None  # what UndoCancels clears when an undo takes the preview away
-        bodies.pause(doc)
+        # the bodies its own steps use up stay listed in the browser while it is open (a
+        # Combine's tools, to be clicked again); those earlier steps used up stay out
+        bodies.pause(doc, own=self.preview_steps)
         self.build_form()
         self.info = QtWidgets.QLabel("")  # what the dialog waits for (not a problem)
         self.info.setWordWrap(True)

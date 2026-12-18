@@ -145,8 +145,18 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
 In SURFACE > Thicken (and SOLID's Thicken): the thickness, both ways. Thicken now also
 refuses an inward thickness that would fold a curved face over itself (OpenCASCADE made a
 "valid" solid through the axis: a round wall of radius 10 thickened 50 inward gave 47124
-mm3). Not held yet: Offset, Extend, the surface Extrude's taper (their refusals stay).
-Scenario `limits_thicken`.
+mm3). Scenario `limits_thicken`.
+
+Since the surface bug hunt (2026-12-18) the same holds in Offset (the distance), Extend (the
+distance), Ruled (the distance) and the surface Extrude (Taper Angle and Taper Angle Two;
+`surface_ui._HeldNumber`, shared with Thicken). Each of them also refuses, with the reason,
+what OpenCASCADE built wrong and called valid: a Sharp Offset of a round face towards its
+centre past its radius (a cylinder of radius 10 offset -15 came out of radius 5, -25 of
+radius 15, -10 a face of no area; a sphere of radius 10 offset -12 of radius 2), an open arc
+tapered past its centre (radius 10, 60 degrees over 20 mm: an arc of radius 24.6 on the far
+side), a Ruled band into a round edge past its centre (30 mm into a disc of radius 10: a band
+out to radius 20; exactly 10 gave OpenCASCADE's bare "Standard_ConstructionError"). Scenario
+`limits_offset_extend`, headless `surface_hunt_check`.
 
 ## Part 2: Extrude, Revolve, Sweep and Loft options (wave 5, branch `sf/surface-2`)
 
@@ -264,6 +274,7 @@ is undone or rolled back; the icon follows.
 | Chain Selection / Enable Chaining: one click takes the connected curves (profiles, boundaries) or the tangent ones (paths, faces, edges) | Same: on by default (the API's default `isChainSelection = True`); off: one curve or face per click | A |
 | Origin planes and axes can be clicked where a box takes them | Same: the big origin squares / axis lines are drawn while such a box is blue (the view does not move) | A |
 | A sketch curve lying on a face is picked rather than the face | Same: a click within a few pixels of a shown sketch curve takes the curve (FreeCAD's selection gives the face) | G |
+| A circle is one curve: a click anywhere on it picks it | Same: FreeCAD puts a seam point on every closed curve (at 0 degrees on a sketch circle; on a round edge where its face's hidden seam meets it); a click on it, or within FreeCAD's pick radius of it (where FreeCAD's own pick takes the point), selects the curve, in every command and outside them (`selection_ui.seam_curve`, one rule for every SOLID, SURFACE and MODIFY box; the SURFACE dialogs' own `_closed_curve_at` too). Before (the surface bug hunt, 2026-12-18): Ruled refused it ("Edges takes sketch curves"), Pipe took no path, a plain click selected a point nobody sees; Fillet and Chamfer happened to fall through to the edge. Scenarios `seam_point_picks`, `limits_offset_extend` | A |
 | Live preview; arrows and angle handles to drag, with a value box | Same: handles drawn on top of the design, a value box beside each (formulas too) | A |
 | A pick or value that cannot work: the dialog says why, OK waits | Same: a hint (blue) for what is missing, a reason (red) with what to try; nothing in the Report view | G |
 | OK, Cancel, Esc, Ctrl+Z; one undo step | Same | A |
@@ -293,8 +304,9 @@ is undone or rolled back; the icon follows.
 | Trim, nothing cut | | The dialog says the tool cuts no surface and OK waits | G |
 | Untrim | Faces; Type All Edges / Internal Edges / External Edges / Manual; Extend (the outer edges, a distance); Keep Copy | Same (Manual and Keep Copy since part 3); only loops that touch no other face are removed (the API's rule); none: refused with the reason | A |
 | Extend | Edges (outer edges only), Enable Chaining (tangent edges); Distance (an arrow); Extend Type Natural / Perpendicular / Tangent; Edge Alignment Free / Align (Natural only) | Same (Align Edges since part 3). Natural carries the face's own surface on (a flat face stays one face; cylinders, cones, spheres, tori, revolved, extruded and free-form faces since part 3); Natural and Tangent extend outwards only, Perpendicular both ways | A |
+| Stitch, the solid's faces | | A closed stitch is a solid whose faces face out, however the faces came (`shell_solid.solid_of`). Before (the surface bug hunt, 2026-12-18): faces of Patch steps stitched into a box faced in; the solid read +6000 but a 2 mm fillet on it came back invalid, -5496.58 instead of 5974.25, and Fission 180's Fillet kept it. The same guard (`if solid.Volume < 0: reverse()`, which never fires: FreeCAD reports it positive) was in STEP import, Insert, a mesh made solid, Draft's walls, Press Pull and sheet metal: all use `solid_of` now | G |
 | Stitch | Surface bodies; Tolerance (default 1.0 mm, forum); a closed result becomes a solid; the edges within tolerance are shown green, the ones left open red; Operation when it closes | Same; the open edges left are drawn red and counted, the ones the stitch closes green (part 2), "Closed" when it makes a solid; a solid picked is refused ("Unstitch it first"); New Body / Join / Cut / Intersect (part 3) | A, F (1.0 mm) |
-| Unstitch | Faces or bodies; Chain Selection (on: every face joined to the clicked one) | Same: each face becomes a surface body | A, F |
+| Unstitch | Faces or bodies; Chain Selection (on: every face joined to the clicked one) | Same: each face becomes a surface body; a whole body picked (its browser row) is all its faces (before 2026-12-18 it made one new body: a cylinder's three faces left two behind, lost) | A, F |
 | Reverse Normal | Surface bodies: every face turned over | Same, a short arrow shows which way each surface faces; a solid is refused (its faces always point out) | A |
 | Replace Face, Split Face (SURFACE > MODIFY too) | Faces of solids; the target or tool may be a surface body | Same commands as on the SOLID tab (`direct-modify.md`); since modify-2 Replace Face takes any target surface, a surface body's face included | A |
 | Delete | | FreeCAD's / Fission 180's Delete, as before | |
@@ -324,4 +336,5 @@ is undone or rolled back; the icon follows.
 | Patch: a Connected edge next to a Tangent one (Group Edges off) | Refused with the reason on walls steeper than about 15 to 20 degrees from flat (QA, measured): OpenCASCADE's plate surface spreads the forced corner over a third of the Tangent edge. Fusion builds it (its transition is not documented) |
 | Isoparametric Curve, Single after the face grows | The curve keeps its Distance (mm along the face from its first edge), as Fusion's parameter does: on a cylinder whose radius grows from 10 to 12 a curve 47.12 mm round moves from 270 to 225 degrees (measured) |
 | Boundary Fill from planes alone | Fusion is reported to need at least one body (**F**, one forum report); Fission 180 accepts planes alone, which does no harm, so it is kept until Luca's Fusion confirms it |
+| A taper on an open curve: which way is positive | Fusion documents the closed case only (a negative taper narrows). For an open curve the surface Extrude moves it to its left (seen along the sketch's normal: an anticlockwise arc narrows), while the SOLID tab's Thin Extrude leans a positive taper to Side 2, the right of the curve (outward for a closed profile; which side Side 1 is was a guess there too). **Decision for Luca**: make the surface Extrude lean a positive taper to the right as well (an arc would widen, as a circle does); designs saved before would need to keep their side (a stored flag, as the solid extrude's HoleTaper) |
 | The design's first sketch body | A new design's first sketch lives in a body (FreeCAD needs one); when the first thing made from it is a surface, that body stays in the browser with only the sketch in it. Fusion keeps sketches outside bodies |

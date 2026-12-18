@@ -96,6 +96,7 @@ save / reopen, BSPT, Esc); goldens `hole_taper_npt`, `hole_taper_bspt_through`,
 | Thread Type, Size, Designation, Class, Direction | Same lists as the Hole (ISO metric coarse and fine, UNC / UNF / UNEF) |
 | Edit from the timeline, undo, Esc / Cancel | Same; Enter over the 3D view is OK, Ctrl+Z cancels, Ctrl+S finishes first, as for the Hole |
 | An earlier step changes the part | The thread stays on its cylinder; when FreeCAD loses the face's name it is found again by where the cylinder is (same axis and radius) |
+| A construction plane or axis drawn in front of the part is not picked by Hole (but its To box) or Thread | The face behind it lights up under the pointer and a click takes it; Hole drills where the click met the face (`selection_ui._behind_hover`, `_behind_glyphs`; scenario `construction_click_through_hole_thread`). Before, nothing lit and the click picked nothing |
 
 ## Known gaps (never faked)
 
@@ -165,16 +166,15 @@ Fusion*, Guess = not confirmed):
 
 Known gaps: a modeled taper thread's incomplete (vanishing) threads are cut as full threads
 that run out on the pipe; the classes of a pipe thread (G A / B) are not modeled apart; the
-modeled thread still has one B-spline face per turn and flank (Fusion: 4 faces), so Offset
-Face / Press Pull on a modeled thread stays refused ("Work in progress on complex shapes" is
-FreeCAD's own Thickness limit): use the Class to loosen a thread.
+modeled thread's crest is still one face per turn, and a Hole's modeled thread one face per
+turn and flank (FreeCAD's own Hole); see the 2026-12-18 row below.
 
 ## Wave 7, second builder (branch `sf/book-modify-b`, 2026-11-11)
 
 | What | Fusion (source) | Fission 180 now |
 |---|---|---|
 | Offset Face / Press Pull on a modeled thread (the Geocache: -0.25 mm so the printed thread turns freely) | The thread's faces are picked and offset (**Book**: the report quoting the book's step) | A click on any face of the thread takes the Thread step: its faces all move together by the distance (`FaceOffset`: the crest and the root along the radius, the flanks apart), and it stays one step. The kernel cannot offset the swept faces one by one. Too far either way is refused with the reason in the dialog. `book_modifyb_thread_offset` (22 checks), golden `book_thread_face_offset` |
-| The modeled thread's faces | 4 (two flanks, crest, root) (**Book**: the report) | Still one flank / root face per turn (19 on the Geocache's M33 x 16, 41 on 40 mm). Measured: a groove swept along ONE helix edge for the whole length, or its one-turn faces joined into one B-spline face per flank, gives Fusion's count (6 faces with the two ends), but OpenCASCADE's booleans then misjudge what is inside: of 12 cuts with such a tool 5 were wrong (nothing cut, or everything), and the single-edge sweep's volume is 2 % off on 32 turns. Not built: robustness comes first. Next step if wanted: merge the per-turn faces after the cut by face surgery (no boolean) |
+| The modeled thread's faces | 4 (two flanks, crest, root) (**Book**: the report) | **2026-12-18 (0.1.0-beta.4.5.1):** each flank and the root are ONE face (up to 24 turns; a longer thread gets a few, an M3 x 40 mm: 4 each); the crest stays one face per turn. How (`thread.py`, `_screw_groove` / `_join`): each side of the groove is a ruled surface between two helices (degree-11 B-splines fitted to 1e-9 of the radius), one surface per side; for the booleans it is cut into one face per turn starting on the cylinders' seam (faces of many turns made the booleans lose whole grooves, as measured before), and the faces of each surface are joined after the cut with `UnifySameDomain`, edges kept one turn long (FreeCAD's volume integration samples an edge at 61 points at most: 13 % off on an edge of 40 turns). The crest is the turned cylinder cut by its seam once a turn; FreeCAD joins those pieces only with their edges, which brings the wrong volumes back. Volumes match the old build and the ISO 68-1 formula within 2e-5 (16 sizes / standards, both hands, inside and outside, taper). Threads saved before keep one face per turn (`OneFacePerSide` off) so later steps find their faces; a Hole's modeled thread is FreeCAD's own Hole (C++) and still has one face per turn. `Fission180Tests/headless/thread_faces_check.py` (91 checks) |
 
 
 ## Wave 7, second pass (branch `sf/book-modify-c`, 2026-11-11)

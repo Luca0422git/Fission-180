@@ -1,0 +1,55 @@
+{
+  "id": "sf_draft_boss_short_of_point",
+  "title": "Cylinder r5 h10 drafted 25 degrees about XY: short of where its side closes to a point (26.565 deg); past the point the draft is refused (2026-12-17: an hourglass was built)",
+  "tags": [
+    "draft",
+    "fission180-draft",
+    "round"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "sf_draft",
+      "id": "d1",
+      "plane": "XY",
+      "faces": {
+        "type": "cylinder",
+        "count": 1
+      },
+      "angle": 25.0
+    }
+  ],
+  "expect": {
+    "volume": 280.62940806344704,
+    "faces": 3,
+    "bbox": [
+      -5,
+      -5,
+      0,
+      5,
+      5,
+      10
+    ],
+    "source": "analytic",
+    "note": "A frustum: pi h/3 (R^2 + R r + r^2), R = 5, h = 10, r = 5 - 10 tan 25 = 0.337. The top closes to a point at atan(5/10) = 26.565 deg; past that, OpenCASCADE made two cones meeting at a point and called it valid (refused now). (From about 26 deg OpenCASCADE's draft of this padded cylinder is not a valid solid: refused as too steep.)"
+  }
+}

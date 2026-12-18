@@ -86,7 +86,8 @@ def start_body(preferred=None):
     for body in (preferred, commands.find_body()):
         if body is not None and body not in candidates:
             candidates.append(body)
-    candidates += [b for b in doc.findObjects("PartDesign::Body") if b not in candidates]
+    # (not a body a Combine used up: it is not in the design)
+    candidates += [b for b in bodies.present_bodies(doc) if b not in candidates]
     for body in candidates:
         base = shelling.solid_base(body)
         if base is not None:
@@ -223,6 +224,25 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             except Exception:
                 self._chains[name] = [name]
         return self._chains[name]
+
+    def _chain_note(self, names):
+        """What to add to a refusal when Tangent Chain took faces that were not clicked: on
+        a part with rounded edges it runs on over the rounds to the side walls beyond them
+        (a box with rounded top edges: the top, the rounds and all four sides), which a
+        beginner does not expect and no thinner wall cures."""
+        try:
+            if not self.tangent.isChecked() or self.whole:
+                return ""
+            extra = len(names) - len(self.picked)
+            if extra <= 0:
+                return ""
+            return (
+                " Tangent Chain also takes away the %d face%s that continue the picked face "
+                "smoothly (rounds, and the sides beyond them): turn Tangent Chain off to take "
+                "away only the face you clicked." % (extra, "" if extra == 1 else "s")
+            )
+        except Exception:
+            return ""
 
     def names(self):
         """The faces taken away: the picks with their tangent chains."""
@@ -763,7 +783,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 return
             if held == "later":
                 return  # looked for one trial per event-loop turn; previews when found
-            self.error = str(exc)
+            self.error = str(exc) + self._chain_note(names)
             self.show_status()
             self._hint.start()
             return
@@ -969,3 +989,11 @@ def edit_shell(obj):
 
 COMMANDS = {"Fission180_Shell": ShellCommand}
 EDITORS = {shelling.NATIVE: edit_shell, "Fission180::" + shelling.KIND: edit_shell}
+
+try:
+    from . import shell_rescue
+
+    if App.GuiUp:
+        shell_rescue.install()  # a FreeCAD shell an earlier edit broke becomes Fission 180's
+except Exception as _exc:  # pragma: no cover
+    warn("shell watch: %s" % _exc)

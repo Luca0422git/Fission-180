@@ -32,6 +32,7 @@ import FreeCAD as App
 from . import bodies, components, log, warn
 
 LINKED_FILE = "Fission180LinkedFile"
+LINKED_STAMP = "Fission180LinkedStamp"  # a digest of the other design's file when last taken
 COPY_TYPE = "LinkedCopy"
 
 
@@ -106,9 +107,12 @@ def broken(doc):
 
 
 def source_bodies(other):
-    """The bodies of another design that come in (those with a solid)."""
+    """The bodies of another design that come in (those with a solid; not the ones a Combine
+    of that design used up: they are not in it, as in Fusion)."""
     found = [o for o in other.Objects if o.TypeId == "PartDesign::Body"]
-    return sorted([b for b in found if bodies.has_solid(b)], key=lambda b: b.ID)
+    gone = bodies.consumed(other)
+    found = [b for b in found if bodies.has_solid(b) and b.Name not in gone]
+    return sorted(found, key=lambda b: b.ID)
 
 
 def design_name(path):
@@ -131,11 +135,244 @@ def insert_linked(doc, other, parent=None, label=None):
     comp = components.new_component(doc, unique, parent)
     bodies.add_prop(comp, "App::PropertyString", LINKED_FILE, "Fission180")
     setattr(comp, LINKED_FILE, _relative(doc, other.FileName))
+    _set_stamp(comp, stamp(other.FileName))
     for source in sources:
         _add_copy(doc, comp, source)
     doc.recompute()
     log("inserted %s as a linked component (%d bodies)" % (name, len(sources)))
     return comp
+
+
+# -- the other design's file: up to date or not (Fusion: an out-of-date external component,
+# Get Latest) -------------------------------------------------------------------------------
+_STAMPS = {}  # design file -> ((mtime, size), digest): read again only when the file changes
+
+
+def stamp(path):
+    """A digest of a design file's bytes ("" when it is not there): what the linked component
+    was last brought up to date with. (The browser asks on every refresh: a file is read
+    again only when its date or size changed.)"""
+    import hashlib
+
+    try:
+        st = os.stat(path)
+        key = (st.st_mtime_ns, st.st_size)
+        cached = _STAMPS.get(path)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        with open(path, "rb") as handle:
+            digest = hashlib.sha1(handle.read()).hexdigest()
+        _STAMPS[path] = (key, digest)
+        return digest
+    except Exception:
+        return ""
+
+
+def _set_stamp(comp, value):
+    bodies.add_prop(comp, "App::PropertyString", LINKED_STAMP, "Fission180", "", False)
+    if getattr(comp, LINKED_STAMP, "") != value:
+        setattr(comp, LINKED_STAMP, value)
+
+
+def source_path(component):
+    """The other design's file of a linked component (absolute), or ""."""
+    from . import versions
+
+    relative = getattr(component, LINKED_FILE, "") or ""
+    doc = component.Document
+    if not relative:
+        return ""
+    if not doc.FileName:
+        return relative if os.path.isabs(relative) else ""
+    try:
+        return versions.resolve_relative(doc.FileName, relative)
+    except Exception:
+        return ""
+
+
+def out_of_date(component):
+    """True when the other design's file changed since the component was last brought up to
+    date with it (Fusion marks such an external component and offers Get Latest)."""
+    if not is_linked(component):
+        return False
+    stored = getattr(component, LINKED_STAMP, "") or ""
+    if not stored:
+        return False  # (inserted before Get Latest was built: nothing to compare with)
+    path = source_path(component)
+    now = stamp(path) if path else ""
+    return bool(now) and now != stored
+
+
+def _open_source(path):
+    """The other design as an open document, read again from its file: a design open only
+    for its links (hidden, or partly) or open and unchanged is reloaded; one open with
+    changes not saved is refused (Get Latest takes the saved design)."""
+    from . import versions
+
+    for name in App.listDocuments():
+        doc = App.getDocument(name)
+        if not versions.same_path(doc.FileName, path):
+            continue
+        if App.GuiUp:
+            try:
+                import FreeCADGui as Gui
+
+                gdoc = Gui.getDocument(name)
+                if gdoc is not None and gdoc.Modified:
+                    raise ValueError(
+                        "%s is open with changes not saved: save it first (Get Latest takes "
+                        "the saved design)." % design_name(path)
+                    )
+            except ValueError:
+                raise
+            except Exception:
+                pass
+        doc.restore()  # (the XLinks of the copies find its bodies again)
+        return doc
+    return App.openDocument(path, True)
+
+
+def same_source(component):
+    """The linked components of `component`'s design that take the same design file (Fusion:
+    the occurrences of one external component), `component` first."""
+    from . import versions
+
+    path = source_path(component)
+    found = [component]
+    for other in linked_components(component.Document):
+        if other is component:
+            continue
+        try:
+            if path and versions.same_path(source_path(other), path):
+                found.append(other)
+        except Exception:
+            continue
+    return found
+
+
+def mark_up_to_date(component):
+    """Remember the other design's file as it is now (its copies have just followed it)."""
+    path = source_path(component)
+    if path and os.path.isfile(path):
+        _set_stamp(component, stamp(path))
+
+
+def keep_active(name):
+    """Make the document `name` the active one again (in the window too) if it is not."""
+    if not name or name not in App.listDocuments():
+        return
+    try:
+        if App.ActiveDocument is None or App.ActiveDocument.Name != name:
+            App.setActiveDocument(name)
+        if App.GuiUp:
+            import FreeCADGui as Gui
+
+            if Gui.ActiveDocument is None or Gui.ActiveDocument.Document.Name != name:
+                Gui.setActiveDocument(name)
+    except Exception as exc:
+        warn("could not make %s the active design again: %s" % (name, exc))
+
+
+def get_latest(component):
+    """Fusion's Get Latest: bring a linked component up to date with the other design's saved
+    file (read again from the file: changed by another program or another Fission 180), with
+    the other components of this design that take the same file. Their copies are worked out
+    again. Returns True when `component`'s bodies changed. Raises ValueError with the reason
+    when the design is not found or open with unsaved changes."""
+    if not is_linked(component):
+        raise ValueError("%s is not linked to another design." % component.Label)
+    path = source_path(component)
+    if not path or not os.path.isfile(path):
+        raise ValueError(
+            "%s is not found (%s): put it back in the project folder, or Break Link."
+            % (
+                design_name(getattr(component, LINKED_FILE, "")),
+                getattr(component, LINKED_FILE, ""),
+            )
+        )
+    doc = component.Document
+    before = [_volume(copy_body(f)) for f in copy_features(component)]
+    active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
+    try:
+        _open_source(path)
+    finally:
+        keep_active(active)  # (reading the other design again makes it the active one)
+    taking = same_source(component)
+    for comp in taking:
+        for feature in copy_features(comp):
+            if feature.Source is None or not bodies.alive(feature.Source):
+                _relink(doc, comp, feature)
+            feature.touch()
+    doc.recompute()
+    for comp in taking:
+        _set_stamp(comp, stamp(path))
+    after = [_volume(copy_body(f)) for f in copy_features(component)]
+    changed = any(abs(a - b) > 1e-6 for a, b in zip(before, after)) or len(before) != len(after)
+    log(
+        "%s brought up to date with %s%s"
+        % (component.Label, design_name(path), "" if changed else " (no change)")
+    )
+    return changed
+
+
+def _volume(body):
+    try:
+        return float(body.Shape.Volume)
+    except Exception:
+        return 0.0
+
+
+def on_opened(doc):
+    """A design just opened: its linked components whose other design changed since are
+    brought up to date (Fusion offers Get Latest; Fission 180 takes it at once and says so).
+    Returns the labels of those that changed."""
+    updated = []
+    for comp in linked_components(doc):
+        try:
+            if not getattr(comp, LINKED_STAMP, ""):
+                path = source_path(comp)
+                if path and os.path.isfile(path):
+                    _set_stamp(comp, stamp(path))  # from now on its changes are told
+                continue
+            if out_of_date(comp):
+                get_latest(comp)  # (and the others that take the same file)
+                updated += [c.Label for c in same_source(comp) if c.Label not in updated]
+        except ValueError as exc:
+            warn("linked %s: %s" % (comp.Label, exc))
+        except Exception as exc:
+            warn("linked %s: %s" % (comp.Label, exc))
+    return updated
+
+
+# -- not edited in place (Fusion: open the design, or Break Link) -----------------------------
+def linked_around(obj):
+    """The linked component `obj` (a component, a body, a step) is in, or None."""
+    try:
+        current = (
+            obj
+            if components.is_component(obj)
+            else components.container_of(bodies.body_of(obj) or obj)
+        )
+        while current is not None:
+            if is_linked(current):
+                return current
+            current = components.container_of(current)
+    except Exception:
+        return None
+    return None
+
+
+def locked_reason(obj):
+    """Why `obj` cannot be changed in place ("" when it can): it is in a component linked to
+    another design (Fusion: "you can't edit it in place": open that design, or Break Link)."""
+    comp = linked_around(obj)
+    if comp is None:
+        return ""
+    return (
+        "%s is linked to the design %s: open that design to change it (then Get Latest "
+        "here), or right-click %s > Break Link to make it part of this design."
+        % (comp.Label, getattr(comp, LINKED_FILE, ""), comp.Label)
+    )
 
 
 def _relative(doc, path):
@@ -385,6 +622,8 @@ def break_link(component):
             pass
         made.append(copied)
     component.removeProperty(LINKED_FILE)
+    if LINKED_STAMP in component.PropertiesList:
+        component.removeProperty(LINKED_STAMP)
     _component_step_first(component)
     doc.recompute()
     log("%s is no longer linked (%d bodies copied in)" % (component.Label, len(made)))
@@ -428,11 +667,42 @@ def _refresh_later(name, tries=20):
             return
         if not linked_components(doc):
             return
-        if refresh(doc):
+        was_modified = _modified(name)
+        updated = on_opened(doc)
+        refreshed = refresh(doc)
+        if refreshed:
             doc.recompute()
             log("linked designs brought up to date in %s" % doc.Label)
+        if not updated and not refreshed and was_modified is False:
+            _set_modified(name, False)  # (only an older insert got its stamp: no change)
+        if updated:
+            from . import commands
+
+            commands.tell(
+                "Brought up to date with the saved design%s: %s (changed since this design "
+                "was saved)." % ("s" if len(updated) > 1 else "", ", ".join(updated))
+            )
     except Exception as exc:
         warn("linked designs: %s" % exc)
+
+
+def _modified(name):
+    """The window's 'changed' mark of the document `name` (None without a window)."""
+    try:
+        import FreeCADGui as Gui
+
+        return bool(Gui.getDocument(name).Modified)
+    except Exception:
+        return None
+
+
+def _set_modified(name, value):
+    try:
+        import FreeCADGui as Gui
+
+        Gui.getDocument(name).Modified = value
+    except Exception:
+        pass
 
 
 _WATCH = {"observer": None}

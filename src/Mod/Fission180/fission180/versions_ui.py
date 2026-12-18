@@ -1434,11 +1434,30 @@ def _promote_now(path, info, description, from_doc=None):
 def volume_of_file(path):
     """Total volume of the bodies in a saved design, by loading it hidden; None if that
     fails."""
-    # A design that is open already is read as it is: FreeCAD hands the open document back
-    # for its path, and closing that would close the user's design.
+    # A design that is open already is read as it is when nothing in it is unsaved: FreeCAD
+    # hands the open document back for its path, and closing that would close the user's
+    # design. With unsaved changes the window is not the file (Home's Compare of a sync
+    # app's conflict copy showed the unsaved volume as the file's: files bug hunt,
+    # 2026-12-18): a copy of the file is read instead.
+    copy_folder = None
     for name in App.listDocuments():
-        if core.same_path(App.getDocument(name).FileName, path):
-            return _bodies_volume(App.getDocument(name))
+        open_doc = App.getDocument(name)
+        if core.same_path(open_doc.FileName, path):
+            if not is_modified(open_doc):
+                return _bodies_volume(open_doc)
+            import shutil
+            import tempfile
+
+            copy_folder = tempfile.mkdtemp(prefix="fission180-volume-")
+            copy = os.path.join(copy_folder, os.path.basename(path))
+            try:
+                shutil.copyfile(path, copy)
+            except OSError as exc:
+                warn("could not read the volume of %s: %s" % (path, exc))
+                shutil.rmtree(copy_folder, ignore_errors=True)
+                return None
+            path = copy
+            break
     doc = None
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     try:
@@ -1454,6 +1473,10 @@ def volume_of_file(path):
         except Exception:
             pass
         _restore_active(active)
+        if copy_folder is not None:
+            import shutil
+
+            shutil.rmtree(copy_folder, ignore_errors=True)
 
 
 def _bodies_volume(doc):
@@ -1707,8 +1730,29 @@ class Recovery:
     def key_of(self, doc):
         return _recovered.get(doc.Name) or core.recovery_key(doc.Name, doc.FileName)
 
-    def save_copy(self, doc):
+    def _own_key(self, key):
+        """`key` with this session's mark: where a design's copy goes while another
+        session's copy (a crash's) has its plain key."""
+        return "%s-%s" % (key, core.clean_name(self.session).replace(" ", "_"))
+
+    def copy_key(self, doc):
+        """The key this session writes `doc`'s copy under: its plain key, unless another
+        session's copy (a crash's, not recovered into this design) is there; then this
+        session's own beside it. A copy is named after its design ("unsaved-Unnamed" for
+        every new design), so the first autosave of a new design wrote over the unsaved
+        work a crash had left under the same name (files bug hunt, 2026-12-18)."""
         key = core.recovery_key(doc.Name, doc.FileName)
+        if key == _recovered.get(doc.Name):
+            return key  # (recovered from that copy: it is this design's now)
+        copy, _side = core.recovery_paths(self.folder, key)
+        if not os.path.isfile(copy):
+            return key
+        if core.recovery_session(self.folder, key) in ("", self.session):
+            return key
+        return self._own_key(key)
+
+    def save_copy(self, doc):
+        key = self.copy_key(doc)
         copy, _side = core.recovery_paths(self.folder, key)
         tmp = copy[: -len(core.DESIGN_SUFFIX)] + ".tmp" + core.DESIGN_SUFFIX
         try:
@@ -1749,11 +1793,8 @@ class Recovery:
         if self.kept:
             return
         recovered_from = _recovered.get(doc.Name)
-        keys = {
-            core.recovery_key(doc.Name, doc.FileName),
-            core.recovery_key(doc.Name, ""),
-            recovered_from,
-        }
+        plain = {core.recovery_key(doc.Name, doc.FileName), core.recovery_key(doc.Name, "")}
+        keys = plain | {self._own_key(key) for key in plain} | {recovered_from}
         for key in keys:
             if not key:
                 continue
@@ -3259,6 +3300,7 @@ def out_of_date(doc):
                 )
         except Exception:
             continue
+    found += _linked_changed(doc, {name for kind, name, _w in found if kind == "link"})
     try:
         from . import derive, derive_core
 
@@ -3271,6 +3313,44 @@ def out_of_date(doc):
                         "%s: %s was saved again" % (master.Label, master.SourceName),
                     )
                 )
+    except Exception as exc:
+        warn("out of date: %s" % exc)
+    return found
+
+
+def _taken_again(doc, other):
+    """The linked components of `doc` that take `other`'s file are up to date with it now
+    (the browser's out-of-date mark goes, design_insert.out_of_date)."""
+    try:
+        from . import design_insert
+
+        for comp in design_insert.linked_components(doc):
+            path = design_insert.source_path(comp)
+            if path and core.same_path(path, other.FileName):
+                design_insert.mark_up_to_date(comp)
+    except Exception as exc:
+        warn("Get Latest: %s" % exc)
+
+
+def _linked_changed(doc, named):
+    """("link", ...) of the designs whose file changed since a linked component of `doc` was
+    last brought up to date with it (design_insert.out_of_date: the file's bytes, not only
+    its saved date, which has whole seconds), not in `named` already."""
+    found = []
+    try:
+        from . import design_insert
+
+        for comp in design_insert.linked_components(doc):
+            if not design_insert.out_of_date(comp):
+                continue
+            sources = [f.Source for f in design_insert.copy_features(comp) if f.Source]
+            other = getattr(sources[0], "Document", None) if sources else None
+            if other is None or other is doc or other.Name in named or is_modified(other):
+                continue
+            named.add(other.Name)
+            found.append(
+                ("link", other.Name, "%s was saved again" % core.design_name(other.FileName))
+            )
     except Exception as exc:
         warn("out of date: %s" % exc)
     return found
@@ -3290,11 +3370,18 @@ def get_latest(doc, kinds=("link", "derive")):
                 other = _document(name)
                 if other is None:
                     continue
-                other.restore()  # read from its file again; the links follow it
+                from . import design_insert
+
+                active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
+                try:
+                    other.restore()  # read from its file again; the links follow it
+                finally:
+                    design_insert.keep_active(active)  # (restore() made it the active one)
                 for feature in _linked_copies(doc):
                     # a linked component's copies only rebuild when touched
                     if getattr(getattr(feature, "Source", None), "Document", None) is other:
                         feature.touch()
+                _taken_again(doc, other)
                 count += 1
                 log("got the latest %s" % other.FileName)
             elif kind == "derive":

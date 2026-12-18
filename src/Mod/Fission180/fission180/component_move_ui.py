@@ -33,7 +33,7 @@ from .move_ui import OVERLAY_CLICK_S, MovePanel, _ref_text, _snap
 def component_shapes(doc, part):
     """The solids of a component (its bodies, nested ones too), design coordinates."""
     shapes = []
-    for body in components.bodies_in(doc, part, recursive=True):
+    for body in components.present_bodies_in(doc, part, recursive=True):
         try:
             if bodies.has_solid(body):
                 shapes.append(bodies.global_shape(body))
@@ -86,6 +86,27 @@ class ComponentMovePanel(MovePanel):
 
     def _capture_toggled(self):
         self.options["capture"] = self.capture.isChecked()
+        self.show_formulas()
+
+    def show_formulas(self):
+        """A parameter or formula in a value is followed only by a captured move, a step in
+        the timeline that keeps it (component_move.record). Without Capture Position (and
+        for Create Copy) the component just stands where the values put it now, as in
+        Fusion, where a position not captured is no timeline feature either: the formula list
+        is not shown then, so it does not promise what will not happen."""
+        label = getattr(self, "formulas", None)
+        if label is None:
+            return
+        kept = self.editing or (self.options.get("capture") and not self.options.get("copy"))
+        if not kept:
+            label.setText("")
+            label.setVisible(False)
+            return
+        super().show_formulas()
+
+    def _copy_toggled(self):
+        super()._copy_toggled()
+        self.show_formulas()
 
     def _show_picks(self):
         parts = self.options.get("components") or []
@@ -298,6 +319,7 @@ class ComponentMovePanel(MovePanel):
             if not step.Movement.isSame(movement, 1e-12):
                 step.Movement = movement
             bodies.save_meta(step, component_move.META, meta)
+            move._bind_formulas(step, self.options)  # a parameter typed: it follows it
             if step.Component is not None:
                 names.append(step.Component.Name)
         component_move.apply_history(self.doc, only=set(names))

@@ -51,6 +51,7 @@ def swatch_pixmap(look, size=SWATCH):
         size,
         tuple(round(c, 3) for c in look["color"]),
         look.get("texture") or "",
+        tuple(round(c, 3) for c in (look.get("pattern_color") or ())),
         round(float(look.get("shininess", 0.5)), 2),
         round(float(look.get("transparency", 0.0)), 2),
     )
@@ -60,13 +61,14 @@ def swatch_pixmap(look, size=SWATCH):
     image = QtGui.QImage(size, size, QtGui.QImage.Format_RGB32)
     image.fill(QtGui.QColor(r, g, b))
     name = look.get("texture")
-    at = appearance_textures.function(name) if name else None
-    if at is not None:
-        # (half a repeat across the swatch, so the pattern can be told at this size)
+    if name and appearance_textures.exists(name):
+        # (half a repeat across the swatch, so the pattern can be told at this size), in
+        # its colours as the 3D view draws it
+        ink = look.get("pattern_color")
         for y in range(size):
             for x in range(size):
-                shade = appearance_textures.blend(
-                    look["color"], at((x + 0.5) / size * 0.5, (y + 0.5) / size * 0.5)
+                shade = appearance_textures.shade(
+                    name, look["color"], (x + 0.5) / size * 0.5, (y + 0.5) / size * 0.5, ink
                 )
                 image.setPixelColor(
                     x, y, QtGui.QColor(*[max(0, min(255, int(round(c * 255)))) for c in shade])
@@ -224,6 +226,40 @@ class _RowDropTaker(QtCore.QObject):
             return False
 
 
+class _ReplaceTaker(QtCore.QObject):
+    """Event filter on In This Design's swatches: a look dropped on one replaces it wherever
+    it is used in the design (Fusion's Replace)."""
+
+    def __init__(self, panel, view):
+        super().__init__()
+        self.panel = panel
+        self.view = view
+
+    def eventFilter(self, obj, event):
+        try:
+            kind = event.type()
+            if kind not in (QtCore.QEvent.DragEnter, QtCore.QEvent.DragMove, QtCore.QEvent.Drop):
+                return False
+            panel = self.panel
+            if panel is None or panel._closed:
+                return False
+            look = look_of(event.mimeData())
+            if look is None:
+                return False
+            if kind == QtCore.QEvent.Drop:
+                item = self.view.itemAt(event.position().toPoint())
+                target = dict(item.data(QtCore.Qt.UserRole)) if item is not None else None
+                QtCore.QTimer.singleShot(
+                    0, lambda: panel._guarded(lambda: panel.replace_dropped(look, target))
+                )
+            event.setDropAction(QtCore.Qt.CopyAction)
+            event.accept()
+            return True
+        except Exception as exc:
+            warn("appearance replace: %s" % exc)
+            return False
+
+
 def _gl_widget():
     area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
     if area is None:
@@ -310,6 +346,13 @@ class AppearancePanel(BodyPanel):
         self.design.customContextMenuRequested.connect(
             lambda pos: self._guarded(lambda: self._design_menu(pos))
         )
+        self.design.setToolTip(
+            "The looks in this design. Drag a look from the library onto one of them to "
+            "replace it everywhere it is used."
+        )
+        self._replace_filter = _ReplaceTaker(self, self.design)
+        self.design.viewport().setAcceptDrops(True)
+        self.design.viewport().installEventFilter(self._replace_filter)
         self.layout.addRow(self.design)
         self.layout.addRow(QtWidgets.QLabel("<b>Library</b>"))
         self.search = QtWidgets.QLineEdit()
@@ -1025,6 +1068,38 @@ class AppearancePanel(BodyPanel):
                 % (what, self.look["label"], len(given), "y" if len(given) == 1 else "ies")
             )
         return bool(given)
+
+    def replace_dropped(self, look, target):
+        """A look dropped on one under In This Design: every body and face showing `target`
+        shows `look` instead (Fusion's Replace). Part of the dialog's step (OK keeps it)."""
+        if target is None:
+            self.message.setText(
+                "⚠ Drop the look on a look under In This Design to replace that one everywhere."
+            )
+            return False
+        if look.get("key") == target.get("key"):
+            self.message.setText("")
+            return False
+        new = appearance.adopt(self.doc, look)
+        changed, faces = appearance.replace_everywhere(self.doc, target["key"], new)
+        self.message.setText("")
+        self._choose(new)
+        appearance.sync(self.doc)
+        self._fill_design()
+        if not changed:
+            self.note.setText("%s was not on anything: nothing to replace" % target["label"])
+            return False
+        self.note.setText(
+            "%s replaced by %s on %d bod%s%s"
+            % (
+                target["label"],
+                new["label"],
+                changed,
+                "y" if changed == 1 else "ies",
+                (" (%d face%s)" % (faces, "" if faces == 1 else "s")) if faces else "",
+            )
+        )
+        return True
 
     def dropped(self, look, position):
         """A swatch dropped at widget pixel `position`: the body or face there takes it."""

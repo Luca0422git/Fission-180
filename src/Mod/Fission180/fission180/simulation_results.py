@@ -413,7 +413,7 @@ def reaction_places(study):
     from . import bodies as body_tools
 
     out = {}
-    for item in simulation.items(study):
+    for item in simulation.items(study, case="active"):
         try:
             if simulation.item_data(item).get("category") != "constraint" or item.Suppressed:
                 continue
@@ -505,7 +505,7 @@ def report_data(study, title=None, author="", images=(), lower=None, upper=None,
             )
         )
     constraints, loads = [], []
-    for item in simulation.items(study):
+    for item in simulation.items(study, case="active"):
         info = simulation.item_data(item)
         try:
             title_kind = sim.kind_info(info["category"], info["kind"])["title"]

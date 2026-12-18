@@ -139,7 +139,7 @@ volume), `sf_loft_rails_ends`, `sf_loft_centerline_ends`, `sf_loft_closed_direct
 | Taper Angle | Same. A side of the profile at distance R from the path tilts by the angle, so the end section is scaled by 1 + L·tan(angle)/R |
 | Twist Angle | Same. A straight path uses an exact helix guide. A curved path uses a guide built from rotation-minimizing frames. Twist is greyed under Parallel |
 | Guide Rail with Profile Scaling Scale / Stretch / None | Same: the profile grows evenly with the rail, only towards the rail, or not at all (the rail only turns it) |
-| Operation Join / Cut / Intersect / New Body / New Component | Same. A new sweep that runs mostly into material starts as Cut, and the first solid is a New Body. A Cut or Intersect that misses the part is explained. New Component: `parity/components.md` |
+| Operation Join / Cut / Intersect / New Body / New Component | Same. A new sweep that runs mostly into material starts as Cut, and the first solid is a New Body. Every shown body counts, of any component (2026-12-17; only the profile's own body did, so a sweep pushed into another body stayed New Body or Join): mostly inside shown bodies -> Cut, those bodies under Bodies to Cut; touching a body of the active component -> Join; else New Body (`extrude_bodies_core.operation_into`). A Cut or Intersect that misses the part is explained. New Component: `parity/components.md` |
 | Edit from the timeline | Same |
 
 What is built: FreeCAD's own `PartDesign::AdditivePipe` / `SubtractivePipe` when it gives
@@ -168,7 +168,7 @@ A path lying in the profile's own plane is refused with the reason.
 | Closed (the last profile lofts back to the first) | Same. With only two profiles the dialog says why it cannot close |
 | Tangent Edges Merge | Same since wave 5, off by default; see the gaps below |
 | End conditions of the first and the last profile: a sketch profile Connected / Direction (Takeoff Weight, Takeoff Angle), an edge or face of a body Connected (G0) / Tangent (G1) / Curvature (G2) (Tangency Weight), a point Sharp / Point Tangent (a dome; Tangency Weight) | Same choices (rows First Profile / Last Profile under the list; Fusion puts them in the list), also with rails, a centerline or Closed since wave 5 (a closed loft: the first profile only). See "End conditions" below |
-| Operation Join / Cut / Intersect / New Body / New Component | Same, with the automatic choice and the miss check used by Sweep |
+| Operation Join / Cut / Intersect / New Body / New Component | Same, with the automatic choice (every shown body counts, as for Sweep) and the miss check used by Sweep |
 | Edit from the timeline | Same |
 
 What is built: FreeCAD's `PartDesign::AdditiveLoft` / `SubtractiveLoft` when every profile is a
@@ -261,7 +261,6 @@ formula is in the model's note.
 - **Twist** works with Orientation Perpendicular only (it is greyed under Parallel).
 - **Objects To Cut** (Sweep, Loft): as for Revolve, editing an older step does not roll the
   timeline back, so a body a later Join merged away cannot be clicked in the row.
-- **Centerline loft** may show a seam line on its sides.
 - **Web One Side** works for lines and arcs. Other curves (splines) are Symmetric only.
 - **Profile Scaling default.** The default is "Scale"; Luca should confirm that this matches
   his Fusion.

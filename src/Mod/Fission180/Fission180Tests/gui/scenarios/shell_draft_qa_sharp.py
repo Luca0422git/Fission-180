@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Shell Type Sharp where FreeCAD cannot build sharp walls (fix-shell-sharp), real input:
-a half pipe R 20 x 60 (a D-shaped profile extruded along X), its flat bottom clicked from
-below, then MODIFY > Shell. FreeCAD's Thickness with Join Intersection gives this part back
-unshelled, "valid" and without an error (found by plastic-1). The dialog says why and OK
-waits: Inside Sharp refused; Both Sharp refused (before the fix it made the whole part
-again, a silent wrong result); OK refused. Shell Type Rounded: the open half pipe; OK.
-Editing it from the timeline back to Sharp is refused the same way and Esc keeps the
-rounded shell; Ctrl+Z / Ctrl+Y.
+"""Shell Type Sharp where FreeCAD's own Thickness cannot build sharp walls (fix-shell-sharp),
+real input: a half pipe R 20 x 60 (a D-shaped profile extruded along X), its flat bottom
+clicked from below, then MODIFY > Shell. FreeCAD's Thickness with Join Intersection gives this
+part back unshelled, "valid" and without an error (found by plastic-1). Inside Sharp: the part
+has no inside corner, so sharp inside walls are the rounded ones (shelling._thick, since the
+2026-12-17 bug hunt; it was refused with "choose Rounded"): built, by Fission 180's own step.
+Both Sharp: refused, the reason said (the outside wall's sharp corners), the preview keeps the
+inside wall, OK waits. Shell Type Rounded: the open half pipe (FreeCAD's Thickness, Join
+Arc); OK. Edited from the timeline to Sharp: the same walls, OK; Ctrl+Z (Rounded again),
+Ctrl+Z (the half pipe), Ctrl+Y.
   base: pi * 20^2 / 2 * 60
   inside rounded wall t: pi * (400 - (20 - t)^2) / 2 * (60 - 2t) + pi * 400 / 2 * t * 2
 """
@@ -77,16 +79,19 @@ def shell_with_bottom():
     h.ribbon("Shell")
 
 
-def sharp_refused():
+def sharp_inside():
     p = sd.shell_panel()
     h.check("Shell started with the bottom", p is not None and len(p.names()) == 1)
     h.check("Sharp by default", p is not None and p.shell_type.currentText() == "Sharp")
-    h.check("Inside Sharp: the dialog says why", SHARP in msg(p), msg(p))
-    h.check("and what to choose", "Rounded" in msg(p), msg(p))
-    h.check("no wrong shell made", not sd.shells(), sd.shells())
+    h.check("Inside Sharp: no warning", msg(p) == "", msg(p))
     v = h.solid_volume()
-    h.check("the part is as it was", sd.close(v, BASE), v)
-    h.shot("1-sharp-refused")
+    h.check("Inside Sharp: the open half pipe, 1 mm wall", sd.close(v, rounded(1)), (v, rounded(1)))
+    h.check(
+        "Fission 180's own shell step (FreeCAD's Thickness gives the part back unshelled)",
+        [o.TypeId for o in sd.shells()] == ["PartDesign::FeaturePython"],
+        [o.TypeId for o in sd.shells()],
+    )
+    h.shot("1-sharp-inside")
     if p:
         sd.choose(p.direction, "Both")
 
@@ -94,9 +99,9 @@ def sharp_refused():
 def both_refused():
     p = sd.shell_panel()
     h.check("Both Sharp: the dialog says why", SHARP in msg(p), msg(p))
-    h.check("Both Sharp: no unshelled 'shell' made", not sd.shells(), sd.shells())
+    h.check("and what to choose", "Rounded" in msg(p), msg(p))
     v = h.solid_volume()
-    h.check("Both Sharp: the part is as it was", sd.close(v, BASE), v)
+    h.check("Both Sharp: the preview keeps the inside wall", sd.close(v, rounded(1)), v)
     h.task_button("OK")
 
 
@@ -104,7 +109,6 @@ def ok_refused():
     p = sd.shell_panel()
     h.check("OK waits", p is not None and bool(Gui.Control.activeDialog()))
     h.check("the reason is still shown", SHARP in msg(p), msg(p))
-    h.check("nothing made", not sd.shells(), sd.shells())
     sd.no_popups("OK on Sharp")
     if p:
         sd.choose(p.direction, "Inside")
@@ -143,30 +147,28 @@ def edit_open():
 
 def edit_sharp():
     p = sd.shell_panel()
-    h.check("edit to Sharp: the dialog says why", SHARP in msg(p), msg(p))
+    h.check("edit to Sharp: no warning (no inside corner: the same walls)", msg(p) == "", msg(p))
     v = h.solid_volume()
-    h.check("edit to Sharp: the preview keeps the rounded shell", sd.close(v, rounded(1)), v)
-    joins = [getattr(o, "Join", "") for o in sd.shells()]
-    h.check("edit to Sharp: the step is not changed", joins == ["Arc"], joins)
-    h.shot("2-edit-sharp-refused")
+    h.check("edit to Sharp: the same open half pipe", sd.close(v, rounded(1)), v)
+    h.shot("2-edit-sharp")
     h.task_button("OK")
 
 
-def edit_ok_refused():
-    p = sd.shell_panel()
-    h.check("edit: OK waits", p is not None and bool(Gui.Control.activeDialog()))
-    h.check("edit: the reason is still shown", SHARP in msg(p), msg(p))
-    h.press(QtCore.Qt.Key_Escape)
-
-
-def edit_esc():
-    h.check("Esc closes", not Gui.Control.activeDialog())
+def edit_ok():
+    h.check("edit: OK closes", not Gui.Control.activeDialog())
     v = h.solid_volume()
-    h.check("Esc: the rounded shell as it was", sd.close(v, rounded(1)), v)
+    h.check("edit: the sharp shell", sd.close(v, rounded(1)), v)
+    types = [getattr(o, "ShellType", "") for o in sd.shells()]
+    h.check("edit: one shell, Sharp", types == ["Sharp"], types)
+    h.check("edit: one undo step added", len(doc().UndoNames) == len(s["undo"]) + 1, doc().UndoNames)
+    part_ok("edit")
+    h.press(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+
+
+def edit_undone():
     joins = [getattr(o, "Join", "") for o in sd.shells()]
-    h.check("Esc: still Join Arc", joins == ["Arc"], joins)
-    h.check("Esc: no undo step added", list(doc().UndoNames) == s["undo"], doc().UndoNames)
-    part_ok("Esc")
+    h.check("Ctrl+Z: the rounded shell (Join Arc) again", joins == ["Arc"], joins)
+    h.check("Ctrl+Z: its volume", sd.close(h.solid_volume(), rounded(1)), h.solid_volume())
     h.press(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
 
 
@@ -189,15 +191,15 @@ h.run(
         setup,
         pick_bottom,
         shell_with_bottom,
-        sharp_refused,
+        sharp_inside,
         both_refused,
         ok_refused,
         rounded_preview,
         made,
         edit_open,
         edit_sharp,
-        edit_ok_refused,
-        edit_esc,
+        edit_ok,
+        edit_undone,
         undone,
         redone,
     ],

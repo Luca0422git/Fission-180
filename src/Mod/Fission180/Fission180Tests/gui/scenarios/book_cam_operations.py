@@ -5,10 +5,12 @@ Longboard and Electric Guitar projects use them.
 On a plate with a pocket and three holes: Face (refused without a tool, then a face mill
 from the sample library), 2D Adaptive Clearing in the pocket (its floor clicked), 2D Contour
 around the outside (one click on a bottom edge takes the whole loop) with holding tabs and
-multiple depths, Drill (one hole clicked, Select Same Diameter takes all three, deep drilling
+multiple depths (each depth pass with its lead-in and lead-out arcs), Drill (one hole clicked, Select Same Diameter takes all three, deep drilling
 cycle), a new tool made in the Tool Library and used for a Bore, an operation edited and
 regenerated. Each toolpath is made by FreeCAD's CAM engine after OK and checked by its box,
 depth and state; the refusals (no tool, nothing selected, a tool of the wrong kind) say why."""
+
+import math
 
 from PySide import QtWidgets
 
@@ -249,9 +251,33 @@ def contour_made():
     h.check("in steps of 4 mm", -8.0 in levels and -4.0 in levels, levels)
     warnings = cam.cam().result(cam.op("2D Contour1")).get("warnings") or []
     h.check(
-        "it says the lead-ins are left out with tabs",
-        any("lead-in" in t for t in warnings),
+        "with tabs the leads are kept (nothing says they are left out)",
+        not any("left out" in t for t in warnings),
         warnings,
+    )
+    from fission180 import manufacture_leads as leads
+
+    made = [
+        m
+        for m in leads.read(cam.cam().toolpath(cam.op("2D Contour1")))
+        if isinstance(m, leads.Move)
+    ]
+    passes = leads.passes(made)
+
+    def off(p):  # how far a point is outside the plate (100 x 60 round the origin)
+        return math.hypot(max(abs(p[0]) - 50.0, 0.0), max(abs(p[1]) - 30.0, 0.0))
+
+    h.check(
+        "every depth pass comes in and leaves along a lead arc, from beside the contour",
+        passes
+        and all(
+            made[a].cmd in ("G2", "G3")
+            and made[b].cmd in ("G2", "G3")
+            and off(made[a].start) > 4.0
+            and off(made[b].end) > 4.0
+            for a, b in passes
+        ),
+        [(round(off(made[a].start), 2), round(off(made[b].end), 2)) for a, b in passes],
     )
     h.check("the tabs are left standing 2 mm high", -9.0 in levels, levels)
     h.shot("contour")

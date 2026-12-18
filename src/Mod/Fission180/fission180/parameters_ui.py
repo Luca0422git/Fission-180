@@ -608,6 +608,15 @@ class ParametersDialog(QtWidgets.QDialog):
             App.setActiveTransaction("Change Parameters", True)
         except Exception:
             self.doc.openTransaction("Change Parameters")
+        try:
+            # the dimensions' names as listed, kept (sketch_dimension_names)
+            from . import sketch_dimension_names
+
+            for obj in self.doc.Objects:
+                if obj.TypeId == "Sketcher::SketchObject":
+                    sketch_dimension_names.keep(obj)
+        except Exception as exc:
+            log("parameters: dimension names not kept: %s" % exc)
 
     def _close_step(self, abort):
         try:
