@@ -2542,6 +2542,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 obj, targets, "Fission180_PhysicalMaterial"
             ),
             "Appearance": lambda: self._body_command(obj, targets, "Fission180_Appearance"),
+            "Remove Appearance Override": lambda: self._remove_look_override(obj, targets),
             "Look At": lambda: self._look_at(obj),
             "Create Sketch": lambda: self._create_sketch(obj),
             "Change Active Units": open_units_panel,
@@ -2919,6 +2920,43 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 if o is target or components.is_inside(b if b is not None else o, target)
             ]
         return [target.Name]
+
+    def _remove_look_override(self, obj, nodes):
+        """Fusion's Remove Appearance Override: the bodies of the rows (a component's: all
+        of its bodies) lose the Appearance given to them and to their faces, and show their
+        physical material's look again. One undo step."""
+        try:
+            from . import appearance
+
+            if self._doc is None or not commands.finish_open_dialog():
+                return
+            found = []
+            for n in list(nodes or ()) or ([{"kind": "body", "object": obj.Name}] if obj else []):
+                other = self._object(n)
+                if other is None:
+                    continue
+                if n["kind"] == "component":
+                    found += components.bodies_in(self._doc, other, recursive=True)
+                elif n["kind"] == "body":
+                    found.append(other)
+            doc = self._doc
+            changed = 0
+            doc.openTransaction("Remove Appearance Override")
+            try:
+                for body in found:
+                    data = appearance.get(body)
+                    if data.get("body") or data["faces"]:
+                        appearance.set_body(body, None, keep_faces=False)
+                        changed += 1
+            finally:
+                doc.commitTransaction()
+            appearance.sync(doc)
+            log(
+                "Remove Appearance Override: %d bod%s"
+                % (changed, "y" if changed == 1 else "ies")
+            )
+        except Exception as exc:
+            warn("Remove Appearance Override: %s" % exc)
 
     def _body_command(self, obj, nodes, command):
         """Physical Material / Appearance on the row's body, or on every selected body (and

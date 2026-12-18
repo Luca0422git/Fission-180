@@ -634,6 +634,40 @@ def replace_look(doc, key, new):
     return changed
 
 
+def replace_everywhere(doc, key, look):
+    """Fusion's Replace (a look dragged onto one under In This Design): every body and face
+    that shows the design's look `key` shows `look` instead: the body's or face's own look,
+    and a body that shows it from its physical material (or as the design's default look)
+    gets `look` as its Appearance, its material untouched. Returns (bodies, faces) changed."""
+    look = dict(look)
+    changed_bodies = changed_faces = 0
+    for body in bodies.list_bodies(doc):
+        data = get(body)
+        hit = False
+        if data.get("body") and data["body"].get("key") == key:
+            data["body"] = dict(look)
+            hit = True
+        elif not data.get("body"):
+            shown = data.get("material")
+            if shown is not None and shown.get("key") == key:
+                data["body"] = dict(look)
+                hit = True
+            elif shown is None and key == DEFAULT_KEY:
+                data["body"] = dict(look)
+                hit = True
+        for face in data["faces"]:
+            if (face.get("look") or {}).get("key") == key:
+                face["look"] = dict(look)
+                changed_faces += 1
+                hit = True
+        if hit:
+            _put(body, data, "new")
+            changed_bodies += 1
+    if any(item.get("key") == key for item in extra_looks(doc)) and key != look.get("key"):
+        drop_kept(doc, key)
+    return changed_bodies, changed_faces
+
+
 def duplicate(doc, key):
     """A copy of a look of the design under a new name, kept in the design. Returns it."""
     source = design_look(doc, key)
