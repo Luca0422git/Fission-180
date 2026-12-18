@@ -969,7 +969,8 @@ def thread_twin(feature):
             # A thread with one face per flank (thread.OneFacePerSide): "blank minus threaded
             # part" passed the volume check but put the grooves wrong under a fillet 1.5 at
             # the bottom of a thread chamfered at its top (13 of 90 points, 2026-12-18); the
-            # threads' own cutting solids (one face per turn) cut them right.
+            # threads' own cutting solids (thread.grooves: the Thread step's, kept by
+            # thread.parts) cut them right, and are not built again.
             import Part
 
             grooves = tools[0] if len(tools) == 1 else Part.makeCompound(tools)

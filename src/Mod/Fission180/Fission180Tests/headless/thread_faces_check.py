@@ -5,16 +5,17 @@ without a window (Fission180Tests/unit/test_thread_faces_freecad.py runs it).
 Fusion's modeled thread has one face per flank; Fission 180's had one per turn on each flank
 and on the root (an M10 thread 15 mm long: 34 B-spline faces), so picking "the thread" face
 by face took many clicks. Now the groove is screwed up the axis as a whole (thread.py,
-_screw_groove) and the faces of each side joined (thread._join).
+_screw_groove), the crest's pieces are put on one surface (_onto_bands) and the faces of
+each side joined (thread._join): 4 faces, as in Fusion.
 
   A  thread.build on plain shafts and holes: ISO, UNC, ISO pipe, NPT (taper), both hands, a
      shaft turned down / built up / at size, a hole bored / filled in / at size, an M3 40 mm
-     long. Each: one valid solid; the flanks and the root are one face each (a few for more
-     than TURNS_PER_FACE turns); each flank face runs the whole thread (a pick of it is the
-     whole flank); the volume is the one-face-per-turn thread's (the old build) within 2e-5,
+     long. Each: one valid solid; the flanks, the root and the crest are one face each (a few
+     for more than TURNS_PER_FACE turns); each of these faces runs the whole thread (a pick
+     of it is the whole flank); the volume is the one-face-per-turn thread's (the old build) within 2e-5,
      and the ISO 68-1 formula's (thread_core.class_removed_volume) within 2e-5.
   B  The Thread step (the AI's thread tool, as the dialog makes it) in a new design:
-     OneFacePerSide on, three B-spline faces; a chamfer on its top edge and a fillet on its
+     OneFacePerSide on, four B-spline faces; a chamfer on its top edge and a fillet on its
      bottom edge (edges the grooves run out through) build, with the volume of the same
      steps on a one-face-per-turn thread; Offset Face -0.25 on an M33 thread (the book's
      Geocache screw) keeps one face per side and the old build's volume.
@@ -23,6 +24,9 @@ _screw_groove) and the faces of each side joined (thread._join).
      the chamfer, the fillet and the offset thread after them find their faces and keep their
      volumes.
   D  Time: the one-face M10 thread builds in at most twice the old build's time + 0.5 s.
+  E  The book's drag (Thread 1 before Chamfer 1) builds the thread's cutting tool once: the
+     chamfer built again on the shaft under the thread reuses the Thread step's (thread.parts
+     keeps it); the old code built it twice.
 
 Prints "thread faces OK|BAD <what>" per check, "thread faces done <n>".
 """
@@ -152,16 +156,20 @@ def case_shapes():
         pieces = int(math.ceil(turns / float(thread.TURNS_PER_FACE)))
         _print(new.isValid() and len(new.Solids) == 1, "%s: one valid solid" % name)
         _print(
-            kinds.get("BSplineSurface", 0) == 3 * pieces,
-            "%s: flanks and root %d face(s) each (B-spline faces %d; the old build %d) in %.1f s"
+            kinds.get("BSplineSurface", 0) == 4 * pieces,
+            "%s: flanks, root and crest %d face(s) each (B-spline faces %d; the old build %d) in %.1f s"
             % (name, pieces, kinds.get("BSplineSurface", 0),
                _kinds(old).get("BSplineSurface", 0), took),
         )
         reach = length / pieces - 1.5 * d.pitch
-        spans = _flank_runs_whole(new, length, d.pitch)
+        spans = sorted(_flank_runs_whole(new, length, d.pitch), reverse=True)
+        if d.taper:
+            # a taper thread's crest ends where its cone leaves the pipe: the flanks and the
+            # root run the whole thread
+            spans = spans[:3]
         _print(
             spans and min(spans) >= reach,
-            "%s: each flank / root face runs the whole thread (shortest %.2f of %.2f mm)"
+            "%s: each flank / root / crest face runs the whole thread (shortest %.2f of %.2f mm)"
             % (name, min(spans) if spans else 0.0, length / pieces),
         )
         _print(
@@ -223,8 +231,8 @@ def case_feature():
     _print(bool(step.OneFacePerSide) and not step_old.OneFacePerSide,
            "a new Thread step has OneFacePerSide on")
     kinds = _kinds(step.Shape)
-    _print(kinds.get("BSplineSurface", 0) == 3,
-           "the Thread step's flanks and root are 3 faces (%s)" % kinds)
+    _print(kinds.get("BSplineSurface", 0) == 4,
+           "the Thread step's flanks, root and crest are 4 faces (%s)" % kinds)
     _print(s_new.isValid() and len(s_new.Solids) == 1,
            "chamfer 1 at the top and fillet 0.5 at the bottom build on it")
     _print(abs(v_new - v_old) <= 2e-5 * v_old,
@@ -248,8 +256,8 @@ def case_feature():
         _print(False, "Offset Face on an M33 thread: %s" % exc)
         return
     kinds = _kinds(moved)
-    _print(moved.isValid() and kinds.get("BSplineSurface", 0) == 3,
-           "Offset Face -0.25 on M33: one valid solid, flanks and root 3 faces (%s)" % kinds)
+    _print(moved.isValid() and kinds.get("BSplineSurface", 0) == 4,
+           "Offset Face -0.25 on M33: one valid solid, flanks, root and crest 4 faces (%s)" % kinds)
     _print(abs(moved.Volume - old.Volume) <= 2e-5 * old.Volume,
            "Offset Face -0.25 on M33: the old build's volume (%.4f, old %.4f)"
            % (moved.Volume, old.Volume))
@@ -300,10 +308,12 @@ def case_time():
     base, cyl = _part(d, False, 5.0)
     best_new = best_old = None
     for _ in range(2):
+        thread._PARTS[:] = []  # (thread.parts keeps what it built: time a build)
         began = time.perf_counter()
         thread.build(base, [cyl], d, [(0.0, 15.0)])
         took = time.perf_counter() - began
         best_new = took if best_new is None else min(best_new, took)
+        thread._PARTS[:] = []
         began = time.perf_counter()
         _old(lambda: thread.build(base, [cyl], d, [(0.0, 15.0)]))
         took = time.perf_counter() - began
@@ -313,8 +323,56 @@ def case_time():
            % (best_new, best_old))
 
 
+def case_drag():
+    """The book's drag: Thread 1 moved before Chamfer 1 (the chamfer is then built again on
+    the shaft under the thread and the grooves cut again: fillet_robust). The thread's tool is
+    built once for both (thread.parts keeps it); before, a second time for the chamfer."""
+    from fission180 import timeline_ops as ops
+
+    headless, host = _host()
+    try:
+        _call(headless, host, "new_design", {"name": "thread_faces_drag"})
+        _call(headless, host, "primitive",
+              {"kind": "cylinder", "plane": "XY", "x": 0, "y": 0, "diameter": 33, "height": 30})
+        _call(headless, host, "chamfer", dict(TOP, distance=3.0))
+        _call(headless, host, "thread",
+              {"faces": {"type": "cylinder", "radius": 16.5, "count": 1}, "modeled": True})
+    except Exception as exc:
+        _print(False, "the drag's design: %s" % exc)
+        return
+    doc = App.ActiveDocument
+    items = ops.timeline(doc).items
+    moving = [i for i in items if i.display.startswith("Thread")][0]
+    target = [i for i in items if i.display.startswith("Chamfer")][0]
+    built = []
+    inner = thread._parts
+
+    def counted(*args, **kwargs):
+        if len(args) > 7 and args[7]:  # grooves: a cutting tool is built
+            built.append(1)
+        return inner(*args, **kwargs)
+
+    thread._PARTS[:] = []  # (nothing kept from the cases before)
+    thread._parts = counted
+    try:
+        began = time.perf_counter()
+        ops.move(doc, moving.name, items.index(target))
+        took = time.perf_counter() - began
+    except Exception as exc:
+        _print(False, "the drag: %s" % exc)
+        return
+    finally:
+        thread._parts = inner
+    order = [i.display for i in ops.timeline(doc).items]
+    tip = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][0].Tip
+    _print(order[-2:] == [moving.display, target.display] and tip.Shape.isValid(),
+           "the drag moves the thread before the chamfer, both build (%s)" % order)
+    _print(len(built) == 1,
+           "the drag builds the thread's tool once (%d times) in %.2f s" % (len(built), took))
+
+
 def main():
-    for case in (case_shapes, case_feature, case_saved_before, case_time):
+    for case in (case_shapes, case_feature, case_saved_before, case_time, case_drag):
         try:
             case()
         except Exception as exc:
