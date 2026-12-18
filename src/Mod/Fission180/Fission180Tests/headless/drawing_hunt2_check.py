@@ -19,7 +19,7 @@ for every failed check and "drawing hunt2 check done <n>" at the end.
   marks, and is a centre line in the DXF; an edge extension is written once in the DXF.
 6 Auxiliary view: square to a slanted edge it shows the slanted face's true size, lined up
   with its parent; it follows the parent's scale and moves, a design change, save and
-  reopen; deleting the parent takes it along.
+  reopen; deleting the parent takes it along. The AI's add_drawing_view makes one too.
 """
 
 import math
@@ -425,6 +425,42 @@ def check_auxiliary(doc, page, body, chamfer, folder):
     return doc
 
 
+def check_ai_auxiliary():
+    """The AI's add_drawing_view kind auxiliary: the view on the side the slanted face
+    faces, clear of its parent; a line of more than two points is refused."""
+    from fission180.ai import headless
+
+    doc = App.newDocument("DrawingHunt2Ai")
+    App.setActiveDocument(doc.Name)
+    wedge, _chamfer = fx.wedge(doc)
+    page = drawing.create_drawing(doc, [wedge], label="AiAux")
+    view = drawing.add_base_view(page, [wedge], 120.0, 180.0, orientation="Top", scale=1.0)
+    doc.recompute()
+    host = headless.HeadlessHost()
+    answer = headless.call(
+        "add_drawing_view",
+        {"kind": "auxiliary", "parent": view.Name, "line": [[35, 0], [15, 20]]},
+        host,
+    )
+    aux = [o for o in doc.Objects if drawing.is_auxiliary(o)]
+    ok = not answer["is_error"] and len(aux) == 1
+    if ok:
+        a, b = drawing.view_rect(view), drawing.view_rect(aux[0])
+        apart = b[0] > a[2] or b[1] > a[3]
+        outward = drawing.view_position(aux[0])[0] > drawing.view_position(view)[0]
+        ok = apart and outward and 28.284 in _lengths(aux[0])
+    _print(ok, "the AI adds an auxiliary view, beside the slanted face, clear of its parent",
+           (answer["text"][:200], [drawing.view_rect(o) for o in aux]))
+    answer = headless.call(
+        "add_drawing_view",
+        {"kind": "auxiliary", "parent": view.Name, "line": [[35, 0], [15, 20], [0, 0]]},
+        host,
+    )
+    _print(answer["is_error"] and "straight edge" in answer["text"],
+           "a line of three points is refused", answer["text"][:200])
+    App.closeDocument(doc.Name)
+
+
 def _print_ok(ok, what, detail=""):
     _print(ok, what, detail)
     return ok
@@ -477,4 +513,11 @@ def main():
 
         traceback.print_exc()
         _print(False, "the auxiliary view checks ran through", exc)
+    try:
+        check_ai_auxiliary()
+    except Exception as exc:
+        import traceback
+
+        traceback.print_exc()
+        _print(False, "the AI auxiliary view checks ran through", exc)
     print("drawing hunt2 check done %d" % _count[0], flush=True)

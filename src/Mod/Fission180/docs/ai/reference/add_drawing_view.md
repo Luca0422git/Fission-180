@@ -2,23 +2,23 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fusion: DRAWING > CREATE > Base / Projected / Section / Detail / Break / Breakout Section / Exploded View. Category: Drawings. Changes the design (one undo step). Its undo step is named like "AI: Projected view". Needs a drawing.
+Fusion: DRAWING > CREATE > Base / Projected / Auxiliary / Section / Detail / Break / Breakout Section / Exploded View. Category: Drawings. Changes the design (one undo step). Its undo step is named like "AI: Projected view". Needs a drawing.
 
 ## What it does
 
-Add a view. kind base (orientation, scale, style; bodies or flat_pattern, default what the drawing shows), projected (parent, direction Top, Right... FrontTopRight), section (parent, line: 2 points cut straight, more bend the cut (half, offset, aligned), side 1 | -1, depth_mode Full | Slice | Distance + depth), detail (parent, center, radius; scale default 2x the parent's), break (parent, start, end: the part between goes, across the longer way of the two points; gap mm), breakout (parent, boundary: 3+ points round what to open, depth mm from the front, default half way, or through_all) or exploded (a base view of a storyboard's end, default the front one). Points on a view are in its own mm (model size from its centre, y up: get_drawing edges). at: where on the sheet [x, y] mm (default: free paper, beside its parent). About 15 s a view of a 1,000-face assembly (an exploded one: 50 s).
+Add a view. kind base (orientation, scale, style; bodies or flat_pattern, default: the drawing's), projected (parent, direction Top, Right... FrontTopRight), auxiliary (parent, line: an edge it looks square to), section (parent, line: 2 points cut straight, more bend it (half, offset, aligned), side 1 | -1, depth_mode Full | Slice | Distance + depth), detail (parent, center, radius; scale default 2x the parent's), break (parent, start, end: the part between goes, along the longer way; gap mm), breakout (parent, boundary: 3+ points round what to open, depth mm from the front, default half way, or through_all) or exploded (a base view of a storyboard's end, default: the front one). Points on a view are in its own mm (from its centre, y up: get_drawing edges). at: where on the sheet [x, y] mm (default: beside its parent). About 15 s a view of a 1,000-face assembly (exploded: 50 s).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `drawing` | string |  |  |  | the drawing or sheet (default: the newest drawing) |
-| `kind` (required) | `base` \| `projected` \| `section` \| `detail` \| `break` \| `breakout` \| `exploded` |  |  |  |  |
+| `kind` (required) | `base` \| `projected` \| `auxiliary` \| `section` \| `detail` \| `break` \| `breakout` \| `exploded` |  |  |  |  |
 | `parent` | string |  |  |  | the view it is made from |
 | `orientation` | `Front` \| `Back` \| `Top` \| `Bottom` \| `Left` \| `Right` \| `Home` |  |  |  |  |
 | `direction` | `Top` \| `Bottom` \| `Left` \| `Right` \| `FrontTopRight` \| `FrontTopLeft` \| `FrontBottomRight` \| `FrontBottomLeft` |  |  |  |  |
-| `line` | array of arrays |  |  | at least 2 item(s), at most 12 item(s) | section line [[x1, y1], [x2, y2], ...] |
-| `side` | integer |  |  |  | section: 1 looks from the left of the line's direction, -1 from the right (default: from where the view is placed) |
+| `line` | array of arrays |  |  | at least 2 item(s), at most 12 item(s) | section line [[x1, y1], [x2, y2], ...]; auxiliary: the edge's 2 ends |
+| `side` | integer |  |  |  | section: 1 looks from the left of the line's direction, -1 from the right (default: from where the view is placed); auxiliary: 1 stands left of the edge's direction, -1 right |
 | `center` | array of 2 numbers | mm |  |  | detail centre [x, y] |
 | `radius` | number | mm |  | > 0 | detail circle radius (mm) |
 | `start` | array of 2 numbers |  |  |  | break: one end of the part left out [x, y] |
