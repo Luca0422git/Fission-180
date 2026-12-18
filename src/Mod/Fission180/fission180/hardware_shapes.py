@@ -20,6 +20,7 @@ import FreeCAD as App
 
 from . import hardware_core as core
 from .hardware_core import HardwareError
+from . import merge_faces
 
 Z = App.Vector(0, 0, 1)
 
@@ -86,7 +87,7 @@ def _rounded(radius, height, r):
 
 
 def _one(shape):
-    shape = shape.removeSplitter()
+    shape = merge_faces.refined(shape)
     return shape.Solids[0] if len(shape.Solids) == 1 else shape
 
 

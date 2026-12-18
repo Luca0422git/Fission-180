@@ -27,7 +27,10 @@ SEC = sm.SEC
 CUT = ((30 + 20 + math.sqrt(0.5)) - 49.5) * 9 + (3 * math.pi / 4) * (
     (30 + 20 + math.sqrt(0.5)) - (48 + 28 / (9 * math.pi))
 )
-MITER = 1344 + 80 * SEC - 2 * CUT
+MITER = 1344 + 80 * SEC - 2 * CUT  # the mitred corner by hand, before its corner relief
+# less the rule's 4 mm Round corner relief, cut into the folded corner since 2026-12-18
+# (golden sheetmetal_edge_flange_miter: measured, checked through the flat)
+MITER_RELIEF = MITER - (2222.67736 - 2216.15779)
 
 
 def new_design():
@@ -91,7 +94,11 @@ def mitred():
     p = sm.panel()
     h.check("two edges", p is not None and len(p.refs) == 2, p and p.refs)
     vol = sm.volume(s["body"])
-    h.check("mitred corner (volume by hand)", sm.near(vol, MITER, 1e-6), (vol, MITER))
+    h.check(
+        "mitred corner (by hand) with the rule's Round relief",
+        sm.near(vol, MITER_RELIEF, 1e-6),
+        (vol, MITER_RELIEF, MITER),
+    )
     h.check("one valid solid", s["body"].Shape.isValid() and len(s["body"].Shape.Solids) == 1)
     h.shot("1-miter")
 

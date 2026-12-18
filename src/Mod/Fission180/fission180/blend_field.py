@@ -68,6 +68,9 @@ def parse_number(text, unit="mm"):
     text = (text or "").strip()
     if not text:
         return None
+    from .parameters_core import fractions
+
+    text = fractions(text)  # ("1 1/2", "3/4 in" in an inch design: numbers, previewed live)
     if _NUMBER.match(text):
         return plain_value(float(text.replace(",", ".")), unit)
     if not _plain(text):

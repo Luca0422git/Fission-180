@@ -62,5 +62,5 @@ Done: AI: Unfold. Its id is 'Unfold1'. Bodies now: Body1: 2330.48 mm3, 116.5 x 2
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `sm_flat_unfold_cut_refold`, `sm_flat_unfold_one_bend`
+- Golden models built with its steps (read one with docs_read golden/<id>): `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside`, `sm_flat_unfold_one_bend`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

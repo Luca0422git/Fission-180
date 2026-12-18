@@ -17,7 +17,7 @@ Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and D
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `solved`, `out_of_date`, `bodies`, `materials`, `items`, `gravity`, `contact_tolerance_mm`, `contacts`, `overlapping`, `touching_only_at_edge_or_corner`, `free_motions`, `mesh`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `solved`, `out_of_date`, `bodies`, `materials`, `items`, `load_cases`, `gravity`, `contact_tolerance_mm`, `contacts`, `overlapping`, `touching_only_at_edge_or_corner`, `free_motions`, `mesh`. The example below shows a real one.
 
 ## Errors
 
@@ -80,7 +80,8 @@ Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body 
    "on": "Body1: 1 face",
    "options": {"x": true, "y": true, "z": true},
    "suppressed": false,
-   "status": "ok"
+   "status": "ok",
+   "load_case": "Load Case 1"
   },
   {
    "id": "SimItem001",
@@ -97,7 +98,17 @@ Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body 
     "vector": [0.0, 0.0, -1.0]
    },
    "suppressed": false,
-   "status": "ok"
+   "status": "ok",
+   "load_case": "Load Case 1"
+  }
+ ],
+ "load_cases": [
+  {
+   "load_case": "Load Case 1",
+   "id": "1",
+   "active": true,
+   "constraints": ["Fixed 1"],
+   "loads": ["Force 1"]
   }
  ],
  "gravity": {"on": false, "direction": [0.0, 0.0, -1.0]},

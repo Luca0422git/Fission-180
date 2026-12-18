@@ -340,6 +340,9 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         """Use clicked faces/edges: the first pick decides what Press Pull does."""
         from . import text as sketch_text
 
+        picks = self._editable(picks)
+        if not picks:
+            return
         if self.mode is None and not self.editing and not self.faces_only:
             from . import surfmod_ui
 
@@ -370,6 +373,24 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 self._face_picked(obj, short, point)
             elif short.startswith("Edge"):
                 self._edge_picked(obj, short)
+
+    def _editable(self, picks):
+        """The picks Press Pull may change: a face or edge of a component linked to another
+        design is refused with the reason (Fusion: open that design, or Break Link)."""
+        from . import design_insert, extrude
+
+        kept = []
+        for pick in picks:
+            try:
+                reason = design_insert.locked_reason(extrude.owner_body(pick[0]) or pick[0])
+            except Exception:
+                reason = ""
+            if reason:
+                self.message.setText(reason)
+                commands.tell(reason)
+                continue
+            kept.append(pick)
+        return kept
 
     def _to_surface(self, picks):
         """Close Press Pull and start the surface body's own Press Pull (or Fillet)."""

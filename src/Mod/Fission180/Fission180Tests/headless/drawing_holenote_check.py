@@ -13,9 +13,9 @@ The design: a plate 80 x 50 x 10 in a component "Plate", with
 A drawing with a Top view of it at 1:1.
 
 1 A note on each hole's circle says what the hole is: "⌀6.60 THRU"; "⌀6.60 THRU" and
-  "⌴ ⌀11.00 ↧ 6.50"; "2x M6x1 - 6H ↧ 8.00" and "⌀5.00 ↧ 12.00" (on the drill's circle: a
-  cosmetic thread has no circle of its own in the view); "⌀8.00 ↧ 5.00". A straight edge is
-  refused with the reason.
+  "⌴ ⌀11.00 ↧ 6.50"; "2x M6x1 - 6H ↧ 8.00" and "⌀5.00 ↧ 12.00" (on the drill's circle and
+  on the thread's own: ISO draws a tapped hole's cosmetic thread as a 3/4 circle, ASME as a
+  hidden circle); "⌀8.00 ↧ 5.00". A straight edge is refused with the reason.
 2 The notes follow the design: A made 9 mm and moved to (25, 20): its note says ⌀9.00 and
   its arrow is on the moved circle; B's counterbore 8 deep; a third point added to C's
   sketch: "3x"; D's pocket 7 deep; the drawing's text in the DXF says the same.
@@ -155,6 +155,22 @@ def _note(page, view, point, radius, at):
         return None, str(exc)
 
 
+def _threads(view, point):
+    """[(kind, radius)] of the view's thread marks (not the drill: radius 2.5) around the
+    design point."""
+    u, v = drawing.core.to_view(
+        drawing.axes_of(view), drawing.centre_of(view), (point[0], point[1], point[2])
+    )
+    out = []
+    for _name, info in drawing_annot.elements(view):
+        if info["kind"] not in ("circle", "arc") or abs(info["radius"] - 3.0) > 1e-3:
+            continue
+        c = info["center"]
+        if ((c[0] - u) ** 2 + (c[1] - v) ** 2) ** 0.5 < 1e-3:
+            out.append((info["kind"], info["radius"]))
+    return out
+
+
 def _text(obj):
     return drawing_annot.describe(obj).split("\n") if obj is not None else None
 
@@ -186,7 +202,16 @@ def main():
     _print(not bad, "the holes are built", bad)
     page = drawing.create_drawing(doc, [body], label="Holes")
     view = drawing.add_base_view(page, [body], 150.0, 150.0, orientation="Top", scale=1.0)
-    doc.recompute()
+    _refresh(doc)
+
+    # 0 the tapped holes' cosmetic threads have a circle of their own (2026-12-18)
+    arcs = _threads(view, (40, 10, 10)) + _threads(view, (40, 40, 10))
+    _print(
+        [kind for kind, _r in arcs] == ["arc", "arc"]
+        and all(abs(r - 3.0) < 1e-6 for _k, r in arcs),
+        "ISO: each tapped hole's thread is a 3/4 circle of 6 mm",
+        arcs,
+    )
 
     # 1 what the notes say
     note_a, why = _note(page, view, (20, 15, 10), 3.3, (110, 200))
@@ -197,6 +222,8 @@ def main():
     want_c = ["2x M6x1 - 6H " + DEPTH + " 8.00", DIA + "5.00 " + DEPTH + " 12.00"]
     note_c, why = _note(page, view, (40, 40, 10), 2.5, (230, 100))
     _print(_text(note_c) == want_c, "C: tapped, two holes (on the drill)", (_text(note_c), why))
+    note_t, why = _note(page, view, (40, 10, 10), 3.0, (230, 80))
+    _print(_text(note_t) == want_c, "C: on the thread's own circle", (_text(note_t), why))
     note_d, why = _note(page, view, (10, 40, 10), 4.0, (80, 200))
     want_d = [DIA + "8.00 " + DEPTH + " 5.00"]
     _print(_text(note_d) == want_d, "D: a round cut", (_text(note_d), why))
@@ -236,6 +263,19 @@ def main():
     )
     spoken = " ".join(p[4] for p in drawing_annot.prims_of(note_a, spoken=True) if p[0] == "text")
     _print(DIA + "9.00" in spoken, "the PDF's searchable text has the symbol", spoken)
+
+    from fission180 import drawing_sheets
+
+    drawing_sheets.set_sheet_settings(page, standard="ASME")
+    _refresh(doc)
+    arcs = _threads(view, (40, 10, 10))
+    _print(
+        [kind for kind, _r in arcs] == ["circle"],
+        "ASME: the thread is a whole (hidden) circle",
+        arcs,
+    )
+    ok, detail = _on_circle(note_t, view, (40, 10, 10), 3.0)
+    _print(ok, "the note on the thread stays on it", detail)
 
     # 3 saved and opened again
     path = os.path.join(folder, "holes.FCStd")

@@ -255,8 +255,17 @@ class ContactCards(unittest.TestCase):
         self.assertIn("*SURFACE, NAME=SFCA1, TYPE=ELEMENT\n10,S1", text)
         self.assertIn("*SURFACE, NAME=SFCB1, TYPE=ELEMENT\n11,S1", text)
         self.assertIn("PRESSURE-OVERCLOSURE=LINEAR\n1e+06", text)
-        # node-to-face (face-to-face gave forces that did not balance with 10-node elements)
+        # node-to-face (face-to-face gave forces that did not balance with 10-node elements),
+        # symmetric by default: each body's nodes against the other's faces
         self.assertIn("TYPE=NODE TO SURFACE\nSFCB1,SFCA1", text)
+        self.assertIn("TYPE=NODE TO SURFACE\nSFCA1,SFCB1", text)
+
+    def test_unsymmetric(self):
+        found = self._split("separation")
+        found[0]["penetration"] = "unsymmetric"
+        text = "\n".join(sio.contact_cards(found, 1.0e6)[0])
+        self.assertEqual(text.count("*CONTACT PAIR"), 1)
+        self.assertIn("SFCB1,SFCA1", text)
         self.assertNotIn("*FRICTION", text)
 
     def test_separation_friction_and_rough(self):

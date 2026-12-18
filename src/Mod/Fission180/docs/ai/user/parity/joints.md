@@ -138,7 +138,10 @@ themselves were not reachable from the sandbox):
    previewed: the joint animates through its freedom and comes back.
 4. Position tab: Mode (Simple; Between Two Faces and Two Edge Intersection), Offset X / Y / Z
    (along component 2's joint origin axes), Angle (about its Z), Flip (component 1 turned over
-   the joint origin). Motion tab: Type (Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar,
+   the joint origin). Offsets and Angle take a parameter or formula and follow it later
+   (Fission 180 since 2026-12-18, `joints.OFFSET_FORMULAS`; the dialog lists the formulas; a
+   parameter change puts the part where the offsets now take it, as an edit does; Joint
+   Origin's offsets the same). Motion tab: Type (Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar,
    Ball) with the axis choices of (1), Animate, and the motion limits (Minimum / Maximum /
    Rest). OK / Enter keeps it, Cancel / Esc puts component 1 back.
 5. The joint appears in the browser's **Joints** folder and as a step in the timeline;
@@ -184,7 +187,9 @@ removes members. Suppress / Delete free them.
 ### Joint limits (Edit Joint Limits; also in the Joint dialog's Motion tab)
 
 Minimum, Maximum, Rest, each with a check box and a value (an angle for Revolute, a distance
-for Slider, both for Cylindrical). The motion stops at the limits (Drive Joints and Animate
+for Slider, both for Cylindrical); each takes a parameter or formula and follows it later
+(Fission 180 since 2026-12-18; a joint outside limits a parameter moved goes to the nearest
+one: **Guess**). The motion stops at the limits (Drive Joints and Animate
 stay inside them); Rest is where the component is put when the dialog closes with OK
 **(assumed: Fusion's component returns to its rest after a drag)**; a Rest outside the
 limits is refused with a message. A limit switched on starts at the joint's value now, so
@@ -212,15 +217,24 @@ as a click; the dialog ignores it (it is not a new pick).
 
 ### Drive Joints
 
+(Not a timeline step, in Fusion either: a drive moves the components; Capture Position keeps
+the place. Its value is taken once.)
+
 Pick a joint (browser row, timeline step or a jointed component); a value box (Rotation in
 degrees, Distance in mm; Cylindrical has both) with a slider over the joint's range; the
 components follow live; Animate plays through the range and back; OK keeps the position (the
 POSITION panel then offers Capture Position / Revert), Cancel puts everything back.
+**(Fission 180)** A value typed past a limit stops at it, and the dialog says which limit
+stopped it ("120 degrees is past the joint's Maximum limit (45 degrees)"); the AI's drive_joint
+answers the same sentence (`joints.past_limits`). With no limits a joint turns on and keeps its
+whole turns (720 degrees is two turns on: a gear linked to it follows), in the dialog and the AI.
 
 ### Capture Position / Revert
 
 After components were moved (Drive Joints), Fusion shows a POSITION panel: Capture Position
-records the new positions as a step in the timeline ("Position N"); Revert returns the
+records the new positions as a step in the timeline ("Position N"; made with a component
+active, it is that component's step, like every feature: before 2026-12-18 it went to the
+design's timeline only, so the active component's showed nothing after the click); Revert returns the
 components to the last captured position (or, without one, to where the joints had put them).
 A command that depends on positions (Joint, As-built Joint, Joint Origin, Rigid Group) first
 asks: Fission 180 shows a question "Some components were moved since the last captured position"
@@ -282,6 +296,7 @@ Align back (VEX journey, beta 3: G, as Fusion's Align is a timeline step).
 | When either joint moves (drag, Drive Joints, Animate, a motion study) the other follows | Autodesk (16) | Same, both ways; the joints keep where they stand when the link is made (value 2 = ratio x value 1 + what it was) |
 | A step in the timeline and in the Joints folder | Autodesk (16) | Same ("Motion Link 1"); double-click edits it; deleting one of its joints deletes it (same undo step) |
 | A pinion turned once moves its rack one circumference | Autodesk (16) | Same; a turning joint counts whole turns (`Fission180Angle`: a joint driven to 360 reads 360, not 0) |
+| The values take a parameter ("0.394 in" from a lead, a ratio from a gear's teeth) | Forum (a gear ratio worked out in a parameter); **Guess** that Fusion's link follows it | The values take a parameter or formula and follow it (2026-12-18, `joints.LINK_FORMULAS`; the dialog lists them); after a change the link is redefined with both joints where they stand, so the new ratio counts from there (**Guess**) |
 
 ### Contact Sets (ASSEMBLE; wave 4)
 
@@ -300,6 +315,7 @@ Align back (VEX journey, beta 3: G, as Fusion's Align is a timeline step).
 | A playhead to look at any step | Autodesk (18) | A slider 0..100 |
 | Play, Speed, Mode Loop | Autodesk (18) | Play / Stop, Speed 0.25x..4x, Mode Play Once / Loop / Ping-Pong (**Guess**: the other mode names) |
 | Kept in a Motion Studies folder at the top of the browser | Autodesk (18) | Same (not in the timeline); the parts go back where they were when the dialog closes |
+| A motion study rendered to a video | Autodesk blog *Quick tip: Rendering Motion Studies* (2016) and courses: the Render workspace renders a motion study (cloud rendering, Rendering Gallery); Autodesk forum: no direct export from the study itself | **Save Video...** in the Motion Study dialog writes the study played once at its speed (24 frames a second, the 3D view's size) as MP4, or AVI by the file's name, with Publish Video's writer (no cloud, no rendering: the 3D view as drawn); the parts go back to the playhead's step (2026-12-18) |
 
 ### Nested components (wave 4)
 

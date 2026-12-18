@@ -12,7 +12,10 @@ Fission180Tests/golden/manufacture_schema.py.
       stock     mode relative (offset_mode none | sides_top_bottom | all_sides; side, top,
                 bottom, all {xn, xp, yn, yp, zn, zp}, round_up) | fixed (width, depth,
                 height, x_position / y_position / z_position min | center | max with
-                x_offset...) | solid ("stock_body": the step whose body is the stock)
+                x_offset...) | solid ("stock_body": the step whose body is the stock) |
+                rel_cylinder (side, top, bottom) | fix_cylinder (diameter, height,
+                z_position, z_offset) | fix_tube (with inner_diameter): round stock,
+                along "axis" z (default) | x | y
       wcs       orientation model | z_x | z_y | x_y with "z" / "x" picks ({"face": selector}
                 or {"edge": selector}, "of": step), flip_z, flip_x; origin model_origin |
                 stock_point | model_point (box_point: -1 / 0 / 1 along X, Y, Z) | selected

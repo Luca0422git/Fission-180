@@ -562,7 +562,7 @@ def precheck_state(study):
     if study is None:
         return None, []
     try:
-        checks = score.ordered_checks(simulation.precheck(study))
+        checks = score.ordered_checks(simulation.precheck(study, "every"))
     except Exception as exc:
         return "red", [("error", "The study could not be checked: %s" % exc)]
     return score.light(checks), checks

@@ -326,12 +326,15 @@ def sidecar_file(root, path):
     return _meta_file(root, path, "thumbs", ".png")
 
 
-def make_note(computer, user, now=None):
-    return {
+def make_note(computer, user, now=None, pid=None):
+    note = {
         "computer": str(computer or ""),
         "user": str(user or ""),
         "since": float(time.time() if now is None else now),
     }
+    if pid is not None:
+        note["pid"] = int(pid)  # which Fission 180 on that computer (note_blocks)
+    return note
 
 
 def read_note(text):
@@ -348,16 +351,34 @@ def read_note(text):
     return data
 
 
-def note_blocks(note, me, now=None, hours=NOTE_HOURS):
-    """Whether a note means "open on another computer right now": another computer's, and
-    younger than `hours` (an older one was left by a crash). Never a hard lock: the person
-    can open it anyway or read-only."""
+def note_blocks(note, me, now=None, hours=NOTE_HOURS, my_pid=None, alive=None):
+    """Whether a note means "open elsewhere right now": younger than `hours` (an older one
+    was left by a crash) and another computer's, or this computer's from another Fission 180
+    window (its `pid` is not `my_pid` and `alive(pid)` says it still runs: two windows on one
+    design overwrote each other's work without a word; files bug hunt, 2026-12-18). Never a
+    hard lock: the person can open it anyway or read-only."""
     if not note:
         return False
-    if str(note.get("computer", "")).lower() == str(me or "").lower():
-        return False
     now = time.time() if now is None else now
-    return 0 <= now - float(note.get("since") or 0) < hours * 3600
+    if not 0 <= now - float(note.get("since") or 0) < hours * 3600:
+        return False
+    if str(note.get("computer", "")).lower() != str(me or "").lower():
+        return True
+    return same_computer_window(note, my_pid, alive)
+
+
+def same_computer_window(note, my_pid, alive):
+    """True when a note of this computer is another Fission 180 window's that still runs."""
+    try:
+        pid = int(note.get("pid") or 0)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0 or my_pid is None or alive is None or pid == int(my_pid):
+        return False
+    try:
+        return bool(alive(pid))
+    except Exception:
+        return False
 
 
 # -- finding the cloud folders on this computer ------------------------------------------

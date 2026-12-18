@@ -24,6 +24,8 @@ def _columns_of(table):
         return [(key, caption) for key, caption, _width in core.PARTS_COLUMNS]
     if drawing.kind(table) == "RevisionTable":
         return [(key, caption) for key, caption, _width in core.REVISION_COLUMNS]
+    if drawing.kind(table) == "HoleTable":
+        return [(key, caption) for key, caption, _width in core.HOLE_COLUMNS]
     try:
         from . import flatpattern_drawing
 

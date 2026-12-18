@@ -35,6 +35,25 @@ class Square(unittest.TestCase):
 
     def test_nothing(self):
         self.assertIsNone(ps.rect([]))
+        self.assertIsNone(ps.square([]))
+
+    def test_picks_lying_on_the_plane_give_their_square(self):
+        # a face seen square onto the plane: as rect()
+        face = [(60, 50, 0), (80, 50, 0), (80, 70, 0), (60, 70, 0)]
+        self.assertEqual(ps.square(face), ps.rect(face))
+        # an offset plane: the face 5 below it, the same
+        below = [(x, y, -5.0) for x, y, _z in face]
+        self.assertEqual(ps.square(below), ps.rect(face))
+
+    def test_a_path_crossing_the_plane_gives_a_square_half_its_length(self):
+        # Plane Along Path at x = 10 of a 40 mm line: the line seen end-on is a dot at
+        # (y -20, z 0) of the plane; drawn 2 mm wide it could not be clicked (CI 2026-12-18)
+        path = [(-20.0, 0.0, z) for z in (-10.0, 0.0, 30.0)]
+        x0, x1, y0, y1 = ps.square(path)
+        self.assertAlmostEqual(x1 - x0, 20.0)
+        self.assertAlmostEqual(y1 - y0, 20.0)
+        self.assertAlmostEqual((x0 + x1) / 2, -20.0)
+        self.assertAlmostEqual((y0 + y1) / 2, 0.0)
 
     def test_corners_in_freecads_order(self):
         # ViewProviderDatumPlane: (+,+), (-,+), (-,-), (+,-)

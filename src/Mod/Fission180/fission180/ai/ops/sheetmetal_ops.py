@@ -164,6 +164,7 @@ def op_sf_flange(self, step):
             name=step["id"],
             target=_target(self, step.get("target"), where),
             offset_refs=[_target(self, spec, where) for spec in step.get("offset_refs") or []],
+            edge_operation=step.get("operation", "join") if kind == "edge" else "join",
         )
     except flange.FormError as exc:
         raise BuildError("%s: %s" % (where, exc))

@@ -100,7 +100,10 @@ def op_sf_draft(self, step):
     names = selectors.select(base.Shape, step["faces"], "faces")
     options = {"angle": step.get("angle", 1.0), "flip": bool(step.get("flip", False))}
     try:
-        drafting.check(base.Shape, plane, names, options)
+        # the dialog's checks: the solid the step makes is built first (FreeCAD's Draft, else
+        # Fission 180's own), so a draft OpenCASCADE gets wrong without a word (a round face
+        # drafted past its point: an hourglass) is refused, with the dialog's reasons
+        drafting.trial(base.Shape, plane, names, options, base)
         feature = drafting.make(self.body, base, plane, names, options, name=step["id"])
     except drafting.DraftError as exc:
         raise BuildError("sf_draft %r: %s" % (step["id"], exc))
@@ -123,7 +126,7 @@ def op_sf_draft_edit(self, step):
     options.update(step["set"])
     later = follow.snapshot(self.body, target)
     try:
-        drafting.check(base.Shape, plane, names, options)
+        drafting.trial(base.Shape, plane, names, options, base)  # (the dialog's checks)
         # update(): the step may have to become the other kind (a free-form wall needs
         # Fission 180's DraftFeature, FreeCAD's Draft cannot tilt it)
         target = drafting.update(target, base, plane, names, options, formula)

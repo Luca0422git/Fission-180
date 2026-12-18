@@ -534,6 +534,45 @@ def p_hole_note(c):
     yield
 
 
+def p_hole_table(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_annot, drawing_holetable
+
+    corner = None
+    for name, info in drawing_annot.elements(view):
+        if info["kind"] == "vertex" and _near(info["point"], (-40.0, -25.0), 0.05):
+            corner = c.anchor(view, name, info["point"])
+    drawing_holetable.add_hole_table(c.page, view, corner, c.at(view, -40.0, -40.0))
+    c.doc.recompute()
+    yield
+
+
+def p_revision_marker(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_annot
+
+    data = {"kind": "revmark", "anchor": None, "off": list(c.at(view, 26.0, -12.0)), "rev": "B"}
+    drawing_annot.add_annotation(c.page, data, None)
+    c.doc.recompute()
+    yield
+
+
+def p_revision_cloud(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_annot
+
+    x0, y0 = c.at(view, 10.0, 0.0)
+    x1, y1 = c.at(view, 31.0, 20.0)
+    data = {"kind": "revcloud", "anchor": None, "off": [x0, y0], "size": [x1 - x0, y1 - y0]}
+    data["rev"] = "B"
+    drawing_annot.add_annotation(c.page, data, None)
+    c.doc.recompute()
+    yield
+
+
 def p_revision_table(c):
     c.base()
     yield
@@ -809,6 +848,9 @@ PICTURES = {
     "Fission180_DrawingLeader": ("plate", p_leader),
     "Fission180_DrawingHoleNote": ("plate", p_hole_note),
     "Fission180_DrawingRevisionTable": ("plate", p_revision_table),
+    "Fission180_DrawingHoleTable": ("plate", p_hole_table),
+    "Fission180_DrawingRevisionMarker": ("plate", p_revision_marker),
+    "Fission180_DrawingRevisionCloud": ("plate", p_revision_cloud),
     "Fission180_DrawingWeldingSymbol": ("plate", p_welding_symbol),
     "Fission180_DrawingBendNote": ("flat", p_bend_note),
     "Fission180_DrawingSurfaceTexture": ("plate", p_surface_texture),
@@ -1152,6 +1194,18 @@ def _shown_dialog(open_it):
     image = tp.grab(dialog)
     dialog.reject()
     return image
+
+
+@tp.picture("drawing_title_block_layout.png")
+def title_block_layout():
+    _drawing_open()
+    tp.run_command("Fission180_DrawingTitleBlockLayout")
+    panel_widget = tp.wait_for_panel()
+    from fission180 import taskui
+
+    taskui.current()
+    tp.settle()
+    return tp.dialog_picture(tp.grab(panel_widget))
 
 
 @tp.picture("drawing_title_block.png")

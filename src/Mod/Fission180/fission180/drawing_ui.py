@@ -964,7 +964,9 @@ def default_key(page, key):
 def in_title_block(page, point):
     if not getattr(page, "Fission180TitleBlock", False):
         return False
-    x0, y0, x1, y1 = core.title_block_rect(drawing.standard_of(page), drawing.sheet_of(page))
+    x0, y0, x1, y1 = core.title_block_rect(
+        drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+    )
     return x0 <= point[0] <= x1 and y0 <= point[1] <= y1
 
 
@@ -1546,7 +1548,9 @@ class CreateDrawingPanel(taskui.Panel):
             self.bodies.addItem(item)
         self.layout.addRow(self.bodies)
         self.bodies.setVisible(False)
-        self.template = _combo(["Fission 180 title block", "Blank sheet (frame only)"])
+        from . import drawing_templates
+
+        self.template = _combo(drawing_templates.choices())
         self.layout.addRow("Template", self.template)
         self.standard = _combo(core.STANDARDS, standard)
         self.layout.addRow("Standard", self.standard)
@@ -1593,14 +1597,18 @@ class CreateDrawingPanel(taskui.Panel):
             sources = drawing.sources_for(
                 self.doc, self.contents.currentText(), self.chosen_bodies()
             )
+            from . import drawing_templates
+
+            title_block, layout = drawing_templates.chosen(self.template.currentText())
             self.page = drawing.create_drawing(
                 self.doc,
                 sources,
                 standard=self.standard.currentText(),
                 units=self.units.currentText(),
                 sheet=self.sheet.currentText(),
-                title_block=self.template.currentIndex() == 0,
+                title_block=title_block,
                 contents=self.contents.currentText(),
+                layout=layout,
             )
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
@@ -1717,7 +1725,9 @@ class BaseViewPanel(DrawingPanel):
             raise drawing.DrawingError("The design has no solid bodies to draw.")
         self.placed = self.editing
         if view is None:
-            x0, y0, x1, y1 = core.drawing_area(drawing.standard_of(page), drawing.sheet_of(page))
+            x0, y0, x1, y1 = core.drawing_area(
+                drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
+            )
             view = drawing.add_base_view(page, sources, (x0 + x1) / 2.0, (y0 + y1) / 2.0)
         self.view = view
         self.orientation = _combo(core.ORIENTATION_NAMES, drawing.orientation_of(view))
@@ -2211,6 +2221,12 @@ class SectionPanel(DrawingPanel):
         text = text.strip().upper()
         if self.section is None or not text:
             return
+        owner = drawing.label_owner(self.page, text, but=self.section)
+        if owner:
+            # (two views of one drawing with one letter: which A-A is meant?)
+            self.message.setText("%s already has the letter %s: choose another." % (owner, text))
+            return
+        self.message.setText("")
         self.section.SectionSymbol = text
         self.section.Label = drawing.section_caption(text)
         drawing.apply_caption(self.section)
@@ -2442,6 +2458,17 @@ class DetailPanel(DrawingPanel):
             if radius < 1e-3:
                 self.message.setText("Move away from the centre to give the circle a size.")
                 return True
+            if not drawing._circle_shows_part(self.parent, self.centre, radius):
+                # (TechDraw made an invalid detail view of such a circle: a red view)
+                self.message.setText(
+                    "The circle shows nothing of the part: click its centre again, over the "
+                    "part's lines."
+                )
+                self.centre = None
+                self.clear_overlay()
+                self.say("Click the centre of the detail circle.")
+                return True
+            self.message.setText("")
             self.radius = radius
             self.clear_overlay()
             self.say("Move the detail view where you want it and click to place it.")
@@ -2483,6 +2510,11 @@ class DetailPanel(DrawingPanel):
         text = text.strip().upper()
         if self.detail is None or not text:
             return
+        owner = drawing.label_owner(self.page, text, but=self.detail)
+        if owner:
+            self.message.setText("%s already has the letter %s: choose another." % (owner, text))
+            return
+        self.message.setText("")
         self.detail.Reference = text
         self.detail.Label = drawing.detail_caption(self.detail)
         drawing.apply_caption(self.detail)

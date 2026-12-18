@@ -106,35 +106,100 @@ def panel():
     return p
 
 
-def picture_matches(label, p=None):
+def watch_live(p):
+    """Keep what the live picture shows each time it shows angles (draft_ui calls live_shown()
+    right after drawing it). A typed value is judged on what was shown, not on what is on the
+    screen when the step looks: under load the 0.2 s rest after the last key can pass while the
+    keys are still being handled, and the exact preview then replaces the picture first, as it
+    must (--stress, 2026-12-18: draft_origin_plane's twin of these checks failed 2 runs of 2;
+    "Symmetric, typed 3" and "Parting Line One Side, typed 4" here under 15 helpers' load)."""
+    seen = []
+    original = p.live_shown
+
+    def shown(angle):
+        try:
+            live = p._live
+            pic = live.pictures[0]
+            angle1, angle2 = live.angles
+            faces, lines = pic.points_at(angle1, angle2)
+            rest = pic.points_at(0.0, 0.0 if angle2 is not None else None)[0]
+            seen.append(
+                {
+                    "angles": (angle1, angle2),
+                    "faces": faces,
+                    "lines": lines,
+                    "rest": rest,
+                    "placement": pic.placement,
+                }
+            )
+        except Exception as exc:  # (a test's recorder never stops the dialog)
+            seen.append({"error": str(exc)})
+        return original(angle)
+
+    p.live_shown = shown
+    return seen, lambda: setattr(p, "live_shown", original)
+
+
+def typed_picture(label, widget, text):
+    """Type `text` into `widget`: the live picture shows the typed angle at once, on the exact
+    drafted solid (picture_matches of what it showed)."""
+    p = panel()
+    if p is None:
+        return False
+    seen, stop = watch_live(p)
+    try:
+        sd.type_into(widget, text)
+    finally:
+        stop()
+    return picture_matches(label, p, seen)
+
+
+def picture_matches(label, p=None, seen=None):
     """Every point of the live picture (faces and edges) lies on the exact drafted solid at the
-    picture's angles."""
+    picture's angles: the picture on the screen now, or the last one `seen` (watch_live)."""
     import Part
 
     from fission180 import drafting
 
     p = p or panel()
-    live = getattr(p, "_live", None) if p is not None else None
-    if live is None or not live.shown or live.angles is None:
-        h.check("%s: the live picture is shown" % label, False, live and live.angles)
-        return False
-    angle, angle2 = live.angles
+    if seen is not None:
+        shots = [x for x in seen if "angles" in x]
+        errors = [x["error"] for x in seen if "error" in x]
+        if not shots or errors:
+            h.check("%s: the live picture showed at once" % label, False, (len(seen), errors))
+            return False
+        shot = shots[-1]
+    else:
+        live = getattr(p, "_live", None) if p is not None else None
+        if live is None or not live.shown or live.angles is None:
+            h.check("%s: the live picture is shown" % label, False, live and live.angles)
+            return False
+        pic = live.pictures[0]
+        angle1, angle2 = live.angles
+        faces, lines = pic.points_at(angle1, angle2)
+        rest = pic.points_at(0.0, 0.0 if angle2 is not None else None)[0]
+        shot = {
+            "angles": (angle1, angle2),
+            "faces": faces,
+            "lines": lines,
+            "rest": rest,
+            "placement": pic.placement,
+        }
+    angle, angle2 = shot["angles"]
     options = dict(p._spec_options())
     options["angle"] = angle
     if angle2 is not None:
         options["angle2"] = angle2
-    pic = live.pictures[0]
     spec = drafting.build_spec(p.plane_ref, options, p.base)
     try:
         exact = drafting.draft_shape(p.base.Shape, list(p.names()), spec)
     except Exception as exc:
         h.check("%s: the picture shows an angle that works (%.1f)" % (label, angle), False, exc)
         return False
-    faces, lines = pic.points_at(angle, angle2)
-    back = pic.placement.inverse() if pic.placement is not None else None
+    faces, lines, rest = shot["faces"], shot["lines"], shot["rest"]
+    back = shot["placement"].inverse() if shot["placement"] is not None else None
     worst = 0.0
     moved = 0.0
-    rest = pic.points_at(0.0, 0.0 if angle2 is not None else None)[0]
     for q, q0 in zip(faces, rest):
         moved = max(moved, (V(*q) - V(*q0)).Length)
     for q in faces + lines:
@@ -304,9 +369,8 @@ def four_typed():
     h.check("four sides picked", p is not None and len(p.names()) == 4, p and p.names())
     if p is None:
         return
-    sd.type_into(p.angle.widget, "4")
     # at once (the exact solid follows a moment later): the picture at 4 deg
-    picture_matches("four sides, typed 4")
+    typed_picture("four sides, typed 4", p.angle.widget, "4")
 
 
 def four_exact():
@@ -370,8 +434,7 @@ def two_typed():
     p = panel()
     if p is None:
         return
-    sd.type_into(p.angle2.widget, "2")
-    picture_matches("Two Side, angle 2 typed")
+    typed_picture("Two Side, angle 2 typed", p.angle2.widget, "2")
 
 
 def two_drag():
@@ -394,8 +457,7 @@ def sym_typed():
     p = panel()
     if p is None:
         return
-    sd.type_into(p.angle.widget, "3")
-    picture_matches("Symmetric, typed 3")
+    typed_picture("Symmetric, typed 3", p.angle.widget, "3")
 
 
 def sym_exact():
@@ -417,8 +479,7 @@ def parting_typed():
     if p is None:
         return
     h.check("Parting Line with the XY plane", p.type.currentData() == "parting" and p.parting)
-    sd.type_into(p.angle.widget, "4")
-    picture_matches("Parting Line One Side, typed 4")
+    typed_picture("Parting Line One Side, typed 4", p.angle.widget, "4")
 
 
 def parting_exact():

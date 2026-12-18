@@ -144,6 +144,7 @@ def finish_closure():
 def setup_tray():
     fs.build("FlatCornerTray", TRAY_STEPS)
     fs.tab("sheet_metal")
+    s["tray_open"] = 2893.71834  # golden sheetmetal_edge_flange_tray before any relief
 
 
 def click_floor():
@@ -161,9 +162,11 @@ def press_ok_tray():
 def round_reliefs():
     fs.settle()
     fp = fs.flat()
-    s["round"] = _removed(fp)
     h.check("the rule's Round reliefs: arcs in the outline", _arcs(fp) >= 4, _arcs(fp))
-    h.check("round reliefs take material", s["round"] > 1.0, s["round"])
+    # since 2026-12-18 the Flange cuts its corner reliefs into the folded part (as Fusion
+    # does): the flat shows them whatever its own Corner Reliefs switch says
+    h.check("the reliefs are the folded part's", abs(_removed(fp)) < 1e-6, _removed(fp))
+    s["round"] = fp.Shape.Solids[0].Volume
 
 
 def finish_tray():
@@ -211,12 +214,13 @@ def square_reliefs():
     h.check("flat pattern up to date", "Invalid" not in fp.State and "Touched" not in fp.State)
     arcs = _arcs(fp)
     h.check("the Flange's Square reliefs: no arcs left in the outline", arcs == 0, arcs)
-    removed = _removed(fp)
+    flat = fp.Shape.Solids[0].Volume
     h.check(
         "3 mm squares take less than the 4 mm rounds",
-        1.0 < removed < s["round"],
-        (removed, s["round"]),
+        s["round"] < flat,
+        (flat, s["round"]),
     )
+    h.check("the folded part has the square reliefs too", fs.body().Shape.Volume < s["tray_open"])
     h.shot("2-square-reliefs")
 
 

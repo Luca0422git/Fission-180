@@ -22,6 +22,7 @@ import math
 import FreeCAD as App
 
 from . import bodies, curves, extrude, warn
+from . import merge_faces
 
 FP_TYPE = "PartDesign::FeaturePython"
 META = "Fission180Rest"
@@ -203,7 +204,7 @@ def rest_shape(base, faces, origin, normal, options):
     result = base.cut(cut)
     result = result.fuse(add)
     try:
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception:
         pass
     if result.isNull() or not result.Solids or not result.isValid():
@@ -340,7 +341,7 @@ def compute(obj):
         result = bodies.to_local(result, body)
     if obj.Refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     solids = result.Solids

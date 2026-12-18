@@ -1269,22 +1269,31 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
         layout = QtWidgets.QVBoxLayout(self)
         length = design_units(study.Document)["length"]
         self.pairs = contact_pairs(study)
-        self.table = QtWidgets.QTableWidget(len(self.pairs), 5)
+        self.table = QtWidgets.QTableWidget(len(self.pairs), 6)
         self.table.setObjectName("Fission180SimContactManagerTable")
-        self.table.setHorizontalHeaderLabels(["Body 1", "Body 2", "Type", "Friction", "Gap"])
+        self.table.setHorizontalHeaderLabels(
+            ["Body 1", "Body 2", "Type", "Friction", "Penetration", "Gap"]
+        )
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
-        self.kinds, self.frictions, self.start = [], [], []
+        self.kinds, self.frictions, self.penetrations, self.start = [], [], [], []
         automatic = sim.settings(study)["contacts"]
         saved = sim.study_data(study).get("contacts", {})
         for row, (a, b, gap) in enumerate(self.pairs):
             own = saved.get(core.contact_key(a.Name, b.Name))
             opts = core.contact_options(own, automatic)
-            self.start.append((own["type"] if isinstance(own, dict) else None, opts["friction"]))
+            self.start.append(
+                (
+                    own["type"] if isinstance(own, dict) else None,
+                    opts["friction"],
+                    opts.get("penetration", "symmetric"),
+                )
+            )
             texts = (
                 a.Label,
                 b.Label,
                 core.contact_title(opts["type"]),
+                "",
                 "",
                 score.format_quantity(gap, "length", 3, length),
             )
@@ -1306,11 +1315,25 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
                 "Separation only: how much the faces resist sliding while they press "
                 "(0 = no friction)"
             )
+            penetration = QtWidgets.QComboBox()
+            penetration.setObjectName("Fission180SimContactManagerPenetration%d" % row)
+            for key, title in core.PENETRATION_TYPES:
+                penetration.addItem(title, key)
+            penetration.setCurrentIndex(
+                max(penetration.findData(opts.get("penetration", "symmetric")), 0)
+            )
+            penetration.setToolTip(
+                "Separation and Rough: Symmetric keeps either body out of the other (the "
+                "default); Unsymmetric only the second out of the first (faster)"
+            )
             self.table.setCellWidget(row, 2, kind)
             self.table.setCellWidget(row, 3, friction)
+            self.table.setCellWidget(row, 4, penetration)
+            self.penetrations.append(penetration)
             kind.currentIndexChanged.connect(lambda _i, r=row: self._kind_changed(r))
             self.kinds.append(kind)
             self.frictions.append(friction)
+        for row in range(len(self.pairs)):
             self._kind_changed(row)
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)
@@ -1340,6 +1363,8 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
         try:
             kind = self._kind(row)
             self.frictions[row].setEnabled(kind == "separation")
+            if row < len(self.penetrations):
+                self.penetrations[row].setEnabled(kind in core.CONTACT_NONLINEAR)
             item = self.table.item(row, 2)
             if item is not None:
                 item.setText(core.contact_title(kind))
@@ -1347,14 +1372,20 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
             warn("contact manager: %s" % exc)
 
     def changes(self):
-        """[(body, body, type or None, friction)] of the rows changed since it opened."""
+        """[(body, body, type or None, friction, penetration)] of the rows changed since it
+        opened."""
         out = []
         for row, (a, b, _gap) in enumerate(self.pairs):
             key = self.kinds[row].currentData()
             friction = float(self.frictions[row].value())
-            was_key, was_friction = self.start[row]
-            if key != was_key or (key == "separation" and abs(friction - was_friction) > 1e-12):
-                out.append((a, b, key, friction))
+            penetration = self.penetrations[row].currentData()
+            was_key, was_friction, was_penetration = self.start[row]
+            if (
+                key != was_key
+                or (key == "separation" and abs(friction - was_friction) > 1e-12)
+                or (key in core.CONTACT_NONLINEAR and penetration != was_penetration)
+            ):
+                out.append((a, b, key, friction, penetration))
         return out
 
     def _ok(self):
@@ -1364,8 +1395,8 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
                 doc = self.study.Document
                 doc.openTransaction("Contact Manager")
                 try:
-                    for a, b, key, friction in changed:
-                        _sim().set_contact(self.study, a, b, key, friction)
+                    for a, b, key, friction, penetration in changed:
+                        _sim().set_contact(self.study, a, b, key, friction, penetration)
                 finally:
                     doc.commitTransaction()
                 _refresh(self.study)
@@ -1446,7 +1477,7 @@ def attribute_rows(study):
     units = design_units(study.Document)
     lost = {i.Name for i in sim.lost_items(study)}
     rows = []
-    for item in sim.items(study):
+    for item in sim.items(study, case="active"):
         data = sim.item_data(item)
         if data["category"] not in ("constraint", "load"):
             continue  # (local mesh controls are not in the load case)
@@ -1491,7 +1522,8 @@ def open_attributes(study):
         study.Document,
         _table_dialog(
             "Fission180SimAttributes",
-            "Load Case Attributes: %s" % study.Label,
+            "Load Case Attributes: %s, %s"
+            % (study.Label, _sim().case_label(study, _sim().active_case(study))),
             ["Name", "Type", "Location", "Magnitude", "Direction", "Status"],
             attribute_rows(study),
         ),

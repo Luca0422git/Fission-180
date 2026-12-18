@@ -304,6 +304,7 @@ def outline_texts(page):
                 drawing.sheet_of(page),
                 drawing.title(page),
                 bool(drawing._get(page, "Fission180TitleBlock", True)),
+                drawing.layout_of(page),
             )
             for prim in prims:
                 if prim[0] == "text":
@@ -321,9 +322,13 @@ def outline_texts(page):
                 drawing_annot.to_dxf(rec, obj, spoken=True)  # symbols as text too
                 for x, y, size, text, anchor, rot in rec.texts:
                     add(x, y, size, text, anchor, rot, "annotations")
-            elif drawing.kind(obj) in ("PartsList", "RevisionTable"):
+            elif drawing.kind(obj) in ("PartsList", "RevisionTable", "HoleTable"):
                 if drawing.kind(obj) == "PartsList":
                     layout, corner = drawing.table_layout_of(obj)
+                elif drawing.kind(obj) == "HoleTable":
+                    from . import drawing_holetable
+
+                    layout, corner = drawing_holetable.layout_of(obj)
                 else:
                     from . import drawing_revisions
 

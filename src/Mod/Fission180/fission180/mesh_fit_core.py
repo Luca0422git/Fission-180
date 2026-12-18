@@ -44,7 +44,12 @@ PATCH_POINTS = 120  # points the seed patch gathers (at most, a little more)
 PATCH_DEPTH = 12
 FIT_SAMPLE = 2500  # points a refit uses at most
 KINDS = ("plane", "cylinder", "cone", "sphere", "torus")
+SEED_ITERATIONS = 12  # Organic: refinement steps of a seed's first fit (refitted as it grows)
+QUICK = 50.0  # a merge's quick fit further off than this many tolerances is not refined
 SNAP_ANGLE = 0.5  # degrees: directions this close are made one
+SMALL_SHARE = 0.05  # of the mesh's area: a round region this small may be free-form (below)
+EXACT_FIT = 0.1  # Organic: the same, for the surfaces it keeps
+TRUE_FIT = 0.4  # a round region's points off its surface (rms) at most this share of the tolerance
 
 
 class Cancelled(Exception):
@@ -566,6 +571,7 @@ class Grower:
         self.regions = []  # [{"atoms": set, "model": Model or None, "sense": +-1}]
         self.progress = progress
         self._ticks = 0
+        self.organic = False
 
     def _tick(self, done):
         self._ticks += 1
@@ -718,15 +724,26 @@ class Grower:
             X, N, C, facets = self._data(members)
             if len(X) < need:
                 return None, 0.0, None
+            if iterations and self.organic:
+                # a quick (algebraic) fit first: one far off is not worth refining (a free-form
+                # area: most of the time is spent there otherwise). Organic only: a cone's
+                # quick fit from three flat strips is far off and its refinement finds it
+                quick = fit(kind, X, N, C, 0)
+                if quick is None or np.abs(quick.distance(X)).max() > QUICK * self.tol:
+                    return None, 0.0, None
             model = fit(kind, X, N, C, iterations)
             if model is None or not self._sane(model):
                 return None, 0.0, None
             sense = self._sense(model, facets)
             return model, sense, self._ok_atoms(model, sense, group)
 
-        model, sense, ok = attempt(list(near), 40)
+        model, sense, ok = attempt(list(near), SEED_ITERATIONS if self.organic else 40)
         if ok is not None and ok.all():
             return model, sense
+        if self.organic:
+            # (Organic keeps only surfaces the points lie exactly on: a seed among them has
+            # neighbours on it too, so the slow search over pairs is not needed)
+            return None, 0.0
         others = list(near[1:7])  # (the nearest six: fifteen pairs at most)
         best = None
         for i in range(len(others)):
@@ -739,7 +756,7 @@ class Grower:
                     best = (count, ok2)
         if best is None:
             return None, 0.0
-        model, sense, ok = attempt(group[best[1]].tolist(), 40)
+        model, sense, ok = attempt(group[best[1]].tolist(), SEED_ITERATIONS if self.organic else 40)
         if ok is None or not ok[0]:
             return None, 0.0
         return model, sense
@@ -770,7 +787,10 @@ class Grower:
         if isinstance(model, (Cylinder, Sphere)):
             return 0 < model.radius < big
         if isinstance(model, Torus):
-            return 0 < model.minor < big and 0 < model.major < big
+            # a ring torus only: one whose tube is wider than its ring (a spindle) has points
+            # where it meets itself, and OpenCASCADE's face fixer crashes on those (seen on a
+            # torus fitted to a free-form bump)
+            return 0 < model.minor < 0.98 * model.major < big
         if isinstance(model, Cone):
             return np.linalg.norm(model.apex) < 1e3 * big
         return True
@@ -949,9 +969,8 @@ def _try_merge(grower, A, B):
     Ns, Cs = _sample(N, C, 600)
     for kind in _merge_kinds(A["kind"], B["kind"]):
         quick = fit(kind, Xs, Ns, Cs, 0)
-        if quick is None or np.abs(quick.distance(Xs)).max() > 100.0 * tol:
-            if kind not in (A["kind"], B["kind"]):
-                continue
+        if quick is None or np.abs(quick.distance(Xs)).max() > QUICK * tol:
+            continue  # (a quick fit far off: refining it would not bring it within the tolerance)
         trial = fit(kind, Xs, Ns, Cs)
         if trial is None or not grower._sane(trial):
             continue
@@ -1052,7 +1071,7 @@ def _absorb_loose(grower):
             break
 
 
-def segment(points, facets, tolerance=None, progress=None, atoms=None):
+def segment(points, facets, tolerance=None, progress=None, atoms=None, organic=False):
     """The mesh's regions: (region per facet, [model or None per region], tol). A region
     with a model is one fitted surface (plane, cylinder, cone, sphere, torus); a region
     without one is a single facet or an exact plane atom (both flat faces as before).
@@ -1060,14 +1079,30 @@ def segment(points, facets, tolerance=None, progress=None, atoms=None):
     mesh = points if isinstance(points, Mesh) else Mesh(points, facets, atoms, tolerance or 1e-4)
     tol = fit_tolerance(mesh, tolerance)
     grower = Grower(mesh, tol, progress)
+    grower.organic = organic
     order = sorted(range(len(mesh.atoms)), key=lambda a: (-mesh.atom_area[a], a))
     total = float(max(len(order), 1))
+    skip = np.zeros(len(mesh.atoms), bool)
     for k, seed in enumerate(order):
-        if grower.owner[seed] >= 0:
+        if grower.owner[seed] >= 0 or skip[seed]:
             continue
         if progress is not None and k % 200 == 0 and progress(0.8 * k / total) is False:
             raise Cancelled("Convert Mesh was cancelled")
-        grower.grow(seed)
+        if grower.grow(seed) is None and organic:
+            # Organic: a seed nothing fits exactly is in a free-form area; its neighbours are
+            # not tried as seeds (a surface that fits exactly reaches them by growing)
+            for b in mesh.neighbours[seed]:
+                skip[b] = True
+    if organic:  # (surfaces the points only just fit go before the merging: no time is spent
+        # joining them; the exact test comes after it, in _final)
+        for r, reg in enumerate(grower.regions):
+            if reg is None:
+                continue
+            X, _N, _C, _f = grower._data(sorted(reg["atoms"]))
+            if float(np.sqrt(np.mean(reg["model"].distance(X) ** 2))) > TRUE_FIT * tol:
+                for a in reg["atoms"]:
+                    grower.owner[a] = -1
+                grower.regions[r] = None
     _merge_regions(grower)
     _absorb_loose(grower)
     _refine_borders(grower)
@@ -1079,15 +1114,67 @@ def segment(points, facets, tolerance=None, progress=None, atoms=None):
     for r, reg in enumerate(grower.regions):
         if reg is None:
             continue
+        final = _final(grower, reg)
+        if final is None:
+            continue  # (its atoms are left alone below)
         number = len(models)
         for a in reg["atoms"]:
             region_of_atom[a] = number
-        models.append(_final(grower, reg))
+        models.append(final)
     for a in np.nonzero(region_of_atom < 0)[0].tolist():
         region_of_atom[a] = len(models)
         models.append(None)
     region = region_of_atom[mesh.atom]
+    region, models = _drop_free_form(mesh, region, models, organic=organic)
     return region, models, tol, mesh
+
+
+def _drop_free_form(mesh, region, models, share=0.5, organic=False):
+    """Round regions that run smoothly into triangles nothing was fitted to, along more than
+    `share` of their outline, are given back as their atoms: a real fillet, hole or dome
+    meets other fitted faces (or a sharp edge); a piece of a free-form surface that a small
+    cylinder or sphere happens to pass near is surrounded by more of that surface."""
+    region = np.asarray(region).copy()
+    models = list(models)
+    limit = math.cos(math.radians(SOFT))
+    areas = np.bincount(region, weights=mesh.area, minlength=len(models))
+    small = SMALL_SHARE * float(mesh.area.sum())
+    # Prismatic: once, small ones only (dropping one must not make its neighbours look loose:
+    # a noisy part's real cylinder would follow); Organic: until none is left, any size, flat
+    # ones too (what is dropped becomes smooth B-spline faces, not triangles)
+    for _round in range(8 if organic else 1):
+        border = {}
+        loose = {}
+        for owners in mesh.edge_facets.values():
+            if len(owners) != 2:
+                continue
+            f, g = owners
+            ra, rb = int(region[f]), int(region[g])
+            if ra == rb:
+                continue
+            smooth = float(mesh.normal[f] @ mesh.normal[g]) >= limit
+            for r, other in ((ra, rb), (rb, ra)):
+                border[r] = border.get(r, 0) + 1
+                if smooth and models[other] is None:
+                    loose[r] = loose.get(r, 0) + 1
+        drop = [
+            r
+            for r, info in enumerate(models)
+            if info is not None
+            and (organic or info["kind"] != "plane")
+            and border.get(r)
+            and loose.get(r, 0) > share * border[r]
+            and (organic or areas[r] <= small)
+        ]
+        if not drop:
+            break
+        for r in drop:
+            facets = np.nonzero(region == r)[0]
+            models[r] = None
+            for a in np.unique(mesh.atom[facets]).tolist():
+                region[facets[mesh.atom[facets] == a]] = len(models)
+                models.append(None)
+    return region, models
 
 
 def _final(grower, reg):
@@ -1100,6 +1187,16 @@ def _final(grower, reg):
         X, N, _C, facets = grower._data(atoms)
         model = fit_plane(X, N)
         sense = grower._sense(model, facets)
+    elif model.kind != "plane" or grower.organic:
+        # a true round surface fits its points far better than the tolerance (a CAD export's
+        # points lie on it; a scan's within its noise, a quarter of the tolerance); one that
+        # only just fits is a free-form area it happens to pass near: left as triangles.
+        # Organic keeps only surfaces the points lie exactly on (a CAD export's), flat ones
+        # too: the rest becomes smooth B-spline faces, as Fusion's Organic makes all of it
+        X, _N, _C, _f = grower._data(atoms)
+        rms = float(np.sqrt(np.mean(model.distance(X) ** 2)))
+        if rms > (EXACT_FIT if grower.organic else TRUE_FIT) * grower.tol:
+            return None
     return {"model": model, "sense": sense, "kind": model.kind}
 
 
@@ -1161,7 +1258,7 @@ def tidy(mesh, region, models, tol):
         model = info["model"]
         X, _facets = _region_points(mesh, region, r)
         new = _with_axis(model, direction, X)
-        if new is not None and np.abs(new.distance(X)).max() <= max(
+        if new is not None and _ring_ok(new) and np.abs(new.distance(X)).max() <= max(
             tol, float(np.abs(model.distance(X)).max()) * 1.5
         ):
             out[r] = dict(info, model=new)
@@ -1205,7 +1302,7 @@ def _square(mesh, region, models, tol):
             continue
         X, _f = _region_points(mesh, region, r)
         new = fit_cylinder(_sample(X)[0], None, axis=a)
-        if new is not None and np.abs(new.distance(X)).max() <= max(
+        if new is not None and _ring_ok(new) and np.abs(new.distance(X)).max() <= max(
             tol, float(np.abs(model.distance(X)).max()) * 1.5
         ):
             models[r] = dict(info, model=new)
@@ -1250,6 +1347,11 @@ def _tangent(mesh, region, models, tol):
         X, _f = _region_points(mesh, region, r)
         if np.abs(new.distance(X)).max() <= max(tol, float(np.abs(model.distance(X)).max()) * 1.5):
             models[r] = dict(info, model=new)
+
+
+def _ring_ok(model):
+    """Not a spindle torus (see Grower._sane)."""
+    return not isinstance(model, Torus) or 0 < model.minor < 0.98 * model.major
 
 
 def _with_axis(model, a, X):
@@ -1310,7 +1412,7 @@ def _coaxial(mesh, region, models, tol):
         model = info["model"]
         X, _facets = _region_points(mesh, region, r)
         new = _on_line(model, q, e, X)
-        if new is not None and np.abs(new.distance(X)).max() <= max(
+        if new is not None and _ring_ok(new) and np.abs(new.distance(X)).max() <= max(
             tol, float(np.abs(model.distance(X)).max()) * 1.5
         ):
             models[r] = dict(info, model=new)
@@ -1422,6 +1524,8 @@ def _common_axis(mA, mB, tol):
 
     ka, ia = info(mA)
     kb, ib = info(mB)
+    if (ka == "axis" and ia is None) or (kb == "axis" and ib is None):
+        return None  # (a free-form patch turns about no axis)
     near = 0.02 * tol + 1e-9
     if ka == "plane" and kb == "plane":
         return None
@@ -1713,11 +1817,16 @@ def _outline_once(mesh, region, models, tol):
         owner[(b, c)] = i
         owner[(c, a)] = i
     exact_regions_at = {}
+    loose_points = set()  # points of single triangles (left as triangles)
     for i, (a, b, c) in enumerate(flist):
         r = int(region[i])
         if faces[r]["exact"]:
             for p in (a, b, c):
                 exact_regions_at.setdefault(p, set()).add(r)
+        if not faces[r]["exact"] or faces[r]["model"].kind == "bspline":
+            # (a free-form patch's outline stays on the mesh's points: two patches of one
+            # smooth surface meet nearly tangent, and points pushed onto both wander)
+            loose_points.update((a, b, c))
     chains = []
     chain_of = {}  # directed edge -> (chain, forward)
     for r in sorted(members):
@@ -1769,6 +1878,10 @@ def _outline_once(mesh, region, models, tol):
     pos = mesh.P.copy()
     groups = {}
     for p, rs in exact_regions_at.items():
+        if p in loose_points and (len(rs) > 1 or any(faces[r]["model"].kind == "bspline" for r in rs)):
+            # a triangle's corner where two fitted surfaces meet stays where the mesh has it:
+            # moved onto their meeting line, the triangles round it would fold to nothing
+            continue
         groups.setdefault(tuple(sorted(rs)), []).append(p)
     for rs, pts in groups.items():
         idx = np.array(pts)
@@ -1778,7 +1891,8 @@ def _outline_once(mesh, region, models, tol):
         ra, rb = ch["faces"]
         ids = ch["ids"]
         X = pos[ids]
-        if faces[ra]["exact"] and faces[rb]["exact"]:
+        free_form = "bspline" in (faces[ra]["model"].kind, faces[rb]["model"].kind)
+        if faces[ra]["exact"] and faces[rb]["exact"] and not free_form:
             mA, mB = faces[ra]["model"], faces[rb]["model"]
             curve = special_curve(mA, mB, X, tol)
             miss = max(
@@ -1797,7 +1911,7 @@ def _outline_once(mesh, region, models, tol):
             ch["kind"] = "poly"
             stats["poly"] += 1
         ch["points"] = X
-    _corners_on_curves(chains, pos)
+    _corners_on_curves(chains, pos, loose_points)
     for ch in chains:
         ch["points"] = pos[ch["ids"]]
     stats["faces"] = len(faces)
@@ -1817,7 +1931,7 @@ def _on_curve(ch, p):
     return c + ch["radius"] * v / size
 
 
-def _corners_on_curves(chains, pos):
+def _corners_on_curves(chains, pos, keep=()):
     """Each corner moved onto the lines and circles that end there (their crossing point:
     alternating projections), so a line and an arc meet exactly at their common end."""
     ends = {}
@@ -1827,6 +1941,8 @@ def _corners_on_curves(chains, pos):
         for p in (ch["ids"][0], ch["ids"][-1]):
             ends.setdefault(p, []).append(ch)
     for p, curves in ends.items():
+        if p in keep:
+            continue
         x = pos[p].copy()
         for _ in range(200):
             nxt = np.mean([_on_curve(ch, x) for ch in curves], axis=0)
@@ -1860,3 +1976,88 @@ def volume_allowance(mesh, found, tol, volume):
         sag = max(float(np.abs(model.distance(x)).max()) for x in probes)
         total += 1.5 * sag * float(mesh.area[facets].sum())
     return total
+
+
+def demote(region, models, bad):
+    """The regions `bad` given back as their triangles (each its own flat face): (region,
+    models). The other regions keep their fitted surfaces; outline() then joins the
+    triangles to them along edges whose ends lie on those surfaces."""
+    region = np.asarray(region).copy()
+    models = list(models)
+    for r in bad:
+        for i in np.nonzero(region == r)[0].tolist():
+            region[i] = len(models)
+            models.append(None)
+        if r < len(models):
+            models[r] = None
+    return region, models
+
+
+def volume_suspects(mesh, found):
+    """The round regions, the one whose fitted surface lies furthest (in volume) from its
+    triangles first: sum of area times the signed distance of each triangle's centre."""
+    region = found["region"]
+    out = []
+    for r, face in found["faces"].items():
+        model = face["model"]
+        if isinstance(model, Plane) or not face["exact"]:
+            continue
+        facets = np.nonzero(region == r)[0]
+        if not len(facets):
+            continue
+        d = model.distance(mesh.centroid[facets]) * face["sense"]
+        out.append((abs(float((d * mesh.area[facets]).sum())), r))
+    return [r for _v, r in sorted(out, reverse=True)]
+
+
+def region_areas(mesh, found):
+    """{region: the area of its triangles}."""
+    region = found["region"]
+    sums = np.bincount(region, weights=mesh.area, minlength=int(region.max()) + 1)
+    return {r: float(sums[r]) for r in found["faces"] if r < len(sums)}
+
+
+def roughness(points, facets):
+    """How rough (noisy) a mesh is, 0 (a CAD export) to 1 (a scan whose noise is a fiftieth
+    of its edges or more): noise() over the typical edge. Quick (no regions are worked out):
+    the AI's time estimate of a conversion uses it."""
+    P = np.asarray(points, float).reshape(-1, 3)
+    F = np.asarray(facets, int).reshape(-1, 3)
+    if len(F) < 4:
+        return 0.0
+    a, b, c = P[F[:, 0]], P[F[:, 1]], P[F[:, 2]]
+    cross = np.cross(b - a, c - a)
+    size = np.linalg.norm(cross, axis=1)
+
+    class _Light:
+        pass
+
+    light = _Light()
+    light.P, light.F = P, F
+    light.area = size / 2.0
+    light.normal = cross / np.maximum(size, 1e-300)[:, None]
+    edge = float(np.median(np.linalg.norm(b - a, axis=1)))
+    if edge <= 0:
+        return 0.0
+    return float(min(1.0, noise(light) / edge / 0.02))
+
+
+def chord_slack(found):
+    """{region: area}: how much a face's true area may differ from its triangles' along its
+    round edges (each mesh edge a chord of the circle: the sliver between chord and arc,
+    two thirds of chord times sag). A hole's floor meshed with ten edges is 5 % short."""
+    out = {}
+    pos = found["points"]
+    for ch in found["chains"]:
+        if ch.get("kind") != "circle":
+            continue
+        r = float(ch["radius"])
+        ids = list(ch["ids"]) + ([ch["ids"][0]] if ch["closed"] else [])
+        total = 0.0
+        for a, b in zip(ids, ids[1:]):
+            c = float(np.linalg.norm(pos[a] - pos[b]))
+            if c < 2 * r:
+                total += (2.0 / 3.0) * c * (r - math.sqrt(r * r - c * c / 4.0))
+        for face in ch["faces"]:
+            out[face] = out.get(face, 0.0) + total
+    return out

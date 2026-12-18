@@ -24,6 +24,7 @@ import FreeCAD as App
 import Part
 
 from . import bodies, modify_bodies
+from . import merge_faces
 
 COMPUTE = ("optimized", "identical", "adjust")
 COMPUTE_LABELS = {"optimized": "Optimized", "identical": "Identical", "adjust": "Adjust"}
@@ -246,7 +247,7 @@ def apply_adjusted(base_shape, per_copy, refine=True):
         result = result.cut(cuts)
     if refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     return result

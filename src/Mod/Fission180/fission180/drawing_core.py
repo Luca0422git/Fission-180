@@ -298,6 +298,68 @@ PROJECTION_CELL = (110.0, 0.0, 30.0, 9.0)
 BRAND_CELL = (140.0, 0.0, 40.0, 9.0)
 CAPTION_SIZE = 1.8
 FONT = "sans-serif"
+# A title block layout a person edited (drawing_templates.py, the Title Block Layout dialog):
+#     {"width": mm, "height": mm, "cells": [[key, caption, x, y, w, h, size], ...]}
+# A cell keyed "@projection" holds the projection symbol, "@standard" the standard's name;
+# any other key is a field typed in the title block (the AUTO_KEYS ones follow the design).
+PROJECTION_KEY = "@projection"
+STANDARD_KEY = "@standard"
+
+
+def default_layout():
+    """Fission 180's own title block as a layout (what a new drawing has)."""
+    cells = [list(c) for c in TITLE_CELLS]
+    cells.append(
+        [PROJECTION_KEY, "", PROJECTION_CELL[0], PROJECTION_CELL[1]]
+        + [PROJECTION_CELL[2], PROJECTION_CELL[3], 3.5]
+    )
+    cells.append(
+        [STANDARD_KEY, "STANDARD", BRAND_CELL[0], BRAND_CELL[1]]
+        + [BRAND_CELL[2], BRAND_CELL[3], 3.5]
+    )
+    return {"width": TITLE_W, "height": TITLE_H, "cells": cells}
+
+
+def clean_layout(layout):
+    """A layout made safe to draw: numbers as numbers, sizes at least 1 mm, keys unique
+    (letters, digits and _ only; "@" keys kept), cells inside the block. Raises ValueError
+    with what is wrong."""
+    try:
+        width = max(20.0, float(layout.get("width", TITLE_W)))
+        height = max(5.0, float(layout.get("height", TITLE_H)))
+    except (TypeError, ValueError):
+        raise ValueError("The title block's width and height are numbers of millimetres.")
+    cells, keys = [], set()
+    for cell in layout.get("cells") or []:
+        if len(cell) != 7:
+            raise ValueError("A field needs a name, a caption, X, Y, width, height and text size.")
+        key = str(cell[0]).strip()
+        if not key:
+            raise ValueError("Every field needs a name.")
+        if key not in (PROJECTION_KEY, STANDARD_KEY) and not all(
+            c.isalnum() or c == "_" for c in key
+        ):
+            raise ValueError('A field\'s name has letters, digits and _ only: "%s".' % key)
+        if key in keys:
+            raise ValueError('Two fields are named "%s": give each its own name.' % key)
+        keys.add(key)
+        try:
+            x, y, w, h, size = (float(v) for v in cell[2:])
+        except (TypeError, ValueError):
+            raise ValueError('The field "%s" needs numbers for X, Y, width, height, size.' % key)
+        w, h = max(1.0, w), max(1.0, h)
+        if x < -1e-6 or y < -1e-6 or x + w > width + 1e-6 or y + h > height + 1e-6:
+            raise ValueError(
+                'The field "%s" reaches outside the title block (%g x %g mm).'
+                % (key, width, height)
+            )
+        cells.append([key, str(cell[1]), x, y, w, h, max(1.0, size)])
+    return {"width": width, "height": height, "cells": cells}
+
+
+def layout_keys(layout):
+    """The typed fields of a layout (not the symbol cells)."""
+    return [c[0] for c in (layout or default_layout())["cells"] if not str(c[0]).startswith("@")]
 
 
 def frame_margins(standard):
@@ -314,17 +376,20 @@ def frame_rect(standard, sheet):
     return left, bottom, width - right, height - top
 
 
-def title_block_rect(standard, sheet):
-    """(x0, y0, x1, y1) of the title block in page mm: bottom right inside the frame."""
+def title_block_rect(standard, sheet, layout=None):
+    """(x0, y0, x1, y1) of the title block in page mm: bottom right inside the frame (its
+    size the layout's, when the sheet has one of its own)."""
     x0, y0, x1, _y1 = frame_rect(standard, sheet)
-    width = min(TITLE_W, x1 - x0)
-    return x1 - width, y0, x1, y0 + TITLE_H
+    full_w = TITLE_W if layout is None else float(layout["width"])
+    full_h = TITLE_H if layout is None else float(layout["height"])
+    width = min(full_w, x1 - x0)
+    return x1 - width, y0, x1, y0 + full_h
 
 
-def drawing_area(standard, sheet, margin=8.0):
+def drawing_area(standard, sheet, margin=8.0, layout=None):
     """Where views go: the frame less a margin, above the title block."""
     x0, y0, x1, y1 = frame_rect(standard, sheet)
-    _tx0, _ty0, _tx1, ty1 = title_block_rect(standard, sheet)
+    _tx0, _ty0, _tx1, ty1 = title_block_rect(standard, sheet, layout)
     return x0 + margin, ty1 + margin, x1 - margin, y1 - margin
 
 
@@ -411,7 +476,7 @@ def _rect(x, y, w, h, width=0.35):
     )
 
 
-def template_primitives(standard, sheet, values=None, title_block=True):
+def template_primitives(standard, sheet, values=None, title_block=True, layout=None):
     """Everything the sheet shows, as plain shapes in page mm (y up):
     [("line", x1, y1, x2, y2, width), ("text", x, y, size, text, key or None, anchor),
      ("circle", cx, cy, r, width)]. The SVG template and the DXF export are drawn from
@@ -454,6 +519,8 @@ def template_primitives(standard, sheet, values=None, title_block=True):
         out.append(("text", fx1 + right / 2.0, y, 3.0, label, None, "middle"))
     if not title_block:
         return out
+    if layout is not None:
+        return out + _layout_primitives(standard, sheet, values, layout)
     tx0, ty0, tx1, ty1 = title_block_rect(standard, sheet)
     scale_x = (tx1 - tx0) / TITLE_W
     rect(tx0, ty0, tx1, ty1, 0.7)
@@ -486,6 +553,35 @@ def template_primitives(standard, sheet, values=None, title_block=True):
     return out
 
 
+def _layout_primitives(standard, sheet, values, layout):
+    """A title block drawn from a layout a person edited (see default_layout)."""
+    out = []
+
+    def rect(x0, y0, x1, y1, w=0.35):
+        out.append(("line", x0, y0, x1, y0, w))
+        out.append(("line", x1, y0, x1, y1, w))
+        out.append(("line", x1, y1, x0, y1, w))
+        out.append(("line", x0, y1, x0, y0, w))
+
+    tx0, ty0, tx1, ty1 = title_block_rect(standard, sheet, layout)
+    scale_x = (tx1 - tx0) / float(layout["width"])
+    rect(tx0, ty0, tx1, ty1, 0.7)
+    for key, caption, x, y, w, h, size in layout["cells"]:
+        cx0, cy0 = tx0 + x * scale_x, ty0 + y
+        cx1 = cx0 + w * scale_x
+        rect(cx0, cy0, cx1, cy0 + h, 0.25)
+        if caption:
+            out.append(("text", cx0 + 1.2, cy0 + h - 2.4, CAPTION_SIZE, caption, None, "start"))
+        if key == PROJECTION_KEY:
+            out.extend(projection_symbol(projection_of(standard), (cx0 + cx1) / 2.0, cy0 + h / 2.0))
+        elif key == STANDARD_KEY:
+            text = "%s  %s" % (standard, "1st angle" if standard == "ISO" else "3rd angle")
+            out.append(("text", cx0 + 1.5, cy0 + 1.8, size, text, None, "start"))
+        else:
+            out.append(("text", cx0 + 1.5, cy0 + 1.8, size, values.get(key, ""), key, "start"))
+    return out
+
+
 def projection_symbol(projection, cx, cy, size=6.0):
     """The projection-method symbol: a truncated cone seen from the side (a trapezoid) and
     from its end (two circles). First angle: circles on the right; third angle: on the left."""
@@ -509,12 +605,12 @@ def projection_symbol(projection, cx, cy, size=6.0):
     return out
 
 
-def template_svg(standard, sheet, values=None, title_block=True):
+def template_svg(standard, sheet, values=None, title_block=True, layout=None):
     """An original Fission 180 sheet as an SVG template for TechDraw: the frame, zone marks,
     the title block with editable fields (freecad:editable) and the projection symbol."""
     width, height = sheet_size(standard, sheet)
     body = []
-    for prim in template_primitives(standard, sheet, values, title_block):
+    for prim in template_primitives(standard, sheet, values, title_block, layout):
         if prim[0] == "line":
             _k, x1, y1, x2, y2, w = prim
             body.append(_line(x1, _svg_y(height, y1), x2, _svg_y(height, y2), w))
@@ -1029,6 +1125,50 @@ def parts_rows(components):
         by_name[name] = row
         rows.append(row)
     return rows
+
+
+# A Hole Table's columns (drawing_holetable.py): each hole's tag, its place from the table's
+# origin and what it is (the Hole and Thread Note's words on one line).
+HOLE_COLUMNS = (
+    ("Tag", "TAG", 12.0),
+    ("X", "X", 20.0),
+    ("Y", "Y", 20.0),
+    ("Size", "SIZE", 50.0),
+)
+
+
+def hole_tags(holes):
+    """[(tag, u, v, size)] for holes [(u, v, size)] of a view: the same size the same letter
+    (A, B ... in the order the sizes first come, reading the view from the top left), the
+    holes of one size numbered in that order (A1, A2 ...)."""
+    order = sorted(holes, key=lambda h: (-round(h[1], 3), round(h[0], 3)))
+    letters = {}
+    counts = {}
+    out = []
+    for u, v, size in order:
+        if size not in letters:
+            letters[size] = _column_letters(len(letters))
+        counts[size] = counts.get(size, 0) + 1
+        out.append(("%s%d" % (letters[size], counts[size]), u, v, size))
+    return out
+
+
+def _column_letters(index):
+    """A, B ... Z, AA, AB ... (spreadsheet columns)."""
+    text = ""
+    index += 1
+    while index:
+        index, rest = divmod(index - 1, 26)
+        text = chr(ord("A") + rest) + text
+    return text
+
+
+def hole_rows(tags, origin, fmt):
+    """The Hole Table's rows from hole_tags, X and Y measured from `origin` (u, v)."""
+    return [
+        {"Tag": tag, "X": fmt(u - origin[0]), "Y": fmt(v - origin[1]), "Size": size}
+        for tag, u, v, size in tags
+    ]
 
 
 # A revision table's columns (drawing_revisions.py) and revision letters: A, B, C ... without
