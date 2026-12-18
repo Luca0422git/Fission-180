@@ -199,6 +199,9 @@ PROJECT_COMMANDS = (
     "Sketcher_Projection",
     "Sketcher_External",
 )
+# FreeCAD's Intersect (Fission180_SketchIntersect runs Sketcher_Intersection): a click there on
+# a seam is taken as one on its face too (projection_refused, seam_click)
+INTERSECT_COMMANDS = ("Fission180_SketchIntersect", "Sketcher_Intersection")
 # FreeCAD's spline tools (Fusion's Fit Point / Control Point Spline) and the undo step
 # their points are kept in while a spline is drawn.
 SPLINE_COMMANDS = (
@@ -1955,7 +1958,9 @@ class SketchSession:
         from . import recent, sketch_auto_project
 
         last = recent.last()
-        if last is None or last[0] not in PROJECT_COMMANDS or not self.tool_running():
+        if last is None or not self.tool_running():
+            return False
+        if last[0] not in PROJECT_COMMANDS and last[0] not in INTERSECT_COMMANDS:
             return False
         try:
             ratio = self.gl.devicePixelRatioF()
@@ -1965,6 +1970,10 @@ class SketchSession:
             obj = self.doc.getObject(info.get("Object", ""))
             sub = info["Component"].rsplit(".", 1)[-1]
             if obj is None or obj is self.sketch:
+                return False
+            if self.seam_click(last[0], obj, sub):
+                return True
+            if last[0] in INTERSECT_COMMANDS:
                 return False
             missing, have = sketch_auto_project.missing_edges(self.sketch, obj, sub)
             if not have:
@@ -1989,6 +1998,77 @@ class SketchSession:
                 )
             except Exception as exc:
                 warn("project: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, add)
+        return True
+
+    def seam_click(self, command, obj, sub):
+        """Project, Include 3D Geometry or Intersect clicked on the sketch's own part: a seam
+        (seam_edges: a round face's seam, the join of two faces of one surface) is no edge,
+        and a face split by such a join is one face, as in Fusion. True when the click is
+        taken here: a seam stands for its face; Project of a face Fusion shows whole (the
+        Saturn V's two half cones) brings in that whole face's outline, not the join FreeCAD
+        would project with each half. False: FreeCAD's tool as usual (a face it projects whole
+        has no seam: FreeCAD leaves seams out)."""
+        from . import seam_edges, sketch_auto_project, sketch_external
+
+        intersect = command in INTERSECT_COMMANDS
+        include = command == "Fission180_SketchInclude3D"
+        try:
+            if sketch_external.needs_reference(self.sketch, obj):
+                return False  # (another body: sketch_project_across takes those clicks)
+        except Exception:
+            pass
+        names = None
+        if sub.startswith("Edge") and seam_edges.is_hidden(obj, sub):
+            face = seam_edges.face_of(obj, sub)
+            if face is None:
+                return True  # (nothing to bring in: the click is not FreeCAD's either)
+            if not (intersect or include):
+                names = seam_edges.outline(obj, face)
+            names = names or [face]
+        elif sub.startswith("Face") and not (intersect or include):
+            names = seam_edges.outline(obj, sub)
+            if names is None:
+                return False
+        else:
+            return False
+        sketch = self.sketch
+        if not (intersect or include):
+            wanted = []
+            for name in names:
+                if name.startswith("Edge"):
+                    missing, _have = sketch_auto_project.missing_edges(sketch, obj, name)
+                    wanted += missing
+                else:
+                    wanted.append(name)
+            names = wanted
+        title = "Intersect" if intersect else ("Include" if include else "Project")
+        if not names:
+            from . import commands
+
+            commands.tell("%s: that face is in the sketch already (projected)." % title)
+            return True
+
+        def add():
+            try:
+                doc = sketch.Document
+                before = len(sketch.ExternalGeo)
+                doc.openTransaction(title)
+                try:
+                    for name in names:
+                        sketch.addExternal(obj.Name, name, not include, intersect)
+                    doc.recompute()
+                except Exception:
+                    doc.abortTransaction()
+                    raise
+                doc.commitTransaction()
+                log(
+                    "%s: %d curve(s) of %s (%s, its seams left out) added"
+                    % (title.lower(), len(sketch.ExternalGeo) - before, obj.Label, ", ".join(names))
+                )
+            except Exception as exc:
+                warn("%s: %s" % (title.lower(), exc))
 
         QtCore.QTimer.singleShot(0, add)
         return True
