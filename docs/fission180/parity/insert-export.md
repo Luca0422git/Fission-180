@@ -73,16 +73,51 @@ Community answer; Guess = no source found, to check in real Fusion)
   no names for the solids of a product): they come back as Body1, Body2 (Fusion keeps them).
   A component named like its only sub-component folds into one level when read back.
 - An inserted design's own components come in flat (its bodies in one component), like a
-  copy of a component (parity/components.md); a linked copy can be changed in this design
-  (Fusion locks it until Break Link).
-- No out-of-date icon and no Get Latest: the copies follow the other design's saved file
-  when this design opens.
+  copy of a component (parity/components.md).
+- Fixed on `feat/selection-sets-external` (2026-12-18): a linked copy is no longer changed in
+  this design, and the out-of-date mark and Get Latest are built (Part 4 below).
 - Insert STEP is a one-off import (not linked to the STEP file).
 - DWG untested (no converter in the sandbox); the DWG path converts the DXF Fission 180 writes.
 - SAT / SMT / F3D / FBX / USD / SketchUp / Inventor: not read or written (FreeCAD has no
   readers or writers for them; ACIS needs a commercial kernel).
 - A decal keeps its own manipulator (decal_ui.py: arrows, turn and scale, value boxes on the
   arrows and the turn); its scale arrow has no value box.
+
+## Part 4 (feat/selection-sets-external, 2026-12-18): external components kept up to date
+
+Sources: **Autodesk** help "Insert designs" and the blog on Break Link (Part 2): an inserted
+design is an external component, linked to its own design; the browser marks it with a link;
+when that design gets a newer version the component is out of date until **Get Latest**; it is
+not edited in place (open the design, or Break Link). The help pages were not reachable from
+the sandbox (titles and the workflow only). **Guess**: the icons (Fission 180's own: the Insert
+into Current Design picture for a linked component, the update arrow when it is out of date),
+that a design opened after its linked design changed is brought up to date at once with a
+notice (Fusion shows the out-of-date mark and waits for Get Latest), and the wording.
+
+| Fusion | Fission 180 |
+|---|---|
+| The browser shows that a component is linked | A linked component's row has the Insert into Current Design picture and the tooltip "Linked to Wheel.FCStd". |
+| Out of date when the other design changed | The other design's file is remembered by a digest of its bytes (`design_insert.stamp`, kept on the component as `Fission180LinkedStamp`; read again only when the file's date or size changes). When the file differs (saved again in Fission 180, or written by another program or computer), the row shows the update arrow and says "out of date (right-click > Get Latest)", and the application bar's Out-of-Date button shows (it compared only the saved date before, which has whole seconds). |
+| Get Latest | Right-click the component > **Get Latest** (also the command `Fission180_GetLatest`, and the Out-of-Date button's Get Latest, which takes every newer design at once): the other design is read again from its saved file and the copies follow; every component of this design that takes the same file comes along. Refused with the reason when the file is not found, or when the other design is open here with changes not saved ("save it first"). The active design stays the active one (reading the other design again had made it active). Not an undo step (Fusion's is not either, **Guess**). |
+| Opening a design whose linked design changed | The linked components are brought up to date at once and Fission 180 says so: "Brought up to date with the saved design: Wheel (changed since this design was saved)." A design inserted before this was built gets its stamp quietly (nothing said, not marked as changed). |
+| Right-click > Open: the external component's own design | Right-click the linked component > **Open**: its design opens in a tab of its own (also when it was only read for the link), to be changed and saved there; back in this design it is out of date until Get Latest. |
+| Not edited in place | Activating a linked component or one of its bodies (double-click, the ring, Activate Body), Press Pull on its faces, and every step added to its bodies (`bodies.insert_after_tip`, Extrude's `_insert`) are refused with the reason: "Wheel is linked to the design Wheel.FCStd: open that design to change it (then Get Latest here), or right-click Wheel > Break Link to make it part of this design." After Break Link it is part of this design and can be changed. |
+
+Code: `design_insert.py` (`stamp`, `out_of_date`, `get_latest`, `same_source`, `on_opened`,
+`locked_reason`, `keep_active`), `exchange_ui.get_latest`, `versions_ui._linked_changed` /
+`_taken_again`, `ribbon_ui.refresh_out_of_date` (the browser follows the button),
+`browser_core` (the icon, the tooltip, Get Latest in the menu), `browser_ui` (activation
+refused), `presspull_ui._editable`, `bodies.check_editable`. Tests: headless
+`selection_external_check.py` (Get Latest, every occurrence, brought up to date on open, an
+older insert, not edited in place); scenario `exchange_get_latest` (the Data Panel's Insert,
+the row and its menu, activation and Press Pull refused, a file changed by another program:
+the button and the row, Get Latest, save and open again, Open and a change saved there,
+Break Link; 65 checks).
+
+Still open: a component's own sub-components inside the other design still come in flat;
+Fusion's Edit In Place (changing the external component inside this design's context) is not
+built (Open, change it there, Get Latest); New Component > External (an empty component saved
+as its own design) stays greyed.
 
 ## Part 3 (export-report, 2026-10-21): what an export leaves out, what an import skipped
 
@@ -306,7 +341,7 @@ export. Fusion has no such command (its nearest is File > Export, one format at 
 | Fusion behaviour | Why not (yet) |
 |---|---|
 | Insert McMaster-Carr | needs McMaster's online catalogue in the program (Fission 180 is offline): a downloaded STEP goes in with Insert STEP; standard hardware: INSERT > Hardware... (parity/hardware.md). Derive, Decal, Insert Component: their own docs (parity/misc.md, Part 2) |
-| STEP body names inside components after a round trip; an inserted design's own components; a linked copy locked against edits; the out-of-date icon | Part 2, Known gaps |
+| STEP body names inside components after a round trip; an inserted design's own components | Part 2, Known gaps |
 | Convert Mesh "Organic" (free-form surface fitting) | FreeCAD has no free-form mesh-to-surface fitting; Prismatic fits planes, cylinders, cones, spheres and tori (Fission 180's own) |
 | Export: SAT, SMT, F3D, FBX, USD; DWG without a converter | no FreeCAD writers; DWG needs LibreDWG / ODA / QCAD installed (untested here) |
 | 3D Print: Maximum Edge Length, Aspect Ratio, Preview Mesh overlay, Manufacturing preparation | FreeCAD's mesher has no edge length / aspect settings; no CAM |

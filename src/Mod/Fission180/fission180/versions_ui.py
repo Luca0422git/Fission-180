@@ -3300,6 +3300,7 @@ def out_of_date(doc):
                 )
         except Exception:
             continue
+    found += _linked_changed(doc, {name for kind, name, _w in found if kind == "link"})
     try:
         from . import derive, derive_core
 
@@ -3312,6 +3313,44 @@ def out_of_date(doc):
                         "%s: %s was saved again" % (master.Label, master.SourceName),
                     )
                 )
+    except Exception as exc:
+        warn("out of date: %s" % exc)
+    return found
+
+
+def _taken_again(doc, other):
+    """The linked components of `doc` that take `other`'s file are up to date with it now
+    (the browser's out-of-date mark goes, design_insert.out_of_date)."""
+    try:
+        from . import design_insert
+
+        for comp in design_insert.linked_components(doc):
+            path = design_insert.source_path(comp)
+            if path and core.same_path(path, other.FileName):
+                design_insert.mark_up_to_date(comp)
+    except Exception as exc:
+        warn("Get Latest: %s" % exc)
+
+
+def _linked_changed(doc, named):
+    """("link", ...) of the designs whose file changed since a linked component of `doc` was
+    last brought up to date with it (design_insert.out_of_date: the file's bytes, not only
+    its saved date, which has whole seconds), not in `named` already."""
+    found = []
+    try:
+        from . import design_insert
+
+        for comp in design_insert.linked_components(doc):
+            if not design_insert.out_of_date(comp):
+                continue
+            sources = [f.Source for f in design_insert.copy_features(comp) if f.Source]
+            other = getattr(sources[0], "Document", None) if sources else None
+            if other is None or other is doc or other.Name in named or is_modified(other):
+                continue
+            named.add(other.Name)
+            found.append(
+                ("link", other.Name, "%s was saved again" % core.design_name(other.FileName))
+            )
     except Exception as exc:
         warn("out of date: %s" % exc)
     return found
@@ -3331,11 +3370,18 @@ def get_latest(doc, kinds=("link", "derive")):
                 other = _document(name)
                 if other is None:
                     continue
-                other.restore()  # read from its file again; the links follow it
+                from . import design_insert
+
+                active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
+                try:
+                    other.restore()  # read from its file again; the links follow it
+                finally:
+                    design_insert.keep_active(active)  # (restore() made it the active one)
                 for feature in _linked_copies(doc):
                     # a linked component's copies only rebuild when touched
                     if getattr(getattr(feature, "Source", None), "Document", None) is other:
                         feature.touch()
+                _taken_again(doc, other)
                 count += 1
                 log("got the latest %s" % other.FileName)
             elif kind == "derive":

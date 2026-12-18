@@ -170,9 +170,10 @@ own components are not copied.
   all).
 - Compare is Fission 180's own addition (Fusion has none).
 - An inserted design comes in as one component (exchange-2), but its own components come
-  in flat (its bodies in that one component); the copies follow the other design when this
-  design opens (no out-of-date icon, no Get Latest command); a linked copy can be edited in
-  this design (Fusion keeps it locked until Break Link).
+  in flat (its bodies in that one component). Since `feat/selection-sets-external`
+  (2026-12-18) the component shows when it is out of date, right-click > Get Latest brings
+  it up to date, a design opened after its linked design changed is brought up to date with
+  a notice, and it is not edited in place until Break Link (parity/insert-export.md Part 4).
 - Fusion's recovery copies are kept in Autodesk's CrashRecovery folder and offered even for
   designs closed without saving in some reports; Fission 180 drops the copy when a design is
   closed on purpose (Discard) and when it is saved.
@@ -205,7 +206,7 @@ automatic version ("Automatic version on close") and of a copy's v1 ("Copy of Wh
 | Off: Save / Don't Save / Cancel | The **Close** dialog: Version Description (Enter saves) + Save / Don't Save / Cancel. A design never saved: Save... opens the Save dialog (Name, Location), then it closes. An older version opened read-only: only Don't Save / Cancel (save it first with Save As Latest or Save As New Design). Quitting Fission 180 asks about each changed design in turn (Cancel keeps Fission 180 open). Designs closed by Fission 180 itself or by scripts are never asked about. |
 | Move: the design and its versions to another folder | Right-click > **Move...**: the project's folders (New Folder makes one); Move. git: a `git mv` and a commit "[Fission 180] moved ..." that is no version (the history follows the design: `GitStore._log` walks back through such commits); copies: the `<Design>.versions` folder goes along. The design's own links and Derives keep pointing at the same designs (their relative paths are rewritten in its Document.xml), and the project's designs that insert or derive it are pointed at its new place. Refused with the reason: the design open, a design that uses it open, the name taken there, the same folder. Rename now keeps git versions the same way and points the project's designs that use the design at its new name (refused while one of them is open). |
 | Copy: a separate design | Right-click > **Copy...**: a copy in the folder picked ("Wheel 2" when the name is taken), its own v1 ("Copy of Wheel v2"); its links still point at the same designs. |
-| Out-of-Date icon, Get Latest | An orange **Out-of-Date** button beside the design's name in the application bar while something of the active design has a newer saved version: an inserted design saved again (its file's saved date differs from the one read), a Derive's source saved again (or a Derive of an older version), or the design is an older version opened read-only. Its menu says what is newer and offers **Get Latest** (reads the inserted designs again, updates the Derives) or **Open the Newest Version**. |
+| Out-of-Date icon, Get Latest | An orange **Out-of-Date** button beside the design's name in the application bar while something of the active design has a newer saved version: an inserted design saved again (its file's saved date differs from the one read, or, since 2026-12-18, its bytes differ from what a linked component last took), a Derive's source saved again (or a Derive of an older version), or the design is an older version opened read-only. Its menu says what is newer and offers **Get Latest** (reads the inserted designs again, updates the Derives; the design stays the active one) or **Open the Newest Version**. One linked component: right-click > Get Latest in the browser (parity/insert-export.md Part 4). |
 
 Code: `versions.py` (`set_milestone`, `MILESTONE_TAG`, `GitStore._log` / `_moved_from`,
 `count_versions`, `move_design`, `copy_design`, `retarget_xml`, `referrers`,

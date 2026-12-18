@@ -228,6 +228,20 @@ def _flat_pattern_toggle(obj, prop):
         warn("flat pattern lines: %s" % exc)
 
 
+def _locked(obj):
+    """True (said next to the pointer) when `obj` is in a component linked to another design:
+    it is not changed in place (Fusion: open the design, or Break Link)."""
+    try:
+        from . import design_insert
+
+        reason = design_insert.locked_reason(obj)
+    except Exception:
+        return False
+    if reason:
+        commands.tell(reason)
+    return bool(reason)
+
+
 def _is_linked(obj):
     try:
         from . import design_insert
@@ -355,6 +369,67 @@ def _joint_row(row, obj):
         pass
 
 
+def _view_picks(doc):
+    try:
+        from . import selection_sets_ui
+
+        return selection_sets_ui.current_picks(doc) if doc is not None else []
+    except Exception:
+        return []
+
+
+def _selection_set_reselect(obj):
+    try:
+        from . import selection_sets_ui
+
+        selection_sets_ui.reselect(obj)
+    except Exception as exc:
+        warn("selection set: %s" % exc)
+
+
+def _selection_set_create(doc):
+    """Right-click a component or body > Create Selection Set: of the selected rows (the
+    right-click made the row the selection when it was not part of it)."""
+    if doc is None or not commands.finish_open_dialog():
+        return
+    try:
+        from . import selection_sets_ui
+
+        selection_sets_ui.create(doc)
+    except Exception as exc:
+        warn("selection set: %s" % exc)
+
+
+def _selection_set_update(obj, picks):
+    if obj is None or not commands.finish_open_dialog():
+        return
+    try:
+        from . import selection_sets_ui
+
+        selection_sets_ui.update(obj, picks)
+    except Exception as exc:
+        warn("selection set: %s" % exc)
+
+
+def _linked_row(row, obj):
+    try:
+        from . import design_insert
+
+        row["linked"] = obj.Fission180LinkedFile
+        row["out_of_date"] = design_insert.out_of_date(obj)
+    except Exception:
+        pass
+
+
+def _selection_set_row(row, obj):
+    try:
+        from . import selection_sets
+
+        row["describe"] = selection_sets.describe(obj)
+    except Exception:
+        pass
+
+
 def _objects(doc):
     rows = []
     used_up = _used_up_bodies(doc)
@@ -435,6 +510,10 @@ def _objects(doc):
                 row["sheet_metal"] = obj.Fission180SheetMetalRule  # bent-sheet icon (sheetmetal.py)
             if getattr(obj, "Fission180ComponentKind", "") == "SheetMetal":
                 row["sheet_metal_component"] = True  # Type Sheet Metal (sheetmetal_component)
+            if getattr(obj, "Fission180LinkedFile", ""):
+                _linked_row(row, obj)  # an external component: its link icon, out of date
+            if row["fission180_type"] == "SelectionSet":
+                _selection_set_row(row, obj)
             if obj.TypeId == "Sketcher::SketchObject":
                 if sketch_explain is None:
                     from . import sketch_explain
@@ -1216,6 +1295,9 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
 class BrowserWidget(QtWidgets.QTreeWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._view_picks = []  # the 3D view's selection when a menu opened (selection sets)
+        self._right_picks = None  # ... taken at the right button's press
+        self._menu_open = False
         self.setObjectName("Fission180Browser")
         self.setColumnCount(2)
         self.setHeaderHidden(True)
@@ -1252,6 +1334,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "contacts",
             "motion_studies",
             "drawings",
+            "selection_sets",  # a new set shows at once
         }
         # Component rows and their Bodies / Sketches folders start open (keys are made per
         # component); this remembers the ones the user closed.
@@ -1656,9 +1739,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
     def mousePressEvent(self, event):
         self._press = None
+        right = False
         try:
             self._slow_stop()  # any press ends a rename a second click had started
             self._note_press(event)
+            right = event.button() == QtCore.Qt.RightButton
+            # what is selected in the 3D view before this press selects the row: a selection
+            # set's Update Selection Set takes it (and the row's set is not selected over it)
+            self._right_picks = _view_picks(self._doc) if right else None
             if event.button() == QtCore.Qt.LeftButton:
                 pos = event.position().toPoint()
                 item, node = self._node_at(pos)
@@ -1668,7 +1756,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                         self._press = (node["key"], pos)
         except Exception as exc:
             warn("browser: %s" % exc)
-        super().mousePressEvent(event)
+        self._menu_open = right
+        try:
+            super().mousePressEvent(event)
+        finally:
+            self._menu_open = False
 
     def mouseDoubleClickEvent(self, event):
         # a double-click keeps doing its own thing (edit a sketch, activate a body): the
@@ -1888,6 +1980,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 if node["kind"] == "drawing":
                     # (not in the 3D view; FreeCAD would bring the drawing's tab to the
                     # front when it is selected, even for a right-click > Delete)
+                    continue
+                if node["kind"] == "selection_set":
+                    # Fusion: a click on a selection set selects its things again
+                    obj = self._object(node)
+                    if obj is not None and not self._menu_open:
+                        _selection_set_reselect(obj)
                     continue
                 obj = self._object(node)
                 if obj is not None:
@@ -2203,12 +2301,16 @@ class BrowserWidget(QtWidgets.QTreeWidget):
     def _activate(self, body):
         if not commands.finish_open_dialog():  # a command keeps the body it started in
             return
+        if _locked(body):
+            return
         components.activate_body(body)  # and its component
         self._refresh_soon()
 
     def activate_component(self, component):
         """Make a component (None: the root) the active one: new work goes there."""
         if not commands.finish_open_dialog():  # a command keeps the component it started in
+            return
+        if component is not None and _locked(component):
             return
         source = components.editable(component) if component is not None else None
         if source is not None and source is not component:
@@ -2279,6 +2381,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "contact_set",
         "motion_study",
         "flat_pattern",
+        "selection_set",
     )
     OBJECT_KINDS = (
         "body",
@@ -2387,6 +2490,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 "motion_study",
                 "sketch_curves",
                 "flat_pattern",
+                "selection_set",
             )
         ]
         drawings = [n["object"] for n in nodes if n["kind"] == "drawing"]
@@ -2492,6 +2596,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         item = self.itemAt(pos)
         if item is None:
             return
+        # what is selected in the 3D view before the right-click selects the row: Update
+        # Selection Set puts it into the set (taken at the press; the menu key has none)
+        picks = getattr(self, "_right_picks", None)
+        self._right_picks = None
+        self._view_picks = picks if picks is not None else _view_picks(self._doc)
+        self._menu_open = True
         # A right-click is not a pick for a command waiting for picks: the row is
         # marked here only, the command ends when a menu entry runs.
         quiet = bool(Gui.Control.activeDialog())
@@ -2510,6 +2620,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         finally:
             if quiet:
                 self.blockSignals(False)
+            self._menu_open = False
         menu = self.build_menu(item)
         if menu is None:
             return
@@ -2615,6 +2726,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Save As DXF": lambda: _exchange_action("save_as_dxf", (obj, "")),
             "Save As Mesh": lambda: _exchange_action("save_as_mesh", obj),
             "Break Link": lambda: _exchange_action("break_link", obj),
+            "Get Latest": lambda: _exchange_action("get_latest", obj),
+            "Open": lambda: _exchange_action("open_linked", obj),
+            "Create Selection Set": lambda: _selection_set_create(self._doc),
+            "Update Selection Set": lambda picks=list(self._view_picks): _selection_set_update(
+                obj, picks
+            ),
             "Edit Flat Pattern": lambda: _edit_object(obj),
             "Export DXF": lambda: _flat_pattern_export(obj),
             "Show/Hide Bend Lines": lambda: _flat_pattern_toggle(obj, "ShowBendLines"),
@@ -2676,7 +2793,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     self._handlers[action] = lambda c=command: self._run_with(obj, c)
                 added = True
                 continue
-            if entry == "Break Link" and not _is_linked(obj):
+            if entry in ("Open", "Break Link", "Get Latest") and not _is_linked(obj):
                 continue  # only a component inserted from another design
             if entry == "Move to Component":
                 if self._move_menu(menu, node, obj):
