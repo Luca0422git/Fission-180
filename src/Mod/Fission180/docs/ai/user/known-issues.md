@@ -165,8 +165,6 @@ time you start it, but treat that as a safety net, not a plan.
 - **Rectangular Pattern takes its second direction from the Direction 2 box only** (Fusion takes
   two edges in a row). *Workaround:* click the Direction 2 box, then the second edge.
 - **Combine leaves the bodies it used up in the browser, hidden** (Fusion removes them).
-- **Duplicate With Joints refuses a screw put in by Hardware.** *Workaround:* put the other
-  screws in with Hardware too ("All holes like it"), or joint the screw by hand (J) first.
 - **A mirrored component is listed as the same part number** as its original in a drawing's
   parts list (Fusion makes the mirrored part a new part number).
 - **Revolve, Sweep, Loft, Coil and the primitives** look only at their own body to choose Cut,
@@ -178,9 +176,6 @@ time you start it, but treat that as a safety net, not a plan.
   or the design's top row, to see the step.
 - **The Move dialog and a pattern of components take a parameter's value once** and do not
   follow it later. *Workaround:* type the parameter again after changing it.
-- **Hardware**: a nut or washer cannot be clicked onto a screw, a sketch point is no place for a
-  part, and there is no preview under the pointer. *Workaround:* click the face or the round
-  edge the part sits on, or press OK without a place and move the part.
 - **Appearances are drawn, not rendered**: patterns show light and dark only, wood grain can
   show seams on a free-form face, and Texture Map Controls has no handles in the 3D view.
   *Workaround:* type the offset, rotation and scale (try Cylindrical or Planar against seams).

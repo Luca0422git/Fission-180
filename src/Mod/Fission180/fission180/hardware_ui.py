@@ -10,7 +10,11 @@ Insert Fastener with Fission 180's own offline parts.
    offers a size's fine pitch, Modeled threads cuts the real thread (off: a plain
    cylinder, like Fusion's cosmetic threads).
 2. Place on: click a hole (its rim, its wall, its countersink or chamfer), a round edge, a
-   shaft or a flat face. On a hole the part goes on its axis and takes the hole's size by
+   shaft, a flat face or a sketch point (the part stands on it along the sketch's normal,
+   jointed to the point); a nut or a washer also goes onto a screw put in by Hardware (on its
+   axis, past the parts it holds and the washers already on it, jointed to the screw). A
+   see-through copy of the part shows under the pointer where a click would put it
+   (hardware_preview.py). On a hole the part goes on its axis and takes the hole's size by
    itself (Fusion's Size Automatic), a countersunk head seats in the countersink, a head in
    its counterbore; every other hole like it on that face is filled too (All holes like it:
    Fusion's Select Similar), each further hole clicked gets one more (a hole clicked again
@@ -28,7 +32,7 @@ to change it later (its holes follow).
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, components, hardware, hardware_place, hole, log, preview
+from . import commands, components, hardware, hardware_place, hardware_preview, hole, log, preview
 from . import hardware_core as core
 from . import hole_common as common
 from . import ui_icon_path, warn
@@ -42,6 +46,7 @@ def _pairs(rows):
 
 
 WAITING = hardware_place.WAITING
+SKETCH_POINT_PX = 6  # a click this near the sketch point shown under the pointer takes it
 AT_ORIGIN = "Nothing clicked yet: OK puts it at the origin and opens Move."
 # start fresh on every insert
 NOT_KEPT = ("flip", "make_hole", "sink_head", "seat", "offset", "manual_sink")
@@ -99,6 +104,33 @@ def design_is_inch(doc):
         return False
 
 
+class _Gate(common.Gate):
+    """hole_common's gate, which also reads a selection path down to its object: a sketch's
+    point inside a body comes as the body and "Sketch.Vertex1"."""
+
+    def allow(self, doc, obj, sub):
+        try:
+            panel = self.panel
+            if panel is None or panel._closed or obj is None:
+                return True
+            inner, short = common.resolve(obj, sub or "")
+            if hardware_place.is_sketch_point(inner, short):
+                return True
+            return bool(panel.allow(obj, (sub or "").split(".")[-1]))
+        except Exception:
+            return False
+
+
+def _install_gate(panel):
+    try:
+        gate = _Gate(panel)
+        Gui.Selection.addSelectionGate(gate)
+        return gate
+    except Exception as exc:
+        warn("Hardware: selection filter unavailable: %s" % exc)
+        return None
+
+
 class HardwarePanel(Panel):
     title = "Hardware"
     icon = "hardware"
@@ -125,6 +157,7 @@ class HardwarePanel(Panel):
         self._quiet = False
         self.observer = None
         self.gate = None
+        self.pointer = None  # the see-through part under the pointer (hardware_preview)
         if feature is not None:
             try:
                 Gui.Selection.clearSelection()
@@ -134,7 +167,7 @@ class HardwarePanel(Panel):
             if pick is not None:
                 self.picks = [pick] + hardware.more_of(feature)
                 try:
-                    self.place0 = hardware.spot(*pick)
+                    self.place0 = hardware.spot(*pick, skip=hardware.occurrences(feature))
                 except Exception:
                     self.place0 = None
             # Head sunk in set by hand stays the person's; else the hole keeps setting the seat
@@ -147,6 +180,7 @@ class HardwarePanel(Panel):
         self._build_form()
         self._show_options()
         self._watch()
+        self.pointer = hardware_preview.start(self)
         if feature is None:
             self._start(selection)
         else:
@@ -568,8 +602,11 @@ class HardwarePanel(Panel):
         return hardware.occurrences(self.target) if self.target is not None else []
 
     def allow(self, obj, name):
-        """What lights up and can be clicked: faces and edges of the parts' solids, never the
-        hardware itself."""
+        """What lights up and can be clicked: faces and edges of the parts' solids and sketch
+        points, never the hardware itself; a nut or a washer also a screw put in by
+        Hardware (it goes onto it)."""
+        if hardware_place.is_sketch_point(obj, name):
+            return True
         if not name.startswith(("Face", "Edge")):
             return False
         body = components.body_of(obj)
@@ -579,8 +616,8 @@ class HardwarePanel(Panel):
             if components.container_of(body) in self._own_parts():
                 # this part's own screws: one of several can be clicked away again
                 return len(self.picks) > 1
-            if any(hardware.is_hardware(o) for o in body.Group):
-                return False
+            if hardware_place.fastener_at(obj) is not None:
+                return self.options["kind"] in core.STACK_KINDS and hardware_place.is_shank(obj)
         except Exception:
             return False
         return True
@@ -608,7 +645,7 @@ class HardwarePanel(Panel):
 
         self.observer = Observer()
         Gui.Selection.addObserver(self.observer)
-        self.gate = common.install_gate(self)
+        self.gate = _install_gate(self)
 
     def _unwatch(self):
         if self.observer is not None:
@@ -628,7 +665,7 @@ class HardwarePanel(Panel):
         except Exception:
             pass
         for obj, short, point in found:
-            if short.startswith(("Face", "Edge")) and self.allow(obj, short):
+            if short.startswith(("Face", "Edge", "Vertex")) and self.allow(obj, short):
                 self._clicked(obj, short, point)
                 break
         if self.target is not None:
@@ -644,7 +681,7 @@ class HardwarePanel(Panel):
             return
         Gui.Selection.clearSelection()
         for obj, short, point in found:
-            if short.startswith(("Face", "Edge")):
+            if short.startswith(("Face", "Edge", "Vertex")):
                 self._clicked(obj, short, point)
                 break
 
@@ -654,6 +691,7 @@ class HardwarePanel(Panel):
     def _clicked(self, obj, short, point):
         if not self.allow(obj, short):
             return
+        obj, short, point = self._as_shown(obj, short, point)
         index = self._own_index(obj)
         if index is not None:
             # a click on one of the screws of this insert takes that one away again
@@ -661,14 +699,14 @@ class HardwarePanel(Panel):
                 first = index == 0
                 del self.picks[index]
                 if first:
-                    self.place0 = hardware.spot(*self.picks[0])
+                    self.place0 = hardware.spot(*self.picks[0], skip=self._own_parts())
                 self.note = ""
                 self._update_visibility()
                 self._rebuild()
             return
         own = [h for h in self._own_holes() if h is obj]
         try:
-            place = hardware.spot(obj, short, point)
+            place = hardware.spot(obj, short, point, skip=self._own_parts())
         except core.HardwareError as exc:
             self.message.setText("⚠ %s" % exc)
             return
@@ -698,7 +736,7 @@ class HardwarePanel(Panel):
                 was_first = self._same_place(self.picks[0], pick)
                 self.picks = [p for p in self.picks if p not in same]  # clicked again: emptied
                 if was_first:
-                    self.place0 = hardware.spot(*self.picks[0])
+                    self.place0 = hardware.spot(*self.picks[0], skip=self._own_parts())
             elif same:
                 pass
             elif holes and place["is_hole"] and self.place0["is_hole"]:
@@ -720,11 +758,19 @@ class HardwarePanel(Panel):
             self._show_status_text()
             return
         else:
+            if place.get("sketch"):
+                point = place["center"]  # the point itself, wherever on its dot it was hit
             self.picks = [(obj, short, App.Vector(point) if point is not None else None)]
             self.place0 = place
             self.options["seat"] = None
             wants = self.hole_wanted and self.options["kind"] in core.HOLE_KINDS
-            if wants and not self.options["make_hole"]:
+            if place.get("face_point") is None:
+                # a sketch point off the part's faces: nothing to drill (not the person's
+                # choice: hole_wanted stays)
+                if self.options["make_hole"]:
+                    self.options["make_hole"] = False
+                    self._show_options()
+            elif wants and not self.options["make_hole"]:
                 # a flat face has no hole yet: the part's hole is made again (a click on a
                 # hole before had switched it off)
                 self.options["make_hole"] = True
@@ -732,6 +778,27 @@ class HardwarePanel(Panel):
                 self._show_options()
         self._update_visibility()
         self._rebuild()
+
+    def _as_shown(self, obj, short, point):
+        """A sketch's point on a face is as near the eye as the face: FreeCAD's pick can find
+        the face first (its depth rounded differently). A click right on the sketch point the
+        part is shown on (hardware_preview) takes that point, as Fusion's does."""
+        pointer = self.pointer
+        try:
+            if pointer is None or not pointer.visible() or point is None:
+                return obj, short, point
+            sketch = self.doc.getObject(pointer.shown[0])
+            sub = pointer.shown[1]
+            if sketch is obj or not hardware_place.is_sketch_point(sketch, sub):
+                return obj, short, point
+            at = pointer.shown[2].Base
+            a = pointer.view.getPointOnViewport(at)
+            b = pointer.view.getPointOnViewport(App.Vector(point))
+            if abs(a[0] - b[0]) <= SKETCH_POINT_PX and abs(a[1] - b[1]) <= SKETCH_POINT_PX:
+                return sketch, sub, App.Vector(at)
+        except Exception as exc:
+            warn("Hardware: %s" % exc)
+        return obj, short, point
 
     @staticmethod
     def _same_place(a, b):
@@ -754,6 +821,17 @@ class HardwarePanel(Panel):
         size (Fusion's Size: Automatic); a retaining ring turns into the kind that fits (a
         shaft's or a bore's)."""
         o = self.options
+        if place.get("fastener"):
+            # onto a screw: its size and units, no hole, nothing sunk
+            self.note = ""
+            try:
+                self.options = core.fit_to_fastener(o, place["fastener"])
+            except core.HardwareError as exc:
+                self.note = str(exc)
+            if place.get("too_short"):
+                self.note = "The screw is too short for the parts it holds: it ends before this."
+            self._show_options()
+            return
         standard = core.standard_for_place(o["standard"], place["is_hole"])
         if standard != o["standard"]:
             o = self.options = core.change_standard(o, standard)
@@ -814,10 +892,18 @@ class HardwarePanel(Panel):
     # -- building -------------------------------------------------------------------------------
     def _rebuild(self):
         """Make or change the part (and its holes) for the options and places now."""
+        if self.pointer is not None:
+            self.pointer.forget()  # holes come and go: what is under the pointer is read again
         self._show_names()
         if not self.picks and self.target is None:
             return
         try:
+            on_screw = self.place0 is not None and self.place0.get("fastener")
+            if on_screw and self.options["kind"] not in core.STACK_KINDS:
+                raise core.HardwareError(
+                    "Only a nut or a washer goes onto a screw: pick Nut or Washer, or click "
+                    "another place."
+                )
             first = self.picks[0] if self.picks else None
             if self.target is None:
                 self.target = hardware.make(self.doc, first, self.options, more=self.picks[1:])
@@ -839,6 +925,11 @@ class HardwarePanel(Panel):
         where = owner.Label if owner is not None else obj.Label
         if len(self.picks) > 1:
             return "%d holes (%s)" % (len(self.picks), where)
+        if self.place0 is not None and self.place0.get("fastener"):
+            part = components.container_of(self.place0["body"])
+            return "Screw (%s)" % (part.Label if part is not None else where)
+        if self.place0 is not None and self.place0.get("sketch"):
+            return "Sketch point (%s)" % obj.Label
         if self.place0 is not None and self.place0["rim"]:
             return "%s (%s)" % ("Hole" if self.place0["is_hole"] else "Round edge", where)
         return "%s (%s)" % (short, where)
@@ -950,6 +1041,8 @@ class HardwarePanel(Panel):
         return True
 
     def cleanup(self):
+        hardware_preview.stop(self.pointer)
+        self.pointer = None
         self._unwatch()
         try:
             self.search.removeEventFilter(self._search_keys)
