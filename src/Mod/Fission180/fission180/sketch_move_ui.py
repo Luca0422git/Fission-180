@@ -52,4 +52,38 @@ class SketchMoveCommand:
             warn("%s failed: %s" % (self.title, exc))
 
 
-COMMANDS = {"Fission180_SketchMove": SketchMoveCommand}
+class SketchRotateCommand(SketchMoveCommand):
+    """Rotate sketch curves. Fusion's sketch has no Rotate of its own: its Move/Copy turns
+    them (Move Type Rotate: the turn handle, or the Angle typed). This is that Move/Copy,
+    started on Rotate, for the command search (S): typing "rotate" there found FreeCAD's
+    Rotate / Polar Transform, whose angle snapped only while Ctrl was held (known issue
+    "Sketch Rotate still snaps with Ctrl"); the turn handle here snaps to 45-degree steps
+    by itself and Ctrl lets it turn freely, like every turn handle of Fission 180
+    (protractor.snap_angle). Not on the ribbon: Fusion's MODIFY menu has no Rotate."""
+
+    title = "Rotate (Move/Copy)"
+    tip = (
+        "Turn sketch curves about their middle: Move/Copy on its Rotate type. Drag the turn "
+        "handle (it snaps to 45-degree steps; hold Ctrl to turn freely) or type the Angle; OK"
+    )
+
+    def Activated(self):
+        try:
+            from . import sketch_draw, sketch_move_tool
+
+            if sketch_mode.editing_sketch() is not None:
+                running = sketch_draw.current_tool()
+                if isinstance(running, sketch_move_tool.SketchMove):
+                    running.set_mode(sketch_move_tool.ROTATE)  # (keeps what it picked)
+                    return
+                sketch_move_tool.SketchMove.last_mode = sketch_move_tool.ROTATE
+        except Exception as exc:
+            warn("%s failed: %s" % (self.title, exc))
+            return
+        super().Activated()
+
+
+COMMANDS = {
+    "Fission180_SketchMove": SketchMoveCommand,
+    "Fission180_SketchRotate": SketchRotateCommand,
+}

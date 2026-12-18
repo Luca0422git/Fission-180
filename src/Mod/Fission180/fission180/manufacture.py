@@ -36,6 +36,7 @@ import FreeCAD as App
 
 from . import bodies, log, warn
 from . import manufacture_core as core
+from . import manufacture_leads
 
 SETUP = "CamSetup"
 OP = "CamOp"
@@ -43,6 +44,9 @@ SETUP_PROP = "Fission180CamSetup"
 OP_PROP = "Fission180CamOp"
 RESULT_PROP = "Fission180CamResult"
 PATH_PROP = "Fission180CamPath"
+# the program for the machine when it differs from the toolpath: 2D Contour with cutter
+# compensation in the control (G41 / G42 words; In control: the part's own contour)
+PROGRAM_PROP = "Fission180CamProgram"
 TYPE_PROP = "Fission180Type"
 ENGINE_TIMEOUT_S = 900.0
 RAPID_RATE = 5000.0  # mm/min: for machining times (a hobby machine's rapids)
@@ -395,10 +399,13 @@ class Frame:
         model_box = _box_of(oriented)
         stock = opts["stock"]
         self.stock_solid = None
+        self.rest = False  # the stock is what the preceding setup left (Fusion's rest material)
+        self.rest_note = None
         if stock["mode"] == "preceding":
-            # Fusion's "From preceding setup": the same block, as it lies now that the part
-            # was turned. (What the preceding setup's operations cut away is not taken off:
-            # the whole block is the safe side for the tool.)
+            # Fusion's "From preceding setup": what the preceding setup's operations left of
+            # its stock (its simulation, made a solid: rest_stock), as it lies now that the
+            # part was turned. While that setup's toolpaths are not all up to date it is
+            # that setup's whole stock (the safe side for the tool), and the setup says so.
             before = preceding(setup)
             if before is None:
                 raise CamError(
@@ -406,7 +413,13 @@ class Frame:
                     "before it. Pick another stock mode, or make the first setup first."
                 )
             try:
-                self.stock_solid = _oriented(_frame_of(before).stock_shape(), self.rotation)
+                rest, why = rest_stock(before)
+                if rest is not None:
+                    self.stock_solid = _oriented(rest, self.rotation)
+                    self.rest = True
+                else:
+                    self.stock_solid = _oriented(_frame_of(before).stock_shape(), self.rotation)
+                    self.rest_note = why
             except RecursionError:
                 raise CamError(
                     "Stock From preceding setup: the setups take their stock in a circle."
@@ -447,6 +460,8 @@ class Frame:
         self.model_box = [model_box[i] - origin[i % 3] for i in range(6)]
         self.stock_box = [stock_box[i] - origin[i % 3] for i in range(6)]
         self.warnings = core.stock_warnings(self.model_box, self.stock_box)
+        if self.rest_note:
+            self.warnings.append("Stock From preceding setup: " + self.rest_note)
 
     def stock_shape(self, design=True):
         """The stock as a solid, in design coordinates (or the setup's)."""
@@ -481,6 +496,76 @@ def preceding(setup):
 def _frame_of(setup):
     """A setup's Frame for another setup's use (always its own stock, worked out now)."""
     return Frame(setup)
+
+
+_REST = {}  # (design, rest_key) -> the material a setup leaves, design coordinates
+
+
+def rest_key(setup):
+    """What the material `setup` leaves depends on: its stock and its toolpaths."""
+    parts = [setup.Name, setup_signature(setup)]
+    for op in postable(setup):
+        res = result(op)
+        parts.append([op.Name, res.get("fingerprint"), res.get("generated"), state(op, setup)])
+    return core.digest(parts)
+
+
+def rest_stock(setup):
+    """The material `setup`'s operations leave of its stock (Fusion's rest material, for
+    the next setup's Stock From preceding setup): its simulation played to the end
+    (manufacture_sim.rest_boxes: never less than there is), as a solid in design
+    coordinates. Returns (solid, None), or (None, why) while it cannot be known: the setup has
+    no operation, or a toolpath is missing or out of date."""
+    chosen = postable(setup)
+    if not chosen:
+        return None, "%s has no operation yet, so its whole stock is used." % setup.Label
+    stale = [o.Label for o in chosen if state(o, setup) != "valid"]
+    if stale:
+        return None, (
+            "%s's toolpaths are not all up to date (%s), so its whole stock is used: "
+            "generate them to start from what they leave." % (setup.Label, ", ".join(stale))
+        )
+    key = (setup.Document.Name, rest_key(setup))
+    found = _REST.get(key)
+    if found is not None:
+        return found.copy(), None
+    import Part
+
+    from . import manufacture_sim
+
+    play = playback(setup, chosen)
+    play.finish()
+    boxes = manufacture_sim.rest_boxes(play.stock)
+    if not boxes:
+        return None, "%s cuts its whole stock away, so its whole stock is used." % setup.Label
+    solids = [
+        Part.makeBox(b[3] - b[0], b[4] - b[1], b[5] - b[2], V(b[0], b[1], b[2])) for b in boxes
+    ]
+    shape = solids[0] if len(solids) == 1 else solids[0].multiFuse(solids[1:])
+    try:
+        shape = shape.removeSplitter()
+    except Exception:
+        pass
+    fr = frame(setup)
+    if fr.stock_solid is not None:
+        # seen from above the simulation cannot know what was already gone underneath: the
+        # setup's own stock (what a setup before it left, cut from another side, or a stock
+        # solid) takes that away
+        try:
+            common = shape.common(fr.stock_solid)
+            if common.isValid() and common.Volume > 1e-6:
+                shape = common
+        except Exception as exc:
+            warn("manufacture: the material %s leaves: %s" % (setup.Label, exc))
+    shape = shape.transformed(fr.placement.toMatrix(), True)
+    if len(_REST) > 16:
+        _REST.clear()
+    _REST[key] = shape
+    log(
+        "the material %s leaves: %d boxes, %.0f of %.0f mm3"
+        % (setup.Label, len(boxes), shape.Volume, play.stock.start_volume())
+    )
+    return shape.copy(), None
 
 
 _FRAMES = {}
@@ -1075,6 +1160,8 @@ def plan(op, fr=None):
     heights = core.resolve_heights(options["heights"], height_refs(fr, resolved))
     tool = options["tool"]
     warnings = list(resolved["warnings"])
+    if kind in core.EXPERIMENTAL:
+        warnings.append(core.EXPERIMENTAL[kind])
     if kind in ("bore", "circular"):
         for part in resolved["parts"]:
             if tool["diameter"] >= part["diameter"] - 1e-6:
@@ -1101,15 +1188,6 @@ def plan(op, fr=None):
             "The Bottom Height is %s mm below the stock: the tool would cut into what the stock "
             "lies on." % core.fmt(fr.stock_box[2] - heights["bottom"])
         )
-    linking = options["linking"]
-    if (
-        kind == "contour2d"
-        and options["geometry"]["tabs"].get("on")
-        and (linking.get("lead_in") or linking.get("lead_out"))
-    ):
-        warnings.append(
-            "With tabs the lead-in and lead-out are left out (FreeCAD's engine cannot make both)."
-        )
     env = {
         "heights": heights,
         "parts": resolved["parts"],
@@ -1121,12 +1199,18 @@ def plan(op, fr=None):
         inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
         env["tab_points"] = [list(inverse.multVec(V(*p)))[:2] for p in tabs.get("points") or []]
         _check_tab_points(fr, resolved["parts"], env["tab_points"])
+    entries = options["linking"].get("entry_points") or []
+    if kind == "contour2d" and entries:
+        inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
+        env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
+        _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
     return {"parts": core.engine_plan(kind, options, env), "heights": heights, "warnings": warnings}
 
 
-def _check_tab_points(fr, parts, points, reach=1.0):
-    """Tabs "At points": every point must lie on a picked contour, seen from above (within
-    `reach` mm), or CamError naming the one that does not and how far off it is."""
+def _check_tab_points(fr, parts, points, reach=1.0, what="Tab position"):
+    """Tabs "At points" (and Entry positions): every point must lie on a picked contour,
+    seen from above (within `reach` mm), or CamError naming the one that does not and how
+    far off it is."""
     import Part
 
     outline = []
@@ -1147,9 +1231,9 @@ def _check_tab_points(fr, parts, points, reach=1.0):
         )
         if away > reach:
             raise CamError(
-                "Tab position %d is not on the picked contour (it is %s mm away): click on "
-                "the contour's edge, or take the positions away with the X of Tab Positions."
-                % (number, core.fmt(away, 1))
+                "%s %d is not on the picked contour (it is %s mm away): click on the "
+                "contour's edge, or take the positions away with the X of %ss."
+                % (what, number, core.fmt(away, 1), what.title())
             )
 
 
@@ -1216,9 +1300,11 @@ def setup_signature(setup):
         if solid is not None and bodies.alive(solid):
             data["stock"] = _shape_sig(bodies.global_shape(solid, copy=False))
         if data["options"].get("stock", {}).get("mode") == "preceding":
-            before = preceding(setup)  # (its stock is this setup's: a change there counts)
+            before = preceding(setup)  # (its stock is this setup's: a change there counts,
+            # and so does every toolpath of it: they take the material away)
             data["stock"] = (
                 [round(c, 5) for c in _box_of([_frame_of(before).stock_shape()])]
+                + [rest_key(before)]
                 if before is not None
                 else "none"
             )
@@ -1262,7 +1348,8 @@ ENGINE_VERSION = 2
 # others' do not (a new ENGINE_VERSION would make every toolpath stale). contour3d 2:
 # 0.1.0-beta.4.0.3, the scan round the part, a finer grid and every depth (manufacture_core
 # waterline_margin / waterline_sample; before: none on a tight stock, the whole wall at once).
-KIND_VERSIONS = {"contour3d": 2}
+# contour2d 2: the patch after 0.1.0-beta.4.5.0, Fission 180's own leads (with tabs too; G41 / G42).
+KIND_VERSIONS = {"contour3d": 2, "contour2d": 2}
 
 
 def result(op):
@@ -1272,6 +1359,17 @@ def result(op):
 def toolpath(op):
     """The operation's toolpath as G-code (FreeCAD's units: mm, mm/s), "" without one."""
     return getattr(op, PATH_PROP, "") or ""
+
+
+def program(op):
+    """What Post Process sends the machine for the operation: its toolpath, or (2D Contour
+    with compensation in the control) the program with G41 / G42 made beside it."""
+    return getattr(op, PROGRAM_PROP, "") or toolpath(op)
+
+
+def machine_comp(op):
+    """Does the operation's program ask the machine for cutter compensation (G41 / G42)?"""
+    return bool(getattr(op, PROGRAM_PROP, ""))
 
 
 def state(op, setup=None):
@@ -1399,7 +1497,7 @@ class Run:
                 data = op_data(op)
                 key = "p%d" % len(job["tools"])
                 job["tools"][key] = _engine_tool(data["options"])
-                items.append({"label": op.Label, "tool": key, "gcode": toolpath(op)})
+                items.append({"label": op.Label, "tool": key, "gcode": program(op)})
             job["post"] = {
                 "post": self.post_spec["post"],
                 "args": self.post_spec.get("args") or "--no-show-editor",
@@ -1568,16 +1666,38 @@ class Run:
                     log("manufacture: %s has no toolpath: %s" % (op.Label, found.get("error")))
                     _store(op, self._keys[name], "", text, planned["warnings"], None)
                     continue
+                try:
+                    made, program, more = _with_feeds(found, planned["parts"])
+                except manufacture_leads.LeadError as exc:
+                    text = "The toolpath could not be made: %s." % str(exc).rstrip(".")
+                    self.errors[name] = text
+                    log("manufacture: %s has no toolpath: %s" % (op.Label, exc))
+                    _store(op, self._keys[name], "", text, planned["warnings"], None)
+                    continue
                 gcode = core.with_clearance(
-                    _with_feeds(found, planned["parts"]),
+                    made,
                     planned["heights"]["clearance"],
                     planned["heights"]["retract"],
                 )
+                if program is not None:
+                    program = core.with_clearance(
+                        program,
+                        planned["heights"]["clearance"],
+                        planned["heights"]["retract"],
+                    )
                 stats = core.path_stats(
                     core.moves(core.iter_gcode(gcode), feed_scale=60.0), RAPID_RATE
                 )
                 stats["heights"] = planned["heights"]
-                _store(op, self._keys[name], gcode, None, planned["warnings"], stats)
+                _store(
+                    op,
+                    self._keys[name],
+                    gcode,
+                    None,
+                    list(planned["warnings"]) + more,
+                    stats,
+                    program,
+                )
             if data.get("post") is not None:
                 self.posted = data["post"]
             _forget(self.doc)
@@ -1590,11 +1710,15 @@ class Run:
 
 def _with_feeds(found, planned_parts):
     """An operation's toolpath as the engine made it, with the Lead-In and Ramp Feedrates
-    written onto their moves (manufacture_core.with_feeds; FreeCAD's units: mm/s)."""
+    written onto their moves (manufacture_core.with_feeds; FreeCAD's units: mm/s), and 2D
+    Contour's own leads (manufacture_leads). Returns (toolpath, program for the machine or
+    None, warnings); raises manufacture_leads.LeadError."""
     parts = found.get("parts")
     if not parts:
-        return found["gcode"]
+        return found["gcode"], None, []
     chunks = []
+    programs = []
+    warnings = []
     for item in parts:
         planned = planned_parts[item["index"]] if item["index"] < len(planned_parts) else {}
         lead = None
@@ -1608,8 +1732,23 @@ def _with_feeds(found, planned_parts):
             leadin=lead,
             before_leads=item.get("before_leads"),
         )
+        program = None
+        leads = planned.get("leads")
+        if leads is not None:
+            spec = dict(leads)
+            spec["lead_feed"] = float(spec["lead_feed"]) / 60.0  # (mm/s, as the path)
+            if spec.get("ramp"):
+                spec["ramp"] = dict(spec["ramp"], feed=float(spec["ramp"]["feed"]) / 60.0)
+            text, program, said = manufacture_leads.add_leads(text, spec)
+            for sentence in said:
+                if sentence not in warnings:
+                    warnings.append(sentence)
         chunks.append(text)
-    return "\n".join(c.strip("\n") for c in chunks if c.strip())
+        programs.append(program if program is not None else text)
+    joined = "\n".join(c.strip("\n") for c in chunks if c.strip())
+    if not any(p is not c for p, c in zip(programs, chunks)):
+        return joined, None, warnings
+    return joined, "\n".join(p.strip("\n") for p in programs if p.strip()), warnings
 
 
 def _engine_sentence(found, lead="The toolpath could not be made"):
@@ -1631,8 +1770,12 @@ def _close_step(doc):
         pass
 
 
-def _store(op, key, gcode, error, warnings, stats):
+def _store(op, key, gcode, error, warnings, stats, program=None):
     setattr(op, PATH_PROP, gcode or "")
+    if program or PROGRAM_PROP in op.PropertiesList:
+        if PROGRAM_PROP not in op.PropertiesList:
+            bodies.add_prop(op, "App::PropertyString", PROGRAM_PROP, "Fission180")
+        setattr(op, PROGRAM_PROP, program or "")
     bodies.save_meta(
         op,
         RESULT_PROP,
@@ -1690,6 +1833,11 @@ def post_expect(setup, ops, units="mm"):
         b = stats.get("bounds")
         if not b:
             continue
+        if machine_comp(op):
+            # (compensation in the control: the program may follow the part's own edge, the
+            # tool's radius off the toolpath, which is where the tool's centre goes)
+            r = float(op_data(op)["options"]["tool"]["diameter"]) / 2.0
+            b = [b[0] - r, b[1] - r, b[2], b[3] + r, b[4] + r, b[5]]
         lo_z = b[2] if lo_z is None else min(lo_z, b[2])
         box = (
             list(b)
@@ -1740,6 +1888,14 @@ def post_process(
         if errors:
             first = [o for o in todo if o.Name in errors][0]
             raise CamError("%s has no toolpath: %s" % (first.Label, errors[first.Name]))
+    comp = [o.Label for o in chosen if machine_comp(o)]
+    refused = manufacture_leads.post_refusal(post) if comp else None
+    if refused:
+        raise CamError(
+            "%s %s cutter compensation in the control (G41 / G42), but %s. Post it with "
+            "LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
+            % (", ".join(comp), "uses" if len(comp) == 1 else "use", refused)
+        )
     opts = setup_options(setup)["post"]
     program = str(program or opts["program"])
     comment = opts["comment"] if comment is None else comment
@@ -1760,6 +1916,8 @@ def post_process(
             _engine_sentence(run.posted, "The %s post processor failed" % core.post_title(post))
         )
     gcode = run.posted["gcode"]
+    if comp:
+        gcode = manufacture_leads.fix_posted(gcode)  # (G1 and the D register on G41 / G42)
     header = _header(setup, post, program, comment)
     if gcode.lstrip().startswith("%"):  # (a tape start: the comments go after it)
         first, _nl, rest = gcode.lstrip().partition("\n")
@@ -1821,6 +1979,10 @@ def playback(setup, ops=None, max_cells=None):
             }
         )
     kwargs = {"max_cells": max_cells} if max_cells else {}
+    if fr.rest and fr.stock_solid is not None:
+        # (Stock From preceding setup: the simulation starts from what that setup left)
+        points, tris = fr.stock_solid.tessellate(0.1)
+        kwargs["surface"] = ([(p.x, p.y, p.z) for p in points], tris)
     return manufacture_sim.Playback(fr.stock_box, items, RAPID_RATE, **kwargs)
 
 

@@ -1,0 +1,56 @@
+{
+  "id": "extrude_taper_holes_ring_widening",
+  "title": "A ring (r 10, hole r 4) extruded 10 mm widening 10 degrees: the hole narrows (Fusion's draft)",
+  "tags": [
+    "extrude",
+    "taper",
+    "holes"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            10
+          ],
+          "name": "outline"
+        },
+        {
+          "circle": [
+            0,
+            0,
+            4
+          ],
+          "name": "hole"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10,
+      "taper": 10
+    }
+  ],
+  "expect": {
+    "volume": 3414.4643951281623,
+    "faces": 4,
+    "solids": 1,
+    "bbox": [
+      -11.763269807084649,
+      -11.763269807084649,
+      0,
+      11.763269807084649,
+      11.763269807084649,
+      10
+    ],
+    "source": "analytic",
+    "note": "Every wall leans away from the material (Fusion: a hole's wall leans the other way): d = 10 tan 10 = 1.763270, the outline 10 -> 11.763270, the hole 4 -> 2.236730. V = cone(10, 10 + d) - cone(4, 4 - d), cone = pi h / 3 (r0^2 + r0 r1 + r1^2). FreeCAD's Pad would widen the hole to 4 + d (2971.31). Faces: 2 cones, top, bottom."
+  }
+}

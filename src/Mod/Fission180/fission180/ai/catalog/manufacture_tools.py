@@ -80,11 +80,14 @@ OPTIONS_HELP = (
     '{clearance | retract | feed | top | bottom: {"from": model_top | model_bottom | '
     "stock_top | stock_bottom | selection | origin | (a higher one of) retract | feed | top "
     '| bottom, "offset": mm}}; passes {tolerance, direction climb | conventional, '
-    "compensation computer | off, stepover, optimal_load, multiple_depths, stepdown, "
+    "compensation computer | control | wear | inverse_wear | off (control / wear / "
+    "inverse_wear: 2D Contour, G41 / G42 for LinuxCNC, Mach3 / Mach4 or Fanuc), stepover, optimal_load, multiple_depths, stepdown, "
     "finishing_passes, finishing_stepover, stock_to_leave, radial_stock, axial_stock, "
     "pass_angle, pass_extension, both_ways, chamfer_width, chamfer_tip_offset, cycle "
     "drilling | counterboring | chip_breaking | deep_drilling, peck_depth, dwell, "
-    "tip_through, break_through, pitch}; linking {lead_in, lead_out, lead_radius, ramp "
+    "tip_through, break_through, pitch}; linking {lead_in, lead_out, lead_radius, "
+    "lead_sweep (degrees), lead_linear (mm), entry_points [[x, y, z], ...] (2D Contour: where "
+    "it starts), ramp "
     "plunge | helix | profile | zigzag, ramp_angle, helix_diameter, keep_down}."
 )
 

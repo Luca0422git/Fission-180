@@ -694,6 +694,22 @@ class MovePanel(BodyPanel):
             self._copy_toggled,
             "Leave the bodies where they are and move copies of them (new bodies)",
         )
+        # A parameter or formula typed in a value (Fusion: "width", "width * 2"): the value
+        # follows it after OK too (move.FORMULA_PROPS); the formulas are listed here
+        self.value_fields = dict(
+            zip(("dx", "dy", "dz"), self.distance_fields),
+            **dict(zip(("rx", "ry", "rz"), self.angle_fields)),
+            angle=self.angle,
+            **dict(zip(("px", "py", "pz"), self.position_fields)),
+        )
+        from . import preview
+
+        for key, field in self.value_fields.items():
+            preview.FormulaInput(self, key, field)
+        self.formulas = QtWidgets.QLabel("")
+        self.formulas.setObjectName("Fission180MoveFormulas")
+        self.formulas.setWordWrap(True)
+        self.layout.addRow(self.formulas)
 
     def _show_options(self):
         self._quiet = True
@@ -713,6 +729,74 @@ class MovePanel(BodyPanel):
             self._quiet = False
         self._update_visibility()
         self._show_picks()
+        self.show_formulas()
+
+    # -- formulas (preview.FormulaInput calls these) --------------------------------------------
+    FORMULA_NAMES = {
+        "dx": "X Distance",
+        "dy": "Y Distance",
+        "dz": "Z Distance",
+        "rx": "X Angle",
+        "ry": "Y Angle",
+        "rz": "Z Angle",
+        "angle": "Angle",
+        "px": "X",
+        "py": "Y",
+        "pz": "Z",
+    }
+
+    def _expressions(self):
+        return self.options.setdefault("expressions", {})
+
+    def show_formulas(self):
+        label = getattr(self, "formulas", None)
+        if label is None:
+            return
+        rows = [
+            "%s = %s" % (self.FORMULA_NAMES.get(k, k), v)
+            for k, v in sorted(self._expressions().items())
+            if v
+        ]
+        label.setText("\n".join(rows))
+        label.setVisible(bool(rows))
+
+    def drop_formula(self, key):
+        """A value set another way (a plain number, a drag, a picked point): it no longer
+        follows its formula."""
+        if self._expressions().pop(key, None) is not None:
+            self.show_formulas()
+            return True
+        return False
+
+    def formula_typed(self, key, text, value):
+        if self._closed:
+            return
+        self.message.setText("")
+        self._expressions()[key] = text
+        self.show_formulas()
+        self._field(key, value)
+
+    def formula_cleared(self, key):
+        if self._closed:
+            return
+        if self.drop_formula(key):
+            self.changed()  # the steps lose the formula even when the number is the same
+
+    def formula_failed(self, key, text):
+        """No value (a typo, a length in an angle): said next to the mouse, the field shows
+        its value from before again (never silently another number)."""
+        if self._closed:
+            return
+        field = self.value_fields.get(key)
+        if field is not None:
+            field.refused = text
+            field.set_value(self.options[key])
+        try:
+            from . import commands
+
+            commands.tell(text)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
 
     def _update_visibility(self):
         kind = self.options["move_type"]
@@ -1074,6 +1158,7 @@ class MovePanel(BodyPanel):
         for field, key, value in zip(self.position_fields, ("px", "py", "pz"), found):
             self.options[key] = float(value)
             field.set_value(float(value))
+            self.drop_formula(key)
 
     def _point(self, obj, short, point):
         """A clicked point, as it is before this move (a click on the moved preview is taken
@@ -1396,9 +1481,17 @@ class MovePanel(BodyPanel):
         try:
             value = field.parse(text.strip().lstrip("="))
         except ValueError as exc:
+            # a parameter or formula: taken as if typed in the field (it then follows it)
+            formula = getattr(field, "formula_input", None)
+            if formula is not None:
+                formula.take(text.strip())  # (no value: formula_failed says why)
+                return
             self.message.setText("⚠ %s" % exc)
             return
         self.message.setText("")
+        for key, known in getattr(self, "value_fields", {}).items():
+            if known is field:
+                self.drop_formula(key)  # a plain number: it no longer follows a formula
         field.take(value)
 
     def _triad_center(self):
@@ -1462,6 +1555,7 @@ class MovePanel(BodyPanel):
             )
         key = keys[index]
         self.options[key] = self._drag_start[key] + value
+        self.drop_formula(key)  # dragged: a number from now on (Fusion)
         fields = self.distance_fields if kind == "move" else self.angle_fields
         fields[index].set_value(self.options[key])
         if kind == "move" and self.triad is not None:
@@ -1473,6 +1567,7 @@ class MovePanel(BodyPanel):
             return
         self.busy()
         self.options["angle"] = float(value)
+        self.drop_formula("angle")
         self.angle.set_value(value)
         self._follow_drag()
 

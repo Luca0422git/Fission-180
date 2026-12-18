@@ -656,10 +656,7 @@ def enter_workspace():
         STATE["docs"][doc.Name] = True
         _apply(True)
         if not animation.movables(doc):
-            commands.tell(
-                "This design has no components yet. An animation moves components: in "
-                "Design, right-click the bodies > Create Components from Bodies."
-            )
+            offer_components(doc)
         return True
     except Exception as exc:
         warn("animation workspace: %s" % exc)
@@ -989,8 +986,88 @@ def _with_components(doc):
         animation.need_components(doc)
         return True
     except core.AnimationError as exc:
-        commands.tell(str(exc))
+        if animation.loose_bodies(doc):
+            offer_components(doc)
+        else:
+            commands.tell(str(exc))
         return False
+
+
+OFFER_NAME = "Fission180AnimationMakeComponents"
+_OFFER = {"box": None}
+
+
+def offer_components(doc):
+    """A design of plain bodies: an animation moves components (as in Fusion), so the
+    workspace offers Create Components from Bodies in one click. Returns the question box
+    (tests click it), or None when there are no bodies (then it says so)."""
+    try:
+        bodies = animation.loose_bodies(doc)
+        if not bodies:
+            commands.tell(animation.no_components_text(doc))
+            return None
+        old = _OFFER["box"]
+        if old is not None:
+            try:
+                if old.isVisible():
+                    return old
+            except Exception:
+                pass
+        box = QtWidgets.QMessageBox(Gui.getMainWindow())
+        box.setObjectName(OFFER_NAME)
+        box.setWindowTitle("Nothing to animate yet")
+        box.setIcon(QtWidgets.QMessageBox.Question)
+        box.setText(animation.no_components_text(doc))
+        make = box.addButton("Create Components from Bodies", QtWidgets.QMessageBox.AcceptRole)
+        box.addButton("Not Now", QtWidgets.QMessageBox.RejectRole)
+        box.setDefaultButton(make)
+        box.setAttribute(QtCore.Qt.WA_DeleteOnClose, False)
+        name = doc.Name
+
+        def answered(button):
+            try:
+                if button is make:
+                    _make_components(name)
+            except Exception as exc:
+                warn("Create Components from Bodies: %s" % exc)
+            finally:
+                _OFFER["box"] = None
+                box.hide()
+                box.deleteLater()
+
+        box.buttonClicked.connect(answered)
+        _OFFER["box"] = box
+        box.setModal(True)
+        box.show()
+        return box
+    except Exception as exc:
+        warn("animation workspace: %s" % exc)
+        return None
+
+
+def offer_box():
+    """The Create Components offer on screen (tests), or None."""
+    return _OFFER["box"]
+
+
+def _make_components(doc_name):
+    from . import components_ui
+
+    doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
+    if doc is None:
+        return
+    bodies = animation.loose_bodies(doc)
+    if not bodies:
+        return
+    parts = components_ui.create_from_bodies(doc, bodies, parent=None)
+    log("made %d components from bodies for the animation" % len(parts))
+    if parts:
+        commands.tell(
+            "%d component%s made: select %s and animate."
+            % (len(parts), "" if len(parts) == 1 else "s", "them" if len(parts) > 1 else "it")
+        )
+    if in_workspace(doc):
+        refresh(camera=False)
 
 
 def new_storyboard_command():

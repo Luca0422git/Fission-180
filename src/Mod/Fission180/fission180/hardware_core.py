@@ -241,7 +241,9 @@ DEFAULTS = {
     "clearance": MAGNET_CLEARANCE,
     "joint": True,  # hold the part to what it was placed on (a rigid joint)
     "similar": True,  # fill every hole like the one clicked on that face
+    "stack": "auto",  # a washer on a screw: "head" (under its head) or "tip"; auto: by the click
 }
+STACK_SIDES = ("auto", "head", "tip")
 DEFAULT_SIZES = {
     "magnet": "6x3",
     "as568": "012",
@@ -641,6 +643,8 @@ def with_defaults(options=None):
     if o["seat"] is not None:
         o["seat"] = float(o["seat"])
     o["thread"] = str(o["thread"] or "")
+    if o["stack"] not in STACK_SIDES:
+        o["stack"] = "auto"
     return o
 
 
@@ -1025,6 +1029,89 @@ def standard_for_place(standard, is_hole):
     if s["kind"] == "ring" and bool(s["external"]) == bool(is_hole):
         return RING_PARTNER[standard]
     return standard
+
+
+# -- a nut or a washer put onto a screw (Fusion's Insert Fastener: "another fastener") -----------
+STACK_KINDS = ("nut", "washer")  # what goes onto a screw
+SHANK_KINDS = ("screw", "shoulder")  # what a nut or a washer goes onto
+
+
+def stack_side(options, side):
+    """Where on a screw a part goes: a nut always past the parts the screw holds ("tip"); a
+    washer under the head ("head") or there, as the person chose (options["stack"]) or, left
+    on auto, as the click says (`side`: "head" for a click on the head)."""
+    o = with_defaults(options)
+    if o["kind"] != "washer":
+        return "tip"
+    if o["stack"] in ("head", "tip"):
+        return o["stack"]
+    return "head" if side == "head" else "tip"
+
+
+def under_head_problem(fastener):
+    """Why no washer goes under this screw's head ("" when one does): a countersunk head
+    sits in its countersink."""
+    f = with_defaults(fastener)
+    if f["kind"] == "screw" and dims(f["standard"], f["size"])["head"] == "flat":
+        return (
+            "A countersunk head sits in its countersink: no washer goes under it. Put the "
+            "washer at the end (On the screw: At the end)."
+        )
+    return ""
+
+
+def fit_to_fastener(options, fastener):
+    """The options of a nut or a washer put onto a screw (`fastener`: the screw's options):
+    the screw's thread size, in the screw's units (an inch screw takes an inch nut: the
+    standard asked for when it is of those units and has the size, else the first of that
+    kind that has it), the screw's fine thread when the nut has it; no hole is made and
+    nothing is sunk. Raises HardwareError for a part that does not go onto a screw, or a
+    screw no nut or washer of the kind fits."""
+    o = with_defaults(options)
+    f = with_defaults(fastener)
+    noun = std(o["standard"])["noun"].lower()
+    if o["kind"] not in STACK_KINDS:
+        raise HardwareError(
+            "Only a nut or a washer goes onto a screw. Click a hole, a round edge or a face "
+            "for a %s." % noun
+        )
+    if f["kind"] not in SHANK_KINDS:
+        raise HardwareError("A nut or a washer goes onto a screw with a head.")
+    size = thread_size(f["standard"], f["size"])
+    system = system_of(f["standard"])
+    choices = [o["standard"]] if system_of(o["standard"]) == system else []
+    choices += [k for k, _label in standards(o["kind"], system) if k not in choices]
+    for standard in choices:
+        if size not in sizes(standard):
+            continue
+        out = change_standard(o, standard) if standard != o["standard"] else dict(o)
+        out["size"] = size
+        fine = f["thread"] if f["kind"] == "screw" else ""
+        threads = [d.label for d in designations(standard, size)]
+        out["thread"] = fine if fine and fine in threads else ""
+        out.update(make_hole=False, sink_head=False, seat=None)
+        return check(out)
+    raise HardwareError(
+        "No %s fits a %s screw: pick another kind." % (noun, size_label(f["standard"], f["size"]))
+    )
+
+
+def stack_end(intervals, tol=1e-3):
+    """Where a nut or a washer put onto a screw sits, as a distance along the screw from
+    under its head towards its tip: past the parts it holds. `intervals`: [(start, end)]
+    along that line of the solids around the shank (the clamped parts, washers already on
+    it; the screw itself not among them). The first one the shank meets below the head and
+    every one that touches it in turn (a stack: plate, plate, washer) count; a gap ends the
+    stack. Nothing around the shank: 0.0 (right under the head)."""
+    below = sorted((a, b) for a, b in intervals if b > tol and b > a)
+    if not below:
+        return 0.0
+    end = below[0][1]
+    for a, b in below[1:]:
+        if a > end + tol:
+            break
+        end = max(end, b)
+    return max(end, 0.0)
 
 
 def size_for_hole(standard, diameter, current=None, is_hole=True):

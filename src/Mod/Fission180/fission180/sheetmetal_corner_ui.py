@@ -36,6 +36,19 @@ RELIEF_ITEMS = [
     ("Square", "square", True, "A square hole where the two bends meet (Size: its side)"),
     ("Tear", "tear", True, "No cut: the bends meet at the corner, the gap between them"),
     ("Trim To Bend", "trim_to_bend", True, "Each bend stops where the other one starts"),
+    (
+        "Linear Weld",
+        "linear_weld",
+        True,
+        "Closed for welding: the bends meet, their seam straight when laid flat",
+    ),
+    ("Arc Weld", "arc_weld", True, "Closed for welding: the bends meet on the corner's mitre"),
+    (
+        "Laser Weld",
+        "laser_weld",
+        True,
+        "Like Linear Weld, the seam ending in a round of the gap's size",
+    ),
 ]
 
 
@@ -126,10 +139,12 @@ class CornerPanel(smp.SmPanel):
             raise sb.SheetMetalError(
                 "Tangent placement is for a Round relief only; use Intersection or Vertex."
             )
-        if options.get("relief") in sc.CUT_RELIEFS and options.get("alignment") == "overlap":
+        relief = options.get("relief")
+        if relief in sc.CUT_RELIEFS + sc.WELD_CUTS and options.get("alignment") == "overlap":
             raise sb.SheetMetalError(
-                "An overlapped corner lies over itself when laid flat, so a Round or Square "
-                "relief cannot be cut there: use Trim To Bend or Tear, or Symmetric Gap."
+                "An overlapped corner lies over itself when laid flat, so a %s relief cannot be "
+                "cut there: use Trim To Bend, Tear or Arc Weld, or Symmetric Gap."
+                % dict((key, label) for label, key, _on, _tip in RELIEF_ITEMS).get(relief, relief)
             )
         core.closure_reach(
             options["alignment"], options["gap"] or 0.0, 1.0, float(options.get("overlap", 1.0))

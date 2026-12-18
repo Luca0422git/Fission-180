@@ -3100,12 +3100,13 @@ class _CountWatch:
             if getattr(doc, "Restoring", False) or getattr(doc, "Transacting", False):
                 return
             before = {o.Name for o in doc.Objects}
-            if not follow_counts(doc):
+            changed = _follow_components(doc)  # (copies of components, components moved)
+            if not follow_counts(doc) and not changed:
                 return
             # (the design's own recompute is still going on: the new copies and their
             # bodies are built one by one)
             for obj in doc.Objects:
-                if obj.Name not in before and is_body_copy(obj):
+                if obj.Name not in before and _body_of_copy(obj) is not None:
                     obj.recompute()
                     body = _body_of_copy(obj)
                     if body is not None:
@@ -3116,6 +3117,26 @@ class _CountWatch:
             pass
         finally:
             _CountWatch.busy = False
+
+
+def _follow_components(doc):
+    """Patterns of components (their count) and captured moves of components that follow a
+    parameter (component_pattern.follow_counts, component_move.follow_formulas). True when
+    something changed."""
+    changed = False
+    try:
+        from . import component_pattern
+
+        changed = component_pattern.follow_counts(doc) or changed
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] patterns of components not matched: %s\n" % exc)
+    try:
+        from . import component_move
+
+        changed = component_move.follow_formulas(doc) or changed
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] component moves not matched: %s\n" % exc)
+    return changed
 
 
 _COUNTS = {"observer": None}

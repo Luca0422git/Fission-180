@@ -29,7 +29,8 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies_row_ui, commands, drag_guard, extrude, extrude_finish, handle_look
+from . import bodies_row_ui, commands, drag_guard, extrude, extrude_bodies, extrude_finish
+from . import handle_look
 from . import handles3d, log, preview
 from . import origin_look, profile_pick, protractor, revolve, taskui, ui_icon_path
 from . import value_limits, warn
@@ -2193,20 +2194,23 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
 
     def _auto_operation(self):
         """Fusion: revolving into material becomes a cut, out of it a join (or a new body
-        when there is no solid yet), unless the user picked the operation."""
+        when there is no solid yet), unless the user picked the operation. Every shown body
+        counts, of any component (extrude_bodies.auto_into): a revolve pushed into the block
+        beside its sketch's body cuts that block, which the Bodies to Cut row then lists
+        (before 2026-12-17 only the sketch's own body counted: it stayed a New Body
+        or a Join). A hidden body never counts (wave 7, fix-9)."""
         if self.user_picked_operation or not self.profiles:
             return
-        # (wave 7, fix-9) a hidden body is not proposed: New Body
-        base = None if bodies_row_ui.hidden_source(self) else self._base_feature()
-        shape = None
-        if base is not None and not base.Shape.isNull():
-            shape = revolve.to_global(base.Shape, base)
-        if self.axis is None and shape is not None and shape.Solids:
+        if not extrude_bodies.any_solid(self.doc, self.target):
+            wanted = "new_body"
+        elif self.axis is None:
             return  # join or cut is known once the axis is there
-        try:
-            wanted = revolve.auto_operation(shape, self.profiles, self.axis, self.options)
-        except Exception:
-            return
+        else:
+            try:
+                tool = revolve.tool_shape(self.profiles, self.axis, self.options)
+            except Exception:
+                return
+            wanted = extrude_bodies.auto_into(self.doc, tool, self.target)[0]
         if wanted != self.options["operation"]:
             self.options["operation"] = wanted
             self._quiet = True

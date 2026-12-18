@@ -1,0 +1,94 @@
+{
+  "id": "sm_flat_weld_rule",
+  "title": "A rule whose 2-bend corner relief is Linear Weld: the flange's mitred corner gets straight seams",
+  "tags": [
+    "sheetmetal",
+    "flat-pattern",
+    "rules",
+    "weld"
+  ],
+  "steps": [
+    {
+      "op": "sf_sheet_rule",
+      "name": "Weld (mm)",
+      "from": "Steel (mm)",
+      "set": {
+        "corner_relief_2bend_shape": "linear_weld"
+      }
+    },
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            50,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f1",
+      "kind": "base",
+      "profile": "s1",
+      "rule": "Weld (mm)"
+    },
+    {
+      "op": "sf_flange",
+      "id": "f2",
+      "kind": "edge",
+      "edges": [
+        [
+          50,
+          15,
+          1
+        ],
+        [
+          25,
+          30,
+          1
+        ]
+      ],
+      "options": {
+        "height": 10
+      }
+    },
+    {
+      "op": "sf_flat_pattern",
+      "id": "fp1",
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "min"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 2204.2431,
+    "bbox": [
+      0,
+      0,
+      -1,
+      59.26195,
+      39.26195,
+      0
+    ],
+    "solids": 1,
+    "abs_tol": 0.001,
+    "source": "analytic",
+    "note": "Same part and numbers as sm_flat_weld_linear, the Linear Weld coming from the rule (no override)"
+  }
+}

@@ -672,6 +672,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         kind = first.kind if first.kind in ("length", "angle", "number") else expect
         new_unit = {"length": unit or design_unit(doc), "angle": "deg"}.get(kind, "")
         add_user(doc, name, new_unit, rest, comment)
+        _work_out(doc, name)
         out = read(doc, name, expect, unit=unit)
         out.created = name
         return out
@@ -735,15 +736,36 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
     return out
 
 
-def read_typed(doc, text, expect=None):
+def _work_out(doc, name):
+    """A parameter just made from a formula (`Hgt = Wid / 2` typed in a value box) gets its
+    value now: FreeCAD works a formula out at the next recompute, and until then the
+    parameter read 0 (the box refused "The value must be more than 0", a dimension bound to
+    it would have been made 0). Only the Parameters object is recomputed."""
+    obj = container(doc)
+    if obj is None:
+        return
+    prop = core.prop_name(name)
+    if any(path.lstrip(".") == prop for path, _expr in obj.ExpressionEngine):
+        obj.recompute()
+
+
+def read_typed(doc, text, expect=None, check=None):
     """read() for a value box that has no undo step of its own open (a box of a sketch
-    drawing tool): `Name = value` makes the parameter in an undo step of its own."""
+    drawing tool): `Name = value` makes the parameter in an undo step of its own.
+    `check(got)`: the box's own limits (raises with the reason: "more than 0"), tried inside
+    that step, so a value the box refuses makes no parameter (`Len=0mm` left Len behind,
+    known issue): the parameter and its value are one step, as in the dimension box."""
     name, _rest = core.split_assignment(text)
     if name is None:
-        return read(doc, text, expect)
+        got = read(doc, text, expect)
+        if check is not None:
+            check(got)
+        return got
     doc.openTransaction("Add Parameter")
     try:
         got = read(doc, text, expect, create=True)
+        if check is not None:
+            check(got)
     except Exception:
         doc.abortTransaction()
         raise

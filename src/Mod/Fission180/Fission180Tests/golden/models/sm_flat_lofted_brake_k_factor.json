@@ -1,0 +1,102 @@
+{
+  "id": "sm_flat_lofted_brake_k_factor",
+  "title": "A Brake Form lofted flange's flat follows the rule's K-factor (0.3)",
+  "tags": [
+    "sheetmetal",
+    "flat-pattern",
+    "sm-more",
+    "lofted",
+    "rules"
+  ],
+  "steps": [
+    {
+      "op": "sf_sheet_rule",
+      "name": "Soft (mm)",
+      "from": "Steel (mm)",
+      "set": {
+        "k_factor": "0.3"
+      }
+    },
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "line": [
+            0,
+            0,
+            20,
+            0
+          ]
+        },
+        {
+          "line": [
+            20,
+            0,
+            20,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 30,
+      "geometry": [
+        {
+          "line": [
+            0,
+            0,
+            20,
+            0
+          ]
+        },
+        {
+          "line": [
+            20,
+            0,
+            20,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_sm_lofted_flange",
+      "id": "l1",
+      "profile1": "s1",
+      "profile2": "s2",
+      "rule": "Soft (mm)",
+      "options": {
+        "forming": "brake"
+      }
+    },
+    {
+      "op": "sf_flat_pattern",
+      "id": "fp1",
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "at": {
+          "axis": "y",
+          "value": "min"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 1201.26106,
+    "solids": 1,
+    "abs_tol": 0.001,
+    "source": "analytic",
+    "note": "as sm_flat_lofted_brake_angle with K 0.3: 20 + 20 + pi/2 (1 + 0.3 x 1) - 2 = 40.04204, x 30 x T"
+  }
+}

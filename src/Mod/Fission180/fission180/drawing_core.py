@@ -1136,6 +1136,41 @@ def spread(values, lo, hi, step):
     return [v + shift for v in out]
 
 
+def box_gap(box, point):
+    """How far a point (x, y) is from a box (x0, y0, x1, y1) at least (0 inside it): the
+    nearest edges of a view are looked for among the edges whose box is near, without
+    measuring every edge (a balloon's arrow finding its part's edge again)."""
+    x0, y0, x1, y1 = box
+    dx = max(x0 - point[0], 0.0, point[0] - x1)
+    dy = max(y0 - point[1], 0.0, point[1] - y1)
+    return math.hypot(dx, dy)
+
+
+def nearest_first(boxes, point, measure, count=8):
+    """The `count` nearest items to `point` as [(distance, item)], nearest first:
+    ``boxes`` is [(box, item)], ``measure(item)`` the exact distance (never less than its
+    box's gap). Items whose box is further than the count-th nearest found are not
+    measured."""
+    order = sorted(((box_gap(box, point), i) for i, (box, _item) in enumerate(boxes)))
+    found = []
+    for gap, i in order:
+        if len(found) >= count and gap > found[count - 1][0]:
+            break
+        item = boxes[i][1]
+        found.append((measure(item), i, item))
+        found.sort(key=lambda f: (f[0], f[1]))
+    return [(d, item) for d, _i, item in found[:count]]
+
+
+def moved_by_hand(written, now, tol=1e-6):
+    """True when a balloon's arrow is no longer where Fission 180 last put it (``written``
+    and ``now``: (x, y) in the view's units): a person dragged it, and it is attached where
+    it points now instead of being put back."""
+    if not written or now is None:
+        return False
+    return abs(written[0] - now[0]) > tol or abs(written[1] - now[1]) > tol
+
+
 def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BALLOON_SIZE):
     """Where the balloons of one view go so that none sits on another: a list of (x, y),
     one per anchor (page mm; `anchors` are the points the arrows start at, on the view).

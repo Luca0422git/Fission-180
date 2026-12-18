@@ -1,0 +1,58 @@
+{
+  "id": "extrude_taper_holes_square_narrowing",
+  "title": "A 30 x 20 plate with a 10 x 10 square hole extruded 10 mm narrowing 8 degrees: the hole widens",
+  "tags": [
+    "extrude",
+    "taper",
+    "holes"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            30,
+            20
+          ],
+          "name": "outline"
+        },
+        {
+          "center_rect": [
+            15,
+            10,
+            10,
+            10
+          ],
+          "name": "hole"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10,
+      "taper": -8
+    }
+  ],
+  "expect": {
+    "volume": 4016.21415708326,
+    "faces": 10,
+    "solids": 1,
+    "bbox": [
+      0,
+      0,
+      0,
+      30,
+      20,
+      10
+    ],
+    "source": "analytic",
+    "note": "d = 10 tan 8 = 1.405408: the outline's sides move in by d, the hole's out by d (a narrowing taper widens the holes). Each drafted rectangle a x b moving out by e over h: V = h/6 (ab + 4 (a+e)(b+e) + (a+2e)(b+2e)); 30x20 with e = -d minus 10x10 with e = +d. Faces: 4 outer, 4 inner, top, bottom."
+  }
+}
