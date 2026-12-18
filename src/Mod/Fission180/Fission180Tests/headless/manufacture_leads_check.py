@@ -517,6 +517,347 @@ def _more_checks(cam, core, leads):
     for kind in ("bore", "circular"):
         _no_gouge(cam, b.objects["s1"], [b.objects[kind]], kind + " under 1 mm of stock")
 
+    # -- Face: the whole stock top, with any face mill (FreeCAD kept the tool inside the
+    # stock's outline: its corners stayed uncut over the part, and a 50 mm face mill on a 42 mm
+    # wide stock was refused) -------------------------------------------------------------------
+    import numpy as _np
+
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {"op": "cam_setup", "id": "s1"},
+        ]
+    )
+    for d in (10, 25, 50, 63):
+        b.run(
+            {
+                "op": "cam_operation",
+                "id": "f%d" % d,
+                "setup": "s1",
+                "kind": "face",
+                "tool": core.make_tool("face", float(d)),
+            }
+        )
+        face = b.objects["f%d" % d]
+        _print(cam.state(face) == "valid", "face, %d mm face mill: a toolpath" % d)
+        if cam.state(face) != "valid":
+            continue
+        play = cam.playback(b.objects["s1"], [face])
+        play.finish()
+        left = int((play.stock.heights > play.stock.heights.min() + 0.01).sum())
+        _print(
+            left == 0 and play.statistics()["collisions"] == 0,
+            "face, %d mm face mill: the whole stock top faced, no rapid into it" % d,
+            (left, play.collisions[:2], float(_np.max(play.stock.heights))),
+        )
+
+    # -- Parallel beside a pocket: no straight cut across the wall's edge (FreeCAD's drop
+    # cutter cut straight from one sample to the next, 4 to 6 mm into the top of the wall) ---
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {
+                "op": "sf_primitive",
+                "id": "pk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 10,
+                "y": 2,
+                "length": 40,
+                "width": 36,
+                "height": 20,
+                "operation": "cut",
+            },
+            {
+                "op": "sf_primitive",
+                "id": "fl",
+                "kind": "box",
+                "plane": "XY",
+                "x": 10,
+                "y": 2,
+                "length": 40,
+                "width": 36,
+                "height": 8,
+                "operation": "join",
+            },
+            {"op": "cam_setup", "id": "s1"},
+        ]
+    )
+    for tool_type in ("flat", "ball"):
+        b.run(
+            {
+                "op": "cam_operation",
+                "id": "par_" + tool_type,
+                "setup": "s1",
+                "kind": "parallel",
+                "tool": core.make_tool(tool_type, 6.0),
+            }
+        )
+        _no_gouge(cam, b.objects["s1"], [b.objects["par_" + tool_type]], "parallel, " + tool_type)
+
+    # -- 3D Adaptive with little stock at the sides (a part whose sides an earlier setup
+    # finished): FreeCAD's gave no toolpath at all, not even for the pocket in the part -------
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {
+                "op": "sf_primitive",
+                "id": "bp",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 30,
+                "y": 20,
+                "diameter": 16,
+                "height": 4,
+                "operation": "cut",
+            },
+            {
+                "op": "cam_setup",
+                "id": "s1",
+                "stock": {"mode": "relative", "side": 0.3, "top": 0, "bottom": 0},
+                "wcs": {"flip_z": True},
+            },
+        ]
+    )
+    for d in (6, 12):
+        ident = "adapt%d" % d
+        try:
+            b.run(
+                {
+                    "op": "cam_operation",
+                    "id": ident,
+                    "setup": "s1",
+                    "kind": "adaptive3d",
+                    "tool": core.make_tool("flat", float(d)),
+                }
+            )
+        except Exception as exc:
+            _print(False, "3D Adaptive, %d mm, 0.3 mm of side stock: a toolpath" % d, str(exc))
+            continue
+        play = _no_gouge(cam, b.objects["s1"], [b.objects[ident]], "3D Adaptive, %d mm" % d)
+        _print(
+            d != 6 or play["removed"] > 500.0,  # (12 mm: no room for its helix in there)
+            "3D Adaptive, %d mm, 0.3 mm of side stock: the 16 mm pocket cleared" % d,
+            play["removed"],
+        )
+
+    # -- two different cutters with one tool number: the machine would cut the second
+    # operation's toolpath with the first one's cutter (both were posted as T1) ----------------
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {"op": "cam_setup", "id": "s1"},
+            {
+                "op": "cam_operation",
+                "id": "f",
+                "setup": "s1",
+                "kind": "face",
+                "tool": core.make_tool("face", 50.0, number=1),
+            },
+            {
+                "op": "cam_operation",
+                "id": "c",
+                "setup": "s1",
+                "kind": "contour2d",
+                "faces": {"normal": [0, 0, -1], "count": 1},
+                "tool": core.make_tool("flat", 6.0, number=1),
+            },
+        ]
+    )
+    try:
+        cam.post_process(b.objects["s1"], "grbl")
+        said = ""
+    except cam.CamError as exc:
+        said = str(exc)
+    _print(
+        "T1 is the 50 mm face mill (Face1) and the 6 mm flat end mill (2D Contour1)" in said,
+        "tool numbers: two cutters as T1 are not posted, and the refusal says which",
+        said,
+    )
+    b.run(
+        {
+            "op": "cam_edit",
+            "target": "c",
+            "options": {"tool": core.make_tool("flat", 6.0, number=2)},
+        }
+    )
+    out = cam.post_process(b.objects["s1"], "grbl")
+    _print(
+        out["check"]["problems"] == [] and "T2" in out["gcode"],
+        "tool numbers: with its own number the program is posted",
+        out["check"]["problems"],
+    )
+
+    # -- NC Program: two setups (the part turned) in one file -----------------------------------
+    import re as _re
+    import tempfile as _tempfile
+
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {
+                "op": "sf_primitive",
+                "id": "bp",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 30,
+                "y": 20,
+                "diameter": 16,
+                "height": 4,
+                "operation": "cut",
+            },
+            {"op": "cam_setup", "id": "s1"},
+            {
+                "op": "cam_operation",
+                "id": "f1",
+                "setup": "s1",
+                "kind": "face",
+                "tool": core.make_tool("face", 50.0, number=1),
+            },
+            {
+                "op": "cam_setup",
+                "id": "s2",
+                "stock": {"mode": "preceding"},
+                "wcs": {"flip_z": True},
+            },
+            {
+                "op": "cam_operation",
+                "id": "f2",
+                "setup": "s2",
+                "kind": "face",
+                "tool": core.make_tool("face", 50.0, number=1),
+            },
+            {
+                "op": "cam_operation",
+                "id": "p2",
+                "setup": "s2",
+                "kind": "pocket2d",
+                "faces": {"type": "plane", "at": {"axis": "z", "value": 4}, "count": 1},
+                "tool": core.make_tool("flat", 6.0, number=2),
+            },
+        ]
+    )
+    doc = b.objects["s1"].Document
+    folder = _tempfile.mkdtemp(prefix="fission180-nc-")
+    prog = cam.create_nc_program(doc, {"name": "2001", "post": "linuxcnc", "folder": folder})
+    _print(
+        [o.Label for o in cam.nc_operations(prog)] == ["Face1", "Face2", "2D Pocket1"],
+        "NC Program: every operation of both setups by default, in browser order",
+        [o.Label for o in cam.nc_operations(prog)],
+    )
+    out = cam.post_nc_program(prog)
+    text = open(out["file"], encoding="utf-8").read() if out.get("file") else ""
+    words = _re.findall(r"^(?:N\d+ )?(M0|M00|G5[4-9])\b", text, _re.M)
+    stop = text.find("\nM0")
+    _print(
+        out["file"].endswith("2001.ngc")
+        and out["check"]["problems"] == []
+        and "M0" in words
+        and stop > text.find("finish operation: Face1")
+        and not _re.search(r"^G[0-3]\b", text[text.find("begin operation: Face2") : stop], _re.M),
+        "NC Program: one LinuxCNC file, the program stops (M0) before the turned setup (both "
+        "G54), nothing the checker minds",
+        (out["file"], out["check"]["problems"], words),
+    )
+    b.run({"op": "cam_edit", "target": "s2", "post": {"wcs_offset": 2}})
+    out = cam.post_nc_program(prog)
+    lines = out["gcode"].splitlines()
+
+    # every move of Setup2's operations comes after a G55 since the last G54
+    def offset_at(marker):
+        at = out["gcode"].find(marker)
+        before = out["gcode"][:at]
+        after = out["gcode"][at:]
+        first_move = _re.search(r"^G[0-3]\b", after, _re.M)
+        chunk = before + after[: first_move.start()] if first_move else before
+        found = _re.findall(r"^(G5[4-9])\b", chunk, _re.M)
+        return found[-1] if found else None
+
+    _print(
+        "M0" not in _re.findall(r"^(M0)\b", out["gcode"], _re.M)
+        and offset_at("(Face2") == "G55"
+        and offset_at("(2D Pocket1") == "G55"
+        and offset_at("(Face1") == "G54",
+        "NC Program: Setup2 in G55 (WCS Offset 2): its moves after G55, no stop",
+        [ln for ln in lines if ln.split() and ln.split()[0] in ("G54", "G55", "M0")],
+    )
+    cam.update_nc_program(prog, ops=[b.objects["f1"], b.objects["p2"]])
+    doc.removeObject(b.objects["f1"].Name)
+    _print(
+        [o.Label for o in cam.nc_operations(prog)] == ["2D Pocket1"],
+        "NC Program: a deleted operation is simply gone from it",
+        [o.Label for o in cam.nc_operations(prog)],
+    )
+    b.run(
+        {
+            "op": "cam_edit",
+            "target": "p2",
+            "options": {"tool": core.make_tool("flat", 6.0, number=1)},
+        }
+    )
+    cam.update_nc_program(prog, ops=[b.objects["f2"], b.objects["p2"]])
+    try:
+        cam.post_nc_program(prog)
+        said = ""
+    except cam.CamError as exc:
+        said = str(exc)
+    _print("T1 is the" in said, "NC Program: a tool number clash is refused", said)
+
     # -- round stock along X, and a tube --------------------------------------------------------
     b = _build(
         [
@@ -637,6 +978,57 @@ def _more_checks(cam, core, leads):
         "tube: a bore that cuts into the part says so",
         fr.warnings,
     )
+    b.run({"op": "cam_edit", "target": "s1", "stock": {"inner_diameter": 30}})
+    fr = cam.Frame(setup)
+    _print(
+        any("touches the tube's bore" in w for w in fr.warnings),
+        "tube: a bore the part only touches (the ring's own 30 mm) says so too",
+        fr.warnings,
+    )
+    b.run({"op": "cam_edit", "target": "s1", "stock": {"inner_diameter": 29.9}})
+    fr = cam.Frame(setup)
+    _print(
+        fr.warnings == [],
+        "tube: a bore 0.05 mm clear of the part says nothing",
+        fr.warnings,
+    )
+
+    # -- round stock round a curved part: from its exact surface, never its edges' points ----
+    # (a sphere's widest circle lies on none of its edges; a ball lying along X likewise)
+    for axis in ("z", "x"):
+        b = _build(
+            [
+                {
+                    "op": "sf_primitive",
+                    "id": "ball",
+                    "kind": "sphere",
+                    "plane": "XY",
+                    "x": 0,
+                    "y": 0,
+                    "diameter": 40,
+                    "operation": "new_body",
+                },
+                {
+                    "op": "cam_setup",
+                    "id": "s1",
+                    "stock": {
+                        "mode": "rel_cylinder",
+                        "axis": axis,
+                        "side": 0,
+                        "top": 0,
+                        "bottom": 0,
+                    },
+                },
+            ]
+        )
+        fr = cam.Frame(b.objects["s1"])
+        out = sum(s.cut(fr.stock_solid).Volume for s in fr.shapes)
+        _print(
+            out < 1e-3 and abs(fr.stock_box[4] - fr.stock_box[1] - 40.0) < 1e-3,
+            "round stock along %s with no side offset round a 40 mm ball: nothing of the "
+            "ball outside it, 40 mm across" % axis.upper(),
+            (out, fr.stock_box),
+        )
 
     # -- round stock (Relative size cylinder) round a round part ------------------------------
 

@@ -130,7 +130,7 @@ Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 d
   }
  ],
  "kind": "draft",
- "seconds": 0.015
+ "seconds": 0.012
 }
 ```
 

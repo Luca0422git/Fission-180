@@ -653,6 +653,15 @@ def post_command():
     manufacture_post_ui.open_post(doc)
 
 
+def nc_program_command():
+    doc = _ready()
+    if doc is None:
+        return
+    from . import manufacture_post_ui
+
+    manufacture_post_ui.new_nc_program(doc)
+
+
 def sheet_command():
     doc = _ready()
     if doc is None:
@@ -764,6 +773,18 @@ class PostProcessCommand(_Command):
         _run(post_command)
 
 
+class NCProgramCommand(_Command):
+    label = "NC Program"
+    tip = (
+        "A program of the operations of one or more setups, kept in the browser with its post, "
+        "folder and file: post it again whenever the toolpaths change"
+    )
+    icon = "cam_post"
+
+    def run(self):
+        _run(nc_program_command)
+
+
 class SetupSheetCommand(_Command):
     label = "Setup Sheet"
     tip = "A page for the machine: the tools, the operations, their times and the stock"
@@ -803,6 +824,7 @@ COMMANDS = {
     "Fission180_CamSimulate": SimulateCommand,
     "Fission180_CamPostProcess": PostProcessCommand,
     "Fission180_CamSetupSheet": SetupSheetCommand,
+    "Fission180_CamNCProgram": NCProgramCommand,
     "Fission180_CamToolLibrary": ToolLibraryCommand,
 }
 KIND_COMMANDS = {

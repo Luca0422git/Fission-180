@@ -675,6 +675,54 @@ def tool_title(t):
     return "#%d - %s" % (int(t.get("number", 0)), t.get("name") or tool_size_name(t))
 
 
+# what makes two tools different cutters in the machine (their cutting data may differ)
+TOOL_SHAPE = (
+    "type",
+    "diameter",
+    "shaft_diameter",
+    "flute_length",
+    "shoulder_length",
+    "body_length",
+    "overall_length",
+    "flutes",
+    "corner_radius",
+    "taper_angle",
+    "tip_angle",
+    "tip_diameter",
+    "pitch",
+    "hand",
+)
+
+
+def tool_number_clashes(uses):
+    """Tool numbers given to different cutters in one program: `uses` are (tool, operation
+    label) pairs. The machine loads one cutter for a number, so the other's toolpath would be
+    cut with the wrong tool (Fusion's posts stop on it too). Returns one sentence a clash."""
+    seen = {}
+    for given, label in uses:
+        t = tool(given)
+        shape = tuple(
+            round(float(t[k]), 4) if isinstance(t[k], (int, float)) else t[k] for k in TOOL_SHAPE
+        )
+        seen.setdefault(int(t["number"]), {}).setdefault(shape, (t, []))[1].append(label)
+    out = []
+    for number in sorted(seen):
+        cutters = list(seen[number].values())
+        if len(cutters) < 2:
+            continue
+        out.append(
+            "T%d is %s: give each its own number (Tool Library > Edit > Post Processor)."
+            % (
+                number,
+                " and ".join(
+                    "the %s (%s)" % (t.get("name") or tool_size_name(t), ", ".join(labels))
+                    for t, labels in cutters
+                ),
+            )
+        )
+    return out
+
+
 def cutting_data(tool_type, diameter, flutes=2, material="Carbide", pitch=0.0):
     """Starting speeds and feeds for aluminium and hard woods from the usual formulas:
     spindle speed = 1000 x surface speed / (pi x diameter), feed = speed x flutes x feed per
@@ -1769,7 +1817,12 @@ def engine_plan(kind, options, env):
                     "StepOver": over,
                     "StepDown": down,
                     "CutMode": "Climb" if climb else "Conventional",
-                    "ExtraOffset": float(passes.get("pass_extension") or 0.0),
+                    # FreeCAD keeps the whole tool inside the stock's outline, so its
+                    # corners (and, with a tool near the stock's width, its sides) were left
+                    # uncut and a wider tool gave no toolpath. As Fusion, the tool's middle
+                    # runs out to the stock's edge: the outline grows by the tool's radius,
+                    # plus the Pass Extension
+                    "ExtraOffset": d / 2.0 + float(passes.get("pass_extension") or 0.0),
                 },
                 source,
             )
@@ -1797,6 +1850,10 @@ def engine_plan(kind, options, env):
                 props["Side"] = "Outside"
                 props["UseOutline"] = False
             part(props, source)
+            if kind == "adaptive3d":
+                # (FreeCAD's gives no toolpath while the stock is less than about a sixth of
+                # the tool wider than the part: manufacture_engine._wide_scan)
+                parts[-1]["scan_margin"] = adaptive_margin(d)
     elif kind in ("pocket2d", "pocket3d"):
         for source in given:
             part(
@@ -2010,6 +2067,7 @@ def engine_plan(kind, options, env):
                 },
                 source,
             )
+            parts[-1]["wall_steps"] = max(0.2, min(1.0, d / 6.0))
     elif kind == "contour3d":
         for source in given:
             part(
@@ -2046,6 +2104,11 @@ WATERLINE_SAMPLE = (0.1, 0.5)
 def waterline_margin(diameter):
     """How far beyond the part (mm) 3D Contour's engine looks for its walls."""
     return 1.5 * float(diameter) + 2.0
+
+
+def adaptive_margin(diameter):
+    """How far beyond the part (mm) 3D Adaptive Clearing's engine is given stock."""
+    return 0.5 * float(diameter) + 1.0
 
 
 def waterline_sample(diameter):
@@ -2486,6 +2549,83 @@ def feeds_below(gcode, z, plunge, cut):
     return "\n".join(out)
 
 
+WALL_SLOPE = 4.0  # a move between two samples this steep (dz / dxy) is a wall's edge
+WALL_JUMP = 2.0  # ... or this many times steeper than the moves before and after it
+
+
+def wall_steps(gcode, sample):
+    """Parallel's toolpath (FreeCAD's 3D Surface, a drop cutter) with no straight cut across a
+    wall's edge. The cutter's height is found every `sample` mm and the cut goes straight from
+    one to the next: where a wall lies between them (a pocket's edge, a step) that straight
+    line went down (or up) through the top of the wall, up to the wall's whole height deep. A
+    cut between two samples that is very steep, or much steeper than the cuts before and after
+    it (a smooth slope changes gently), now stays at the higher of its two heights: across
+    first and then straight down, or straight up first and then across. Longer cuts (FreeCAD
+    joins the samples of a flat slope into one) are left as they are."""
+    lines = str(gcode).splitlines()
+    pos = [None, None, None]
+    mode = None
+    moves = []  # (line index, start, end, feed) of each G1
+    for index, raw in enumerate(lines):
+        cmd = None
+        params = {}
+        for c, prm, _n in iter_gcode(raw):
+            params = prm
+            if c in MOTION or c in CYCLES:
+                cmd = c
+            elif c == "" and mode is not None:
+                cmd = mode
+        if cmd is not None:
+            mode = cmd
+        start = list(pos)
+        for i, letter in enumerate("XYZ"):
+            if letter in params and cmd in MOTION:
+                pos[i] = params[letter]
+        if cmd == "G1" and None not in start and None not in pos:
+            moves.append((index, start, list(pos), params.get("F")))
+        elif cmd is not None:
+            moves.append(None)  # (anything else breaks a run of cuts)
+
+    def slope(m):
+        if m is None:
+            return None
+        dxy = math.hypot(m[2][0] - m[1][0], m[2][1] - m[1][1])
+        dz = abs(m[2][2] - m[1][2])
+        if dxy < 1e-9:
+            return None
+        return dz / dxy, dxy, dz
+
+    reach = 1.5 * float(sample)
+    replace = {}
+    for k, m in enumerate(moves):
+        here = slope(m)
+        if here is None:
+            continue
+        steep, dxy, dz = here
+        if dxy > reach or dz < 0.01:
+            continue
+        near = [slope(moves[j]) for j in (k - 1, k + 1) if 0 <= j < len(moves)]
+        near = [n[0] for n in near if n is not None]
+        if steep < WALL_SLOPE and not (steep > 0.3 and steep > WALL_JUMP * max(near or [0.0])):
+            continue
+        index, a, b, feed = m
+        f = (" F%.6f" % feed) if feed is not None else ""
+        if b[2] < a[2]:  # down: across at the start's height, then down
+            corner = (b[0], b[1], a[2])
+        else:  # up: up first, then across
+            corner = (a[0], a[1], b[2])
+        replace[index] = [
+            "G1%s X%.6f Y%.6f Z%.6f" % (f, corner[0], corner[1], corner[2]),
+            "G1%s X%.6f Y%.6f Z%.6f" % (f, b[0], b[1], b[2]),
+        ]
+    if not replace:
+        return str(gcode)
+    out = []
+    for index, raw in enumerate(lines):
+        out.extend(replace.get(index, [raw]))
+    return "\n".join(out)
+
+
 def tap_pitch_feeds(gcode, pitch):
     """A tapping toolpath for FreeCAD's Fanuc post, which multiplies the F of a G84 by the
     spindle speed itself (it takes F as the pitch): F is the pitch (mm) there."""
@@ -2680,6 +2820,42 @@ POST_UNITS = (("mm", "Millimeters (G21)"), ("in", "Inches (G20)"))
 
 def post_title(name):
     return POSTS.get(name, (name, ".nc", ""))[0]
+
+
+NC_DEFAULTS = {
+    "name": "1001",  # Name / number: the program's number, and the file's name by default
+    "comment": "",
+    "post": "grbl",
+    "units": "mm",
+    "folder": "",  # the output folder
+    "file": "",  # the file's name ("": from the name and the post's extension)
+    "operations": [],  # the operations' object names, in any order (posted in browser order)
+}
+
+
+def nc_options(given=None):
+    """An NC Program's settings (Fusion's NC Program dialog), complete and checked."""
+    out = merge(NC_DEFAULTS, given or {})
+    out["name"] = str(out["name"] or "").strip()
+    if not out["name"]:
+        raise CamError("Give the NC program a name or number.")
+    if out["post"] not in POSTS:
+        raise CamError("Unknown post processor %r." % (out["post"],))
+    if out["units"] not in ("mm", "in"):
+        raise CamError("The unit is mm or in.")
+    out["operations"] = [str(n) for n in out.get("operations") or []]
+    out["file"] = str(out.get("file") or "").strip()
+    out["folder"] = str(out.get("folder") or "").strip()
+    return out
+
+
+def nc_file_name(options):
+    """The file an NC Program writes: its File name, or its name with the post's extension."""
+    if options.get("file"):
+        name = re.sub(r"[\\/:*?\"<>|]+", "_", options["file"]).strip()
+        if name:
+            return name if "." in name else name + POSTS.get(options["post"], ("", ".nc", ""))[1]
+    return post_file_name(options["name"], options["post"])
 
 
 def post_file_name(program, post):
@@ -3085,6 +3261,8 @@ MENUS = {
         "Delete",
     ],
     "sim_cam_setups": ["New Setup", "-", "Generate All"],
+    "sim_cam_program": ["Edit", "Post", "-", "Rename", "Delete"],
+    "sim_cam_programs": ["New NC Program"],
     "sim_cam_document": ["Rename"],
     "sim_cam_model": [],
 }
@@ -3097,7 +3275,9 @@ def menu_for(node):
     return entries
 
 
-def tree_nodes(doc_label, units, setups, views=(), node=None, folder=None, named_views=()):
+def tree_nodes(
+    doc_label, units, setups, views=(), node=None, folder=None, named_views=(), programs=()
+):
     """The MANUFACTURE browser: Document Settings, Named Views, then Setups with their
     operations in order. `setups`: [{"name", "label", "suppressed", "state", "tip",
     "operations": [{"name", "label", "kind", "state", "tip", "tool_number"}]}]; `node`:
@@ -3175,4 +3355,28 @@ def tree_nodes(doc_label, units, setups, views=(), node=None, folder=None, named
         node("views", "Named Views", "folder", "views", children=named),
         setups_node,
     ]
+    if programs:
+        # (Fusion: NC Programs, each the operations of one or more setups and its post)
+        children.append(
+            node(
+                "sim_cam_programs",
+                "NC Programs",
+                "folder",
+                "sim_cam_programs",
+                children=[
+                    node(
+                        "sim_cam_program:" + p["name"],
+                        p["label"],
+                        "cam_post",
+                        "sim_cam_program",
+                        p["name"],
+                        None,
+                        object_label=p["label"],
+                        tip=p.get("tip") or "",
+                    )
+                    for p in programs
+                ],
+                tip="Each NC program posts the operations it holds into one file",
+            )
+        )
     return node("document", doc_label, "document", "sim_cam_document", children=children)
