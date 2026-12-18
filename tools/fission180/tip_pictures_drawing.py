@@ -547,6 +547,11 @@ def p_revision_table(c):
     yield
 
 
+p_welding_symbol = _annotation(
+    "weld",
+    lambda c, v: (c.circle(v, HOLE2, R), (23.0, 14.0), (50.0, 36.0)),
+    {"weld": {"type": "fillet", "side": "both", "size": "5", "length": "40", "all_around": True}},
+)
 p_feature_control_frame = _annotation(
     "fcf",
     lambda c, v: (c.circle(v, HOLE2, R), (25.0, 10.0), (46.0, 36.0)),
@@ -804,6 +809,7 @@ PICTURES = {
     "Fission180_DrawingLeader": ("plate", p_leader),
     "Fission180_DrawingHoleNote": ("plate", p_hole_note),
     "Fission180_DrawingRevisionTable": ("plate", p_revision_table),
+    "Fission180_DrawingWeldingSymbol": ("plate", p_welding_symbol),
     "Fission180_DrawingBendNote": ("flat", p_bend_note),
     "Fission180_DrawingSurfaceTexture": ("plate", p_surface_texture),
     "Fission180_DrawingFeatureControlFrame": ("plate", p_feature_control_frame),

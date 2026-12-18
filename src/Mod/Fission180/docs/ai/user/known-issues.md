@@ -121,9 +121,10 @@ time you start it, but treat that as a safety net, not a plan.
   edited by a double-click on a copy (or right-click > Edit Pattern); the glyph Fusion shows next
   to the original is not drawn. *Workaround:* for an old pattern, delete its copies and pattern
   again.
-- **Drawings.** Templates cannot be edited; Hole and Thread notes, weld symbols and revision
-  tables are missing. (An exploded view shows the end of its storyboard, as Fusion's does: for
-  another stage, make a storyboard that ends at that stage.)
+- **Drawings.** A template's layout cannot be edited (its title block fields can be typed, and
+  a sheet's standard and size changed: right-click its tab > Sheet Settings); there are no
+  revision markers or clouds. (An exploded view shows the end of its storyboard, as Fusion's
+  does: for another stage, make a storyboard that ends at that stage.)
 - **A drawing dimension on a part that moves** (Drive Joints, a joint, a drag) can end up on
   another edge of the view (it reads 0 or a wrong size): the view is redrawn with the part
   where it is now, and the dimension keeps the number of the edge it was put on, which is now

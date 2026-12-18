@@ -2,7 +2,8 @@
 """Fusion's drawing annotations in Fission 180: the Dimension dialog (double-click a
 dimension: override, text before / after, symbols, precision, tolerances with ISO fits,
 basic and reference), Ordinate, Baseline, Chain and Arc Length dimensions, Leader, Hole and
-Thread Note, Feature Control Frame, Datum Identifier, Surface Texture and Edge Extension (the
+Thread Note, Feature Control Frame, Datum Identifier, Surface Texture, Welding Symbol and Edge
+Extension (the
 logic is in drawing_annot.py and drawing_holenote.py, the shapes in drawing_annot_core.py and
 drawing_holenote_core.py)."""
 
@@ -1164,6 +1165,66 @@ class SurfaceTexturePanel(AnnotationPanel):
         return super()._create(view, anchor, point)
 
 
+class WeldPanel(AnnotationPanel):
+    """Fusion's Welding Symbol: click the joint's edge (the arrow goes there), then where the
+    reference line starts; the weld type, the side (arrow side below the line, other side
+    above, both), the size and length, All around, Field weld and a tail note."""
+
+    kind = "weld"
+    title = "Welding Symbol"
+    first_hint = "Click the edge of the joint (the arrow points at it)."
+    place_hint = "Click where the reference line starts."
+
+    def build(self, data):
+        weld = data.get("weld") or {}
+        types = [k[0] for k in ac.WELD_TYPES]
+        sides = [k[0] for k in ac.WELD_SIDES]
+        self.type_box = _combo([k[1] for k in ac.WELD_TYPES])
+        self.type_box.setObjectName("Fission180WeldType")
+        self.type_box.setCurrentIndex(types.index(weld.get("type", "fillet")))
+        self.side_box = _combo([k[1] for k in ac.WELD_SIDES])
+        self.side_box.setObjectName("Fission180WeldSide")
+        self.side_box.setCurrentIndex(sides.index(weld.get("side", "arrow")))
+        self.size = QtWidgets.QLineEdit(weld.get("size", ""))
+        self.size.setObjectName("Fission180WeldSize")
+        self.length = QtWidgets.QLineEdit(weld.get("length", ""))
+        self.length.setObjectName("Fission180WeldLength")
+        self.around = QtWidgets.QCheckBox("All around")
+        self.around.setObjectName("Fission180WeldAllAround")
+        self.around.setChecked(bool(weld.get("all_around")))
+        self.field = QtWidgets.QCheckBox("Field weld")
+        self.field.setObjectName("Fission180WeldField")
+        self.field.setChecked(bool(weld.get("field")))
+        self.tail = QtWidgets.QLineEdit(weld.get("tail", ""))
+        self.tail.setObjectName("Fission180WeldTail")
+        self.layout.addRow("Weld", self.type_box)
+        self.layout.addRow("Side", self.side_box)
+        self.layout.addRow("Size", self.size)
+        self.layout.addRow("Length", self.length)
+        self.layout.addRow(self.around)
+        self.layout.addRow(self.field)
+        self.layout.addRow("Tail", self.tail)
+        self.type_box.currentTextChanged.connect(self.changed)
+        self.side_box.currentTextChanged.connect(self.changed)
+        for box in (self.size, self.length, self.tail):
+            box.textEdited.connect(self.changed)
+        self.around.toggled.connect(self.changed)
+        self.field.toggled.connect(self.changed)
+
+    def fields(self):
+        return {
+            "weld": {
+                "type": ac.WELD_TYPES[self.type_box.currentIndex()][0],
+                "side": ac.WELD_SIDES[self.side_box.currentIndex()][0],
+                "size": self.size.text().strip(),
+                "length": self.length.text().strip(),
+                "all_around": self.around.isChecked(),
+                "field": self.field.isChecked(),
+                "tail": self.tail.text().strip(),
+            }
+        }
+
+
 class HoleNotePanel(AnnotationPanel):
     """Fusion's Hole and Thread Note: click a hole's edge (a circle) on a view, then where
     the note goes. The note says what the hole is (size, depth or THRU, counterbore or
@@ -1225,6 +1286,7 @@ class HoleNotePanel(AnnotationPanel):
 PANELS = {
     "leader": LeaderPanel,
     "holenote": HoleNotePanel,
+    "weld": WeldPanel,
     "fcf": FeatureControlPanel,
     "datum": DatumPanel,
     "texture": SurfaceTexturePanel,
@@ -1334,6 +1396,13 @@ class LeaderCommand(_Command):
     panel = LeaderPanel
 
 
+class WeldCommand(_Command):
+    title = "Welding Symbol"
+    tip = "A weld's type, side, size and length on its joint"
+    icon = "dw_symbol"
+    panel = WeldPanel
+
+
 class HoleNoteCommand(_Command):
     title = "Hole and Thread Note"
     tip = "What a hole or thread is (size, depth, thread, count), on its edge"
@@ -1377,6 +1446,7 @@ COMMANDS = {
     "Fission180_DrawingArcLengthDimension": ArcLengthCommand,
     "Fission180_DrawingLeader": LeaderCommand,
     "Fission180_DrawingHoleNote": HoleNoteCommand,
+    "Fission180_DrawingWeldingSymbol": WeldCommand,
     "Fission180_DrawingFeatureControlFrame": FeatureControlCommand,
     "Fission180_DrawingDatumIdentifier": DatumCommand,
     "Fission180_DrawingSurfaceTexture": SurfaceTextureCommand,

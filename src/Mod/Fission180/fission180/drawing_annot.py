@@ -38,6 +38,7 @@ KIND_LABELS = {
     "ordinate": "Ordinate Dimension",
     "arc": "Arc Length",
     "holenote": "Hole and Thread Note",
+    "weld": "Welding Symbol",
 }
 DXF_LAYERS = {
     "leader": "TEXT",
@@ -47,6 +48,7 @@ DXF_LAYERS = {
     "ordinate": "DIMENSIONS",
     "arc": "DIMENSIONS",
     "holenote": "TEXT",
+    "weld": "SYMBOLS",
 }
 
 
@@ -397,6 +399,8 @@ def prims_of(obj, data=None, page=None, spoken=False):
         if anchor_pt is None:
             return ac.text_lines(data.get("lines") or [""], place[0], place[1])
         return ac.leader(anchor_pt, place, data.get("lines") or [""])
+    if kind == "weld":
+        return ac.weld_symbol(anchor_pt, place, data.get("weld") or {})
     if kind == "holenote":
         from . import drawing_holenote_core as hc
 
@@ -515,6 +519,9 @@ def note_runs(data):
 
 def label_for(data):
     kind = data.get("kind", "")
+    if kind == "weld":
+        names = dict(ac.WELD_TYPES)
+        return "Weld: %s" % names.get((data.get("weld") or {}).get("type") or "fillet", "")
     if kind == "holenote":
         first = (data.get("text") or [""])[0]
         return ("Hole Note: %s" % first) if first else "Hole and Thread Note"
@@ -606,6 +613,8 @@ def describe(obj):
         return "\n".join(data.get("lines") or [])
     if kind == "holenote":
         return "\n".join(data.get("text") or [])
+    if kind == "weld":
+        return ac.weld_text(data.get("weld") or {})
     return " ".join(ac.texts_of(prims_of(obj, data)))
 
 

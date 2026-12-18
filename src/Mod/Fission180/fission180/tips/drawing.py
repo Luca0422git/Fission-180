@@ -396,6 +396,23 @@ TIPS = {
         ],
         "picture": "drawing_text.png",
     },
+    "Fission180_DrawingWeldingSymbol": {
+        "summary": "Show how a joint is welded.",
+        "what": "Draws the standard welding symbol on a joint: an arrow to the joint, a "
+        "reference line with the weld's shape (fillet, groove, plug, spot), on the arrow "
+        "side, the other side or both, its size and length, and marks for all around, a "
+        "weld made on site and a note in the tail.",
+        "steps": [
+            "Click the edge of the joint the arrow points at.",
+            "Click where the reference line starts.",
+            "Choose the weld and the side, type the size and length, click OK.",
+        ],
+        "tips": [
+            "Arrow side is drawn below the line, other side above it.",
+            "Double-click the symbol to change it.",
+        ],
+        "picture": "drawing_welding_symbol.png",
+    },
     "Fission180_DrawingRevisionTable": {
         "summary": "Keep a list of the changes made to the drawing.",
         "what": "Puts a revision table in the sheet's top right corner: one row per change, "

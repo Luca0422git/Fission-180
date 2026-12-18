@@ -1403,6 +1403,12 @@ DRAWING_SYMBOLS = group(
             note="GD&T: characteristic, tolerance and datums; click an edge, then the place.",
         ),
         item("Datum Identifier", "Fission180_DrawingDatumIdentifier", "dw_symbol"),
+        item(
+            "Welding Symbol",
+            "Fission180_DrawingWeldingSymbol",
+            "dw_symbol",
+            note="Click the joint's edge, then the line's start: type, side, size, length.",
+        ),
     ],
 )
 DRAWING_TABLES = group(
