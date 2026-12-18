@@ -25,7 +25,7 @@ from . import log
 PROGRESS = None
 PROGRESS_FROM = 8000  # triangles: a mesh this big shows the progress window with Cancel
 STATE = {"last": None, "windows": 0, "cancelled": False}  # what the tests look at
-MAX_REBUILDS = 6
+MAX_REBUILDS = 10
 BIG_SHARE = 0.1  # of the part's area: a region this big is not given back to its triangles
 AREA_SLACK = 0.06  # a fitted face's area may be this share off its triangles' (and the noise's)
 # the face fixer's repairs that would take loops out of a round face (a small inner loop, a
@@ -187,6 +187,9 @@ def _chain_edges(ch, pos, vertex):
         if size > 1e-12:
             middle = c + float(ch["radius"]) * d / size
             try:
+                long_arc = _long_arc(a, middle, b, c, e, float(ch["radius"]))
+                if long_arc:
+                    return long_arc
                 return [Part.Edge(Part.Arc(_vec(a), _vec(middle), _vec(b)))]
             except Exception:
                 pass  # (three points in a line: the arc is tiny) a curve through them
@@ -221,6 +224,39 @@ def _chain_edges(ch, pos, vertex):
     ]
 
 
+def _long_arc(a, middle, b, c, e, radius, most=2.0 * math.pi / 3.0):
+    """An arc of more than `most` (120 degrees) as pieces of at most that, from a to b by way
+    of middle, with the points between them on the fitted circle (centre c, normal e), or
+    None for a shorter arc. One arc through three points whose ends are close (an arc almost
+    all round, its two ends a triangle's corners off the circle by a scan's noise) is tipped
+    and swollen by that noise: on a noisy turned scan such an arc stood 0.46 mm off the part
+    and the solid was not valid."""
+    import Part
+    import numpy as np
+
+    u = a - c
+    u = u - (u @ e) * e
+    if np.linalg.norm(u) < 1e-12:
+        return None
+    u = u / np.linalg.norm(u)
+    v = np.cross(e, u)
+
+    def angle(p):
+        q = p - c
+        return math.atan2(float(q @ v), float(q @ u)) % (2.0 * math.pi)
+
+    sweep, through = angle(b), angle(middle)
+    if not (0.0 < through < sweep):  # (the other way round)
+        v = -v
+        sweep, through = angle(b), angle(middle)
+    if sweep <= most:
+        return None
+    n = int(math.ceil(sweep / most))
+    on = [c + radius * (math.cos(t) * u + math.sin(t) * v) for t in np.linspace(0.0, sweep, 2 * n + 1)]
+    on[0], on[-1] = a, b
+    return [Part.Edge(Part.Arc(_vec(on[2 * k]), _vec(on[2 * k + 1]), _vec(on[2 * k + 2]))) for k in range(n)]
+
+
 def _face(f, wires, outline_areas):
     """One face of the solid from its surface and wires (the outer one first for a plane)."""
     import Part
@@ -245,6 +281,8 @@ def _face(f, wires, outline_areas):
     # a round face: the face fixer builds it from the surface and its wires (adding the seam
     # of a whole cylinder), on the surface's own side; turned to face out afterwards
     surf = surface(f)
+    if m.kind in ("cylinder", "cone", "sphere", "torus"):
+        wires = _split_at_seam(surf, wires)
     probe = wires[0].Vertexes[0].Point if wires[0].Vertexes else wires[0].Edges[0].valueAt(0)
     u, v = surf.parameter(probe)
     natural = surf.normal(u, v)
@@ -286,6 +324,79 @@ def _face(f, wires, outline_areas):
     if not same:
         face.reverse()
     return face
+
+
+def _split_at_seam(surf, wires):
+    """The wires with each open edge that crosses the round surface's seam (where its angle
+    starts again) cut exactly there. Left to the face fixer, such an edge (an arc to a step,
+    a straight edge to a triangle of a noisy scan) was cut at a point a little off it, and
+    sewing then did not join the pieces to the neighbour's edge: the part stayed open."""
+    import Part
+
+    try:
+        centre = surf.Center
+        axis = surf.Axis
+        # (where the angle starts: the surface's point at angle 0, off its axis)
+        x = surf.value(0.0, 0.0) - centre
+        x = x - axis * x.dot(axis)
+        x.normalize()
+        y = axis.cross(x)
+        out = []
+        for w in wires:
+            edges = []
+            for e in w.OrderedEdges:
+                cuts = _seam_crossings(e, centre, x, y)
+                if not cuts:
+                    edges.append(e)
+                    continue
+                piece = e
+                for t in cuts:
+                    try:
+                        parts = piece.split(t).Edges
+                    except Exception:
+                        parts = [piece]
+                    if len(parts) != 2:
+                        break
+                    edges.append(parts[0])
+                    piece = parts[1]
+                edges.append(piece)
+            out.append(Part.Wire(Part.__sortEdges__(edges)) if len(edges) > len(w.Edges) else w)
+        return out
+    except Exception as err:  # (left whole, the edge is only less sure to sew)
+        log("Convert Mesh: an edge across a round face's seam was not cut (%s)" % err)
+        return wires
+
+
+def _seam_crossings(edge, centre, x, y, samples=24):
+    """The parameters (rising) where an open edge crosses the half-plane of a round
+    surface's seam (through `centre`, along `x`; `y` across it), its ends excepted."""
+    if edge.isClosed() or len(edge.Vertexes) != 2:
+        return []
+    t0, t1 = edge.FirstParameter, edge.LastParameter
+    end = 1e-6 * max(edge.Length, 1e-9)
+
+    def side(t):
+        q = edge.valueAt(t) - centre
+        return q.dot(y), q.dot(x)
+
+    out = []
+    ts = [t0 + (t1 - t0) * i / samples for i in range(samples + 1)]
+    for a, b in zip(ts, ts[1:]):
+        ya, xa = side(a)
+        yb, xb = side(b)
+        if ya * yb >= 0 or (xa <= 0 and xb <= 0):
+            continue
+        for _ in range(60):
+            mid = 0.5 * (a + b)
+            ym = side(mid)[0]
+            if ya * ym <= 0:
+                b, yb = mid, ym
+            else:
+                a, ya = mid, ym
+        t = 0.5 * (a + b)
+        if side(t)[1] > 0 and edge.Curve.length(t0, t) > end and edge.Curve.length(t, t1) > end:
+            out.append(t)
+    return out
 
 
 def _outline_edges(face):
@@ -347,11 +458,14 @@ def build(found, mesh_points, tolerance=0.0):
         regions.append(r)
     joined = Part.Compound(faces)
     joined.sewShape()
-    if len(joined.Shells) != 1 and tolerance > 0:
+    for share in (0.1, 0.5):
+        if not tolerance > 0 or (len(joined.Shells) == 1 and joined.Shells[0].isClosed()):
+            break
         # (on a noisy mesh a face fixed onto its surface can move an edge by a little of the
-        # fitting tolerance: sewn again with a tenth of it)
+        # fitting tolerance, an edge ending where triangles were left most: sewn again with
+        # a tenth of it, then half)
         joined = Part.Compound(faces)
-        joined.sewShape(max(1e-6, 0.1 * tolerance))
+        joined.sewShape(max(1e-6, share * tolerance))
     return faces, regions, joined, failed
 
 
@@ -361,13 +475,14 @@ def _narrow(bad, faces, regions, found):
     BIG_SHARE of the part."""
     if not bad:
         return bad
-    curved = {r for r in bad if found["faces"][r]["model"].kind != "plane"}
-    bad = curved or bad
     # a big face is never given back to its triangles to mend a small fault: those are
     # thousands of faces (the conversion falls back whole instead)
     areas = found.get("areas") or {}
     total = sum(areas.values()) or 1.0
-    return {r for r in bad if areas.get(r, 0.0) <= BIG_SHARE * total}
+    small = {r for r in bad if areas.get(r, 0.0) <= BIG_SHARE * total}
+    curved = {r for r in small if found["faces"][r]["model"].kind != "plane"}
+    # (when the round faces there are big, their small flat neighbours go back instead)
+    return curved or small
 
 
 def _near_regions(points, faces, regions, tolerance):
@@ -451,6 +566,9 @@ def _solid(mesh, tolerance, progress, organic=False):
         if not bad:
             stats["why"] = why
             return None, stats
+        # (from the outline's own regions: slivers it joined to a neighbour stay joined, and a
+        # region it made of them is the one given back)
+        region = np.asarray(found["region"])
         counts = np.bincount(region, minlength=int(max(bad)) + 1)
         named = ", ".join(
             "%s of %d triangles" % (found["faces"][r]["model"].kind, counts[r]) for r in sorted(bad)
@@ -529,9 +647,15 @@ def _assemble(found, points, m, tol, mesh):
     raw_wrong = []
     if not out.isValid():
         raw_wrong = [f.CenterOfMass for f in out.Faces if not f.isValid()]
-        out.fix(1e-7, 1e-7, max(10.0 * tol, 1e-5))
+        try:
+            out.fix(1e-7, 1e-7, max(10.0 * tol, 1e-5))
+        except Exception:  # (the fixer gave up: blamed like a solid it leaves not valid)
+            out = Part.Solid(shells[0])
     if not out.isValid() or len(out.Solids) != 1:
-        wrong = [f.CenterOfMass for f in out.Faces if not f.isValid()] or raw_wrong
+        try:
+            wrong = [f.CenterOfMass for f in out.Faces if not f.isValid()] or raw_wrong
+        except Exception:
+            wrong = raw_wrong
         bad = _narrow(_near_regions(wrong, faces, regions, tol), faces, regions, found)
         if not bad:  # (its faces each valid: the round faces that were not, alone)
             bad = {

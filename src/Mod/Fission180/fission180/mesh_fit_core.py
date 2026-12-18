@@ -44,6 +44,13 @@ PATCH_POINTS = 120  # points the seed patch gathers (at most, a little more)
 PATCH_DEPTH = 12
 FIT_SAMPLE = 2500  # points a refit uses at most
 KINDS = ("plane", "cylinder", "cone", "sphere", "torus")
+MERGE_SAMPLE = 600  # points a merge's trial fit uses
+MERGE_ITERATIONS = 60  # its refinement steps (the full fit follows only when it holds)
+ISLAND_SHARE = 0.05  # of a region's area: unfitted islands inside it up to this size join it
+FOLD_SHARE = 0.01  # of a typical triangle's area: a triangle moved to less is squeezed flat
+CREASE = 15.0  # degrees: neighbours meeting this sharply are on two surfaces (see _start)
+LM_GAIN = 1e-9  # a refinement stops when a step lowers the squared distances by less than this
+LM_TRIES = 8  # damped steps tried per refinement step before it stops
 SEED_ITERATIONS = 12  # Organic: refinement steps of a seed's first fit (refitted as it grows)
 QUICK = 50.0  # a merge's quick fit further off than this many tolerances is not refined
 SNAP_ANGLE = 0.5  # degrees: directions this close are made one
@@ -228,9 +235,17 @@ def axis_of(model):
 
 
 # -- fitting ---------------------------------------------------------------------------------
-def _lm(residual, x0, iterations=60):
-    """Levenberg-Marquardt on a few parameters (numeric Jacobian). Returns the parameters."""
+def _lm(residual, x0, iterations=60, batch=None):
+    """Levenberg-Marquardt on a few parameters (numeric Jacobian). Returns the parameters.
+    batch: the residuals of several parameter sets at once ((k, p) -> (k, m)): the Jacobian's
+    columns then come from one array evaluation instead of one call each (the fits on a few
+    dozen points spent most of their time in those calls)."""
     x = np.asarray(x0, float).copy()
+    if batch is not None:
+
+        def residual(v, _batch=batch):
+            return _batch(np.asarray(v, float)[None, :])[0]
+
     try:
         r = residual(x)
     except Exception:
@@ -240,17 +255,23 @@ def _lm(residual, x0, iterations=60):
     cost = float(r @ r)
     lam = 1e-3
     for _ in range(iterations):
-        J = np.empty((r.size, x.size))
-        for k in range(x.size):
-            step = 1e-7 * max(1.0, abs(x[k]))
-            xs = x.copy()
-            xs[k] += step
-            J[:, k] = (residual(xs) - r) / step
+        steps = 1e-7 * np.maximum(1.0, np.abs(x))
+        if batch is not None:
+            shifted = x[None, :] + np.diag(steps)
+            J = ((batch(shifted) - r[None, :]) / steps[:, None]).T
+        else:
+            J = np.empty((r.size, x.size))
+            for k in range(x.size):
+                xs = x.copy()
+                xs[k] += steps[k]
+                J[:, k] = (residual(xs) - r) / steps[k]
         g = J.T @ r
         H = J.T @ J
         diag = np.diag(H).copy() + 1e-12
         improved = False
-        while lam < 1e12:
+        tries = 0
+        while lam < 1e12 and tries < LM_TRIES:
+            tries += 1
             try:
                 dx = np.linalg.solve(H + lam * np.diag(diag), -g)
             except np.linalg.LinAlgError:
@@ -260,7 +281,9 @@ def _lm(residual, x0, iterations=60):
             c2 = float(r2 @ r2)
             if np.all(np.isfinite(r2)) and c2 < cost:
                 x = x + dx
-                improved = cost - c2 > 1e-14 * max(cost, 1e-30) and np.linalg.norm(dx) > 1e-13 * (
+                # (on until a step gains less than LM_GAIN of the cost: far below anything the
+                # tolerance can see, and most of the fitting time was spent on such steps)
+                improved = cost - c2 > LM_GAIN * max(cost, 1e-30) and np.linalg.norm(dx) > 1e-13 * (
                     1.0 + np.linalg.norm(x)
                 )
                 r, cost = r2, c2
@@ -270,6 +293,62 @@ def _lm(residual, x0, iterations=60):
         if not improved:
             break
     return x
+
+
+def _axis_rows(Pa):
+    return Pa / np.linalg.norm(Pa, axis=1)[:, None]
+
+
+def _batch_cylinder(X):
+    def res(Ps):
+        a = _axis_rows(Ps[:, 3:6])
+        V = X[None, :, :] - Ps[:, None, 0:3]
+        h = np.einsum("kmi,ki->km", V, a)
+        return np.linalg.norm(V - h[:, :, None] * a[:, None, :], axis=2) - Ps[:, 6:7]
+
+    return res
+
+
+def _batch_circle(U):
+    def res(Ps):
+        return np.hypot(U[None, :, 0] - Ps[:, 0:1], U[None, :, 1] - Ps[:, 1:2]) - Ps[:, 2:3]
+
+    return res
+
+
+def _batch_sphere(X):
+    def res(Ps):
+        return np.linalg.norm(X[None, :, :] - Ps[:, None, 0:3], axis=2) - Ps[:, 3:4]
+
+    return res
+
+
+def _batch_cone(X):
+    def res(Ps):
+        a = _axis_rows(Ps[:, 3:6])
+        V = X[None, :, :] - Ps[:, None, 0:3]
+        h = np.einsum("kmi,ki->km", V, a)
+        rho = np.linalg.norm(V - h[:, :, None] * a[:, None, :], axis=2)
+        c, s_ = np.cos(Ps[:, 6:7]), np.sin(Ps[:, 6:7])
+        d = rho * c - h * s_
+        behind = h * c + rho * s_ < 0
+        return np.where(behind, np.sqrt(h * h + rho * rho), d)
+
+    return res
+
+
+def _batch_torus(X):
+    def res(Ps):
+        a = _axis_rows(Ps[:, 3:6])
+        V = X[None, :, :] - Ps[:, None, 0:3]
+        h = np.einsum("kmi,ki->km", V, a)
+        radial = V - h[:, :, None] * a[:, None, :]
+        rho = np.linalg.norm(radial, axis=2)
+        u = radial / np.maximum(rho, 1e-300)[:, :, None]
+        W = V - Ps[:, None, 6:7] * u
+        return np.linalg.norm(W, axis=2) - Ps[:, 7:8]
+
+    return res
 
 
 def _sample(X, N=None, limit=FIT_SAMPLE):
@@ -319,19 +398,10 @@ def fit_cylinder(X, N, axis=None, iterations=40):
     c0 = cx * e1 + cy * e2
     if axis is not None:
 
-        def res_fixed(p):
-            return np.hypot(U[:, 0] - p[0], U[:, 1] - p[1]) - p[2]
-
-        p = _lm(res_fixed, [cx, cy, r], iterations)
+        p = _lm(None, [cx, cy, r], iterations, _batch_circle(U))
         return Cylinder(p[0] * e1 + p[1] * e2, a0, abs(p[2]))
 
-    def res(p):
-        a = p[3:6] / np.linalg.norm(p[3:6])
-        v = X - p[0:3]
-        h = v @ a
-        return np.linalg.norm(v - h[:, None] * a, axis=1) - p[6]
-
-    p = _lm(res, np.concatenate([c0, a0, [r]]), iterations)
+    p = _lm(None, np.concatenate([c0, a0, [r]]), iterations, _batch_cylinder(X))
     return Cylinder(p[0:3], p[3:6], abs(p[6]))
 
 
@@ -374,10 +444,7 @@ def fit_cone(X, N, C, iterations=40):
     apex = q + (-b / k) * a
     angle = math.atan(k)
 
-    def res(p):
-        return Cone(p[0:3], p[3:6], p[6]).distance(X)
-
-    p = _lm(res, np.concatenate([apex, a, [angle]]), iterations)
+    p = _lm(None, np.concatenate([apex, a, [angle]]), iterations, _batch_cone(X))
     angle = float(p[6])
     if not (math.radians(0.5) < angle < math.radians(89.5)):
         return None
@@ -395,10 +462,7 @@ def fit_sphere(X, N=None, iterations=40):
     if not np.isfinite(r2) or r2 <= 0:
         return None
 
-    def res(p):
-        return np.linalg.norm(X - p[0:3], axis=1) - p[3]
-
-    p = _lm(res, np.concatenate([sol[:3], [math.sqrt(r2)]]), iterations)
+    p = _lm(None, np.concatenate([sol[:3], [math.sqrt(r2)]]), iterations, _batch_sphere(X))
     return Sphere(p[0:3], abs(p[3]))
 
 
@@ -420,10 +484,7 @@ def fit_torus(X, N, C, iterations=40):
     (R, h0), r = circle
     center = q + h0 * a
 
-    def res(p):
-        return Torus(p[0:3], p[3:6], p[6], p[7]).distance(X)
-
-    p = _lm(res, np.concatenate([center, a, [R, r]]), iterations)
+    p = _lm(None, np.concatenate([center, a, [R, r]]), iterations, _batch_torus(X))
     if p[6] <= 0 or p[7] <= 0:
         return None
     return Torus(p[0:3], p[3:6], p[6], p[7])
@@ -653,6 +714,11 @@ class Grower:
         w = np.linalg.eigvalsh(np.cov((X - X.mean(axis=0)).T))
         return w[1] > 0.1 * w[2]
 
+    @property
+    def smooth_failure(self):
+        """The last seed tried had no crease near it (set by _best)."""
+        return getattr(self, "_smooth", False)
+
     def _best(self, seed, layers):
         """The models of the seed's patch: [(kind, model, sense, inlier atoms, score)], the
         one to use first. Each model is fitted first to the seed's nearest neighbours, then
@@ -666,6 +732,7 @@ class Grower:
             if sum(len(self.m.atom_points[a]) for a in near) >= 20 and len(near) > 2:
                 break
         X, N, C, _facets = self._data(near)
+        self._smooth = not self._crease_near(seed, near)
         found = []
         if self.flat_seed(seed) or len(X) < MIN_CURVED_POINTS:
             kinds = ("plane",)
@@ -744,6 +811,11 @@ class Grower:
             # (Organic keeps only surfaces the points lie exactly on: a seed among them has
             # neighbours on it too, so the slow search over pairs is not needed)
             return None, 0.0
+        if not self._crease_near(seed, near):
+            # the search over pairs is for a seed beside an edge (a strip touching the faces at
+            # its ends): where its neighbourhood turns smoothly all round, a surface that does
+            # not hold all of it holds no pair either (a free-form area spent most time here)
+            return None, 0.0
         others = list(near[1:7])  # (the nearest six: fifteen pairs at most)
         best = None
         for i in range(len(others)):
@@ -781,6 +853,15 @@ class Grower:
         X, N, C, _f = self._data(list(atoms))
         plane = fit_plane(X, N)
         return float(np.abs(plane.distance(X)).max()) <= self.tol
+
+    def _crease_near(self, seed, near):
+        """Some two of the seed's near atoms meet at CREASE degrees or more."""
+        inside = set(near)
+        for a in near:
+            for b, angle in self.m.neighbours[a].items():
+                if b in inside and angle >= CREASE:
+                    return True
+        return False
 
     def _sane(self, model):
         big = 50.0 * max(self.m.diag, 1e-9)
@@ -899,6 +980,21 @@ def _region_adjacency(mesh, owner):
     return out
 
 
+def _loose_share(grower, reg):
+    """The share of a region's outline (atom borders) that runs smoothly into atoms no region
+    holds."""
+    m = grower.m
+    total = loose = 0
+    for a in reg["atoms"]:
+        for b, angle in m.neighbours[a].items():
+            if b in reg["atoms"]:
+                continue
+            total += 1
+            if grower.owner[b] < 0 and angle < SOFT:
+                loose += 1
+    return loose / float(total) if total else 0.0
+
+
 def _merge_regions(grower):
     """Neighbouring regions one model explains together become one (a hole grown from two
     seeds, a plane split by a loose triangle)."""
@@ -924,7 +1020,7 @@ def _merge_regions(grower):
                 B = grower.regions[rb]
                 if B is None:
                     continue
-                key = (ra, rb, len(A["atoms"]), len(B["atoms"]))
+                key = (min(ra, rb), max(ra, rb), len(A["atoms"]) + len(B["atoms"]))
                 if key in failed:
                     continue  # tried as they are now
                 merged = _try_merge(grower, A, B)
@@ -962,16 +1058,16 @@ def _try_merge(grower, A, B):
     """(model, sense, kind) of one surface holding both regions, or None. Held means as a
     region is held while it grows: every point within twice the tolerance, at most 2 % of
     them beyond it, and nearly every triangle facing its way."""
+    tol = grower.tol
     atoms = np.array(sorted(A["atoms"] | B["atoms"]))
     X, N, C, facets = grower._data(atoms.tolist())
-    tol = grower.tol
-    Xs, _n = _sample(X, None, 600)  # (tried on a sample, refitted on all when it holds)
-    Ns, Cs = _sample(N, C, 600)
+    Xs, _n = _sample(X, None, MERGE_SAMPLE)  # (tried on a sample, refitted on all when it holds)
+    Ns, Cs = _sample(N, C, MERGE_SAMPLE)
     for kind in _merge_kinds(A["kind"], B["kind"]):
         quick = fit(kind, Xs, Ns, Cs, 0)
         if quick is None or np.abs(quick.distance(Xs)).max() > QUICK * tol:
             continue  # (a quick fit far off: refining it would not bring it within the tolerance)
-        trial = fit(kind, Xs, Ns, Cs)
+        trial = fit(kind, Xs, Ns, Cs, MERGE_ITERATIONS)
         if trial is None or not grower._sane(trial):
             continue
         d = np.abs(trial.distance(X))
@@ -1047,6 +1143,41 @@ def _refine_borders(grower, rounds=3):
         grower._tick(0)
 
 
+def _fill_islands(grower, share=ISLAND_SHARE):
+    """A small group of atoms no region holds, surrounded by one region alone, joins it: on a
+    noisy scan a few triangles in a cone's middle fit nothing within the tolerance, and as
+    holes in the cone they made a face OpenCASCADE could not build."""
+    m = grower.m
+    seen = set()
+    for start in np.nonzero(grower.owner < 0)[0].tolist():
+        if start in seen:
+            continue
+        group, around = [start], set()
+        seen.add(start)
+        todo = [start]
+        while todo:
+            a = todo.pop()
+            for b in m.neighbours[a]:
+                if grower.owner[b] >= 0:
+                    around.add(int(grower.owner[b]))
+                elif b not in seen:
+                    seen.add(b)
+                    group.append(b)
+                    todo.append(b)
+        if len(around) != 1:
+            continue
+        r = around.pop()
+        reg = grower.regions[r]
+        if reg is None:
+            continue
+        area = float(sum(m.atom_area[a] for a in group))
+        if area > share * float(sum(m.atom_area[a] for a in reg["atoms"])):
+            continue
+        for a in group:
+            grower.owner[a] = r
+            reg["atoms"].add(a)
+
+
 def _absorb_loose(grower):
     """Atoms left over (single triangles on a scan) that lie on a neighbouring region's
     surface within twice the tolerance join it."""
@@ -1088,23 +1219,32 @@ def segment(points, facets, tolerance=None, progress=None, atoms=None, organic=F
             continue
         if progress is not None and k % 200 == 0 and progress(0.8 * k / total) is False:
             raise Cancelled("Convert Mesh was cancelled")
-        if grower.grow(seed) is None and organic:
-            # Organic: a seed nothing fits exactly is in a free-form area; its neighbours are
-            # not tried as seeds (a surface that fits exactly reaches them by growing)
+        if grower.grow(seed) is None and (organic or grower.smooth_failure):
+            # a seed nothing fits, in a neighbourhood that turns smoothly all round (Organic:
+            # any), is in a free-form area: its neighbours are not tried as seeds (a surface
+            # that fits reaches them by growing). A seed that fails beside an edge keeps its
+            # neighbours as seeds (the faces on either side of the edge)
             for b in mesh.neighbours[seed]:
                 skip[b] = True
-    if organic:  # (surfaces the points only just fit go before the merging: no time is spent
-        # joining them; the exact test comes after it, in _final)
-        for r, reg in enumerate(grower.regions):
-            if reg is None:
-                continue
-            X, _N, _C, _f = grower._data(sorted(reg["atoms"]))
-            if float(np.sqrt(np.mean(reg["model"].distance(X) ** 2))) > TRUE_FIT * tol:
-                for a in reg["atoms"]:
-                    grower.owner[a] = -1
-                grower.regions[r] = None
+    # round surfaces the points only just fit go before the merging (_final would drop them
+    # after it: no time is spent joining them; Organic: flat ones too; its exact test comes
+    # after the merging, in _final)
+    # (Prismatic: only those that also run smoothly into unfitted triangles along most of
+    # their outline, a free-form area's signature: pieces of a cone first fitted as cylinders
+    # fit loosely too, but they border each other and are joined by the merging)
+    for r, reg in enumerate(grower.regions):
+        if reg is None or (reg["kind"] == "plane" and not organic):
+            continue
+        X, _N, _C, _f = grower._data(sorted(reg["atoms"]))
+        if float(np.sqrt(np.mean(reg["model"].distance(X) ** 2))) > TRUE_FIT * tol and (
+            organic or _loose_share(grower, reg) > 0.5
+        ):
+            for a in reg["atoms"]:
+                grower.owner[a] = -1
+            grower.regions[r] = None
     _merge_regions(grower)
     _absorb_loose(grower)
+    _fill_islands(grower)
     _refine_borders(grower)
     if progress is not None and progress(0.85) is False:
         raise Cancelled("Convert Mesh was cancelled")
@@ -1716,15 +1856,56 @@ def outline(mesh, region, models, tol):
     between two surfaces whose edges both settle on the line where those meet (its
     triangles join the neighbour it shares the most edges with)."""
     region = np.asarray(region).copy()
-    for _round in range(6):
+    for _round in range(8):
         found = _outline_once(mesh, region, models, tol)
         flat = _squeezed(found, mesh)
+        flat.update(_folded(found, mesh))
         if not flat:
             return found
         region = found["region"].copy()
         for r, into in flat.items():
             region[region == r] = into
     return found
+
+
+def _folded(found, mesh):
+    """{region: neighbour region} of the single triangles (left as triangles) that the moving
+    of their corners onto fitted surfaces folded over or squeezed to almost nothing: on a
+    noisy scan a sliver beside a fitted face can be thinner than the noise, and as it is it
+    crosses that face (OpenCASCADE then finds the solid not valid). Each joins the neighbour
+    it shares its longest edge with (a fitted face first): that face covers it."""
+    out = {}
+    pos = found["points"]
+    F = mesh.F
+    region = found["region"]
+    typical = float(np.median(mesh.area)) if len(mesh.area) else 0.0
+    for r, f in found["faces"].items():
+        if f["exact"]:
+            continue
+        facets = np.nonzero(region == r)[0]
+        if len(facets) != 1:
+            continue
+        i = int(facets[0])
+        a, b, c = (pos[k] for k in F[i])
+        cross = np.cross(b - a, c - a)
+        area = 0.5 * float(np.linalg.norm(cross))
+        flipped = float(cross @ mesh.normal[i]) < 0.0
+        if not flipped and area > FOLD_SHARE * typical:
+            continue
+        best, best_len = None, -1.0
+        for items in f["loops"]:
+            for ch_id, _fwd in items:
+                ch = found["chains"][ch_id]
+                other = ch["faces"][1] if ch["faces"][0] == r else ch["faces"][0]
+                if other == r:
+                    continue
+                length = float(np.linalg.norm(pos[ch["ids"][0]] - pos[ch["ids"][-1]]))
+                exact = 1 if found["faces"][other]["exact"] else 0
+                if (exact, length) > (1 if best is not None and found["faces"][best]["exact"] else 0, best_len):
+                    best, best_len = other, length
+        if best is not None:
+            out[r] = best
+    return out
 
 
 def _squeezed(found, mesh):
@@ -1883,9 +2064,22 @@ def _outline_once(mesh, region, models, tol):
             # moved onto their meeting line, the triangles round it would fold to nothing
             continue
         groups.setdefault(tuple(sorted(rs)), []).append(p)
+    # (a point does not go further than a few tolerances or a triangle's size: where two
+    # surfaces meet almost tangent their meeting point is ill-defined along the touch, and a
+    # noisy scan's corner was once moved 7 m off, spoiling a whole loop of edges)
+    reach = max(5.0 * tol, 2.0 * math.sqrt(2.0 * float(np.median(mesh.area)))) if len(mesh.area) else 5.0 * tol
     for rs, pts in groups.items():
         idx = np.array(pts)
-        pos[idx] = settle([faces[r]["model"] for r in rs], mesh.P[idx])
+        moved = settle([faces[r]["model"] for r in rs], mesh.P[idx])
+        far = np.linalg.norm(moved - mesh.P[idx], axis=1) > reach
+        if far.any() and len(rs) > 1:
+            # onto the one surface nearest instead (its foot is always near)
+            for k in np.nonzero(far)[0]:
+                best = min(rs, key=lambda r: abs(float(faces[r]["model"].distance(mesh.P[idx[k]][None])[0])))
+                moved[k] = settle([faces[best]["model"]], mesh.P[idx[k]])[0]
+            far = np.linalg.norm(moved - mesh.P[idx], axis=1) > reach
+        moved[far] = mesh.P[idx][far]
+        pos[idx] = moved
     stats = {"lines": 0, "circles": 0, "splines": 0, "poly": 0, "loose": 0}
     for ch in chains:
         ra, rb = ch["faces"]
