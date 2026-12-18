@@ -13,6 +13,7 @@ import re
 import FreeCAD as App
 
 from . import parameters_core as core
+from . import transactions
 
 GROUP = "Parameters"
 DERIVED_GROUP = "Derived"  # parameters a Derive brought in (derive.py): read-only, linked
@@ -1001,9 +1002,9 @@ def read_typed(doc, text, expect=None, check=None):
         if check is not None:
             check(got)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return got
 
 

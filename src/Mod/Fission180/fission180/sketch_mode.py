@@ -36,6 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, theme, warn
+from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
 
@@ -336,9 +337,9 @@ def toggle_centerline():
             sketch_centerline.set_centerline(sketch, geos, on)
             sketch.solve()
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         Gui.Selection.clearSelection()
     except Exception as exc:
         warn("centerline: %s" % exc)
@@ -1492,12 +1493,12 @@ class SketchSession:
                     sketch_centerline.set_centerline(sketch, centerlines, True)
                 sketch.solve()
             except Exception:
-                doc.abortTransaction()
+                transactions.close(doc, abort=True)
                 raise
             finally:
                 if infer is not None:
                     infer._applying = False
-            doc.commitTransaction()
+            transactions.close(doc)
             self._tidy_seen = len(sketch.Geometry)
             if infer is not None:
                 infer.seen = sketch.GeometryCount
@@ -1571,9 +1572,9 @@ class SketchSession:
                 fixed = sketch_fix.repair(self.sketch)
                 self.sketch.solve()
             except Exception:
-                self.doc.abortTransaction()
+                transactions.close(self.doc, abort=True)
                 raise
-            self.doc.commitTransaction()
+            transactions.close(self.doc)
             log("repaired %d constraint(s) FreeCAD's trim made invalid" % fixed)
         except Exception as exc:
             warn("could not repair the sketch: %s" % exc)
@@ -1620,9 +1621,9 @@ class SketchSession:
             sketch.setDriving(index, False)
             sketch.solve()
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         from . import commands
 
         text, _count = explain.words(sketch, finding.culprits)
@@ -1999,9 +2000,9 @@ class SketchSession:
                 from . import sketch_spline
 
                 doc = self.doc
-                doc.openTransaction("Cancel Spline")
-                sketch_spline.remove_points(self.sketch, points)
-                doc.commitTransaction()
+                transactions.step(
+                    doc, "Cancel Spline", sketch_spline.remove_points, self.sketch, points
+                )
             self._spline_from = None
         except Exception as exc:
             warn("spline: %s" % exc)
@@ -2124,9 +2125,9 @@ class SketchSession:
                         sketch.addExternal(obj.Name, name, not include, intersect)
                     doc.recompute()
                 except Exception:
-                    doc.abortTransaction()
+                    transactions.close(doc, abort=True)
                     raise
-                doc.commitTransaction()
+                transactions.close(doc)
                 log(
                     "%s: %d curve(s) of %s (%s, its seams left out) added"
                     % (title.lower(), len(sketch.ExternalGeo) - before, obj.Label, ", ".join(names))
@@ -3120,9 +3121,9 @@ def _delete_projected():
         sketch_auto_project.delete_projected(sketch, wanted)
         sketch.solve()
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     Gui.Selection.clearSelection()
     for name in others:
         Gui.Selection.addSelection(doc.Name, sketch.Name, name)
@@ -3240,7 +3241,7 @@ def _drop_redo(doc, sketch, step):
     try:
         sketch.Label2 = label + " "
     finally:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
     if sketch.Label2 != label:
         sketch.Label2 = label
 
@@ -3659,7 +3660,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 culprits = explain.conflict_culprits(self.sketch, [self.index])
             except Exception:
                 culprits = []
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             try:
                 self.sketch.solve()
                 if _broken_state(self.sketch) and not broken_before:
@@ -3675,7 +3676,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
             else:
                 self._error(_plain(exc))
             return False
-        doc.commitTransaction()
+        transactions.close(doc)
         log("dimension set to %s" % text.strip())
         if scaled:
             QtCore.QTimer.singleShot(0, self.session.show_all_if_outside)
@@ -3765,9 +3766,9 @@ class FilletRadius:
                 )
                 sketch.solve()
             except Exception:
-                doc.abortTransaction()
+                transactions.close(doc, abort=True)
                 raise
-            doc.commitTransaction()
+            transactions.close(doc)
             if not session._make_driven_if_redundant(index):
                 session.edit_dimension(index)
         except Exception as exc:

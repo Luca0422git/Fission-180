@@ -17,6 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, bodies_gui, commands, components, direct, log, remove, ui_icon_path, warn
+from . import transactions
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 
 
@@ -52,13 +53,13 @@ def remove_now(objects):
 
         timeline_ops.recompute(doc)
     except remove.RemoveError as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         commands.tell(str(exc))
         return []
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     _after(doc, steps)
     log("removed: %s" % ", ".join(o.Label for o in objects))
     return steps

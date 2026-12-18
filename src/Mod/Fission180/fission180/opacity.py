@@ -18,6 +18,7 @@ while the body stays see-through.
 import FreeCAD as App
 
 from . import bodies, components, log, warn
+from . import transactions
 from . import opacity_core as core
 
 PROP = "Fission180Opacity"
@@ -110,9 +111,9 @@ def set_opacity(objects, value):
             for obj in changed:
                 setattr(obj, PROP, value)
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         log(
             "opacity %s: %s" % (core.label(value), ", ".join(o.Label for o in changed)),
         )

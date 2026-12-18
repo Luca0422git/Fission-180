@@ -28,6 +28,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, log, sketch_panel_buttons, text, theme, ui_icon_path, warn
+from . import transactions
 from . import text_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
@@ -639,9 +640,9 @@ class TextLayer(QtCore.QObject):
             if obj is not None:
                 _keep_frame_values(obj)
                 obj.recompute()
-            doc.commitTransaction()
+            transactions.close(doc)
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             warn("resize text frame: %s" % exc)
             return True
         if resize.get("held"):
@@ -669,9 +670,9 @@ class TextLayer(QtCore.QObject):
                 if obj is not None:
                     _keep_frame_values(obj)
                     obj.recompute()
-                doc.commitTransaction()
+                transactions.close(doc)
             except Exception as exc:
-                doc.abortTransaction()
+                transactions.close(doc, abort=True)
                 warn("move text: %s" % exc)
             if drag["moved"]:
                 log("text moved")
@@ -863,10 +864,10 @@ def delete_texts(objs):
         for obj in objs:
             text.remove(obj)
     except Exception as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         warn("delete text: %s" % exc)
         return
-    doc.commitTransaction()
+    transactions.close(doc)
     layer = current_layer()
     if layer is not None:
         try:
@@ -895,10 +896,10 @@ def explode_texts(objs):
         for obj in objs:
             count += text.explode(obj)
     except Exception as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         commands.tell("The text could not be exploded: %s" % exc)
         return
-    doc.commitTransaction()
+    transactions.close(doc)
     layer = current_layer()
     if layer is not None:
         try:
@@ -1606,9 +1607,9 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
             if "Invalid" in list(obj.State):
                 raise core.TextError(obj.getStatusString())
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         return obj
 
     @_safe
@@ -1984,9 +1985,9 @@ def remove_orphans(doc_name, tries=0):
             for obj in lost:
                 text.remove(obj)
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         log("removed %d text(s) whose sketch was deleted" % len(lost))
     except Exception as exc:
         warn("text: %s" % exc)

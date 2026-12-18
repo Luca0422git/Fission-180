@@ -9,7 +9,13 @@ change anywhere was filed under it, joined to whatever came after, and one Undo 
 (the book parity report's bug 11 class; found in these commands by the test harness's check
 after every step, wave 7). `close(doc, abort)` closes the pending name too, as
 `preview.end_transaction` does for the dialogs.
+
+`step(doc, name, change, *args)` and `with undo_step(doc, name):` make a change one undo step
+that is closed on every way out: kept at the end (also when nothing changed, or the block left
+early with return), taken back when it raised (a refusal before the first change included).
 """
+
+import contextlib
 
 import FreeCAD as App
 
@@ -26,3 +32,21 @@ def close(doc, abort=False):
             App.closeActiveTransaction(abort)
         except Exception:
             pass
+
+
+@contextlib.contextmanager
+def undo_step(doc, name):
+    """The block's changes are one undo step `name`; none is left open, whatever happens."""
+    doc.openTransaction(name)
+    try:
+        yield
+    except BaseException:
+        close(doc, abort=True)
+        raise
+    close(doc)
+
+
+def step(doc, name, change, *args):
+    """change(*args) as one undo step `name` (undo_step); returns what change returned."""
+    with undo_step(doc, name):
+        return change(*args)

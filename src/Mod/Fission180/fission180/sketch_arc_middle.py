@@ -33,6 +33,7 @@ Midpoint constraint tool (sketch_constrain_tools.Midpoint). Never raises.
 """
 
 from . import log, warn
+from . import transactions
 
 ARC = "Part::GeomArcOfCircle"
 TOLERANCE = 1e-6  # mm: the constraints must be met this well, else everything is taken back
@@ -488,10 +489,10 @@ def upgrade(sketch):
                 done += 1
         sketch.solve()
     except Exception as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         warn("sketch: the older midpoints were not updated: %s" % exc)
         return 0
-    doc.commitTransaction()
+    transactions.close(doc)
     log("sketch %s: %d older midpoint(s) updated" % (sketch.Label, done))
     return done
 

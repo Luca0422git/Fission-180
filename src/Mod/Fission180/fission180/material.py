@@ -20,6 +20,7 @@ again (restore_user_materials).
 """
 
 from . import appearance, bodies
+from . import transactions
 
 # (key, label, FreeCAD library material, look key, group)
 LIBRARY = [
@@ -602,7 +603,7 @@ def _give_again(row, dialog_doc=None):
                 changed.append(body)
         finally:
             if own:
-                doc.commitTransaction()
+                transactions.close(doc)
     return changed
 
 

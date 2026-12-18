@@ -55,6 +55,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, warn
+from . import transactions
 from . import pointer
 from . import sketch_explain as explain
 from . import sketch_infer_core as core
@@ -1154,16 +1155,16 @@ class Inference:
             follow, words = sketch_used_up.merge(sketch, new, guides_too)
             sketch.solve()
         except sketch_used_up.MergeRefused as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             self._applying = False
             sketch.solve()
             log("sketch: the new line stays as drawn along the line there (%s)" % exc)
             return
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             self._applying = False
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         self._applying = False
         self.seen = sketch.GeometryCount
         if words:  # the points the guides remember, renumbered
@@ -1266,10 +1267,10 @@ class Inference:
                 sketch.delConstraint(i)
             sketch.solve()
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             self._applying = False
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         self._applying = False
         log(
             "sketch: removed %d constraint(s) joining a point of a curve to itself (curve %s)"
@@ -1597,10 +1598,10 @@ class Inference:
                     if sketch_arc_middle.hold(sketch, key, arc, move=False):
                         names.append("Midpoint")
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             self._applying = False
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         self._applying = False
         return names
 
@@ -1874,10 +1875,10 @@ class TangentArc:
                     constraints.append(c)
             names = [c.Type for c in explain.add_checked(sketch, constraints)]
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             infer._applying = False
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         infer._applying = False
         infer.seen = sketch.GeometryCount
         infer.invalidate()

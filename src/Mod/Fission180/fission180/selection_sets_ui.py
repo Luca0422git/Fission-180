@@ -9,6 +9,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, log, selection_sets as sets, ui_icon_path, warn
+from . import transactions
 
 ICON = "select"
 
@@ -82,14 +83,14 @@ def create(doc=None, picks=None):
     try:
         made = sets.create(doc, picks)
     except sets.SetError as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         commands.tell(str(exc))
         return None
     except Exception as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         warn("Create Selection Set failed: %s" % exc)
         return None
-    doc.commitTransaction()
+    transactions.close(doc)
     _refresh_browser()
     commands.tell(
         "%s: %s. Click it in the browser (Selection Sets) to select them again."
@@ -108,14 +109,14 @@ def update(obj, picks):
     try:
         sets.update(obj, picks)
     except sets.SetError as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         commands.tell(str(exc))
         return False
     except Exception as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         warn("Update selection set failed: %s" % exc)
         return False
-    doc.commitTransaction()
+    transactions.close(doc)
     _refresh_browser()
     commands.tell("%s: %s." % (obj.Label, sets.describe(obj)))
     return True

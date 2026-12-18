@@ -26,6 +26,7 @@ The model (decided in docs/fission180/parity/direct-modify.md):
 import FreeCAD as App
 
 from . import bodies, direct_core as core, log, warn
+from . import transactions
 
 SETTINGS = "Fission180Design"
 ROLE = "Fission180Role"
@@ -750,9 +751,9 @@ def bake_step(doc, title="Apply Without History"):
     try:
         made = _bake_quietly(doc)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     log("%s: %d bod%s" % (title, len(made), "y" if len(made) == 1 else "ies"))
     return bool(made)
 
@@ -802,10 +803,10 @@ def history_off(doc):
             settings(doc, create=True).CaptureHistory = False
             doc.recompute()
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         timeline_ops.recompute(doc)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     log("design history is off: %d bod%s kept as they are" % _count(doc))
     return True
 
@@ -854,9 +855,9 @@ def history_on(doc):
         settings(doc, create=True).CaptureHistory = True
         doc.recompute()
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     log("design history is captured again (base feature %s)" % base_id)
     return True
 

@@ -8,6 +8,7 @@ curves there. OK keeps them in the sketch (surface_iso.IsoparametricCurves, one 
 """
 
 from . import log, sketch_draw as draw, sketch_panel_buttons, surface_iso, theme, warn
+from . import transactions
 from . import surface_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
@@ -152,14 +153,14 @@ class IsoparametricCurve(draw.DrawTool):
                 self.sketch, self.face, self.direction, self.mode, self.distance, self.count
             )
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             self.problem = str(exc)
             self.say("Isoparametric Curve: %s" % exc)
             log("Isoparametric Curve: refused: %s" % exc)
             if self.box is not None:
                 self.box.refresh()
             return
-        doc.commitTransaction()
+        transactions.close(doc)
         self.made = obj
         if stop:
             self.stop()

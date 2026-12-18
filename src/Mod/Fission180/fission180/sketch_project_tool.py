@@ -13,6 +13,7 @@ curves are shown selected (FreeCAD's selection colour).
 import FreeCADGui as Gui
 
 from . import log, sketch_panel_buttons, sketch_project, theme, warn
+from . import transactions
 from . import sketch_draw as draw
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtWidgets
@@ -193,11 +194,11 @@ class ProjectToSurface(draw.DrawTool):
         try:
             obj = sketch_project.make(self.sketch, faces, curves, self.kind, direction)
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             self.say("Project to Surface: %s." % exc)
             log("Project to Surface: refused: %s" % exc)
             return
-        doc.commitTransaction()
+        transactions.close(doc)
         log("Project to Surface: %s made" % obj.Label)
         if stop:
             self.stop()

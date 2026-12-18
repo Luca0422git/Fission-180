@@ -17,6 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, log, ui_icon_path, warn
+from . import transactions
 from .compat import QtCore
 
 ICONS = {
@@ -375,9 +376,9 @@ def remove_orphans(doc):
     try:
         delete_core.remove_orphans(doc)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     from . import timeline_ops
 
     timeline_ops.recompute(doc)

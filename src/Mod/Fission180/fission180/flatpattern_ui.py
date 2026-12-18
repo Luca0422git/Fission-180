@@ -21,6 +21,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, flatpattern, log, sheetmetal_flat, taskui, ui_icon_path, warn
+from . import transactions
 from . import flatpattern_dxf as fdxf
 from . import sheetmetal_unfold as unfolder
 from .compat import QtCore, QtWidgets
@@ -337,7 +338,7 @@ def toggle(fp, prop):
             setattr(fp, prop, not getattr(fp, prop))
             doc.recompute()
         finally:
-            doc.commitTransaction()  # the undo step closed even when the recompute failed
+            transactions.close(doc)  # the undo step closed even when the recompute failed
     except Exception as exc:
         warn("flat pattern %s: %s" % (prop, exc))
 

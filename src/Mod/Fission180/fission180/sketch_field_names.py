@@ -27,6 +27,7 @@ Never lets an exception out of an event handler (warn() and carry on).
 """
 
 from . import log, warn
+from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 
 NAME = "Fission180FieldName"
@@ -330,13 +331,13 @@ class FieldNames:
                     sketch.recompute()
                     sketch.solve()
             except Exception:
-                doc.abortTransaction()
+                transactions.close(doc, abort=True)
                 raise
             finally:
                 if infer is not None:
                     infer._applying = False
             if count:
-                doc.commitTransaction()
+                transactions.close(doc)
             else:
                 from . import sketch_constrain_tools
 

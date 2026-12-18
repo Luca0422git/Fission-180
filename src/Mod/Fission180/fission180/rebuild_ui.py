@@ -23,6 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, log, rebuild, rebuild_core, ui_icon_path, warn
+from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 from .neon_scene_core import Live
@@ -362,13 +363,13 @@ def start_for(source):
     try:
         ref = _busy(rebuild.start, doc, source)
     except rebuild.RebuildError as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         _say_refused(rebuild_core.person_words(str(exc)))
         return None
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     doc.recompute()
     log("Rebuild with Timeline (AI): %s" % ref.SourceLabel)
     offer_message(ref)
@@ -786,13 +787,13 @@ def finish(ref, keep_original=False, keep_reference=False):
             )
         )
     except rebuild.RebuildError as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         commands.tell(rebuild_core.person_words(str(exc)))
         return None
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     doc.recompute()
     try:
         from . import components
@@ -908,13 +909,13 @@ def stop(ref, keep_rebuilt=False):
     try:
         source = rebuild.stop(ref, keep_rebuilt=keep_rebuilt)
     except rebuild.RebuildError as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         commands.tell(rebuild_core.person_words(str(exc)))
         return None
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     doc.recompute()
     return source
 

@@ -40,6 +40,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, sketch_panel_buttons, theme, ui_icon, warn
+from . import transactions
 from . import sketch_draw as draw
 from . import sketch_move_core as core
 from .compat import QtCore, QtGui, QtWidgets
@@ -1020,7 +1021,7 @@ class SketchMove(ObjectsTool):
             else:
                 result = self._move(ids, pivot, dx, dy, angle)
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             try:
                 sketch.solve()
             except Exception:
@@ -1031,7 +1032,7 @@ class SketchMove(ObjectsTool):
             warn("Move/Copy: %s" % exc)
             self._changed()
             return False
-        doc.commitTransaction()
+        transactions.close(doc)
         self._geometry = None
         log(
             "Move/Copy: %s %d curve(s) by X %.6g, Y %.6g, angle %.6g (ties dropped: %s; "

@@ -23,6 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, components, log, ui_icon_path, warn
+from . import transactions
 from . import properties_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
@@ -119,9 +120,9 @@ def set_general(part, key, text):
             setattr(part, NUMBER_PROP, "" if text in ("", _default_number(part)) else text)
         else:
             part.Label2 = text
-        doc.commitTransaction()
+        transactions.close(doc)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
     return general_of(part)[key]
 

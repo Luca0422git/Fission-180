@@ -21,6 +21,7 @@ ends the tool (as Esc, Enter or OK in the right-click menu do). They have no val
 """
 
 from . import log, warn
+from . import transactions
 from . import sketch_build as build
 from . import sketch_draw as draw
 from . import sketch_infer_core as icore
@@ -130,7 +131,7 @@ class _CurveTool(draw.DrawTool):
             if changed:
                 sketch.solve()
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             self._applying = False
             try:
                 sketch.solve()
@@ -139,9 +140,9 @@ class _CurveTool(draw.DrawTool):
             warn("%s: %s" % (self.title, exc))
             return False
         if changed:
-            doc.commitTransaction()
+            transactions.close(doc)
         else:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
         self._applying = False
         self._geometry = None
         if changed:
@@ -213,7 +214,7 @@ class Trim(_CurveTool):
             self.drag_trimmed += self._trim_crossed(start, end)
         except TrimRefused as exc:
             # the whole drag is taken back: nothing it did stays (one undo step)
-            self.doc.abortTransaction()
+            transactions.close(self.doc, abort=True)
             self._applying = False
             self.drag_open = False
             self.drag_trimmed = 0
@@ -274,12 +275,12 @@ class Trim(_CurveTool):
             self.drag_open = False
             self._applying = False
             if self.drag_trimmed:
-                self.doc.commitTransaction()
+                transactions.close(self.doc)
                 self.sketch.solve()
                 log("Trim: %d piece(s) removed by dragging" % self.drag_trimmed)
                 self.counted(self.drag_trimmed)
             else:
-                self.doc.abortTransaction()
+                transactions.close(self.doc, abort=True)
             self.drag_from = None
             self.preview.clear()
             return
@@ -310,9 +311,9 @@ class Trim(_CurveTool):
             self.drag_open = False
             try:
                 if self.drag_trimmed:
-                    self.doc.commitTransaction()
+                    transactions.close(self.doc)
                 else:
-                    self.doc.abortTransaction()
+                    transactions.close(self.doc, abort=True)
             except Exception:
                 pass
         super().stop()

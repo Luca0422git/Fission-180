@@ -15,6 +15,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import body_visibility, commands, flat_faces, log, taskui, ui_icon, warn
+from . import transactions
 from .compat import QtCore, QtWidgets
 
 PLANE_TYPES = ("App::Plane", "PartDesign::Plane")
@@ -728,9 +729,9 @@ def create_sketch(body, target):
         if sketch_auto_project.enabled():
             sketch_auto_project.auto_project(sketch, shown, at=point)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return sketch
 
 

@@ -21,6 +21,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, handle_look, log, ui_icon_path, warn
+from . import transactions
 from . import sketch_spline_handle as model
 from .compat import QtCore
 
@@ -137,10 +138,10 @@ def make_handle(sketch, spline, point, title="Tangent Handle"):
         line, spline = model.activate(sketch, spline, point)
         sketch.solve()
     except Exception as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         commands.tell("Tangent Handle: %s." % exc)
         return None
-    doc.commitTransaction()
+    transactions.close(doc)
     return line
 
 
@@ -374,7 +375,7 @@ class Handles(QtCore.QObject):
             sketch.solve()
         except Exception as exc:
             warn("tangent handle drag: %s" % exc)
-        doc.commitTransaction()
+        transactions.close(doc)
         log("tangent handle %d: dragged" % drag["line"])
         self.refresh()
 
@@ -382,7 +383,7 @@ class Handles(QtCore.QObject):
         drag, self.drag = self.drag, None
         if drag is not None:
             try:
-                self.session.sketch.Document.abortTransaction()
+                transactions.close(self.session.sketch.Document, abort=True)
             except Exception:
                 pass
 

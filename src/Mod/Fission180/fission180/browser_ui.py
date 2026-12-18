@@ -18,6 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import body_visibility
+from . import transactions
 from . import _remember, browser_core as core
 from . import commands, components, doc_epoch, hover_ghost, selectable, theme
 from . import timeline_ops as ops
@@ -3121,7 +3122,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                         appearance.set_body(body, None, keep_faces=False)
                         changed += 1
             finally:
-                doc.commitTransaction()
+                transactions.close(doc)
             appearance.sync(doc)
             log(
                 "Remove Appearance Override: %d bod%s"
