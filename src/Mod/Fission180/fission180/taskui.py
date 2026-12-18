@@ -351,6 +351,8 @@ class DistanceField:
         in degrees). Only a value FreeCAD read in another unit is corrected; nothing is done
         while the dialog closes (leaving the box then also "finishes" it, after the value
         was taken)."""
+        if self._settle_fraction():
+            return
         raw = self._typed if self._formula_typed() else None
         typed, self._typed = self._bare(), None
         if raw is not None:
@@ -375,6 +377,33 @@ class DistanceField:
                 self._on_change(typed)
         except Exception as exc:
             warn("value box: %s" % exc)
+
+    def _settle_fraction(self):
+        """An inch design's fraction typed ("1 1/2", "3/4 in"): FreeCAD's box reads only part
+        of it ("1 1/2" as 1), so the box takes the value Fission 180 reads. True when done."""
+        typed = self._typed
+        if not typed:
+            return False
+        from .parameters_core import fractions
+
+        if fractions(typed) == typed:
+            return False
+        self._typed = None
+        try:
+            if not self.widget.isVisible():
+                return True
+            value = self._read(typed).value
+            if abs(float(self.widget.property("rawValue")) - value) > 1e-12:
+                self.set_value(value)
+            owner = getattr(self._on_change, "__self__", None)
+            if self._on_change is not None and not getattr(owner, "_closed", False):
+                self._on_change(value)
+        except RuntimeError:
+            pass  # (the box went with its dialog)
+        except Exception as exc:
+            self.refused = str(exc)
+            warn("value box: %s" % exc)
+        return True
 
     def _changed(self, *_):
         if not self._quiet and self._on_change:

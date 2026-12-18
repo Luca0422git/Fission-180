@@ -2,13 +2,13 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 717 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
+Fission 180's golden models are 719 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
 
 ## By feature
 
 Each model is listed under its first tag; its other tags follow it.
 
-### sheetmetal (97)
+### sheetmetal (99)
 
 - `sheetmetal_base_flange_join`: A second base flange joined to the first plate (Operation Join) [flange]
 - `sheetmetal_base_flange_new_component`: Base flange as New Component: a Sheet Metal component with its own body [flange]
@@ -16,6 +16,8 @@ Each model is listed under its first tag; its other tags follow it.
 - `sheetmetal_base_flange_side2_rule`: Base flange with a 0.5 mm rule, Side 2 then Centered [flange]
 - `sheetmetal_contour_flange_l`: Contour flange from an L line: the corner becomes a bend of the rule's radius [flange]
 - `sheetmetal_contour_flange_on_edge`: Contour flange drawn from the end of a sheet edge: it runs along the edge, bent out of the sheet [flange]
+- `sheetmetal_contour_flange_on_edge_symmetric`: Contour flange from a sheet edge, Width Symmetric 10 (bend reliefs at both ends) [flange]
+- `sheetmetal_contour_flange_on_edge_two_sides`: Contour flange from a sheet edge, Width Two Sides 5 / 10 from the edge's middle [flange]
 - `sheetmetal_contour_flange_two_sides`: Contour flange Direction Two Sides (20 one way, 5 the other) and Side 2 [flange]
 - `sheetmetal_edge_flange_adjacent_later`: A second Flange on the plate edge next to an earlier edge flange (its side face runs on into the first flange's end face) [flange]
 - `sheetmetal_edge_flange_angle_edit`: Edge flange edited from 90 to 45 degrees [flange]
@@ -960,11 +962,11 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_boss` | `boss` | 9 | `plastic_boss_alignment_roots`, `plastic_boss_blends`, `plastic_boss_enclosure`, `plastic_boss_fastener`, `plastic_boss_hole_radii` |
 | `sf_boss_fastener` | `boss_fastener` | 1 | `plastic_boss_fastener` |
 | `sf_coil` | `coil` | 14 | `sf_coil_basic`, `sf_coil_cut_block`, `sf_coil_edit_turns`, `sf_coil_old_narrow_upgraded`, `sf_coil_param_driven` |
-| `sf_curves` | `create_curve_sketch` | 105 | `carabiner_full_round`, `extrude_thin_arc_center`, `extrude_thin_open_l`, `sf_loft_centerline_ends`, `sf_loft_centerline_torus` |
+| `sf_curves` | `create_curve_sketch` | 107 | `carabiner_full_round`, `extrude_thin_arc_center`, `extrude_thin_open_l`, `sf_loft_centerline_ends`, `sf_loft_centerline_torus` |
 | `sf_draft` | `draft` | 21 | `sf_draft_base_top_face`, `sf_draft_boss_short_of_point`, `sf_draft_bottom_face_flipped`, `sf_draft_cylinder`, `sf_draft_edit_angle` |
 | `sf_draft2` | `draft` | 6 | `modify2_draft_fixed_symmetric`, `modify2_draft_fixed_two_side`, `modify2_draft_parting_plane_two_side`, `modify2_draft_parting_sketch_one_side`, `modify2_draft_symmetric_cylinder` |
 | `sf_draft_edit` | `edit_step` | 2 | `sf_draft_edit_angle`, `sf_draft_ellipse_wall_edit` |
-| `sf_flange` | `flange` | 82 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
+| `sf_flange` | `flange` | 84 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
 | `sf_flange_edit` | `edit_step` | 6 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_two_sides`, `sheetmetal_edge_flange_angle_edit`, `sheetmetal_edge_flange_bend_positions`, `sheetmetal_extrude_cut_then_edit` |
 | `sf_flat_pattern` | `flat_pattern` | 30 | `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld` |
 | `sf_gear` | `gear` | 7 | `sf_gear_cut_block`, `sf_gear_edit_teeth`, `sf_gear_english`, `sf_gear_internal`, `sf_gear_join_block` |
@@ -1016,7 +1018,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_unfold` | `unfold` | 3 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 36 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 617 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 619 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |

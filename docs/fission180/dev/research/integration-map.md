@@ -464,7 +464,10 @@ a shared dict. Use your own view provider.
   - after each good compute it remembers where the picked elements are, in the hidden
     `Fission180Picks`;
   - when FreeCAD loses a name (`"?FaceN"`), it points the link at the element found again
-    before the step computes.
+    before the step computes, by `refind.py`'s rule (only when there is no doubt which one it
+    is; otherwise the step stays red: "pick it again");
+  - a sketch's projected curve whose edge is lost is projected again from the edge found
+    again (`picks._refind_projected`).
 - **You get this for free** if your picks are in LinkSub properties and your feature has no
   `Fission180LinkMemory` property.
 

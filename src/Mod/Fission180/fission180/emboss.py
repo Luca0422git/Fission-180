@@ -38,6 +38,7 @@ import FreeCAD as App
 
 from . import emboss_core as core
 from . import extrude, warn
+from . import merge_faces
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Emboss"
@@ -641,7 +642,7 @@ def build(base_shape, profiles, targets, options, body=None):
             result = base_shape.fuse(tool)
         else:
             result = base_shape.cut(tool)
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception as exc:
         raise EmbossError("The emboss could not be joined to the part: %s" % exc)
     if result.isNull() or not result.Solids:

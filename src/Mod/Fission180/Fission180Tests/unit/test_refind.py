@@ -1,0 +1,227 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""refind.py's rule for a face or edge FreeCAD lost the name of, without FreeCAD: the
+element in the same place is it; the nearest alike one (relative to the part's box) only when
+as many alike elements are new as were lost, it is clearly the nearest both ways round, near
+enough and not another pick of the step; nothing like it left (a hole taken away) or no
+telling which: not found (the step says "pick it again"). The parts are records (what
+describe() saves), so the rule is checked here on its own; the real parts are in
+Fission180Tests/headless/lost_references_check.py (test_lost_references_freecad.py)."""
+
+import math
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
+
+from fission180 import refind  # noqa: E402
+
+LINE = "Part::GeomLineSegment"
+CIRCLE = "Part::GeomCircle"
+PLANE = "Part::GeomPlane"
+WALL_X = [PLANE, [1.0, 0.0, 0.0]]
+WALL_Y = [PLANE, [0.0, 1.0, 0.0]]
+
+
+class FakePool(refind.Pool):
+    """A part given as element records ({k, t, d, r, c, s, n}) and its box."""
+
+    def __init__(self, box, elements):
+        refind.Pool.__init__(self, None)
+        self._box = list(box)
+        self._elements = elements
+
+    def items(self, kind):
+        return [e for e in self._elements if e["k"] == kind]
+
+    def shape_rec(self, kind, index):
+        e = self.element(kind, index)
+        return {k: v for k, v in e.items() if k in ("k", "t", "d", "r")} if e else {}
+
+    def place_rec(self, kind, index):
+        e = self.element(kind, index)
+        return {k: v for k, v in e.items() if k in ("c", "s")} if e else {}
+
+    def neighbours(self, kind, index):
+        e = self.element(kind, index)
+        return e.get("n") if e and kind == "Edge" else None
+
+
+def upright(x, y, height=10.0):
+    return {
+        "k": "Edge",
+        "t": LINE,
+        "d": [0.0, 0.0, 1.0],
+        "c": [x, y, height / 2.0],
+        "s": height,
+        "n": [WALL_X, WALL_Y],
+    }
+
+
+def circle(x, y, z=10.0, r=3.0):
+    return {
+        "k": "Edge",
+        "t": CIRCLE,
+        "d": [0.0, 0.0, 1.0],
+        "r": r,
+        "c": [x + r, y, z],
+        "s": 2 * math.pi * r,
+        "n": [[PLANE, [0.0, 0.0, 1.0]], ["Part::GeomCylinder", [0.0, 0.0, 1.0]]],
+    }
+
+
+def box_part(width=40.0, depth=30.0, height=10.0, extra=()):
+    corners = [upright(x, y, height) for x in (0.0, width) for y in (0.0, depth)]
+    return FakePool([0, 0, 0, width, depth, height], corners + list(extra))
+
+
+def remembered(pool, name):
+    rec = refind.describe(pool, name)
+    assert rec is not None, name
+    return rec
+
+
+class FindAgain(unittest.TestCase):
+    def test_in_the_same_place(self):
+        before = box_part()
+        rec = remembered(before, "Edge3")
+        found = refind.find_again(box_part(), rec)
+        self.assertEqual((found.name, found.why), ("Edge3", "in the same place"))
+
+    def test_a_corner_of_a_box_made_bigger_is_its_corner(self):
+        rec = remembered(box_part(), "Edge4")  # (40, 30)
+        after = box_part(60.0, 50.0, 25.0)
+        found = refind.find_again(after, rec)
+        self.assertEqual(found.name, "Edge4", found)
+        self.assertEqual(after.place_rec("Edge", 4)["c"][:2], [60.0, 50.0])
+
+    def test_renumbered_corners_are_followed(self):
+        rec = remembered(box_part(), "Edge2")  # (0, 30)
+        after = box_part(60.0)
+        after._elements = list(reversed(after._elements))  # every number changed
+        found = refind.find_again(after, rec)
+        self.assertEqual(after.place_rec("Edge", int(found.name[4:]))["c"][:2], [0.0, 30.0])
+
+    def test_a_hole_taken_away_is_gone_although_another_is_near(self):
+        before = box_part(extra=[circle(16, 15), circle(24, 15)])
+        rec = remembered(before, "Edge5")
+        after = box_part(extra=[circle(24, 15)])
+        found = refind.find_again(after, rec)
+        self.assertIsNone(found.name)
+        self.assertTrue(found.why.startswith("gone"), found)
+        self.assertFalse(found.ambiguous)
+
+    def test_two_alike_where_one_was_is_not_sure(self):
+        rec = remembered(box_part(extra=[circle(20, 15)]), "Edge5")
+        after = box_part(extra=[circle(12, 15), circle(28, 15)])
+        found = refind.find_again(after, rec)
+        self.assertIsNone(found.name)
+        self.assertTrue(found.ambiguous, found)
+
+    def test_a_hole_moved_a_little_is_found(self):
+        rec = remembered(box_part(extra=[circle(20, 15)]), "Edge5")
+        found = refind.find_again(box_part(extra=[circle(22, 15)]), rec)
+        self.assertEqual(found.name, "Edge5", found)
+
+    def test_too_far_is_gone(self):
+        rec = remembered(box_part(extra=[circle(5, 15)]), "Edge5")
+        found = refind.find_again(box_part(extra=[circle(35, 15)]), rec)
+        self.assertIsNone(found.name)
+        self.assertIn("near where it was", found.why)
+
+    def test_another_pick_of_the_step_is_never_taken_twice(self):
+        rec = remembered(box_part(), "Edge4")
+        found = refind.find_again(box_part(), rec, taken={"Edge4"})
+        self.assertIsNone(found.name)
+        self.assertTrue(found.ambiguous, found)
+
+    def test_a_much_bigger_radius_is_not_alike(self):
+        rec = remembered(box_part(extra=[circle(20, 15, r=2)]), "Edge5")
+        found = refind.find_again(box_part(extra=[circle(20, 15, r=5)]), rec)
+        self.assertIsNone(found.name)
+
+    def test_an_edge_between_other_faces_is_not_alike(self):
+        """A hole's upright seam line is no corner of the box: a round face on its sides."""
+        seam = upright(20, 15)
+        seam["n"] = [["Part::GeomCylinder", [0.0, 0.0, 1.0]]]
+        before = FakePool([0, 0, 0, 40, 30, 10], [upright(40, 0)])
+        rec = remembered(before, "Edge1")
+        found = refind.find_again(FakePool([0, 0, 0, 40, 30, 10], [seam]), rec)
+        self.assertIsNone(found.name)
+
+    def test_a_tilted_face_is_alike_up_to_30_degrees(self):
+        def face(angle):
+            a = math.radians(angle)
+            n = [math.cos(a), 0.0, math.sin(a)]
+            return {"k": "Face", "t": PLANE, "d": n, "c": [40.0, 15.0, 5.0], "s": 300.0}
+
+        rec = remembered(FakePool([0, 0, 0, 40, 30, 10], [face(0)]), "Face1")
+        rec["c"] = [39.0, 15.0, 5.0]  # (not in the same place)
+        self.assertEqual(
+            refind.find_again(FakePool([0, 0, 0, 40, 30, 10], [face(20)]), rec).name, "Face1"
+        )
+        self.assertIsNone(refind.find_again(FakePool([0, 0, 0, 40, 30, 10], [face(45)]), rec).name)
+        self.assertIsNone(refind.find_again(FakePool([0, 0, 0, 40, 30, 10], [face(180)]), rec).name)
+
+    def test_a_memory_from_before_is_read_as_only_or_clearly_nearest(self):
+        rec = remembered(box_part(extra=[circle(20, 15)]), "Edge5")
+        for key in ("o", "oc", "v", "n"):
+            rec.pop(key, None)
+        self.assertEqual(refind.find_again(box_part(extra=[circle(21, 15)]), rec).name, "Edge5")
+        found = refind.find_again(box_part(extra=[circle(12, 15), circle(28, 15)]), rec)
+        self.assertIsNone(found.name)
+        self.assertTrue(found.ambiguous, found)
+
+    def test_nothing_remembered(self):
+        self.assertIsNone(refind.find_again(box_part(), {}).name)
+        self.assertIsNone(refind.find_again(box_part(), None).name)
+
+
+class Helpers(unittest.TestCase):
+    def test_kind_of(self):
+        self.assertEqual(refind.kind_of("?Edge4"), "Edge")
+        self.assertEqual(refind.kind_of("Body.Pad.Face12"), "Face")
+        self.assertEqual(refind.kind_of("Vertex3"), "Vertex")
+        self.assertEqual(refind.kind_of("Edges"), "")
+        self.assertEqual(refind.kind_of(None), "")
+
+    def test_clear_best(self):
+        self.assertEqual(refind.clear_best([(1.0, "a"), (3.0, "b")]), "a")
+        self.assertIsNone(refind.clear_best([(1.0, "a"), (1.5, "b")]))
+        self.assertEqual(refind.clear_best([(0.4, "only")]), "only")
+        self.assertIsNone(refind.clear_best([]))
+
+    def test_tell_says_not_found_once_per_open_document(self):
+        said = []
+
+        class Doc:
+            Name = "Part1"
+
+        class Step:
+            Label = Name = "Fillet"
+            Document = Doc()
+
+        class Linked:
+            Label = "Pad"
+
+        saved = refind.log
+        refind.log = said.append
+        try:
+            lost = refind.Found(None, "not sure: 2 like it, as near")
+            refind.tell(Step(), Linked(), "Edge4", lost)
+            refind.tell(Step(), Linked(), "Edge4", lost)
+            self.assertEqual(len(said), 1, said)
+            self.assertIn("pick it again", said[0])
+            refind.forget("Part1")  # closed, opened again
+            refind.tell(Step(), Linked(), "Edge4", lost)
+            self.assertEqual(len(said), 2, said)
+            refind.tell(Step(), Linked(), "Edge4", refind.Found("Edge7", "the only one like it"))
+            self.assertIn("found again (Edge7, the only one like it)", said[-1])
+        finally:
+            refind.log = saved
+            refind.forget("Part1")
+
+
+if __name__ == "__main__":
+    unittest.main()

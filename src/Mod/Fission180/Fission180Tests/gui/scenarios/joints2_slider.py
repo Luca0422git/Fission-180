@@ -14,6 +14,8 @@ component (Create Components from Bodies). J puts the block upside down on the p
   S3 ASSEMBLE > Enable Contact Sets: the same drag stops where the block touches the wall
      (block's right face at x = 45). Ctrl+Z.
   S4 Drive Joints: 25 mm towards the wall stops at the touch (15) and says so; Cancel.
+  S4b Saved, closed, opened: Contact Sets still on, Contact Set 1 still there; the same drag
+     again stops where the block touches the wall. Ctrl+Z.
   S5 The wall component is held by nothing (no joint): dragged in the top view it moves in
      the view plane (its height stays); Ctrl+Z. ASSEMBLE > Disable Contact.
 """
@@ -280,6 +282,40 @@ def s4_back():
 
 
 # -- S5 a component held by nothing --------------------------------------------------------------
+# -- S4b save, reopen --------------------------------------------------------------------------
+def s4b_save_close():
+    import os
+    import tempfile
+
+    state["path"] = os.path.join(tempfile.mkdtemp(), "joints2_slider.FCStd")
+    doc().saveAs(state["path"])
+    App.closeDocument(doc().Name)
+
+
+def s4b_open():
+    App.openDocument(state["path"])
+    h.fit()
+
+
+def s4b_reopened():
+    h.check("reopened: contact sets still on", jm().contact_mode(doc()) == "sets", jm().contact_mode(doc()))
+    sets = jm().contact_sets(doc())
+    h.check("Contact Set 1 still there", [c.Label for c in sets] == ["Contact Set 1"], [c.Label for c in sets])
+    j.block_box("the block in the middle", j.ON_PLATE, 1e-3)
+    top_view()
+    drag3d(V(24, 13, 30), V(64, 13, 30))
+
+
+def s4b_stopped():
+    x0, x1 = block_x()
+    h.check("reopened: the drag stops against the wall (x = 45)", abs(x1 - 45) < 0.05, (x0, x1))
+    s.undo()
+
+
+def s4b_undone():
+    j.block_box("Ctrl+Z: back in the middle", j.ON_PLATE, 1e-3)
+
+
 def s5_unground():
     # (wave 7, components-2) the wall's component is the first of the design: grounded to
     # its parent, as in Fusion, where a grounded component does not move when it is
@@ -334,6 +370,7 @@ steps += [s2_menu, s2_pick_block, s2_pick_wall, s2_ok, s2_made]
 steps += [s2_limits, s2_widen, s2_widened, s2_drag, s2_through, s2_undo]
 steps += [s3_enable, s3_drag, s3_stopped, s3_undo]
 steps += [s4_drive, s4_type, s4_stopped, s4_cancel, s4_back]
+steps += [s4b_save_close, s4b_open, s4b_reopened, s4b_stopped, s4b_undone]
 steps += [s5_unground, s5_drag_wall, s5_moved, s5_undo, s5_undone, s5_disable, s5_off]
 
 h.run("joints2_slider", steps, paced_by="state")

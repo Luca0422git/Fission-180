@@ -35,6 +35,7 @@ import Part
 from . import edge_kind
 from . import pattern_core as core
 from .pattern_core import PatternError
+from . import merge_faces
 
 KINDS = ("rectangular", "circular", "path", "mirror")
 TITLES = {
@@ -1930,7 +1931,7 @@ def combine(base_shape, adds, cuts, refine=True, heavy=False):
         result = result.cut(cuts)
     if refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     return result
@@ -3213,6 +3214,8 @@ def _follow_components(doc):
 
         if joints.assembly(doc) is not None:
             changed = joints.follow_offset_formulas(doc) or changed
+            changed = joints.follow_limit_formulas(doc) or changed
+            changed = joints.follow_link_formulas(doc) or changed
     except Exception as exc:
         App.Console.PrintLog("[Fission 180] joint offsets not followed: %s\n" % exc)
     return changed

@@ -477,6 +477,7 @@ def split_contacts(mesh, pairs, face_solids):
                 "label": pair.get("label", ""),
                 "type": pair["type"],
                 "friction": float(pair.get("friction", 0.0)),
+                "penetration": pair.get("penetration", "symmetric"),
                 "pairs": sorted(twin.items()),
                 "a_faces": sorted((v, f) for v, f, _c, _o in a_faces),
                 "b_faces": sorted((v, f) for v, f, _c, _o in b_faces),
@@ -541,6 +542,10 @@ def contact_cards(contacts, penalty, held=(), in_equations=None):
             # with 10-node elements, 62 kN against 18 kN on two pressed blocks)
             lines.append("*CONTACT PAIR, INTERACTION=SFCI%d, TYPE=NODE TO SURFACE" % k)
             lines.append("SFCB%d,SFCA%d" % (k, k))
+            if c.get("penetration", "symmetric") == "symmetric":
+                # (Fusion's Symmetric: the first body's nodes against the second's faces too)
+                lines.append("*CONTACT PAIR, INTERACTION=SFCI%d, TYPE=NODE TO SURFACE" % k)
+                lines.append("SFCA%d,SFCB%d" % (k, k))
         elif kind == "sliding":
             lines.append("** contact %d: %s (Sliding)" % (k, c["label"]))
             for node, twin in c["pairs"]:

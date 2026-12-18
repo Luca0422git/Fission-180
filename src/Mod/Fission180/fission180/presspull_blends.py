@@ -82,6 +82,7 @@ class _Index:
         self._point = {}
         self._edges = {}
         self._boxes = None
+        self._by_hash = None
         self._by_edge = None
 
     def kind(self, i):
@@ -97,7 +98,14 @@ class _Index:
         return self._point[i]
 
     def which(self, face):
-        for i, f in enumerate(self.faces):
+        if self._by_hash is None:
+            self._by_hash = {}
+            for i, f in enumerate(self.faces):
+                self._by_hash.setdefault(f.hashCode(), []).append(i)
+        for i in self._by_hash.get(face.hashCode(), ()):
+            if self.faces[i].isSame(face):
+                return i
+        for i, f in enumerate(self.faces):  # (a hash code read another time may differ)
             if f.isSame(face):
                 return i
         return None

@@ -230,173 +230,9 @@ def relink_users(old, new):
 # the cylinder's Extrude edited after the design was reopened: the path became "?Edge3" and
 # the sweep failed, "A curve picked from Extrude is gone"). Like Fusion, the sweep keeps
 # following its edge: where each picked element was is remembered after every good compute,
-# and a lost one is found again there (the same kind of curve or surface, facing the same
-# way, nearest to where it was).
+# and a lost one is found again there (refind.py: the same kind of curve or surface, facing
+# the same way, and only when there is no doubt which one it is).
 MEMORY = "Fission180LinkMemory"
-# A lost element found again may have turned a little (a taper added to the extrude under it
-# tilts its side faces and edges): up to this much, nearest first.
-SAME_WAY = math.cos(math.radians(30.0))
-FAR = 0.25  # farther than this (a quarter of the part's size) is no longer the same element
-
-
-def _record(element):
-    kind = element.ShapeType
-    rec = {"k": kind}
-    try:
-        if kind == "Vertex":
-            rec["c"] = list(element.Point)
-            return rec
-        if kind == "Edge":
-            curve = element.Curve
-            rec["t"] = curve.TypeId
-            rec["c"] = list(element.valueAt((element.FirstParameter + element.LastParameter) / 2))
-            rec["s"] = element.Length
-            if curve.TypeId in ("Part::GeomLine", "Part::GeomLineSegment"):
-                d = element.Vertexes[-1].Point - element.Vertexes[0].Point
-                if d.Length > TOL:
-                    d.normalize()
-                    rec["d"] = list(d)
-            elif hasattr(curve, "Axis") and hasattr(curve, "Radius"):
-                rec["d"] = list(curve.Axis)
-                rec["r"] = curve.Radius
-            return rec
-        rec["t"] = element.Surface.TypeId
-        if rec["t"] != "Part::GeomPlane" and _flat(element):
-            rec["t"] = "Part::GeomPlane"  # a tapered extrude's flat sides are B-splines
-        rec["c"] = list(element.CenterOfMass)
-        rec["s"] = element.Area
-        if rec["t"] == "Part::GeomPlane":
-            u0, u1, v0, v1 = element.ParameterRange
-            n = element.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
-            if n.Length > TOL:
-                n.normalize()
-                rec["d"] = list(n)
-    except Exception:
-        pass
-    return rec
-
-
-def _flat(face):
-    try:
-        return face.findPlane() is not None
-    except Exception:
-        return False
-
-
-def _same_way(a, b, kind, surface):
-    dot = App.Vector(*a).dot(App.Vector(*b))
-    if kind == "Face" and surface == "Part::GeomPlane":
-        return dot > SAME_WAY  # a flat face keeps facing (about) the same way
-    return abs(dot) > SAME_WAY
-
-
-def _box(shape):
-    b = shape.BoundBox
-    return [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
-
-
-def _where(point, box):
-    """`point` relative to the part's bounding box (0 .. 1 along each side it spans): the
-    corner of a box made taller is still its top corner, where the old place is half way
-    between the old top and bottom corners."""
-    out = []
-    for i, v in enumerate((point.x, point.y, point.z)):
-        lo, hi = box[i], box[i + 3]
-        out.append((v - lo) / (hi - lo) if hi - lo > TOL else 0.0)
-    return App.Vector(*out)
-
-
-class _Pool:
-    """One shape's elements described once for any number of lost elements looked for on it
-    (curves.refind, picks): the records of its edges / faces and its bounding box. A fillet
-    of a hundred edges on a part of two thousand faces lost them all after an edit of the
-    first step: looking for each one described every edge again (153 052 records and 253
-    bounding boxes, 31 s); described once, the same search is the same answer in well under
-    a second (Fission 180 speed with big designs, 2026-10-21)."""
-
-    def __init__(self, shape):
-        self.shape = shape
-        self._box = None
-        self._kinds = {}
-
-    def box(self):
-        if self._box is None:
-            self._box = _box(self.shape)
-        return self._box
-
-    def elements(self, kind):
-        """[(index, element or its record)] of `kind`: vertices as they are (their Point is
-        all that is compared), edges and faces as their _record."""
-        if kind not in self._kinds:
-            pool = {"Edge": self.shape.Edges, "Face": self.shape.Faces, "Vertex": self.shape.Vertexes}
-            out = []
-            for i, other in enumerate(pool.get(kind) or [], start=1):
-                if kind == "Vertex":
-                    out.append((i, other))
-                    continue
-                try:
-                    out.append((i, _record(other)))
-                except Exception:
-                    continue
-            self._kinds[kind] = out
-        return self._kinds[kind]
-
-
-def _find_again(shape, rec, pool=None):
-    """Name ("Edge3") of the element of `shape` that is most likely `rec`'s, or None. Nearest
-    first: relative to the part's bounding box when the record has the box it was taken in
-    (the part may have grown), else in place. `pool` (a _Pool of `shape`) shares the
-    elements' descriptions between several searches on the same shape."""
-    kind = rec.get("k")
-    if kind not in ("Edge", "Face", "Vertex") or "c" not in rec:
-        return None
-    if pool is None:
-        pool = _Pool(shape)
-    candidates = pool.elements(kind)
-    if not candidates:
-        return None
-    centre = App.Vector(*rec["c"])
-    old_box = rec.get("b")
-    new_box = pool.box() if old_box else None
-    old_where = _where(centre, old_box) if old_box else None
-
-    def gap(point):
-        far = (point - centre).Length
-        if not old_box:
-            return far
-        return (_where(point, new_box) - old_where).Length + 1e-6 * far
-
-    best = None
-    for i, there in candidates:
-        try:
-            if kind == "Vertex":
-                distance = gap(there.Point)
-            else:
-                if there.get("t") != rec.get("t"):
-                    continue
-                if (
-                    "d" in rec
-                    and "d" in there
-                    and not _same_way(rec["d"], there["d"], kind, rec["t"])
-                ):
-                    continue
-                if (
-                    "r" in rec
-                    and "r" in there
-                    and not 0.5 <= there["r"] / max(rec["r"], TOL) <= 2.0
-                ):
-                    continue
-                size = rec.get("s", 0.0)
-                if size > TOL and not 0.2 <= there.get("s", 0.0) / size <= 5.0:
-                    continue
-                distance = gap(App.Vector(*there["c"]))
-        except Exception:
-            continue
-        if best is None or distance < best[0] - 1e-9:
-            best = (distance, i)
-    if best is not None and old_box and best[0] > FAR:
-        return None  # nothing like it near where it was: rather red than another element
-    return "%s%d" % (kind, best[1]) if best is not None else None
 
 
 def _single(value):
@@ -419,11 +255,13 @@ def _items(value):
 
 def remember(feature, props, memory=MEMORY):
     """Store where the part elements linked by `props` are now (after a good compute), in the
-    hidden property `memory` (saved with the file)."""
+    hidden property `memory` (saved with the file): refind.describe's records (what each
+    element is, where, and where the elements like it are)."""
     import json
 
+    from . import refind as finder
+
     data = {}
-    shapes = {}  # linked object -> (shape, its box): one bounding box per part, not per pick
     for prop in props:
         rows = []
         for linked, subs in _items(getattr(feature, prop, None)):
@@ -434,17 +272,11 @@ def remember(feature, props, memory=MEMORY):
                 if not short or sub.startswith("?"):
                     continue
                 try:
-                    if linked.Name not in shapes:
-                        shape = linked.Shape
-                        shapes[linked.Name] = [shape, None]
-                    entry = shapes[linked.Name]
-                    rec = _record(entry[0].getElement(short))
-                    if entry[1] is None:
-                        entry[1] = _box(entry[0])
-                    rec["b"] = list(entry[1])
-                    rows.append([linked.Name, short, rec])
+                    rec = finder.describe(finder.pool_of(linked.Shape), short)
                 except Exception:
-                    continue
+                    rec = None
+                if rec is not None:
+                    rows.append([linked.Name, short, rec])
         if rows:
             data[prop] = rows
     text = json.dumps(data, sort_keys=True)
@@ -465,8 +297,9 @@ def refind(feature, props, memory=MEMORY):
         memory = json.loads(getattr(feature, memory, "") or "{}")
     except Exception:
         return {}
+    from . import refind as finder
+
     changed = {}
-    pools = {}  # linked object -> _Pool: its elements described once for all lost picks
     for prop in props:
         rows = memory.get(prop) or []
         if not rows:
@@ -477,6 +310,8 @@ def refind(feature, props, memory=MEMORY):
         fixed = []
         for linked, subs in entries:
             new_subs = []
+            # (two picks of a step never become one element)
+            taken = {_element(s) for s in subs if not s.startswith("?")}
             for sub in subs:
                 short = _element(sub)
                 lost = bool(short) and (sub.startswith("?") or not _exists(linked, short))
@@ -492,12 +327,12 @@ def refind(feature, props, memory=MEMORY):
                         )
                     found = None
                     if rec:
-                        if linked.Name not in pools:
-                            pools[linked.Name] = _Pool(linked.Shape)
-                        pool = pools[linked.Name]
-                        found = _find_again(pool.shape, rec, pool)
+                        result = finder.find_again(finder.pool_of(linked.Shape), rec, taken)
+                        finder.tell(feature, linked, short, result)
+                        found = result.name
                     if found is not None:
                         renames[(linked.Name, short)] = found
+                        taken.add(found)
                         sub = found
                         touched = True
                 new_subs.append(sub)

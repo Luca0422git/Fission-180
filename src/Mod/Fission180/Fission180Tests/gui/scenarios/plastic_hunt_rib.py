@@ -4,8 +4,9 @@
 An L bracket (legs 40 long, 5 thick, 20 deep, on XZ) with the rule PC 2 mm assigned, and a
 sketch line across the inside corner (5, 25) - (25, 5) on XZ.
 
-  R1 click the line, CREATE > Rib: the thickness starts at 0.6 x the rule's 2 mm = 1.2;
-     OK: the gusset triangle (200 mm2) x 1.2.
+  R1 click the line, CREATE > Rib: the thickness starts at 0.6 x the rule's 2 mm = 1.2 and
+     the Draft Angle at the rule's 1 deg; OK: the gusset triangle (200 mm2) x 1.2, less what
+     the draft takes (gusset() below).
   R2 Manage Plastic Rules: PC 2 mm > Edit, Thickness 2.5, Save Rule, OK: the rib follows
      (1.5); Ctrl+Z: 1.2 again; Ctrl+Y: 1.5.
   R3 double-click Rib 1 in the timeline: the dialog shows 1.5; Esc.
@@ -13,6 +14,7 @@ sketch line across the inside corner (5, 25) - (25, 5) on XZ.
      (1.8) after reopening too.
 """
 
+import math
 import os
 import tempfile
 
@@ -28,6 +30,19 @@ from Fission180Tests.gui import sweep_loft_steps as st
 V = App.Vector
 L = 7500.0
 TRI = 200.0
+DRAFT = 1.0  # the rule PC 2 mm's draft angle, the rib's default (linked to the rule)
+
+
+def gusset(t):
+    """The bracket plus the drafted rib, by hand. The rib fills the triangle between the line
+    and the inside corner (legs 20: area 200). Its pull runs from the part to the line, along
+    the triangle's height H = 20 / sqrt(2) (corner to line), and the thickness t is at the
+    bottom (the corner): at a height h it is t - 2 tan(draft) h. The triangle is 2h wide at
+    h, so the draft takes 2 tan(draft) x (integral of h x 2h dh from 0 to H) = 2 tan(draft)
+    x 2 H^3 / 3 (65.83 mm3 for 1 deg), whatever the thickness."""
+    height = 20.0 / math.sqrt(2.0)
+    taken = 2.0 * math.tan(math.radians(DRAFT)) * 2.0 * height**3 / 3.0
+    return L + TRI * t - taken
 s = {}
 XZ = App.Rotation(V(1, 0, 0), 90)
 
@@ -102,6 +117,7 @@ def r1_dialog():
     p = panel()
     if h.check("R1: Rib dialog open", p is not None and p.kind == "rib"):
         h.check("R1: thickness from the rule: 0.6 x 2 = 1.2", st.near(p.thickness.value(), 1.2), p.thickness.value())
+        h.check("R1: draft from the rule: 1 deg", st.near(float(p.draft.value()), DRAFT), p.draft.value())
 
 
 def r1_ok():
@@ -112,7 +128,8 @@ def r1_done():
     h.check("R1: dialog closed", panel() is None)
     r = rib()
     h.check("R1: Rib 1 is 1.2 thick", r is not None and st.near(r.Thickness.Value, 1.2), r and r.Thickness)
-    h.check("R1: gusset 200 x 1.2", st.near(volume(), L + TRI * 1.2), volume())
+    h.check("R1: drafted 1 deg", r is not None and st.near(float(r.DraftAngle), DRAFT), r and r.DraftAngle)
+    h.check("R1: gusset 200 x 1.2, drafted", st.near(volume(), gusset(1.2)), volume())
 
 
 # -- R2 ---------------------------------------------------------------------------------------
@@ -142,7 +159,7 @@ def r2_followed():
     h.check("R2: dialog closed", ps.manage_panel() is None)
     r = rib()
     h.check("R2: the rib follows the rule: 1.5", r is not None and st.near(r.Thickness.Value, 1.5), r and r.Thickness)
-    h.check("R2: gusset 200 x 1.5", st.near(volume(), L + TRI * 1.5), volume())
+    h.check("R2: gusset 200 x 1.5", st.near(volume(), gusset(1.5)), volume())
 
 
 def r2_undo():
@@ -152,7 +169,7 @@ def r2_undo():
 def r2_undone():
     r = rib()
     h.check("R2: Ctrl+Z: 1.2 again", r is not None and st.near(r.Thickness.Value, 1.2), r and r.Thickness)
-    h.check("R2: Ctrl+Z: gusset 200 x 1.2", st.near(volume(), L + TRI * 1.2), volume())
+    h.check("R2: Ctrl+Z: gusset 200 x 1.2", st.near(volume(), gusset(1.2)), volume())
 
 
 def r2_redo():
@@ -162,7 +179,7 @@ def r2_redo():
 def r2_redone():
     r = rib()
     h.check("R2: Ctrl+Y: 1.5", r is not None and st.near(r.Thickness.Value, 1.5), r and r.Thickness)
-    h.check("R2: Ctrl+Y: gusset 200 x 1.5", st.near(volume(), L + TRI * 1.5), volume())
+    h.check("R2: Ctrl+Y: gusset 200 x 1.5", st.near(volume(), gusset(1.5)), volume())
 
 
 # -- R3 ---------------------------------------------------------------------------------------
@@ -182,7 +199,7 @@ def r3_esc():
 
 def r3_closed():
     h.check("R3: Esc closed it", panel() is None)
-    h.check("R3: still 1.5", st.near(volume(), L + TRI * 1.5), volume())
+    h.check("R3: still 1.5", st.near(volume(), gusset(1.5)), volume())
 
 
 # -- R4 ---------------------------------------------------------------------------------------
@@ -201,7 +218,7 @@ def r4_open():
 def r4_reopened():
     r = rib()
     h.check("R4: reopened: 1.5", r is not None and st.near(r.Thickness.Value, 1.5), r and r.Thickness)
-    h.check("R4: reopened: the part shows", st.near(volume(), L + TRI * 1.5), volume())
+    h.check("R4: reopened: the part shows", st.near(volume(), gusset(1.5)), volume())
 
 
 def r4_manage():
@@ -229,7 +246,7 @@ def r4_ok():
 def r4_followed():
     r = rib()
     h.check("R4: the rib follows after reopening: 1.8", r is not None and st.near(r.Thickness.Value, 1.8), r and r.Thickness)
-    h.check("R4: gusset 200 x 1.8", st.near(volume(), L + TRI * 1.8), volume())
+    h.check("R4: gusset 200 x 1.8", st.near(volume(), gusset(1.8)), volume())
 
 
 h.run(

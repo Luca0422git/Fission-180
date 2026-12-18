@@ -551,8 +551,22 @@ def compute(obj, corner_reliefs=True):
             if attached is not None:
                 # drawn from the end of a sheet edge: it runs along that edge, bent out of
                 # the sheet, and joins it (the Distance options do not apply)
+                eff = form.effective_rule(rule, form_options(options))
                 result = form.contour_on_edge(
-                    base, edges, plane, rule["thickness"], radius, attached[0], attached[1]
+                    base,
+                    edges,
+                    plane,
+                    rule["thickness"],
+                    radius,
+                    attached[0],
+                    attached[1],
+                    width=(
+                        options["width_type"],
+                        options["width"],
+                        options["distance1"],
+                        options["distance2"],
+                    ),
+                    relief=eff,
                 )
                 return bodies.to_local(result, body)
             result = form.contour_flange(
