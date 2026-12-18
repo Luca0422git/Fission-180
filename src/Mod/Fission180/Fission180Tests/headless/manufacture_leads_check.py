@@ -1,0 +1,833 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""MANUFACTURE's 2D Contour leads with holding tabs, cutter compensation in the control
+(G41 / G42 / G40 through FreeCAD's post processors) and Stock From preceding setup (what the
+setup before left), in real FreeCAD without a window: run by
+Fission180Tests/unit/test_manufacture_leads_freecad.py. Every toolpath is made by FreeCAD's
+engine and Fission 180 as the dialogs make it; every program is read back by the checker;
+every simulation is checked against the part (no cut into it, no rapid into the stock).
+Prints "leads check BAD <what>" for every failed check and "leads check done <n>" at the end."""
+
+import math
+
+import FreeCAD as App
+
+_count = [0]
+_bad = [0]
+
+
+def _print(ok, what, detail=""):
+    _count[0] += 1
+    if not ok:
+        _bad[0] += 1
+    print(
+        "leads check %s %s%s"
+        % ("ok" if ok else "BAD", what, (" (%s)" % (detail,)) if not ok and detail != "" else ""),
+        flush=True,
+    )
+
+
+def main():
+    try:
+        _checks()
+    except Exception as exc:
+        import traceback
+
+        traceback.print_exc()
+        _print(False, "raised %s" % exc)
+    print("leads check done %d" % _count[0], flush=True)
+
+
+def _build(steps):
+    from Fission180Tests.golden.builder import Builder
+
+    doc = App.newDocument("LeadsCheck")
+    b = Builder(doc)
+    for step in steps:
+        b.run(step)
+    return b
+
+
+BLOCK = {
+    "op": "sf_primitive",
+    "id": "b1",
+    "kind": "box",
+    "plane": "XY",
+    "x": 0,
+    "y": 0,
+    "length": 60,
+    "width": 40,
+    "height": 10,
+    "operation": "new_body",
+}
+SETUP = {
+    "op": "cam_setup",
+    "id": "s1",
+    "stock": {
+        "mode": "relative",
+        "offset_mode": "sides_top_bottom",
+        "side": 8,
+        "top": 1,
+        "bottom": 2,
+    },
+    "wcs": {"origin": "stock_point", "box_point": [-1, -1, 1]},
+}
+TOOL = {"type": "flat", "diameter": 6, "number": 2}
+TABS = {"tabs": {"on": True, "positioning": "count", "count": 3}}
+
+
+def contour(ident, **options):
+    return {
+        "op": "cam_operation",
+        "id": ident,
+        "setup": "s1",
+        "kind": "contour2d",
+        "faces": {"normal": [0, 0, -1], "count": 1},
+        "tool": TOOL,
+        "options": options,
+    }
+
+
+def _no_gouge(cam, setup, ops, what):
+    """Simulate `ops`: no rapid move into the stock, and nothing cut into the part: every
+    cell whose middle (and the middles a cell away round it) is under the part's top keeps
+    at least that height."""
+    play = cam.playback(setup, ops)
+    play.finish()
+    stats = play.statistics()
+    _print(stats["collisions"] == 0, what + ": no rapid move into the stock", play.collisions[:3])
+    _print(play.hits == [], what + ": no shoulder, shaft or holder in the stock", play.hits[:3])
+    fr = cam.frame(setup)
+    box = fr.model_box
+    solid = fr.shapes[0]
+    stock = play.stock
+    top = box[5] - 0.05
+    step = max(1, int(round((stock.nx * stock.ny / 4000.0) ** 0.5)))
+    c = stock.cell
+    worst = 0.0
+    checked = 0
+    for iy in range(0, stock.ny, step):
+        y = stock.box[1] + (iy + 0.5) * c
+        for ix in range(0, stock.nx, step):
+            x = stock.box[0] + (ix + 0.5) * c
+            if not (box[0] < x < box[3] and box[1] < y < box[4]):
+                continue
+            if not all(
+                solid.isInside(App.Vector(x + dx, y + dy, top), 1e-6, True)
+                for dx, dy in ((0, 0), (c, 0), (-c, 0), (0, c), (0, -c))
+            ):
+                continue
+            checked += 1
+            worst = max(worst, box[5] - float(stock.heights[iy, ix]))
+    _print(
+        checked > 50 and worst <= 0.01,
+        what + ": nothing cut into the part",
+        (checked, round(worst, 4)),
+    )
+    return stats
+
+
+def _checks():
+    from fission180 import manufacture as cam
+    from fission180 import manufacture_core as core
+    from fission180 import manufacture_leads as leads
+
+    # -- 1. tabs and leads together -------------------------------------------------------------
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            contour(
+                "tabs",
+                passes={"multiple_depths": True, "stepdown": 6},
+                geometry=TABS,
+            ),
+        ]
+    )
+    setup, op = b.objects["s1"], b.objects["tabs"]
+    res = cam.result(op)
+    _print(cam.state(op) == "valid", "tabs + leads: a toolpath", res.get("error"))
+    _print(
+        not any("left out" in w for w in res.get("warnings") or []),
+        "tabs + leads: no 'leads left out' warning",
+        res.get("warnings"),
+    )
+    moves = [m for m in leads.read(cam.toolpath(op)) if isinstance(m, leads.Move)]
+    found = leads.passes(moves)
+    _print(len(found) == 2, "tabs + leads: two depth passes", len(found))
+    arcs = all(moves[f].cmd in ("G2", "G3") and moves[l].cmd in ("G2", "G3") for f, l in found)
+    _print(arcs, "tabs + leads: every pass starts and ends on a lead arc")
+    # ... that starts and ends off the contour (the tool's centre path is the tool's radius
+    # from the block; a lead of radius 3 starts 3 further out)
+    box = cam.frame(setup).model_box
+
+    def off(p):
+        dx = max(box[0] - p[0], 0.0, p[0] - box[3])
+        dy = max(box[1] - p[1], 0.0, p[1] - box[4])
+        return math.hypot(dx, dy)
+
+    away = [(round(off(moves[f].start), 3), round(off(moves[l].end), 3)) for f, l in found]
+    _print(
+        all(a > 5.5 and b > 5.5 for a, b in away),
+        "tabs + leads: each lead starts and ends off the contour, beside it",
+        away,
+    )
+    tab_pass = moves[found[-1][0] : found[-1][1] + 1]
+    lifts = [m for m in tab_pass if not m.xy_moves() and m.end[2] > m.start[2]]
+    _print(len(lifts) == 3, "tabs + leads: the last pass still climbs over 3 tabs", len(lifts))
+    _no_gouge(cam, setup, [op], "tabs + leads")
+    posted = cam.post_process(setup, "grbl")
+    _print(
+        posted["check"]["problems"] == [],
+        "tabs + leads: Grbl program reads clean",
+        posted["check"]["problems"],
+    )
+
+    # -- 2. compensation in the control ---------------------------------------------------------
+    for comp, word in (("control", "G41"), ("wear", "G41"), ("inverse_wear", "G42")):
+        b.run(
+            {
+                "op": "cam_edit",
+                "target": "tabs",
+                "options": {"passes": {"compensation": comp}},
+                "generate": False,
+            }
+        )
+        options = cam.op_data(op)["options"]
+        _print(
+            core.op_problems("contour2d", options, {"faces": 1}) == [],
+            comp + ": allowed",
+            core.op_problems("contour2d", options, {"faces": 1}),
+        )
+        errors = cam.generate([op])
+        _print(
+            not errors and cam.state(op) == "valid",
+            comp + ": a toolpath",
+            errors or cam.result(op).get("error"),
+        )
+        _print(cam.machine_comp(op), comp + ": a program for the machine beside the toolpath")
+        _no_gouge(cam, setup, [op], comp)
+        for post in leads.COMP_POSTS:
+            # (in this FreeCAD, one after the other: the Fanuc post failed the second time
+            # with "Cannot access attribute 'Proxy' of deleted object" before)
+            out = cam.post_process(setup, post)
+            text = out["gcode"]
+            lines = [ln for ln in text.splitlines() if word in ln.split()]
+            _print(
+                out["check"]["problems"] == [],
+                "%s / %s: the checker reads it clean" % (comp, post),
+                out["check"]["problems"],
+            )
+            _print(
+                len(lines) == 2 and all(" G1 " in " %s " % ln and "D2" in ln for ln in lines),
+                "%s / %s: %s with G1 and D2 on each pass's lead-in" % (comp, post, word),
+                lines,
+            )
+            off = [
+                ln for ln in text.splitlines() if "G40" in ln.split() and ("X" in ln or "Y" in ln)
+            ]
+            _print(
+                len(off) == 2 and all("G1" in ln.split() for ln in off),
+                "%s / %s: G40 on a straight lead-out" % (comp, post),
+                off,
+            )
+        try:
+            cam.post_process(setup, "grbl")
+            _print(False, comp + ": Grbl refused")
+        except core.CamError as exc:
+            _print("Grbl has no cutter compensation" in str(exc), comp + ": Grbl refused", exc)
+        if comp == "control":
+            # the program follows the part's own edge: the loop points are on the part
+            import Part
+
+            fr = cam.frame(setup)
+            model = fr.shapes[0]
+            on_edge = []
+            inside_loop = False
+            for command, params, _n in core.iter_gcode(cam.program(op)):
+                if command == "G41":
+                    inside_loop = True
+                    continue
+                if command == "G40":
+                    inside_loop = False
+                if inside_loop and command == "G1" and "X" in params and "Y" in params:
+                    v = Part.Vertex(
+                        App.Vector(
+                            params["X"],
+                            params["Y"],
+                            max(params.get("Z", -5.0), fr.model_box[2] + 0.5),
+                        )
+                    )
+                    on_edge.append(model.distToShape(v)[0])
+            edge = [d for d in on_edge if d < 1e-4]
+            _print(
+                len(edge) >= 8,
+                "control: the program's moves lie on the part's own edges",
+                sorted(on_edge)[:12],
+            )
+
+    # -- 2b. In control inside a square hole: the program is the hole's own edge ---------------
+    b = _build(
+        [
+            BLOCK,
+            {
+                "op": "sf_primitive",
+                "id": "hole",
+                "kind": "box",
+                "plane": "XY",
+                "x": 15,
+                "y": 10,
+                "length": 30,
+                "width": 20,
+                "height": 10,
+                "operation": "cut",
+            },
+            SETUP,
+            {
+                "op": "cam_operation",
+                "id": "in",
+                "setup": "s1",
+                "kind": "contour2d",
+                "edges": {
+                    "type": "line",
+                    "parallel": [1, 0, 0],
+                    "at": [{"axis": "z", "value": "min"}, {"axis": "y", "value": 10}],
+                    "count": 1,
+                },
+                "chain": True,
+                "tool": TOOL,
+                "options": {"passes": {"compensation": "control"}},
+            },
+        ]
+    )
+    setup, op = b.objects["s1"], b.objects["in"]
+    _print(cam.state(op) == "valid", "inside / control: a toolpath", cam.result(op).get("error"))
+    fr = cam.frame(setup)
+    # the hole is X 23..53, Y 18..38 in the setup's coordinates (stock 8 mm round the block)
+    hole = (23.0, 18.0, 53.0, 38.0)
+    worst = 0.0
+    for seg in cam.segments(op):
+        if seg["kind"] == "rapid":
+            continue
+        for p in seg["points"]:
+            if p[2] < fr.model_box[5] - 0.1:
+                room = min(p[0] - hole[0], hole[2] - p[0], p[1] - hole[1], hole[3] - p[1])
+                worst = min(worst, room - 3.0)
+    _print(worst >= -0.021, "inside / control: the tool's centre stays in the hole", worst)
+    out = cam.post_process(setup, "linuxcnc")
+    _print(
+        out["check"]["problems"] == [],
+        "inside / control: the checker reads it clean",
+        out["check"]["problems"],
+    )
+    corners = set()
+    for command, params, _n in core.iter_gcode(cam.program(op)):
+        if command == "G1" and "X" in params and "Y" in params:
+            corners.add((round(params["X"], 4), round(params["Y"], 4)))
+    want = {(23.0, 18.0), (53.0, 18.0), (53.0, 38.0), (23.0, 38.0)}
+    _print(
+        want <= corners,
+        "inside / control: the program goes to the hole's own corners",
+        sorted(corners)[:8],
+    )
+    _no_gouge(cam, setup, [op], "inside / control")
+
+    # -- 3. stock from the preceding setup --------------------------------------------------------
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            {
+                "op": "cam_operation",
+                "id": "face",
+                "setup": "s1",
+                "kind": "face",
+                "tool": {"type": "flat", "diameter": 10, "number": 1},
+            },
+            contour(
+                "through",
+                heights={"bottom": {"from": "stock_bottom", "offset": -0.5}},
+                geometry=TABS,
+            ),
+            {
+                "op": "cam_setup",
+                "id": "s2",
+                "stock": {"mode": "preceding"},
+                "wcs": {"flip_z": True},
+            },
+            {
+                "op": "cam_operation",
+                "id": "face2",
+                "setup": "s2",
+                "kind": "face",
+                "tool": {"type": "flat", "diameter": 10, "number": 1},
+            },
+        ]
+    )
+    s1, s2 = b.objects["s1"], b.objects["s2"]
+    fr2 = cam.Frame(s2)
+    block = cam.Frame(s1).stock_shape().Volume
+    _print(fr2.rest, "preceding: the stock is what Setup1 left", fr2.rest_note)
+    _print(
+        fr2.stock_solid is not None and fr2.stock_solid.Volume < block - 1000.0,
+        "preceding: less than the whole block",
+        (fr2.stock_solid.Volume if fr2.stock_solid is not None else None, block),
+    )
+    play1 = cam.playback(s1)
+    play1.finish()
+    _print(
+        fr2.stock_solid is not None and fr2.stock_solid.Volume >= play1.stock.volume() - 1e-3,
+        "preceding: never less than Setup1's simulation left",
+        (fr2.stock_solid.Volume if fr2.stock_solid is not None else None, play1.stock.volume()),
+    )
+    play2 = cam.playback(s2)
+    whole = (
+        (fr2.stock_box[3] - fr2.stock_box[0])
+        * (fr2.stock_box[4] - fr2.stock_box[1])
+        * (fr2.stock_box[5] - fr2.stock_box[2])
+    )
+    _print(
+        play2.stock.start_volume() < whole - 500.0,
+        "preceding: Simulate starts from what Setup1 left (the cut through is open)",
+        (play2.stock.start_volume(), whole),
+    )
+    _print(
+        cam.state(b.objects["face2"]) == "valid",
+        "preceding: Setup2's Face is made",
+        cam.result(b.objects["face2"]).get("error"),
+    )
+    _no_gouge(cam, s2, [b.objects["face2"]], "preceding Face")
+    # Setup1's toolpaths change: Setup2's need regenerating; until Setup1 is made again
+    # the whole block is used, and the setup says so
+    b.run(
+        {
+            "op": "cam_edit",
+            "target": "through",
+            "options": {"geometry": {"tabs": {"count": 4}}},
+            "generate": False,
+        }
+    )
+    _print(
+        cam.state(b.objects["face2"]) == "stale",
+        "preceding: Setup1 changed, Setup2 needs regenerating",
+        cam.state(b.objects["face2"]),
+    )
+    fr2 = cam.Frame(s2)
+    _print(
+        not fr2.rest and fr2.rest_note and any("whole stock" in w for w in fr2.warnings),
+        "preceding: whole block (and says so) while Setup1 is out of date",
+        fr2.warnings,
+    )
+    cam.generate(cam.needing(s1))
+    _print(cam.Frame(s2).rest, "preceding: Setup1 made again, its rest is used again")
+
+    _more_checks(cam, core, leads)
+
+    # -- 4. 3D Adaptive Clearing says it is experimental ------------------------------------------
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            {
+                "op": "cam_operation",
+                "id": "a3",
+                "setup": "s1",
+                "kind": "adaptive3d",
+                "tool": TOOL,
+                "generate": False,
+            },
+        ]
+    )
+    planned = cam.plan(b.objects["a3"])
+    _print(
+        any("experimental" in w and "Simulate" in w for w in planned["warnings"]),
+        "3D Adaptive: the plan warns and points at Simulate",
+        planned["warnings"],
+    )
+
+
+def _comp_program_ok(cam, core, leads, setup, op, what):
+    """The program posted with LinuxCNC reads clean, every pass turns compensation on and
+    off once, and nothing goes down sideways (a ramp) while it is on."""
+    out = cam.post_process(setup, "linuxcnc")
+    _print(
+        out["check"]["problems"] == [],
+        what + ": the checker reads it clean",
+        out["check"]["problems"],
+    )
+    moves = [m for m in leads.read(cam.toolpath(op)) if isinstance(m, leads.Move)]
+    on = off = 0
+    comp = False
+    bad = []
+    pos = [None, None, None]
+    for command, params, n in core.iter_gcode(out["gcode"]):
+        start = list(pos)
+        for i, a in enumerate("XYZ"):
+            if a in params:
+                pos[i] = params[a]
+        if command in ("G41", "G42"):
+            comp, on = True, on + 1
+        if command == "G40" and comp:
+            comp, off = False, off + 1
+        if (
+            comp
+            and None not in start
+            and pos[2] < start[2] - 1e-6
+            and (abs(pos[0] - start[0]) > 1e-6 or abs(pos[1] - start[1]) > 1e-6)
+        ):
+            bad.append(n)
+    _print(on == off and on >= 2, what + ": on and off once a pass", (on, off))
+    _print(bad == [], what + ": no ramp while compensation is on", bad[:5])
+    return out
+
+
+def _more_checks(cam, core, leads):
+    import Part
+
+    # -- Drill > Tapping with a sample M6 tap; the sample tools' holders ---------------------
+    m6 = [t for t in core.sample_library("mm") if t["type"] == "tap" and t["thread"] == "M6"][0]
+    mill = [t for t in core.sample_library("mm") if t["name"] == "6 mm flat end mill"][0]
+    deep = [t for t in core.sample_library("mm") if t["type"] == "drill" and t["diameter"] == 5.0][
+        0
+    ]
+    b = _build(
+        [
+            BLOCK,
+            {
+                "op": "sf_primitive",
+                "id": "h1",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 20,
+                "y": 20,
+                "diameter": 5,
+                "height": 10,
+                "operation": "cut",
+            },
+            SETUP,
+            {
+                "op": "cam_operation",
+                "id": "tap",
+                "setup": "s1",
+                "kind": "drill",
+                "faces": {"type": "cylinder", "radius": 2.5, "count": 1},
+                "tool": m6,
+                "options": {"passes": {"cycle": "tapping"}},
+            },
+            {
+                "op": "cam_operation",
+                "id": "g83",
+                "setup": "s1",
+                "kind": "drill",
+                "faces": {"type": "cylinder", "radius": 2.5, "count": 1},
+                "tool": deep,
+                "options": {"passes": {"cycle": "deep_drilling", "peck_depth": 3}},
+            },
+            dict(contour("sample", passes={"multiple_depths": True, "stepdown": 4}), tool=mill),
+        ]
+    )
+    setup, tap = b.objects["s1"], b.objects["tap"]
+    _print(cam.state(tap) == "valid", "tapping: a toolpath", cam.result(tap).get("error"))
+    speed = m6["cutting"]["spindle_speed"]
+    for post, units, want in (
+        ("fanuc", "mm", "F%.3f" % (speed * 1.0)),
+        ("centroid", "mm", "F%.1f" % (speed * 1.0)),
+        ("linuxcnc", "mm", "K1.0000"),
+        ("fanuc", "in", "F%.4f" % (speed / 25.4)),
+        ("linuxcnc", "in", "K0.0394"),
+    ):
+        cam.set_suppressed(b.objects["g83"], True)
+        cam.set_suppressed(b.objects["sample"], True)
+        out = cam.post_process(setup, post, units=units)
+        lines = [ln for ln in out["gcode"].splitlines() if "G84" in ln or "G33.1" in ln]
+        _print(
+            out["check"]["problems"] == [],
+            "tapping / %s %s: the checker reads it clean" % (post, units),
+            out["check"]["problems"],
+        )
+        _print(
+            lines and all(want in ln for ln in lines),
+            "tapping / %s %s: one pitch a turn (%s)" % (post, units, want),
+            lines,
+        )
+    for post in ("grbl", "marlin", "smoothie", "rrf", "mach3_mach4", "refactored_masso_g3"):
+        try:
+            cam.post_process(setup, post)
+            _print(False, "tapping / %s: refused" % post)
+        except core.CamError as exc:
+            _print("taps, but" in str(exc), "tapping / %s: refused" % post, exc)
+    cam.set_suppressed(tap, True)
+    cam.set_suppressed(b.objects["g83"], False)
+    for post in ("rrf", "grbl", "marlin"):
+        out = cam.post_process(setup, post)
+        words = {w for ln in out["gcode"].splitlines() for w in core.strip_comment(ln).split()}
+        _print(
+            not ({"G81", "G82", "G83", "G73", "G85"} & words),
+            "deep drilling / %s: as plain moves" % post,
+            sorted(words & {"G83"}),
+        )
+    cam.set_suppressed(tap, False)
+    cam.set_suppressed(b.objects["sample"], False)
+    play = cam.playback(setup)
+    play.finish()
+    _print(play.collisions == [], "tapping, drilling, sample end mill: no rapid into the stock")
+    _print(
+        play.hits == [],
+        "sample tools in their ER holders: nothing but the flutes in the stock",
+        play.hits[:2],
+    )
+    _print(
+        all(float(t["holder"]["diameter"]) > 0 for t in (m6, mill, deep)),
+        "sample tools carry their holders",
+    )
+
+    # -- Drill: Reaming (G85), and the cycles as moves for controllers without them -------------
+    b = _build(
+        [
+            BLOCK,
+            {
+                "op": "sf_primitive",
+                "id": "h1",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 20,
+                "y": 20,
+                "diameter": 6,
+                "height": 10,
+                "operation": "cut",
+            },
+            SETUP,
+            {
+                "op": "cam_operation",
+                "id": "ream",
+                "setup": "s1",
+                "kind": "drill",
+                "faces": {"type": "cylinder", "radius": 3, "count": 1},
+                "tool": {"type": "drill", "diameter": 6, "number": 3},
+                "options": {"passes": {"cycle": "reaming"}},
+            },
+            {
+                "op": "cam_operation",
+                "id": "peck",
+                "setup": "s1",
+                "kind": "drill",
+                "faces": {"type": "cylinder", "radius": 3, "count": 1},
+                "tool": {"type": "drill", "diameter": 6, "number": 3},
+                "options": {"passes": {"cycle": "chip_breaking", "peck_depth": 4}},
+            },
+        ]
+    )
+    setup = b.objects["s1"]
+    _print(
+        cam.state(b.objects["ream"]) == "valid",
+        "reaming: a toolpath",
+        cam.result(b.objects["ream"]).get("error"),
+    )
+    _print("G85" in cam.toolpath(b.objects["ream"]), "reaming: FreeCAD's G85 cycle")
+    for post in core.POSTS:
+        out = cam.post_process(setup, post)
+        words = {w for ln in out["gcode"].splitlines() for w in core.strip_comment(ln).split()}
+        _print(
+            out["check"]["problems"] == [],
+            "drill / %s: the checker reads it clean" % post,
+            out["check"]["problems"],
+        )
+        if post in core.EXPAND_CYCLES_POSTS:
+            _print(
+                not ({"G73", "G85"} & words),
+                "drill / %s: no G73 / G85 for a controller without them" % post,
+                sorted({"G73", "G85"} & words),
+            )
+        else:
+            _print("G85" in words and "G73" in words, "drill / %s: G85 and G73 kept" % post)
+    play = cam.playback(setup)
+    play.finish()
+    _print(
+        play.collisions == [] and play.hits == [],
+        "drill: nothing in the stock at rapid speed or by the holder",
+    )
+
+    # -- Simulate: the shoulder, the shaft and the holder ----------------------------------------
+    short = dict(TOOL, flute_length=6.0, shoulder_length=7.0, body_length=30.0)
+    # (9.5 mm below the holder: at the last pass, 11 mm down, the holder's face is 1.5 mm
+    # into the stock, which stands 14 mm round the tool)
+    holder = dict(TOOL, flute_length=9.0, shoulder_length=9.0, body_length=9.5)
+    holder["holder"] = {"name": "ER16", "diameter": 28.0, "length": 40.0}
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            dict(contour("deep_one"), tool=short),
+            dict(
+                contour("deep_steps", passes={"multiple_depths": True, "stepdown": 4}),
+                tool=short,
+            ),
+            dict(contour("held", passes={"multiple_depths": True, "stepdown": 4}), tool=holder),
+        ]
+    )
+    setup = b.objects["s1"]
+    for name, part, want in (
+        ("deep_one", "shoulder", True),
+        ("deep_steps", None, False),
+        ("held", "holder", True),
+    ):
+        play = cam.playback(setup, [b.objects[name]])
+        play.finish()
+        parts = sorted({h["part"] for h in play.hits})
+        if want:
+            _print(part in parts, "Simulate: %s finds the %s in the stock" % (name, part), parts)
+        else:
+            _print(parts == [], "Simulate: %s has nothing in the stock" % name, play.hits[:2])
+        _print(play.collisions == [], "Simulate: %s has no rapid into the stock" % name)
+
+    # -- compensation with finishing passes, and with a ramp ------------------------------------
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            contour(
+                "fin",
+                passes={
+                    "compensation": "control",
+                    "finishing_passes": 1,
+                    "finishing_stepover": 0.5,
+                },
+            ),
+            contour(
+                "ramp",
+                passes={"compensation": "control", "multiple_depths": True, "stepdown": 4},
+                linking={"ramp": "helix", "ramp_angle": 5},
+                geometry=TABS,
+            ),
+        ]
+    )
+    setup = b.objects["s1"]
+    for name in ("fin", "ramp"):
+        op = b.objects[name]
+        _print(
+            cam.state(op) == "valid", "control + %s: a toolpath" % name, cam.result(op).get("error")
+        )
+        _no_gouge(cam, setup, [op], "control + " + name)
+        _comp_program_ok(cam, core, leads, setup, op, "control + " + name)
+        cam.set_suppressed(op, True)
+    for name in ("fin", "ramp"):
+        cam.set_suppressed(b.objects[name], False)
+
+    # -- the passes come down at rapid speed through what the pass before cut ----------------------
+    b = _build([BLOCK, SETUP, contour("deep", passes={"multiple_depths": True, "stepdown": 4})])
+    setup, op = b.objects["s1"], b.objects["deep"]
+    downs = [
+        s["points"][-1][2]
+        for s in cam.segments(op)
+        if s["kind"] == "rapid" and s["points"][-1][2] < 0.0
+    ]
+    _print(
+        sorted(round(z, 3) for z in downs) == [-7.5, -3.5],
+        "between passes: rapid down to 0.5 mm above the cut before",
+        downs,
+    )
+    stats = _no_gouge(cam, setup, [op], "between passes")
+    _print(stats["time_s"] > 0, "between passes: simulated")
+
+    # -- Entry positions --------------------------------------------------------------------------
+    # a click on the block's left face (design x 0, y 30): the setup's origin is the stock's
+    # -X -Y top corner, 8 mm round the block and 1 mm above it, so the contour starts at
+    # (8 - 3, 38) in the setup
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            contour(
+                "entry",
+                passes={"multiple_depths": True, "stepdown": 6},
+                linking={"entry_points": [[0.0, 30.0, 5.0]]},
+            ),
+        ]
+    )
+    setup, op = b.objects["s1"], b.objects["entry"]
+    _print(cam.state(op) == "valid", "entry: a toolpath", cam.result(op).get("error"))
+    moves = [m for m in leads.read(cam.toolpath(op)) if isinstance(m, leads.Move)]
+    starts = [moves[f].end for f, _l in leads.passes(moves)]
+    _print(
+        starts and all(abs(p[0] - 5.0) < 1e-4 and abs(p[1] - 38.0) < 1e-4 for p in starts),
+        "entry: every pass meets the contour where it was clicked",
+        starts,
+    )
+    _no_gouge(cam, setup, [op], "entry")
+    b.run(
+        {
+            "op": "cam_edit",
+            "target": "entry",
+            "options": {"linking": {"entry_points": [[30.0, 70.0, 5.0]]}},
+            "generate": False,
+        }
+    )
+    try:
+        cam.plan(op)
+        _print(False, "entry: a point off the contour is refused")
+    except core.CamError as exc:
+        _print(
+            "Entry position 1 is not on the picked contour" in str(exc),
+            "entry: a point off the contour is refused",
+            exc,
+        )
+
+    # -- the rest stock knows what was cut from the far side ----------------------------------------
+    # Setup1 faces 4 mm off the top (into the block: only the stock matters here); Setup2 (turned over, stock from Setup1) faces
+    # the bottom; Setup3 (turned back, stock from Setup2) must still see Setup1's pocket
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            {
+                "op": "cam_operation",
+                "id": "pocket",
+                "setup": "s1",
+                "kind": "face",
+                "tool": {"type": "flat", "diameter": 10, "number": 1},
+                "options": {"heights": {"bottom": {"from": "stock_top", "offset": -4.0}}},
+            },
+            {
+                "op": "cam_setup",
+                "id": "s2",
+                "stock": {"mode": "preceding"},
+                "wcs": {"flip_z": True},
+            },
+            {
+                "op": "cam_operation",
+                "id": "back",
+                "setup": "s2",
+                "kind": "face",
+                "tool": {"type": "flat", "diameter": 10, "number": 1},
+            },
+            {"op": "cam_setup", "id": "s3", "stock": {"mode": "preceding"}},
+        ]
+    )
+    s1, s2, s3 = b.objects["s1"], b.objects["s2"], b.objects["s3"]
+    rest1, _w = cam.rest_stock(s1)
+    rest2, why = cam.rest_stock(s2)
+    _print(rest2 is not None, "far side: Setup2 leaves a rest", why)
+    if rest2 is not None:
+        # Setup1 took the top 4 mm (design Z 7..11 over the stock); Setup2, seen from its own
+        # side, cannot see that: the rest must still not have it
+        probe = App.Vector(30.0, 20.0, 9.0)
+        _print(not rest2.isInside(probe, 1e-6, True), "far side: what Setup1 cut stays cut", probe)
+        _print(
+            rest2.Volume <= rest1.Volume + 1e-6,
+            "far side: never more than Setup1 left",
+            (rest2.Volume, rest1.Volume),
+        )
+        # Setup3 (the top up again) starts from both: Setup1's cut on top and Setup2's under
+        # the block are gone in the middle (the corners a round tool cannot reach stay)
+        fr3 = cam.Frame(s3)
+        shape3 = fr3.stock_shape()  # (design coordinates)
+        gone = [App.Vector(30.0, 20.0, 9.0), App.Vector(30.0, 20.0, -1.0)]
+        _print(
+            fr3.rest and not any(shape3.isInside(v, 1e-6, True) for v in gone),
+            "far side: Setup3's stock has neither cut (top and underneath)",
+            [shape3.isInside(v, 1e-6, True) for v in gone],
+        )
+        _print(
+            shape3.isInside(App.Vector(30.0, 20.0, 5.0), 1e-6, True),
+            "far side: the block itself is still there",
+        )
+    del Part

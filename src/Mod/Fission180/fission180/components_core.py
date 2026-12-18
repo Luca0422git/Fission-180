@@ -189,6 +189,31 @@ def mirror_label(label, labels):
     return name
 
 
+def mirror_part_number(label, original_number=None, typed=""):
+    """The Part Number of a mirrored component (Mirror of components). Fusion makes the
+    mirrored part a new part ("always new part numbers": parity/components.md, source 28),
+    and a part number starts as the component's name. So:
+
+      - the one typed in Properties (``typed``) when there is one;
+      - while the component keeps the name the Mirror gave it ("Bracket (Mirror)",
+        "Bracket (Mirror) (1)"): the original's part number (``original_number``; None
+        when the original was deleted: its name) with " (Mirror)". Two mirrors of one
+        original are the same shape, so they are one part number between them (one row,
+        Qty 2, in a parts list); a part number typed on the original carries over
+        ("BRK-100 (Mirror)");
+      - a name the person gave it (the book's Steam Side Wall): that name.
+
+    (0.1.0 drawings fix: the parts list counted a mirror as its original.)"""
+    typed = (typed or "").strip()
+    if typed:
+        return typed
+    base = mirror_base(label)
+    if base is None:
+        return label
+    original = (original_number or "").strip()
+    return (original or base) + MIRROR_TAG
+
+
 # -- picking a component in the 3D view -------------------------------------------------------
 def component_to_pick(chain, active):
     """The component a click in the window picks when components are asked for (Move's

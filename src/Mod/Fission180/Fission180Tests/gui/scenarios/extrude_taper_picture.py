@@ -15,6 +15,16 @@ drags with the button held (arrow_input.HeldDrag).
   T3  Dragged in to about -15 degrees: the same, narrower than the circle (a negative taper
       had no picture before).
   T4  OK: the solid is the frustum of the last angle.
+
+A ring (a circle of radius 10 with a hole of radius 4), 10 mm: Fusion's taper leans every
+wall away from the material, so a widening taper narrows the hole (2026-12-17).
+  T5  The disc dragged out to about +15 degrees: on every move the picture's hole at the far
+      end is 4 - 10 tan(taper) wide (narrower than the sketch's), its outline 10 + 10
+      tan(taper); let go: the extrusion has that hole, and the picture lies on its edges.
+  T6  Dragged on towards +40: the hole would close at 21.8 degrees (10 tan(a) = 4). The
+      picture stops before it closes (never a hole of negative size); let go, the angle is
+      held at the steepest one that builds, said in the dialog, no error; the hole there.
+  T7  OK: the ring's frustum with its narrowing hole.
 """
 
 import math
@@ -49,8 +59,9 @@ def want_radius(taper):
     return R + LENGTH * math.tan(math.radians(taper))
 
 
-def far_radius(p, values):
-    """The widest point of the picture's outline at its far end for these values."""
+def far_radius(p, values, inner=False):
+    """The widest point of the picture's outline at its far end for these values (inner:
+    the nearest to the axis: a ring's hole)."""
     live = live_of(p)
     pics = live.overlay.pictures if live is not None and live.overlay is not None else []
     best = None
@@ -61,10 +72,20 @@ def far_radius(p, values):
         if not heights:
             continue
         top = max(heights)
-        far = [V(*q) for q, z in zip(lines, heights) if abs(z - top) < 1e-6]
-        r = max(math.hypot(q.x, q.y) for q in far)
-        best = r if best is None else max(best, r)
+        far = [math.hypot(q.x, q.y) for q, z in zip(map(lambda q: V(*q), lines), heights)]
+        far = [r for r, z in zip(far, heights) if abs(z - top) < 1e-6]
+        r = min(far) if inner else max(far)
+        best = r if best is None else (min(best, r) if inner else max(best, r))
     return best
+
+
+def drawn_values(p):
+    """The values the picture is drawn at now (it stops short of what cannot be built:
+    live_stop), or None."""
+    live = live_of(p)
+    overlay = live.overlay if live is not None else None
+    angles = getattr(overlay, "angles", None) if overlay is not None else None
+    return angles[0] if angles else None
 
 
 def built():
@@ -80,11 +101,13 @@ def built():
     return shape
 
 
-def built_far_radius(shape):
+def built_far_radius(shape, inner=False):
     top = max(v.Point.z for v in shape.Vertexes)
     rims = [e for e in shape.Edges if all(abs(v.Point.z - top) < 1e-6 for v in e.Vertexes)]
     radii = [e.Curve.Radius for e in rims if hasattr(e.Curve, "Radius")]
-    return max(radii) if radii else None
+    if not radii:
+        return None
+    return min(radii) if inner else max(radii)
 
 
 # -- steps --------------------------------------------------------------------------------------
@@ -258,6 +281,199 @@ def made():
     )
 
 
+# -- a ring: its hole narrows under a widening taper (Fusion) -----------------------------------
+HOLE = 4.0
+RING_LENGTH = 10.0
+RING = [
+    {
+        "op": "sketch",
+        "id": "s1",
+        "plane": "XY",
+        "geometry": [{"circle": [0, 0, R]}, {"circle": [0, 0, HOLE]}],
+    }
+]
+CLOSES = math.degrees(math.atan(HOLE / RING_LENGTH))  # 21.8: the hole closes
+
+
+def ring_hole(taper):
+    return HOLE - RING_LENGTH * math.tan(math.radians(taper))
+
+
+def ring_build():
+    if Gui.Control.activeDialog():
+        h.task_button("Cancel")
+    for doc in list(App.listDocuments()):
+        try:
+            App.closeDocument(doc)
+        except Exception:
+            pass
+    doc = App.newDocument("TaperPictureRing")
+    parts.build(doc, RING)
+    S["doc"] = doc
+    h.fit()
+
+
+ring_build.done = lambda: panel() is None
+
+
+def ring_distance():
+    p = panel()
+    if h.check("Extrude open on the ring", p is not None):
+        p.distance.set_value(RING_LENGTH)
+
+
+ring_distance.done = lambda: panel() is not None and panel().draggers.get("taper") is not None
+ring_distance.done_what = "the taper disc is there"
+
+
+def _ring_drag(label, degrees):
+    h.fit()
+    p = panel()
+    disc = p.draggers.get("taper") if p is not None else None
+    if not h.check("%s: the taper disc" % label, disc is not None):
+        return
+    S["seen"] = seen = []
+
+    def sample(_index):
+        live = live_of(p)
+        values = drawn_values(p)
+        if live is None or not live.shown or values is None:
+            return
+        offset = values["ends"][1][1]  # (the far end's: what the picture shows)
+        taper = math.degrees(math.atan(offset / RING_LENGTH))
+        seen.append(
+            (
+                float(p.options["taper"]),
+                taper,
+                far_radius(p, values, inner=True),
+                far_radius(p, values),
+            )
+        )
+
+    here, there = disc.screen_points(degrees)
+    S["drag"] = a.HeldDrag(
+        h.screen_point(here), h.screen_point(there), moves=24, every_ms=25, sample=sample
+    )
+    S["drag"].run()
+
+
+def ring_drag_out():
+    _ring_drag("T5", 15.0)
+
+
+def ring_dragged_out():
+    p = panel()
+    if not h.check("T5: Extrude still open", p is not None and p.target is not None):
+        return
+    taper = float(p.options["taper"])
+    h.check("T5: the taper went out", taper > 5.0, taper)
+    seen = [x for x in S.get("seen", []) if x[1] > 0.5]
+    h.speed_check("T5: the picture showed while dragging", len(seen) >= 3, len(seen))
+    off = [
+        (t, hole, ring_hole(t))
+        for _v, t, hole, _out in seen
+        if hole is None or abs(hole - ring_hole(t)) > TOL
+    ]
+    h.check("T5: while dragging, the picture's hole is 4 - 10 tan(taper)", not off, off[:4])
+    h.check(
+        "T5: the hole narrows (Fusion), the outline widens",
+        all(hole < HOLE and out > R for _v, _t, hole, out in seen),
+        seen[:4],
+    )
+    shape = built()
+    if not h.check("T5: an extrusion was built", shape is not None and shape.isValid()):
+        return
+    hole = built_far_radius(shape, inner=True)
+    h.check(
+        "T5: the extrusion's hole at its far end is 4 - 10 tan(taper)",
+        hole is not None and abs(hole - ring_hole(taper)) < 1e-6,
+        (hole, ring_hole(taper), taper),
+    )
+    import Part
+
+    live = live_of(p)
+    values = p.live_values()
+    edges = Part.Compound(shape.Edges)
+    worst, count = 0.0, 0
+    for pic in live.overlay.pictures if live is not None and live.overlay is not None else []:
+        _faces, lines = pic.points_at(values)
+        for q in lines:
+            worst = max(worst, edges.distToShape(Part.Vertex(V(*q)))[0])
+            count += 1
+    h.check(
+        "T5: the picture's outline lies on the extrusion's edges",
+        count > 0 and worst < TOL,
+        "worst %.5f mm over %d points" % (worst, count),
+    )
+
+
+def ring_drag_far():
+    _ring_drag("T6", 40.0)
+
+
+def _held():
+    p = panel()
+    return p is not None and 5.0 < float(p.options["taper"]) < CLOSES
+
+
+ring_drag_far.done = _held
+ring_drag_far.done_what = "the taper is held below where the hole closes"
+ring_drag_far.timeout_s = 120
+
+
+def ring_dragged_far():
+    p = panel()
+    if not h.check("T6: Extrude still open", p is not None and p.target is not None):
+        return
+    seen = S.get("seen", [])
+    h.check(
+        "T6: the dialog's angle went past where the hole closes while dragging",
+        any(v > CLOSES for v, _t, _hole, _out in seen),
+        [round(v, 1) for v, _t, _h, _o in seen],
+    )
+    h.check(
+        "T6: the picture stopped before the hole closed (never past it)",
+        bool(seen) and all(t <= CLOSES + 0.01 and (hole or 0.0) > -TOL for _v, t, hole, _o in seen),
+        [(round(t, 2), hole) for _v, t, hole, _o in seen if t > CLOSES - 1.0][:6],
+    )
+    taper = float(p.options["taper"])
+    h.check("T6: the angle is held below 21.8", 15.0 < taper < CLOSES, taper)
+    note = p.limit_label.text() if p.limit_label.isVisible() else ""
+    h.check("T6: and said", "%.1f" % taper in note, note)
+    h.check("T6: no error", p.message.text() == "", p.message.text())
+    shape = built()
+    hole = built_far_radius(shape, inner=True) if shape is not None else None
+    h.check(
+        "T6: the extrusion has the narrowed hole of that angle",
+        hole is not None and abs(hole - ring_hole(taper)) < 1e-6 and hole > 0.0,
+        (hole, ring_hole(taper), taper),
+    )
+    S["ring"] = (p.target, taper)
+    h.task_button("OK")
+
+
+def ring_made():
+    h.check("T7: OK closed it", panel() is None and not Gui.Control.activeDialog())
+    target, taper = S.get("ring", (None, 0.0))
+    if not h.check("T7: a solid", target is not None and target.Shape.isValid()):
+        return
+    d = RING_LENGTH * math.tan(math.radians(taper))
+    want = (
+        math.pi
+        * RING_LENGTH
+        / 3.0
+        * (
+            (R * R + R * (R + d) + (R + d) ** 2)
+            - (HOLE * HOLE + HOLE * (HOLE - d) + (HOLE - d) ** 2)
+        )
+    )
+    h.check(
+        "T7: the ring's frustum with its narrowing hole",
+        abs(target.Shape.Volume - want) < 1e-6 * want,
+        (target.Shape.Volume, want),
+    )
+
+
 h.run(
     "extrude_taper_picture",
     [
@@ -270,6 +486,14 @@ h.run(
         drag_in,
         dragged_in,
         made,
+        ring_build,
+        open_extrude,
+        ring_distance,
+        ring_drag_out,
+        ring_dragged_out,
+        ring_drag_far,
+        ring_dragged_far,
+        ring_made,
     ],
     paced_by="state",
 )

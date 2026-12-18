@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """A command's options, like Fusion's three-dot menu next to a command in a toolbar panel's
-drop-down: Pin to Toolbar / Unpin from Toolbar and Change Keyboard Shortcut (Luca,
-2026-10-16: "There should be a way to change the keybinds of each tool within Fission 180";
-"there should be a way to pin tools to the toolbar").
+drop-down: Pin to Toolbar / Unpin from Toolbar, Pin to Shortcuts / Unpin from Shortcuts (the
+command search box, S) and Change Keyboard Shortcut (Luca, 2026-10-16: "There should be a way
+to change the keybinds of each tool within Fission 180"; "there should be a way to pin tools
+to the toolbar").
 
-The rules are data in shortcuts_core and ribbon_pins (unit tested); this module is the Qt
-side: the options menu, the Change Keyboard Shortcut dialog, saving and re-binding.
+The rules are data in shortcuts_core, ribbon_pins and shortcut_pins (unit tested); this module
+is the Qt side: the options menu, the Change Keyboard Shortcut dialog, saving and re-binding.
 """
 
 import json
@@ -13,7 +14,8 @@ import os
 
 import FreeCADGui as Gui
 
-from . import config, log, registry, ribbon_pins, shortcuts, shortcuts_core as core, warn
+from . import config, log, registry, ribbon_pins, shortcut_pins, shortcuts
+from . import shortcuts_core as core, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 
@@ -251,7 +253,8 @@ def change_shortcut(entry_label, command):
 def options_menu(parent, entry, context=None):
     """Fusion's three-dot menu of a command: Pin to Toolbar or Unpin from Toolbar (when the
     command is in a ribbon group: context = (tab id, group id, labels of its own big icons)),
-    and Change Keyboard Shortcut."""
+    Pin to Shortcuts or Unpin from Shortcuts (the command search box, S, of the tab's
+    workspace: shortcut_pins), and Change Keyboard Shortcut."""
     menu = QtWidgets.QMenu(parent)
     menu.setObjectName("Fission180CommandOptions")
     label = entry.get("label", "")
@@ -260,8 +263,19 @@ def options_menu(parent, entry, context=None):
         # any command can come off the toolbar, the group's own icons too (Luca, 2026-11-06);
         # the rule and the words are ribbon_pins.option's (VR's Y palette offers the same)
         text, on = ribbon_pins.option(ribbon_pins.load(), tab_id, group_id, label, built_in)
-        menu.addAction(text).triggered.connect(lambda: set_pinned(tab_id, group_id, label, on, built_in))
+        menu.addAction(text).triggered.connect(
+            lambda: set_pinned(tab_id, group_id, label, on, built_in)
+        )
     command = command_of(entry)
+    workspace = _workspace_of(context)
+    # (names of their own: the toolbar's lambda reads `on` when clicked, so the same name here
+    # turned its Unpin from Toolbar into a pin, ribbon_customize B)
+    box_text, box_on = shortcut_pins.option(shortcut_pins.load(), workspace, command)
+    shortcut = menu.addAction(box_text)
+    if command is None:
+        shortcut.setEnabled(False)
+    else:
+        shortcut.triggered.connect(lambda: set_shortcut_pinned(workspace, command, box_on, label))
     change = menu.addAction("Change Keyboard Shortcut...")
     if command is None:
         change.setEnabled(False)
@@ -282,6 +296,39 @@ def set_pinned(tab_id, group_id, label, on, built_in=()):
     except Exception as exc:
         warn("pin to toolbar: %s" % exc)
     refresh_ribbon()
+
+
+def _workspace_of(context):
+    """The workspace whose search box a command's Pin to Shortcuts pins it to: its ribbon
+    tab's, else the one shown."""
+    try:
+        from . import search_core, search_ui
+
+        if context is not None:
+            workspace = search_core.tab_workspace(context[0])
+            if workspace:
+                return workspace
+        return search_ui.current_workspace()
+    except Exception:
+        return "design"
+
+
+def set_shortcut_pinned(workspace, command, on, label=""):
+    """Pin to Shortcuts (on) / Unpin from Shortcuts: the command is listed first in the
+    workspace's command search box (S), or no longer."""
+    try:
+        store = shortcut_pins.load()
+        if on:
+            store = shortcut_pins.pin(store, workspace, command)
+        else:
+            store = shortcut_pins.unpin(store, workspace, command)
+        shortcut_pins.save(store)
+        log(
+            "%s %s %s shortcuts"
+            % (label or command, "pinned to" if on else "unpinned from", workspace)
+        )
+    except Exception as exc:
+        warn("pin to shortcuts: %s" % exc)
 
 
 def reset_all_toolbar(parent=None):
@@ -318,5 +365,7 @@ def reset_for_tests():
     if ribbon_pins.load():
         ribbon_pins.save({})
         changed = True
+    if shortcut_pins.load():
+        shortcut_pins.save({})
     if changed:
         rebind()

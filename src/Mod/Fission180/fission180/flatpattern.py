@@ -182,7 +182,9 @@ class FlatPatternFeature:
             obj.Face = name
         k = sheetmetal_flat.k_factor(body)
         try:
-            result = unfolder.unfold(shape, name, k)
+            result = unfolder.unfold(
+                shape, name, k, sharp_radius=sheetmetal_flat.sharp_folds(body)
+            )
         except unfolder.UnfoldError as exc:
             raise FlatPatternError(sheetmetal_flat.why_not_flat(body, str(exc)))
         frame = unfolder.flat_frame(result)
@@ -423,7 +425,12 @@ def check_face(body, face):
         )
     check_folded(body)
     try:
-        unfolder.unfold(folded_shape(body), face, sheetmetal_flat.k_factor(body))
+        unfolder.unfold(
+            folded_shape(body),
+            face,
+            sheetmetal_flat.k_factor(body),
+            sharp_radius=sheetmetal_flat.sharp_folds(body),
+        )
     except unfolder.UnfoldError as exc:
         raise FlatPatternError(sheetmetal_flat.why_not_flat(body, str(exc)))
 

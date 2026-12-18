@@ -23,9 +23,9 @@ Parameter made by script: Arm_Length = 53 (the "+" button has its own scenario).
      (it gave 0); `-2 * Arm_Length`: -106 mm (it was read as -2 mm); `Arm_Length + 5`: 58;
      `=Arm_Length`: 53. `Arm_Lenght`: refused next to the mouse with the reason, the field
      keeps 53. Z Angle `30 + 15`: 45 degrees. OK: the body is 53 mm to the right, turned 45.
-  E  MODIFY > Change Parameters lists Thickness as -2.5 mm; Arm_Length typed 60 moves nothing
-     in the Move step (the Move dialog takes the parameter's value; its fields hold no
-     formula: said in parity/parameters.md).
+  E  MODIFY > Change Parameters lists Thickness as -2.5 mm; Arm_Length typed 60: the Move
+     step follows it (X Distance kept the formula `Arm_Length`, as in Fusion): the body
+     goes 7 mm further right (before, the Move dialog took the value once).
 """
 
 import FreeCAD as App
@@ -433,8 +433,11 @@ def e_arm():
     d = dialog()
     h.check("E: no complaint", d.message.text() == "", d.message.text())
     h.check("E: Arm_Length is 60", abs(value("Arm_Length") - 60) < 1e-9, value("Arm_Length"))
+    moved = [round(a - b_, 6) for a, b_ in zip(box(), s["box"])]
     h.check(
-        "E: the Move step holds the value it was given (53)", box() == s["box"], (box(), s["box"])
+        "E: the Move step follows Arm_Length (7 mm further right)",
+        abs(moved[0] - 7) < 1e-6 and all(abs(m) < 1e-6 for m in moved[1:3]),
+        (box(), s["box"]),
     )
     w.click(
         [x for x in d.findChildren(QtWidgets.QPushButton) if x.text().replace("&", "") == "OK"][0]

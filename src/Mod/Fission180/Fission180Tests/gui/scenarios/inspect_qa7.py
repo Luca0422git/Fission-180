@@ -175,7 +175,19 @@ def t_click_plane():
         first is not None and first.kind == "edge",
         first and (first.kind, first.label),
     )
-    h.click(V(-6, 34, 15))  # Plane1 where it is drawn beside the part
+    # Plane1 where it is drawn beside the part: a plane made on a face is drawn about that
+    # face's size since 2026-12-17 (plane_size.py: the box top's 40 x 30 and a margin of 4),
+    # no longer as large as the whole body, so the spot is read from what the view draws
+    plane = obj("t")
+    box = plane.ViewObject.getBoundingBox() if plane is not None else None
+    spot = V(box.XMin + 1.0, box.YMax - 1.0, 15) if box is not None else V(-3, 33, 15)
+    st["plane_spot"] = spot
+    h.check(
+        "T Plane1 is drawn beside the part there (outside the box top's 0..40 x 0..30)",
+        box is not None and spot.x < 0 and spot.y > 30,
+        box,
+    )
+    h.click(spot)
 
 
 def t_measured():

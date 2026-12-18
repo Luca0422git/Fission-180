@@ -366,9 +366,16 @@ def o_plane_made():
 
 
 def o_click_plane():
-    """The plane sticks out in front of the part (y < 0): nothing else is in front there."""
+    """The plane sticks out in front of the part (y < 0): nothing else is in front there. A
+    plane made on a face is drawn about that face's size since 2026-12-17 (plane_size.py:
+    the right face's 30 x 10 and a margin of 3), no longer as large as the whole body: the
+    spot is read from what the view draws."""
     h.fit()
-    h.click(V(30, -6, 5))
+    plane = doc().getObject(st["plane"]) if st.get("plane") else None
+    box = plane.ViewObject.getBoundingBox() if plane is not None else None
+    spot = V(30, box.YMin + 1.0, 5) if box is not None else V(30, -2, 5)
+    h.check("the plane is drawn in front of the part there (y < 0)", box is not None and spot.y < 0, box)
+    h.click(spot)
 
 
 def o_cut():

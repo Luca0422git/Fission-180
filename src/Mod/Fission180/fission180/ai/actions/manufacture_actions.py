@@ -591,6 +591,18 @@ def cam_simulate(ctx, args):
             }
             for c in play.collisions
         ],
+        # the shoulder above the flutes, the shaft or the holder in the stock (only the
+        # flutes cut: a crash on a machine)
+        "holder_collisions": [
+            {
+                "operation": c["label"],
+                "part": c["part"],
+                "gcode_line": c["line"],
+                "point": c["point"],
+                "depth_mm": c["depth"],
+            }
+            for c in play.hits
+        ],
     }
     gouge_text = ""
     if model is not None:
@@ -611,6 +623,22 @@ def cam_simulate(ctx, args):
                 left["max_mm"] or 0.0
             )
     data["seconds"] = round(time.time() - began, 1)
+    holder_text = ""
+    if play.hits:
+        first = play.hits[0]
+        holder_text = (
+            " HOLDER / SHAFT: the tool's %s went into the stock %d time%s (first: %s, line %s, "
+            "%s mm deep): use a longer tool, Multiple Depths, or a holder that stays above the "
+            "stock."
+            % (
+                first["part"],
+                len(play.hits),
+                "" if len(play.hits) == 1 else "s",
+                first["label"],
+                first["line"],
+                core.fmt(first["depth"], 2),
+            )
+        )
     if play.collisions:
         text = (
             "Simulated %s: %d rapid move%s into the stock (collisions below: raise the "
@@ -630,7 +658,7 @@ def cam_simulate(ctx, args):
             core.fmt(stats["removed"], 1),
             core.fmt(stats["start_volume"], 1),
         )
-    return json_result(data, text + gouge_text, compact=True)
+    return json_result(data, text + holder_text + gouge_text, compact=True)
 
 
 # == wave 8, ai-workspaces: gouges, the Setup Sheet and the Tool Library =========================

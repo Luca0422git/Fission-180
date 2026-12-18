@@ -11,7 +11,7 @@ Fission180Tests/unit/test_tips.py:
   what     what it does and when to use it, 1 to 3 sentences, at most 400 characters
   steps    2 to 6 short steps, each at most 120 characters
   tips     0 to 3 short hints
-  picture  the file in fission180/icons/tips/ (320 x 200 PNG), made by
+  picture  the file in fission180/icons/tips/ (640 x 400 PNG: see tips/__init__.py), made by
            tools/fission180/tip_pictures_solid.py
 
 Pure data: no FreeCAD, no Qt.
@@ -814,10 +814,13 @@ TIPS = {
         "steps": [
             "Give the body a textured look with Appearance first.",
             "Click Texture Map Controls and click the body.",
-            "Change Projection, Rotation or Scale until it looks right.",
+            "Drag the handles: the arrows slide the pattern, the ring turns it, the diagonal "
+            "arrow sizes it.",
             "Click OK (Reset goes back to the start).",
         ],
-        "tips": [],
+        "tips": [
+            "A wood grain is one solid block of wood under Automatic: it meets itself at every edge.",
+        ],
         "picture": "solid_texture_map.png",
     },
     "Fission180_ManageMaterials": {
@@ -930,8 +933,9 @@ TIPS = {
     "Fission180_DuplicateWithJoints": {
         "summary": "Copies a jointed part (a screw, a screw and nut) to new places, jointed there "
         "too.",
-        "what": "Click the jointed components to copy, then click each new place (a hole's centre, "
-        "a round edge): every click adds a copy joined there the same way as the original.",
+        "what": "Click the jointed components to copy (screws put in with Hardware too), then click "
+        "each new place (a hole's centre, a round edge): every click adds a copy joined there the "
+        "same way as the original.",
         "steps": [
             "Click Duplicate With Joints.",
             "Click the jointed components to copy.",
@@ -1618,17 +1622,22 @@ TIPS = {
     "Fission180_Hardware": {
         "summary": "Inserts a standard part (screw, nut, washer, bearing...) and makes the hole it "
         "needs.",
-        "what": "Search or pick the part and size, metric or inch, then click a hole, a round edge "
-        "or a face: the part sits there, holes like it are filled too, and the matching hole can "
-        "be drilled in the same step.",
+        "what": "Search or pick the part and size, metric or inch, then click a hole, a round edge, "
+        "a face or a sketch point: the part sits there, holes like it are filled too, and the "
+        "matching hole can be drilled in the same step. A see-through part under the mouse shows "
+        "where a click puts it.",
         "steps": [
             "Click Hardware.",
             'Type what you need in Search ("m3 cap screw") or choose Type and Size.',
-            "Click a hole, a round edge or a flat face to place it.",
+            "Click a hole, a round edge, a flat face or a sketch point to place it.",
             "Tick Make the hole too if there is no hole yet.",
             "Click OK.",
         ],
-        "tips": [],
+        "tips": [
+            "For a nut or a washer, click the screw: it goes on past the parts the screw holds. "
+            "Click the screw's head to put a washer under the head (the screw moves out).",
+            "On a sketch point the part follows the point when you move it.",
+        ],
         "picture": "solid_hardware.png",
     },
     "Fission180_InsertCataloguePart": {

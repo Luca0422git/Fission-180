@@ -527,8 +527,17 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             return False
         if self.active == "parting":
             return self._allow_parting(obj, short)
-        if not short:
-            return drafting.is_plane_object(obj) and self._in_body(obj)
+        if not short or drafting.is_plane_object(obj):
+            if not (drafting.is_plane_object(obj) and self._in_body(obj)):
+                return False
+            # A construction or origin plane is a pull direction: the Pull Direction box
+            # takes it. In the Faces box a plane drawn in front of the part lets the click
+            # through to the face behind it (selection_ui._behind_glyphs; known issue
+            # "Construction geometry can be in the way": it became the pull direction). The
+            # pull plane chosen stays shown selected (_sync).
+            if self.active == "plane":
+                return True
+            return bool(getattr(self, "_syncing", False)) and self._is_pull_plane(obj)
         if not short.startswith("Face"):
             return False
         if self.plane_ref is not None and obj is self.plane_ref[0] and short == self.plane_ref[1]:
@@ -549,6 +558,9 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         if pull is None:
             return True
         return not drafting.why_not(self.base.Shape, short, pull, self.plane_ref)
+
+    def _is_pull_plane(self, obj):
+        return self.plane_ref is not None and obj is self.plane_ref[0] and not self.plane_ref[1]
 
     def _allow_parting(self, obj, short):
         if not short:

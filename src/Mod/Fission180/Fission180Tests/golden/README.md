@@ -65,6 +65,20 @@ bounding box). `"volume_by": "mesh"` measures the volume on a fine triangle mesh
 deflection, about 1e-5 of the volume, so pair it with `rel_tol` 1e-4) instead of OpenCASCADE's
 own integration, which is up to about 1 % off on B-spline faces (drafted free-form walls). Face, edge and solid counts must match exactly. Every result must be a valid solid.
 
+### Rules (`"rules"`)
+
+A rule of the step language changes only for steps that ask for it
+(`fission180/ai/ops/step_rules.py`): a model (top-level `"rules": N`) or a step that says
+nothing builds with rules 1, exactly as it always did. The AI tools' calls are built with the
+newest rules. Only a NEW model may ask for newer rules (`unit/test_step_rules.py` lists them):
+switching an existing model would make it build something else.
+
+- 1: the rules until 2026-12-17.
+- 2: `"operation": "auto"` of `sf_revolve`, `sf_sweep`, `sf_loft`, `sf_primitive`, `sf_coil`
+  and `sf_pipe` looks at every shown body of any component, as their dialogs do (more than
+  half inside shown bodies: Cut, of the body it goes into; touching a body of the active
+  component: Join; else New Body). Model: `sf_auto_cut_other_body`.
+
 ### Steps
 
 | op | keys | Fusion equivalent |

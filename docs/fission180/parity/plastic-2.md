@@ -263,12 +263,19 @@ Behaviour that differs from the research, kept on purpose:
   thin spot smaller than the points' spacing can be missed, and points right beside the
   edge where two walls meet give no reading (the Thickness display blends the samples into
   a smooth map). No alert badge on the component in the browser (a shared file). A hidden
-  Design Advice waits and checks again when shown. A check takes about 1.5 s for a 60-face
+  Design Advice waits and checks again when shown. A check took about 1.5 s for a 60-face
   enclosure with bosses, 3.5 s for a 130-face one and 25 s for a plate with 400 small holes
-  (406 faces; measured in the sandbox under load); it runs in the recompute, so FreeCAD
-  waits that long after a change to a checked body. That includes every preview step of
-  another command's dialog (dragging a Snap Fit arrow on a checked body re-checks it each
-  time): hide the analysis while editing a big part. Deferring the check until the dialog
+  (406 faces; measured in the sandbox under load). Since 2026-12-18 (fix/ki-sheetmetal-plastic)
+  the rays and the nearest-face searches run all at once in numpy (RayGrid.cast_many,
+  nearest_many), flat and round faces' normals are worked out directly and a body that did
+  not change keeps its results (measure_cached: an analysis of several bodies re-checks only
+  the changed one): measured here, the plate with 400 holes 10.2 s -> 5.2 s, a 495-face sheet
+  metal tray with 121 square holes 3.2 s -> 1.0 s, a 211-face enclosure with bosses and ribs
+  2.5 s -> 1.1 s, the same results to 1e-9 mm (headless `advice_speed_check`). About 2 s of
+  the plate's 5 s is FreeCAD meshing the face with 400 holes. The check still runs in the
+  recompute, so FreeCAD waits that long after a change to a checked body. That includes every
+  preview step of another command's dialog (dragging a Snap Fit arrow on a checked body
+  re-checks it each time): hide the analysis while editing a big part. Deferring the check until the dialog
   closes was considered in QA and left out: the check would then run after the dialog's
   undo step, and an Undo would leave the analysis describing the undone design.
 - **Research G rows not built**: Hook and Loop's Loop Length / Width / Opening Length (the

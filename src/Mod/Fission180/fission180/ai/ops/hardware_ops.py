@@ -9,6 +9,15 @@ format is checked by Fission180Tests/golden/hardware_schema.py.
   {"op": "sf_hardware", "id": "hw1", "edge": <edge selector of one round edge>, ...}
   {"op": "sf_hardware", "id": "hw1", "wall": <face selector of a hole's wall, a countersink
    or a shaft's side>, "at": [x, y, z] (optional: where it was clicked), ...}
+  {"op": "sf_hardware", "id": "hw1", "onto": <a screw put in by sf_hardware: its step id,
+   its component's name or label>, "stack": "tip" | "head", "standard": "iso4032", ...}
+      a nut or a washer onto that screw (the dialog's click on a screw): at its end, past
+      the parts it holds and the washers on it, or (a washer, "stack": "head") under its
+      head, the screw moving out by the washer's thickness; the screw's size; "similar":
+      true puts one on every screw of that insert.
+  {"op": "sf_hardware", "id": "hw1", "sketch": <sketch step id>, "point": [x, y], ...}
+      on the sketch's point nearest [x, y] (sketch coordinates), along the sketch's normal,
+      its hole made there when the point is on a face; the joint is on the point.
   {"op": "sf_hardware", "id": "hw1", ...}   (no place: the part comes in at the origin)
       Click a flat face of the current body at `at` (design coordinates), a round edge (a
       hole's rim) or a hole's wall: a new component with the part, and its Hole step in the
@@ -50,7 +59,9 @@ HARDWARE_KEYS = (
     "sink_head",
     "hole_depth",
     "clearance",
+    "stack",
 )
+PLACES = ("face", "edge", "wall", "onto", "sketch")
 
 
 def _options(step):
@@ -103,7 +114,7 @@ def op_sf_hardware(self, step):
 
     from fission180 import hardware, hardware_core
 
-    if "edge" not in step and "face" not in step and "wall" not in step:
+    if not any(key in step for key in PLACES):
         # no place: the part comes in at the origin (Fusion's Insert McMaster-Carr Component)
         try:
             feature = hardware.make(self.doc, None, _options(step))
@@ -112,18 +123,24 @@ def op_sf_hardware(self, step):
         self.objects[step["id"]] = feature
         self.ops[step["id"]] = "sf_hardware"
         return _settle(self, step, feature)
-    tip = self._tip()
-    if "edge" in step:
+    if "onto" in step:
+        pick = _onto(self, step)
+    elif "sketch" in step:
+        pick = _sketch_point(self, step)
+    elif "edge" in step:
+        tip = self._tip()
         names = selectors.select(tip.Shape, step["edge"], "edges")
         if len(names) != 1:
             raise BuildError("sf_hardware %r: 'edge' must select one edge" % step["id"])
         pick = (tip, names[0], None)
     elif "wall" in step:
+        tip = self._tip()
         names = selectors.select(tip.Shape, step["wall"], "faces")
         if len(names) != 1:
             raise BuildError("sf_hardware %r: 'wall' must select one face" % step["id"])
         pick = (tip, names[0], App.Vector(*step["at"]) if "at" in step else None)
     else:
+        tip = self._tip()
         names = selectors.select(tip.Shape, step["face"], "faces")
         if len(names) != 1:
             raise BuildError("sf_hardware %r: 'face' must select one face" % step["id"])
@@ -131,13 +148,19 @@ def op_sf_hardware(self, step):
     try:
         options = _options(step)
         more = []
-        if step.get("auto") or step.get("similar"):
+        if "sketch" in step and "make_hole" not in step:
+            # (the dialog: a point off the part's faces has nothing to drill)
+            if hardware.spot(*pick).get("face_point") is None:
+                options["make_hole"] = False
+        if step.get("auto") or step.get("similar") or "onto" in step:
             from fission180 import hardware_place
 
-            place = hardware.spot(*pick)
-            if step.get("auto"):
+            place = hardware.spot(*pick, stack=options.get("stack", "auto"))
+            if step.get("auto") or place.get("fastener"):
                 options = hardware.fit_to_place(options, place, given=set(step))
-            if step.get("similar"):
+            if step.get("similar") and place.get("fastener"):
+                more = hardware_place.similar_screws(pick[0], place)
+            elif step.get("similar"):
                 more = [(pick[0], sub, c) for sub, c in hardware_place.similar(pick[0], place)]
         feature = hardware.make(self.doc, pick, options, more=more)
     except hardware_core.HardwareError as exc:
@@ -158,6 +181,53 @@ def op_sf_hardware(self, step):
             % (step["id"], len(hardware.occurrences(feature)), want)
         )
     return feature
+
+
+def _onto(self, step):
+    """(object, element, point) of a click on the screw `onto` names (a nut or a washer
+    goes onto it)."""
+    from fission180 import bodies, components, hardware_place
+
+    obj = self.objects.get(step["onto"])
+    if obj is not None and components.is_component(obj):
+        found = components.bodies_in(obj.Document, obj)
+        obj = found[0] if found else None
+    if obj is not None and bodies.is_body(obj):
+        obj = obj.Tip
+    if obj is None or not hardware_place.is_shank(obj):
+        raise BuildError(
+            "sf_hardware %r: 'onto' must name a screw put in by insert_hardware (its step id, "
+            "or its component's name)" % step["id"]
+        )
+    return obj, "Face1", None
+
+
+def _sketch_point(self, step):
+    """(sketch, "VertexN", point) of the sketch's point nearest step["point"] ([x, y] in the
+    sketch's own coordinates)."""
+    import FreeCAD as App
+
+    from fission180 import hardware_place
+
+    sketch = self.objects.get(step["sketch"])
+    if sketch is None or self.ops.get(step["sketch"]) != "sketch":
+        raise BuildError("sf_hardware %r: 'sketch' must name a sketch" % step["id"])
+    at = step.get("point")
+    if not isinstance(at, (list, tuple)) or len(at) != 2:
+        raise BuildError("sf_hardware %r: 'point' is [x, y] in the sketch" % step["id"])
+    wanted = sketch.getGlobalPlacement().multVec(App.Vector(float(at[0]), float(at[1]), 0))
+    shape = hardware_place.global_shape(sketch)
+    best = None
+    for i, vertex in enumerate(shape.Vertexes):
+        gap = (vertex.Point - wanted).Length
+        if best is None or gap < best[0]:
+            best = (gap, "Vertex%d" % (i + 1), App.Vector(vertex.Point))
+    if best is None or best[0] > 1e-3:
+        raise BuildError(
+            "sf_hardware %r: %s has no point at %s (draw a point there first)"
+            % (step["id"], sketch.Label, list(at))
+        )
+    return sketch, best[1], best[2]
 
 
 def op_sf_hardware_edit(self, step):

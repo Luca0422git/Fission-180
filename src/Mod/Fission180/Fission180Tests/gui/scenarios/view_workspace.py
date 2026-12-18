@@ -443,6 +443,32 @@ f_animation.done_what = "the ANIMATION workspace"
 f_animation.timeout_s = 60
 
 
+def _offer():
+    from fission180 import animation_ui
+
+    return animation_ui.offer_box()
+
+
+def f_not_now():
+    """The design has plain bodies: entering Animation offers Create Components from Bodies
+    (animation_ui.offer_components, a modal question since 2026-12-18); a person who only
+    looks answers Not Now. (Unanswered, the question blocked the window: the next step's
+    pointer was never seen by Qt, CI on 0702b14860.)"""
+    from Fission180Tests.gui import widget_input as w
+
+    box = _offer()
+    buttons = {b.text(): b for b in box.buttons()}
+    h.check("F Animation asks to make components of the plain bodies", "Not Now" in buttons, list(buttons))
+    if "Not Now" in buttons:
+        w.click(buttons["Not Now"])
+
+
+f_not_now.ready = lambda: _offer() is not None
+f_not_now.ready_what = "the Create Components offer"
+f_not_now.done = lambda: _offer() is None
+f_not_now.done_what = "the offer is answered"
+
+
 def f_checked():
     h.check("F View left before Animation: not full screen", not full_screen())
     h.check("F ... the ribbon shows", ribbon_bar().isVisible())
@@ -638,7 +664,7 @@ h.run(
     [
         a_design, a_saved, a_before, b_enter, b_in_view, b_clicked, c_hologram, c_checked, c_off,
         d_leave, d_checked, d_selects, e_enter, e_hologram_on, e_escape, e_out, e_again, f_animation,
-        f_checked, f_back, g_light, g_enter, g_in, g_back, h_enter, h_in, h_holo, h_back, j_maximize,
+        f_not_now, f_checked, f_back, g_light, g_enter, g_in, g_back, h_enter, h_in, h_holo, h_back, j_maximize,
         j_enter, j_leave, j_checked, i_enter,
         i_close, i_checked,
     ],

@@ -251,8 +251,9 @@ def a_pinned():
     h.check("the three dots showed on the hovered row", state.get("button_seen"), state)
     h.check("at the row's right end", state.get("button_at_right"), state)
     h.check(
-        "the options: Pin to Toolbar and Change Keyboard Shortcut",
-        state.get("options") == ["Pin to Toolbar", "Change Keyboard Shortcut..."],
+        "the options: Pin to Toolbar, Pin to Shortcuts and Change Keyboard Shortcut",
+        state.get("options")
+        == ["Pin to Toolbar", "Pin to Shortcuts", "Change Keyboard Shortcut..."],
         state.get("options"),
     )
     button = big("Coil")

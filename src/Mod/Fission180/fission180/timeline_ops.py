@@ -155,13 +155,18 @@ def settle(doc):
 
 def _follow_counts(doc):
     """A pattern of bodies whose quantity follows a parameter gets as many copy bodies as
-    its count is now (pattern.follow_counts). True when bodies were added or removed."""
+    its count is now (pattern.follow_counts); a pattern of components as many copies, and a
+    captured move of a component with a parameter in its values puts the component where
+    the move now takes it (pattern._follow_components). True when anything changed."""
+    changed = False
     try:
         from . import pattern
 
-        return pattern.follow_counts(doc)
+        changed = pattern._follow_components(doc) or changed
+        changed = pattern.follow_counts(doc) or changed
     except Exception:
-        return False
+        pass
+    return changed
 
 
 def _keep_splits(doc):
@@ -927,7 +932,9 @@ def snapshot(doc, deps=True):
         if not off and not kind and not component:
             # A multi-body extrude is one step: a problem in another body shows on it.
             kind, reason = _follower_problem(obj, extrude_bodies)
-        container = components.container_of(body if body is not None else obj)
+        # (assembly context) the component whose timeline lists the step: the one active
+        # when it was made, also for a step on a body of another component
+        container = components.step_home(obj, body)
         features.append(
             {
                 "name": obj.Name,
@@ -1280,12 +1287,43 @@ def _done_inside(doc, tl, part):
     from . import components
 
     for item in tl.items:
-        if item.body is None or item.state != "done" or not item.component_name:
+        if item.body is None or item.state != "done":
             continue
-        holder = doc.getObject(item.component_name)
+        # where the step's geometry is (its body's component), not whose timeline lists it
+        body = doc.getObject(item.body)
+        holder = components.container_of(body) if body is not None else None
         if holder is not None and components.is_inside(holder, part):
             return True
     return False
+
+
+def hidden_for(doc, tl, active):
+    """Names of the steps of timeline ``tl`` the active component ``active`` hides (none
+    when the design itself is active). Fusion's timeline shows the active component's
+    steps and those of the components inside it; a step belongs to the component that
+    was active when it was made (components.step_home), a component's own step to that
+    component."""
+    from . import components
+
+    if doc is None or active is None:
+        return set()
+    hidden = set()
+    for item in tl.items:
+        try:
+            obj = doc.getObject(item.name)
+            if obj is None:
+                hidden.add(item.name)
+                continue
+            if is_component(obj):
+                home = obj
+            else:
+                body = doc.getObject(item.body) if item.body else None
+                home = components.step_home(obj, body)
+            if home is None or not components.is_inside(home, active):
+                hidden.add(item.name)
+        except Exception:
+            hidden.add(item.name)
+    return hidden
 
 
 def _pattern_parts(doc, step):
@@ -1737,6 +1775,12 @@ def delete(doc, names):
     title = ", ".join(_label(doc, n) for n in names[:3])
     # A multi-body extrude's hidden steps in the other bodies go with it.
     names = names + [n for n in followers(doc, names) if n not in names]
+    try:  # a pattern's stand-in axes and planes (handover) go with it
+        from . import component_pattern
+
+        names = names + [n for n in component_pattern.stand_ins_of(doc, names) if n not in names]
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] timeline delete: stand-ins (%s)\n" % exc)
     gone = set(names)
     tl = timeline(doc)
     at_end = tl.at_end

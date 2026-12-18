@@ -51,6 +51,7 @@ def swatch_pixmap(look, size=SWATCH):
         size,
         tuple(round(c, 3) for c in look["color"]),
         look.get("texture") or "",
+        tuple(round(c, 3) for c in (look.get("pattern_color") or ())),
         round(float(look.get("shininess", 0.5)), 2),
         round(float(look.get("transparency", 0.0)), 2),
     )
@@ -60,13 +61,14 @@ def swatch_pixmap(look, size=SWATCH):
     image = QtGui.QImage(size, size, QtGui.QImage.Format_RGB32)
     image.fill(QtGui.QColor(r, g, b))
     name = look.get("texture")
-    at = appearance_textures.function(name) if name else None
-    if at is not None:
-        # (half a repeat across the swatch, so the pattern can be told at this size)
+    if name and appearance_textures.exists(name):
+        # (half a repeat across the swatch, so the pattern can be told at this size), in
+        # its colours as the 3D view draws it
+        ink = look.get("pattern_color")
         for y in range(size):
             for x in range(size):
-                shade = appearance_textures.blend(
-                    look["color"], at((x + 0.5) / size * 0.5, (y + 0.5) / size * 0.5)
+                shade = appearance_textures.shade(
+                    name, look["color"], (x + 0.5) / size * 0.5, (y + 0.5) / size * 0.5, ink
                 )
                 image.setPixelColor(
                     x, y, QtGui.QColor(*[max(0, min(255, int(round(c * 255)))) for c in shade])

@@ -127,6 +127,10 @@ def _command_running():
 
 
 def is_active(resolved):
+    from . import search_core
+
+    if resolved[0] in search_core.NEVER_ASK:
+        return False  # (asking it crashes FreeCAD: search_core.NEVER_ASK)
     try:
         cmd = Gui.Command.get(resolved[0])
         return bool(cmd.isActive()) if cmd is not None and hasattr(cmd, "isActive") else True
