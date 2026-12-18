@@ -17,6 +17,13 @@ test_seam_edges_freecad.py. Prints "seam edges ok|BAD <what>" per check and
      later Extrude built without Refine, and repeated by a feature pattern;
   E. Project's "edges not in the sketch yet" of a cylinder's face leave the seam out (P on a
      round face added its seam to the sketch);
+  G. free-form joins (parity sweep-loft-rib "Centerline loft may show a seam line"): the two
+     half tubes of a centerline loft of two circles meet without a line; a round made on
+     NURBS faces keeps its boundaries (curvature changes there), only its seam goes;
+  H. Combine, Split Body, Mirror and Pattern of round bodies: Combine and Split leave no
+     seam line (the kernel drops it), the mirrored and patterned copies' seams are found;
+  I. outline(): the edges Project brings in for one of the Saturn V's two half cones are the
+     whole cone's circles, not the joins (P projected each half with its join);
   F. Coin itself (the 3D view's picking) on a line list collapse() made: a line after a hidden
      one keeps its number, the hidden one is not hit in its middle. (A line of ONE point is
      not counted by Coin: every later edge was named one too low, and the Saturn V's top
@@ -294,8 +301,195 @@ def coin_picks():
     )
 
 
+def free_form():
+    import Part
+
+    from fission180 import seam_edges as se
+
+    doc, b = _build(_model("surface2_loft_centerline"), "SeamLoft")
+    try:
+        loft = [o for o in doc.Objects if o.TypeId == "PartDesign::Body" and o.Shape.Faces][-1]
+        shape = loft.Shape
+        kinds = [f.Surface.TypeId for f in shape.Faces]
+        joins = se.hidden_of(loft)
+        _print(
+            kinds.count("Part::GeomBSplineSurface") == 2 and len(joins) == 2,
+            "G a centerline loft of two circles: its two half tubes join without a line %r %r"
+            % (kinds, sorted(joins)),
+        )
+    finally:
+        _close(doc)
+    box = Part.makeBox(10, 10, 10).toNurbs()
+    rounded = box.makeFillet(2, [box.Edges[0]])
+    _print(
+        not se.hidden(rounded),
+        "G a round on NURBS faces keeps its boundaries %r" % sorted(se.hidden(rounded)),
+    )
+    tube = Part.makeCylinder(5, 20).toNurbs()
+    top = [e for e in tube.Edges if e.Length > 30][0]
+    rounded = tube.makeFillet(1.5, [top])
+    found = se.hidden(rounded)
+    _print(
+        sorted(round(rounded.Edges[n - 1].Length, 2) for n in found) == [2.36, 18.5],
+        "G a NURBS tube with its top rounded: only its seam and the round's (%r)"
+        % sorted(round(rounded.Edges[n - 1].Length, 2) for n in found),
+    )
+
+
+def body_steps():
+    from fission180 import seam_edges as se
+
+    def cyl(i, x, y, new=True):
+        return [
+            {"op": "sketch", "id": "s%d" % i, "plane": "XY", "geometry": [{"circle": [x, y, 10]}]},
+            {
+                "op": "extrude",
+                "id": "e%d" % i,
+                "profile": "s%d" % i,
+                "distance": 20,
+                "operation": "new_body" if new else "join",
+            },
+        ]
+
+    steps = (
+        cyl(1, 0, 0, False)
+        + cyl(2, 15, 0)
+        + [{"op": "combine", "id": "c1", "target": "e1", "tools": ["e2"], "operation": "join"}]
+        + cyl(3, 0, 60)
+        + [{"op": "split_body", "id": "x1", "body": "e3", "tools": ["YZ"]}]
+        + cyl(4, 40, 60)
+        + [
+            {
+                "op": "fusion_mirror",
+                "id": "m1",
+                "body": True,
+                "plane": "YZ",
+                "operation": "new_body",
+            }
+        ]
+        + cyl(5, 0, -60)
+        + [
+            {
+                "op": "rectangular_pattern",
+                "id": "p1",
+                "body": True,
+                "direction": "X",
+                "quantity": 2,
+                "distance": 30,
+                "distribution": "spacing",
+            }
+        ]
+    )
+    doc, b = _build(steps, "SeamBodies")
+    try:
+        lines, seams = [], []
+        for obj in doc.Objects:
+            if obj.TypeId == "App::Plane" or not obj.isDerivedFrom("Part::Feature"):
+                continue
+            if obj.TypeId.startswith("PartDesign::") and obj.TypeId != "PartDesign::Body":
+                continue
+            shape = obj.Shape
+            if shape.isNull() or not shape.Faces:
+                continue
+            for n in se.hidden_of(obj):
+                seams.append(obj.Name)
+            for n, edge in enumerate(shape.Edges, start=1):
+                if n in se.hidden_of(obj) or edge.Degenerated:
+                    continue
+                # a drawn straight line up a round face, apart from its ends: a seam left
+                if abs(edge.Vertexes[0].Point.z - edge.Vertexes[-1].Point.z) > 1:
+                    faces = [f for f in shape.Faces if f.Surface.TypeId == "Part::GeomCylinder"]
+                    for face in faces:
+                        if edge.isSeam(face):
+                            lines.append((obj.Name, n))
+        copies = [o.Name for o in doc.Objects if o.Name in ("m1",) or o.Name.startswith("BodyCopy")]
+        _print(
+            not lines, "H no seam is drawn on Combine / Split / Mirror / Pattern results %r" % lines
+        )
+        _print(
+            all(name in seams for name in copies) and len(copies) >= 2,
+            "H the mirrored and patterned copies' seams are found %r %r" % (copies, seams),
+        )
+    finally:
+        _close(doc)
+
+
+def outline_of_half_cone():
+    from fission180 import seam_edges as se
+
+    steps = [
+        {
+            "op": "sketch",
+            "id": "s1",
+            "plane": "XY",
+            "geometry": [
+                {"segments": [{"arc": [0, 0, 12.5, 0, 180]}, {"arc": [0, 0, 12.5, 180, 360]}]}
+            ],
+        },
+        {"op": "extrude", "id": "e1", "profile": "s1", "distance": 52, "taper": -11},
+        {"op": "sketch", "id": "s2", "plane": "YZ", "geometry": [{"rect": [40, 0, 50, 5]}]},
+    ]
+    doc, b = _build(steps, "SeamOutline")
+    try:
+        tip = b.body.Tip
+        shape = tip.Shape
+        half = [
+            "Face%d" % i
+            for i, f in enumerate(shape.Faces, start=1)
+            if f.Surface.TypeId == "Part::GeomCone"
+        ][0]
+        names = se.outline(tip, half) or []
+        kinds = sorted(type(shape.getElement(n).Curve).__name__ for n in names)
+        _print(kinds == ["Circle"] * 4, "I the half cone's outline: the cone's 4 arcs %r" % kinds)
+        sketch = b.objects["s2"]
+        for name in names:
+            sketch.addExternal(tip.Name, name, True, False)
+        doc.recompute()
+        middle = [
+            g
+            for g in list(sketch.ExternalGeo)[2:]
+            if g.TypeId == "Part::GeomLineSegment"
+            and abs(g.StartPoint.x) < 1e-6
+            and abs(g.EndPoint.x) < 1e-6
+            and (g.EndPoint - g.StartPoint).Length > 1
+        ]
+        _print(not middle, "I projected, it has no line where the halves meet")
+        cylinder = _build(
+            [
+                {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"circle": [0, 0, 5]}]},
+                {"op": "extrude", "id": "e1", "profile": "s1", "distance": 9},
+            ],
+            "SeamOutline2",
+        )
+        try:
+            tip2 = cylinder[1].body.Tip
+            side = [
+                "Face%d" % i
+                for i, f in enumerate(tip2.Shape.Faces, start=1)
+                if f.Surface.TypeId == "Part::GeomCylinder"
+            ][0]
+            _print(
+                se.outline(tip2, side) is None,
+                "I a face with only its own seam is projected whole (outline None)",
+            )
+        finally:
+            _close(cylinder[0])
+    finally:
+        _close(doc)
+
+
 def main():
-    for part in (round_solids, joins, real_edges, split_faces, project, coin_picks):
+    for part in (
+        round_solids,
+        joins,
+        real_edges,
+        split_faces,
+        project,
+        coin_picks,
+        free_form,
+        body_steps,
+        outline_of_half_cone,
+    ):
         try:
             part()
         except Exception as exc:

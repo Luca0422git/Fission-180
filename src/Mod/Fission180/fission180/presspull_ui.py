@@ -23,7 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, cut_preview, live_shapes, log, offset_type, preview, presspull
-from . import presspull_blends, presspull_core as core, taskui
+from . import presspull_blends, presspull_core as core, presspull_local, taskui
 from . import ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
@@ -1263,6 +1263,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             # once the dialog is gone
             core._UNMOVED.clear()
             presspull_blends.forget()
+            presspull_local.forget()
         except Exception as exc:
             warn("Press Pull: %s" % exc)
         super().cleanup()

@@ -2468,13 +2468,20 @@ def run_case(entry, level):
     return rows
 
 
+# Checks whose hand calculation is not what a finer mesh tends to (the convergence rule below
+# does not apply; their tolerance does): the beam on two pinned lines sinks a little into the
+# lines in a solid model, so its deflection goes on past beam theory as the mesh gets finer
+# (2026-12-18: 0.0659, 0.0663, 0.0665, 0.0666 mm at 3.6 %, 3, 2, 1.5 %; beam theory 0.0651)
+NOT_THE_LIMIT = {"shared: deflection at x = 60 mm = an even load's (mm)"}
+
+
 def convergence_rows(entry, rows):
     """Does a finer mesh bring a check nearer its hand calculation? For every check off by
-    more than 1 % at the default mesh, the finer mesh must be nearer."""
+    more than 1 % at the default mesh, the finer mesh must be nearer (NOT_THE_LIMIT aside)."""
     out = []
     default = {r["check"]: r for r in rows if r["mesh"] == "default"}
     for r in rows:
-        if r["mesh"] != "fine" or r["check"] not in default:
+        if r["mesh"] != "fine" or r["check"] not in default or r["check"] in NOT_THE_LIMIT:
             continue
         d = default[r["check"]]
         if d["error_pct"] is None or r["error_pct"] is None or not r["tolerance_pct"]:

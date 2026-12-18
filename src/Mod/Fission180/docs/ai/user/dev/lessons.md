@@ -152,6 +152,16 @@ test there only checks that the border is asked for.
   `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
   Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
   =0.5)` leaves the window's coarsest on it).
+- **Coin does not count a polyline of ONE point; FreeCAD names a picked edge from Coin's count.**
+  (2026-12-18, seam lines) Hiding an edge by cutting its polyline in FreeCAD's line set
+  (`SoBrepEdgeSet.coordIndex`) down to one point (`[p, -1]`) stops it drawing, but Coin's
+  `SoLineDetail.getLineIndex()` skips such a line, and FreeCAD names a pick "Edge(index + 1)":
+  every edge after it got the name of the one before it. The seam_lines scenario still passed
+  (the top circle came back as the bottom one, also a circle); replay_02_saturn_v failed at
+  stage 9 (the top face clicked in Extrude picked an earlier stage's seam). Shrink such a line
+  to no length instead (`[p, p, -1]`: counted, draws nothing; `seam_edges.collapse`), and check
+  an edge's name against where the pointer was (the edge passes through the hovered point),
+  not only its kind. A zero-length line is still picked right on its point.
 - **A rule that second-guesses the kernel's blend: try it on blends that end on a narrow face.**
   (2026-12-16, `fillet_robust.strays`) "No face away from the picked edges may lose area" held
   book_params_units' fillet (1.27 mm on an upright edge under a 0.508 mm chamfer) at a false
@@ -341,6 +351,13 @@ test there only checks that the border is asked for.
   compare a volume with the geometry the test really made (a sphere moved by (8, 0.7, 0.3) is
   8.036 away, not 8: the "0.7 % error" was the test's own).
 
+- **A "touching only" call in floating point is not "only touching".** (2026-12-18, the exact
+  mesh booleans, round 2) Two cubes stacked in one body, faces triangulated differently:
+  20/3 as a float and 20/3 exact differ by 1e-16, so their face triangles overlapped in
+  slivers that a tolerance called "touching": inner-wall slivers survived. A fast floating
+  test may only decide what is clearly so; everything inside its tolerance goes to the exact
+  test (here an integer separating-edge test). And a view test is only a touching test for
+  triangles in one plane: one standing across another can look as if it only touches.
 - **What only shows the design must not count as a change of the design.** (2026-12-17,
   `undo_fast`) A drawing brings its balloons, centre marks and leaders up to date after a
   recompute, outside any transaction: `undo_fast` counted each of those writes as a script
@@ -410,6 +427,30 @@ test there only checks that the border is asked for.
   put the curves back from a snapshot taken at the first click (`sketch_infer._spurious_ties`,
   `_restore_moves`). It shows only with a solid arc and a view fitted round a large sketch:
   a test with one small arc fitted to the window did not reproduce it.
+- **A background thread does not unfreeze the window if it calls FreeCAD's C++.** (2026-12-18,
+  Simulation's 3 s hand-over of a big study) FreeCAD's C++ calls (`Fem.read`, `writeABAQUS`,
+  setting a 160 000-value property) hold Python's lock the whole time, and the window's Python
+  (every event filter, timer and command) waits for it. What helped: the slow parts done in
+  plain Python / numpy on plain data in the thread (`simulation_io.py` reads Gmsh's UNV and
+  writes CalculiX's input itself; the frd numbers are worked out there), and only the steps
+  that must touch the document cut into ~0.04 s turns (a generator `Job._slices` resumed by
+  `poll()`). Check such work with a test that times every `poll()` with its own clock on a big
+  study (`sim_benchmarks` "a big study is handed over without freezing the window": 2.2 s on
+  the old code, 0.23 s after), and compare the numbers with the old code's (the same here).
+- **CalculiX's face-to-face contact with 10-node tetrahedra gives forces that do not balance**
+  (2026-12-18: two pressed blocks, 62 kN at one end and 18 kN at the other, converged without a
+  warning). Node-to-face contact on the same input gave the hand calculation within the penalty
+  (0.5 % at 50 x E / h, 0.05 % at 500 x E / h). Try every contact formulation on a case with a
+  hand answer and read both reactions before trusting one.
+
+- **`shape.translate()` only changes the shape's Placement.** Setting `Placement` right after
+  throws the translation away (a clipping box ended up on the wrong side of a plane): make the
+  box where it goes (`Part.makeBox(..., origin)`) and then place it. And `face.Surface` is a
+  copy: a sheet made from it is a different surface, so `removeSplitter` will not merge the
+  faces cut from it with the original (a seam stays).
+- **A boolean can "succeed" with nothing done.** A cut with a slab that shares a B-spline face
+  came back valid with +0.003 mm^3: compare the volume change with the tool's volume before
+  believing it.
 
 ## Changing files
 
@@ -488,6 +529,16 @@ test there only checks that the border is asked for.
   Unpin from Toolbar pinned (it read the second `on`); `ribbon_customize` and
   `ribbon_luca_linux` caught it. Give each entry's values names of their own (or bind them as
   default arguments, `lambda on=on: ...`).
+- **A design saved without a window has no GuiDocument.xml: FreeCAD opens it with every body
+  hidden.** (2026-12-18, files bug hunt) What is shown lives only in GuiDocument.xml; an AI's
+  headless MCP session, `freecadcmd` scripts and the golden builder write none, and FreeCAD's
+  restore then hid each body and showed its sketches (the SciForge fixtures opened as "Sketch 1"
+  alone). `opened_look.py` shows the parts after such an opening. A GUI scenario that opens a
+  headlessly made file finds this; the headless checks never can.
+- **A file named after its design can be someone else's.** (2026-12-18) Recovery copies are
+  named after their design ("unsaved-Unnamed" for every new design): the first autosave of a
+  new design wrote over the copy a crash had left. Before writing a file keyed by a name, check
+  who wrote what is there (`Recovery.copy_key`: the sidecar's session).
 
 ## Helpers (subagents)
 

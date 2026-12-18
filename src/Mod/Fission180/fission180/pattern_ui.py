@@ -30,7 +30,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, origin_look, pattern, pattern_light, pattern_progress
+from . import commands, log, origin_look, pattern, pattern_core, pattern_light, pattern_progress
 from . import preview, ui_icon_path, warn
 from . import hole_common as common
 from . import edge_kind, profile_pick
@@ -729,8 +729,13 @@ class PatternPanel(Panel):
         # Fusion's Directions box takes two edges in a row: the first is Direction 1, the
         # next Direction 2. Here the two are boxes of their own: after Direction 1 the
         # Direction 2 box takes the next click, until a second direction was chosen (an
-        # edited pattern's own counts as chosen; the one offered at right angles does not)
-        self._direction2_chosen = self.editing and self.options.get("direction2") is not None
+        # edited pattern's own counts as chosen when it is used, Quantity 2 more than 1; the
+        # one offered at right angles does not)
+        self._direction2_chosen = (
+            self.editing
+            and self.options.get("direction2") is not None
+            and int(self.options.get("quantity2") or 1) > 1
+        )
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
         self.enter = preview.EnterFinishes(self)
@@ -1777,9 +1782,30 @@ class PatternPanel(Panel):
             self.options["direction2"] = self._perpendicular(ref)
         if name == "direction2":
             self._direction2_chosen = True
+            self._second_quantity()
         self._default_distances(name)
         self.activate(self._box_after(name))
         self._changed(new_geometry=True)
+
+    def _second_quantity(self):
+        """A second direction picked by hand: Quantity 2 takes Direction 1's quantity while it
+        is still the 1 it starts with (pattern_core.second_quantity)."""
+        try:
+            kept = bool((self.options["expressions"].get("quantity2") or "").strip())
+            wanted = pattern_core.second_quantity(
+                self.options["quantity"], self.options["quantity2"], kept
+            )
+            if wanted is None:
+                return
+            trial = dict(self.options, quantity2=wanted)
+            try:
+                pattern_core.check_total(pattern.total_instances(self.kind, trial))
+            except PatternError:
+                wanted = 2
+            self.options["quantity2"] = wanted
+            _CountAdapter(self.quantity2).set_value(wanted)
+        except Exception as exc:
+            warn("%s: Quantity 2: %s" % (self.title, exc))
 
     def _box_after(self, name):
         """The box that takes the next click once `name` was picked. Fusion's Directions box

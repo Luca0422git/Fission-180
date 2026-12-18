@@ -1,0 +1,50 @@
+{
+  "id": "pp_slot_end_pull",
+  "title": "Press Pull: the round end of a slot-shaped block pulled +1: its flat sides go on to meet it",
+  "tags": [
+    "press-pull"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "slot": [
+            0,
+            0,
+            20,
+            0,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "press_pull",
+      "id": "p1",
+      "distance": 1,
+      "faces": {
+        "type": "cylinder",
+        "at": {
+          "axis": "x",
+          "value": "max"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 2913.1702032180824,
+    "faces": 6,
+    "source": "analytic",
+    "note": "Slot 20 between centres, 10 wide, 10 high (V0 = (20*10 + pi*25)*10). The right end (r5) becomes r6 round the same axis; the flat sides, tangent to it, go on along their planes until they meet it: the end is the r6 disc cut by |y| <= 5. Added: 10 * (integral of 2*sqrt(36-y^2) over y in -5..5 / 2 ... = 5*sqrt(11) + 36*asin(5/6) - pi*25/2). Before: the ring was made on the wrong side of the end (inside the part) and nothing was added."
+  }
+}
