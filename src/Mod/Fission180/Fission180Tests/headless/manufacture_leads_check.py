@@ -483,6 +483,74 @@ def _comp_program_ok(cam, core, leads, setup, op, what):
 def _more_checks(cam, core, leads):
     import Part
 
+    # -- round stock (Relative size cylinder) round a round part ------------------------------
+    import math as _math
+
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "rod",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "diameter": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {
+                "op": "cam_setup",
+                "id": "s1",
+                "stock": {"mode": "rel_cylinder", "side": 3, "top": 1, "bottom": 0},
+                "wcs": {"origin": "stock_point", "box_point": [0, 0, 1]},
+            },
+            {
+                "op": "cam_operation",
+                "id": "face",
+                "setup": "s1",
+                "kind": "face",
+                "tool": {"type": "flat", "diameter": 10, "number": 1},
+            },
+            {
+                "op": "cam_operation",
+                "id": "round",
+                "setup": "s1",
+                "kind": "contour2d",
+                "faces": {"normal": [0, 0, -1], "count": 1},
+                "tool": TOOL,
+                "options": {"passes": {"multiple_depths": True, "stepdown": 5}},
+            },
+        ]
+    )
+    setup = b.objects["s1"]
+    fr = cam.frame(setup)
+    want = _math.pi * 23.0**2 * 21.0
+    _print(
+        fr.stock_solid is not None and abs(fr.stock_solid.Volume - want) < 1.0,
+        "round stock: a cylinder 46 mm across (the rod's 40 and 3 a side), 21 high",
+        (fr.stock_solid.Volume if fr.stock_solid is not None else None, want),
+    )
+    play = cam.playback(setup)
+    _print(
+        abs(play.stock.start_volume() - want) < 0.03 * want,
+        "round stock: Simulate starts from the cylinder, not its box",
+        (play.stock.start_volume(), want, 46.0 * 46.0 * 21.0),
+    )
+    for name in ("face", "round"):
+        _print(
+            cam.state(b.objects[name]) == "valid",
+            "round stock: %s made" % name,
+            cam.result(b.objects[name]).get("error"),
+        )
+    _no_gouge(cam, setup, [b.objects["face"], b.objects["round"]], "round stock")
+    out = cam.post_process(setup, "grbl")
+    _print(
+        out["check"]["problems"] == [],
+        "round stock: Grbl program reads clean",
+        out["check"]["problems"],
+    )
+
     # -- Drill > Tapping with a sample M6 tap; the sample tools' holders ---------------------
     m6 = [t for t in core.sample_library("mm") if t["type"] == "tap" and t["thread"] == "M6"][0]
     mill = [t for t in core.sample_library("mm") if t["name"] == "6 mm flat end mill"][0]

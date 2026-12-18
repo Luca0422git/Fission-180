@@ -86,8 +86,8 @@ STOCK_MODES = (
     ("relative", "Relative size box", True, ""),
     ("fixed", "Fixed size box", True, ""),
     ("solid", "From solid", True, ""),
-    ("rel_cylinder", "Relative size cylinder", False, "Round stock is for turning."),
-    ("fix_cylinder", "Fixed size cylinder", False, "Round stock is for turning."),
+    ("rel_cylinder", "Relative size cylinder", True, ""),
+    ("fix_cylinder", "Fixed size cylinder", True, ""),
     ("preceding", "From preceding setup", True, ""),
 )
 OFFSET_MODES = (
@@ -138,6 +138,7 @@ SETUP_DEFAULTS = {
         "y_offset": 0.0,
         "z_position": "max",  # the model sits `z_offset` under the stock's top
         "z_offset": 1.0,
+        "diameter": 100.0,  # fixed size cylinder (its axis the WCS's Z)
     },
     "post": {"program": "1001", "comment": "", "wcs_offset": 1},
 }
@@ -163,9 +164,11 @@ def setup_options(given=None):
         raise CamError("That stock mode is not in Fission 180. %s" % why)
     for key in ("side", "top", "bottom", "round_up", "x_offset", "y_offset", "z_offset"):
         stock[key] = _number(stock[key], key)
-    for key in ("width", "depth", "height"):
+    for key in ("width", "depth", "height", "diameter"):
         stock[key] = _number(stock[key], key)
-        if stock["mode"] == "fixed" and stock[key] <= 0:
+        if stock["mode"] == "fixed" and key != "diameter" and stock[key] <= 0:
+            raise CamError("The stock's %s must be more than 0." % key)
+        if stock["mode"] == "fix_cylinder" and key in ("height", "diameter") and stock[key] <= 0:
             raise CamError("The stock's %s must be more than 0." % key)
     for key in list(stock["all"]):
         stock["all"][key] = _number(stock["all"][key], key)
@@ -214,11 +217,48 @@ def box_point(b, index):
     return out
 
 
+CYLINDER_MODES = ("rel_cylinder", "fix_cylinder")
+
+
+def stock_cylinder(model_box, stock, reach=None):
+    """A round stock (Relative / Fixed size cylinder; its axis the setup's Z, through the
+    middle of the model's box): (x, y of the axis, radius, z bottom, z top). `reach`: how
+    far the model reaches from that axis (default: half its box's diagonal). Relative: that
+    plus the Stock Side Offset, the Top and Bottom Offsets above and under the model;
+    Fixed: the Diameter and Height, placed in Z as a fixed box is."""
+    m = box(model_box)
+    cx, cy = (m[0] + m[3]) / 2.0, (m[1] + m[4]) / 2.0
+    if reach is None:
+        reach = math.hypot(m[3] - m[0], m[4] - m[1]) / 2.0
+    if stock.get("mode") == "fix_cylinder":
+        r = float(stock["diameter"]) / 2.0
+        height = float(stock["height"])
+        position = stock.get("z_position", "max")
+        offset = float(stock.get("z_offset", 0.0))
+        if position == "min":
+            z0 = m[2] - offset
+        elif position == "max":
+            z0 = m[5] + offset - height
+        else:
+            z0 = (m[2] + m[5]) / 2.0 - height / 2.0
+        return cx, cy, r, z0, z0 + height
+    r = float(reach) + float(stock.get("side", 0.0))
+    z0 = m[2] - float(stock.get("bottom", 0.0))
+    z1 = m[5] + float(stock.get("top", 0.0))
+    if r <= EPS or z1 - z0 <= EPS:
+        raise CamError("The stock offsets leave no stock: make them less negative.")
+    return cx, cy, r, z0, z1
+
+
 def stock_box(model_box, stock):
     """The stock's box around `model_box` (both in the setup's orientation) for the Stock
-    tab's options (relative size box, fixed size box). "From solid" has its own box."""
+    tab's options (relative size box, fixed size box, the box round a cylinder). "From
+    solid" has its own box."""
     m = box(model_box)
     mode = stock.get("mode", "relative")
+    if mode in CYLINDER_MODES:
+        cx, cy, r, z0, z1 = stock_cylinder(model_box, stock)
+        return [cx - r, cy - r, z0, cx + r, cy + r, z1]
     if mode == "relative":
         offset_mode = stock.get("offset_mode", "sides_top_bottom")
         if offset_mode == "none":

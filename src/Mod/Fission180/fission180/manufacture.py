@@ -26,6 +26,7 @@ bodies; nothing of FreeCAD's own CAM workbench is stored in the design):
 """
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -425,6 +426,23 @@ class Frame:
                     "Stock From preceding setup: the setups take their stock in a circle."
                 )
             stock_box = _box_of([self.stock_solid])
+        elif stock["mode"] in core.CYLINDER_MODES:
+            import Part
+
+            # round stock, its axis the setup's Z: as far round as the model reaches from
+            # the middle of its box (every corner of the model's own edges)
+            cx = (model_box[0] + model_box[3]) / 2.0
+            cy = (model_box[1] + model_box[4]) / 2.0
+            reach = 0.0
+            for shape in oriented:
+                for vertex in shape.Vertexes:
+                    reach = max(reach, math.hypot(vertex.X - cx, vertex.Y - cy))
+                for edge in shape.Edges:
+                    for q in edge.discretize(24):
+                        reach = max(reach, math.hypot(q.x - cx, q.y - cy))
+            cx, cy, r, z0, z1 = core.stock_cylinder(model_box, stock, reach)
+            self.stock_solid = Part.makeCylinder(r, z1 - z0, V(cx, cy, z0))
+            stock_box = [cx - r, cy - r, z0, cx + r, cy + r, z1]
         elif stock["mode"] == "solid":
             solid = getattr(setup, "CamStockSolid", None)
             if solid is None or not bodies.alive(solid) or not bodies.has_solid(solid):
@@ -2013,8 +2031,10 @@ def playback(setup, ops=None, max_cells=None):
             }
         )
     kwargs = {"max_cells": max_cells} if max_cells else {}
-    if fr.rest and fr.stock_solid is not None:
-        # (Stock From preceding setup: the simulation starts from what that setup left)
+    round_stock = fr.options["stock"]["mode"] in core.CYLINDER_MODES
+    if (fr.rest or round_stock) and fr.stock_solid is not None:
+        # (Stock From preceding setup: the simulation starts from what that setup left;
+        # a round stock: from the cylinder, not its box)
         points, tris = fr.stock_solid.tessellate(0.1)
         kwargs["surface"] = ([(p.x, p.y, p.z) for p in points], tris)
     return manufacture_sim.Playback(fr.stock_box, items, RAPID_RATE, **kwargs)
