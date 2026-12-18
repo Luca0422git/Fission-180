@@ -495,6 +495,16 @@ test there only checks that the border is asked for.
   Unpin from Toolbar pinned (it read the second `on`); `ribbon_customize` and
   `ribbon_luca_linux` caught it. Give each entry's values names of their own (or bind them as
   default arguments, `lambda on=on: ...`).
+- **A design saved without a window has no GuiDocument.xml: FreeCAD opens it with every body
+  hidden.** (2026-12-18, files bug hunt) What is shown lives only in GuiDocument.xml; an AI's
+  headless MCP session, `freecadcmd` scripts and the golden builder write none, and FreeCAD's
+  restore then hid each body and showed its sketches (the SciForge fixtures opened as "Sketch 1"
+  alone). `opened_look.py` shows the parts after such an opening. A GUI scenario that opens a
+  headlessly made file finds this; the headless checks never can.
+- **A file named after its design can be someone else's.** (2026-12-18) Recovery copies are
+  named after their design ("unsaved-Unnamed" for every new design): the first autosave of a
+  new design wrote over the copy a crash had left. Before writing a file keyed by a name, check
+  who wrote what is there (`Recovery.copy_key`: the sidecar's session).
 
 ## Helpers (subagents)
 

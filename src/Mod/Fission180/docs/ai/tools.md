@@ -427,7 +427,7 @@ Fission 180 offers 222 tools to AI apps (through MCP, the built-in chat panel an
 ## Import and export
 
 - [`export`](fission180://docs/reference/export.md): Export the design's bodies to a file: format step (.step / .stp), stl or 3mf (for 3D printing).
-- [`import_file`](fission180://docs/reference/import_file.md): Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), STL / OBJ / 3MF (a mesh body; unit: the file's unit), DXF (its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude), FCStd (another design's bodies as a component).
+- [`import_file`](fission180://docs/reference/import_file.md): Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), STL / OBJ / 3MF (a mesh body; unit: the file's unit; a 3MF comes in at the unit it names), DXF (its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else in the design's unit), FCStd (another design's bodies as a component).
 - [`print_part`](fission180://docs/reference/print_part.md): Fusion's 3D Print: the bodies as one mesh file for 3D printing.
 - [`export_everything`](fission180://docs/reference/export_everything.md): Write the whole design in every open format at once (Fission 180's Export Everything): STEP (solids; a mesh body has none), STL, 3MF and OBJ of every shown body, a picture of the view (with the window) and a README saying what each file is, in folder (a full path; default: "<design>-export" beside the saved design file).
 - [`decal`](fission180://docs/reference/decal.md): Stick a picture on a face (Fusion's Decal): a label, a logo.
