@@ -26,6 +26,7 @@ it again while it is used up (keep_hidden).
 import json
 
 import FreeCAD as App
+from . import merge_faces
 
 BODY = "PartDesign::Body"
 TOL = 1e-7
@@ -427,7 +428,7 @@ def as_result(solids, refine=True):
     shape = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if refine:
         try:
-            shape = shape.removeSplitter()
+            shape = merge_faces.refined(shape)
         except Exception:
             pass
     return shape

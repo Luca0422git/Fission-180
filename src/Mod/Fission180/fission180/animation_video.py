@@ -236,8 +236,24 @@ class Job:
         except Exception as exc:
             self._end(error=str(exc))
 
-    def _render(self, board, t, index):
+    def _show_frame(self, board, t):
+        """Put the design as it is at this frame (subclasses: another source of frames)."""
         animation_view.show(self.doc, board, t, camera=True)
+
+    def _restore_view(self):
+        """The view as it was: the playhead's moment and the person's camera."""
+        if self.camera is not None and self.view is not None:
+            animation_view.set_camera(self.view, self.camera)
+        from . import animation_ui
+
+        if animation_ui.active() and App.ActiveDocument is self.doc:
+            animation_ui.refresh_view(force=True)
+            animation_ui._remember_camera()
+        else:  # (its design is not the one in front any more: drawn as the design has it)
+            animation_view.restore(self.doc)
+
+    def _render(self, board, t, index):
+        self._show_frame(board, t)
         s = self.settings
         shot = os.path.join(self.folder, "shot.png")
         if os.path.isfile(shot):
@@ -300,16 +316,8 @@ class Job:
         shutil.rmtree(self.folder, ignore_errors=True)
         if _JOB[0] is self:
             _JOB[0] = None
-        try:  # the view as it was: the playhead's moment and the person's camera
-            if self.camera is not None and self.view is not None:
-                animation_view.set_camera(self.view, self.camera)
-            from . import animation_ui
-
-            if animation_ui.active() and App.ActiveDocument is self.doc:
-                animation_ui.refresh_view(force=True)
-                animation_ui._remember_camera()
-            else:  # (its design is not the one in front any more: drawn as the design has it)
-                animation_view.restore(self.doc)
+        try:
+            self._restore_view()
         except Exception as exc:
             warn("publish video: %s" % exc)
         if error and not quiet:

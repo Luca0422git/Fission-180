@@ -1022,6 +1022,20 @@ class Inference:
         except Exception as exc:
             warn("sketch inference: %s" % exc)
 
+    def line_restarted(self):
+        """Fission 180 started FreeCAD's Line tool again (TangentArc._go_on: the chain goes
+        on from the tangent arc's free end): the line FreeCAD was drawing from the joint
+        (only its first click made) went with it, so its record goes too and the next
+        click starts a new one, as after any finished shape. The arc's own step commits
+        while _applying, so commit_signal never closed that record: the line from the
+        arc's end was read as clicked from the joint before the arc, and _spurious_ties
+        left out FreeCAD's Coincident of the line with the arc's end and moved the line
+        onto the old joint (CI 2026-12-18: replay_05_carabiner's path left with 2 DoF and
+        227 mm round, vr_pointer's line after the arc not joined to it)."""
+        self.current = {"points": []}
+        self.placed = []
+        self.last_move = None
+
     def line_undone(self):
         """Undo or redo while the line tool is drawing: FreeCAD's tool keeps the sketch
         point it was started on (the end of a curve that may be gone now), and would
@@ -1387,13 +1401,17 @@ class Inference:
                 return none
             at = record.get("at") or []
             points = record.get("points") or []
-            if len(at) < 2 or len(points) < 2 or at[0] is None or at[1] is None:
+            if len(at) < 2 or len(points) < 2 or at[0] is None or at[-1] is None:
                 return none
-            px = max([p for _r, p in points[:2] if p] or [0.0])
+            px = max([p for _r, p in (points[0], points[-1]) if p] or [0.0])
             if not px:
                 return none
             reach = 1.5 * snap_pixels() * px
-            clicks = {1: at[0], 2: at[1]}
+            # the line's first click and the click that ended it: a click FreeCAD made
+            # nothing of in between (on the line's own start: a line of no length) is no
+            # end of it (read as the end, the line was put back onto its start: "Both
+            # points are equal", sketch_tangent_arc F)
+            clicks = {1: at[0], 2: at[-1]}
             sketch = self.session.sketch
             drops, keep = set(), []
 
@@ -1881,6 +1899,7 @@ class TangentArc:
             if session.closed or point is None:
                 return
             Gui.runCommand("Sketcher_CreateLine")
+            self.infer.line_restarted()
             with pointer.as_seen(seen):
                 clicked = session.line._click_at(App.Vector(point[0], point[1], 0))
             if clicked:

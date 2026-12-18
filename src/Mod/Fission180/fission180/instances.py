@@ -248,6 +248,57 @@ def follow(doc):
     return touched
 
 
+SUPPRESSED_HIDDEN = "Fission180HiddenBySuppress"
+SUPPRESSED_SHOWN = "Fission180ShownBeforeSuppress"
+
+
+def suppressed_away(body):
+    """True when a body shows nothing because its last step is suppressed (a Hardware part's
+    only step, a block's only Extrude): FreeCAD then calls the body broken ("Tip shape is
+    empty") and recomputes nothing that uses it."""
+    try:
+        tip = getattr(body, "Tip", None)
+        return tip is not None and bool(getattr(tip, "Suppressed", False)) and body.Shape.isNull()
+    except Exception:
+        return False
+
+
+def follow_suppressed(doc):
+    """Every occurrence shows what its original shows (Fusion: one component): the copy of a
+    body that is suppressed away is hidden, and shown again once it is back. FreeCAD does not
+    recompute a copy of such a body (it is broken), so it kept the last solid: Suppress
+    Features on a Hardware step took one of its three screws away, the other two stayed in
+    their holes. GUI only; never raises."""
+    if not App.GuiUp:
+        return
+    try:
+        for part in [o for o in components.of_type(doc, "App::Part") if is_instance(o)]:
+            for feature, body in copy_features(part):
+                if body is not None:
+                    _hide_suppressed(body, suppressed_away(_link(feature, "Source")))
+    except Exception as exc:
+        warn("instances: %s" % exc)
+
+
+def _hide_suppressed(body, hide):
+    vobj = getattr(body, "ViewObject", None)
+    if vobj is None:
+        return
+    if hide:
+        if getattr(body, SUPPRESSED_HIDDEN, False):
+            return
+        bodies.add_prop(body, "App::PropertyBool", SUPPRESSED_HIDDEN, "Fission180")
+        bodies.add_prop(body, "App::PropertyBool", SUPPRESSED_SHOWN, "Fission180")
+        setattr(body, SUPPRESSED_SHOWN, bool(vobj.Visibility))
+        setattr(body, SUPPRESSED_HIDDEN, True)
+        if vobj.Visibility:
+            vobj.Visibility = False
+    elif getattr(body, SUPPRESSED_HIDDEN, False):
+        setattr(body, SUPPRESSED_HIDDEN, False)
+        if getattr(body, SUPPRESSED_SHOWN, True) and not vobj.Visibility:
+            vobj.Visibility = True
+
+
 def _matrix(place):
     return tuple(place.toMatrix().A)
 

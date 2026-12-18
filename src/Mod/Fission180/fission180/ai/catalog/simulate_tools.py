@@ -445,6 +445,12 @@ define(
                             "maximum": 10,
                             "description": "separation's friction coefficient (0: none)",
                         },
+                        "penetration": {
+                            "type": "string",
+                            "enum": ["symmetric", "unsymmetric"],
+                            "description": "separation / rough: symmetric (default) keeps "
+                            "either body out of the other, unsymmetric only the second",
+                        },
                     },
                     "required": ["bodies", "type"],
                 },

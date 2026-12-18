@@ -1275,6 +1275,16 @@ class _Limits:
             check.toggled.connect(lambda on, k=key: self._toggled(k, on))
             layout.addRow(check, field.widget)
             self.rows[key] = (check, field)
+            # a parameter or formula typed here: the limit follows it (joints.LIMIT_PROPS)
+            preview.FormulaInput(self, key, field)
+        # key -> (formula, the value it gave): a row set another way since (a drag of the
+        # limit, Flip) shows another value and is a number again (formulas())
+        self._formulas = {}
+        self.formula_label = QtWidgets.QLabel("")
+        self.formula_label.setObjectName("Fission180Joint_%s_formulas" % unit)
+        self.formula_label.setWordWrap(True)
+        self.formula_label.setVisible(False)
+        layout.addRow(self.formula_label)
         # Fusion: Preview Motion plays this degree of motion alone, without the other
         # relationships; With All Limits plays the joint with all its motions and limits
         self.preview = QtWidgets.QPushButton("Preview Motion")
@@ -1292,6 +1302,53 @@ class _Limits:
         )
         self.all_limits.toggled.connect(lambda *_: self._preview(self.preview.isChecked()))
         layout.addRow(self.preview, self.all_limits)
+
+    # -- formulas (preview.FormulaInput calls these; it sees this object as its panel) ---------
+    @property
+    def doc(self):
+        return self.panel.doc
+
+    @property
+    def _closed(self):
+        return getattr(self.panel, "_closed", True)
+
+    NAMES = {"min": "Minimum", "max": "Maximum", "rest": "Rest"}
+
+    def formulas(self):
+        """{key: formula} of the rows that are on and still show what their formula gave."""
+        out = {}
+        for key, (text, value) in list(self._formulas.items()):
+            check, field = self.rows[key]
+            if check.isChecked() and abs(field.value() - value) < 1e-6:
+                out[key] = text
+        return out
+
+    def show_formulas(self):
+        try:
+            rows = ["%s = %s" % (self.NAMES[k], v) for k, v in sorted(self.formulas().items())]
+            self.formula_label.setText("\n".join(rows))
+            self.formula_label.setVisible(bool(rows) and self.caption.isVisible())
+        except Exception as exc:
+            warn("joint limits: %s" % exc)
+
+    def formula_typed(self, key, text, value):
+        if self._closed:
+            return
+        self._formulas[key] = (text, float(value))
+        self.show_formulas()
+        self.on_change()
+
+    def formula_cleared(self, key):
+        if self._closed:
+            return
+        if self._formulas.pop(key, None) is not None:
+            self.show_formulas()
+            self.on_change()
+
+    def formula_failed(self, key, text):
+        if self._closed:
+            return
+        self.panel.message.setText("⚠ %s" % text)
 
     def _flip(self):
         """Fusion's Flip: Minimum and Maximum change places, on the other side of the
@@ -1363,6 +1420,7 @@ class _Limits:
             field.widget.setVisible(shown)
         for widget in (self.flip, self.preview, self.all_limits):
             widget.setVisible(shown)
+        self.formula_label.setVisible(shown and bool(self.formulas()))
 
     def values(self):
         out = {}
@@ -1370,7 +1428,7 @@ class _Limits:
             out[key] = field.value() if check.isChecked() else None
         return out
 
-    def show(self, data):
+    def show(self, data, formulas=None):
         for key, (check, field) in self.rows.items():
             value = data.get(key)
             check.setChecked(value is not None)
@@ -1378,6 +1436,12 @@ class _Limits:
             if value is not None:
                 field.set_value(value)
         self.flip.setEnabled(data.get("min") is not None or data.get("max") is not None)
+        self._formulas = {
+            k: (text, float(data[k]))
+            for k, text in (formulas or {}).items()
+            if data.get(k) is not None
+        }
+        self.show_formulas()
 
 
 # -- Joint (J) -------------------------------------------------------------------------------------
@@ -1730,8 +1794,9 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
             for label, (box, _c) in self.axis_boxes.items():
                 hole_common.set_combo(box, axes.get(AXIS_KEYS[label], "z"))
             lim = joints.limits(joint)
-            self.angle_limits.show(lim["angle"])
-            self.slide_limits.show(lim["slide"])
+            found = joints.limit_formulas(joint)
+            self.angle_limits.show(lim["angle"], found["angle"])
+            self.slide_limits.show(lim["slide"], found["slide"])
             for name, index in (("comp1", 0), ("comp2", 1)):
                 ref = joint.Reference1 if index == 0 else joint.Reference2
                 if ref:
@@ -2034,6 +2099,11 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
         angle = self.angle_limits.values() if kind in core.ANGLE_LIMITS else None
         slide = self.slide_limits.values() if kind in core.LENGTH_LIMITS else None
         joints.set_limits(self.joint, angle=angle, slide=slide)
+        joints.set_limit_formulas(
+            self.joint,
+            angle=self.angle_limits.formulas() if angle is not None else {},
+            slide=self.slide_limits.formulas() if slide is not None else {},
+        )
 
     def after_recompute(self):
         if self.joint is None:
@@ -2154,8 +2224,9 @@ class AsBuiltPanel(_JointsPanel):
             self.parts = [p for p in (joints.part1(joint), joints.part2(joint)) if p is not None]
             self.fields["components"].set_text(", ".join(p.Label for p in self.parts))
             lim = joints.limits(joint)
-            self.angle_limits.show(lim["angle"])
-            self.slide_limits.show(lim["slide"])
+            found = joints.limit_formulas(joint)
+            self.angle_limits.show(lim["angle"], found["angle"])
+            self.slide_limits.show(lim["slide"], found["slide"])
             for index in (0, 1):
                 record = joints._json(joint, joints.PROPS["snap1" if index == 0 else "snap2"])
                 if record.get("kind") not in ("asbuilt", None):
@@ -2304,6 +2375,11 @@ class AsBuiltPanel(_JointsPanel):
         angle = self.angle_limits.values() if kind in core.ANGLE_LIMITS else None
         slide = self.slide_limits.values() if kind in core.LENGTH_LIMITS else None
         joints.set_limits(self.joint, angle=angle, slide=slide)
+        joints.set_limit_formulas(
+            self.joint,
+            angle=self.angle_limits.formulas() if angle is not None else {},
+            slide=self.slide_limits.formulas() if slide is not None else {},
+        )
         attach_views(self.doc)
         code = joints.solve(self.doc)
         if code == 0:

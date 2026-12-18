@@ -316,7 +316,7 @@ before).
 | Found | Fusion | Fission 180 now |
 |---|---|---|
 | The marker before a component's step left its occurrences that have no step of their own (a pasted "A:2", the screws Hardware puts in more holes) on show and in the browser | An occurrence cannot exist before its component (**Guess**, from "the marker rolls every feature back") | They are hidden and out of the browser with their original, and come back with it (`timeline_ops._stepless_occurrences`); a pattern's or a mirror's copies still follow their own step |
-| Ctrl+Z after the marker was dragged from before a sketch, a plane or a component to the end put it before the next solid step (the sketch or component shown) | Undo puts the marker back where it was (Path 5 above) | Where the marker stands before a sketch/plane/component is a property of the design's settings object, undone with the Tips (it was a `Document.Meta` note, which Undo does not cover; older designs' note is read until the marker moves). A drag that only moves sketches or components to the other side of the marker is an undo step too (it had none: Ctrl+Z undid the drag before it) |
+| Ctrl+Z after the marker was dragged from before a sketch, a plane or a component to the end put it before the next solid step (the sketch or component shown) | Undo puts the marker back where it was (Path 5 above) | Where the marker stands before a sketch/plane/component is a property of the design's settings object, undone with the Tips (it was a `Document.Meta` note, which Undo does not cover; older designs' note is read until the marker moves). A drag that only moves sketches or components to the other side of the marker is an undo step too (it had none: Ctrl+Z undid the drag before it). The same for a step outside the bodies, a pattern of bodies (the marker dragged before it and back: two undo steps, each put back by Ctrl+Z; scenario `book_modifyc_pattern_quantity`) |
 | New Component, its dialog finished by another action (a timeline drag, another command): "could not close the open dialog: Internal C++ object (QCheckBox) already deleted", the component left inactive | Starting anything ends the open command (OK) | The dialog is finished and the component made and active (its Activate box was read after the dialog was gone) |
 | The eye (Show, a folder's eye, Show All Sketches) showed a suppressed sketch or plane (frozen where its face was) or one after the marker | It does not exist there | The eye shows nothing and says why (suppressed / after the history marker); a folder's eye and Show All Sketches leave those rows off (`browser_ui._off_in_timeline`) |
 | Find in Browser on a step with no row of its own (Remove of a body) did nothing, without a word | (not documented) | It says that only the timeline lists it |
@@ -343,12 +343,22 @@ a Hardware step rolled back, renamed, deleted (an occurrence takes over), Undo, 
 reopen; a Remove step rolled back, suppressed, deleted, Undo, save and reopen; a construction
 plane's eye, the marker, Suppress, Rename, save and reopen.
 
-Still different from Fusion (not changed, need a decision):
-- A design whose root has no body (its only body moved into a component, or only components
-  made) shows no Origin at the root: the root's Origin is a root body's (see above). Fusion
-  always shows the root's Origin.
-- Suppress Features is greyed for a component's own step (and a Hardware part's) without a
-  word.
-- A Hardware insert is two steps (the part's component, then "Hardware 1"); with the marker
-  between them the screws stay in their holes.
+The three differences from Fusion this hunt left were closed the same day (scenario
+`timeline_hunt_gaps`, 77 checks, and `test_timeline_core.HardwarePartTests`; every part fails
+on the code before):
 
+| Was | Fusion | Fission 180 now |
+|---|---|---|
+| A design whose root has no body (its only body moved into a component, made a component, or deleted; a design saved that way) showed no Origin at the root: the root's Origin is a root body's (see above) | The design's Origin is always at the top of the browser | When the root's last body goes (Move to Component, Create Components from Bodies, New Component from bodies, Delete), an empty body is put at the root in the same undo step to hold the design's Origin: not listed (like a new design's first body, `bodies.is_empty`), saved with the design, where new work at the root goes. A design saved before, opened, gets it without being marked as changed (`components.keep_root_origin`, `keep_root_origin_opened`). Only with the window up: a design built without one (golden models, the AI's tests) is left as it was |
+| Suppress Features greyed on a component's own step, without a word | (not documented whether a component's creation can be suppressed from the timeline) | Still greyed; pointing at it says why: a Hardware part's component names its Hardware step ("... holds a Hardware part: suppress its step Hardware 1 to take the part out"), another component's says to suppress the steps inside it or hide it with its eye (`timeline_ops.why_not_suppress`) |
+| A Hardware insert is two steps (the part's component, then "Hardware 1"); with the marker between them the screws stayed in their holes | An inserted part is one step | The marker never stands between them (`timeline_core._part_pair`): by the Tips alone (the playback's Previous, an undo) it goes before both, the part and its other places hidden; dropped right after the component's step, or Roll History Marker Here on it, it goes after both |
+
+Found on the way and fixed with them:
+- Suppress Features on a Hardware step took the screw in its own hole away, not the two in its
+  other holes. An occurrence's copy of a body is not recomputed while its original is broken,
+  and FreeCAD calls a body whose only step is suppressed broken ("Tip shape is empty"): the
+  copies kept their last solid. A copy of a body suppressed away is now hidden with it, and
+  shown again on Unsuppress or Undo (`instances.follow_suppressed`). Fusion: every occurrence
+  of a component is the same.
+- Go to End did nothing with the marker before steps that are not solids at the end (joints,
+  a sketch, a plane): the Tips were the end's already. It goes to the end now.

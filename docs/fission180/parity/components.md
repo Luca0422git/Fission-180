@@ -86,7 +86,7 @@ callers (dialogs, browser) wrap the rest in their own transaction.
 | Fusion | Fission 180 |
 |---|---|
 | Root row: Document Settings, Named Views, Origin, Bodies, Sketches, Construction, then the components | Same (`browser_core.build`), components in the order they were made. |
-| Component row: eye, icon, name; inside: Origin, Bodies, Sketches, Construction, nested components | Same. The component's Origin folder lists the `App::Part`'s own origin planes and axes (the eye shows and hides them); Create Sketch on one of them puts the sketch on the body's plane of the same role (same place) inside the component. The root's Origin stays the active root body's (as before). |
+| Component row: eye, icon, name; inside: Origin, Bodies, Sketches, Construction, nested components | Same. The component's Origin folder lists the `App::Part`'s own origin planes and axes (the eye shows and hides them); Create Sketch on one of them puts the sketch on the body's plane of the same role (same place) inside the component. The root's Origin stays the active root body's (as before); when the root's last body goes into a component or is deleted, an empty body (not listed) stays at the root to hold it, so the design's Origin is always there (2026-12-18, `components.keep_root_origin`). |
 | The activate radio button; the active component's name is bold | A ring at the end of every component row and of the design's row, filled blue for the active one; the name is bold. Click the ring (or double-click the row) to activate. Activating a component makes its last active body the active body (bold with a dot) or, with no body yet, none: the next sketch or body is made inside it. |
 | Right-click a component: Activate, New Component, Show/Hide, Isolate / Unisolate, Find in Window, Find in Timeline, Rename, Delete (Fusion also has Ground, Rigid Group, Copy, Paste, Opacity Control, Selectable, Properties...) | Activate (not on the active one), New Component (the new one goes inside this component), Hide / Show, Isolate / Exit Isolate, Find in Window, Find in Timeline (selects the component's step and every step inside it), Move to Component (Fission 180: a submenu with the root and the components it may go to), Rename, Delete. Joints entries belong to the Joints work. |
 | Right-click a body: Create Components from Bodies, ... | Activate Body, Create Components from Bodies (every selected body gets a component named after it, where the body was: a body inside a component gets one inside that component, as Fusion's API says of BRepBody.createComponent, "within the component that currently owns this body"; the AI's components_from_bodies refuses a body that is already the only one of its component, which would leave that component with nothing of its own, and get_design says which component a nested one is in), Hide / Show, Isolate / Exit Isolate, Find in Window, Find in Timeline, Move to Component, Rename, Delete. |
@@ -310,7 +310,7 @@ components), `book_components_menus` (menus, Isolate, drag, the empty body),
 | Paste stands on what was copied (27, guess) | Same for Paste and Paste New (a copy of Bolt:5 starts on Bolt:5) |
 | A click picks the part clicked, also inside a subassembly (29, guess) | `components_core.component_to_pick`: the nearest component (Move's Components, patterns of components); a browser row picks a whole subassembly |
 | A nested component's browser row is that component | `components.whole_pick`: the joint dialogs read the selection through its containers and took the top-level subassembly (bug 15) |
-| Mirror, Pattern Type Components: a mirrored component (28) | One Mirror step with one copy whose solids are mirrored across the plane; it follows the original, is edited, rolled back and deleted like a pattern of components; joints are not mirrored (Fusion neither) |
+| Mirror, Pattern Type Components: a mirrored component (28) | One Mirror step with one copy whose solids are mirrored across the plane; it follows the original, is rolled back and deleted like a pattern of components; it is a component of its own (Fusion: a Mirror of components always makes a new component, and the original and the mirror can be modified on their own: Autodesk forum, read 2026-12-18): activating it activates it, not the original, and features made in it (a round, a hole) go on top of the mirrored shape in its own body, which still follows the original (`components.editable` / `activate_body`, bug hunt round 6; scenario `component_mirror_edit`); joints are not mirrored (Fusion neither) |
 | Mirror / patterns start with any component active | They open when the active component has no solid but the design has components, with Pattern Type Components |
 | Isolate another component while one is isolated | Its menu offers Isolate (it only offered Exit Isolate) |
 | The design's row of an assembly: stacked blocks | The `assembly` icon when the design holds components |
@@ -562,11 +562,18 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 - Instances: editing happens through the original (activating an instance, or a part
   inside it, activates the original; a sketch put directly on an instance's face goes into
   the instance's copy body only, Fusion would edit the component); a part inside a copy of
-  a subassembly cannot be moved or jointed on its own (it stands where the original's part
-  stands; refused with the reason; a part of a PASTED copy can be moved on its own since
-  0.1.0-beta.4.5.1, Part 5), and the copies have no joints of their own (they show the
-  pose the original's joints give it; a joint cannot pick a part inside a copy: the copy
-  is one part for joints); instances saved before wave 7 stay flat (no rows for the parts
+  (Fusion: a component pattern's copies are always instances, there is no Break Link to make
+  one independent; Paste New is the way to a copy of its own: Autodesk forum, "How do I make
+  components in pattern individuals?", an Autodesk consultant, and "Remove Patterned Component
+  Associativity", read 2026-12-18)
+  a pattern's or a Mirror's copy of a subassembly cannot be moved or jointed on its own (it
+  stands where the original's part stands; refused with the reason); a part of a PASTED
+  copy can be moved on its own since 0.1.0-beta.4.5.1 (Part 5) and jointed on its own since
+  the bug hunt's round 6 (2026-12-18: `joints.is_part` takes a holder that
+  `instances.moves_on_its_own`; scenario `component_copy_part_joint`: the copy's part lands
+  on another part, the copy's other parts and the original stay, undo / redo, save and
+  reopen); the copies have no joints copied from the original's (they show the pose the
+  original's joints give it); instances saved before wave 7 stay flat (no rows for the parts
   inside);
   deleting the original hands over the whole component to an occurrence (0.1.0-beta.4.5.1:
   until then its features went with the original; a pattern of it keeps repeating it); a

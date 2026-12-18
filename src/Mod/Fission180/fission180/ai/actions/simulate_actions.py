@@ -314,14 +314,14 @@ def study_settings(ctx, args):
             raise UserError(
                 "%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE)
             )
-        pairs.append((a, b, kind, row.get("friction")))
+        pairs.append((a, b, kind, row.get("friction"), row.get("penetration")))
     if change or pairs:
 
         def work():
             if change:
                 sim.set_settings(study, change)
-            for a, b, kind, friction in pairs:
-                sim.set_contact(study, a, b, kind, friction)
+            for a, b, kind, friction, penetration in pairs:
+                sim.set_contact(study, a, b, kind, friction, penetration)
 
         try:
             ctx.change(work)

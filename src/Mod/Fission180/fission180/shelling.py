@@ -40,6 +40,7 @@ import math
 import time
 
 from . import edge_kind
+from . import merge_faces
 
 NATIVE = "PartDesign::Thickness"
 FP_TYPE = "PartDesign::FeaturePython"
@@ -1627,7 +1628,7 @@ class ShellFeature:
         result = build(base.Shape, names, _fp_options(obj), tags=wall_tags(obj))
         if obj.Refine:
             try:
-                result = result.removeSplitter()
+                result = merge_faces.refined(result)
             except Exception:
                 pass
         obj.Shape = result

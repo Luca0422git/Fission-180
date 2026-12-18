@@ -28,6 +28,7 @@ parametric the same way).
 import FreeCAD as App
 
 from . import bodies, curves, presspull_core as pp
+from . import merge_faces
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "ReplaceFace"
@@ -295,7 +296,7 @@ def replace(base, sources, target, refine=True, report=None):
         if not cut.isNull() and cut.Volume > TOL:
             result = result.cut(cut)
         if refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
     except Exception as exc:
         raise ReplaceFaceError("The kernel could not move the faces there: %s" % exc)
     steps = pp.step_faces(base, faces, columns_out + columns_in, result)

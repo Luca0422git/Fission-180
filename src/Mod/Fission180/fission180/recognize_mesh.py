@@ -29,6 +29,7 @@ import math
 from . import log, warn
 from . import recognize
 from . import recognize_core as core
+from . import merge_faces
 
 SOFT = 35.0  # degrees: two faces of a mesh meeting at less than this are one round region
 POSITION_TOL = 0.01  # mm: how far a rounded position may be from the measured one
@@ -386,7 +387,7 @@ def rebuild_exact(faceted):
         exact = exact.cut(cut["solid"])
         measured.append(cut["measured"])
     try:
-        refined = exact.removeSplitter()
+        refined = merge_faces.refined(exact)
         if refined.isValid() and len(refined.Solids) == 1:
             exact = refined.Solids[0]
     except Exception:
@@ -496,7 +497,7 @@ def _close_holes(faceted, holes):
         solid = Part.Solid(Part.Shell(new_faces))
         if not solid.isValid() or solid.Volume <= faceted.Volume:
             raise ValueError("not a valid solid")
-        merged = solid.removeSplitter()
+        merged = merge_faces.refined(solid)
         if merged.isValid() and len(merged.Solids) == 1:
             solid = merged.Solids[0]
     except Exception as exc:
@@ -583,7 +584,7 @@ def _exact_prism(solid, rounds):
     for p in prisms[1:]:
         shape = shape.fuse(p)
     try:
-        shape = shape.removeSplitter()
+        shape = merge_faces.refined(shape)
     except Exception:
         pass
     if not shape.isValid() or len(shape.Solids) != 1:
@@ -653,7 +654,7 @@ def _exact_revolve(solid):
             profile = Part.makeFace(made, "Part::FaceMakerBullseye")
             turned = profile.revolve(_vec((0, 0, 0)), _vec(d), 360)
             turned = Part.makeSolid(turned) if not turned.Solids else turned.Solids[0]
-            turned = turned.removeSplitter()
+            turned = merge_faces.refined(turned)
         except Exception:
             continue
         if not turned.isValid() or not turned.Solids:
