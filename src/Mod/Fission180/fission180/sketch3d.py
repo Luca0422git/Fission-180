@@ -141,6 +141,7 @@ class Curves3D:
             obj.Shape = Part.Shape()
             return
         points = resolved_points(obj, sketch)
+        self.built = list(points)  # (follow_sketch: rebuilt when a tied point moves)
         place = sketch_companions.sketch_placement(sketch, obj)
         world = [place.multVec(_vec(p)) for p in points]
         edges = []
@@ -352,6 +353,25 @@ def delete_curves(obj, lines=(), splines=(), point=None):
     gone = before - (len(new_lines) // 2 + len(new_splines))
     log("3D Sketch: %d curve%s deleted" % (gone, "" if gone == 1 else "s"))
     return gone
+
+
+def follow_sketch(sketch):
+    """The open sketch changed (a dimension, a drag): 3D curves tied to its points are
+    rebuilt where those points are now. FreeCAD rebuilds the 3D curves object only when the
+    whole design recomputes, which it does not while a sketch is open: a 3D line drawn from a
+    sketch corner stayed where the corner had been until Finish Sketch (bug hunt 2026-12-17).
+    Only when the points differ from those the shape was built from. Returns True when the
+    curves were rebuilt."""
+    obj = curves_of(sketch)
+    if obj is None or not any(t.startswith("v:") for t in obj.PointTies):
+        return False
+    now = resolved_points(obj, sketch)
+    built = getattr(getattr(obj, "Proxy", None), "built", None)
+    if built is not None and len(built) == len(now):
+        if all(core.length(core.sub(a, b)) <= 1e-9 for a, b in zip(built, now)):
+            return False
+    obj.recompute()
+    return True
 
 
 def global_points(obj):

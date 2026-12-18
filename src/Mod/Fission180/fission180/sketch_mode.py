@@ -1301,6 +1301,12 @@ class SketchSession:
             self.frames.update()
         except Exception as exc:
             warn("sketch display: %s" % exc)
+        try:  # 3D lines drawn from a sketch point follow it while the sketch is open
+            from . import sketch3d
+
+            sketch3d.follow_sketch(self.sketch)
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
         if self.right_angles is not None:
             self.right_angles.update()
 
