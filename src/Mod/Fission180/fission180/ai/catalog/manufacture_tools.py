@@ -86,7 +86,8 @@ OPTIONS_HELP = (
     "pass_angle, pass_extension, both_ways, chamfer_width, chamfer_tip_offset, cycle "
     "drilling | counterboring | chip_breaking | deep_drilling, peck_depth, dwell, "
     "tip_through, break_through, pitch}; linking {lead_in, lead_out, lead_radius, "
-    "lead_sweep (degrees), lead_linear (mm), ramp "
+    "lead_sweep (degrees), lead_linear (mm), entry_points [[x, y, z], ...] (2D Contour: where "
+    "it starts), ramp "
     "plunge | helix | profile | zigzag, ramp_angle, helix_diameter, keep_down}."
 )
 
