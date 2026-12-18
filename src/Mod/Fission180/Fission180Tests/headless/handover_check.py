@@ -533,6 +533,262 @@ def check_a_duplicated_screw_takes_over_its_joint_and_nut():
         _close(doc)
 
 
+COMPONENTS = [
+    {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 20, 10]}]},
+    {"op": "extrude", "id": "e1", "profile": "s1", "distance": 5},
+    {"op": "components_from_bodies", "id": "k1", "bodies": ["e1"], "label": "Bracket"},
+    {
+        "op": "component_pattern",
+        "id": "p1",
+        "component": "k1",
+        "kind": "rectangular",
+        "direction": "X",
+        "quantity": 3,
+        "distance": 30,
+        "distribution": "spacing",
+    },
+]
+
+
+def _built(doc, steps):
+    from Fission180Tests.golden.builder import Builder
+
+    builder = Builder(doc)
+    for step in steps:
+        builder.run(step)
+        doc.recompute()
+    doc.clearUndos()
+    return builder
+
+
+def _settle(doc):
+    from fission180 import component_pattern, instances
+
+    for _k in range(3):
+        doc.recompute()
+        changed = instances.sync(doc)
+        changed = component_pattern.follow_counts(doc) or changed
+        if not changed:
+            break
+    doc.recompute()
+
+
+def check_a_pattern_keeps_repeating_the_component():
+    """A bracket with a rectangular pattern of two copies (x 30, 60) and no other occurrence;
+    the original deleted: the first copy takes the component over (its sketch and extrude)
+    and leaves the pattern, the pattern repeats it from where the original stood (the other
+    copy stays at x 60, not red); the extrude made longer: the copy follows; the pattern's
+    spacing changed: the copy moves; one undo brings it all back; save and reopen."""
+    from fission180 import component_pattern, components, instances, pattern
+
+    doc = _new("HoPattern")
+    saved = os.path.join(tempfile.mkdtemp(prefix="handover-"), "pattern.FCStd")
+    try:
+        builder = _built(doc, COMPONENTS)
+        bracket, step = builder.objects["k1"], builder.objects["p1"]
+        made = component_pattern.copies(step)
+        names = [bracket.Name] + [m.Name for m in made]
+        want = _features(bracket)
+        boxes = [_gbox(p) for p in [bracket] + made]
+        doc.openTransaction("Delete")
+        components.remove(doc, bracket, _top=False, _leaving=bracket)
+        doc.commitTransaction()
+        _settle(doc)
+        heir, other = doc.getObject(names[1]), doc.getObject(names[2])
+        ok = (
+            heir is not None
+            and not instances.is_instance(heir)
+            and _features(heir) == want
+            and component_pattern.source_of(step) is heir
+            and component_pattern.copies(step) == [other]
+            and instances.source_of(other) is heir
+            and _same(_gbox(heir), boxes[1])
+            and _same(_gbox(other), boxes[2])
+            and not _broken(doc)
+        )
+        _out(
+            "the first copy takes the component over, the pattern keeps the other in place",
+            ok,
+            (heir and _features(heir), _gbox(other), boxes[2], _broken(doc)),
+        )
+        pad = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"][0]
+        doc.openTransaction("Extrude")
+        pad.Length = 8
+        doc.commitTransaction()
+        _settle(doc)
+        _out(
+            "the extrude made longer: the pattern's copy follows",
+            abs(_gbox(other).ZLength - 8) < 1e-6 and abs(_gbox(other).XMin - boxes[2].XMin) < 1e-6,
+            _gbox(other),
+        )
+        doc.openTransaction("Pattern")
+        step.Distance = 40
+        doc.commitTransaction()
+        _settle(doc)
+        _out(
+            "the pattern's spacing changed: its copy moves (it still works)",
+            abs(_gbox(other).XMin - (boxes[0].XMin + 80)) < 1e-6 and not _broken(doc),
+            (_gbox(other), boxes[0], [o.Label for o in doc.Objects if "Error" in o.State]),
+        )
+        doc.undo()
+        doc.undo()
+        doc.undo()
+        _settle(doc)
+        first = doc.getObject(names[0])
+        back = (
+            first is not None
+            and component_pattern.source_of(step) is first
+            and not getattr(step, component_pattern.SEEDED, False)
+            and [p.Name for p in component_pattern.copies(step)] == names[1:]
+            and all(_same(_gbox(doc.getObject(n)), b) for n, b in zip(names, boxes))
+            and not _broken(doc)
+        )
+        _out("three undos: the original, its pattern and both copies as they were", back)
+        doc.redo()
+        _settle(doc)
+        doc.saveAs(saved)
+        _close(doc)
+        doc = App.openDocument(saved)
+        _settle(doc)
+        step = [o for o in doc.Objects if component_pattern.is_component_pattern(o)][0]
+        other = doc.getObject(names[2])
+        _out(
+            "redo, saved and opened again: the pattern repeats the copy that took over",
+            component_pattern.source_of(step) is doc.getObject(names[1])
+            and _same(_gbox(other), boxes[2])
+            and not _broken(doc),
+            (_gbox(other), boxes[2], _broken(doc)),
+        )
+        del pattern
+    finally:
+        _close(doc)
+
+
+def check_a_pattern_and_a_pasted_occurrence():
+    """The bracket, its pattern and a pasted occurrence (y 40): the original deleted, the
+    pasted one takes over and the pattern's two copies stay where they are, following it."""
+    from fission180 import component_pattern, components, instances
+
+    doc = _new("HoPatternPaste")
+    try:
+        steps = (
+            COMPONENTS[:3]
+            + [{"op": "component_paste", "id": "i1", "component": "k1", "dx": 0, "dy": 40}]
+            + COMPONENTS[3:]
+        )
+        builder = _built(doc, steps)
+        bracket, step, pasted = builder.objects["k1"], builder.objects["p1"], builder.objects["i1"]
+        made = component_pattern.copies(step)
+        boxes = [_gbox(p) for p in made]
+        doc.openTransaction("Delete")
+        components.remove(doc, bracket, _top=False, _leaving=bracket)
+        doc.commitTransaction()
+        _settle(doc)
+        ok = (
+            not instances.is_instance(pasted)
+            and component_pattern.source_of(step) is pasted
+            and component_pattern.copies(step) == made
+            and all(instances.source_of(m) is pasted for m in made)
+            and all(_same(_gbox(m), b) for m, b in zip(made, boxes))
+            and not _broken(doc)
+        )
+        _out(
+            "the pasted occurrence takes over, the pattern's copies stay in place",
+            ok,
+            ([_gbox(m) for m in made], boxes, _broken(doc)),
+        )
+    finally:
+        _close(doc)
+
+
+def _png(path, w=4, h=4):
+    import struct
+    import zlib
+
+    raw = b"".join(b"\x00" + b"\xff\x00\x00\xff" * w for _ in range(h))
+
+    def chunk(tag, data):
+        body = tag + data
+        return (
+            struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+        )
+
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n")
+        f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)))
+        f.write(chunk(b"IDAT", zlib.compress(raw)))
+        f.write(chunk(b"IEND", b""))
+    return path
+
+
+def check_decals_and_drawings_follow():
+    """A decal on the original's top face and a drawing with a view of the original, one of
+    the copy and a page of every body; the original deleted: the decal goes into the
+    occurrence that took over, on its moved-in body, where the copy stood; every view shows
+    the occurrence that took over (none goes blank); one undo puts the decal back."""
+    from fission180 import components, decal, drawing
+
+    doc = _new("HoDecal")
+    try:
+        bracket, body = _bracket(doc)
+        (copy,) = _copies(doc, bracket, (V(40, 0, 0),))
+        image = _png(os.path.join(tempfile.mkdtemp(prefix="handover-"), "logo.png"))
+        top = _flat_face(body, 10.0)
+        doc.openTransaction("Decal")
+        sticker = decal.make(body, top, V(15, 7, 10), image, (4, 4))
+        doc.commitTransaction()
+        doc.recompute()
+        copy_body = components.bodies_in(doc, copy)[0]
+        doc.openTransaction("Drawing")
+        page = drawing.create_drawing(doc, [body, copy_body], label="Brackets")
+        mine = drawing.add_base_view(page, [body], 100.0, 150.0, scale=1.0)
+        theirs = drawing.add_base_view(page, [copy_body], 200.0, 150.0, scale=1.0)
+        whole = drawing.add_base_view(page, [bracket], 300.0, 150.0, scale=1.0)
+        doc.commitTransaction()
+        doc.recompute()
+        names = (sticker.Name, mine.Name, theirs.Name, whole.Name)
+        components.remove(doc, bracket)
+        doc.recompute()
+        sticker = doc.getObject(names[0])
+        moved = components.bodies_in(doc, copy)
+        ok = (
+            sticker is not None
+            and moved
+            and sticker.Body is moved[0]
+            and components.container_of(sticker) is copy
+            and "Error" not in sticker.State
+            and "Invalid" not in sticker.State
+        )
+        _out(
+            "the decal goes along, on the moved-in body of the occurrence that took over",
+            ok,
+            (sticker and sticker.Body and sticker.Body.Label, moved, sticker and sticker.State),
+        )
+        views = [doc.getObject(n) for n in names[1:]]
+        shown = [[s.Name for s in v.Source if s is not None] for v in views]
+        ok = (
+            all(shown)
+            and shown[0] == [moved[0].Name]
+            and shown[1] == [moved[0].Name]
+            and shown[2] == [copy.Name]
+            and [s.Name for s in page.Fission180Sources] == [moved[0].Name]
+        )
+        _out("every view shows the occurrence that took over (none blank)", ok, shown)
+        doc.undo()
+        doc.recompute()
+        sticker = doc.getObject(names[0])
+        _out(
+            "one undo: the decal back on the original",
+            sticker is not None
+            and sticker.Body is body
+            and components.container_of(sticker) is doc.getObject(bracket.Name)
+            and [s.Name for s in doc.getObject(names[1]).Source] == [body.Name],
+            sticker and sticker.Body,
+        )
+    finally:
+        _close(doc)
+
+
 def check_every_way_of_deleting():
     """The original deleted by the timeline's Delete, the AI's delete_step and Remove of a
     Hardware part (its own places go with it; a copy made by Copy / Paste takes over): each
