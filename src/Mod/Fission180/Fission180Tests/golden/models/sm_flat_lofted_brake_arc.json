@@ -1,0 +1,105 @@
+{
+  "id": "sm_flat_lofted_brake_arc",
+  "title": "Brake Form lofted flange on a quarter arc's three chords: two 30 degree folds unfold with the rule's radius and K-factor",
+  "tags": [
+    "sheetmetal",
+    "flat-pattern",
+    "sm-more",
+    "lofted"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "line": [
+            20.0,
+            0.0,
+            17.320508076,
+            10.0
+          ]
+        },
+        {
+          "line": [
+            17.320508076,
+            10.0,
+            10.0,
+            17.320508076
+          ]
+        },
+        {
+          "line": [
+            10.0,
+            17.320508076,
+            0.0,
+            20.0
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 30,
+      "geometry": [
+        {
+          "line": [
+            20.0,
+            0.0,
+            17.320508076,
+            10.0
+          ]
+        },
+        {
+          "line": [
+            17.320508076,
+            10.0,
+            10.0,
+            17.320508076
+          ]
+        },
+        {
+          "line": [
+            10.0,
+            17.320508076,
+            0.0,
+            20.0
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_sm_lofted_flange",
+      "id": "l1",
+      "profile1": "s1",
+      "profile2": "s2",
+      "rule": "Steel (mm)",
+      "options": {
+        "forming": "brake"
+      }
+    },
+    {
+      "op": "sf_flat_pattern",
+      "id": "fp1",
+      "face": {
+        "type": "plane",
+        "normal": [
+          1,
+          1,
+          0
+        ],
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 944.83359,
+    "solids": 1,
+    "abs_tol": 0.001,
+    "source": "analytic",
+    "note": "the profiles: three chords of a 20 mm quarter arc (points at 0, 30, 60, 90 degrees), so three facets, 2 x 20 sin 15 = 10.35276 each on the profile's face, meeting in two 30 degree folds; each fold bent with R 1: allowance pi/6 (R + K T) = 0.75398 less the setback 2 R tan 15 = 0.53590: 3 x 10.35276 + 2 x 0.21808 = 31.49445, x 30 x T (laid out from either face: the other face's facets are 2 T tan 15 longer at each fold, its setback (R + T) tan 15)"
+  }
+}

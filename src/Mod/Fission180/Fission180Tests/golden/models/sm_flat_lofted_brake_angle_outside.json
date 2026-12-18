@@ -1,0 +1,89 @@
+{
+  "id": "sm_flat_lofted_brake_angle_outside",
+  "title": "The same L-angle laid out from its outside face: the same flat",
+  "tags": [
+    "sheetmetal",
+    "flat-pattern",
+    "sm-more",
+    "lofted"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "line": [
+            0,
+            0,
+            20,
+            0
+          ]
+        },
+        {
+          "line": [
+            20,
+            0,
+            20,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 30,
+      "geometry": [
+        {
+          "line": [
+            0,
+            0,
+            20,
+            0
+          ]
+        },
+        {
+          "line": [
+            20,
+            0,
+            20,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_sm_lofted_flange",
+      "id": "l1",
+      "profile1": "s1",
+      "profile2": "s2",
+      "rule": "Steel (mm)",
+      "options": {
+        "forming": "brake"
+      }
+    },
+    {
+      "op": "sf_flat_pattern",
+      "id": "fp1",
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          -1,
+          0
+        ],
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 1207.8584,
+    "solids": 1,
+    "abs_tol": 0.001,
+    "source": "analytic",
+    "note": "outside faces 21 + 21 to the fold's outside line, less the setback (R + T) tan 45 = 2 from each, plus the bend allowance 2.26195: 40.26195 x 30 x T, as from the inside"
+  }
+}
