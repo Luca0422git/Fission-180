@@ -151,6 +151,46 @@ def auto_operation(base, ref, options):
     return "join" if gap <= max(out, inward, along / 2.0) + 1e-6 else "new_body"
 
 
+def auto_into(doc, ref, options, lead=None):
+    """The coil's answer for the operation its dialog proposes (extrude_bodies.auto_into's
+    shape: operation, [bodies it goes into, most first], [bodies of the active component it
+    touches]). Every shown body counts, of any component, as for the other tools: a coil
+    pushed into the block beside its plane's body cuts that block (before 2026-12-17 only
+    the plane's body counted). Points along the coil's middle stand for its volume, as in
+    auto_operation (a swept helix is slow to build at every change)."""
+    import Part
+
+    from . import bodies, extrude_bodies
+    from . import extrude_bodies_core as core
+
+    points = helix_points(ref, with_defaults(options), count=120)
+    out, inward, along = section_extent(with_defaults(options))
+    reach = max(out, inward, along / 2.0) + 1e-6
+    line = Part.makePolygon(points)
+    near = line.BoundBox
+    near.enlarge(reach)
+    shared, touching = [], []
+    for body, shape in extrude_bodies.candidate_bodies(doc, lead):
+        try:
+            if not bodies.is_shown(body) or bodies.solid_hidden(body):
+                continue
+            box = shape.BoundBox
+            if not box.intersect(near):
+                continue
+            inside = sum(1 for p in points if box.isInside(p) and shape.isInside(p, 1e-6, True))
+            if inside:
+                shared.append((body, float(inside)))
+                touching.append(body)
+            elif shape.distToShape(line)[0] <= reach:
+                touching.append(body)
+        except Exception:
+            continue
+    joinable = extrude_bodies._joinable(touching, lead)
+    operation, _cut = core.operation_into(float(len(points)), shared, joinable)
+    into = [b for b, _v in sorted(shared, key=lambda item: -item[1])]
+    return operation, into, joinable
+
+
 def _joins_nothing(src, feature, ref, options):
     """True when a Join would not even touch the part it is made in: Fusion then makes a
     new body (it never leaves a separate piece in a body)."""
@@ -322,7 +362,7 @@ def build(ref, options, feature=None, name="Coil"):
     options = with_defaults(options)
     check(options)
     ref = primitives.check_ref(ref)
-    src = primitives.owner_body(ref[0])
+    src = primitives.work_body(primitives.owner_body(ref[0]), options, ref[0].Document)
     if feature is not None and ref[0] is feature:
         raise PrimitiveError("That face belongs to this coil itself. Pick another plane.")
     if options["operation"] == "join" and _joins_nothing(src, feature, ref, options):
