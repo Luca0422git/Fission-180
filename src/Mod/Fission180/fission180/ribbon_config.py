@@ -1377,6 +1377,12 @@ DRAWING_TEXT = group(
             note="Click an edge, then where the text goes; type the text.",
         ),
         item(
+            "Hole and Thread Note",
+            "Fission180_DrawingHoleNote",
+            "dw_text",
+            note="Click a hole's edge, then where the note goes: size, depth, thread, count.",
+        ),
+        item(
             "Bend Note",
             "Fission180_DrawingBendNote",
             "dw_text",

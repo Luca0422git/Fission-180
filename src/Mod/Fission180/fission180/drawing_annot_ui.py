@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fusion's drawing annotations in Fission 180: the Dimension dialog (double-click a
 dimension: override, text before / after, symbols, precision, tolerances with ISO fits,
-basic and reference), Ordinate, Baseline, Chain and Arc Length dimensions, Leader, Feature
-Control Frame, Datum Identifier, Surface Texture and Edge Extension (the logic is in
-drawing_annot.py, the shapes in drawing_annot_core.py)."""
+basic and reference), Ordinate, Baseline, Chain and Arc Length dimensions, Leader, Hole and
+Thread Note, Feature Control Frame, Datum Identifier, Surface Texture and Edge Extension (the
+logic is in drawing_annot.py and drawing_holenote.py, the shapes in drawing_annot_core.py and
+drawing_holenote_core.py)."""
 
 import math
 
@@ -1163,8 +1164,67 @@ class SurfaceTexturePanel(AnnotationPanel):
         return super()._create(view, anchor, point)
 
 
+class HoleNotePanel(AnnotationPanel):
+    """Fusion's Hole and Thread Note: click a hole's edge (a circle) on a view, then where
+    the note goes. The note says what the hole is (size, depth or THRU, counterbore or
+    countersink, the thread, "4x" for the holes of one Hole step) and follows the hole when
+    the design changes (drawing_holenote.py)."""
+
+    kind = "holenote"
+    title = "Hole and Thread Note"
+    icon = "dw_text"
+    first_hint = "Click the edge of a hole (a circle) on a view."
+    place_hint = "Click where the note goes."
+
+    def build(self, data):
+        self.shown = QtWidgets.QLabel("\n".join(data.get("text") or []))
+        self.shown.setObjectName("Fission180HoleNoteText")
+        self.shown.setWordWrap(True)
+        self.layout.addRow("Note", self.shown)
+
+    def on_press(self, point, event):
+        if self.obj is not None:
+            return True
+        if self.view is None and self.anchor is None:
+            from . import drawing_holenote
+
+            view, name, local = _pick(self, point, curve="circle", want_vertex=False)
+            if view is None or name is None:
+                self.message.setText(drawing_holenote.NOT_A_HOLE)
+                return True
+            anchor = drawing_annot.make_anchor(view, name, local)
+            sig = anchor.get("sig") or []
+            info = None
+            if len(sig) >= 3:
+                info = drawing_holenote.info_at(view, (sig[0], sig[1]), sig[2])
+            if info is None:
+                self.message.setText(drawing_holenote.NOT_A_HOLE)
+                return True
+            self.view, self.anchor = view, anchor
+            self.message.setText("")
+            self.say(self.place_hint)
+            return True
+        return self._create(self.view, self.anchor, point)
+
+    def _create(self, view, anchor, point):
+        from . import drawing_holenote
+
+        try:
+            self.obj = drawing_holenote.add_note(self.page, view, anchor, point)
+        except drawing.DrawingError as exc:
+            self.message.setText(str(exc))
+            return True
+        self.view = view
+        self.clear_overlay()
+        self.shown.setText("\n".join(drawing_annot.annotation_data(self.obj).get("text") or []))
+        self.say("The note is placed: OK, or Cancel to take it away. Drag it to move it.")
+        self.schedule()
+        return True
+
+
 PANELS = {
     "leader": LeaderPanel,
+    "holenote": HoleNotePanel,
     "fcf": FeatureControlPanel,
     "datum": DatumPanel,
     "texture": SurfaceTexturePanel,
@@ -1274,6 +1334,13 @@ class LeaderCommand(_Command):
     panel = LeaderPanel
 
 
+class HoleNoteCommand(_Command):
+    title = "Hole and Thread Note"
+    tip = "What a hole or thread is (size, depth, thread, count), on its edge"
+    icon = "dw_text"
+    panel = HoleNotePanel
+
+
 class FeatureControlCommand(_Command):
     title = "Feature Control Frame"
     tip = "A geometric tolerance (GD&T) with its datums"
@@ -1309,6 +1376,7 @@ COMMANDS = {
     "Fission180_DrawingChainDimension": ChainCommand,
     "Fission180_DrawingArcLengthDimension": ArcLengthCommand,
     "Fission180_DrawingLeader": LeaderCommand,
+    "Fission180_DrawingHoleNote": HoleNoteCommand,
     "Fission180_DrawingFeatureControlFrame": FeatureControlCommand,
     "Fission180_DrawingDatumIdentifier": DatumCommand,
     "Fission180_DrawingSurfaceTexture": SurfaceTextureCommand,

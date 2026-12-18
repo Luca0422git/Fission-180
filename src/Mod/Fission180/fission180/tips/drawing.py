@@ -396,6 +396,22 @@ TIPS = {
         ],
         "picture": "drawing_text.png",
     },
+    "Fission180_DrawingHoleNote": {
+        "summary": "Add a note that says what a hole or thread is.",
+        "what": "Points at the edge of a hole and writes its size, how deep it goes (or THRU), "
+        "its counterbore or countersink, its thread and how many holes the same Hole made "
+        "(such as 4x). The note changes when you change the hole.",
+        "steps": [
+            "Click the edge of a hole (a circle) on a view.",
+            "Click where the note goes.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Use a view that looks straight into the hole, such as the Top view of a plate.",
+            "Drag the note to move it; the arrow stays on the hole.",
+        ],
+        "picture": "drawing_hole_note.png",
+    },
     "Fission180_DrawingLeader": {
         "summary": "Add a note with an arrow that points at an edge.",
         "what": "Draws an arrow on an edge with a line to your text. Use it to say something "

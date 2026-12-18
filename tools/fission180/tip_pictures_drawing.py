@@ -521,6 +521,19 @@ p_leader = _annotation(
     lambda c, v: (c.circle(v, HOLE1, R), (-23.0, -14.0), (-60.0, -36.0)),
     {"lines": ["2 HOLES"]},
 )
+
+
+def p_hole_note(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_holenote
+
+    anchor = c.anchor(view, c.circle(view, HOLE1, R), (-23.0, -14.0))
+    drawing_holenote.add_note(c.page, view, anchor, c.at(view, -60.0, -36.0))
+    c.doc.recompute()
+    yield
+
+
 p_feature_control_frame = _annotation(
     "fcf",
     lambda c, v: (c.circle(v, HOLE2, R), (25.0, 10.0), (46.0, 36.0)),
@@ -776,6 +789,7 @@ PICTURES = {
     "Fission180_DrawingEditDimension": ("plate", p_edit_dimension),
     "Fission180_DrawingText": ("plate", p_text),
     "Fission180_DrawingLeader": ("plate", p_leader),
+    "Fission180_DrawingHoleNote": ("plate", p_hole_note),
     "Fission180_DrawingBendNote": ("flat", p_bend_note),
     "Fission180_DrawingSurfaceTexture": ("plate", p_surface_texture),
     "Fission180_DrawingFeatureControlFrame": ("plate", p_feature_control_frame),
