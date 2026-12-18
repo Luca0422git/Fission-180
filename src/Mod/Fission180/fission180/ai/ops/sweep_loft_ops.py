@@ -172,7 +172,9 @@ def _settle(builder, step, feature, owner_body):
     builder.ops[step["id"]] = step["op"]
     body = owner_body(feature)
     if body is not None and body is not builder.body:
-        builder.body = body  # Fusion: a new body becomes the one you work on
+        # Fusion: a new body becomes the one you work on; a body of another component the
+        # step cut or joined does not (rules 4: step_rules.works_in)
+        builder.body = step_rules.works_in(builder.body, body, feature, step)
     builder._recompute(step, feature)
     return feature
 
@@ -203,7 +205,7 @@ def op_sf_sweep(self, step):
             tool = sweep.tool_shape(profiles, path, rail, dict(options, operation="join"))
         except (sweep.SweepError, curves.CurveError) as exc:
             raise BuildError("%s: %s" % (where, exc))
-        step_rules.choose_bodies(self.doc, tool, options, self.notes)
+        step_rules.choose_bodies(self.doc, tool, options, self.notes, self.body, step)
     elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
@@ -291,7 +293,7 @@ def op_sf_loft(self, step):
             tool = loft.tool_shape(profiles, rails, line, dict(options, operation="join"))
         except (loft.LoftError, curves.CurveError) as exc:
             raise BuildError("%s: %s" % (where, exc))
-        step_rules.choose_bodies(self.doc, tool, options, self.notes)
+        step_rules.choose_bodies(self.doc, tool, options, self.notes, self.body, step)
     elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None

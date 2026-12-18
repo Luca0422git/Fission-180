@@ -232,11 +232,23 @@ def build_design():
         ),
     )
     ok("a component Wheel", call("new_component", {"label": "Wheel"}))
+    # The disc lies inside Base's plate (the joint moves it onto the plate): by itself that
+    # is a Cut of the plate, as in the Cylinder dialog and Fusion (parity/extrude-presspull.md,
+    # row 1b; the AI's "auto" follows it since step rules 2), so the disc is asked for as a
+    # New Body, as a Fusion user switches the Operation.
     ok(
         "... its disc",
         call(
             "primitive",
-            {"kind": "cylinder", "plane": "XY", "x": 120, "y": 20, "diameter": 30, "height": 4},
+            {
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 120,
+                "y": 20,
+                "diameter": 30,
+                "height": 4,
+                "operation": "new_body",
+            },
         ),
     )
     ok("Base grounded", call("ground", {"component": "Base"}))
