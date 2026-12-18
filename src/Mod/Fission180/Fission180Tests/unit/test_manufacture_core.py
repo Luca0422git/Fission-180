@@ -320,6 +320,10 @@ class Operations(unittest.TestCase):
         self.assertEqual(props["KeepToolDownRatio"], 0.0)
         self.assertEqual(props["StockToLeave"], 0.5)
 
+    def test_adaptive3d_is_given_stock_round_the_part(self):
+        plan = core.engine_plan("adaptive3d", self.options("adaptive3d", "flat", 12.0), self.env())
+        self.assertEqual(plan[0]["scan_margin"], 7.0)
+
     def test_face_runs_the_tool_out_to_the_stock_edge(self):
         # FreeCAD keeps the whole tool inside the outline: the outline grows by the radius
         options = self.options("face", "face", 50.0, passes={"pass_extension": 2.0})

@@ -617,6 +617,63 @@ def _more_checks(cam, core, leads):
         )
         _no_gouge(cam, b.objects["s1"], [b.objects["par_" + tool_type]], "parallel, " + tool_type)
 
+    # -- 3D Adaptive with little stock at the sides (a part whose sides an earlier setup
+    # finished): FreeCAD's gave no toolpath at all, not even for the pocket in the part -------
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {
+                "op": "sf_primitive",
+                "id": "bp",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 30,
+                "y": 20,
+                "diameter": 16,
+                "height": 4,
+                "operation": "cut",
+            },
+            {
+                "op": "cam_setup",
+                "id": "s1",
+                "stock": {"mode": "relative", "side": 0.3, "top": 0, "bottom": 0},
+                "wcs": {"flip_z": True},
+            },
+        ]
+    )
+    for d in (6, 12):
+        ident = "adapt%d" % d
+        try:
+            b.run(
+                {
+                    "op": "cam_operation",
+                    "id": ident,
+                    "setup": "s1",
+                    "kind": "adaptive3d",
+                    "tool": core.make_tool("flat", float(d)),
+                }
+            )
+        except Exception as exc:
+            _print(False, "3D Adaptive, %d mm, 0.3 mm of side stock: a toolpath" % d, str(exc))
+            continue
+        play = _no_gouge(cam, b.objects["s1"], [b.objects[ident]], "3D Adaptive, %d mm" % d)
+        _print(
+            d != 6 or play["removed"] > 500.0,  # (12 mm: no room for its helix in there)
+            "3D Adaptive, %d mm, 0.3 mm of side stock: the 16 mm pocket cleared" % d,
+            play["removed"],
+        )
+
     # -- round stock along X, and a tube --------------------------------------------------------
     b = _build(
         [

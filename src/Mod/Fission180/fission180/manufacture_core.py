@@ -1802,6 +1802,10 @@ def engine_plan(kind, options, env):
                 props["Side"] = "Outside"
                 props["UseOutline"] = False
             part(props, source)
+            if kind == "adaptive3d":
+                # (FreeCAD's gives no toolpath while the stock is less than about a sixth of
+                # the tool wider than the part: manufacture_engine._wide_scan)
+                parts[-1]["scan_margin"] = adaptive_margin(d)
     elif kind in ("pocket2d", "pocket3d"):
         for source in given:
             part(
@@ -2052,6 +2056,11 @@ WATERLINE_SAMPLE = (0.1, 0.5)
 def waterline_margin(diameter):
     """How far beyond the part (mm) 3D Contour's engine looks for its walls."""
     return 1.5 * float(diameter) + 2.0
+
+
+def adaptive_margin(diameter):
+    """How far beyond the part (mm) 3D Adaptive Clearing's engine is given stock."""
+    return 0.5 * float(diameter) + 1.0
 
 
 def waterline_sample(diameter):
