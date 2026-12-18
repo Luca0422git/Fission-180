@@ -10,9 +10,13 @@ Drone, Hot End, Tesla).
 FreeCAD's solver has no pattern constraint. Each copy is tied point by point, with ordinary
 constraints kept out of sight (FreeCAD's "virtual space"):
 
-- a copy that is MOVED (Rectangular Pattern): its point is a horizontal and a vertical
-  distance from the original's point (Horizontal / Vertical between the two points where
-  that distance is 0);
+- a copy that is MOVED (Rectangular Pattern) along the sketch's axes: its point is a
+  horizontal and a vertical distance from the original's point (Horizontal / Vertical
+  between the two points where that distance is 0); along a LINE of the sketch (Direction 1
+  or 2 a line): hidden "legs" from the original's point to the copy's, one per direction,
+  each at a fixed angle to its direction line (0, or 90 degrees for Direction 2 at right
+  angles) and of the pattern's length, so turning the line later turns the copies with it
+  (Legs);
 - a copy that is TURNED (Circular Pattern): a construction line from the centre to the
   original's point and one to the copy's point (the "spokes"), Equal in length and at the
   pattern's angle to each other. The spokes are hidden helper lines (sketch_helpers.py). A
@@ -331,20 +335,112 @@ class Spokes:
         return (p[0] - self.centre[0], p[1] - self.centre[1])
 
 
-def build(sketch, picked, moves, mappings, centre_item=None, joined=None):
+class Legs:
+    """The hidden lines that tie a moved copy to a direction LINE (not the sketch's axes):
+    from the original's point along Direction 1, then along Direction 2, to the copy's
+    point; each at its angle to its direction line (FreeCAD's Angle of two lines, signed:
+    the leg runs the way the direction does, so the angle is 0, or 90 degrees for a
+    Direction 2 at right angles to Direction 1) and as long as the pattern says. Turning
+    the line turns the legs, and the copies follow. Points and lines are worked out first
+    and added together (add), as Spokes."""
+
+    def __init__(self, sketch, directions):
+        self.sketch = sketch
+        self.directions = directions  # ((ref geo, angle, unit), (ref geo, angle, unit))
+        self.geos = list(sketch.Geometry)
+        self.first = len(self.geos)
+        self.ends = []  # (start, end) sketch points of each leg, in order
+        self.lines = []
+
+    def _point(self, item):
+        geo, pos = item
+        if geo < 0:
+            return _point(self.sketch, geo, pos)
+        return _point_of(self.geos[geo], pos)
+
+    def ties(self, original, copy, offset, only=None):
+        """The constraints that keep point `copy` at `offset` from `original` along the
+        directions (only: "x" / "y" for a point that slides along its curve: the leg of
+        the direction it slides most along, as sketch_pattern_core.single_tie)."""
+        (ref1, angle1, u1), (ref2, angle2, u2) = self.directions
+        a, b = core.offset_parts(offset, u1, u2)
+        legs = [(a, ref1, angle1, u1), (b, ref2, angle2, u2)]
+        legs = [leg for leg in legs if abs(leg[0]) > ZERO]
+        if not legs:
+            return [_con("Coincident", copy[0], copy[1], original[0], original[1])]
+        start = self._point(original)
+        out = []
+        here = original  # (geo, pos) of the point the next leg starts at
+        for i, (value, ref, angle, u) in enumerate(legs):
+            last = i == len(legs) - 1
+            end = (start[0] + u[0] * value, start[1] + u[1] * value)
+            index = self.first + len(self.ends)
+            forward = value > 0  # the leg runs the direction's way: start here, end there
+            self.ends.append((start, end) if forward else (end, start))
+            at_here, at_there = (1, 2) if forward else (2, 1)
+            out.append(_con("Coincident", index, at_here, here[0], here[1]))
+            if last:
+                out.append(_con("Coincident", index, at_there, copy[0], copy[1]))
+            out.append(_con("Angle", ref, index, angle))
+            out.append(_con("Distance", index, abs(value)))
+            here, start = (index, at_there), end
+        return out
+
+    def add(self):
+        import FreeCAD as App
+        import Part
+
+        if not self.ends:
+            return self.lines
+        lines = [
+            Part.LineSegment(App.Vector(a[0], a[1], 0), App.Vector(b[0], b[1], 0))
+            for a, b in self.ends
+        ]
+        ids = self.sketch.addGeometry(lines, True)
+        ids = list(ids) if isinstance(ids, (list, tuple)) else [ids]
+        if ids != list(range(self.first, self.first + len(lines))):
+            raise RuntimeError("the pattern's hidden lines are not where they were expected")
+        self.lines = ids
+        return ids
+
+
+def directions_of(sketch, refs, vectors):
+    """((ref geo, angle, unit), (ref geo, angle, unit)) for Legs, or None when both
+    directions are the sketch's axes (the copies are tied by X and Y distances then).
+    refs: the two directions as the tool keeps them (a geometry index, or "perpendicular"
+    for Direction 2 at right angles to Direction 1); vectors: their unit vectors now."""
+    ref1, ref2 = refs
+    if ref1 in (-1, -2) and ref2 in (-1, -2):
+        return None
+    if not isinstance(ref1, int):
+        return None
+    first = (ref1, 0.0, tuple(vectors[0]))
+    if ref2 == "perpendicular" or not isinstance(ref2, int):
+        second = (ref1, math.pi / 2.0, tuple(vectors[1]))
+    else:
+        second = (ref2, 0.0, tuple(vectors[1]))
+    return first, second
+
+
+def build(sketch, picked, moves, mappings, centre_item=None, joined=None, directions=None,
+          skip=()):
     """The tie constraints of the copies: (constraints, helper lines, tied, untied).
     moves: the copies' moves (sketch_pattern_core); mappings: per move {original: copy} of
     the picked curves; centre_item: the circular pattern's centre (geo, pos); joined: per
-    move, whether the copy still needs the Coincidents its curves share (False for a copy
-    an edit keeps: it has them). Adds the spokes to the sketch (the caller hides them and
-    adds the constraints). A spline's or conic's copies must have their helper curves
-    (expose_copy) before this."""
+    move, which copies still need the Coincidents their curves share (True: all, False:
+    none, a set: those copies; an edit keeps the copies it can, with theirs); directions:
+    directions_of (legs to direction lines), None for X and Y distances; skip: copies not
+    to tie (the user changed them: a trim). Adds the hidden lines to the sketch (the caller
+    hides them and adds the constraints). A spline's or conic's copies must have their
+    helper curves (expose_copy) before this."""
     types, (points, singles, equals, joins) = plan(sketch, picked)
     constraints = []
     spokes = None
+    legs = None
     constraints_now = sketch.Constraints
     facades = sketch.GeometryFacadeList
     geometry = sketch.Geometry
+    skip = set(skip)
     tangents = {}
     for item in singles:
         try:
@@ -357,16 +453,24 @@ def build(sketch, picked, moves, mappings, centre_item=None, joined=None):
         turn = move[0] != "move"
         if turn and spokes is None:
             spokes = Spokes(sketch, centre_item, move[1])
+        if not turn and directions is not None and legs is None:
+            legs = Legs(sketch, directions)
 
         def tie(original, copy, only=None):
-            if not turn:
-                return moved_ties(sketch, original, copy, move[1], only)
-            return spokes.ties(original, copy, move[2], only)
+            if turn:
+                return spokes.ties(original, copy, move[2], only)
+            if legs is not None:
+                return legs.ties(original, copy, move[1], only)
+            return moved_ties(sketch, original, copy, move[1], only)
 
-        if join:
-            for g1, p1, g2, p2 in joins:
-                constraints.append(_con("Coincident", mapping[g1], p1, mapping[g2], p2))
-        pairs = helper_pairs(sketch, picked, mapping, constraints_now, facades, geometry)
+        for g1, p1, g2, p2 in joins:
+            c1, c2 = mapping[g1], mapping[g2]
+            if c1 in skip or c2 in skip:
+                continue
+            if join is True or (join not in (True, False) and (c1 in join or c2 in join)):
+                constraints.append(_con("Coincident", c1, p1, c2, p2))
+        live = [g for g in picked if mapping.get(g) not in skip]
+        pairs = helper_pairs(sketch, live, mapping, constraints_now, facades, geometry)
         for h, hc, role in pairs:
             positions, equal = core.HELPER_TIES[role]
             for pos in positions:
@@ -374,22 +478,28 @@ def build(sketch, picked, moves, mappings, centre_item=None, joined=None):
             if equal:
                 constraints.append(_con("Equal", h, hc))
         for geo in equals:
-            constraints.append(_con("Equal", geo, mapping[geo]))
+            if mapping[geo] not in skip:
+                constraints.append(_con("Equal", geo, mapping[geo]))
         for geo, pos in points:
-            constraints += tie((geo, pos), (mapping[geo], pos))
+            if mapping[geo] not in skip:
+                constraints += tie((geo, pos), (mapping[geo], pos))
         for geo, pos in singles:
             tangent = tangents.get((geo, pos))
-            if tangent is None:
+            if tangent is None or mapping[geo] in skip:
                 continue
             spoke = spokes.spoke_of((geo, pos)) if turn else None
             try:
                 only = core.single_tie(tangent, spoke)
             except Exception:
                 only = "length"  # (a point on the centre: the Coincident ties it)
+            if legs is not None and not turn:
+                only = None  # (a leg ties both ways: the point's own curve takes one)
             constraints += tie((geo, pos), (mapping[geo], pos), only)
     tied = sorted(types)
     untied = [g for g in picked if g not in types]
     lines = spokes.add() if spokes is not None else []
+    if legs is not None:
+        lines = lines + legs.add()
     if tied:
         log(
             "pattern ties: %d curve(s) per copy tied by %d point(s) (%d sliding), %d "

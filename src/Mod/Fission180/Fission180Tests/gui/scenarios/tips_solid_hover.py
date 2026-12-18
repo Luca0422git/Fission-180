@@ -106,14 +106,20 @@ def wait_mode(want, what, timeout_s=None):
 
 
 def same_picture(label, path):
-    """Whether the card's picture is the PNG at path (its pixels, sampled)."""
+    """Whether the card's picture is the PNG at path (its pixels, sampled): the 640 x 400 file
+    as the tooltip shows it on this 100 % screen, scaled down smoothly to 320 x 200."""
+    from fission180 import tips
+
     pixmap = label.pixmap()
     want = QtGui.QImage(path)
     if pixmap is None or pixmap.isNull() or want.isNull():
         return False
-    got = pixmap.toImage()
-    if (got.width(), got.height()) != (want.width(), want.height()):
+    if (want.width(), want.height()) != tuple(tips.PICTURE_FILE_SIZE):
         return False
+    got = pixmap.toImage()
+    want = want.scaled(
+        got.width(), got.height(), QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation
+    )
     for x in range(3, want.width(), 37):
         for y in range(3, want.height(), 23):
             a, b = QtGui.QColor(want.pixel(x, y)), QtGui.QColor(got.pixel(x, y))

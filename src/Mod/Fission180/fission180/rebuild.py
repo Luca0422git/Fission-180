@@ -389,7 +389,7 @@ def _solid_of(kind, source):
                 "first (MESH tab > Repair), then try again." % (source.Label, broken)
             )
         try:
-            solid = insert.solid_from_mesh(mesh, "Prismatic")
+            solid = insert.solid_from_mesh(mesh, "Prismatic", fit=False)
         except insert.InsertError as exc:
             raise RebuildError("%s cannot be rebuilt: %s" % (source.Label, exc))
         if not _same_size(solid, mesh):

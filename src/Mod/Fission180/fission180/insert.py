@@ -310,18 +310,28 @@ def mesh_bodies(doc):
 
 
 # -- Convert Mesh ----------------------------------------------------------------------------
-def solid_from_mesh(mesh, method="Prismatic", tolerance=None):
+def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     """A solid from a watertight mesh. Faceted keeps one flat face per triangle; Prismatic
-    merges the triangles that lie in one plane into one face (flat faces of a box or a
-    plate become single faces; round faces stay faceted: FreeCAD has no surface fitting).
+    merges the triangles that lie in one plane into one face and, like Fusion's Prismatic,
+    fits true surfaces where the mesh is round (mesh_fit: a hole becomes one cylindrical
+    face, a countersink a cone, a dome a sphere, a round fillet a torus; patch 0.1.0-beta.4.5.1).
+    fit=False keeps the round areas as thin flat faces (the reading of a mesh for a rebuild,
+    recognize_mesh, works on those); None: fit for Prismatic.
 
-    Built from the mesh's own edges (mesh_convert_core, wave 8: 76,000 triangles in about
-    11 s instead of 4 min 40 s of sewing); a mesh that way does not close into a solid of its
-    volume is sewn as before (_sewn_solid)."""
+    The flat faces are built from the mesh's own edges (mesh_convert_core, wave 8: 76,000
+    triangles in about 11 s instead of 4 min 40 s of sewing); a mesh that way does not close
+    into a solid of its volume is sewn as before (_sewn_solid). When the fitting finds no
+    round area, cannot make a right solid of it, or is cancelled, the flat faces are built."""
     if mesh is None or mesh.CountFacets == 0:
         raise InsertError("The mesh body has no triangles.")
     if tolerance is None:
         tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
+    if fit is None:
+        fit = method == "Prismatic"
+    if fit:
+        fitted = _fitted_solid(mesh)
+        if fitted is not None:
+            return fitted
     try:
         solid = _solid_from_regions(mesh, method == "Prismatic", tolerance)
     except Exception as exc:  # (never a wrong body: the old way instead, said in the log)
@@ -330,6 +340,25 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None):
     if solid is not None:
         return solid
     return _sewn_solid(mesh, method, tolerance)
+
+
+def _fitted_solid(mesh):
+    """Prismatic's round areas fitted (mesh_fit.solid), or None: then the flat faces. Never
+    raises: a failed or cancelled fitting is said in the log."""
+    from . import mesh_fit, mesh_fit_core
+
+    try:
+        solid, stats = mesh_fit.solid(mesh)
+    except mesh_fit_core.Cancelled:
+        mesh_fit.STATE["cancelled"] = True
+        log("Convert Mesh: fitting the round areas was cancelled; flat faces built instead")
+        return None
+    except Exception as exc:  # (never a wrong body: the flat faces instead, said in the log)
+        log("Convert Mesh: the round areas could not be fitted (%s); flat faces built" % exc)
+        return None
+    if solid is None and stats.get("why") not in (None, "no round area found"):
+        log("Convert Mesh: round areas not fitted (%s); flat faces built" % stats["why"])
+    return solid
 
 
 def _solid_from_regions(mesh, prismatic, tolerance):
@@ -436,10 +465,10 @@ class ConvertMeshFeature:
 
     def __init__(self, obj):
         obj.Proxy = self
-        self.ensure_properties(obj)
+        self.ensure_properties(obj, new=True)
 
     @staticmethod
-    def ensure_properties(obj):
+    def ensure_properties(obj, new=False):
         def add(kind, name, doc):
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "ConvertMesh", doc)
@@ -453,6 +482,13 @@ class ConvertMeshFeature:
         if add("App::PropertyBool", "Parametric", "Follows the mesh body; off: a base feature"):
             obj.Parametric = True
         add("App::PropertyFloat", "Tolerance", "Sewing tolerance (0: from the mesh size)")
+        if add(
+            "App::PropertyBool",
+            "FitRound",
+            "Prismatic: round areas fitted with true surfaces (off in designs converted before "
+            "0.1.0-beta.4.5.1, so their faces and the steps that use them stay as they were)",
+        ):
+            obj.FitRound = bool(new)
         bodies.mark(obj, TYPE_CONVERT)
 
     def onDocumentRestored(self, obj):
@@ -472,7 +508,8 @@ class ConvertMeshFeature:
         if source is None or not is_mesh_body(source):
             raise InsertError("Its mesh body is gone (deleted?). Edit the step and pick one.")
         tolerance = float(obj.Tolerance) or None
-        solid = solid_from_mesh(kernel_copy(source), obj.Method, tolerance)
+        fit = obj.Method == "Prismatic" and bool(getattr(obj, "FitRound", True))
+        solid = solid_from_mesh(kernel_copy(source), obj.Method, tolerance, fit=fit)
         solid.Placement = source.Placement.multiply(solid.Placement)
         body = bodies.body_of(obj)
         obj.Shape = bodies.to_local(solid, body) if body is not None else solid

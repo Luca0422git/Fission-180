@@ -23,7 +23,8 @@ exactly these keys:
     "steps"    2 to 6 short steps, each at most 120 characters ("Select the edges to round.")
     "tips"     0 to 3 short hints, each at most 160 characters (a modifier key, a common
                mistake, a related tool)
-    "picture"  a file name in fission180/icons/tips/ (PNG, 320 x 200, at most 45 KB), made by
+    "picture"  a file name in fission180/icons/tips/ (PNG, 640 x 400: twice the 320 x 200 the
+               tooltip shows, sharp at 200 % display scaling; at most 180 KB), made by
                tools/fission180/tip_pictures_<module>.py (docs/fission180/dev/tip-pictures.md)
 
 get(command_id) and all() give the entries; problems() says what is wrong with one (the unit
@@ -77,8 +78,13 @@ STEPS = (2, 6)
 STEP_MAX = 120
 TIPS = (0, 3)
 TIP_MAX = 160
-PICTURE_SIZE = (320, 200)
-PICTURE_BYTES = 45 * 1024
+PICTURE_SIZE = (320, 200)  # the picture as the tooltip shows it (points)
+# The files are made PICTURE_SCALE times as large (tools/fission180/tip_pictures.py, K): 640 x
+# 400 pixels, the screen's own pixels at 200 % display scaling; smaller screens get them
+# scaled down smoothly (tips_ui). Made at 320 x 200 they were enlarged above 100 %: soft.
+PICTURE_SCALE = 2
+PICTURE_FILE_SIZE = (PICTURE_SIZE[0] * PICTURE_SCALE, PICTURE_SIZE[1] * PICTURE_SCALE)
+PICTURE_BYTES = 45 * 1024 * PICTURE_SCALE * PICTURE_SCALE
 
 _STATE = {"tips": None, "errors": [], "owners": {}}
 
@@ -211,10 +217,10 @@ def problems(ident, tip, check_picture=True):
                 out.append("%s: picture %s is missing (or not a PNG)" % (ident, name))
             else:
                 width, height, size = info
-                if (width, height) != PICTURE_SIZE:
+                if (width, height) != PICTURE_FILE_SIZE:
                     out.append(
                         "%s: picture %s is %dx%d (%dx%d)"
-                        % ((ident, name, width, height) + PICTURE_SIZE)
+                        % ((ident, name, width, height) + PICTURE_FILE_SIZE)
                     )
                 if size > PICTURE_BYTES:
                     out.append(

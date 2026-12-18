@@ -393,6 +393,14 @@ test there only checks that the border is asked for.
   neighbour (a bounded B-spline): compare faces and volume before calling it healed. And a
   flat face's `BoundBox` is 0 thick: `BoundBox.intersect` with another flat box can say no;
   `enlarge` it a little first.
+- **FreeCAD's sketch tools guess tangency with a tolerance that grows with the zoom.**
+  (2026-12-18) `DrawSketchHandler::seekTangentAutoConstraint` takes `0.1 * getScaleFactor()`:
+  zoomed out, a line started on a solid arc toward any point came out tied to the arc at both
+  ends (a Tangent and a PointOnObject); the solve failed, and the next solve (after those were
+  deleted) still shrank the free arc, from the solver's state. Undo such constraints and then
+  put the curves back from a snapshot taken at the first click (`sketch_infer._spurious_ties`,
+  `_restore_moves`). It shows only with a solid arc and a view fitted round a large sketch:
+  a test with one small arc fitted to the window did not reproduce it.
 
 ## Changing files
 

@@ -179,14 +179,14 @@ def legend_picture(session, shot):
 
     out = Image.new("RGB", tp.SIZE, tp.BACKGROUND)
     legend = tp.grab(session.legend)
-    scale = min(96.0 / legend.width, 188.0 / legend.height)
+    scale = min(tp.px(96) / float(legend.width), tp.px(188) / float(legend.height))
     small = legend.resize(
         (max(1, int(legend.width * scale)), max(1, int(legend.height * scale))), Image.LANCZOS
     )
-    model_w = tp.SIZE[0] - small.width - 8
+    model_w = tp.SIZE[0] - small.width - tp.px(8)
     model = tp._frame(shot, shot.box, (model_w, tp.SIZE[1]))
     out.paste(model, (tp.SIZE[0] - model_w, 0))
-    out.paste(small, (4, 6))
+    out.paste(small, (tp.px(4), tp.px(6)))
     return out
 
 
@@ -205,8 +205,8 @@ def view_picture(body, margin=0.1):
     for vertex in body.Shape.Vertexes:
         x, y = tp.view().getPointOnViewport(vertex.Point)
         where = srv.in_parent(gl, x / ratio, gl.height() - y / ratio)
-        xs.append(where.x())
-        ys.append(where.y())
+        xs.append(tp.widget_px(where.x()))  # (the grab's pixels: K per point)
+        ys.append(tp.widget_px(where.y()))
     w, h = max(xs) - min(xs), max(ys) - min(ys)
     cx, cy = (max(xs) + min(xs)) / 2.0, (max(ys) + min(ys)) / 2.0
     w, h = w * (1 + 2 * margin), h * (1 + 2 * margin)
@@ -609,11 +609,11 @@ def animate():
         out = Image.new("RGB", tp.SIZE, tp.BACKGROUND)
         if bar is None:
             return tp.finish(shot)
-        scale = min(1.0, (tp.SIZE[0] - 8) / float(bar.width))
+        scale = min(1.0, (tp.SIZE[0] - tp.px(8)) / float(bar.width))
         small = bar.resize((int(bar.width * scale), int(bar.height * scale)), Image.LANCZOS)
-        model_h = tp.SIZE[1] - small.height - 6
+        model_h = tp.SIZE[1] - small.height - tp.px(6)
         out.paste(tp._frame(shot, shot.box, (tp.SIZE[0], model_h)), (0, 0))
-        out.paste(small, (4, tp.SIZE[1] - small.height - 3))
+        out.paste(small, (tp.px(4), tp.SIZE[1] - small.height - tp.px(3)))
         return out
     finally:
         leave()

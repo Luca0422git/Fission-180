@@ -7,7 +7,7 @@ It builds the design step(s) `sf_primitive` (the golden models' step language).
 
 ## What it does
 
-Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane or a flat face, in that plane's own x / y frame. box: x, y (first corner), length, width, height (signed: a negative height goes below the plane), sx / sy (+1 / -1: the side the box goes to); cylinder: x, y (centre), diameter, height; sphere: x, y, diameter; torus: x, y, inner_diameter, torus_diameter, position inside | center | outside. operation auto (what the dialog picks: join when it touches the part, else new_body), join, cut, intersect, new_body or new_component. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees.
+Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane or a flat face, in that plane's own x / y frame. box: x, y (first corner), length, width, height (signed: a negative height goes below the plane), sx / sy (+1 / -1: the side the box goes to); cylinder: x, y (centre), diameter, height; sphere: x, y, diameter; torus: x, y, inner_diameter, torus_diameter, position inside | center | outside. operation auto (what the dialog picks: cut when more than half of it is inside shown bodies, cutting the body it goes into most, also one other than the plane's; join when it touches a body of the active component; else new_body), join, cut, intersect, new_body or new_component. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees.
 
 ## Arguments
 
@@ -75,5 +75,5 @@ Done: AI: Box. Its id is 'Primitive1'. Bodies now: Body1: 8000 mm3, 40 x 20 x 10
 - Recipe: [check a part before it is made (draft, inner rounds, reach, smoothness)](fission180://docs/recipes/check-before-making.md)
 - Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - Recipe: [mill a pocketed plate on a CNC router (MANUFACTURE)](fission180://docs/recipes/mill-pocketed-plate.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `anim_auto_explode_one_level`, `anim_sequential_transform_reverse`, `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill`, `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere`, `pattern_circ_after_primitive_off_origin`, `plastic2_lip_round_rim`, `plastic2_lip_tip_radius`, `sf_box_basic` and 25 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `anim_auto_explode_one_level`, `anim_sequential_transform_reverse`, `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill`, `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere`, `pattern_circ_after_primitive_off_origin`, `plastic2_lip_round_rim`, `plastic2_lip_tip_radius`, `sf_auto_cut_other_body` and 26 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

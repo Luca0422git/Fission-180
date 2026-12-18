@@ -63,10 +63,12 @@ time you start it, but treat that as a safety net, not a plan.
   20 to 50 seconds to build when you press OK, up to a few minutes on a busy computer, with a
   progress window and Cancel; dragging a modeled thread before its chamfer takes 10 to 25
   seconds, with no progress note.
-- **Convert Mesh (Prismatic) merges flat faces only**: round areas (holes, bosses, domes) stay
-  made of many small flat faces; Fusion fits cylinders there. The result is a correct solid,
-  just heavier. *Workaround:* for an editable part, rebuild the main shapes with sketches and
-  features (an AI can do it: ask it to "rebuild this with a timeline").
+- **Convert Mesh (Prismatic) fits planes, cylinders, cones, spheres and tori only**: free-form
+  areas, and round areas too small or too rough (a very noisy scan) to fit well, stay many
+  small flat faces. Designs converted before 0.1.0-beta.4.5.1 keep their flat faces (so the
+  steps after them still find their faces): convert the mesh again to get round faces.
+  *Workaround:* for an editable part, rebuild the main shapes with sketches and features (an
+  AI can do it: ask it to "rebuild this with a timeline").
 - **Some AI checks on very big designs still take 5 to 20 seconds** (checking a 1,700-face
   part, comparing a Relic-sized rebuild). The window keeps drawing and shows the AI's working
   line with Stop, but during one single geometry calculation inside it Windows may briefly
@@ -76,10 +78,6 @@ time you start it, but treat that as a safety net, not a plan.
   what was done or not done; ask the AI to carry on.
 - **A decal on a face with hundreds of holes takes minutes** (the face is meshed twice), by
   hand and for an AI.
-- **Tooltip pictures have only 320 x 200 pixels of detail.** Above 100 % display scaling they
-  are now enlarged once, smoothly, to the screen's own pixels, but they cannot show more
-  detail than they have: crisp ones at 150 % and 200 % need the pictures made again at twice
-  the size.
 - **VR is a beta** (UTILITIES > UTILITY > **VR (beta)**, new in 0.1.0-beta.4.5.0). It has been
   tested with a Meta Quest 3 through Virtual Desktop on Windows only. SteamVR, Quest Link and
   Windows Mixed Reality headsets are not tested yet (they may work: please tell us). On Linux it
@@ -115,10 +113,10 @@ time you start it, but treat that as a safety net, not a plan.
   *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
   change the original, and every copy and mirror follows. Details:
   [parity/components.md](parity/components.md).
-- **A sketch pattern made before 0.1.0-beta.4.5.1 cannot be edited.** Patterns made since are
-  edited by a double-click on a copy (or right-click > Edit Pattern); the glyph Fusion shows next
-  to the original is not drawn. *Workaround:* for an old pattern, delete its copies and pattern
-  again.
+- **Some sketch patterns made before 0.1.0-beta.4.5.1 cannot be edited**, and no older sketch
+  Mirror can. An older pattern gets its glyph (double-click it to edit) when Fission 180 can tell
+  exactly what it was; one with a spline or ellipse, along a slanted line or with copies to both
+  sides of the original stays as it is. *Workaround:* delete its copies and pattern again.
 - **Drawings.** A template's layout cannot be edited (its title block fields can be typed, and
   a sheet's standard and size changed: right-click its tab > Sheet Settings); there are no
   revision markers or clouds. (An exploded view shows the end of its storyboard, as Fusion's
@@ -158,10 +156,8 @@ time you start it, but treat that as a safety net, not a plan.
   one it goes into most** (Revolve, Sweep, Loft and Extrude cut every body in their way).
   *Workaround:* make a second one for the other body, or use Extrude.
 - **The AI tools' steps on the Front plane grow towards the front** (their help says so: a
-  positive distance goes along -Y there), and their automatic operation looks only at the body
-  they work in. The dialogs go away from you and look at every shown body. *Workaround:* ask
-  the AI for the side you want ("towards the back", or a negative distance), or name the
-  operation (Cut).
+  positive distance goes along -Y there); the dialogs go away from you. *Workaround:* ask the
+  AI for the side you want ("towards the back", or a negative distance).
 - **A step made on a body of another component before 0.1.0-beta.4.5.1** stays in that
   component's timeline (new ones go to the active component's, as in Fusion). *Workaround:*
   activate that component, or the design's top row, to see the step.
