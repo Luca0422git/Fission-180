@@ -858,7 +858,7 @@ def remove(feature, own_step=True):
     a screw it moved out back in. ``own_step=False``: inside the caller's undo step (the
     timeline's Delete of the Hardware step, timeline_ops.delete: wave 7, modify-c). Its own
     step opens before anything changes, so one undo brings all of it back (the joints, the
-    holes and a screw's place went into the step before until 0.1.0-beta.4.5.x); with a step
+    holes and a screw's place went into the step before until 0.1.0-beta.4.5.0); with a step
     already open (a dialog's) the part goes inside that one."""
     doc = feature.Document
     from . import timeline_ops as ops
