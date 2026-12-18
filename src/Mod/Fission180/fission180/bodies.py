@@ -547,9 +547,23 @@ def is_active_step(obj):
         return False
 
 
+def check_editable(body):
+    """ValueError with the reason in a body of a component linked to another design."""
+    try:
+        from . import design_insert
+
+        reason = design_insert.locked_reason(body)
+    except Exception:
+        reason = ""
+    if reason:
+        raise ValueError(reason)
+
+
 def insert_after_tip(body, type_id, name):
     """A new step at the history marker (the end, or where the timeline is rolled back to),
-    made the body's Tip, like a Fusion command adds its step at the marker."""
+    made the body's Tip, like a Fusion command adds its step at the marker. Refused (ValueError
+    with the reason) in a body of a component linked to another design (design_insert)."""
+    check_editable(body)
     obj = body.newObject(type_id, name)
     body.Tip = obj  # newObject() does not move the Tip for every feature type
     return obj

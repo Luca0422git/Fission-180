@@ -528,10 +528,11 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
   components), then snap or dimension to the projected curve. The function to call is
   `sketch_external.project_across(sketch, object, "EdgeN")` (the drawing and dimension tools
   are the sketch builders').
-- Wave 7 (components-2): New Component shows Internal / External with External greyed (an
-  External component is a design of its own on disk, edited in place; Insert into Current
-  Design links a saved design, but cannot start an empty one or edit it in place). Create
-  Selection Set is not built (Fission 180 has no selection sets).
+- Wave 7 (components-2): New Component shows Internal / External with External greyed (it
+  would start an empty component saved as a design of its own). Insert into Current Design
+  gives an external component (linked to its saved design, out of date until Get Latest, not
+  edited in place until Break Link: parity/insert-export.md Part 4, 2026-12-18). Create
+  Selection Set is built (parity/selection.md, Selection Sets, 2026-12-18).
 - Fixed in 0.1.0-beta.4.5.1 (was a wave 7 gap): a step made on a body outside the active
   component is now listed in the active component's timeline (Part 5). Left: a step made
   before 0.1.0-beta.4.5.1 stays in its body's component's timeline (which component was
@@ -553,7 +554,8 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 - A component made from bodies that existed before it (Create Components from Bodies) stays
   shown when the marker stands before its step (Fusion puts the body back at the root): hiding
   it would hide the body.
-- Sheet Metal components, External components (a component as its own file), Opacity Control,
+- Sheet Metal components, New Component > External (an empty component started as its own
+  file; Insert into Current Design gives one from a saved design), Opacity Control,
   Selectable, component colour cycling and Properties are not built.
 - A sketch that sits outside every body cannot exist in FreeCAD's PartDesign, so "a sketch at
   the root while the body goes to a component" (Fusion's Create Components from Bodies) is

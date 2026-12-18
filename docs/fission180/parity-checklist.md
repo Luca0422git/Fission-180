@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 571 / 714 (80.0%)**
+**Fusion commands present: 574 / 714 (80.4%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **571 / 643 (88.8%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **574 / 643 (89.3%)**.
 
 What the number means:
 
@@ -122,15 +122,15 @@ What the number means:
 | | Ring | 9 | 9 | 100.0% |
 | | Overflow list | 8 | 7 | 87.5% |
 | | While a command runs | 2 | 2 | 100.0% |
-| **BROWSER** | all | **121** | **99** | **81.8%** |
+| **BROWSER** | all | **121** | **102** | **84.3%** |
 | | Design (top node) | 13 | 9 | 69.2% |
 | | Units | 1 | 1 | 100.0% |
 | | Named Views | 1 | 1 | 100.0% |
 | | Named view | 3 | 3 | 100.0% |
 | | Origin | 1 | 1 | 100.0% |
 | | Folder (Bodies, Sketches, Construction...) | 1 | 1 | 100.0% |
-| | Component | 30 | 21 | 70.0% |
-| | Body | 20 | 15 | 75.0% |
+| | Component | 30 | 23 | 76.7% |
+| | Body | 20 | 16 | 80.0% |
 | | Mesh body | 5 | 5 | 100.0% |
 | | Sketch | 11 | 8 | 72.7% |
 | | Construction plane, axis or point | 6 | 6 | 100.0% |
@@ -239,7 +239,7 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 
 - Overflow list > Fix/Unfix (not sure)
 
-### BROWSER (22)
+### BROWSER (19)
 
 - Design (top node) > Show All Components (not sure)
 - Design (top node) > Physical Material (not sure)
@@ -248,14 +248,11 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - Component > Cut
 - Component > Ground to Parent (not sure)
 - Component > Rigid Group (not sure)
-- Component > Create Selection Set
 - Component > Texture Map Controls
 - Component > Save Copy As
-- Component > Open (not sure)
 - Component > Edit In Place
 - Component > Display Detail Control (not sure)
 - Body > Move/Copy
-- Body > Create Selection Set
 - Body > Texture Map Controls
 - Body > Cut
 - Body > Display Detail Control (not sure)
@@ -349,13 +346,14 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `nav`: Theme, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
 - `marking`: Set Orbit Center, Reset Orbit Center
 - `sketch-marking`: Toggle Driven, Break Link, Edit Pattern, Aligned, Horizontal, Vertical
+- `browser:selection_set`: Update Selection Set, Rename, Delete
 - `browser:document`: Create Drawing
 - `browser:sheet_metal_rule`: Sheet Metal Rules
 - `browser:plastic_rule`: Assign Plastic Rule, Manage Plastic Rules
 - `browser:settings`: Change Active Units
 - `browser:view`: Go to View
 - `browser:origin`: Create Sketch
-- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Move to Component
+- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Get Latest, Move to Component
 - `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground, Paste, Remove Appearance Override, Move to Component
 - `browser:joint`: Animate Joint Relationships, Rename
 - `browser:rigid_group`: Rename

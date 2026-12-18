@@ -224,6 +224,7 @@ def _folders(objects, active_body, component):
     decals = []
     joints, joint_origins = [], []
     contacts, studies = [], []  # Fusion's Contacts and Motion Studies folders
+    selection_sets = []  # Fusion's Selection Sets folder (the design's own, at the top)
     drawings = []
     flat_patterns = []  # sheet metal Flat Pattern nodes (one per component, like Fusion)
     sketch_curves = []  # (owner sketch, node): a sketch's Projected Curves and 3D curves
@@ -316,6 +317,13 @@ def _folders(objects, active_body, component):
             joints.append(node)
         elif fission180_type == "JointOrigin":
             joint_origins.append(_item("joint_origin:", obj, "joint_origin", "joint_origin"))
+        elif fission180_type == "SelectionSet":
+            if component is None:
+                node = _item("selection_set:", obj, "select", "selection_set")
+                node["visible"] = None  # nothing to show or hide: a click selects its things
+                if obj.get("describe"):
+                    node["tip"] = node["tip"] or obj["describe"]
+                selection_sets.append(node)
         elif fission180_type == "ContactSet":
             node = _item("contact_set:", obj, "contact_set", "contact_set")
             node["visible"] = None  # nothing to show or hide
@@ -367,6 +375,8 @@ def _folders(objects, active_body, component):
             sketches.append(node)
     origin.sort(key=lambda n: ORIGIN_ROLES.index(n["role"]))
     folders = []
+    if selection_sets and component is None:
+        folders.append(_folder("selection_sets", "Selection Sets", selection_sets))
     if studies and component is None:  # Fusion: at the top of the browser
         folders.append(_folder("motion_studies", "Motion Studies", studies))
     if analysis and component is None:
@@ -407,11 +417,15 @@ def _component_nodes(by_component, parent, active_body, active_component, seen):
         name = obj["name"]
         children = _folders(by_component.get(name, []), active_body, name)
         children += _component_nodes(by_component, name, active_body, active_component, seen)
+        icon = "sm_component" if obj.get("sheet_metal_component") else "new_component"
+        if obj.get("linked"):
+            # an external component (Fusion's link icon): inserted from another design
+            icon = "update_available" if obj.get("out_of_date") else "insert_component"
         node = _item(
             "component:",
             obj,
             # a Sheet Metal component (sheetmetal_component.py) shows a bent sheet
-            "sm_component" if obj.get("sheet_metal_component") else "new_component",
+            icon,
             "component",
             active=name == active_component,
             children=children,
@@ -420,6 +434,11 @@ def _component_nodes(by_component, parent, active_body, active_component, seen):
         )
         if node["active"]:
             node["tip"] = node["tip"] or "Active component: new sketches and bodies go here"
+        if obj.get("linked"):
+            note = "Linked to %s" % obj["linked"]
+            if obj.get("out_of_date"):
+                note += ": out of date (right-click > Get Latest)"
+            node["tip"] = (node["tip"] + "; " if node["tip"] else "") + note
         nodes.append(node)
     return nodes
 
@@ -645,6 +664,7 @@ def while_command(entries):
 
 
 MENUS = {
+    "selection_set": ["Update Selection Set", "-", "Rename", "Delete"],
     "document": [
         "Activate",
         "New Component",
@@ -695,12 +715,15 @@ MENUS = {
         "Isolate",
         "Find in Window",
         "Find in Timeline",
+        "Create Selection Set",  # (Fusion: of the selected rows; selection_sets_ui)
         "-",
         # (on every body of the component, as Fusion's component menu)
         "Physical Material",
         "Appearance",
         "Remove Appearance Override",
         "Save As Mesh",
+        "Open",
+        "Get Latest",
         "Break Link",
         "-",
         "Move to Component",
@@ -724,6 +747,7 @@ MENUS = {
         "Isolate",
         "Find in Window",
         "Find in Timeline",
+        "Create Selection Set",
         "-",
         # (the Physical Material and Appearance commands, on the selected bodies)
         "Physical Material",
