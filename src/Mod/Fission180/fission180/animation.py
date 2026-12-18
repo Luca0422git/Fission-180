@@ -200,7 +200,8 @@ def loose_bodies(doc):
     """The bodies at the top level of the design (not in any component): what Create
     Components from Bodies can turn into components to animate."""
     try:
-        return [b for b in components.bodies_in(doc, None) if components.alive(b)]
+        # (not one a Combine used up: it is not in the design)
+        return [b for b in components.present_bodies_in(doc, None) if components.alive(b)]
     except Exception:
         return []
 
@@ -439,7 +440,7 @@ def hidden_with(comp):
             memory = eye_memory(doc, one)
             if memory is not None:
                 break
-    for body in components.bodies_in(doc, comp):
+    for body in components.present_bodies_in(doc, comp):  # (a used-up body stays hidden)
         if memory is not None and body.Name not in memory:
             continue  # (hidden by its own eye before)
         out.append(body)
