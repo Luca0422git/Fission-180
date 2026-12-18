@@ -115,6 +115,15 @@ class Builder:
         self.doc.recompute()
         state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state or obj.Shape.isNull():
+            # the step's own words (a Press Pull that goes through the part says so), not
+            # FreeCAD's state list ("['Touched', 'Invalid']")
+            why = ""
+            try:
+                why = (obj.getStatusString() or "").strip()
+            except Exception:
+                pass
+            if why and why not in ("Touched", "Valid", "Invalid", "Error"):
+                raise BuildError("step %r (%s) failed: %s" % (step.get("id"), step["op"], why))
             raise BuildError(
                 "step %r (%s) failed to compute: %s" % (step.get("id"), step["op"], state)
             )
@@ -737,7 +746,11 @@ class Builder:
                 raise BuildError("%s %r: unknown feature %r" % (kind, step["id"], name))
             refs += blend.feature_edges(self.objects[name], info)
         if not refs:
-            raise BuildError("%s %r: nothing picked" % (kind, step["id"]))
+            raise BuildError(
+                "%s %r: nothing picked: no edge or face of the part matches the selector "
+                "(query_geometry with fewer filters lists the edges and faces there are, with "
+                "their type, size and where they are)" % (kind, step["id"])
+            )
         try:
             # the dialog refuses what fails here; Fission 180's own step where only another
             # route than the kernel's one run builds it (after a modeled thread)

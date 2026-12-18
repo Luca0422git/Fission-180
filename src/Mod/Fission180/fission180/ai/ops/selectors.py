@@ -295,6 +295,21 @@ def _natural(name):
     return (name.rstrip("0123456789"), int(digits) if digits else 0)
 
 
+def count_hint(found, wanted, element, all_ok=True):
+    """What to do when a selector picks `found` elements where `wanted` were asked (all_ok:
+    the tool can take all of them too, with count)."""
+    if not found:
+        return (
+            ". Nothing on the part matches it: query_geometry with fewer filters lists the %s "
+            "there are (their type, size and where they are)" % element
+        )
+    take_all = (", or give count %d to take all of them" % found) if all_ok else ""
+    return (
+        ". Narrow it to %d (at, on_faces, radius, parallel or normal)%s: query_geometry with "
+        "this selector lists each one with where it is" % (wanted, take_all)
+    )
+
+
 def _check_count(spec, result, element, shape=None):
     if "count" in spec and len(result) != spec["count"]:
         message = "selector %r picked %d %s, expected %d: %s" % (
@@ -315,4 +330,4 @@ def _check_count(spec, result, element, shape=None):
                 ", ".join(skipped[:8]) + (", ..." if len(skipped) > 8 else ""),
                 "" if len(skipped) == 1 else "s",
             )
-        raise SelectionError(message)
+        raise SelectionError(message + count_hint(len(result), spec["count"], element))
