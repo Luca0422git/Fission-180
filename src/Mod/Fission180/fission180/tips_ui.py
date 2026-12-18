@@ -149,23 +149,36 @@ class Card(QtWidgets.QFrame):
             "QLabel#Fission180TipHints { color: %s; }" % (back, line, text, dim, dim)
         )
 
-    def picture_of(self, path):
+    def picture_of(self, path, ratio=1.0):
+        """The picture at `path` for a screen of device pixel ratio `ratio` (Windows' display
+        scaling 150 % = 1.5): in the screen's own pixels (480 x 300 there, enlarged once,
+        smoothly) and marked with the ratio, so it shows 320 x 200 in size and Qt draws it
+        pixel for pixel. (A 320 x 200 picture was enlarged by Qt as it painted: soft.)"""
         if not path:
             return None
-        pixmap = self._pictures.get(path)
+        ratio = tips.screen_ratio(ratio)
+        key = (path, ratio)
+        pixmap = self._pictures.get(key)
         if pixmap is None:
             pixmap = QtGui.QPixmap(path)
             if pixmap.isNull():
                 return None
-            self._pictures[path] = pixmap
+            width, height = tips.picture_pixels(ratio)
+            if (pixmap.width(), pixmap.height()) != (width, height):
+                pixmap = pixmap.scaled(
+                    width, height, QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation
+                )
+            pixmap.setDevicePixelRatio(ratio)
+            self._pictures[key] = pixmap
             while len(self._pictures) > PICTURES_KEPT:
                 self._pictures.popitem(last=False)  # the one shown longest ago
         else:
-            self._pictures.move_to_end(path)
+            self._pictures.move_to_end(key)
         return pixmap
 
-    def fill(self, info, expanded):
-        """Write `info` (label, key, summary, note, tip) into the card, small or expanded."""
+    def fill(self, info, expanded, ratio=1.0):
+        """Write `info` (label, key, summary, note, tip) into the card, small or expanded;
+        `ratio`: the device pixel ratio of the screen it shows on (its picture's pixels)."""
         self._look()
         tip = info.get("tip") if expanded else None
         self.info = info
@@ -174,7 +187,7 @@ class Card(QtWidgets.QFrame):
         self.key.setVisible(bool(info.get("key")))
         summary = info.get("summary") or ""
         note = info.get("note") or ""
-        pixmap = self.picture_of(tip.get("picture_path")) if tip else None
+        pixmap = self.picture_of(tip.get("picture_path"), ratio) if tip else None
         self.picture.setVisible(pixmap is not None)
         if pixmap is not None:
             self.picture.setPixmap(pixmap)
@@ -207,15 +220,21 @@ class Card(QtWidgets.QFrame):
                 label.setFixedWidth(inner)
             width = inner + 20
         self.mode = "expanded" if tip else "small"
-        self.layout().activate()
+        layout = self.layout()
+        layout.activate()
         self.setFixedWidth(width)
-        self.adjustSize()
+        # As tall as its words and picture need. (Qt's adjustSize() keeps a window within 2/3
+        # of the screen's height: at 200 % display scaling on a 1200-pixel screen, 400 of the
+        # expanded card's 500, and its words were drawn over its picture.)
+        if layout.hasHeightForWidth():
+            height = layout.totalHeightForWidth(width)
+        else:
+            height = layout.totalSizeHint().height()
+        self.resize(width, max(height, layout.totalMinimumSize().height()))
 
     def show_at(self, anchor, beside):
         """Show beside `anchor` (a QRect in screen pixels), inside the screen."""
-        screen = (
-            QtGui.QGuiApplication.screenAt(anchor.center()) or QtGui.QGuiApplication.primaryScreen()
-        )
+        screen = screen_of(anchor)
         area = screen.availableGeometry()
         x, y = tips.place(
             (anchor.x(), anchor.y(), anchor.width(), anchor.height()),
@@ -232,6 +251,20 @@ class Card(QtWidgets.QFrame):
         self.mode = ""
         self.info = None
         self.hide()
+
+
+def screen_of(anchor):
+    """The screen a card for `anchor` (a QRect in screen pixels) shows on."""
+    return QtGui.QGuiApplication.screenAt(anchor.center()) or QtGui.QGuiApplication.primaryScreen()
+
+
+def screen_ratio(anchor):
+    """The device pixel ratio of the screen a card for `anchor` shows on (1.5 at Windows'
+    150 % display scaling); 1.0 when it cannot be read."""
+    try:
+        return tips.screen_ratio(screen_of(anchor).devicePixelRatio())
+    except Exception:
+        return 1.0
 
 
 def neon_card_style(card=None):
@@ -542,7 +575,7 @@ class Hover(QtCore.QObject):
             return
         if self.card is None:
             self.card = Card()
-        self.card.fill(info, expanded)
+        self.card.fill(info, expanded, screen_ratio(anchor))
         self.card.show_at(anchor, self.beside)
         self._watch_keys(True)
         self.show_seconds[self.card.mode] = time.perf_counter() - started  # (the GUI test reads it)

@@ -248,9 +248,35 @@ def place(anchor, size, screen, beside=False, gap=GAP):
         y = ay + ah + gap
         if y + h > bottom:
             y = ay - gap - h
+            if y < sy:
+                # room neither under nor above it (a short screen: 1920 x 1200 at 200 % display
+                # scaling is 960 x 600 points): beside it. Kept inside the screen over the
+                # button, the card took the pointer off it and closed at once.
+                return place(anchor, size, screen, beside=True, gap=gap)
     x = max(sx, min(x, right - w))
     y = max(sy, min(y, bottom - h))
     return (int(x), int(y))
+
+
+def screen_ratio(ratio):
+    """A screen's device pixel ratio as the tooltip pictures use it: 1.0 at 100 % display
+    scaling, 1.5 at 150 %, 2.0 at 200 % (rounded to 1/100: one picture per screen size);
+    anything that is not a positive number counts as 1.0."""
+    try:
+        ratio = float(ratio)
+    except (TypeError, ValueError):
+        return 1.0
+    if not 0.1 <= ratio <= 16.0:  # (also NaN)
+        return 1.0
+    return round(ratio, 2)
+
+
+def picture_pixels(ratio):
+    """The size in the screen's own pixels a tooltip picture is drawn at, for a screen of
+    device pixel ratio `ratio`: 320 x 200 at 100 %, 480 x 300 at 150 %, 640 x 400 at 200 %.
+    (Drawn at 320 x 200 and enlarged by Qt as it painted, a picture looked soft above 100 %.)"""
+    ratio = screen_ratio(ratio)
+    return (int(round(PICTURE_SIZE[0] * ratio)), int(round(PICTURE_SIZE[1] * ratio)))
 
 
 def numbered(steps):
