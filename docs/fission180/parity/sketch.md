@@ -51,8 +51,8 @@ bodies at 10 and 25 mm, 3D Sketch off; an edge in the plane still the sketch's r
 curve; 3D Line from a corner of one to a corner of the other, tied; browser, eye, the purple
 showing over the part's edges; the part made taller and Ctrl+Z) and `sketch_options` (the
 upright edge, Show Projected Geometries). Second round: headless `sketch_include3d_edit_check`
-(unit `test_sketch_include3d_edit_freecad`, 65 checks: the timeline, the AI on an earlier
-sketch, one curve deleted with ties kept or freed and undo / redo, Break Link of a line, a
+(unit `test_sketch_include3d_edit_freecad`, 66 checks: the timeline, the AI on an earlier
+sketch, one curve deleted with ties kept or freed and undo / redo, a 3D line tied to an included point following it while the sketch is open (`sketch3d.follow_sketch`), Break Link of a line, a
 circle, an ellipse and a corner, work points and axes (and the AI's `work`), 3D curves
 deleted, save / reopen, Project's flat curves: one deleted and one broken with their
 constraints); unit `test_sketch3d_core.ClosedCurves`; scenario `sketch3d_include_edit` (real

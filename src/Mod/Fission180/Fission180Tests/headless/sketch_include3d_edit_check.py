@@ -355,6 +355,21 @@ def check_delete_one(d):
     )
     d.e1.Length = 10
     d.doc.recompute()
+    # with the sketch open the design does not recompute as a whole: the part and its
+    # included curves change, and follow_sketch (the open sketch's refresh) rebuilds the 3D
+    # curves tied to included points
+    d.e1.Length = 12
+    d.e1.recompute()
+    obj.recompute()
+    moved = sketch3d.follow_sketch(sk)
+    zs = sorted(round(v.Point.z, 6) for e in made.Shape.Edges for v in e.Vertexes)
+    _print(
+        moved and 12.0 in zs,
+        "2 follow_sketch: the 3D line tied to an included point follows it while sketching",
+        (moved, zs),
+    )
+    d.e1.Length = 10
+    d.doc.recompute()
     return obj, made
 
 
