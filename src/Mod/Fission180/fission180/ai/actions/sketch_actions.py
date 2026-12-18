@@ -107,14 +107,20 @@ def get_sketch(ctx, args):
     doc = sketch.Document
     doc.recompute()
     place = sketch.getGlobalPlacement()
+    normal = place.Rotation.multVec(App.Vector(0, 0, 1))
+    # (the sketch's own normal is FreeCAD's, as saved: -Y on the Front plane, where x / y are
+    # X / Z. A new extrude of it goes the way Fusion's Front plane counts, +Y, as the dialog
+    # and the AI tools' extrude do: extrude.new_extrude_side)
+    toward = normal * extrude.new_extrude_side(sketch)
     info = {
         "id": sketch.Name,
         "label": sketch.Label,
         "placement": {
             "origin": [round(v, 6) for v in place.Base],
-            "normal": [round(v, 6) for v in place.Rotation.multVec(App.Vector(0, 0, 1))],
+            "normal": [round(v, 6) for v in normal],
             "x_axis": [round(v, 6) for v in place.Rotation.multVec(App.Vector(1, 0, 0))],
         },
+        "extrudes_toward": [round(v, 6) + 0.0 for v in toward],
         "geometry": [_geometry_row(sketch, i, g) for i, g in enumerate(sketch.Geometry)],
         "constraints": [],
     }
@@ -1370,6 +1376,11 @@ def _draw_own(sketch, args, construction):
     spline = Part.BSplineCurve()
     if kind == "control_point_spline":
         spline.buildFromPoles(vectors, False, min(3, len(vectors) - 1))
+    elif len(vectors) >= 4 and (vectors[-1] - vectors[0]).Length <= 1e-7:
+        # the last point on the first: a closed spline, smooth all round (Fusion: a click on
+        # the start point closes a fit point spline, and a closed spline is periodic; it was
+        # open there, a kink at a joint Trim took for an end: the sketch bug hunt, 2026-12-18)
+        spline.interpolate(vectors[:-1], PeriodicFlag=True)
     else:
         spline.interpolate(vectors)
     index = sketch.addGeometry(spline, construction)
@@ -1459,12 +1470,17 @@ def _curves_at(sketch, point, kinds=("Part::GeomLineSegment", "Part::GeomArcOfCi
     return found
 
 
-def _corner(sketch, point, what):
-    found = _curves_at(sketch, point)
+def _corner(sketch, point, what, splines=False):
+    kinds = ("Part::GeomLineSegment", "Part::GeomArcOfCircle")
+    if splines:  # (a fillet takes a spline too since 2026-12-18; a chamfer does not)
+        kinds += ("Part::GeomBSplineCurve",)
+    found = _curves_at(sketch, point, kinds)
     if len(found) != 2:
         raise UserError(
-            "%s: %d lines or arcs end at [%g, %g] (a corner is where exactly two meet; "
-            "get_sketch gives their ends)." % (what, len(found), point[0], point[1])
+            "%s: %d %s end at [%g, %g] (a corner is where exactly two meet; "
+            "get_sketch gives their ends)."
+            % (what, len(found), "lines, arcs or splines" if splines else "lines or arcs",
+               point[0], point[1])
         )
     return found
 
@@ -1490,7 +1506,7 @@ def _fillet(sketch, args, construction):
 
     corners = []
     for p in args["points"]:
-        picks = _corner(sketch, p, "fillet")
+        picks = _corner(sketch, p, "fillet", splines=True)
         # the curves' middles for two lines (FreeCAD's corner fillet); points next to the
         # corner for a line and an arc: the middles took the line's other crossing with the
         # arc's circle when it was nearer (2026-12-15: sized there and refused)
@@ -1572,9 +1588,15 @@ def _extend(sketch, args, construction):
         if plan is None:
             raise UserError(
                 "extend: curve %d does not meet another curve beyond its end near [%g, %g] "
-                "(only lines and arcs grow)." % (geo, p[0], p[1])
+                "(lines, arcs and open splines grow)." % (geo, p[0], p[1])
             )
-        if not build.extend_curve(sketch, geo, plan):
+        from ... import sketch_spline_edit
+
+        try:
+            grew = build.extend_curve(sketch, geo, plan)
+        except sketch_spline_edit.SplineEditError as exc:
+            raise UserError("extend: curve %d: %s." % (geo, exc))
+        if not grew:
             raise UserError("extend: FreeCAD could not extend curve %d." % geo)
         done.append("curve %d to [%.6g, %.6g]" % (geo, plan[1][0], plan[1][1]))
     return "extended %s" % "; ".join(done)
@@ -1647,6 +1669,10 @@ def sketch_modify(ctx, args):
     if args.get("curves"):
         _check_items(sketch, [{"curve": g} for g in args["curves"]])
     kind = args["kind"]
+    from ... import parameters, sketch_dimension_names
+
+    sketch_dimension_names.keep(sketch)  # (names kept first: none moves with a change)
+    uses = parameters.dimension_uses(sketch)  # (a dimension a formula uses may not go)
 
     def work():
         first = len(sketch.Geometry)
@@ -1669,6 +1695,10 @@ def sketch_modify(ctx, args):
                 "offset": _offset,
             }[kind](sketch, args, False)
         sketch.solve()
+        refused = parameters.taken_away(sketch, uses)
+        if refused:
+            raise UserError("Not done: %s" % refused)
+        parameters.carry_names(sketch, uses)  # (a dimension FreeCAD moved keeps its name)
         doc.recompute()
         if "Invalid" in list(sketch.State):
             raise UserError(_invalid(sketch))

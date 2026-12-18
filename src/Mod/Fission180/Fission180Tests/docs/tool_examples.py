@@ -225,7 +225,8 @@ SETUPS = {
     ],
     "label": SHAFT
     + [
-        call("create_sketch", plane="XZ", offset=-5, geometry=[{"center_rect": [0, 15, 6, 4]}]),
+        # (offset 5 from XZ is y = 5, the shaft's side: step rules 4)
+        call("create_sketch", plane="XZ", offset=5, geometry=[{"center_rect": [0, 15, 6, 4]}]),
     ],
     "pipe_path": EMPTY
     + [call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 0, 40]}])],
@@ -317,7 +318,8 @@ SETUPS = {
     "sm_unfolded": SM_CHANNEL_CONVERTED
     + [
         call("unfold", face=TOP_Z_MIN, all=True),
-        call("create_sketch", plane="XY", geometry=[{"rect": [56, -15, 61, -5]}]),
+        # (the channel lies at y 0..20: the AI tools count XZ +Y, step rules 4)
+        call("create_sketch", plane="XY", geometry=[{"rect": [56, 5, 61, 15]}]),
         call("extrude", profile="Sketch2", distance=5, operation="cut", direction="symmetric"),
     ],
     "sm_tube": SM_TUBE,

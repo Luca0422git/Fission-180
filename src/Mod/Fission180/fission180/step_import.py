@@ -408,6 +408,7 @@ def _bodies(doc, container, pieces, frame, at_root, part_name, made):
         base = doc.addObject("Part::Feature", "ImportedShape")
         base.Label = body.Label + " (imported)"
         _hide(base)  # hidden before the first recompute: never drawn (its body is)
+        bodies.hide_from_timeline(base)  # (the body's Insert STEP step stands for it)
         base.Shape = local
         if container is not None:
             container.addObject(base)  # FreeCAD's link scope: the base sits in the component

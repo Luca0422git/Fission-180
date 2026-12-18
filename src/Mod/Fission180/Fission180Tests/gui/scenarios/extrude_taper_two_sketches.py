@@ -20,6 +20,13 @@ held (arrow_input.HeldDrag).
   B2  Double-click it in the timeline: the dialog opens without a red message; the disc
       dragged out to about +10: one outline while dragging, the block of the dialog's angle
       when let go; OK: that block.
+  C1  The two sketches again, Thin Extrude (1 mm walls inside each area), 6 mm.
+  C2  The disc dragged out to about +8: the two walls lean into each other where the areas
+      meet, the joined solid has no line where each wall's outline is, so no picture shows
+      while dragging (until 2026-12-17 one did, with lines inside the solid); let go: a valid
+      solid, no red message.
+  C3  Dragged in to about -8: the walls lean apart, the picture shows while dragging and its
+      far end lies on the solid's edges; OK.
 """
 
 import math
@@ -28,6 +35,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from Fission180Tests.gui import arrow_input as a
+from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import draft_perf_parts as parts
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import timeline_input as t
@@ -147,7 +155,9 @@ def type_distance():
     if not h.check("A1: Extrude open", p is not None):
         return
     names = sorted({obj.Name for obj, _sub in p.profiles})
-    h.check("A1: both sketches are the profile", len(p.profiles) == 2 and len(names) == 2, p.profiles)
+    h.check(
+        "A1: both sketches are the profile", len(p.profiles) == 2 and len(names) == 2, p.profiles
+    )
     p.distance.set_value(LENGTH)
 
 
@@ -331,6 +341,132 @@ def made_whole():
     )
 
 
+# -- C: thin walls --------------------------------------------------------------------------
+def build_thin():
+    build()
+
+
+def open_thin():
+    open_extrude()
+
+
+open_thin.done = open_extrude.done
+open_thin.done_what = open_extrude.done_what
+
+
+def thin_distance():
+    p = panel()
+    if not h.check("C1: Extrude open", p is not None):
+        return
+    h.check("C1: choose Type: Thin Extrude", ui.choose(p.kind, "Thin Extrude"))
+    ui.type_into(p.distance.widget, "6")
+
+
+thin_distance.done = lambda: (
+    panel() is not None
+    and panel().options.get("thin")
+    and panel().target is not None
+    and panel().draggers.get("taper") is not None
+)
+thin_distance.done_what = "a thin extrude with its taper disc"
+
+
+def _thin_drag(label, degrees):
+    h.fit()
+    p = panel()
+    disc = p.draggers.get("taper") if p is not None else None
+    if not h.check("%s: the taper disc" % label, disc is not None):
+        return
+    S["moves"] = moves = []
+
+    def sample(_index):
+        live = live_of(p)
+        moves.append((float(p.options["taper"]), live is not None and live.shown))
+
+    here, there = disc.screen_points(degrees)
+    S["drag"] = a.HeldDrag(
+        h.screen_point(here), h.screen_point(there), moves=24, every_ms=25, sample=sample
+    )
+    S["drag"].run()
+
+
+def _thin_after(label, sign):
+    p = panel()
+    if not h.check("%s: Extrude still open" % label, p is not None and p.target is not None):
+        return None
+    taper = float(p.options["taper"])
+    h.check(
+        "%s: the taper went %s" % (label, "out" if sign > 0 else "in"), taper * sign > 3.0, taper
+    )
+    h.check("%s: no red message" % label, not red(p), red(p))
+    shape = built(p)
+    ok = shape is not None and shape.isValid()
+    if ok:
+        try:
+            shape.check(True)
+        except Exception:
+            ok = False
+    h.check("%s: a valid solid that OpenCASCADE's check finds nothing in" % label, ok)
+    return shape
+
+
+def drag_thin_out():
+    _thin_drag("C2", 8.0)
+
+
+def dragged_thin_out():
+    moves = [(tp, shown) for tp, shown in S.get("moves", []) if tp > 0.5]
+    h.check("C2: the disc moved the taper out", len(moves) >= 3, S.get("moves"))
+    h.check(
+        "C2: no picture while the walls lean into each other",
+        not any(shown for _tp, shown in moves),
+        [m for m in moves if m[1]][:4],
+    )
+    _thin_after("C2", 1.0)
+
+
+def drag_thin_in():
+    _thin_drag("C3", -8.0)
+
+
+def dragged_thin_in():
+    moves = [(tp, shown) for tp, shown in S.get("moves", []) if tp < -0.5]
+    h.speed_check(
+        "C3: the picture showed while the walls lean apart",
+        sum(1 for _tp, shown in moves if shown) >= 3,
+        moves[:6],
+    )
+    shape = _thin_after("C3", -1.0)
+    p = panel()
+    live = live_of(p)
+    if shape is None or live is None or live.overlay is None:
+        h.check("C3: the picture is there to compare", False)
+    else:
+        import Part
+
+        edges = Part.Compound(shape.Edges)
+        worst, count = 0.0, 0
+        for pic in live.overlay.pictures:
+            _faces, lines = pic.points_at(p.live_values())
+            n = V(*pic.normal)
+            heights = [V(*q).dot(n) for q in lines]
+            top = max(heights) if heights else 0.0
+            for q, z in zip(lines, heights):
+                if abs(z - top) < 1e-6:
+                    worst = max(worst, edges.distToShape(Part.Vertex(V(*q)))[0])
+                    count += 1
+        h.check(
+            "C3: the picture's far end lies on the solid's edges",
+            count > 0 and worst < TOL,
+            "worst %.5f mm over %d points" % (worst, count),
+        )
+    h.task_button("OK")
+
+
+def made_thin():
+    h.check("C3: OK closed it", panel() is None and not Gui.Control.activeDialog())
+
+
 h.run(
     "extrude_taper_two_sketches",
     [
@@ -348,6 +484,14 @@ h.run(
         drag_whole,
         dragged_whole,
         made_whole,
+        build_thin,
+        open_thin,
+        thin_distance,
+        drag_thin_out,
+        dragged_thin_out,
+        drag_thin_in,
+        dragged_thin_in,
+        made_thin,
     ],
     paced_by="state",
 )

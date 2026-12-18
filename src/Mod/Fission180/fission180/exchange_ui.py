@@ -18,9 +18,10 @@ from .compat import QtCore, QtWidgets
 OPEN_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 OPEN_FILTER = (
-    "Designs and CAD files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES "
-    "*.IGS);;Designs (*.FCStd *.fcstd);;STEP files (*.step *.stp *.STEP *.STP);;IGES files "
-    "(*.iges *.igs *.IGES *.IGS);;All files (*)"
+    "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES "
+    "*.IGS *.stl *.STL *.obj *.OBJ *.3mf *.3MF);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
+    "*.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;Mesh files (*.stl *.STL *.obj "
+    "*.OBJ *.3mf *.3MF);;All files (*)"
 )
 
 
@@ -84,13 +85,16 @@ def pick_open_file():
 
 
 def open_file(path):
-    """Open a design, or a STEP / IGES file as a new design with its components (Fusion
-    uploads such a file and opens it as a design). Returns the document."""
+    """Open a design, or a STEP / IGES file as a new design with its components, or an STL /
+    OBJ / 3MF file as a new design holding it as a mesh body (Fusion uploads such a file and
+    opens it as a design). Returns the document."""
     kind = core.file_kind(path)
     if kind == "design":
         from . import versions_ui
 
         return versions_ui.open_design(path)  # an open one comes to the front
+    if kind == "mesh":
+        return _open_mesh(path)
     from . import step_import
 
     name = core.base_name(path)
@@ -119,6 +123,52 @@ def open_file(path):
         % core.describe(len(comps), len(made.instances), len(made.bodies), os.path.basename(path))
     )
     report_cad_import(made, path, "Opened")
+    return doc
+
+
+def _open_mesh(path):
+    """An STL / OBJ / 3MF file as a new, unsaved design named after it: one mesh body, made as
+    Insert Mesh makes it (a 3MF at the unit it names, an STL / OBJ at the design's unit), so
+    it is one "Insert Mesh" step in the timeline whose dialog (double-click) changes its Unit
+    Type, Flip Up Direction and place."""
+    from . import insert
+
+    if not os.path.isfile(path):
+        raise core.ExchangeError("The file was not found: %s" % path)
+    try:
+        mesh = insert.read_mesh(path)
+    except insert.InsertError as exc:
+        raise core.ExchangeError(str(exc))
+    name = core.base_name(path)
+    doc = App.newDocument(_doc_name(name))
+    doc.Label = name
+    try:
+        unit = insert.mesh_file_unit(path) or insert.design_unit(doc)
+        obj = insert.make_mesh_body(doc, mesh, path, unit=unit)
+        doc.recompute()
+    except Exception:
+        try:
+            if App.GuiUp:
+                Gui.getDocument(doc.Name).Modified = False
+            App.closeDocument(doc.Name)
+        except Exception:
+            pass
+        raise
+    try:
+        Gui.SendMsgToActiveView("ViewFit")
+    except Exception:
+        pass
+    _refresh_browser()
+    commands.tell(
+        "Opened %s: a mesh body of %d triangles (%s)"
+        % (os.path.basename(path), obj.Mesh.CountFacets, unit)
+    )
+    try:
+        from . import insert_ui
+
+        insert_ui.report_mesh_import(path, mesh, unit)
+    except Exception as exc:
+        warn("import report: %s" % exc)
     return doc
 
 
@@ -151,7 +201,8 @@ class OpenCommand:
     def GetResources(self):
         return {
             "MenuText": "Open",
-            "ToolTip": "Open a design, or a STEP / IGES file as a new design with its components",
+            "ToolTip": "Open a design, a STEP / IGES file as a new design with its components, or "
+            "an STL / OBJ / 3MF file as a new design with a mesh body",
             "Pixmap": ui_icon_path("qa_open"),
         }
 

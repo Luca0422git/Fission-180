@@ -18,7 +18,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 85  # at least this many checks run (89 on 2026-12-17)
+CHECKS = 100  # at least this many checks run (108 on 2026-12-18)
 LIMIT = 900  # seconds (about 60 here; the Symmetric drafts of a cylinder froze before)
 
 

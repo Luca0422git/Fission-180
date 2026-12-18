@@ -444,7 +444,9 @@ def _flaws(shape):
     """What OpenCASCADE's check finds wrong with a shape, in its own words ("errors" when it
     names nothing)."""
     try:
-        shape.check(True)
+        from .bop_check import bop_check
+
+        bop_check(shape)  # (minutes on a one-face thread's faces)
         return "errors"
     except Exception as exc:
         words = []

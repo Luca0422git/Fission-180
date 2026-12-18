@@ -716,13 +716,14 @@ class ProgramText(unittest.TestCase):
         self.assertFalse(core.mesh_crossed_itself("Error   : No elements in volume 1"))
 
     def test_contact_types(self):
-        # Fusion's: Bonded, Separation, Sliding, Rough, No Contact built; Offset Bonded not
-        for key in ("bonded", "separation", "sliding", "rough", "no_contact"):
+        # Fusion's six, every one built (Offset Bonded since 0.1.0-beta.4.5.1's round 4)
+        for key in ("bonded", "offset_bonded", "separation", "sliding", "rough", "no_contact"):
             self.assertTrue(core.contact_type_available(key), key)
             self.assertTrue(core.CONTACT_DESCRIPTIONS[key])
-        self.assertFalse(core.contact_type_available("offset_bonded"))
+        self.assertFalse(core.contact_type_available("glue"))
         self.assertEqual(len(core.CONTACT_TYPES), 6)
-        self.assertIn("Offset Bonded", core.CONTACT_NOT_AVAILABLE)
+        # only Offset Bonded acts across a gap
+        self.assertEqual(core.GAP_CONTACT_TYPES, ("offset_bonded",))
         self.assertEqual(core.contact_title("no_contact"), "No Contact")
         self.assertEqual(set(core.CONTACT_NONLINEAR), {"separation", "rough"})
 
@@ -749,14 +750,23 @@ class ProgramText(unittest.TestCase):
         self.assertEqual(
             core.contact_options({"type": "separation", "friction": "x"})["friction"], 0
         )
-        # an unbuilt or unknown type falls back to the study's automatic one
-        self.assertEqual(core.contact_options({"type": "offset_bonded"}, "rough")["type"], "rough")
+        # an unknown type falls back to the study's automatic one
+        self.assertEqual(core.contact_options({"type": "offset_bonded"}, "rough")["type"], "offset_bonded")
+        self.assertEqual(core.contact_options({"type": "glue"}, "rough")["type"], "rough")
         self.assertEqual(core.contact_options({"type": "glue"}, "nope")["type"], "bonded")
 
     def test_contact_settings(self):
         self.assertEqual(core.settings()["contacts"], "bonded")
         self.assertEqual(core.settings({"contacts": "sliding"})["contacts"], "sliding")
-        self.assertEqual(core.settings({"contacts": "offset_bonded"})["contacts"], "bonded")
+        self.assertEqual(core.settings({"contacts": "offset_bonded"})["contacts"], "offset_bonded")
+        self.assertEqual(core.settings({"contacts": "glue"})["contacts"], "bonded")
+        # Offset Bonded's search distance: 1 mm by default, kept between 0 and 100 mm
+        self.assertEqual(core.settings()["offset_search"], 1.0)
+        self.assertEqual(core.settings({"offset_search": 0.5})["offset_search"], 0.5)
+        self.assertEqual(core.settings({"offset_search": 500})["offset_search"], 100.0)
+        self.assertEqual(core.settings({"offset_search": -1})["offset_search"], 0.0)
+        self.assertEqual(core.settings({"offset_search": "x"})["offset_search"], 1.0)
+        self.assertEqual(core.settings({"offset_search": float("nan")})["offset_search"], 1.0)
 
     def test_contact_penalty(self):
         # 500 x E over the element size: two 10 mm steel blocks pressed sink 0.05 %

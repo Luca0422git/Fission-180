@@ -197,13 +197,23 @@ def _find_design(name):
 def new_design(ctx, args):
     name = args.get("name") or "Untitled"
     doc = ctx.host.new_document(name)
+    units = args.get("units")
+    if units:  # (units hunt) an inch design, as Document Settings > Units makes it
+        from ... import design_units
+
+        design_units.set_units(doc, _UNIT_SCHEMA[units])
     ctx.host.ready(doc)
     body = ctx.host.ensure_body(doc)
     mark_modified(doc)
+    from ... import design_units
+
     return bridge_core.result(
-        "New design %r (id %r) with an empty body %r; it is the active design."
-        % (doc.Label, doc.Name, body.Name)
+        "New design %r (id %r) with an empty body %r (units: %s); it is the active design."
+        % (doc.Label, doc.Name, body.Name, design_units.length_unit(doc))
     )
+
+
+_UNIT_SCHEMA = {"mm": 0, "cm": 4, "m": 9, "in": 3, "ft": 7}  # (FreeCAD's unit schemas)
 
 
 @action("open_design")

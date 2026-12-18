@@ -116,3 +116,31 @@ def plate(doc):
     except Exception:
         pass
     return body
+
+
+def wedge(doc):
+    """A 70 x 40 x 8 plate with its upright corner at (70, 40) chamfered 20 mm: a slanted
+    face (28.28 x 8) for an auxiliary view. Its Top view at 1:1 (centre = the plate's middle
+    (35, 20)) shows the chamfer from (35, 0) to (15, 20). Returns (body, chamfer)."""
+    body = doc.addObject("PartDesign::Body", "Body")
+    body.Label = "Wedge"
+    box = body.newObject("PartDesign::AdditiveBox", "Plate")
+    box.Length, box.Width, box.Height = 70.0, 40.0, 8.0
+    doc.recompute()
+    names = []
+    for i, edge in enumerate(box.Shape.Edges, start=1):
+        a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+        if all(abs(p.x - 70) < 1e-6 and abs(p.y - 40) < 1e-6 for p in (a, b)):
+            names.append("Edge%d" % i)
+    chamfer = body.newObject("PartDesign::Chamfer", "Chamfer")
+    chamfer.Base = (box, names)
+    chamfer.Size = 20.0
+    body.Tip = chamfer
+    doc.recompute()
+    try:
+        if App.GuiUp:
+            box.ViewObject.Visibility = False
+            chamfer.ViewObject.Visibility = True
+    except Exception:
+        pass
+    return body, chamfer

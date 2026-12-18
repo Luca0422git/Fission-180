@@ -25,7 +25,16 @@ PROJECTED = (
 STYLES = ("Visible Edges", "Visible and Hidden Edges", "Shaded", "Shaded with Hidden Edges")
 TANGENT_EDGES = ("Full Length", "Off")  # drawing_core.TANGENT_EDGES
 DEPTH_MODES = ("Full", "Slice", "Distance")  # drawing.DEPTH_MODES
-VIEW_KINDS = ("base", "projected", "section", "detail", "break", "breakout", "exploded")
+VIEW_KINDS = (
+    "base",
+    "projected",
+    "auxiliary",
+    "section",
+    "detail",
+    "break",
+    "breakout",
+    "exploded",
+)
 DIMENSION_TYPES = (
     "linear",
     "aligned",
@@ -179,6 +188,11 @@ define(
 # -- CREATE: views --------------------------------------------------------------------------------
 def _extra_drawing_view(args, problems):
     kind = args.get("kind")
+    if kind == "auxiliary" and ("parent" not in args or len(args.get("line") or []) != 2):
+        problems.append(
+            "an auxiliary view needs parent and line [[x1, y1], [x2, y2]]: the straight edge "
+            "it looks square to"
+        )
     if kind in ("projected", "section", "detail", "break", "breakout") and "parent" not in args:
         problems.append("a %s view needs parent (a view id)" % kind)
     if kind == "projected" and "direction" not in args:
@@ -207,19 +221,20 @@ define(
     "add_drawing_view",
     "Add drawing view",
     "drawing",
-    "DRAWING > CREATE > Base / Projected / Section / Detail / Break / Breakout Section / "
-    "Exploded View",
-    "Add a view. kind base (orientation, scale, style; bodies or flat_pattern, default what "
-    "the drawing shows), projected (parent, direction Top, Right... FrontTopRight), section "
-    "(parent, line: 2 points cut straight, more bend the cut (half, offset, aligned), side "
+    "DRAWING > CREATE > Base / Projected / Auxiliary / Section / Detail / Break / Breakout "
+    "Section / Exploded View",
+    "Add a view. kind base (orientation, scale, style; bodies or flat_pattern, default: "
+    "the drawing's), projected (parent, direction Top, Right... FrontTopRight), auxiliary "
+    "(parent, line: an edge it looks square to), section "
+    "(parent, line: 2 points cut straight, more bend it (half, offset, aligned), side "
     "1 | -1, depth_mode Full | Slice | Distance + depth), detail (parent, center, radius; "
     "scale default 2x the parent's), break (parent, start, end: the part between goes, "
-    "across the longer way of the two points; gap mm), breakout (parent, boundary: 3+ points "
+    "along the longer way; gap mm), breakout (parent, boundary: 3+ points "
     "round what to open, depth mm from the front, default half way, or through_all) or "
-    "exploded (a base view of a storyboard's end, default the front one). Points on a view "
-    "are in its own mm (model size from its centre, y up: get_drawing edges). at: where on "
-    "the sheet [x, y] mm (default: free paper, beside its parent). About 15 s a view of a "
-    "1,000-face assembly (an exploded one: 50 s).",
+    "exploded (a base view of a storyboard's end, default: the front one). Points on a view "
+    "are in its own mm (from its centre, y up: get_drawing edges). at: where on "
+    "the sheet [x, y] mm (default: beside its parent). About 15 s a view of a "
+    "1,000-face assembly (exploded: 50 s).",
     schema(
         {
             "drawing": step_id("the drawing or sheet (default: the newest drawing)"),
@@ -227,10 +242,13 @@ define(
             "parent": step_id("the view it is made from"),
             "orientation": enum(ORIENTATIONS),
             "direction": enum(PROJECTED),
-            "line": _point_list("section line [[x1, y1], [x2, y2], ...]", 2, 12),
+            "line": _point_list(
+                "section line [[x1, y1], [x2, y2], ...]; auxiliary: the edge's 2 ends", 2, 12
+            ),
             "side": integer(
                 "section: 1 looks from the left of the line's direction, -1 "
-                "from the right (default: from where the view is placed)"
+                "from the right (default: from where the view is placed); auxiliary: 1 "
+                "stands left of the edge's direction, -1 right"
             ),
             "center": kit.numbers(2, "detail centre [x, y]"),
             "radius": positive("detail circle radius (mm)"),

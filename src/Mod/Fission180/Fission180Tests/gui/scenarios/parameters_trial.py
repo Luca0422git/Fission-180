@@ -139,6 +139,18 @@ def a_type_0():
     drain("A")
 
 
+def dim_name(index):
+    """The name Change Parameters shows for the sketch's dimension `index` (d1, d2...: the
+    design's numbers, model_names)."""
+    from fission180 import parameters
+
+    sk = s["sk"]
+    for row in parameters.model_parameters(sk.Document):
+        if row["object"] == sk.Name and row["path"] == ".Constraints[%d]" % index:
+            return row["name"]
+    return None
+
+
 def a_check():
     d = dialog()
     text = d.message.text() if d is not None else ""
@@ -146,7 +158,7 @@ def a_check():
     h.check("A: names the sketch", "Sketch 1 would break" in text, text)
     h.check(
         "A: and the dimension, by the name the dialog shows",
-        "dimension d%d of Line 1" % (s["w"] + 1) in text,
+        "dimension %s of Line 1" % dim_name(s["w"]) in text,
         text,
     )
     h.check("A: width is still 40", abs(width() - 40) < 1e-9, width())
@@ -220,7 +232,9 @@ def _model_item(owner, label):
             continue
         group.setExpanded(True)
         for j in range(group.childCount()):
-            if group.child(j).text(1) == label:
+            # (the row's label: Distance; the Name column shows its d-name)
+            row = group.child(j).data(0, QtCore.Qt.UserRole) or {}
+            if row.get("label") == label:
                 return group.child(j)
     return None
 
@@ -251,8 +265,7 @@ def c_check():
 
 def c2_type():
     d = dialog()
-    label = "d%d" % (s["h"] + 1)
-    item = _model_item(s["sk"].Label, label)
+    item = _model_item(s["sk"].Label, dim_name(s["h"]))
     h.check("C2: the height is listed", item is not None)
     if item is None:
         return
@@ -266,7 +279,7 @@ def c2_type():
 def c2_check():
     d = dialog()
     text = d.message.text() if d is not None else ""
-    h.check("C2: refused", "Not changed: with d%d = -3" % (s["h"] + 1) in text, text)
+    h.check("C2: refused", "Not changed: with %s = -3" % dim_name(s["h"]) in text, text)
     h.check("C2: like 0", "would be -3 mm" in text and "more than 0" in text, text)
     h.check("C2: the height stays 20", abs(s["sk"].getDatum(s["h"]).Value - 20) < 1e-9)
     h.check("C2: the part is unchanged", abs(volume() - 10000) < 1e-6, volume())

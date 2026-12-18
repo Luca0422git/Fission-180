@@ -7,7 +7,7 @@ It builds the design step(s) `blend_chamfer`, `blend_insert` (the golden models'
 
 ## What it does
 
-Bevel edges of the current body (Fission 180's Chamfer). distance alone: equal distances; distance and distance2: two distances (flip swaps the sides); distance and angle: a distance and an angle in degrees. Pick edges as for fillet. All lengths are in millimetres (mm) and all angles in degrees.
+Bevel edges of the current body (Fission 180's Chamfer). distance alone: equal distances; distance and distance2: two distances (flip swaps the sides); distance and angle: a distance and an angle in degrees. Pick edges as for fillet. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -16,8 +16,8 @@ Bevel edges of the current body (Fission 180's Chamfer). distance alone: equal d
 | `edges` | object |  |  |  | The edges to bevel. A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
 | `faces` | object |  |  |  | Bevel every sharp edge around these faces. A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
 | `features` | array of strings |  |  | at least 1 item(s) | ids of earlier steps (from get_design's timeline) |
-| `distance` (required) | number | mm |  | > 0 |  |
-| `distance2` | number | mm |  | > 0 |  |
+| `distance` (required) | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance2` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `angle` | number | deg |  | > 0, <= 89 |  |
 | `flip` | boolean |  | `false` |  |  |
 

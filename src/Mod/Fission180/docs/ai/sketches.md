@@ -7,8 +7,8 @@ Fission 180's tests (`expect` is what the answer must contain).
 
 ## Where a sketch goes
 
-- An origin plane, `"plane": "XY" | "XZ" | "YZ"`, moved along its normal by `offset` (XY +Z,
-  XZ -Y, YZ +X: see [coordinates](fission180://docs/handbook.md#units-and-coordinates)).
+- An origin plane, `"plane": "XY" | "XZ" | "YZ"`, moved by `offset` (XY +Z, XZ +Y as on
+  Fusion's Front plane, YZ +X: see [coordinates](fission180://docs/handbook.md#units-and-coordinates)).
 - A flat face of the part, `"face": selector` (exactly one face). The sketch moves with the
   face when the part changes. `auto_project: true` projects the face's edges into it.
 - A construction plane, `"on": id` (from `construct_plane`: offset, at an angle, tangent,

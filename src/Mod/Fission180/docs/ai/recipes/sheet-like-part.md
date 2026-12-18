@@ -13,10 +13,11 @@ Every call was run by Fission 180's tests; `expect` is what the answer must cont
 
 [create_curve_sketch](fission180://docs/reference/create_curve_sketch.md) draws open curves (a
 `create_sketch` polyline is always closed). An extrude of `curves` needs `thin`: a wall of
-`thickness` along the curve. `location: "side1"` puts the wall on the curve's left: the
-curve runs down the left leg, along the base and up the right leg, so its left is the inside
-of the U (the drawn lines are the outside of the sheet). On XZ, sketch x is X and sketch y is
-Z; the extrude goes along -Y. Area 25 x 2 + 40 x 2 + 25 x 2 - 2 x 2 x 2 (the corners counted
+`thickness` along the curve. The curve runs down the left leg, along the base and up the
+right leg; `location: "side2"` puts the wall on the inside of the U here, so the drawn lines
+are the outside of the sheet (which side is side 1 turns with the extrude's direction, and
+on XZ a plus goes to +Y: side1 would put the wall outside). On XZ, sketch x is X and sketch y is
+Z; the extrude goes along +Y (the Front plane counts away from you, as in Fusion). Area 25 x 2 + 40 x 2 + 25 x 2 - 2 x 2 x 2 (the corners counted
 once) = 172 mm2, x 30 = 5160 mm3.
 
 ```json fission180-calls
@@ -26,7 +27,7 @@ once) = 172 mm2, x 30 = 5160 mm3.
     {"polyline": [[0, 25], [0, 0], [40, 0], [40, 25]]}]},
    "expect": {"contains": ["Its id is 'Sketch1'"]}},
   {"tool": "extrude", "args": {"curves": "Sketch1", "distance": 30,
-    "thin": {"location": "side1", "thickness": 2}},
+    "thin": {"location": "side2", "thickness": 2}},
    "expect": {"contains": ["Its id is 'Extrude1'", "5160 mm3", "40 x 30 x 25 mm"]}}
 ]
 ```
@@ -53,24 +54,24 @@ x 30 + 2 x 4 (1 - pi / 4) x 30 = -154.5 mm3.
 ## 3. A hole in the base
 
 The base's top (inside) face is at z = 2: a hole sketched on XY with offset 2 drills down
-through the base. The part runs from y = -30 to 0, so the middle is y = -15.
+through the base. The part runs from y = 0 to 30, so the middle is y = 15.
 
 ```json fission180-calls
 [
   {"tool": "create_sketch", "args": {"plane": "XY", "offset": 2, "geometry": [
-    {"circle": [20, -15, 1]}]}},
+    {"circle": [20, 15, 1]}]}},
   {"tool": "hole", "args": {"sketch": "Sketch2", "diameter": 5, "through_all": true},
    "expect": {"contains": ["4966.22 mm3"]}},
   {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}},
   {"tool": "inspect_design", "args": {},
-   "expect": {"json": {"bodies.0.bbox_mm.min": [0.0, -30.0, 0.0],
-     "bodies.0.bbox_mm.max": [40.0, 0.0, 25.0]}}}
+   "expect": {"json": {"bodies.0.bbox_mm.min": [0.0, 0.0, 0.0],
+     "bodies.0.bbox_mm.max": [40.0, 30.0, 25.0]}}}
 ]
 ```
 
 ## Variations
 
-- Flanges out instead of in: `location: "side2"` puts the wall on the curve's right.
+- Flanges out instead of in: `location: "side1"` puts the wall on the other side of the curve.
 - Another thickness: `edit_step` on Extrude1 does not reach the thin options yet: redraw.
   (Check with `get_step` which options a step has.)
 - Tabs and slots: cut them with `extrude` (`operation: "cut"`) from sketches on the legs'

@@ -250,7 +250,8 @@ define(
     "List the design's parameters, as Change Parameters shows them: user parameters (name, "
     "unit, formula, value, comment), parameters brought in by a Derive (read-only), and "
     "model parameters: every dimension in the design (each step's values and each sketch "
-    "dimension: the step id, its label, value, unit and formula).",
+    "dimension: the step id, its label, its name (d7: a formula can use it), value, unit and "
+    "formula).",
     schema({"model": boolean("include the model parameters", default=True)}),
     changes=False,
     examples=[example({}, "every parameter and dimension")],
@@ -309,8 +310,16 @@ define(
     "New design",
     "document",
     "File > New Design",
-    "Start a new, empty design (with one body) and make it the active one. name: its name.",
-    schema({"name": string("the design's name", default="Untitled")}),
+    "Start a new, empty design (with one body) and make it the active one. name: its name. "
+    "units: its length units (mm, cm, m, in, ft; default: Preferences > Default Units), what "
+    "the person sees and what a length given as a text without a unit means; numbers given "
+    "to the tools are still millimetres.",
+    schema(
+        {
+            "name": string("the design's name", default="Untitled"),
+            "units": enum(("mm", "cm", "m", "in", "ft"), "the design's length units"),
+        }
+    ),
     needs=(),
     title_fn=lambda a: "AI: New design",
     examples=[example({"name": "Bracket"}, "a new design called Bracket")],

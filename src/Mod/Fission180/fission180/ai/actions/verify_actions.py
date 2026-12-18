@@ -748,7 +748,9 @@ def check_design(ctx, args):
         if not row.get("valid", True):
             detail = ""
             try:
-                bodies.global_shape(body).check(True)
+                from ...bop_check import bop_check
+
+                bop_check(bodies.global_shape(body))
             except Exception as exc:
                 detail = ": " + (str(exc).strip().splitlines() or [""])[0][:200]
             problems.append("%s is not a valid solid%s." % (name, detail))

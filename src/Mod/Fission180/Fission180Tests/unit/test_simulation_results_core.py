@@ -49,8 +49,11 @@ class ResultListTests(unittest.TestCase):
     def test_groups_follow_fusion(self):
         self.assertEqual(
             [name for _k, name in core.groups()],
-            ["Safety Factor", "Stress", "Displacement", "Strain"],
+            ["Safety Factor", "Stress", "Displacement", "Strain", "Contact Pressure"],
         )
+        # (Contact Pressure: its own group, coloured like a stress)
+        self.assertEqual(core.group_of("contact_pressure"), "contact")
+        self.assertEqual(core.kind_of("contact_pressure"), "stress")
         self.assertEqual(core.group_of("von_mises"), "stress")
         self.assertEqual(core.group_of("dz"), "displacement")
         self.assertEqual(core.components("displacement")[0], ("displacement", "Total"))

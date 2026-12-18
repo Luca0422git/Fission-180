@@ -358,7 +358,8 @@ def _model_item(label, value_text=None):
         group.setExpanded(True)
         for j in range(group.childCount()):
             child = group.child(j)
-            if child.text(1) == label and (value_text is None or child.text(2) == value_text):
+            row = child.data(0, QtCore.Qt.UserRole) or {}  # (Distance; Name shows d7)
+            if row.get("label") == label and (value_text is None or child.text(2) == value_text):
                 return child
     return None
 

@@ -1148,6 +1148,17 @@ class Legend(QtWidgets.QFrame):
         self.show()
         self.place()
 
+    def drop_group(self, group):
+        """Leave a result group out of the drop-down (Contact Pressure when the study has no
+        contact that can open)."""
+        self._filling = True
+        try:
+            i = self.group_box.findData(group)
+            if i >= 0:
+                self.group_box.removeItem(i)
+        finally:
+            self._filling = False
+
     def set_cases(self, cases, active):
         """The Load Case selector: [(id, label)] of the solved load cases, `active` chosen;
         hidden with one case."""

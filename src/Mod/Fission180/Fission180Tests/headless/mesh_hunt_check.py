@@ -180,12 +180,74 @@ def check_plane_cut_through_points():
     plane and the fill skipped it: the body stayed open, with no word."""
     print("mesh hunt start plane cut", flush=True)
     ball = Mesh.createSphere(20, 150)
+    nets = []  # the Minimal net's message (logged quietly before 2026-12-18, a warning now)
+    said = {name: getattr(mesh, name) for name in ("log", "warn")}
+
+    def listening(real):
+        def say(text, *args, **kwargs):
+            if "filled the Minimal way" in str(text):
+                nets.append(text)
+            return real(text, *args, **kwargs)
+
+        return say
+
+    for name, real in said.items():
+        setattr(mesh, name, listening(real))
+    try:
+        _cut_through_points(ball, nets)
+    finally:
+        for name, real in said.items():
+            setattr(mesh, name, real)
+
+
+def _cut_through_points(ball, nets):
+    state = getattr(mesh, "CUT_STATE", {"minimal_fallbacks": 0})
+    before = state["minimal_fallbacks"]
     for fill in ("Uniform", "Minimal"):
-        kept, _other, _groups = mesh.plane_cut_mesh(ball, (0, 0, 0), (0, 0, 1), "Trim", fill)
-        half = 0.5 * abs(ball.Volume)
-        _print(kept.isSolid() and abs(abs(kept.Volume) - half) <= 0.01 * half,
-               "Plane Cut through a ring of points, %s fill: closed %s, %.1f mm3"
-               % (fill, kept.isSolid(), abs(kept.Volume)))
+        for cut_type in ("Trim", "Split Body"):
+            kept, other, _groups = mesh.plane_cut_mesh(ball, (0, 0, 0), (0, 0, 1), cut_type, fill)
+            half = 0.5 * abs(ball.Volume)
+            ok = kept.isSolid() and abs(abs(kept.Volume) - half) <= 0.01 * half
+            if cut_type == "Split Body":
+                ok = ok and other is not None and other.isSolid()
+            _print(ok, "Plane Cut (%s) through a ring of points, %s fill: closed %s, %.1f mm3"
+                   % (cut_type, fill, kept.isSolid(), abs(kept.Volume)))
+    _print(state["minimal_fallbacks"] == before and not nets,
+           "  the Uniform fill closed those cuts itself (no Minimal net needed: %d)" % len(nets))
+
+
+def check_remesh():
+    """Remesh moved a 20 mm ball's points up to 0.3 mm inside it and lost 2.7 % of its
+    volume (FreeCAD's remesher and its smoothing); now the points are on the original
+    surface and the volume kept. A Remesh step saved before keeps its old result."""
+    import FreeCAD as App
+
+    print("mesh hunt start remesh", flush=True)
+    ball = Mesh.createSphere(20, 150)
+    want = mesh.volume(ball) if hasattr(mesh, "volume") else abs(ball.Volume)
+    for kind in ("Adaptive", "Uniform"):
+        r = mesh.remesh_mesh(ball, kind)
+        off = max(abs(p.Length - 20.0) for p in r.Topology[0])
+        got = abs(r.Volume)
+        _print(r.isSolid() and abs(got - want) <= 0.001 * want and off <= 0.05,
+               "Remesh %s of a 20 mm ball: volume %.1f of %.1f, points within %.3f mm"
+               % (kind, got, want, off))
+    doc = App.newDocument("RemeshHunt")
+    try:
+        body = doc.addObject("Mesh::Feature", "Ball")
+        body.Mesh = ball
+        step = mesh.new_step(doc, "MeshRemesh", body)
+        doc.recompute()
+        _print(getattr(step, "RemeshVersion", None) == 2
+               and abs(abs(step.Mesh.Volume) - want) <= 0.001 * want,
+               "a new Remesh step keeps the volume (%.1f)" % abs(step.Mesh.Volume))
+        step.RemeshVersion = 1
+        step.touch()
+        doc.recompute()
+        _print(abs(step.Mesh.Volume) < 0.99 * want,
+               "a Remesh step saved before keeps its old result (%.1f)" % abs(step.Mesh.Volume))
+    finally:
+        App.closeDocument(doc.Name)
 
 
 def main():
@@ -195,4 +257,5 @@ def main():
     check_far_from_origin()
     check_smooth()
     check_plane_cut_through_points()
+    check_remesh()
     print("mesh hunt done %d" % _count[0], flush=True)

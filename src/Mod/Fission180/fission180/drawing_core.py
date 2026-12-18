@@ -1436,9 +1436,14 @@ class DxfWriter:
         "CENTER": ("Center ____ _ ____", [12.0, -3.0, 2.0, -3.0]),
     }
 
-    def __init__(self):
+    # R12 has no header variable for units ($MEASUREMENT and $INSUNITS came with AutoCAD
+    # 2000, AC1015): a comment says it for people and for Fission 180's own Insert DXF
+    UNITS_COMMENT = "Fission 180 DXF: units millimetres (1 drawing unit = 1 mm)"
+
+    def __init__(self, limits=None):
         self.layers = {}
         self.entities = []
+        self.limits = limits  # (width, height) of the sheet: $LIMMIN / $LIMMAX
 
     def layer(self, name, color=7, linetype="CONTINUOUS"):
         self.layers.setdefault(name, (color, linetype))
@@ -1511,11 +1516,59 @@ class DxfWriter:
                 value = "0"
         return "%3d\n%s\n" % (code, value)
 
+    def extents(self):
+        """(xmin, ymin, xmax, ymax) of what the entities draw, or None when there are none
+        (a text counts by its insertion point)."""
+        xs, ys = [], []
+        for kind, codes in self.entities:
+            values = {}
+            for code, value in codes:
+                values.setdefault(code, []).append(value)
+            try:
+                if kind in ("CIRCLE", "ARC"):
+                    cx, cy, r = float(values[10][0]), float(values[20][0]), float(values[40][0])
+                    if kind == "CIRCLE":
+                        xs += [cx - r, cx + r]
+                        ys += [cy - r, cy + r]
+                        continue
+                    a, b = float(values[50][0]) % 360.0, float(values[51][0]) % 360.0
+                    sweep = (b - a) % 360.0 or 360.0
+                    angles = [a, a + sweep] + [
+                        q for q in (0.0, 90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0)
+                        if a < q < a + sweep
+                    ]
+                    for angle in angles:
+                        xs.append(cx + r * math.cos(math.radians(angle)))
+                        ys.append(cy + r * math.sin(math.radians(angle)))
+                    continue
+                for xc in (10, 11, 12, 13):
+                    for x, y in zip(values.get(xc, []), values.get(xc + 10, [])):
+                        xs.append(float(x))
+                        ys.append(float(y))
+            except (KeyError, IndexError, TypeError, ValueError):
+                continue
+        if not xs:
+            return None
+        return min(xs), min(ys), max(xs), max(ys)
+
     def to_text(self):
         out = []
         p = out.append
+        p(self._pair(999, self.UNITS_COMMENT))
         p(self._pair(0, "SECTION") + self._pair(2, "HEADER"))
         p(self._pair(9, "$ACADVER") + self._pair(1, "AC1009"))
+        p(self._pair(9, "$INSBASE"))
+        p(self._pair(10, 0.0) + self._pair(20, 0.0) + self._pair(30, 0.0))
+        box = self.extents()
+        if box is not None:
+            p(self._pair(9, "$EXTMIN"))
+            p(self._pair(10, float(box[0])) + self._pair(20, float(box[1])) + self._pair(30, 0.0))
+            p(self._pair(9, "$EXTMAX"))
+            p(self._pair(10, float(box[2])) + self._pair(20, float(box[3])) + self._pair(30, 0.0))
+        if self.limits:
+            p(self._pair(9, "$LIMMIN") + self._pair(10, 0.0) + self._pair(20, 0.0))
+            p(self._pair(9, "$LIMMAX"))
+            p(self._pair(10, float(self.limits[0])) + self._pair(20, float(self.limits[1])))
         p(self._pair(0, "ENDSEC"))
         p(self._pair(0, "SECTION") + self._pair(2, "TABLES"))
         p(self._pair(0, "TABLE") + self._pair(2, "LTYPE") + self._pair(70, len(self.LINETYPES)))

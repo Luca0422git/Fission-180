@@ -18,19 +18,19 @@ A symbol on a view's edge (pick: {kind, near} in the view's own mm), placed at [
 | `pick` | object |  |  |  | the edge it stands on |
 | `pick.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `pick.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `pick.radius` | number | mm |  | > 0 | circles / arcs: the radius (model mm) |
+| `pick.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `at` | array of 2 numbers | mm |  |  | [x, y] on the sheet (mm from its bottom left corner) (default: 12 mm out from the edge) |
 | `texture` | `basic` \| `removal` \| `no_removal` |  | `"removal"` |  | the symbol |
 | `value` | string |  |  |  | roughness, e.g. "Ra 3.2" |
 | `lay` | `` \| `=` \| `⊥` \| `X` \| `M` \| `C` \| `R` \| `P` |  |  |  | lay direction symbol |
 | `all_around` | boolean |  |  |  |  |
 | `characteristic` | `position` \| `concentricity` \| `symmetry` \| `parallelism` \| `perpendicularity` \| `angularity` \| `cylindricity` \| `flatness` \| `circularity` \| `straightness` \| `profile_surface` \| `profile_line` \| `circular_runout` \| `total_runout` |  | `"position"` |  |  |
-| `tolerance` | number | mm | `0.1` | > 0 | the zone (mm) |
+| `tolerance` | number or string |  | `0.1` | > 0 | the zone (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `diameter_zone` | boolean |  |  |  | a round zone (⌀) |
 | `material` | `` \| `M` \| `L` |  |  |  | M maximum / L least material condition |
 | `datums` | array of strings |  |  | at least 0 item(s), at most 3 item(s) | datum letters, e.g. ["A", "B"] |
 | `second_row` | object |  |  |  | a composite frame's second row |
-| `second_row.tolerance` (required) | number | mm |  | > 0 | the row's tolerance (mm) |
+| `second_row.tolerance` (required) | number or string |  |  | > 0 | the row's tolerance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `second_row.diameter_zone` | boolean |  |  |  | a round zone (⌀) |
 | `second_row.material` | `` \| `M` \| `L` |  |  |  | M maximum / L least material condition |
 | `second_row.datums` | array of strings |  |  | at least 0 item(s), at most 3 item(s) | datum letters, e.g. ["A", "B"] |

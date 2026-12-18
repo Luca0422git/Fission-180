@@ -176,6 +176,8 @@ def elements(view):
         if edge is None:
             break
         info = drawing.edge_info(view, "Edge%d" % i)
+        if info is not None and drawing.is_detail_rim(view, edge):
+            info = None  # (a detail's cut rim, under its matting: no line of the part)
         if info is not None:
             if info["kind"] == "arc":
                 a = edge.valueAt(edge.FirstParameter)

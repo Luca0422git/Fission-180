@@ -1062,7 +1062,9 @@ def _fold_piece(fmap, piece, T, gap):
 
 def _bop_ok(shape):
     try:
-        shape.check(True)
+        from .bop_check import bop_check
+
+        bop_check(shape)  # (minutes on a one-face thread's faces)
         return True
     except Exception:
         return False

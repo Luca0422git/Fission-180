@@ -54,7 +54,7 @@ define(
     schema(
         {
             "plane": enum(["XY", "XZ", "YZ"]),
-            "offset": number("mm along the plane's normal", default=0),
+            "offset": number("mm along the plane's normal (XZ: +Y, as in Fusion)", default=0),
             "curves": array(_CURVE_ITEM, "the curves and points", 1),
         },
         ["plane", "curves"],
@@ -127,7 +127,9 @@ define(
     "Get sketch",
     "sketch",
     "BROWSER > Sketches (and the Sketch Palette)",
-    "Read a sketch: its plane and placement, every curve by index (type, points, radius, "
+    "Read a sketch: its plane and placement (its own normal; extrudes_toward: where a new "
+    "extrude's positive distance goes, +Y for a sketch on XZ), every curve by index (type, "
+    "points, radius, "
     "construction or not), every constraint by index (type, name, the curves it ties, its "
     "value for dimensions, driving or not), how many degrees of freedom are left (0: fully "
     "constrained, Fusion's padlock), the constraints that conflict or are redundant, and its "
@@ -620,7 +622,8 @@ define(
     "width; arc_slot [end, on the centre arc, end] / arc_slot_center_point [centre, start, end "
     "direction] + width; conic [start, end, apex] + rho "
     "(0..1; 0.5 a parabola); ellipse [centre, major end, minor end]; control_point_spline / "
-    "fit_point_spline: the points. length, angle (degrees), width, diameter, radius become "
+    "fit_point_spline: the points (a fit point spline whose last point is its first is closed, "
+    "smooth all round). length, angle (degrees), width, diameter, radius become "
     "dimensions, as typed in the tool. Answers the new curve indexes. A Midpoint Line, "
     "3-Point Rectangle or Edge Polygon side along a line already there gives up the stretch "
     "they share, as in add_to_sketch.",

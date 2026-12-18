@@ -1065,17 +1065,32 @@ def _content(obj, prop):
         return b"".join(z.read(n) for n in sorted(z.namelist()))
 
 
-def _remember_saved(sketch):
-    """open_sketch, before FreeCAD opens the sketch: a design with nothing unsaved notes how
-    it is (still_saved)."""
+def _remember_saved(sketch, only_new=False):
+    """Before FreeCAD opens the sketch (open_sketch; sketch_mode when FreeCAD's own commands
+    open it: `only_new`, open_sketch may have noted it already): a design with nothing
+    unsaved notes how it is (still_saved)."""
     try:
         key = (sketch.Document.Name, sketch.Name)
+        if only_new and key in _SAVED_AT_OPEN:
+            return
         _SAVED_AT_OPEN.pop(key, None)
         gdoc = Gui.getDocument(sketch.Document.Name)
         if gdoc is not None and not gdoc.Modified:
             _SAVED_AT_OPEN[key] = _design_state(sketch)
     except Exception as exc:
         warn("sketch: %s" % exc)
+
+
+def remember_saved(sketch):
+    """A sketch is about to open by any command (sketch_mode's window observer): notes the
+    design as it is, unless open_sketch did."""
+    _remember_saved(sketch, only_new=True)
+
+
+def forget_design(doc_name):
+    """The design `doc_name` closed: what was noted of its sketches goes."""
+    for key in [k for k in _SAVED_AT_OPEN if k[0] == doc_name]:
+        _SAVED_AT_OPEN.pop(key, None)
 
 
 def still_saved(doc_name, name):

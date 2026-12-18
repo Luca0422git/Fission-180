@@ -61,6 +61,37 @@ def _open_file(path):
         warn("could not open %s: %s" % (path, exc))
 
 
+STEP = "NC Program"  # the NC Program dialog's undo step
+
+
+def undo_step(doc, name, change, *args):
+    """change(*args) as one undo step `name`, closed whatever happens (a failed change is
+    taken back). FreeCAD's doc.commitTransaction() only closes a step that holds changes: an
+    OK that changed nothing left `name` open as the application's active step, and the next
+    action joined it (one Ctrl+Z then took back too much)."""
+    doc.openTransaction(name)
+    try:
+        done = change(*args)
+    except Exception:
+        close_step(doc, abort=True)
+        raise
+    close_step(doc, abort=False)
+    return done
+
+
+def close_step(doc, abort):
+    try:
+        if abort:
+            doc.abortTransaction()
+        else:
+            doc.commitTransaction()
+    finally:
+        try:
+            App.closeActiveTransaction(abort)  # (the step's name, when nothing changed)
+        except Exception as exc:
+            warn("closing the undo step: %s" % exc)
+
+
 class PostDialog(FocusBack, QtWidgets.QDialog):
     def __init__(self, doc, setup, ops=None, sheet=False):
         super().__init__(Gui.getMainWindow())
@@ -266,12 +297,8 @@ class PostDialog(FocusBack, QtWidgets.QDialog):
         )
         if new == opts:
             return
-        doc = self.doc
-        doc.openTransaction("Program %s" % new["program"])
-        try:
-            cam.update_setup(self.setup, {"post": new})
-        finally:
-            doc.commitTransaction()
+        name = "Program %s" % new["program"]
+        undo_step(self.doc, name, cam.update_setup, self.setup, {"post": new})
 
 
 def open_post(doc, setup=None, ops=None, sheet=False):
@@ -301,6 +328,295 @@ def setup_sheet(doc, setup=None):
     if setup is not None and cam.is_op(setup):
         setup = cam.setup_of(setup)
     return open_post(doc, setup, None, sheet=True)
+
+
+class NCProgramDialog(FocusBack, QtWidgets.QDialog):
+    """Fusion's NC Program: Settings (name / number, comment, post, unit, output folder, file
+    name) and Operations (the operations of one or more setups, ticked). OK keeps it (a new
+    one is made then), Post keeps it and writes its file; the dialog says what was found."""
+
+    def __init__(self, doc, obj=None):
+        super().__init__(Gui.getMainWindow())
+        self.setObjectName("Fission180CamNCProgram")
+        self.setWindowTitle("NC Program")
+        self.setWindowModality(QtCore.Qt.ApplicationModal)
+        self.doc = doc
+        self.obj = obj
+        cam = _cam()
+        prefs = App.ParamGet(PREFS)
+        if obj is not None:
+            opts = cam.nc_options(obj)
+            chosen = {o.Name for o in cam.nc_operations(obj)}
+        else:
+            first = cam.setups(doc)
+            post_opts = cam.setup_options(first[0])["post"] if first else {}
+            opts = core.nc_options(
+                {
+                    "name": post_opts.get("program") or "1001",
+                    "comment": post_opts.get("comment") or "",
+                    "post": prefs.GetString("Post", core.DEFAULT_POST),
+                    "units": prefs.GetString("Units", "mm"),
+                    "folder": prefs.GetString("Folder", "") or _ui().default_folder(doc),
+                }
+            )
+            chosen = {o.Name for st in cam.setups(doc) for o in cam.postable(st)}
+        layout = QtWidgets.QVBoxLayout(self)
+        tabs = QtWidgets.QTabWidget()
+        tabs.setObjectName("Fission180CamNCProgram_tabs")
+        layout.addWidget(tabs, 1)
+        page = QtWidgets.QWidget()
+        form = QtWidgets.QFormLayout(page)
+        tabs.addTab(page, "Settings")
+        self.name = QtWidgets.QLineEdit(opts["name"])
+        self.name.setObjectName("Fission180CamNCProgram_name")
+        self.name.textChanged.connect(self._name_shown)
+        self.comment = QtWidgets.QLineEdit(opts["comment"])
+        self.comment.setObjectName("Fission180CamNCProgram_comment")
+        self.post = QtWidgets.QComboBox()
+        self.post.setObjectName("Fission180CamNCProgram_post")
+        for key, (title, _ext, text) in core.POSTS.items():
+            self.post.addItem(title, key)
+            self.post.setItemData(self.post.count() - 1, text, QtCore.Qt.ToolTipRole)
+        self.post.setCurrentIndex(max(0, self.post.findData(opts["post"])))
+        self.post.currentIndexChanged.connect(self._name_shown)
+        self.units = QtWidgets.QComboBox()
+        self.units.setObjectName("Fission180CamNCProgram_units")
+        for key, title in core.POST_UNITS:
+            self.units.addItem(title, key)
+        self.units.setCurrentIndex(max(0, self.units.findData(opts["units"])))
+        self.folder = QtWidgets.QLineEdit(opts["folder"])
+        self.folder.setObjectName("Fission180CamNCProgram_folder")
+        browse = QtWidgets.QPushButton("...")
+        browse.setObjectName("Fission180CamNCProgram_browse")
+        browse.setToolTip("Choose the folder")
+        browse.setFixedWidth(34)
+        browse.clicked.connect(self._browse)
+        line = QtWidgets.QWidget()
+        row = QtWidgets.QHBoxLayout(line)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.folder, 1)
+        row.addWidget(browse)
+        self.file = QtWidgets.QLineEdit(opts["file"])
+        self.file.setObjectName("Fission180CamNCProgram_file")
+        self.file.textChanged.connect(self._name_shown)
+        form.addRow("Name/Number", self.name)
+        form.addRow("Comment", self.comment)
+        form.addRow("Post", self.post)
+        form.addRow("Unit", self.units)
+        form.addRow("Output Folder", line)
+        form.addRow("File Name", self.file)
+        page = QtWidgets.QWidget()
+        box = QtWidgets.QVBoxLayout(page)
+        tabs.addTab(page, "Operations")
+        self.tree = QtWidgets.QTreeWidget()
+        self.tree.setObjectName("Fission180CamNCProgram_operations")
+        self.tree.setHeaderHidden(True)
+        self.items = {}
+        for st in cam.setups(doc):
+            parent = QtWidgets.QTreeWidgetItem([st.Label])
+            parent.setFlags(parent.flags() | QtCore.Qt.ItemIsUserCheckable)
+            self.tree.addTopLevelItem(parent)
+            for op in cam.operations(st):
+                item = QtWidgets.QTreeWidgetItem([op.Label])
+                item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
+                item.setCheckState(
+                    0, QtCore.Qt.Checked if op.Name in chosen else QtCore.Qt.Unchecked
+                )
+                parent.addChild(item)
+                self.items[op.Name] = item
+            parent.setFlags(parent.flags() | QtCore.Qt.ItemIsAutoTristate)
+            parent.setExpanded(True)
+        box.addWidget(self.tree, 1)
+        hint = QtWidgets.QLabel(
+            "Each setup's operations run in its own work offset (WCS Offset). Where two setups "
+            "share one, the program stops (M0) between them so the part can be turned."
+        )
+        hint.setWordWrap(True)
+        box.addWidget(hint)
+        self.result = QtWidgets.QLabel("")
+        self.result.setObjectName("Fission180CamNCProgram_result")
+        self.result.setWordWrap(True)
+        self.result.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        layout.addWidget(self.result)
+        note = QtWidgets.QLabel(core.SAFETY_NOTE)
+        note.setWordWrap(True)
+        note.setStyleSheet("color: #f2c440;")
+        layout.addWidget(note)
+        buttons = QtWidgets.QHBoxLayout()
+        layout_items.add_layout(layout, buttons)
+        self.file_label = QtWidgets.QLabel("")
+        self.file_label.setObjectName("Fission180CamNCProgram_file_shown")
+        buttons.addWidget(self.file_label)
+        buttons.addStretch(1)
+        self.go = QtWidgets.QPushButton("Post")
+        self.go.setObjectName("Fission180CamNCProgram_post_now")
+        self.go.clicked.connect(self.post_now)
+        buttons.addWidget(self.go)
+        ok = QtWidgets.QPushButton("OK")
+        ok.setObjectName("Fission180CamNCProgram_ok")
+        ok.setDefault(True)
+        ok.clicked.connect(self.ok)
+        buttons.addWidget(ok)
+        cancel = QtWidgets.QPushButton("Cancel")
+        cancel.setObjectName("Fission180CamNCProgram_cancel")
+        cancel.clicked.connect(self.reject)
+        buttons.addWidget(cancel)
+        self.setMinimumWidth(560)
+        self._name_shown()
+
+    def options(self):
+        return {
+            "name": self.name.text().strip(),
+            "comment": self.comment.text(),
+            "post": self.post.currentData(),
+            "units": self.units.currentData(),
+            "folder": self.folder.text().strip(),
+            "file": self.file.text().strip(),
+        }
+
+    def ticked(self):
+        """The operations ticked, as objects (browser order)."""
+        cam = _cam()
+        names = {n for n, item in self.items.items() if item.checkState(0) == QtCore.Qt.Checked}
+        return [o for st in cam.setups(self.doc) for o in cam.operations(st) if o.Name in names]
+
+    def tick(self, labels):
+        """Tick exactly the operations labelled `labels` (tests; clicks do the same)."""
+        cam = _cam()
+        for st in cam.setups(self.doc):
+            for op in cam.operations(st):
+                item = self.items.get(op.Name)
+                if item is not None:
+                    item.setCheckState(
+                        0, QtCore.Qt.Checked if op.Label in labels else QtCore.Qt.Unchecked
+                    )
+
+    def _browse(self):
+        folder = QtWidgets.QFileDialog.getExistingDirectory(
+            self, "Output Folder", self.folder.text()
+        )
+        if folder:
+            self.folder.setText(folder)
+
+    def _name_shown(self, *_a):
+        try:
+            name = core.nc_file_name(core.nc_options(self.options()))
+        except core.CamError:
+            name = ""
+        self.file_label.setText(name)
+        self.file.setPlaceholderText(name)
+
+    def _say(self, text, error=False):
+        self.result.setStyleSheet("color: #ff8a80;" if error else "color: #7bd88f;")
+        self.result.setText(text)
+
+    def keep(self):
+        """Keep the settings (a new NC Program is made now). Returns it, or None (said why)."""
+        cam = _cam()
+        try:
+            opts = core.nc_options(self.options())
+            ops = self.ticked()
+            if not ops:
+                raise core.CamError("Tick at least one operation (Operations tab).")
+            if self.obj is None or not cam.is_nc_program(self.obj):
+                self.obj = undo_step(self.doc, STEP, cam.create_nc_program, self.doc, opts, ops)
+            else:
+                undo_step(self.doc, STEP, cam.update_nc_program, self.obj, opts, ops)
+            prefs = App.ParamGet(PREFS)
+            prefs.SetString("Post", opts["post"])
+            prefs.SetString("Units", opts["units"])
+            if opts["folder"]:
+                prefs.SetString("Folder", opts["folder"])
+            _ui().refresh()
+            return self.obj
+        except core.CamError as exc:
+            self._say(str(exc), error=True)
+        except Exception as exc:
+            warn("NC program: %s" % exc)
+            self._say("It could not be kept: %s" % exc, error=True)
+        return None
+
+    def ok(self):
+        if self.keep() is not None:
+            self.accept()
+
+    def reject(self):
+        """Cancel / Esc / the window's X: nothing more is kept, and an "NC Program" undo step
+        still open is taken back (keep() closes its own; this is the safety net)."""
+        try:
+            active = App.getActiveTransaction()
+            if active and active[0] == STEP:
+                close_step(self.doc, abort=True)
+        except Exception as exc:
+            warn("NC program: cancelling its undo step: %s" % exc)
+        super().reject()
+
+    def post_now(self):
+        """Keep it, then post it; the dialog stays open and says what happened."""
+        obj = self.keep()
+        if obj is None:
+            return None
+        cam = _cam()
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        try:
+            ui = _ui()
+            todo = [o for st, ops in cam.nc_groups(obj) for o in ops if cam.state(o, st) != "valid"]
+            if todo:
+                self._say("Generating %d toolpath(s) first..." % len(todo))
+                ui.generate(todo)
+                if not ui.wait_generated():
+                    self._say(
+                        "The toolpaths are still being generated: try again in a moment.",
+                        error=True,
+                    )
+                    return None
+            posted = cam.post_nc_program(obj, background=True)
+        except core.CamError as exc:
+            self._say(str(exc), error=True)
+            return None
+        except Exception as exc:
+            warn("NC program: %s" % exc)
+            self._say("It could not be written: %s" % exc, error=True)
+            return None
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        LAST["posted"] = posted
+        check = posted["check"]
+        text = "Wrote %s (%d lines, %s)." % (
+            posted["file"],
+            check["lines"],
+            core.post_title(posted["post"]),
+        )
+        if check["problems"]:
+            self._say(text + " Checked: " + " ".join(check["problems"]), error=True)
+        else:
+            notes = (" " + " ".join(check["notes"])) if check["notes"] else ""
+            self._say(text + " Checked: nothing found." + notes)
+        return posted
+
+
+def new_nc_program(doc=None):
+    """ACTIONS > NC Program: a new one (made when OK or Post is pressed)."""
+    return open_nc_program(doc or App.ActiveDocument, None)
+
+
+def open_nc_program(doc, obj=None, post_now=False):
+    if not commands.finish_open_dialog():
+        return None
+    cam = _cam()
+    if doc is None:
+        return None
+    if not any(cam.postable(st) for st in cam.setups(doc)):
+        commands.tell("There is no operation to post yet: SETUP > New Setup, then add operations.")
+        return None
+    close()
+    found = NCProgramDialog(doc, obj)
+    OPEN["dialog"] = found
+    found.show()
+    log("NC program: %s" % (obj.Label if obj is not None else "new"))
+    if post_now:
+        found.post_now()
+    return found
 
 
 def dialog():

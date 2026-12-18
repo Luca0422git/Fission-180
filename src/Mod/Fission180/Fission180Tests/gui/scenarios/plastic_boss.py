@@ -4,7 +4,8 @@
 picked (the dialog waits, no error), click the sketch's row in the browser (its points are
 taken), the preview builds the head side in the lid and the thread side in the enclosure
 (volumes worked out by hand in plastic_steps), ribs on the thread side turned 45 degrees,
-a hole wider than the boss (refused in the dialog, OK waits), OK, Ctrl+Z / Ctrl+Y, edit by
+a hole wider than the boss (held at the largest that fits, with the note: Luca's rule for
+values past what fits; refused before 2026-12-18), back to 3.4, OK, Ctrl+Z / Ctrl+Y, edit by
 double-clicking the timeline (Flip swaps the sides; Esc leaves it as it was), a second Boss
 cancelled with Esc, save and reopen."""
 
@@ -179,16 +180,20 @@ def refused():
     p = ps.boss_panel()
     ps.settle(p)
     text = p.message.text() if p else ""
-    h.check("too wide a hole explained", "smaller than the outer diameter" in text, text)
+    note = p.limit_note.text() if p else ""
+    h.check("too wide a hole: no refusal", "⚠" not in text, text)
+    held = p.options["side1"]["hole_diameter"] if p else None
+    h.check("held at the largest that fits", held is not None and held < 20, held)
+    h.check("the note says so", "20 mm does not fit: limited to" in note, note)
 
 
 def ok_refused():
-    ps.ok()
+    pass  # (the hole is held, OK would make it: back to 3.4 first)
 
 
 def still_open():
     p = ps.boss_panel()
-    h.check("OK waits while the hole is too wide", p is not None and Gui.Control.activeDialog())
+    h.check("the dialog stays open", p is not None and Gui.Control.activeDialog())
 
 
 def hole_back():

@@ -660,5 +660,109 @@ class ChamferLegs(unittest.TestCase):
         self.assertFalse(core.real_chamfer(3.0, 0.05))
 
 
+class FrontPlanePlans(unittest.TestCase):
+    """The plan in the AI tools' rules 6 (XZ counts +Y, as the dialogs: front_plan): the
+    recognizer reads with XZ's normal -Y, so a sketch's offset from XZ changes its sign and an
+    extrude of a sketch drawn on XZ turns round; nothing on XY, YZ or a face changes."""
+
+    @staticmethod
+    def plan(*steps):
+        return [dict(step, step=i + 1) for i, step in enumerate(steps)]
+
+    def test_an_offset_from_xz_changes_its_sign_also_in_its_why(self):
+        steps = self.plan(
+            {
+                "tool": "create_sketch",
+                "id": "Sketch1",
+                "why": "The base on the XZ plane at 5 mm.",
+                "args": {"plane": "XZ", "offset": 5, "geometry": []},
+            },
+        )
+        out = core.front_plan(steps)
+        self.assertEqual(out[0]["args"]["offset"], -5)
+        self.assertEqual(out[0]["why"], "The base on the XZ plane at -5 mm.")
+        self.assertEqual(steps[0]["args"]["offset"], 5)  # (the given steps stay)
+
+    def test_an_extrude_of_an_xz_sketch_flips_one_side(self):
+        steps = self.plan(
+            {"tool": "create_sketch", "id": "Sketch1", "args": {"plane": "XZ", "geometry": []}},
+            {"tool": "extrude", "id": "Extrude1", "args": {"profile": "Sketch1", "distance": 10}},
+            {"tool": "create_sketch", "id": "Sketch2", "args": {"plane": "XZ", "geometry": []}},
+            {
+                "tool": "extrude",
+                "id": "Extrude2",
+                "args": {"profile": "Sketch2", "distance": 3, "operation": "cut", "flip": True},
+            },
+        )
+        out = core.front_plan(steps)
+        self.assertEqual(out[1]["args"], {"profile": "Sketch1", "distance": 10, "flip": True})
+        self.assertEqual(out[3]["args"], {"profile": "Sketch2", "distance": 3, "operation": "cut"})
+
+    def test_two_sides_swap_and_symmetric_stays(self):
+        two = {"profile": "S", "distance": 4, "distance2": 6, "direction": "two_sides", "taper": 2}
+        self.assertEqual(
+            core.turned_extrude(two),
+            {"profile": "S", "distance": 6, "distance2": 4, "direction": "two_sides", "taper2": 2},
+        )
+        sym = {"profile": "S", "distance": 8, "direction": "symmetric"}
+        self.assertEqual(core.turned_extrude(sym), sym)
+        self.assertEqual(
+            core.turned_extrude({"through_all": True}), {"through_all": True, "flip": True}
+        )
+        self.assertEqual(
+            core.turned_extrude({"distance": 2, "start_offset": 3})["start_offset"], -3
+        )
+
+    def test_other_planes_and_faces_stay(self):
+        steps = self.plan(
+            {"tool": "create_sketch", "id": "Sketch1", "args": {"plane": "XY", "offset": 5}},
+            {"tool": "extrude", "id": "Extrude1", "args": {"profile": "Sketch1", "distance": 10}},
+            {
+                "tool": "create_sketch",
+                "id": "Sketch2",
+                "args": {"plane": "XZ", "face": {"type": "plane"}, "offset": 2},
+            },
+            {"tool": "extrude", "id": "Extrude2", "args": {"profile": "Sketch2", "distance": 1}},
+            {"tool": "hole", "id": "Hole1", "args": {"sketch": "Sketch2", "depth": 4}},
+        )
+        out = core.front_plan(steps)
+        self.assertEqual(out[0]["args"]["offset"], 5)
+        self.assertEqual(out[1]["args"], steps[1]["args"])
+        self.assertEqual(out[2]["args"]["offset"], -2)  # (the plane's offset: the tools' way)
+        self.assertEqual(out[3]["args"], steps[3]["args"])  # (a face's sketch extrudes off it)
+        self.assertEqual(out[4]["args"], steps[4]["args"])  # (a hole drills into the part)
+
+    def test_feature_offsets_on_xz(self):
+        features = [
+            {"plane": "XZ", "offset": 7, "pattern": {"plane": "XZ", "offset": 1.5}},
+            {"plane": "XY", "offset": 7},
+        ]
+        out = core.front_offsets(features)
+        self.assertEqual(out[0]["offset"], -7)
+        self.assertEqual(out[0]["pattern"]["offset"], -1.5)
+        self.assertEqual(out[1]["offset"], 7)
+        self.assertEqual(features[0]["offset"], 7)
+
+    def test_a_converted_plan_still_passes_the_tools_check(self):
+        steps = self.plan(
+            {
+                "tool": "create_sketch",
+                "id": "Sketch1",
+                "args": {"plane": "XZ", "offset": 5, "geometry": [{"rect": [0, 0, 10, 10]}]},
+            },
+            {
+                "tool": "extrude",
+                "id": "Extrude1",
+                "args": {
+                    "profile": "Sketch1",
+                    "distance": 10,
+                    "direction": "two_sides",
+                    "distance2": 2,
+                },
+            },
+        )
+        self.assertEqual(core.check_plan(core.front_plan(steps), catalog.validate), [])
+
+
 if __name__ == "__main__":
     unittest.main()

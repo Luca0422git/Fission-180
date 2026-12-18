@@ -368,7 +368,43 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
         self.libraries.setObjectName("Fission180CamLibraries")
         self.libraries.setFixedWidth(240)
         self.libraries.currentRowChanged.connect(lambda *_a: self.fill())
-        split.addWidget(self.libraries)
+        left = QtWidgets.QVBoxLayout()
+        layout_items.add_layout(split, left)
+        left.addWidget(self.libraries, 1)
+        self.buttons = {}
+        for key, text, tip, slot in (
+            (
+                "rename_library",
+                "Rename",
+                "Give the selected library of your own another name",
+                self.rename_library,
+            ),
+            (
+                "delete_library",
+                "Delete Library",
+                "Delete the selected library of your own",
+                self.delete_library,
+            ),
+            (
+                "import_library",
+                "Import...",
+                "A new library of your own from a file (a Fission "
+                "180 library, a FreeCAD .fctl library or .fctb tool)",
+                self.import_library,
+            ),
+            (
+                "export_library",
+                "Export...",
+                "Write the selected library's tools to a file",
+                self.export_library,
+            ),
+        ):
+            button = QtWidgets.QPushButton(text)
+            button.setObjectName("Fission180CamLibrary_" + key)
+            button.setToolTip(tip)
+            button.clicked.connect(slot)
+            left.addWidget(button)
+            self.buttons[key] = button
         right = QtWidgets.QVBoxLayout()
         layout_items.add_layout(split, right, 1)
         top = QtWidgets.QHBoxLayout()
@@ -412,7 +448,6 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
         for key, (title, _shape, _type) in core.TOOL_TYPES.items():
             self.new_type.addItem(title, key)
         row.addWidget(self.new_type)
-        self.buttons = {}
         for key, text, tip, slot in (
             (
                 "new",
@@ -563,6 +598,9 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
         key = self.library_key() or ""
         tool = self.current_tool()
         own = key.startswith("local:")
+        self.buttons["rename_library"].setEnabled(own)
+        self.buttons["delete_library"].setEnabled(own)
+        self.buttons["export_library"].setEnabled(bool(key))
         self.buttons["edit"].setEnabled(tool is not None and (own or key == "document"))
         self.buttons["delete"].setEnabled(tool is not None and own)
         self.buttons["copy"].setEnabled(tool is not None)
@@ -664,6 +702,101 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
             self.fill_libraries(keep=key)
         except core.CamError as exc:
             self._say(str(exc))
+
+    def rename_library(self, name=None):
+        """Rename the selected library of your own (`name`: tests; else it is asked)."""
+        key = self.library_key() or ""
+        if not key.startswith("local:"):
+            self._say("Only libraries of your own can be renamed.")
+            return None
+        if name is None:
+            name, ok = QtWidgets.QInputDialog.getText(
+                self, "Rename Library", "New name of the library", text=key[6:]
+            )
+            if not ok:
+                return None
+        try:
+            new = _lib().rename_library(key, name)
+            self.fill_libraries(keep=new)
+            self._say("Renamed %s to %s." % (key[6:], new[6:]))
+            return new
+        except core.CamError as exc:
+            self._say(str(exc))
+        except Exception as exc:
+            warn("tool library: %s" % exc)
+        return None
+
+    def delete_library(self, sure=None):
+        """Delete the selected library of your own, after asking (`sure`: tests)."""
+        key = self.library_key() or ""
+        if not key.startswith("local:"):
+            self._say("Only libraries of your own can be deleted.")
+            return False
+        try:
+            count = len(_lib().tools(key, self.doc))
+            if sure is None:
+                answer = QtWidgets.QMessageBox.question(
+                    self,
+                    "Delete Library",
+                    "Delete the library %s and its %d tool(s)? Operations that use them keep "
+                    "their own copy." % (key[6:], count),
+                )
+                sure = answer == QtWidgets.QMessageBox.Yes
+            if not sure:
+                return False
+            _lib().delete_library(key)
+            self.fill_libraries(keep="local:" + _lib().DEFAULT_LOCAL)
+            self._say("Deleted the library %s." % key[6:])
+            return True
+        except core.CamError as exc:
+            self._say(str(exc))
+        except Exception as exc:
+            warn("tool library: %s" % exc)
+        return False
+
+    def import_library(self, path=None):
+        """A new library of your own from a file (`path`: tests; else it is asked)."""
+        if path is None:
+            path, _f = QtWidgets.QFileDialog.getOpenFileName(
+                self,
+                "Import Tool Library",
+                "",
+                "Tool libraries (*.json *.fctl *.fctb);;All files (*)",
+            )
+            if not path:
+                return None
+        try:
+            key = _lib().import_library(path)
+            self.fill_libraries(keep=key)
+            self.fill()
+            self._say("Imported %d tool(s) as the library %s." % (len(self.shown), key[6:]))
+            return key
+        except core.CamError as exc:
+            self._say(str(exc))
+        except Exception as exc:
+            warn("tool library: %s" % exc)
+        return None
+
+    def export_library(self, path=None):
+        """The selected library's tools written to a file (`path`: tests; else it is asked)."""
+        key = self.library_key() or ""
+        if not key:
+            return None
+        if path is None:
+            path, _f = QtWidgets.QFileDialog.getSaveFileName(
+                self, "Export Tool Library", "tools.json", "Tool libraries (*.json)"
+            )
+            if not path:
+                return None
+        try:
+            count = _lib().export_library(key, path, self.doc)
+            self._say("Exported %d tool(s) to %s." % (count, path))
+            return path
+        except core.CamError as exc:
+            self._say(str(exc))
+        except Exception as exc:
+            warn("tool library: %s" % exc)
+        return None
 
     def _double_clicked(self):
         if self.on_select is not None:

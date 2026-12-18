@@ -287,7 +287,8 @@ def both_areas(sk):
     sk.addGeometry(Part.LineSegment(V(10, 0, 0), V(10, 10, 0)))
 
 
-# (label, options); join and cut go on a 40 x 30 x 10 box, the sketches on its top
+# (label, options[, the picture shows it]); join and cut go on a 40 x 30 x 10 box, the
+# sketches on its top
 TWO_SKETCHES = [
     ("one side +5", {"distance": 10, "taper": 5}),
     ("one side -5", {"distance": 10, "taper": -5}),
@@ -305,12 +306,28 @@ TWO_SKETCHES = [
     ("join -5", {"operation": "join", "distance": 6, "taper": -5}),
     ("cut +5", {"operation": "cut", "distance": -6, "taper": 5}),
     ("cut -5", {"operation": "cut", "distance": -6, "taper": -5}),
-    # Thin walls (one per area, not joined): where the two areas' walls cross (inside +5,
-    # centre +5, outside -5) the picture still draws lines that end up inside the joined
-    # solid, for one sketch as for two (not drawn exactly yet); these ones it draws exactly.
+    # Thin walls (one per area, not joined): where a taper leans the two areas' walls into
+    # each other (inside +5, centre +5 and -5, outside -5) the joined solid has no line where
+    # each wall's own outline is, so there is no picture (ExtrudePicture.crossing: the
+    # dialog's exact preview follows on pauses); until 2026-12-17 it drew those lines.
     ("thin -5", {"thin": True, "wall_thickness": 1, "distance": 6, "taper": -5}),
     ("thin +5 outside", {"thin": True, "wall_location": "side2", "distance": 6, "taper": 5}),
-    ("thin -5 centre", {"thin": True, "wall_location": "center", "distance": 6, "taper": -5}),
+    ("thin +5: no picture", {"thin": True, "wall_thickness": 1, "distance": 6, "taper": 5}, False),
+    (
+        "thin +5 centre: no picture",
+        {"thin": True, "wall_location": "center", "distance": 6, "taper": 5},
+        False,
+    ),
+    (
+        "thin -5 centre: no picture",
+        {"thin": True, "wall_location": "center", "distance": 6, "taper": -5},
+        False,
+    ),
+    (
+        "thin -5 outside: no picture",
+        {"thin": True, "wall_location": "side2", "distance": 6, "taper": -5},
+        False,
+    ),
 ]
 PICKS = ("whole", "areas")  # how the two sketches are picked
 
@@ -613,7 +630,8 @@ def run_two_sketches():
     picture: how far its live picture's lines are from the reference's), and checks every
     picture against the solid swept (the usual case line). Returns the number of those."""
     n = 0
-    for label, opts in TWO_SKETCHES:
+    for label, opts, *shown in TWO_SKETCHES:
+        want = shown[0] if shown else True
         ref = None
         try:
             ref = _two_sketch_build(label, opts, "one")
@@ -621,7 +639,7 @@ def run_two_sketches():
             if shape0 is None:
                 _say("ERROR two sketches %s: the one-sketch build failed" % label)
                 continue
-            check("two sketches %s [one sketch]" % label, profiles0, opts0, tool0, True)
+            check("two sketches %s [one sketch]" % label, profiles0, opts0, tool0, want)
             n += 1
             pic0, values0 = _picture(profiles0, opts0)
             outline0 = _outline(pic0, values0)
@@ -654,7 +672,7 @@ def run_two_sketches():
                             kind,
                         )
                     )
-                    check(what, profiles, full, tool, True)
+                    check(what, profiles, full, tool, want)
                     n += 1
                 except Exception as exc:
                     _say("ERROR two sketches %s [%s]: %s" % (label, pick, exc))

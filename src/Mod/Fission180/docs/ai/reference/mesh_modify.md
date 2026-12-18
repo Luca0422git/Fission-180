@@ -20,18 +20,18 @@ Change a mesh body as a MODIFY dialog does (one undo and timeline step; the body
 | `preserve_sharp_edges` | boolean |  | `false` |  | remesh |
 | `preserve_boundaries` | boolean |  | `false` |  | remesh: keep open edges |
 | `target` | `tolerance` \| `proportion` \| `face_count` |  | `"tolerance"` |  | reduce |
-| `tolerance` | number | mm |  | > 0 | reduce tolerance: largest deviation (mm) |
+| `tolerance` | number or string |  |  | > 0 | reduce tolerance: largest deviation (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `proportion` | number |  |  | > 0, <= 100 | reduce proportion: percent of the faces kept |
 | `face_count` | integer |  |  | >= 4 | reduce face_count: faces kept |
 | `reduce_type` | `adaptive` \| `uniform` |  | `"adaptive"` |  | reduce |
 | `plane` | string |  |  |  | plane_cut: XY, XZ, YZ or the id of a construction plane |
-| `distance` | number | mm |  |  | plane_cut: move the plane along its normal (mm) |
+| `distance` | number or string |  |  |  | plane_cut: move the plane along its normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `angle_x` | number | deg |  |  | plane_cut: tilt about the plane's x axis (degrees) |
 | `angle_y` | number | deg |  |  | plane_cut: tilt about the plane's y axis (degrees) |
 | `cut_type` | `trim` \| `split_body` \| `split_faces` |  | `"trim"` |  | plane_cut |
 | `fill` | `uniform` \| `minimal` \| `no_fill` |  |  |  | plane_cut: how the cut is closed; erase_and_fill: uniform \| minimal |
 | `flip` | boolean |  | `false` |  | plane_cut: remove the other side |
-| `thickness` | number | mm |  | > 0 | shell: wall thickness (mm) |
+| `thickness` | number or string |  |  | > 0 | shell: wall thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `smoothness` | number | 0..1 |  | >= 0, <= 1 | smooth: 0..1 |
 | `tools` | array of strings |  |  | at least 1 item(s) | combine: the other mesh bodies' ids |
 | `operation` | `join` \| `cut` \| `intersect` \| `merge` |  | `"join"` |  | combine |

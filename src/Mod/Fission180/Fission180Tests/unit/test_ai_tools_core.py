@@ -217,8 +217,10 @@ class Validation(unittest.TestCase):
         self.assertIn("no tool called", problems[0])
 
     def test_wrong_types(self):
-        self.assertIn("radius must be a number", self.problems("fillet", {"radius": "3"}))
-        self.assertIn("radius must be a number", self.problems("fillet", {"radius": True}))
+        # (units hunt) a length may be a text with its unit ("3 mm", "1/8 in"): the bridge
+        # makes it a number before validate (test_ai_lengths_text); True is still refused
+        self.assertEqual(self.problems("fillet", dict(VALID["fillet"], radius="3 mm")), [])
+        self.assertIn("radius must be a number or text", self.problems("fillet", {"radius": True}))
         self.assertIn("the arguments must be an object", self.problems("fillet", ["radius", 3]))
         self.assertIn(
             "count must be a whole number",

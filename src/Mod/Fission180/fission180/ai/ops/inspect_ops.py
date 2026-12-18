@@ -25,7 +25,7 @@ A pick ("ref") is one of:
 
 import FreeCAD as App
 
-from . import selectors
+from . import selectors, step_rules
 from .core import Builder, BuildError, _circle
 
 V = App.Vector
@@ -66,8 +66,11 @@ def op_construct(self, step):
 
     refs = [_ref(self, spec, "construct %r" % step["id"]) for spec in step["refs"]]
     points = [V(*p) if p is not None else None for p in step.get("points", [])]
+    values = step.get("values")
+    if step_rules.front(step):  # (rules 6: an offset from XZ goes +Y, as in the dialog)
+        values = dict(values or {}, front=True)
     try:
-        datum = construct.make(self.body, step["preset"], refs, step.get("values"), points)
+        datum = construct.make(self.body, step["preset"], refs, values, points)
     except construct.ConstructError as exc:
         raise BuildError("construct %r: %s" % (step["id"], exc))
     self.doc.recompute()
@@ -89,6 +92,8 @@ def op_construct_extrude(self, step):
     sketch.AttachmentSupport = [(plane, "")]
     sketch.MapMode = "FlatFace"
     self.doc.recompute()
+    if step_rules.front(step):  # (rules 6: on a plane from XZ, plus goes +Y as in the dialog)
+        extrude.adopt_fusion_side(sketch)
     inverse = sketch.getGlobalPlacement().inverse()
     for i, (x, y, z, r) in enumerate(step["circles"]):
         local = inverse.multVec(V(x, y, z))

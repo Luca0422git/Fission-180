@@ -26,6 +26,7 @@ away a file of that name that was there before. A design closed while its video 
 ends the video at once (its 3D view is going: touching it would crash).
 """
 
+import errno
 import os
 import shutil
 import tempfile
@@ -232,21 +233,30 @@ class Job:
         self.out_folder = None
         self.part = None  # the file being written (it takes settings["path"] when complete)
         kind = settings["format"]
-        if kind == "avi":
-            self.part = part_path(settings["path"])
-            self.writer = video.AviWriter(
-                self.part, settings["width"], settings["height"], settings["fps"]
-            )
-        elif kind == "mp4":
-            from . import mp4_h264_core
+        # PNG pictures too go into a part folder that takes the name when every one is there
+        # (an older folder of pictures of that name stays until then); a file or folder that
+        # cannot be made (a full disk, a folder that cannot be written) is said in plain words
+        self.final = settings["path"] if kind != "png" else os.path.splitext(settings["path"])[0]
+        self.part = part_path(self.final)
+        try:
+            if kind == "avi":
+                self.writer = video.AviWriter(
+                    self.part, settings["width"], settings["height"], settings["fps"]
+                )
+            elif kind == "mp4":
+                from . import mp4_h264_core
 
-            self.part = part_path(settings["path"])
-            self.writer = mp4_h264_core.Mp4Writer(
-                self.part, settings["width"], settings["height"], settings["fps"]
-            )
-        elif kind == "png":
-            self.out_folder = os.path.splitext(settings["path"])[0]
-            os.makedirs(self.out_folder, exist_ok=True)
+                self.writer = mp4_h264_core.Mp4Writer(
+                    self.part, settings["width"], settings["height"], settings["fps"]
+                )
+            elif kind == "png":
+                shutil.rmtree(self.part, ignore_errors=True)
+                os.makedirs(self.part, exist_ok=True)
+                self.out_folder = self.part
+        except OSError as exc:
+            shutil.rmtree(self.folder, ignore_errors=True)
+            _remove_part(self.part)
+            raise core.AnimationError(plain_error(exc))
         self.timer = QtCore.QTimer()
         self.timer.setInterval(0)
         self.timer.timeout.connect(self._tick)
@@ -301,6 +311,8 @@ class Job:
             self.done += 1
             if self.on_progress is not None:
                 self.on_progress(self.done, len(self.frames))
+        except OSError as exc:
+            self._end(error=plain_error(exc))  # (a full disk: said in plain words)
         except Exception as exc:
             self._end(error=str(exc))
 
@@ -358,10 +370,14 @@ class Job:
         s = self.settings
         if s["format"] in ("avi", "mp4"):
             self.writer.close()
-            os.replace(self.part, s["path"])  # complete: it takes its name
-            self._end(path=s["path"])
-        else:
-            self._end(path=self.out_folder)
+        try:
+            if s["format"] == "png" and os.path.isdir(self.final):
+                shutil.rmtree(self.final)  # (the older pictures of that name: replaced whole)
+            os.replace(self.part, self.final)  # complete: it takes its name
+        except OSError as exc:
+            self._end(error=plain_error(exc))
+            return
+        self._end(path=self.final)
 
     def cancel(self):
         if self.finished:
@@ -377,11 +393,8 @@ class Job:
         self.error, self.result = error, path
         if self.writer is not None and not self.writer.closed:
             self.writer.abort()
-        if self.part is not None and os.path.isfile(self.part):
-            try:  # (stopped half way: only the file being written goes)
-                os.remove(self.part)
-            except Exception as exc:
-                warn("publish video: %s not removed (%s)" % (self.part, exc))
+        if self.part is not None:
+            _remove_part(self.part)  # (stopped half way: only what was being written goes)
         shutil.rmtree(self.folder, ignore_errors=True)
         if _JOB[0] is self:
             _JOB[0] = None
@@ -391,15 +404,39 @@ class Job:
             self._restore_view()
         except Exception as exc:
             warn("publish video: %s" % exc)
-        if error == CLOSED:
+        if error == CLOSED or (error and not quiet):
+            # (stopped, not a fault: a full disk or a closed design is said in the dialog)
             log("publish video stopped: %s" % error)
-        elif error and not quiet:
-            log("publish video failed: %s" % error)  # (the dialog shows it to the person)
         if self.on_finished is not None and not (quiet and self.cancelled):
             try:
                 self.on_finished(path, error)
             except Exception as exc:
                 warn("publish video: %s" % exc)
+
+
+def _remove_part(path):
+    """The file or folder of pictures being written, when a run stopped half way."""
+    try:
+        if os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+        elif os.path.exists(path):
+            os.remove(path)
+    except Exception as exc:
+        warn("publish video: %s not removed (%s)" % (path, exc))
+
+
+def plain_error(exc):
+    """Words for a person for a video file that could not be written."""
+    code = getattr(exc, "errno", None)
+    if code in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
+        return (
+            "The disk is full: free some space, or save the video in another place, and try "
+            "again. Nothing was saved."
+        )
+    if code in (errno.EACCES, errno.EPERM, errno.EROFS):
+        return "That folder cannot be written to: choose another place to save the video."
+    reason = getattr(exc, "strerror", None) or str(exc)
+    return "The video could not be written (%s). Nothing was saved." % reason
 
 
 def _image_bytes(image):

@@ -15,19 +15,19 @@ Change a constraint, load or local mesh control of a study (what its browser row
 | `study` | string |  |  |  | the study the item is in (default: any) |
 | `item` (required) | string |  |  |  | the constraint's, load's or mesh control's id or label |
 | `on` | array of objects |  |  | at least 1 item(s) | where it acts now |
-| `magnitude` | number | mm |  |  | a load's size: N, MPa or N mm |
+| `magnitude` | number or string |  |  |  | a load's size: N, MPa or N mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `direction` | `normal` \| `vector` |  |  |  | a force / moment's direction |
 | `vector` | array of 3 numbers |  |  |  | a load's direction [x, y, z] |
 | `point` | array of 3 numbers | mm |  |  | a remote force's point (mm) |
 | `flip` | boolean |  |  |  | reverse a load |
 | `per_entity` | boolean |  |  |  | each pick gets the whole force / moment |
-| `x` | boolean or number or null |  |  |  | fixed: held; displacement: mm |
-| `y` | boolean or number or null |  |  |  | fixed: held; displacement: mm |
-| `z` | boolean or number or null |  |  |  | fixed: held; displacement: mm |
+| `x` | boolean or number or null or string |  |  |  | fixed: held; displacement: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `y` | boolean or number or null or string |  |  |  | fixed: held; displacement: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `z` | boolean or number or null or string |  |  |  | fixed: held; displacement: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `radial` | boolean |  |  |  | pin: keeps the hole's size and place |
 | `axial` | boolean |  |  |  | pin: no sliding along it |
 | `tangential` | boolean |  |  |  | pin: no turning about it |
-| `size` | number | mm |  | > 0 | a local mesh control's element size (mm) |
+| `size` | number or string |  |  | > 0 | a local mesh control's element size (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `suppressed` | boolean |  |  |  | leave it out of the solve (true) or bring it back |
 | `label` | string |  |  |  | its new name |
 | `delete` | boolean |  | `false` |  | delete it |

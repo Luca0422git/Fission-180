@@ -679,7 +679,8 @@ SESSION = [
     {
         "tool": "create_sketch",
         "save": "sm_s_slot",
-        "args": {"plane": "XY", "geometry": [{"rect": [648.630973, -15, 649.630973, -5]}]},
+        # (the bracket lies at y 0..20: the AI tools count XZ +Y, step rules 6)
+        "args": {"plane": "XY", "geometry": [{"rect": [648.630973, 5, 649.630973, 15]}]},
     },
     {
         "tool": "extrude",
@@ -691,7 +692,7 @@ SESSION = [
         "save": "sm_refold",
         "args": {"unfold": "$sm_unfold"},
         "check": all_of(
-            volume("sm_refold", 1956.7072), bbox("sm_refold", [600, -20, 0, 650, 0, 50])
+            volume("sm_refold", 1956.7072), bbox("sm_refold", [600, 0, 0, 650, 20, 50])
         ),
     },
     # Rip one round corner out of a converted tube: the quarter ring of the bend (inside

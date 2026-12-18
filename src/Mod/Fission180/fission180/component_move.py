@@ -193,8 +193,8 @@ class ComponentMoveFeature:
 
 def _meta(options):
     meta = {"v": 1}
-    for key in ("move_type", "axis_label", "from_label", "to_label"):
-        meta[key] = options.get(key, "")
+    for key in move.TEXTS:
+        meta[key] = options.get(key, move.DEFAULTS.get(key, ""))
     for key in move.NUMBERS:
         meta[key] = float(options.get(key, 0.0) or 0.0)
     for key in move.POINTS:

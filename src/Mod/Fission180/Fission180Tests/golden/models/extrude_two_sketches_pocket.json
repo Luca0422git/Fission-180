@@ -1,0 +1,93 @@
+{
+  "id": "extrude_two_sketches_pocket",
+  "title": "Pocket from two touching sketches: 25 x 10 cut 4 deep into a box, no taper",
+  "tags": [
+    "extrude",
+    "cut",
+    "multi-profile"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            -10,
+            -10,
+            30,
+            30
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 10,
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            10,
+            10
+          ],
+          "name": "left"
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s3",
+      "plane": "XY",
+      "offset": 10,
+      "geometry": [
+        {
+          "rect": [
+            10,
+            0,
+            25,
+            10
+          ],
+          "name": "right"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "c1",
+      "profile": "s2",
+      "more_profiles": [
+        "s3"
+      ],
+      "distance": 4,
+      "flip": true,
+      "operation": "cut"
+    }
+  ],
+  "expect": {
+    "volume": 15000,
+    "faces": 11,
+    "solids": 1,
+    "bbox": [
+      -10,
+      -10,
+      0,
+      30,
+      30,
+      10
+    ],
+    "source": "analytic",
+    "note": "Box 40 x 40 x 10 = 16000; the two whole sketches on its top share the side x = 10, so the pocket is one 25 x 10 x 4 hole: 16000 - 1000 = 15000. Faces: the box's 6 (the top with the opening), the floor and 4 walls. Until 2026-12-17 FreeCAD's Pocket got one face whose outline ran up the shared side and back down it (the hidden binder joined both sketches' lines) and cut nothing: 16000 in 3 solids, 20 faces."
+  }
+}

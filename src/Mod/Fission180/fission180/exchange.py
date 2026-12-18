@@ -293,12 +293,36 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
     return path
 
 
+def export_design(doc, path):
+    """Export > Fission 180 Design (Fusion's archive, .f3d): a copy of the whole design, with
+    its timeline, sketches, parameters and hidden bodies, that Fission 180 opens. The design
+    itself stays as it is (its own file, its name, unsaved changes: the copy has them).
+    Returns the path written."""
+    if not path.lower().endswith(core.DESIGN_EXTENSION):
+        path = os.path.splitext(path)[0] + ".FCStd"
+    tmp = path[: -len(".FCStd")] + ".part.FCStd"
+    try:
+        doc.saveCopy(tmp)  # (None in FreeCAD 1.1.4; raises when it fails)
+        if not os.path.isfile(tmp):
+            raise core.ExchangeError("The design could not be written: %s" % path)
+        os.replace(tmp, path)
+    finally:
+        if os.path.isfile(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+    log("export: %s (the design)" % path)
+    return path
+
+
 def _bodies_of_scope(doc, scope, target):
     if scope == "component":
         found = components.present_bodies_in(doc, target, recursive=True)
     else:
         found = bodies.present_bodies(doc)  # (a Combine's used-up tools are not exported)
-    return [b for b in found if bodies.has_solid(b) and bodies.is_shown(b)]
+    within = target if scope == "component" else None  # (not in a hidden component)
+    return [b for b in found if bodies.has_solid(b) and bodies.on_screen(b, within)]
 
 
 def _write_iges(tops, path):
@@ -372,12 +396,62 @@ def face_frame(face):
     return App.Placement(face.CenterOfMass, rotation)
 
 
+# The DXF unit codes ($INSUNITS) of the design units, with mm per unit.
+DXF_UNIT_CODES = {
+    "mm": (4, 1.0),
+    "cm": (5, 10.0),
+    "m": (6, 1000.0),
+    "in": (1, 25.4),
+    "ft": (2, 304.8),
+}
+
+
+def dxf_unit(doc):
+    """($INSUNITS code, mm per unit) a DXF of `doc` is written in: the design's units, as
+    Fusion's Save As DXF writes "in the current document units" (Autodesk Community), so a
+    laser cutter's program that reads a DXF as plain numbers gets the sizes the design
+    shows. FreeCAD's writer wrote millimetres whatever the design's units (insert / export
+    hunt, 2026-12-18)."""
+    try:
+        from . import browser_core
+
+        short = browser_core.doc_length_unit(doc) if doc is not None else "mm"
+    except Exception:
+        short = "mm"
+    return DXF_UNIT_CODES.get(short, (4, 1.0))
+
+
+def _set_insunits(path, code):
+    """The DXF's $INSUNITS set to `code` (added to its HEADER when it has none)."""
+    import re
+
+    with open(path, "r", encoding="utf-8", errors="surrogateescape", newline="") as handle:
+        text = handle.read()
+    newline = "\r\n" if "\r\n" in text else "\n"
+    pattern = re.compile(r"(\$INSUNITS[ \t]*\r?\n[ \t]*70[ \t]*\r?\n[ \t]*)(\d+)")
+    if pattern.search(text):
+        text = pattern.sub(lambda m: m.group(1) + str(code), text, count=1)
+    else:
+        header = re.search(r"\bHEADER[ \t]*\r?\n", text)
+        if header is None:
+            return False
+        entry = newline.join(["  9", "$INSUNITS", " 70", str(code)]) + newline
+        text = text[: header.end()] + entry + text[header.end() :]
+    with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as handle:
+        handle.write(text)
+    return True
+
+
 def export_dxf(target, path):
     """Save a sketch or a flat face as DXF (FreeCAD's DXF writer: lines, circles, arcs,
-    splines). Returns the path."""
+    splines), in the design's units ($INSUNITS says which). Returns the path."""
     if not path.lower().endswith(".dxf"):
         path += ".dxf"
     compound = flat_edges(target)
+    code, per_unit = dxf_unit(getattr(target[0], "Document", None) or App.ActiveDocument)
+    if abs(per_unit - 1.0) > 1e-12:
+        compound = compound.copy()
+        compound.scale(1.0 / per_unit)  # (a similarity: circles and arcs stay so)
     folder = os.path.dirname(path)
     if folder and not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
@@ -399,7 +473,9 @@ def export_dxf(target, path):
         _close(tmp, active)
     if not os.path.isfile(path):
         raise core.ExchangeError("The DXF could not be written: %s" % path)
-    log("export: %s (DXF of %s)" % (path, target[0].Label))
+    if not _set_insunits(path, code):
+        warn("export: %s says no unit (its numbers are in the design's units)" % path)
+    log("export: %s (DXF of %s, $INSUNITS %d)" % (path, target[0].Label, code))
     return path
 
 
@@ -450,4 +526,4 @@ def mesh_bodies_of(doc, component):
     """The bodies a mesh export of a component takes (its bodies and its components',
     shown ones)."""
     found = components.present_bodies_in(doc, component, recursive=True)
-    return [b for b in found if bodies.is_shown(b) and export.can_export(b)]
+    return [b for b in found if bodies.on_screen(b, component) and export.can_export(b)]

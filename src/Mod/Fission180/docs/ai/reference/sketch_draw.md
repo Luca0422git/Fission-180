@@ -6,7 +6,7 @@ Fusion: SKETCH > CREATE (Midpoint Line, 3-Point Rectangle, 2-Point / 3-Point / 2
 
 ## What it does
 
-The SKETCH tab's drawing tools beyond add_to_sketch's plain shapes, with the tools' own code and constraints (a slot stays a slot). points: the clicks in order, [x, y] in the sketch: midpoint_line [middle, end]; rectangle_3point [corner, corner, far side]; circle_2point [a, b]; circle_3point 3 points; circle_2tangent / circle_3tangent: lines (indexes) + [a point near it]; arc_3point [start, on it, end]; tangent_arc: from {curve, point} + [end]; edge_polygon [p1, p2, side] + sides; slot_* [first, second] + width; arc_slot [end, on the centre arc, end] / arc_slot_center_point [centre, start, end direction] + width; conic [start, end, apex] + rho (0..1; 0.5 a parabola); ellipse [centre, major end, minor end]; control_point_spline / fit_point_spline: the points. length, angle (degrees), width, diameter, radius become dimensions, as typed in the tool. Answers the new curve indexes. A Midpoint Line, 3-Point Rectangle or Edge Polygon side along a line already there gives up the stretch they share, as in add_to_sketch.
+The SKETCH tab's drawing tools beyond add_to_sketch's plain shapes, with the tools' own code and constraints (a slot stays a slot). points: the clicks in order, [x, y] in the sketch: midpoint_line [middle, end]; rectangle_3point [corner, corner, far side]; circle_2point [a, b]; circle_3point 3 points; circle_2tangent / circle_3tangent: lines (indexes) + [a point near it]; arc_3point [start, on it, end]; tangent_arc: from {curve, point} + [end]; edge_polygon [p1, p2, side] + sides; slot_* [first, second] + width; arc_slot [end, on the centre arc, end] / arc_slot_center_point [centre, start, end direction] + width; conic [start, end, apex] + rho (0..1; 0.5 a parabola); ellipse [centre, major end, minor end]; control_point_spline / fit_point_spline: the points (a fit point spline whose last point is its first is closed, smooth all round). length, angle (degrees), width, diameter, radius become dimensions, as typed in the tool. Answers the new curve indexes. A Midpoint Line, 3-Point Rectangle or Edge Polygon side along a line already there gives up the stretch they share, as in add_to_sketch.
 
 ## Arguments
 
@@ -20,11 +20,11 @@ The SKETCH tab's drawing tools beyond add_to_sketch's plain shapes, with the too
 | `from.curve` (required) | integer |  |  | >= 0 | the line or arc it leaves |
 | `from.point` (required) | `start` \| `end` |  |  |  |  |
 | `sides` | integer | count |  | >= 3, <= 64 | edge_polygon: sides |
-| `length` | number | mm |  | > 0 | the line's / first side's / slot's length: a dimension (mm) |
+| `length` | number or string |  |  | > 0 | the line's / first side's / slot's length: a dimension (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `angle` | number | deg |  |  | its angle to the sketch x axis: a dimension (degrees) |
-| `width` | number | mm |  | > 0 | rectangle / slot width (mm) |
-| `diameter` | number | mm |  | > 0 | circle_2point: a diameter dimension (mm) |
-| `radius` | number | mm |  | > 0 | tangent circle / arc: a radius dimension (mm) |
+| `width` | number or string |  |  | > 0 | rectangle / slot width (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `diameter` | number or string |  |  | > 0 | circle_2point: a diameter dimension (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `radius` | number or string |  |  | > 0 | tangent circle / arc: a radius dimension (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `rho` | number |  |  | >= 0.01, <= 0.99 | conic: 0.01 .. 0.99 (0.5 a parabola) |
 | `construction` | boolean |  | `false` |  | construction geometry (dashed) |
 

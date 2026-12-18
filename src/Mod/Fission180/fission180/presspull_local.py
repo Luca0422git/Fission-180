@@ -349,7 +349,9 @@ def press_pull(base, faces, distance, move):
         result = result.fuse(added)
     if removed:
         result = result.cut(removed)
-    return result.removeSplitter()
+    from . import merge_faces
+
+    return merge_faces.refined(result)
 
 
 def _outside(base, boxes):
@@ -370,12 +372,17 @@ def _outside(base, boxes):
         else:
             cross.append(face)
     left = []
+    plans = []
     for face in cross:
+        _PLANS.clear()
         quick = _flat_outside(face, boxes)
         if quick is None:
             left.append(face)
         else:
             keep.append(quick)
+            plans.append((quick, _PLANS.get(id(face))))
+    _PLANS.clear()
+    _LAST_PLANS[:] = plans
     cross = left
     if cross:
         region = Part.Compound(
@@ -387,6 +394,10 @@ def _outside(base, boxes):
         for face in cross:
             keep += face.cut(region).Faces
     return keep
+
+
+_PLANS = {}  # the face _flat_outside worked on -> (outline, holes kept, axis, level, normal)
+_LAST_PLANS = []  # [(the face built round the boxes, its plan)] of the last _outside
 
 
 def _flat_outside(face, boxes):
@@ -445,17 +456,50 @@ def _flat_outside(face, boxes):
         if touching:
             return None
         kept_holes.append(hole)
-    try:
-        made = Part.Face([outer] + kept_holes + rects, "Part::FaceMakerBullseye")
-    except Exception:
-        return None
-    if made.isNull() or not made.isValid() or len(made.Faces) != 1:
-        return None
+    _PLANS[id(face)] = (outer, kept_holes, axis, level, n if face.Orientation != "Reversed" else -n)
+    made = _with_holes(outer, kept_holes + rects)
+    if made is None:
+        try:
+            made = Part.Face([outer] + kept_holes + rects, "Part::FaceMakerBullseye")
+        except Exception:
+            return None
+        if made.isNull() or not made.isValid() or len(made.Faces) != 1:
+            return None
     made = made.Faces[0]
     u, v = made.Surface.parameter(made.CenterOfMass)
     if made.normalAt(u, v).dot(n if face.Orientation != "Reversed" else -n) < 0:
         made.reverse()
     return made
+
+
+def _with_holes(outer, holes):
+    """The face of `outer` with `holes`, each running the other way round to the outline (what
+    makes it a hole); no face maker sorting wires out (Bullseye: 0.2 s for a plate's top with
+    100 rectangles). Which way a hole runs is tried on the outline alone (the turn its edges
+    carry inside the wire is not what Part.Face(wire) reads). None when the area is not the
+    outline's less the holes' (the caller uses Bullseye)."""
+    import Part
+
+    try:
+        whole = Part.Face(outer).Area
+        turned = []
+        for wire in holes:
+            hole = Part.Face(wire).Area
+            trial = Part.Face(outer)
+            trial.cutHoles([wire])
+            if abs(trial.Area - (whole - hole)) > 1e-6 * max(1.0, whole):
+                wire = Part.Wire([e.reversed() for e in reversed(wire.OrderedEdges)])
+            turned.append((wire, hole))
+        face = Part.Face(outer)
+        face.cutHoles([w for w, _a in turned])
+        area = whole - sum(a for _w, a in turned)
+        if abs(face.Area - area) > 1e-6 * max(1.0, area):
+            return None
+        # (no isValid here: 0.07 s for a face with 100 holes; the whole solid is checked once,
+        # presspull_core.check_result, and a refused solid sends the part the boolean way)
+        return face
+    except Exception:
+        return None
 
 
 def _area_across(box, axis):
@@ -493,10 +537,14 @@ def _sewn(base, faces, distance, new_pieces):
             for b in boxes
         )
         if kept is not None and kept[0] == key and kept[1].isSame(base) and kept[2] == where:
-            outside = kept[3]
+            outside, plans = kept[3], kept[4]
         else:
             outside = _outside(base, boxes)
-            _KEPT["outside"] = (key, base, where, outside)
+            plans = [p for p in _LAST_PLANS if p[1] is not None]
+            _KEPT["outside"] = (key, base, where, outside, plans)
+        joined = _joined(outside, plans, new_pieces)
+        if joined is not None:
+            return joined
         own = []
         for piece, box in new_pieces:
             own += [f for f in piece.Faces if not _on_box_side(f, box)]
@@ -508,9 +556,90 @@ def _sewn(base, faces, distance, new_pieces):
         solid = Part.Solid(shells[0])
         if solid.Volume < 0:
             solid.reverse()
-        solid = solid.removeSplitter()
+        from . import merge_faces
+
+        solid = merge_faces.refined(solid)
         if len(solid.Solids) != 1:
             return None
         return solid  # (presspull_core.check_result checks it is valid; refused, the boolean)
     except Exception:
         return None
+
+
+def _on_plan(face, plan, tol=1e-7):
+    """True if `face` is flat and lies on the plan's plane, facing the same way."""
+    if type(face.Surface).__name__ != "Plane":
+        return False
+    _outer, _holes, axis, level, normal = plan
+    box = face.BoundBox
+    low = (box.XMin, box.YMin, box.ZMin)[axis]
+    high = (box.XMax, box.YMax, box.ZMax)[axis]
+    if abs(low - level) > tol or abs(high - level) > tol:
+        return False
+    n = face.Surface.Axis
+    if face.Orientation == "Reversed":
+        n = -n
+    return n.dot(normal) > 0.5
+
+
+def _joined(outside, plans, new_pieces):
+    """The part made again with the flat faces that cross the pieces made whole at once: their
+    outline, the holes they keep, and the new holes of the pieces' faces on the same plane
+    (instead of a face cut round the boxes and the pieces' bits of it merged back with
+    removeSplitter: 0.24 s). So nothing is split, and no removeSplitter is needed. None when a
+    piece's face on such a plane does not reach its box all round (then the general way)."""
+    import Part
+
+    if not plans:
+        return None
+    prebuilt = [p[0] for p in plans]
+    keep = [f for f in outside if not any(f is q for q in prebuilt)]
+    holes = [[] for _p in plans]
+    own = []
+    for piece, box in new_pieces:
+        for face in piece.Faces:
+            if _on_box_side(face, box):
+                continue
+            target = None
+            for k, (_made, plan) in enumerate(plans):
+                if _on_plan(face, plan):
+                    target = k
+                    break
+            if target is None:
+                own.append(face)
+                continue
+            outer = face.OuterWire
+            if not all(_edge_on_box_side(e, box) for e in outer.Edges):
+                return None  # an island on the plane: not a piece of the crossing face
+            holes[target] += [w for w in face.Wires if not w.isSame(outer)]
+    whole = []
+    for (_made, plan), new_holes in zip(plans, holes):
+        outer, kept_holes, _axis, _level, normal = plan
+        face = _with_holes(outer, kept_holes + new_holes)
+        if face is None:
+            return None
+        u, v = face.Surface.parameter(face.CenterOfMass)
+        if face.normalAt(u, v).dot(normal) < 0:
+            face.reverse()
+        whole.append(face)
+    shell = Part.Shell(keep + whole + own)
+    shell.sewShape()
+    shells = [shell] if shell.ShapeType == "Shell" else shell.Shells
+    if len(shells) != 1 or not shells[0].isClosed():
+        return None
+    solid = Part.Solid(shells[0])
+    if solid.Volume < 0:
+        solid.reverse()
+    return solid
+
+
+def _edge_on_box_side(edge, box, tol=1e-7):
+    eb = edge.BoundBox
+    for low, high, side_low, side_high in (
+        (eb.XMin, eb.XMax, box.XMin, box.XMax),
+        (eb.YMin, eb.YMax, box.YMin, box.YMax),
+        (eb.ZMin, eb.ZMax, box.ZMin, box.ZMax),
+    ):
+        if high - low < tol and (abs(low - side_low) < tol or abs(low - side_high) < tol):
+            return True
+    return False

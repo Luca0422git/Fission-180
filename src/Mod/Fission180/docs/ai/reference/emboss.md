@@ -15,10 +15,10 @@ Emboss (raise) or deboss (sink) a sketch's areas onto faces of the part, wrappin
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch (or text) with the areas |
 | `faces` (required) | object |  |  |  | the faces to wrap onto (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `depth` | number | mm | `1` |  | mm |
+| `depth` | number or string |  | `1` |  | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `effect` | `emboss` \| `deboss` |  | `"emboss"` |  |  |
-| `h` | number | mm | `0` |  | horizontal offset (mm) |
-| `v` | number | mm | `0` |  | vertical offset (mm) |
+| `h` | number or string |  | `0` |  | horizontal offset (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `v` | number or string |  | `0` |  | vertical offset (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `angle` | number | deg | `0` |  | rotation (degrees) |
 | `tangent_chain` | boolean |  | `true` |  |  |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
@@ -42,7 +42,7 @@ Starting from this design (made by these calls):
 [
   {"tool": "new_design", "args": {"name": "Example"}},
   {"tool": "primitive", "args": {"kind": "cylinder", "plane": "XY", "diameter": 10, "height": 30}},
-  {"tool": "create_sketch", "args": {"plane": "XZ", "offset": -5, "geometry": [{"center_rect": [0, 15, 6, 4]}]}}
+  {"tool": "create_sketch", "args": {"plane": "XZ", "offset": 5, "geometry": [{"center_rect": [0, 15, 6, 4]}]}}
 ]
 ```
 

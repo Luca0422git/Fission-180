@@ -6,7 +6,7 @@ Fusion: BROWSER > Sketches (and the Sketch Palette). Category: Sketch. Read-only
 
 ## What it does
 
-Read a sketch: its plane and placement, every curve by index (type, points, radius, construction or not), every constraint by index (type, name, the curves it ties, its value for dimensions, driving or not), how many degrees of freedom are left (0: fully constrained, Fusion's padlock), the constraints that conflict or are redundant, and its closed areas (with a point inside each, for regions). Use the indexes in sketch_constraint, sketch_dimension, set_sketch_dimension and sketch_delete. Indexes count from 0; a sketch's message in get_timeline / get_design names its bad constraints by these same indexes, e.g. "(constraints 58 and 59)". A sketch with projected (purple) curves lists them under projected (index, type, what they come from, whether they make profiles); one with 3D curves that follow the model (Include 3D Geometry's, Project to Surface's, Isoparametric) lists them under kept_curves by name ("IncludedCurves.Edge2"). sketch_delete and sketch_break_link take both.
+Read a sketch: its plane and placement (its own normal; extrudes_toward: where a new extrude's positive distance goes, +Y for a sketch on XZ), every curve by index (type, points, radius, construction or not), every constraint by index (type, name, the curves it ties, its value for dimensions, driving or not), how many degrees of freedom are left (0: fully constrained, Fusion's padlock), the constraints that conflict or are redundant, and its closed areas (with a point inside each, for regions). Use the indexes in sketch_constraint, sketch_dimension, set_sketch_dimension and sketch_delete. Indexes count from 0; a sketch's message in get_timeline / get_design names its bad constraints by these same indexes, e.g. "(constraints 58 and 59)". A sketch with projected (purple) curves lists them under projected (index, type, what they come from, whether they make profiles); one with 3D curves that follow the model (Include 3D Geometry's, Project to Surface's, Isoparametric) lists them under kept_curves by name ("IncludedCurves.Edge2"). sketch_delete and sketch_break_link take both.
 
 ## Arguments
 
@@ -16,7 +16,7 @@ Read a sketch: its plane and placement, every curve by index (type, points, radi
 
 ## Answer
 
-A plain sentence, then JSON with: `id`, `label`, `placement`, `geometry`, `constraints`, `on`, `solver`, `degrees_of_freedom`, `fully_constrained`, `closed_areas`. The example below shows a real one.
+A plain sentence, then JSON with: `id`, `label`, `placement`, `extrudes_toward`, `geometry`, `constraints`, `on`, `solver`, `degrees_of_freedom`, `fully_constrained`, `closed_areas`. The example below shows a real one.
 
 ## Errors
 
@@ -65,6 +65,11 @@ The answer:
    0.0
   ]
  },
+ "extrudes_toward": [
+  0.0,
+  0.0,
+  1.0
+ ],
  "geometry": [
   {
    "index": 0,
@@ -110,12 +115,7 @@ The answer:
   },
   {
    "index": 3,
-   "type": "LineSegment",
-   "construction": false,
-   "start": [
-    0.0,
-    40.0
-... (254 more lines)
+... (259 more lines)
 ```
 
 ## More argument examples

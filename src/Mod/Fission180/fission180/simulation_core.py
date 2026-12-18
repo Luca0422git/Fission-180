@@ -82,6 +82,9 @@ DEFAULT_SETTINGS = {
     # study's "contacts", Contact Manager): bonded = bodies that touch are glued
     "contacts": "bonded",
     "contact_tolerance": 0.1,  # mm: faces closer than this touch
+    # mm: Offset Bonded's search distance: bodies farther apart than the contact tolerance but
+    # closer than this can be glued across their gap (Contact Manager, or as the automatic type)
+    "offset_search": 1.0,
     # Fusion's Remove rigid body modes (General tab, off): for a model held by nothing whose
     # loads balance; Fission 180 holds each free piece at three of its corners, statically
     # determinate (the 3-2-1 rule), so the balanced loads give no reaction there
@@ -142,6 +145,11 @@ def settings(data=None):
     adaptive["tolerance"] = min(max(float(adaptive["tolerance"]), 0.1), 50.0)
     adaptive["portion"] = min(max(float(adaptive["portion"]), 1.0), 100.0)
     out["contact_tolerance"] = min(max(float(out["contact_tolerance"]), 0.0), 10.0)
+    try:
+        search = float(out.get("offset_search", DEFAULT_SETTINGS["offset_search"]))
+    except (TypeError, ValueError):
+        search = DEFAULT_SETTINGS["offset_search"]
+    out["offset_search"] = min(max(search, 0.0), 100.0) if search == search else 1.0
     if not contact_type_available(out["contacts"]):
         out["contacts"] = DEFAULT_SETTINGS["contacts"]
     return out
@@ -579,6 +587,8 @@ RESULTS = (
     ("dy", "Displacement: Y", "mm"),
     ("dz", "Displacement: Z", "mm"),
     ("strain", "Strain: Equivalent", ""),
+    # (only a study with a Separation or Rough contact has it: CalculiX's contact output)
+    ("contact_pressure", "Contact Pressure", "MPa"),
 )
 SAFETY_CAP = 15.0  # Fusion shows the safety factor capped at 15 (research 5.4)
 
@@ -1635,10 +1645,14 @@ def mesh_crossed_itself(output):
 # Separation and Rough are nonlinear (CalculiX's node-to-face penalty contact, solved in
 # increments; its face-to-face contact gave forces that did not balance with 10-node elements);
 # Sliding is linear (each pair of nodes on the contact moves together across it); No Contact
-# cuts the shared mesh apart. Offset Bonded (glued across a gap) is not built.
+# cuts the shared mesh apart.
+#   Offset Bonded  glued across a gap: bodies farther apart than the contact tolerance but
+#               within the study's search distance (offset_search); CalculiX's *TIE ties each
+#               node of one side's facing faces to the other side's faces where it is, the gap
+#               kept (rigid); touching bodies with it are simply Bonded
 CONTACT_TYPES = (
     ("bonded", "Bonded", True),
-    ("offset_bonded", "Offset Bonded", False),
+    ("offset_bonded", "Offset Bonded", True),
     ("separation", "Separation", True),
     ("sliding", "Sliding", True),
     ("rough", "Rough", True),
@@ -1647,17 +1661,19 @@ CONTACT_TYPES = (
 CONTACT_NONLINEAR = ("separation", "rough")
 CONTACT_DESCRIPTIONS = {
     "bonded": "Glued: the faces neither open nor slide.",
-    "offset_bonded": "Glued across a gap.",
+    "offset_bonded": "Glued across a gap (bodies within the search distance).",
     "separation": "The faces may open and slide; pressed together they push.",
     "sliding": "The faces slide freely but never open.",
     "rough": "The faces may open but never slide while pressed together.",
     "no_contact": "The bodies pass through each other: no force between them.",
 }
 CONTACT_NOT_AVAILABLE = (
-    "Not in Fission 180 yet: Offset Bonded (glued across a gap). Bodies closer than the contact "
-    "tolerance touch; give a pair Bonded, Separation, Sliding, Rough or No Contact in the "
-    "Contact Manager."
+    "Not in Fission 180: give a pair Bonded, Offset Bonded, Separation, Sliding, Rough or No "
+    "Contact in the Contact Manager."
 )
+# the contact types a pair of bodies with a gap (farther apart than the contact tolerance)
+# can have: they do not touch, so only gluing across the gap acts
+GAP_CONTACT_TYPES = ("offset_bonded",)
 # a Rough contact's friction coefficient: high enough that pressed faces do not slide
 ROUGH_FRICTION = 1.0e4
 # the contact's penalty stiffness (pressure per mm of overclosure) as a multiple of the stiffest
