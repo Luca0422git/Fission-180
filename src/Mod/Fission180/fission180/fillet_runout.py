@@ -331,11 +331,36 @@ def _build(kind, shape, items, tag, once):
         return None
     if not ends:
         return None
-    for turned in (True, False):
+    for turned in (False,) if _seam_splits(shape, items, ends) else (True, False):
         result = _by_surfaces(kind, shape, items, tag, once, ends, turned)
         if result is not None:
             return result
     return _by_longer(kind, shape, items, tag, once, ends)
+
+
+def _seam_splits(shape, items, ends):
+    """True when a seam of the part's own tube face (the line where its cylinder closes)
+    runs into the picked edges: the round with the seams turned away was then never clean
+    (the housing built by sketches, whose junction the seam cuts in two), and trying it
+    first cost 1.6 s of the 3.8 s there."""
+    import Part
+    from . import blend
+
+    try:
+        every = shape.Edges
+        corners = [v.Point for index, _a, _b in items for v in every[int(index) - 1].Vertexes]
+        for tube, _end, _normal, _point in ends:
+            for edge in tube.Edges:
+                if len(blend.faces_of(shape, edge)) != 1:
+                    continue  # (not a seam: an edge between two faces)
+                if not isinstance(edge.Curve, Part.Line):
+                    continue
+                for vertex in edge.Vertexes:
+                    if any((vertex.Point - c).Length < 1e-6 for c in corners):
+                        return True
+    except Exception:
+        return False
+    return False
 
 
 def _by_longer(kind, shape, items, tag, once, ends):

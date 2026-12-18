@@ -118,7 +118,9 @@ def _rounds(shape, faces):
         if not edges:
             return None
         result = result.makeFillet(groups[key][0][0], edges)
-        result = result.removeSplitter()
+        from . import merge_faces
+
+        result = merge_faces.refined(result)
     return result
 
 
@@ -160,7 +162,9 @@ def _close(rest, patch):
     solid = Part.Solid(shells[0])
     if solid.Volume < 0:
         solid.reverse()
-    return solid.removeSplitter()
+    from . import merge_faces
+
+    return merge_faces.refined(solid)
 
 
 def _flat_cap(shape, faces):
@@ -221,7 +225,9 @@ def _plane_cut(shape, faces):
     reach.enlarge(1e-6 * max(1.0, reach.DiagonalLength) + 1e-6)
     if removed.isNull() or not removed.Solids or not reach.isInside(removed.BoundBox):
         return None
-    return shape.cut(box).removeSplitter()
+    from . import merge_faces
+
+    return merge_faces.refined(shape.cut(box))
 
 
 def _through(shape, faces):
@@ -255,4 +261,6 @@ def _through(shape, faces):
     out = shape.cut(tool)
     if out.isNull() or not out.Solids:
         return None
-    return out.removeSplitter()
+    from . import merge_faces
+
+    return merge_faces.refined(out)

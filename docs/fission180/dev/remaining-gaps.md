@@ -117,6 +117,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | G-82 | A hole's seam line across bent section views | TechDraw's DrawViewSection (C++); straight sections hide it (sf/drawings-2) |
 | G-83 | Sketch Curvature constraint between a spline and an arc | FreeCAD's solver has none (G2 only spline-line) |
 | G-84 | Move Parting Line (Draft) | Kernel (shell-draft-scale.md) |
+| G-94 | FreeCAD's own Refine (PartDesign features with Refine on) still merges unguarded: it can leave a sliver edge and changes its input (fission180's own merges go through `merge_faces.refined` since 0.1.0-beta.4.5.x) | Planned core patch, designed in `core-patches.md` ("Planned: Refine through merge_faces' guard"), for the next full build |
 
 ## Closed
 

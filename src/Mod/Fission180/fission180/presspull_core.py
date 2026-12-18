@@ -21,6 +21,7 @@ LocOpe/BRepFeat need a profile; defeaturing works on the B-rep FreeCAD already
 has and gives exact planes (golden models pp_multi_face_corner and
 pp_slanted_neighbours).
 """
+
 import math
 from . import merge_faces
 
@@ -554,7 +555,7 @@ def _keep_inside_neighbours(base, result, faces, smooth, refine=True):
     try:
         trimmed = result.cut(over[0].multiFuse(over[1:]) if len(over) > 1 else over[0])
         if refine:
-            trimmed = trimmed.removeSplitter()
+            trimmed = merge_faces.refined(trimmed)
     except Exception:
         return result
     if trimmed.isNull() or not trimmed.isValid() or len(trimmed.Solids) != len(result.Solids):
@@ -944,7 +945,7 @@ def _split_off(base, faces, slabs, distance, refine=True):
     try:
         result = kept[0].multiFuse(kept[1:]) if len(kept) > 1 else kept[0]
         if refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
     except Exception:
         return None
     if result.isNull() or not result.isValid() or len(result.Solids) != len(base.Solids):
@@ -1012,7 +1013,7 @@ def _add_clipped(base, faces, distance, refine=True):
     try:
         result = kept[0].multiFuse(kept[1:]) if len(kept) > 1 else kept[0]
         if refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
     except Exception:
         return None
     if result.isNull() or not result.isValid() or len(result.Solids) != len(base.Solids):
@@ -1053,7 +1054,8 @@ def check_result(base, result, distance):
     ):
         raise PressPullError(
             "Moving these faces by %g mm did not give a sensible solid (it %s material). "
-            "Try a smaller distance or fewer faces." % (distance, "lost" if distance > 0 else "gained")
+            "Try a smaller distance or fewer faces."
+            % (distance, "lost" if distance > 0 else "gained")
         )
 
 

@@ -38,6 +38,7 @@ import FreeCAD as App
 from . import bodies, log, warn
 from . import manufacture_core as core
 from . import manufacture_leads
+from . import merge_faces
 
 SETUP = "CamSetup"
 OP = "CamOp"
@@ -605,7 +606,7 @@ def rest_stock(setup):
     ]
     shape = solids[0] if len(solids) == 1 else solids[0].multiFuse(solids[1:])
     try:
-        shape = shape.removeSplitter()
+        shape = merge_faces.refined(shape)
     except Exception:
         pass
     fr = frame(setup)
