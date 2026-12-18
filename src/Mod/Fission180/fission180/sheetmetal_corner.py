@@ -497,6 +497,52 @@ def corner_bends(result, normal, plane_point, corner, thickness):
     return best[1], best[2], best[3], best[4]
 
 
+def _direct_relief(solid, corner, line_dir, shape_kind, size, thickness, k_factor, placement):
+    """The relief cut straight into the folded corner (sheetmetal_relief: the flat's hole
+    mapped onto the plate, both bends and both walls, no unfold / refold), or None when that
+    cannot be built here (then the part is laid flat as before). Laying the part flat
+    refused corners whose flat overlaps itself (between two hemmed flanges); the direct cut
+    needs only the two bends."""
+    from . import sheetmetal_relief as relief
+
+    try:
+        tools = relief.corner_tools(
+            solid,
+            {
+                "point": corner,
+                "normal": line_dir,
+                "shape": shape_kind,
+                "size": size,
+                "placement": placement,
+            },
+            thickness,
+            k_factor,
+        )
+    except Exception as exc:
+        log("corner relief: not cut directly (%s), laying the part flat" % exc)
+        return None
+    if not tools:
+        return None
+    try:
+        out = solid.cut(tools)
+    except Exception as exc:
+        log("corner relief: direct cut failed (%s), laying the part flat" % exc)
+        return None
+    kept = [x for x in out.Solids if x.Volume > 1e-3 * thickness**3]
+    if len(kept) != 1:
+        return None
+    cut = kept[0]
+    taken = solid.Volume - cut.Volume
+    if taken < 1e-6 or not cut.isValid():
+        return None
+    try:
+        cut = cut.removeSplitter()
+    except Exception:
+        pass
+    log("corner relief: cut directly, %.4f mm3" % taken)
+    return cut
+
+
 def corner_relief(
     solid, corner, line_dir, shape_kind, size, thickness, k_factor, placement="intersection"
 ):
@@ -516,6 +562,9 @@ def corner_relief(
         raise sb.SheetMetalError(
             "Tangent placement is for a Round relief only; use Intersection or Vertex."
         )
+    direct = _direct_relief(solid, corner, line_dir, shape_kind, size, thickness, k_factor, placement)
+    if direct is not None:
+        return direct
     bases = _flat_bases(solid, line_dir, thickness)
     base = bases[0] if bases else None
     if base is None:
