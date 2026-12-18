@@ -7,10 +7,11 @@ Fission 180 now cuts the same walls out of the part (shelling._rim). Only real i
 Box 40 x 30 x 10 (sketch, E, 10, OK). F, click the top face (its 4 edges), 2, OK.
 Shell, click the flat top face: Tangent Chain (on, as in Fusion) also takes the rounds and
 the four sides beyond them, which cannot be shelled: the refusal says so and how to take
-only the top (it used to say "try a thinner wall"). Tangent Chain off: the 1 mm preview, then 1.5 typed; 5 typed stops at the
-largest that fits (the rounds' 2 mm, Luca's rule); 1.5 again, OK: the preview is what is
-made, by Fission 180's own shell step, nothing in error. Ctrl+Z, Ctrl+Y. Edited from the
-timeline to 1 mm.
+only the top (it used to say "try a thinner wall"). Tangent Chain off: the 1 mm preview,
+then 1.5 typed; 5 typed builds with sharp inside corners (Fusion's result; it was refused
+past the rounds' 2 mm); 12 stops at the largest that fits, 9.99 (the part is 10 high;
+Luca's rule); 1.5 again, OK: the preview is what is made, by Fission 180's own shell
+step, nothing in error. Ctrl+Z, Ctrl+Y. Edited from the timeline to 1 mm.
 
 Volumes by hand: a box L x W x H with rounds r on its top edges is
 Vf = LWH - r^2 (1 - pi/4) 2 (L + W) + 4 r^3 (5/3 - pi/2); the shell open at the top is
@@ -38,6 +39,11 @@ def vf(length, width, height, r):
 
 def open_top(t):
     return vf(40, 30, 10, 2) - vf(40 - 2 * t, 30 - 2 * t, 10 - 2 * t, 2 - t) - 36 * 26 * t
+
+
+def sharp_inside(t):
+    """Thicker than the 2 mm rounds: the inside is a sharp box (40 - 2t) x (30 - 2t) x (10 - t)."""
+    return vf(40, 30, 10, 2) - (40 - 2 * t) * (30 - 2 * t) * (10 - t)
 
 
 def msg(p):
@@ -114,16 +120,25 @@ def one_and_half():
         b.type_into(p.inside.widget, "5")
 
 
+def thicker():
+    p = sd.shell_panel()
+    h.check("5 mm (thicker than the rounds): no refusal", msg(p) == "" and note(p) == "", (msg(p), note(p)))
+    v = h.solid_volume()
+    h.check("5 mm: the inside has sharp corners, as in Fusion", b.close(v, sharp_inside(5)), (v, sharp_inside(5)))
+    if p:
+        b.type_into(p.inside.widget, "12")
+
+
 def past():
     p = sd.shell_panel()
     text = note(p)
     h.check(
-        "5 mm stops at the largest that fits, the rounds' 2 mm (just under)",
-        "5 mm does not fit: limited to 1.99 mm" in text,
+        "12 mm stops at the largest that fits (the part is 10 high)",
+        "12 mm does not fit: limited to 9.99 mm" in text,
         (text, msg(p)),
     )
     v = h.solid_volume()
-    h.check("the preview is that wall", b.close(v, open_top(1.99), 1e-4), (v, open_top(1.99)))
+    h.check("the preview is that wall", b.close(v, sharp_inside(9.99), 1e-6), (v, sharp_inside(9.99)))
     if p:
         b.type_into(p.inside.widget, "1.5")
 
@@ -196,6 +211,7 @@ h.run(
         chained,
         one_mm,
         one_and_half,
+        thicker,
         past,
         back,
         made,

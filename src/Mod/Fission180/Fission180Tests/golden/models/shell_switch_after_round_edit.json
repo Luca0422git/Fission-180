@@ -1,0 +1,84 @@
+{
+  "id": "shell_switch_after_round_edit",
+  "title": "A box with rounded upright corners shelled 1.5 mm open at the top (FreeCAD's Thickness), then the rounds edited from 3 to 1 mm: FreeCAD's Thickness cannot build the wall over the smaller rounds, the step becomes Fission 180's shell (sharp inside corners)",
+  "tags": [
+    "shell",
+    "fillet",
+    "edit",
+    "reference-stability"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            30
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "radius": 3,
+      "edges": {
+        "type": "line",
+        "parallel": [
+          0,
+          0,
+          1
+        ],
+        "count": 4
+      }
+    },
+    {
+      "op": "shell",
+      "id": "sh1",
+      "thickness": 1.5,
+      "faces": {
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1
+      }
+    },
+    {
+      "op": "edit",
+      "target": "f1",
+      "set": {
+        "radius": 1
+      }
+    },
+    {
+      "op": "reopen"
+    }
+  ],
+  "expect": {
+    "volume": 3499.915927,
+    "bbox": [
+      0,
+      0,
+      0,
+      40,
+      30,
+      10
+    ],
+    "source": "analytic",
+    "note": "V = (12000 - 4*10*1^2*(1-pi/4)) - 37*27*8.5: the outside keeps its 1 mm rounds, the inside (thicker than them) is a sharp box"
+  }
+}

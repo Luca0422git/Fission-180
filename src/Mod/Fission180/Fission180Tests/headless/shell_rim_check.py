@@ -74,15 +74,60 @@ def check_open_box():
                     got is not None and abs(got - want) < 1e-6 * want and result.isValid(),
                     "open %s, %s %g mm: %s (want %.6f) %s" % (where, kind, t, got, want, why),
                 )
-        result, why = _try(part, [name], {"inside": 2.5})
+        for t in (2.0, 2.5, 3.0, 4.0, 9.5):
+            # (thicker than the rounds: the inside has sharp corners, as in Fusion)
+            result, why = _try(part, [name], {"inside": t})
+            want = _vf(40, 30, 10, 2.0) - (40 - 2 * t) * (30 - 2 * t) * (10 - t)
+            got = result.Volume if result is not None else None
+            _print(
+                got is not None and abs(got - want) < 1e-6 * want and result.isValid(),
+                "open %s, %g mm under 2 mm rounds: sharp inside corners (%s, want %.6f) %s"
+                % (where, t, got, want, why),
+            )
+        result, why = _try(part, [name], {"inside": 10.5})
         _print(
-            result is None and ("too thick" in why or "cannot be made" in why),
-            "open %s, 2.5 mm under 2 mm rounds: refused (%s)" % (where, why),
+            result is None and "thinner" in why,
+            "open %s, 10.5 mm (higher than the part): refused, a thinner wall (%s)" % (where, why),
         )
         _print(
             shelling.needs_own_feature([name], {"direction": "inside", "inside": 1.0}, part),
             "open %s: Fission 180's own step (FreeCAD's Thickness gives up)" % where,
         )
+
+
+def check_not_rounds():
+    """A pin's or a boss's round side is not a round to take off (it meets its ends square);
+    an inside round neither."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import shelling
+
+    plate = Part.makeBox(40, 30, 5).fuse(Part.makeCylinder(1.5, 6, App.Vector(20, 15, 5)))
+    plate = plate.removeSplitter()
+    sides = [f for f in plate.Faces if f.Surface.__class__.__name__ == "Cylinder"]
+    _print(
+        len(sides) == 1 and not shelling._is_blend(plate, sides[0]),
+        "a pin's side is not a round",
+    )
+    step = Part.makeBox(40, 30, 10).cut(Part.makeBox(20, 30, 5, App.Vector(20, 0, 5)))
+    inner = [e for e in step.Edges if abs(e.BoundBox.XMin - 20) < 1e-9 and abs(e.BoundBox.ZMin - 5) < 1e-9 and e.BoundBox.YLength > 1]
+    rounded = step.makeFillet(2, inner)
+    insides = [f for f in rounded.Faces if f.Surface.__class__.__name__ == "Cylinder"]
+    _print(
+        len(insides) == 1 and not shelling._is_blend(rounded, insides[0]),
+        "an inside round is not taken off",
+    )
+    name = _face(plate, -1)
+    result, why = _try(plate, [name], {"inside": 2.0})
+    _print(
+        result is None or result.Volume > 0 and _has_pin(result),
+        "plate with a 1.5 mm pin, 2 mm wall: the pin is never dropped (%s)" % why,
+    )
+
+
+def _has_pin(shape):
+    return shape.BoundBox.ZMax > 10.9
 
 
 def check_plain_box():
@@ -174,6 +219,7 @@ def check_outside_message():
 def main():
     for check in (
         check_open_box,
+        check_not_rounds,
         check_plain_box,
         check_rounded_all_round,
         check_inside_corners,
