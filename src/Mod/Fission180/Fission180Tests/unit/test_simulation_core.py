@@ -716,10 +716,83 @@ class ProgramText(unittest.TestCase):
         self.assertFalse(core.mesh_crossed_itself("Error   : No elements in volume 1"))
 
     def test_contact_types(self):
-        self.assertTrue(core.contact_type_available("bonded"))
-        self.assertFalse(core.contact_type_available("sliding"))
+        # Fusion's: Bonded, Separation, Sliding, Rough, No Contact built; Offset Bonded not
+        for key in ("bonded", "separation", "sliding", "rough", "no_contact"):
+            self.assertTrue(core.contact_type_available(key), key)
+            self.assertTrue(core.CONTACT_DESCRIPTIONS[key])
+        self.assertFalse(core.contact_type_available("offset_bonded"))
         self.assertEqual(len(core.CONTACT_TYPES), 6)
-        self.assertIn("nonlinear", core.CONTACT_NOT_AVAILABLE)
+        self.assertIn("Offset Bonded", core.CONTACT_NOT_AVAILABLE)
+        self.assertEqual(core.contact_title("no_contact"), "No Contact")
+        self.assertEqual(set(core.CONTACT_NONLINEAR), {"separation", "rough"})
+
+    def test_contact_options(self):
+        self.assertEqual(core.contact_key("Body001", "Body"), core.contact_key("Body", "Body001"))
+        self.assertEqual(core.contact_options(None), {"type": "bonded", "friction": 0.0})
+        self.assertEqual(core.contact_options(None, "sliding")["type"], "sliding")
+        got = core.contact_options({"type": "separation", "friction": 0.4})
+        self.assertEqual(got, {"type": "separation", "friction": 0.4})
+        # friction only for separation, and kept between 0 and 10
+        self.assertEqual(core.contact_options({"type": "rough", "friction": 0.4})["friction"], 0)
+        self.assertEqual(core.contact_options({"type": "separation", "friction": -1})["friction"], 0)
+        self.assertEqual(core.contact_options({"type": "separation", "friction": 99})["friction"], 10)
+        self.assertEqual(
+            core.contact_options({"type": "separation", "friction": "x"})["friction"], 0
+        )
+        # an unbuilt or unknown type falls back to the study's automatic one
+        self.assertEqual(core.contact_options({"type": "offset_bonded"}, "rough")["type"], "rough")
+        self.assertEqual(core.contact_options({"type": "glue"}, "nope")["type"], "bonded")
+
+    def test_contact_settings(self):
+        self.assertEqual(core.settings()["contacts"], "bonded")
+        self.assertEqual(core.settings({"contacts": "sliding"})["contacts"], "sliding")
+        self.assertEqual(core.settings({"contacts": "offset_bonded"})["contacts"], "bonded")
+
+    def test_contact_penalty(self):
+        # 500 x E over the element size: two 10 mm steel blocks pressed sink 0.05 %
+        self.assertAlmostEqual(core.contact_penalty(200000.0, 5.0), 2.0e7)
+        self.assertGreater(core.contact_penalty(200000.0, 0.0), 0)
+
+
+class ThinWallSizes(unittest.TestCase):
+    def test_default_on(self):
+        self.assertTrue(core.settings()["mesh"]["thin_walls"])
+        self.assertFalse(core.settings({"mesh": {"thin_walls": False}})["mesh"]["thin_walls"])
+
+    def test_a_thin_plate_gets_twice_its_thickness(self):
+        # the clamped 2.5 mm plate (2V/A 2.38 mm) at the default 14.1 mm
+        got = core.thin_wall_sizes([("Plate", 14.1, 2.38, 19635.0)])
+        self.assertAlmostEqual(got["Plate"], 2 * 2.38)
+        # a solid block (2V/A a third of its size) keeps the size it gets
+        self.assertEqual(core.thin_wall_sizes([("Block", 3.46, 6.67, 8000.0)]), {})
+        self.assertEqual(core.thin_wall_sizes([("Odd", 5.0, 0.0, 10.0)]), {})
+
+    def test_node_budget(self):
+        # a 300 x 300 x 1 mm sheet: 2 mm elements would be 30 * 90000 / 8 = 337 500 nodes
+        got = core.thin_wall_sizes([("Sheet", 42.4, 1.0, 90000.0)], budget=120000)
+        h = got["Sheet"]
+        self.assertGreater(h, 2.0)
+        self.assertAlmostEqual(30.0 * 90000.0 / h**3, 120000, delta=200)
+        # beyond even the size it gets: nothing finer
+        self.assertEqual(core.thin_wall_sizes([("Huge", 1.0, 0.1, 1e9)], budget=1000), {})
+        # linear elements have fewer nodes for the same size
+        linear = core.thin_wall_sizes([("Sheet", 42.4, 1.0, 90000.0)], "linear", budget=120000)
+        self.assertEqual(linear, {"Sheet": 2.0})
+
+    def test_note_rarely_needed(self):
+        # the sizes it picks are well inside the thin-wall note's ratio
+        self.assertLess(core.THIN_WALL_FACTOR, core.THIN_WALL_RATIO)
+
+
+class ProjectedReactions(unittest.TestCase):
+    def test_project(self):
+        # a node held along x by one constraint, with a contact equation's force along z
+        held = {7: [("Frictionless 1", (1.0, 0.0, 0.0))]}
+        whole = core.split_reactions({7: [5.0, 0.0, 700.0]}, {}, held)
+        self.assertEqual(whole["Frictionless 1"], [5.0, 0.0, 700.0])
+        only = core.split_reactions({7: [5.0, 0.0, 700.0]}, {}, held, project={7})
+        self.assertAlmostEqual(only["Frictionless 1"][0], 5.0)
+        self.assertAlmostEqual(only["Frictionless 1"][2], 0.0)
 
 
 class MorePrecheck(unittest.TestCase):
