@@ -1256,7 +1256,9 @@ def _checked(result):
         try:
             tried = result.copy()
             tried.limitTolerance(floor)
-            tried.check(True)
+            from .bop_check import bop_check
+
+            bop_check(tried)  # (minutes on a one-face thread's faces)
         except Exception:
             continue
         return tried

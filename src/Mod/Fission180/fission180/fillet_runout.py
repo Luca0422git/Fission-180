@@ -285,7 +285,9 @@ def _refined(result):
 def _clean(shape):
     """True when OpenCASCADE's check of booleans finds nothing wrong with `shape`."""
     try:
-        shape.check(True)
+        from .bop_check import bop_check
+
+        bop_check(shape)  # (minutes on a one-face thread's faces)
         return True
     except Exception:
         return False

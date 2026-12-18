@@ -401,7 +401,14 @@ test there only checks that the border is asked for.
   M3). (3) Sewing faces that share one surface object gave a shell that "cannot be oriented";
   sewing a `copy()` of them did not. What works: one face per turn on one shared surface for
   the booleans, then `Part.ShapeUpgrade.UnifySameDomain` with the vertices kept
-  (`keepShapes`), so faces join and edges stay a turn long.
+  (`keepShapes`), so faces join and edges stay a turn long. (4) `shape.check(True)` (the check of booleans,
+  `BOPAlgo_ArgumentAnalyzer`) tests every face for self-intersection: on such a joined face it
+  ran for minutes (over 150 s on an M10 thread 15 mm long, 1.3 s with one face per turn), and
+  the Pizza Cutter replay hung in a fillet route's "is it clean?" check. Call
+  `thread.bop_check(shape)` instead (check(False) on a shape with a one-face thread). (5) A
+  Refine (`removeSplitter`) on faces cut by the shared-surface tool joins their edges too:
+  wrong volumes again. Cut with a `copy()` of the tool (each face its own surface) where the
+  result is not joined with `thread._join`.
 
 - **A TechDraw view is drawn again only when a body it links changes.** (2026-12-17, balloons
   following their parts) Moving a component (its `App::Part` Placement) touched no body, so
