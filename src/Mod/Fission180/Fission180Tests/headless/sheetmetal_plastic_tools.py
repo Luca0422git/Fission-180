@@ -20,6 +20,69 @@ BENT_VOLUME = 2 * (50 - HALF_ZONE) * 40 + math.pi / 2 * (2**2 - 1**2) / 2 * 40
 BENT_BOX = [400, 0, 0, 450 - HALF_ZONE + 2, 40, 2 + 50 - HALF_ZONE]
 
 
+def mitre_relief(radius=1.0, thickness=1.0, k_factor=0.44, size=4.0, n=2000):
+    """By hand: the rule's Round corner relief (Intersection) at one mitred corner of an edge
+    flange tray (sheetmetal_relief), as (its area on the flat laid out from the inside face,
+    the volume it takes from the folded part).
+
+    On the flat, across one bend from its start line (u) and along its axis from the plate's
+    corner (s), the relief is a circle of diameter `size` centred on the crossing of the two
+    bend centre lines: u = s = ba / 2, ba = pi / 2 (R + K T) the bend's flat width. The mitre
+    keeps each flange g = (T / 2) sqrt(2) short of the corner's bisector, along s. At angle
+    phi = u / (R + K T) of the bend the flange reaches s = -g + r sin(phi) at radius r (a slanted
+    face through the sheet); along the wall, t into the sheet from its inside face, s = -g + R + t;
+    the plate stops at s = 0. With L(u, top) the circle's chord at u below s = top:
+
+        area   = int_{u<0} L(u, 0) + 2 int_0^ba L(u, -g + R sin phi) + 2 int_{u>ba} L(u, -g + R)
+        volume = T int_{u<0} L(u, 0) + 2 int_0^ba int_R^{R+T} L(u, -g + r sin phi) r / (R + K T) dr
+                 + 2 int_{u>ba} int_0^T L(u, -g + R + t) dt          (du in each)
+
+    (the two flanges alike, the plate once). The inner integrals are worked exactly (piecewise
+    quadratic: Simpson's rule between the kinks), the one along u with n midpoints.
+    For the 50 x 30 tray of 1 mm steel: 3.939395 mm2 and 6.519574 mm3 a corner."""
+    R, T = radius, thickness
+    rn = R + k_factor * T
+    ba = math.pi / 2 * rn
+    rc, c = size / 2.0, ba / 2.0
+    g = T / 2.0 * math.sqrt(2.0)
+
+    def across(u, top0, slope, lo, hi, by_x):
+        """int_lo^hi of the chord at u below s = top0 + slope x (times x if by_x) dx."""
+        d = u - c
+        if abs(d) >= rc:
+            return 0.0
+        h = math.sqrt(rc * rc - d * d)
+
+        def f(x):
+            return min(max(top0 + slope * x - (c - h), 0.0), 2.0 * h) * (x if by_x else 1.0)
+
+        kinks = [] if slope == 0 else [(c - h - top0) / slope, (c + h - top0) / slope]
+        pts = sorted([lo, hi] + [k for k in kinks if lo < k < hi])
+        return sum(
+            (b - a) / 6.0 * (f(a) + 4.0 * f((a + b) / 2.0) + f(b)) for a, b in zip(pts, pts[1:])
+        )
+
+    def along(fn, a, b):
+        step = (b - a) / n
+        return sum(fn(a + (i + 0.5) * step) for i in range(n)) * step
+
+    plate = along(lambda u: across(u, 0.0, 0.0, 0.0, 1.0, False), c - rc, 0.0)
+    bend_flat = along(lambda u: across(u, -g + R * math.sin(u / rn), 0.0, 0.0, 1.0, False), 0.0, ba)
+    wall_flat = along(lambda u: across(u, -g + R, 0.0, 0.0, 1.0, False), ba, c + rc)
+    bend = along(lambda u: across(u, -g, math.sin(u / rn), R, R + T, True) / rn, 0.0, ba)
+    wall = along(lambda u: across(u, -g + R, 1.0, 0.0, T, False), ba, c + rc)
+    return plate + 2 * (bend_flat + wall_flat), plate * T + 2 * (bend + wall)
+
+
+RELIEF_AREA, RELIEF_VOLUME = mitre_relief()
+# the tray of edge flanges on the 50 x 30 plate's four top edges, 10 high (golden
+# sheetmetal_edge_flange_tray): by hand 2893.718336 without its corners' reliefs (plate 1500 -
+# strips 2 x 60 + 2 x 100 + the four 2 x 2 corners counted twice = 1196; flanges 2 x 30 + 2 x 50
+# long at 11.356 per mm, each corner mitred), less the four Round 4 mm reliefs the rule cuts
+# since 2026-12-18 (4 x 6.519574 = 26.0783; measured 2867.640051, the golden's)
+TRAY_VOLUME = 2893.718336 - 4 * RELIEF_VOLUME
+
+
 def _body(run, name):
     from fission180 import bodies
 
@@ -66,11 +129,17 @@ def area(name, expected, faces=None, rel=1e-5):
 
 
 def bbox(name, expected, tol=1e-3):
+    """The body's box measured on its real geometry, as the golden models and the AI's own
+    answers measure it (geometry_facts.tight_box). FreeCAD's quick BoundBox encloses a B-spline
+    face's control points: the corner relief's faces through a bend reach 0.02 + 0.05 T past
+    the sheet that way (the loft that cut them, sheetmetal_relief), so a tray of 1 mm steel
+    measured 0.07 mm too big on every side but its top."""
+
     def check(answer, run):
         shape = _shape(run, name)
         if shape is None:
             return "no shape for %s" % name
-        b = shape.BoundBox
+        b = shape.optimalBoundingBox(False, False)
         got = [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
         if any(abs(g - e) > tol for g, e in zip(got, expected)):
             return "bounding box %s, expected %s" % ([round(v, 4) for v in got], expected)
@@ -207,6 +276,20 @@ def _tray_flat(d, run):
     want = [50 - 2 * 2 + 2 * reach, 30 - 2 * 2 + 2 * reach]
     if any(abs(g - w) > 1e-3 for g, w in zip(d["flat_size_mm"], want)):
         return "flat %s, expected %s" % (d["flat_size_mm"], [round(w, 4) for w in want])
+    # laid flat from the floor's inside face, 1 thick: the floor 46 x 26; each wall's bend
+    # (D - 2 g) wide, D its side of the floor (46 or 26) less the mitres' g = sqrt(2) / 2 at
+    # both ends, which reach R sin(phi) further at angle phi: (D - 2 g) ba + 2 R (R + K T);
+    # its 11 straight (D - 2 g + 2 R) wide; less the four corner reliefs (mitre_relief):
+    # 3130.21943 - 4 x 3.93939 = 3114.46185
+    setback, ba = math.sqrt(2) / 2, math.pi / 2 * 1.44
+    flat = 46 * 26 + sum(
+        2 * ((side - 2 * setback) * ba + 2 * 1.44 + (side - 2 * setback + 2) * 11)
+        for side in (46, 26)
+    )
+    flat -= 4 * RELIEF_AREA
+    if abs(d["volume_mm3"] - flat) > 1e-3:
+        return "the flat holds %s mm3, by hand %.4f (its corner reliefs %.4f)" % (
+            d["volume_mm3"], flat, 4 * RELIEF_AREA)
     return None
 
 
@@ -313,7 +396,8 @@ SESSION = [
         "contains": ["k_factor must be between 0 and 1"],
     },
     # a 50 x 30 plate (golden sheetmetal_base_flange_rect: 1500 mm3, 6 faces), then walls on its
-    # four top edges picked with a selector (golden sheetmetal_edge_flange_tray: 2893.718336)
+    # four top edges picked with a selector (golden sheetmetal_edge_flange_tray: TRAY_VOLUME,
+    # its four Round corner reliefs cut)
     {
         "tool": "create_sketch",
         "save": "sm_s_plate",
@@ -343,7 +427,8 @@ SESSION = [
             "edges": {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4},
             "height": 10,
         },
-        "check": all_of(volume("sm_tray", 2893.718336), bbox("sm_tray", [0, 0, 0, 50, 30, 11])),
+        "check": all_of(volume("sm_tray", TRAY_VOLUME, 1e-7),
+                        bbox("sm_tray", [0, 0, 0, 50, 30, 11])),
     },
     {"tool": "get_step", "args": {"step": "$sm_tray"}, "check": data(_edit_reads("height", 10))},
     {"tool": "get_design", "args": {}, "check": mark_undo},
@@ -351,8 +436,10 @@ SESSION = [
         "tool": "edit_step",
         "args": {"step": "$sm_tray", "set": {"height": 12}},
         "contains": ["Done"],
-        "check": all_of(bbox("sm_tray", [0, 0, 0, 50, 30, 13]), one_undo_step("AI: Edit Flange2"),
-                        mark_undo),
+        # the undo mark first: all_of stops at the first problem, and a box off here once left
+        # the mark behind, so the flat pattern next looked like two undo steps
+        "check": all_of(one_undo_step("AI: Edit Flange2"), mark_undo,
+                        bbox("sm_tray", [0, 0, 0, 50, 30, 13])),
     },
     {
         "tool": "edit_step",
