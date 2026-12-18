@@ -65,10 +65,20 @@ class Probe:
         self.moves = []
         self.trials = []
         self.press = self.release = None
+        # what started each rebuild: the preview timer's interval when it fired (0: the
+        # release's settle_now asked for it at once; PAUSE_MS or what was left of the rest:
+        # the wait for the changes to rest), and when settle_now ran (the release taken)
+        self.intervals = []
+        self.settles = []
         old = panel._recompute
 
         def recompute(*args, **kw):
             t0 = time.perf_counter()
+            try:
+                interval = int(panel._timer.interval())
+            except Exception:
+                interval = None
+            self.intervals.append(interval)
             try:
                 return old(*args, **kw)
             finally:
@@ -79,6 +89,17 @@ class Probe:
                 self.rebuilds.append((t0, time.perf_counter(), v))
 
         panel._recompute = recompute
+        settle = panel.settle_now
+
+        def settle_now(*args, **kw):
+            try:
+                waiting = bool(panel._timer.isActive())
+            except Exception:
+                waiting = None
+            self.settles.append((time.perf_counter(), waiting))
+            return settle(*args, **kw)
+
+        panel.settle_now = settle_now
         if hasattr(panel, "limit_works"):
             works_of = panel.limit_works
 
@@ -94,7 +115,7 @@ class Probe:
             panel.limit_works = limit_works
 
     def stop(self):
-        for name in ("_recompute", "limit_works"):
+        for name in ("_recompute", "limit_works", "settle_now"):
             try:
                 delattr(self.p, name)
             except Exception:
@@ -254,16 +275,29 @@ def pp_steady_check():
 
 
 def pp_quick_check():
+    """2-F5 by what started the rebuild, not by how many ms it took: on a machine busy with
+    other work (other test runs, a build) the event loop itself can take 0.2 s to come round
+    to the release (CI-free sandbox, 2026-12-18: 186 ms, with the rebuild started at once; the
+    check had read the wall clock against 150 ms). The release must be taken (settle_now,
+    a rebuild waiting) and the first rebuild after it must run from the timer settle_now set
+    to 0, not from the wait for the changes to rest (PAUSE_MS, or what was left of it)."""
     probe = S["pp quick"]
     probe.stop()
+    last = probe.moves[-1]
     after = [
-        (ms(s - probe.release), ms(e - s), v) for s, e, v in probe.rebuilds if s > probe.moves[-1]
+        (ms(s - probe.release), ms(e - s), v, iv)
+        for (s, e, v), iv in zip(probe.rebuilds, probe.intervals)
+        if s > last
     ]
-    first = after[0][0] if after else None
+    taken = [(ms(t - probe.release), waiting) for t, waiting in probe.settles if t >= probe.release]
+    h.check("2-F5: the release is taken with a rebuild waiting", taken and taken[0][1], taken)
+    first = after[0] if after else None
+    at_once = bool(taken) and first is not None and first[3] == 0 and first[0] >= taken[0][0]
     h.check(
         "2-F5: let go right after moving, the rebuild starts at once (not after the rest)",
-        first is not None and first < 150 * h.SLOWDOWN,
-        after,
+        at_once,
+        {"rebuilds after the moves (ms after the release, ms, value, timer ms)": after,
+         "release taken (ms after it, rebuild waiting)": taken},
     )
 
 

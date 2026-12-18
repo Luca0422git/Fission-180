@@ -14,7 +14,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, curve_pick, curves, extrude, log, plastic, plastic_boss as pb, preview
-from . import profile_pick, ui_icon_path, warn
+from . import plastic_hold, profile_pick, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
@@ -312,6 +312,11 @@ class BossPanel(Panel):
             grid.addRow(self.rib_labels[key], field.widget)
         self.tabs.addTab(page, "Ribs")
         form.addRow(self.tabs)
+        # a value held at the largest (smallest) that fits says so (plastic_hold)
+        self.limit_note = value_limits.note_label()
+        form.addRow(self.limit_note)
+        self.holder = plastic_hold.Holder(self.limit_note)
+        self._geometry_cache = {}
         self.finish_layout()
         lines = self.message.fontMetrics().lineSpacing()
         self.message.setMinimumHeight(lines * 3 + 4)
@@ -503,7 +508,7 @@ class BossPanel(Panel):
         elif key in ("shape", "hole", "extent", "step"):
             s[key] = w[key].currentData()
         else:
-            s[key] = float(w[key].value())
+            s[key] = self._held(("side%d" % side, key), float(w[key].value()), "typed", w[key])
             self.options.setdefault("links", {})["side%d.%s" % (side, key)] = False
         self._changed()
 
@@ -532,7 +537,8 @@ class BossPanel(Panel):
             finally:
                 self._quiet = quiet
         else:
-            s[key] = float(self.rib_fields[key].value())
+            field = self.rib_fields[key]
+            s[key] = self._held(("side%d" % side, key), float(field.value()), "typed", field)
             self.options.setdefault("links", {})["side%d.%s" % (side, key)] = False
         self._changed()
 
@@ -540,7 +546,9 @@ class BossPanel(Panel):
     def _offset_typed(self, value):
         if self._quiet:
             return
-        self.options["offset"] = float(self.offset.value())
+        self.options["offset"] = self._held(
+            ("offset",), float(self.offset.value()), "typed", self.offset
+        )
         self._changed(arrow=True)
 
     @safe
@@ -595,6 +603,183 @@ class BossPanel(Panel):
             body = self.picked_bodies.get(side)
             self.body_fields[side].set_text(body.Label if body is not None else "")
         self._changed(arrow=True)
+
+    # -- values past what fits stop at the largest (smallest) that fits (plastic_hold) ---------
+    def _with(self, path, value):
+        """A copy of the options with the value at `path` (("side1", key) or ("offset",))."""
+        import copy
+
+        options = copy.deepcopy(self.options)
+        if len(path) == 1:
+            options[path[0]] = value
+        else:
+            options[path[0]][path[1]] = value
+        return options
+
+    def _value_at(self, path):
+        return self.options[path[0]] if len(path) == 1 else self.options[path[0]][path[1]]
+
+    def _geometry(self, options):
+        """[(side settings, the side's body as a global solid, its frames)] of the preview's
+        steps (none before a preview): what side_shapes needs, without the booleans."""
+        out = []
+        if not self.steps or not self.refs:
+            return out
+        sketch = pb.check_refs(self.refs)
+        points = pb.global_points(self.refs)
+        for step in self.steps:
+            if not pb.bodies.alive(step) or step.BaseFeature is None:
+                continue
+            base = self._geometry_cache.get(step.BaseFeature.Name)
+            if base is None:
+                base = curves.to_global(step.BaseFeature.Shape, step.BaseFeature)
+                self._geometry_cache[step.BaseFeature.Name] = base
+            toward = 1 if step.Toward >= 0 else -1
+            side = pb.side_of(options, toward)
+            s = dict(options["side%d" % side])
+            s["side"] = side
+            frames = pb.frames_for(sketch, points, toward, float(options.get("offset", 0.0)))
+            out.append((s, base, frames))
+        return out
+
+    # values only the whole build can judge: the root fillet where the boss (and its ribs)
+    # meet the body, and the parting plane's place (Offset Position)
+    BUILD_KEYS = (
+        "root_radius",
+        "offset",
+        "rib_thickness",
+        "rib_length",
+        "rib_draft",
+        "rib_outer_draft",
+        "rib_offset",
+        "rib_cut",
+    )
+    BUILD_BUDGET = 6.0  # seconds a search of such a value may take (then "about")
+
+    def _fits(self, options, build=False):
+        """Whether the boss takes these options: the checks between its values
+        (check_options) and each side's shapes at every point (side_shapes: the wall it
+        stands on, the hole's depth and floor, the radii against the walls), no booleans;
+        `build`: the whole side as the step builds it too (build_shape: the root fillet)."""
+        try:
+            options = pb.check_options(options)
+        except pb.BossError:
+            return False
+        try:
+            for s, base, frames in self._geometry(options):
+                if not s.get("enabled", True):
+                    continue
+                label = "Side %d" % s["side"]
+                for frame in frames:
+                    pb.side_shapes(base, frame, s, label)
+                if build:
+                    pb.build_shape(base, frames, s, label, [])
+        except pb.BossError:
+            return False
+        except Exception:
+            return True  # (not a refusal of a value: the build says what it is)
+        return True
+
+    def _held(self, path, value, how, field=None):
+        """`value` for the option at `path`, held at the largest (smallest) that fits."""
+        import json
+
+        name = ""
+        unit = getattr(field, "unit", None) or ("mm" if path[-1] != "draft" else "deg")
+        if len(path) == 2:
+            name = dict((k, t) for k, t, _u in SIDE_FIELDS + RIB_FIELDS).get(path[1], "")
+            name = ("%s %s" % (path[0].replace("side", "Side "), name)).strip()
+        context = json.dumps(self._with(path, None), sort_keys=True, default=str)
+        if path[-1] in self.BUILD_KEYS:
+            # judged by the preview's own build (show_status: _hold_built), not before it:
+            # a full build per drag step would slow the arrow down. A limit found that way
+            # for these inputs holds the value at once (a drag going on past it)
+            self._build_edit = (path, how, field, unit, name)
+            known = (getattr(self, "_built_limits", None) or {}).get((path, context))
+            if known is not None:
+                limit, side = known
+                if (value - limit) * (1 if side == "hi" else -1) > 1e-12:
+                    note = (
+                        value_limits.note_typed(value, limit, unit)
+                        if how == "typed"
+                        else value_limits.note_reached(limit, side, unit)
+                    )
+                    if how == "typed" and field is not None:
+                        value_limits.show_held(self.holder.shower, path, field, value, limit)
+                    value_limits.show_note(self.limit_note, ("%s: %s" % (name, note)) if name else note)
+                    self._build_edit = None
+                    return limit
+        return self.holder.hold(
+            path,
+            value,
+            self._value_at(path),
+            lambda v: self._fits(self._with(path, v)),
+            how,
+            field,
+            unit,
+            name,
+            context,
+        )
+
+    def _built_values(self):
+        """{path: value} of the values only a whole build judges (BUILD_KEYS), now."""
+        out = {("offset",): float(self.options.get("offset", 0.0))}
+        for side in (1, 2):
+            s = self.options["side%d" % side]
+            for key in self.BUILD_KEYS:
+                if key in s:
+                    out[("side%d" % side, key)] = s[key]
+        return out
+
+    def _hold_built(self):
+        """The preview failed after a value only the whole build judges was edited (a root
+        radius the kernel cannot round, an offset whose boss cannot be joined): that value
+        goes back to the largest (smallest) that builds, found by building (value_limits.
+        search, BUILD_BUDGET), with the note, and the preview is made again. True when held."""
+        edit, self._build_edit = getattr(self, "_build_edit", None), None
+        if edit is None:
+            return False
+        path, how, field, unit, name = edit
+        good = (getattr(self, "_built_good", None) or {}).get(path)
+        bad = self._value_at(path)
+        if good is None or abs(good - bad) < 1e-12:
+            return False
+        limit, exact = value_limits.search(
+            lambda v: self._fits(self._with(path, v), build=True),
+            good,
+            bad,
+            value_limits.step_for(unit),
+            budget=self.BUILD_BUDGET,
+        )
+        if limit is None or abs(limit) < 0.5 * value_limits.step_for(unit):
+            return False  # (none at all fits: the refusal says why)
+        side = "hi" if bad > good else "lo"
+        import json
+
+        context = json.dumps(self._with(path, None), sort_keys=True, default=str)
+        if not hasattr(self, "_built_limits"):
+            self._built_limits = {}
+        self._built_limits[(path, context)] = (limit, side)
+        if len(path) == 1:
+            self.options[path[0]] = limit
+        else:
+            self.options[path[0]][path[1]] = limit
+        if how == "typed":
+            note = value_limits.note_typed(bad, limit, unit, rough=not exact)
+            if field is not None:
+                value_limits.show_held(self.holder.shower, path, field, bad, limit)
+        else:
+            note = value_limits.note_reached(limit, side, unit, rough=not exact)
+            box = field or (self.offset if path == ("offset",) else None)
+            if box is not None:
+                self._quiet = True
+                try:
+                    box.set_value(limit)
+                finally:
+                    self._quiet = False
+        value_limits.show_note(self.limit_note, ("%s: %s" % (name, note)) if name else note)
+        self._changed(arrow=path == ("offset",))
+        return True
 
     def _changed(self, arrow=False):
         self._update_visibility()
@@ -851,6 +1036,13 @@ class BossPanel(Panel):
         return self.steps[0] if self.steps else None
 
     def show_status(self):
+        failed = self.error or next((preview.failure(st) for st in self.steps if preview.failure(st)), "")
+        if failed and self._hold_built():
+            self.message.setText("")
+            return
+        if not failed:
+            self._built_good = self._built_values()  # (what a held value goes back to)
+            self._build_edit = None
         if self.error:
             self.message.setText("⚠ " + self.error)
             return
@@ -913,7 +1105,7 @@ class BossPanel(Panel):
 
     @safe
     def _offset_dragged(self, distance):
-        value = round(distance, 2)
+        value = self._held(("offset",), round(distance, 2), "dragged")
         self._quiet = True
         try:
             self.offset.set_value(value)
@@ -934,6 +1126,7 @@ class BossPanel(Panel):
             return False
 
     def _accept(self):
+        self.holder.show_now()  # (a number typed and held: the box shows the value used)
         if not self.refs:
             self.message.setText("⚠ Pick the boss points first (sketch points).")
             return False

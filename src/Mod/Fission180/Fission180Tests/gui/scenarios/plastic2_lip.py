@@ -11,7 +11,8 @@ The height arrow dragged: the lip follows. Swap: the other way round. Type Groov
 is left alone, the base loses 207.24 x 1.1 = 227.964. Type Lip: only the lip. Lip Width 2.5
 (wider than the 2 mm wall): held at the largest that fits, 1.99 (the note says so; Luca's
 rule for values past what fits, bug hunt 2026-12-18: it was refused); the width arrow
-dragged out past the wall stops there too. Lip Width 1. Back to Lip And Groove,
+dragged out past the wall stops there too. Lip Width 1. Tip Radius 5 (wider than half the
+lip's top): held at the largest that fits, 0 again. Back to Lip And Groove,
 OK: one "Lip 1" in the timeline. Undo / Redo. Double-click "Lip 1": the values read back;
 Lip Height 1, OK. Double-click again, 2, Esc: unchanged. Save, close, reopen: the same.
 A lip ring on a cone's rim (Pull Direction and Face Guide); walls of different draft refused.
@@ -229,6 +230,29 @@ def dragged_past():
     h.check("no refusal", "⚠" not in ps.message(p), ps.message(p))
     h.check("Largest that fits here", "Largest that fits here: 1.99 mm" in p.limit_note.text(), p.limit_note.text())
     ps.type_field(p, "lip_width", "1")
+
+
+def tip_radius_big():
+    ps.settle(ps.lip_panel)
+    ps.type_field(ps.lip_panel(), "tip_radius", "5")
+
+
+def tip_radius_held():
+    from fission180 import plastic_lip_core as core
+
+    ps.settle(ps.lip_panel)
+    p = ps.lip_panel()
+    held = p.options["tip_radius"]
+    text = ps.message(p)
+    h.check("Tip Radius 5: no refusal", "⚠" not in text, text)
+    h.check(
+        "held at the largest the lip's top takes",
+        0 < held < 5 and not core.validate(dict(p.options, tip_radius=held))
+        and core.validate(dict(p.options, tip_radius=round(held + 0.01, 6))),
+        held,
+    )
+    h.check("the note says so", "5 mm does not fit: limited to" in p.limit_note.text(), p.limit_note.text())
+    ps.type_field(p, "tip_radius", "0")
 
 
 def back_to_both():
@@ -566,6 +590,8 @@ h.run(
         too_wide,
         ok_refused,
         dragged_past,
+        tip_radius_big,
+        tip_radius_held,
         back_to_both,
         both_again,
         face_guide_square,
