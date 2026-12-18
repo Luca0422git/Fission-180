@@ -945,6 +945,14 @@ def refold(folded, result, flat_after, gap=0.02):
     out = folded
     if tools:
         out = out.cut(tools)
+        taken = abs(folded.Volume - out.Volume)
+        reach = sum(abs(t.Volume) for t in tools)
+        if taken < max(1e-9, 0.01 * reach) and _holds_material(tools, folded):
+            # the cut tools reach into the part but nothing was taken: a failed boolean,
+            # never a silent no-op
+            raise UnfoldError(
+                "the cut could not be folded back onto the part (the boolean failed)"
+            )
     adds = []
     if added.Volume > 1e-6:
         for fmap, slab in result.slabs:
@@ -966,6 +974,25 @@ def refold(folded, result, flat_after, gap=0.02):
     except Exception:
         pass
     return out
+
+
+def _holds_material(tools, solid, samples=500):
+    """True when some point well inside a tool is inside the solid (sampled; no boolean)."""
+    import random
+
+    rnd = random.Random(1)
+    for tool in tools:
+        bb = tool.BoundBox
+        for _k in range(samples):
+            p = App.Vector(
+                rnd.uniform(bb.XMin, bb.XMax), rnd.uniform(bb.YMin, bb.YMax), rnd.uniform(bb.ZMin, bb.ZMax)
+            )
+            try:
+                if tool.isInside(p, 1e-6, False) and solid.isInside(p, 1e-6, False):
+                    return True
+            except Exception:
+                continue
+    return False
 
 
 def _column(fmap, slab, result):
@@ -1011,17 +1038,54 @@ def _fold_piece(fmap, piece, T, gap):
     hi_r = fmap.inner_radius + T + gap
     for wire in wires:
         try:
-            tools.append(_fold_wire(fmap, wire, base, lo_r, hi_r))
-            continue
+            tool = _boolean_ready(_fold_wire(fmap, wire, base, lo_r, hi_r))
+            if tool is not None:
+                tools.append(tool)
+                continue
         except Exception:
             pass  # a polygon through dense points below is always possible
         try:
-            tools.append(_fold_polygon(fmap, wire, base, lo_r, hi_r))
+            tool = _boolean_ready(_fold_polygon(fmap, wire, base, lo_r, hi_r))
         except Exception as exc:
             raise UnfoldError(
                 "the cut across the bend at Face%d could not be folded: %s" % (fmap.index + 1, exc)
             )
+        if tool is None:
+            raise UnfoldError(
+                "the cut across the bend at Face%d could not be folded into a clean solid"
+                % (fmap.index + 1)
+            )
+        tools.append(tool)
     return tools
+
+
+def _bop_ok(shape):
+    try:
+        shape.check(True)
+        return True
+    except Exception:
+        return False
+
+
+def _boolean_ready(tool):
+    """The folded tool as a boolean can use it, or None. A curve folded onto the bend lies a
+    hair off the cylinders it bounds ("InvalidCurveOnSurface"); OpenCASCADE's booleans then
+    silently do nothing with the tool (a cut laid flat from a bend's inside face was not
+    folded back at all, the part left unchanged without a word): its tolerance is raised
+    until the boolean checker accepts it."""
+    if tool is None or tool.isNull():
+        return None
+    if _bop_ok(tool):
+        return tool
+    for tol in (1e-5, 1e-4, 1e-3):
+        fixed = tool.copy()
+        try:
+            fixed.fixTolerance(tol)
+        except Exception:
+            continue
+        if _bop_ok(fixed):
+            return fixed
+    return None
 
 
 def _to_radius(fmap, base, radius):

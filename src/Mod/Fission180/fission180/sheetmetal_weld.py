@@ -251,30 +251,9 @@ def weld_corners(solid, corners, thickness, k_factor):
     if not todo:
         return solid
     flats = _lay_flat(solid, sb.unit(todo[0]["normal"]), thickness, k_factor)
-    reason = "nothing to cut"
-    # sm-flat's refold can fold a cut back from one side of the sheet and silently not from
-    # the other (seen with the bends' inside face as the stationary side): the folded part
-    # must lose about what the flat lost, else the other side is tried
-    for order in (flats, list(reversed(flats))):
-        try:
-            out, lost_flat = _cut_and_refold(solid, order, todo, thickness)
-        except WeldError as exc:
-            reason = str(exc)
-            continue
-        if out is None:
-            return solid
-        lost = solid.Volume - out.Volume
-        log("weld corner: the flat lost %.4f mm3, the folded part %.4f" % (lost_flat, lost))
-        if lost >= 0.5 * lost_flat:
-            break
-        reason = "the cut was not folded back onto the bends"
-        log("weld corner: refold from this side took %.4f of %.4f mm3" % (lost, lost_flat))
-        if len(flats) < 2:
-            break
-    else:
-        raise WeldError(reason)
-    if out is None or solid.Volume - out.Volume < 0.5 * lost_flat:
-        raise WeldError(reason)
+    out, _lost_flat = _cut_and_refold(solid, flats, todo, thickness)
+    if out is None:
+        return solid
     log(
         "weld corners: %d cut, %.4f mm3 taken from the bends"
         % (len(todo), solid.Volume - out.Volume)
