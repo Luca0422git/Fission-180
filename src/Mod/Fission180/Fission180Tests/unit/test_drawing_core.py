@@ -407,6 +407,104 @@ class BalloonFollowTests(unittest.TestCase):
         self.assertFalse(core.moved_by_hand(None, [1.5, 2.0]))  # (never written: not moved)
 
 
+class SheetSettingsTests(unittest.TestCase):
+    """A sheet's standard and size changed after the drawing was made (2026-12-18)."""
+
+    def test_same_size_in_the_other_standard(self):
+        self.assertEqual(core.same_size_in("ISO", "A3", "ASME"), "B")
+        self.assertEqual(core.same_size_in("ISO", "A4", "ASME"), "A")
+        self.assertEqual(core.same_size_in("ASME", "E", "ISO"), "A0")
+        self.assertEqual(core.same_size_in("ISO", "A3", "ISO"), "A3")
+        self.assertEqual(core.same_size_in("ISO", "nonsense", "ASME"), "B")  # the default
+
+    def test_what_is_off_a_smaller_sheet(self):
+        left, bottom, right, top = core.frame_rect("ISO", "A4")
+        inside = (left + 10, bottom + 10, left + 50, bottom + 50)
+        beyond = (right - 20, bottom + 10, right + 30, bottom + 50)
+        self.assertEqual(core.off_sheet([inside, beyond], "ISO", "A4"), [1])
+        self.assertEqual(core.off_sheet([inside, beyond], "ISO", "A2"), [])
+
+
+class HoleTableTests(unittest.TestCase):
+    """Fusion's Hole Table (drawing_holetable.py, 2026-12-18): tags and rows."""
+
+    def test_tags_by_size_read_from_the_top_left(self):
+        holes = [(20.0, 15.0, "6.6"), (60.0, 35.0, "11"), (10.0, 40.0, "6.6"), (40.0, 40.0, "M6")]
+        tags = core.hole_tags(holes)
+        self.assertEqual(
+            [(t, u, v) for t, u, v, _s in tags],
+            [("A1", 10.0, 40.0), ("B1", 40.0, 40.0), ("C1", 60.0, 35.0), ("A2", 20.0, 15.0)],
+        )
+
+    def test_many_sizes_go_on_to_aa(self):
+        tags = core.hole_tags([(float(i), 0.0, str(i)) for i in range(28)])
+        self.assertEqual(tags[26][0], "AA1")
+        self.assertEqual(tags[27][0], "AB1")
+
+    def test_rows_from_the_origin(self):
+        rows = core.hole_rows([("A1", 10.0, 40.0, "6.6")], (2.0, 5.0), lambda v: "%.2f" % v)
+        self.assertEqual(rows, [{"Tag": "A1", "X": "8.00", "Y": "35.00", "Size": "6.6"}])
+
+
+class TitleLayoutTests(unittest.TestCase):
+    """Title block layouts a person edits (drawing_templates.py, 2026-12-18)."""
+
+    def test_the_default_layout_draws_the_same_title_block(self):
+        values = {"Title": "PLATE", "Scale": "1:1"}
+        for standard, sheet in (("ISO", "A3"), ("ASME", "B")):
+            ours = core.template_primitives(standard, sheet, values)
+            laid = core.template_primitives(standard, sheet, values, True, core.default_layout())
+            self.assertEqual(ours, laid)
+
+    def test_an_own_field_and_size(self):
+        layout = core.default_layout()
+        layout["height"] = 45.0
+        layout["cells"].append(["Project", "PROJECT", 0.0, 36.0, 180.0, 9.0, 3.5])
+        layout = core.clean_layout(layout)
+        prims = core.template_primitives("ISO", "A3", {"Project": "P-42"}, True, layout)
+        texts = [(p[4], p[5]) for p in prims if p[0] == "text"]
+        self.assertIn(("PROJECT", None), texts)
+        self.assertIn(("P-42", "Project"), texts)  # (an editable field of the template)
+        rect = core.title_block_rect("ISO", "A3", layout)
+        self.assertAlmostEqual(rect[3] - rect[1], 45.0)
+        self.assertGreater(core.drawing_area("ISO", "A3", layout=layout)[1], rect[3])
+        self.assertEqual(core.layout_keys(layout)[-1], "Project")
+        svg = core.template_svg("ISO", "A3", {}, True, layout)
+        self.assertIn('freecad:editable="Project"', svg)
+
+    def test_what_a_layout_refuses(self):
+        layout = core.default_layout()
+        layout["cells"].append(["Project", "PROJECT", 170.0, 0.0, 30.0, 9.0, 3.5])
+        with self.assertRaises(ValueError) as caught:
+            core.clean_layout(layout)
+        self.assertIn("outside the title block", str(caught.exception))
+        layout = core.default_layout()
+        layout["cells"].append(["Title", "AGAIN", 0.0, 0.0, 10.0, 9.0, 3.5])
+        with self.assertRaises(ValueError):
+            core.clean_layout(layout)
+        layout = core.default_layout()
+        layout["cells"].append(["two words", "X", 0.0, 0.0, 10.0, 9.0, 3.5])
+        with self.assertRaises(ValueError):
+            core.clean_layout(layout)
+
+
+class RevisionTests(unittest.TestCase):
+    """A drawing's revision table (drawing_revisions.py, 2026-12-18): the next letter."""
+
+    def test_letters_skip_those_that_read_like_numbers(self):
+        self.assertEqual(core.next_revision([]), "A")
+        self.assertEqual(core.next_revision(["A"]), "B")
+        self.assertEqual(core.next_revision(["A", "B", "H"]), "J")  # no I
+        self.assertEqual(core.next_revision(["N"]), "P")  # no O
+        self.assertEqual(core.next_revision(["R"]), "T")  # no S
+        self.assertEqual(core.next_revision(["Y"]), "AA")  # no Z
+        self.assertEqual(core.next_revision(["AA", "C"]), "AB")
+        self.assertEqual(core.next_revision([" b "]), "C")
+
+    def test_numbered_revisions_count_on(self):
+        self.assertEqual(core.next_revision(["1", "2"]), "3")
+
+
 class HatchTests(unittest.TestCase):
     def test_lines_cross_the_box_at_45_degrees_evenly_spaced(self):
         lines = core.hatch_lines((0.0, 0.0, 20.0, 10.0), 4.0)
@@ -502,19 +600,26 @@ class BreakoutBoundaryTests(unittest.TestCase):
         self.assertFalse(core.is_iso_kind("Right"))
         self.assertFalse(core.is_iso_kind("Bottom"))
 
+
 class SameColor(unittest.TestCase):
     """FreeCAD keeps a colour as 0-255 a channel: 0.13 saved comes back 33/255 = 0.1294. Compared
     at 3 decimals, the reopened section's hatching looked "different", was set again and marked
     the design as changed (drawing_reopen, flaky on CI 2026-12-13)."""
 
     def test_as_freecad_keeps_it(self):
-        self.assertTrue(core.same_color((33 / 255, 37 / 255, 41 / 255, 1.0), (0.13, 0.145, 0.16, 1.0)))
+        self.assertTrue(
+            core.same_color((33 / 255, 37 / 255, 41 / 255, 1.0), (0.13, 0.145, 0.16, 1.0))
+        )
         self.assertTrue(core.same_color((209 / 255, 219 / 255, 230 / 255), (0.82, 0.86, 0.9)))
 
     def test_different(self):
         self.assertFalse(core.same_color((0.0, 1.0, 0.0, 0.0), (0.13, 0.145, 0.16, 1.0)))
-        self.assertFalse(core.same_color((34 / 255, 37 / 255, 41 / 255, 1.0), (0.13, 0.145, 0.16, 1.0)))
-        self.assertFalse(core.same_color((33 / 255, 37 / 255, 41 / 255, 0.0), (0.13, 0.145, 0.16, 1.0)))
+        self.assertFalse(
+            core.same_color((34 / 255, 37 / 255, 41 / 255, 1.0), (0.13, 0.145, 0.16, 1.0))
+        )
+        self.assertFalse(
+            core.same_color((33 / 255, 37 / 255, 41 / 255, 0.0), (0.13, 0.145, 0.16, 1.0))
+        )
 
     def test_channels_both_have(self):
         self.assertTrue(core.same_color((0.82, 0.86, 0.9, 0.0), (0.82, 0.86, 0.9)))

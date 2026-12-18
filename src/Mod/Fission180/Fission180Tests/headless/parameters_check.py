@@ -351,6 +351,36 @@ def name_equals_refused_value(doc):
     expect(parameters.user_names(doc) == ["Len"], parameters.user_names(doc))
 
 
+@case
+def name_equals_in_a_dialog(doc):
+    """A dialog's value boxes (parameters.read_in_dialog): `Name = value` typed again for a name
+    the dialog made takes the new value (its first was refused: the box said "already exists"
+    and was stuck); OK removes one a box made and then replaced that nothing uses, keeps the
+    others; Cancel removes every one it made that is still there."""
+    from fission180 import parameters
+
+    parameters.dialog_started(doc)
+    got = parameters.read_in_dialog(doc, "Len = 5 mm", "length", box="radius")
+    expect(got.created == "Len" and near(got.value, 5), (got.created, got.value))
+    got = parameters.read_in_dialog(doc, "Len = 7 mm", "length", box="radius")
+    expect(near(got.value, 7) and near(holder(doc).Len.Value, 7), (got.value, holder(doc).Len))
+    refused(lambda: parameters.read(doc, "Len = 8 mm", "length", create=True), "already exists")
+    parameters.read_in_dialog(doc, "Tmp = 2 mm", "length", box="depth")
+    parameters.read_in_dialog(doc, "3 mm", "length", box="depth")  # (Tmp replaced)
+    parameters.read_in_dialog(doc, "Used = 2 mm", "length", box="width")
+    parameters.read_in_dialog(doc, "Used * 2", "length", box="height")
+    parameters.read_in_dialog(doc, "1 mm", "length", box="width")  # (still named by height)
+    gone = parameters.dialog_ended(doc, ok=True)
+    expect(gone == ["Tmp"], gone)
+    expect(parameters.user_names(doc) == ["Len", "Used"], parameters.user_names(doc))
+    expect(parameters.dialog_ended(doc, ok=True) == [], "ended twice")
+    parameters.dialog_started(doc)
+    parameters.read_in_dialog(doc, "Gone = 4 mm", "length", box="radius")
+    refused(lambda: parameters.read_in_dialog(doc, "Len = 9 mm", "length"), "already exists")
+    expect(parameters.dialog_ended(doc, ok=False) == ["Gone"], parameters.user_names(doc))
+    expect(parameters.user_names(doc) == ["Len", "Used"], parameters.user_names(doc))
+
+
 # == sketch dimensions =============================================================================
 @case
 def delete_a_constraint(doc):

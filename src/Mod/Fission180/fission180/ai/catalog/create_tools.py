@@ -893,6 +893,10 @@ _HARDWARE_STANDARDS = (
 )  # fmt: skip
 
 
+# the washers among them (hardware_core.kind_of "washer"; a unit test keeps the two alike)
+_WASHERS = ("iso7089", "din127", "asme_washer_sae", "asme_washer_uss", "asme_lockwasher")
+
+
 def _extra_hardware(args, problems):
     places = [key for key in ("face", "edge", "wall", "onto", "sketch") if key in args]
     if len(places) != 1:
@@ -907,6 +911,14 @@ def _extra_hardware(args, problems):
         problems.append("sketch needs point: [x, y] of the sketch's point, in the sketch")
     if "stack" in args and "onto" not in args:
         problems.append("stack is for a washer put onto a screw (onto)")
+    elif "stack" in args and args.get("standard", "iso7089") not in _WASHERS:
+        # (a nut given stack head went where a washer under the head goes: over the nut
+        # already on the screw)
+        problems.append(
+            "stack is for a washer (head: under the screw's head, tip: at its end); %s is no "
+            "washer, and a nut always goes at the screw's end, past the parts it holds: leave "
+            "stack out" % args["standard"]
+        )
     if "face" in args:
         if "at" not in args:
             problems.append("face needs at: the clicked point [x, y, z]")

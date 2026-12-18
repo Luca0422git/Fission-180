@@ -102,18 +102,28 @@ def clear_name(body):
         return ""
 
 
-def named(doc, text):
+def named(doc, text, editing=None):
     """([the bodies `text` names], why not exactly one or ""): `text` is a body's object
     name ("Body003"), its name with its component ("Body1 (Bracket)") or its plain label
     ("Body1"). A plain label names the body at the top level of the design when there is
     one of that name there (that is its full name); when only bodies inside components
-    have it and there are several, it is ambiguous and the answer says what to write."""
+    have it and there are several, it is ambiguous and the answer says what to write.
+
+    A body a step used up (a Combine's tool, Keep Tools off) is not in the design (Fusion), so
+    it is not found: the answer says which step used it up. `editing`: the step being edited
+    (a Combine): the bodies it uses up itself are found (its own tools, named to change them);
+    those other steps used up are not."""
     text = str(text or "").strip()
     if doc is None or not text:
         return [], "No body is named."
-    everyone = list_bodies(doc)
+    users = consumers(doc)
+    own = getattr(editing, "Name", None)
+    gone = {name: step for name, step in users.items() if step.Name != own}
+    everyone = [b for b in list_bodies(doc) if b.Name not in gone]
     obj = doc.getObject(text)
     if obj is not None and is_body(obj):
+        if obj.Name in gone:
+            return [], used_up_text(obj, gone[obj.Name])
         return [obj], ""
     exact = [b for b in everyone if clear_name(b) == text]
     if len(exact) == 1:
@@ -122,6 +132,10 @@ def named(doc, text):
     if len(labelled) == 1:
         return labelled, ""
     if not labelled:
+        used = [doc.getObject(n) for n in gone]
+        used = [b for b in used if b is not None and text in (clear_name(b), b.Label)]
+        if len(used) == 1:
+            return [], used_up_text(used[0], gone[used[0].Name])
         return [], "There is no body called %s. The bodies are: %s." % (
             text,
             ", ".join(clear_name(b) for b in everyone) or "none",
@@ -131,6 +145,24 @@ def named(doc, text):
         text,
         " or ".join(_told_apart(labelled)),
     )
+
+
+def used_up_text(body, step):
+    """Why a body that a step used up cannot be named: it is not in the design any more."""
+    what = getattr(step, "Label", "") or "a step"
+    if kind(step) == "Combine":
+        back = "edit %s (Keep Tools, or its Tool Bodies) to bring it back" % what
+    else:
+        back = "delete or suppress %s to bring it back" % what
+    return "%s is not in the design any more: %s used it up; %s." % (clear_name(body), what, back)
+
+
+def used_up_by(body):
+    """The step that uses `body` up (it is not in the design), or None."""
+    try:
+        return consumers(body.Document).get(body.Name)
+    except Exception:
+        return None
 
 
 def _told_apart(found):

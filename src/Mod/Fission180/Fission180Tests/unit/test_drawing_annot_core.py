@@ -324,5 +324,83 @@ class PdfMergeTests(unittest.TestCase):
             pdf.page_count(b"%PDF-1.5\nno table here\n")
 
 
+class WeldTests(unittest.TestCase):
+    """Fusion's Welding Symbol (known issue fixed 2026-12-18: drawings had none)."""
+
+    def symbol(self, **weld):
+        return ac.weld_symbol((10.0, 10.0), (30.0, 30.0), dict({"type": "fillet"}, **weld))
+
+    def test_arrow_leader_and_reference_line(self):
+        prims = self.symbol()
+        self.assertIn(("line", 30.0, 30.0, 30.0 + ac.REFERENCE_LENGTH, 30.0, ac.LINE), prims)
+        self.assertIn(("line", 10.0, 10.0, 30.0, 30.0, ac.LINE), prims)
+        arrows = [p for p in prims if p[0] == "poly" and p[2]]
+        self.assertEqual(arrows[0][1][0], (10.0, 10.0))  # its point on the joint
+
+    def test_arrow_side_below_other_side_above_both(self):
+        def heights(prims):
+            shapes = [p for p in prims if p[0] == "poly" and not p[2]]
+            return sorted(round(y - 30.0, 6) for shape in shapes for _x, y in shape[1])
+
+        self.assertLess(min(heights(self.symbol(side="arrow"))), 0.0)
+        self.assertEqual(max(heights(self.symbol(side="arrow"))), 0.0)
+        self.assertGreater(max(heights(self.symbol(side="other"))), 0.0)
+        both = heights(self.symbol(side="both"))
+        self.assertTrue(min(both) < 0.0 < max(both))
+
+    def test_size_length_and_marks(self):
+        prims = self.symbol(size="5", length="40", all_around=True, field=True, tail="GMAW")
+        texts = [p[4] for p in prims if p[0] == "text"]
+        self.assertEqual(texts, ["5", "40", "GMAW"])
+        circles = [p for p in prims if p[0] == "circle"]
+        self.assertEqual((circles[0][1], circles[0][2]), (30.0, 30.0))  # all around
+        flags = [p for p in prims if p[0] == "poly" and p[2] and p[1][0] == (30.0, 30.0 + 5.6)]
+        self.assertTrue(flags, prims)  # the field weld flag
+
+    def test_placed_left_it_runs_left(self):
+        prims = ac.weld_symbol((50.0, 10.0), (30.0, 30.0), {"type": "v"})
+        self.assertIn(("line", 30.0, 30.0, 30.0 - ac.REFERENCE_LENGTH, 30.0, ac.LINE), prims)
+
+    def test_every_type_draws(self):
+        for kind, _name in ac.WELD_TYPES:
+            prims = self.symbol(type=kind, side="both")
+            self.assertGreater(len(prims), 3, kind)
+
+    def test_text(self):
+        text = ac.weld_text({"type": "v", "side": "other", "size": "6", "field": True})
+        self.assertEqual(text, "V groove, Other side, size 6, field weld")
+
+
+class RevisionMarkTests(unittest.TestCase):
+    """Revision markers and clouds (known issue fixed 2026-12-18: drawings had none)."""
+
+    def test_marker_is_a_triangle_round_its_letter(self):
+        prims = ac.revision_marker(50.0, 40.0, "B")
+        tri = [p for p in prims if p[0] == "poly"][0][1]
+        self.assertEqual(len(tri), 3)
+        self.assertAlmostEqual(tri[0][1], tri[1][1])  # a level base
+        self.assertGreater(tri[2][1], tri[0][1])  # its point up
+        texts = [p for p in prims if p[0] == "text"]
+        self.assertEqual(texts[0][4], "B")
+        self.assertTrue(tri[0][0] < texts[0][1] < tri[1][0])
+
+    def test_cloud_scallops_bulge_out_on_every_side(self):
+        prims = ac.revision_cloud(0.0, 0.0, 30.0, 18.0)
+        arcs = [p for p in prims if p[0] == "arc"]
+        self.assertEqual(len(arcs), 5 + 3 + 5 + 3)  # about 6 mm a scallop
+        for arc in arcs:
+            mid = math.radians(arc[4] + 90.0)  # the middle of each half circle
+            x, y = arc[1] + arc[3] * math.cos(mid), arc[2] + arc[3] * math.sin(mid)
+            outside = x < -1e-9 or x > 30.0 + 1e-9 or y < -1e-9 or y > 18.0 + 1e-9
+            self.assertTrue(outside, arc)
+        self.assertFalse([p for p in prims if p[0] == "text"])
+
+    def test_cloud_carries_its_revision(self):
+        prims = ac.revision_cloud(30.0, 18.0, 0.0, 0.0, rev="C")  # (corners either way)
+        texts = [p for p in prims if p[0] == "text"]
+        self.assertEqual(texts[0][4], "C")
+        self.assertGreater(texts[0][1], 30.0)  # at the top right corner
+
+
 if __name__ == "__main__":
     unittest.main()

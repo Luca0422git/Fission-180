@@ -39,6 +39,12 @@ DEFAULTS = {
     "scale": 100.0,  # per cent, times the look's own Scale
 }
 TWO_PI = 2.0 * math.pi
+# The arithmetic a body's patterns are drawn with: stored with its looks ("mapping" in
+# appearance.py). A body saved before it (no "mapping") keeps the first arithmetic
+# (triangle_uvs_v1: measured from the design's origin, an offset moving the pattern back
+# along its arrow, every face on its own plane), so an old design looks exactly as it did;
+# a new look, a new map or a new body takes VERSION.
+VERSION = 2
 # The solid wood block's rings are not square to any side of the body: a board shows its
 # rings as lines along the grain on its broad face and on its edge, and slanted across its end.
 SOLID_TILT = math.radians(30.0)
@@ -159,68 +165,31 @@ def _solid(points, middle, axes):
     return [(_dot(_sub(p, middle), grain), _dot(_sub(p, middle), across)) for p in points]
 
 
-def face_projection(triangles):
-    """How a free-form face is mapped under Automatic, the same way for its whole surface (no
-    seam inside it): ("plane", the direction it faces on average, by area) when it faces one
-    way more than others; a face that faces every way round (a lofted tube, a closed
-    sweep) is wrapped round its own axis like a cylinder: ("cylinder", its middle, the axis
-    its normals turn round, its mean distance from that axis). None: no triangles."""
-    total = [0.0, 0.0, 0.0]
-    spread = [[0.0] * 3 for _ in range(3)]
-    centre = [0.0, 0.0, 0.0]
-    area = 0.0
-    for a, b, c in triangles:
-        n = _cross(_sub(b, a), _sub(c, a))
-        weight = math.sqrt(_dot(n, n))
-        if weight < 1e-15:
-            continue
-        unit = (n[0] / weight, n[1] / weight, n[2] / weight)
-        for i in range(3):
-            total[i] += n[i]
-            centre[i] += weight * (a[i] + b[i] + c[i]) / 3.0
-            for j in range(3):
-                spread[i][j] += weight * unit[i] * unit[j]
-        area += weight
-    if area <= 1e-12:
-        return None
-    length = math.sqrt(_dot(total, total))
-    if length >= 0.2 * area:
-        return ("plane", (total[0] / length, total[1] / length, total[2] / length))
-    centre = tuple(c / area for c in centre)
-    axis = _least_direction(spread)
-    distances = []
-    for tri in triangles:
-        for p in tri:
-            rel = _sub(p, centre)
-            along = _dot(rel, axis)
-            distances.append(math.sqrt(max(0.0, _dot(rel, rel) - along * along)))
-    radius = sum(distances) / len(distances) if distances else 1.0
-    return ("cylinder", centre, axis, max(radius, 1e-6))
+# Automatic, any pattern but a wood grain, on a face that is not a whole round (a shaft, a
+# ring): three flat projections along the body's axes, each point taking the one its face
+# looks along most and the two blended where it looks along two about equally (near 45
+# degrees). Every point gets the same pattern from the same projection whichever face it is
+# on, so a pattern runs over a fillet, a rounded corner or a free-form face without a jump.
+BLEND_SHARPNESS = 6.0  # higher: narrower blends (only close to 45 degrees)
+BLEND_FLOOR = 0.02  # a projection weighing less than this at a point is left out there
 
 
-def face_plane(triangles):
-    """(kept for callers) face_projection()."""
-    return face_projection(triangles)
+def axis_weights(normal):
+    """[(axis index 0..2, its weight)] at a point whose face looks along `normal`: weights
+    add up to 1; one axis alone where the face looks along it clearly."""
+    n = _unit(normal)
+    raw = [abs(n[i]) ** BLEND_SHARPNESS for i in range(3)]
+    total = sum(raw) or 1.0
+    kept = [(i, raw[i] / total) for i in range(3) if raw[i] / total >= BLEND_FLOOR]
+    total = sum(w for _i, w in kept) or 1.0
+    return [(i, w / total) for i, w in kept]
 
 
-def _least_direction(matrix):
-    """The direction a symmetric 3 x 3 matrix (a sum of n n^T) is smallest along: the axis
-    the normals of a tube turn round (power iteration on trace - matrix)."""
-    trace = matrix[0][0] + matrix[1][1] + matrix[2][2]
-    flipped = [[(trace if i == j else 0.0) - matrix[i][j] for j in range(3)] for i in range(3)]
-    best = None
-    for start in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
-        vec = start
-        for _ in range(60):
-            nxt = tuple(sum(flipped[i][j] * vec[j] for j in range(3)) for i in range(3))
-            size = math.sqrt(_dot(nxt, nxt))
-            if size < 1e-15:
-                break
-            vec = (nxt[0] / size, nxt[1] / size, nxt[2] / size)
-        grow = _dot(vec, tuple(sum(flipped[i][j] * vec[j] for j in range(3)) for i in range(3)))
-        if best is None or grow > best[0]:
-            best = (grow, vec)
-    return best[1]
+def signed_axis(index, normal):
+    """The axis `index` pointing the way `normal` does along it (+ when it is square)."""
+    out = [0.0, 0.0, 0.0]
+    out[index] = -1.0 if normal[index] < 0 else 1.0
+    return tuple(out)
 
 
 def _unwrapped(angles):
@@ -280,7 +249,15 @@ def _globe(points, origin, axis, radius, size):
 
 
 def triangle_uvs(
-    points, options, size, rotation=0.0, face=None, middle=(0.0, 0.0, 0.0), reach=1.0, solid=None
+    points,
+    options,
+    size,
+    rotation=0.0,
+    face=None,
+    middle=(0.0, 0.0, 0.0),
+    reach=1.0,
+    solid=None,
+    legacy=False,
 ):
     """The texture coordinates of one triangle's three corners.
 
@@ -294,7 +271,10 @@ def triangle_uvs(
     middle    the middle of the body's box; reach: half its diagonal (cylindrical, spherical)
     solid     (grain, across) of solid_axes() for a wood grain: Automatic cuts every face from
               that block; None for any other pattern
+    legacy    a body saved before VERSION: triangle_uvs_v1
     """
+    if legacy:
+        return triangle_uvs_v1(points, options, size, rotation, face, middle, reach)
     options = with_defaults(options)
     turn = float(rotation or 0.0) + float(options["rotation"] or 0.0)
     kind = options["projection"]
@@ -318,6 +298,47 @@ def triangle_uvs(
             pairs = _ring(points, face[1], face[2], face[3], face[4], size)
             return _finish(pairs, size, options, turn)
     return _finish(_flat(points, snapped(normal), middle), size, options, turn)
+
+
+# -- the first arithmetic (bodies saved before VERSION 2), kept exactly ------------------------------
+def _finish_v1(pairs, size, options, rotation):
+    out = []
+    for u, v in pairs:
+        u, v = rotated(u + options["offset_u"], v + options["offset_v"], rotation)
+        out.append((u / size, v / size))
+    return out
+
+
+def _flat_v1(points, normal):
+    u_dir, v_dir = plane_frame(normal)
+    return [(_dot(p, u_dir), _dot(p, v_dir)) for p in points]
+
+
+def triangle_uvs_v1(points, options, size, rotation=0.0, face=None, middle=(0.0, 0.0, 0.0), reach=1.0):
+    """triangle_uvs as it was until 0.1.0-beta.4.5.0 (a flat face, and under Automatic each
+    triangle of any face that is not round, on its own plane: the caller passes ("plane",
+    the triangle's normal) for those)."""
+    options = with_defaults(options)
+    turn = float(rotation or 0.0) + float(options["rotation"] or 0.0)
+    kind = options["projection"]
+    axis = AXES[options["axis"]]
+    if kind == "planar":
+        return _finish_v1(_flat_v1(points, axis), size, options, turn)
+    if kind == "cylindrical":
+        return _finish_v1(_around(points, middle, axis, reach, size, False), size, options, turn)
+    if kind == "spherical":
+        return _finish_v1(_globe(points, middle, axis, reach, size), size, options, turn)
+    normal = triangle_normal(*points)
+    if kind == "automatic" and face is not None:
+        if face[0] == "plane":
+            return _finish_v1(_flat_v1(points, face[1]), size, options, turn)
+        if face[0] == "cylinder":
+            pairs = _around(points, face[1], face[2], face[3], size, True)
+            return _finish_v1(pairs, size, options, turn)
+        if face[0] == "torus":
+            pairs = _ring(points, face[1], face[2], face[3], face[4], size)
+            return _finish_v1(pairs, size, options, turn)
+    return _finish_v1(_flat_v1(points, snapped(normal)), size, options, turn)
 
 
 # -- where Texture Map Controls' handles stand (appearance_map_ui) -----------------------------------

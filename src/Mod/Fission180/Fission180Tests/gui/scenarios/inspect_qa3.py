@@ -322,9 +322,20 @@ def m_plane_box():
 
 
 def m_click_midplane():
-    """The midplane sticks out in front of the part (y < 0)."""
+    """The midplane sticks out in front of the part (y < 0). A plane made on a face is drawn
+    about that face's size since 2026-12-17 (plane_size.py: the right face's 30 x 10 and a
+    margin of 3), no longer as large as the whole body: the spot is read from what the view
+    draws."""
     h.fit()
-    h.click(V(20, -6, 5))
+    plane = obj("mid")
+    box = plane.ViewObject.getBoundingBox() if plane is not None else None
+    spot = V(20, box.YMin + 1.0, 5) if box is not None else V(20, -2, 5)
+    h.check(
+        "the midplane is drawn in front of the part there (y < 0)",
+        box is not None and spot.y < 0,
+        box,
+    )
+    h.click(spot)
 
 
 def m_mirrored():

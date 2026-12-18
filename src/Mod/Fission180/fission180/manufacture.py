@@ -1497,7 +1497,17 @@ class Run:
                 data = op_data(op)
                 key = "p%d" % len(job["tools"])
                 job["tools"][key] = _engine_tool(data["options"])
-                items.append({"label": op.Label, "tool": key, "gcode": program(op)})
+                text = program(op)
+                if self.post_spec["post"] == "linuxcnc" and core.has_tapping(text):
+                    # (LinuxCNC has no G84: its rigid tapping, G33.1, with the tap's pitch)
+                    text = core.tap_to_g331(text, data["options"]["tool"]["pitch"])
+                if self.post_spec["post"] == "fanuc" and core.has_tapping(text):
+                    # (FreeCAD's Fanuc post multiplies a G84's F by the spindle speed)
+                    text = core.tap_pitch_feeds(text, data["options"]["tool"]["pitch"])
+                if self.post_spec["post"] in core.EXPAND_CYCLES_POSTS:
+                    # (a controller without G73 / G85: the cycles as plain moves)
+                    text = core.expand_cycles(text)
+                items.append({"label": op.Label, "tool": key, "gcode": text})
             job["post"] = {
                 "post": self.post_spec["post"],
                 "args": self.post_spec.get("args") or "--no-show-editor",
@@ -1732,6 +1742,9 @@ def _with_feeds(found, planned_parts):
             leadin=lead,
             before_leads=item.get("before_leads"),
         )
+        if planned.get("tap"):
+            # (FreeCAD puts the tool controller's feed on the tapping cycle: one pitch a turn)
+            text = core.tap_feeds(text, float(planned["tap"]["feed"]) / 60.0)
         program = None
         leads = planned.get("leads")
         if leads is not None:
@@ -1888,6 +1901,13 @@ def post_process(
         if errors:
             first = [o for o in todo if o.Name in errors][0]
             raise CamError("%s has no toolpath: %s" % (first.Label, errors[first.Name]))
+    taps = [o.Label for o in chosen if core.has_tapping(toolpath(o))]
+    refused = core.tap_refusal(post) if taps else None
+    if refused:
+        raise CamError(
+            "%s %s, but %s. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+            % (", ".join(taps), "taps" if len(taps) == 1 else "tap", refused)
+        )
     comp = [o.Label for o in chosen if machine_comp(o)]
     refused = manufacture_leads.post_refusal(post) if comp else None
     if refused:
@@ -1918,6 +1938,16 @@ def post_process(
     gcode = run.posted["gcode"]
     if comp:
         gcode = manufacture_leads.fix_posted(gcode)  # (G1 and the D register on G41 / G42)
+    if taps and post == "linuxcnc":
+        # (FreeCAD's LinuxCNC post leaves out G33.1's K: each tapped hole's pitch, in order)
+        scale = 1.0 / core.MM_PER_IN if units == "in" else 1.0
+        pitches = []
+        for o in chosen:
+            p = float(op_data(o)["options"]["tool"].get("pitch") or 0.0)
+            for c, _prm, _n in core.iter_gcode(toolpath(o)):
+                if c in ("G84", "G74"):
+                    pitches.append(p * scale)
+        gcode = core.fix_g331(gcode, pitches)
     header = _header(setup, post, program, comment)
     if gcode.lstrip().startswith("%"):  # (a tape start: the comments go after it)
         first, _nl, rest = gcode.lstrip().partition("\n")

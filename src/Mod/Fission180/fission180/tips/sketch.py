@@ -471,6 +471,8 @@ TIPS = {
         ],
         "tips": [
             "Edges of other bodies and components can be projected too.",
+            "Delete removes only the projected curves you selected; right-click one and choose "
+            "Break Link to keep it where it is as the sketch's own curve.",
         ],
         "picture": "sketch_project.png",
     },
@@ -488,19 +490,22 @@ TIPS = {
     },
     "Fission180_SketchInclude3D": {
         "summary": "Bring part edges, corners or faces into the sketch where they are in space.",
-        "what": "Brings edges, corners or faces (their edges) of the part into the sketch as "
-        "reference curves that stay where they are in space and follow the part: they make no "
-        "profiles. With 3D Sketch on, 3D lines and splines snap to their ends, middles and "
-        "centres, so a line can join a point on one face to a point on another.",
+        "what": "Brings edges, corners or faces (their edges) of the part, and construction "
+        "points and axes, into the sketch as reference curves that stay where they are in space "
+        "and follow the part: they make no profiles. With 3D Sketch on, 3D lines and splines "
+        "snap to their ends, middles and centres, so a line can join a point on one face to a "
+        "point on another.",
         "steps": [
             "In an open sketch, choose Project / Include > Include 3D Geometry.",
-            "Click edges, corners or faces of the part.",
+            "Click edges, corners or faces of the part, or construction points and axes.",
             "Click Done, or press Esc, when finished.",
         ],
         "tips": [
             "Use Project instead to flatten the curves onto the sketch plane, where they make "
             "profiles.",
             "Curves off the sketch plane are listed under the sketch as Included Curves.",
+            "Click one included curve and press Delete to remove only that one; right-click it "
+            "and choose Break Link to keep it where it is without following the part.",
         ],
         "picture": "sketch_include3d.png",
     },

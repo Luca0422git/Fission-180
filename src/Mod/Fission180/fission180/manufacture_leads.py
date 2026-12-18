@@ -960,7 +960,7 @@ def check_comp(lines):
             continue
         if "G0" in motion and (xy or "Z" in params):
             problems.append("Line %d moves at rapid speed with cutter compensation on." % line)
-        if any(c in ("G73", "G81", "G82", "G83") for c in codes):
+        if any(c in ("G73", "G81", "G82", "G83", "G85") for c in codes):
             problems.append("Line %d drills with cutter compensation on." % line)
         if any(c in ("M6", "M2", "M30") for c in codes):
             problems.append(

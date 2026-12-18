@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fusion's drawing annotations in Fission 180: the Dimension dialog (double-click a
 dimension: override, text before / after, symbols, precision, tolerances with ISO fits,
-basic and reference), Ordinate, Baseline, Chain and Arc Length dimensions, Leader, Feature
-Control Frame, Datum Identifier, Surface Texture and Edge Extension (the logic is in
-drawing_annot.py, the shapes in drawing_annot_core.py)."""
+basic and reference), Ordinate, Baseline, Chain and Arc Length dimensions, Leader, Hole and
+Thread Note, Feature Control Frame, Datum Identifier, Surface Texture, Welding Symbol and Edge
+Extension (the
+logic is in drawing_annot.py and drawing_holenote.py, the shapes in drawing_annot_core.py and
+drawing_holenote_core.py)."""
 
 import math
 
@@ -14,7 +16,7 @@ from . import drawing_annot_core as ac
 from . import drawing_dims_core as dc
 from . import drawing_fits as fits
 from .compat import QtCore, QtWidgets
-from .drawing_ui import DrawingPanel, _combo, _later, pick_at
+from .drawing_ui import DrawingPanel, _combo, _later, pick_at, view_at
 
 LINEAR = ("DistanceX", "DistanceY", "Distance")
 STACK_SPACING = 8.0  # mm between stacked baseline dimensions (on the paper)
@@ -1163,8 +1165,231 @@ class SurfaceTexturePanel(AnnotationPanel):
         return super()._create(view, anchor, point)
 
 
+class WeldPanel(AnnotationPanel):
+    """Fusion's Welding Symbol: click the joint's edge (the arrow goes there), then where the
+    reference line starts; the weld type, the side (arrow side below the line, other side
+    above, both), the size and length, All around, Field weld and a tail note."""
+
+    kind = "weld"
+    title = "Welding Symbol"
+    first_hint = "Click the edge of the joint (the arrow points at it)."
+    place_hint = "Click where the reference line starts."
+
+    def build(self, data):
+        weld = data.get("weld") or {}
+        types = [k[0] for k in ac.WELD_TYPES]
+        sides = [k[0] for k in ac.WELD_SIDES]
+        self.type_box = _combo([k[1] for k in ac.WELD_TYPES])
+        self.type_box.setObjectName("Fission180WeldType")
+        self.type_box.setCurrentIndex(types.index(weld.get("type", "fillet")))
+        self.side_box = _combo([k[1] for k in ac.WELD_SIDES])
+        self.side_box.setObjectName("Fission180WeldSide")
+        self.side_box.setCurrentIndex(sides.index(weld.get("side", "arrow")))
+        self.size = QtWidgets.QLineEdit(weld.get("size", ""))
+        self.size.setObjectName("Fission180WeldSize")
+        self.length = QtWidgets.QLineEdit(weld.get("length", ""))
+        self.length.setObjectName("Fission180WeldLength")
+        self.around = QtWidgets.QCheckBox("All around")
+        self.around.setObjectName("Fission180WeldAllAround")
+        self.around.setChecked(bool(weld.get("all_around")))
+        self.field = QtWidgets.QCheckBox("Field weld")
+        self.field.setObjectName("Fission180WeldField")
+        self.field.setChecked(bool(weld.get("field")))
+        self.tail = QtWidgets.QLineEdit(weld.get("tail", ""))
+        self.tail.setObjectName("Fission180WeldTail")
+        self.layout.addRow("Weld", self.type_box)
+        self.layout.addRow("Side", self.side_box)
+        self.layout.addRow("Size", self.size)
+        self.layout.addRow("Length", self.length)
+        self.layout.addRow(self.around)
+        self.layout.addRow(self.field)
+        self.layout.addRow("Tail", self.tail)
+        self.type_box.currentTextChanged.connect(self.changed)
+        self.side_box.currentTextChanged.connect(self.changed)
+        for box in (self.size, self.length, self.tail):
+            box.textEdited.connect(self.changed)
+        self.around.toggled.connect(self.changed)
+        self.field.toggled.connect(self.changed)
+
+    def fields(self):
+        return {
+            "weld": {
+                "type": ac.WELD_TYPES[self.type_box.currentIndex()][0],
+                "side": ac.WELD_SIDES[self.side_box.currentIndex()][0],
+                "size": self.size.text().strip(),
+                "length": self.length.text().strip(),
+                "all_around": self.around.isChecked(),
+                "field": self.field.isChecked(),
+                "tail": self.tail.text().strip(),
+            }
+        }
+
+
+def _revisions(page):
+    """The revision letters of the sheet's revision table (none: ["A"]), the newest last."""
+    try:
+        from . import drawing_revisions
+
+        table = drawing_revisions.revision_table_of(page)
+        revs = [r["Rev"] for r in drawing_revisions.rows_of(table) if r.get("Rev")] if table else []
+    except Exception:
+        revs = []
+    return revs or ["A"]
+
+
+class RevisionMarkerPanel(AnnotationPanel):
+    """A revision marker: a triangle with a revision letter where something changed, one click
+    on the sheet. The letter is one of the sheet's revision table (its newest by default)."""
+
+    kind = "revmark"
+    title = "Revision Marker"
+    first_hint = "Click where the marker goes (next to what changed)."
+
+    def build(self, data):
+        revs = _revisions(self.page)
+        self.rev = _combo(revs, data.get("rev") or revs[-1])
+        self.rev.setObjectName("Fission180RevisionLetter")
+        self.rev.setEditable(True)
+        self.layout.addRow("Revision", self.rev)
+        self.rev.currentTextChanged.connect(self.changed)
+
+    def fields(self):
+        return {"rev": self.rev.currentText().strip() or "A"}
+
+    def on_press(self, point, event):
+        if self.obj is not None:
+            return True
+        # (on a view: it moves with the view; elsewhere it stays on the paper)
+        return self._create(view_at(self.page, point), None, point)
+
+
+class RevisionCloudPanel(AnnotationPanel):
+    """A revision cloud round what changed: click two corners; the cloud carries the
+    revision's marker (a letter of the sheet's revision table)."""
+
+    kind = "revcloud"
+    title = "Revision Cloud"
+    first_hint = "Click one corner of the area that changed."
+    place_hint = "Click the opposite corner."
+
+    def build(self, data):
+        self.first = None
+        revs = _revisions(self.page)
+        self.rev = _combo(revs, data.get("rev") or revs[-1])
+        self.rev.setObjectName("Fission180RevisionLetter")
+        self.rev.setEditable(True)
+        self.layout.addRow("Revision", self.rev)
+        self.rev.currentTextChanged.connect(self.changed)
+
+    def fields(self):
+        return {"rev": self.rev.currentText().strip() or "A"}
+
+    def on_press(self, point, event):
+        if self.obj is not None:
+            return True
+        if self.first is None:
+            self.first = point
+            self.say(self.place_hint)
+            return True
+        x0, y0 = min(self.first[0], point[0]), min(self.first[1], point[1])
+        w, h = abs(point[0] - self.first[0]), abs(point[1] - self.first[1])
+        if w < 2.0 or h < 2.0:
+            self.message.setText("Click the opposite corner a little further away.")
+            return True
+        # (round part of a view: it moves with the view; elsewhere it stays on the paper)
+        view = view_at(self.page, self.first) or view_at(self.page, point)
+        base = drawing.view_position(view) if view is not None else (0.0, 0.0)
+        data = {"kind": self.kind, "anchor": None, "off": [x0 - base[0], y0 - base[1]]}
+        data["size"] = [w, h]
+        data.update(self.fields())
+        self.obj = drawing_annot.add_annotation(self.page, data, view)
+        self.clear_overlay()
+        self.say("Choose the revision, then OK.")
+        self.schedule()
+        return True
+
+    def on_move(self, point, event):
+        if self._closed or self.obj is not None or self.first is None:
+            return
+        self.clear_overlay()
+        a, b = self.first, point
+        corners = [(a[0], a[1]), (b[0], a[1]), (b[0], b[1]), (a[0], b[1]), (a[0], a[1])]
+        for p, q in zip(corners, corners[1:]):
+            self.overlay_line(p, q, dashed=True)
+
+    def escape(self):
+        if self.obj is None and self.first is not None:
+            self.first = None
+            self.clear_overlay()
+            self.say(self.first_hint)
+            return
+        super().escape()
+
+
+class HoleNotePanel(AnnotationPanel):
+    """Fusion's Hole and Thread Note: click a hole's edge (a circle) on a view, then where
+    the note goes. The note says what the hole is (size, depth or THRU, counterbore or
+    countersink, the thread, "4x" for the holes of one Hole step) and follows the hole when
+    the design changes (drawing_holenote.py)."""
+
+    kind = "holenote"
+    title = "Hole and Thread Note"
+    icon = "dw_text"
+    first_hint = "Click the edge of a hole (a circle) on a view."
+    place_hint = "Click where the note goes."
+
+    def build(self, data):
+        self.shown = QtWidgets.QLabel("\n".join(data.get("text") or []))
+        self.shown.setObjectName("Fission180HoleNoteText")
+        self.shown.setWordWrap(True)
+        self.layout.addRow("Note", self.shown)
+
+    def on_press(self, point, event):
+        if self.obj is not None:
+            return True
+        if self.view is None and self.anchor is None:
+            from . import drawing_holenote
+
+            view, name, local = _pick(self, point, curve="circle", want_vertex=False)
+            if view is None or name is None:
+                self.message.setText(drawing_holenote.NOT_A_HOLE)
+                return True
+            anchor = drawing_annot.make_anchor(view, name, local)
+            sig = anchor.get("sig") or []
+            info = None
+            if len(sig) >= 3:
+                info = drawing_holenote.info_at(view, (sig[0], sig[1]), sig[2])
+            if info is None:
+                self.message.setText(drawing_holenote.NOT_A_HOLE)
+                return True
+            self.view, self.anchor = view, anchor
+            self.message.setText("")
+            self.say(self.place_hint)
+            return True
+        return self._create(self.view, self.anchor, point)
+
+    def _create(self, view, anchor, point):
+        from . import drawing_holenote
+
+        try:
+            self.obj = drawing_holenote.add_note(self.page, view, anchor, point)
+        except drawing.DrawingError as exc:
+            self.message.setText(str(exc))
+            return True
+        self.view = view
+        self.clear_overlay()
+        self.shown.setText("\n".join(drawing_annot.annotation_data(self.obj).get("text") or []))
+        self.say("The note is placed: OK, or Cancel to take it away. Drag it to move it.")
+        self.schedule()
+        return True
+
+
 PANELS = {
     "leader": LeaderPanel,
+    "holenote": HoleNotePanel,
+    "weld": WeldPanel,
+    "revmark": RevisionMarkerPanel,
+    "revcloud": RevisionCloudPanel,
     "fcf": FeatureControlPanel,
     "datum": DatumPanel,
     "texture": SurfaceTexturePanel,
@@ -1274,6 +1499,34 @@ class LeaderCommand(_Command):
     panel = LeaderPanel
 
 
+class WeldCommand(_Command):
+    title = "Welding Symbol"
+    tip = "A weld's type, side, size and length on its joint"
+    icon = "dw_symbol"
+    panel = WeldPanel
+
+
+class RevisionMarkerCommand(_Command):
+    title = "Revision Marker"
+    tip = "A triangle with a revision letter next to what changed"
+    icon = "dw_symbol"
+    panel = RevisionMarkerPanel
+
+
+class RevisionCloudCommand(_Command):
+    title = "Revision Cloud"
+    tip = "A cloud round what changed, with its revision's letter"
+    icon = "dw_symbol"
+    panel = RevisionCloudPanel
+
+
+class HoleNoteCommand(_Command):
+    title = "Hole and Thread Note"
+    tip = "What a hole or thread is (size, depth, thread, count), on its edge"
+    icon = "dw_text"
+    panel = HoleNotePanel
+
+
 class FeatureControlCommand(_Command):
     title = "Feature Control Frame"
     tip = "A geometric tolerance (GD&T) with its datums"
@@ -1309,6 +1562,10 @@ COMMANDS = {
     "Fission180_DrawingChainDimension": ChainCommand,
     "Fission180_DrawingArcLengthDimension": ArcLengthCommand,
     "Fission180_DrawingLeader": LeaderCommand,
+    "Fission180_DrawingHoleNote": HoleNoteCommand,
+    "Fission180_DrawingWeldingSymbol": WeldCommand,
+    "Fission180_DrawingRevisionMarker": RevisionMarkerCommand,
+    "Fission180_DrawingRevisionCloud": RevisionCloudCommand,
     "Fission180_DrawingFeatureControlFrame": FeatureControlCommand,
     "Fission180_DrawingDatumIdentifier": DatumCommand,
     "Fission180_DrawingSurfaceTexture": SurfaceTextureCommand,

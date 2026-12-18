@@ -25,6 +25,18 @@ not picked, not projected. Only real input (the pointer, clicks, keys).
   D  Visual Style "Shaded with Hidden Edges": the dashed hidden edges leave the seams out.
   E  A big part (a plate with 144 holes, 444 edges, a solid of its own): its seams are found
      a moment after it shows (not at every step of a drag), and then not drawn either.
+  F  A click right at the spot a hidden line is shrunk to (its end, where it meets a round
+     edge: the one place Coin can still pick it), for B1's seam and B2's two joins, from
+     the isometric view: what gets selected is a real edge, face or corner of that body,
+     never the invisible line (a click there selected the seam).
+  G  Select Other (a long press) right on B1's seam spot: the list has no row for the seam.
+  H  The guard: a seam selected anyway by a pick in the 3D view (FreeCAD's own, with the
+     point clicked) is swapped for its face; one selected by a script stays.
+  J  Mirror and Pattern of round bodies (a design of their own, built by the steps the AI
+     tools use): the copies are new objects, and their seams are not drawn either.
+  I  The YZ sketch open again; P (Project), a click on one of B2's half cones: the outline of
+     the whole cone comes in (its circles), not the line where the halves meet (FreeCAD
+     projects each half on its own, with the join as a line down its middle).
 """
 
 import math
@@ -364,6 +376,300 @@ def e_check():
     )
 
 
+# -- F: a click where a hidden line was shrunk to ------------------------------------------------
+def shrunk_spots(obj):
+    """{N: global point} of the spot each hidden line of obj ("EdgeN") is shrunk to."""
+    node = seam_view().line_set(obj.ViewObject)
+    coords = None
+    root = obj.ViewObject.RootNode
+    for i in range(root.getNumChildren()):
+        child = root.getChild(i)
+        if child.getTypeId().getName().getString() == "Coordinate3":
+            coords = child
+            break
+    from fission180 import seam_edges
+
+    lines = seam_edges.polylines(list(node.coordIndex.getValues()))
+    place = obj.getGlobalPlacement()
+    out = {}
+    for k, line in enumerate(lines):
+        if line and seam_edges.shrunk(line):
+            p = coords.point[line[0]].getValue()
+            out[k + 1] = place.multVec(V(p[0], p[1], p[2]))
+    return out
+
+
+def selected_elements():
+    """(object, element) of everything selected, the element without its path."""
+    out = []
+    for sel in Gui.Selection.getSelectionEx("", 0):
+        for sub in sel.SubElementNames:
+            out.append((sel.Object, sub.rsplit(".", 1)[-1]))
+    return out
+
+
+def f_spots():
+    h.fit()
+    st["spots"] = []
+    for i in (0, 1):
+        for n, point in sorted(shrunk_spots(body(i)).items()):
+            st["spots"].append((i, n, point))
+    h.check(
+        "F the spots of B1's seam and B2's joins are known",
+        len(st["spots"]) == 3,
+        [(i, n) for i, n, _p in st["spots"]],
+    )
+
+
+def f_click(k):
+    def click():
+        Gui.Selection.clearSelection()
+        if k < len(st.get("spots", [])):
+            h.click(st["spots"][k][2])
+
+    def check():
+        if k >= len(st.get("spots", [])):
+            return
+        i, n, point = st["spots"][k]
+        from fission180 import seam_edges
+
+        got = selected_elements()
+        tip = body(i).Tip
+        hidden = [e for o, e in got if seam_edges.is_hidden(tip, e)]
+        h.check(
+            "F a click at the end of B%d's hidden Edge%d selects no invisible line" % (i + 1, n),
+            not hidden,
+            (got, h.state.get("last_click")),
+        )
+        h.check(
+            "F ...but something real of B%d there (an edge, face or corner)" % (i + 1),
+            len(got) == 1 and got[0][1].startswith(("Edge", "Face", "Vertex")),
+            (got, h.state.get("last_click")),
+        )
+        Gui.Selection.clearSelection()
+
+    click.__name__ = "f_click_%d" % k
+    check.__name__ = "f_check_%d" % k
+    return [click, check]
+
+
+# -- G: Select Other ----------------------------------------------------------------------------
+def g_hold():
+    from Fission180Tests.gui import selection_input as sel
+
+    Gui.Selection.clearSelection()
+    _i, n, point = st["spots"][0]
+    st["g_seam"] = n
+    st["g_pos"] = sel.hold(point)
+
+
+def g_list():
+    from Fission180Tests.gui import selection_input as sel
+    from fission180 import selection_core
+
+    menu = sel.select_other_menu()
+    rows = sel.rows(menu) if menu is not None else []
+    h.check("G the Select Other list opens on B1's seam spot", menu is not None, rows)
+    seam = selection_core.pretty_element("Edge%d" % st["g_seam"])
+    h.check(
+        "G ...with no row for the seam (Edge%d)" % st["g_seam"],
+        rows and not any(r.startswith(seam + " ") for r in rows),
+        rows,
+    )
+    sel.let_go(st["g_pos"])
+    if menu is not None:
+        QtTest.QTest.keyClick(menu, QtCore.Qt.Key_Escape)
+
+
+def g_closed():
+    from Fission180Tests.gui import selection_input as sel
+
+    h.check("G the list closed", sel.select_other_menu() is None)
+    Gui.Selection.clearSelection()
+
+
+# -- H: the guard --------------------------------------------------------------------------------
+def h_pick():
+    b1 = body(0)
+    n = min(st["seam"])
+    st["h_sub"] = "%s.Edge%d" % (b1.Tip.Name, n)
+    point = shrunk_spots(b1)[n]
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(b1, st["h_sub"], point.x, point.y, point.z)
+
+
+def h_swapped():
+    got = selected_elements()
+    h.check(
+        "H a seam picked in the 3D view is swapped for its round face",
+        len(got) == 1 and got[0][1].startswith("Face"),
+        got,
+    )
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(body(0), st["h_sub"])  # (a script: no point)
+
+
+def h_script():
+    got = selected_elements()
+    h.check(
+        "H ...one a script selects stays (scripts may name any edge)",
+        len(got) == 1 and got[0][1] == st["h_sub"].rsplit(".", 1)[-1],
+        got,
+    )
+    Gui.Selection.clearSelection()
+
+
+# -- I: Project of a half cone -------------------------------------------------------------------
+def i_open():
+    Gui.ActiveDocument.setEdit(st["sk"].Name)
+
+
+i_open.done = lambda: h.in_sketch() is not None
+i_open.done_what = "the sketch on the YZ plane to open again"
+
+
+def i_project():
+    st["i_ext"] = externals()
+    view = h.view()
+    view.viewRight()
+    view.fitAll()
+    h.view_still()
+    h.press("p")
+
+
+def i_click():
+    # a point of the +Y half cone, 10 mm up (the radius there leans in by the taper)
+    r = R + 10.0 * math.tan(math.radians(TAPER))
+    a = math.radians(60)
+    click(V(r * math.cos(a), Y2 + r * math.sin(a), 10.0))
+
+
+def i_done():
+    h.press(QtCore.Qt.Key_Escape)
+    h.press(QtCore.Qt.Key_Escape)
+
+
+def i_check():
+    geos = list(st["sk"].ExternalGeo)[2 + st["i_ext"] :]
+    middle = [
+        g
+        for g in geos
+        if g.TypeId == "Part::GeomLineSegment"
+        and abs(g.StartPoint.x - Y2) < 1e-3
+        and abs(g.EndPoint.x - Y2) < 1e-3
+        and (g.EndPoint - g.StartPoint).Length > 1.0
+    ]
+    h.check("I P on a half cone brought curves in", len(geos) > 0, len(geos))
+    h.check(
+        "I ...but no line where the halves meet (sketch x = %g)" % Y2,
+        not middle,
+        [
+            (g.TypeId, tuple(g.StartPoint), tuple(g.EndPoint))
+            for g in geos
+            if hasattr(g, "StartPoint")
+        ],
+    )
+    Gui.ActiveDocument.resetEdit()
+
+
+i_check.done = lambda: h.in_sketch() is None
+i_check.done_what = "the sketch to close"
+
+
+# -- J: copies of round bodies ------------------------------------------------------------------
+def _cylinder(i, x, y, new=True):
+    return [
+        {"op": "sketch", "id": "s%d" % i, "plane": "XY", "geometry": [{"circle": [x, y, 10]}]},
+        {
+            "op": "extrude",
+            "id": "e%d" % i,
+            "profile": "s%d" % i,
+            "distance": 20,
+            "operation": "new_body" if new else "join",
+        },
+    ]
+
+
+def j_build():
+    from fission180.ai.ops.core import Builder
+
+    st["main_doc"] = App.ActiveDocument.Name
+    doc = App.newDocument("SeamCopies")
+    st["j_doc"] = doc.Name
+    builder = Builder(doc)
+    steps = (
+        _cylinder(1, 40, 0, False)
+        + [
+            {
+                "op": "fusion_mirror",
+                "id": "m1",
+                "body": True,
+                "plane": "YZ",
+                "operation": "new_body",
+            }
+        ]
+        + _cylinder(2, 0, -60)
+        + [
+            {
+                "op": "rectangular_pattern",
+                "id": "p1",
+                "body": True,
+                "direction": "X",
+                "quantity": 2,
+                "distance": 30,
+                "distribution": "spacing",
+            }
+        ]
+    )
+    for step in steps:
+        builder.run(step)
+    doc.recompute()
+    h.fit()
+
+
+def _drawn_parts():
+    """[(object, its seams, the lines its 3D view leaves out)] of the parts shown."""
+    from fission180 import seam_edges
+
+    out = []
+    doc = App.getDocument(st["j_doc"])
+    for obj in doc.Objects:
+        vobj = getattr(obj, "ViewObject", None)
+        if vobj is None or "LineColorArray" not in vobj.PropertiesList or not vobj.Visibility:
+            continue
+        if obj.TypeId.startswith("Sketcher::"):
+            continue
+        seams = seam_edges.hidden_of(obj)
+        if seams:
+            out.append((obj, seams, seam_view().hidden_lines(obj)))
+    return out
+
+
+j_build.done = lambda: all(seams <= drawn for _o, seams, drawn in _drawn_parts())
+j_build.done_what = "the copies' seams to be cut out of their drawn lines"
+
+
+def j_check():
+    parts = _drawn_parts()
+    names = [o.Name for o, _s, _d in parts]
+    bodies = [o.Name for o, _s, _d in parts if o.TypeId == "PartDesign::Body"]
+    h.check(
+        "J the two cylinders and their mirrored and patterned copies show, seams found",
+        len(bodies) >= 4,
+        names,
+    )
+    h.check(
+        "J ...and no seam of any shown part is drawn",
+        all(seams <= drawn for _o, seams, drawn in parts),
+        [(o.Name, sorted(sv), sorted(d)) for o, sv, d in parts],
+    )
+    App.closeDocument(st["j_doc"])
+
+
+j_check.done = lambda: App.ActiveDocument is not None and App.ActiveDocument.Name == st["main_doc"]
+j_check.done_what = "the first design to be in front again"
+
+
 h.run(
     "seam_lines",
     [
@@ -384,6 +690,13 @@ h.run(
         d_check,
         e_plate,
         e_check,
-    ],
+        f_spots,
+    ]
+    + f_click(0)
+    + f_click(1)
+    + f_click(2)
+    + [g_hold, g_list, g_closed, h_pick, h_swapped, h_script]
+    + [i_open, i_project, i_click, i_done, i_check]
+    + [j_build, j_check],
     paced_by="state",
 )

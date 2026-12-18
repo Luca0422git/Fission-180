@@ -244,6 +244,100 @@ class RoundBodies(Base):
             self.assertGreater(vi, -1e-9 * size)
 
 
+def _together(*meshes):
+    """Several meshes as one body (its shells may cross or touch: a body that cuts itself)."""
+    points, facets, offset = [], [], 0
+    for p, f in meshes:
+        points.append(p)
+        facets.append(np.asarray(f) + offset)
+        offset += len(p)
+    return np.vstack(points), np.vstack(facets)
+
+
+def _with_flat_facet(mesh, near):
+    """The mesh with a facet of no area: the facet nearest the point `near` has the
+    midpoint m of its first edge u-v, it is split there, and (u, v, m) closes the gap (its
+    corners in a line)."""
+    p, f = mesh
+    f = [tuple(t) for t in np.asarray(f).tolist()]
+    centres = np.array([p[list(t)].mean(axis=0) for t in f])
+    k = int(np.argmin(np.linalg.norm(centres - np.asarray(near, dtype=float), axis=1)))
+    f[0], f[k] = f[k], f[0]
+    u, v, w = f[0]
+    m = len(p)
+    p = np.vstack([p, (p[u] + p[v]) / 2.0])
+    f = [(u, m, w), (m, v, w), (u, v, m)] + f[1:]
+    return p, np.array(f)
+
+
+class SelfCrossing(Base):
+    """Bodies that cut themselves (two shells crossing, or touching face to face, in one
+    body): the old engine kept both shells whole (inner walls left, volume counted twice)."""
+
+    def test_two_crossing_spheres_in_one_body(self):
+        s1, s2 = sphere(0, 0, 0, 5, 30, 16), sphere(4, 0.3, 0.2, 5, 30, 16)
+        body = _together(s1, s2)
+        union = self.combine(s1, s2, "Join")[:2]
+        slab = box(-2, -10, -10, 4, 20, 20)
+        for op in OPS:
+            got = self.combine(body, slab, op)[2]
+            want = self.combine(union, slab, op)[2]
+            self.assertAlmostEqual(got, want, places=6, msg=op)
+
+    def test_two_boxes_crossing_in_one_body(self):
+        body = _together(box(0, 0, 0, 10, 10, 10, 2), box(5, 5, 5, 10, 10, 10, 3))
+        far = box(50, 50, 50, 1, 1, 1)
+        self.assertAlmostEqual(self.combine(body, far, "Join")[2], 1875 + 1, places=6)
+
+    def test_cubes_stacked_in_one_body_lose_their_inner_wall(self):
+        body = _together(box(0, 0, 0, 10, 10, 10, 3), box(0, 0, 10, 10, 10, 10, 4, True))
+        tool = box(5, 5, 5, 10, 10, 10, 2)
+        for op, want in zip(OPS, (2750, 1750, 250)):
+            points, _f, volume = self.combine(body, tool, op)
+            self.assertAlmostEqual(volume, want, places=6, msg=op)
+            wall = (np.abs(points[:, 2] - 10) < 1e-9) & np.all(
+                (points[:, :2] > 1e-9) & (points[:, :2] < 5 - 1e-9), axis=1
+            )
+            self.assertFalse(np.any(wall), op)
+
+    def test_three_surfaces_meeting_at_a_point(self):
+        # the slab's faces cross the spheres' circle of contact: cut lines cross inside
+        # triangles there
+        s1, s2 = sphere(0, 0, 0, 5, 24, 13), sphere(3, 0, 0, 5, 24, 13)
+        body = _together(s1, s2)
+        slab = box(1.5 - 0.25, -8, -8, 0.5, 16, 16)
+        union = self.combine(s1, s2, "Join")[:2]
+        self.assertAlmostEqual(
+            self.combine(body, slab, "Intersect")[2], self.combine(union, slab, "Intersect")[2],
+            places=6,
+        )
+
+
+class FlatFacets(Base):
+    """Facets of no area (corners in a line): the old engine stepped aside for them."""
+
+    def test_a_flat_facet_is_taken_out(self):
+        # (the flat facet on the face the bar goes through, at x = 10)
+        cube = _with_flat_facet(box(0, 0, 0, 10, 10, 10), (10, 5, 5))
+        bar = box(5, 2, 2, 10, 6, 6)
+        self.volumes(cube, bar, (1180, 820, 180))
+        fine = _with_flat_facet(box(0, 0, 0, 10, 10, 10, 2), (10, 5, 5))
+        self.volumes(bar, fine, (1180, 180, 180))
+
+
+class NearlyCoincident(Base):
+    def test_one_sphere_two_ways_at_10000_faces_in_seconds(self):
+        # every sliver between the surfaces is a group; the old engine took 19 s here
+        a = sphere(0, 0, 0, 10, 100, 51)
+        b = (a[0][:, [1, 0, 2]], a[1][:, ::-1])
+        va = mb.signed_volume(*a)
+        start = time.monotonic()
+        volume = self.combine(a, b, "Join")[2]
+        took = time.monotonic() - start
+        self.assertAlmostEqual(volume, va, places=6)
+        self.assertLess(took, 15.0)  # (about 5 s here)
+
+
 class Behaviour(Base):
     def test_progress_and_cancel(self):
         a, b = sphere(0, 0, 0, 10, 40, 21), sphere(5, 1, 0, 10, 40, 21)

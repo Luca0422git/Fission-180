@@ -6,7 +6,7 @@ Fusion: SKETCH > CREATE > Project / Include (Project, Intersect, Include 3D Geom
 
 ## What it does
 
-Bring model geometry into a sketch; it follows the model. project: edges / faces (their outline) / body (every edge) of body of (default: the sketch's body; another body or component works too) flattened onto the sketch (purple, they make profiles); include_3d: the same as reference curves (no profiles) kept where they are in space (what leaves the sketch plane goes into the sketch's Included Curves, 3D curves that follow the model; 3D Sketch lines snap to their points); intersect: where the sketch plane cuts faces / edges / body; project_to_surface: the sketch's curves (indexes) landed on faces as 3D curves (along closest | normal); isoparametric: U or V curves of one face (direction, fraction 0..1 or count spread evenly). Answers what came in.
+Bring model geometry into a sketch; it follows the model. project: edges / faces (their outline) / body (every edge) of body of (default: the sketch's body; another body or component works too) flattened onto the sketch (purple, they make profiles); include_3d: the same as reference curves (no profiles) kept where they are in space (what leaves the sketch plane goes into the sketch's Included Curves, 3D curves that follow the model; 3D Sketch lines snap to their points), also construction points and axes (work: their ids); a sketch edited from the timeline takes its own body as it is at the sketch (later steps do not exist there yet); intersect: where the sketch plane cuts faces / edges / body; project_to_surface: the sketch's curves (indexes) landed on faces as 3D curves (along closest | normal); isoparametric: U or V curves of one face (direction, fraction 0..1 or count spread evenly). Answers what came in.
 
 ## Arguments
 
@@ -18,6 +18,7 @@ Bring model geometry into a sketch; it follows the model. project: edges / faces
 | `edges` | object |  |  |  | model edges (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `faces` | object |  |  |  | model faces (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `body` | boolean |  | `false` |  | every edge of the body |
+| `work` | array of strings |  |  | at least 1 item(s) | include_3d: ids of construction points or axes (the origin's too: X_Axis, Y_Axis, Z_Axis, Origin), included whole |
 | `linked` | boolean |  | `true` |  | project: false copies the edges in as the sketch's own curves, exactly, that do not follow the model (Fusion's Projection Link off) |
 | `curves` | array of integers |  |  | at least 1 item(s) | project_to_surface: sketch curve indexes |
 | `along` | `closest` \| `normal` |  | `"closest"` |  | project_to_surface |

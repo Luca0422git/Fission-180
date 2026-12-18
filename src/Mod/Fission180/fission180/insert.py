@@ -109,6 +109,19 @@ def dxf_file_unit(path):
     return DXF_UNITS.get(int(match.group(1)))
 
 
+def dxf_unit_factor(file_unit, chosen=None, design=1.0):
+    """How much the curves FreeCAD read from a DXF are scaled (pure). FreeCAD reads a DXF
+    that declares its unit ($INSUNITS, `file_unit` mm per unit) in mm already, and one that
+    declares none as if its numbers were mm. `chosen`: mm per unit of the Unit Type the
+    person chose (None: "As in the file"); `design`: mm per unit of the design's unit.
+    Fusion: "if the DXF has no units information, the design's units are used" (help Insert
+    DXF), so a unit-less file in an inch design counts in inches (it came in 25.4 times too
+    small: files bug hunt, 2026-12-18)."""
+    if chosen is None:
+        return 1.0 if file_unit else float(design or 1.0)
+    return float(chosen) / (file_unit or 1.0)
+
+
 # -- mesh placement maths (pure) ---------------------------------------------------------
 def scale_matrix(factor):
     import FreeCAD as App
@@ -179,6 +192,29 @@ def read_mesh(path):
     if mesh.CountFacets == 0:
         raise InsertError("The file holds no triangles.")
     return mesh
+
+
+def mesh_file_unit(path):
+    """The Unit Type a mesh file names itself, or None. A 3MF says its unit (`<model
+    unit="inch">`, millimetre when it says none); STL and OBJ say nothing. FreeCAD reads the
+    numbers as they are, so Insert Mesh starts at the unit the file names: a 3MF exported in
+    inches came back 25.4 times too small (files bug hunt, 2026-12-18)."""
+    if os.path.splitext(path or "")[1].lower() != ".3mf":
+        return None
+    try:
+        import zipfile
+
+        from . import export_report_core
+
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                if name.lower().endswith(".model"):
+                    text = archive.read(name).decode("utf-8", "replace")
+                    unit = export_report_core.three_mf_facts(text)["file_unit"]
+                    return unit if unit in UNIT_NAMES else None
+    except Exception:
+        return None
+    return None
 
 
 def mesh_bounds(mesh):

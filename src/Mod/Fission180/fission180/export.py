@@ -343,7 +343,36 @@ def write_meshes(named_meshes, path, fmt, unit="Millimeter"):
         insert.restore_active_document(active)
     if kind == "3mf":
         _name_3mf_objects(path, [name for name, _ in named_meshes], unit)
+    elif kind == "obj":
+        _utf8_obj_names(path)
     return total
+
+
+def _utf8_obj_names(path):
+    """FreeCAD's OBJ writer writes each body's name in Python's escapes ("Pi\\xe8ce" for
+    "Pièce", "\\u20ac" for the euro sign: Base::Tools::escapedUnicodeFromUtf8), which slicers
+    and Blender show as they are; the names are written as they are, in UTF-8 (files bug
+    hunt, 2026-12-18). Only the group / object lines are touched."""
+    import codecs
+
+    try:
+        with open(path, "rb") as handle:
+            lines = handle.read().split(b"\n")
+        changed = False
+        for i, line in enumerate(lines):
+            if line[:2] not in (b"g ", b"o ") or b"\\" not in line:
+                continue
+            try:
+                name = codecs.decode(line[2:].rstrip(b"\r").decode("ascii"), "unicode_escape")
+            except (UnicodeDecodeError, ValueError):
+                continue
+            lines[i] = line[:2] + name.replace("\n", " ").replace("\r", " ").encode("utf-8")
+            changed = True
+        if changed:
+            with open(path, "wb") as handle:
+                handle.write(b"\n".join(lines))
+    except Exception as exc:
+        warn("OBJ: body names left as FreeCAD wrote them (%s)" % exc)
 
 
 def _name_3mf_objects(path, names, unit):

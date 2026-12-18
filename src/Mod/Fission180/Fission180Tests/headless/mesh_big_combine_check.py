@@ -177,8 +177,73 @@ def check_progress_and_cancel():
         mesh.PROGRESS = None
 
 
+def check_self_crossing():
+    """One body made of two crossing spheres (as an STL of two overlapping parts often is):
+    joined with a small box far away it is the spheres' union (the old exact way kept both
+    spheres whole: the overlap counted twice, inner walls left)."""
+    a, b = spheres()
+    body = a.copy()
+    body.addMesh(b)
+    far = Mesh.createBox(1, 1, 1)
+    far.translate(100, 0, 0)
+    print("mesh big start a body that cuts itself", flush=True)
+    r = mesh._corefined(body, far, "Join")
+    _print(r is not None, "a body that cuts itself is combined the exact way")
+    if r is None:
+        return
+    want = 2 * SPHERE - LENS + 1.0
+    err = abs(_volume(r) - want) / want
+    _print(err <= 0.005, "its Join volume %.2f within 0.5 %% of %.2f" % (_volume(r), want))
+    _print(
+        r.isSolid() and not r.hasNonManifolds() and r.countComponents() == 2,
+        "its Join is closed, two bodies (the spheres as one, the box)",
+    )
+    _print(not r.hasSelfIntersections(), "no faces crossing each other any more")
+
+
+def check_flat_facet():
+    """A cube with a facet of no area (its corners in a line) on the face the bar goes
+    through: the old exact way stepped aside for it."""
+    import FreeCAD as App
+
+    cube = Mesh.createBox(10, 10, 10)  # centred on the origin
+    cube.translate(5, 5, 5)
+    points = [App.Vector(p) for p in cube.Topology[0]]
+    facets = [tuple(f) for f in cube.Topology[1]]
+    k = min(range(len(facets)), key=lambda i: (sum(
+        (points[c] for c in facets[i]), App.Vector()) * (1.0 / 3) - App.Vector(10, 5, 5)).Length)
+    target = App.Vector(10, 5, 5)
+    a, b, c = facets[k]
+    # the edge of that facet nearest the middle of the face: the diagonal the bar crosses
+    u, v, w = min(((a, b, c), (b, c, a), (c, a, b)),
+                  key=lambda e: ((points[e[0]] + points[e[1]]) * 0.5 - target).Length)
+    points.append((points[u] + points[v]) * 0.5)
+    m = len(points) - 1
+    facets[k:k + 1] = [(u, m, w), (m, v, w), (u, v, m)]
+    flat = Mesh.Mesh((points, facets))
+    _print(flat.CountFacets == 14 and flat.isSolid(), "the cube keeps its flat facet (%d)" % flat.CountFacets)
+    bar = Mesh.createBox(10, 6, 6)
+    bar.translate(10, 5, 5)  # 5..15, 2..8, 2..8
+    print("mesh big start a facet of no area", flush=True)
+    for operation, want in (("Join", 1180.0), ("Cut", 820.0), ("Intersect", 180.0)):
+        r = mesh._corefined(flat, bar, operation)
+        _print(
+            r is not None and r.isSolid() and abs(r.Volume - want) < 1e-3,
+            "a facet of no area: %s %s (want %.0f)" % (operation, r and round(r.Volume, 4), want),
+        )
+
+
+def _volume(m):
+    m = m.copy()
+    centre = m.BoundBox.Center
+    m.translate(-centre.x, -centre.y, -centre.z)
+    return m.Volume
+
+
 def main():
     check_spheres()
     check_boxes()
     check_progress_and_cancel()
+    check_self_crossing()
+    check_flat_facet()
     print("mesh big done %d" % _count[0], flush=True)

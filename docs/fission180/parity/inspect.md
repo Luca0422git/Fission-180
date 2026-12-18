@@ -100,6 +100,7 @@ scenario `gaps_offset_plane_to.py`.
 | Selection Filter: Face/Edge/Vertex, Body, Component | Same list; Component picks whole components (wave 5, see above). |
 | Precision list | Same steps 0 .. 0.1234567; default 0.123. |
 | Results: Distance (minimum), Angle, Delta X / Y / Z, Area, Length, Volume, Position, Radius/Diameter | Same. Distance is the true minimum between the two (OpenCASCADE `distToShape`; endless planes and axes measured as such). Angles between lines/planes are shown 0..90 deg. |
+| A round face: a sphere's radius and diameter, a cone's half angle (Luca's list, 2026-12-18; Fusion's exact rows **Guess**) | A cylinder's and a sphere's face: Radius, Diameter; a cone's side: Half Angle and the radius at each end (Small / Large End Radius; End Radius for a cone to a point); no Perimeter for a face with no boundary (a whole ball showed "Perimeter 0.000 mm"). Scenario `measure_round_dimension_names` A, headless `inspect_construct_hunt_check` F |
 | Show Snap Points (start, end, middle, centre) | Same: dots on the edge/face under the mouse; clicking one measures that point. |
 | Click a value to copy it | Same (clipboard). |
 | Dimension drawn in the 3D view | A line between the closest points with the distance written next to it. |

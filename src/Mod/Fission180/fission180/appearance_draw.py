@@ -142,6 +142,32 @@ def _face_kinds(shape):
     return kinds
 
 
+def _whole_rounds(shape):
+    """For each face: True when it is a whole round (a shaft, a ring, a ball: three quarters
+    of a turn or more), which Automatic wraps round its axis; a part of one (a fillet, a
+    rounded corner) blends with the faces beside it instead."""
+    out = []
+    for face in shape.Faces:
+        whole = False
+        try:
+            name = face.Surface.TypeId
+            u0, u1, v0, v1 = face.ParameterRange
+            enough = 1.5 * 3.141592653589793
+            if name == "Part::GeomToroid":
+                whole = (u1 - u0) >= enough and (v1 - v0) >= enough
+            elif name in (
+                "Part::GeomCylinder",
+                "Part::GeomCone",
+                "Part::GeomSphere",
+                "Part::GeomSurfaceOfRevolution",
+            ):
+                whole = (u1 - u0) >= enough
+        except Exception:
+            whole = False
+        out.append(whole)
+    return out
+
+
 def _turned(face, surface, name):
     """A face turned round an axis (a cone, a ball, a lathe shape) wraps like a cylinder of
     the radius it has at its middle: ("cylinder", point on the axis, direction, radius)."""
@@ -191,101 +217,173 @@ def _texture(name, dark, light):
     return node
 
 
-def _face_planes(display, kinds, wanted):
-    """For Automatic: how each face that is not round or a ring is mapped (one plane, or a
-    wrap round its axis, for the whole face: appearance_mapping.face_projection), by face
-    number."""
+def _triangles(display, wanted):
+    """(face number, corner index of its first corner, [three points]) of every triangle
+    of the faces wanted (None: all)."""
     points, corners, parts = display
-    planes = {}
-    corner = 0
-    for face_index, count in enumerate(parts):
-        todo = (wanted is None or face_index in wanted) and (
-            face_index >= len(kinds) or kinds[face_index] is None
-        )
-        if todo:
-            tris = []
-            for t in range(count):
-                at = corner + 4 * t
-                try:
-                    tris.append(tuple(points[corners[at + i]] for i in range(3)))
-                except IndexError:
-                    break
-            plane = mapping.face_projection(tris)
-            if plane is not None:
-                planes[face_index] = plane
-        corner += 4 * count
-    return planes
-
-
-def mapped(group, display, kinds, box, normals=None):
-    """(points, (u, v)s, normals) of every triangle corner one pattern is drawn on, three
-    per triangle: where the pattern lands (appearance_mapping) on the faces of `display`
-    ((points, corner indices, triangles per face) as FreeCAD draws a step). No Coin: the
-    headless checks run it on real solids (texture_seams_check.py)."""
-    points, corners, parts = display
-    wanted = group.get("faces")  # None: every face
-    size = mapping.repeat_mm(
-        textures.tile_mm(group["texture"]),
-        group.get("scale", 100.0),
-        mapping.with_defaults(group.get("map"))["scale"],
-    )
-    options = mapping.with_defaults(group.get("map"))
-    rotation = float(group.get("rotation", 0.0) or 0.0)
-    middle, reach, extent = box
-    automatic = options["projection"] == "automatic"
-    solid = mapping.solid_axes(extent) if automatic and textures.is_solid(group["texture"]) else None
-    planes = _face_planes(display, kinds, wanted) if automatic and solid is None else {}
-    out_points, out_uvs, out_normals = [], [], []
     corner = 0
     for face_index, count in enumerate(parts):
         take = wanted is None or face_index in wanted
-        kind = kinds[face_index] if face_index < len(kinds) else None
         for _triangle in range(count):
             if corner + 2 >= len(corners):
-                break
+                return
             if take:
                 try:
                     tri = [points[corners[corner + i]] for i in range(3)]
                 except IndexError:
                     tri = None
                 if tri is not None:
-                    face = kind
-                    if face is None and automatic:
-                        face = planes.get(face_index) or ("box",)
-                    uvs = mapping.triangle_uvs(
-                        tri, options, size, rotation, face, middle, reach, solid=solid
-                    )
-                    out_points.extend(tri)
-                    out_uvs.extend(uvs)
-                    out_normals.extend(_corner_normals(normals, corners, corner, tri))
+                    yield face_index, corner, tri
             corner += 4  # three corners and the -1 that ends a triangle
-    return out_points, out_uvs, out_normals
 
 
-def _group(coin, group, display, kinds, box, normals=None):
-    """The Coin nodes of one pattern on some faces of a step, or None (nothing to draw).
-    box: (middle, reach, extent) of the step's solid; normals: FreeCAD's normals of the
-    step's points (the pattern is lit as the faces are), or None."""
+def mapped(group, display, kinds, box, normals=None, whole=None):
+    """The layers one pattern is drawn in on the faces of `display` ((points, corner
+    indices, triangles per face) as FreeCAD draws a step): [{"key": what projection,
+    "points", "uvs", "normals": three per triangle, "alphas": how much of the pattern shows
+    at each corner (None: all of it), "triangles": the triangles in it}]. Where the pattern
+    lands is appearance_mapping. Under Automatic a pattern other than a wood grain is drawn
+    in up to three layers, one per projection along the body's axes, blended where a face
+    looks along two of them (appearance_mapping.axis_weights). No Coin: the headless checks
+    run it on real solids (texture_seams_check.py).
+
+    group["legacy"]: a body saved before appearance_mapping.VERSION 2: its first arithmetic,
+    exactly (one layer, each triangle of a face that is not round on its own plane).
+    whole: for each face, True when it is a whole round (_whole_rounds); None: all are."""
+    wanted = group.get("faces")  # None: every face
+    options = mapping.with_defaults(group.get("map"))
+    size = mapping.repeat_mm(
+        textures.tile_mm(group["texture"]), group.get("scale", 100.0), options["scale"]
+    )
+    rotation = float(group.get("rotation", 0.0) or 0.0)
+    middle, reach, extent = box
+    automatic = options["projection"] == "automatic"
+    legacy = bool(group.get("legacy"))
+    solid = None
+    if automatic and not legacy and textures.is_solid(group["texture"]):
+        solid = mapping.solid_axes(extent)
+    blend = automatic and not legacy and solid is None
+    layers = {}
+
+    def layer(key, blended):
+        found = layers.get(key)
+        if found is None:
+            found = layers[key] = {
+                "key": key,
+                "points": [],
+                "uvs": [],
+                "normals": [],
+                "alphas": [] if blended else None,
+                "triangles": 0,
+                "faces": [],  # the face number of each triangle
+            }
+        return found
+
+    _points, corners, _parts = display
+    for face_index, corner, tri in _triangles(display, wanted):
+        kind = kinds[face_index] if face_index < len(kinds) else None
+        corner_normals = _corner_normals(normals, corners, corner, tri)
+        if blend and kind is not None and whole is not None:
+            if face_index >= len(whole) or not whole[face_index]:
+                kind = None  # a part of a round (a fillet): blended like its neighbours
+        if blend and kind is None:
+            flat = mapping.triangle_normal(*tri)
+            weights = [dict(mapping.axis_weights(n)) for n in corner_normals]
+            for index in range(3):
+                alphas = [w.get(index, 0.0) for w in weights]
+                if max(alphas) < mapping.BLEND_FLOOR:
+                    continue
+                axis = mapping.signed_axis(index, flat)
+                uvs = mapping.triangle_uvs(
+                    tri, options, size, rotation, ("plane", axis), middle, reach
+                )
+                part = layer(("axis",) + axis, True)
+                part["points"].extend(tri)
+                part["uvs"].extend(uvs)
+                part["normals"].extend(corner_normals)
+                part["alphas"].extend(alphas)
+                part["triangles"] += 1
+                part["faces"].append(face_index)
+            continue
+        face = kind
+        if face is None and automatic:
+            face = ("plane", mapping.triangle_normal(*tri))  # (the first arithmetic)
+        uvs = mapping.triangle_uvs(
+            tri, options, size, rotation, face, middle, reach, solid=solid, legacy=legacy
+        )
+        part = layer(("main",), False)
+        part["points"].extend(tri)
+        part["uvs"].extend(uvs)
+        part["normals"].extend(corner_normals)
+        part["triangles"] += 1
+        part["faces"].append(face_index)
+    out = sorted(layers.values(), key=lambda item: item["key"])
+    for item in out:  # a layer that shows wholly everywhere needs no blending
+        if item["alphas"] is not None and min(item["alphas"]) > 0.999:
+            item["alphas"] = None
+    return out
+
+
+def _group(coin, group, display, kinds, box, normals=None, whole=None):
+    """The Coin nodes of one pattern on some faces of a step (one separator per layer of
+    mapped(), under one separator for the pattern), or None (nothing to draw). box:
+    (middle, reach, extent) of the step's solid; normals: FreeCAD's normals of the step's
+    points (the pattern is lit as the faces are), or None."""
     texture = _texture(group["texture"], *inks(group))
     if texture is None:
         return None
-    out_points, out_uvs, out_normals = mapped(group, display, kinds, box, normals)
-    if not out_points:
+    layers = mapped(group, display, kinds, box, normals, whole)
+    if not layers:
         return None
+    clear = max(0.0, min(1.0, float(group.get("transparency", 0.0))))
     sep = coin.SoSeparator()
+    info = coin.SoInfo()  # (drawn(): how many triangles the pattern covers)
+    info.string = "triangles %d" % _covered(layers)
+    sep.addChild(info)
+    sep.addChild(texture)
+    for number, item in enumerate(layers):
+        sep.addChild(_layer(coin, item, clear, number))
+    return sep
+
+
+def _covered(layers):
+    """How many triangles the layers cover (a blended triangle is in two or three)."""
+    seen = set()
+    for item in layers:
+        pts = item["points"]
+        for i in range(0, len(pts), 3):
+            seen.add((tuple(pts[i]), tuple(pts[i + 1]), tuple(pts[i + 2])))
+    return len(seen)
+
+
+def _layer(coin, item, clear, number):
+    points, uvs, normals, alphas = item["points"], item["uvs"], item["normals"], item["alphas"]
+    sep = coin.SoSeparator()
+    if number:  # each layer a hair further in front: blended layers do not fight
+        offset = coin.SoPolygonOffset()
+        offset.factor = -2.0
+        offset.units = -2.0 - number
+        sep.addChild(offset)
     material = coin.SoMaterial()  # lit as the faces are (appearance.material_of): no shine
-    material.diffuseColor.setValue(1.0, 1.0, 1.0)
     material.ambientColor.setValue(0.25, 0.25, 0.25)
     material.specularColor.setValue(0.0, 0.0, 0.0)
     material.emissiveColor.setValue(0.0, 0.0, 0.0)
-    material.transparency.setValue(max(0.0, min(1.0, float(group.get("transparency", 0.0)))))
+    if alphas is None:
+        material.diffuseColor.setValue(1.0, 1.0, 1.0)
+        material.transparency.setValue(clear)
+    else:
+        material.diffuseColor.setValues(0, len(alphas), [(1.0, 1.0, 1.0)] * len(alphas))
+        see = [1.0 - (1.0 - clear) * max(0.0, min(1.0, a)) for a in alphas]
+        material.transparency.setValues(0, len(see), see)
+        bind = coin.SoMaterialBinding()
+        bind.value = coin.SoMaterialBinding.PER_VERTEX_INDEXED
+        sep.addChild(bind)
     sep.addChild(material)
-    sep.addChild(texture)
     uv = coin.SoTextureCoordinate2()
-    uv.point.setValues(0, len(out_uvs), out_uvs)
+    uv.point.setValues(0, len(uvs), uvs)
     sep.addChild(uv)
     normal = coin.SoNormal()
-    normal.vector.setValues(0, len(out_normals), out_normals)
+    normal.vector.setValues(0, len(normals), normals)
     sep.addChild(normal)
     nbind = coin.SoNormalBinding()
     nbind.value = coin.SoNormalBinding.PER_VERTEX_INDEXED
@@ -294,11 +392,11 @@ def _group(coin, group, display, kinds, box, normals=None):
     binding.value = coin.SoTextureCoordinateBinding.PER_VERTEX_INDEXED
     sep.addChild(binding)
     coords = coin.SoCoordinate3()
-    coords.point.setValues(0, len(out_points), out_points)
+    coords.point.setValues(0, len(points), points)
     sep.addChild(coords)
     faces = coin.SoIndexedFaceSet()
     index = []
-    for i in range(0, len(out_points), 3):
+    for i in range(0, len(points), 3):
         index += [i, i + 1, i + 2, -1]
     faces.coordIndex.setValues(0, len(index), index)
     sep.addChild(faces)
@@ -416,9 +514,10 @@ def update(step, groups, stamp, now=False):
     try:
         shape = step.Shape
         kinds = _face_kinds(shape)
+        whole = _whole_rounds(shape)
         middle, reach, extent = body_box(shape)
     except Exception:
-        kinds, middle, reach, extent = [], (0.0, 0.0, 0.0), 1.0, (1.0, 1.0, 1.0)
+        kinds, whole, middle, reach, extent = [], None, (0.0, 0.0, 0.0), 1.0, (1.0, 1.0, 1.0)
     normals = None
     try:
         found = _normals(flat)
@@ -430,7 +529,7 @@ def update(step, groups, stamp, now=False):
     drawn = 0
     for group in groups:
         try:
-            node = _group(coin, group, display, kinds, (middle, reach, extent), normals)
+            node = _group(coin, group, display, kinds, (middle, reach, extent), normals, whole)
         except Exception as exc:
             warn("look texture %s: %s" % (group.get("texture"), exc))
             node = None
@@ -485,21 +584,13 @@ def _has_node(step):
 def drawn(step):
     """(patterns drawn, triangles drawn) on a step's display now (tests, diagnostics)."""
     try:
-        flat = _flat_root(step.ViewObject)
-        index = _existing(flat) if flat is not None else -1
-        if index < 0:
-            return 0, 0
-        holder = flat.getChild(index)
         groups = triangles = 0
-        for i in range(holder.getNumChildren()):
-            child = holder.getChild(i)
-            if _type(child) != "Separator":
-                continue
+        for group in _groups(step):
             groups += 1
-            for j in range(child.getNumChildren()):
-                node = child.getChild(j)
-                if _type(node) == "IndexedFaceSet":
-                    triangles += node.coordIndex.getNum() // 4
+            for j in range(group.getNumChildren()):
+                node = group.getChild(j)
+                if _type(node) == "Info":
+                    triangles += int(str(node.string.getValue().getString()).split()[-1])
         return groups, triangles
     except Exception:
         return 0, 0
@@ -526,38 +617,61 @@ def _groups(step):
         return []
 
 
+def _layers(group):
+    return [
+        group.getChild(i)
+        for i in range(group.getNumChildren())
+        if _type(group.getChild(i)) == "Separator"
+    ]
+
+
+def _layer_data(layer):
+    """(points, uvs, transparencies, material) of one drawn layer."""
+    points, coords, see, material = [], [], [], None
+    for i in range(layer.getNumChildren()):
+        node = layer.getChild(i)
+        kind = _type(node)
+        if kind == "TextureCoordinate2":
+            coords = [tuple(p.getValue()) for p in node.point.getValues()]
+        elif kind == "Coordinate3":
+            points = [tuple(p.getValue()) for p in node.point.getValues()]
+        elif kind == "Material":
+            material = node
+            see = [float(t) for t in node.transparency.getValues()]
+    return points, coords, see, material
+
+
 def drawn_points(step):
-    """[(point, (u, v))] of every corner a pattern is drawn on, all patterns (tests: the same
-    point on two faces that meet shows the same spot of the pattern, or not)."""
+    """[(point, (u, v), layer number, how much shows there 0..1)] of every corner a pattern
+    is drawn on, all patterns (tests: where two faces meet, every layer shows the same spot
+    of the pattern as strongly on both, or not)."""
     out = []
+    number = 0
     for group in _groups(step):
-        points, coords = [], []
-        for i in range(group.getNumChildren()):
-            node = group.getChild(i)
-            if _type(node) == "TextureCoordinate2":
-                coords = [tuple(p.getValue()) for p in node.point.getValues()]
-            elif _type(node) == "Coordinate3":
-                points = [tuple(p.getValue()) for p in node.point.getValues()]
-        out += list(zip(points, coords))
+        for layer in _layers(group):
+            points, coords, see, _material = _layer_data(layer)
+            for index, (point, uv) in enumerate(zip(points, coords)):
+                clear = see[index] if index < len(see) else (see[0] if see else 0.0)
+                out.append((point, uv, number, 1.0 - clear))
+            number += 1
     return out
 
 
 def uvs(step):
-    """Every texture coordinate (u, v) drawn on a step, all patterns (tests)."""
+    """Every texture coordinate (u, v) drawn on a step, all patterns and layers (tests)."""
     out = []
     for group in _groups(step):
-        for i in range(group.getNumChildren()):
-            node = group.getChild(i)
-            if _type(node) == "TextureCoordinate2":
-                out += [tuple(p.getValue()) for p in node.point.getValues()]
+        for layer in _layers(group):
+            out += _layer_data(layer)[1]
     return out
 
 
 def transparency(step):
-    """How see-through the first pattern on a step is drawn (0..1), or None (tests)."""
+    """How see-through the first pattern on a step is drawn where it shows fully (0..1), or
+    None (tests)."""
     for group in _groups(step):
-        for i in range(group.getNumChildren()):
-            node = group.getChild(i)
-            if _type(node) == "Material":
-                return float(node.transparency[0])
+        for layer in _layers(group):
+            see = _layer_data(layer)[2]
+            if see:
+                return min(see)
     return None
