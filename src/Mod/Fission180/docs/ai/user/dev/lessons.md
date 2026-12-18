@@ -407,6 +407,13 @@ test there only checks that the border is asked for.
   value back only after a recompute of its object (`obj.recompute()`), or compute the formula
   itself (`parameters.compute`).
 
+- **A lambda connected to a menu entry reads its variables when it is clicked, not when it
+  is made.** (2026-12-18) A command's options menu set `text, on` for Pin to Toolbar, connected
+  `lambda: set_pinned(..., on, ...)`, then set `text, on` again for the new Pin to Shortcuts:
+  Unpin from Toolbar pinned (it read the second `on`); `ribbon_customize` and
+  `ribbon_luca_linux` caught it. Give each entry's values names of their own (or bind them as
+  default arguments, `lambda on=on: ...`).
+
 ## Helpers (subagents)
 
 - Start them with `isolation: worktree` and tell them to use only basic tools (they got stuck on

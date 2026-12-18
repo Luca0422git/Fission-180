@@ -103,6 +103,12 @@ reserved.
   FreeCAD's boxes, a letter that started no parameter ran as the tool key); a parameter
   made from a formula (`Hgt=Wid/2`) has its value at once (it read 0 until the next
   recompute, and a box refused it). Scenario `sketch_value_new_params`.
+- (Closed 2026-12-18.) A value a sketch tool's box refuses (`Len=0mm`: "more than 0", a count
+  or angle out of its limits) makes no parameter: the parameter and its value are one step
+  (`parameters.read_typed(check=...)`), as in the dimension box, which already took its step
+  back. Before, `Len` stayed and a second try said it already exists. Fusion's behaviour is
+  not documented (**Guess**: Fusion makes nothing for a value it refuses). Headless
+  `parameters_check.name_equals_refused_value`, scenario `sketch_value_new_params` R.
 - Units Fusion also offers for a parameter (mass, time, area...) are not offered: mm, cm, m,
   in, ft, deg, rad and No Units are.
 - A starred sketch dimension is remembered by its place in the sketch's list: delete a

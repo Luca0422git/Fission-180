@@ -749,15 +749,23 @@ def _work_out(doc, name):
         obj.recompute()
 
 
-def read_typed(doc, text, expect=None):
+def read_typed(doc, text, expect=None, check=None):
     """read() for a value box that has no undo step of its own open (a box of a sketch
-    drawing tool): `Name = value` makes the parameter in an undo step of its own."""
+    drawing tool): `Name = value` makes the parameter in an undo step of its own.
+    `check(got)`: the box's own limits (raises with the reason: "more than 0"), tried inside
+    that step, so a value the box refuses makes no parameter (`Len=0mm` left Len behind,
+    known issue): the parameter and its value are one step, as in the dimension box."""
     name, _rest = core.split_assignment(text)
     if name is None:
-        return read(doc, text, expect)
+        got = read(doc, text, expect)
+        if check is not None:
+            check(got)
+        return got
     doc.openTransaction("Add Parameter")
     try:
         got = read(doc, text, expect, create=True)
+        if check is not None:
+            check(got)
     except Exception:
         doc.abortTransaction()
         raise

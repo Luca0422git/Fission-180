@@ -203,8 +203,6 @@ time you start it, but treat that as a safety net, not a plan.
   Fission 180 works around it by saving directly in those folders. If a save ever seems to do
   nothing, check the folder for a file ending in `.FCStd.` and a long code (a half-finished
   save) and tell us which backup program you use.
-- **Fusion's "Pin to Shortcuts" is not built** (a command's "..." menu has Pin to Toolbar
-  only). *Workaround:* pin it to the toolbar, or find it with S.
 - **MESH > Combine on big bodies** (more than 5,000 faces in all) that share a flat face is
   refused, and FreeCAD's mesh booleans sometimes give a body with holes on big round bodies
   (two crossing spheres of 10,000 faces each), so Combine refuses those too.
