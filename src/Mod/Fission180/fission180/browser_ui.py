@@ -181,13 +181,12 @@ def _is_isolate_target(doc, obj):
 
 def _used_up_bodies(doc):
     """Bodies a Combine (without Keep Tools) has used up: Fusion takes them out of the
-    browser. While a body-tool dialog is open they stay, so they can be picked here."""
+    browser. While a body-tool dialog is open, the ones its own steps use up stay, so they
+    can be picked here; those an earlier step used up stay out (bodies.unlisted)."""
     try:
         from . import bodies
 
-        if doc.Name in bodies.PAUSED:
-            return set()
-        return bodies.consumed(doc)
+        return bodies.unlisted(doc)
     except Exception:
         return set()
 
@@ -227,6 +226,20 @@ def _flat_pattern_toggle(obj, prop):
         flatpattern_ui.toggle(obj, prop)
     except Exception as exc:
         warn("flat pattern lines: %s" % exc)
+
+
+def _locked(obj):
+    """True (said next to the pointer) when `obj` is in a component linked to another design:
+    it is not changed in place (Fusion: open the design, or Break Link)."""
+    try:
+        from . import design_insert
+
+        reason = design_insert.locked_reason(obj)
+    except Exception:
+        return False
+    if reason:
+        commands.tell(reason)
+    return bool(reason)
 
 
 def _is_linked(obj):
@@ -356,6 +369,67 @@ def _joint_row(row, obj):
         pass
 
 
+def _view_picks(doc):
+    try:
+        from . import selection_sets_ui
+
+        return selection_sets_ui.current_picks(doc) if doc is not None else []
+    except Exception:
+        return []
+
+
+def _selection_set_reselect(obj):
+    try:
+        from . import selection_sets_ui
+
+        selection_sets_ui.reselect(obj)
+    except Exception as exc:
+        warn("selection set: %s" % exc)
+
+
+def _selection_set_create(doc):
+    """Right-click a component or body > Create Selection Set: of the selected rows (the
+    right-click made the row the selection when it was not part of it)."""
+    if doc is None or not commands.finish_open_dialog():
+        return
+    try:
+        from . import selection_sets_ui
+
+        selection_sets_ui.create(doc)
+    except Exception as exc:
+        warn("selection set: %s" % exc)
+
+
+def _selection_set_update(obj, picks):
+    if obj is None or not commands.finish_open_dialog():
+        return
+    try:
+        from . import selection_sets_ui
+
+        selection_sets_ui.update(obj, picks)
+    except Exception as exc:
+        warn("selection set: %s" % exc)
+
+
+def _linked_row(row, obj):
+    try:
+        from . import design_insert
+
+        row["linked"] = obj.Fission180LinkedFile
+        row["out_of_date"] = design_insert.out_of_date(obj)
+    except Exception:
+        pass
+
+
+def _selection_set_row(row, obj):
+    try:
+        from . import selection_sets
+
+        row["describe"] = selection_sets.describe(obj)
+    except Exception:
+        pass
+
+
 def _objects(doc):
     rows = []
     used_up = _used_up_bodies(doc)
@@ -436,6 +510,10 @@ def _objects(doc):
                 row["sheet_metal"] = obj.Fission180SheetMetalRule  # bent-sheet icon (sheetmetal.py)
             if getattr(obj, "Fission180ComponentKind", "") == "SheetMetal":
                 row["sheet_metal_component"] = True  # Type Sheet Metal (sheetmetal_component)
+            if getattr(obj, "Fission180LinkedFile", ""):
+                _linked_row(row, obj)  # an external component: its link icon, out of date
+            if row["fission180_type"] == "SelectionSet":
+                _selection_set_row(row, obj)
             if obj.TypeId == "Sketcher::SketchObject":
                 if sketch_explain is None:
                     from . import sketch_explain
@@ -1217,6 +1295,9 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
 class BrowserWidget(QtWidgets.QTreeWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._view_picks = []  # the 3D view's selection when a menu opened (selection sets)
+        self._right_picks = None  # ... taken at the right button's press
+        self._menu_open = False
         self.setObjectName("Fission180Browser")
         self.setColumnCount(2)
         self.setHeaderHidden(True)
@@ -1253,6 +1334,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "contacts",
             "motion_studies",
             "drawings",
+            "selection_sets",  # a new set shows at once
         }
         # Component rows and their Bodies / Sketches folders start open (keys are made per
         # component); this remembers the ones the user closed.
@@ -1657,9 +1739,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
     def mousePressEvent(self, event):
         self._press = None
+        right = False
         try:
             self._slow_stop()  # any press ends a rename a second click had started
             self._note_press(event)
+            right = event.button() == QtCore.Qt.RightButton
+            # what is selected in the 3D view before this press selects the row: a selection
+            # set's Update Selection Set takes it (and the row's set is not selected over it)
+            self._right_picks = _view_picks(self._doc) if right else None
             if event.button() == QtCore.Qt.LeftButton:
                 pos = event.position().toPoint()
                 item, node = self._node_at(pos)
@@ -1669,7 +1756,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                         self._press = (node["key"], pos)
         except Exception as exc:
             warn("browser: %s" % exc)
-        super().mousePressEvent(event)
+        self._menu_open = right
+        try:
+            super().mousePressEvent(event)
+        finally:
+            self._menu_open = False
 
     def mouseDoubleClickEvent(self, event):
         # a double-click keeps doing its own thing (edit a sketch, activate a body): the
@@ -1890,6 +1981,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     # (not in the 3D view; FreeCAD would bring the drawing's tab to the
                     # front when it is selected, even for a right-click > Delete)
                     continue
+                if node["kind"] == "selection_set":
+                    # Fusion: a click on a selection set selects its things again
+                    obj = self._object(node)
+                    if obj is not None and not self._menu_open:
+                        _selection_set_reselect(obj)
+                    continue
                 obj = self._object(node)
                 if obj is not None:
                     Gui.Selection.addSelection(self._doc.Name, obj.Name)
@@ -1994,6 +2091,17 @@ class BrowserWidget(QtWidgets.QTreeWidget):
     def _set_visible(self, node, visible, refresh=True):
         node = _with_children(self._tree, node)  # (vex: a row's item keeps no children)
         targets = [n for n in core.walk(node) if n["object"] and n["visible"] is not None]
+        if visible:
+            # a sketch or plane that is off in the timeline (suppressed, or after the marker)
+            # does not exist there (Fusion): its eye shows nothing and says why
+            tl = _timeline_of(self._doc)
+            why = _off_in_timeline(self._doc, self._object(node), tl)
+            if why:
+                commands.tell(why)
+                return
+            targets = [
+                n for n in targets if not _off_in_timeline(self._doc, self._object(n), tl)
+            ]
         if node["kind"] == "component":
             targets = self._component_eye(node, targets, visible)
         for n in targets:
@@ -2055,12 +2163,22 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         """Fusion: a component's eye hides the component and shows it again as it was; what
         is inside keeps its own eyes. Showing every row under it turned on its origin planes
         and the sketches its extrudes had hidden (they then took the clicks in the view)."""
+        from . import eye_memory
+
         key = (self._doc.Name if self._doc is not None else "", node["object"])
+        comp = self._doc.getObject(node["object"]) if self._doc is not None else None
         if not visible:
-            type(self)._eye_memory[key] = {n["object"] for n in targets if n["visible"]}
+            shown = {n["object"] for n in targets if n["visible"]}
+            type(self)._eye_memory[key] = shown
+            if comp is not None:  # (kept in the design too: it outlives a reopen)
+                eye_memory.remember(comp, shown)
             return targets
         shown = type(self)._eye_memory.pop(key, None)
-        if shown is None:  # hidden some other way (or before a reopen): not the extras
+        if shown is None:
+            shown = eye_memory.recall(comp)
+        if comp is not None:
+            eye_memory.forget(comp)
+        if shown is None:  # hidden some other way (or an older design): not the extras
             hidden = ("origin", "sketch", "sketch_curves", "construction")
             return [n for n in targets if n is node or n["kind"] not in hidden]
         return [n for n in targets if n is node or n["object"] in shown]
@@ -2183,12 +2301,16 @@ class BrowserWidget(QtWidgets.QTreeWidget):
     def _activate(self, body):
         if not commands.finish_open_dialog():  # a command keeps the body it started in
             return
+        if _locked(body):
+            return
         components.activate_body(body)  # and its component
         self._refresh_soon()
 
     def activate_component(self, component):
         """Make a component (None: the root) the active one: new work goes there."""
         if not commands.finish_open_dialog():  # a command keeps the component it started in
+            return
+        if component is not None and _locked(component):
             return
         source = components.editable(component) if component is not None else None
         if source is not None and source is not component:
@@ -2259,6 +2381,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "contact_set",
         "motion_study",
         "flat_pattern",
+        "selection_set",
     )
     OBJECT_KINDS = (
         "body",
@@ -2367,6 +2490,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 "motion_study",
                 "sketch_curves",
                 "flat_pattern",
+                "selection_set",
             )
         ]
         drawings = [n["object"] for n in nodes if n["kind"] == "drawing"]
@@ -2472,6 +2596,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         item = self.itemAt(pos)
         if item is None:
             return
+        # what is selected in the 3D view before the right-click selects the row: Update
+        # Selection Set puts it into the set (taken at the press; the menu key has none)
+        picks = getattr(self, "_right_picks", None)
+        self._right_picks = None
+        self._view_picks = picks if picks is not None else _view_picks(self._doc)
+        self._menu_open = True
         # A right-click is not a pick for a command waiting for picks: the row is
         # marked here only, the command ends when a menu entry runs.
         quiet = bool(Gui.Control.activeDialog())
@@ -2490,6 +2620,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         finally:
             if quiet:
                 self.blockSignals(False)
+            self._menu_open = False
         menu = self.build_menu(item)
         if menu is None:
             return
@@ -2542,6 +2673,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 obj, targets, "Fission180_PhysicalMaterial"
             ),
             "Appearance": lambda: self._body_command(obj, targets, "Fission180_Appearance"),
+            "Remove Appearance Override": lambda: self._remove_look_override(obj, targets),
             "Look At": lambda: self._look_at(obj),
             "Create Sketch": lambda: self._create_sketch(obj),
             "Change Active Units": open_units_panel,
@@ -2594,6 +2726,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Save As DXF": lambda: _exchange_action("save_as_dxf", (obj, "")),
             "Save As Mesh": lambda: _exchange_action("save_as_mesh", obj),
             "Break Link": lambda: _exchange_action("break_link", obj),
+            "Get Latest": lambda: _exchange_action("get_latest", obj),
+            "Open": lambda: _exchange_action("open_linked", obj),
+            "Create Selection Set": lambda: _selection_set_create(self._doc),
+            "Update Selection Set": lambda picks=list(self._view_picks): _selection_set_update(
+                obj, picks
+            ),
             "Edit Flat Pattern": lambda: _edit_object(obj),
             "Export DXF": lambda: _flat_pattern_export(obj),
             "Show/Hide Bend Lines": lambda: _flat_pattern_toggle(obj, "ShowBendLines"),
@@ -2655,7 +2793,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     self._handlers[action] = lambda c=command: self._run_with(obj, c)
                 added = True
                 continue
-            if entry == "Break Link" and not _is_linked(obj):
+            if entry in ("Open", "Break Link", "Get Latest") and not _is_linked(obj):
                 continue  # only a component inserted from another design
             if entry == "Move to Component":
                 if self._move_menu(menu, node, obj):
@@ -2849,8 +2987,13 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         from . import components_ui
 
         types = core.BODY_TYPES if kind == "body" else core.SKETCH_TYPES
+        # a body a Combine used up is not in the design (Fusion): Show All Bodies leaves it
+        gone = _used_up_bodies(self._doc) if kind == "body" and visible else set()
+        tl = _timeline_of(self._doc) if visible and kind == "sketch" else None
         for obj in self._doc.Objects:
-            if obj.TypeId in types and obj.ViewObject is not None:
+            if obj.TypeId in types and obj.ViewObject is not None and obj.Name not in gone:
+                if tl is not None and _off_in_timeline(self._doc, obj, tl):
+                    continue  # (suppressed, or after the marker: not there to show)
                 body_visibility.set_shown(obj, visible)
         if kind == "body":
             components_ui.ISOLATED.pop(self._doc.Name, None)
@@ -2891,11 +3034,18 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             target = self._object(node)
             if node["kind"] == "body":
                 names = [o.Name for o, b in ops.steps(self._doc) if b is target]
-            else:  # the component's own step and every step inside it
+            else:  # the component's own step and every step of its timeline (a step it
+                # made on a body of another component too: components.step_home)
                 names = [
                     o.Name
                     for o, b in ops.steps(self._doc)
-                    if o is target or components.is_inside(b if b is not None else o, target)
+                    if o is target
+                    or (
+                        not ops.is_component(o)
+                        and components.is_inside(components.step_home(o, b), target)
+                        and components.step_home(o, b) is not None
+                    )
+                    or (ops.is_component(o) and components.is_inside(o, target))
                 ]
             w = timeline_ui.widget()
             if w is not None and names:
@@ -2919,6 +3069,43 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 if o is target or components.is_inside(b if b is not None else o, target)
             ]
         return [target.Name]
+
+    def _remove_look_override(self, obj, nodes):
+        """Fusion's Remove Appearance Override: the bodies of the rows (a component's: all
+        of its bodies) lose the Appearance given to them and to their faces, and show their
+        physical material's look again. One undo step."""
+        try:
+            from . import appearance
+
+            if self._doc is None or not commands.finish_open_dialog():
+                return
+            found = []
+            for n in list(nodes or ()) or ([{"kind": "body", "object": obj.Name}] if obj else []):
+                other = self._object(n)
+                if other is None:
+                    continue
+                if n["kind"] == "component":
+                    found += components.bodies_in(self._doc, other, recursive=True)
+                elif n["kind"] == "body":
+                    found.append(other)
+            doc = self._doc
+            changed = 0
+            doc.openTransaction("Remove Appearance Override")
+            try:
+                for body in found:
+                    data = appearance.get(body)
+                    if data.get("body") or data["faces"]:
+                        appearance.set_body(body, None, keep_faces=False)
+                        changed += 1
+            finally:
+                doc.commitTransaction()
+            appearance.sync(doc)
+            log(
+                "Remove Appearance Override: %d bod%s"
+                % (changed, "y" if changed == 1 else "ies")
+            )
+        except Exception as exc:
+            warn("Remove Appearance Override: %s" % exc)
 
     def _body_command(self, obj, nodes, command):
         """Physical Material / Appearance on the row's body, or on every selected body (and
@@ -3279,6 +3466,38 @@ def rest(on):
         pass  # (the window is closing)
     except Exception as exc:
         warn("browser: %s" % exc)
+
+
+def _timeline_of(doc):
+    try:
+        return ops.timeline(doc, deps=False) if doc is not None else None
+    except Exception:
+        return None
+
+
+def _off_in_timeline(doc, obj, tl=None):
+    """Why a sketch or construction plane cannot be shown now ("" when it can): suppressed,
+    or after the history marker (Fusion: it does not exist there). Its eye showed it all the
+    same, a plane frozen where its face used to be. Other rows: "". `tl`: the timeline, when
+    the caller has it."""
+    if doc is None or obj is None:
+        return ""
+    if obj.TypeId not in core.SKETCH_TYPES and obj.TypeId not in core.CONSTRUCTION_TYPES:
+        return ""
+    tl = tl or _timeline_of(doc)
+    item = tl.find(obj.Name) if tl is not None else None
+    if item is None:
+        return ""
+    if item.suppressed or ops.is_suppressed(obj):
+        return "%s is suppressed: Unsuppress Features in the timeline brings it back." % (
+            item.display
+        )
+    if item.state == "rolled_back":
+        return (
+            "%s is after the history marker: it does not exist there yet. Move the marker "
+            "past it to show it." % item.display
+        )
+    return ""
 
 
 def find(name):

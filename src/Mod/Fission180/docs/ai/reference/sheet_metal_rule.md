@@ -112,5 +112,5 @@ Done: AI: Sheet metal rule Steel 0.5. No solid body yet.
 ## See also
 
 - Recipe: [a laser-cut sheet metal bracket and its flat pattern (SHEET METAL)](fission180://docs/recipes/laser-cut-bracket.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `sheetmetal_base_flange_side2_rule`, `sheetmetal_rule_edit_recomputes`, `sm_flat_k_factor`, `sm_flat_moved_body`, `sm_flat_thickness_change`, `sm_flat_thickness_follow`
+- Golden models built with its steps (read one with docs_read golden/<id>): `sheetmetal_base_flange_side2_rule`, `sheetmetal_rule_edit_recomputes`, `sheetmetal_smm_corner_closure_rule_square`, `sm_flat_k_factor`, `sm_flat_lofted_brake_k_factor`, `sm_flat_moved_body`, `sm_flat_thickness_change`, `sm_flat_thickness_follow`, `sm_flat_weld_rule`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

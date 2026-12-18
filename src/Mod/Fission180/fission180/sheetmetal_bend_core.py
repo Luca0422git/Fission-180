@@ -406,12 +406,23 @@ def line_intersection(p, u, q, v):
 # -- Corner Closure --------------------------------------------------------------------------------
 CLOSURE_ALIGNMENTS = ("symmetric", "overlap")
 CLOSURE_LABELS = {"symmetric": "Symmetric Gap", "overlap": "Overlap"}
-CLOSURE_RELIEFS = ("round", "square", "tear", "trim_to_bend")
+CLOSURE_RELIEFS = (
+    "round",
+    "square",
+    "tear",
+    "trim_to_bend",
+    "linear_weld",
+    "arc_weld",
+    "laser_weld",
+)
 CLOSURE_RELIEF_LABELS = {
     "round": "Round",
     "square": "Square",
     "tear": "Tear",
     "trim_to_bend": "Trim To Bend",
+    "linear_weld": "Linear Weld",
+    "arc_weld": "Arc Weld",
+    "laser_weld": "Laser Weld",
 }
 CLOSURE_PLACEMENTS = ("intersection", "tangent", "vertex")
 CLOSURE_PLACEMENT_LABELS = {
@@ -419,6 +430,12 @@ CLOSURE_PLACEMENT_LABELS = {
     "tangent": "Tangent",
     "vertex": "Vertex",
 }
+
+
+# a Tangent relief runs this far (mm) past the far side of both bend zones: a circle exactly
+# touching the zones' end lines leaves the bends a boundary touching itself in one point,
+# which cannot be laid flat ("Wire is not closed"); 0.01 mm is far below any cutter's kerf
+TANGENT_OVERRUN = 0.01
 
 
 def relief_centre(placement, bend_a, bend_b, size, shape="round"):
@@ -431,7 +448,7 @@ def relief_centre(placement, bend_a, bend_b, size, shape="round"):
     * intersection: where the two centre lines cross;
     * vertex: where the bends start on the stationary side (the inner corner);
     * tangent (Round only): the circle (diameter `size`) touches the far side of both bend
-      zones, so it clears their whole crossing.
+      zones (running TANGENT_OVERRUN past them), so it clears their whole crossing.
     Raises ValueError with the reason."""
     if placement not in CLOSURE_PLACEMENTS:
         raise ValueError("Relief Placement must be Intersection, Tangent or Vertex.")
@@ -446,7 +463,7 @@ def relief_centre(placement, bend_a, bend_b, size, shape="round"):
         elif placement == "vertex":
             offsets.append(-half)
         else:
-            offsets.append(half - size / 2.0)
+            offsets.append(half - size / 2.0 + TANGENT_OVERRUN)
     return _offset_meet(bend_a, offsets[0], bend_b, offsets[1])
 
 

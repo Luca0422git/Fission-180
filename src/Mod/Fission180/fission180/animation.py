@@ -196,14 +196,37 @@ def label(doc, name):
     return obj.Label if obj is not None else name
 
 
+def loose_bodies(doc):
+    """The bodies at the top level of the design (not in any component): what Create
+    Components from Bodies can turn into components to animate."""
+    try:
+        # (not one a Combine used up: it is not in the design)
+        return [b for b in components.present_bodies_in(doc, None) if components.alive(b)]
+    except Exception:
+        return []
+
+
+def no_components_text(doc):
+    """Why nothing can be animated yet and the way out (the offer, the refusals, the AI)."""
+    bodies = loose_bodies(doc)
+    if not bodies:
+        return (
+            "An animation moves components, and this design has none (and no bodies to make "
+            "them from). Model something in Design first."
+        )
+    return (
+        "An animation moves components (as in Fusion), and this design has no components, "
+        "only %s. Create Components from Bodies puts each body in a component of its own, "
+        "where it is: one step in the design's timeline (in Design, Undo takes it back)."
+        % ("one body" if len(bodies) == 1 else "%d bodies" % len(bodies))
+    )
+
+
 def need_components(doc):
     """The design's components, or AnimationError saying how to get some."""
     found = movables(doc)
     if not found:
-        raise AnimationError(
-            "An animation moves components, and this design has none. In Design, right-click "
-            "the bodies in the browser > Create Components from Bodies, then come back."
-        )
+        raise AnimationError(no_components_text(doc))
     return found
 
 
@@ -343,23 +366,92 @@ def hidden_at(doc, name, t=None):
 
 
 def hidden_of(doc, board, t):
-    """(A component hidden in the design stays hidden: a storyboard shows and hides what the
-    design shows.)"""
-    opacity = core.opacity_at(board, float(t))
-    out = set()
-    for comp in movables(doc):
-        value = opacity.get(comp.Name)
-        if not design_visible(comp) or (value is not None and value <= 0.0):
-            out.add(comp.Name)
-    return out
+    """The components the storyboard hides at time t (its own eye: a part inside a hidden
+    component is not drawn either). A storyboard starts with the design's eyes and can show a
+    component hidden in the design, or hide one it shows, as in Fusion."""
+    opacity = core.opacity_at(board, float(t), design_eyes(doc))
+    return {comp.Name for comp in movables(doc) if opacity.get(comp.Name, 1.0) <= 0.0}
+
+
+def design_eyes(doc):
+    """{component name: shown by its own eye in the design} (where every storyboard starts)."""
+    return {comp.Name: design_visible(comp) for comp in movables(doc)}
+
+
+def opacity_of(doc, board, t):
+    """{component name: 0..1} of every component at time t of the storyboard."""
+    return core.opacity_at(board, float(t), design_eyes(doc))
+
+
+def _shown(obj):
+    try:
+        vobj = obj.ViewObject
+        return bool(vobj.Visibility) if vobj is not None else bool(obj.Visibility)
+    except Exception:
+        return True
+
+
+def eye_memory(doc, comp):
+    """What the Design browser's eye of a component hid along with it ({object names} that
+    were shown), or None when it does not know (hidden another way, or an older design)."""
+    from . import eye_memory
+
+    try:
+        from . import browser_ui
+
+        found = browser_ui.BrowserWidget._eye_memory.get((doc.Name, comp.Name))
+        if found is not None:
+            return set(found)
+    except Exception:
+        pass
+    return eye_memory.recall(comp)  # (saved with the design: after a reopen too)
+
+
+def _hidden_along(comp, name):
+    """Whether `name` (inside `comp`'s hidden ancestors) was hidden only along with one of
+    them: Fusion's own eye of a part inside a hidden component stays on. None: no hidden
+    component it is in."""
+    doc = comp.Document
+    hidden = [a for a in components.ancestors(comp) if not _shown(a)]
+    if not hidden:
+        return None
+    for one in [comp] + list(components.ancestors(comp)):
+        if not _shown(one):
+            memory = eye_memory(doc, one)
+            if memory is not None:
+                return name in memory
+    return True  # (as the Design eye shows it again when it does not know: everything)
 
 
 def design_visible(comp):
-    try:
-        vobj = comp.ViewObject
-        return bool(vobj.Visibility) if vobj is not None else bool(comp.Visibility)
-    except Exception:
+    """The component's own eye in the design, as Fusion has it: off when it was hidden itself;
+    on when it is shown, or hidden only because a component it is in was hidden with its eye
+    (Fission 180's Design eye hides what is inside too, and shows it again)."""
+    if _shown(comp):
         return True
+    return bool(_hidden_along(comp, comp.Name)) if components.ancestors(comp) else False
+
+
+def hidden_with(comp):
+    """What the design hides inside `comp` only because `comp` (or a component it is in) is
+    hidden: its own bodies and their solids (Tip), which a storyboard that shows `comp` draws
+    as the Design eye would show them again."""
+    out = []
+    doc = comp.Document
+    memory = None
+    for one in [comp] + list(components.ancestors(comp)):
+        if not _shown(one):
+            memory = eye_memory(doc, one)
+            if memory is not None:
+                break
+    for body in components.present_bodies_in(doc, comp):  # (a used-up body stays hidden)
+        if memory is not None and body.Name not in memory:
+            continue  # (hidden by its own eye before)
+        out.append(body)
+        tip = getattr(body, "Tip", None)
+        if tip is not None:
+            out.append(tip)
+    return out
 
 
 # -- changing --------------------------------------------------------------------------------
@@ -521,7 +613,7 @@ def local_box(doc, comp, local=None, _seen=None):
         return None
     _seen = _seen | {comp.Name}
     boxes = []
-    for body in components.bodies_in(doc, comp):
+    for body in components.present_bodies_in(doc, comp):  # (not a Combine's used-up tools)
         try:
             shape = body.Shape
             if shape is None or shape.isNull():
@@ -829,16 +921,9 @@ def show_hide(doc, name, playhead, targets, show=None, step="Show/Hide"):
         board = _board(data, name)
         made = []
         for comp in targets:
-            hidden = design_hidden_by(comp)
-            if hidden is not None:
-                raise AnimationError(
-                    "%s is hidden in the design%s: show it in the Design workspace first."
-                    % (
-                        comp.Label,
-                        "" if hidden is comp else " (it is inside %s, hidden there)" % hidden.Label,
-                    )
-                )
-            now = core.visible_at(board, comp.Name, playhead, True)
+            # (a component hidden in the design starts hidden here and can be shown: the
+            # design's own eye does not change)
+            now = core.visible_at(board, comp.Name, playhead, design_visible(comp))
             want = (not now) if show is None else bool(show)
             if want == now:
                 continue
@@ -910,6 +995,8 @@ def trail_lines(doc, board, t=None, steps=12):
         moved = {c.Name for c in chain if components.alive(c)}  # what placements_of places
         acts = [a for a in core.ordered(board, "transform") if a["target"] in moved]
         for act in core.ordered(board, "transform", name):
+            if act.get("trail_hidden"):  # (that line alone hidden)
+                continue
             start, end = float(act["start"]), float(act["end"])
             if t is not None and start >= t:
                 continue

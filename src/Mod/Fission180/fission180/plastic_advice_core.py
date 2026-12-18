@@ -295,6 +295,8 @@ class RayGrid:
         self.A = T[:, 0, :]
         self.E1 = T[:, 1, :] - self.A
         self.E2 = T[:, 2, :] - self.A
+        self.box_lo = T.min(axis=1)  # each triangle's box (nearest_many's quick test)
+        self.box_hi = T.max(axis=1)
         lo = T.min(axis=(0, 1))
         hi = T.max(axis=(0, 1))
         span = max(float((hi - lo).max()), 1e-9)
@@ -387,24 +389,180 @@ class RayGrid:
             return None
         return (float(dist[k]), int(cand[k]))
 
-    def cast(self, origins, directions, near=1e-6, index=False):
-        """first_hits for these rays; near: one distance for all, or one for each ray."""
+    def nearest_many(self, points, radii):
+        """nearest() for many points at once: [(distance, triangle index) or None]. Within a
+        grid cube's size first (the nearest face is mostly that close), then the points that
+        found nothing within their whole radius."""
         np = self.np
+        P = np.asarray(points, dtype=float).reshape(-1, 3)
+        R = np.asarray(radii, dtype=float).reshape(-1)
+        if not len(P):
+            return []
+        small = np.minimum(R, self.size)
+        out = self._nearest_many(P, small)
+        again = [i for i, hit in enumerate(out) if hit is None and R[i] > small[i]]
+        if again:
+            more = self._nearest_many(P[again], R[again])
+            for i, hit in zip(again, more):
+                out[i] = hit
+        return out
+
+    def _nearest_many(self, P, R):
+        np = self.np
+        m = len(P)
+        out = [None] * m
+        lo = self._cell(P - R[:, None])
+        hi = self._cell(P + R[:, None])
+        span = hi - lo + 1
+        counts = span.prod(axis=1)
+        which = np.repeat(np.arange(m), counts)
+        off = np.arange(int(counts.sum())) - np.repeat(np.cumsum(counts) - counts, counts)
+        width = span[which]
+        cx = lo[which, 0] + off % width[:, 0]
+        rest = off // width[:, 0]
+        cy = lo[which, 1] + rest % width[:, 1]
+        cz = lo[which, 2] + rest // width[:, 1]
+        flat = self._flat(cx, cy, cz)
+        pos = np.minimum(np.searchsorted(self.keys, flat), len(self.keys) - 1)
+        listed = self.keys[pos] == flat
+        which, pos = which[listed], pos[listed]
+        best_d = np.full(m, np.inf)
+        best_k = np.full(m, -1, dtype=np.int64)
+        sizes = self.ends[pos] - self.starts[pos]
+        starts = self.starts[pos]
+        for c0, c1 in _chunks(sizes, self.CHUNK):
+            part = sizes[c0:c1]
+            total = int(part.sum())
+            if not total:
+                continue
+            rw = np.repeat(which[c0:c1], part)
+            k = np.arange(total) - np.repeat(np.cumsum(part) - part, part)
+            tri = self.owners[np.repeat(starts[c0:c1], part) + k]
+            # a triangle whose box lies farther than the radius cannot be nearer
+            gap = np.maximum(
+                np.maximum(self.box_lo[tri] - P[rw], P[rw] - self.box_hi[tri]), 0.0
+            )
+            close = (gap * gap).sum(axis=1) <= (R[rw] * R[rw])
+            if not close.any():
+                continue
+            rw, tri = rw[close], tri[close]
+            dist = _point_triangle_distances_rows(
+                np, P[rw], self.A[tri], self.E1[tri], self.E2[tri]
+            )
+            order = np.lexsort((tri, dist, rw))
+            rw, dist, tri = rw[order], dist[order], tri[order]
+            first = np.ones(len(rw), dtype=bool)
+            first[1:] = rw[1:] != rw[:-1]
+            rw, dist, tri = rw[first], dist[first], tri[first]
+            better = dist < best_d[rw]
+            best_d[rw[better]] = dist[better]
+            best_k[rw[better]] = tri[better]
+        for i in range(m):
+            if best_k[i] >= 0 and best_d[i] <= R[i]:
+                out[i] = (float(best_d[i]), int(best_k[i]))
+        return out
+
+    def cast(self, origins, directions, near=1e-6, index=False):
+        """first_hits for these rays; near: one distance for all, or one for each ray. All
+        rays at once (cast_many): one ray at a time cost a Python loop and a dozen numpy calls
+        each, 13000 rays 3 s on a plate with 400 holes."""
+        np = self.np
+        if not len(origins):
+            return []
+        O = np.asarray(origins, dtype=float).reshape(-1, 3)
+        D = np.asarray(directions, dtype=float).reshape(-1, 3)
+        nears = np.asarray(
+            near if isinstance(near, (list, tuple)) else [near] * len(O), dtype=float
+        )
+        length = np.sqrt((D * D).sum(axis=1))
+        ok = length >= 1e-15
+        U = np.where(ok[:, None], D / np.where(ok, length, 1.0)[:, None], 0.0)
+        t, k = self.cast_many(O, U, nears * length, ok)
         out = []
-        nears = near if isinstance(near, (list, tuple)) else [near] * len(origins)
-        for origin, direction, near in zip(origins, directions, nears):
-            o = np.asarray(origin, dtype=float)
-            d = np.asarray(direction, dtype=float)
-            length = float(np.sqrt((d * d).sum()))
-            if length < 1e-15:
+        for i in range(len(O)):
+            if not ok[i] or not math.isfinite(t[i]):
                 out.append((None, None) if index else None)
                 continue
-            u = d / length
-            hit = self._first(o, u, near * length)
-            if hit[0] is not None:
-                hit = (hit[0] / length, hit[1])
-            out.append(hit if index else hit[0])
+            dist = float(t[i] / length[i])
+            out.append((dist, int(k[i])) if index else dist)
         return out
+
+    WINDOW = 6  # grid steps along a ray tried at once before the rays still unanswered go on
+    CHUNK = 400000  # (ray, triangle) pairs tested at once (memory)
+
+    def cast_many(self, O, U, near, ok=None):
+        """(t, triangle) arrays: the first triangle each unit ray O + t U meets beyond near
+        (t inf, triangle -1 when none). The rays walk the grid together, WINDOW steps at a
+        time: a triangle met at t is listed in the cube of a point taken within half a step of
+        t, so once a ray's best hit lies within the stretch walked, nothing nearer is left."""
+        np = self.np
+        n = len(O)
+        best_t = np.full(n, np.inf)
+        best_k = np.full(n, -1, dtype=np.int64)
+        if n == 0:
+            return best_t, best_k
+        with np.errstate(divide="ignore", invalid="ignore"):
+            inv = np.where(np.abs(U) < 1e-15, np.inf, 1.0 / np.where(U == 0, 1.0, U))
+            a = (self.lo[None, :] - O) * inv
+            b = (self.hi[None, :] - O) * inv
+        flat_axis = np.abs(U) < 1e-15
+        inside_axis = (O >= self.lo[None, :]) & (O <= self.hi[None, :])
+        a = np.where(flat_axis, np.where(inside_axis, -np.inf, np.inf), a)
+        b = np.where(flat_axis, np.where(inside_axis, np.inf, -np.inf), b)
+        enter = np.minimum(a, b).max(axis=1)
+        leave = np.maximum(a, b).min(axis=1)
+        start = np.maximum(enter, near)
+        alive = (leave >= enter) & (leave >= near)
+        if ok is not None:
+            alive &= ok
+        rays = np.flatnonzero(alive)
+        s0 = start[rays]
+        step = self.step
+        W = self.WINDOW
+        ncell = int(self.dims.prod())
+        while len(rays):
+            stop = np.minimum(s0 + W * step, leave[rays])
+            counts = (np.ceil((stop - s0) / step).astype(np.int64) + 1).clip(1, W + 1)
+            which = np.repeat(np.arange(len(rays)), counts)
+            j = np.arange(int(counts.sum())) - np.repeat(np.cumsum(counts) - counts, counts)
+            t = s0[which] + j * step
+            pts = O[rays[which]] + t[:, None] * U[rays[which]]
+            cells = self._cell(pts)
+            flat = self._flat(cells[:, 0], cells[:, 1], cells[:, 2])
+            pair = np.unique(which * ncell + flat)
+            which, flat = pair // ncell, pair % ncell
+            pos = np.searchsorted(self.keys, flat)
+            pos = np.minimum(pos, len(self.keys) - 1)
+            listed = self.keys[pos] == flat
+            which, pos = which[listed], pos[listed]
+            lo, hi = self.starts[pos], self.ends[pos]
+            sizes = hi - lo
+            for c0, c1 in _chunks(sizes, self.CHUNK):
+                part_sizes = sizes[c0:c1]
+                total = int(part_sizes.sum())
+                if not total:
+                    continue
+                rw = np.repeat(which[c0:c1], part_sizes)
+                off = np.arange(total) - np.repeat(np.cumsum(part_sizes) - part_sizes, part_sizes)
+                tri = self.owners[np.repeat(lo[c0:c1], part_sizes) + off]
+                g = rays[rw]
+                th = _hits(np, O[g], U[g], self.A[tri], self.E1[tri], self.E2[tri], near[g])
+                hit = np.isfinite(th)
+                if not hit.any():
+                    continue
+                g, th, tri = g[hit], th[hit], tri[hit]
+                order = np.lexsort((tri, th, g))
+                g, th, tri = g[order], th[order], tri[order]
+                first = np.ones(len(g), dtype=bool)
+                first[1:] = g[1:] != g[:-1]
+                g, th, tri = g[first], th[first], tri[first]
+                better = th < best_t[g]
+                best_t[g[better]] = th[better]
+                best_k[g[better]] = tri[better]
+            done = (best_t[rays] <= stop) | (stop >= leave[rays])
+            rays = rays[~done]
+            s0 = stop[~done]
+        return best_t, best_k
 
     def _first(self, o, d, near):
         np = self.np
@@ -427,6 +585,38 @@ class RayGrid:
         if not math.isfinite(t[k]):
             return (None, None)
         return (float(t[k]), int(cand[k]))
+
+
+def _chunks(sizes, most):
+    """(start, stop) index ranges of `sizes` whose sums stay near `most` (at least one item)."""
+    out = []
+    i, n = 0, len(sizes)
+    total = 0
+    begin = 0
+    while i < n:
+        total += int(sizes[i])
+        i += 1
+        if total >= most:
+            out.append((begin, i))
+            begin, total = i, 0
+    if begin < n:
+        out.append((begin, n))
+    return out
+
+
+def _hits(np, O, U, A, E1, E2, near):
+    """Moller-Trumbore for pairs of rays and triangles (rows): t beyond near, else inf."""
+    pvec = _cross(np, U, E2)
+    det = (E1 * pvec).sum(axis=1)
+    good = np.abs(det) > 1e-14
+    inv = np.where(good, 1.0 / np.where(good, det, 1.0), 0.0)
+    s = O - A
+    u = (s * pvec).sum(axis=1) * inv
+    q = _cross(np, s, E1)
+    v = (q * U).sum(axis=1) * inv
+    t = (q * E2).sum(axis=1) * inv
+    hit = good & (u >= -1e-9) & (u <= 1 + 1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9)
+    return np.where(hit & (t > near), t, np.inf)
 
 
 def _cross(np, a, b):
@@ -487,6 +677,28 @@ def _point_triangle_distances(np, p, A, E1, E2):
         t = np.clip(((p[None, :] - P0) * D).sum(axis=1) / dd, 0.0, 1.0)
         q = P0 + t[:, None] * D
         return np.sqrt(((p[None, :] - q) ** 2).sum(axis=1))
+
+    edges = np.minimum(np.minimum(segment(A, E1), segment(A, E2)), segment(A + E1, E2 - E1))
+    return np.where(inside, plane, edges)
+
+
+def _point_triangle_distances_rows(np, P, A, E1, E2):
+    """The distance from each point P[i] to the triangle (A[i], A[i] + E1[i], A[i] + E2[i])."""
+    N = _cross(np, E1, E2)
+    nn = (N * N).sum(axis=1)
+    w = P - A
+    ok = nn > 1e-30
+    safe = np.where(ok, nn, 1.0)
+    u = (_cross(np, w, E2) * N).sum(axis=1) / safe
+    v = (_cross(np, E1, w) * N).sum(axis=1) / safe
+    plane = np.abs((w * N).sum(axis=1)) / np.sqrt(safe)
+    inside = ok & (u >= 0) & (v >= 0) & (u + v <= 1)
+
+    def segment(P0, D):
+        dd = np.maximum((D * D).sum(axis=1), 1e-30)
+        t = np.clip(((P - P0) * D).sum(axis=1) / dd, 0.0, 1.0)
+        q = P0 + t[:, None] * D
+        return np.sqrt(((P - q) ** 2).sum(axis=1))
 
     edges = np.minimum(np.minimum(segment(A, E1), segment(A, E2)), segment(A + E1, E2 - E1))
     return np.where(inside, plane, edges)

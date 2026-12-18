@@ -14,10 +14,17 @@ piece too: a taper on both sides turns at the profile's plane).
 
 Prints per case "[Fission 180] taper picture <label>: fits <yes|no> want <yes|no> faces <mm>
 edges <mm> rulings <mm> far <mm> over <n> points" (the worst distances; "far": the far end's
-rim against the picture's far outline, both ways) and at the end "[Fission 180] taper picture
-done <cases>". Fission180Tests/unit/test_extrude_taper_picture_freecad.py runs it and checks
-the lines. Older pictures without fits()/extrude_values (before 2026-12-17) are checked too,
-so the same run shows the old fault.
+rim against the picture's far outline, both ways), "taper picture corners <label>: drawn <n>
+want <n> twice <n>" (a line along the side at every corner, once) and at the end
+"[Fission 180] taper picture done <cases>". Fission180Tests/unit/test_extrude_taper_picture_freecad.py
+runs it and checks the lines. Older pictures without fits()/extrude_values (before
+2026-12-17) are checked too, so the same run shows the old fault.
+
+Two touching rectangles drawn in two sketches (TWO_SKETCHES, 2026-12-17) are built picked
+whole and picked by their areas, each against the same two areas drawn in one sketch:
+"taper picture two sketches <label> [<pick>]: built <yes|no> volume <mm3> one <mm3> faces
+<n> one <n> apart <mm3> picture <mm>". Picked whole they failed with "taper angle too steep"
+before (the profile binder made one face of both, its outline up the shared side and back).
 """
 
 import math
@@ -84,6 +91,39 @@ def touching(sk):
 
 
 touching.areas = True
+
+
+def ring(sk):  # a circle with a round hole: the hole narrows under a widening taper (Fusion)
+    sk.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 10))
+    sk.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 4))
+
+
+def mouth(sk):
+    """A square with a 20 x 20 room open to the left through an 8 mm mouth: widening, the
+    mouth's walls meet at an offset of 4, before any side of the outline shrinks away."""
+    _poly(
+        sk,
+        [
+            (0, 0, 0),
+            (40, 0, 0),
+            (40, 40, 0),
+            (0, 40, 0),
+            (0, 24, 0),
+            (10, 24, 0),
+            (10, 30, 0),
+            (30, 30, 0),
+            (30, 10, 0),
+            (10, 10, 0),
+            (10, 16, 0),
+            (0, 16, 0),
+        ],
+    )
+
+
+def two_holes(sk):  # 8 mm apart: narrowing, they widen into each other at an offset of -4
+    _poly(sk, [(0, 0, 0), (40, 0, 0), (40, 20, 0), (0, 20, 0)])
+    sk.addGeometry(Part.Circle(V(12, 10, 0), V(0, 0, 1), 4))
+    sk.addGeometry(Part.Circle(V(28, 10, 0), V(0, 0, 1), 4))
 
 
 # (label, profile, options, the picture shows it (fits))
@@ -172,6 +212,53 @@ CASES = [
     ("half disc -10: no picture", half_disc, {"distance": 12, "taper": -10}, False),
     # past where the 20 mm sides meet (10 tan 60 = 17.3 > 10): no picture
     ("rectangle -60: no picture", rectangle, {"distance": 10, "taper": -60}, False),
+    # Fusion's holes (2026-12-17): every wall leans away from the material
+    ("ring +10: the hole narrows", ring, {"distance": 10, "taper": 10}, True),
+    ("ring -10: the hole widens", ring, {"distance": 10, "taper": -10}, True),
+    ("ring +25: the hole would close, no picture", ring, {"distance": 10, "taper": 25}, False),
+    ("ring symmetric +6", ring, {"direction": "symmetric", "distance": 12, "taper": 6}, True),
+    (
+        "ring two sides +6 / -9",
+        ring,
+        {"direction": "two_sides", "distance": 8, "distance2": 5, "taper": 6, "taper2": -9},
+        True,
+    ),
+    ("thin ring side1 +7", ring, {"thin": True, "distance": 6, "taper": 7}, True),
+    (
+        "thin ring centre -7",
+        ring,
+        {"thin": True, "distance": 6, "wall_location": "center", "taper": -7},
+        True,
+    ),
+    # far-apart parts of an outline growing into each other: no picture past where they meet
+    ("mouth +16.7: still open", mouth, {"distance": 10, "taper": 16.7}, True),
+    ("mouth +26.6: shut, no picture", mouth, {"distance": 10, "taper": 26.6}, False),
+    ("two holes -16.7: apart", two_holes, {"distance": 10, "taper": -16.7}, True),
+    (
+        "two holes -26.6: into each other, no picture",
+        two_holes,
+        {"distance": 10, "taper": -26.6},
+        False,
+    ),
+    (
+        "round hole -21.8: into the outline, no picture",
+        round_hole,
+        {"distance": 10, "taper": -21.8},
+        False,
+    ),
+    # an extrude made before 2026-12-17 keeps its rule (FreeCAD's Pad: the hole with the outline)
+    (
+        "ring +10 made before (Pad)",
+        ring,
+        {"distance": 10, "taper": 10, "hole_taper": "legacy"},
+        True,
+    ),
+    (
+        "thin ring +7 made before",
+        ring,
+        {"thin": True, "distance": 6, "taper": 7, "hole_taper": "legacy"},
+        True,
+    ),
 ]
 
 LUCA = ("circle +15.7", "circle +27.1", "circle -15.7", "circle down +10", "circle down -10")
@@ -181,7 +268,51 @@ CUTS = [
     ("cut circle +10", circle, {"distance": -6, "taper": 10}, True),
     ("cut circle -10", circle, {"distance": -6, "taper": -10}, True),
     ("cut round hole -8", round_hole, {"distance": -6, "taper": -8}, True),
+    ("cut ring +10", ring, {"distance": -6, "taper": 10}, True),
 ]
+
+# Two rectangles that share a side, drawn in two sketches (2026-12-17): taken together they
+# must build what the same two areas drawn in one sketch build (Fusion: one region, the taper
+# leans its outline), and the picture must be the one-sketch picture. Picked whole (a design
+# step's more_profiles, a script) the hidden profile binder joined both sketches' lines into
+# one face whose outline ran up the shared side and back down it, and every taper failed
+# ("too steep"); picked by their areas (as the dialog picks) they built.
+LEFT = [(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0)]
+RIGHT = [(10, 0, 0), (25, 0, 0), (25, 10, 0), (10, 10, 0)]
+
+
+def both_areas(sk):
+    """The reference: the same two areas in one sketch (a 25 x 10 rectangle cut at x = 10)."""
+    _poly(sk, [(0, 0, 0), (25, 0, 0), (25, 10, 0), (0, 10, 0)])
+    sk.addGeometry(Part.LineSegment(V(10, 0, 0), V(10, 10, 0)))
+
+
+# (label, options); join and cut go on a 40 x 30 x 10 box, the sketches on its top
+TWO_SKETCHES = [
+    ("one side +5", {"distance": 10, "taper": 5}),
+    ("one side -5", {"distance": 10, "taper": -5}),
+    ("symmetric +5", {"direction": "symmetric", "distance": 12, "taper": 5}),
+    ("symmetric -5", {"direction": "symmetric", "distance": 12, "taper": -5}),
+    (
+        "two sides +5 / -5",
+        {"direction": "two_sides", "distance": 8, "distance2": 5, "taper": 5, "taper2": -5},
+    ),
+    (
+        "two sides -5 / +5",
+        {"direction": "two_sides", "distance": 8, "distance2": 5, "taper": -5, "taper2": 5},
+    ),
+    ("join +5", {"operation": "join", "distance": 6, "taper": 5}),
+    ("join -5", {"operation": "join", "distance": 6, "taper": -5}),
+    ("cut +5", {"operation": "cut", "distance": -6, "taper": 5}),
+    ("cut -5", {"operation": "cut", "distance": -6, "taper": -5}),
+    # Thin walls (one per area, not joined): where the two areas' walls cross (inside +5,
+    # centre +5, outside -5) the picture still draws lines that end up inside the joined
+    # solid, for one sketch as for two (not drawn exactly yet); these ones it draws exactly.
+    ("thin -5", {"thin": True, "wall_thickness": 1, "distance": 6, "taper": -5}),
+    ("thin +5 outside", {"thin": True, "wall_location": "side2", "distance": 6, "taper": 5}),
+    ("thin -5 centre", {"thin": True, "wall_location": "center", "distance": 6, "taper": -5}),
+]
+PICKS = ("whole", "areas")  # how the two sketches are picked
 
 
 # -- checking -----------------------------------------------------------------------------------
@@ -264,9 +395,45 @@ def radius(label, profiles, opts, exact):
     _say("radius %s: picture %.9f built %.9f want %.9f" % (label, drawn, built, want))
 
 
+def corners(label, profiles, opts):
+    """The picture's lines along the sides, face by face: one at every corner of the face
+    (an edge that runs against its loop, as in FreeCAD's sketch areas, gave one corner two
+    lines and the corner at its other end none until 2026-12-17). Prints "taper picture
+    corners <label>: drawn <n> want <n> twice <n>" (want: the faces' corners)."""
+    from fission180 import extrude, extrude_prism
+    from fission180 import live_shapes as ls
+
+    o = extrude.options_with_defaults(opts)
+    faces = extrude.section_faces(profiles, o)
+    if extrude.tapers_as_one(profiles, o) and len(faces) > 1:
+        faces = extrude_prism.merged_faces(faces)
+    normal = extrude.profile_normal(profiles) * extrude._sign1(profiles, o)
+    values = ls.extrude_picture_values(profiles, o)
+    drawn = want = twice = 0
+    for face in faces:
+        pic = ls.ExtrudePicture([face], normal)
+        found = [
+            tuple(round(c, 7) for q in line for c in q)
+            for groups, line in _polylines(pic, values)
+            if len(groups) > 1
+        ]
+        drawn += len(found)
+        twice += len(found) - len(set(found))
+        points = []
+        for v in face.Vertexes:
+            if all((v.Point - p).Length > 1e-6 for p in points):
+                points.append(v.Point)
+        want += len(points)
+    _say("corners %s: drawn %d want %d twice %d" % (label, drawn, want, twice))
+
+
 def check(label, profiles, opts, exact, want):
+    if want:
+        corners(label, profiles, opts)
     pic, values = _picture(profiles, opts)
     fits = pic.fits(values) if hasattr(pic, "fits") else True
+    if fits and hasattr(pic, "trouble"):
+        fits = pic.trouble(values) is None  # (what live_stop stops the picture for)
     faces, lines = pic.points_at(values)
     surface = Part.Compound(exact.Faces)
     edges = Part.Compound(exact.Edges)
@@ -348,8 +515,7 @@ def run_cases():
             opts = dict({"operation": "cut"}, **opts)
             feat = extrude.build(profiles, opts, hide=False)
             doc.recompute()
-            exact = feat.AddSubShape.copy()
-            exact.Placement = body.getGlobalPlacement().multiply(exact.Placement)
+            exact = extrude.tool_shape(feat)  # (a Pocket's AddSubShape, or the own feature's)
             check(label + " [%s]" % feat.TypeId.split("::")[-1], profiles, opts, exact, want)
             n += 1
         except Exception as exc:
@@ -359,10 +525,158 @@ def run_cases():
     return n
 
 
+def _tool(feat, body):
+    """The solid an extrude sweeps (global coordinates): Fission 180's own feature keeps it
+    (Proxy.tool), a Pad / Pocket in AddSubShape; None when it was not built."""
+    shape = getattr(getattr(feat, "Proxy", None), "tool", None)
+    if shape is None and "AddSubShape" in feat.PropertiesList:
+        shape = feat.AddSubShape
+    if shape is None or shape.isNull():
+        return None
+    shape = shape.copy()
+    shape.Placement = body.getGlobalPlacement().multiply(shape.Placement)
+    return shape
+
+
+def _outline(pic, values):
+    """All the picture's lines at the values, as one compound of polylines."""
+    return Part.Compound(
+        [
+            Part.makePolygon([V(*q) for q in line])
+            for _groups, line in _polylines(pic, values)
+            if len(line) > 1
+        ]
+    )
+
+
+def _outlines_apart(a, b):
+    """How far apart two pictures' lines are: the largest distance from a point of either
+    to the other (mm; 1e9 when one has none)."""
+    if not a.Edges or not b.Edges:
+        return 1e9
+    worst = 0.0
+    for one, other in ((a, b), (b, a)):
+        for edge in one.Edges:
+            for p in edge.discretize(6):
+                worst = max(worst, other.distToShape(Part.Vertex(p))[0])
+    return worst
+
+
+def _two_sketch_build(label, opts, pick):
+    """Builds the case with the two areas in one sketch (pick "one") or in two sketches
+    picked whole / by their areas: (result shape or None, swept solid or None, profiles,
+    options, a note, the document: the caller closes it)."""
+    doc = App.newDocument("TwoSketches")
+    try:
+        return _two_sketch_steps(doc, opts, pick) + (doc,)
+    except Exception:
+        App.closeDocument(doc.Name)
+        raise
+
+
+def _two_sketch_steps(doc, opts, pick):
+    from fission180 import extrude
+
+    body = doc.addObject("PartDesign::Body", "Body")
+    z = 0.0
+    if opts.get("operation") in ("join", "cut"):
+        base = _sketch(
+            doc, body, lambda s: _poly(s, [(-10, -10, 0), (30, -10, 0), (30, 20, 0), (-10, 20, 0)])
+        )
+        extrude.build([(base, "")], {"operation": "new_body", "distance": 10}, hide=False)
+        doc.recompute()
+        z = 10.0
+    if pick == "one":
+        sk = _sketch(doc, body, both_areas, z=z)
+        profiles = [(sk, name) for name, _face in extrude.regions(sk)]
+    else:
+        a = _sketch(doc, body, lambda s: _poly(s, LEFT), z=z)
+        b = _sketch(doc, body, lambda s: _poly(s, RIGHT), z=z)
+        if pick == "whole":
+            profiles = [(a, ""), (b, "")]
+        else:
+            profiles = [(a, "InternalFace1"), (b, "InternalFace1")]
+    opts = dict({"operation": "new_body"}, **opts)
+    feat = extrude.build(profiles, opts, hide=False)
+    doc.recompute()
+    shape = feat.Shape
+    if shape.isNull() or not shape.Solids or not shape.isValid():
+        return None, None, profiles, opts, "not built (%s)" % ", ".join(feat.State)
+    return shape.copy(), _tool(feat, body), profiles, opts, feat.TypeId
+
+
+def run_two_sketches():
+    """Each TWO_SKETCHES case three ways: the two areas in one sketch (the reference) and the
+    two sketches picked whole and by their areas. Prints per two-sketch build "taper picture
+    two sketches <label> [<pick>]: built <yes|no> volume <mm3> one <mm3> faces <n> one <n>
+    apart <mm3> picture <mm>" (apart: what the result and the reference do not share;
+    picture: how far its live picture's lines are from the reference's), and checks every
+    picture against the solid swept (the usual case line). Returns the number of those."""
+    n = 0
+    for label, opts in TWO_SKETCHES:
+        ref = None
+        try:
+            ref = _two_sketch_build(label, opts, "one")
+            shape0, tool0, profiles0, opts0, _kind0, _doc0 = ref
+            if shape0 is None:
+                _say("ERROR two sketches %s: the one-sketch build failed" % label)
+                continue
+            check("two sketches %s [one sketch]" % label, profiles0, opts0, tool0, True)
+            n += 1
+            pic0, values0 = _picture(profiles0, opts0)
+            outline0 = _outline(pic0, values0)
+            for pick in PICKS:
+                built = None
+                try:
+                    built = _two_sketch_build(label, opts, pick)
+                    shape, tool, profiles, full, kind, _doc = built
+                    what = "two sketches %s [%s]" % (label, pick)
+                    if shape is None:
+                        _say(
+                            "%s: built no volume 0 one %.9f faces 0 one %d apart 1e9 "
+                            "picture 1e9 (%s)" % (what, shape0.Volume, len(shape0.Faces), kind)
+                        )
+                        continue
+                    apart = shape.cut(shape0).Volume + shape0.cut(shape).Volume
+                    pic, values = _picture(profiles, full)
+                    drawn = _outlines_apart(_outline(pic, values), outline0)
+                    _say(
+                        "%s: built yes volume %.9f one %.9f faces %d one %d apart %.9f "
+                        "picture %.9f (%s)"
+                        % (
+                            what,
+                            shape.Volume,
+                            shape0.Volume,
+                            len(shape.Faces),
+                            len(shape0.Faces),
+                            apart,
+                            drawn,
+                            kind,
+                        )
+                    )
+                    check(what, profiles, full, tool, True)
+                    n += 1
+                except Exception as exc:
+                    _say("ERROR two sketches %s [%s]: %s" % (label, pick, exc))
+                finally:
+                    if built is not None:
+                        App.closeDocument(built[-1].Name)
+        except Exception as exc:
+            _say("ERROR two sketches %s: %s" % (label, exc))
+        finally:
+            if ref is not None:
+                App.closeDocument(ref[-1].Name)
+    return n
+
+
 def main():
     n = 0
     try:
         n = run_cases()
     except Exception as exc:
         _say("ERROR run: %s" % exc)
+    try:
+        n += run_two_sketches()
+    except Exception as exc:
+        _say("ERROR two sketches: %s" % exc)
     _say("done %d" % n)

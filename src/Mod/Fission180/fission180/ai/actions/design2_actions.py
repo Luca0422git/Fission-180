@@ -357,8 +357,11 @@ def insert_svg(ctx, args):
     (x0, y0), (x1, y1) = box
     origin = ((x0 + x1) / 2.0, (y0 + y1) / 2.0) if kind == "svg" else (0.0, 0.0)
     factor = 1.0
-    if kind == "dxf" and args.get("unit"):  # (InsertCurvesPanel._unit_factor)
-        factor = insert.unit_scale(MESH_UNITS[args["unit"]]) / (insert.dxf_file_unit(path) or 1.0)
+    if kind == "dxf":  # (InsertCurvesPanel._unit_factor: a unit-less file counts in the
+        # design's unit, as in Fusion)
+        chosen = insert.unit_scale(MESH_UNITS[args["unit"]]) if args.get("unit") else None
+        design = insert.unit_scale(insert.design_unit(doc))
+        factor = insert.dxf_unit_factor(insert.dxf_file_unit(path), chosen, design)
     # (the dialog passes its Z Angle turned clockwise for an SVG, as Fusion's help says:
     # angle_sign; here angle is counter-clockwise for both, transformed_geometry's own way)
     moved = insert.transformed_geometry(

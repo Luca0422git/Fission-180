@@ -59,10 +59,10 @@ solve then fails with "Both points are equal". Such a try is a conflict (`_squee
 
 | Fusion (source) | Fission 180 |
 |---|---|
-| The copies belong to a pattern constraint: they follow the original and the pattern (Autodesk API: `CircularPatternConstraint`, `RectangularPatternConstraint`; Book: the report) | The copies are tied to the original point by point with hidden constraints (`sketch_pattern_ties.py`): a fully constrained sketch stays fully constrained, a later dimension moves the copies, corners close exactly. Splines, ellipses and conic curves cannot be tied (said) |
+| The copies belong to a pattern constraint: they follow the original and the pattern (Autodesk API: `CircularPatternConstraint`, `RectangularPatternConstraint`; Book: the report) | The copies are tied to the original point by point with hidden constraints (`sketch_pattern_ties.py`): a fully constrained sketch stays fully constrained, a later dimension moves the copies, corners close exactly; splines, ellipses and conic arcs through their control points and axes; along a direction line the copies turn with it. The pattern is kept with the sketch (`sketch_pattern_record.py`, parity/sketch.md "A sketch pattern stays a pattern") |
 | "Check Suppression to display a suppression checkbox over each pattern instance in the canvas. Uncheck instances to remove them" (Autodesk) | Suppression in the panel, then click the copies to leave out (shown red; a click brings one back). No check boxes in the canvas |
 | Symmetric: "creates the specified number of copies in two directions, symmetrically from the original" (Autodesk; ambiguous); the book: Rectangular Pattern, Symmetric, Quantity 5 gives 5 holes (Book) | Quantity is the number of instances in all, the original in the middle (**Book**). An even quantity puts the extra copy on the positive side (**Guess**). The body patterns (`pattern_core.py`, builder modify) still count each side: see the session log |
-| "Double-click the Circular Pattern glyph at the center of the pattern, then adjust the settings" (Autodesk) | **Not built**: no glyph, no edit of a made pattern (delete the copies and pattern again) |
+| "Double-click the Circular Pattern glyph at the center of the pattern, then adjust the settings" (Autodesk) | Fission 180's own glyph beside the centre (beside the original for Rectangular, on the mirror line for Mirror); a double-click on it, or Edit Pattern in its right-click menu, opens the dialog filled in; OK updates the copies (`sketch_pattern_glyphs.py`, `sketch_pattern_tool._rebuild`) |
 
 ## Mirror, Offset, Fillet
 
@@ -95,9 +95,9 @@ Scenarios (real input): `book_sketch_b_constraints`, `book_sketch_b_constraints2
 
 - A dimension to a centerline as a diameter: built by sketch-c after the merge (inside
   Sketch Dimension, with the diameter sign; `parity/sketch.md`, "Wave 7, sketch-c").
-- Editing a made sketch pattern (Fusion: double-click its glyph).
+- Editing a made sketch pattern (Fusion: double-click its glyph): built (2026-12-17/18).
 - Right-click Aligned / Horizontal / Vertical while placing a dimension: built by
   sketch-c (`Dimension.force`).
-- Copies of splines, ellipses and conic curves in a pattern are not tied.
+- Copies of splines, ellipses and conic curves in a pattern are not tied: tied since 2026-12-17.
 - Deleting the ORIGINAL of a circular pattern leaves its copies loose as a group (their
   hidden spokes stay).

@@ -192,6 +192,15 @@ USER_LIBRARY = "User"  # FreeCAD's library in the user's settings folder
 USER_FOLDER = "Fission180"  # where Manage Materials > New Material keeps the user's own
 USER_PREFIX = "user:"
 DENSITY_MODEL = "454661e5-265b-4320-8e6f-fcf6223ac3af"  # FreeCAD's Mechanical/Density model
+ELASTIC_MODEL = "7b561d1d-fb9b-44f6-9da9-56a4f74d7536"  # FreeCAD's Mechanical/Linear Elastic
+# What a material of the user's own can be given besides its density (Simulation reads them):
+# (property, unit, label, lowest, highest)
+COPY_VALUES = (
+    ("YoungsModulus", "GPa", "Young's Modulus (GPa)", 1e-6, 2000.0),
+    ("PoissonRatio", "", "Poisson's Ratio", 0.0, 0.5),
+    ("YieldStrength", "MPa", "Yield Strength (MPa)", 1e-6, 1e5),
+    ("UltimateTensileStrength", "MPa", "Ultimate Tensile Strength (MPa)", 1e-6, 1e5),
+)
 FAVORITES = "MaterialFavorites"
 
 
@@ -375,10 +384,35 @@ def taken_names():
     return names
 
 
-def create_user_material(name, base_key, density):
-    """Manage Materials > New Material: a material of the user's own, made from a library
-    one (`base_key`) with its own name and density (g/cm^3), kept in FreeCAD's User library
-    (so FreeCAD's own tools see it too). Returns its key."""
+def copy_values(values):
+    """The mechanical values typed for a material of the user's own, checked: {property:
+    number}; a value left empty stays the base material's. MaterialError says what is wrong."""
+    out = {}
+    for prop, unit, label, low, high in COPY_VALUES:
+        text = (values or {}).get(prop)
+        if text is None or str(text).strip() == "":
+            continue
+        try:
+            number = float(str(text).replace(",", "."))
+        except ValueError:
+            raise MaterialError("%s is a number." % label) from None
+        if prop == "PoissonRatio":
+            if not low <= number < high:
+                raise MaterialError("Poisson's Ratio is from 0 to less than 0.5.")
+        elif not low <= number <= high:
+            raise MaterialError("%s must be more than 0." % label)
+        out[prop] = number
+    if "YieldStrength" in out and "UltimateTensileStrength" in out:
+        if out["UltimateTensileStrength"] < out["YieldStrength"]:
+            raise MaterialError("The Ultimate Tensile Strength cannot be below the Yield Strength.")
+    return out
+
+
+def create_user_material(name, base_key, density, values=None):
+    """Manage Materials > New Material, Physical Material > Edit a Copy: a material of the
+    user's own, made from a library one (`base_key`) with its own name and density (g/cm^3),
+    and the mechanical `values` typed ({property: text}, COPY_VALUES: what Simulation reads),
+    kept in FreeCAD's User library (so FreeCAD's own tools see it too). Returns its key."""
     name = (name or "").strip()
     if not name:
         raise MaterialError("Give the new material a name.")
@@ -392,6 +426,7 @@ def create_user_material(name, base_key, density):
         raise MaterialError("The density is a number in g/cm³.") from None
     if density <= 0:
         raise MaterialError("The density must be more than 0 g/cm³.")
+    copy_values(values)  # (a wrong value says so before anything is made)
     base = material_of(entry(base_key))
     if base is None:
         raise MaterialError("Pick the material it is based on.")
@@ -404,6 +439,16 @@ def create_user_material(name, base_key, density):
     except Exception:
         pass
     mat.setPhysicalValue("Density", "%r g/cm^3" % density)
+    typed = copy_values(values)
+    if typed:
+        try:
+            if not mat.hasPhysicalModel(ELASTIC_MODEL):
+                mat.addPhysicalModel(ELASTIC_MODEL)
+        except Exception:
+            pass
+        units = {prop: unit for prop, unit, _l, _lo, _hi in COPY_VALUES}
+        for prop, number in typed.items():
+            mat.setPhysicalValue(prop, ("%r %s" % (number, units[prop])).strip())
     manager.save(USER_LIBRARY, mat, "%s/%s.FCMat" % (USER_FOLDER, name), saveAsCopy=True)
     try:
         manager.refresh()

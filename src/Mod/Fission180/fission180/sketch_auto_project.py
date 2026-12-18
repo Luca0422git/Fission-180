@@ -130,9 +130,10 @@ def auto_curves_left(sketch):
 
 def missing_edges(sketch, obj, sub):
     """(edges of the part's element `sub` of `obj` ("FaceN": its edges, "EdgeN": itself)
-    that the sketch does not have yet, how many it has). An edge is in the sketch when it
-    is referenced itself or lies on an edge of a projected face or edge (Auto project took
-    the face from an earlier step, sketch_ui._earliest: the same edges under other names).
+    that the sketch does not have yet, how many it has; a seam is neither). An edge is in
+    the sketch when it is referenced itself or lies on an edge of a projected face or edge
+    (Auto project took the face from an earlier step, sketch_ui._earliest: the same edges
+    under other names).
     ([], 0) for anything else."""
     try:
         shape = obj.Shape
@@ -148,6 +149,11 @@ def missing_edges(sketch, obj, sub):
             names = [sub]
         else:
             return [], 0
+        # (no seam: a round face's line where it meets itself is no edge in Fusion; seam_edges)
+        from . import seam_edges
+
+        seams = seam_edges.hidden_of(obj)
+        names = [n for n in names if int(n[4:]) not in seams]
         known = []  # edges the sketch has: (object, edge shape)
         for ref_obj, subs in sketch.ExternalGeometry:
             for ref in subs:
@@ -264,6 +270,352 @@ def _followable(sketch):
     return body
 
 
+def _one_link(sketch):
+    """True while the curves Auto project made come from one link (the face)."""
+    import Sketcher
+
+    ids = auto_ids(sketch)
+    refs = set()
+    try:
+        for geo in list(sketch.ExternalGeo)[2:]:
+            facade = Sketcher.ExternalGeometryFacade(geo)
+            if facade.Id in ids:
+                refs.add(facade.Ref)
+    except Exception:
+        return True  # (cannot tell: as before)
+    if len(refs) != 1:
+        return False
+    _obj, sub = source(sketch)
+    return sub is None or sub.startswith("Face")
+
+
+# -- deleting some of a face's projected curves --------------------------------------------------
+def delete_projected(sketch, wanted):
+    """Delete the projected curves whose ids (ExternalGeometryFacade.Id) are in `wanted`,
+    and only those, inside the caller's undo step. Returns how many curves went.
+
+    FreeCAD removes a projected curve by removing the link it came from, and a face's link
+    (Auto project, P on a face) carries every edge of the face: deleting one edge took them
+    all. Fusion deletes only the one. When some but not all curves of a face's link are
+    wanted, the link is first split into one link per edge of the face (split_link: the
+    curves stay where they are, linked to their edges, with their constraints), then the
+    wanted ones are deleted on their own."""
+    wanted = set(wanted)
+    by_ref = {}
+    for _index, ident, ref in _rows(sketch):
+        if ident in wanted and ref:
+            by_ref.setdefault(ref, set()).add(ident)
+    for ref, ids in by_ref.items():
+        members = {ident for _i, ident, r in _rows(sketch) if r == ref}
+        if members <= ids:
+            continue  # the whole link: one delete below takes it
+        twins = split_link(sketch, ref)
+        if twins is None:
+            log("sketch: the projected face could not be split: all its edges are deleted")
+            continue
+        wanted = (wanted - ids) | {twins[i] for i in ids if i in twins}
+    _remember_gone(sketch, wanted)
+    gone = 0
+    for _ in range(len(wanted) + 1):
+        left = [index for index, ident, _ref in _rows(sketch) if ident in wanted]
+        if not left:
+            break
+        before = len(sketch.ExternalGeo)
+        sketch.delExternal(-(left[-1] + 1))
+        gone += before - len(sketch.ExternalGeo)
+    _forget_gone(sketch)
+    return gone
+
+
+GONE = "Fission180AutoProjectedGone"
+
+
+def _three(curve):
+    """Start, middle and end of a curve (sketch coordinates; a point: itself three times)."""
+    if hasattr(curve, "X") and not hasattr(curve, "FirstParameter"):
+        p = App.Vector(curve.X, curve.Y, 0)
+        return [p, p, p]
+    first, last = curve.FirstParameter, curve.LastParameter
+    return [curve.value(first), curve.value((first + last) / 2.0), curve.value(last)]
+
+
+def _curve3(a, m, b, segment=False):
+    """The line, arc or full circle through start `a`, middle `m` and end `b` (as long as
+    its line / circle, or, with `segment`, only from `a` to `b`); None for a point."""
+    import Part
+
+    if (a - b).Length < 1e-7:
+        if (a - m).Length < 1e-7:
+            return None
+        return Part.Circle((a + m) * 0.5, App.Vector(0, 0, 1), (a - m).Length * 0.5)
+    if (m - (a + b) * 0.5).Length < 1e-7:
+        return Part.LineSegment(a, b) if segment else Part.Line(a, b)
+    arc = Part.Arc(a, m, b)
+    return arc if segment else Part.Circle(arc.Center, App.Vector(0, 0, 1), arc.Radius)
+
+
+def _remember_gone(sketch, wanted):
+    """Keep where the Auto-projected curves deleted one by one were (a hidden property of
+    the sketch, kept in the file; start, middle and end of each, sketch coordinates):
+    when the face is projected again (_follow_split) the curves lying along them stay
+    deleted."""
+    try:
+        auto = auto_ids(sketch)
+        geos = list(sketch.ExternalGeo)
+        points = []
+        for index, ident, _ref in _rows(sketch):
+            if ident in wanted and ident in auto:
+                points += _three(geos[index])
+        if not points:
+            return
+        if GONE not in sketch.PropertiesList:
+            sketch.addProperty(
+                "App::PropertyVectorList",
+                GONE,
+                "Fission180",
+                "Where the Auto-projected edges deleted one by one were (start, middle, end)",
+            )
+            sketch.setEditorMode(GONE, 2)
+        setattr(sketch, GONE, list(getattr(sketch, GONE)) + points)
+    except Exception as exc:
+        log("sketch: deleted Auto project edges not kept: %s" % exc)
+
+
+def _gone_curves(sketch):
+    """The deleted ones (_remember_gone) as curves, each as long as its line or circle."""
+    out = []
+    try:
+        points = list(getattr(sketch, GONE, []) or [])
+    except Exception:
+        return out
+    for k in range(0, len(points) - 2, 3):
+        try:
+            out.append(_curve3(*points[k : k + 3]))
+        except Exception:
+            continue
+    return [c for c in out if c is not None]
+
+
+def _along(curve, gone, tol=1e-6):
+    """Does `curve` (sketch coordinates) lie along one of the deleted curves?"""
+    import Part
+
+    points = [Part.Vertex(p) for p in _three(curve)]
+    for g in gone:
+        try:
+            # (an infinite line: a long stretch of it)
+            if isinstance(g, Part.Line):
+                d = g.Direction
+                shape = Part.LineSegment(g.Location - d * 1e6, g.Location + d * 1e6).toShape()
+            else:
+                shape = g.toShape()
+        except Exception:
+            continue
+        if all(shape.distToShape(v)[0] <= tol for v in points):
+            return True
+    return False
+
+
+def _same(a, b, tol=1e-6):
+    """Two curves on one place (either way round; full circles by centre and radius)."""
+    pa, pb = _three(a), _three(b)
+    if (pa[0] - pa[2]).Length <= tol and (pb[0] - pb[2]).Length <= tol:
+        if hasattr(a, "Radius") and hasattr(b, "Radius"):
+            return (a.Center - b.Center).Length <= tol and abs(a.Radius - b.Radius) <= tol
+    same = all((p - q).Length <= tol for p, q in zip(pa, pb))
+    flipped = all((p - q).Length <= tol for p, q in zip(pa, reversed(pb)))
+    return same or flipped
+
+
+def _face_curves(sketch, target):
+    """The edges of `target` (step, "FaceN") as curves in the sketch's coordinates."""
+    inverse = sketch.Placement.inverse()
+    out = []
+    for edge in target[0].Shape.getElement(target[1]).Edges:
+        first, last = edge.ParameterRange
+        pts = [inverse.multVec(edge.valueAt(first + (last - first) * k)) for k in (0.0, 0.5, 1.0)]
+        pts = [App.Vector(p.x, p.y, 0) for p in pts]
+        try:
+            out.append(_curve3(*pts, segment=True))
+        except Exception:
+            out.append(None)
+    return out
+
+
+def _follow_split(sketch, want):
+    """follow() for a face some of whose projected edges were deleted one by one (each left
+    linked to its own edge: delete_projected). Nothing to do while the face at the kept point
+    has exactly the curves left plus the deleted ones (a taller block: the edges moved with
+    it). Else (its outline changed, an edge is missing, or another face stands there now)
+    the face is projected again in their place, as for a whole face (the constraints on the
+    curves left move to the new ones: _reproject), and the new curves lying along the
+    deleted ones are deleted again. True when the curves changed."""
+    import Sketcher
+
+    ids = auto_ids(sketch)
+    geos = list(sketch.ExternalGeo)
+    left, missing = [], False
+    for index, ident, _ref in _rows(sketch):
+        if ident in ids:
+            left.append(geos[index])
+            try:
+                missing = missing or Sketcher.ExternalGeometryFacade(geos[index]).testFlag(
+                    "Missing"
+                )
+            except Exception:
+                pass
+    gone = _gone_curves(sketch)
+    face = _face_curves(sketch, want)
+    if not missing and None not in face:
+        matched = set()
+        fits = True
+        for curve in face:
+            hit = [k for k, c in enumerate(left) if k not in matched and _same(curve, c)]
+            if hit:
+                matched.add(hit[0])
+            elif not _along(curve, gone):
+                fits = False
+                break
+        if fits and len(matched) == len(left):
+            return False  # the face is as the curves say
+        if _built_on(sketch):
+            return False  # (as for a whole face: the areas built on stay)
+    if not _reproject(sketch, want):
+        return False
+    again = [
+        ident
+        for index, ident, _ref in _rows(sketch)
+        if ident in auto_ids(sketch) and _along(list(sketch.ExternalGeo)[index], gone)
+    ]
+    if again:
+        delete_projected(sketch, set(again))
+        sketch.recompute()
+    return True
+
+
+def _rows(sketch):
+    """[(index in ExternalGeo, facade Id, Ref)] of the sketch's projected curves (not the
+    axes)."""
+    import Sketcher
+
+    rows = []
+    for index, geo in enumerate(list(sketch.ExternalGeo)):
+        if index < 2:
+            continue
+        try:
+            facade = Sketcher.ExternalGeometryFacade(geo)
+            rows.append((index, facade.Id, facade.Ref or ""))
+        except Exception:
+            continue
+    return rows
+
+
+def split_link(sketch, ref):
+    """Replace the sketch's link `ref` to a face by one link per edge of the face: each
+    curve stays where it is (the curve projected from its edge stands in its place), the
+    constraints on it move to that curve, the curves Auto project made stay its curves.
+    Inside the caller's undo step. Returns {old Id: new Id}, or None when it cannot be done
+    (no face, the face is gone, an edge without a curve of its own): then nothing changed."""
+    import Sketcher
+
+    from . import sketch_external
+
+    obj = sketch.Document.getObject(ref.split(".", 1)[0])
+    if obj is None:
+        return None
+    sub = sketch_external.plain_sub(obj, sketch_external._sub_of(ref, obj.Name))
+    if not sub.startswith("Face"):
+        return None
+    shape = obj.Shape
+    names = []
+    for edge in shape.getElement(sub).Edges:
+        for k, e in enumerate(shape.Edges, start=1):
+            if e.isSame(edge):
+                names.append("Edge%d" % k)
+                break
+    geos = list(sketch.ExternalGeo)
+    old, defining = {}, True  # geo id -> (Id, curve)
+    for index, ident, r in _rows(sketch):
+        if r != ref:
+            continue
+        facade = Sketcher.ExternalGeometryFacade(geos[index])
+        if facade.testFlag("Missing"):
+            return None
+        old[-(index + 1)] = (ident, geos[index])
+        defining = bool(facade.testFlag("Defining"))
+    if not names or not old:
+        return None
+    before = len(sketch.ExternalGeo)
+    for name in dict.fromkeys(names):
+        sketch.addExternal(obj.Name, name, defining, False)
+    sketch.recompute()
+    made = list(sketch.ExternalGeo)[before:]
+    new = {-(before + k + 1): geo for k, geo in enumerate(made)}
+    remap = _twins({g: curve for g, (_i, curve) in old.items()}, new)
+    if len(remap) != len(old) or len(new) != len(old):
+        # an edge whose curve is not its own: the new links go again, nothing changed
+        while len(sketch.ExternalGeo) > before:
+            sketch.delExternal(-len(sketch.ExternalGeo))
+        return None
+    moved = []
+    for constraint in sketch.Constraints:
+        for attr, pos in (("First", "FirstPos"), ("Second", "SecondPos"), ("Third", "ThirdPos")):
+            value = getattr(constraint, attr)
+            if value in remap:
+                geo_id, swap = remap[value]
+                setattr(constraint, attr, geo_id)
+                at = int(getattr(constraint, pos))
+                if swap and at in (1, 2):
+                    setattr(constraint, pos, 3 - at)
+        moved.append(constraint)
+    sketch.Constraints = moved
+    ids = {old[g][0]: Sketcher.ExternalGeometryFacade(new[n]).Id for g, (n, _s) in remap.items()}
+    # every curve of the old link goes with one delete (they all come before the new ones)
+    sketch.delExternal(max(old))
+    if PROPERTY in sketch.PropertiesList:
+        try:
+            setattr(sketch, PROPERTY, [ids.get(i, i) for i in getattr(sketch, PROPERTY)])
+        except Exception as exc:
+            log("sketch: Auto project ids not kept: %s" % exc)
+    log("sketch: %s.%s's projected edges linked one by one (%d)" % (obj.Label, sub, len(ids)))
+    return ids
+
+
+def _twins(old, new):
+    """{old geo id: (new geo id, ends swapped)}: each old curve paired with the new curve
+    that lies exactly on it (the same edge projected again), each new curve used once."""
+    remap, used = {}, set()
+    for old_id, curve in old.items():
+        best = None
+        for new_id, other in new.items():
+            if new_id in used or type(other) is not type(curve):
+                continue
+            score, swap = _likeness(curve, other)
+            if score is None or score > 1e-5:
+                continue
+            if best is None or score < best[0]:
+                best = (score, new_id, swap)
+        if best is not None:
+            remap[old_id] = (best[1], best[2])
+            used.add(best[1])
+    return remap
+
+
+def _forget_gone(sketch):
+    """The Auto project ids of deleted curves leave the list (all of them deleted: the list
+    stays, so the sketch knows the person deleted them: auto_curves_left)."""
+    if PROPERTY not in sketch.PropertiesList:
+        return
+    try:
+        present = {ident for _i, ident, _r in _rows(sketch)}
+        ids = list(getattr(sketch, PROPERTY))
+        kept = [i for i in ids if i in present]
+        if kept and kept != ids:
+            setattr(sketch, PROPERTY, kept)
+    except Exception as exc:
+        log("sketch: Auto project ids not kept: %s" % exc)
+
+
 def _step_before(body, sketch):
     """The newest solid step before `sketch` in its body: the design at the sketch's place."""
     group = list(body.Group)
@@ -363,6 +715,8 @@ def _follow(sketch, body, step):
     want = face_now(sketch, body, step)
     if want is None:
         return False
+    if not _one_link(sketch):
+        return _follow_split(sketch, want)
     obj, sub = source(sketch)
     if obj is want[0] and sub == want[1]:
         return False

@@ -1,0 +1,18 @@
+{
+  "id": "shell_drafted_rounded_open_bottom",
+  "title": "A molded cap: box, sides drafted 3 degrees, top edges rounded 2 mm, shelled 1 mm open at the bottom (OpenCASCADE's sharp join gave up; with no inside corner the rounded join is the same solid)",
+  "tags": ["shell", "draft", "fillet", "enclosure"],
+  "steps": [
+    {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 40, 30], "name": "base"}]},
+    {"op": "extrude", "id": "e1", "profile": "s1", "distance": 10},
+    {"op": "sf_draft", "id": "d1", "plane": "XY", "faces": {"any_of": [{"normal": [1, 0, 0], "count": 1}, {"normal": [-1, 0, 0], "count": 1}, {"normal": [0, 1, 0], "count": 1}, {"normal": [0, -1, 0], "count": 1}], "count": 4}, "angle": 3},
+    {"op": "fillet", "id": "f1", "radius": 2, "edges": {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}},
+    {"op": "shell", "id": "sh1", "thickness": 1, "faces": {"normal": [0, 0, -1], "count": 1}},
+    {"op": "reopen"}
+  ],
+  "expect": {
+    "bbox": [0, 0, 0, 40, 30, 10],
+    "source": "analytic",
+    "note": "Built and valid, the bottom still 40 x 30 at z = 0 and the top at 10 (the shell was refused for every wall before 2026-12-17). The volume is not checked here: the rounds on drafted edges have no simple formula; the same walls with Shell Type Rounded agree (shelling: no inside corner)."
+  }
+}

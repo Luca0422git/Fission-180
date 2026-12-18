@@ -228,7 +228,8 @@ def draw_overlays(image, marks, crop, size):
     from PIL import Image, ImageDraw
 
     x, y, w, h = crop
-    k = SUPER
+    k = SUPER  # the layer's pixels per pixel of the picture
+    u = SUPER * tp.K  # the layer's pixels per point (sizes below are in points)
     layer = Image.new("RGBA", (size[0] * k, size[1] * k), (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
 
@@ -242,32 +243,32 @@ def draw_overlays(image, marks, crop, size):
     for mark in marks:
         kind, points = mark[0], [px(p) for p in mark[1]]
         if kind == "line":
-            colour, width, dashed = mark[2], mark[3] * k, mark[4]
+            colour, width, dashed = mark[2], mark[3] * u, mark[4]
             if dashed:
-                _dashed(draw, points, colour + (255,), width, 5 * k, 3 * k)
+                _dashed(draw, points, colour + (255,), width, 5 * u, 3 * u)
             else:
                 draw.line(points, fill=colour + (255,), width=int(width), joint="curve")
         elif kind == "point":
-            (cx, cy), r = points[0], 2.6 * k
+            (cx, cy), r = points[0], 2.6 * u
             draw.rectangle((cx - r, cy - r, cx + r, cy + r), fill=mark[2] + (255,))
         elif kind == "size":
-            _size(draw, points, mark[2], k)
+            _size(draw, points, mark[2], u)
     for mark in marks:
         kind, points = mark[0], [px(p) for p in mark[1]]
         if kind == "label":
-            draw.text(points[0], mark[2], fill=mark[3] + (255,), font=_font(11 * k), anchor="mm")
+            draw.text(points[0], mark[2], fill=mark[3] + (255,), font=_font(11 * u), anchor="mm")
         elif kind == "click":
-            (cx, cy), r = points[0], 7 * k
+            (cx, cy), r = points[0], 7 * u
             draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=tp.BLUE + (255,))
             draw.ellipse(
-                (cx - r, cy - r, cx + r, cy + r), outline=(255, 255, 255, 255), width=int(1.4 * k)
+                (cx - r, cy - r, cx + r, cy + r), outline=(255, 255, 255, 255), width=int(1.4 * u)
             )
             if mark[2]:
                 draw.text(
                     (cx, cy),
                     mark[2],
                     fill=(255, 255, 255, 255),
-                    font=_font(10 * k, True),
+                    font=_font(10 * u, True),
                     anchor="mm",
                 )
     small = layer.resize(size, Image.LANCZOS)
@@ -298,7 +299,8 @@ def _dashed(draw, points, colour, width, on, off):
 
 
 def _size(draw, points, words, k):
-    """A linear size: extension lines, the size line with arrows, the value (white)."""
+    """A linear size: extension lines, the size line with arrows, the value (white); `k`: the
+    layer's pixels per point."""
     (ax, ay), (bx, by), oa, ob = points
     colour = WHITE + (255,)
     draw.line([(ax, ay), oa], fill=colour, width=int(0.9 * k))
@@ -334,9 +336,9 @@ def before_after(before, after, labels=("Before", "After"), margin=tp.MARGIN):
     right = draw_overlays(tp._frame(after, box, half, margin), after.marks, crop, half)
     out.paste(left, (0, 0))
     out.paste(right, (size[0] - half[0], 0))
-    tp.arrow(out, half[0] + 6, size[0] - half[0] - 6, size[1] // 2)
+    tp.arrow(out, half[0] + tp.px(6), size[0] - half[0] - tp.px(6), size[1] // 2)
     for x, words in ((half[0] // 2, labels[0]), (size[0] - half[0] // 2, labels[1])):
-        tp.text(out, (x, size[1] - 6), words, px=11, anchor="mb")
+        tp.text(out, (x, size[1] - tp.px(6)), words, px=11, anchor="mb")
     return out
 
 

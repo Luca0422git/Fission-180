@@ -1,0 +1,464 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Convert Mesh, Prismatic, fits the round areas (known issue "Convert Mesh (Prismatic) merges
+flat faces only", fission180/mesh_fit.py), in real FreeCAD without a window. Each part is made
+with FreeCAD, exported as an STL file (single precision, as a CAD program writes it), read
+back and converted; the answer is checked against the part itself:
+
+  plate    a plate with a 4 x 3 grid of blind holes: 18 flat faces and 12 cylinders of radius
+           1.5 (the old Prismatic: hundreds of thin flat faces)
+  turned   a turned part: shaft, step, chamfer and tip cones, a round fillet in the step's
+           corner, a bore: 3 planes, 3 cylinders, 2 cones, 1 torus
+  bracket  an L bracket with an inside fillet, two rounded corners, two holes and a cross
+           hole: 8 planes and 6 cylinders
+  domes    a plate with 12 half-sphere domes: 12 spheres
+  scan     the plate meshed finely and evenly (as a scanner gives it), every point moved by
+           noise (0.01 mm): still 12 cylinders of the right radius, a valid solid
+  partial  one region whose face cannot be made becomes triangles alone; the rest stays fitted
+  organic  Organic: a free-form top becomes one smooth B-spline face; a scanned ellipsoid
+           smooth patches
+  cancel   the fitting stopped (Cancel): the flat faces, as before
+  flat     fit=False (the reading of a mesh for a rebuild): the flat faces, as before
+  feature  Convert Mesh as a timeline step (ConvertMeshFeature) gives the fitted solid; one
+           of a design converted before (FitRound off) keeps its flat faces
+
+Every result must be one valid closed solid whose volume is the part's within 0.1 % (fitted
+round faces follow the true surface; the mesh's own volume is off by its facets' sag).
+Fission180Tests/unit/test_mesh_fit_freecad.py runs it:
+
+    freecadcmd -c "from Fission180Tests.headless import mesh_fit_check as c; c.main()"
+"""
+
+import math
+import os
+import tempfile
+import time
+
+CASES = []
+
+
+def case(fn):
+    CASES.append(fn)
+    return fn
+
+
+def _bad(text):
+    print("[Fission 180] mesh fit BAD %s" % text, flush=True)
+
+
+def _say(text):
+    print("[Fission 180] mesh fit %s" % text, flush=True)
+
+
+# -- the parts ---------------------------------------------------------------------------------
+def plate():
+    from Fission180Tests.headless import mesh_tools
+
+    return mesh_tools.dot_plate("holes", grid=(4, 3))
+
+
+def domes():
+    from Fission180Tests.headless import mesh_tools
+
+    return mesh_tools.dot_plate("domes", grid=(4, 3))
+
+
+def turned():
+    import FreeCAD as App
+    import Part
+
+    V = App.Vector
+    profile = [V(0, 0, 0), V(10, 0, 0), V(10, 0, 18), V(8, 0, 20), V(6, 0, 20), V(6, 0, 35)]
+    profile += [V(3, 0, 40), V(0, 0, 40), V(0, 0, 0)]
+    shape = Part.Face(Part.makePolygon(profile)).revolve(V(0, 0, 0), V(0, 0, 1), 360)
+    if shape.ShapeType != "Solid":
+        shape = Part.Solid(Part.Shell(shape.Faces))
+    corner = [
+        e
+        for e in shape.Edges
+        if abs(e.BoundBox.ZMin - 20) < 1e-6
+        and abs(e.BoundBox.ZMax - 20) < 1e-6
+        and abs(e.BoundBox.XMax - 6) < 1e-6
+    ]
+    shape = shape.makeFillet(1.5, corner)
+    return shape.cut(Part.makeCylinder(2, 50, V(0, 0, -5))).removeSplitter()
+
+
+def bracket():
+    import FreeCAD as App
+    import Part
+
+    V = App.Vector
+    shape = Part.makeBox(60, 40, 6).fuse(Part.makeBox(6, 40, 40)).removeSplitter()
+
+    def edges(x, z_min=None, tall=False):
+        out = []
+        for e in shape.Edges:
+            b = e.BoundBox
+            if abs(b.XMin - x) > 1e-6 or abs(b.XMax - x) > 1e-6:
+                continue
+            if tall and b.ZMax - b.ZMin > 5:
+                out.append(e)
+            elif z_min is not None and abs(b.ZMin - z_min) < 1e-6 and abs(b.ZMax - z_min) < 1e-6:
+                out.append(e)
+        return out
+
+    shape = shape.makeFillet(5, edges(6, z_min=6))
+    shape = shape.makeFillet(4, edges(60, tall=True))
+    for x, y in ((35, 12), (35, 28)):
+        shape = shape.cut(Part.makeCylinder(3, 20, V(x, y, -5)))
+    shape = shape.cut(Part.makeCylinder(4, 20, V(-5, 20, 25), V(1, 0, 0)))
+    return shape.removeSplitter()
+
+
+def bump():
+    """A plate whose top is a free-form surface (a smooth hill), with a round hole."""
+    import FreeCAD as App
+    import Part
+
+    V = App.Vector
+    xs = [-2 + 44.0 * i / 20 for i in range(21)]
+    grid = [
+        [V(x, y, 7 + 2.5 * math.exp(-((x - 24) ** 2 + (y - 22) ** 2) / 80.0)) for y in xs]
+        for x in xs
+    ]
+    top = Part.BSplineSurface()
+    top.interpolate(grid)
+    shape = Part.makeBox(40, 40, 15).cut(Part.Face(top).extrude(V(0, 0, 20)))
+    return shape.cut(Part.makeCylinder(3, 30, V(8, 8, -5))).removeSplitter()
+
+
+def ellipsoid():
+    import FreeCAD as App
+    import Part
+
+    m = App.Matrix()
+    m.scale(1.0, 0.7, 0.5)
+    return Part.makeSphere(10).transformGeometry(m)
+
+
+def _stl(shape, linear=0.02, angular=0.3, max_length=None, noise=0.0):
+    """The part as an STL file read back (single precision), optionally with noise."""
+    import Mesh
+    import MeshPart
+
+    if max_length:
+        mesh = MeshPart.meshFromShape(Shape=shape, MaxLength=max_length)
+    else:
+        mesh = MeshPart.meshFromShape(
+            Shape=shape, LinearDeflection=linear, AngularDeflection=angular
+        )
+    if noise:
+        import random
+
+        rnd = random.Random(7)
+        points, facets = mesh.Topology
+        moved = [
+            (p.x + rnd.gauss(0, noise), p.y + rnd.gauss(0, noise), p.z + rnd.gauss(0, noise))
+            for p in points
+        ]
+        mesh = Mesh.Mesh([[moved[i] for i in f] for f in facets])
+    folder = tempfile.mkdtemp(prefix="fission180-fit-")
+    path = os.path.join(folder, "part.stl")
+    mesh.write(path)
+    return Mesh.Mesh(path)
+
+
+def _kinds(shape):
+    out = {}
+    for f in shape.Faces:
+        k = f.Surface.TypeId.replace("Part::Geom", "").lower()
+        out[k] = out.get(k, 0) + 1
+    return out
+
+
+def _radii(shape, kind):
+    out = []
+    for f in shape.Faces:
+        s = f.Surface
+        if s.TypeId == "Part::Geom" + kind:
+            out.append(round(s.Radius if kind != "Toroid" else s.MinorRadius, 6))
+    return sorted(out)
+
+
+def _solid_ok(what, solid, part, rel=1e-3):
+    if solid is None or solid.isNull() or len(solid.Solids) != 1:
+        _bad("%s: no single solid" % what)
+        return False
+    if not solid.isValid():
+        _bad("%s: not a valid solid" % what)
+    if not all(sh.isClosed() for sh in solid.Shells):
+        _bad("%s: not closed" % what)
+    if abs(solid.Volume - part.Volume) > rel * part.Volume:
+        _bad("%s: volume %.4f, the part's %.4f" % (what, solid.Volume, part.Volume))
+    return True
+
+
+def _convert(mesh, method="Prismatic", **kw):
+    from fission180 import insert, mesh_fit
+
+    began = time.time()
+    solid = insert.solid_from_mesh(mesh, method, **kw)
+    took = time.time() - began
+    return solid, took, dict(mesh_fit.STATE.get("last") or {})
+
+
+# -- the cases ---------------------------------------------------------------------------------
+@case
+def plate_holes_are_cylinders():
+    part = plate()
+    mesh = _stl(part)
+    solid, took, stats = _convert(mesh)
+    if not _solid_ok("plate", solid, part, 1e-4):
+        return
+    kinds = _kinds(solid)
+    if kinds != {"plane": 18, "cylinder": 12}:
+        _bad("plate: faces %s, want 18 planes and 12 cylinders (%s)" % (kinds, stats.get("why")))
+    radii = _radii(solid, "Cylinder")
+    if any(abs(r - 1.5) > 1e-3 for r in radii):
+        _bad("plate: hole radii %s, want 1.5" % radii)
+    top = [
+        f for f in solid.Faces if f.Surface.TypeId == "Part::GeomPlane" and abs(f.CenterOfMass.z - 5) < 1e-6
+    ]  # fmt: skip
+    if len(top) != 1 or len(top[0].Wires) != 13:
+        _bad("plate: the top is not one face with 12 round holes")
+    else:
+        rims = [e for w in top[0].Wires[1:] for e in w.Edges]
+        kinds = {e.Curve.TypeId for e in rims}
+        off = [abs(e.Curve.Radius - 1.5) for e in rims if e.Curve.TypeId == "Part::GeomCircle"]
+        if kinds != {"Part::GeomCircle"} or max(off) > 1e-3:
+            _bad("plate: the holes' rims are not exact circles: %s" % sorted(kinds))
+    _say("plate %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+
+
+@case
+def turned_part_cones_and_torus():
+    part = turned()
+    mesh = _stl(part)
+    solid, took, stats = _convert(mesh)
+    if not _solid_ok("turned", solid, part, 1e-4):
+        return
+    kinds = _kinds(solid)
+    want = {"plane": 3, "cylinder": 3, "cone": 2, "toroid": 1}
+    if kinds != want:
+        _bad("turned: faces %s, want %s (%s)" % (kinds, want, stats.get("why")))
+    radii = _radii(solid, "Cylinder")
+    if len(radii) != 3 or any(abs(a - b) > 1e-3 for a, b in zip(radii, [2.0, 6.0, 10.0])):
+        _bad("turned: cylinder radii %s, want 2, 6, 10" % radii)
+    tori = [f.Surface for f in solid.Faces if f.Surface.TypeId == "Part::GeomToroid"]
+    if tori and (abs(tori[0].MajorRadius - 7.5) > 1e-3 or abs(tori[0].MinorRadius - 1.5) > 1e-3):
+        _bad("turned: fillet torus %.4f / %.4f, want 7.5 / 1.5" % (tori[0].MajorRadius, tori[0].MinorRadius))
+    angles = sorted(
+        round(math.degrees(f.Surface.SemiAngle), 3) for f in solid.Faces if f.Surface.TypeId == "Part::GeomCone"
+    )  # fmt: skip
+    want_angles = sorted([45.0, round(math.degrees(math.atan(3.0 / 5.0)), 3)])
+    if len(angles) != 2 or any(abs(abs(a) - b) > 0.01 for a, b in zip(sorted(map(abs, angles)), want_angles)):
+        _bad("turned: cone angles %s, want %s" % (angles, want_angles))
+    _say("turned %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+
+
+@case
+def bracket_fillets_and_holes():
+    part = bracket()
+    mesh = _stl(part)
+    solid, took, stats = _convert(mesh)
+    if not _solid_ok("bracket", solid, part, 1e-4):
+        return
+    kinds = _kinds(solid)
+    if kinds != {"plane": 8, "cylinder": 6}:
+        _bad("bracket: faces %s, want 8 planes and 6 cylinders (%s)" % (kinds, stats.get("why")))
+    radii = _radii(solid, "Cylinder")
+    want = [3.0, 3.0, 4.0, 4.0, 4.0, 5.0]
+    if len(radii) != 6 or any(abs(a - b) > 1e-3 for a, b in zip(radii, want)):
+        _bad("bracket: cylinder radii %s, want %s" % (radii, want))
+    lines = [e for e in solid.Edges if e.Curve.TypeId == "Part::GeomLine"]
+    tangent = [e for e in lines if abs(e.Length - 40.0) < 1e-3 and abs(e.BoundBox.XMin - 11.0) < 1e-3]
+    if len(tangent) != 1:
+        _bad("bracket: the inside fillet does not meet the base along its exact tangent line")
+    _say("bracket %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+
+
+@case
+def domes_are_spheres():
+    part = domes()
+    mesh = _stl(part, 0.05, 0.5)
+    solid, took, stats = _convert(mesh)
+    if not _solid_ok("domes", solid, part, 1e-4):
+        return
+    kinds = _kinds(solid)
+    if kinds != {"plane": 6, "sphere": 12}:
+        _bad("domes: faces %s, want 6 planes and 12 spheres (%s)" % (kinds, stats.get("why")))
+    radii = _radii(solid, "Sphere")
+    if any(abs(r - 1.5) > 1e-3 for r in radii):
+        _bad("domes: sphere radii %s" % radii)
+    _say("domes %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+
+
+@case
+def a_noisy_scan():
+    part = plate()
+    mesh = _stl(part, max_length=1.0, noise=0.01)
+    solid, took, stats = _convert(mesh)
+    if not _solid_ok("scan", solid, part, 1e-3):
+        return
+    kinds = _kinds(solid)
+    if kinds.get("cylinder") != 12 or len(solid.Faces) > 40:
+        _bad("scan: faces %s, want 12 cylinders and the plate's flat faces (%s)" % (kinds, stats.get("why")))
+    radii = _radii(solid, "Cylinder")
+    if any(abs(r - 1.5) > 0.01 for r in radii):
+        _bad("scan: hole radii %s, want 1.5 within 0.01" % radii)
+    if took > 60:
+        _bad("scan: %d triangles took %.1f s" % (mesh.CountFacets, took))
+    _say("scan %d triangles -> %d faces in %.2f s (tolerance %.4f)" % (mesh.CountFacets, len(solid.Faces), took, stats.get("tolerance", 0)))
+
+
+@case
+def one_bad_region_goes_back_alone():
+    """A region whose face cannot be made (here the bore's, made to fail) becomes triangles
+    alone: the other round faces stay fitted and the solid is still one valid solid (before:
+    the whole part fell back to flat faces)."""
+    from fission180 import mesh_fit
+
+    part = turned()
+    mesh = _stl(part)
+    kept = mesh_fit._face
+
+    def failing(f, wires, areas):
+        m = f["model"]
+        if m.kind == "cylinder" and abs(m.radius - 2.0) < 0.01:
+            raise ValueError("made to fail")
+        return kept(f, wires, areas)
+
+    mesh_fit._face = failing
+    try:
+        solid, _took, stats = _convert(mesh)
+    finally:
+        mesh_fit._face = kept
+    if not _solid_ok("one bad region", solid, part, 1e-3):
+        return
+    kinds = _kinds(solid)
+    if kinds.get("cylinder") != 2 or kinds.get("cone") != 2 or kinds.get("toroid") != 1:
+        _bad("one bad region: the other round faces were not kept: %s" % kinds)
+    if stats.get("demoted") != 1:
+        _bad("one bad region: %s regions left as triangles, want 1" % stats.get("demoted"))
+    if kinds.get("plane", 0) < 20:
+        _bad("one bad region: the bore is not triangles: %s" % kinds)
+
+
+@case
+def organic_free_form_top():
+    """Organic: the hill becomes one smooth B-spline face; the flat faces and the hole stay
+    planes and a cylinder: the part's own 7 faces."""
+    part = bump()
+    mesh = _stl(part)
+    solid, took, stats = _convert(mesh, method="Organic")
+    if not _solid_ok("organic bump", solid, part, 1e-3):
+        return
+    kinds = _kinds(solid)
+    if kinds != {"plane": 5, "cylinder": 1, "bsplinesurface": 1}:
+        _bad("organic bump: faces %s, want 5 planes, the hole and one smooth top (%s)" % (kinds, stats.get("why")))
+    _say("organic bump %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+    flat, _took, _stats = _convert(mesh)  # Prismatic: the hill stays triangles
+    if any(f.Surface.TypeId == "Part::GeomBSplineSurface" for f in flat.Faces):
+        _bad("prismatic bump: a B-spline face (that is Organic's)")
+
+
+@case
+def organic_scan_of_an_ellipsoid():
+    """Organic on a closed free-form scan: smooth patches cover it, one valid solid."""
+    part = ellipsoid()
+    mesh = _stl(part, max_length=0.8)
+    solid, took, stats = _convert(mesh, method="Organic")
+    if not _solid_ok("organic ellipsoid", solid, part, 2e-3):
+        return
+    kinds = _kinds(solid)
+    if kinds.get("bsplinesurface", 0) < 10 or len(solid.Faces) > 400:
+        _bad("organic ellipsoid: faces %s (%s)" % (kinds, stats.get("why")))
+    _say("organic ellipsoid %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+
+
+@case
+def cancel_keeps_flat_faces():
+    from fission180 import mesh_fit
+
+    part = plate()
+    mesh = _stl(part)
+    calls = []
+
+    def stop(fraction):
+        calls.append(fraction)
+        return False
+
+    mesh_fit.PROGRESS = stop
+    try:
+        solid, _took, _stats = _convert(mesh)
+    finally:
+        mesh_fit.PROGRESS = None
+    if not calls:
+        _bad("cancel: the fitting never asked whether to go on")
+    if not mesh_fit.STATE.get("cancelled"):
+        _bad("cancel: not said to be cancelled")
+    if solid is None or not solid.isValid() or len(solid.Faces) < 100:
+        _bad("cancel: not the flat faces (%s faces)" % (solid and len(solid.Faces)))
+    if solid is not None and any(f.Surface.TypeId != "Part::GeomPlane" for f in solid.Faces):
+        _bad("cancel: round faces after a cancel")
+
+
+@case
+def flat_reading_for_a_rebuild():
+    part = plate()
+    mesh = _stl(part)
+    solid, _took, _stats = _convert(mesh, fit=False)
+    if solid is None or any(f.Surface.TypeId != "Part::GeomPlane" for f in solid.Faces):
+        _bad("fit=False: round faces made")
+
+
+@case
+def the_timeline_step_fits():
+    import FreeCAD as App
+
+    from fission180 import insert
+
+    part = turned()
+    mesh = _stl(part)
+    doc = App.newDocument("Fission180MeshFit")
+    try:
+        obj = doc.addObject("Mesh::Feature", "Turned")
+        obj.Mesh = mesh
+        body, step = insert.convert_mesh(obj, "Prismatic", True)
+        doc.recompute()
+        shape = step.Shape
+        if shape.isNull() or not shape.Solids:
+            _bad("feature: no solid (%s)" % list(step.State))
+            return
+        kinds = _kinds(shape)
+        if kinds.get("toroid") != 1 or kinds.get("cone") != 2:
+            _bad("feature: faces %s" % kinds)
+        if not step.FitRound:
+            _bad("feature: a new Convert Mesh step does not fit round areas")
+        # a design converted before the fitting (no FitRound saved: restored as off) keeps its
+        # flat faces, so the steps after it find the faces they were made on
+        step.FitRound = False
+        step.touch()
+        doc.recompute()
+        if any(f.Surface.TypeId != "Part::GeomPlane" for f in step.Shape.Faces):
+            _bad("feature: an older design's step made round faces")
+        step.FitRound = True
+        step.Method = "Faceted"
+        doc.recompute()
+        if any(f.Surface.TypeId != "Part::GeomPlane" for f in step.Shape.Faces):
+            _bad("feature: Faceted made round faces")
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def main():
+    done = 0
+    for fn in CASES:
+        try:
+            fn()
+            done += 1
+        except Exception as exc:
+            import traceback
+
+            _bad("%s: %s\n%s" % (fn.__name__, exc, traceback.format_exc()))
+    _say("done %d" % done)

@@ -220,6 +220,64 @@ def bodies_in_way(doc, tool, lead=None):
     return through, _joinable(touching or along, lead)
 
 
+TOUCH = 1e-6  # mm: a solid this near a body touches it (the tools' own rule for their body)
+
+
+def into_bodies(doc, tool, lead=None):
+    """For the operation a Revolve, Sweep, Loft, Pipe, Box (Cylinder, Sphere, Torus) or Gear
+    proposes by itself (extrude_bodies_core.operation_into): ([(body, the volume the solid
+    `tool` (design coordinates) shares with it)] for every shown body of ANY component it
+    goes into, [the bodies of the active component it overlaps or touches]), oldest first,
+    each body as it was before `lead` (the step previewed). A hidden body never counts
+    (Fusion leaves it alone: wave 7, fix-9), nor one a Combine used up."""
+    if tool is None or tool.isNull() or not tool.Solids:
+        return [], []
+    shared, touching = [], []
+    for body, shape in candidate_bodies(doc, lead):
+        try:
+            if not bodies.is_shown(body) or bodies.solid_hidden(body):
+                continue
+            volume = _shared_volume(shape, tool)
+            if volume is None:
+                continue  # apart (boxes)
+            if volume > VOLUME_TOL:
+                shared.append((body, volume))
+                touching.append(body)
+            elif shape.distToShape(tool)[0] < TOUCH:
+                touching.append(body)
+        except Exception:
+            continue
+    return shared, _joinable(touching, lead)
+
+
+def auto_into(doc, tool, lead=None):
+    """(the operation proposed, [the bodies the solid `tool` goes into, most shared first],
+    [the bodies of the active component it touches]): into_bodies + operation_into. A Cut
+    the person picks while the solid is less than half inside acts on the first of the
+    second list too (extrude_bodies_core.one_body). Any trouble: ("new_body", [], [])."""
+    from . import extrude_bodies_core as core
+
+    try:
+        shared, joinable = into_bodies(doc, tool, lead)
+        operation, _cut = core.operation_into(tool.Volume, shared, joinable)
+        into = [b for b, _v in sorted(shared, key=lambda item: -item[1])]
+        return operation, into, joinable
+    except Exception as exc:
+        warn("automatic operation: %s" % exc)
+        return "new_body", [], []
+
+
+def any_solid(doc, lead=None):
+    """True when a shown body holds a solid (else every tool proposes New Body at once)."""
+    try:
+        return any(
+            bodies.is_shown(b) and not bodies.solid_hidden(b)
+            for b, _s in candidate_bodies(doc, lead)
+        )
+    except Exception:
+        return True
+
+
 def _joinable(touching, lead=None):
     """Of the bodies a solid touches, those a Join may change and that count for the
     operation proposed by itself: the active component's (components.may_change; wave 7,
@@ -1092,7 +1150,7 @@ def tool_prism(profiles, options, reach=()):
     way Fission 180's own extrude feature ends there. Raises ExtrudeError when it cannot be
     built here."""
     from . import extrude_prism
-    from .extrude import global_wires, thin_spec
+    from .extrude import global_wires, hole_mode, thin_spec
 
     profiles = normalize(profiles)
     options = options_with_defaults(options)
@@ -1141,6 +1199,7 @@ def tool_prism(profiles, options, reach=()):
         "extend2": extend_of(options, 2),
         "offset2": float(options.get("object_offset2") or 0.0),
         "thin": thin_spec(options),
+        "holes": hole_mode(options),
     }
     try:
         return extrude_prism.build(faces, normal, spec, reach=list(reach), wires=wires)
@@ -1272,7 +1331,7 @@ def auto_scope(doc, lead=None):
 
     try:
         names = [
-            b.Name for b in bodies.list_bodies(doc) if components.may_change(b, doc, lead=lead)
+            b.Name for b in bodies.present_bodies(doc) if components.may_change(b, doc, lead=lead)
         ]
         return names, names
     except Exception:

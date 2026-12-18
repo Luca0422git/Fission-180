@@ -174,18 +174,22 @@ define(
     "MESH > CONVERT > Convert Mesh",
     "Make a solid body from a closed mesh body (MESH > Convert Mesh). A new body whose first "
     "step builds the solid, so fillet, chamfer, hole, press_pull, combine work on it. "
-    "method prismatic (default): triangles in one plane become one flat face, round or "
-    "free-form areas stay many small flat faces (Fission 180 fits no cylinders: use the "
-    "rebuild route for true round holes); faceted: one face per triangle. operation "
+    "method prismatic (default): flat areas one face each, round areas one true surface "
+    "each (hole a cylinder, chamfer a cone, dome a sphere, fillet a torus), free-form areas "
+    "small flat faces; organic: also free-form areas smooth B-spline faces; faceted: a face "
+    "per triangle. operation "
     "parametric (default: follows later MESH steps of the mesh) or base_feature (made once). "
     "The mesh body is hidden. Refused for a mesh that is not closed (mesh_prepare kind repair "
-    "first) and when it would take more than a minute (about 0.25 s per 1,000 triangles: "
+    "first) and when it would take more than a minute (0.25 s per 1,000 triangles, up to 2 "
+    "for a noisy scan: "
     "mesh_modify kind reduce first, or allow_slow). Answers faces, volume against the mesh's "
     "and seconds. No timeline of features: that is start_rebuild.",
     schema(
         {
             "body": string(MESH_BODY),
-            "method": enum(("prismatic", "faceted"), "how the faces are made", default="prismatic"),
+            "method": enum(
+                ("prismatic", "organic", "faceted"), "how the faces are made", default="prismatic"
+            ),
             "operation": enum(
                 ("parametric", "base_feature"),
                 "parametric follows the mesh; base_feature is made once",
@@ -426,7 +430,7 @@ define(
     "points to, XY +Z, XZ -Y, YZ +X, flip the other; split_body; split_faces; fill uniform "
     "| minimal | no_fill closes the cut or not); shell (thickness mm); "
     "smooth (scans: it rounds a CAD part's edges); combine (tools; join | cut | intersect | "
-    "merge; bodies sharing a flat face: exact up to 5,000 faces, else refused); separate; "
+    "merge; exact at any size, touching or not; bodies must be closed); separate; "
     "reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, "
     "erase_fill, group, reverse, move, smooth). groups / faces limit smooth, reverse_normal, "
     "separate. Answers triangles, closed or not, time.",

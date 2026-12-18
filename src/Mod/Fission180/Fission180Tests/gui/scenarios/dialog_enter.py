@@ -18,7 +18,7 @@ D2 Closing an older version opened read-only and changed (no Save there): Cancel
    open with its change.
 D3 Preferences: OK is the Enter button, never Restore Defaults (the first button in its row);
    Enter in the page list: the dialog closes as OK.
-D4 The other dialogs that name an Enter button keep it: Changed on another computer (Keep
+D4 The other dialogs that name an Enter button keep it: Changed since you opened it (Keep
    both), Open on another computer (Open read-only), Change Keyboard Shortcut (OK), Report a
    Problem (Open on GitHub), New Study (Create Study), Solve (Solve), Select Tool (Select), Do Not
    Capture Design History (Remove History), an older version's Save (Save As Latest).
@@ -234,7 +234,7 @@ def others():
 
     when = time.time()
     return [
-        ("Changed on another computer", lambda: locations_ui.ChangedDialog(s["path"], when), "Keep both"),
+        ("Changed since you opened it", lambda: locations_ui.ChangedDialog(s["path"], when), "Keep both"),
         ("Open on another computer",
          lambda: locations_ui.OpenElsewhereDialog(s["path"], {"computer": "OTHER-PC", "since": when}),
          "Open read-only"),

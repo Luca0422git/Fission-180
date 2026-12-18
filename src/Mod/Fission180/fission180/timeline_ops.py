@@ -48,7 +48,10 @@ ROLE = "Fission180Role"  # set on helpers made for a step (extrude.py, revolve.p
 GROUP = "Fission180Group"  # timeline group id of a step
 GROUP_NAME = "Fission180GroupName"
 ROLLED_HIDDEN = "Fission180RolledHidden"  # a shown sketch/plane hidden by the marker
-MARKER_NOTE = "Fission180.MarkerBefore"  # Document.Meta: the step right after the marker
+MARKER_NOTE = "Fission180.MarkerBefore"  # Document.Meta (designs saved before 2026-12-18)
+# the step right after the marker, on the design's settings object (direct.DesignSettings):
+# a property, so Undo / Redo of a marker drag put it back with the bodies' Tips
+MARKER_PROP = "MarkerBefore"
 
 
 class TimelineError(RuntimeError):
@@ -145,6 +148,8 @@ def settle(doc):
                 doc.recompute()
             if _follow_faces(doc):
                 doc.recompute()
+            if mend_drafts(doc):
+                doc.recompute()
             _pass_through_failures(doc)
             _clear_empty_bodies(doc)
             remember_references(doc)
@@ -155,13 +160,18 @@ def settle(doc):
 
 def _follow_counts(doc):
     """A pattern of bodies whose quantity follows a parameter gets as many copy bodies as
-    its count is now (pattern.follow_counts). True when bodies were added or removed."""
+    its count is now (pattern.follow_counts); a pattern of components as many copies, and a
+    captured move of a component with a parameter in its values puts the component where
+    the move now takes it (pattern._follow_components). True when anything changed."""
+    changed = False
     try:
         from . import pattern
 
-        return pattern.follow_counts(doc)
+        changed = pattern._follow_components(doc) or changed
+        changed = pattern.follow_counts(doc) or changed
     except Exception:
-        return False
+        pass
+    return changed
 
 
 def _keep_splits(doc):
@@ -180,6 +190,17 @@ def _follow_faces(doc):
         from . import sketch_auto_project
 
         return bool(sketch_auto_project.follow_all(doc))
+    except Exception:
+        return False
+
+
+def mend_drafts(doc):
+    """A Draft step that FreeCAD's Draft made and that an earlier change broke becomes
+    Fission 180's own draft where that builds it (drafting.mend). True when a step changed."""
+    try:
+        from . import drafting
+
+        return bool(drafting.mend(doc))
     except Exception:
         return False
 
@@ -927,7 +948,9 @@ def snapshot(doc, deps=True):
         if not off and not kind and not component:
             # A multi-body extrude is one step: a problem in another body shows on it.
             kind, reason = _follower_problem(obj, extrude_bodies)
-        container = components.container_of(body if body is not None else obj)
+        # (assembly context) the component whose timeline lists the step: the one active
+        # when it was made, also for a step on a body of another component
+        container = components.step_home(obj, body)
         features.append(
             {
                 "name": obj.Name,
@@ -1078,9 +1101,18 @@ def timeline(doc, deps=True):
 
 
 def marker_note(doc):
-    """The step right after the marker when it stands before a sketch/plane (see
-    timeline_core), kept in the document so it is saved with it."""
+    """The step right after the marker when it stands before a sketch, a plane or a
+    component (see timeline_core), kept in the document so it is saved with it: a property
+    of the design's settings object, which Undo and Redo put back with the Tips (it was in
+    Document.Meta, which Undo does not cover: Ctrl+Z after the marker was dragged from
+    before a sketch or a component to the end put it before the next solid step, the sketch
+    or component shown). Designs saved before keep theirs in Meta until the marker moves."""
     try:
+        from . import direct
+
+        holder = direct.settings(doc)
+        if holder is not None and MARKER_PROP in holder.PropertiesList:
+            return getattr(holder, MARKER_PROP) or ""
         return doc.Meta.get(MARKER_NOTE, "")
     except Exception:
         return ""
@@ -1088,12 +1120,22 @@ def marker_note(doc):
 
 def _set_marker_note(doc, name):
     try:
+        from . import direct
+
+        holder = direct.settings(doc, create=bool(name))
+        if holder is not None:
+            if MARKER_PROP not in holder.PropertiesList:
+                _add_prop(
+                    holder,
+                    "App::PropertyString",
+                    MARKER_PROP,
+                    "The step right after the history marker (a sketch, plane or component)",
+                )
+            if (getattr(holder, MARKER_PROP) or "") != (name or ""):
+                setattr(holder, MARKER_PROP, name or "")
         meta = dict(doc.Meta)
-        if name:
-            meta[MARKER_NOTE] = name
-        else:
+        if MARKER_NOTE in meta:  # (an older design's: the property holds it from now on)
             meta.pop(MARKER_NOTE, None)
-        if meta != dict(doc.Meta):
             doc.Meta = meta
     except Exception:
         pass
@@ -1202,6 +1244,7 @@ def _follow_root_steps(doc, tl=None):
         tl = tl or timeline(doc, deps=False)
     except Exception:
         return
+    stepped = set(tl.names())
     for item in tl.items:
         if item.body is not None:
             continue
@@ -1212,6 +1255,8 @@ def _follow_root_steps(doc, tl=None):
             if is_component(obj):
                 hide = item.state == "rolled_back" and not _done_inside(doc, tl, obj)
                 hide_by_marker(obj, hide)
+                for copy in _stepless_occurrences(obj, stepped):
+                    hide_by_marker(copy, hide)
             elif getattr(obj, ROLLS, False):
                 hide = item.state == "rolled_back" or is_suppressed(obj)
                 for part in _pattern_parts(doc, obj):
@@ -1220,6 +1265,26 @@ def _follow_root_steps(doc, tl=None):
                     hide_by_marker(body, hide)
         except Exception:
             pass
+
+
+def _stepless_occurrences(part, stepped):
+    """The occurrences of component `part` that have no step of their own in the timeline
+    (a pasted "Bracket:2", the screws a Hardware step put in its other holes): they cannot
+    exist before their original does, so the marker hides them with it (they stayed on show
+    and in the browser while the original was rolled back). A pattern's or a mirror's copies
+    follow their own step (_pattern_parts)."""
+    try:
+        from . import instances
+
+        return [
+            copy
+            for copy in instances.instances_of(part)
+            if copy.Name not in stepped
+            and instances.pattern_of(copy) is None
+            and not instances.is_mirrored(copy)
+        ]
+    except Exception:
+        return []
 
 
 def follow_mesh_steps(doc, tl=None):
@@ -1280,12 +1345,43 @@ def _done_inside(doc, tl, part):
     from . import components
 
     for item in tl.items:
-        if item.body is None or item.state != "done" or not item.component_name:
+        if item.body is None or item.state != "done":
             continue
-        holder = doc.getObject(item.component_name)
+        # where the step's geometry is (its body's component), not whose timeline lists it
+        body = doc.getObject(item.body)
+        holder = components.container_of(body) if body is not None else None
         if holder is not None and components.is_inside(holder, part):
             return True
     return False
+
+
+def hidden_for(doc, tl, active):
+    """Names of the steps of timeline ``tl`` the active component ``active`` hides (none
+    when the design itself is active). Fusion's timeline shows the active component's
+    steps and those of the components inside it; a step belongs to the component that
+    was active when it was made (components.step_home), a component's own step to that
+    component."""
+    from . import components
+
+    if doc is None or active is None:
+        return set()
+    hidden = set()
+    for item in tl.items:
+        try:
+            obj = doc.getObject(item.name)
+            if obj is None:
+                hidden.add(item.name)
+                continue
+            if is_component(obj):
+                home = obj
+            else:
+                body = doc.getObject(item.body) if item.body else None
+                home = components.step_home(obj, body)
+            if home is None or not components.is_inside(home, active):
+                hidden.add(item.name)
+        except Exception:
+            hidden.add(item.name)
+    return hidden
 
 
 def _pattern_parts(doc, step):
@@ -1402,8 +1498,16 @@ def roll(doc, tips, title="Roll History Marker", before=None):
     if not tips:
         if (before or "") == marker_note(doc):
             return False
-        _set_marker_note(doc, before)  # only sketches/planes change sides: no recompute
-        show_marker_state(doc)
+        # only sketches, planes or components change sides: no recompute, but an undo step
+        # like any marker drag (it had none: Ctrl+Z then undid the step before it)
+        _transaction(doc, title)
+        try:
+            _set_marker_note(doc, before)
+            show_marker_state(doc)
+        except Exception:
+            doc.abortTransaction()
+            raise
+        doc.commitTransaction()
         return True
     _transaction(doc, title)
     try:
@@ -1737,6 +1841,12 @@ def delete(doc, names):
     title = ", ".join(_label(doc, n) for n in names[:3])
     # A multi-body extrude's hidden steps in the other bodies go with it.
     names = names + [n for n in followers(doc, names) if n not in names]
+    try:  # a pattern's stand-in axes and planes (handover) go with it
+        from . import component_pattern
+
+        names = names + [n for n in component_pattern.stand_ins_of(doc, names) if n not in names]
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] timeline delete: stand-ins (%s)\n" % exc)
     gone = set(names)
     tl = timeline(doc)
     at_end = tl.at_end

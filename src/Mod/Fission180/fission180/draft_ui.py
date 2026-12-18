@@ -168,6 +168,10 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
     def __init__(self, doc, feature=None, picks=None, body=None):
         super().__init__(doc, "Draft" if feature is None else "Edit Draft")
         DraftPanel.last = self
+        try:
+            drafting.BUSY.add(doc.Name)  # its steps are this dialog's to switch (drafting.mend)
+        except Exception:
+            pass
         self.target = feature
         self.editing = feature is not None
         self.plane_ref = None  # (object, element name or "")
@@ -527,8 +531,17 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             return False
         if self.active == "parting":
             return self._allow_parting(obj, short)
-        if not short:
-            return drafting.is_plane_object(obj) and self._in_body(obj)
+        if not short or drafting.is_plane_object(obj):
+            if not (drafting.is_plane_object(obj) and self._in_body(obj)):
+                return False
+            # A construction or origin plane is a pull direction: the Pull Direction box
+            # takes it. In the Faces box a plane drawn in front of the part lets the click
+            # through to the face behind it (selection_ui._behind_glyphs; known issue
+            # "Construction geometry can be in the way": it became the pull direction). The
+            # pull plane chosen stays shown selected (_sync).
+            if self.active == "plane":
+                return True
+            return bool(getattr(self, "_syncing", False)) and self._is_pull_plane(obj)
         if not short.startswith("Face"):
             return False
         if self.plane_ref is not None and obj is self.plane_ref[0] and short == self.plane_ref[1]:
@@ -549,6 +562,9 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         if pull is None:
             return True
         return not drafting.why_not(self.base.Shape, short, pull, self.plane_ref)
+
+    def _is_pull_plane(self, obj):
+        return self.plane_ref is not None and obj is self.plane_ref[0] and not self.plane_ref[1]
 
     def _allow_parting(self, obj, short):
         if not short:
@@ -1164,20 +1180,12 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self._sync_members()
         self.quiet_recompute()
         self.follow_later()
-        if _failed(self.target):
+        if drafting.is_draft(self.target) and not drafting.is_own(self.target):
+            self.error = self._native_refusal(names)
+            if self.error:
+                self.error = self._own_instead(names, self.error)
+        elif _failed(self.target):
             self.error = drafting.friendly(_status(self.target))
-        elif drafting.is_draft(self.target) and not drafting.is_own(self.target):
-            left = drafting.undrafted(self.base.Shape, self.target.Shape, names)
-            if left:
-                self.error = (
-                    "%s could not be tilted with this plane and angle. Drop %s or try "
-                    "another angle." % (", ".join(left), "it" if len(left) == 1 else "them")
-                )
-            elif not self._sound():
-                # FreeCAD's Draft gives a broken solid without a word past what the faces
-                # take (OK then refused it silently): the same refusal as Fission 180's own
-                # draft, so the angle is held at the steepest one that works
-                self.error = drafting.friendly("")
         if not self.error:
             for member in self.members:
                 if member.target is not None and _failed(member.target):
@@ -1230,6 +1238,58 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
                 self._refused_for = None
         except Exception:
             self._refused_for = None
+
+    def _native_refusal(self, names):
+        """Why FreeCAD's Draft (the step in the document) did not make the draft, in the words
+        the limit search knows, or None when it did."""
+        if _failed(self.target):
+            return drafting.friendly(_status(self.target))
+        left = drafting.undrafted(self.base.Shape, self.target.Shape, names)
+        if left:
+            return (
+                "%s could not be tilted with this plane and angle. Drop %s or try "
+                "another angle." % (", ".join(left), "it" if len(left) == 1 else "them")
+            )
+        if drafting.past_point(self.target.Shape) is not None:
+            # a round face drafted in past its point: an hourglass OpenCASCADE calls valid
+            return drafting.CLOSED
+        if not self._sound():
+            # FreeCAD's Draft gives a broken solid without a word past what the faces
+            # take (OK then refused it silently): the same refusal as Fission 180's own
+            # draft, so the angle is held at the steepest one that works
+            return drafting.friendly("")
+        return None
+
+    def _own_instead(self, names, reason):
+        """FreeCAD's Draft refused this draft (`reason`): the step becomes Fission 180's own
+        where that builds it (a prism's foot drafted out past the rim of its base: slab by
+        slab, as Fusion makes it), as drafting.trial() decides for the limit search, so the
+        preview, the search and OK agree. Returns the refusal left (None: built)."""
+        try:
+            drafting.trial(self.base.Shape, self.plane_ref, names, self.options, self.base)
+        except drafting.DraftError as exc:
+            if "could not be tilted with this plane" in reason:
+                return reason  # (it names the faces)
+            return str(exc)  # the search's own words for it (a face lying far off the pull)
+        new = drafting.update(
+            self.target,
+            self.base,
+            self.plane_ref,
+            names,
+            self.options,
+            self.formula,
+            self.formula2,
+        )
+        if new is not self.target:
+            self._looks.restore()
+            self._ghost = False
+            self.target = new
+            self._sync_members()
+            self.quiet_recompute()
+            self.follow_later()
+        if _failed(self.target):
+            return drafting.friendly(_status(self.target))
+        return None
 
     def _sound(self):
         """True when FreeCAD's Draft made a sound solid. Checking a part of a few hundred
@@ -1507,6 +1567,10 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             if "Invalid" in state or "Error" in state or not shape_checks.is_valid(obj.Shape):
                 self.show_status()
                 return False
+            if drafting.past_point(obj.Shape) is not None:  # (the preview refuses it first)
+                self.error = drafting.CLOSED
+                self.show_status()
+                return False
             if any(m.target is None or _failed(m.target) for m in self.members):
                 self.show_status()
                 return False
@@ -1517,6 +1581,10 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             return False
 
     def cleanup(self):
+        try:
+            drafting.BUSY.discard(self.doc.Name)
+        except Exception:
+            pass
         self.limit_cancel()
         value_limits.busy(self, False)
         self._drop_live()

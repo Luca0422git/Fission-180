@@ -1365,16 +1365,28 @@ class SketchFillet(draw.DrawTool):
 
         sketch = self.sketch
         r = self._make_radius
+        # a point held at the middle of an arc being rounded is let go first and held again
+        # only where it is still at a middle (sketch_arc_middle, as Trim does)
+        picked = list(self.corners)
+        held = self._release_arc_middles()
         sketch.solve()
         before = len(sketch_used_up.flagged(sketch))  # (the user's own: left as they are)
         arcs = []
         self._used_up = []
         self._corner_points = []
-        for n, (picks, refs) in enumerate(self.corners):
-            if n > 0:
-                # the corner's curves as they are now (an earlier fillet may have cut one)
-                refs = self._refs_now(picks, refs)
-            arcs.append(self._fillet_one(picks, refs, r, construction))
+        try:
+            for n, (picks, refs) in enumerate(self.corners):
+                if n > 0:
+                    # the corner's curves as they are now (an earlier fillet may have cut one)
+                    refs = self._refs_now(picks, refs)
+                arcs.append(self._fillet_one(picks, refs, r, construction))
+        except Exception:
+            self.corners = picked  # (the step is taken back: the picks as they were)
+            raise
+        if held:
+            from . import sketch_arc_middle
+
+            sketch_arc_middle.rehold(sketch, held)
         points = list(self._corner_points)
         stayed = []
         if self._used_up:
@@ -1410,6 +1422,31 @@ class SketchFillet(draw.DrawTool):
             "stayed": stayed,
         }
         return []
+
+    def _release_arc_middles(self):
+        """sketch_arc_middle.release on the arcs of the corners; the corners' curve indices
+        follow (the helper lines that go may come before some of them). Returns what
+        rehold() needs."""
+        from . import sketch_arc_middle
+
+        sketch = self.sketch
+        try:
+            picked = {g for picks, _refs in self.corners for g in picks}
+            arcs = [g for g in picked if g >= 0 and sketch.Geometry[g].TypeId == ARC]
+            if not arcs:
+                return []
+            ids = [f.Id for f in sketch.GeometryFacadeList]
+            records = sketch_arc_middle.release(sketch, arcs)
+            if records:
+                now = {f.Id: i for i, f in enumerate(sketch.GeometryFacadeList)}
+                self.corners = [
+                    ([now.get(ids[g], g) if g >= 0 else g for g in picks], refs)
+                    for picks, refs in self.corners
+                ]
+            return records
+        except Exception as exc:
+            warn("%s: arc middles not let go: %s" % (self.title, exc))
+            return []
 
     def _give_way(self, index, equal, before):
         """What the sketch still says twice once no dimension gives way (let_drive): an Equal

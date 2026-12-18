@@ -9,11 +9,14 @@ so it is saved with the file and every change is undone with Ctrl+Z like any oth
    "material": look or null,      the look of its Physical Material (below "body")
    "faces": [{"point": [x, y, z], "normal": [x, y, z], "look": look}, ...],
                                   Appearance given to single faces (body coordinates)
-   "map": {...}}                  Texture Map Controls of the body (appearance_mapping.py)
+   "map": {...},                  Texture Map Controls of the body (appearance_mapping.py)
+   "mapping": 2}                  the arithmetic its patterns are drawn with (VERSION); none:
+                                  saved before it, drawn as it always was (legacy())
 
 A look: {"key", "label", "group", "color": [r, g, b] (0..1), "shininess" (0..1),
 "transparency" (0..1)} and, when it has them, "texture" (a pattern of
-appearance_textures.py), "scale" (per cent), "rotation" (degrees), "emissive" (0..1).
+appearance_textures.py), "scale" (per cent), "rotation" (degrees), "emissive" (0..1),
+"pattern_color" ([r, g, b]: the colour of the pattern's dark parts; none: a shade of "color").
 A look is known in a design by its key: editing it (the look editor) changes every body and
 face that has it; a library look brought in beside an edited one of the same key gets a key
 and a name of its own (adopt()).
@@ -46,7 +49,16 @@ DEFAULT_KEY = "default"  # the key of the design's default look
 FAVORITES = "AppearanceFavorites"  # in the preferences: keys, ';' between them
 MY_LOOKS = "MyAppearances"  # in the preferences: a JSON list of the user's own looks
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
-LOOK_FIELDS = ("color", "shininess", "transparency", "texture", "scale", "rotation", "emissive")
+LOOK_FIELDS = (
+    "color",
+    "shininess",
+    "transparency",
+    "texture",
+    "scale",
+    "rotation",
+    "emissive",
+    "pattern_color",
+)
 _COLORED = {}  # document name -> {names of bodies given a look on screen}
 _FACES = {}  # (document, step) -> (what it was worked out from, the look of each face)
 _STATE = {"writing": 0, "applied": 0}
@@ -95,6 +107,8 @@ def _field(look, name):
         return [round(float(c), 4) for c in (value or (0.5, 0.5, 0.5))]
     if name == "texture":
         return value or ""
+    if name == "pattern_color":
+        return [round(float(c), 4) for c in value] if value else ""
     if name == "scale":
         return round(float(100.0 if value is None else value), 3)
     return round(float(value or 0.0), 4)
@@ -138,7 +152,30 @@ def get(body):
     return data
 
 
-def _put(body, data):
+def _put(body, data, version="keep", convert=True):
+    """Store the body's looks. version: "new" (a look, a map or a material given now: its
+    patterns are drawn with today's arithmetic from now on), "keep" (as the body had it; a
+    body that had no looks stored starts with today's). An old body moved to today's
+    arithmetic gets the map that keeps its pattern where it was (converted_map), unless
+    `convert` is False (set_map: the map given is today's already)."""
+    from . import appearance_mapping
+
+    try:
+        before = getattr(body, PROP, "") if PROP in body.PropertiesList else ""
+    except Exception:
+        before = ""
+    if version == "new" and before and data.get("mapping") != appearance_mapping.VERSION:
+        try:
+            was = json.loads(before)
+        except Exception:
+            was = {}
+        if convert and legacy(was):
+            # an old body moving to today's arithmetic: its pattern stays where it was
+            moved = converted_map(body, was)
+            if moved is not None:
+                data["map"] = moved
+    if version == "new" or (not before and "mapping" not in data):
+        data["mapping"] = appearance_mapping.VERSION
     if not any((data.get("body"), data.get("material"), data.get("faces"), data.get("map"))):
         text = ""
     else:
@@ -160,13 +197,13 @@ def set_body(body, look, keep_faces=False):
     data["body"] = look
     if not keep_faces:
         data["faces"] = []
-    _put(body, data)
+    _put(body, data, "new" if look else "keep")
 
 
 def set_material_look(body, look):
     data = get(body)
     data["material"] = look
-    _put(body, data)
+    _put(body, data, "new" if look else "keep")
 
 
 def set_faces(body, feature, names, look):
@@ -183,7 +220,7 @@ def set_faces(body, feature, names, look):
         data["faces"].append(
             {"point": list(point), "normal": list(normal), "look": look, "frame": _save(frame)}
         )
-    _put(body, data)
+    _put(body, data, "new")
 
 
 def remove_faces(body, feature=None, names=None):
@@ -218,7 +255,68 @@ def get_map(body):
 def set_map(body, options):
     data = get(body)
     data["map"] = dict(options or {})
-    _put(body, data)
+    _put(body, data, "new", convert=False)
+
+
+def converted_map(body, data=None):
+    """The map in today's arithmetic that draws an old body's pattern where the first
+    arithmetic drew it (appearance_mapping.converted_v1, measured on the body's solid), or
+    None when it has no pattern to keep in place."""
+    from . import appearance_mapping, appearance_textures
+
+    data = get(body) if data is None else data
+    whole = data.get("body") or data.get("material")
+    looks = [whole] + [f.get("look") for f in data.get("faces") or []]
+    textured = [look for look in looks if look and look.get("texture")]
+    if not textured and not data.get("map"):
+        return None
+    try:
+        shape = body.Tip.Shape
+        box = shape.BoundBox
+    except Exception:
+        return None
+    middle = (box.Center.x, box.Center.y, box.Center.z)
+    extent = (box.XLength, box.YLength, box.ZLength)
+    facing = _facing(shape)
+    options = appearance_mapping.with_defaults(data.get("map"))
+    # a wood grain (a solid block now) can only be matched at one spot; any other pattern
+    # exactly on the side the body shows most: when the body has both, the other one wins
+    solid = None
+    woods = [appearance_textures.is_solid(look["texture"]) for look in textured]
+    if options["projection"] == "automatic" and woods and all(woods):
+        solid = appearance_mapping.solid_axes(extent)
+    return appearance_mapping.converted_v1(options, middle, extent, facing, solid)
+
+
+def _facing(shape):
+    """The design axis (signed) the solid's faces look along most, by area."""
+    totals = {}
+    for face in shape.Faces:
+        try:
+            u0, u1, v0, v1 = face.ParameterRange
+            n = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+            index = max(range(3), key=lambda i: abs(n[i]))
+            key = (index, 1 if n[index] >= 0 else -1)
+            totals[key] = totals.get(key, 0.0) + face.Area
+        except Exception:
+            continue
+    if not totals:
+        return (0.0, 0.0, 1.0)
+    # (ties: +Z first, the top a person looks at)
+    order = [(2, 1), (2, -1), (1, -1), (0, 1), (1, 1), (0, -1)]
+    index, sign = max(totals, key=lambda k: (round(totals[k], 6), -order.index(k)))
+    out = [0.0, 0.0, 0.0]
+    out[index] = float(sign)
+    return tuple(out)
+
+
+def legacy(data):
+    """True for looks stored before appearance_mapping.VERSION (no "mapping"): the body's
+    patterns are drawn with the first arithmetic, so an old design looks as it always did."""
+    from . import appearance_mapping
+
+    has = any((data.get("body"), data.get("material"), data.get("faces"), data.get("map")))
+    return bool(has) and data.get("mapping") != appearance_mapping.VERSION
 
 
 # -- faces moved by Move steps ---------------------------------------------------------------------
@@ -278,6 +376,8 @@ def copy_body_appearance(source, target):
     """A body made from another (a copy, a split-off piece) looks the same."""
     data = get(source)
     data["faces"] = []
+    if "mapping" not in data:
+        data["mapping"] = None  # (drawn as the source is: the first arithmetic)
     _put(target, data)
 
 
@@ -532,6 +632,40 @@ def replace_look(doc, key, new):
         fresh["key"] = DEFAULT_KEY
         _store_set(doc, "DefaultLook", fresh)
     return changed
+
+
+def replace_everywhere(doc, key, look):
+    """Fusion's Replace (a look dragged onto one under In This Design): every body and face
+    that shows the design's look `key` shows `look` instead: the body's or face's own look,
+    and a body that shows it from its physical material (or as the design's default look)
+    gets `look` as its Appearance, its material untouched. Returns (bodies, faces) changed."""
+    look = dict(look)
+    changed_bodies = changed_faces = 0
+    for body in bodies.list_bodies(doc):
+        data = get(body)
+        hit = False
+        if data.get("body") and data["body"].get("key") == key:
+            data["body"] = dict(look)
+            hit = True
+        elif not data.get("body"):
+            shown = data.get("material")
+            if shown is not None and shown.get("key") == key:
+                data["body"] = dict(look)
+                hit = True
+            elif shown is None and key == DEFAULT_KEY:
+                data["body"] = dict(look)
+                hit = True
+        for face in data["faces"]:
+            if (face.get("look") or {}).get("key") == key:
+                face["look"] = dict(look)
+                changed_faces += 1
+                hit = True
+        if hit:
+            _put(body, data, "new")
+            changed_bodies += 1
+    if any(item.get("key") == key for item in extra_looks(doc)) and key != look.get("key"):
+        drop_kept(doc, key)
+    return changed_bodies, changed_faces
 
 
 def duplicate(doc, key):
@@ -882,20 +1016,30 @@ def _per_face(body, step, shape, data, frame, faces_text):
     return per_face if any(per_face) else None
 
 
-def _patterns(whole, per_face, mapped, see_through):
+def _pattern_key(look):
+    """What a pattern is drawn from: one group of faces per different key."""
+    ink = _field(look, "pattern_color")
+    return (
+        look["texture"],
+        _field(look, "scale"),
+        _field(look, "rotation"),
+        tuple(_field(look, "color")),
+        tuple(ink) if ink else (),
+    )
+
+
+def _patterns(whole, per_face, mapped, see_through, old=False):
     """The patterns to draw on a step (appearance_draw.update's groups) and their stamp."""
     groups = {}
     if per_face:
         for index, look in enumerate(per_face):
             look = look or whole
             if look and look.get("texture"):
-                key = (look["texture"], _field(look, "scale"), _field(look, "rotation"))
-                groups.setdefault(key, [look, set()])[1].add(index)
+                groups.setdefault(_pattern_key(look), [look, set()])[1].add(index)
     elif whole and whole.get("texture"):
-        key = (whole["texture"], _field(whole, "scale"), _field(whole, "rotation"))
-        groups[key] = [whole, None]
+        groups[_pattern_key(whole)] = [whole, None]
     out = []
-    for (texture, scale, rotation), (look, faces) in sorted(groups.items()):
+    for (texture, scale, rotation, color, ink), (look, faces) in sorted(groups.items()):
         clear = see_through if see_through is not None else _field(look, "transparency")
         out.append(
             {
@@ -905,14 +1049,25 @@ def _patterns(whole, per_face, mapped, see_through):
                 "faces": faces,
                 "map": mapped,
                 "transparency": clear,
+                "color": list(color),
+                "pattern_color": list(ink) if ink else None,
+                "legacy": bool(old),
             }
         )
     stamp = json.dumps(
         [
-            [g["texture"], g["scale"], g["rotation"], sorted(g["faces"] or []), g["transparency"]]
+            [
+                g["texture"],
+                g["scale"],
+                g["rotation"],
+                sorted(g["faces"] or []),
+                g["transparency"],
+                g["color"],
+                g["pattern_color"],
+            ]
             for g in out
         ]
-        + [mapped or {}],
+        + [mapped or {}, bool(old)],
         sort_keys=True,
     )
     return out, stamp
@@ -939,6 +1094,7 @@ def apply(body, force=False, patterns=True):
     see_through = _see_through(body)
     faces_text = json.dumps(data["faces"], sort_keys=True) if data["faces"] else ""
     mapped = data.get("map") or None
+    old = legacy(data)
     frame = App.Placement()
     body_place = body.getGlobalPlacement()
     for step in body.Group:
@@ -977,7 +1133,7 @@ def apply(body, force=False, patterns=True):
             if force or not _same_materials(list(vobj.ShapeAppearance), wanted):
                 _write(vobj, wanted)
             if patterns:
-                _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through)
+                _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old)
         except (ReferenceError, RuntimeError):
             continue  # (a step going away under us: the next sync has the design as it is)
         except Exception as exc:
@@ -999,7 +1155,7 @@ def _cleared(material, transparency):
     )
 
 
-def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through):
+def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old=False):
     from . import appearance_draw
 
     try:
@@ -1009,7 +1165,7 @@ def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through):
     if not shown:  # a hidden step keeps no pattern: it is drawn when the step shows again
         appearance_draw.update(step, [], "")
         return
-    groups, text = _patterns(whole, per_face, mapped, see_through)
+    groups, text = _patterns(whole, per_face, mapped, see_through, old)
     appearance_draw.update(step, groups, (shape.hashCode(), len(shape.Faces), text))
 
 

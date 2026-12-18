@@ -7,7 +7,7 @@ It builds the design step(s) `sf_sm_corner_closure` (the golden models' step lan
 
 ## What it does
 
-Fusion's Corner Closure: close the open corner where two flanges of the active sheet metal body meet. dominant / submissive: an edge of each flange's end at the corner (the end faces that face each other). alignment symmetric (default: both stop gap / 2 from the corner's bisector) | overlap (the dominant runs over the other's end: overlap 0..1 of the thickness, flip_overlap swaps); gap (mm, default the rule's miter gap); extend_aligned (default true); relief trim_to_bend (default) | tear | round | square with relief_size (mm) and placement intersection | tangent | vertex.
+Fusion's Corner Closure: close the open corner where two flanges of the active sheet metal body meet. dominant / submissive: an edge of each flange's end at the corner (the end faces that face each other). alignment symmetric (default: both stop gap / 2 from the corner's bisector) | overlap (the dominant runs over the other's end: overlap 0..1 of the thickness, flip_overlap swaps); gap (mm, default the rule's miter gap); extend_aligned (default true); relief trim_to_bend (default) | tear | round | square | linear_weld | arc_weld | laser_weld, round / square with relief_size (mm) and placement intersection | tangent | vertex; rule_defaults true takes the relief's shape, size and placement from the body's sheet metal rule (Fusion's Use rule defaults).
 
 ## Arguments
 
@@ -20,9 +20,10 @@ Fusion's Corner Closure: close the open corner where two flanges of the active s
 | `overlap` | number | 0..1 |  | >= 0, <= 1 | 0..1 of the thickness |
 | `flip_overlap` | boolean |  | `false` |  |  |
 | `extend_aligned` | boolean |  | `true` |  |  |
-| `relief` | `round` \| `square` \| `tear` \| `trim_to_bend` |  | `"trim_to_bend"` |  |  |
+| `relief` | `round` \| `square` \| `tear` \| `trim_to_bend` \| `linear_weld` \| `arc_weld` \| `laser_weld` |  | `"trim_to_bend"` |  |  |
 | `relief_size` | number | mm |  | > 0 | mm |
 | `placement` | `intersection` \| `tangent` \| `vertex` |  | `"intersection"` |  |  |
+| `rule_defaults` | boolean |  | `false` |  |  |
 
 ## Answer
 
@@ -68,5 +69,5 @@ Done: AI: Corner closure. Its id is 'CornerClosure1'. Bodies now: Body1: 9041.44
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `sheetmetal_smm_corner_closure`, `sheetmetal_smm_corner_closure_60`, `sheetmetal_smm_corner_closure_mitred`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_corner_closure_not_aligned`, `sheetmetal_smm_corner_closure_overlap`, `sheetmetal_smm_corner_closure_round`, `sheetmetal_smm_corner_closure_tangent`, `sheetmetal_smm_corner_closure_tear`, `sheetmetal_smm_corner_closure_vertex`, `sm_flat_corner_closure`, `sm_flat_corner_closure_tangent`
+- Golden models built with its steps (read one with docs_read golden/<id>): `sheetmetal_smm_corner_closure`, `sheetmetal_smm_corner_closure_60`, `sheetmetal_smm_corner_closure_mitred`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_corner_closure_not_aligned`, `sheetmetal_smm_corner_closure_overlap`, `sheetmetal_smm_corner_closure_round`, `sheetmetal_smm_corner_closure_rule_defaults`, `sheetmetal_smm_corner_closure_rule_square`, `sheetmetal_smm_corner_closure_tangent`, `sheetmetal_smm_corner_closure_tear`, `sheetmetal_smm_corner_closure_vertex` and 3 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)
