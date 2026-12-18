@@ -397,6 +397,12 @@ test there only checks that the border is asked for.
   a path with `FISSION180_UNDO_DEBUG=1` (it prints every outside change and each decision),
   as `Fission180Tests/headless/undo_drawing_check.py` does.
 
+- **A FreeCAD routine that takes a tolerance may not keep it: measure.** (2026-12-18, the MESH
+  hunt) `Mesh.decimate(tolerance, reduction)` keeps the tolerance on small meshes and stops
+  on the reduction factor alone on big ones (179,400 faces: 2.1 mm off "within 0.01 mm").
+  Only a test at the size people really use (a scan) showed it; Reduce now measures its result
+  (`mesh_distance_core`). Probe a feature at 100x the test size before trusting its words.
+
 ## A freeze or a slow command
 
 - **Find where it hangs before guessing.** (2026-12-13, Luca's turntable: Extrude froze on a

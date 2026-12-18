@@ -360,8 +360,11 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     round area, cannot make a right solid of it, or is cancelled, the flat faces are built."""
     if mesh is None or mesh.CountFacets == 0:
         raise InsertError("The mesh body has no triangles.")
+    if not mesh.isSolid():
+        raise InsertError(NOT_WATERTIGHT)
     if tolerance is None:
         tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
+    mesh, clean = _untangled(mesh)
     if fit is None:
         fit = method == "Prismatic"
     if fit:
@@ -372,10 +375,52 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
         solid = _solid_from_regions(mesh, method == "Prismatic", tolerance)
     except Exception as exc:  # (never a wrong body: the old way instead, said in the log)
         solid = None
+        clean = False
         log("Convert Mesh: built by sewing (%s)" % exc)
-    if solid is not None:
-        return solid
-    return _sewn_solid(mesh, method, tolerance)
+    if solid is None:
+        solid = _sewn_solid(mesh, method, tolerance)
+    # (faces built one per region of a mesh known not to cut itself cannot cross: the
+    # costly check, 8 s at 44,700 triangles, only where that is not known)
+    if not clean and not solid.isValid():
+        raise InsertError(
+            "The mesh does not make a valid solid (its faces cross or fold). Repair it first "
+            "(MESH tab > Repair, Rebuild)."
+        )
+    return solid
+
+
+NOT_WATERTIGHT = (
+    "The mesh is not watertight (it has holes or loose triangles), so it cannot become a "
+    "solid. Repair the mesh first (MESH tab > Repair)."
+)
+
+
+def _untangled(mesh):
+    """A closed mesh that cuts itself (two shells crossing or touching, as an STL of parts
+    pushed into each other often is) as the one body it encloses, by the exact mesh
+    booleans; the mesh itself when it does not, or when that cannot be worked out. (As a
+    solid, crossing faces make an invalid shape.) Returns (mesh, known not to cut itself)."""
+    import Mesh
+
+    from . import mesh_boolean_core
+
+    try:
+        points, facets = mesh.Topology
+        found = mesh_boolean_core.untangle([(p.x, p.y, p.z) for p in points], facets)
+    except Exception as exc:
+        log("Convert Mesh: crossings not looked for (%s)" % exc)
+        return mesh, False
+    if found is None:
+        return mesh, True
+    import FreeCAD as App
+
+    fixed = Mesh.Mesh(([App.Vector(*p) for p in found[0].tolist()],
+                       [tuple(f) for f in found[1].tolist()]))
+    log(
+        "Convert Mesh: the mesh cuts itself; converted as the body it encloses "
+        "(%d -> %d triangles)" % (mesh.CountFacets, fixed.CountFacets)
+    )
+    return fixed, True
 
 
 def _fitted_solid(mesh):
@@ -478,10 +523,7 @@ def _sewn_solid(mesh, method, tolerance):
     try:
         solid = Part.makeSolid(shape)
     except Exception:
-        raise InsertError(
-            "The mesh is not watertight (it has holes or loose triangles), so it cannot "
-            "become a solid. Repair the mesh first (MESH tab > Repair)."
-        )
+        raise InsertError(NOT_WATERTIGHT)
     if solid.isNull() or not solid.Solids:
         raise InsertError("The mesh does not close into a solid.")
     if solid.Volume < 0:

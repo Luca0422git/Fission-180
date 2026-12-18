@@ -108,6 +108,33 @@ def boolean(points_a, facets_a, points_b, facets_b, operation, progress=None):
     return _Engine(points_a, facets_a, points_b, facets_b, operation, progress).run()
 
 
+def untangle(points, facets, progress=None):
+    """A closed mesh that cuts itself (shells that cross or touch, a surface through
+    itself) as the one body it encloses: (points, facets) of its outer surface, or None
+    when it does not cut itself (nothing to change). Raises BooleanError when this way
+    cannot."""
+    p = np.asarray(points, dtype=float).reshape(-1, 3)
+    if not len(p):
+        raise BooleanError("a body has no faces")
+    lo, hi = p.min(axis=0), p.max(axis=0)
+    span = float((hi - lo).max()) or 1.0
+    # a small tetrahedron well away from the body, joined: the body's own crossings are
+    # worked out on the way, and the tetrahedron is taken off again
+    step = 2.0 ** math.ceil(math.log2(span))
+    corner = np.floor(hi / step) * step + 4 * step
+    tetra = corner + step * np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)
+    tetra_facets = [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)]
+    engine = _Engine(p, facets, tetra, tetra_facets, "Join", progress)
+    out_points, out_facets = engine.run()
+    if not engine.crossed[0]:
+        return None
+    far = np.all(out_points >= corner - 0.5 * step, axis=1)
+    keep = ~np.all(far[out_facets], axis=1)
+    out_facets = out_facets[keep]
+    used, inverse = np.unique(out_facets.reshape(-1), return_inverse=True)
+    return out_points[used], inverse.reshape(-1, 3)
+
+
 # ----------------------------------------------------------------------------- exact numbers
 def _scale_exponent(values):
     """k such that every value times 2**k is a whole number."""
