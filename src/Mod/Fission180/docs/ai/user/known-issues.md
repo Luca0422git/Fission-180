@@ -65,10 +65,12 @@ time you start it, but treat that as a safety net, not a plan.
   20 to 50 seconds to build when you press OK, up to a few minutes on a busy computer, with a
   progress window and Cancel; dragging a modeled thread before its chamfer takes 10 to 25
   seconds, with no progress note.
-- **Convert Mesh (Prismatic) merges flat faces only**: round areas (holes, bosses, domes) stay
-  made of many small flat faces; Fusion fits cylinders there. The result is a correct solid,
-  just heavier. *Workaround:* for an editable part, rebuild the main shapes with sketches and
-  features (an AI can do it: ask it to "rebuild this with a timeline").
+- **Convert Mesh (Prismatic) fits planes, cylinders, cones, spheres and tori only**: free-form
+  areas, and round areas too small or too rough (a very noisy scan) to fit well, stay many
+  small flat faces. Designs converted before 0.1.0-beta.4.5.1 keep their flat faces (so the
+  steps after them still find their faces): convert the mesh again to get round faces.
+  *Workaround:* for an editable part, rebuild the main shapes with sketches and features (an
+  AI can do it: ask it to "rebuild this with a timeline").
 - **Some AI checks on very big designs still take 5 to 20 seconds** (checking a 1,700-face
   part, comparing a Relic-sized rebuild). The window keeps drawing and shows the AI's working
   line with Stop, but during one single geometry calculation inside it Windows may briefly
