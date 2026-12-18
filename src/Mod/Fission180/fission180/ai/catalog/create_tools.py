@@ -29,7 +29,9 @@ from .registry import define, example
 
 _OPERATION_AUTO = enum(
     ["auto", "join", "cut", "intersect", "new_body"],
-    "auto (default: what the dialog picks by itself), join, cut, intersect or new_body",
+    "auto (default: what the dialog picks by itself: cut when more than half of it goes into "
+    "shown bodies of any component, which it then cuts; join when it touches a body of the "
+    "active component; else new_body), join, cut, intersect or new_body",
     default="auto",
 )
 _BODIES = {
@@ -408,7 +410,9 @@ define(
     "(signed: a negative height goes below the plane), sx / sy (+1 / -1: the side the box "
     "goes to); cylinder: x, y (centre), diameter, height; sphere: x, y, diameter; torus: x, "
     "y, inner_diameter, torus_diameter, position inside | center | outside. operation auto "
-    "(what the dialog picks: join when it touches the part, else new_body), join, cut, "
+    "(what the dialog picks: cut when more than half of it is inside shown bodies, cutting "
+    "the body it goes into most, also one other than the plane's; join when it touches a "
+    "body of the active component; else new_body), join, cut, "
     "intersect, new_body or new_component. " + EXPRESSION_HELP + " " + UNITS,
     schema(
         {
