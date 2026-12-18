@@ -124,6 +124,7 @@ class ComponentMovePanel(MovePanel):
         self.fields["to_point"].set_text(
             self.options["to_label"] if self.options["to_point"] else ""
         )
+        self.fields["dir"].set_text(self.options["dir_label"] if self.options["dir_vec"] else "")
 
     def _moving(self):
         return self.options.get("components") or []
@@ -150,6 +151,9 @@ class ComponentMovePanel(MovePanel):
             return
         if self.active == "objects":
             self._component_picked(obj)
+            return
+        if self.active == "dir":
+            self._direction_picked(obj, short, self._back(obj))
             return
         if self.active == "axis":
             found = move.axis_of(obj, short)

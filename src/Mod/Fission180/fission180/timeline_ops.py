@@ -573,8 +573,25 @@ def _is_step(obj):
         return False
     if obj.TypeId in core.KIND_BY_TYPEID or kind:
         return True
+    if obj.TypeId == "Part::Feature" and _starts_a_body(obj):
+        return False
     try:
         return obj.isDerivedFrom("Part::Feature")
+    except Exception:
+        return False
+
+
+def _starts_a_body(obj):
+    """True for a plain shape that is a body's starting shape (its BaseFeature): Insert
+    STEP's imported solid, "Body1 (imported)". The body's first step (Insert STEP n) stands
+    for it; it was a step of its own too, so an inserted file of two parts filled the
+    timeline with seven steps, two of them a shape the person never made (insert / export
+    hunt, 2026-12-18; also in designs saved before, which lack the timeline note)."""
+    try:
+        return any(
+            o.TypeId == "PartDesign::Body" and getattr(o, "BaseFeature", None) is obj
+            for o in obj.InList
+        )
     except Exception:
         return False
 

@@ -1569,7 +1569,7 @@ class CanvasPanel(_PlaneHandles, _InsertPanel):
     def handle_frame(self):
         if self.obj is None or not bodies.alive(self.obj):
             return None
-        return App.Placement(self.obj.PlaneFrame)
+        return insert.canvas_frame(self.obj)
 
     def handle_half(self):
         return 0.5 * float(self.obj.BaseWidth) * self.scale_x.value()
@@ -1594,7 +1594,16 @@ class CanvasPanel(_PlaneHandles, _InsertPanel):
     def _plane_picked(self, target):
         frame = insert.plane_frame(target)
         size = insert.default_canvas_size(self.pixels, insert.design_extent(self.doc))
-        self.obj = insert.make_canvas(self.doc, self.path, self.pixels, frame, size)
+        container = None
+        try:
+            from . import components
+
+            container = components.component_of(target[0])  # (None: the design's root)
+        except Exception as exc:
+            warn("Canvas: its component was not found (%s)" % exc)
+        self.obj = insert.make_canvas(
+            self.doc, self.path, self.pixels, frame, size, container=container
+        )
         self.target = self.obj
         label = target[0].Label + (" " + target[1] if target[1] else "")
         self.plane_label.setText(label)
@@ -1722,7 +1731,7 @@ class CalibratePanel(_InsertPanel):
         try:
             from .profile_pick import ray_plane
 
-            placement = self.obj.Placement
+            placement = self.obj.getGlobalPlacement()
             normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
             hit = ray_plane(self.view, position, placement.Base, normal)
             if hit is None:

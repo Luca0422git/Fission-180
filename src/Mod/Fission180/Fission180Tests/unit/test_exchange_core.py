@@ -45,6 +45,12 @@ class FileKinds(unittest.TestCase):
         self.assertEqual(core.file_kind("a.IGES"), "iges")
         self.assertEqual(core.file_kind("Cart.FCStd"), "design")
 
+    def test_mesh_files_open_as_designs(self):
+        # Fusion opens an uploaded STL / OBJ as a design; File > Open refused them
+        self.assertEqual(core.file_kind("/a/Benchy.STL"), "mesh")
+        self.assertEqual(core.file_kind("scan.obj"), "mesh")
+        self.assertEqual(core.file_kind("C:\\x\\print.3mf"), "mesh")
+
     def test_sat_is_refused_with_the_reason(self):
         with self.assertRaises(core.ExchangeError) as ctx:
             core.file_kind("bracket.sat")
@@ -133,6 +139,12 @@ class Export(unittest.TestCase):
         self.assertEqual(core.export_extension("IGES"), ".igs")
         with self.assertRaises(core.ExchangeError):
             core.export_kind("F3D")
+
+    def test_the_design_itself_like_fusions_archive(self):
+        # Fusion's Export offers its archive (.f3d): the whole design with its history
+        self.assertEqual(core.export_kind("Fission 180 Design"), "design")
+        self.assertEqual(core.export_extension("Fission 180 Design"), ".FCStd")
+        self.assertIn("design", core.DESIGN_KINDS)
 
     def test_mirror_plan(self):
         units = [

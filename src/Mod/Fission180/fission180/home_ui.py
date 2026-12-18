@@ -688,7 +688,9 @@ class HomeView(QtWidgets.QWidget):
         top.addWidget(self.new_button)
         self.open_button = QtWidgets.QPushButton("Open...")
         self.open_button.setObjectName("Fission180HomeOpen")
-        self.open_button.setToolTip("Open a design, or a STEP / IGES file (Ctrl+O)")
+        self.open_button.setToolTip(
+            "Open a design, a STEP / IGES file or an STL / OBJ / 3MF mesh (Ctrl+O)"
+        )
         self.open_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, open_file))
         top.addWidget(self.open_button)
         self.connect_button = QtWidgets.QPushButton("+ Connect a cloud or NAS")
@@ -1390,8 +1392,8 @@ def new_design():
 
 
 def open_file():
-    """Home's Open...: the same as File > Open (designs, STEP and IGES files), starting in
-    the folder designs are saved in."""
+    """Home's Open...: the same as File > Open (designs, STEP and IGES files, STL / OBJ / 3MF
+    meshes), starting in the folder designs are saved in."""
     try:
         from . import versions_ui
 

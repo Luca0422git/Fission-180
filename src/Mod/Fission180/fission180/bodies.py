@@ -330,6 +330,29 @@ def is_shown(obj):
         return True
 
 
+def hidden_by_component(obj, within=None):
+    """True when a component around `obj` has its eye off: Fusion draws nothing that is in a
+    hidden component, and its export and 3D Print take the visible bodies only. A body in such
+    a component keeps its own eye on, so is_shown(body) alone took it for a shown one: an STL,
+    3MF, OBJ, USDZ or IGES of the design held it, and 3D Print ticked it, while STEP left it
+    out (insert / export hunt, 2026-12-18). `within`: look only inside this component (the
+    export of a component takes what is shown inside it)."""
+    try:
+        parent = obj.getParentGeoFeatureGroup()
+        while parent is not None and parent is not within:
+            if not is_shown(parent):
+                return True
+            parent = parent.getParentGeoFeatureGroup()
+    except Exception:
+        return False
+    return False
+
+
+def on_screen(obj, within=None):
+    """is_shown(obj), and no component around it is hidden (hidden_by_component)."""
+    return is_shown(obj) and not hidden_by_component(obj, within)
+
+
 def solid_hidden(body):
     """True for a body that holds a solid the person does not see (hidden with its eye, or
     with its component's): Fusion leaves such a body alone. It is not proposed by a tool's
