@@ -326,6 +326,23 @@ Gaps (not built, and why):
 - Environment names other than Theme, Photo Booth and Dark Sky, the grid colours, the 1-2-5
   spacing steps and the increments' defaults need a look at real Fusion.
 
+## Nothing stays held (bug hunt with real input, 2026-12-18)
+
+`hunt_navigation` drives the view through the X server (`x_input`), as a person's mouse and
+keys arrive, and checks after each case that nothing is left behind (the plain arrow, no
+button or key down, no popup) and that the view works as at the start (a middle-drag pans,
+Shift + middle-drag orbits, a click replaces the selection). Fixed on the way: a dialog that
+opens in the middle of a middle-drag, a selection box, or a Pan / Zoom Window drag takes the
+mouse and the release never reaches the view; the drag now ends at the next move with the
+button really up, and FreeCAD gets the release it missed (before: moves were swallowed and
+FreeCAD's pan pointer stayed; or FreeCAD went on holding the left button and middle-drags did
+nothing; or Pan's closed hand and Zoom Window's box stayed on the screen). Found fine: the
+wheel zooms about the pointer; Ctrl held over the marking menu and Shift over the ViewCube's
+menu, both let go while the menu is open; a pan and a selection box ended outside the window
+or over the browser; Ctrl let go in another window; a ViewCube drag ended outside the window;
+Named Views kept through save and open. `select_other_then_project` covers the Select Other
+list (the same kind of bug, fixed the same day).
+
 ## Look, FreeCAD's own tools (2026-10-19, Luca's list on `sf/home-cloud-ai`)
 
 | Fusion | Fission 180 |
