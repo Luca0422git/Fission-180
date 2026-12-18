@@ -621,6 +621,13 @@ def picked_areas(sketch):
 class _GuiObserver:
     """FreeCAD tells us when a sketch opens/closes; the work runs later from a timer."""
 
+    # No slotBeforeChangeObject / slotChangedObject here (a sketch opened by FreeCAD's own
+    # Edit Sketch noted before its TempoVis was tried, 2026-12-18): FreeCAD calls them with
+    # every view while it is still being built, which fixes its Python object as a plain
+    # ViewProviderGeometryObject for good, so Chamfer, Fillet... lost PartDesign's
+    # makeTemporaryVisible ("Chamfer could not start picking": book_params_units). The
+    # design is noted by sketch_ui.open_sketch, which Fission 180's browser and timeline use.
+
     def slotInEdit(self, vp):
         try:
             obj = vp.Object
@@ -641,6 +648,12 @@ class _GuiObserver:
     def slotDeletedDocument(self, doc):
         try:
             _design_closing(doc.Document.Name)
+        except Exception as exc:
+            warn("sketch mode: %s" % exc)
+        try:
+            from . import sketch_ui
+
+            sketch_ui.forget_design(doc.Document.Name)
         except Exception as exc:
             warn("sketch mode: %s" % exc)
         try:
@@ -1224,6 +1237,7 @@ class SketchSession:
         self._drawing_cursor = False  # what the view's cursor said last (drawing_cursor)
         self.undo_steps = 0  # steps of the undo list made in this sketch (_count_undo)
         self._tidy_seen = len(sketch.Geometry)  # curves already looked at by _tidy_new
+        self._uses = self._dimension_uses()  # what formulas use of it (_taken_away)
         try:
             self._undo_names = tuple(self.doc.UndoNames)
         except Exception:
@@ -1399,6 +1413,10 @@ class SketchSession:
             except Exception:
                 pass
         if kind == "commit":
+            self._taken_away()
+        else:
+            QtCore.QTimer.singleShot(0, self._uses_now)
+        if kind == "commit":
             self._typed_since_commit = False  # the next shape: nothing typed yet
             QtCore.QTimer.singleShot(0, self._repair)
             QtCore.QTimer.singleShot(0, self._tidy_new)
@@ -1414,6 +1432,79 @@ class SketchSession:
         if kind in ("undo", "redo") and self.tool is not None:
             tool = self.tool
             QtCore.QTimer.singleShot(0, lambda: _tool_undone(tool))
+
+    def _dimension_uses(self):
+        try:
+            from . import parameters, sketch_dimension_names
+
+            sketch_dimension_names.keep(self.sketch)  # (no name moves with the next step)
+            return parameters.dimension_uses(self.sketch)
+        except Exception as exc:
+            warn("sketch dimensions in formulas: %s" % exc)
+            return {}
+
+    def _uses_now(self):
+        if not self.closed:
+            self._uses = self._dimension_uses()
+
+    def _carry_names(self):
+        """After a step: a used dimension FreeCAD moved onto the curves left keeps its name
+        (parameters.carry_names); then what formulas use is noted again."""
+        if self.closed:
+            return
+        try:
+            from . import parameters
+
+            parameters.carry_names(self.sketch, self._uses)
+        except Exception as exc:
+            warn("sketch dimensions in formulas: %s" % exc)
+        self._uses_now()
+
+    def _taken_away(self):
+        """A step just committed (a Trim, a Break, Delete of a curve, FreeCAD's own tools...)
+        took away a dimension a formula uses: it is undone and the words say what uses it,
+        as Delete says (FreeCAD pointed the formula at the next dimension without a word,
+        or left it broken). Only reads here (FreeCAD's signal); the undo runs from a timer."""
+        try:
+            from . import parameters
+
+            said = parameters.taken_away(self.sketch, self._uses)
+            names = tuple(self.doc.UndoNames)
+        except Exception as exc:
+            warn("sketch dimensions in formulas: %s" % exc)
+            said, names = "", ()
+        if not said or not names:
+            QtCore.QTimer.singleShot(0, self._carry_names)
+            return
+        step, count = names[0], len(names)
+        QtCore.QTimer.singleShot(0, lambda: self._take_back(step, count, said))
+
+    def _take_back(self, step, count, said):
+        """Undo the step `step` (the undo list had `count` steps with it) refused by
+        _taken_away, and the steps glued to it after it."""
+        if self.closed:
+            return
+        from . import commands
+
+        _merging["busy"] = True  # (our undo: the glued steps are taken here)
+        try:
+            doc = self.doc
+            for _ in range(6):
+                names = list(doc.UndoNames)
+                if not names or len(names) < count or (len(names) == count and names[0] != step):
+                    break
+                doc.undo()
+                if len(names) == count and names[0] == step:
+                    break
+            if doc.isTouched() or any("Touched" in o.State for o in doc.Objects):
+                doc.recompute()
+            log("sketch: %s undone: %s" % (step, said))
+        except Exception as exc:
+            warn("sketch dimensions in formulas: %s" % exc)
+        finally:
+            _merging["busy"] = False
+        self._uses = self._dimension_uses()
+        commands.tell("%s: %s" % (step, said))
 
     def _count_undo(self, kind):
         """How many steps of the design's undo list were made in this sketch since it

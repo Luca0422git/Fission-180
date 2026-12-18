@@ -223,7 +223,10 @@ def from_freecad(expr, owner=None):
     formula (a sketch's formula names its own dimensions 'Constraints[4]')."""
     text = _MANGLED.sub(r"\1", _FROM.sub(lambda m: display_name(m.group(1)), expr))
     namer = _NAMER.get("fn")
-    if namer is None or "Constraints" not in text:
+    if namer is None:
+        return text
+    text = _step_sizes_named(text)
+    if "Constraints" not in text:
         return text
 
     def named(match, holder=None):
@@ -243,11 +246,33 @@ def from_freecad(expr, owner=None):
     return text
 
 
+def _step_sizes_named(text):
+    """'Pad.Length * 2' -> 'd7 * 2': a step's size by its model parameter name, when the
+    design side tells it (set_reference_namer)."""
+    namer = _NAMER.get("fn")
+    if namer is None or "." not in text:
+        return text
+
+    def named(match):
+        try:
+            name = namer(match.group(1) or match.group(2), (".", match.group(3)))
+        except Exception:
+            name = None
+        return name or match.group(0)
+
+    return _STEP_REF.sub(named, text)
+
+
 # Another sketch's dimension in a formula, as FreeCAD writes it: Sketch.Constraints[4],
 # <<Sketch 2>>.Constraints[4], Sketch.Constraints.Width
 _CONSTRAINT_REF = re.compile(
     r"(?<![A-Za-z0-9_.])(?:<<([^<>]+)>>|([A-Za-z_][A-Za-z0-9_]*))\.Constraints"
     r"(?:\[(\d+)\]|\.([A-Za-z_][A-Za-z0-9_]*))"
+)
+# A step's size in a formula: Pad.Length, <<Offset Plane>>.AttachmentOffset.Base.z
+_STEP_REF = re.compile(
+    r"(?<![A-Za-z0-9_.])(?:<<([^<>]+)>>|([A-Za-z_][A-Za-z0-9_]*))"
+    r"\.([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)(?![A-Za-z0-9_(\[.])"
 )
 # ...and a sketch's own, in its own formulas: Constraints[4], .Constraints[4]
 _OWN_REF = re.compile(
@@ -303,12 +328,18 @@ def with_dimensions(text, dimensions, own=()):
 
     def qualify(match):
         name, where = match.group(1), match.group(2)
-        for entry in by_name.get(name, []):
+        found = by_name.get(name, [])
+        for entry in found:
             if where in entry["where"]:
                 token = "F180dim_%s" % re.sub(r"\W", "_", entry["spelled"])
                 kinds[token] = entry["kind"]
                 spelled[token] = entry["spelled"]
                 return token
+        if found and name not in FUNCTIONS:
+            raise ParameterError(
+                "%s is not a dimension of %s: type %s."
+                % (name, where, " or ".join("%s (%s)" % (name, e["where"][0]) for e in found))
+            )
         return match.group(0)
 
     text = _QUALIFIED.sub(qualify, text)

@@ -3,7 +3,9 @@
 
 Top: Favorites (the starred parameters of both kinds), then the user parameters (Name, Unit,
 Expression, Value, Comment) with "+ User Parameter" and Delete, then the model parameters:
-every size in the design, grouped by step, in the design's units, editable in place.
+every size in the design, grouped by step, in the design's units, editable in place; each
+shows what it is (Parameter: Distance) and its name (Name: d7, model_names), which is
+renamed by typing over it, as a user parameter's.
 Expressions are written Fusion's way: parameter names bare (`width / 2 + wall`), a number
 without a unit in the design's units (`Arm_Length + 5`), `;` between a function's arguments.
 A name is renamed by typing over it (every formula follows); the star in front of a row
@@ -411,8 +413,9 @@ class ParametersDialog(QtWidgets.QDialog):
                 group.setFlags(group.flags() & ~QtCore.Qt.ItemIsEditable)
                 group.setExpanded(not seen or row["owner"] in expanded)
                 groups[row["owner"]] = group
+            # Fusion's columns: what the size is (Distance), its name (d7: typed over, renamed)
             item = QtWidgets.QTreeWidgetItem(
-                group, ["", row["label"], row["shown"], row["display"]]
+                group, [row["parameter"], row["name"], row["shown"], row["display"]]
             )
             item.setData(0, QtCore.Qt.UserRole, row)
             item.setFlags(item.flags() | QtCore.Qt.ItemIsEditable)
@@ -429,7 +432,7 @@ class ParametersDialog(QtWidgets.QDialog):
                 entries.append((("user", row["name"]), cells + ["User Parameters"]))
         for row in model_rows:
             if row["favorite"]:
-                cells = [row["label"], row["display_unit"], row["shown"], row["display"]]
+                cells = [row["name"], row["display_unit"], row["shown"], row["display"]]
                 entries.append((("model", row), cells + [row["owner"]]))
         self.favorites.setRowCount(len(entries))
         for r, (key, cells) in enumerate(entries):
@@ -460,7 +463,7 @@ class ParametersDialog(QtWidgets.QDialog):
             any_shown = False
             for j in range(group.childCount()):
                 child = group.child(j)
-                texts = [child.text(c) for c in range(1, len(MODEL_COLUMNS))]
+                texts = [child.text(c) for c in range(len(MODEL_COLUMNS))]
                 show = not needle or in_group or any(needle in t.lower() for t in texts)
                 child.setHidden(not show)
                 any_shown = any_shown or show
@@ -548,8 +551,21 @@ class ParametersDialog(QtWidgets.QDialog):
             key = parameters.model_key(row)
             if starred != (key in parameters.favorites(self.doc)):
                 self._apply(lambda: parameters.set_favorite(self.doc, key, starred))
+            elif item.text(0) != row["parameter"]:
+                self._loading = True  # (what the size is: not a name to type over)
+                item.setText(0, row["parameter"])
+                self._loading = False
+        elif column == 1:
+            new = item.text(1).strip()
+            if new != row["name"]:
+                self.rename_model(row, new)
         elif column == 2:
             self._set_model(row, item.text(2))
+
+    def rename_model(self, row, new):
+        """A model parameter's name typed over (Fusion): every formula that uses it shows
+        the new name. Returns "" or why it was not renamed (also shown in red)."""
+        return self._apply(lambda: parameters.rename_model(self.doc, row, new))
 
     def _favorite_changed(self, item):
         if self._loading:
@@ -605,18 +621,17 @@ class ParametersDialog(QtWidgets.QDialog):
         outside any undo step: Ctrl+Z did not take them back and Cancel put nothing back
         (found by scenario book_params_dialog). `persist` keeps the step open."""
         try:
+            # every model parameter's name as listed, kept (model_names), before the dialog's
+            # step opens: Cancel takes that step back, and the names must stay
+            from . import model_names
+
+            model_names.keep_all(self.doc)
+        except Exception as exc:
+            log("parameters: dimension names not kept: %s" % exc)
+        try:
             App.setActiveTransaction("Change Parameters", True)
         except Exception:
             self.doc.openTransaction("Change Parameters")
-        try:
-            # the dimensions' names as listed, kept (sketch_dimension_names)
-            from . import sketch_dimension_names
-
-            for obj in self.doc.Objects:
-                if obj.TypeId == "Sketcher::SketchObject":
-                    sketch_dimension_names.keep(obj)
-        except Exception as exc:
-            log("parameters: dimension names not kept: %s" % exc)
 
     def _close_step(self, abort):
         try:

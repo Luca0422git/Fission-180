@@ -2,7 +2,8 @@
 """Two leftovers of the INSPECT / Change Parameters hunt (2026-12-18), with real input.
 
 A ball (radius 7) and a cone (radii 5 and 2, 10 high, at x = 30), as bodies; a sketch on XY
-with a 40 x 30 rectangle and two dimensions, the width 40 (d5) and the height 30 (d6).
+with a 40 x 30 rectangle and two dimensions, the width 40 (d5) and the height 30 (d6), as a
+version before names were kept saved it, opened.
 
 A  INSPECT > Measure (I), the ball clicked: its area 4 pi 49, its radius 7 and diameter 14,
    no "Perimeter 0" (a whole ball has no edge). The cone's side clicked: its half angle
@@ -58,6 +59,17 @@ def setup():
     sk.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 30.0))
     d.recompute()
     s["sk"] = sk.Name
+    # saved as a version before names were kept saved it, and opened: the sketch shows the
+    # names it showed then, d5 and d6 (a sketch made now gets the design's next numbers)
+    from fission180 import model_names
+
+    name = d.Name
+    path = os.path.join(tempfile.mkdtemp(prefix="f180-dimnames-"), "%s.FCStd" % name)
+    model_names.HOLD.add(name)
+    d.saveAs(path)
+    App.closeDocument(name)
+    model_names.HOLD.discard(name)
+    App.openDocument(path)
     h.fit()
 
 
