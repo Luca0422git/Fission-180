@@ -128,6 +128,11 @@ time you start it, but treat that as a safety net, not a plan.
   tables are missing; an exploded view shows the end of its storyboard only; a balloon's arrow
   does not follow its part when the design changes. *Workaround:* make a storyboard that ends
   at the stage you want; delete the balloon and place it again.
+- **A drawing dimension on a part that moves** (Drive Joints, a joint, a drag) can end up on
+  another edge of the view (it reads 0 or a wrong size): the view is redrawn with the part
+  where it is now, and the dimension keeps the number of the edge it was put on, which is now
+  another edge. Undo brings it back. *Workaround:* put the parts where you want them before
+  dimensioning, or delete the dimension and place it again.
 - **Export DWG needs a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
   on the computer; with one, each sheet is its own DWG. *Workaround:* without one, take the DXF
   the dialog offers: AutoCAD and other DWG programs open it.
