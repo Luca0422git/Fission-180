@@ -1160,7 +1160,46 @@ def find_alike(shape, sig):
         score = likeness(shape, name, sig, size)
         if score is not None:
             scored.append((score, name))
-    return refind.clear_best(scored)
+    return refind.clear_best(_one_per_axis(shape, scored))
+
+
+AXIS_TOL = 1e-3  # (mm) round elements whose axes are this close share one axis line
+
+
+def _axis_line(shape, name):
+    """(a point, direction) of the axis of a round element (a circle, a cylinder, a cone),
+    or None."""
+    sig = element_signature(shape, name)
+    if not sig or "axis" not in sig or "centre" not in sig:
+        return None
+    return _vec(sig["centre"]), _vec(sig["axis"])
+
+
+def _same_line(one, other):
+    (c1, a1), (c2, a2) = one, other
+    if abs(a1.dot(a2)) < 1.0 - 1e-6:
+        return False
+    off = c2 - c1
+    return (off - a1 * off.dot(a1)).Length <= AXIS_TOL
+
+
+def _one_per_axis(shape, scored):
+    """[(score, name)] with only the most alike of the round elements on one axis line: the
+    rims of one hole or one counterbore are one place, not rivals, so refind.clear_best weighs
+    places (two holes, two faces) against each other. Without this a hole moved 6.7 mm in a
+    10 mm plate lost its screw's joint: its top rim 6.7 mm away, its counterbore floor 7.5."""
+    kept, lines = [], []
+    for score, name in sorted(scored, key=lambda pair: pair[0]):
+        try:
+            line = _axis_line(shape, name)
+        except Exception:
+            line = None
+        if line is not None:
+            if any(_same_line(line, other) for other in lines):
+                continue
+            lines.append(line)
+        kept.append((score, name))
+    return kept
 
 
 def _record_elements(record):
