@@ -465,10 +465,10 @@ class ConvertMeshFeature:
 
     def __init__(self, obj):
         obj.Proxy = self
-        self.ensure_properties(obj)
+        self.ensure_properties(obj, new=True)
 
     @staticmethod
-    def ensure_properties(obj):
+    def ensure_properties(obj, new=False):
         def add(kind, name, doc):
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "ConvertMesh", doc)
@@ -482,6 +482,13 @@ class ConvertMeshFeature:
         if add("App::PropertyBool", "Parametric", "Follows the mesh body; off: a base feature"):
             obj.Parametric = True
         add("App::PropertyFloat", "Tolerance", "Sewing tolerance (0: from the mesh size)")
+        if add(
+            "App::PropertyBool",
+            "FitRound",
+            "Prismatic: round areas fitted with true surfaces (off in designs converted before "
+            "0.1.0-beta.4.5.x, so their faces and the steps that use them stay as they were)",
+        ):
+            obj.FitRound = bool(new)
         bodies.mark(obj, TYPE_CONVERT)
 
     def onDocumentRestored(self, obj):
@@ -501,7 +508,8 @@ class ConvertMeshFeature:
         if source is None or not is_mesh_body(source):
             raise InsertError("Its mesh body is gone (deleted?). Edit the step and pick one.")
         tolerance = float(obj.Tolerance) or None
-        solid = solid_from_mesh(kernel_copy(source), obj.Method, tolerance)
+        fit = obj.Method == "Prismatic" and bool(getattr(obj, "FitRound", True))
+        solid = solid_from_mesh(kernel_copy(source), obj.Method, tolerance, fit=fit)
         solid.Placement = source.Placement.multiply(solid.Placement)
         body = bodies.body_of(obj)
         obj.Shape = bodies.to_local(solid, body) if body is not None else solid

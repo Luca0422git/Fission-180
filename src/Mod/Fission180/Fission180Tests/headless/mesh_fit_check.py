@@ -15,7 +15,8 @@ back and converted; the answer is checked against the part itself:
            noise (0.01 mm): still 12 cylinders of the right radius, a valid solid
   cancel   the fitting stopped (Cancel): the flat faces, as before
   flat     fit=False (the reading of a mesh for a rebuild): the flat faces, as before
-  feature  Convert Mesh as a timeline step (ConvertMeshFeature) gives the fitted solid
+  feature  Convert Mesh as a timeline step (ConvertMeshFeature) gives the fitted solid; one
+           of a design converted before (FitRound off) keeps its flat faces
 
 Every result must be one valid closed solid whose volume is the part's within 0.1 % (fitted
 round faces follow the true surface; the mesh's own volume is off by its facets' sag).
@@ -338,6 +339,16 @@ def the_timeline_step_fits():
         kinds = _kinds(shape)
         if kinds.get("toroid") != 1 or kinds.get("cone") != 2:
             _bad("feature: faces %s" % kinds)
+        if not step.FitRound:
+            _bad("feature: a new Convert Mesh step does not fit round areas")
+        # a design converted before the fitting (no FitRound saved: restored as off) keeps its
+        # flat faces, so the steps after it find the faces they were made on
+        step.FitRound = False
+        step.touch()
+        doc.recompute()
+        if any(f.Surface.TypeId != "Part::GeomPlane" for f in step.Shape.Faces):
+            _bad("feature: an older design's step made round faces")
+        step.FitRound = True
         step.Method = "Faceted"
         doc.recompute()
         if any(f.Surface.TypeId != "Part::GeomPlane" for f in step.Shape.Faces):
