@@ -1006,6 +1006,84 @@ def combine_meshes(target, tools, operation="Join"):
 
 
 BOOLEAN_TRIES = 6  # facet orders tried before a Combine gives up (_boolean)
+
+# Set by the window (mesh_progress.install): called once per Combine, it gives a function
+# that is called with how far the Combine is (0..1), shows that, and raises
+# mesh_boolean_core.Cancelled when Cancel was pressed; it may have a close(). None: no window.
+PROGRESS = None
+CANCELLED_WORDS = "Cancelled: the bodies were not combined."
+
+
+def _corefined(target, tool, operation):
+    """The exact co-refinement of mesh_boolean_core, as a FreeCAD mesh; None when it gives no
+    answer (logged). Cancel raises MeshError."""
+    import time
+
+    from . import mesh_boolean_core as boolean_core
+
+    start = time.monotonic()
+    progress = None
+    try:
+        progress = PROGRESS() if PROGRESS is not None else None
+    except Exception as exc:
+        log("mesh %s: no progress shown (%s)" % (operation, exc))
+    try:
+        points_a, facets_a = target.Topology
+        points_b, facets_b = tool.Topology
+        points, facets = boolean_core.boolean(
+            [(p.x, p.y, p.z) for p in points_a],
+            facets_a,
+            [(p.x, p.y, p.z) for p in points_b],
+            facets_b,
+            operation,
+            progress=progress,
+        )
+    except boolean_core.Cancelled:
+        log("mesh %s: cancelled" % operation)
+        raise MeshError(CANCELLED_WORDS)
+    except boolean_core.BooleanError as exc:
+        log("mesh %s: the exact co-refinement gave no answer (%s)" % (operation, exc))
+        return None
+    except MeshError:
+        raise
+    except Exception as exc:  # a bug in it must not cost the user the other ways
+        warn("mesh %s: the exact co-refinement failed (%r)" % (operation, exc))
+        return None
+    finally:
+        try:
+            if progress is not None and hasattr(progress, "close"):
+                progress.close()
+        except Exception:
+            pass
+    result = _from_triangles(points, facets)
+    if len(facets) and not result.isSolid():
+        log("mesh %s: the exact co-refinement's result did not close in FreeCAD" % operation)
+        return None
+    log(
+        "mesh %s: combined exactly (%d + %d faces -> %d, %.2f s)"
+        % (operation, target.CountFacets, tool.CountFacets, result.CountFacets,
+           time.monotonic() - start)
+    )
+    return result
+
+
+def _from_triangles(points, facets):
+    """A FreeCAD mesh of numbered points and facets. As a topology when that keeps every
+    facet (it drops facets at an edge more than two share: two bodies joined along an edge),
+    else as loose triangles."""
+    import FreeCAD as App
+    import Mesh
+
+    if not len(facets):
+        return Mesh.Mesh()
+    vectors = [App.Vector(*p) for p in points.tolist()]
+    tris = [tuple(f) for f in facets.tolist()]
+    result = Mesh.Mesh((vectors, tris))
+    if result.CountFacets != len(tris) or not result.isSolid():
+        loose = Mesh.Mesh([[vectors[i] for i in t] for t in tris])
+        if loose.CountFacets == len(tris) and loose.isSolid():
+            return loose
+    return result
 # Touching bodies are combined as solids (OpenCASCADE, exact) instead: 1.2 s for 1,850 faces
 # in all, 21 s for 18,000 (FreeCAD's mesh booleans: 0.3 s; measured 2026-11-13). Above this
 # the window would freeze too long (Windows calls it "Not responding" after 5 s), so Combine
@@ -1016,12 +1094,22 @@ EXACT_MAX_FACETS = 5000
 def _boolean(target, tool, operation):
     """Join / Cut / Intersect of two closed meshes, as a closed mesh.
 
-    Bodies with faces in one plane that overlap (mesh_core.touching "plane") never reach
-    FreeCAD's mesh booleans, which crash the whole program on them (a segfault in MeshCore's
-    Delaunay step: a box and a cylinder standing on one floor): they are combined as exact
-    solids (_exact_boolean), or refused when too big for that. Bodies where a corner or an
-    edge of one lies on the other's face ("touch": wrong bodies, no crash seen) are combined
-    as exact solids when small enough, else by the mesh booleans, checked as below.
+    First the exact co-refinement (mesh_boolean_core, _corefined): exact arithmetic, so faces
+    in one plane, bodies that touch at a corner or an edge, and big round bodies are combined
+    right, in seconds (two crossing spheres of 10,000 faces each: 0.3 s in plain Python; two
+    boxes of 5,000+ faces sharing a face: 1.5 s). Its result is checked to be closed. A result
+    that looks as if nothing was done (a Cut that leaves the body whole, an empty Intersect, a
+    Join of both volumes) while the bodies' boxes meet is worked out a second way: as solids
+    when small (that answer is taken if the two disagree), else by FreeCAD's mesh booleans
+    when no faces share a plane (logged; the exact answer is kept).
+
+    When the co-refinement gives no answer (a body that cuts itself, a facet of no area), the
+    ways used before it: bodies with faces in one plane that overlap (mesh_core.touching
+    "plane") never reach FreeCAD's mesh booleans, which crash the whole program on them (a
+    segfault in MeshCore's Delaunay step: a box and a cylinder standing on one floor): they
+    are combined as exact solids (_exact_boolean), or refused when too big for that. Bodies
+    where a corner or an edge of one lies on the other's face ("touch") are combined as exact
+    solids when small enough, else by the mesh booleans, checked as below.
 
     FreeCAD's mesh booleans (MeshCore) depend on the order of the facets: the same two boxes
     with their facets in another order gave an open, wrong result about once in a hundred
@@ -1031,16 +1119,74 @@ def _boolean(target, tool, operation):
     computed again with the facets in other orders (deterministic ones) and, for Join and
     Intersect, the operands swapped; still not closed: combined as exact solids when the
     bodies are small enough, else said, never a wrong body. A closed result as if nothing was
-    done (a Cut that leaves the body whole, an empty Intersect, a Join of both volumes) while
-    the bodies' boxes meet is checked once with another order: MeshCore also gave a closed,
-    uncut body once (CI 2026-12-15), and its answer for the same facets varies between runs."""
+    done while the bodies' boxes meet is checked once with another order: MeshCore also gave
+    a closed, uncut body once (CI 2026-12-15), and its answer for the same facets varies
+    between runs."""
     contact = _contact(target, tool)
     small = target.CountFacets + tool.CountFacets <= EXACT_MAX_FACETS
     overlap = _boxes_meet(target, tool)
+    # 1. the exact co-refinement (mesh_boolean_core): any size, touching or not
+    result = _corefined(target, tool, operation)
+    if result is not None:
+        if not (overlap and _did_nothing(result, target, tool, operation)):
+            return result
+        # looks as if nothing happened while the boxes meet: worked out a second way
+        second = None
+        try:
+            if small:
+                second = _exact_boolean(target, tool, operation, "checked a second way")
+            elif contact != "plane":
+                second = _mesh_core_boolean(target, tool, operation)[0]
+        except MeshError as exc:
+            log("mesh %s: the second way gave no answer (%s)" % (operation, exc))
+        if second is not None and not _did_nothing(second, target, tool, operation):
+            if small:
+                warn(
+                    "mesh %s: the two ways disagree (nothing changed / changed): the solids' "
+                    "answer is taken" % operation
+                )
+                return second
+            log(
+                "mesh %s: FreeCAD's mesh booleans changed the body where the exact way did "
+                "not; the exact way's answer is kept" % operation
+            )
+        return result
+    # 2. the ways used before it (it gave no answer: a body that cuts itself, a facet of no
+    # area)
     if contact == "plane" or (contact and small):
         # (faces in one plane crash MeshCore; a corner on a face gives wrong bodies but has
         # not crashed it, so big touching bodies still try it below, checked as always)
         return _exact_boolean(target, tool, operation, core.contact_words(contact))
+    result, err, unconfirmed = _mesh_core_boolean(target, tool, operation, overlap)
+    if result is not None:
+        return result
+    if unconfirmed is not None:
+        return unconfirmed  # (no other order gave a closed result: as before)
+    if small:
+        try:
+            return _exact_boolean(
+                target, tool, operation, "FreeCAD's mesh booleans gave a body with holes"
+            )
+        except MeshError as exc:
+            warn("mesh %s: the exact way failed too (%s)" % (operation, exc))
+    if err is not None:
+        raise MeshError("The bodies could not be combined (%s)." % err)
+    if contact:
+        raise MeshError(
+            "%s: %s, and FreeCAD's mesh booleans gave a body with holes. Move one body "
+            "slightly, Reduce both bodies (the exact way takes %d faces at most), or use "
+            "Merge." % (operation, core.contact_words(contact), EXACT_MAX_FACETS)
+        )
+    raise MeshError(
+        "%s gave a body with holes (FreeCAD's mesh booleans fail on some shapes): try "
+        "Repair on both bodies, or Merge." % operation
+    )
+
+
+def _mesh_core_boolean(target, tool, operation, overlap=True):
+    """FreeCAD's mesh booleans, with the facets in other orders until a closed result:
+    (result or None, the last exception or None, a closed result that looked as if nothing
+    was done and no other order confirmed, or None)."""
     err = None
     unconfirmed = None  # a result that looks as if nothing was done, until another order agrees
     for attempt in range(BOOLEAN_TRIES):
@@ -1078,28 +1224,8 @@ def _boolean(target, tool, operation):
                     "mesh %s: computed again with the faces in another order (%d)"
                     % (operation, attempt)
                 )
-            return result
-    if unconfirmed is not None:
-        return unconfirmed  # (no other order gave a closed result: as before)
-    if small:
-        try:
-            return _exact_boolean(
-                target, tool, operation, "FreeCAD's mesh booleans gave a body with holes"
-            )
-        except MeshError as exc:
-            warn("mesh %s: the exact way failed too (%s)" % (operation, exc))
-    if err is not None:
-        raise MeshError("The bodies could not be combined (%s)." % err)
-    if contact:
-        raise MeshError(
-            "%s: %s, and FreeCAD's mesh booleans gave a body with holes. Move one body "
-            "slightly, Reduce both bodies (the exact way takes %d faces at most), or use "
-            "Merge." % (operation, core.contact_words(contact), EXACT_MAX_FACETS)
-        )
-    raise MeshError(
-        "%s gave a body with holes (FreeCAD's mesh booleans fail on some shapes): try "
-        "Repair on both bodies, or Merge." % operation
-    )
+            return result, None, None
+    return None, err, unconfirmed
 
 
 def _boxes_meet(target, tool):
