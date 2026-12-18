@@ -287,10 +287,12 @@ def sketch_on_plane():
 
 
 def click_plane1():
-    """Plane1 (z = 15) is drawn bigger than the part: click it beside the part."""
+    """Plane1 (z = 15), near its corner. (Since fix/ki-construction a plane is drawn as large
+    as the face it was offset from, as Fusion draws it, no longer beyond the part: this click
+    was beside the part, where no plane is drawn now, and the step failed on develop.)"""
     plane = App.ActiveDocument.getObject(st["plane"])
     p = plane.getGlobalPlacement().Base
-    h.click(V(-6, 34, p.z))
+    h.click(V(3, 27, p.z))
 
 
 def sketch_opened_on_plane1():

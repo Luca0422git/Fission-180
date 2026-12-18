@@ -20,7 +20,9 @@ no attribute 'strip'" (bug 1), "-2.5" for a length became 0 (bug 4), and the boo
      fine as names (FreeCAD reads them as units: Watt, hour, tonne).
   F  Rename: Arm_Length typed over with Arm: the limit's formula follows.
   G  Delete: Arm is used by Limits_Arm_Length: refused, in red, with what uses it. An unused
-     one goes. Nothing selected: said.
+     one goes. Nothing selected: said. Arm's Unit cell set to deg (an angle) while
+     Limits_Arm_Length uses it as a length: refused in red, naming it; Arm stays 53 mm (the
+     dialog took it and broke what used it, 2026-12-18).
   H  The star: a click on Head_Diam's star takes it out of Favorites, another puts it back.
      The filter box shows only the rows that hold the typed text.
   I  OK; Ctrl+Z takes the whole edit back in one step, Ctrl+Y brings it again; Cancel of a
@@ -368,6 +370,45 @@ def g_unused_check():
     h.check("G: no complaint", d.message.text() == "", d.message.text())
 
 
+def g_unit_used():
+    from Fission180Tests.gui import dialog_input as di
+
+    d = dialog()
+    r = table_row("Arm")
+    s["arm_before"] = value("Arm")
+    rect = d.user.visualItemRect(d.user.item(r, 1))
+    d.user.window().activateWindow()
+    QtWidgets.QApplication.processEvents()
+    w.double_click(d.user.viewport(), rect.center())
+    combos = [c for c in d.user.findChildren(QtWidgets.QComboBox) if c.isVisible()]
+    h.check("G: a unit list opened in Arm's Unit cell", bool(combos))
+    if combos:
+        di.choose(combos[0], "deg")
+
+
+g_unit_used.done = lambda: dialog() is not None and "is used by" in dialog().message.text()
+g_unit_used.done_what = "the dialog said why Arm's unit stays"
+
+
+def g_unit_used_check():
+    from fission180 import parameters
+
+    d = dialog()
+    text = d.message.text()
+    h.check(
+        "G: a used length is not made an angle",
+        parameters.unit_of_parameter(doc(), "Arm") == "mm",
+        parameters.unit_of_parameter(doc(), "Arm"),
+    )
+    h.check("G: ...said in red", text.startswith("⚠") and "Limits_Arm_Length" in text, text)
+    h.check("G: ...Arm keeps its size", abs(value("Arm") - s["arm_before"]) < 1e-9, value("Arm"))
+    h.check(
+        "G: ...and the limit its value",
+        abs(value("Limits_Arm_Length") - 58) < 1e-9,
+        value("Limits_Arm_Length"),
+    )
+
+
 # == H: favourites, filter =========================================================================
 def star_click(name):
     d = dialog()
@@ -511,6 +552,7 @@ steps += [typed("Limits_Arm_Length", "Arm_Length + 5", "sum"), limit_is(58, "sum
 steps += add("Inch_Size", "2", unit="in")
 steps += add("W", "12") + add("h", "7") + add("t", "1.5") + add("Sum", "W + h * 2 + t") + [e_check]
 steps += [f_rename, f_check, g_none_selected, g_used, g_used_check, g_unused, g_unused_check]
+steps += [g_unit_used, g_unit_used_check]
 steps += [h_unstar, h_unstar_check, h_star, h_star_check, h_filter]
 steps += [
     i_ok,
