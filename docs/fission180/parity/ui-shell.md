@@ -343,6 +343,34 @@ or over the browser; Ctrl let go in another window; a ViewCube drag ended outsid
 Named Views kept through save and open. `select_other_then_project` covers the Select Other
 list (the same kind of bug, fixed the same day).
 
+### Second pass (2026-12-18, `hunt_navigation_2`, real input)
+
+Checked with the real pointer and fine: the ViewCube's faces, edges, corners, the four
+triangles and two curved arrows at FRONT, the house; Section Analysis (a middle-drag pans and
+Shift + middle-drag orbits while the cut shows, Esc leaves no cut); the VIEW workspace's full
+screen (navigation works, Esc gives the window back as it was); fine wheel steps (eight
+eighth-notches zoom as one notch, a step at a time) and a touchpad's small scrolls (pan in
+small even steps); display settings through save, close and open (they are Fission 180's
+preferences, not the design's; Object Visibility holds for the session); the camera a design
+was saved with comes back when it is opened (FreeCAD keeps it in the file).
+
+Fixed on the way:
+- **Look At** with nothing selected did nothing (FreeCAD's Align to Selection); it now waits
+  for a click: a face or a plane, and the view turns straight onto it (the click selects
+  nothing); in a sketch a click on nothing turns the view onto the sketch (`look_at_ui.py`).
+  **Guess**: Fusion's Look At asks for a face when nothing is selected; the click on nothing
+  in a sketch is Fission 180's own.
+- **Each design tab keeps its selection**: FreeCAD's click clears the selection of every open
+  design, so picking in one tab emptied the others. A design going to the back keeps its
+  selection; coming to the front with it lost, it gets it back (`selection_ui._tab_changed`).
+- **The Layout Grid on a design opened again**: it was not drawn until the view moved (the
+  design kept its name and its saved camera: the grid's watch saw nothing new).
+
+For Luca to check in Fusion: whether Go to View (a named view) restores the camera type
+(Fission 180 restores the saved camera, perspective or orthographic, whatever the Camera
+setting says); whether Fusion opens a design at the camera it was saved with (Fission 180
+does, as FreeCAD); whether Fusion keeps the display settings per design or for the app.
+
 ## Look, FreeCAD's own tools (2026-10-19, Luca's list on `sf/home-cloud-ai`)
 
 | Fusion | Fission 180 |
