@@ -24,11 +24,12 @@ the browser, joints, export, measure, drawings, interference):
 - ``sync(doc)`` adds a copy body when the source gets a new body and removes copies whose
   source body is gone; the labels follow the source's name. It runs after recomputes (a
   watch installed by the workbench) and after every instance operation.
-- Deleting the original keeps the component in its other occurrences (Fusion: a component
-  lives while one occurrence remains): the first one that stays takes over as the original
-  (``hand_over``, called by components.remove). Its copy bodies become bodies whose first
-  step holds the solid they showed (the original's features go with the original), the
-  others repeat it, and it takes the original's name and file.
+- Deleting the original keeps the component in its other occurrences, whole (Fusion: a
+  component lives while one occurrence remains): the first one that stays takes over the
+  definition (``hand_over``, called by components.remove; handover.py): the original's
+  bodies with their steps, its nested components and the joints inside it move into it,
+  where its copies stood, the others repeat it, and it takes the original's name,
+  properties and file.
 
 Paste New copies the source component with every object in it (``doc.copyObject``): an
 independent component named "<source> (1)".
@@ -690,17 +691,18 @@ def _sync_one(part):
 
 # -- the original deleted: an occurrence takes over ---------------------------------------------
 def hand_over(source, leaving=None):
-    """Fusion keeps a component while one of its occurrences remains. Before `source`, an
-    original with occurrences, is deleted (`leaving`: what the user deletes, `source` or a
+    """Fusion keeps a component while one of its occurrences remains, whole. Before `source`,
+    an original with occurrences, is deleted (`leaving`: what the user deletes, `source` or a
     component around it), its first occurrence that stays (outside `leaving`, not a
-    pattern's) takes over as the original: each of its copy bodies becomes a body of its own
-    whose first step holds the solid it showed (a frozen base, as direct.py keeps a body
-    without history: the original's features go with the original), the other occurrences
-    repeat it, and it takes the original's file (Insert STEP of the same file is another
-    occurrence of it). A pattern's copies stay as they are. The caller holds the undo step,
-    deletes `source`, then calls crown(). Returns (heir, the original's name) or None.
-    (Before, beta 3 VEX QA: the occurrences stayed frozen, could not be copied or duplicated
-    any more, and the file inserted again was a part of its own.)"""
+    pattern's; a Hardware part's further places first) takes over the definition: the
+    original's bodies with every step, sketch and Hardware step, its nested components and
+    the joints made inside it move into it, where its copies stood; what was tied to its
+    copies is tied to them; the joints of the occurrence being deleted go
+    (handover.take_over). The other occurrences repeat it, and it takes the original's
+    properties and file (Insert STEP of the same file is another occurrence of it). A
+    pattern's copies stay as they are. The caller holds the undo step, deletes `source`
+    (empty but for its origin), then calls crown(). Returns (heir, the original's name) or
+    None. (Until 0.1.0-beta.4.5.x the heir kept only the solids it showed: a frozen base.)"""
     if not components.is_component(source) or is_instance(source):
         return None
     leaving = source if leaving is None else leaving
@@ -708,65 +710,27 @@ def hand_over(source, leaving=None):
     def staying(part):
         return part is not leaving and not components.is_inside(part, leaving)
 
+    from . import handover
+
     others = [p for p in instances_of(source) if pattern_of(p) is None and staying(p)]
     if not others:
         return None
+    others = handover.preferred(source, others)
     heir, rest = others[0], others[1:]
-    kept = {}  # a body the original repeats (its name) -> the heir's body holding it now
-    for feature, body in copy_features(heir):
-        src = _link(feature, "Source")
-        if body is None:
-            heir.Document.removeObject(feature.Name)  # a copy step without its body
-            continue
-        _freeze_copy(feature, body)
-        if src is not None:
-            kept[src.Name] = body
+    handover.take_over(source, heir)
     for part in rest:
         setattr(part, INSTANCE_OF, heir)
         for feature, _body in copy_features(part):
-            src = _link(feature, "Source")
-            if src is not None and src.Name in kept:
-                feature.Source = kept[src.Name]
             feature.Root = heir
-    stand_ins = {}  # a nested component of the original (its name) -> the heir's holder
-    for holder in nested_holders(heir):
-        comp = _link(holder, NESTED_OF)
-        if comp is not None:
-            stand_ins[comp.Name] = holder
-        holder.removeProperty(NESTED_OF)  # an ordinary component of the new original
-        if getattr(holder, "Fission180Timeline", True) is False:
-            holder.Fission180Timeline = True
-    for part in rest:
-        for holder in nested_holders(part):
-            comp = _link(holder, NESTED_OF)
-            if comp is not None and comp.Name in stand_ins:
-                setattr(holder, NESTED_OF, stand_ins[comp.Name])
     for prop in (INSTANCE_OF, PATTERN, INDEX, NESTED):
         if prop in heir.PropertiesList:
             heir.removeProperty(prop)
     if getattr(heir, "Fission180Timeline", True) is False:
         heir.Fission180Timeline = True  # an ordinary component: a step of the timeline
     _take_file(source, heir)
+    _step_before_its_features(heir)
     log("%s takes over from %s (deleted)" % (heir.Label, source.Label))
     return heir, source.Label
-
-
-def _freeze_copy(feature, body):
-    """A copy body of the occurrence that takes over: its first step takes the solid from a
-    hidden plain solid in its component (direct.py's base shape); the copy step goes."""
-    from . import direct
-
-    doc = feature.Document
-    try:  # the solid as the original is now (a change not recomputed yet)
-        if feature.Shape.isNull() or "Touched" in feature.State:
-            feature.recompute()
-    except Exception:
-        pass
-    holder = direct._new_shape_holder(doc, body)
-    holder.Shape = feature.Shape
-    body.BaseFeature = holder
-    doc.removeObject(feature.Name)
-    return holder
 
 
 def _take_file(source, heir):
