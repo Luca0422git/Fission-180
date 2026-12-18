@@ -554,6 +554,16 @@ test there only checks that the border is asked for.
   (`git diff <c>^ <c> -- <files> | git apply --index`, a message naming the source commit), then
   grep the ported files for `pointer`, `vr_`, `quest_`, `flat_mode` and `touch_input`: none may be
   imported or called on the PC (2026-12-15, the port for 0.1.0-beta.4.4.0).
+- **FreeCAD's sketch trim and split do not look after a curve's helpers** (2026-12-18, the
+  sketch bug hunt). A spline's control circles and knot points and an ellipse's axes and focus
+  points are curves of their own, tied by InternalAlignment: `sketch.trim` deletes them with
+  the curve (and the dimensions on them), `sketch.split` of an ellipse leaves its axes as loose
+  construction lines, and the trim also stops at those helpers (an ellipse's axis ends). Code
+  that changes a spline or ellipse must leave its helpers out of any "did something else move"
+  check and give the pieces their helpers back (`sketch_modify_tools._helpers_before` /
+  `_helpers_after`). After a change taken back by abortTransaction a helper's own mark of its
+  role can read "None": read the role from its InternalAlignment constraint
+  (`sketch_draw_helpers.aligned_to`).
 - **Never read `edge.Curve` (or `face.Surface`) bare on edges you did not pick yourself.**
   (2026-12-15, Luca's Body1) A degenerated edge (a sphere's pole, where a revolved round runs
   into its axis) and an edge with no 3D curve raise TypeError "undefined curve type", so one

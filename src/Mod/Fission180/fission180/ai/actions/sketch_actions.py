@@ -1415,6 +1415,21 @@ def _offset(sketch, args, construction):
             _model=None,
             side=1 if d > 0 else -1,
         )
+        # the Offset tool takes lines, arcs and circles only, and refuses a pick of any other
+        # curve; here such a curve was left out without a word, and an open loop was made
+        # (a loop of lines with a spline side: the sketch bug hunt, 2026-12-18)
+        bad = [g for g in tool.curves if not tools.SketchOffset._usable(tool, g)]
+        if bad:
+            raise UserError(
+                "offset: only lines, arcs and circles can be offset (curve%s %s %s not); "
+                "leave %s out to offset the rest."
+                % (
+                    "s" if len(bad) > 1 else "",
+                    ", ".join(str(g) for g in bad),
+                    "are" if len(bad) > 1 else "is",
+                    "them" if len(bad) > 1 else "it",
+                )
+            )
         try:
             results = tools.SketchOffset.results(tool, abs(d))
         except sketch_offset_core.OffsetError as exc:
