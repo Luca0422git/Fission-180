@@ -168,6 +168,7 @@ def set_sheet_settings(page, standard=None, sheet=None):
         )
     if (standard, sheet) == (old_standard, old_sheet):
         return []
+    old_corner = drawing.core.frame_rect(old_standard, old_sheet)[2:]
     texts = drawing.title(page)
     template = drawing._get(page, "Template", None)
     title_block = bool(drawing._get(page, "Fission180TitleBlock", True))
@@ -191,10 +192,18 @@ def set_sheet_settings(page, standard=None, sheet=None):
             labels.append(view.Label)
         except Exception:
             continue
-    table = drawing.parts_list_of(page)
-    if table is not None:
-        rects.append(drawing.view_rect_of_symbol(table))
-        labels.append(table.Label)
+    _keep_in_corner(page, old_corner, drawing.core.frame_rect(standard, sheet)[2:])
+    from . import drawing_tools
+
+    for obj in drawing.annotations(page):
+        # (every table: the parts list, a hole table, a revision table, a bend table; they
+        # were left out, so a table now beyond the sheet's edge was not said)
+        if drawing_tools._is_table(obj):
+            try:
+                rects.append(drawing_tools.table_rect(obj))
+                labels.append(obj.Label)
+            except Exception:
+                continue
     off = [labels[i] for i in drawing.core.off_sheet(rects, standard, sheet)]
     log(
         "sheet %s: %s %s (was %s %s)%s"
@@ -208,6 +217,20 @@ def set_sheet_settings(page, standard=None, sheet=None):
         )
     )
     return off
+
+
+def _keep_in_corner(page, old, new):
+    """A revision table hanging from the frame's top right corner (where it is made) goes to
+    the new frame's corner: it stayed at the old one, in the middle of a bigger sheet or off
+    a smaller one."""
+    from . import drawing_revisions
+
+    table = drawing_revisions.revision_table_of(page)
+    if table is None:
+        return
+    corner = list(drawing._get(table, "Fission180Corner", []) or [])
+    if len(corner) == 2 and abs(corner[0] - old[0]) < 1e-6 and abs(corner[1] - old[1]) < 1e-6:
+        drawing_revisions.move_corner(table, new[0] - old[0], new[1] - old[1])
 
 
 def _swap_projected(page):

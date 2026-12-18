@@ -3274,6 +3274,32 @@ def _dxf_edge(dxf, edge, ox, oy, layer):
     dxf.polyline([(ox + p.x, oy + p.y) for p in points], layer)
 
 
+def _edge_key(edge, digits=4):
+    """What an edge of a view looks like on the paper (kind, ends, centre, radius), rounded:
+    a hidden edge with the key of a visible one lies right under it."""
+    import Part
+
+    def pt(p):
+        return (round(p.x, digits), round(p.y, digits))
+
+    try:
+        curve = edge.Curve
+        ends = tuple(sorted(pt(v.Point) for v in edge.Vertexes))
+        if isinstance(curve, Part.Circle):
+            return ("circle", pt(curve.Center), round(curve.Radius, digits), ends)
+        if curve.__class__.__name__ in ("Line", "LineSegment"):
+            return ("line", ends)
+        box = edge.BoundBox
+        return (
+            "curve",
+            ends,
+            tuple(round(v, digits) for v in (box.XMin, box.YMin, box.XMax, box.YMax)),
+            round(edge.Length, digits),
+        )
+    except Exception:
+        return None
+
+
 def _same_segment(edge, segments):
     try:
         a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
@@ -3332,17 +3358,24 @@ def _dxf_view(dxf, view):
         visible = view.getVisibleEdges(True)
     except Exception:
         visible = []
+    drawn = set()
     for edge in visible:
         if _same_segment(edge, marks) or _same_segment(edge, hatch) or deeper(edge):
             continue
         _dxf_edge(dxf, edge, ox, oy, "VISIBLE")
+        drawn.add(_edge_key(edge))
     for p, q in hatch:
         dxf.line(ox + p[0], oy + p[1], ox + q[0], oy + q[1], "HATCH")
     if _get(view, "HardHidden", False):
         try:
             for edge in view.getHiddenEdges(True):
-                if not deeper(edge):
+                # (a hidden edge right under a visible one, a through hole's far end seen
+                # through it, was written a second time on HIDDEN: on the sheet the visible
+                # line covers it, in the DXF it was a duplicate; Fusion leaves it out)
+                key = _edge_key(edge)
+                if not deeper(edge) and (key is None or key not in drawn):
                     _dxf_edge(dxf, edge, ox, oy, "HIDDEN")
+                    drawn.add(key)
         except Exception:
             pass
     label = _get(view, "Caption", "") or ""
