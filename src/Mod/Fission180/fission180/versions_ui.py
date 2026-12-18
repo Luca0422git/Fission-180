@@ -2516,6 +2516,30 @@ def _show_in_folder(path):
         warn("show in folder: %s" % exc)
 
 
+def _to_front(name):
+    """The open design `name` becomes the active one, its tab in front (made when it has none:
+    a design opened only because another one links to it). Setting the active design alone
+    was undone by the tab still in front (a linked component's Open showed nothing on CI)."""
+    try:
+        if name not in App.listDocuments():
+            return
+        doc = App.getDocument(name)
+        App.setActiveDocument(name)
+        from . import drawing_ui
+
+        if drawing_ui.show_design(doc):
+            return
+        gd = gui_doc(doc)
+        if gd is None:
+            return
+        Gui.setActiveDocument(name)
+        if not gd.mdiViewsOfType("Gui::View3DInventor"):
+            Gui.runCommand("Std_ViewCreate", 0)
+        drawing_ui.show_design(doc)
+    except Exception as exc:
+        warn("could not bring %s to the front: %s" % (name, exc))
+
+
 def open_design(path):
     """Open a design from the Data Panel (bring it to the front if it is open already). A
     STEP / IGES file opens as a new design with its components (Fusion opens an uploaded
@@ -2534,14 +2558,14 @@ def open_design(path):
     try:
         existing = doc_for_file(path)
         if existing is not None:
-            App.setActiveDocument(existing.Name)
-            try:  # its tab comes to the front too: setting the active design alone was undone
-                # by the tab still in front (a linked component's Open showed nothing on CI)
-                from . import drawing_ui
+            _to_front(existing.Name)
+            try:  # once more after the menu that asked has closed and given the keyboard
+                # back to the tab it came from (which would take the active design back)
+                from .compat import QtCore
 
-                drawing_ui.show_design(existing)
-            except Exception as exc:
-                warn("could not bring %s to the front: %s" % (existing.Label, exc))
+                QtCore.QTimer.singleShot(0, lambda name=existing.Name: _to_front(name))
+            except Exception:
+                pass
             gd = gui_doc(existing)
             if gd is not None and gd.ActiveView is not None:
                 try:
