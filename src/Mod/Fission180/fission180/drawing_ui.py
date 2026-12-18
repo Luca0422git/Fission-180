@@ -434,6 +434,9 @@ class _Observer:
         views = drawing.views_inside(doc, [o for o in holders if o is not None])
         if not views:
             return
+        from . import drawing_track  # the dimensions on them land on the moved edges
+
+        drawing_track.prepare_views(views)
         drawing_exploded.STALE.update((doc_name, v.Name) for v in views)
         recompute_stale(doc_name)
         _later(refresh_drawings, doc_name, ms=30)  # centre marks, dimensions, breakouts
@@ -487,6 +490,13 @@ def refresh_drawings(doc_name, again=True, gen=None):
     else:
         _later(_watch_depth, doc_name, 0, gen, ms=DEPTH_WATCH_MS[0])
     for page in drawing.all_pages(doc):
+        if not again:  # (the looks once TechDraw has drawn the views, not the first one)
+            try:
+                from . import drawing_track  # dimensions back on the edges they measure
+
+                drawing_track.follow_page(page)
+            except Exception as exc:
+                warn("drawing %s: %s" % (getattr(page, "Label", page), exc))
         try:
             drawing.refresh(page)
             drawing.keep_aligned(page)
