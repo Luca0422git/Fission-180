@@ -79,6 +79,9 @@ from the sandbox.
 | 11 | Delete in use | Refused in red with what uses it (other parameters, steps by their timeline names) | `book_params_dialog` G |
 | 12 | Rename | Type over the name; every formula follows (`renameProperty`), the row keeps its place | `book_params_dialog` F |
 | 13 | Modal | Modal, one undo step, Cancel puts everything back | `book_params_dialog` I |
+| 3b | A unit changed while the parameter is used | A unit of the same kind (mm to in) only rewrites it; another kind (a length made an angle or a number) while a step or another parameter uses it is refused in red, naming what uses it, as Delete is (2026-12-18: the dialog took it and the Extrude using it broke without a word; **Guess**: Fusion's exact refusal text) | `book_params_dialog` G; headless `inspect_construct_hunt_check` B |
+| 2b | A starred sketch dimension keeps its star | Favorites remember what a starred dimension is (its type and the curves it holds), so a constraint deleted before it no longer moves the star onto the next number (2026-12-18) | headless `inspect_construct_hunt_check` D |
+| 11b | What uses a parameter | Named as the timeline names it: a construction plane's formula lives on its hidden helper ("Plane1 frame"), the refusals now say "Plane 1" | headless `inspect_construct_hunt_check` E |
 | 14 | Model parameters | Grouped by step, in the design's units, including Offset Plane, Coil, Thread, Hole, patterns, primitives (every number a step shows) | `book_params_units` F; `parameters_check.py` |
 | 14b | An inch design is inch everywhere | Sketch grid and snap from 1 in, drag steps 0.1 in, the adaptive layout grid in round inches, tooltips "Type a value (in)", limit notes in inches | `book_params_units` B, J; `test_design_units_core.py` |
 | 15 | Units stay | `design_units.py` holds each design to its units | `book_params_units` (156 checks; fails without the guard) |

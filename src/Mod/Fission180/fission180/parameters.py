@@ -161,6 +161,9 @@ def design_unit(doc):
 UNITS_PROP = "Fission180Units"  # {parameter: the unit it is shown in ("in", "rad")}
 FAVORITES_PROP = "Fission180Favorites"  # user parameter names and model "Object:path" keys
 ORDER_PROP = "Fission180Order"  # the user parameters in the order they were made
+# {"Sketch:.Constraints[n]": what that dimension is (_constraint_print)}: a starred sketch
+# dimension keeps its star when an earlier constraint goes and it is renumbered
+PRINTS_PROP = "Fission180FavoritePrints"
 
 
 def _list(obj, prop):
@@ -200,8 +203,74 @@ def unit_of_parameter(doc, name):
 
 
 def favorites(doc):
-    """The favourites: user parameter names and model parameter keys ("Pad:Length")."""
-    return _list(container(doc), FAVORITES_PROP)
+    """The favourites: user parameter names and model parameter keys ("Pad:Length"). A
+    starred sketch dimension is found again by what it is when the constraints before it
+    changed (2026-12-18: the star stayed on its old number: a dimension deleted before it
+    took the star away, and the next dimension made at that number had it)."""
+    return _resolved(doc)[0]
+
+
+def _resolved(doc):
+    """(the favourites as they are now, {key: print}) (favorites)."""
+    obj = container(doc)
+    keys = _list(obj, FAVORITES_PROP)
+    prints = {}
+    try:
+        if obj is not None and PRINTS_PROP in obj.PropertiesList:
+            prints = dict(getattr(obj, PRINTS_PROP))
+    except Exception:
+        prints = {}
+    out, now_prints = [], {}
+    for key in keys:
+        place = _constraint_key(key)
+        if place is None or key not in prints:
+            out.append(key)
+            continue
+        found = _find_print(doc, place, prints[key])
+        if found is None:
+            continue  # the dimension is gone: so is its star
+        if found not in out:
+            out.append(found)
+            now_prints[found] = prints[key]
+    return out, now_prints
+
+
+def _constraint_key(key):
+    """(sketch name, constraint index) of a starred sketch dimension's key, else None."""
+    import re
+
+    match = re.match(r"^([^:]+):\.?Constraints\[(\d+)\]$", key or "")
+    return (match.group(1), int(match.group(2))) if match else None
+
+
+def _constraint_print(sketch, index):
+    """What a sketch constraint is: its type and the curves it holds (by the curves' own
+    ids, which stay when curves before them go), or None."""
+    try:
+        c = sketch.Constraints[index]
+        ids = [f.Id for f in sketch.GeometryFacadeList]
+        parts = [c.Type]
+        for geo, pos in ((c.First, c.FirstPos), (c.Second, c.SecondPos), (c.Third, c.ThirdPos)):
+            parts.append("g%d" % ids[geo] if 0 <= geo < len(ids) else "x%d" % geo)
+            parts.append(str(int(pos)))
+        return "|".join(parts)
+    except Exception:
+        return None
+
+
+def _find_print(doc, place, wanted):
+    """The key of the sketch constraint whose print is `wanted`: at its old index when it is
+    still there, else the nearest index that has it; None when none has."""
+    name, index = place
+    sketch = doc.getObject(name)
+    if sketch is None:
+        return None
+    count = len(sketch.Constraints)
+    order = sorted(range(count), key=lambda i: abs(i - index))
+    for i in order:
+        if _constraint_print(sketch, i) == wanted:
+            return "%s:.Constraints[%d]" % (name, i)
+    return None
 
 
 def model_key(row):
@@ -210,11 +279,21 @@ def model_key(row):
 
 def set_favorite(doc, key, on=True):
     """Star or unstar a user parameter (its name) or a model parameter (model_key(row))."""
-    now = favorites(doc)
+    now, prints = _resolved(doc)
     if on and key not in now:
-        _remember(doc, FAVORITES_PROP, "App::PropertyStringList", now + [key])
+        now = now + [key]
+        place = _constraint_key(key)
+        sketch = doc.getObject(place[0]) if place is not None else None
+        made = _constraint_print(sketch, place[1]) if sketch is not None else None
+        if made is not None:
+            prints[key] = made
     elif not on and key in now:
-        _remember(doc, FAVORITES_PROP, "App::PropertyStringList", [k for k in now if k != key])
+        now = [k for k in now if k != key]
+        prints.pop(key, None)
+    else:
+        return
+    _remember(doc, FAVORITES_PROP, "App::PropertyStringList", now)
+    _remember(doc, PRINTS_PROP, "App::PropertyMap", prints)
 
 
 def number_text(value, digits=6):
@@ -384,6 +463,15 @@ def set_unit(doc, name, unit):
         units[name] = unit
         _remember(doc, UNITS_PROP, "App::PropertyMap", units)
         return
+    users = _users_of(doc, name)
+    if users:
+        # (2026-12-18) A length used by an Extrude made an angle: the dialog took it, the
+        # Extrude broke without a word (red in the timeline, its depth left as it was)
+        raise core.ParameterError(
+            "'%s' is used by: %s. It cannot become %s while they use it as %s: change "
+            "those first."
+            % (name, ", ".join(users), core.KIND_WORDS[new_kind], core.KIND_WORDS[old_kind])
+        )
     row = [r for r in user_rows(doc) if r["name"] == name][0]
     order = own_names(doc)
     favorite = row["favorite"]
@@ -429,9 +517,28 @@ def _users_of(doc, name):
                 found.append("the parameter %s" % core.display_name(path))
                 continue
             if obj is not holder and needle in expr and whole.search(expr):
-                found.append(labels.get(obj.Name) or obj.Label)
+                # a construction's formula lives on its hidden helper ("Plane1 frame"): the
+                # person knows the construction (2026-12-18: "used by: Plane1 frame")
+                target = _construction_of(obj)
+                name = labels.get(target.Name) or target.Label
+                if name not in found:
+                    found.append(name)
                 break
     return found
+
+
+def _construction_of(obj):
+    """The construction plane, axis or point whose hidden helper `obj` is, else `obj`."""
+    try:
+        from . import construct
+
+        if construct.is_helper(obj):
+            datums = construct.users_of(obj)
+            if datums:
+                return datums[0]
+    except Exception:
+        pass
+    return obj
 
 
 def users_of(doc, name):
