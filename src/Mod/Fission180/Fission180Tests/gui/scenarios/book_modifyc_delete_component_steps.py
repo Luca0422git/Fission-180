@@ -12,9 +12,10 @@ A  Hardware: a 40 x 30 x 10 plate, an M4 button head screw put on its top (the H
    plate is whole again. Ctrl+Z: all back, the hole too.
 B  Create Components from Bodies, Paste (a second occurrence; it has no step of its own)
    and a Rectangular Pattern of the component. Delete on the pattern step takes its two
-   copies. Delete on the component's step takes the steps that built it; the pasted
-   occurrence keeps the component alive (Fusion keeps a component while an occurrence
-   remains) and the pattern that repeated it is marked. Each undone with one Ctrl+Z.
+   copies. Delete on the component's step: the pasted occurrence keeps the component alive,
+   whole (Fusion keeps a component while an occurrence remains: the steps that built it
+   move into it, 0.1.0-beta.4.5.x; before, they went) and the pattern that repeated it is
+   marked. Each undone with one Ctrl+Z.
 """
 
 import FreeCAD as App
@@ -175,13 +176,13 @@ def b_pattern_back():
 
 def b_component_deleted():
     now = snapshot()
-    # Fusion keeps a component while one of its occurrences remains: the pasted occurrence
-    # takes the name over (components.remove), the steps that built the original go, and
-    # the pattern that repeated it says so in the timeline (Fusion marks the steps that
-    # depended on what was deleted).
+    # Fusion keeps a component while one of its occurrences remains, whole: the pasted
+    # occurrence takes the name and the steps that built it over (handover.py), and the
+    # pattern that repeated the deleted original says so in the timeline (Fusion marks the
+    # steps that depended on what was deleted).
     h.check(
-        "the steps that built the component are gone",
-        "Extrude 1" not in now["timeline"] and "Sketch 1" not in now["timeline"],
+        "the steps that built the component stay, in the occurrence that took over",
+        "Extrude 1" in now["timeline"] and "Sketch 1" in now["timeline"],
         now["timeline"],
     )
     h.check(

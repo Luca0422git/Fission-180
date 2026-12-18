@@ -189,7 +189,7 @@ Create Copy of a component makes a linked instance; the dimmed transparency (75 
 | Create Copy | The component stays; a linked instance ("Name:2") is moved instead |
 | Ctrl+C / Ctrl+V on a component (also the browser's Copy / Paste) | A linked instance "Name:2" in the active component (or in the component whose row was right-clicked; never inside itself). The browser then names the original "Name:1". It is no timeline step. Move/Copy opens on it; Esc leaves it on the original |
 | Editing one occurrence changes all | The instance's bodies are copies of the original's (`InstanceCopy`): every change to the original (an extrude made longer, a fillet, a new body in it) shows in every instance. Activating an instance (its ring) activates the original, with a note; renaming one renames the component (all occurrences) |
-| Deleting one occurrence keeps the component while another occurrence remains | Same for the occurrences: Delete on the original (or on a component around it) hands over to its first occurrence that stays (`instances.hand_over`; beta 3 VEX QA): it takes the original's name, place and file (Insert STEP of that file is another occurrence of it), its bodies keep the solids they showed, the other occurrences repeat it, it can be copied, duplicated and edited again. One undo step. The original's features go with the original (known gaps) |
+| Deleting one occurrence keeps the component while another occurrence remains | Same for the occurrences: Delete on the original (or on a component around it) hands over to its first occurrence that stays (`instances.hand_over`; beta 3 VEX QA): it takes the original's name, place and file (Insert STEP of that file is another occurrence of it), the other occurrences repeat it, it can be copied, duplicated and edited again. One undo step. **(0.1.0-beta.4.5.x)** It takes the **whole definition** (`handover.py`): the original's bodies with every step, sketch and Hardware step, its nested components, the joints between parts inside it (a hinge in a subassembly), base shapes and datums move into it where its copies stood (a nested part moved on its own in it keeps that move; sketches attached to the original's origin planes take its own), its description, part number, look and file; what was tied to its copies (its joints, ground, rigid groups, a nut put onto a copied screw) is tied to the moved bodies; the joints that tied the deleted occurrence to the rest go. A Hardware part's own record follows (its further places first: the next place becomes the first). Browser and timeline Delete, the AI's delete_step and Remove all do it. Until then it kept only frozen solids and the features went with the original |
 | Paste New | An independent component "Name (1)" with copies of every feature (its steps join the timeline, the component step first); Move opens on it |
 | Ctrl+C / Ctrl+V on a body | Move/Copy opens on the body with Create Copy ticked (a copy body) |
 | Pattern Type Components | Rectangular, Circular and Pattern on Path (`parity/patterns.md`): one pattern step; its copies are instances "Name:2" ... placed by the pattern, following edits of the component; Quantity, Distance, Angle, Suppression; edited from the timeline; deleting the step (or undo) takes the copies with it; the marker before it hides them |
@@ -568,11 +568,9 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
   pose the original's joints give it; a joint cannot pick a part inside a copy: the copy
   is one part for joints); instances saved before wave 7 stay flat (no rows for the parts
   inside);
-  deleting the original hands over to an occurrence, but the original's features (its
-  timeline steps) and decals go with the original: the occurrence that takes over keeps
-  the solids as frozen bases (Fusion keeps the features in the component; Undo brings
-  them back), and a pattern's copies of the original stay frozen; a body deleted from an
-  instance comes back at the next sync.
+  deleting the original hands over the whole component to an occurrence (0.1.0-beta.4.5.x:
+  until then its features went with the original), but a pattern's copies of the original
+  stay frozen; a body deleted from an instance comes back at the next sync.
 - A pattern's copies, and the parts inside them, cannot be moved on their own (refused with
   the reason: the pattern places them). A mirrored
   component (wave 7) is named "Name (Mirror)" but is still a copy whose solids are

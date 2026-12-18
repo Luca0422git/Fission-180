@@ -1,0 +1,444 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""An original component deleted while occurrences of it remain: an occurrence takes over
+the whole definition (instances.hand_over calls this; no Qt).
+
+Fusion keeps a component while one of its occurrences remains, whole: deleting one
+occurrence leaves the others with the component's bodies, features, sketches and joints.
+In Fission 180 the original holds the definition (the bodies with their steps) and every
+occurrence repeats its solids (instances.py: copy bodies). Until 0.1.0-beta.4.5.x the
+occurrence that took over only kept the solids it showed (a frozen base: the timeline steps,
+sketches, Hardware steps and the joints made inside the component went with the original).
+
+Now the definition moves into the occurrence that takes over (the heir):
+
+  - joints, helpers, grounds, rigid groups and contact sets that tied the deleted occurrence
+    to the rest of the design go (Fusion deletes them with it); the joints made between parts
+    inside the component (a hinge inside a subassembly) stay;
+  - the original's bodies (with every step, sketch and Hardware step in them), its nested
+    components and anything else in it (base shapes, datums) move into the heir, each where
+    the heir's copy of it stood (a nested component moved on its own in the heir keeps that
+    move); sketches attached to the original's origin planes take the heir's;
+  - what was tied to the heir's copies (its joints, grounds, rigid groups, a nut put onto a
+    copied screw) is tied to the moved bodies and components instead, where they are;
+  - the heir's copy bodies go; the other occurrences repeat the heir; the heir keeps the
+    original's properties (description, part number, look, file) and, once the original is
+    gone, its name (instances.crown);
+  - a Hardware part's own record follows: the heir's place becomes its first place (or none
+    when the heir was a copy made by Copy / Paste or Duplicate With Joints).
+
+All in the caller's undo step (components.remove): one undo brings back the original and the
+heir as they were.
+"""
+
+import FreeCAD as App
+
+from . import bodies, components, log, warn
+
+# properties of a component that belong to the occurrence, not to its definition
+OCCURRENCE_PROPS = (
+    "Fission180InstanceOf",
+    "Fission180Pattern",
+    "Fission180Index",
+    "Fission180Nested",
+    "Fission180NestedOf",
+    "Fission180Timeline",
+    "Fission180Rank",
+    "Fission180Selectable",
+    "Fission180Type",
+)
+
+
+def _alive(obj):
+    return components.alive(obj)
+
+
+def _subtree(root):
+    """The components and bodies in `root` (at any depth), `root` included."""
+    found = {root.Name: root}
+    for obj in root.OutListRecursive:
+        try:
+            if obj.TypeId in ("App::Part", "PartDesign::Body") and components.is_inside(obj, root):
+                found[obj.Name] = obj
+        except Exception:
+            continue
+    return found
+
+
+def stand_ins(heir):
+    """{name of the heir's copy body, its first step or copy step, or nested holder: the
+    original's body / body Tip / nested component it stands for}."""
+    from . import instances
+
+    found = {}
+    for feature, body in instances.copy_features(heir):
+        src = instances._link(feature, "Source")
+        if src is None:
+            continue
+        found[feature.Name] = src.Tip if getattr(src, "Tip", None) is not None else src
+        if body is not None:
+            found[body.Name] = src
+            for step in body.Group:
+                if step.TypeId == "PartDesign::FeatureBase":
+                    found[step.Name] = src.Tip if src.Tip is not None else src
+    for holder in instances.nested_holders(heir):
+        comp = instances._link(holder, instances.NESTED_OF)
+        if comp is not None:
+            found[holder.Name] = comp
+    return found
+
+
+# -- ties to the rest of the design ----------------------------------------------------------------
+def _ref_parts(obj):
+    out = []
+    for prop in ("Reference1", "Reference2"):
+        ref = getattr(obj, prop, None)
+        out.append(ref[0] if ref else None)
+    return out
+
+
+def _tied_objects(doc):
+    """Joints and their helpers (everything with two references)."""
+    from . import joints
+
+    return [o for o in doc.Objects if joints.is_joint(o) or joints.is_helper(o)]
+
+
+def drop_ties(doc, inside):
+    """Delete the joints, helpers, grounds and rigid-group / contact-set memberships that
+    tie a part in `inside` (names) to a part outside it; joints between two parts inside
+    stay. Returns the names removed."""
+    from . import joints
+
+    doomed = []
+    for obj in _tied_objects(doc):
+        a, b = _ref_parts(obj)
+        ina = a is not None and a.Name in inside
+        inb = b is not None and b.Name in inside
+        if ina != inb and obj not in doomed:
+            doomed.append(obj)
+            doomed.extend(h for h in joints.helpers_of(obj) if h not in doomed)
+    for ground in joints.grounds(doc):
+        part = getattr(ground, "ObjectToGround", None)
+        if part is not None and part.Name in inside:
+            doomed.append(ground)
+    for group in list(joints.rigid_groups(doc)) + list(joints.contact_sets(doc)):
+        members = [m for m in (group.Members or []) if m is not None]
+        if not any(m.Name in inside for m in members):
+            continue
+        if all(m.Name in inside for m in members):
+            continue  # inside the component: it goes with it
+        left = [m for m in members if m.Name not in inside]
+        if len(left) < 2:
+            doomed.append(group)
+            doomed.extend(h for h in joints.helpers_of(group) if h not in doomed)
+        else:
+            group.Members = left
+    doomed.extend(joints.links_of_joints(doc, doomed))
+    names = []
+    for obj in doomed:
+        try:
+            if doc.getObject(obj.Name) is not None:
+                names.append(obj.Name)
+                doc.removeObject(obj.Name)
+        except Exception as exc:
+            warn("hand-over: %s not removed (%s)" % (getattr(obj, "Label", "?"), exc))
+    return names
+
+
+def _ref_sides(obj):
+    """[(index, ref)] of a joint's references."""
+    out = []
+    for index, prop in ((0, "Reference1"), (1, "Reference2")):
+        ref = getattr(obj, prop, None)
+        if ref:
+            out.append((index, ref))
+    return out
+
+
+def plan_ties(doc, mapping, heir_tree):
+    """What has to be tied to the moved bodies instead of the heir's copies, worked out
+    before anything moves: [(joint, index, part to keep or its stand-in name, owner's
+    stand-in name, element, global frame of the joint origin, global X of the heading)]."""
+    from . import joints
+
+    todo = []
+    for obj in _tied_objects(doc):
+        for index, ref in _ref_sides(obj):
+            part = ref[0]
+            owner = joints.shape_owner(ref)
+            if part is None or part.Name not in heir_tree:
+                continue
+            if (owner is None or owner.Name not in mapping) and part.Name not in mapping:
+                continue
+            element = joints.element_name(ref[1][0]) if len(ref) > 1 and ref[1] else ""
+            try:
+                frame = joints.jcs_global(obj, index)
+            except Exception:
+                frame = None
+            key = joints.PROPS["snap1" if index == 0 else "snap2"]
+            record = joints._json(obj, key)
+            x_global = None
+            if record.get("x"):
+                try:
+                    x_global = joints.global_of(ref).Rotation.multVec(App.Vector(*record["x"]))
+                except Exception:
+                    x_global = None
+            todo.append(
+                (
+                    obj,
+                    index,
+                    part.Name,
+                    owner.Name if owner is not None else "",
+                    element,
+                    frame,
+                    x_global,
+                )
+            )
+    return todo
+
+
+def retie(doc, todo, mapping):
+    """Tie the planned joint sides to the moved bodies (their elements by the same names:
+    a copy's solid is the original's), keeping where each joint origin is."""
+    from . import joints
+
+    changed = set()
+    for obj, index, part_name, owner_name, element, frame, x_global in todo:
+        part = mapping.get(part_name) or doc.getObject(part_name)
+        owner = mapping.get(owner_name) or doc.getObject(owner_name)
+        if part is None or owner is None:
+            continue
+        if bodies.is_body(owner) and not components.is_component(part):
+            part = owner
+        ref = joints.reference(part, owner, element)
+        prop = "Reference1" if index == 0 else "Reference2"
+        setattr(obj, prop, ref)
+        key = joints.PROPS["snap1" if index == 0 else "snap2"]
+        record = joints._json(obj, key)
+        try:
+            here = joints.global_of(ref)
+            if record.get("kind") == "asbuilt" and frame is not None:
+                record["local"] = joints._plc_list(here.inverse() * frame)
+                record["frame"] = joints._plc_list(frame)
+            if x_global is not None and record.get("x"):
+                x = here.Rotation.inverted().multVec(x_global)
+                record["x"] = [x.x, x.y, x.z]
+            joints._set_json(obj, key, record)
+        except Exception as exc:
+            warn("hand-over: %s keeps its joint origin as stored (%s)" % (obj.Label, exc))
+        changed.add(obj.Name)
+    for name in changed:
+        obj = doc.getObject(name)
+        try:
+            joints.refresh_placements(obj)
+        except Exception as exc:
+            warn("hand-over: %s (%s)" % (obj.Label, exc))
+    return sorted(changed)
+
+
+def retie_members(doc, mapping):
+    """Grounds, rigid groups and contact sets on the heir's nested holders: on the nested
+    components that move in instead."""
+    from . import joints
+
+    for ground in joints.grounds(doc):
+        part = getattr(ground, "ObjectToGround", None)
+        if (
+            part is not None
+            and part.Name in mapping
+            and components.is_component(mapping[part.Name])
+        ):
+            ground.ObjectToGround = mapping[part.Name]
+    for group in list(joints.rigid_groups(doc)) + list(joints.contact_sets(doc)):
+        members = list(group.Members or [])
+        new = [mapping.get(m.Name, m) if m is not None else m for m in members]
+        if any(a is not b for a, b in zip(new, members)):
+            group.Members = new
+
+
+# -- the move --------------------------------------------------------------------------------------
+def _origin_features(part):
+    origin = getattr(part, "Origin", None)
+    found = {}
+    for feature in getattr(origin, "OriginFeatures", []) or []:
+        found[feature.Name] = feature
+    return origin, found
+
+
+def _role(feature):
+    return getattr(feature, "Role", "")
+
+
+def move_definition(source, heir):
+    """Move everything in `source` (but its origin) into `heir`, each where the heir's copy
+    of it stood. Sketches attached to the source's origin planes take the heir's."""
+    from . import instances
+
+    holders = {}
+    for holder in instances.nested_holders(heir):
+        comp = instances._link(holder, instances.NESTED_OF)
+        if comp is not None:
+            holders[comp.Name] = holder
+    origin, planes = _origin_features(source)
+    _heir_origin, heir_planes = _origin_features(heir)
+    by_role = {_role(f): f for f in heir_planes.values()}
+    moving = [o for o in list(source.Group) if o is not origin and o.Name not in planes]
+    for obj in moving:
+        if instances.is_copy_feature(obj):
+            continue
+        extra = None
+        holder = holders.get(obj.Name)
+        if holder is not None and not holder.Placement.isIdentity():
+            extra = App.Placement(holder.Placement)  # moved on its own in the heir
+        source.removeObject(obj)
+        heir.addObject(obj)
+        if extra is not None and hasattr(obj, "Placement"):
+            obj.Placement = extra.multiply(obj.Placement)
+        try:
+            components._carry_decals(obj)
+        except Exception:
+            pass
+    if planes:
+        for obj in heir.OutListRecursive:
+            support = getattr(obj, "AttachmentSupport", None)
+            if not support:
+                continue
+            try:
+                new, hit = [], False
+                for target, subs in support:
+                    if target is not None and target.Name in planes:
+                        twin = by_role.get(_role(target))
+                        if twin is not None:
+                            target, hit = twin, True
+                    new.append((target, subs))
+                if hit:
+                    obj.AttachmentSupport = new
+            except Exception as exc:
+                warn("hand-over: %s stays attached as it was (%s)" % (obj.Label, exc))
+    return moving
+
+
+def drop_copies(heir):
+    """The heir's copy bodies, copy steps and nested holders (the original's bodies and
+    components are in it now)."""
+    from . import instances
+
+    doc = heir.Document
+    pairs = instances.copy_features(heir)
+    for feature, body in pairs:
+        if body is not None and bodies.alive(body):
+            bodies.remove_body(body)
+        if _alive(feature) and doc.getObject(feature.Name) is not None:
+            doc.removeObject(feature.Name)
+    for holder in instances.nested_holders(heir):  # deepest first
+        if doc.getObject(holder.Name) is not None:
+            left = [o for o in holder.Group if doc.getObject(o.Name) is not None]
+            for obj in left:  # (a holder's own origin)
+                try:
+                    if obj.TypeId == "App::Origin":
+                        continue
+                    holder.removeObject(obj)
+                    heir.addObject(obj)
+                except Exception:
+                    pass
+            doc.removeObject(holder.Name)
+
+
+def keep_definition_props(source, heir):
+    """The original's own properties (description, part number, look, material, file...) on
+    the heir: the component is the same one."""
+    try:
+        heir.Label2 = source.Label2
+    except Exception:
+        pass
+    for name in source.PropertiesList:
+        if name in OCCURRENCE_PROPS or not name.startswith("Fission180"):
+            continue
+        try:
+            kind = source.getTypeIdOfProperty(name)
+            if name not in heir.PropertiesList:
+                group = source.getGroupOfProperty(name) or "Fission180"
+                heir.addProperty(kind, name, group, source.getDocumentationOfProperty(name))
+            setattr(heir, name, getattr(source, name))
+        except Exception as exc:
+            warn("hand-over: %s not carried over (%s)" % (name, exc))
+
+
+def repoint_hardware(doc, mapping, source, heir):
+    """Hardware parts: a place clicked on one of the heir's copies (a nut put onto a copied
+    screw) is on the moved body now; the record of a part whose own component the heir now
+    is: the heir's place is its first place."""
+    from . import hardware
+
+    for step in hardware.steps(doc):
+        meta = hardware.load_meta(step)
+        changed = False
+        for record in [meta.get("pick")] + list(meta.get("more", [])):
+            if not record:
+                continue
+            target = mapping.get(record.get("object") or "")
+            if target is not None:
+                record["object"] = target.Name
+                changed = True
+        if hardware.component_of(step) is heir:
+            more = list(meta.get("more", []))
+            mine = [r for r in more if r.get("part") == heir.Name]
+            if mine:
+                first = mine[0]
+                meta["pick"] = {k: first.get(k) for k in ("object", "sub", "point")}
+                meta["hole"] = first.get("hole")
+                meta["more"] = [r for r in more if r is not first]
+            else:
+                meta["pick"] = None  # a copy's place: where it stands (as put in at the origin)
+                meta["hole"] = None  # the original's hole stays, a Hole step of its own
+            meta["joints"] = [r for r in meta.get("joints", []) if r.get("part") != source.Name]
+            changed = True
+        if changed:
+            hardware._save_meta(step, meta)
+
+
+def preferred(source, others):
+    """The occurrences in the order they take over: a Hardware part's further places first
+    (its record names them), then the others."""
+    try:
+        from . import hardware
+
+        named = []
+        for body in components.bodies_in(source.Document, source):
+            for step in body.Group:
+                if hardware.is_hardware(step):
+                    named += [r.get("part") for r in hardware.load_meta(step).get("more", [])]
+        order = {name: i for i, name in enumerate(named) if name}
+        return sorted(others, key=lambda p: (order.get(p.Name, len(order)), p.ID))
+    except Exception:
+        return list(others)
+
+
+def take_over(source, heir):
+    """Hand `source`'s definition over to `heir` (see the module text). The caller holds the
+    undo step and deletes `source` (empty but for its origin) afterwards."""
+    from . import instances
+
+    doc = source.Document
+    inside = _subtree(source)
+    mapping = stand_ins(heir)
+    heir_tree = set(_subtree(heir))
+    for feature, _body in instances.copy_features(heir):  # the copies show the latest solids
+        try:
+            if "Touched" in feature.State or feature.Shape.isNull():
+                feature.recompute()
+        except Exception:
+            pass
+    todo = plan_ties(doc, mapping, heir_tree)
+    dropped = drop_ties(doc, inside)
+    moved = move_definition(source, heir)
+    retied = retie(doc, todo, mapping)
+    retie_members(doc, mapping)
+    repoint_hardware(doc, mapping, source, heir)
+    drop_copies(heir)
+    keep_definition_props(source, heir)
+    log(
+        "%s takes over %s: %d objects moved in, %d ties dropped, %d joints moved over"
+        % (heir.Label, source.Label, len(moved), len(dropped), len(retied))
+    )
+    return moved
