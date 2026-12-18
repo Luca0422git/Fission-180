@@ -130,6 +130,30 @@ def projection_of(standard):
     return PROJECTION.get(standard, "First angle")
 
 
+def same_size_in(standard, sheet, other):
+    """The size of the standard `other` that stands where `sheet` of `standard` does in its
+    list (A4 <-> A, A3 <-> B, A2 <-> C, A1 <-> D, A0 <-> E): a sheet whose standard is
+    changed keeps about its size. The other standard's default when `sheet` is unknown."""
+    names = sheet_names(standard)
+    others = sheet_names(other)
+    if sheet in others:
+        return sheet
+    if sheet in names and names.index(sheet) < len(others):
+        return others[names.index(sheet)]
+    return DEFAULT_SHEET.get(other, others[0])
+
+
+def off_sheet(rects, standard, sheet, margin=0.0):
+    """The indexes of the rectangles (x0, y0, x1, y1, page mm) not wholly inside a sheet's
+    frame: what has to be moved after the sheet was made smaller."""
+    left, bottom, right, top = frame_rect(standard, sheet)
+    out = []
+    for i, (x0, y0, x1, y1) in enumerate(rects):
+        if x0 < left - margin or y0 < bottom - margin or x1 > right + margin or y1 > top + margin:
+            out.append(i)
+    return out
+
+
 def format_scale(value):
     """0.5 -> "1:2", 2 -> "2:1", 1 -> "1:1", 0.4 -> "1:2.5"."""
     if value is None or value <= 0:

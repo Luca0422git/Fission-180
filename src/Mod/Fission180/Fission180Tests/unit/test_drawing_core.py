@@ -407,6 +407,24 @@ class BalloonFollowTests(unittest.TestCase):
         self.assertFalse(core.moved_by_hand(None, [1.5, 2.0]))  # (never written: not moved)
 
 
+class SheetSettingsTests(unittest.TestCase):
+    """A sheet's standard and size changed after the drawing was made (2026-12-18)."""
+
+    def test_same_size_in_the_other_standard(self):
+        self.assertEqual(core.same_size_in("ISO", "A3", "ASME"), "B")
+        self.assertEqual(core.same_size_in("ISO", "A4", "ASME"), "A")
+        self.assertEqual(core.same_size_in("ASME", "E", "ISO"), "A0")
+        self.assertEqual(core.same_size_in("ISO", "A3", "ISO"), "A3")
+        self.assertEqual(core.same_size_in("ISO", "nonsense", "ASME"), "B")  # the default
+
+    def test_what_is_off_a_smaller_sheet(self):
+        left, bottom, right, top = core.frame_rect("ISO", "A4")
+        inside = (left + 10, bottom + 10, left + 50, bottom + 50)
+        beyond = (right - 20, bottom + 10, right + 30, bottom + 50)
+        self.assertEqual(core.off_sheet([inside, beyond], "ISO", "A4"), [1])
+        self.assertEqual(core.off_sheet([inside, beyond], "ISO", "A2"), [])
+
+
 class HatchTests(unittest.TestCase):
     def test_lines_cross_the_box_at_45_degrees_evenly_spaced(self):
         lines = core.hatch_lines((0.0, 0.0, 20.0, 10.0), 4.0)
