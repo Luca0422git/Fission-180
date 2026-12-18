@@ -804,7 +804,7 @@ Dimension, T Trim, O Offset, P Project, X Normal/Construction (and, everywhere, 
 Q Press Pull, M Move/Copy, S the toolbox). No other sketch tool has a default key. T runs
 Fission 180's Trim and P Fission 180's Project (`config.PREFERRED`).
 
-## Spline tangent handles: design (spec pass, 2026-12-18; not built yet)
+## Spline tangent handles (design 2026-12-18, built 2026-12-18)
 
 Fusion (behaviour only; Autodesk help "Fit Point Spline", tech tips; **Guess** where marked):
 a fit point spline shows a **tangent handle** at each fit point when the spline is selected:
@@ -850,11 +850,22 @@ So the design (direction **and** magnitude in FreeCAD's own solver, no core chan
 6. Older splines (simple knots) get the knot raised only when a handle is activated; nothing
    changes in a file by opening it.
 
-Tests to write with it: unit (which poles flank a fit point, from knots and multiplicities);
+**Built** (`sketch_spline_handle.py`, the overlay, drag and menu in `sketch_spline_handle_ui.py`):
+the handles of a selected fit point spline show as thin blue lines along the tangent with a dot
+at each end; a press on a dot and a drag makes the handle (if it was not) and moves its end,
+the fit points held still while dragging (temporary Block constraints, taken out before the
+undo step closes), one undo step "Tangent Handle"; right-click a fit point (or with it
+selected) > Tangent Handle makes it. At an end of the spline the handle runs from the end along
+the first (last) pole leg (not centred on the fit point: the end is a pole). Not built: a
+handle's own glyph when the spline is not selected, Fusion's look of a dragged handle's dots
+(Fission's square dots), deleting a handle returning the knot to simple (kept doubled: the
+shape stays).
+
+Tests written with it: unit (which poles flank a fit point, from knots and multiplicities);
 scenario with real input: a fit point spline drawn by clicks, its fit point's handle dragged
 (direction and length change, the fit points stay), Ctrl+Z, a 30 deg angle dimension on the
 handle (the tangent reads 30), Collinear with a line, save and reopen. They fail on the old
-code (no handle).
+code (no handle). Done: unit `test_sketch_spline_handle`, scenario `sketch_spline_handles` (the drag, Ctrl+Z / Ctrl+Y, right-click > Tangent Handle, an Angle on the handle, save and reopen).
 
 ## Known gaps
 
