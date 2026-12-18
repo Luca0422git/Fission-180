@@ -405,6 +405,10 @@ def ensure_areas(sketch, tries=0):
             return
         if sketch.MakeInternals:
             return
+        from . import sketch_area_fill
+
+        if sketch_area_fill.own_areas(sketch):
+            return  # (Fission 180 makes its areas: FreeCAD's area maker gave up on it)
         doc = sketch.Document
         if App.getActiveTransaction() is not None or getattr(doc, "HasPendingTransaction", False):
             if tries < 20:  # inside someone's undo step: it would be undone with it

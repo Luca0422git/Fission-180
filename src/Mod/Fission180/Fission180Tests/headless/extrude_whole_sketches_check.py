@@ -229,8 +229,80 @@ def run_file():
         App.closeDocument(doc.Name)
 
 
+# -- a whole sketch beside another sketch's area (a script) ----------------------------------
+def _prismoid(a, b, h, taper):
+    import math
+
+    d = h * math.tan(math.radians(taper))
+    return h / 6.0 * (a * b + 4.0 * (a + d) * (b + d) + (a + 2 * d) * (b + 2 * d))
+
+
+def run_mixed():
+    """A 10 x 10 sketch taken whole and a 15 x 10 area of another sketch (30 mm away), in one
+    extrude: FreeCAD's Pad used only the area (the binder held its face and the whole
+    sketch's lines; a profile with a face is its faces). Prints "whole sketches mixed <label>:
+    volume <mm3> want <mm3>" (want worked out here: both blocks)."""
+    from fission180 import extrude
+
+    for label, taper in (("no taper", 0.0), ("taper +5", 5.0)):
+        doc = App.newDocument("WholeAndArea")
+        try:
+            body = doc.addObject("PartDesign::Body", "Body")
+            a = _sketch(body, [A], 0.0)
+            b = _sketch(body, [[(30, 0), (45, 0), (45, 10), (30, 10)]], 0.0)
+            doc.recompute()
+            area = extrude.regions(b)[0][0]
+            opts = {"operation": "new_body", "distance": 10, "taper": taper}
+            feat = extrude.build([(a, ""), (b, area)], opts, hide=False)
+            doc.recompute()
+            shape = feat.Shape
+            want = _prismoid(10, 10, 10, taper) + _prismoid(15, 10, 10, taper)
+            got = 0.0 if shape.isNull() else shape.Volume
+            _say("mixed %s: volume %.9f want %.9f" % (label, got, want))
+        except Exception as exc:
+            _say("ERROR mixed %s: %s" % (label, exc))
+        finally:
+            App.closeDocument(doc.Name)
+
+
+def run_one_sketch_l():
+    """The L of three rectangles drawn in one sketch: FreeCAD's area maker gives up on it
+    (lines over each other) and printed an error on every compute; Fission 180 makes its
+    areas (sketch_area_fill). Prints "whole sketches L areas <n> fission <yes|no>"."""
+    from fission180 import sketch_area_fill
+
+    doc = App.newDocument("OneSketchL")
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        sk = body.newObject("Sketcher::SketchObject", "Sketch")
+        sk.MakeInternals = True  # (Fission 180 turns the areas on for every new sketch)
+        for rect in (A, B, C):
+            _poly(sk, rect)
+        doc.recompute()
+        sk.touch()
+        doc.recompute()
+        shape = sk.InternalShape
+        _say(
+            "L areas %d fission %s"
+            % (
+                0 if shape.isNull() else len(shape.Faces),
+                "yes" if sketch_area_fill.own_areas(sk) else "no",
+            )
+        )
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
+    from fission180 import sketch_area_fill
+
+    sketch_area_fill.install()  # (as Fission 180 does when it starts)
     n = 0
+    for extra in (run_mixed, run_one_sketch_l):
+        try:
+            extra()
+        except Exception as exc:
+            _say("ERROR %s: %s" % (extra.__name__, exc))
     try:
         n = run_cases()
     except Exception as exc:

@@ -41,8 +41,17 @@ FIXTURE = os.path.join(os.path.dirname(HERE), "fixtures", "tesla_housing_inlet.b
 IN = 25.4
 R_OUT, ROD = 9 * 1.02 / 2.0, 1.09 / 2.0  # inches: the housing's outside, the inlet tube
 SEARCH_MOST = 26  # builds: 19 to 20 measured (the route's own runs: one or two a size)
+BUILD_S = 0.25  # seconds the search's clock moves for each build it makes (_search_clock)
 _checks = {"n": 0}
-_COUNT = {"builds": [], "sizes": []}
+_COUNT = {"builds": [], "sizes": [], "all": 0}
+
+
+def _search_clock():
+    """The Limiter's clock here: BUILD_S a build the check has counted, not the computer's
+    time. Its 30 s guard (value_limits.BUDGET) is for a part on which one build takes
+    seconds; on a busy computer the real clock ran it out on this part (refused sizes take up
+    to 5 s here) and the search answered another limit (2026-12-18, 0.1585 for 12.x)."""
+    return BUILD_S * _COUNT["all"]
 
 
 def _print(ok, what):
@@ -58,10 +67,12 @@ def _counting():
 
     def counted_once(kind, shape, items, tag=None):
         _COUNT["builds"].append(("once", round(max(max(a, b) for _i, a, b in items), 6)))
+        _COUNT["all"] += 1
         return once(kind, shape, items, tag)
 
     def counted_build(kind, shape, edges, options):
         _COUNT["builds"].append(("build", round(float(options.get("radius", 0.0)), 6)))
+        _COUNT["all"] += 1
         return build(kind, shape, edges, options)
 
     fillet_sets.kernel_once = counted_once
@@ -125,6 +136,7 @@ def case_tesla_inlet():
 
     # the dialog's Limiter (fillet_ui.BlendPanel)
     limits = value_limits.Limiter()
+    limits.search_clock = _search_clock  # (a clock the check drives: the same on any computer)
     limits.build_typed_past = True
     limits.gap_refusals = value_limits.GAP_REFUSALS
     key = value_limits.make_key("tesla inlet", name)

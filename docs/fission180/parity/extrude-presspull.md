@@ -264,6 +264,11 @@ touching areas into each other (inside +, centre +/-, outside -): the joined sol
 where each wall's own outline is, so the dialog's exact preview follows on pauses instead
 (`ExtrudePicture.crossing`); walls leaning apart are drawn as before.
 
+A whole sketch picked together with a face or another sketch's area (a script) was left out
+by FreeCAD's Pad (its profile binder held the face and the sketch's lines, and a profile with
+a face is its faces: 1500 mm3 for 2500). The binder now carries that sketch's areas
+(`extrude._binder`, `expand_whole`; 2026-12-18; `extrude_whole_sketches_check`).
+
 ## A taper's holes lean the other way (2026-12-17)
 
 Fusion's taper is a mold's draft: every wall leans away from the material, so the wall of a

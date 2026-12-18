@@ -164,6 +164,11 @@ def ensure_regions(sketch):
     from . import preview, sketch_area_fill
 
     sketch_area_fill.install()  # the areas FreeCAD cannot make are added after its compute
+    if sketch_area_fill.own_areas(sketch):
+        if sketch.InternalShape.isNull():
+            with preview.quiet():
+                sketch.recompute()  # (Fission 180 makes this sketch's areas: after its compute)
+        return
     if not sketch.MakeInternals:
         sketch.MakeInternals = True
         with preview.quiet():  # a sketch FreeCAD cannot make areas from just has none
@@ -1799,6 +1804,15 @@ def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"
         body.insertObject(binder, feature, False)
         _mark(binder, role)
         binder.Label = "%s profile" % feature.Label
+    sources = list(sources)
+    if role == "ExtrudeProfile" and any(
+        sub and not sub.startswith("Edge") for _obj, sub in sources
+    ):
+        # A whole sketch beside a face or an area: the binder would hold that face and the
+        # sketch's lines, and FreeCAD's Pad uses the faces of a profile that has any, so the
+        # whole sketch was left out (2026-12-18, a script's extrude of a sketch and another
+        # sketch's area: 1500 mm3 for 2500). It carries the sketch's areas instead.
+        sources = expand_whole(sources)
     grouped = {}
     order = []
     for obj, sub in sources:

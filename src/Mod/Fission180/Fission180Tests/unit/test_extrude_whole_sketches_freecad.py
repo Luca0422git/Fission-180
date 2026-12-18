@@ -121,6 +121,28 @@ class WholeSketchesExtrudeAsTheirAreas(unittest.TestCase):
                 self.assertEqual((int(faces), int(solids), check), (want_faces, 1, "ok"), msg)
                 self.assertEqual(makeface, "no", msg)
 
+    def test_a_whole_sketch_beside_an_area_counts(self):
+        """A whole sketch and another sketch's area in one extrude (a script): both are
+        extruded (FreeCAD's Pad used only the area: 1500 mm3 for 2500)."""
+        found = re.findall(
+            r"whole sketches mixed (.+?): volume ([0-9.e+-]+) want ([0-9.e+-]+)", self.output
+        )
+        self.assertEqual(len(found), 2, self.output[-2000:])
+        for label, got, want in found:
+            self.assertAlmostEqual(float(got), float(want), delta=1e-6 * float(want), msg=label)
+
+    def test_no_red_error_for_areas_fission_makes(self):
+        """An L of three rectangles drawn in one sketch: FreeCAD's area maker gave up on it
+        with an error ("Condition failed", "Failed to make face for sketch") on every
+        compute, for areas Fission 180 then made right. Fission 180 makes them itself before
+        FreeCAD tries: no such line anywhere in the run (the L in one sketch is built many
+        times here)."""
+        found = re.search(r"whole sketches L areas (\d+) fission (yes|no)", self.output)
+        self.assertIsNotNone(found, self.output[-2000:])
+        self.assertEqual(found.groups(), ("3", "yes"))
+        self.assertNotIn("Failed to make face for sketch", self.output)
+        self.assertNotIn("Condition failed", self.output)
+
 
 if __name__ == "__main__":
     unittest.main()
