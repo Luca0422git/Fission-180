@@ -355,6 +355,33 @@ def delete_curves(obj, lines=(), splines=(), point=None):
     return gone
 
 
+def sync_ties(sketch):
+    """Write each tied point's stored place where its sketch point is now, so a point whose
+    sketch point is deleted later stays where it was last (not where it was first drawn).
+    Called while the sketch's own change is still in its undo step (sketch_mode), so Undo
+    and Redo bring the stored points back with the sketch; never while FreeCAD is undoing.
+    Returns True when a point was written."""
+    obj = curves_of(sketch)
+    if obj is None or getattr(sketch.Document, "Transacting", False):
+        return False
+    ties = list(obj.PointTies)
+    if not any(t.startswith("v:") for t in ties):
+        return False
+    points = [_tuple(p) for p in obj.Points]
+    indexes = geo_indexes(sketch)
+    changed = False
+    for i, ref in enumerate(ties[: len(points)]):
+        if not ref.startswith("v:"):
+            continue
+        found = resolve(sketch, ref, indexes)
+        if found is not None and core.length(core.sub(found, points[i])) > 1e-9:
+            points[i] = found
+            changed = True
+    if changed:
+        obj.Points = [_vec(p) for p in points]
+    return changed
+
+
 def follow_sketch(sketch):
     """The open sketch changed (a dimension, a drag): 3D curves tied to its points are
     rebuilt where those points are now. FreeCAD rebuilds the 3D curves object only when the
@@ -365,6 +392,7 @@ def follow_sketch(sketch):
     obj = curves_of(sketch)
     if obj is None or not any(t.startswith("v:") for t in obj.PointTies):
         return False
+    sync_ties(sketch)
     now = resolved_points(obj, sketch)
     built = getattr(getattr(obj, "Proxy", None), "built", None)
     if built is not None and len(built) == len(now):

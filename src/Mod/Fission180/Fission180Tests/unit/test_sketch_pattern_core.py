@@ -514,5 +514,90 @@ class EditAfterOK(unittest.TestCase):
         self.assertEqual(add, [3, 4])
 
 
+
+class EditCopyByCopy(unittest.TestCase):
+    """object_plan: an edit keeps each copy whose original is still an Object (its ties and
+    what the user joined to it stay), whatever else changed."""
+
+    def test_an_object_taken_out_loses_its_copies_only(self):
+        old = {0: [10, 11], 1: [12, 13]}
+        keep, drop, add = core.object_plan(old, [1, 2], [1], [0, 1])
+        self.assertEqual(keep, {0: {1: 10}, 1: {1: 12}})
+        self.assertEqual(drop, [11, 13])
+        self.assertEqual(add, {})
+
+    def test_an_object_put_in_gets_a_copy_in_every_instance(self):
+        old = {0: [10], 1: [12]}
+        keep, drop, add = core.object_plan(old, [1], [1, 5], [0, 1, 2])
+        self.assertEqual(keep, {0: {1: 10}, 1: {1: 12}})
+        self.assertEqual(add, {0: [5], 1: [5], 2: [1, 5]})
+
+    def test_a_broken_copy_is_made_again(self):
+        old = {0: [10, 11]}
+        keep, drop, add = core.object_plan(old, [1, 2], [1, 2], [0], broken={11})
+        self.assertEqual(keep, {0: {1: 10}})
+        self.assertEqual(drop, [11])
+        self.assertEqual(add, {0: [2]})
+
+    def test_a_deleted_copy_is_made_again_alone(self):
+        keep, drop, add = core.object_plan({0: [10, None]}, [1, 2], [1, 2], [0])
+        self.assertEqual(keep, {0: {1: 10}})
+        self.assertEqual(add, {0: [2]})
+        self.assertEqual(drop, [])
+
+    def test_offset_parts(self):
+        a, b = core.offset_parts((3.0, 4.0), (1.0, 0.0), (0.0, 1.0))
+        self.assertAlmostEqual(a, 3.0)
+        self.assertAlmostEqual(b, 4.0)
+        u = (math.cos(0.3), math.sin(0.3))
+        v = core.perpendicular(u)
+        p = (u[0] * 7 - v[0] * 2, u[1] * 7 - v[1] * 2)
+        a, b = core.offset_parts(p, u, v)
+        self.assertAlmostEqual(a, 7.0)
+        self.assertAlmostEqual(b, -2.0)
+
+
+class OlderPatternsRecognised(unittest.TestCase):
+    """recognise_rect / recognise_circular: the dialog's values that give exactly the
+    places of an older pattern's copies (patterns made before they were kept)."""
+
+    def test_a_row(self):
+        values, keys, suppressed = core.recognise_rect([(20, 0), (40, 0), (60, 0)])
+        self.assertEqual((values["quantity"], values["distance"], values["quantity2"]), (4, 20.0, 1))
+        self.assertEqual(values["distribution"], "spacing")
+        self.assertEqual(keys, {0: 0, 1: 1, 2: 2})
+        self.assertEqual(suppressed, [])
+
+    def test_a_gap_is_suppression(self):
+        values, keys, suppressed = core.recognise_rect([(20, 0), (60, 0)])
+        self.assertEqual(values["quantity"], 4)
+        self.assertEqual(suppressed, [1])
+
+    def test_a_grid_and_the_other_way(self):
+        values, keys, _s = core.recognise_rect([(10, 0), (0, 15), (10, 15)])
+        self.assertEqual((values["quantity"], values["quantity2"]), (2, 2))
+        self.assertEqual((values["distance"], values["distance2"]), (10.0, 15.0))
+        values, _k, _s = core.recognise_rect([(-20, 0), (-40, 0)])
+        self.assertEqual(values["distance"], -20.0)
+
+    def test_what_no_pattern_gives_is_refused(self):
+        self.assertIsNone(core.recognise_rect([(20, 0), (-20, 0)]))  # both sides
+        self.assertIsNone(core.recognise_rect([(20, 0), (30, 0), (45, 0)]))  # no step
+        self.assertIsNone(core.recognise_rect([]))
+
+    def test_circular(self):
+        values, _k, suppressed = core.recognise_circular([90, 180, 270])
+        self.assertEqual((values["circular_type"], values["quantity"]), ("full", 4))
+        self.assertEqual(suppressed, [])
+        values, _k, _s = core.recognise_circular([60, 120])
+        self.assertEqual((values["circular_type"], values["quantity"], values["angle"]),
+                         ("angle", 3, 120.0))
+        values, _k, _s = core.recognise_circular([-30, -60])
+        self.assertEqual((values["quantity"], values["angle"]), (3, -60.0))
+        values, _k, suppressed = core.recognise_circular([60, 180])
+        self.assertEqual(suppressed, [1])
+        self.assertIsNone(core.recognise_circular([0.0]))
+
+
 if __name__ == "__main__":
     unittest.main()

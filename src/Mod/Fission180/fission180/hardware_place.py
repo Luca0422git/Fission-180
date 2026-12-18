@@ -428,6 +428,12 @@ def fastener_at(obj):
     return None
 
 
+def fastener_step(body):
+    """The Hardware step a screw's body (or an occurrence's body) repeats, or None."""
+    found = fastener_at(body)
+    return found[0] if found is not None else None
+
+
 def is_shank(obj):
     """True for a screw put in by Hardware (what a nut or a washer goes onto)."""
     found = fastener_at(obj)
@@ -444,7 +450,9 @@ def _screw_line(options, body):
     from . import hardware, hardware_core as core
 
     o = core.with_defaults(options)
-    own = body.getGlobalPlacement().multiply(hardware.local_placement(o))
+    step = fastener_step(body)
+    lift = hardware.lift_of(step) if step is not None else 0.0
+    own = body.getGlobalPlacement().multiply(hardware.local_placement(o, lift))
     bottom, _top = core.extent(o)
     tip = own.Rotation.multVec(App.Vector(0, 0, -1))
     radius = 0.5 * float(core.thread_diameter(o["standard"], o["size"]))

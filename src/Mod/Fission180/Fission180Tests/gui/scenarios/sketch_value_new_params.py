@@ -26,7 +26,12 @@ A new design (no parameters), a sketch on XY.
      next circle `=Dia + 3`: 15 across, following that formula.
   E  3-Point Rectangle (Fission 180's own tool): two clicks, `Deep=7` + Enter: 7 deep,
      following Deep.
-  F  Finish Sketch; MODIFY > Change Parameters lists Len, Wid, Hgt, Cw, Ch, Dia and Deep;
+  R  A value the box refuses makes no parameter (the parameter and its value are one step;
+     `Len=0mm` left Len behind): Line, `Zero=0mm` + Enter: the text box stays, marked, says
+     why; no parameter Zero; Esc, Esc. 2-Point Rectangle, `Rw=12` + Tab, `Rh=0` + Enter:
+     refused, no Rh (Rw stays); `Rh=Rw/3` typed over it + Enter: 12 x 4, both dimensions
+     follow Rw and Rh. Fission 180's own 2-Point Circle, `Zc=0` + Enter: refused, no Zc.
+  F  Finish Sketch; MODIFY > Change Parameters lists Len, Wid, Hgt, Cw, Ch, Dia, Deep, Rw and Rh;
      Len typed 44 there: the line is 44 long; OK.
   G  Saved, closed and opened again: the parameters are there, the dimensions still follow
      them (Wid set to 26: the rectangle is 26 x 13).
@@ -406,6 +411,116 @@ def e_drawn():
     st.sketch_ok("E")
 
 
+# == R: a refused value makes no parameter ==================================================
+def r_line():
+    mark()
+    h.press("l")
+
+
+def r_first():
+    st.click(V(0, -40, 0))
+
+
+def r_move():
+    st.move(V(20, -39.6, 0))
+    h.settle()
+
+
+def r_zero():
+    type_chars("Zero=0mm\n")
+
+
+def r_refused():
+    box = names().box
+    h.check("R Zero=0mm: the text box stays open", box is not None and box.isVisible())
+    h.check("R ...marked", box is not None and bool(box.property("bad")))
+    said = si.tooltip()
+    h.check("R ...and says why", "more than 0" in said, said)
+    h.check("R no parameter Zero was left behind", "Zero" not in params(), sorted(params()))
+    h.check("R nothing was drawn", len(sk().Geometry) == s["geo"], len(sk().Geometry))
+    if box is not None:
+        QtTest.QTest.keyClick(box, QtCore.Qt.Key_Escape)
+    h.settle()
+    end_tool()
+
+
+def r_rect():
+    mark()
+    h.press("r")
+
+
+def r_rect_first():
+    st.click(V(0, -50, 0))
+
+
+def r_rect_move():
+    st.move(V(15, -56, 0))
+    h.settle()
+
+
+def r_rect_wide():
+    type_chars("Rw=12\t")
+
+
+def r_rect_zero():
+    h.check("R Rw=12 was taken", params().get("Rw") == (12.0, "mm", ""), params())
+    type_chars("Rh=0\n")
+
+
+def r_rect_refused():
+    box = names().box
+    h.check("R Rh=0: refused, the text box stays", box is not None and bool(box.property("bad")))
+    h.check("R ...no parameter Rh", "Rh" not in params(), sorted(params()))
+    h.check("R ...Rw stays", "Rw" in params(), sorted(params()))
+    if box is not None:
+        QtTest.QTest.keyClick(box, QtCore.Qt.Key_A, QtCore.Qt.ControlModifier)
+    type_chars("Rh=Rw/3\n")
+
+
+def r_rect_drawn():
+    lines = new_geo("Part::GeomLineSegment")
+    h.check("R the rectangle was drawn", len(lines) == 4, lines)
+    h.check("R ...12 x 4", extent(lines) == (12.0, 4.0), extent(lines))
+    h.check("R Rh was made with its formula", params().get("Rh") == (4.0, "mm", "Rw / 3"), params())
+    h.check(
+        "R both dimensions follow Rw and Rh (the refusal kept Rw's)",
+        bound_since() == ["Rh", "Rw"],
+        bound_since(),
+    )
+    end_tool()
+
+
+def r_circle():
+    mark()
+    si.menu_item("CREATE", "2-Point Circle")
+
+
+def r_circle_first():
+    h.check("R 2-Point Circle runs", st.tool_title() == "2-Point Circle", st.tool_title())
+    st.click(V(45, -50, 0))
+
+
+def r_circle_move():
+    st.hover(V(55, -50, 0))
+
+
+def r_circle_zero():
+    type_chars("Zc=0\n")
+
+
+def r_circle_refused():
+    tool = st.tool()
+    h.check(
+        "R Fission 180's own box keeps Zc=0 (refused)",
+        tool is not None and tool.boxes.typing == "Zc=0",
+        tool and tool.boxes.typing,
+    )
+    h.check("R ...no parameter Zc", "Zc" not in params(), sorted(params()))
+    h.check("R ...nothing was drawn", len(sk().Geometry) == s["geo"], len(sk().Geometry))
+    end_tool()
+    st.sketch_ok("R")
+
+
 # == F: the Parameters dialog ===============================================================
 def dialog():
     from fission180 import parameters_ui
@@ -432,7 +547,7 @@ def f_type():
     listed = [d.user.item(r, 0).data(QtCore.Qt.UserRole) for r in range(d.user.rowCount())]
     h.check(
         "F the dialog lists the parameters typed in the value boxes",
-        listed == ["Len", "Wid", "Hgt", "Cw", "Ch", "Dia", "Deep"],
+        listed == ["Len", "Wid", "Hgt", "Cw", "Ch", "Dia", "Deep", "Rw", "Rh"],
         listed,
     )
     row = [r for r, name in enumerate(listed) if name == "Len"]
@@ -483,7 +598,7 @@ def g_opened():
     got = params()
     h.check(
         "G opened: the parameters are there",
-        sorted(got) == sorted(["Len", "Wid", "Hgt", "Cw", "Ch", "Dia", "Deep"])
+        sorted(got) == sorted(["Len", "Wid", "Hgt", "Cw", "Ch", "Dia", "Deep", "Rw", "Rh"])
         and got["Len"][0] == 44.0
         and got["Hgt"][2] == "Wid / 2",
         got,
@@ -524,6 +639,9 @@ h.run(
     + [c_rect, c_centre, c_move, c_wide, c_high, c_drawn]
     + [d_circle, d_centre, d_move, d_dia, d_drawn, d_centre2, d_move2, d_formula, d_drawn2]
     + [e_tool, e_first, e_second, e_move, e_deep, e_drawn]
+    + [r_line, r_first, r_move, r_zero, r_refused]
+    + [r_rect, r_rect_first, r_rect_move, r_rect_wide, r_rect_zero, r_rect_refused, r_rect_drawn]
+    + [r_circle, r_circle_first, r_circle_move, r_circle_zero, r_circle_refused]
     + [f_finish, f_open, f_type, f_check]
     + [g_save, g_open, g_opened, g_follows],
     paced_by="state",

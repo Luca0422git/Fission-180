@@ -223,6 +223,210 @@ class LeadsWithTabs(unittest.TestCase):
         self.assertIsNone(program)
 
 
+def finishing(two=True):
+    """Two passes round the block at -11 as FreeCAD writes a contour with one finishing
+    pass: the first 0.5 mm further out, each with its own plunge and retract."""
+    out = ["G0 Z15.000000"]
+    for off in ((3.5, 3.0) if two else (3.0,)):
+        x0, y0, x1, y1 = 5.0 - off, 5.0 - off, 65.0 + off, 45.0 + off
+        out += [
+            "G0 Z5.000000",
+            "G0 X%.6f Y25.000000 Z5.000000" % x1,
+            "G1 F5.666667 X%.6f Y25.000000 Z-11.000000" % x1,
+            "G1 F17.000000 X%.6f Y5.000000 Z-11.000000" % x1,
+            "G2 F17.000000 I%.6f J0.000000 K0.000000 X65.000000 Y%.6f Z-11.000000" % (-off, y0),
+            "G1 F17.000000 X5.000000 Y%.6f Z-11.000000" % y0,
+            "G2 F17.000000 I0.000000 J%.6f K0.000000 X%.6f Y5.000000 Z-11.000000" % (off, x0),
+            "G1 F17.000000 X%.6f Y45.000000 Z-11.000000" % x0,
+            "G2 F17.000000 I%.6f J0.000000 K0.000000 X5.000000 Y%.6f Z-11.000000" % (off, y1),
+            "G1 F17.000000 X65.000000 Y%.6f Z-11.000000" % y1,
+            "G2 F17.000000 I0.000000 J%.6f K0.000000 X%.6f Y45.000000 Z-11.000000" % (-off, x1),
+            "G1 F17.000000 X%.6f Y25.000000 Z-11.000000" % x1,
+            "G0 F0.000000 Z5.000000",
+        ]
+    out.append("G0 Z15.000000")
+    return "\n".join(out)
+
+
+def comp_states(program):
+    """[(compensation on?, move)] of a program read as a controller reads it."""
+    on = False
+    out = []
+    pos = [None, None, None]
+    for raw in program.splitlines():
+        words = raw.split()
+        if not words:
+            continue
+        if words[0] in ("G41", "G42"):
+            on = True
+        params = {w[0]: float(w[1:]) for w in words[1:] if w[0] in "XYZ"}
+        start = tuple(pos)
+        for i, a in enumerate("XYZ"):
+            if a in params:
+                pos[i] = params[a]
+        out.append((on, words[0], start, tuple(pos)))
+        if words[0] == "G40":
+            on = False
+    return out
+
+
+class BetweenPasses(unittest.TestCase):
+    """Before: every pass after the first came down from the Feed Height at the Plunge
+    Feedrate, through the cut the pass before had made."""
+
+    def test_rapid_down_to_just_above_the_cut_before(self):
+        path, _p, _s = leads.add_leads(TABS, spec(top=0.0))
+        lines = path.splitlines()
+        downs = [
+            ln
+            for a, ln in zip(lines, lines[1:])
+            if ln.startswith("G0") and "Z-3.500000" in ln and "Z5" in a
+        ]
+        self.assertEqual(len(downs), 1, downs)  # (to 0.5 mm above -4, before the -8 pass)
+        slow = [
+            s for s in segments(path) if s["kind"] == "plunge" and s["points"][0][2] > -3.5 + 1e-6
+        ]
+        # (the first pass feeds down from the Feed Height; so does the tab pass, which starts
+        # on the other side, where nothing was cut yet; the -8 pass does not)
+        self.assertEqual(len(slow), 2)
+        self.assertFalse(any(abs(s["points"][-1][2] + 8.0) < 1e-6 for s in slow))
+
+    def test_not_where_nothing_was_cut(self):
+        # each finishing pass starts at a place of its own: it comes down at the plunge feed
+        path, _p, _s = leads.add_leads(finishing(), spec(top=0.0))
+        rapid_down = [
+            s for s in segments(path) if s["kind"] == "rapid" and s["points"][-1][2] < -0.1
+        ]
+        self.assertEqual(rapid_down, [])
+
+
+class Ramps(unittest.TestCase):
+    """Before: a ramp with compensation in the control was refused, and with tabs and a
+    ramp there were no leads."""
+
+    def test_zigzag_and_helix_reach_the_depth_at_their_start(self):
+        for kind in ("zigzag", "profile", "helix"):
+            moves = leads.ramp_moves((10.0, 0.0), (0.0, -1.0), 0.0, -4.0, kind, 5.0, 3.0, 2.0, "G3")
+            self.assertTrue(moves, kind)
+            end = moves[-1].end
+            self.assertAlmostEqual(end[0], 10.0, places=6)
+            self.assertAlmostEqual(end[1], 0.0, places=6)
+            self.assertAlmostEqual(end[2], -4.0, places=6)
+            for m in moves:  # never steeper than the Ramping Angle
+                drop = m.start[2] - m.end[2]
+                self.assertGreater(drop, 0.0)
+                self.assertLessEqual(drop / m.length(), math.tan(math.radians(5.0)) + 1e-9)
+                for q in m.points(0.3):  # all on the lead's side (y <= 0)
+                    self.assertLessEqual(q[1], 1e-6)
+
+    def ramped(self, **over):
+        ramp = {"kind": "helix", "angle": 5.0, "size": 2.0, "feed": 5.0}
+        return leads.add_leads(TABS, spec(top=0.0, ramp=ramp, **over))
+
+    def test_with_tabs_the_ramp_comes_before_the_lead(self):
+        path, _p, said = self.ramped(linear=3.0)
+        self.assertEqual(said, [])
+        moves = [m for m in leads.read(path) if isinstance(m, leads.Move)]
+        # no straight move down in the material deeper than a tab's step back down: every
+        # pass goes down by the ramp (straight down only above the top, or to just above
+        # the cut the pass before made, at rapid speed)
+        straight = [
+            m.start[2] - m.end[2]
+            for m in moves
+            if m.cmd == "G1" and not m.xy_moves() and m.end[2] < m.start[2] and m.start[2] <= 1e-9
+        ]
+        self.assertTrue(all(d <= 2.0 + 1e-6 for d in straight), straight)
+        helix = [m for m in moves if m.is_arc() and m.end[2] < m.start[2] - 1e-9]
+        self.assertTrue(helix)
+        self.assertTrue(all(abs(m.feed - 5.0) < 1e-9 for m in helix))
+        nearest = min(dist_to_rect(p[0], p[1]) for p in cutting_points(path))
+        self.assertGreaterEqual(nearest, RT - CHORD)
+
+    def test_in_control_the_ramp_is_done_before_g41(self):
+        _path, program, _s = self.ramped(comp="control", radius=6.0, linear=6.0)
+        states = comp_states(program)
+        descending = [
+            (on, cmd)
+            for on, cmd, a, b in states
+            if None not in a
+            and None not in b
+            and b[2] < a[2] - 1e-9
+            and (a[0], a[1]) != (b[0], b[1])
+        ]
+        self.assertTrue(descending)
+        self.assertTrue(all(not on for on, _cmd in descending), descending)
+        posted = "G21\nM6 T2\nM3 S10000\n" + program + "\nM5\nM2\n"
+        self.assertEqual(core.check_gcode(leads.fix_posted(posted), {})["problems"], [])
+
+    def test_compensation_with_finishing_passes(self):
+        path, program, _s = leads.add_leads(
+            finishing(), spec(comp="control", radius=6.0, linear=6.0, top=0.0)
+        )
+        on = [ln for ln in program.splitlines() if ln.startswith("G41")]
+        off = [ln for ln in program.splitlines() if ln.startswith("G40")]
+        self.assertEqual((len(on), len(off)), (2, 2))  # (each pass its own)
+        # the outer pass's program is 0.5 mm off the part, the inner on it
+        edges = []
+        for on_, cmd, a, b in comp_states(program):
+            if on_ and cmd == "G1" and None not in b:
+                edges.append(round(dist_to_rect(b[0], b[1]), 3))
+        self.assertIn(0.5, edges)
+        self.assertIn(0.0, edges)
+        nearest = min(dist_to_rect(p[0], p[1]) for p in cutting_points(path))
+        self.assertGreaterEqual(nearest, RT - CHORD)
+
+
+class EntryPositions(unittest.TestCase):
+    """Before: the contour started where FreeCAD's engine began it."""
+
+    def test_the_contour_starts_at_the_entry(self):
+        # a click on the block's left side (x = 5, y = 40): the centre path's start 3 mm out
+        path, _p, _s = leads.add_leads(TABS, spec(entries=[[5.0, 40.0]], entry_reach=5.0))
+        moves = [m for m in leads.read(path) if isinstance(m, leads.Move)]
+        for first, _last in leads.passes(moves):
+            p0 = moves[first].end  # (where the lead-in arc meets the contour)
+            self.assertAlmostEqual(p0[0], 2.0, places=5)
+            self.assertAlmostEqual(p0[1], 40.0, places=5)
+        # on a tab (y = 25 is under the left side's tab, lifted on the last pass) the last
+        # pass starts at the depth nearest it, at the tab's end
+        path, _p, _s = leads.add_leads(TABS, spec(entries=[[5.0, 25.0]], entry_reach=7.0))
+        moves = [m for m in leads.read(path) if isinstance(m, leads.Move)]
+        last = leads.passes(moves)[-1]
+        self.assertAlmostEqual(moves[last[0]].end[2], -10.999999, places=5)
+
+    def test_an_entry_on_a_corner(self):
+        path, _p, _s = leads.add_leads(TABS, spec(entries=[[4.0, 4.0]], entry_reach=5.0))
+        moves = [m for m in leads.read(path) if isinstance(m, leads.Move)]
+        first, _last = leads.passes(moves)[0]
+        p0 = moves[first].end
+        self.assertAlmostEqual(math.hypot(p0[0] - 5.0, p0[1] - 5.0), 3.0, places=5)
+        nearest = min(dist_to_rect(p[0], p[1]) for p in cutting_points(path))
+        self.assertGreaterEqual(nearest, RT - CHORD)
+
+    def test_an_entry_too_far_away_is_not_used(self):
+        far, _p, _s = leads.add_leads(TABS, spec(entries=[[5.0, 30.0]], entry_reach=0.5))
+        plain, _p, _s = leads.add_leads(TABS, spec())
+        self.assertEqual(far, plain)
+
+    def test_the_option_is_kept(self):
+        options = core.op_options(
+            "contour2d",
+            {"tool": core.tool({"diameter": 6.0}), "linking": {"entry_points": [[1, 2, 3]]}},
+        )
+        self.assertEqual(options["linking"]["entry_points"], [[1.0, 2.0, 3.0]])
+        heights = {"clearance": 15.0, "retract": 5.0, "feed": 5.0, "top": 0.0, "bottom": -11.0}
+        plan = core.engine_plan(
+            "contour2d",
+            options,
+            {
+                "heights": heights,
+                "parts": [{"base": [], "side": "outside"}],
+                "entry_points": [[1, 2]],
+            },
+        )
+        self.assertEqual(plan[0]["leads"]["entries"], [[1, 2]])
+
+
 class LeadsInHoles(unittest.TestCase):
     def test_a_lead_inside_a_hole_stays_in_it(self):
         path, _p, said = leads.add_leads(hole(5.0), spec(inside=True, radius=3.0))
@@ -278,14 +482,11 @@ class Compensation(unittest.TestCase):
             "Linear Lead-In Distance",
             problems(passes={"compensation": "wear"}, linking={"lead_linear": 1.0}),
         )
-        self.assertIn(
-            "Ramp Type Plunge",
-            problems(passes={"compensation": "control"}, linking={"ramp": "helix"}),
+        # (built since: a ramp before the lead, each finishing pass its own leads)
+        self.assertEqual(
+            problems(passes={"compensation": "control"}, linking={"ramp": "helix"}), ""
         )
-        self.assertIn(
-            "Finishing Passes",
-            problems(passes={"compensation": "control", "finishing_passes": 1}),
-        )
+        self.assertEqual(problems(passes={"compensation": "control", "finishing_passes": 1}), "")
         self.assertIn(
             "for 2D Contour",
             " ".join(

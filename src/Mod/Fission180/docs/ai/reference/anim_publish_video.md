@@ -6,7 +6,7 @@ Fusion: ANIMATION > PUBLISH > Publish Video. Category: Animation. Writes files. 
 
 ## What it does
 
-Render storyboards to a video file, frame by frame from the 3D view (Fusion's Publish Video). scope current (the storyboard named, or the active one; default) | all (every storyboard, one after another). path: the file (a full path; the format's extension is added; png: numbered pictures in a folder of that name). format avi (Motion JPEG, written by Fission 180 itself: always works; default) | mp4 (only when the ffmpeg program is installed on the computer: the answer says where to get it otherwise) | png. width / height in pixels (default: the 3D view's size), fps frames a second (default 24). It renders the view as it is (camera moves recorded on the storyboard are followed). Needs the Fission 180 window. Answers the file, its frames, size and length. A file that exists is not replaced unless the person agrees.
+Render storyboards to a video file, frame by frame from the 3D view (Fusion's Publish Video). scope current (the storyboard named, or the active one; default) | all (every storyboard, one after another). path: the file (a full path; the format's extension is added; png: numbered pictures in a folder of that name). format mp4 (H.264, written by Fission 180 itself, nothing to install; at most 4096 x 2304) | avi (Motion JPEG) | png; without format the path's extension decides, else mp4. width / height in pixels (default: the 3D view's size), fps frames a second (default 24). It renders the view as it is (camera moves recorded on the storyboard are followed). Needs the Fission 180 window. Answers the file, its frames, size and length. A file that exists is not replaced unless the person agrees.
 
 ## Arguments
 
@@ -15,7 +15,7 @@ Render storyboards to a video file, frame by frame from the 3D view (Fusion's Pu
 | `path` (required) | string |  |  |  | the video file to write (a full path) |
 | `scope` | `current` \| `all` |  | `"current"` |  | which storyboards |
 | `storyboard` | string |  |  |  | the storyboard's name (default: the active one) |
-| `format` | `avi` \| `mp4` \| `png` |  | `"avi"` |  | the file type |
+| `format` | `avi` \| `mp4` \| `png` |  |  |  | the file type (default: the path's extension, else mp4) |
 | `width` | integer |  |  | >= 16, <= 8192 | pixels (default: the view's width) |
 | `height` | integer |  |  | >= 16, <= 8192 | pixels (default: the view's height) |
 | `fps` | integer |  | `24` | >= 1, <= 120 | frames a second |

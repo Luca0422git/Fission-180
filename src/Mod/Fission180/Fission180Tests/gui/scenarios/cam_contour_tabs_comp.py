@@ -2,7 +2,8 @@
 """MANUFACTURE: 2D Contour with holding tabs AND its lead-in / lead-out, and Compensation
 Type In control (G41 / G42), through the operation dialog with real input.
 
-On the plate: 2D Contour (a 6 mm end mill from the sample library, one click on a bottom
+On the plate: 2D Contour (Entry Positions: a click on the plate's right side, where each
+pass then comes onto the contour) (a 6 mm end mill from the sample library, one click on a bottom
 edge takes the outline), Tabs on, Multiple Depths 4 mm. On the Passes tab In control is
 offered (it was greyed before) and picking it puts the Linking tab where it works: both
 leads on, a Linear Lead-In Distance at least the tool's radius, a Lead Radius wider than
@@ -90,6 +91,31 @@ def linking():
         cam.value("lead_radius"),
     )
     h.check("ready", cam.message() == "", cam.message())
+    h.check(
+        "the Entry Positions box is offered",
+        cam.box_text("entry_points") == "Click on the contour",
+        cam.box_text("entry_points"),
+    )
+    h.check("it takes the clicks", cam.click_box("entry_points"))
+
+
+ENTRY = V(100, 25, 5)  # on the plate's right side (it faces the view; the plate is X 0..100)
+
+
+def entry_click():
+    h.click(ENTRY)
+
+
+entry_click.done = lambda: len(cam.panel().entry_points) == 1
+entry_click.done_what = "the entry position was taken"
+
+
+def entry_taken():
+    h.check("1 point", cam.box_text("entry_points") == "1 point", cam.box_text("entry_points"))
+    p = cam.panel().entry_points[0]
+    h.check("where the click landed", abs(p[0] - 100.0) < 1.0 and abs(p[1] - 25.0) < 1.0, p)
+    h.check("the contour's own picks are untouched", cam.box_text("geometry") == "4 edges")
+    h.check("still ready", cam.message() == "", cam.message())
 
 
 def ok():
@@ -126,6 +152,15 @@ def made():
             for a, b in found
         ),
         [(moves[a].cmd, moves[a + 1].cmd, moves[b - 1].cmd, moves[b].cmd) for a, b in found],
+    )
+    # each pass meets the contour (the end of its lead-in arc) where the entry was clicked:
+    # the plate's right side, the tool's centre 3 mm out (setup coordinates: the origin on the
+    # stock's top centre, the design's (50, 30)) (on a tab it goes to the tab's end)
+    meets = [moves[a + 1].end for a, _b in found]
+    h.check(
+        "each pass comes onto the contour at the entry position",
+        all(abs(p[0] - 53.0) < 1e-3 and abs(p[1] + 5.0) < 8.0 for p in meets),
+        meets,
     )
     last = moves[found[-1][0] : found[-1][1] + 1]
     h.check(
@@ -201,6 +236,8 @@ h.run(
         contour_picked,
         passes,
         linking,
+        entry_click,
+        entry_taken,
         ok,
         made,
         posted,

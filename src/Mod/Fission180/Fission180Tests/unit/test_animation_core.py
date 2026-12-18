@@ -200,6 +200,28 @@ class StateAtATime(unittest.TestCase):
         self.assertEqual(board["actions"], [])
         self.assertEqual(core.hidden_at(board, 0.0), {"A"})
 
+    def test_a_component_hidden_in_the_design_starts_hidden_and_can_be_shown(self):
+        # Fusion: visibility is part of the storyboard; it starts with the design's eyes
+        board = core.new_storyboard("S")
+        eyes = {"A": False, "B": True}
+        self.assertEqual(core.hidden_at(board, 0.0, eyes), {"A"})
+        self.assertFalse(core.visible_at(board, "A", 0.0, False))
+        show = core.record_visibility(board, "A", True, 2.0)
+        self.assertIsNotNone(show)
+        self.assertEqual(core.opacity_at(board, 1.0, eyes)["A"], 0.0)
+        self.assertEqual(core.opacity_at(board, 2.0, eyes)["A"], 1.0)
+        self.assertTrue(core.visible_at(board, "A", 3.0, False))
+        core.set_span(board, show["id"], 2.0, 4.0)  # a fade in from hidden
+        self.assertAlmostEqual(core.opacity_at(board, 3.0, eyes)["A"], 0.5)
+        core.record_visibility(board, "B", False, 5.0)  # one the design shows can be hidden
+        self.assertEqual(core.hidden_at(board, 5.0, eyes), {"B"})
+
+    def test_the_scratch_zone_can_show_a_component_hidden_in_the_design(self):
+        board = core.new_storyboard("S")
+        self.assertIsNone(core.record_visibility(board, "A", True, 0.0))
+        self.assertEqual(core.hidden_at(board, 0.0, {"A": False}), set())
+        self.assertEqual(core.opacity_at(board, 0.0, {"A": False})["A"], 1.0)
+
     def test_callouts_show_from_their_start(self):
         board = core.new_storyboard("S")
         act = core.record_callout(board, "A", (1, 2, 3), " Lid ", 2.0)

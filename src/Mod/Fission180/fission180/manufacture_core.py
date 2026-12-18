@@ -1042,6 +1042,7 @@ OP_DEFAULTS = {
         "lead_radius": None,  # None: half the tool's diameter (In control: the diameter)
         "lead_sweep": 90.0,  # degrees of the lead arcs
         "lead_linear": None,  # None: 0 (with G41 / G42: the tool's diameter)
+        "entry_points": [],  # [x, y, z] in design coordinates, clicked on the contour
         "ramp": "plunge",
         "ramp_angle": 2.0,
         "helix_diameter": None,  # None: 0.95 x the tool's diameter
@@ -1134,18 +1135,23 @@ def tolerance(kind, options):
 
 
 def own_leads(kind, options):
-    """Does Fission 180 make this operation's leads itself (manufacture_leads: 2D Contour
-    going straight down, tabs or not), rather than FreeCAD's lead dress-up (2D Contour with
-    a ramp: no leads with tabs there)?"""
-    return kind == "contour2d" and options["linking"].get("ramp", "plunge") == "plunge"
+    """Does Fission 180 make this 2D Contour's way in and out itself (manufacture_leads:
+    leads, the ramp at the lead's start, G41 / G42; tabs or not)? Everything but a contour
+    with no lead and no compensation in the control and a ramp (FreeCAD's ramp dress-up
+    along the contour, as before)."""
+    if kind != "contour2d":
+        return False
+    linking = options["linking"]
+    return bool(
+        linking.get("ramp", "plunge") == "plunge"
+        or linking.get("lead_in")
+        or linking.get("lead_out")
+        or options["passes"].get("compensation") in MACHINE_COMP
+    )
 
 
 def has_lead_in(kind, options):
-    return bool(
-        kind == "contour2d"
-        and options["linking"].get("lead_in")
-        and (own_leads(kind, options) or not options["geometry"]["tabs"].get("on"))
-    )
+    return bool(kind == "contour2d" and options["linking"].get("lead_in"))
 
 
 def lead_values(options, diameter):
@@ -1179,11 +1185,6 @@ def unused_fields(kind, options):
     if not has_lead_in(kind, options):
         if kind != "contour2d":
             why = "Not used here: this operation has no lead-in."
-        elif options["geometry"]["tabs"].get("on"):
-            why = (
-                "Not used: with tabs and a ramp the lead-in is left out (Ramp Type Plunge "
-                "on the Linking tab gives both)."
-            )
         else:
             why = "Not used: Lead-In is off (Linking tab)."
         out["leadin_feed"] = why
@@ -1238,6 +1239,7 @@ def op_options(kind, given=None):
     out = merge(merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind)), given)
     tabs = out["geometry"]["tabs"]
     tabs["points"] = tab_points(tabs.get("points"))
+    out["linking"]["entry_points"] = tab_points(out["linking"].get("entry_points"))
     if tabs.get("positioning") not in [k for k, _t in TAB_POSITIONING]:
         raise CamError("Unknown tab positioning %r." % (tabs.get("positioning"),))
     if out.get("tool"):
@@ -1391,13 +1393,6 @@ def comp_problems(kind, options):
             "Compensation %s needs Lead-In and Lead-Out on (Linking tab): the machine turns "
             "its compensation on along the lead-in and off along the lead-out." % title
         )
-    if linking.get("ramp", "plunge") != "plunge":
-        out.append("Compensation %s needs Ramp Type Plunge (Linking tab)." % title)
-    if int(passes.get("finishing_passes") or 0) > 0:
-        out.append(
-            "Compensation %s works with one pass round the contour: set the Number of "
-            "Finishing Passes to 0." % title
-        )
     if linear < d / 2.0 - EPS:
         out.append(
             "Compensation %s needs a Linear Lead-In Distance of at least the tool's radius "
@@ -1465,8 +1460,6 @@ def engine_plan(kind, options, env):
             feeds(options).get("coolant"), "None"
         ),
     }
-    lead = linking.get("lead_radius")
-    lead = float(lead) if lead is not None else d / 2.0
     parts = []
     given = env.get("parts") or [{}]
     speeds = feeds(options)
@@ -1582,10 +1575,10 @@ def engine_plan(kind, options, env):
                 inside = not inside
             # holding tabs and FreeCAD's lead dress-up do not go together (tabs find no contour
             # in a path with lead-ins; lead-ins put on a path with tabs retract at every tab):
-            # going straight down (Ramp Type Plunge) Fission 180 adds the leads itself on the
-            # finished path (manufacture_leads, after the engine), with tabs or without, and
-            # the G41 / G42 of compensation in the control; with a ramp FreeCAD's dress-up
-            # makes them, and with tabs and a ramp there are none (manufacture.plan says so)
+            # Fission 180 adds the leads itself on the finished path (manufacture_leads, after
+            # the engine), with tabs or without, the ramp down at the lead's start, and the
+            # G41 / G42 of compensation in the control. FreeCAD's ramp dress-up is left for a
+            # contour without leads or compensation.
             dressups = []
             if tabs.get("on"):
                 dressups.append(
@@ -1607,36 +1600,16 @@ def engine_plan(kind, options, env):
                         },
                     }
                 )
-            dressups += ramp_dressup()
             ours = own_leads(kind, options)
-            if (
-                (linking.get("lead_in") or linking.get("lead_out"))
-                and not tabs.get("on")
-                and not ours
-            ):
-                leads = {
-                    "module": "LeadInOut",
-                    "props": {
-                        "LeadIn": bool(linking.get("lead_in")),
-                        "LeadOut": bool(linking.get("lead_out")),
-                        "StyleIn": "Arc",
-                        "StyleOut": "Arc",
-                        "RadiusIn": lead,
-                        "RadiusOut": lead,
-                    },
-                }
-                if linking.get("lead_in"):
-                    # FreeCAD's lead-in is cut at the cutting feed and has no property for
-                    # it: the Lead-In Feedrate is written onto its moves after (with_feeds)
-                    leads["lead_feed"] = float(speeds["leadin_feed"])
-                dressups.append(leads)
+            if not ours:
+                dressups += ramp_dressup()
             finishing = max(0, int(passes.get("finishing_passes") or 0))
             # outside, climb milling goes clockwise around the part (spindle turning
             # clockwise); inside a pocket or hole it goes anticlockwise
             clockwise = climb != inside
             comp = passes.get("compensation") or "computer"
             leads = None
-            if ours and (linking.get("lead_in") or linking.get("lead_out") or comp in MACHINE_COMP):
+            if ours:
                 radius, sweep, linear = lead_values(options, d)
                 leads = {
                     "inside": inside,
@@ -1650,7 +1623,26 @@ def engine_plan(kind, options, env):
                     "tool_radius": d / 2.0,
                     "lead_feed": float(speeds["leadin_feed"]),  # mm/min
                     "register": int(t.get("number") or 1),  # D: the tool's own number
+                    "top": h["top"],  # (where the material starts: a ramp begins there)
+                    # Fusion's Entry positions: the clicked points (setup coordinates); each
+                    # contour starts at the place nearest one within reach of it
+                    "entries": [list(xy) for xy in env.get("entry_points") or []],
+                    "entry_reach": d / 2.0 + abs(radial) + 2.0,
                 }
+                ramp_kind = linking.get("ramp", "plunge")
+                if ramp_kind != "plunge":
+                    helix = linking.get("helix_diameter")
+                    leads["ramp"] = {
+                        "kind": ramp_kind,
+                        "angle": max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0))),
+                        # helix: its radius; zig-zag / profile: how far it goes back and forth
+                        "size": (
+                            (float(helix) / 2.0 if helix is not None else 0.475 * d)
+                            if ramp_kind == "helix"
+                            else d
+                        ),
+                        "feed": float(speeds["ramp_feed"]),  # mm/min
+                    }
             part(
                 {
                     "Side": "Inside" if inside else "Outside",

@@ -198,7 +198,9 @@ def _grow(heights):
     return out
 
 
-REST_CELLS = 48  # the material left is made of at most this many boxes along each side
+REST_CELLS = 160  # the material left: at most this many cells along each side (neighbouring
+# cells of one height are one box, so flat places stay a few big boxes and only the edges
+# of what was cut are fine)
 REST_STEP = 0.01  # mm: its heights are rounded up to this
 
 
@@ -208,7 +210,8 @@ def rest_boxes(stock, cells=REST_CELLS):
     less than there is: each cell first takes the highest of its neighbours (the simulation
     counts a cell cut when its middle is under the tool), then groups of cells take their
     highest (at most `cells` groups along a side), heights rounded up; neighbouring groups of
-    one height are one box. Empty where every cell was cut to the bottom."""
+    one height are one box (a flat place stays one big box, the edges of what was cut are
+    fine). Empty where every cell was cut to the bottom."""
     grown = _grow(stock.heights)
     ny, nx = grown.shape
     k = max(1, int(math.ceil(max(nx, ny) / float(cells))))
