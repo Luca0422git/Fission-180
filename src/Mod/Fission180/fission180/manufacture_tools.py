@@ -273,6 +273,101 @@ def delete_library(key):
     return True
 
 
+def rename_library(key, name):
+    """A library of your own under another name (its tools and their numbers kept)."""
+    if not key.startswith("local:"):
+        raise CamError("Only libraries of your own can be renamed.")
+    old, new = key[6:], _safe(name)
+    if new == old:
+        return key
+    if new in local_names() and os.path.isfile(os.path.join(_dirs()[1], new + ".fctl")):
+        raise CamError("There is already a library named %s." % new)
+    entries = _read_list(old)
+    _write_list(new, entries)
+    try:
+        os.remove(os.path.join(_dirs()[1], _safe(old) + ".fctl"))
+    except OSError:
+        pass
+    log("tool library %s renamed %s" % (old, new))
+    return "local:" + new
+
+
+EXPORT_KIND = "fission180-tool-library"
+
+
+def export_library(key, path, doc=None):
+    """Every tool of library `key` (any library) written to `path` as one file (JSON) that
+    import_library reads back on this or another computer. Returns how many tools."""
+    found = tools(key, doc)
+    if not found:
+        raise CamError("That library has no tool to export.")
+    title = dict((lib["key"], lib["title"]) for lib in libraries(doc)).get(key, key)
+    data = {"kind": EXPORT_KIND, "version": 1, "name": title, "tools": found}
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2)
+    except OSError as exc:
+        raise CamError("The library could not be written to %s: %s" % (path, exc))
+    log("tool library %s exported to %s (%d tools)" % (title, path, len(found)))
+    return len(found)
+
+
+def _free_name(name):
+    name = _safe(name)
+    taken = set(local_names())
+    if name not in taken or not os.path.isfile(os.path.join(_dirs()[1], name + ".fctl")):
+        return name
+    n = 2
+    while "%s %d" % (name, n) in taken:
+        n += 1
+    return "%s %d" % (name, n)
+
+
+def import_library(path):
+    """A new library of your own from a file: one written by export_library, a FreeCAD tool
+    library (.fctl, its tool bits beside it or in the Bit folder next to its folder) or a
+    single FreeCAD tool bit (.fctb). Named after the file (or the exported library), with a
+    number added when that name is taken. Returns its key."""
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise CamError("%s could not be read as a tool library: %s" % (path, exc))
+    stem = os.path.splitext(os.path.basename(path))[0]
+    found = []
+    if isinstance(data, dict) and data.get("kind") == EXPORT_KIND:
+        stem = str(data.get("name") or stem)
+        for given in data.get("tools") or []:
+            found.append(core.tool(given))
+    elif isinstance(data, dict) and isinstance(data.get("tools"), list):
+        here = os.path.dirname(os.path.abspath(path))
+        for entry in data["tools"]:
+            rel = str(entry.get("path") or "")
+            for folder in (here, os.path.join(os.path.dirname(here), "Bit")):
+                bit = os.path.join(folder, rel)
+                if rel and os.path.isfile(bit):
+                    break
+            else:
+                continue
+            try:
+                with open(bit, "r", encoding="utf-8") as handle:
+                    tool = core.from_fctb(json.load(handle))
+                tool["number"] = int(entry.get("nr", tool["number"]))
+            except (OSError, ValueError, TypeError, CamError):
+                continue
+            found.append(tool)
+    elif isinstance(data, dict) and "shape" in data:
+        found.append(core.from_fctb(data))
+    if not found:
+        raise CamError("%s holds no tool Fission 180 can read." % os.path.basename(path))
+    key = "local:" + _free_name(stem)
+    _write_list(key[6:], [])
+    for tool in found:
+        save_tool(key, dict(tool, id=""))
+    log("tool library %s imported from %s (%d tools)" % (key[6:], path, len(found)))
+    return key
+
+
 def import_fctb(path, to_key):
     """A FreeCAD tool-bit file (.fctb) copied into a local library."""
     try:
