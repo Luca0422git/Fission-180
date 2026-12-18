@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 566 / 714 (79.3%)**
+**Fusion commands present: 567 / 714 (79.4%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **566 / 643 (88.0%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **567 / 643 (88.2%)**.
 
 What the number means:
 
@@ -90,12 +90,12 @@ What the number means:
 | | MODIFY | 10 | 10 | 100.0% |
 | | CONSTRAINTS | 13 | 12 | 92.3% |
 | | FINISH SKETCH | 1 | 1 | 100.0% |
-| **DRAWING** | all | **49** | **44** | **89.8%** |
+| **DRAWING** | all | **49** | **45** | **91.8%** |
 | | CREATE | 8 | 7 | 87.5% |
 | | MODIFY | 5 | 5 | 100.0% |
 | | GEOMETRY | 4 | 4 | 100.0% |
 | | DIMENSIONS | 12 | 11 | 91.7% |
-| | TEXT | 3 | 2 | 66.7% |
+| | TEXT | 3 | 3 | 100.0% |
 | | SYMBOLS | 4 | 3 | 75.0% |
 | | TABLES | 6 | 5 | 83.3% |
 | | EXPORT | 4 | 4 | 100.0% |
@@ -212,11 +212,10 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Project / Include > Intersection Curve (not sure)
 - CONSTRAINTS > AutoConstrain (not sure)
 
-### DRAWING (5)
+### DRAWING (4)
 
 - CREATE > Create Sketch (not sure)
 - DIMENSIONS > Arrange Dimensions
-- TEXT > Hole and Thread Note (not sure)
 - SYMBOLS > Welding Symbol (not sure)
 - TABLES > Hole Table (not sure)
 
