@@ -993,61 +993,38 @@ def _with_components(doc):
         return False
 
 
-OFFER_NAME = "Fission180AnimationMakeComponents"
-_OFFER = {"box": None}
-
-
 def offer_components(doc):
-    """A design of plain bodies: an animation moves components (as in Fusion), so the
-    workspace offers Create Components from Bodies in one click. Returns the question box
-    (tests click it), or None when there are no bodies (then it says so)."""
+    """A design of plain bodies: an animation moves components (as in Fusion). The ANIMATION
+    TIMELINE shows a note with Create Components from Bodies (one click); here it is said
+    once next to the pointer too. Nothing modal: a workspace switch never stops on a
+    question."""
     try:
-        bodies = animation.loose_bodies(doc)
-        if not bodies:
-            commands.tell(animation.no_components_text(doc))
-            return None
-        old = _OFFER["box"]
-        if old is not None:
-            try:
-                if old.isVisible():
-                    return old
-            except Exception:
-                pass
-        box = QtWidgets.QMessageBox(Gui.getMainWindow())
-        box.setObjectName(OFFER_NAME)
-        box.setWindowTitle("Nothing to animate yet")
-        box.setIcon(QtWidgets.QMessageBox.Question)
-        box.setText(animation.no_components_text(doc))
-        make = box.addButton("Create Components from Bodies", QtWidgets.QMessageBox.AcceptRole)
-        box.addButton("Not Now", QtWidgets.QMessageBox.RejectRole)
-        box.setDefaultButton(make)
-        box.setAttribute(QtCore.Qt.WA_DeleteOnClose, False)
-        name = doc.Name
-
-        def answered(button):
-            try:
-                if button is make:
-                    _make_components(name)
-            except Exception as exc:
-                warn("Create Components from Bodies: %s" % exc)
-            finally:
-                _OFFER["box"] = None
-                box.hide()
-                box.deleteLater()
-
-        box.buttonClicked.connect(answered)
-        _OFFER["box"] = box
-        box.setModal(True)
-        box.show()
-        return box
+        commands.tell(animation.no_components_text(doc))
+        refresh()
     except Exception as exc:
         warn("animation workspace: %s" % exc)
+
+
+def components_note():
+    """The note with Create Components from Bodies (tests), or None when not shown."""
+    try:
+        from . import animation_timeline_ui
+
+        panel = animation_timeline_ui.widget()
+        bar = getattr(panel, "components_bar", None)
+        return bar if bar is not None and bar.isVisible() else None
+    except Exception:
         return None
 
 
-def offer_box():
-    """The Create Components offer on screen (tests), or None."""
-    return _OFFER["box"]
+def make_components(doc_name=None):
+    """Create Components from Bodies for the design in the workspace (the note's button)."""
+    try:
+        doc = App.getDocument(doc_name) if doc_name else _doc()
+        if doc is not None:
+            _make_components(doc.Name)
+    except Exception as exc:
+        warn("Create Components from Bodies: %s" % exc)
 
 
 def _make_components(doc_name):

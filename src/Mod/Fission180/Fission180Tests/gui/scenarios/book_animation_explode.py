@@ -14,6 +14,7 @@ body, say why there is nothing to explode."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtWidgets
 
 from Fission180Tests.gui import animation_steps as a
 from Fission180Tests.gui import harness as h
@@ -481,57 +482,36 @@ def body_enter():
     a.enter()
 
 
-body_enter.done = lambda: a.ui_module().offer_box() is not None
-body_enter.done_what = "the Create Components offer is shown"
-
-
-def _answer(text):
-    from Fission180Tests.gui import widget_input as w
-
-    box = a.ui_module().offer_box()
-    buttons = {b.text(): b for b in box.buttons()}
-    w.click(buttons[text])
+body_enter.done = lambda: a.ui_module().components_note() is not None
+body_enter.done_what = "the Create Components note is shown"
 
 
 def body_told():
-    box = a.ui_module().offer_box()
+    note = a.ui_module().components_note()
+    text = note.findChild(QtWidgets.QLabel, "Fission180Animation_components_text").text()
     h.check(
         "entering says an animation moves components and offers to make them",
-        "moves components" in box.text() and "one body" in box.text(),
-        box.text(),
+        "moves components" in text and "one body" in text,
+        text,
+    )
+    h.check("in a note: nothing blocks the window", h.popups() == [], h.popups())
+    h.check(
+        "with the button",
+        note.findChild(QtWidgets.QPushButton, "Fission180Animation_make_components") is not None,
     )
     h.check(
         "the browser's Components folder is empty",
         "Body" not in a.browser_labels(),
         a.browser_labels(),
     )
-    _answer("Not Now")
-
-
-body_told.done = lambda: a.ui_module().offer_box() is None
-body_told.done_what = "the offer is answered"
-
-
-def body_transform():
-    h.check("Not Now makes nothing", a.anim().movables(a.doc()) == [])
     h.ribbon("Transform Components")
-
-
-body_transform.done = lambda: a.ui_module().offer_box() is not None
-body_transform.done_what = "the offer is shown again"
 
 
 def body_refused():
     h.check("Transform Components opens no dialog", a.panel() is None)
-    h.check(
-        "and offers Create Components from Bodies",
-        "Create Components from Bodies" in [b.text() for b in a.ui_module().offer_box().buttons()],
-    )
-    _answer("Not Now")
-
-
-body_refused.done = lambda: a.ui_module().offer_box() is None
-body_refused.done_what = "the offer is answered"
+    h.check("and says why", "moves components" in a.told(), a.told())
+    h.check("the note is still there", a.ui_module().components_note() is not None)
+    h.check("nothing was made", a.anim().movables(a.doc()) == [])
 
 
 def body_leave():
@@ -600,7 +580,6 @@ h.run(
         body_only,
         body_enter,
         body_told,
-        body_transform,
         body_refused,
         body_leave,
         body_left,
