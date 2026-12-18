@@ -779,11 +779,16 @@ def _asymmetric_refusal(why, asym_rows, groups):
             "where they meet."
         )
     else:
+        # (what stops it, fillet_section._Piece.why / _end_words: Luca's tapered prism, whose
+        # flat walls OpenCASCADE's loft makes B-spline surfaces, was told only "of another
+        # kind", 2026-12-18)
+        detail = getattr(why, "detail", None)
         text = (
             "An Asymmetric round is built from its cross-section swept along the edge: on "
             "straight edges between flat faces, and on circular edges between flat, "
             "cylindrical or conical faces round one axis, ending on flat faces. An edge of "
-            "this set is of another kind. Use Constant or Chord Length for it."
+            "this set is of another kind%s. Use Constant or Chord Length for it."
+            % (": " + detail if detail else "")
         )
     filled = [i for i, g in enumerate(groups) if g]
     if len(filled) > 1 and len(asym_rows) == 1:
