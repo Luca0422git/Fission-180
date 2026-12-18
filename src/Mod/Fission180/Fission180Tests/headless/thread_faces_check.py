@@ -1,0 +1,322 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Modeled threads with one face per flank (known issue, 2026-12-18): run in real FreeCAD
+without a window (Fission180Tests/unit/test_thread_faces_freecad.py runs it).
+
+Fusion's modeled thread has one face per flank; Fission 180's had one per turn on each flank
+and on the root (an M10 thread 15 mm long: 34 B-spline faces), so picking "the thread" face
+by face took many clicks. Now the groove is screwed up the axis as a whole (thread.py,
+_screw_groove) and the faces of each side joined (thread._join).
+
+  A  thread.build on plain shafts and holes: ISO, UNC, ISO pipe, NPT (taper), both hands, a
+     shaft turned down / built up / at size, a hole bored / filled in / at size, an M3 40 mm
+     long. Each: one valid solid; the flanks and the root are one face each (a few for more
+     than TURNS_PER_FACE turns); each flank face runs the whole thread (a pick of it is the
+     whole flank); the volume is the one-face-per-turn thread's (the old build) within 2e-5,
+     and the ISO 68-1 formula's (thread_core.class_removed_volume) within 2e-5.
+  B  The Thread step (the AI's thread tool, as the dialog makes it) in a new design:
+     OneFacePerSide on, three B-spline faces; a chamfer on its top edge and a fillet on its
+     bottom edge (edges the grooves run out through) build, with the volume of the same
+     steps on a one-face-per-turn thread; Offset Face -0.25 on an M33 thread (the book's
+     Geocache screw) keeps one face per side and the old build's volume.
+  C  A design saved before (fixtures/before_one_face_threads.FCStd, made by the old code):
+     every step rebuilds valid, its threads keep one face per turn (OneFacePerSide off), so
+     the chamfer, the fillet and the offset thread after them find their faces and keep their
+     volumes.
+  D  Time: the one-face M10 thread builds in at most twice the old build's time + 0.5 s.
+
+Prints "thread faces OK|BAD <what>" per check, "thread faces done <n>".
+"""
+
+import math
+import os
+import time
+
+import FreeCAD as App
+import Part
+
+from fission180 import thread, thread_core, thread_tables
+
+V = App.Vector
+HERE = os.path.dirname(os.path.abspath(__file__))
+FIXTURE = os.path.join(os.path.dirname(HERE), "fixtures", "before_one_face_threads.FCStd")
+TOP = {"edges": {"at": {"axis": "z", "value": "max"}, "type": "circle", "count": 1}}
+BOTTOM = {"edges": {"at": {"axis": "z", "value": "min"}, "type": "circle", "count": 1}}
+_checks = {"n": 0}
+
+
+def _print(ok, what):
+    _checks["n"] += 1
+    print("thread faces %s %s" % ("OK" if ok else "BAD", what), flush=True)
+    return ok
+
+
+def _kinds(shape):
+    out = {}
+    for face in shape.Faces:
+        name = face.Surface.__class__.__name__
+        out[name] = out.get(name, 0) + 1
+    return out
+
+
+def _old(fn):
+    """fn() with the old build (one face per turn)."""
+    keep = thread.PER_TURN_FACES
+    thread.PER_TURN_FACES = True
+    try:
+        return fn()
+    finally:
+        thread.PER_TURN_FACES = keep
+
+
+def _part(designation, internal, radius, height=45.0):
+    if internal:
+        side = 4.0 * designation.diameter + 10.0
+        base = Part.makeBox(side, side, height, V(-side / 2, -side / 2, 0)).cut(
+            Part.makeCylinder(radius, height)
+        )
+    else:
+        base = Part.makeCylinder(radius, height)
+    face = [f for f in base.Faces if f.Surface.__class__.__name__ == "Cylinder"][0]
+    return base, thread.Cylinder(face)
+
+
+def _flank_runs_whole(shape, length, pitch):
+    """Every B-spline face (a flank or the root) of the thread spans the thread's length
+    along the axis (z) within a pitch and a half (the runout at each end), or, for a thread
+    of more than TURNS_PER_FACE turns, its share of it."""
+    spans = []
+    for face in shape.Faces:
+        if face.Surface.__class__.__name__ != "BSplineSurface":
+            continue
+        zs = [v.Point.z for v in face.Vertexes]
+        for edge in face.Edges:
+            zs.extend(p.z for p in edge.discretize(64))
+        spans.append(max(zs) - min(zs))
+    return spans
+
+
+def case_shapes():
+    cases = (
+        # standard, size, internal, length, left hand, the cylinder: turned / bored / at /
+        # small / big
+        ("iso", "M10x1.5", False, 15.0, False, "turned"),
+        ("iso", "M10x1.5", False, 15.0, True, "turned"),
+        ("iso", "M10x1.5", True, 15.0, False, "bored"),
+        ("iso", "M10x1.5", True, 15.0, True, "bored"),
+        ("iso", "M10x1.5", True, 15.0, False, "big"),
+        ("iso", "M10x1.5", True, 15.0, False, "at"),
+        ("iso", "M6x1", False, 12.0, False, "small"),
+        ("iso", "M6x1", False, 12.0, False, "at"),
+        ("iso", "M33x3.5", False, 30.0, False, "turned"),
+        ("iso", "M36x4", False, 30.0, False, "turned"),
+        ("iso", "M3x0.5", False, 40.0, False, "turned"),
+        ("ansi", "1/4-20 UNC", False, 15.0, False, "turned"),
+        ("pipe", "G 1/2", False, 15.0, False, "turned"),
+        ("pipe", "G 1/2", True, 15.0, False, "bored"),
+        ("npt", "1/2-14 NPT", False, 15.0, False, "pipe"),
+        ("npt", "1/2-14 NPT", True, 15.0, False, "pipe"),
+    )
+    for standard, size, internal, length, left, kind in cases:
+        d = thread_tables.find(standard, size)
+        wanted = thread.thread_class_for(d.standard, "", internal)
+        if d.taper:
+            radius = d.diameter / 2.0 if not internal else d.diameter / 2.0 * 0.8
+            want = None
+        else:
+            zone = thread_tables.class_zone(d, wanted, internal)
+            _major, limit = thread_core.class_radii(d.diameter, internal, zone)
+            radius = {
+                "turned": d.diameter / 2.0,
+                "bored": limit * 0.95,
+                "at": limit,
+                "small": limit * 0.97,
+                "big": limit * 1.05,
+            }[kind]
+            want = None
+        base, cyl = _part(d, internal, radius)
+        if not d.taper:
+            want = base.Volume - thread_core.class_removed_volume(d, wanted, internal, radius,
+                                                                  length)
+        name = "%s %s %s %s %s" % (size, "inside" if internal else "outside",
+                                   "left" if left else "right", kind, length)
+        try:
+            began = time.perf_counter()
+            new = thread.build(base, [cyl], d, [(0.0, length)], left)
+            took = time.perf_counter() - began
+            old = _old(lambda: thread.build(base, [cyl], d, [(0.0, length)], left))
+        except Exception as exc:
+            _print(False, "%s: not built (%s)" % (name, exc))
+            continue
+        kinds = _kinds(new)
+        turns = math.ceil((length + 2.0 * d.pitch) / d.pitch - 1e-9)
+        pieces = int(math.ceil(turns / float(thread.TURNS_PER_FACE)))
+        _print(new.isValid() and len(new.Solids) == 1, "%s: one valid solid" % name)
+        _print(
+            kinds.get("BSplineSurface", 0) == 3 * pieces,
+            "%s: flanks and root %d face(s) each (B-spline faces %d; the old build %d) in %.1f s"
+            % (name, pieces, kinds.get("BSplineSurface", 0),
+               _kinds(old).get("BSplineSurface", 0), took),
+        )
+        reach = length / pieces - 1.5 * d.pitch
+        spans = _flank_runs_whole(new, length, d.pitch)
+        _print(
+            spans and min(spans) >= reach,
+            "%s: each flank / root face runs the whole thread (shortest %.2f of %.2f mm)"
+            % (name, min(spans) if spans else 0.0, length / pieces),
+        )
+        _print(
+            abs(new.Volume - old.Volume) <= 2e-5 * old.Volume,
+            "%s: the old build's volume (%.4f, old %.4f)" % (name, new.Volume, old.Volume),
+        )
+        if want is not None:
+            _print(
+                abs(new.Volume - want) <= 2e-5 * want,
+                "%s: the formula's volume (%.4f, formula %.4f)" % (name, new.Volume, want),
+            )
+
+
+def _host():
+    os.environ.setdefault("FISSION180_AI_NAMES", "off")
+    from fission180.ai import headless
+
+    return headless, headless.HeadlessHost(allow_overwrite=True)
+
+
+def _call(headless, host, tool, args):
+    answer = headless.call(tool, args, host)
+    if answer["is_error"]:
+        raise RuntimeError("%s: %s" % (tool, answer["text"]))
+
+
+def _tip_volume(doc):
+    body = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][0]
+    return body.Tip.Shape.Volume, body.Tip.Shape
+
+
+def _blended(headless, host, name, one_face):
+    """A design with the M10 thread, a chamfer at its top and a fillet at its bottom: (tip
+    volume, tip shape, thread step) for a thread with one face per side or one per turn."""
+    _call(headless, host, "new_design", {"name": name})
+    _call(headless, host, "primitive",
+          {"kind": "cylinder", "plane": "XY", "x": 0, "y": 0, "diameter": 10, "height": 20})
+    _call(headless, host, "thread",
+          {"faces": {"type": "cylinder", "radius": 5, "count": 1}, "modeled": True})
+    doc = App.ActiveDocument
+    step = [o for o in doc.Objects if thread.is_thread(o)][-1]
+    if not one_face:
+        step.OneFacePerSide = False
+        doc.recompute()
+    _call(headless, host, "chamfer", dict(TOP, distance=1.0))
+    _call(headless, host, "fillet", dict(BOTTOM, radius=0.5))
+    volume, shape = _tip_volume(doc)
+    return volume, shape, step
+
+
+def case_feature():
+    headless, host = _host()
+    try:
+        v_new, s_new, step = _blended(headless, host, "thread_faces_new", True)
+        v_old, _s_old, step_old = _blended(headless, host, "thread_faces_old", False)
+    except Exception as exc:
+        _print(False, "the chamfer and the fillet at the thread's ends: %s" % exc)
+        return
+    _print(bool(step.OneFacePerSide) and not step_old.OneFacePerSide,
+           "a new Thread step has OneFacePerSide on")
+    kinds = _kinds(step.Shape)
+    _print(kinds.get("BSplineSurface", 0) == 3,
+           "the Thread step's flanks and root are 3 faces (%s)" % kinds)
+    _print(s_new.isValid() and len(s_new.Solids) == 1,
+           "chamfer 1 at the top and fillet 0.5 at the bottom build on it")
+    _print(abs(v_new - v_old) <= 2e-5 * v_old,
+           "with the one-face-per-turn thread's volume (%.4f, old %.4f)" % (v_new, v_old))
+    # Offset Face on the thread: the book's Geocache screw
+    try:
+        _call(headless, host, "new_design", {"name": "thread_faces_offset"})
+        _call(headless, host, "primitive",
+              {"kind": "cylinder", "plane": "XY", "x": 0, "y": 0, "diameter": 33, "height": 16})
+        _call(headless, host, "thread",
+              {"faces": {"type": "cylinder", "radius": 16.5, "count": 1}, "modeled": True})
+        doc = App.ActiveDocument
+        step = [o for o in doc.Objects if thread.is_thread(o)][-1]
+        step.FaceOffset = -0.25
+        doc.recompute()
+        moved = step.Shape.copy()
+        step.OneFacePerSide = False
+        doc.recompute()
+        old = step.Shape.copy()
+    except Exception as exc:
+        _print(False, "Offset Face on an M33 thread: %s" % exc)
+        return
+    kinds = _kinds(moved)
+    _print(moved.isValid() and kinds.get("BSplineSurface", 0) == 3,
+           "Offset Face -0.25 on M33: one valid solid, flanks and root 3 faces (%s)" % kinds)
+    _print(abs(moved.Volume - old.Volume) <= 2e-5 * old.Volume,
+           "Offset Face -0.25 on M33: the old build's volume (%.4f, old %.4f)"
+           % (moved.Volume, old.Volume))
+
+
+def case_saved_before():
+    if not os.path.exists(FIXTURE):
+        _print(False, "the fixture %s is there" % FIXTURE)
+        return
+    doc = App.openDocument(FIXTURE)
+    try:
+        saved = {o.Name: o.Shape.Volume for o in doc.Objects
+                 if hasattr(o, "Shape") and o.TypeId.startswith("PartDesign::")
+                 and not o.Shape.isNull() and o.Shape.Solids}
+        threads = [o for o in doc.Objects if thread.is_thread(o)]
+        _print(len(threads) == 2 and not any(t.OneFacePerSide for t in threads),
+               "the saved design's threads keep one face per turn (OneFacePerSide off)")
+        for obj in doc.Objects:
+            obj.touch()
+        doc.recompute()
+        broken = [o.Name for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        _print(not broken, "every step of the saved design rebuilds (broken: %s)" % broken)
+        for t in threads:
+            count = _kinds(t.Shape).get("BSplineSurface", 0)
+            _print(count > 9, "%s keeps its faces, one per turn (%d B-spline faces)"
+                   % (t.Name, count))
+        changed = []
+        for name, volume in saved.items():
+            obj = doc.getObject(name)
+            if obj is None or obj.Shape.isNull() or not obj.Shape.Solids:
+                changed.append(name)
+            elif abs(obj.Shape.Volume - volume) > 1e-6 * max(volume, 1.0):
+                changed.append("%s %.4f -> %.4f" % (name, volume, obj.Shape.Volume))
+        _print(not changed, "every step keeps its volume after the rebuild (changed: %s)"
+               % changed)
+        blends = [o for o in doc.Objects
+                  if o.TypeId in ("PartDesign::Chamfer", "PartDesign::Fillet")
+                  or "Chamfer" in o.Name or "Fillet" in o.Name]
+        _print(len(blends) >= 2 and all(o.Shape.isValid() for o in blends),
+               "the chamfer and the fillet after the old thread are valid (%s)"
+               % [o.Name for o in blends])
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def case_time():
+    d = thread_tables.find("iso", "M10x1.5")
+    base, cyl = _part(d, False, 5.0)
+    best_new = best_old = None
+    for _ in range(2):
+        began = time.perf_counter()
+        thread.build(base, [cyl], d, [(0.0, 15.0)])
+        took = time.perf_counter() - began
+        best_new = took if best_new is None else min(best_new, took)
+        began = time.perf_counter()
+        _old(lambda: thread.build(base, [cyl], d, [(0.0, 15.0)]))
+        took = time.perf_counter() - began
+        best_old = took if best_old is None else min(best_old, took)
+    _print(best_new <= 2.0 * best_old + 0.5,
+           "an M10 thread 15 long builds in %.2f s (the old build %.2f s)"
+           % (best_new, best_old))
+
+
+def main():
+    for case in (case_shapes, case_feature, case_saved_before, case_time):
+        try:
+            case()
+        except Exception as exc:
+            _print(False, "%s raised %s" % (case.__name__, exc))
+    print("thread faces done %d" % _checks["n"], flush=True)
