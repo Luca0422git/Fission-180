@@ -572,7 +572,7 @@ def fillet_outer():
 
 
 def fillet_inner():
-    h.click_edge(V(20, 16, -2))  # ...and on the inside
+    h.click_edge(V(20, -16, -2))  # ...and on the inside (under the bottom arc too)
 
 
 def fillet_4():
