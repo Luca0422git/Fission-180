@@ -330,6 +330,7 @@ class Builder:
             feature = extrude.make(self.body, profile, options, step["id"])
         except extrude.ExtrudeError as exc:
             raise BuildError("extrude %r: %s" % (step["id"], exc))
+        step_rules.keep_whole(step, feature)  # (rules 5: its areas, once more is drawn)
         return self._extruded(step, feature)
 
     @classmethod

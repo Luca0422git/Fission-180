@@ -32,7 +32,14 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
          became the active component (2026-12-18, CI scenario ai_plan_approach).
      A Cut by itself still goes into another component's part the new solid lies mostly
      inside (parity/extrude-presspull.md, row 1b): the answer names that part's component.
-  5  (reserved: keeps areas, on a branch not merged yet)
+  5  a whole sketch given as the profile of extrude, sf_revolve, sf_sweep or sf_loft keeps
+     the areas it covers when it is built (as the Extrude dialog takes a selected sketch,
+     holes left out): the step still links the whole sketch (the same faces and edges, in
+     the same order), and the moment the sketch gets other curves (drawn, projected) or
+     loses one, it takes those areas instead (sketch_area_id.keep_whole). A projected or
+     drawn line no longer breaks it ("Wire is not closed") and a new closed shape is not
+     extruded too (Fusion keeps the profiles picked). Rules 4 and before extrude the whole
+     sketch as it is at each compute.
   6  the Front plane (XZ) counts Fusion's way, as the dialogs do: plus is +Y, away from
      someone looking at the front (parity/extrude-presspull.md, "One rule on the Front plane
      for every command"). A sketch's or a plane's offset from XZ, an extrude of a sketch on
@@ -48,7 +55,7 @@ RULES = 6  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
-# 5 is reserved for keeps areas (KEEPS_AREAS, on a branch not merged yet)
+KEEPS_AREAS = 5  # the first rules whose whole-sketch profile is the sketch's areas
 FRONT_AWAY = 6  # the first rules that count the Front plane Fusion's way (+Y)
 
 
@@ -73,6 +80,27 @@ def with_rules(step, rules=RULES):
 def auto_into(step):
     """True when the step's automatic operation looks at every shown body (rules >= 2)."""
     return of(step) >= AUTO_INTO
+
+
+def keeps_areas(step):
+    """True when a whole sketch given as a profile is taken as its areas (rules >= 5)."""
+    return of(step) >= KEEPS_AREAS
+
+
+def keep_whole(step, feature):
+    """Rules 5: a step that took a whole sketch keeps the areas it covers now, once the sketch
+    gets more curves or loses some (sketch_area_id.note_whole / keep_whole). Until then it
+    stays the whole sketch it always was: the same faces and edges, in the same order."""
+    if not keeps_areas(step):
+        return
+    try:
+        from fission180 import sketch_area_id
+
+        sketch_area_id.note_whole(feature)
+    except Exception as exc:
+        from fission180 import warn
+
+        warn("%s: its areas are not noted: %s" % (getattr(feature, "Label", "?"), exc))
 
 
 def picked_into(step):

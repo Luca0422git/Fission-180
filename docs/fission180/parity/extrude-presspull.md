@@ -205,6 +205,36 @@ the 18 squares of a checkerboard extruded, the pitch changed four times, then th
 onto lines and corners six times; the same through Start: Offset's helper; a revolve; a
 design saved without the notes; undo / redo. Unit `test_sketch_area_id_core` (16).
 
+**Curves added later keep the profile (2026-12-18).** Fusion keeps the profiles a step was
+made from when more is drawn in its sketch. So does Fission 180 now:
+- A curve drawn across a picked area (a line, a projected edge) splits it: the step takes
+  all the pieces, so it stays as it was (`sketch_area_id_core.pieces`: pieces that keep the
+  area's own curves on the same side, bounded otherwise only by new curves, adding up to
+  it; before, only the most alike piece was kept, without a word). **Guess**: no source
+  says what Fusion does with a split profile; the person drew more, they did not pick less.
+- A new closed shape is a new area nobody picked: it is not extruded (it never was for a
+  picked area). Open curves, construction curves and projected edges beside it change
+  nothing.
+- A curve around a picked area deleted: the step fails, and the timeline (and the AI's
+  answer) says "A sketch profile it was made from is gone: a curve around it was deleted or
+  changed. Edit it and pick the profile again, or put the curve back." (was FreeCAD's "Sub
+  shape not found: Sketch.?InternalFace2").
+- The AI's extrude of a whole sketch (and Revolve, Sweep, Loft) notes the areas that sketch
+  covers when it is built, holes left out, as the Extrude dialog takes a selected sketch
+  (step rules 5, `ai/ops/step_rules.py`, property `Fission180WholeAreas`). It still links
+  the whole sketch, so its faces and edges come out in the same order as before (the AI's
+  selectors, the documentation's answers). The moment the sketch's curves are no longer the
+  ones noted (a line or a projected edge added, a curve deleted), it takes those areas
+  instead (`sketch_area_id.keep_whole`, followed from then on like a picked area). Before,
+  it extruded the sketch as it was at each compute: an open curve added later broke it
+  ("Wire is not closed": the AI hunt's keyway, with the shaft's edges projected into its
+  sketch; now said in words in the timeline) and a new circle was extruded too. Step lists
+  written before (golden models, older designs) keep the whole sketch.
+
+Tests: `extrude_keeps_profile_check` (headless, 25 checks, `test_extrude_keeps_profile_freecad`),
+unit `test_extrude_keeps_profile_core` (8), scenario `extrude_keeps_profile` (a line across the
+other area, then across the extruded one, with the Line tool; saved and opened again).
+
 ## Picking profiles (wave 7)
 
 | Fusion (source) | Fission 180 |
