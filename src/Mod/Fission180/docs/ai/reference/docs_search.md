@@ -39,39 +39,39 @@ The call:
 The answer:
 
 ~~~~text
-3 of 850 matching sections (read one with docs_read and its path):
+3 of 1142 matching sections (read one with docs_read and its path):
 {
  "query": "shell open top wall thickness",
  "results": [
+  {
+   "uri": "fission180://docs/user/parity/shell-draft-scale.md#shell-modify--shell",
+   "path": "user/parity/shell-draft-scale.md",
+   "anchor": "shell-modify--shell",
+   "document": "Parity spec: Shell, Draft and Scale (outline 7.6)",
+   "section": "Shell (MODIFY > Shell)",
+   "score": 17.633,
+   "snippet": "... and without an error (found by plastic-1): `shelling.build` treats a wall that comes back as the part itself as a failure. Scenario `shell_draft_qa_sharp` | | A box with rounded edges, open where a round meets the opening smoothly (rounded top ..."
+  },
+  {
+   "uri": "fission180://docs/examples/golden-models.md#shell-17",
+   "path": "examples/golden-models.md",
+   "anchor": "shell-17",
+   "document": "Golden models by feature",
+   "section": "shell (17)",
+   "score": 17.225,
+   "snippet": "... hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] - `sf_shell_outside_sharp`: Box, Shell Outside 1 mm (top taken away), sharp corners ..."
+  },
   {
    "uri": "fission180://docs/reference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls",
    "path": "reference/shell.md",
    "anchor": "example-1-hollow-the-plate-open-at-the-top-2-mm-walls",
    "document": "`shell`: Shell",
    "section": "Example 1: hollow the plate, open at the top, 2 mm walls",
-   "score": 16.74,
+   "score": 17.222,
    "snippet": "... \"geometry\": [{\"rect\": [0, 0, 60, 40], \"name\": \"base\"}]}}, {\"tool\": \"extrude\", \"args\": {\"profile\": \"Sketch1\", \"distance\": 10}} ] ``` The call: ```json {\"tool\": \"shell\", \"args\": {\"faces\": {\"normal\": [0, 0, 1], \"at\": {\"axis\": \"z\", \"value\": \"max\"}, \"count\": 1}, \"thickness\": 2}} ``` The answer: ..."
-  },
-  {
-   "uri": "fission180://docs/examples/golden-models.md#shell-14",
-   "path": "examples/golden-models.md",
-   "anchor": "shell-14",
-   "document": "Golden models by feature",
-   "section": "shell (14)",
-   "score": 16.685,
-   "snippet": "... hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] - `sf_shell_outside_sharp`: Box, Shell Outside 1 mm (top taken away), sharp corners ..."
-  },
-  {
-   "uri": "fission180://docs/reference/docs_search.md#example-1-find-how-to-hollow-a-part",
-   "path": "reference/docs_search.md",
-   "anchor": "example-1-find-how-to-hollow-a-part",
-   "document": "`docs_search`: Search the documentation",
-   "section": "Example 1: find how to hollow a part",
-   "score": 15.982,
-   "snippet": "... ```json {\"tool\": \"docs_search\", \"args\": {\"query\": \"shell open top wall thickness\", \"limit\": 3}} ``` The answer: ~~~~text 3 of 730 matching sections (read one with docs_read and its path): { \"query\": \"shell open top wall thickness\", \"results\": [ { \"uri\": \"fission180://docs/reference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls\", ..."
   }
  ],
- "total": 850
+ "total": 1142
 }
 ~~~~
 

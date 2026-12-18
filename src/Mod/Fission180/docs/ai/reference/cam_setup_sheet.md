@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Written /home/me/fission180/Setup1 setup sheet.html: the setup sheet of Setup1, 2 operations, 2 tools, 1:51 of machining.
+Written /home/me/fission180/Setup1 setup sheet.html: the setup sheet of Setup1, 2 operations, 2 tools, 2:12 of machining.
 {
  "file": "/home/me/fission180/Setup1 setup sheet.html",
  "operations": [
@@ -63,11 +63,11 @@ Written /home/me/fission180/Setup1 setup sheet.html: the setup sheet of Setup1, 
    "tool": "#1 - 10 mm flat end mill",
    "state": "valid",
    "toolpath": {
-    "cut_length": 1472.0,
+    "cut_length": 1838.0,
     "rapid_length": 16.0,
-    "time_s": 87.49,
+    "time_s": 109.02,
     "min_cut_z": -1.0,
-    "bounds": [5.0, 5.0, -1.0, 99.0, 59.0, 15.0]
+    "bounds": [0.0, 0.0, -1.0, 104.0, 64.0, 15.0]
    }
   },
   {

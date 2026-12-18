@@ -176,7 +176,7 @@ class MaterialPanel(BodyPanel):
         self.design.setFixedHeight(90)
         self.design.itemClicked.connect(lambda item: self._guarded(lambda: self._clicked(item)))
         self.design.itemDoubleClicked.connect(
-            lambda item: self._guarded(lambda: self.edit_copy(item.data(QtCore.Qt.UserRole)))
+            lambda item: self._guarded(lambda: self.edit_or_copy(item.data(QtCore.Qt.UserRole)))
         )
         self.layout.addRow(self.design)
         self.layout.addRow(QtWidgets.QLabel("<b>Library</b>"))
@@ -196,7 +196,7 @@ class MaterialPanel(BodyPanel):
         self.library.setDragDropMode(QtWidgets.QAbstractItemView.DragOnly)
         self.library.itemClicked.connect(lambda item: self._guarded(lambda: self._clicked(item)))
         self.library.itemDoubleClicked.connect(
-            lambda item: self._guarded(lambda: self.edit_copy(item.data(QtCore.Qt.UserRole)))
+            lambda item: self._guarded(lambda: self.edit_or_copy(item.data(QtCore.Qt.UserRole)))
         )
         self.library.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.library.customContextMenuRequested.connect(
@@ -224,7 +224,7 @@ class MaterialPanel(BodyPanel):
         self.copy_density.installEventFilter(self._copy_enter)
         # (Fusion's material editor: the strength and stiffness Simulation uses)
         self.copy_values = {}
-        for prop, _unit, label, _low, _high in material.COPY_VALUES:
+        for prop, _unit, label, _low, _high, _model, _scale in material.COPY_VALUES:
             box = QtWidgets.QLineEdit()
             box.setObjectName("Fission180MaterialCopy" + prop)
             box.installEventFilter(self._copy_enter)
@@ -327,13 +327,45 @@ class MaterialPanel(BodyPanel):
         key = item.data(QtCore.Qt.UserRole)
         menu = QtWidgets.QMenu(self.library)
         menu.setObjectName("Fission180MaterialMenu")
+        if (material.entry(key) or {}).get("uuid"):  # one of the user's own: editable
+            menu.addAction("Edit", lambda: self._guarded(lambda: self.edit_own(key)))
         menu.addAction("Edit a Copy", lambda: self._guarded(lambda: self.edit_copy(key)))
         menu.exec(self.library.viewport().mapToGlobal(pos))
+
+    def edit_or_copy(self, key):
+        """Double-click: a material of the user's own is edited in place (Fusion edits the
+        design's material); a library one is read-only, so a copy is offered."""
+        if (material.entry(key) or {}).get("uuid"):
+            self.edit_own(key)
+        else:
+            self.edit_copy(key)
+
+    def edit_own(self, key):
+        """Edit a material of the user's own: its density and values change on every body
+        made of it (Apply)."""
+        row = material.entry(key)
+        if row is None or not row.get("uuid"):
+            return
+        self.edit_copy(key)
+        self.copy_mode = "edit"
+        self.copy_box.setTitle("Edit")
+        self.copy_of.setText(row["label"])
+        self.copy_name.setText(row["label"])
+        self.copy_name.setReadOnly(True)
+        self.copy_create.setText("Apply")
+        self.info.setText(
+            "%s is one of your own materials: what you change here changes on every body made "
+            "of it (one undo step). Apply." % row["label"]
+        )
 
     def edit_copy(self, key):
         row = material.entry(key)
         if row is None:
             return
+        self.copy_mode = "copy"
+        self.copy_box.setTitle("Edit a Copy")
+        self.copy_name.setReadOnly(False)
+        self.copy_create.setText("Create")
         self.copy_base = key
         self.copy_of.setText(row["label"])
         taken = material.taken_names()
@@ -344,19 +376,22 @@ class MaterialPanel(BodyPanel):
         self.copy_name.setText(name)
         rho = material.density_of(key)
         self.copy_density.setText("%.4g" % (rho * 1e6) if rho is not None else "")
-        for prop, unit, _label, _low, _high in material.COPY_VALUES:
-            value = material.value_of(key, prop, unit)
+        for prop, *_rest in material.COPY_VALUES:
+            value = material.shown_value(key, prop)
             self.copy_values[prop].setText("%.6g" % value if value is not None else "")
         self.copy_box.setVisible(True)
         self.message.setText("")
         self.info.setText(
             "Library materials cannot be changed. Give the copy a name, a density and, for "
-            "Simulation, its stiffness and strength, then Create."
+            "Simulation, its stiffness, strength and thermal values, then Create."
         )
         self.copy_density.setFocus()
         self.copy_density.selectAll()
 
     def create_copy(self):
+        if getattr(self, "copy_mode", "copy") == "edit":
+            self.apply_edit()
+            return
         base = self.copy_base
         row = material.entry(base) if base else None
         if row is None:
@@ -384,6 +419,42 @@ class MaterialPanel(BodyPanel):
             self.library.scrollToItem(item)
             self._clicked(item)
         self.note.setText("%s made: it is under My Materials" % made["label"])
+
+    def after_close(self, ok):
+        super().after_close(ok)
+        if not ok:  # cancelled: an Edit made in it is undone with it, its card too
+            try:
+                material.cards_follow_undo(self.doc)
+            except Exception as exc:
+                warn("Physical Material: %s" % exc)
+
+    def apply_edit(self):
+        key = self.copy_base
+        row = material.entry(key) if key else None
+        if row is None:
+            return
+        try:
+            changed = material.update_user_material(
+                key,
+                self.copy_density.text(),
+                {prop: box.text() for prop, box in self.copy_values.items()},
+                dialog_doc=self.doc,
+            )
+        except material.MaterialError as exc:
+            self.message.setText("⚠ %s" % exc)
+            return
+        self.message.setText("")
+        self.copy_box.setVisible(False)
+        self._fill_library()
+        try:
+            self._fill_design()
+        except Exception:
+            pass
+        self._show_masses()
+        self.note.setText(
+            "%s changed: %d bod%s made of it"
+            % (row["label"], len(changed), "y" if len(changed) == 1 else "ies")
+        )
 
     def _clicked(self, item):
         key = item.data(QtCore.Qt.UserRole)

@@ -2724,6 +2724,18 @@ def write(
                 else:
                     images += _pictures_of(session, study, sub, size)
                 images += _convergence_picture(session, study, sub, size)
+                # a study with several load cases: the other cases' results drawn too
+                shown = simulation.active_case(study)
+                solved = list((simulation.summary(study).get("cases") or {}).keys())
+                if len(solved) > 1:
+                    by_case = {shown: images}
+                    for case in solved:
+                        if case == shown:
+                            continue
+                        case_sub = os.path.join(sub, "case%s" % case)
+                        os.mkdir(case_sub)
+                        by_case[case] = _pictures_of(session, study, case_sub, size, case)
+                    images = by_case
             entries.append((study, images))
         results_data.write_report(
             entries[0][0],
@@ -2813,9 +2825,9 @@ def _show_study_glyphs(glyphs, study):
         warn("report: glyphs: %s" % exc)
 
 
-def _pictures_of(session, study, folder, size):
-    """Pictures of another study's results (the same camera and deformation scale): its
-    results drawn in place of the session's for a moment."""
+def _pictures_of(session, study, folder, size, case=None):
+    """Pictures of another study's results, or another load case's (the same camera and
+    deformation scale): its results drawn in place of the session's for a moment."""
     from . import simulation_results_ui as results_ui
     from . import simulation_results_view as view_mod
 
@@ -2824,7 +2836,7 @@ def _pictures_of(session, study, folder, size):
     views = list(own.views) if own is not None else []
     other = None
     try:
-        data = results_data.data(study)
+        data = results_data.data(study, case=case)
         other = view_mod.ResultDisplay(data)
         if own is not None:
             own.detach()

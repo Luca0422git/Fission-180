@@ -16,7 +16,8 @@ round 198 degrees, the R12 arc round 162: 203.07 mm x 64 mm2).
      on the top arc and the second line: no FreeCAD message box
   3  D on the arcs: R20, R12; D on the first line: 50: fully defined
   4  CREATE > Slot > Center to Center Slot from the bottom arc's centre to the arc's middle
-     (its midpoint snap); D on the slot's end: radius 1
+     (its midpoint snap: half way round the arc, 9.09 degrees past its bottom; held there,
+     sketch_arc_middle); D on the slot's end: radius 1: fully defined
   5  CREATE > Circular Pattern of the slot about the arc's centre, Quantity 8, Suppression:
      five instances clicked away: 3 slots
   6  Create Sketch on the Front plane; CREATE > Rectangle > Center Rectangle: the origin, 8,
@@ -257,14 +258,28 @@ def slot_centre():
     r.click(r.geo(S["arc2"]).Center)
 
 
-def slot_end():
+def arc_middle():
+    """The bottom arc's middle (its midpoint glyph): half way round it, 9.09 degrees past the
+    bottom (the arc runs from the origin, 180 degrees, round to the far line, 378.2)."""
     arc = r.geo(S["arc2"])
-    r.click(arc.Center + V(0, -arc.Radius, 0))  # the arc's middle, at the bottom
+    return arc.value((arc.FirstParameter + arc.LastParameter) * 0.5)
+
+
+def slot_dir():
+    """The slot's direction: from the bottom arc's centre to its middle."""
+    d = arc_middle() - r.geo(S["arc2"]).Center
+    d.normalize()
+    return d
+
+
+def slot_end():
+    r.click(arc_middle())  # the midpoint snap (the triangle glyph): held there
 
 
 def slot_width():
     arc = r.geo(S["arc2"])
-    r.click(arc.Center + V(1.0, -arc.Radius * 0.5, 0))
+    d = slot_dir()
+    r.click(arc.Center + d * (arc.Radius * 0.5) + V(-d.y, d.x, 0) * 1.0)
 
 
 def slot_made():
@@ -309,8 +324,8 @@ def slot_defined():
     end = r.geo(S["slot_end"])
     h.check(
         "Slot: its end is on the arc's middle",
-        (end.Center - V(20, -20, 0)).Length < 1e-6,
-        end.Center,
+        (end.Center - arc_middle()).Length < 1e-6,
+        (end.Center, arc_middle()),
     )
     h.check("Slot: 2 wide", near(end.Radius, 1.0), end.Radius)
     h.check("Slot: fully defined", r.dof() == 0, r.dof())
@@ -322,7 +337,8 @@ def slot_defined():
 def slot_point(k):
     """A point on a side line of copy k (0: the slot itself) turned k * 45 degrees about the
     bottom arc's centre."""
-    a = math.radians(-90 + 45 * k)
+    d0 = slot_dir()
+    a = math.atan2(d0.y, d0.x) + math.radians(45 * k)
     along = V(math.cos(a), math.sin(a), 0)
     across = V(-math.sin(a), math.cos(a), 0)
     return C2 + along * 10.0 + across * 1.0
@@ -337,7 +353,11 @@ def pattern_objects():
 def pattern_centre():
     t = st.tool()
     got = sorted(t.objects) if t is not None else None
-    h.check("Pattern: the double-click took the whole slot", got == sorted(S["slot"]), got)
+    sketch = r.sk()
+    visible = sorted(  # (its construction centre line and the midpoint's hidden helpers: not)
+        i for i in S["slot"] if not sketch.getConstruction(i)
+    )
+    h.check("Pattern: the double-click took the whole slot", got == visible, (got, visible))
     if t is not None and t.field != "center":
         b.panel_click(PATTERN, "Fission180PatternCenter")
     r.click(C2)
@@ -423,10 +443,13 @@ def rectangle_made():
     sketch = r.sk()
     made = [i for i in range(S["n"], len(sketch.Geometry)) if not sketch.getConstruction(i)]
     h.check("Rectangle: four lines", len(made) == 4, len(made))
-    box = sketch.Shape.BoundBox
+    import Part
+
+    # (from the curves: the sketch's Shape is only made when it is recomputed, after Finish)
+    box = Part.Compound([sketch.Geometry[i].toShape() for i in made]).BoundBox if made else None
     h.check(
         "Rectangle: 8 x 8 about the origin",
-        near(box.XLength, 8) and near(box.YLength, 8) and box.Center.Length < 1e-6,
+        box is not None and near(box.XLength, 8) and near(box.YLength, 8) and box.Center.Length < 1e-6,
         box,
     )
     h.check("Rectangle: fully defined", r.dof() == 0, r.dof())
@@ -549,7 +572,7 @@ def fillet_outer():
 
 
 def fillet_inner():
-    h.click_edge(V(20, 16, -2))  # ...and on the inside
+    h.click_edge(V(20, -16, -2))  # ...and on the inside (under the bottom arc too)
 
 
 def fillet_4():

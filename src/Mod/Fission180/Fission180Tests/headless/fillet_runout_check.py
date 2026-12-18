@@ -449,6 +449,24 @@ def case_step_reuses_check():
     del once
 
 
+def case_seam_skip():
+    """The seams-turned try (the round as one face) is skipped where the part's own tube seam
+    cuts the junction in two (it was never clean there: 1.6 s of the golden's 3.8 s), and
+    kept on the replay's housing (where it gives the one face)."""
+    split, pieces = _split_junction()
+    items = [(i, BOOK, BOOK) for i in pieces]
+    _print(
+        fillet_runout._seam_splits(split, items, fillet_runout._ends_of(split, items)),
+        "the sketched housing's seam cuts the junction: one try only",
+    )
+    shape = _fixture()
+    items = [(int(_junction(shape)[4:]), BOOK, BOOK)]
+    _print(
+        not fillet_runout._seam_splits(shape, items, fillet_runout._ends_of(shape, items)),
+        "the replay's housing: the one-face try is kept",
+    )
+
+
 def main():
     try:
         half = case_reference()
@@ -460,6 +478,7 @@ def main():
             case_small,
             case_half_picked,
             case_step_reuses_check,
+            case_seam_skip,
         ):
             try:
                 case()

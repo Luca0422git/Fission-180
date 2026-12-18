@@ -21,8 +21,8 @@ Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or
 | `direction` | `right` \| `left` |  | `"right"` |  |  |
 | `modeled` | boolean |  | `false` |  | cut the real thread |
 | `full_length` | boolean |  | `true` |  |  |
-| `length` | number | mm |  | > 0 | mm (full_length false) |
-| `offset` | number | mm |  | >= 0 | mm from the start |
+| `length` | number or string |  |  | > 0 | mm (full_length false) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `offset` | number or string |  |  | >= 0 | mm from the start A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `from_end` | boolean |  | `false` |  | measure from the other end |
 
 ## Answer

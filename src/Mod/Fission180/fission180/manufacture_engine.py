@@ -359,7 +359,7 @@ class Engine:
             op.Locations = [App.Vector(float(x), float(y), 0.0) for x, y in part["locations"]]
         for name, value in (part.get("props") or {}).items():
             _set(op, name, value)
-        put_back = self._wide_scan(op, controller, part.get("scan_margin"))
+        put_back = self._wide_scan(op, controller, part.get("scan_margin"), part["module"])
         try:
             self.doc.recompute()
             final = op
@@ -378,7 +378,7 @@ class Engine:
                 self._put_back(put_back)
         return path, before_leads
 
-    def _wide_scan(self, op, controller, margin):
+    def _wide_scan(self, op, controller, margin, module=""):
         """3D Contour (FreeCAD's Waterline with OpenCAMLib) looks for the part's walls only
         inside the stock's outline, and finds none unless the tool can stand clear of the
         part all round: a block with 2 mm of stock at its sides gave no toolpath at all
@@ -386,10 +386,20 @@ class Engine:
         `margin` wider than the part where the real one is narrower (the same heights); the
         real one is put back (_put_back) before anything else is computed. The passes still
         follow the walls: a wider outline only lets the scan see round them. Returns what
-        _put_back needs, or None when nothing was changed."""
-        if not margin or getattr(op, "Algorithm", "") != "OCL Dropcutter":
+        _put_back needs, or None when nothing was changed.
+        3D Adaptive Clearing (module Adaptive) likewise gave no toolpath at all, even for a
+        pocket inside the part, while the stock was less than about a sixth of the tool wider
+        than the part (a part whose sides an earlier setup finished, under Stock From
+        preceding setup): it gets the same wider box (it then believes there is more
+        material, never less)."""
+        if not margin:
             return None
-        if getattr(op, "BoundBox", "") != "Stock" or self.job.Stock is None:
+        if module != "Adaptive":
+            if getattr(op, "Algorithm", "") != "OCL Dropcutter":
+                return None
+            if getattr(op, "BoundBox", "") != "Stock":
+                return None
+        if self.job.Stock is None:
             return None
         import Path.Main.Stock as PathStock
 
@@ -414,7 +424,10 @@ class Engine:
             App.Placement(App.Vector(lo[0], lo[1], box.ZMin), App.Rotation()),
         )
         self.job.Stock = wide
-        _log("3D Contour: scanned %.1f mm round the part (the stock is narrower there)" % margin)
+        _log(
+            "%s: scanned %.1f mm round the part (the stock is narrower there)"
+            % ("3D Adaptive" if module == "Adaptive" else "3D Contour", margin)
+        )
         return stock, wide
 
     def _put_back(self, swapped):

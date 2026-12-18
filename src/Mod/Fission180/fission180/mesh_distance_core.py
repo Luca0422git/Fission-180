@@ -47,6 +47,45 @@ class Surface:
         order = np.argsort(keys, kind="stable")
         self.keys, self.owner = keys[order], owner[order]
 
+    def closest(self, points, chunk=100000):
+        """For each point the nearest point of the triangles within the tolerance (the
+        grid's reach), or the point itself when none is that near."""
+        points = np.asarray(points, dtype=float).reshape(-1, 3)
+        out = points.copy()
+        if not len(points) or not len(self.tris):
+            return out
+        cell = np.floor((points - self.origin) / self.size).astype(np.int64)
+        inside = np.all((cell >= 0) & (cell < self.dims), axis=1)
+        pkey = cell[:, 0] + self.dims[0] * (cell[:, 1] + self.dims[1] * cell[:, 2])
+        first = np.searchsorted(self.keys, pkey, side="left")
+        last = np.searchsorted(self.keys, pkey, side="right")
+        many = np.where(inside, last - first, 0)
+        best = np.full(len(points), np.inf)
+        ends = np.cumsum(many)
+        start = 0
+        while start < len(points):
+            base = ends[start - 1] if start else 0
+            stop = max(start + 1, int(np.searchsorted(ends, base + chunk, side="right")))
+            m = many[start:stop]
+            if m.sum():
+                who = np.repeat(np.arange(start, stop), m)
+                at = np.repeat(first[start:stop], m) + (
+                    np.arange(int(m.sum())) - np.repeat(np.cumsum(m) - m, m)
+                )
+                tri = self.owner[at]
+                near = _closest(points[who], self.tris[tri])
+                d2 = np.einsum("ij,ij->i", near - points[who], near - points[who])
+                order = np.lexsort((d2, who))  # per point, nearest first
+                who, near, d2 = who[order], near[order], d2[order]
+                first_of = np.ones(len(who), dtype=bool)
+                first_of[1:] = who[1:] != who[:-1]
+                who, near, d2 = who[first_of], near[first_of], d2[first_of]
+                ok = (d2 <= self.tol * self.tol) & (d2 < best[who])
+                out[who[ok]] = near[ok]
+                best[who[ok]] = d2[ok]
+            start = stop
+        return out
+
     def strays(self, points, chunk=100000):
         points = np.asarray(points, dtype=float).reshape(-1, 3)
         if not len(points):
@@ -88,8 +127,15 @@ class Surface:
 
 
 def _distance2(p, t):
-    """Squared distance from points p (k, 3) to triangles t (k, 3, 3), row by row (the
-    closest point on a triangle, Ericson's regions)."""
+    """Squared distance from points p (k, 3) to triangles t (k, 3, 3), row by row."""
+    closest = _closest(p, t)
+    diff = p - closest
+    return np.einsum("ij,ij->i", diff, diff)
+
+
+def _closest(p, t):
+    """The closest point on each triangle t (k, 3, 3) to each point p (k, 3), row by row
+    (Ericson's regions)."""
     a, b, c = t[:, 0], t[:, 1], t[:, 2]
     ab, ac, ap = b - a, c - a, p - a
     d1 = np.einsum("ij,ij->i", ab, ap)
@@ -123,5 +169,4 @@ def _distance2(p, t):
         t_bc = np.where((d4 - d3) + (d5 - d6) != 0, (d4 - d3) / ((d4 - d3) + (d5 - d6)), 0.0)
         e_bc = (va <= 0) & ((d4 - d3) >= 0) & ((d5 - d6) >= 0)
         closest = np.where(e_bc[:, None], b + bc * t_bc[:, None], closest)
-    diff = p - closest
-    return np.einsum("ij,ij->i", diff, diff)
+    return closest

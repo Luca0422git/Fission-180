@@ -7,18 +7,18 @@ It builds the design step(s) `shell`, `sf_shell`, `sf_shell_bodies` (the golden 
 
 ## What it does
 
-Hollow the current body out with a wall thickness (Fission 180's Shell). faces: the faces to remove (open), a face selector, e.g. the top face {"normal": [0, 0, 1], "count": 1}. direction inside (default: the outside stays where it is) or outside. More of Fusion's dialog: body: true (hollow and closed, no face removed), direction both with inside / outside thicknesses, shell_type sharp | rounded (rounded outer corners), bodies [{"body": step id, "faces": selector}] (one Shell over several bodies). All lengths are in millimetres (mm) and all angles in degrees.
+Hollow the current body out with a wall thickness (Fission 180's Shell). faces: the faces to remove (open), a face selector, e.g. the top face {"normal": [0, 0, 1], "count": 1}. direction inside (default: the outside stays where it is) or outside. More of Fusion's dialog: body: true (hollow and closed, no face removed), direction both with inside / outside thicknesses, shell_type sharp | rounded (rounded outer corners), bodies [{"body": step id, "faces": selector}] (one Shell over several bodies). All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `faces` | object |  |  |  | The faces to remove. A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
-| `thickness` | number | mm |  | > 0 |  |
+| `thickness` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `direction` | `inside` \| `outside` \| `both` |  | `"inside"` |  |  |
 | `body` | boolean |  |  |  | hollow the whole body, closed (no face removed) |
-| `inside` | number | mm |  | > 0 | inside thickness (mm) |
-| `outside` | number | mm |  | > 0 | outside thickness (mm) |
+| `inside` | number or string |  |  | > 0 | inside thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `outside` | number or string |  |  | > 0 | outside thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `shell_type` | `sharp` \| `rounded` |  | `"sharp"` |  |  |
 | `bodies` | array of objects |  |  | at least 1 item(s) | several bodies in one Shell |
 

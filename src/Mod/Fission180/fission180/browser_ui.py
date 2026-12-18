@@ -2674,6 +2674,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             ),
             "Appearance": lambda: self._body_command(obj, targets, "Fission180_Appearance"),
             "Remove Appearance Override": lambda: self._remove_look_override(obj, targets),
+            "Texture Map Controls": lambda: self._texture_map(obj, node),
             "Look At": lambda: self._look_at(obj),
             "Create Sketch": lambda: self._create_sketch(obj),
             "Change Active Units": open_units_panel,
@@ -3069,6 +3070,28 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 if o is target or components.is_inside(b if b is not None else o, target)
             ]
         return [target.Name]
+
+    def _texture_map(self, obj, node):
+        """Texture Map Controls on the row's body, or on a component's first body that has a
+        pattern (else its first body): the map belongs to a body."""
+        try:
+            if self._doc is None or obj is None or not commands.finish_open_dialog():
+                return
+            body = obj
+            if node.get("kind") == "component":
+                from . import appearance_map_ui
+
+                found = components.bodies_in(self._doc, obj, recursive=True)
+                textured = [b for b in found if appearance_map_ui.has_pattern(b)]
+                body = (textured or found or [None])[0]
+            if body is None:
+                log("Texture Map Controls: %s has no body" % obj.Label)
+                return
+            Gui.Selection.clearSelection()
+            Gui.Selection.addSelection(body.Document.Name, body.Name)
+            Gui.runCommand("Fission180_TextureMapControls")
+        except Exception as exc:
+            warn("Texture Map Controls: %s" % exc)
 
     def _remove_look_override(self, obj, nodes):
         """Fusion's Remove Appearance Override: the bodies of the rows (a component's: all

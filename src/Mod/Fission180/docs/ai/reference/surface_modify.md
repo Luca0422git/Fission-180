@@ -17,13 +17,13 @@ The SURFACE tab's Fillet, Chamfer, Press Pull, Delete and Merge on a surface bod
 | `body` | string |  |  |  | the surface body (default: the active body) |
 | `edges` | object |  |  |  | fillet / chamfer: the edges (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `faces` | object |  |  |  | press_pull / delete_face / merge: the faces (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `radius` | number | mm | `1` | > 0 | fillet: mm |
+| `radius` | number or string |  | `1` | > 0 | fillet: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `radius_type` | `constant` \| `chord` \| `variable` |  | `"constant"` |  |  |
-| `radius2` | number | mm |  | > 0 | fillet, variable: the end radius (mm) |
+| `radius2` | number or string |  |  | > 0 | fillet, variable: the end radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `tangent_chain` | boolean |  | `true` |  | take the edges tangent to them too |
 | `chamfer_type` | `equal` \| `two` \| `angle` |  | `"equal"` |  |  |
-| `distance` | number | mm |  |  | chamfer: mm (above 0); press_pull: mm, + pulls, - pushes |
-| `distance2` | number | mm |  | > 0 | chamfer two: the second distance (mm) |
+| `distance` | number or string |  |  |  | chamfer: mm (above 0); press_pull: mm, + pulls, - pushes A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance2` | number or string |  |  | > 0 | chamfer two: the second distance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `angle` | number | deg |  | > 0, <= 89.999 | chamfer angle: degrees |
 | `flip` | boolean |  | `false` |  | chamfer: swap the two faces' distances |
 

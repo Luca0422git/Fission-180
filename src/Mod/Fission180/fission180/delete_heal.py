@@ -14,6 +14,10 @@ Tried here, in order; the first that gives a valid closed solid without the face
    into it are straight and lie in one plane (a slot's round end, deleted: the ends of its
    flat sides): the part is cut there; only what lay beyond, where the faces were, goes.
 
+4. **Through**: a flat face whose neighbours all run straight back from it, square to it (a
+   pocket's floor): the neighbours go on through the part, the floor's outline is cut through
+   to the other side (G: Fusion opens a pocket through when its floor is deleted).
+
 None when none of these closes the gap: the caller refuses, with the reason.
 """
 
@@ -26,7 +30,7 @@ def _kind(face):
 
 def heal(shape, faces):
     """The solid without `faces`, the gap closed one of the ways above, or None."""
-    for way in (_rounds, _flat_cap, _plane_cut):
+    for way in (_rounds, _flat_cap, _plane_cut, _through):
         try:
             healed = way(shape, faces)
         except Exception:
@@ -114,7 +118,9 @@ def _rounds(shape, faces):
         if not edges:
             return None
         result = result.makeFillet(groups[key][0][0], edges)
-        result = result.removeSplitter()
+        from . import merge_faces
+
+        result = merge_faces.refined(result)
     return result
 
 
@@ -156,7 +162,9 @@ def _close(rest, patch):
     solid = Part.Solid(shells[0])
     if solid.Volume < 0:
         solid.reverse()
-    return solid.removeSplitter()
+    from . import merge_faces
+
+    return merge_faces.refined(solid)
 
 
 def _flat_cap(shape, faces):
@@ -217,4 +225,42 @@ def _plane_cut(shape, faces):
     reach.enlarge(1e-6 * max(1.0, reach.DiagonalLength) + 1e-6)
     if removed.isNull() or not removed.Solids or not reach.isInside(removed.BoundBox):
         return None
-    return shape.cut(box).removeSplitter()
+    from . import merge_faces
+
+    return merge_faces.refined(shape.cut(box))
+
+
+def _through(shape, faces):
+    """A flat face (or flat faces on one plane) whose neighbours are all square to it: the
+    outline is cut straight through the part, away from the face's outside."""
+    import Part
+
+    if not all(_kind(f) == "Plane" for f in faces):
+        return None
+    normal = faces[0].normalAt(*faces[0].Surface.parameter(faces[0].CenterOfMass))
+    for f in faces[1:]:
+        n = f.normalAt(*f.Surface.parameter(f.CenterOfMass))
+        if n.dot(normal) < 1.0 - 1e-9:
+            return None
+    gone = set(id(f) for f in faces)
+    for face in faces:
+        for edge in face.Edges:
+            for other in shape.ancestorsOfType(edge, Part.Face):
+                if id(other) in gone or any(other.isSame(f) for f in faces):
+                    continue
+                # a neighbour runs straight back: along the normal at the shared edge
+                mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+                u, v = other.Surface.parameter(mid)
+                if abs(other.normalAt(u, v).dot(normal)) > 1e-9:
+                    return None
+    size = 2.0 * max(1.0, shape.BoundBox.DiagonalLength)
+    tool = None
+    for face in faces:
+        prism = face.extrude(normal * -size)
+        tool = prism if tool is None else tool.fuse(prism)
+    out = shape.cut(tool)
+    if out.isNull() or not out.Solids:
+        return None
+    from . import merge_faces
+
+    return merge_faces.refined(out)

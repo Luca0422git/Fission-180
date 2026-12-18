@@ -43,6 +43,72 @@ on the main line since VR joined it as a beta (0.1.0-beta.4.5.0). Take the next 
 | 27 | `package/rattler-build/linux/create_bundle.sh`, `windows/create_bundle.sh` (after `pixi list` writes `packages.txt`) | `tools/fission180/pivy/pivy_into_env.py package-list` changes the pivy line of the bundle's list of packages to the pivy the environment really has: Fission 180's build (its build string, ending in `_fission180`, its size, "Fission 180's build (tools/fission180/pivy: conda-forge's recipe + two fixes)"). With conda-forge's pivy (the pivy step failed) the list is left as it is; if the change fails, the bundle is still made, with the line pixi wrote | `pixi list` reads `pixi.lock`, which names conda-forge's pivy, but the full build replaces it with pivy built with Fission 180's two fixes (`build_pc_pivy.sh`, 2026-12-14): the AppImage's and the Windows bundle's `packages.txt` named a pivy build the program does not contain. Checked on Linux by running the script's lines on a stand-in of FreeCAD's environment with the patched pivy put in (`test_pc_pivy.py` tests the line change) | No (Fission 180's own pivy) |
 | 28 | `src/Mod/Sketcher/App/SketchObject.cpp` (`transferFilletConstraints`) | A DistanceX / DistanceY (or Distance) said of a line itself, on a line a sketch fillet or chamfer cuts at a corner, becomes a point-to-point dimension in the line's own direction: from the new corner point to the line's end when the corner was its start, from its start to the corner point when the corner was its end. It was always "far end to corner" | **Upstream bug** in 1.1.4: a line's own DistanceX / DistanceY is end minus start, so "far end to corner" reversed it when the corner was the line's start, and the solver turned the shape over to keep the value (2026-12-15: a 40 x 20 rectangle's right side went from y = 20 to y = -20 after a fillet at (40, 0)). Python side without a rebuild: Fission 180's sketch Fillet and Chamfer (and the AI's sketch_modify) measure such a dimension from the line's start to its end before FreeCAD's fillet runs (`sketch_fillet_tool.keep_directions`), which gives the same result, and the AI's sketch_dimension makes a one-line distance_x / distance_y point to point; this patch is for FreeCAD's own Sketcher_CreateFillet / Sketcher_CreateChamfer and `Sketch.fillet` from Python. Only takes effect in a full build (not compiled in the sandbox; `Fission180Tests/headless/sketch_dimension_flip_check.py` reports what stock FreeCAD does) | **Yes** |
 
+## Planned (not in a build yet): Refine through merge_faces' guard
+
+For the next full build; nothing here is applied. Known issue G-94
+(`dev/remaining-gaps.md`).
+
+**Why.** Every PartDesign feature with Refine on (Pad, Pocket, Fillet, Chamfer, Hole, Loft,
+Pipe, Groove, Helix, Boolean: `refineShapeIfActive` in `FeatureAddSub`, `FeatureExtrude`,
+`FeatureFillet`, `FeatureChamfer`, `FeatureHole`, `FeatureLoft`, `FeaturePipe`, `FeatureGroove`,
+`FeatureHelix`, `FeatureBoolean`) merges with `TopoShape::makeElementRefine`
+(`BRepBuilderAPI_RefineModel`, the same as Python's `removeSplitter`). Fission's own code no
+longer calls it unguarded (`fission180/merge_faces.py`, 0.1.0-beta.4.5.x), because on the
+Tesla Turbine's housing it:
+- made a new edge 0.000035 mm long, marked degenerated, which OpenCASCADE's check of booleans
+  calls an edge off its face; the next boolean with the part found no overlap;
+- changed its input: `TopoShape shape(oldShape)` in `FeatureRefine::refineShapeIfActive`
+  shares the topology, and the part it was given failed the same check afterwards.
+
+The C++ features still do both.
+
+**The patch.** One function: `src/Mod/PartDesign/App/FeatureRefine.cpp`,
+`FeatureRefine::refineShapeIfActive`, marked `FISSION180:`.
+
+1. Refine a topology-only copy, so the input is never changed. Use
+   `BRepBuilderAPI_Copy(oldShape.getShape(), /*copyGeom=*/false)`, wrapped back into a
+   `TopoShape` with oldShape's element map (`makeElementCopy` with copyGeom false). Do not use
+   a full copy with new curves and surfaces: on Luca's overhang prism the merge of such a copy
+   failed `fillet_section._checked`, while the merge of the part itself and of the
+   topology-only copy passed.
+2. `makeElementRefine` on that copy, as now.
+3. Keep the merge only if it passes the guard. The guard is `merge_faces._kept`, ported to C++:
+   - The same number of solids and shells as before, and no more faces.
+   - No new edge shorter than 1e-3 mm, unless it is degenerated with zero length (a pole).
+     "New" means its middle point, rounded to 1e-6 mm, matches no middle point of the input's
+     edges.
+   - Every crease of the input is still there. A crease is an edge with two faces on
+     different surfaces. Its middle must be a middle of the result's edges (the same
+     rounding), or lie on one of them within max(1e-5 mm, that edge's tolerance)
+     (`BRepExtrema_DistShapeShape`, after a bounding-box test).
+   - "Different surfaces": not one `Handle(Geom_Surface)` after `BRep_Tool::Surface` with
+     the face's location; failing that, `GeomLib_IsPlanarSurface` and the same plane for two
+     planes; for any other two, a few points of one surface projected onto the other
+     (`GeomAPI_ProjectPointOnSurf`) within 1e-6 mm. This is `fillet_robust._same_surface`.
+4. If the guard rejects it, try
+   `ShapeUpgrade_UnifySameDomain(input, true, true, false)` on another topology-only copy,
+   under the same guard. Carry its `History()` into the element map (`makeElementShape` with
+   the history), so that later features keep their edge and face names.
+5. If both are rejected, return oldShape unchanged and log
+   `[Fission 180] Refine left the faces split: the merge took away an edge between two
+   surfaces or made a sliver`.
+
+**Tests for that build.**
+- `Fission180Tests/headless/merge_faces_check.py`'s Tesla case, rebuilt as PartDesign
+  features:
+  - housing Pad, tube Pad (Refine on), round, Pocket;
+  - the Pocket's shape has no sliver edge and passes `check(True)`;
+  - the Pad before it is unchanged (its shape still passes).
+- The normal parts in that check (two boxes, two cylinders, a pocket filled again, a sphere
+  on a box, a hole filled), built as Pads with Refine on: the same face counts and volumes
+  as `removeSplitter` gives.
+- All goldens unchanged (658 pass today).
+- The fillet, chamfer, presspull, sheetmetal and extrude scenarios.
+
+**Cost.** `merge_faces.refined` added at most about 1 s on the brep speed design (79.79 s
+against 78.67 s for the 320-hole chamfer). In C++ the guard's edge matching is a hash of
+rounded middle points, so it is linear in the number of edges.
+
 ## Merging a new FreeCAD release
 
 1. `git fetch upstream refs/tags/1.1.X:refs/tags/1.1.X`

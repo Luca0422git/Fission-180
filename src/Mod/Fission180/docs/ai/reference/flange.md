@@ -21,33 +21,33 @@ Fusion's Flange, the sheet metal body maker, in the active sheet metal rule's th
 | `operation` | `new_body` \| `new_component` \| `join` |  | `"new_body"` |  |  |
 | `orientation` | `side1` \| `side2` \| `centered` |  | `"side1"` |  |  |
 | `direction` | `one_side` \| `symmetric` \| `two_sides` |  | `"one_side"` |  |  |
-| `distance` | number | mm | `10` | > 0 | contour: how far the strip runs (mm) |
-| `distance2` | number | mm |  | > 0 | contour, two_sides: the other side (mm) |
+| `distance` | number or string |  | `10` | > 0 | contour: how far the strip runs (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance2` | number or string |  |  | > 0 | contour, two_sides: the other side (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `flip` | boolean |  | `false` |  |  |
 | `extent` | `distance` \| `to_object` |  | `"distance"` |  |  |
-| `height` | number | mm | `10` | > 0 | edge: the wall's height (mm) |
+| `height` | number or string |  | `10` | > 0 | edge: the wall's height (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `datum` | `inner` \| `outer` \| `tangent` |  | `"inner"` |  |  |
 | `position` | `inside` \| `outside` \| `adjacent` \| `tangent` |  | `"inside"` |  |  |
 | `angle` | number | deg | `90` |  | edge: the bend angle (degrees) |
 | `width_type` | `full` \| `symmetric` \| `two_sides` \| `two_offsets` |  | `"full"` |  |  |
-| `width` | number | mm |  | > 0 | width_type symmetric: the wall's width (mm) |
-| `distance1` | number | mm |  | >= 0 | two_sides / two_offsets: the first distance (mm) |
-| `width2` | number | mm |  | >= 0 | two_sides / two_offsets: the second distance (mm) |
+| `width` | number or string |  |  | > 0 | width_type symmetric: the wall's width (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance1` | number or string |  |  | >= 0 | two_sides / two_offsets: the first distance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `width2` | number or string |  |  | >= 0 | two_sides / two_offsets: the second distance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `target` | object |  |  |  | an origin plane moved along its normal |
 | `target.plane` (required) | `XY` \| `XZ` \| `YZ` |  |  |  |  |
-| `target.offset` | number | mm | `0` |  | along its normal (mm) |
-| `target_offset` | number | mm |  |  | extent to_object: the offset from target (mm) |
+| `target.offset` | number or string |  | `0` |  | along its normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `target_offset` | number or string |  |  |  | extent to_object: the offset from target (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `offset_refs` | array of 2 objects |  |  |  | two_offsets: the two reference planes |
-| `bend_radius` | number | mm |  | >= 0 | override: the bend's inside radius (mm) |
+| `bend_radius` | number or string |  |  | >= 0 | override: the bend's inside radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `relief_shape` | `straight` \| `tear` \| `round` |  |  |  |  |
-| `relief_width` | number | mm |  | > 0 | override: bend relief width (mm) |
-| `relief_depth` | number | mm |  | > 0 | override: bend relief depth (mm) |
-| `relief_remnant` | number | mm |  | > 0 | override: bend relief remnant (mm) |
+| `relief_width` | number or string |  |  | > 0 | override: bend relief width (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `relief_depth` | number or string |  |  | > 0 | override: bend relief depth (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `relief_remnant` | number or string |  |  | > 0 | override: bend relief remnant (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `corner_shape` | `round` \| `square` \| `tear` \| `trim_to_bend` \| `linear_weld` \| `arc_weld` \| `laser_weld` |  |  |  |  |
 | `corner_placement` | `intersection` \| `tangent` |  |  |  |  |
-| `corner_size` | number | mm |  | > 0 | override: 2-bend corner relief size (mm) |
+| `corner_size` | number or string |  |  | > 0 | override: 2-bend corner relief size (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `corner3_shape` | `no_replacement` \| `intersection` \| `full_round` \| `round_with_radius` |  |  |  |  |
-| `corner3_radius` | number | mm |  | > 0 | override: 3-bend corner relief radius (mm) |
+| `corner3_radius` | number or string |  |  | > 0 | override: 3-bend corner relief radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `name` | string |  |  |  | a descriptive name for the new body (base / contour with operation new_body or new_component), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 
 ## Answer

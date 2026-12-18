@@ -7,25 +7,25 @@ It builds the design step(s) `sf_rib` (the golden models' step language).
 
 ## What it does
 
-Fusion's Web: a thin wall from open sketch curves; the web grows out of the sketch plane, always joined to the part. curves: (rules: [curves](fission180://docs/tools.md#help-curves)) thickness (mm), thickness_side symmetric | one_side (flip_side: the other side), depth_type to_next (up to the part) | depth (with depth), flip (the other direction), extend (the ends reach the part), draft_angle (deg, the sides tilt along the pull: pull XY | XZ | YZ, by default from the part to the curve; flip_pull; thickness_at bottom | top), fillet (radius where it meets the part). All lengths are in millimetres (mm) and all angles in degrees.
+Fusion's Web: a thin wall from open sketch curves; the web grows out of the sketch plane, always joined to the part. curves: (rules: [curves](fission180://docs/tools.md#help-curves)) thickness (mm), thickness_side symmetric | one_side (flip_side: the other side), depth_type to_next (up to the part) | depth (with depth), flip (the other direction), extend (the ends reach the part), draft_angle (deg, the sides tilt along the pull: pull XY | XZ | YZ, by default from the part to the curve; flip_pull; thickness_at bottom | top), fillet (radius where it meets the part). All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `curves` (required) | string or object |  |  |  | the curves |
-| `thickness` | number | mm | `2` | > 0 | wall thickness (mm) |
+| `thickness` | number or string |  | `2` | > 0 | wall thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `thickness_side` | `symmetric` \| `one_side` |  | `"symmetric"` |  |  |
 | `flip_side` | boolean |  | `false` |  |  |
 | `depth_type` | `to_next` \| `depth` |  | `"to_next"` |  |  |
-| `depth` | number | mm |  | > 0 | depth (mm), depth_type depth |
+| `depth` | number or string |  |  | > 0 | depth (mm), depth_type depth A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `flip` | boolean |  | `false` |  |  |
 | `extend` | boolean |  | `true` |  |  |
 | `draft_angle` | number |  | `0` | >= 0, <= 30 | draft of the sides (deg) |
 | `pull` | `XY` \| `XZ` \| `YZ` |  |  |  | pull direction: an origin plane |
 | `flip_pull` | boolean |  | `false` |  |  |
 | `thickness_at` | `bottom` \| `top` |  | `"bottom"` |  |  |
-| `fillet` | number | mm | `0` | >= 0 | fillet radius where it meets the part (mm) |
+| `fillet` | number or string |  | `0` | >= 0 | fillet radius where it meets the part (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 
 ## Answer

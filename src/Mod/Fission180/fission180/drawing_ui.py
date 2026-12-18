@@ -538,11 +538,14 @@ def recompute_stale(doc_name, tries=0):
         return
     STATE["stale_timer"] = False
     drawing_exploded.STALE.difference_update({(doc_name, n) for n in stale})
+    asked = STATE.setdefault("redrawn", {}).setdefault(doc_name, {})
     for name in stale:
         view = doc.getObject(name)
         if not drawing.alive(view):
             continue
         try:
+            before = asked.get(name)
+            asked[name] = (_lines_key(view), before[1] + 1 if before else 0)
             view.touch()
             view.recompute()
         except Exception as exc:
@@ -564,12 +567,53 @@ def _follow_when_drawn(doc_name, tries=0):
     if (hlr_busy() or getattr(doc, "Recomputing", False)) and tries < 1200:
         _later(_follow_when_drawn, doc_name, tries + 1, ms=100)
         return
+    if _redraw_dropped(doc):
+        recompute_stale(doc_name)  # (it follows again once those are drawn)
+        return
     for page in drawing.all_pages(doc):
         try:
             drawing.follow_placements(page)  # (what the views show now: drawn again)
             drawing.follow_balloons(page)
         except Exception as exc:
             warn("balloons of %s: %s" % (page.Label, exc))
+
+
+REDRAW_TRIES = 3
+
+
+def _lines_key(view):
+    """What a view's lines are now, to tell whether TechDraw drew it again."""
+    try:
+        edges = view.getVisibleEdges(True)
+    except Exception:
+        return None
+    key = []
+    for edge in edges:
+        box = edge.BoundBox
+        key.append((round(box.XMin, 4), round(box.YMin, 4), round(box.XMax, 4), round(box.YMax, 4)))
+    return tuple(sorted(key))
+
+
+def _redraw_dropped(doc):
+    """True when a view recompute_stale asked to draw again still has the very lines it had,
+    and is noted as stale again. TechDraw draws a view in a thread and drops a recompute that
+    comes while it still counts itself drawing, a moment after its thread has ended (an
+    exploded view stayed with its old lines for good, now and then: units hunt, the real
+    click). Asked again at most REDRAW_TRIES times (a view whose lines do not change)."""
+    asked = STATE.get("redrawn", {}).pop(doc.Name, {})
+    again = {}
+    for name, (before, tries) in asked.items():
+        view = doc.getObject(name)
+        if not drawing.alive(view) or before is None or tries >= REDRAW_TRIES:
+            continue
+        if _lines_key(view) == before:
+            again[name] = (before, tries)
+    if not again:
+        return False
+    STATE.setdefault("redrawn", {})[doc.Name] = again
+    drawing_exploded.STALE.update((doc.Name, n) for n in again)
+    log("drawing: %d view(s) drawn again (TechDraw had dropped it)" % len(again))
+    return True
 
 
 def _refresh_when_drawn(doc_name, tries=0, gen=None):

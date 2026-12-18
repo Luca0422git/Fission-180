@@ -13,6 +13,8 @@ back and converted; the answer is checked against the part itself:
   domes    a plate with 12 half-sphere domes: 12 spheres
   scan     the plate meshed finely and evenly (as a scanner gives it), every point moved by
            noise (0.01 mm): still 12 cylinders of the right radius, a valid solid
+  turned scan  the turned part in small triangles (0.6 mm) moved by noise (0.01 mm): its
+           cylinders and cones stay (seam crossings next to near-flat triangles sew)
   partial  one region whose face cannot be made becomes triangles alone; the rest stays fitted
   organic  Organic: a free-form top becomes one smooth B-spline face; a scanned ellipsoid
            smooth patches
@@ -136,7 +138,7 @@ def ellipsoid():
     return Part.makeSphere(10).transformGeometry(m)
 
 
-def _stl(shape, linear=0.02, angular=0.3, max_length=None, noise=0.0):
+def _stl(shape, linear=0.02, angular=0.3, max_length=None, noise=0.0, seed=7):
     """The part as an STL file read back (single precision), optionally with noise."""
     import Mesh
     import MeshPart
@@ -150,7 +152,7 @@ def _stl(shape, linear=0.02, angular=0.3, max_length=None, noise=0.0):
     if noise:
         import random
 
-        rnd = random.Random(7)
+        rnd = random.Random(seed)
         points, facets = mesh.Topology
         moved = [
             (p.x + rnd.gauss(0, noise), p.y + rnd.gauss(0, noise), p.z + rnd.gauss(0, noise))
@@ -309,6 +311,32 @@ def a_noisy_scan():
     if took > 60:
         _bad("scan: %d triangles took %.1f s" % (mesh.CountFacets, took))
     _say("scan %d triangles -> %d faces in %.2f s (tolerance %.4f)" % (mesh.CountFacets, len(solid.Faces), took, stats.get("tolerance", 0)))
+
+
+@case
+def a_noisy_turned_scan():
+    """Small triangles (0.6 mm) moved by noise (0.01 mm) beside a small fillet: once the
+    whole part fell back to flat faces (an edge across a round face's seam, a corner moved
+    far off where two surfaces meet almost tangent), or a cone was lost. Two draws of the
+    noise; in each the big cylinders and both cones stay."""
+    part = turned()
+    for seed in (7, 6):
+        mesh = _stl(part, max_length=0.6, noise=0.01, seed=seed)
+        solid, took, stats = _convert(mesh)
+        what = "turned scan %d" % seed
+        if not _solid_ok(what, solid, part, 1e-3):
+            continue
+        big = [f for f in solid.Faces if f.Area > 5.0]
+        radii = [f.Surface.Radius for f in big if f.Surface.TypeId == "Part::GeomCylinder"]
+        cones = [f for f in big if f.Surface.TypeId == "Part::GeomCone"]
+        # (a strip of the small fillet may also be fitted as a short cylinder: within tolerance)
+        missing = [r for r in (2.0, 6.0, 10.0) if not any(abs(r - x) <= 0.01 for x in radii)]
+        if missing or len(cones) != 2:
+            _bad(
+                "%s: big cylinders %s and %d cones, want radii 2, 6, 10 among them and 2 cones (%s)"
+                % (what, sorted(round(x, 3) for x in radii), len(cones), stats.get("why"))
+            )
+        _say("%s: %d triangles -> %d faces in %.2f s" % (what, mesh.CountFacets, len(solid.Faces), took))
 
 
 @case

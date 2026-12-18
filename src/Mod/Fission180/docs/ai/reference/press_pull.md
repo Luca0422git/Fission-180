@@ -16,7 +16,7 @@ Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in), 
 | `faces` | object |  |  |  | the faces to move (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `edges` | object |  |  |  | edges to round (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `fillet_face` | object |  |  |  | a face of a fillet (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `distance` (required) | number | mm |  |  | mm (a radius for edges / fillet faces) |
+| `distance` (required) | number or string |  |  |  | mm (a radius for edges / fillet faces) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `offset_type` | `automatic` \| `new` \| `modify` |  | `"automatic"` |  |  |
 | `offset_face` | boolean |  | `false` |  | an Offset Face step (faces) |
 

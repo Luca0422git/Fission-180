@@ -1457,7 +1457,7 @@ def _by_halves(shape, faces, spec, pull):
     except Exception as exc:
         raise DraftError("The drafted sides could not be joined: %s" % exc)
     try:
-        refined = joined.removeSplitter()  # the faces the cut divided, whole again
+        refined = merge_faces.refined(joined)  # the faces the cut divided, whole again
         if refined.isValid() and len(refined.Solids) == len(joined.Solids):
             joined = refined
     except Exception:

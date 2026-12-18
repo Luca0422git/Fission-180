@@ -95,9 +95,9 @@ def _simulated(answer, run):
         )
     if [o["name"] for o in data["operations"]] != ["Face1", "2D Contour1", "Drill1"]:
         return "operations %s" % data["operations"]
-    # facing 1472, the contour three times around (3 x 338.85, Z -4, -8, -11) with its 16 mm
-    # of plunging, the two holes 2 x 15
-    if not _near(data["cut_length_mm"], 1472.0 + 3 * 338.85 + 16.0 + 30.0, 1.0):
+    # facing 1838 (the tool's middle runs out to the stock's edge), the contour three times
+    # around (3 x 338.85, Z -4, -8, -11) with its 16 mm of plunging, the two holes 2 x 15
+    if not _near(data["cut_length_mm"], 1838.0 + 3 * 338.85 + 16.0 + 30.0, 1.0):
         return "cut length %s" % data["cut_length_mm"]
     if data["time_s"] <= 0:
         return "no machining time"
@@ -318,7 +318,8 @@ CAM = [
         "args": {"kind": "face", "tool": {"type": "flat", "diameter": 10, "number": 1}},
         "save": "cam_face",
         "contains": ["'Face1'"],
-        "check": toolpath(bounds=[5, 5, -1, 99, 59, 15], min_z=-1),
+        # (the tool's middle runs out to the 104 x 64 stock's edge: the whole top is faced)
+        "check": toolpath(bounds=[0, 0, -1, 104, 64, 15], min_z=-1),
     },
     {
         "tool": "cam_operation",

@@ -7,7 +7,7 @@ It builds the design step(s) `extrude` (the golden models' step language).
 
 ## What it does
 
-Extrude a sketch's areas into a solid (Fission 180's Extrude). distance goes along the sketch normal; flip: true goes the other way, for cuts too: a cut from a sketch lying on top of the part needs flip: true. regions picks some areas by a point inside each ([x, y] in sketch coordinates); without it the outer areas are used and shapes inside them are holes (a point in the ring and one in the disc fill it). direction one_side (default), symmetric (distance is the whole length, half on each side) or two_sides (distance one way, distance2 the other). through_all goes through the whole part instead of a distance. taper in degrees (positive widens; every wall leans away from the material, as Fusion's draft, so a hole in the profile narrows under a positive taper and widens under a negative one; a taper that closes a hole is refused). More of Fusion's dialog: face (a flat face of the part as the profile, instead of a sketch), more_profiles (more sketches extruded together), to (Extent To Object: a plane, a face or a body to stop at), extent2 / to2 / taper2 (side two), measurement (symmetric: whole or half length), start (profile, offset with start_offset, or object with start_from), thin {location side1|center|side2, thickness, location2, thickness2} (a Thin Extrude: a wall along the profile; with curves it extrudes open sketch curves), bodies (Bodies to Cut / Join: auto or step ids), extend / object_offset (To Object). All lengths are in millimetres (mm) and all angles in degrees.
+Extrude a sketch's areas into a solid (Fission 180's Extrude). distance goes along the sketch normal; flip: true goes the other way, for cuts too: a cut from a sketch lying on top of the part needs flip: true. regions picks some areas by a point inside each ([x, y] in sketch coordinates); without it the outer areas are used and shapes inside them are holes (a point in the ring and one in the disc fill it). direction one_side (default), symmetric (distance is the whole length, half on each side) or two_sides (distance one way, distance2 the other). through_all goes through the whole part instead of a distance. taper in degrees (positive widens; every wall leans away from the material, as Fusion's draft, so a hole in the profile narrows under a positive taper and widens under a negative one; a taper that closes a hole is refused). More of Fusion's dialog: face (a flat face of the part as the profile, instead of a sketch), more_profiles (more sketches extruded together), to (Extent To Object: a plane, a face or a body to stop at), extent2 / to2 / taper2 (side two), measurement (symmetric: whole or half length), start (profile, offset with start_offset, or object with start_from), thin {location side1|center|side2, thickness, location2, thickness2} (a Thin Extrude: a wall along the profile; with curves it extrudes open sketch curves), bodies (Bodies to Cut / Join: auto or step ids), extend / object_offset (To Object). All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -15,10 +15,10 @@ Extrude a sketch's areas into a solid (Fission 180's Extrude). distance goes alo
 |---|---|---|---|---|---|
 | `profile` | string |  |  |  | id of a create_sketch step |
 | `regions` | array of arrays |  |  | at least 1 item(s) |  |
-| `distance` | number | mm |  | > 0 |  |
+| `distance` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `operation` | `join` \| `cut` \| `intersect` \| `new_body` |  | `"join"` |  | join adds to the current body, cut removes from it, intersect keeps only the overlap, new_body makes a separate body |
 | `direction` | `one_side` \| `symmetric` \| `two_sides` |  | `"one_side"` |  |  |
-| `distance2` | number | mm |  | > 0 |  |
+| `distance2` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `through_all` | boolean |  | `false` |  |  |
 | `taper` | number | deg | `0` | >= -89, <= 89 |  |
 | `flip` | boolean |  | `false` |  |  |
@@ -31,18 +31,18 @@ Extrude a sketch's areas into a solid (Fission 180's Extrude). distance goes alo
 | `taper2` | number | deg |  | >= -89, <= 89 | side two's taper (degrees) |
 | `measurement` | `whole` \| `half` |  | `"whole"` |  | symmetric: distance is the whole length or each half |
 | `start` | `profile` \| `offset` \| `object` |  | `"profile"` |  | where the extrude starts |
-| `start_offset` | number | mm |  |  | start offset along the normal (mm) |
+| `start_offset` | number or string |  |  |  | start offset along the normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `start_from` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body) or {"step": id} (the solid of that step's body) |
 | `thin` | object |  |  |  | Thin Extrude: a wall along the profile instead of a solid |
 | `thin.location` | `side1` \| `center` \| `side2` |  | `"side1"` |  |  |
-| `thin.thickness` | number | mm |  | > 0 | wall thickness (mm) |
+| `thin.thickness` | number or string |  |  | > 0 | wall thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `thin.location2` | `side1` \| `center` \| `side2` |  |  |  |  |
-| `thin.thickness2` | number | mm |  | > 0 | side two's wall thickness (mm) |
+| `thin.thickness2` | number or string |  |  | > 0 | side two's wall thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `bodies` | string or array |  |  |  | "auto": every body the feature passes through is cut / joined (what the dialog lists by itself); or a list of step ids: exactly those bodies (the dialog's "Bodies to Cut" row) |
 | `extend` | `face` \| `adjacent` \| `body` \| `through` |  |  |  | To Object: how the target face is extended |
 | `extend2` | `face` \| `adjacent` \| `body` \| `through` |  |  |  | side two's extend |
-| `object_offset` | number | mm |  |  | To Object: stop this far from the object (mm) |
-| `object_offset2` | number | mm |  |  | side two's object offset (mm) |
+| `object_offset` | number or string |  |  |  | To Object: stop this far from the object (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `object_offset2` | number or string |  |  |  | side two's object offset (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 
 ## Answer

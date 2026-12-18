@@ -250,6 +250,15 @@ def run(tool, args, host, call_id=None):
     call (a cancel names it: progress.request_stop)."""
     if args is None:
         args = {}
+    # (units hunt) a length given as a text with its unit ("1 1/2 in", "3/4 in") is made mm
+    # first, read the way a person's value box reads it (no unit: the design's units)
+    try:
+        args, problems = catalog.lengths_from_text(tool, args, _length_reader)
+    except Exception as exc:
+        warn("AI: lengths given as text: %s" % exc)
+        problems = []
+    if problems:
+        return bridge_core.error_result("Not done: " + "; ".join(problems) + ".")
     redo = _redo_names()
     token = progress.begin(tool, call_id, catalog.is_read_only(tool))
     undo_before = _undo_names()
@@ -301,6 +310,17 @@ def _labels_back(were):
             group.RemBool("DuplicateLabels")
     except Exception as exc:
         warn("AI: labels: %s" % exc)
+
+
+def _length_reader(text):
+    """A length typed as a text -> mm: a number without a unit is in the active design's
+    units (millimetres with no design open)."""
+    from .. import parameters, parameters_core
+
+    doc = App.ActiveDocument
+    if doc is None:
+        return parameters_core.read(text, {}, "mm", "length", True, None, "deg").value
+    return parameters.read(doc, text, "length").value
 
 
 def _undo_names():
@@ -1091,14 +1111,43 @@ def summary(doc):
         found = bodies.solid_bodies(doc)
     except Exception:
         found = []
+    unit, per = _design_unit(doc)
     for body in found:
         shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
         box = geometry_facts.tight_box(shape)
-        parts.append(
-            "%s: %.6g mm3, %.4g x %.4g x %.4g mm"
-            % (body.Label, geometry_facts.volume(shape), box.XLength, box.YLength, box.ZLength)
+        volume = geometry_facts.volume(shape)
+        text = "%s: %.6g mm3, %.4g x %.4g x %.4g mm" % (
+            body.Label,
+            volume,
+            box.XLength,
+            box.YLength,
+            box.ZLength,
         )
+        if unit != "mm":  # (units hunt) the design's own units too, what the person reads
+            text += " (%.6g %s3, %.4g x %.4g x %.4g %s)" % (
+                volume / per**3,
+                unit,
+                box.XLength / per,
+                box.YLength / per,
+                box.ZLength / per,
+                unit,
+            )
+        parts.append(text)
     return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."
+
+
+_MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
+
+
+def _design_unit(doc):
+    """The design's length unit and its size in mm ("in", 25.4); ("mm", 1.0) when unknown."""
+    try:
+        from .. import design_units
+
+        unit = design_units.length_unit(doc)
+        return unit, _MM_PER[unit]
+    except Exception:
+        return "mm", 1.0
 
 
 # Step tools that never change a solid's shape by themselves (sketches, parameters,

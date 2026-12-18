@@ -116,10 +116,10 @@ def face_made():
     )
     stats = cam.stats("Face1")
     # stock 102 x 62 around the plate, origin at its top centre: the 50 mm tool's centre
-    # stays 25 mm inside it
+    # runs out to its edge (as Fusion's), so the whole top is faced
     h.check(
         "it covers the stock",
-        stats.get("bounds") == [-26.0, -6.0, -1.0, 26.0, 6.0, 15.0],
+        stats.get("bounds") == [-51.0, -31.0, -1.0, 51.0, 31.0, 15.0],
         stats.get("bounds"),
     )
     h.check("at the model's top", stats.get("min_cut_z") == -1.0, stats.get("min_cut_z"))
@@ -404,6 +404,47 @@ def tool_made():
 
     bits = os.listdir(os.path.join(manufacture_tools.base_dir(), "Bit"))
     h.check("kept as a FreeCAD tool-bit file", len(bits) == 1 and bits[0].endswith(".fctb"), bits)
+    # library management (Fusion: export, import, rename, delete a library)
+    import tempfile
+
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-tools-"), "shop.json")
+    h.check(
+        "Export writes Local to a file", dialog.export_library(path) == path, dialog.message.text()
+    )
+    key = dialog.import_library(path)
+    h.check(
+        "Import makes a new library of it, the name taken: Local 2",
+        key == "local:Local 2" and dialog.tool_names() == ["My 4 mm"],
+        (key, dialog.tool_names(), dialog.message.text()),
+    )
+    copy = manufacture_tools.tools("local:Local 2")[0]
+    h.check(
+        "the imported tool as it was, a tool of its own",
+        (copy["diameter"], copy["number"]) == (4.0, 7) and copy["id"] != tool["id"],
+        copy,
+    )
+    h.check("Rename it Shop", dialog.rename_library("Shop") == "local:Shop", dialog.message.text())
+    titles = [dialog.libraries.item(i).text() for i in range(dialog.libraries.count())]
+    h.check(
+        "Shop is listed, Local 2 is not",
+        "Local: Shop" in titles and "Local: Local 2" not in titles,
+        titles,
+    )
+    h.check("Delete Library", dialog.delete_library(sure=True), dialog.message.text())
+    titles = [dialog.libraries.item(i).text() for i in range(dialog.libraries.count())]
+    h.check(
+        "Shop is gone, Local keeps its tool",
+        "Local: Shop" not in titles
+        and [t["name"] for t in manufacture_tools.tools("local:Local")] == ["My 4 mm"],
+        titles,
+    )
+    cam.pick_library(METRIC)
+    h.check(
+        "a sample library cannot be renamed or deleted",
+        not dialog.buttons["rename_library"].isEnabled()
+        and not dialog.buttons["delete_library"].isEnabled()
+        and dialog.buttons["export_library"].isEnabled(),
+    )
     cam.library_button("close")
 
 

@@ -7,7 +7,7 @@ It builds the design step(s) `path_pattern` (the golden models' step language).
 
 ## What it does
 
-Fusion's Pattern on Path: repeat features, faces or the body along a sketch curve. path {"sketch": id} or {"sketch": id, "edge": n} (n-th curve, 1 = first); quantity; distance with distribution extent | spacing; direction_type one | symmetric; orientation identical (copies keep their direction) | path (they turn with the path); start_point 0..1 (where on the path it starts). All lengths are in millimetres (mm) and all angles in degrees.
+Fusion's Pattern on Path: repeat features, faces or the body along a sketch curve. path {"sketch": id} or {"sketch": id, "edge": n} (n-th curve, 1 = first); quantity; distance with distribution extent | spacing; direction_type one | symmetric; orientation identical (copies keep their direction) | path (they turn with the path); start_point 0..1 (where on the path it starts). All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -22,7 +22,7 @@ Fusion's Pattern on Path: repeat features, faces or the body along a sketch curv
 | `compute` | `optimized` \| `identical` \| `adjust` |  |  |  | Compute Option |
 | `path` (required) | object |  |  |  | {"sketch": id} or {"sketch": id, "edge": n} |
 | `quantity` | integer | count | `2` | >= 1 |  |
-| `distance` | number | mm | `20` |  | (mm) |
+| `distance` | number or string |  | `20` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `distribution` | `extent` \| `spacing` |  | `"extent"` |  |  |
 | `direction_type` | `one` \| `symmetric` |  | `"one"` |  |  |
 | `orientation` | `identical` \| `path` |  | `"identical"` |  |  |

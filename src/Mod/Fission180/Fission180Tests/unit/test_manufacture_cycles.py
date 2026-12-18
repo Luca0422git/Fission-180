@@ -286,3 +286,43 @@ G0 Z15.000000"""
                 kind, options, {"heights": heights, "parts": [{"base": [], "diameter": 12.0}]}
             )
             self.assertEqual(plan[0]["feed_below"]["z"], 4.0)
+
+
+class ParallelWallSteps(unittest.TestCase):
+    """Parallel (a drop cutter) cut straight from one sample to the next: across a pocket's
+    edge that line went down through the top of the wall."""
+
+    def moves(self, text):
+        return [line for line in text.splitlines() if line.startswith("G1")]
+
+    def test_a_drop_over_a_wall_goes_across_then_down(self):
+        g = "\n".join(
+            [
+                "G0 X0 Y0 Z5",
+                "G1 F10 X0 Y0 Z-1",
+                "G1 F10 X5 Y0 Z-1",
+                "G1 F10 X6 Y0 Z-13",  # over the wall's edge
+                "G1 F10 X20 Y0 Z-13",
+                "G1 F10 X21 Y0 Z-1",  # up the far wall
+                "G1 F10 X30 Y0 Z-1",
+            ]
+        )
+        out = self.moves(core.wall_steps(g, 1.0))
+        self.assertIn("G1 F10.000000 X6.000000 Y0.000000 Z-1.000000", out)
+        self.assertIn("G1 F10.000000 X20.000000 Y0.000000 Z-1.000000", out)
+        # never lower than both ends of a cut across x 5..6 or 20..21
+        pos = None
+        for line in out:
+            words = dict((w[0], float(w[1:])) for w in line.split()[1:])
+            end = (words["X"], words["Z"])
+            if pos is not None and (5 <= pos[0] < 6 or 20 <= pos[0] < 21) and end[0] != pos[0]:
+                self.assertEqual(end[1], pos[1], line)
+            pos = end
+
+    def test_smooth_and_long_slopes_are_kept(self):
+        dome = ["G0 X0 Y0 Z5"] + [
+            "G1 F10 X%d Y0 Z%.4f" % (i, -0.05 * i * i) for i in range(0, 10)
+        ]
+        g = "\n".join(dome + ["G1 F10 X30 Y0 Z-30"])  # (FreeCAD joins a flat slope: 1 cut)
+        self.assertEqual(core.wall_steps(g, 1.0), g)
+

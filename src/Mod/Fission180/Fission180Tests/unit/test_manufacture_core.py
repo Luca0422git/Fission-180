@@ -320,6 +320,28 @@ class Operations(unittest.TestCase):
         self.assertEqual(props["KeepToolDownRatio"], 0.0)
         self.assertEqual(props["StockToLeave"], 0.5)
 
+    def test_one_number_two_cutters_is_a_clash(self):
+        face = core.make_tool("face", 50.0, number=1)
+        mill = core.make_tool("flat", 6.0, number=1)
+        found = core.tool_number_clashes([(face, "Face1"), (mill, "2D Contour1")])
+        self.assertEqual(len(found), 1)
+        self.assertIn("T1 is the 50 mm face mill (Face1) and the 6 mm flat end mill", found[0])
+        # the same cutter in two operations (other feeds) is no clash; other numbers neither
+        slower = core.make_tool("flat", 6.0, number=1, cutting={"cutting_feed": 300.0})
+        self.assertEqual(core.tool_number_clashes([(mill, "A"), (slower, "B")]), [])
+        other = core.make_tool("flat", 6.0, number=2)
+        self.assertEqual(core.tool_number_clashes([(face, "A"), (other, "B")]), [])
+
+    def test_adaptive3d_is_given_stock_round_the_part(self):
+        plan = core.engine_plan("adaptive3d", self.options("adaptive3d", "flat", 12.0), self.env())
+        self.assertEqual(plan[0]["scan_margin"], 7.0)
+
+    def test_face_runs_the_tool_out_to_the_stock_edge(self):
+        # FreeCAD keeps the whole tool inside the outline: the outline grows by the radius
+        options = self.options("face", "face", 50.0, passes={"pass_extension": 2.0})
+        props = core.engine_plan("face", options, self.env())[0]["props"]
+        self.assertEqual(props["ExtraOffset"], 27.0)
+
     def test_drill_cycles(self):
         part = [{"locations": [[1, 2], [3, 4]], "top": -1.0, "bottom": -11.0, "diameter": 6.0}]
         plain = core.engine_plan("drill", self.options("drill", "drill"), self.env(part))[0]
@@ -961,6 +983,28 @@ class Browser(unittest.TestCase):
         self.assertIn("Unsuppress", core.menu_for(rows[2]))
         self.assertNotIn("Suppress", core.menu_for(rows[2]))
         self.assertEqual(core.menu_for(setup)[0], "Edit")
+        # NC Programs: a folder of their own after the setups, only when there is one
+        programs = [{"name": "CamNCProgram", "label": "NC Program1", "tip": "1001.nc"}]
+        tree = core.tree_nodes("Plate", "mm", setups, node=node, programs=programs)
+        folder = tree["children"][-1]
+        self.assertEqual((folder["kind"], folder["label"]), ("sim_cam_programs", "NC Programs"))
+        row = folder["children"][0]
+        self.assertEqual((row["kind"], row["label"]), ("sim_cam_program", "NC Program1"))
+        self.assertEqual(core.menu_for(row)[:2], ["Edit", "Post"])
+        self.assertEqual(
+            core.tree_nodes("Plate", "mm", setups, node=node)["children"][-1]["kind"],
+            "sim_cam_setups",
+        )
+
+    def test_nc_program_settings(self):
+        opts = core.nc_options({"name": " 2001 ", "post": "linuxcnc"})
+        self.assertEqual((opts["name"], opts["units"], opts["operations"]), ("2001", "mm", []))
+        self.assertEqual(core.nc_file_name(opts), "2001.ngc")
+        self.assertEqual(core.nc_file_name(dict(opts, file="side a")), "side a.ngc")
+        self.assertEqual(core.nc_file_name(dict(opts, file="a/b.tap")), "a_b.tap")
+        for bad in ({"name": ""}, {"post": "nowhere"}, {"units": "cm"}):
+            with self.assertRaises(core.CamError):
+                core.nc_options(bad)
 
 
 @unittest.skipIf(sim.np is None, "numpy is not installed")

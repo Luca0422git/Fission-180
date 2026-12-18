@@ -345,5 +345,112 @@ class MeshNumbers(unittest.TestCase):
         self.assertTrue(all(5.0 < r[2] < 15.0 for r in rows), rows)  # (about 10 mm: 20 %)
 
 
+
+def _frd_block(name, rows):
+    """A result block as CalculiX writes it in an frd file (fixed columns)."""
+    out = ["    1PSTEP                         1           1           1",
+           "  100CL  101 1.000000000        %d                     0    1           1" % len(rows),
+           " -4  %-8s    6    1" % name]
+    for c in ("COPEN", "CSLIP1", "CSLIP2", "CPRESS", "CSHEAR1", "CSHEAR2"):
+        out.append(" -5  %-8s    1    1    0    0" % c)
+    for node, values in rows:
+        out.append(" -1%10d" % node + "".join("%12.5E" % v for v in values))
+    out.append(" -3")
+    return "\n".join(out) + "\n"
+
+
+class ContactOutput(unittest.TestCase):
+    """CalculiX's contact output (*CONTACT FILE), which FreeCAD's frd reader skips."""
+
+    def read(self, text):
+        with tempfile.NamedTemporaryFile("w", suffix=".frd", delete=False) as handle:
+            handle.write(text)
+        try:
+            return sio.read_contact(handle.name)
+        finally:
+            os.unlink(handle.name)
+
+    def test_reads_the_last_contact_block(self):
+        text = (
+            _frd_block("DISP", [(1, (9.0, 9.0, 9.0, 9.0, 9.0, 9.0))])
+            + _frd_block("CONTACT", [(7, (0.0, 0.0, 0.0, 50.0, 1.0, 2.0))])
+            + _frd_block("CONTACT", [(7, (0.0, 0.0, 0.0, 100.0, 1.5, -2.5)),
+                                     (12345678, (-1e-3, 0.0, 0.0, 0.0, 0.0, 0.0))])
+            + " 9999\n"
+        )
+        got = self.read(text)
+        self.assertEqual(sorted(got), [7, 12345678])
+        self.assertAlmostEqual(got[7][0], 100.0)
+        self.assertAlmostEqual(got[7][2], -2.5)
+        self.assertEqual(self.read(_frd_block("DISP", [(1, (1.0,) * 6)])), {})
+
+    def test_corner_nodes_take_their_mid_edge_neighbours(self):
+        # one 10-node tet whose face 1-2-3 (corners 1, 2, 3; mid-edge 5, 6, 7) is in contact:
+        # CalculiX gives the corners 20 MPa, the mid-edge nodes 100, 110 and 90
+        volumes = {1: (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)}
+        contact = {1: (20.0, 0, 0), 2: (20.0, 0, 0), 3: (20.0, 0, 0),
+                   5: (100.0, 0, 0), 6: (110.0, 0, 0), 7: (90.0, 0, 0)}
+        got = sio.contact_corners(contact, volumes)
+        self.assertAlmostEqual(got[1][0], 95.0)  # (edges 1-2: node 5, 3-1: node 7)
+        self.assertAlmostEqual(got[2][0], 105.0)  # (1-2: 5, 2-3: 6)
+        self.assertAlmostEqual(got[3][0], 100.0)  # (2-3: 6, 3-1: 7)
+        self.assertEqual(got[6], contact[6])
+        self.assertEqual(sio.contact_corners(contact, {1: (1, 2, 3, 4)}), contact)
+
+    def test_twins_across_the_contact_add_up(self):
+        # symmetric contact: two contact pairs, each side's node carries half the pressure;
+        # node 3 is elsewhere, node 4 was not in contact; a pull (negative) counts as none
+        contact = {1: (50.0, 0, 0), 2: (50.0, 0, 0), 3: (-5.0, 0, 0)}
+        points = {1: (0.0, 0.0, 10.0), 2: (0.0, 0.0, 10.0), 3: (5.0, 0.0, 10.0),
+                  4: (9.0, 0.0, 0.0)}
+        got = sio.contact_array(contact, [4, 1, 2, 3], points)
+        self.assertEqual(list(got), [0.0, 100.0, 100.0, 0.0])
+        # unsymmetric (one pair): the other side's twin shows the pressure too
+        got = sio.contact_array({1: (100.0, 0, 0)}, [1, 2], points)
+        self.assertEqual(list(got), [100.0, 100.0])
+        self.assertEqual(list(sio.contact_array({1: (100.0, 0, 0)}, [1, 2])), [100.0, 0.0])
+
+
+
+class TieCards(unittest.TestCase):
+    """Offset Bonded: CalculiX's *TIE across a gap."""
+
+    def mesh(self):
+        # two 4-node tets 0.5 mm apart: A's face 1-2-3 at z = 0, B's face 5-6-7 at z = 0.5
+        mesh = sio.PlainMesh()
+        mesh.nodes = {1: (0, 0, 0), 2: (1, 0, 0), 3: (0, 1, 0), 4: (0, 0, -1),
+                      5: (0, 0, 0.5), 6: (1, 0, 0.5), 7: (0, 1, 0.5), 8: (0, 0, 1.5), 9: (1, 1, 1.5)}
+        mesh.volumes = {11: (1, 2, 3, 4), 12: (5, 6, 7, 8), 13: (6, 9, 7, 8)}
+        mesh.faces = {101: (1, 2, 3), 102: (5, 6, 7)}
+        mesh.groups["Face"] = {1: ([101], [1, 2, 3]), 2: ([102], [5, 6, 7])}
+        mesh.kind = "C3D4"
+        return mesh
+
+    def test_the_side_with_more_nodes_is_tied_to_the_other(self):
+        ties = [{"label": "A and B", "a_faces": [1], "b_faces": [2], "search": 1.0}]
+        seen = set()
+        lines, counts = sio.tie_cards(self.mesh(), ties, {}, seen)
+        self.assertIn("*TIE, NAME=TIE1, POSITION TOLERANCE=1.01, ADJUST=NO", lines)
+        self.assertIn("TIES1,TIEM1", lines)
+        slave = lines[lines.index("*SURFACE, NAME=TIES1, TYPE=NODE") + 1 : lines.index("*SURFACE, NAME=TIEM1, TYPE=ELEMENT")]
+        self.assertEqual(slave, ["5", "6", "7"])  # (as many as A's: B, the second, is tied)
+        self.assertEqual(lines[lines.index("*SURFACE, NAME=TIEM1, TYPE=ELEMENT") + 1], "11,S1")
+        self.assertEqual(counts, [("A and B", 3)])
+        self.assertEqual(seen, {5, 6, 7})  # (worked out by the tie now)
+
+    def test_held_nodes_are_left_out(self):
+        ties = [{"label": "A and B", "a_faces": [1], "b_faces": [2], "search": 0.6}]
+        lines, counts = sio.tie_cards(self.mesh(), ties, {5: [("Fixed 1", (1, 1, 1))]}, {7})
+        slave = lines[lines.index("*SURFACE, NAME=TIES1, TYPE=NODE") + 1 : lines.index("*SURFACE, NAME=TIEM1, TYPE=ELEMENT")]
+        self.assertEqual(slave, ["6"])
+        self.assertIn("*TIE, NAME=TIE1, POSITION TOLERANCE=0.606, ADJUST=NO", lines)
+        lines, counts = sio.tie_cards(self.mesh(), ties, {5: [], 6: [], 7: []})
+        self.assertEqual((lines, counts), ([], [("A and B", 0)]))
+
+    def test_no_faces_no_tie(self):
+        ties = [{"label": "A and B", "a_faces": [1], "b_faces": [9], "search": 1.0}]
+        self.assertEqual(sio.tie_cards(self.mesh(), ties), ([], [("A and B", 0)]))
+
+
 if __name__ == "__main__":
     unittest.main()

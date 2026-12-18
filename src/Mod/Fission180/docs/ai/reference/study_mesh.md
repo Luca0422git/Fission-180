@@ -48,7 +48,7 @@ The call:
 The answer:
 
 ```text
-Done: Study 1 - Static Stress meshed (took 0.2 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.
+Done: Study 1 - Static Stress meshed (took 0.1 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.
 {
  "study": "Study 1 - Static Stress",
  "id": "SimStudy",
@@ -64,7 +64,7 @@ Done: Study 1 - Static Stress meshed (took 0.2 s): 1137 nodes, 528 elements, ele
   "smallest": 4.297,
   "worst_aspect": 5.296
  },
- "seconds": 0.2,
+ "seconds": 0.1,
  "shown": false
 }
 ```

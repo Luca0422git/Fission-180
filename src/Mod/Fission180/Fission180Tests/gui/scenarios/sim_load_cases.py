@@ -13,9 +13,12 @@ E  Solve: both cases solved on one mesh. The legend's Load Case selector lists b
    Lifted (the active case); Load Case 1 chosen there: its results, and Load Case 1 is active
    in the browser. Beam theory: an even load over the length bends the tip F L^3 / 8EI, a load
    at the tip F L^3 / 3EI: Lifted's 300 N moves 300/8 : 100/3 = 1.125 times Load Case 1's.
+E2 The report (as Save writes it): a part per load case, each with its own result pictures.
 F  Double-click Lifted in the browser: active again, the results follow. Delete Load Case on
    it: its items go with it, the study is out of date.
 """
+
+import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -165,6 +168,9 @@ def e_shown():
     items = [box.itemText(i) for i in range(box.count())]
     h.check("E it lists both", items == ["Load Case 1", "Lifted"], items)
     h.check("E it shows the active one", box.currentText() == "Lifted", box.currentText())
+    group = rs.legend_widget("Fission180SimResultGroup", QtWidgets.QComboBox)
+    groups = [group.itemText(i) for i in range(group.count())] if group is not None else []
+    h.check("E no Contact Pressure without a contact", groups and "Contact Pressure" not in groups, groups)
     state["lifted"] = rs.stats("displacement").get("max")
     ui.choose(box, "Load Case 1")
 
@@ -190,6 +196,34 @@ def e_case1():
         (session and session.data and session.data.stamp, want),
     )
     h.check("E still up to date", not sim.out_of_date(study))
+
+
+def e_report():
+    """RESULT TOOLS > Report's writing (simulation_results_panels.write, as its Save does): a
+    part per load case, each with its own result pictures (not only the case on screen)."""
+    import re
+    import tempfile
+
+    from fission180 import simulation_results_panels as panels
+
+    with tempfile.TemporaryDirectory() as work:
+        path = panels.write(rs.session(), os.path.join(work, "report.html"))
+        text = open(path, encoding="utf-8").read()
+    one = text.find('<h1 class="study">Study 1 - Static Stress, Load Case 1')
+    two = text.find('<h1 class="study">Study 1 - Static Stress, Lifted')
+    h.check("E2 a part per load case, the one shown first", 0 <= one < two, (one, two))
+    first, rest = text[one:two], text[two:]
+    pictures = lambda part: len(re.findall(r"<img [^>]*src=\"data:image", part))  # noqa: E731
+    h.check(
+        "E2 result pictures in both parts (%d, %d)" % (pictures(first), pictures(rest)),
+        pictures(first) >= 3 and pictures(rest) >= 3,
+        (pictures(first), pictures(rest)),
+    )
+    results_of = lambda part: set(re.findall(r'src="(data:image/png[^"]+)"', part))  # noqa: E731
+    h.check(
+        "E2 Lifted's pictures are its own (none the same as Load Case 1's)",
+        results_of(rest) and results_of(first).isdisjoint(results_of(rest)),
+    )
     s.double_click_row("Lifted")
 
 
@@ -231,6 +265,7 @@ h.run(
         s.wait_solved(),
         e_shown,
         e_case1,
+        e_report,
         f_check,
         f_deleted,
     ],

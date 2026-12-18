@@ -67,6 +67,7 @@ ITEM_PROP = "Fission180SimItem"  # JSON: {"category", "kind", "options"}
 RESULT_PROP = "Fission180SimResult"  # JSON: the summary of the last solve
 MESH_PROP = "Fission180SimMesh"  # JSON: the statistics of the last mesh (Generate Mesh or solve)
 CASE_PROP = "Fission180SimCase"  # a result object's load case id
+CONTACT_PRESSURE_PROP = "Fission180ContactPressure"  # per node (MPa), with such contacts
 TYPE_PROP = "Fission180Type"
 GEOMETRY_TOL = 1e-3  # mm: a model face lies on a picked face when its points are this close
 
@@ -1265,8 +1266,56 @@ def _contact_data(study):
 def contacts(study):
     """Fusion's automatic contacts: [(body, body, type)] of the study's bodies that touch or
     are closer than the contact tolerance, with the type each pair gets when the study solves
-    (the study's automatic type, "bonded" by default, or the pair's own: contact_options)."""
-    return [(a, b, contact_options(study, a, b)["type"]) for a, b, _k in _contact_data(study)[0]]
+    (the study's automatic type, "bonded" by default, or the pair's own: contact_options),
+    then the pairs glued across a gap (Offset Bonded: farther apart than the tolerance, within
+    the search distance)."""
+    out = [(a, b, contact_options(study, a, b)["type"]) for a, b, _k in _contact_data(study)[0]]
+    return out + _glued_across(study)
+
+
+def _glued_across(study):
+    """[(body, body, "offset_bonded")] of the pairs with a gap that Offset Bonded glues."""
+    return [
+        (a, b, "offset_bonded")
+        for a, b, _gap in near_pairs(study)
+        if contact_options(study, a, b)["type"] in core.GAP_CONTACT_TYPES
+    ]
+
+
+def near_pairs(study):
+    """[(body, body, gap mm)] of the study's bodies farther apart than the contact tolerance
+    but within Offset Bonded's search distance (settings "offset_search"): they do not touch,
+    and can be glued across their gap. Remembered for the same geometry."""
+    found = study_bodies(study)
+    opts = settings(study)
+    tol, search = float(opts["contact_tolerance"]), float(opts["offset_search"])
+    if search <= tol or len(found) < 2:
+        return []
+    key = _geometry_key(found, tol)
+    full = None if key is None else ("near", study.Document.Name, key, round(search, 9))
+    by_name = {b.Name: b for b in found}
+    hit = _GEOMETRY_CACHE.get(full) if full is not None else None
+    if hit is not None:
+        return [(by_name[a], by_name[b], gap) for a, b, gap in hit]
+    shapes = [(b, bodies.global_shape(b, copy=False)) for b in found]
+    out = []
+    for i, (a, sa) in enumerate(shapes):
+        near = sa.BoundBox
+        near.enlarge(search + 1e-6)
+        for b, sb in shapes[i + 1 :]:
+            if not near.intersect(sb.BoundBox):
+                continue
+            try:
+                gap = sa.distToShape(sb)[0]
+            except Exception:
+                continue
+            if tol + 1e-9 < gap <= search + 1e-9:
+                out.append((a, b, gap))
+    if full is not None:
+        if len(_GEOMETRY_CACHE) >= 16:
+            _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
+        _GEOMETRY_CACHE[full] = [(a.Name, b.Name, gap) for a, b, gap in out]
+    return out
 
 
 def contact_options(study, a, b):
@@ -1487,7 +1536,7 @@ def _holds_fully(study, a, b, kind):
     """Whether a contact holds the two bodies together every way (they move as one piece):
     Bonded, Rough, Separation with friction; not Sliding, Separation without friction (they
     only push across the contact) or No Contact."""
-    if kind in ("bonded", "rough"):
+    if kind in ("bonded", "rough", "offset_bonded"):
         return True
     if kind == "separation":
         try:
@@ -1665,6 +1714,7 @@ def precheck(study, case="active"):
             # (one read for the three: contacts / overlaps / slight_contacts each read it all)
             touching, overlapping, slight_found = _contact_data(study)
             touching = [(a, b, contact_options(study, a, b)["type"]) for a, b, _k in touching]
+            touching += _glued_across(study)
             summary["overlaps"] = [(a.Label, b.Label, v) for a, b, v in overlapping]
             slight = slight_found
         except Exception as exc:
@@ -2437,7 +2487,7 @@ def _contact_plan(study, model, owners):
     touching = contacts(study)
     glued = {}
     for a, b, kind in touching:
-        if kind == "bonded":
+        if kind in ("bonded", "offset_bonded"):
             glued.setdefault(a.Name, set()).add(b.Name)
             glued.setdefault(b.Name, set()).add(a.Name)
 
@@ -2452,8 +2502,8 @@ def _contact_plan(study, model, owners):
         return seen
 
     for a, b, kind in touching:
-        if kind == "bonded":
-            continue
+        if kind in ("bonded", "offset_bonded"):
+            continue  # (Offset Bonded on touching bodies: the shared mesh glues them)
         opts = contact_options(study, a, b)
         # the second side: B and the bodies glued to it (not those glued to A too), so a body
         # glued to B that meets A and B along an edge goes with B there (it stayed joined to
@@ -2477,6 +2527,11 @@ def _contact_plan(study, model, owners):
             )
     if not pairs:
         return [], {}
+    return pairs, _face_solids(model)
+
+
+def _face_solids(model):
+    """{model face index: [model solid indexes it bounds]}."""
     faces = {}
     for index, face in enumerate(model.Faces, 1):
         faces.setdefault(face.hashCode(), []).append((index, face))
@@ -2486,7 +2541,59 @@ def _contact_plan(study, model, owners):
             for index, candidate in faces.get(face.hashCode(), ()):
                 if candidate.isSame(face):
                     face_solids.setdefault(index, []).append(s_index)
-    return pairs, face_solids
+    return face_solids
+
+
+def _offset_plan(study, model, owners):
+    """[{"label", "a_faces", "b_faces" (model face indexes), "search" (mm)}] of the study's
+    Offset Bonded pairs across a gap: the faces of each body within the search distance of
+    the other body (CalculiX's *TIE then ties the nodes that face the other side within it)."""
+    import Part
+
+    pairs = [(a, b) for a, b, kind in contacts(study) if kind == "offset_bonded"]
+    if not pairs:
+        return []
+    near = {frozenset((a.Name, b.Name)) for a, b, _gap in near_pairs(study)}
+    search = float(settings(study)["offset_search"])
+    face_solids = None
+    out = []
+    for a, b in pairs:
+        if frozenset((a.Name, b.Name)) not in near:
+            continue  # (touching: Bonded through the shared mesh)
+        if face_solids is None:
+            face_solids = _face_solids(model)
+        a_solids = {i for i, o in enumerate(owners, 1) if o.Name == a.Name}
+        b_solids = {i for i, o in enumerate(owners, 1) if o.Name == b.Name}
+        if not a_solids or not b_solids:
+            continue
+        sides = []
+        for mine, other in ((a_solids, b_solids), (b_solids, a_solids)):
+            other_shape = Part.makeCompound([model.Solids[i - 1] for i in sorted(other)])
+            box = other_shape.BoundBox
+            box.enlarge(search + 1e-6)
+            faces = []
+            for index, solids in face_solids.items():
+                if not set(solids) <= mine:
+                    continue
+                face = model.Faces[index - 1]
+                if not box.intersect(face.BoundBox):
+                    continue
+                try:
+                    if face.distToShape(other_shape)[0] <= search + 1e-9:
+                        faces.append(index)
+                except Exception:
+                    continue
+            sides.append(sorted(faces))
+        if sides[0] and sides[1]:
+            out.append(
+                {
+                    "label": "%s and %s" % (a.Label, b.Label),
+                    "a_faces": sides[0],
+                    "b_faces": sides[1],
+                    "search": search,
+                }
+            )
+    return out
 
 
 class _VectorNodes:
@@ -3505,6 +3612,7 @@ class Job:
         self._slices = None  # work on the document cut into short turns (a generator)
         self._arrays = None  # the results worked out in the background (simulation_io)
         self._contact_info = []  # the contacts other than Bonded (simulation_io.split_contacts)
+        self._offset = []  # Offset Bonded across a gap (_offset_plan)
         self._equation_nodes = set()  # nodes in a Sliding contact's equations
         # load cases: solved one after the other on the same mesh ([ids], which one now,
         # {id: (result object, reactions, arrays)} of the ones done)
@@ -3842,6 +3950,14 @@ class Job:
                 # (the numbers of every node with numpy, here: the window's turns only make
                 # FreeCAD's objects from them)
                 self._arrays = sio.result_arrays(data, sets[-1], self._cancelled_check)
+                contact = sio.read_contact(frd)
+                if contact and self._plain is not None:
+                    contact = sio.contact_corners(contact, self._plain.volumes)
+                if contact:
+                    points = {n: tuple(p) for n, p in data["Nodes"].items()}
+                    self._arrays["contact_pressure"] = sio.contact_array(
+                        contact, self._arrays["old_node_ids"], points
+                    )
 
         self._background_call(work, "results")
 
@@ -3904,6 +4020,9 @@ class Job:
         limit = float(settings(self.study)["mesh"]["aspect_ratio"])
         walls = _wall_rows(self._owners)
         pairs, face_solids = ([], {}) if self.mesh_only else _contact_plan(
+            self.study, self._model_shape, self._owners
+        )
+        self._offset = [] if self.mesh_only else _offset_plan(
             self.study, self._model_shape, self._owners
         )
         self.message = "Reading the mesh"
@@ -4071,6 +4190,28 @@ class Job:
             )
             extra["model"] += "\n".join(lines) + "\n"
             extra["nonlinear"] = nonlinear
+            if nonlinear:
+                # (contact pressure: Fusion's Contact Pressure result)
+                extra["contact_output"] = "*CONTACT FILE\nCDIS, CSTR\n"
+            yield
+        if self._offset:
+            if not plain.groups.get("Face"):
+                if self._case_index == 0:
+                    self.notes.append(
+                        "Netgen made the mesh, so Fission 180 could not find the faces to glue "
+                        "across a gap: Offset Bonded was left out."
+                    )
+            else:
+                lines, counts = sio.tie_cards(
+                    plain, self._offset, cards.get("held", {}), self._equation_nodes
+                )
+                extra["model"] += "\n".join(lines) + "\n"
+                for label, count in counts:
+                    if not count and self._case_index == 0:
+                        self.notes.append(
+                            "Offset Bonded %s: no faces within the search distance were "
+                            "found to glue." % label
+                        )
             yield
         self._reactions = cards["reactions"]
         self._held = cards.get("held", {})
@@ -4221,6 +4362,12 @@ class Job:
             ]
             for name, value in values:
                 setattr(result, name, value)
+                yield
+            if "contact_pressure" in a:
+                result.addProperty(
+                    "App::PropertyFloatList", CONTACT_PRESSURE_PROP, "Fission180", "MPa per node"
+                )
+                setattr(result, CONTACT_PRESSURE_PROP, a["contact_pressure"].tolist())
                 yield
             self._analysis.addObject(result)
         except BaseException:
@@ -4761,6 +4908,10 @@ class Results:
             return list(r.UserDefined)
         if key == "strain":
             return _equivalent_strain(r)
+        if key == "contact_pressure":
+            if CONTACT_PRESSURE_PROP not in r.PropertiesList:
+                raise SimulationError("These results have no contact pressure.")
+            return list(getattr(r, CONTACT_PRESSURE_PROP))
         raise SimulationError("Unknown result %r." % key)
 
     def displacements(self):
@@ -4800,10 +4951,11 @@ def result_object(study, case=None):
     return found[0]
 
 
-def results(study):
-    """The Results of the study's last solve, or None when it has not been solved (or its
-    results were not kept in the file: results_dropped())."""
-    obj = result_object(study)
+def results(study, case=None):
+    """The Results of the study's last solve (of load case `case`, the active one by
+    default), or None when it has not been solved (or its results were not kept in the file:
+    results_dropped())."""
+    obj = result_object(study, case)
     return Results(obj) if obj is not None and _has_data(obj) else None
 
 
@@ -4890,6 +5042,10 @@ def signature(study):
     # (whether the results are kept in the file changes nothing they say)
     data["settings"] = {k: v for k, v in data["settings"].items() if k != "keep_results"}
     data["settings"]["mesh"] = _mesh_key(data["settings"]["mesh"])
+    # (a setting added later is left out at its default: a study solved before it came is not
+    # out of date after an update)
+    if data["settings"].get("offset_search") == core.DEFAULT_SETTINGS["offset_search"]:
+        data["settings"].pop("offset_search", None)
     # (which load case is active only changes what is shown)
     data.pop("active_case", None)
     h.update(json.dumps(data, sort_keys=True).encode())
@@ -5142,6 +5298,7 @@ def _array_columns(arrays, safety):
         "dy": d[:, 1],
         "dz": d[:, 2],
         "strain": io.equivalent_strain(arrays["strain"]),
+        **({"contact_pressure": arrays["contact_pressure"]} if "contact_pressure" in arrays else {}),
     }
 
 

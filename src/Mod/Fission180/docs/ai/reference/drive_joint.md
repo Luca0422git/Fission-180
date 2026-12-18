@@ -14,7 +14,7 @@ Put a joint at an angle (degrees) and / or slide distance (mm), within its limit
 |---|---|---|---|---|---|
 | `joint` (required) | string |  |  |  | the joint |
 | `angle` | number | deg |  |  | (degrees) |
-| `slide` | number | mm |  |  | (mm) |
+| `slide` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 
 ## Answer
 

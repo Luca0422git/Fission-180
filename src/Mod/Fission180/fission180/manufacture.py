@@ -38,9 +38,12 @@ import FreeCAD as App
 from . import bodies, log, warn
 from . import manufacture_core as core
 from . import manufacture_leads
+from . import merge_faces
 
 SETUP = "CamSetup"
 OP = "CamOp"
+NC = "CamNCProgram"
+NC_PROP = "Fission180CamNCProgram"
 SETUP_PROP = "Fission180CamSetup"
 OP_PROP = "Fission180CamOp"
 RESULT_PROP = "Fission180CamResult"
@@ -138,8 +141,12 @@ def is_op(obj):
     return _type(obj) == OP
 
 
+def is_nc_program(obj):
+    return _type(obj) == NC
+
+
 def is_cam_object(obj):
-    return _type(obj) in (SETUP, OP)
+    return _type(obj) in (SETUP, OP, NC)
 
 
 def _clean(*objs):
@@ -438,11 +445,17 @@ class Frame:
             for shape in oriented:
                 points = [v.Point for v in shape.Vertexes]
                 for edge in shape.Edges:
-                    points += edge.discretize(24)
+                    if edge.Degenerated:  # a sphere's or a cone's pole: a point, no curve
+                        continue
+                    try:
+                        points += edge.discretize(24)
+                    except Exception:
+                        points += [edge.Vertexes[0].Point] if edge.Vertexes else []
                 for q in points:
                     reach = max(reach, math.hypot(*[q[i] - mid[i] for i in others]))
-            rs = core.round_stock(model_box, stock, reach)
             direction = V(*[1.0 if i == axis else 0.0 for i in range(3)])
+            reach = max(reach, _reach_from_axis(oriented, model_box, axis, mid, reach))
+            rs = core.round_stock(model_box, stock, reach)
             base = V(*[rs["lo"] if i == axis else rs["centre"][i] for i in range(3)])
             length = rs["hi"] - rs["lo"]
             self.stock_solid = Part.makeCylinder(rs["radius"], length, base, direction)
@@ -460,6 +473,18 @@ class Frame:
                         "The model reaches into the tube's bore (%s mm3 of it): make the "
                         "Inner Diameter smaller." % core.fmt(into, 1)
                     )
+                else:
+                    # touching the bore (a ring as wide inside as the tube): nothing is left
+                    # there to finish, and the smallest error cuts air or the part
+                    try:
+                        gap = min(s.distToShape(bore)[0] for s in oriented)
+                    except Exception:
+                        gap = None
+                    if gap is not None and gap < BORE_TOUCH:
+                        self.bore_note = (
+                            "The model touches the tube's bore: nothing is left there to "
+                            "machine. Make the Inner Diameter a little smaller."
+                        )
             stock_box = core.round_box(rs)
         elif stock["mode"] == "solid":
             solid = getattr(setup, "CamStockSolid", None)
@@ -581,7 +606,7 @@ def rest_stock(setup):
     ]
     shape = solids[0] if len(solids) == 1 else solids[0].multiFuse(solids[1:])
     try:
-        shape = shape.removeSplitter()
+        shape = merge_faces.refined(shape)
     except Exception:
         pass
     fr = frame(setup)
@@ -1207,14 +1232,6 @@ def plan(op, fr=None):
                     "The tool (%s mm) does not fit into the %s mm hole: pick a smaller tool."
                     % (core.fmt(tool["diameter"]), core.fmt(part["diameter"]))
                 )
-    if kind == "face":
-        narrow = min(fr.stock_box[3] - fr.stock_box[0], fr.stock_box[4] - fr.stock_box[1])
-        if tool["diameter"] >= narrow - 1e-6:
-            raise CamError(
-                "The tool (%s mm) is as wide as the stock (%s mm): FreeCAD's facing needs a "
-                "narrower tool. Pick a smaller one."
-                % (core.fmt(tool["diameter"]), core.fmt(narrow))
-            )
     depth = heights["top"] - heights["bottom"]
     if kind not in ("drill", "chamfer2d") and depth > tool["flute_length"] + 1e-6:
         warnings.append(
@@ -1243,6 +1260,36 @@ def plan(op, fr=None):
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
         _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
     return {"parts": core.engine_plan(kind, options, env), "heights": heights, "warnings": warnings}
+
+
+BORE_TOUCH = 0.01  # mm: a part this close to a tube stock's bore touches it
+
+
+def _reach_from_axis(shapes, model_box, axis, mid, guess):
+    """How far `shapes` reach from the line along `axis` (0 / 1 / 2) through `mid`, from
+    their exact surfaces (a sphere's or a slanted cylinder's widest point lies on no edge):
+    a round face well outside them, round that line, less the shapes' distance to it. 0 when
+    that cannot be measured (the caller keeps what its points gave)."""
+    import Part
+
+    try:
+        big = 2.0 * guess + 10.0
+        direction = App.Vector(*[1.0 if i == axis else 0.0 for i in range(3)])
+        lo = model_box[axis] - big
+        length = model_box[axis + 3] - model_box[axis] + 2.0 * big
+        base = App.Vector(*[lo if i == axis else mid[i] for i in range(3)])
+        solid = Part.makeCylinder(big, length, base, direction)
+        face = [f for f in solid.Faces if "Cylinder" in type(f.Surface).__name__][0]
+        reach = 0.0
+        for shape in shapes:
+            reach = max(reach, big - shape.distToShape(face)[0])
+        return reach
+    except Exception as exc:
+        warn(
+            "round stock: the model's reach from the axis was measured from its edges only (%s)"
+            % exc
+        )
+        return 0.0
 
 
 def _check_tab_points(fr, parts, points, reach=1.0, what="Tab position"):
@@ -1389,7 +1436,14 @@ ENGINE_VERSION = 2
 # contour2d 2: the patch after 0.1.0-beta.4.5.0, Fission 180's own leads (with tabs too; G41 / G42).
 # bore / circular 2: no rapid move below the Feed Height (FreeCAD's Helix rapids down to the
 # hole's top and across: into the stock above it).
-KIND_VERSIONS = {"contour3d": 2, "contour2d": 2, "bore": 2, "circular": 2}
+KIND_VERSIONS = {
+    "contour3d": 2,
+    "contour2d": 2,
+    "bore": 2,
+    "circular": 2,
+    "face": 2,
+    "parallel": 2,
+}
 
 
 def result(op):
@@ -1551,6 +1605,10 @@ class Run:
                 if self.post_spec["post"] in core.EXPAND_CYCLES_POSTS:
                     # (a controller without G73 / G85: the cycles as plain moves)
                     text = core.expand_cycles(text)
+                lines = (self.post_spec.get("prefix") or {}).get(op.Name)
+                if lines:
+                    # (another setup's work offset, or a stop before it)
+                    text = "\n".join(lines) + "\n" + text
                 items.append({"label": op.Label, "tool": key, "gcode": text})
             job["post"] = {
                 "post": self.post_spec["post"],
@@ -1786,6 +1844,9 @@ def _with_feeds(found, planned_parts):
             leadin=lead,
             before_leads=item.get("before_leads"),
         )
+        if planned.get("wall_steps"):
+            # (parallel: no straight cut across a wall's edge between two samples)
+            text = core.wall_steps(text, planned["wall_steps"])
         if planned.get("feed_below"):
             # (bore, circular: no rapid move below the Feed Height)
             below = planned["feed_below"]
@@ -1914,7 +1975,7 @@ def post_expect(setup, ops, units="mm"):
     return expect
 
 
-def _header(setup, post, program, comment):
+def _header(label, post, program, comment):
     if post in ("heidenhain", "opensbp"):
         return ""
     mark = (
@@ -1924,7 +1985,7 @@ def _header(setup, post, program, comment):
     lines = [mark[0] % clean("Program %s" % program)]
     if comment:
         lines.append(mark[1] % clean(comment))
-    lines.append(mark[1] % clean("Setup %s - check before running" % setup.Label))
+    lines.append(mark[1] % clean("Setup %s - check before running" % label))
     return "\n".join(lines) + "\n"
 
 
@@ -1935,20 +1996,50 @@ def post_process(
     FreeCAD's post processor `post` (manufacture_core.POSTS) as one program. Toolpaths that
     are missing or out of date are generated first. Returns {"gcode", "file" (written when
     `path` is given), "check": manufacture_core.check_gcode(), "operations": [labels]}."""
-    post = post or core.DEFAULT_POST
-    if post not in core.POSTS:
-        raise CamError("Unknown post processor %r." % (post,))
     chosen = postable(setup, ops)
     if not chosen:
         raise CamError(
             "There is no operation to post: add one to %s first (or unsuppress them)." % setup.Label
         )
-    todo = [o for o in chosen if state(o, setup) != "valid"]
-    if todo:
-        errors = generate(todo, background=background)
-        if errors:
-            first = [o for o in todo if o.Name in errors][0]
-            raise CamError("%s has no toolpath: %s" % (first.Label, errors[first.Name]))
+    return post_groups(
+        [(setup, chosen)], post, units, program, comment, path, background=background
+    )
+
+
+def turn_stop(label):
+    """The lines that stop the machine before a setup that uses the same work offset as the
+    one before it (the part is turned or moved in the same vise between them)."""
+    return ["(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label), "M0"]
+
+
+def _comment_text(text):
+    return "".join(c for c in str(text) if c not in "()\r\n;")[:60]
+
+
+def post_groups(
+    groups, post=None, units="mm", program=None, comment=None, path=None, background=False
+):
+    """One program of the operations of one or more setups (Fusion's NC Program): `groups`
+    [(setup, [operations])] in the order they are cut. Each setup's operations run in its
+    own work offset (WCS Offset: G54, G55...); where a setup uses the same offset as the one
+    before it, the program stops (M0) with what to do first. Same answer as post_process."""
+    post = post or core.DEFAULT_POST
+    if post not in core.POSTS:
+        raise CamError("Unknown post processor %r." % (post,))
+    groups = [(setup, list(ops)) for setup, ops in groups if ops]
+    if not groups:
+        raise CamError("There is no operation to post: pick at least one.")
+    for setup, ops in groups:
+        todo = [o for o in ops if state(o, setup) != "valid"]
+        if todo:
+            errors = generate(todo, background=background)
+            if errors:
+                first = [o for o in todo if o.Name in errors][0]
+                raise CamError("%s has no toolpath: %s" % (first.Label, errors[first.Name]))
+    chosen = [o for _setup, ops in groups for o in ops]
+    clashes = core.tool_number_clashes([(op_data(o)["options"]["tool"], o.Label) for o in chosen])
+    if clashes:
+        raise CamError(" ".join(clashes))
     taps = [o.Label for o in chosen if core.has_tapping(toolpath(o))]
     refused = core.tap_refusal(post) if taps else None
     if refused:
@@ -1964,16 +2055,28 @@ def post_process(
             "LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
             % (", ".join(comp), "uses" if len(comp) == 1 else "use", refused)
         )
-    opts = setup_options(setup)["post"]
+    first_setup = groups[0][0]
+    opts = setup_options(first_setup)["post"]
     program = str(program or opts["program"])
     comment = opts["comment"] if comment is None else comment
+    fixtures = ["G%d" % (53 + int(setup_options(st)["post"]["wcs_offset"])) for st, _o in groups]
+    prefix = {}
+    for index, (setup, ops) in enumerate(groups):
+        lines = []
+        if index and fixtures[index] == fixtures[index - 1] and setup != groups[index - 1][0]:
+            lines = turn_stop(setup.Label)
+        for k, op in enumerate(ops):
+            # (FreeCAD's post puts the job's offset before every operation)
+            own = [fixtures[index]] if fixtures[index] != fixtures[0] else []
+            prefix[op.Name] = (lines if k == 0 else []) + own
     spec = {
         "post": post,
         "args": core.post_args(post, units),
         "ops": chosen,
-        "fixture": "G%d" % (53 + int(opts["wcs_offset"])),  # WCS Offset 1 is G54
+        "fixture": fixtures[0],  # WCS Offset 1 is G54
+        "prefix": prefix,
     }
-    run = Run(setup, [], post=spec, background=background).start()
+    run = Run(first_setup, [], post=spec, background=background).start()
     run.wait()
     if run.state != "done" or not run.posted:
         raise CamError(
@@ -1996,19 +2099,41 @@ def post_process(
                 if c in ("G84", "G74"):
                     pitches.append(p * scale)
         gcode = core.fix_g331(gcode, pitches)
-    header = _header(setup, post, program, comment)
+    label = ", ".join(st.Label for st, _o in groups)
+    header = _header(label, post, program, comment)
     if gcode.lstrip().startswith("%"):  # (a tape start: the comments go after it)
         first, _nl, rest = gcode.lstrip().partition("\n")
         gcode = first + "\n" + header + rest
     else:
         gcode = header + gcode
+    expect = None
+    for setup, ops in groups:
+        one = post_expect(setup, ops, units)
+        if expect is None:
+            expect = one
+            continue
+        expect["safe_z"] = max(expect["safe_z"], one["safe_z"])
+        if one.get("stay_down"):
+            expect["stay_down"] = True
+        if "min_z" in one:
+            if "min_z" not in expect:
+                expect["min_z"], expect["bounds"] = one["min_z"], one["bounds"]
+            else:
+                expect["min_z"] = min(expect["min_z"], one["min_z"])
+                a, b = expect["bounds"], one["bounds"]
+                expect["bounds"] = [
+                    min(a[0], b[0]),
+                    min(a[1], b[1]),
+                    max(a[2], b[2]),
+                    max(a[3], b[3]),
+                ]
     out = {
         "gcode": gcode,
         "file": None,
         "post": post,
         "units": units,
         "operations": [o.Label for o in chosen],
-        "check": core.check_gcode(gcode, post_expect(setup, chosen, units)),
+        "check": core.check_gcode(gcode, expect),
     }
     if path:
         folder = os.path.dirname(os.path.abspath(path))
@@ -2017,11 +2142,121 @@ def post_process(
         with open(path, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(gcode)
         out["file"] = os.path.abspath(path)
-        log(
-            "posted %s (%s, %d lines) to %s"
-            % (setup.Label, post, out["check"]["lines"], out["file"])
-        )
+        log("posted %s (%s, %d lines) to %s" % (label, post, out["check"]["lines"], out["file"]))
     return out
+
+
+# -- NC programs (Fusion: an NC Program in the browser: the operations of one or more setups,
+# a post, an output folder and a file, posted again whenever they change) -------------------
+class NCProgramProxy:
+    """An NC Program. Saved as "fission180.manufacture.NCProgramProxy"."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+        NCProgramProxy.ensure(obj)
+
+    @staticmethod
+    def ensure(obj):
+        bodies.add_prop(obj, "App::PropertyString", NC_PROP, "Fission180")
+
+    def onDocumentRestored(self, obj):
+        NCProgramProxy.ensure(obj)
+
+    def execute(self, obj):
+        pass
+
+    def onChanged(self, obj, prop):
+        pass
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
+def nc_programs(doc):
+    if doc is None:
+        return []
+    return sorted((o for o in doc.Objects if is_nc_program(o)), key=lambda o: o.ID)
+
+
+def nc_options(obj):
+    return core.nc_options(bodies.load_meta(obj, NC_PROP))
+
+
+def create_nc_program(doc, options=None, ops=None, label=None):
+    """A new NC Program (Fusion: Post Process makes one). `ops`: its operations (default:
+    every operation of every setup that is not suppressed)."""
+    if doc is None:
+        raise CamError("Open a design first.")
+    if ops is None:
+        ops = [o for st in setups(doc) for o in postable(st)]
+    opts = core.nc_options(core.merge(options or {}, {"operations": [o.Name for o in ops]}))
+    obj = doc.addObject("App::FeaturePython", "CamNCProgram")
+    NCProgramProxy(obj)
+    bodies.mark(obj, NC)
+    bodies.hide_from_timeline(obj)
+    obj.Label = label or _next_label(doc, "NC Program", obj)
+    bodies.save_meta(obj, NC_PROP, opts)
+    return obj
+
+
+def update_nc_program(obj, options=None, ops=None):
+    opts = core.merge(nc_options(obj), options or {})
+    if ops is not None:
+        opts["operations"] = [o.Name for o in ops]
+    opts = core.nc_options(opts)
+    bodies.save_meta(obj, NC_PROP, opts)
+    return opts
+
+
+def nc_operations(obj):
+    """The NC Program's operations that are still there, in browser order."""
+    names = set(nc_options(obj)["operations"])
+    return [o for st in setups(obj.Document) for o in operations(st) if o.Name in names]
+
+
+def nc_groups(obj):
+    """[(setup, [operations])] the NC Program posts: browser order, suppressed ones left out
+    (as Fusion's NC Program does)."""
+    names = set(nc_options(obj)["operations"])
+    out = []
+    for st in setups(obj.Document):
+        if getattr(st, "Suppressed", False):
+            continue
+        ops = [o for o in postable(st) if o.Name in names]
+        if ops:
+            out.append((st, ops))
+    return out
+
+
+def post_nc_program(obj, background=False):
+    """Post the NC Program into its output folder (post_groups' answer, "file" set)."""
+    opts = nc_options(obj)
+    groups = nc_groups(obj)
+    if not groups:
+        raise CamError(
+            "%s has no operation to post: pick some in its Operations tab (suppressed ones are "
+            "left out)." % obj.Label
+        )
+    folder = opts["folder"]
+    if not folder or not os.path.isdir(folder):
+        raise CamError("The output folder of %s does not exist: choose one." % obj.Label)
+    path = os.path.join(folder, core.nc_file_name(opts))
+    return post_groups(
+        groups,
+        opts["post"],
+        opts["units"],
+        program=opts["name"],
+        comment=opts["comment"],
+        path=path,
+        background=background,
+    )
+
+
+def delete_nc_program(obj):
+    obj.Document.removeObject(obj.Name)
 
 
 # -- simulate ----------------------------------------------------------------------------------
