@@ -620,10 +620,10 @@ def _include_flat_work(sketch, obj):
     for linked, subs in sketch.ExternalGeometry or []:
         if linked is obj and "" in ([subs] if isinstance(subs, str) else list(subs)):
             return 0
-    if sketch_external.built_on(obj, sketch):
-        raise ValueError(
-            "%s is made after this sketch in the timeline (it uses the sketch), so it does "
-            "not exist yet where the sketch is." % obj.Label
+    if sketch_external.later(sketch, obj):
+        raise sketch_external.NotYet(
+            "%s is made after this sketch in the timeline, so it does not exist yet where "
+            "the sketch is." % obj.Label
         )
     before = len(sketch.ExternalGeo)
     sketch.addExternal(obj.Name, "", False, False)

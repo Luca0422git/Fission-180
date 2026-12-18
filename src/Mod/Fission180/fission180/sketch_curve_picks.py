@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Curves an open sketch keeps beside it, picked one by one: its included curves (Include 3D
-Geometry, sketch_include3d.py) and its 3D curves (3D Sketch, sketch3d.py).
+Geometry, sketch_include3d.py), its Project to Surface and Isoparametric curves
+(sketch_surface_curves.py) and its 3D curves (3D Sketch, sketch3d.py).
 
 Fusion: a click on one curve of a sketch selects it (Ctrl toggles, Shift adds), Delete deletes
 that curve only, and right-click > Break Link turns included (linked) curves into the sketch's
@@ -45,17 +46,27 @@ def _segment_distance(p, a, b):
 
 
 # -- what can be picked ----------------------------------------------------------------------
+def _shown(obj):
+    """Drawn now (Show Projected Geometries off hides projected curves: nothing to click)."""
+    try:
+        return obj.ViewObject is None or bool(obj.ViewObject.Visibility)
+    except Exception:
+        return False
+
+
 def candidates(sketch, layer_on=False):
     """[(object, element name, kind, global points)] of the curves the sketch keeps beside
     it: kind "edge" (points along it) or "point" (one point). Included curves and corners
-    (sketch_include3d), 3D curves and 3D points that stand alone (sketch3d). With 3D Sketch
-    on (layer_on), 3D lines, splines and points are left to sketch3d_ui.Layer (its own pick
-    and Delete): only arcs and circles of the 3D curves are offered here."""
-    from . import sketch3d, sketch_include3d
+    (sketch_include3d), Project to Surface's and Isoparametric curves
+    (sketch_surface_curves), 3D curves and 3D points that stand alone (sketch3d). With 3D
+    Sketch on (layer_on), 3D lines, splines and points are left to sketch3d_ui.Layer (its
+    own pick and Delete): only arcs and circles of the 3D curves are offered here. Curves
+    not drawn now (Show Projected Geometries off) are not offered."""
+    from . import sketch3d, sketch_companions, sketch_include3d, sketch_surface_curves
 
     out = []
     inc = sketch_include3d.curves_of(sketch)
-    if inc is not None:
+    if inc is not None and _shown(inc):
         try:
             built = sketch_include3d._built_pieces(inc)
             for k in sorted(built):
@@ -64,6 +75,16 @@ def candidates(sketch, layer_on=False):
                     if name is None:
                         continue
                     out.append((inc, name) + _points_of(piece))
+        except Exception as exc:
+            warn("sketch curves: %s" % exc)
+    for obj in sketch_companions.companions(sketch, "ProjectedCurves"):
+        if not sketch_surface_curves.is_surface_curves(obj) or not _shown(obj):
+            continue
+        try:
+            for i, piece in enumerate(sketch_surface_curves.curves(obj)):
+                name = sketch_surface_curves.name_of(obj, i)
+                if name is not None:
+                    out.append((obj, name) + _points_of(piece))
         except Exception as exc:
             warn("sketch curves: %s" % exc)
     cur = sketch3d.curves_of(sketch)
@@ -227,6 +248,21 @@ def included_picks(sketch):
     return out
 
 
+def surface_picks(sketch):
+    """{Project to Surface / Isoparametric curves object: [curve numbers]} selected in
+    `sketch`."""
+    from . import sketch_surface_curves
+
+    out = {}
+    for obj, name in selected_of(sketch):
+        if not sketch_surface_curves.is_surface_curves(obj):
+            continue
+        found = sketch_surface_curves.index_of(obj, name)
+        if found is not None:
+            out.setdefault(obj, []).append(found)
+    return out
+
+
 def drop_from_selection(items):
     for obj, name in items:
         try:
@@ -239,7 +275,7 @@ def drop_from_selection(items):
 def delete_selected(sketch):
     """Delete the selected kept curves of `sketch` (one undo step). Returns (how many went,
     something else is still selected)."""
-    from . import sketch3d, sketch_include3d
+    from . import sketch3d, sketch_include3d, sketch_surface_curves
 
     items = selected_of(sketch)
     if not items:
@@ -250,6 +286,8 @@ def delete_selected(sketch):
     try:
         for obj, picks in included_picks(sketch).items():
             gone += sketch_include3d.remove_pieces(sketch, obj, picks)
+        for obj, indexes in surface_picks(sketch).items():
+            gone += sketch_surface_curves.remove(sketch, obj, indexes)
         cur = sketch3d.curves_of(sketch)
         owners = []
         if cur is not None:
@@ -306,19 +344,20 @@ def projected_picks(sketch):
 
 def can_break(sketch):
     """Something Break Link works on is selected in `sketch`."""
-    return bool(included_picks(sketch) or projected_picks(sketch))
+    return bool(included_picks(sketch) or surface_picks(sketch) or projected_picks(sketch))
 
 
 def break_selected(sketch):
-    """Break Link on the selected included curves and projected curves of `sketch` (one undo
-    step "Break Link"): included ones become the sketch's own 3D curves, projected ones its
-    own curves (sketch_external.take_curves). Returns how many curves became the sketch's
-    own."""
-    from . import sketch_external, sketch_include3d
+    """Break Link on the selected included curves, Project to Surface / Isoparametric curves
+    and projected curves of `sketch` (one undo step "Break Link"): included and surface ones
+    become the sketch's own 3D curves, projected ones its own curves
+    (sketch_external.take_curves). Returns how many curves became the sketch's own."""
+    from . import sketch_external, sketch_include3d, sketch_surface_curves
 
     picks = included_picks(sketch)
+    surface = surface_picks(sketch)
     flat = projected_picks(sketch)
-    if not picks and not flat:
+    if not picks and not surface and not flat:
         return 0
     doc = sketch.Document
     made = 0
@@ -326,6 +365,8 @@ def break_selected(sketch):
     try:
         for obj, chosen in picks.items():
             made += sketch_include3d.break_links(sketch, obj, chosen)
+        for obj, indexes in surface.items():
+            made += sketch_surface_curves.break_links(sketch, obj, indexes)
         if flat:
             _gone, own = sketch_external.take_curves(sketch, flat, keep_as_own=True)
             made += len(own)

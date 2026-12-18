@@ -37,8 +37,16 @@ def _xy(v):
 
 
 def _geometry_row(sketch, index, geo):
+    row = {"index": index, "type": geo.TypeId.replace("Part::Geom", "")}
+    row["construction"] = bool(sketch.getConstruction(index))
+    row.update(_geometry_fields(geo))
+    return row
+
+
+def _geometry_fields(geo):
+    """Where a sketch curve is (sketch coordinates): its ends, centre, radius..."""
     kind = geo.TypeId.replace("Part::Geom", "")
-    row = {"index": index, "type": kind, "construction": bool(sketch.getConstruction(index))}
+    row = {}
     try:
         if kind == "LineSegment":
             row.update(
@@ -185,7 +193,136 @@ def get_sketch(ctx, args):
     except Exception:
         pass
     info["closed_areas"] = areas
+    projected = _projected_rows(sketch)
+    if projected:
+        info["projected"] = projected
+    kept = _kept_rows(sketch)
+    if kept:
+        info["kept_curves"] = kept
     return json_result(info)
+
+
+# -- projected and kept curves: listed, deleted one by one, their link broken (2026-12-18) ------
+def _projected_rows(sketch):
+    """The sketch's projected (purple) curves: Project's, Intersect's, Include 3D Geometry's
+    in the sketch plane, by their index in that list (sketch_delete / sketch_break_link
+    projected), with what they come from."""
+    import Sketcher
+
+    from ... import sketch_external
+
+    rows = []
+    for j, geo in enumerate(list(sketch.ExternalGeo)[2:]):
+        row = {"index": j, "type": geo.TypeId.replace("Part::Geom", "")}
+        try:
+            facade = Sketcher.ExternalGeometryFacade(geo)
+            ref = facade.Ref or ""
+            row["profile"] = bool(facade.testFlag("Defining"))
+            owner = ref.split(".", 1)[0]
+            obj = sketch.Document.getObject(owner) if owner else None
+            if obj is not None:
+                sub = sketch_external.plain_sub(obj, sketch_external._sub_of(ref, owner))
+                row["from"] = "%s.%s" % (owner, sub) if sub else owner
+        except Exception:
+            pass
+        row.update(_geometry_fields(geo))
+        rows.append(row)
+    return rows
+
+
+def _kept_sources(sketch):
+    """{curves object: kind} of the curve objects the sketch keeps beside it that are taken
+    one curve at a time: Included Curves ("included"), Project to Surface's
+    ("project_to_surface"), Isoparametric ("isoparametric")."""
+    from ... import sketch_companions, sketch_include3d, sketch_surface_curves, surface_iso
+
+    found = {}
+    for obj in sketch_companions.companions(sketch, "ProjectedCurves"):
+        if sketch_include3d.is_included(obj):
+            found[obj] = "included"
+        elif sketch_surface_curves.is_surface_curves(obj):
+            found[obj] = "isoparametric" if surface_iso.is_iso(obj) else "project_to_surface"
+    return found
+
+
+def _kept_rows(sketch):
+    """The curves the sketch keeps beside it (3D curves that follow the model), each named
+    "<object id>.<EdgeN | VertexN>" (sketch_delete / sketch_break_link kept)."""
+    from ... import edge_kind, sketch_include3d, sketch_surface_curves
+
+    rows = []
+    for obj, kind in _kept_sources(sketch).items():
+        try:
+            if kind == "included":
+                built = sketch_include3d.parts(obj) or {}
+                for k, linked, sub in sketch_include3d.links(obj):
+                    for j, piece in enumerate(built.get(k, [])):
+                        name = sketch_include3d.name_of(obj, k, j)
+                        if name is None:
+                            continue
+                        row = {"curve": "%s.%s" % (obj.Name, name), "kind": kind}
+                        row["type"] = (
+                            "point" if piece.ShapeType == "Vertex" else edge_kind.kind(piece)
+                        )
+                        source = getattr(linked, "Name", "?")
+                        row["from"] = "%s.%s" % (source, sub.lstrip("?")) if sub else source
+                        rows.append(row)
+                continue
+            for name, shape_kind in sketch_surface_curves.rows(obj):
+                rows.append({"curve": "%s.%s" % (obj.Name, name), "kind": kind, "type": shape_kind})
+        except Exception as exc:
+            warn("get_sketch: %s: %s" % (obj.Label, exc))
+    return rows
+
+
+def _kept_picks(sketch, names, tool):
+    """{curves object: [element names]} of `names` ("<object id>.<EdgeN | VertexN>", as
+    get_sketch's kept_curves lists them). Raises UserError naming what does not fit."""
+    kept = {o.Name: o for o in _kept_sources(sketch)}
+    known = {row["curve"] for row in _kept_rows(sketch)}
+    out = {}
+    for text in names:
+        owner, _dot, name = str(text).rpartition(".")
+        if owner not in kept or text not in known:
+            raise UserError(
+                "%s: %s has no kept curve %r (get_sketch lists them under kept_curves)."
+                % (tool, sketch.Name, text)
+            )
+        out.setdefault(kept[owner], []).append(name)
+    return out
+
+
+def _projected_indexes(sketch, indexes, tool):
+    count = max(0, len(sketch.ExternalGeo) - 2)
+    for index in indexes:
+        if index >= count:
+            raise UserError(
+                "%s: %s has no projected curve %d (it has %d: get_sketch lists them under "
+                "projected)." % (tool, sketch.Name, index, count)
+            )
+    return sorted(set(indexes))
+
+
+def _take_kept(sketch, picks, break_link):
+    """Delete (or Break Link) the kept curves `picks` {object: [names]}. Returns how many."""
+    from ... import sketch_include3d, sketch_surface_curves
+
+    done = 0
+    for obj, names in picks.items():
+        if sketch_include3d.is_included(obj):
+            chosen = {sketch_include3d.piece_of(obj, n) for n in names} - {None}
+            if break_link:
+                done += sketch_include3d.break_links(sketch, obj, chosen)
+            else:
+                done += sketch_include3d.remove_pieces(sketch, obj, chosen)
+            continue
+        indexes = [sketch_surface_curves.index_of(obj, n) for n in names]
+        indexes = [i for i in indexes if i is not None]
+        if break_link:
+            done += sketch_surface_curves.break_links(sketch, obj, indexes)
+        else:
+            done += sketch_surface_curves.remove(sketch, obj, indexes)
+    return done
 
 
 def _inside(sketch, face):
@@ -794,6 +931,9 @@ def sketch_delete(ctx, args):
     doc = sketch.Document
     curves = sorted(set(args.get("curves") or []))
     constraints = sorted(set(args.get("constraints") or []), reverse=True)
+    # projected (purple) curves and kept 3D curves one by one, as Delete in the window
+    projected = _projected_indexes(sketch, args.get("projected") or [], "sketch_delete")
+    kept = _kept_picks(sketch, args.get("kept") or [], "sketch_delete")
     for index in curves:
         if index >= len(sketch.Geometry):
             raise UserError("%s has no curve %d." % (sketch.Name, index))
@@ -812,18 +952,76 @@ def sketch_delete(ctx, args):
         reverse=True,
     )
 
+    taken = {}
+
     def work():
+        from ... import sketch_external
+
         for index in constraints:
             sketch.delConstraint(index)
         if curves:
             sketch.delGeometries(curves)
+        if projected:
+            taken["projected"] = sketch_external.take_curves(sketch, projected)[0]
+        if kept:
+            taken["kept"] = _take_kept(sketch, kept, break_link=False)
         doc.recompute()
 
     before = _broken(doc)
     ctx.change(work)
+    words = "%d curve(s) and %d constraint(s)" % (len(curves), len(constraints))
+    if projected or kept:
+        words += ", %d projected curve(s) and %d kept curve(s)" % (
+            taken.get("projected", 0),
+            taken.get("kept", 0),
+        )
     return ctx.done(
-        "Done: deleted %d curve(s) and %d constraint(s) of %s. Indexes have moved: "
-        "call get_sketch again." % (len(curves), len(constraints), sketch.Name),
+        "Done: deleted %s of %s. Indexes have moved: call get_sketch again." % (words, sketch.Name),
+        doc,
+        before,
+    )
+
+
+@action("sketch_break_link")
+def sketch_break_link(ctx, args):
+    """Fusion's right-click > Break Link: projected curves become the sketch's own curves
+    where they are, kept 3D curves (included, Project to Surface, Isoparametric) the
+    sketch's own 3D curves; they no longer follow the model."""
+    from ... import sketch3d, sketch_external
+
+    sketch = _sketch(ctx, args["sketch"])
+    doc = sketch.Document
+    projected = _projected_indexes(sketch, args.get("projected") or [], "sketch_break_link")
+    kept = _kept_picks(sketch, args.get("kept") or [], "sketch_break_link")
+    made = {}
+
+    def work():
+        if projected:
+            made["own"] = sketch_external.take_curves(sketch, projected, keep_as_own=True)[1]
+        if kept:
+            made["kept"] = _take_kept(sketch, kept, break_link=True)
+        doc.recompute()
+        if not made.get("own") and not made.get("kept"):
+            raise UserError("sketch_break_link: nothing became %s's own." % sketch.Name)
+
+    before = _broken(doc)
+    ctx.change(work)
+    parts = []
+    if projected:
+        own = made.get("own") or []
+        parts.append(
+            "%d projected curve(s) became its own curves (%s)"
+            % (len(own), ", ".join("curve %d" % n for n in own) or "none")
+        )
+    if kept:
+        found = sketch3d.curves_of(sketch)
+        parts.append(
+            "%d kept curve(s) became its own 3D curves%s"
+            % (made.get("kept", 0), " (in %s)" % found.Name if found is not None else "")
+        )
+    return ctx.done(
+        "Done: Break Link in %s: %s; they no longer follow the model. Indexes have moved: "
+        "call get_sketch again." % (sketch.Name, "; ".join(parts)),
         doc,
         before,
     )
@@ -1555,8 +1753,9 @@ def sketch_pattern(ctx, args):
 # -- Project / Include ----------------------------------------------------------------------------
 def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_body=False):
     """[(object, sub-element)] of the model the selectors pick (on body `of`, default the
-    sketch's own body: its last step's shape; for the sketch's own body the step at the
-    sketch's place in the timeline, sketch_external.design_step)."""
+    sketch's own body): the step that body has at the sketch's place in the timeline
+    (sketch_external.design_step; Fusion rolls the whole timeline back to a sketch edited
+    from it, so bodies made or changed later are taken as they were then)."""
     from ... import bodies
     from ..ops import selectors
 
@@ -1568,14 +1767,16 @@ def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_
         raise UserError("There is no body to take geometry from: give of.")
     from ... import sketch_external
 
-    at_body, at_step = sketch_external.design_step(sketch)
-    if at_body is body and at_body is not None:
-        # Fusion rolls the timeline back to a sketch edited from it: the sketch's own body
-        # as it is at the sketch's place (an extrude of the sketch, a later fillet: not yet)
+    at_body, at_step = sketch_external.design_step(sketch, body)
+    if at_body is not None:
+        # Fusion rolls the timeline back to a sketch edited from it: the body as it is at
+        # the sketch's place (an extrude of the sketch, a later fillet, a body made later:
+        # not yet)
         if at_step is None:
             raise UserError(
-                "Nothing solid exists yet where %s is in the timeline: there is no geometry "
-                "of %s to take." % (sketch.Name, body.Label)
+                "Nothing solid of %s exists yet where %s is in the timeline: there is no "
+                "geometry of it to take. Use a sketch made after it (create_sketch), or move "
+                "%s after it in the timeline (move_step)." % (body.Label, sketch.Name, sketch.Name)
             )
         source = at_step
     else:
@@ -1648,6 +1849,11 @@ def sketch_project(ctx, args):
                     raise UserError(
                         "include_3d: %r is no construction point or axis (planes are not "
                         "included)." % ident
+                    )
+                if sketch_external.later(sketch, obj):
+                    raise UserError(
+                        "%s: %s is made after %s in the timeline, so it does not exist yet "
+                        "where the sketch is." % (kind, obj.Label, sketch.Name)
                     )
                 picks.append((obj, ""))
             defining = kind != "include_3d"

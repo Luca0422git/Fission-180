@@ -14,7 +14,10 @@ recomputes) and makes it behave as part of the sketch:
 - the browser lists it under its sketch (browser_core: a child row of the sketch);
 - it is shown and hidden with its sketch: whenever the sketch's eye changes (the user,
   the history marker rolled back before the sketch, Suppress, a feature that hides its
-  sketch) the companion follows (an observer, work done from a Qt timer).
+  sketch) the companion follows (an observer, work done from a Qt timer);
+- while its sketch is open it is shown, as the sketch's own curves are (show_while_open):
+  FreeCAD hides an open sketch's object and everything that depends on it, so a sketch
+  opened again showed none of its 3D, included or Project to Surface curves (2026-12-18).
 
 No Qt in the document functions; the observer only schedules work.
 """
@@ -88,9 +91,41 @@ def sketch_placement(sketch, obj=None):
     return place
 
 
+def editing(sketch):
+    """True while `sketch` is open for editing (GUI)."""
+    try:
+        import FreeCADGui as Gui
+
+        gdoc = Gui.getDocument(sketch.Document.Name)
+        vp = gdoc.getInEdit() if gdoc is not None else None
+        return vp is not None and getattr(vp, "Object", None) is sketch
+    except Exception:
+        return False
+
+
+def show_while_open(sketch, tv):
+    """While `sketch` is open its companions are drawn, as its own curves are: FreeCAD's
+    edit hides the sketch's object and what depends on it, the companions too. Shown
+    through the sketch's TempoVis `tv` (Finish Sketch puts each back as it was). The sketch
+    window's Show Projected Geometries hides the projected ones again (sketch_mode)."""
+    hidden = []
+    for obj in companions(sketch):
+        try:
+            if obj.ViewObject is not None and not obj.ViewObject.Visibility:
+                hidden.append(obj)
+        except Exception:
+            continue
+    if hidden:
+        tv.show(hidden)
+    return hidden
+
+
 def follow_visibility(sketch):
-    """Show / hide the companions as the sketch is (GUI only)."""
+    """Show / hide the companions as the sketch is (GUI only). Not while the sketch is open:
+    FreeCAD hides an open sketch's object, its companions stay drawn (show_while_open)."""
     if not App.GuiUp:
+        return
+    if editing(sketch):
         return
     try:
         shown = bool(sketch.ViewObject.Visibility)

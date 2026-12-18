@@ -6,7 +6,7 @@ Fusion: SKETCH > select > Delete. Category: Sketch. Changes the design (one undo
 
 ## What it does
 
-Delete curves and / or constraints of a sketch by their indexes (get_sketch). Deleting a curve deletes the constraints on it too. Indexes after the deleted ones move down: call get_sketch again before the next edit.
+Delete curves and / or constraints of a sketch by their indexes (get_sketch). Deleting a curve deletes the constraints on it too. projected and kept delete projected curves and kept 3D curves one at a time, as Delete does in the window (the others stay linked). Indexes after the deleted ones move down: call get_sketch again before the next edit.
 
 ## Arguments
 
@@ -15,6 +15,8 @@ Delete curves and / or constraints of a sketch by their indexes (get_sketch). De
 | `sketch` (required) | string |  |  |  | the sketch |
 | `curves` | array of integers |  |  | at least 1 item(s) | curve indexes |
 | `constraints` | array of integers |  |  | at least 1 item(s) | constraint indexes |
+| `projected` | array of integers |  |  | at least 1 item(s) | projected (purple) curves by their index in get_sketch's projected list; the other curves of the same face stay projected |
+| `kept` | array of strings |  |  | at least 1 item(s) | 3D curves that follow the model (Include 3D Geometry's, Project to Surface's, Isoparametric), one by one |
 
 ## Answer
 

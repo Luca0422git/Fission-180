@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 222 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 223 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -34,6 +34,7 @@ Fission 180 offers 222 tools to AI apps (through MCP, the built-in chat panel an
 | [`sketch_dimension`](fission180://docs/reference/sketch_dimension.md) | Sketch dimension | Sketch | SKETCH > CREATE > Sketch Dimension (D) | changes the design (one undo step) | an open design |
 | [`set_sketch_dimension`](fission180://docs/reference/set_sketch_dimension.md) | Set sketch dimension | Sketch | SKETCH > double-click a dimension (or MODIFY > Change Parameters, Model Parameters) | changes the design (one undo step) | an open design |
 | [`sketch_delete`](fission180://docs/reference/sketch_delete.md) | Delete in sketch | Sketch | SKETCH > select > Delete | changes the design (one undo step), destructive | an open design |
+| [`sketch_break_link`](fission180://docs/reference/sketch_break_link.md) | Break Link | Sketch | SKETCH > select projected curves > right-click > Break Link | changes the design (one undo step) | an open design |
 | [`sketch_polygon`](fission180://docs/reference/sketch_polygon.md) | Polygon | Sketch | SKETCH > CREATE > Polygon > Circumscribed / Inscribed Polygon | changes the design (one undo step) | an open design |
 | [`sketch_trim`](fission180://docs/reference/sketch_trim.md) | Trim | Sketch | SKETCH > MODIFY > Trim (T) | changes the design (one undo step) | an open design |
 | [`sketch_text`](fission180://docs/reference/sketch_text.md) | Text | Sketch | SKETCH > CREATE > Text | changes the design (one undo step) | an open design |
@@ -278,6 +279,7 @@ Fission 180 offers 222 tools to AI apps (through MCP, the built-in chat panel an
 - [`sketch_dimension`](fission180://docs/reference/sketch_dimension.md): Add a driving dimension to a sketch, like Fusion's Sketch Dimension: distance (between two points, a point and a line, or one line's length), distance_x / distance_y (horizontal / vertical), radius, diameter, angle (between two lines, or of one line to the x axis).
 - [`set_sketch_dimension`](fission180://docs/reference/set_sketch_dimension.md): Change a sketch dimension: by its name (rectangles made by create_sketch with a name have <name>.width, <name>.height, <name>.x, <name>.y; circles <name>.diameter, <name>.x, <name>.y) or by its index (get_sketch).
 - [`sketch_delete`](fission180://docs/reference/sketch_delete.md): Delete curves and / or constraints of a sketch by their indexes (get_sketch).
+- [`sketch_break_link`](fission180://docs/reference/sketch_break_link.md): Fusion's Break Link: projected (purple) curves become the sketch's own curves where they are (with the constraints on them; a curve that made no profile becomes a construction curve), kept 3D curves (Include 3D Geometry's, Project to Surface's, Isoparametric) the sketch's own 3D curves.
 - [`sketch_polygon`](fission180://docs/reference/sketch_polygon.md): Add a regular polygon to a sketch, Fusion's way: center and point, where point is the middle of an edge (circumscribed, default) or a corner (inscribed).
 - [`sketch_trim`](fission180://docs/reference/sketch_trim.md): Trim sketch curves, as clicking Trim at each point in turn: the curve nearest the point loses the piece between its neighbouring intersections.
 - [`sketch_text`](fission180://docs/reference/sketch_text.md): Write text in a sketch (Fusion's sketch Text): its letters become areas you can extrude (profile: the text's id) or emboss.

@@ -52,6 +52,12 @@ def _faces(links):
 def project(faces, sources, kind, direction=None):
     """The projected shapes (edges and vertices) of `sources` (edges / vertices) on
     `faces` (Part faces). Raises ValueError with the reason when nothing lands."""
+    return [p for items in project_each(faces, sources, kind, direction) for p in items]
+
+
+def project_each(faces, sources, kind, direction=None):
+    """[[projected shapes] per source] (a source None: none). Raises ValueError with the
+    reason when nothing lands at all."""
     import Part
 
     if not faces:
@@ -61,19 +67,46 @@ def project(faces, sources, kind, direction=None):
     target = faces[0] if len(faces) == 1 else Part.makeCompound(faces)
     out = []
     for source in sources:
-        if source.ShapeType == "Vertex":
+        landed = []
+        if source is None:
+            pass
+        elif source.ShapeType == "Vertex":
             dist, pairs, _info = target.distToShape(source)
             if pairs:
-                out.append(Part.Vertex(pairs[0][0]))
-            continue
-        if kind == TYPES[1]:
-            out += _along(target, source, direction)
+                landed.append(Part.Vertex(pairs[0][0]))
+        elif kind == TYPES[1]:
+            landed += _along(target, source, direction)
         else:
             curve = _closest(target, source)
             if curve is not None:
-                out.append(curve)
-    if not out:
+                landed.append(curve)
+        out.append(landed)
+    if not any(out):
         raise ValueError("the curves do not land on the faces")
+    return out
+
+
+def sources(obj):
+    """[(object, sub-element name, shape or None)] of a Projected Curves' Curves, one per
+    curve or point (a link with no sub-element: each edge of the object, else each point)."""
+    out = []
+    for linked, subs in obj.Curves:
+        if linked is None:
+            continue
+        names = [s for s in ([subs] if isinstance(subs, str) else list(subs or [])) if s]
+        if not names:
+            shape = linked.Shape
+            if shape.Edges:
+                names = ["Edge%d" % (i + 1) for i in range(len(shape.Edges))]
+            else:
+                names = ["Vertex%d" % (i + 1) for i in range(len(shape.Vertexes))]
+        for name in names:
+            try:
+                element = linked.Shape.getElement(name)
+            except Exception as exc:
+                warn("Project to Surface: %s.%s: %s" % (linked.Label, name, exc))
+                element = None
+            out.append((linked, name, element))
     return out
 
 
@@ -172,10 +205,35 @@ class ProjectedCurves:
             )
             obj.Direction = App.Vector(0, 0, -1)
         obj.setEditorMode("Placement", 2)
+        from . import sketch_surface_curves
+
+        sketch_surface_curves.setup(obj, "Project to Surface")
 
     def onDocumentRestored(self, obj):
         self.setup(obj)
         _upgrade(obj)
+
+    def signature(self, obj):
+        """The settings its curves were taken out with (sketch_surface_curves)."""
+        from . import sketch_surface_curves
+
+        return sketch_surface_curves.signature_text(obj.Type, App.Vector(obj.Direction))
+
+    def forget(self, obj, whole):
+        """Sources `whole` (numbers) leave Curves: every curve of them was taken out.
+        Returns {old number: new number} of the others."""
+        found = sources(obj)
+        remap, keep = {}, []
+        for s, (linked, name, _shape) in enumerate(found):
+            if s in whole:
+                continue
+            remap[s] = len(remap)
+            if keep and keep[-1][0] is linked:
+                keep[-1][1].append(name)
+            else:
+                keep.append((linked, [name]))
+        obj.Curves = [(o, tuple(names)) for o, names in keep]
+        return remap
 
     def dumps(self):
         return None
@@ -186,12 +244,14 @@ class ProjectedCurves:
     def execute(self, obj):
         import Part
 
+        from . import sketch_surface_curves
+
         faces = _faces(obj.Faces)
-        sources = []
-        for linked, subs in obj.Curves:
-            sources += _edges(linked, subs)
-        shapes = project(faces, sources, obj.Type, obj.Direction)
-        obj.Shape = Part.makeCompound(shapes)
+        found = [shape for _o, _n, shape in sources(obj)]
+        per_source = project_each(faces, found, obj.Type, obj.Direction)
+        # (curves deleted one by one stay out: sketch_surface_curves)
+        shapes = sketch_surface_curves.assemble(obj, per_source, self.signature(obj))
+        obj.Shape = Part.makeCompound(shapes) if shapes else Part.Shape()
 
 
 class ViewProjectedCurves:

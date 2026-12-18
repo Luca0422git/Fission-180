@@ -912,44 +912,77 @@ def design_step(sketch):
 
 
 def show_design_at(sketch):
-    """While a sketch is open its body shows the design as it is at the sketch's place in
-    the timeline, as Fusion does: a new sketch shows every edit made so far (also when it
-    hangs on a face an earlier step made), a sketch edited from the timeline the steps
-    before it (FreeCAD already hides the steps that use the sketch). Done through the
-    sketch's TempoVis, so Finish Sketch puts every step back as it was shown before."""
+    """While a sketch is open the design shows as it is at the sketch's place in the
+    timeline, as Fusion does: a new sketch shows every edit made so far (also when it hangs
+    on a face an earlier step made); a sketch edited from the timeline shows the steps
+    before it (FreeCAD already hides the steps that use the sketch), in its own body and in
+    every other one, and what was made after it (bodies, components, sketches, construction
+    geometry) is not there (sketch_external.rolled_away). The sketch's own 3D, included and
+    Project to Surface curves are drawn (sketch_companions.show_while_open). Done through
+    the sketch's TempoVis, so Finish Sketch puts everything back as it was shown before."""
+    from . import sketch_external
+
     try:
         vp = sketch.ViewObject
         tv = getattr(vp, "TempoVis", None) if vp is not None else None
         if tv is None:
             return  # FreeCAD changed nothing either (its Show module is missing)
-        body, step = design_step(sketch)
-        if body is None:
-            return
-        solids = [
-            o
-            for o in body.Group
-            if o.isDerivedFrom("PartDesign::Feature") and o.ViewObject is not None
-        ]
-        hidden = _HIDDEN_AT_OPEN.get((sketch.Document.Name, sketch.Name))
-        if hidden is None:  # (opened by FreeCAD's own commands: as it is now)
-            hidden = not body_visibility.body_shown(body)
-        if hidden:
-            # (wave 7, fix-9) the person hid the body (a sketch of it shows on its own):
-            # editing the sketch leaves its solid hidden, as in Fusion. FreeCAD's edit
-            # shows the objects the sketch projects from (Show links: Auto project put the
-            # face's edges in): their step goes again, in the same TempoVis (put back as
-            # it was by Finish Sketch).
-            on = [o for o in solids if o.ViewObject.Visibility]
-            if on:
-                tv.hide(on)
-            return
-        if step is not None and step.ViewObject is not None and not step.ViewObject.Visibility:
-            tv.show([step])  # PartDesign hides the step shown before (TempoVis notes it)
-        others = [o for o in solids if o is not step and o.ViewObject.Visibility]
-        if others:
-            tv.hide(others)
+        place = sketch_external.Place(sketch)  # (the timeline, read once)
+        body = _show_own_body_at(sketch, tv, place)
+        show, hide = sketch_external.rolled_away(sketch, skip=body, place=place)
+        if show:
+            tv.show(show)
+        if hide:
+            tv.hide(hide)
+        from . import sketch_companions
+
+        # its 3D, included and Project to Surface curves are part of it: drawn while it is
+        # open (FreeCAD's edit hid them with everything that depends on the sketch)
+        sketch_companions.show_while_open(sketch, tv)
+        if show or hide:
+            log(
+                "sketch %s: the design as it is at the sketch in the timeline (%d shown, "
+                "%d hidden until it closes)" % (sketch.Label, len(show), len(hide))
+            )
     except Exception as exc:
         warn("sketch: could not show the design at the sketch: %s" % exc)
+
+
+def _show_own_body_at(sketch, tv, place=None):
+    """The sketch's own body shows the step at the sketch's place (show_design_at).
+    Returns the body (None: not in a body FreeCAD draws through a solid step)."""
+    from . import sketch_external
+
+    body, step = sketch_external.design_step(sketch, place=place)
+    if body is None:
+        return None
+    solids = [
+        o for o in body.Group if o.isDerivedFrom("PartDesign::Feature") and o.ViewObject is not None
+    ]
+    hidden = _HIDDEN_AT_OPEN.get((sketch.Document.Name, sketch.Name))
+    if hidden is None:  # (opened by FreeCAD's own commands: as it is now)
+        hidden = not body_visibility.body_shown(body)
+    if hidden and step is not None and sketch_external.freed(sketch, body, place):
+        # used up by a step after the sketch (a later Combine took it): there at the sketch
+        hidden = False
+        if body.ViewObject is not None and not body.ViewObject.Visibility:
+            tv.show([body])
+    if hidden:
+        # (wave 7, fix-9) the person hid the body (a sketch of it shows on its own):
+        # editing the sketch leaves its solid hidden, as in Fusion. FreeCAD's edit
+        # shows the objects the sketch projects from (Show links: Auto project put the
+        # face's edges in): their step goes again, in the same TempoVis (put back as
+        # it was by Finish Sketch).
+        on = [o for o in solids if o.ViewObject.Visibility]
+        if on:
+            tv.hide(on)
+        return body
+    if step is not None and step.ViewObject is not None and not step.ViewObject.Visibility:
+        tv.show([step])  # PartDesign hides the step shown before (TempoVis notes it)
+    others = [o for o in solids if o is not step and o.ViewObject.Visibility]
+    if others:
+        tv.hide(others)
+    return body
 
 
 def used_by_feature(sketch):
