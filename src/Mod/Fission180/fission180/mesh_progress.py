@@ -2,17 +2,19 @@
 """A long MESH > Combine says how far it is and can be stopped (the window side of
 mesh._corefined).
 
-The exact mesh booleans (mesh_boolean_core) run in the window's own process, in plain
-Python: two crossing spheres of 10,000 faces each take about half a second, two big boxes
-sharing a face one and a half, two surfaces that nearly coincide much longer. A Combine still
-running after SHOW_AFTER_S shows a small window with a bar and Cancel; Cancel stops it at the
-next step it reports (mesh_boolean_core.Cancelled), the step then says "Cancelled: ...".
-While the small window is up nothing else in Fission 180 takes clicks or keys (it is modal),
-so the design cannot be changed under the Combine.
+The exact mesh booleans (mesh_boolean_core: plain numbers, no FreeCAD object) run on a
+worker thread (`_Run.run`) while the window's own thread keeps drawing: two crossing spheres
+of 10,000 faces each take under a second, two big boxes sharing a face about two, two
+surfaces that nearly coincide about five. A Combine still running after SHOW_AFTER_S shows a
+small window with a bar and Cancel; Cancel stops the worker at the next step it reports
+(mesh_boolean_core.Cancelled), the step then says "Cancelled: ...". The result is turned into
+a FreeCAD mesh on the window's thread. While the small window is up nothing else in Fission
+180 takes clicks or keys (it is modal), so the design cannot be changed under the Combine.
 
 The time is read from `clock` (time.monotonic), which a test may replace to drive it.
 """
 
+import threading
 import time
 
 from .compat import QtCore, QtWidgets
@@ -20,7 +22,7 @@ from .compat import QtCore, QtWidgets
 from . import log
 
 SHOW_AFTER_S = 1.0  # a Combine quicker than this shows no window
-STATE = {"shown": 0, "cancelled": 0, "open": None, "last_fraction": None}  # for the tests
+STATE = {"shown": 0, "cancelled": 0, "open": None, "last_fraction": None, "threads": 0}  # tests
 # A test may set this to a function called with the small window when it first shows (to
 # press its Cancel, say).
 ON_SHOW = None
@@ -85,6 +87,51 @@ class _Run:
         if self.dialog.wasCanceled():
             STATE["cancelled"] += 1
             raise Cancelled()
+
+    def run(self, work):
+        """work(report) on a worker thread; this thread shows the progress (after
+        SHOW_AFTER_S) and passes Cancel on. Returns what work returned or raises what it
+        raised (mesh_boolean_core.Cancelled after Cancel)."""
+        from .mesh_boolean_core import Cancelled
+
+        if QtWidgets.QApplication.instance() is None:
+            return work(self)
+        state = {"fraction": 0.0}
+        stop = threading.Event()
+
+        def report(fraction):
+            state["fraction"] = fraction
+            if stop.is_set():
+                raise Cancelled()
+
+        def target():
+            try:
+                state["value"] = work(report)
+            except BaseException as exc:  # handed to the window's thread
+                state["error"] = exc
+
+        worker = threading.Thread(target=target, name="Fission180MeshCombine", daemon=True)
+        STATE["threads"] += 1
+        worker.start()
+        while worker.is_alive():
+            worker.join(0.05)  # (gives the worker the time it needs; no fixed wait)
+            fraction = state["fraction"]
+            STATE["last_fraction"] = fraction
+            if self.dialog is None and clock() - self.start >= SHOW_AFTER_S:
+                try:
+                    self._open()
+                except Exception as exc:
+                    log("mesh progress: no progress window (%s)" % exc)
+                    self.dialog = False
+            if self.dialog:
+                self.dialog.setValue(int(round(100 * max(0.0, min(1.0, fraction)))))
+                QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
+                if self.dialog.wasCanceled() and not stop.is_set():
+                    STATE["cancelled"] += 1
+                    stop.set()
+        if "error" in state:
+            raise state["error"]
+        return state["value"]
 
     def close(self):
         STATE["open"] = None

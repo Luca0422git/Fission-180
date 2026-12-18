@@ -4,8 +4,10 @@ real FreeCAD: runs Fission180Tests/headless/mesh_big_combine_check.py in a FreeC
 its own. Two crossing spheres of 10,224 faces each: Join / Cut / Intersect one watertight
 body each, volume within 0.5 % of the spheres' (before: Join refused, Cut refused, Intersect
 the whole sphere); two 20 mm boxes of 24,576 faces in all sharing a face: Join one
-watertight body of 16,000 mm3 (before: refused); progress and Cancel. Skipped when FreeCAD is
-not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
+watertight body of 16,000 mm3 (before: refused); progress and Cancel; one body made of two
+crossing spheres (before 2026-12-18's second round: both spheres kept whole) and a cube with a
+facet of no area (before: the exact way stepped aside). Skipped when FreeCAD is not found
+(run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
 import os
 import re
@@ -15,7 +17,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 26
+CHECKS = 34
 
 
 def _command():

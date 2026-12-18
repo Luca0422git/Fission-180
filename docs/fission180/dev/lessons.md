@@ -339,6 +339,13 @@ test there only checks that the border is asked for.
   compare a volume with the geometry the test really made (a sphere moved by (8, 0.7, 0.3) is
   8.036 away, not 8: the "0.7 % error" was the test's own).
 
+- **A "touching only" call in floating point is not "only touching".** (2026-12-18, the exact
+  mesh booleans, round 2) Two cubes stacked in one body, faces triangulated differently:
+  20/3 as a float and 20/3 exact differ by 1e-16, so their face triangles overlapped in
+  slivers that a tolerance called "touching": inner-wall slivers survived. A fast floating
+  test may only decide what is clearly so; everything inside its tolerance goes to the exact
+  test (here an integer separating-edge test). And a view test is only a touching test for
+  triangles in one plane: one standing across another can look as if it only touches.
 - **What only shows the design must not count as a change of the design.** (2026-12-17,
   `undo_fast`) A drawing brings its balloons, centre marks and leaders up to date after a
   recompute, outside any transaction: `undo_fast` counted each of those writes as a script
