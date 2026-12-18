@@ -1435,6 +1435,12 @@ DRAWING_TABLES = group(
             note="The bends of a flat pattern view, with their identifiers.",
         ),  # owner: sm-flat
         item(
+            "Hole Table",
+            "Fission180_DrawingHoleTable",
+            "dw_table",
+            note="Click a view, the origin, then the place: every hole with a tag, X, Y, size.",
+        ),
+        item(
             "Revision Table",
             "Fission180_DrawingRevisionTable",
             "dw_table",

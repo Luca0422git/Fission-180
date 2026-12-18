@@ -2911,6 +2911,12 @@ def refresh(page):
         except Exception as exc:
             warn("parts list: %s" % exc)
     try:
+        from . import drawing_holetable  # hole tables follow their holes
+
+        changed |= drawing_holetable.refresh(page)
+    except Exception as exc:
+        warn("hole tables: %s" % exc)
+    try:
         # (arrows on their parts; with the window, while TechDraw still draws, or for a view
         # still to be drawn again, a later look does it: the lines are the old ones until
         # then, drawing_ui._follow_when_drawn)
@@ -2936,6 +2942,12 @@ def refresh(page):
             changed |= follow_center_marks(view)
         except Exception as exc:
             warn("centre marks of %s: %s" % (view.Label, exc))
+        try:
+            from . import drawing_holenote  # a cosmetic thread's own circle, seen end on
+
+            changed |= drawing_holenote.sync_thread_marks(view)
+        except Exception as exc:
+            warn("threads of %s: %s" % (view.Label, exc))
         try:
             from . import drawing_tools
 
@@ -2975,7 +2987,11 @@ def dependents(obj):
         for user in getattr(current, "InList", []):
             if user.TypeId in (DIMENSION, BALLOON, SECTION, DETAIL, BROKEN, COMPLEX):
                 todo.append(user)
-            elif user.TypeId == SYMBOL and kind(user) in ("PartsList", "DrawingAnnotation"):
+            elif user.TypeId == SYMBOL and kind(user) in (
+                "PartsList",
+                "DrawingAnnotation",
+                "HoleTable",
+            ):
                 todo.append(user)
             elif is_view(user) and same(_get(user, "Fission180Parent", None), current):
                 todo.append(user)
@@ -3132,13 +3148,17 @@ def export_dxf(page, path):
                 from . import drawing_annot
 
                 drawing_annot.to_dxf(dxf, obj)
-            elif kind(obj) in ("PartsList", "BendTable", "RevisionTable"):
+            elif kind(obj) in ("PartsList", "BendTable", "RevisionTable", "HoleTable"):
                 if kind(obj) == "PartsList":
                     layout, corner = table_layout_of(obj)
                 elif kind(obj) == "RevisionTable":
                     from . import drawing_revisions
 
                     layout, corner = drawing_revisions.layout_of(obj)
+                elif kind(obj) == "HoleTable":
+                    from . import drawing_holetable
+
+                    layout, corner = drawing_holetable.layout_of(obj)
                 else:  # a flat pattern's bend table (flatpattern_drawing.py; wave 8: it was
                     # left out of the DXF, so of the AI's picture of the sheet too)
                     from . import flatpattern_drawing

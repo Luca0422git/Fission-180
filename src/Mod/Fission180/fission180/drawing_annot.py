@@ -39,6 +39,7 @@ KIND_LABELS = {
     "arc": "Arc Length",
     "holenote": "Hole and Thread Note",
     "weld": "Welding Symbol",
+    "holetags": "Hole Tags",
 }
 DXF_LAYERS = {
     "leader": "TEXT",
@@ -49,6 +50,7 @@ DXF_LAYERS = {
     "arc": "DIMENSIONS",
     "holenote": "TEXT",
     "weld": "SYMBOLS",
+    "holetags": "TEXT",
 }
 
 
@@ -401,6 +403,10 @@ def prims_of(obj, data=None, page=None, spoken=False):
         return ac.leader(anchor_pt, place, data.get("lines") or [""])
     if kind == "weld":
         return ac.weld_symbol(anchor_pt, place, data.get("weld") or {})
+    if kind == "holetags":
+        from . import drawing_holetable
+
+        return drawing_holetable.tag_prims(view, data) if view is not None else []
     if kind == "holenote":
         from . import drawing_holenote_core as hc
 

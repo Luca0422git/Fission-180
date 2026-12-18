@@ -534,6 +534,20 @@ def p_hole_note(c):
     yield
 
 
+def p_hole_table(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_annot, drawing_holetable
+
+    corner = None
+    for name, info in drawing_annot.elements(view):
+        if info["kind"] == "vertex" and _near(info["point"], (-40.0, -25.0), 0.05):
+            corner = c.anchor(view, name, info["point"])
+    drawing_holetable.add_hole_table(c.page, view, corner, c.at(view, -40.0, -40.0))
+    c.doc.recompute()
+    yield
+
+
 def p_revision_table(c):
     c.base()
     yield
@@ -809,6 +823,7 @@ PICTURES = {
     "Fission180_DrawingLeader": ("plate", p_leader),
     "Fission180_DrawingHoleNote": ("plate", p_hole_note),
     "Fission180_DrawingRevisionTable": ("plate", p_revision_table),
+    "Fission180_DrawingHoleTable": ("plate", p_hole_table),
     "Fission180_DrawingWeldingSymbol": ("plate", p_welding_symbol),
     "Fission180_DrawingBendNote": ("flat", p_bend_note),
     "Fission180_DrawingSurfaceTexture": ("plate", p_surface_texture),

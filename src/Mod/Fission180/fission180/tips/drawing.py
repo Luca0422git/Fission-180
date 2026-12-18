@@ -413,6 +413,22 @@ TIPS = {
         ],
         "picture": "drawing_welding_symbol.png",
     },
+    "Fission180_DrawingHoleTable": {
+        "summary": "List the holes of a view with their places and sizes.",
+        "what": "Tags every hole a view looks into (A1, A2 for one size, B1 for the next) and "
+        "lists them in a table: each tag with its X and Y from an origin you pick and what the "
+        "hole is (size, depth, counterbore, thread). The table changes when the holes do.",
+        "steps": [
+            "Click the view that looks straight into the holes.",
+            "Click the origin, such as a corner of the part.",
+            "Click where the table goes, then OK.",
+        ],
+        "tips": [
+            "Holes of the same size share a letter.",
+            "Move takes the table elsewhere; Export CSV writes it to a file.",
+        ],
+        "picture": "drawing_hole_table.png",
+    },
     "Fission180_DrawingRevisionTable": {
         "summary": "Keep a list of the changes made to the drawing.",
         "what": "Puts a revision table in the sheet's top right corner: one row per change, "

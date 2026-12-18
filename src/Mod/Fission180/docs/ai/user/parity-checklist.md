@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 568 / 714 (79.6%)**
+**Fusion commands present: 569 / 714 (79.7%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **568 / 643 (88.3%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **569 / 643 (88.5%)**.
 
 What the number means:
 
@@ -90,14 +90,14 @@ What the number means:
 | | MODIFY | 10 | 10 | 100.0% |
 | | CONSTRAINTS | 13 | 12 | 92.3% |
 | | FINISH SKETCH | 1 | 1 | 100.0% |
-| **DRAWING** | all | **49** | **46** | **93.9%** |
+| **DRAWING** | all | **49** | **47** | **95.9%** |
 | | CREATE | 8 | 7 | 87.5% |
 | | MODIFY | 5 | 5 | 100.0% |
 | | GEOMETRY | 4 | 4 | 100.0% |
 | | DIMENSIONS | 12 | 11 | 91.7% |
 | | TEXT | 3 | 3 | 100.0% |
 | | SYMBOLS | 4 | 4 | 100.0% |
-| | TABLES | 6 | 5 | 83.3% |
+| | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
 | **SIMULATION SETUP** | all | **24** | **16** | **66.7%** |
@@ -212,11 +212,10 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Project / Include > Intersection Curve (not sure)
 - CONSTRAINTS > AutoConstrain (not sure)
 
-### DRAWING (3)
+### DRAWING (2)
 
 - CREATE > Create Sketch (not sure)
 - DIMENSIONS > Arrange Dimensions
-- TABLES > Hole Table (not sure)
 
 ### SIMULATION SETUP (7)
 

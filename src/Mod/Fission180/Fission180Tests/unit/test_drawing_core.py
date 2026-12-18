@@ -425,6 +425,27 @@ class SheetSettingsTests(unittest.TestCase):
         self.assertEqual(core.off_sheet([inside, beyond], "ISO", "A2"), [])
 
 
+class HoleTableTests(unittest.TestCase):
+    """Fusion's Hole Table (drawing_holetable.py, 2026-12-18): tags and rows."""
+
+    def test_tags_by_size_read_from_the_top_left(self):
+        holes = [(20.0, 15.0, "6.6"), (60.0, 35.0, "11"), (10.0, 40.0, "6.6"), (40.0, 40.0, "M6")]
+        tags = core.hole_tags(holes)
+        self.assertEqual(
+            [(t, u, v) for t, u, v, _s in tags],
+            [("A1", 10.0, 40.0), ("B1", 40.0, 40.0), ("C1", 60.0, 35.0), ("A2", 20.0, 15.0)],
+        )
+
+    def test_many_sizes_go_on_to_aa(self):
+        tags = core.hole_tags([(float(i), 0.0, str(i)) for i in range(28)])
+        self.assertEqual(tags[26][0], "AA1")
+        self.assertEqual(tags[27][0], "AB1")
+
+    def test_rows_from_the_origin(self):
+        rows = core.hole_rows([("A1", 10.0, 40.0, "6.6")], (2.0, 5.0), lambda v: "%.2f" % v)
+        self.assertEqual(rows, [{"Tag": "A1", "X": "8.00", "Y": "35.00", "Size": "6.6"}])
+
+
 class RevisionTests(unittest.TestCase):
     """A drawing's revision table (drawing_revisions.py, 2026-12-18): the next letter."""
 

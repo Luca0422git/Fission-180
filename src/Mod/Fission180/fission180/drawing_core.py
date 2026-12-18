@@ -1031,6 +1031,50 @@ def parts_rows(components):
     return rows
 
 
+# A Hole Table's columns (drawing_holetable.py): each hole's tag, its place from the table's
+# origin and what it is (the Hole and Thread Note's words on one line).
+HOLE_COLUMNS = (
+    ("Tag", "TAG", 12.0),
+    ("X", "X", 20.0),
+    ("Y", "Y", 20.0),
+    ("Size", "SIZE", 50.0),
+)
+
+
+def hole_tags(holes):
+    """[(tag, u, v, size)] for holes [(u, v, size)] of a view: the same size the same letter
+    (A, B ... in the order the sizes first come, reading the view from the top left), the
+    holes of one size numbered in that order (A1, A2 ...)."""
+    order = sorted(holes, key=lambda h: (-round(h[1], 3), round(h[0], 3)))
+    letters = {}
+    counts = {}
+    out = []
+    for u, v, size in order:
+        if size not in letters:
+            letters[size] = _column_letters(len(letters))
+        counts[size] = counts.get(size, 0) + 1
+        out.append(("%s%d" % (letters[size], counts[size]), u, v, size))
+    return out
+
+
+def _column_letters(index):
+    """A, B ... Z, AA, AB ... (spreadsheet columns)."""
+    text = ""
+    index += 1
+    while index:
+        index, rest = divmod(index - 1, 26)
+        text = chr(ord("A") + rest) + text
+    return text
+
+
+def hole_rows(tags, origin, fmt):
+    """The Hole Table's rows from hole_tags, X and Y measured from `origin` (u, v)."""
+    return [
+        {"Tag": tag, "X": fmt(u - origin[0]), "Y": fmt(v - origin[1]), "Size": size}
+        for tag, u, v, size in tags
+    ]
+
+
 # A revision table's columns (drawing_revisions.py) and revision letters: A, B, C ... without
 # I, O, Q, S, X and Z (they read like numbers; ASME Y14.35), then AA, AB ...
 REVISION_COLUMNS = (
