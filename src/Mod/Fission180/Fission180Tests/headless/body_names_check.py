@@ -7,7 +7,13 @@ Bodies are numbered per component, like Fusion's: the design's first body and ea
 component's first body are all "Body1". The design here: Body1 and Body2 at the top, the
 components Bracket (Body1) and Pin (Body1, Body2), and a second component also called Pin
 (Body1).
+
+The AI tools without the window (the command line, the MCP server's headless mode) name them
+the same way, with FreeCAD's DuplicateLabels off as it is without the window; the person's
+setting is as it was after each call (known bug: headless runs named them Body001, Body002).
 """
+
+import os
 
 import FreeCAD as App
 
@@ -22,14 +28,47 @@ def _print(ok, what):
 
 
 def main():
-    try:
-        _run()
-    except Exception as exc:
-        import traceback
+    for part in (_run, _ai_tools):
+        try:
+            part()
+        except Exception as exc:
+            import traceback
 
-        traceback.print_exc()
-        _print(False, "raised %s" % exc)
+            traceback.print_exc()
+            _print(False, "%s raised %s" % (part.__name__, exc))
     print("names check done %d" % _count[0], flush=True)
+
+
+def _ai_tools():
+    from fission180.ai import headless
+
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+    before = group.GetBool("DuplicateLabels", False)
+    had = "DuplicateLabels" in group.GetBools()
+    names = os.environ.get("FISSION180_AI_NAMES")
+    os.environ["FISSION180_AI_NAMES"] = "off"  # (a test driver: no names owed)
+    group.SetBool("DuplicateLabels", False)  # as without the window
+    try:
+        answers = [headless.call("new_design", {"name": "ai_body_names"})]
+        for label in ("Base", "Wheel", "Lid"):
+            answers.append(headless.call("new_component", {"label": label}))
+        _print(not any(a["is_error"] for a in answers), "the calls were done (%s)"
+               % [a["text"][:80] for a in answers if a["is_error"]])
+        doc = App.ActiveDocument
+        made = [b for b in doc.Objects if b.TypeId == "PartDesign::Body" and components.container_of(b)]
+        labels = [b.Label for b in made]
+        _print(labels == ["Body1"] * 3, "AI tools: each component's body is Body1 (%s)" % labels)
+        _print(not group.GetBool("DuplicateLabels", False), "AI tools: the person's setting is back")
+        App.closeDocument(doc.Name)
+    finally:
+        if names is None:
+            os.environ.pop("FISSION180_AI_NAMES", None)
+        else:
+            os.environ["FISSION180_AI_NAMES"] = names
+        if had:
+            group.SetBool("DuplicateLabels", before)
+        else:
+            group.RemBool("DuplicateLabels")
 
 
 def _run():

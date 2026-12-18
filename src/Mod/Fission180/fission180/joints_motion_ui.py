@@ -757,16 +757,10 @@ def _study_video_job():
             self.boards = {None: None}
 
         def _alive(self):
-            """The design and its view are still there (a design closed while its video is
-            written: its view is gone, touching it would crash)."""
+            """The design and its view are still there (Publish Video's check: a design
+            closed while its video is written, its view gone) and so is the study's dialog."""
             try:
-                from . import animation_view
-
-                return (
-                    self.doc.Name in App.listDocuments()
-                    and not self.panel._closed
-                    and animation_view.view_of(self.doc) is not None
-                )
+                return super()._alive() and not self.panel._closed
             except Exception:
                 return False
 

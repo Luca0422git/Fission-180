@@ -269,7 +269,7 @@ class SnapHover:
         pick = self._pick_at(self.position)
         if pick is not None and not self.allow(pick):
             pick = None
-        if self._keep_hole(pick):
+        if self._keep_hole(pick) or self._into_hole(pick):
             self.holding = True
             return True
         self.holding = False
@@ -338,25 +338,52 @@ class SnapHover:
         except Exception:
             return False
 
-    def _through_opening(self, hot):
+    def _into_hole(self, pick):
+        """The pointer left the face for the inside of one of that face's holes (nothing under
+        it, or a part behind the hole): the hole is the one the click takes, though another
+        dot of the face was lit (the pointer came from further away than the hole reaches).
+        A screw put through a wall's hole is jointed to the wall, the first part the hole
+        goes through (the nearest along the view), not to what is seen through it (replay
+        13: Duplicate With Joints in the Steam Side Wall's hole took the gasket behind it,
+        and its centre: the copy stood on the turbine's axis). False otherwise; when True
+        the hole's centre is lit by _choose (the pointer is inside it)."""
+        mine = self.pick
+        if mine is None or not self.candidates:
+            return False
+        if pick is not None and pick.obj is mine.obj:
+            return False  # (the same body: a wall of the hole offers the hole itself)
+        try:
+            look = App.Vector(self.view.getViewDirection())
+        except Exception:
+            return False
+        for snap in self.candidates:
+            if not snap.get("radius") or not self._through_opening(snap, strict=True):
+                continue
+            if pick is None or pick.point is None:
+                return True
+            if (pick.point - snap["point"]).dot(look) > 1e-6:
+                return True  # (what is under the pointer lies behind the hole's opening)
+        return False
+
+    def _through_opening(self, hot, strict=False):
         """The pointer looks through the round opening itself: its ray crosses the circle's
         own plane inside the circle. On the screen a rim seen at a slant is an ellipse far
         narrower than its radius; a pointer beside it, on a part behind, is not "in the
         hole" (the book's Pizza Cutter: the pointer crossed the End Cap's rim on its way to
         the blade's bore, and the click on the blade took the End Cap's centre). True when
-        it cannot be told (a rim seen edge-on)."""
+        it cannot be told (a rim seen edge-on), unless `strict`."""
         from . import hole_snaps_core
 
         try:
             radius = float(hot.get("radius") or 0.0)
             frame = hot.get("frame")
             if radius <= 0 or frame is None or self.position is None:
-                return True
+                return not strict
             normal = frame.Rotation.multVec(App.Vector(0, 0, 1))
             look = App.Vector(self.view.getViewDirection())
             along = normal.dot(look)
             if abs(along) < 1e-3:
-                return True
+                return not strict
             start = App.Vector(*self.view.getPoint(int(self.position[0]), int(self.position[1])))
             centre = App.Vector(hot["point"])
             crossing = start + look * ((centre - start).dot(normal) / along)
@@ -364,7 +391,7 @@ class SnapHover:
             reach = max(radius, hole_snaps_core.MIN_ZONE_PIXELS * self._scale(centre))
             return (crossing - centre).Length <= reach
         except Exception:
-            return True
+            return not strict
 
     def _scale(self, point):
         try:
