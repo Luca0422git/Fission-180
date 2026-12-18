@@ -136,7 +136,10 @@ themselves were not reachable from the sandbox):
    previewed: the joint animates through its freedom and comes back.
 4. Position tab: Mode (Simple; Between Two Faces and Two Edge Intersection), Offset X / Y / Z
    (along component 2's joint origin axes), Angle (about its Z), Flip (component 1 turned over
-   the joint origin). Motion tab: Type (Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar,
+   the joint origin). Offsets and Angle take a parameter or formula and follow it later
+   (Fission 180 since 2026-12-18, `joints.OFFSET_FORMULAS`; the dialog lists the formulas; a
+   parameter change puts the part where the offsets now take it, as an edit does; Joint
+   Origin's offsets the same). Motion tab: Type (Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar,
    Ball) with the axis choices of (1), Animate, and the motion limits (Minimum / Maximum /
    Rest). OK / Enter keeps it, Cancel / Esc puts component 1 back.
 5. The joint appears in the browser's **Joints** folder and as a step in the timeline;
