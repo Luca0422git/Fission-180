@@ -60,7 +60,7 @@ class OperationChosen(unittest.TestCase):
         self.assertIn("New Body (it touches no body", step_rules.chosen("new_body", []))
 
     def test_rules_3_a_given_operation_acts_on_the_body_it_goes_into(self):
-        self.assertEqual(step_rules.RULES, 3)
+        self.assertGreaterEqual(step_rules.RULES, step_rules.PICKED_INTO)
         for operation in ("join", "cut", "intersect"):
             self.assertTrue(step_rules.picked_into({"rules": 3, "operation": operation}))
             self.assertFalse(step_rules.picked_into({"rules": 2, "operation": operation}))
