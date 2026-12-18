@@ -2452,6 +2452,17 @@ class DetailPanel(DrawingPanel):
             if radius < 1e-3:
                 self.message.setText("Move away from the centre to give the circle a size.")
                 return True
+            if not drawing._circle_shows_part(self.parent, self.centre, radius):
+                # (TechDraw made an invalid detail view of such a circle: a red view)
+                self.message.setText(
+                    "The circle shows nothing of the part: click its centre again, over the "
+                    "part's lines."
+                )
+                self.centre = None
+                self.clear_overlay()
+                self.say("Click the centre of the detail circle.")
+                return True
+            self.message.setText("")
             self.radius = radius
             self.clear_overlay()
             self.say("Move the detail view where you want it and click to place it.")

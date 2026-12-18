@@ -6,6 +6,9 @@ every failed check and "drawing hunt check done <n>" at the end.
 1 The DXF of a view with hidden edges (the plate's Top view, its holes through it): no hidden
   edge lies right under a visible one (a through hole's far end, seen through it, was written
   again on HIDDEN), and hidden edges that are not under a visible one are still written.
+2 A section line beside the part (it cut nothing: an empty section view) and a detail
+  circle off the part (an invalid detail view, red, an error in the Report view) are refused
+  with the reason; a line across the part, a circle over a plain face or round a hole work.
 """
 
 import os
@@ -62,7 +65,37 @@ def main():
     under = [k for k in hidden if k in visible]
     _print(not under, "no hidden edge right under a visible one", under)
     _print(len(hidden) >= 2, "the holes' hidden sides in the Front view are still there", hidden)
-    del view, side
+
+    # 2 a section line beside the part, a detail circle off it: refused with the reason
+    bad = [o.Label for o in doc.Objects if "Invalid" in o.State]
+    try:
+        drawing.add_section(view, (-45.0, 40.0), (45.0, 40.0), (0.0, 60.0), (150.0, 90.0))
+        refused = ""
+    except drawing.DrawingError as exc:
+        refused = str(exc)
+    _print("does not cross the part" in refused, "a cut line beside the part is refused", refused)
+    sections = [o for o in doc.Objects if drawing.is_section(o)]
+    _print(not sections, "and no empty section view is left", [o.Label for o in sections])
+    cut = drawing.add_section(view, (-45.0, -10.0), (45.0, -10.0), (0.0, -60.0), (150.0, 90.0))
+    doc.recompute()
+    _print(drawing.has_geometry(cut), "a line across the part makes its section")
+    try:
+        drawing.add_detail(view, (60.0, 60.0), 5.0, (330.0, 90.0))
+        refused = ""
+    except drawing.DrawingError as exc:
+        refused = str(exc)
+    _print(
+        "shows nothing of the part" in refused, "a detail circle off the part is refused", refused
+    )
+    detail = drawing.add_detail(view, (0.0, 0.0), 4.0, (330.0, 90.0))  # (inside the top face)
+    doc.recompute()
+    _print("Invalid" not in detail.State, "a circle over a plain face is a detail", detail.State)
+    edge = drawing.add_detail(view, (-20.0, -10.0), 7.0, (330.0, 40.0))  # (round a hole)
+    doc.recompute()
+    _print(drawing.has_geometry(edge), "a circle round a hole is a detail")
+    now = [o.Label for o in doc.Objects if "Invalid" in o.State]
+    _print(now == bad, "nothing invalid is left in the design", now)
+    del side
     App.closeDocument(doc.Name)
     print("drawing hunt check done %d" % _count[0], flush=True)
 

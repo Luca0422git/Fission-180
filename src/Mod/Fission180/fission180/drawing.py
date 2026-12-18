@@ -1116,7 +1116,14 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     axes = axes_of(parent)
     direction, xdir, normal = core.section_axes(axes, line)
     mid = line["mid"]
-    origin = core.to_model(axes, centre_of(parent), mid[0], mid[1])
+    middle = centre_of(parent)
+    origin = core.to_model(axes, middle, mid[0], mid[1])
+    if not _line_cuts(parent, pts, axes, middle):
+        # (an empty section view was made: TechDraw had nothing to draw)
+        raise DrawingError(
+            "The cut line does not cross the part: draw it across the part (a section view "
+            "shows what the line cuts)."
+        )
     label = label or core.next_label(used_labels(page))
     complex_cut = len(pts) > 2
     if depth is not None and depth[0] != "Full":
@@ -1165,6 +1172,38 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     if depth is not None and depth[0] != "Full":
         set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
     return section
+
+
+def _line_cuts(parent, pts, axes, middle):
+    """True when a section line (parent view coordinates) cuts a part the view shows: the
+    plane through one of its segments, along the view's direction, meets a part."""
+    shapes = []
+    from . import bodies
+
+    for src in _view_sources(parent):
+        try:
+            shape = bodies.global_shape(src)
+        except Exception:
+            shape = getattr(src, "Shape", None)
+        if shape is not None and not shape.isNull():
+            shapes.append(shape)
+    if not shapes:
+        return True  # (nothing to tell: TechDraw decides)
+    d = V(*axes[2])
+    for a, b in zip(pts, pts[1:]):
+        pa = V(*core.to_model(axes, middle, a[0], a[1]))
+        pb = V(*core.to_model(axes, middle, b[0], b[1]))
+        n = (pb - pa).cross(d)
+        if n.Length < 1e-12:
+            continue
+        n.normalize()
+        for shape in shapes:
+            try:
+                if shape.slice(n, n.dot(pa)):
+                    return True
+            except Exception:
+                return True  # (cannot tell: let TechDraw cut)
+    return False
 
 
 def section_points(section):
@@ -1350,6 +1389,9 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     doc = parent.Document
     if radius <= 1e-6:
         raise DrawingError("Make the circle bigger: drag away from its centre.")
+    if not _circle_shows_part(parent, centre, radius):
+        # (TechDraw made an invalid detail view: an error in the Report view, a red view)
+        raise DrawingError("The circle shows nothing of the part: put it over the part's lines.")
     label = label or core.next_label(used_labels(page))
     detail = doc.addObject(DETAIL, "Detail")
     detail.Source = _view_sources(parent)
@@ -1369,6 +1411,25 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     detail.Label = detail_caption(detail)
     apply_caption(detail)
     return detail
+
+
+def _circle_shows_part(parent, centre, radius):
+    """True when a detail circle (parent view coordinates, unscaled) holds some of what the
+    view draws: one of its lines comes inside the circle, or the part is under its centre."""
+    import Part
+
+    s = scale_of(parent) or 1.0
+    edges = _visible_edges_local(parent)
+    if not edges:
+        return True  # (not drawn yet: nothing to tell)
+    tip = Part.Vertex(V(centre[0] * s, centre[1] * s, 0.0))
+    for edge in edges:
+        try:
+            if edge.distToShape(tip)[0] < radius * s:
+                return True
+        except Exception:
+            return True
+    return component_at(parent, centre) is not None
 
 
 def add_break(view, a, b, gap=None):
