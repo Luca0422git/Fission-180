@@ -164,9 +164,36 @@ def size_step(sketch, axis):
         found, step = sketch_external.design_step(sketch, body)
         if found is None:
             step = getattr(body, "Tip", None)
-        return step if step is not None and "BaseFeature" in step.PropertiesList else False
+        if step is None or "BaseFeature" not in step.PropertiesList:
+            return False
+        return _before_failures(step)
     except Exception:
         return None
+
+
+def _failed(obj):
+    state = list(getattr(obj, "State", []) or [])
+    return "Invalid" in state or "Error" in state
+
+
+def _before_failures(step):
+    """`step`, or the newest step before it (BaseFeature) that a recompute does not skip;
+    False when there is none. FreeCAD skips everything that depends on a step in error (a
+    Chamfer whose edge is gone): an Included Curves object linked to such a step (SizedBy)
+    was never computed again, so an included point or axis no longer followed when moved,
+    nor did the included edges (Fusion: a step in error adds nothing, and the body is as
+    it was before it; timeline_ops._pass_through_failures)."""
+    doc = step.Document
+    skipped = set()
+    for obj in doc.Objects:
+        if _failed(obj):
+            skipped.add(obj.Name)
+            skipped.update(o.Name for o in obj.InListRecursive)
+    seen = set()
+    while step is not None and step.Name in skipped and step.Name not in seen:
+        seen.add(step.Name)
+        step = getattr(step, "BaseFeature", None)
+    return step if step is not None and step.Name not in skipped else False
 
 
 def _size_of(obj, axis):
