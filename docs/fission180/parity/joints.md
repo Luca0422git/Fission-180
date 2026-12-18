@@ -185,7 +185,9 @@ removes members. Suppress / Delete free them.
 ### Joint limits (Edit Joint Limits; also in the Joint dialog's Motion tab)
 
 Minimum, Maximum, Rest, each with a check box and a value (an angle for Revolute, a distance
-for Slider, both for Cylindrical). The motion stops at the limits (Drive Joints and Animate
+for Slider, both for Cylindrical); each takes a parameter or formula and follows it later
+(Fission 180 since 2026-12-18; a joint outside limits a parameter moved goes to the nearest
+one: **Guess**). The motion stops at the limits (Drive Joints and Animate
 stay inside them); Rest is where the component is put when the dialog closes with OK
 **(assumed: Fusion's component returns to its rest after a drag)**; a Rest outside the
 limits is refused with a message. A limit switched on starts at the joint's value now, so
@@ -212,6 +214,9 @@ the part and the limits back. FreeCAD's selection also sees the press on the han
 as a click; the dialog ignores it (it is not a new pick).
 
 ### Drive Joints
+
+(Not a timeline step, in Fusion either: a drive moves the components; Capture Position keeps
+the place. Its value is taken once.)
 
 Pick a joint (browser row, timeline step or a jointed component); a value box (Rotation in
 degrees, Distance in mm; Cylindrical has both) with a slider over the joint's range; the

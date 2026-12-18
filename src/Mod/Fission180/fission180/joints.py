@@ -3020,9 +3020,131 @@ def value(joint):
     return angle, slide
 
 
+# Joint limits typed as a parameter or formula (Fusion: "each change you make to joint limits
+# has a parameter associated with it"): Minimum / Maximum are expressions on FreeCAD's own
+# AngleMin / AngleMax / LengthMin / LengthMax (the solver reads those), Rest one on a property
+# of its own; follow_limit_formulas keeps the joint inside limits that a parameter moved.
+LIMIT_PROPS = {
+    ("angle", "min"): "AngleMin",
+    ("angle", "max"): "AngleMax",
+    ("slide", "min"): "LengthMin",
+    ("slide", "max"): "LengthMax",
+}
+REST_FORMULAS = {
+    "angle": ("Fission180FormulaAngleRest", "App::PropertyAngle"),
+    "slide": ("Fission180FormulaSlideRest", "App::PropertyDistance"),
+}
+
+
+def _limit_prop(kind, key):
+    if key == "rest":
+        return REST_FORMULAS[kind][0]
+    return LIMIT_PROPS[(kind, key)]
+
+
+def limit_formulas(joint):
+    """{"angle": {key: formula}, "slide": {...}} of the limits that follow a parameter."""
+    from . import preview
+
+    out = {"angle": {}, "slide": {}}
+    try:
+        engine = dict(joint.ExpressionEngine)
+    except Exception:
+        return out
+    for kind in ("angle", "slide"):
+        for key in ("min", "max", "rest"):
+            prop = _limit_prop(kind, key)
+            if prop in engine and prop in joint.PropertiesList:
+                text = preview.formula_of(joint, prop)
+                if text:
+                    out[kind][key] = text
+    return out
+
+
+def set_limit_formulas(joint, angle=None, slide=None):
+    """Bind the limits typed as a parameter or formula (each {key: text}; None leaves that
+    kind as it is); a limit without one (a number, or switched off) loses its expression."""
+    from . import preview
+
+    any_formula = False
+    for kind, formulas in (("angle", angle), ("slide", slide)):
+        if formulas is None:
+            continue
+        lim = limits(joint)[kind]
+        engine = dict(joint.ExpressionEngine)
+        for key in ("min", "max", "rest"):
+            prop = _limit_prop(kind, key)
+            text = (formulas.get(key) or "").strip() if lim[key] is not None else ""
+            if text:
+                any_formula = True
+                if key == "rest" and prop not in joint.PropertiesList:
+                    joint.addProperty(
+                        REST_FORMULAS[kind][1], prop, "Fission180", "Rest, following its formula"
+                    )
+                    setattr(joint, prop, float(lim["rest"]))
+                preview.set_formula(joint, prop, text)
+            elif prop in joint.PropertiesList and prop in engine:
+                joint.setExpression(prop, None)
+    if any_formula:
+        try:  # (without the GUI nothing else looks after a recompute)
+            from . import pattern
+
+            pattern.install_count_watch()
+        except Exception:
+            pass
+
+
+def _rest_formula_value(joint, kind):
+    prop = REST_FORMULAS[kind][0]
+    try:
+        if prop in joint.PropertiesList and prop in dict(joint.ExpressionEngine):
+            value = getattr(joint, prop)
+            return float(getattr(value, "Value", value))
+    except Exception:
+        pass
+    return None
+
+
+def follow_limit_formulas(doc):
+    """Joints whose limits follow a parameter: one standing outside the limits a parameter
+    change gave goes to the nearest one (as Fusion keeps a joint inside its limits). True
+    when a part moved (the caller recomputes). Never raises."""
+    moved_any = False
+    before = None
+    for joint in joints(doc):
+        try:
+            found = limit_formulas(joint)
+            if not (found["angle"] or found["slide"]):
+                continue
+            if bool(getattr(joint, "Suppressed", False)) or rolled_back(joint):
+                continue
+            if before is None:
+                before = {p.Name: App.Placement(p.Placement) for p in parts(doc)}
+            if keep_in_limits(joint):
+                log("%s stays inside its limits (a parameter changed them)" % joint.Label)
+                moved_any = True
+        except Exception as exc:
+            warn("%s: could not follow its limits: %s" % (getattr(joint, "Label", "joint"), exc))
+    if moved_any and before:
+        try:  # (a change of the model, as an edit of the limits: no pending move)
+            accept_places(
+                doc,
+                [p for p in parts(doc) if p.Name in before
+                 and not p.Placement.isSame(before[p.Name], 1e-9)],
+            )
+        except Exception as exc:
+            warn("joint limits: %s" % exc)
+    return moved_any
+
+
 def limits(joint):
     """{"angle": {"min", "max", "rest"}, "slide": {...}} with None for an unset value."""
-    rest = _json(joint, PROPS["rest"], {"angle": None, "slide": None})
+    rest = dict(_json(joint, PROPS["rest"], {"angle": None, "slide": None}))
+    for kind in ("angle", "slide"):  # a Rest that follows a parameter: as it is now
+        if rest.get(kind) is not None:
+            follows = _rest_formula_value(joint, kind)
+            if follows is not None:
+                rest[kind] = follows
     return {
         "angle": {
             "min": joint.AngleMin.Value if joint.EnableAngleMin else None,

@@ -3213,6 +3213,7 @@ def _follow_components(doc):
 
         if joints.assembly(doc) is not None:
             changed = joints.follow_offset_formulas(doc) or changed
+            changed = joints.follow_limit_formulas(doc) or changed
     except Exception as exc:
         App.Console.PrintLog("[Fission 180] joint offsets not followed: %s\n" % exc)
     return changed
