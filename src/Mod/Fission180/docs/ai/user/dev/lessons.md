@@ -555,6 +555,12 @@ test there only checks that the border is asked for.
   Primitives, Gear, Pipe, Thicken and Press Pull, kept "the value edited last" the same way and
   had the same race. `Fission180Tests/gui/limit_race_steps.py` races any of them at the four
   gaps (scenarios `*_typing_race`).
+- **A repair that runs after a recompute must stand still while Ctrl+Z has stepped back.**
+  (2026-12-18, `drafting.mend`, as `shell_rescue` does) A broken Draft step mended after the
+  recompute, in an undo step of its own when the edit's was already closed: Ctrl+Z gave the
+  broken step back, the recompute after it mended it again, and the edit before it could never
+  be undone. Nothing is repaired while `doc.RedoCount > 0`; the GUI scenario presses the real
+  Ctrl+Z / Ctrl+Y (`draft_past_point`, "mended alone").
 - **A new method on a mixin: grep the classes that use it for an attribute of that name.**
   (2026-12-16) `LimitedValues._limit_next` (new) was hidden by Pipe's own attribute
   `self._limit_next`: "'NoneType' object is not callable", every refused wall left red; only

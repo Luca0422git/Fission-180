@@ -1253,6 +1253,20 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         if drafting.past_point(self.target.Shape) is not None:
             # a round face drafted in past its point: an hourglass OpenCASCADE calls valid
             return drafting.CLOSED
+        try:
+            spec = drafting.build_spec(self.plane_ref, self.options, self.base)
+            words = drafting.runaway(
+                self.base.Shape,
+                self.target.Shape,
+                names,
+                spec["plane"],
+                spec["pull"],
+                spec["angle"],
+            )
+        except Exception:
+            words = None
+        if words:
+            return words  # faces far off the pull turned far: a wedge many times the part
         if not self._sound():
             # FreeCAD's Draft gives a broken solid without a word past what the faces
             # take (OK then refused it silently): the same refusal as Fission 180's own

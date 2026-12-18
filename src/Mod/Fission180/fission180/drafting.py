@@ -653,12 +653,21 @@ def _broken(obj):
 
 
 def mend(doc):
-    """The steps of `doc` made by FreeCAD's Draft that failed (or broke without a word: _broken)
-    where Fission 180's own draft builds them, made Fission 180's own (the notes above). In
-    the undo step that is open, else in one of their own. Returns the new steps (recompute
-    after)."""
+    """The steps of `doc` made by FreeCAD's Draft that failed, or broke without a word
+    (_broken), made Fission 180's own (the notes above): where Fission 180's own draft builds
+    them, mended; where it does not either but FreeCAD's step looks fine (a broken solid, an
+    hourglass, all "Up-to-date"), the step shows its error now, red in the timeline with the
+    reason (Fission 180's own step raises it and passes the part on, as a failed step does).
+    A step FreeCAD itself marked as failed and that cannot be built stays as it is.
+
+    In the undo step that is open (the edit's: one Ctrl+Z takes both), else in one of its own
+    right after the recompute that broke it ("Draft"). Nothing is done while Ctrl+Z has stepped
+    back (there is something to redo): the design is then shown as it was, the broken step
+    included, and Ctrl+Y gives the mend back (one Ctrl+Z after a mend of its own gave the broken
+    step back, and the next recompute mended it again: the edit before it could not be undone).
+    Returns the new steps (recompute after)."""
     try:
-        if doc is None or doc.Name in BUSY:
+        if doc is None or doc.Name in BUSY or _in_history(doc):
             return []
         broken = [o for o in doc.Objects if o.TypeId == NATIVE and _broken(o)]
     except Exception:
@@ -666,6 +675,7 @@ def mend(doc):
     mended = []
     step = None
     for feature in broken:
+        shown = False  # True: it cannot be built either; the step is switched to say so
         try:
             base, plane_ref, names, options, formula = read(feature)
             if base is None or plane_ref is None or not names or owner_body(feature) is None:
@@ -675,8 +685,10 @@ def mend(doc):
             trial(base.Shape, plane_ref, names, options, base)
             if not needs_own_feature(options, base.Shape, plane_ref, names):
                 continue  # FreeCAD's Draft builds it on the part as it is now
-        except DraftError:
-            continue  # it really does not fit any more: the step stays as FreeCAD made it
+        except DraftError as exc:
+            if _failed_state(feature):
+                continue  # FreeCAD says it failed already (red, its reason): left as it is
+            shown = str(exc)
         except Exception as exc:
             _warn("Draft %s could not be checked: %s" % (feature.Label, exc))
             continue
@@ -685,10 +697,16 @@ def mend(doc):
         try:
             new = _own_in_place(feature, base, plane_ref, names, options, formula)
             mended.append(new)
-            _log(
-                "Draft %s: FreeCAD's draft no longer builds it on the changed part; it is "
-                "now Fission 180's own draft (the same step)" % new.Label
-            )
+            if shown:  # (the timeline shows it red with the reason: no warning on top)
+                _log(
+                    "Draft %s no longer fits the changed part (FreeCAD's draft gave a broken "
+                    "solid without saying so): %s" % (new.Label, shown)
+                )
+            else:
+                _log(
+                    "Draft %s: FreeCAD's draft no longer builds it on the changed part; it "
+                    "is now Fission 180's own draft (the same step)" % new.Label
+                )
         except Exception as exc:
             _warn("Draft %s could not be mended: %s" % (feature.Label, exc))
     if step:
@@ -697,6 +715,14 @@ def mend(doc):
         except Exception:
             pass
     return mended
+
+
+def _in_history(doc):
+    """True while Ctrl+Z has stepped back (there is something to redo)."""
+    try:
+        return int(doc.RedoCount) > 0
+    except Exception:
+        return False
 
 
 def _open_step(doc):
@@ -881,6 +907,13 @@ def refusal(text, shape=None, names=(), pull=None, angle=0.0):
     words = friendly(text)
     if shape is None or pull is None or words != friendly(""):
         return words
+    worst = _far_turn(shape, names, pull, angle)
+    return words if worst is None else _turn_words(worst)
+
+
+def _far_turn(shape, names, pull, angle):
+    """(name, turn, lean) of the face of `names` the draft turns furthest among those lying
+    more than TURN degrees off the pull and turned more than that, or None."""
     worst = None
     for name in names or ():
         try:
@@ -891,8 +924,10 @@ def refusal(text, shape=None, names=(), pull=None, angle=0.0):
             continue  # (a wall along the pull asked to turn far: an angle too steep)
         if worst is None or turned[0] > worst[1]:
             worst = (name, turned[0], turned[1])
-    if worst is None:
-        return words
+    return worst
+
+
+def _turn_words(worst):
     name, turn, lean = worst
     return (
         "%s %s %d degrees: it lies about %d degrees off the pull direction (square to the "
@@ -900,6 +935,44 @@ def refusal(text, shape=None, names=(), pull=None, angle=0.0):
         "that the faces cross, so they run along the pull: for upright walls, XY or a flat "
         "face on the top or bottom." % (name, TURNS_FAR, round(turn), round(lean))
     )
+
+
+RUNAWAY = 4.0  # times the most a draft of these faces can change the volume (_reach)
+
+
+def _reach(shape, names, hinge, pull, angle):
+    """The most the volume can change when the faces `names` turn about their hinge lines:
+    the sum over the faces of area x the furthest a point of it lies from its hinge line x
+    tan(the turn) (each point moves at most its distance from the line times that), the turn
+    capped at tan 20 (a steeper one is refused by its own words). Infinite when a face's hinge
+    line cannot be found (a face parallel to the fixed plane is refused before)."""
+    origin, normal = hinge
+    m = _unit(normal)
+    h2 = m.dot(origin)
+    total = 0.0
+    for name in names:
+        try:
+            face = shape.getElement(name)
+            turned = _turn(face, pull, angle)
+            vertices = [v.Point for v in face.Vertexes] or [face.CenterOfMass]
+            if turned is None:  # (a round face about the pull: its distance is its height)
+                turn = abs(float(angle))
+                far = max(abs((p - origin).dot(m)) for p in vertices)
+            else:
+                turn = turned[0]
+                u, v = face.Surface.parameter(face.CenterOfMass)
+                n = _unit(face.normalAt(u, v))
+                c = n.dot(m)
+                if abs(c) > PARALLEL:
+                    return float("inf")
+                h1 = n.dot(face.CenterOfMass)
+                q = (n * (h1 - h2 * c) + m * (h2 - h1 * c)) * (1.0 / (1.0 - c * c))
+                line = _unit(n.cross(m))
+                far = max((p - q).cross(line).Length for p in vertices)
+            total += face.Area * far * min(math.tan(math.radians(min(turn, 89.0))), 20.0)
+        except Exception:
+            return float("inf")
+    return total
 
 
 def friendly(text):
@@ -1555,7 +1628,99 @@ def _occ_draft(shape, names, hinge, pull, angle):
     try:
         return _sliced(shape, names, hinge, pull, angle)
     except Exception:
-        raise first
+        pass
+    if str(first) == friendly(""):
+        rim = _rim_of(shape, names, pull)
+        if rim is not None:
+            raise DraftError(RIM % rim)
+    raise first
+
+
+# A drafted wall that ends at a chamfer or a round (a hole's chamfered rim) and is drafted so far
+# that it runs past it: the rim would have to be swallowed or rebuilt around the new wall, which
+# OpenCASCADE's draft cannot do; slab by slab it left a lip (_slices_meet). Fusion probably
+# swallows the rim (not measured): cutting the region the wall sweeps did that for a round hole
+# (the frustum, exact), but draft_walls' and the slabs' corner rules both gave the lip, and a
+# general rule for where the swept region must stop (a blind hole's floor, a boss's top) is not
+# built: refused, saying why (a smaller angle fits, so it is a limit).
+RIM = (
+    "The faces cannot be tilted this far: %s would run past the chamfered or rounded rim at "
+    "its end, which cannot be rebuilt around the drafted face. Try a smaller angle, or draft "
+    "the face before chamfering or rounding its rim."
+)
+
+
+def _edge_faces(shape, edge):
+    """The faces of `shape` that have `edge`: those whose box holds its middle, looked through
+    (the boxes are kept per shape: shape_checks.face_boxes). shape.ancestorsOfType took ~9 ms
+    an edge on a part of 180 faces, 0.15 s for each angle the limit search tried past the
+    limit."""
+    import FreeCAD as App
+
+    from . import shape_checks
+
+    middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+    found = []
+    for face, box in shape_checks.face_boxes(shape):
+        if not box.isInside(middle):
+            grown = App.BoundBox(box)  # (a copy: the kept boxes are shared)
+            grown.enlarge(1e-6)
+            if not grown.isInside(middle):
+                continue
+        if any(e.isSame(edge) for e in face.Edges):
+            found.append(face)
+    return found
+
+
+def _rim_of(shape, names, pull, tol=1e-7):
+    """The name of a face of `names` with an edge across the pull that borders a face which is
+    neither drafted with it nor flat across the pull (a chamfer or round at its end), or None.
+    The same for every angle: kept for the last shapes asked (the limit search asks at each
+    angle it tries past the limit; ~20 ms on a part of 180 faces)."""
+    pull = _unit(pull)
+    try:
+        key = (shape_key(shape), tuple(names), _vec_key(pull))
+    except Exception:
+        key = None
+    for k, kept, answer in _RIMS:
+        if k == key and kept.isSame(shape):
+            return answer
+    answer = _find_rim(shape, names, pull, tol)
+    if key is not None:
+        _RIMS.append((key, shape, answer))
+        del _RIMS[:-4]
+    return answer
+
+
+_RIMS = []  # [(key, shape, the rim face's name or None)], newest last
+
+
+def _find_rim(shape, names, pull, tol):
+    faces = []
+    for name in names:
+        try:
+            faces.append((name, shape.getElement(name)))
+        except Exception:
+            return None
+    for name, face in faces:
+        for edge in face.Edges:
+            try:
+                heights = [v.Point.dot(pull) for v in edge.Vertexes]
+                middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+                heights.append(middle.dot(pull))
+                if max(heights) - min(heights) > tol * max(1.0, abs(heights[0])):
+                    continue
+                for other in _edge_faces(shape, edge):
+                    if other.isSame(face) or any(other.isSame(f) for _n, f in faces):
+                        continue
+                    surface = other.Surface
+                    if surface.TypeId != "Part::GeomPlane":
+                        return name
+                    if abs(_unit(surface.Axis).dot(pull)) < PARALLEL:
+                        return name
+            except Exception:
+                continue
+    return None
 
 
 def _occ_direct(shape, names, hinge, pull, angle, keep=True):
@@ -1704,7 +1869,6 @@ def _slices_meet(shape, faces, pull, levels, tol=1e-7):
     walls' top edges, bosses standing higher), the slab is drafted as the part was, refused the
     same way: 5 s of cutting and joining a part of 180 faces for every angle the limit search
     tried past the limit."""
-    import Part
 
     def at_level(h):
         return any(abs(h - level) <= tol * max(1.0, abs(h)) for level in levels)
@@ -1723,7 +1887,7 @@ def _slices_meet(shape, faces, pull, levels, tol=1e-7):
             if not at_level(heights[0]):
                 continue
             try:
-                others = shape.ancestorsOfType(edge, Part.Face)
+                others = _edge_faces(shape, edge)
             except Exception:
                 return False
             try:
@@ -1734,8 +1898,9 @@ def _slices_meet(shape, faces, pull, levels, tol=1e-7):
                 if other.isSame(face) or any(other.isSame(f) for f in faces):
                     continue
                 try:
-                    flat = other.Surface.TypeId == "Part::GeomPlane"
-                    u, v = other.Surface.parameter(other.CenterOfMass)
+                    surface = other.Surface
+                    flat = surface.TypeId == "Part::GeomPlane"
+                    u, v = surface.parameter(middle)  # (not the face's centre: costly on a big top)
                     outside = _unit(other.normalAt(u, v)).dot(pull)
                 except Exception:
                     return False
@@ -1787,12 +1952,36 @@ def _occ_build(shape, names, hinge, pull, angle):
     # The same volume: the faces were left as they were (FreeCAD skips a face it cannot tilt)
     # or they turn about their middle (a fixed plane across them: as much goes as comes).
     # Only the first is a refusal: compare the faces.
-    if abs(out.Volume - _volume(shape)) < 1e-9 and undrafted(shape, out, names):
+    change = abs(out.Volume - _volume(shape))
+    if change < 1e-9 and undrafted(shape, out, names):
         raise DraftError(
             "The faces could not be tilted with this plane and angle. Try another angle or "
             "pick other faces."
         )
+    words = runaway(shape, out, names, hinge, pull, angle, change)
+    if words:
+        raise DraftError(words)
     return _closed_checked(out)  # (an hourglass is valid for OpenCASCADE)
+
+
+def runaway(shape, out, names, hinge, pull, angle, change=None):
+    """Why `out`, OpenCASCADE's draft of the faces `names` of `shape`, is no draft, or None.
+    A face lying far off the pull turned far (a fixed plane the faces do not cross): where
+    OpenCASCADE builds it anyway, the turned face meets its neighbours far away and the part
+    grows out of all proportion to the turn (Luca's triangular prism, YZ as the fixed plane,
+    its front and right sides at 1 deg: a wedge many times the part; a hexagonal prism's two
+    sides: 50 times it). Nothing is measured for faces that run along the pull."""
+    try:
+        worst = _far_turn(shape, names, pull, angle)
+        if worst is None:
+            return None
+        if change is None:
+            change = abs(out.Volume - _volume(shape))
+        if change > RUNAWAY * _reach(shape, names, hinge, pull, angle):
+            return _turn_words(worst)
+    except Exception:
+        return None
+    return None
 
 
 def _unplaced(shape):
@@ -1864,6 +2053,7 @@ def forget():
     del _DIRECT[:]
     del _RISKY[:]
     del _CORNERS[:]
+    del _RIMS[:]
     from . import draft_walls
 
     draft_walls.forget()

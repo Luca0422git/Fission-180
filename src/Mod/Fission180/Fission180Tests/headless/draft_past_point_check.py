@@ -100,6 +100,24 @@ def _limit_word(text):
 
 POINT_WORDS = "narrow to a point"  # (drafting.CLOSED)
 TURN_WORDS = "would have to turn about"  # (drafting.TURNS_FAR)
+RIM_WORDS = "would run past the chamfered or rounded rim"  # (drafting.RIM)
+TRIANGLE_STEPS = [  # Luca's triangular prism on a D-shaped base (draft_fixed_plane_check)
+    {
+        "op": "sketch",
+        "id": "s1",
+        "plane": "XY",
+        "geometry": [{"segments": [{"arc": [0, 0, 20, 0, 180]}, {"line": [-20, 0, 20, 0]}]}],
+    },
+    {"op": "extrude", "id": "e1", "profile": "s1", "distance": 3},
+    {
+        "op": "sketch",
+        "id": "s2",
+        "plane": "XY",
+        "offset": 3,
+        "geometry": [{"polyline": [[-3, 14], [3, 14], [0, 20]]}],
+    },
+    {"op": "extrude", "id": "e2", "profile": "s2", "distance": 60},
+]
 
 
 def _past_point(shape):
@@ -543,6 +561,10 @@ def lip_cases():
     solid, why = _built(block, wall, _spec(angle))
     if solid is None:
         _say(_limit_word(why), "drafted 5 deg past its chamfer: refused as too steep: %s" % why)
+        _say(
+            RIM_WORDS in (why or "") and wall[0] in (why or ""),
+            "  saying why: the wall would run past its rim (and naming it)",
+        )
     else:
         whole = 20 * 20 * 10 - frustum(3.0, 3.0 + 10.0 * t, 10.0)
         _say(
@@ -550,6 +572,92 @@ def lip_cases():
             "drafted 5 deg past its chamfer: the whole frustum, no lip: %.4f %.4f"
             % (solid.Volume, whole),
         )
+    # 1 deg: the wall meets the chamfer at z = 9.2 / (1 - tan 1) (the chamfer's cone r = z - 6.2)
+    t = math.tan(math.radians(1.0))
+    meet = 9.2 / (1.0 - t)
+    hole = frustum(3.0, 3.0 + meet * t, meet) + frustum(3.0 + meet * t, 3.8, 10.0 - meet)
+    solid, why = _built(block, wall, _spec(1.0))
+    _say(
+        solid is not None and _close(solid.Volume, 4000.0 - hole, 1e-7),
+        "1 deg, short of the rim's edge: built, the chamfer trimmed by the wall (by hand) %s %s"
+        % (solid and "%.6f" % solid.Volume, "%.6f" % (4000.0 - hole)),
+    )
+    return True
+
+
+def runaway_cases():
+    """Faces lying far off the pull turned far where OpenCASCADE builds it anyway: Luca's
+    triangular prism with YZ as the fixed plane (the pull along X, 63 deg off its slanted
+    sides), its front and right sides at 1 deg: the right side turned about where its plane
+    meets YZ, its neighbours stretched to meet it: a wedge many times the part. Not a draft:
+    refused with why. The same pick at 30 deg (a turn of 33 deg) is a draft and builds."""
+    from fission180 import drafting
+    from fission180.ai.ops.core import Builder
+
+    import fission180.ai.ops  # noqa: F401
+
+    doc = App.newDocument("DraftRunaway")
+    try:
+        b = Builder(doc)
+        for step in TRIANGLE_STEPS:
+            b.run(step)
+        doc.recompute()
+        tip = b.body.Tip
+        shape = tip.Shape
+
+        def plane_sides(test):
+            return _names(
+                shape, lambda f: _kind(f) == "Plane" and f.BoundBox.ZMin > 2.9 and test(f)
+            )
+
+        front = plane_sides(lambda f: f.normalAt(0, 0).y < -0.99)
+        right = plane_sides(lambda f: f.normalAt(0, 0).x > 0.5)
+        yz = [o for o in b.body.Origin.OriginFeatures if o.Role == "YZ_Plane"][0]
+        for label, angle, flip in (("1 deg", 1.0, False), ("1 deg, the pull flipped", 1.0, True)):
+            options = dict(drafting.default_options(), angle=angle, flip=flip)
+            try:
+                solid = drafting.trial(shape, (yz, ""), front + right, options, tip)
+                why = ""
+            except drafting.DraftError as exc:
+                solid, why = None, str(exc)
+            _say(
+                solid is None and TURN_WORDS in why,
+                "the triangle's front and right sides about YZ, %s: refused with why: %s%s"
+                % (label, why[:90], "" if solid is None else " (built %.1f)" % solid.Volume),
+            )
+        options = dict(drafting.default_options(), angle=30.0)
+        try:
+            solid = drafting.trial(shape, (yz, ""), front + right, options, tip)
+        except drafting.DraftError as exc:
+            solid = None
+            _say(False, "the same at 30 deg (a turn of 33 deg) builds: %s" % exc)
+        if solid is not None:
+            _say(
+                solid.Volume < 3.0 * shape.Volume,
+                "the same at 30 deg builds, in proportion: %.1f (the part %.1f)"
+                % (solid.Volume, shape.Volume),
+            )
+    finally:
+        App.closeDocument(doc.Name)
+    pts = [
+        V(10 * math.cos(math.radians(60 * k)), 10 * math.sin(math.radians(60 * k)), 0)
+        for k in range(7)
+    ]
+    prism = Part.Face(Part.makePolygon(pts)).extrude(V(0, 0, 20))
+    two = _names(prism, lambda f: f.normalAt(0, 0).x > 0.8)
+    along_x = (V(0, 0, 0), V(1, 0, 0))
+
+    def spec_x(angle):
+        out = _spec(angle, plane=along_x)
+        out["pull"] = V(1, 0, 0)
+        return out
+
+    solid, why = _built(prism, two, spec_x(1.0))
+    _say(
+        solid is None and TURN_WORDS in (why or ""),
+        "a hexagonal prism's two sides 60 deg off X, 1 deg about YZ: refused (it built a solid "
+        "50 times the prism): %s" % (why or (solid and solid.Volume)),
+    )
     return True
 
 
@@ -720,8 +828,11 @@ def mend_cases():
 
 
 def mend_alone_cases():
-    """The base changed with no undo step open (a script, a recompute after an undo...): the
-    mend is an undo step of its own, "Draft"; undoing it gives FreeCAD's Draft back."""
+    """The base changed in an undo step already closed when the recompute breaks the step (the
+    property editor, a script): the mend is an undo step of its own, "Draft", right after the
+    edit's. Ctrl+Z gives the broken step back, and it stays so (nothing is mended while Ctrl+Z
+    has stepped back: before, the next recompute mended it again and the edit could not be
+    undone); Ctrl+Z again takes the edit back; Ctrl+Y twice gives both back."""
     from fission180 import drafting
     from fission180.ai.ops.core import Builder
 
@@ -748,7 +859,11 @@ def mend_alone_cases():
             }
         )
         doc.recompute()
+        # the edit in an undo step of its own, closed before the recompute (the property
+        # editor, a script): the recompute that breaks the step comes after it
+        doc.openTransaction("Edit Length")
         doc.getObject("e1").Length = 5.0
+        doc.commitTransaction()
         doc.recompute()
         mended = _mend(doc)
         if mended:
@@ -765,6 +880,98 @@ def mend_alone_cases():
         _say(
             old is not None and old.TypeId == drafting.NATIVE,
             "  undone: FreeCAD's Draft again: %s" % (old.TypeId if old else None),
+        )
+        doc.recompute()
+        again = _mend(doc)
+        old = doc.getObject("Draft")
+        _say(
+            not again and old is not None and old.TypeId == drafting.NATIVE,
+            "  and it stays undone after a recompute (nothing mended while Ctrl+Z stepped back)",
+        )
+        doc.undo()
+        _say(
+            doc.getObject("e1").Length.Value == 3.0,
+            "  a second undo takes the edit back: the base %s" % doc.getObject("e1").Length,
+        )
+        doc.redo()
+        doc.redo()
+        new = doc.getObject("Draft")
+        _say(
+            new is not None and drafting.is_own(new) and doc.getObject("e1").Length.Value == 5.0,
+            "  redo twice: the edit and the mend again",
+        )
+    finally:
+        App.closeDocument(doc.Name)
+    return True
+
+
+def shown_cases():
+    """A step of FreeCAD's Draft that an earlier change breaks without a word and that
+    Fission 180's own draft cannot build either: a boss (r 5, 10 tall) drafted 25 deg, then
+    made 14 tall, so its side now closes to a point before its top (at 10.7). FreeCAD's Draft
+    makes the hourglass and says "Up-to-date". Now the step shows its error (red, the reason
+    in it) and passes the boss on undrafted, as a failed step does; Ctrl+Z gives it back."""
+    from fission180 import drafting
+    from fission180.ai.ops.core import Builder
+
+    import fission180.ai.ops  # noqa: F401
+
+    doc = App.newDocument("DraftShownBroken")
+    try:
+        doc.UndoMode = 1
+        b = Builder(doc)
+        for step in (
+            {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"circle": [0, 0, 5]}]},
+            {"op": "extrude", "id": "e1", "profile": "s1", "distance": 10},
+            {
+                "op": "sf_draft",
+                "id": "Draft",
+                "plane": "XY",
+                "faces": {"type": "cylinder", "count": 1},
+                "angle": 25,
+            },
+        ):
+            b.run(step)
+        doc.recompute()
+        draft = doc.getObject("Draft")
+        _say(draft.TypeId == drafting.NATIVE, "the boss's draft is FreeCAD's: %s" % draft.TypeId)
+        doc.openTransaction("Edit Extrude")
+        doc.getObject("e1").Length = 14.0
+        doc.recompute()
+        draft = doc.getObject("Draft")
+        _say(
+            not _failed(draft) and _past_point(draft.Shape) is not None,
+            "made 14 tall: FreeCAD's Draft makes the hourglass and says %s" % list(draft.State),
+        )
+        changed = _mend(doc)
+        if changed:
+            doc.recompute()
+        doc.commitTransaction()
+        draft = doc.getObject("Draft")
+        _say(
+            bool(changed) and draft is not None and drafting.is_own(draft),
+            "the step is switched to say so (same name)",
+        )
+        status = draft.getStatusString() if draft is not None else ""
+        _say(
+            draft is not None and _failed(draft) and POINT_WORDS in status,
+            "  red in the timeline, with the reason: %s %s" % (list(draft.State), status[:80]),
+        )
+        whole = math.pi * 25.0 * 14.0
+        _say(
+            draft is not None and _close(draft.Shape.Volume, whole, 1e-7),
+            "  the boss passed on undrafted: %.4f %.4f" % (draft.Shape.Volume, whole),
+        )
+        doc.undo()
+        doc.recompute()
+        draft = doc.getObject("Draft")
+        _say(
+            draft is not None
+            and draft.TypeId == drafting.NATIVE
+            and doc.getObject("e1").Length.Value == 10.0
+            and not _failed(draft)
+            and _past_point(draft.Shape) is None,
+            "undo: 10 tall, FreeCAD's draft builds it again",
         )
     finally:
         App.closeDocument(doc.Name)
@@ -845,8 +1052,10 @@ def main():
         rim_cases,
         steep_part_cases,
         lip_cases,
+        runaway_cases,
         mend_cases,
         mend_alone_cases,
+        shown_cases,
         turn_cases,
     )
     for part in parts:
