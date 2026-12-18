@@ -13,12 +13,13 @@ touches nothing a New Body (also when Join was picked: Fusion never leaves a sep
 """
 
 import math
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, handle_look_core, log, pipe, preview, primitives, profile_pick
-from . import bodies_row_ui, extrude_bodies, ui_icon_path, value_limits, warn
+from . import bodies_row_ui, extrude_bodies, handles3d, ui_icon_path, value_limits, warn
 from . import extrude_bodies_core as bodies_core
 from .compat import QtCore, QtWidgets
 from .primitives import PrimitiveError
@@ -480,6 +481,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
 
         class Observer:
             def addSelection(self, doc, obj, sub, pnt):
+                panel._picked_at = time.time()  # (a click is judged by when it was made)
                 QtCore.QTimer.singleShot(30, panel._selection_changed)
 
         self.observer = Observer()
@@ -501,12 +503,13 @@ class PipePanel(Panel, value_limits.LimitedValues):
     def _selection_changed(self):
         if self._closed:
             return
+        when, self._picked_at = getattr(self, "_picked_at", None), None
         picks = [pk for pk in profile_pick.picks() if pk[0].Document.Name == self.doc.Name]
         if not picks:
             return
         Gui.Selection.clearSelection()
-        if any(h.busy() for h in self.handles.values()):
-            return  # the press grabbed a handle
+        if handles3d.just_used(now=when) or any(h.busy(now=when) for h in self.handles.values()):
+            return  # the press grabbed a handle (judged at the click's time, as Revolve)
         changed = False
         for obj, sub in picks:
             if not sub.startswith("Edge"):
