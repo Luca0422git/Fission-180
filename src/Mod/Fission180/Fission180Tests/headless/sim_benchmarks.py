@@ -1902,6 +1902,96 @@ def check_load_cases(doc, out):
     out.append(("a study keeps one load case", bool(refused) and len(sim.load_cases(study)) == 1, refused))
 
 
+@engine_check("held only through a frictionless contact")
+def check_contact_held(doc, out):
+    """Block B rests on block A, which is fixed at its base; B is pushed down. Bonded or Rough:
+    B is held through A. Sliding, or Separation without friction: across the contact A holds
+    B only along the contact's normal, so B could still slide in X and Y and turn about Z:
+    the pre-check names it (CalculiX would fail on it), and DOF View shows those three ways.
+    Frictionless planes on B's x = 0 and y = 0 sides hold the rest: no error."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    a = make_body(doc, Part.makeBox(20, 20, 10), "A")
+    b = make_body(doc, Part.makeBox(20, 20, 10, App.Vector(0, 0, 10)), "B")
+    study = sim.create_study(doc)
+    sim.add_item(study, "constraint", "fixed", [(a, one_face(a, lambda f: near(f.CenterOfMass.z, 0)))])
+    sim.add_item(study, "load", "force", [(b, one_face(b, lambda f: near(f.CenterOfMass.z, 20)))], {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0})
+
+    def b_errors():
+        return [t for l, t in sim.precheck(study) if l == "error" and "B" in t]
+
+    for kind, friction, held in (("bonded", None, True), ("rough", None, True), ("separation", 0.3, True), ("sliding", None, False), ("separation", 0.0, False)):
+        sim.set_contact(study, a, b, kind, friction)
+        errors = b_errors()
+        name = "%s%s" % (kind, "" if friction is None else " (friction %g)" % friction)
+        if held:
+            out.append(("%s: B held through A" % name, not errors, errors))
+        else:
+            out.append(("%s: the pre-check says B can still slide" % name, bool(errors) and "slide" in errors[0], errors))
+            free = [m for piece, _c, modes in sim.free_motions(study) if [x.Label for x in piece] == ["B"] for m in modes]
+            kinds = sorted((k, tuple(round(abs(v), 3) for v in d)) for k, d, _p in free)
+            out.append(("%s: DOF View: slides in X and Y, turns about Z" % name, kinds == [("slide", (0.0, 1.0, 0.0)), ("slide", (1.0, 0.0, 0.0)), ("turn", (0.0, 0.0, 1.0))], kinds))
+    sim.set_contact(study, a, b, "sliding")
+    sim.add_item(study, "constraint", "frictionless", [(b, one_face(b, lambda f: near(f.CenterOfMass.x, 0)))])
+    sim.add_item(study, "constraint", "frictionless", [(b, one_face(b, lambda f: near(f.CenterOfMass.y, 0)))])
+    out.append(("sliding with B's sides on frictionless planes: held", not b_errors(), b_errors()))
+    job = sim.Job(study)
+    job.wait(300)
+    out.append(("and it solves", job.state == "done", job.message))
+
+
+@engine_check("gravity per load case")
+def check_case_gravity(doc, out):
+    """Fusion keeps gravity in each load case. A steel bar 20 x 20 x 200 mm hanging from its
+    top (as the hanging_bar benchmark): Load Case 1 with gravity, the top stress rho g L;
+    Load Case 2 (Clone Load Case, gravity switched off there) pulled by 20 N at its bottom: the
+    top stress 20 N / 400 mm2 = 0.05 MPa and a reaction of 20 N, no weight in it (with the
+    weight it would read 0.065 MPa). A New Load Case starts without gravity."""
+    import Part
+
+    from fission180 import simulation as sim
+
+    L = 200.0
+    body = make_body(doc, Part.makeBox(20, 20, L))
+    study = sim.create_study(doc)
+    sim.set_settings(study, {"gravity": {"on": True, "direction": [0, 0, -1]}})
+    top = one_face(body, lambda f: near(f.CenterOfMass.z, L))
+    sim.add_item(study, "constraint", "frictionless", [(body, top)])
+    sim.add_item(study, "constraint", "fixed", [(body, vertex_at(body, (0, 0, L)))], {"z": False})
+    sim.add_item(study, "constraint", "fixed", [(body, vertex_at(body, (20, 0, L)))], {"x": False, "z": False})
+    pulled = sim.add_load_case(study, "Pulled", copy_from="1")
+    out.append(("Clone Load Case keeps gravity", sim.settings(study)["gravity"]["on"], sim.settings(study)["gravity"]))
+    sim.set_settings(study, {"gravity": {"on": False}})
+    bottom = one_face(body, lambda f: near(f.CenterOfMass.z, 0))
+    sim.add_item(study, "load", "force", [(body, bottom)], {"direction": "vector", "vector": [0, 0, -1], "magnitude": 20.0})
+    out.append(("switched off in Pulled only", sim.case_gravity(study, "1")["on"] and not sim.case_gravity(study, pulled)["on"], (sim.case_gravity(study, "1"), sim.case_gravity(study, pulled))))
+    fresh = sim.add_load_case(study, "Empty")
+    out.append(("a New Load Case starts without gravity", not sim.case_gravity(study, fresh)["on"], sim.case_gravity(study, fresh)))
+    sim.delete_load_case(study, fresh)
+    job = sim.Job(study)
+    job.wait(600)
+    out.append(("solved", job.state == "done", job.message))
+    if job.state != "done":
+        return
+    props = material(study, body)
+    weight_stress = props["density"] * 1e-12 * 9806.65 * L
+
+    def top_stress():
+        return mean(v for p, v in node_values(study, "szz") if near(p[2], L, 1e-6))
+
+    sim.set_active_case(study, "1")
+    got = top_stress()
+    out.append(("Load Case 1: top stress %.5f MPa = rho g L %.5f (within 3 %%)" % (got, weight_stress), abs(got / weight_stress - 1) <= 0.03, got))
+    sim.set_active_case(study, pulled)
+    got = top_stress()
+    out.append(("Pulled: top stress %.5f MPa = 20 N / 400 mm2 (no weight in it)" % got, abs(got / 0.05 - 1) <= 0.03, got))
+    total = sum(r["z"] for r in sim.summary(study, pulled)["reactions"].values())
+    out.append(("Pulled: the supports take 20 N (%.3f)" % total, abs(abs(total) - 20.0) <= 0.2, sim.summary(study, pulled)["reactions"]))
+
+
 @engine_check("a load case with nothing to hold it is named by the pre-check")
 def check_load_case_precheck(doc, out):
     """A second load case with a load but no constraint: the solve's pre-check names that

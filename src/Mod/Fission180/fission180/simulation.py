@@ -211,7 +211,10 @@ def load_cases(study):
     found = []
     for row in study_data(study).get("cases") or []:
         if isinstance(row, dict) and row.get("id") and row["id"] not in [c["id"] for c in found]:
-            found.append({"id": str(row["id"]), "label": str(row.get("label") or row["id"])})
+            entry = {"id": str(row["id"]), "label": str(row.get("label") or row["id"])}
+            if isinstance(row.get("gravity"), dict):
+                entry["gravity"] = core.settings({"gravity": row["gravity"]})["gravity"]
+            found.append(entry)
     return found or [{"id": FIRST_CASE, "label": "Load Case 1"}]
 
 
@@ -225,6 +228,33 @@ def active_case(study):
 
 def case_label(study, case):
     return next((c["label"] for c in load_cases(study) if c["id"] == case), str(case))
+
+
+def case_gravity(study, case):
+    """{"on", "direction", "g"} of load case `case`: its own, or (the first case of a study
+    saved before load cases had gravity) the study's."""
+    for c in load_cases(study):
+        if c["id"] == case and c.get("gravity"):
+            return dict(c["gravity"])
+    return dict(study_data(study)["settings"]["gravity"])
+
+
+def set_case_gravity(study, case, values):
+    """Change load case `case`'s gravity (a partial dict is merged into it)."""
+    current = case_gravity(study, case)
+    current.update(values or {})
+    current = core.settings({"gravity": current})["gravity"]
+    cases = load_cases(study)
+    data = study_data(study)
+    own = any(c["id"] == case and c.get("gravity") for c in cases)
+    if case == cases[0]["id"] and not own:
+        data["settings"]["gravity"] = current  # (where a study kept it before load cases)
+    else:
+        for c in cases:
+            if c["id"] == case:
+                c["gravity"] = current
+        data["cases"] = cases
+    _save(study, STUDY_PROP, data)
 
 
 def case_of(item):
@@ -254,8 +284,16 @@ def add_load_case(study, label=None, copy_from=None):
             raise SimulationError("%s already has a load case named %s." % (study.Label, label))
     else:
         label = "Load Case %d" % _label_number(labels, "Load Case")
+    gravity = (
+        case_gravity(study, str(copy_from))
+        if copy_from is not None
+        else dict(core.settings({"gravity": {"on": False}})["gravity"])
+    )
+    if copy_from is None:
+        # (Fusion: a new load case starts without gravity; its direction as the study's)
+        gravity["direction"] = case_gravity(study, active_case(study))["direction"]
     data = study_data(study)
-    data["cases"] = cases + [{"id": new_id, "label": label}]
+    data["cases"] = cases + [{"id": new_id, "label": label, "gravity": gravity}]
     data["active_case"] = new_id
     _save(study, STUDY_PROP, data)
     if copy_from is not None:
@@ -369,23 +407,31 @@ def study_data(study):
 
 
 def settings(study):
-    return study_data(study)["settings"]
+    """The study's settings; "gravity" is the active load case's (Fusion keeps gravity in each
+    load case)."""
+    out = study_data(study)["settings"]
+    out["gravity"] = case_gravity(study, active_case(study))
+    return out
 
 
 def set_settings(study, new):
     """Change a study's settings (a partial dict is merged into the current settings)."""
+    new = dict(new or {})
+    gravity = new.pop("gravity", None)
     data = study_data(study)
     merged = data["settings"]
-    for key, value in (new or {}).items():
+    for key, value in new.items():
         if isinstance(value, dict) and isinstance(merged.get(key), dict):
             merged[key].update(value)
         else:
             merged[key] = value
     data["settings"] = core.settings(merged)
     _save(study, STUDY_PROP, data)
-    if "keep_results" in (new or {}):
+    if gravity is not None:
+        set_case_gravity(study, active_case(study), gravity)
+    if "keep_results" in new:
         apply_keep_results(study)
-    return data["settings"]
+    return settings(study)
 
 
 def delete_study(study):
@@ -1412,7 +1458,9 @@ def _pieces(study, touching=None):
         return name
 
     for a, b, kind in touching:
-        if kind == "no_contact":  # (nothing passes between them)
+        if not _holds_fully(study, a, b, kind):
+            # (No Contact passes nothing; Sliding and Separation without friction only push
+            # across the contact: _piece_motions takes those as partial holds)
             continue
         if a.Name in parent and b.Name in parent:
             parent[root(b.Name)] = root(a.Name)
@@ -1420,6 +1468,60 @@ def _pieces(study, touching=None):
     for b in found:
         groups.setdefault(root(b.Name), []).append(b)
     return list(groups.values())
+
+
+def _piece_box(piece):
+    box = None
+    for b in piece:
+        bb = bodies.global_shape(b, copy=False).BoundBox
+        if box is None:
+            box = bb
+        else:
+            box.add(bb)
+    return (box.Center.x, box.Center.y, box.Center.z), max(box.DiagonalLength, 1.0)
+
+
+def _holds_fully(study, a, b, kind):
+    """Whether a contact holds the two bodies together every way (they move as one piece):
+    Bonded, Rough, Separation with friction; not Sliding, Separation without friction (they
+    only push across the contact) or No Contact."""
+    if kind in ("bonded", "rough"):
+        return True
+    if kind == "separation":
+        try:
+            return contact_options(study, a, b)["friction"] > 0
+        except Exception:
+            return False
+    return False
+
+
+def _contact_rows(a, b):
+    """[(point, normal)] over the faces where bodies `a` and `b` touch: across them a Sliding
+    or frictionless contact holds (DOF View, the held-enough check)."""
+    sa = bodies.global_shape(a, copy=False)
+    sb = bodies.global_shape(b, copy=False)
+    rows = []
+    others = [(fb, fb.BoundBox) for fb in sb.Faces]
+    for fa in sa.Faces:
+        box = fa.BoundBox
+        box.enlarge(1e-3)
+        for fb, fb_box in others:
+            if not box.intersect(fb_box):
+                continue
+            try:
+                common = fa.common(fb)
+            except Exception:
+                continue
+            for face in common.Faces:
+                if face.Area <= 1e-6 * min(fa.Area, fb.Area):
+                    continue
+                for p in _sample_points(face):
+                    try:
+                        n = _face_normal_at(fa, (p.x, p.y, p.z))
+                    except Exception:
+                        continue
+                    rows.append(((p.x, p.y, p.z), tuple(n)))
+    return rows
 
 
 def _piece_motions(study, touching=None, case="active"):
@@ -1430,10 +1532,43 @@ def _piece_motions(study, touching=None, case="active"):
     for item in items(study, "constraint", case):
         if not item.Suppressed:
             rows += _held_rows(item)
-    out = []
-    for piece in _pieces(study, touching):
+    if touching is None:
+        touching = contacts(study) if len(study_bodies(study)) > 1 else []
+    pieces = _pieces(study, touching)
+    rows_of = []
+    for piece in pieces:
         names = set(b.Name for b in piece)
-        mine = [(p, d) for body, p, d in rows if body.Name in names]
+        rows_of.append([(p, d) for body, p, d in rows if body.Name in names])
+    # contacts that only push across (Sliding, Separation without friction): a piece held
+    # completely holds its neighbour across them, along the contact's normal only
+    partial = [(a, b) for a, b, kind in touching if not _holds_fully(study, a, b, kind) and kind != "no_contact"]
+    if partial:
+        where = {b.Name: k for k, piece in enumerate(pieces) for b in piece}
+        done = set()
+        for _round in range(len(pieces)):
+            changed = False
+            for a, b in partial:
+                ka, kb = where.get(a.Name), where.get(b.Name)
+                if ka is None or kb is None or ka == kb:
+                    continue
+                for held_k, other_k, pair in ((ka, kb, (a, b)), (kb, ka, (b, a))):
+                    key = (pair[0].Name, pair[1].Name)
+                    if key in done or not rows_of[held_k]:
+                        continue
+                    piece = pieces[held_k]
+                    centre, size = _piece_box(piece)
+                    if core.free_modes(rows_of[held_k], centre, size):
+                        continue  # (not held completely itself)
+                    try:
+                        rows_of[other_k] = rows_of[other_k] + _contact_rows(*pair)
+                    except Exception as exc:
+                        warn("simulation: the contact between %s and %s: %s" % (a.Label, b.Label, exc))
+                    done.add(key)
+                    changed = True
+            if not changed:
+                break
+    out = []
+    for piece, mine in zip(pieces, rows_of):
         box = None
         for b in piece:
             bb = bodies.global_shape(b, copy=False).BoundBox
@@ -1489,9 +1624,12 @@ def precheck(study, case="active"):
     the study has several, what they share once)."""
     if case == "every":
         return _precheck_every(study)
+    if case == "active":
+        case = active_case(study)
     data = study_data(study)
     found = study_bodies(study)
-    opts = data["settings"]
+    opts = dict(data["settings"])
+    opts["gravity"] = case_gravity(study, case)
     summary = {
         "bodies": [b.Label for b in found],
         "materials": {},
@@ -3881,8 +4019,9 @@ class Job:
         yield
         opts = settings(self.study)
         gravity = None
-        if opts["gravity"]["on"]:
-            gravity = (float(opts["gravity"]["g"]), core.unit_vector(opts["gravity"]["direction"]))
+        own = case_gravity(self.study, case)
+        if own["on"]:
+            gravity = (float(own["g"]), core.unit_vector(own["direction"]))
         extra = {
             "model": "\n".join(["**", "** Fission 180: node sets and equations"] + cards["model"] + ["**"])
             + "\n",
