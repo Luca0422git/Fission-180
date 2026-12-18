@@ -48,7 +48,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Remove. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm; Body2: 16000 mm3, 40 x 20 x 20 mm.
+Done: AI: Remove. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
 ```
 
 ## More argument examples
