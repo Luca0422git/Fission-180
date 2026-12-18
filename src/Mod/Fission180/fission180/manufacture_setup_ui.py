@@ -216,9 +216,10 @@ class SetupPanel(panels.CamPanel):
         solid = self.selection_box(SOLID, "stock_solid", "Select a body", single=True, whole=True)
         row("solid", "Stock Solid", solid.widget)
         note = QtWidgets.QLabel(
-            "The stock of the setup before this one, as it lies now (turn the part with the "
-            "Setup tab's orientation). What that setup's operations cut away is not taken "
-            "off: the tool treats the whole block as material."
+            "What the setup before this one leaves of its stock, as it lies now (turn the "
+            "part with the Setup tab's orientation): its simulation, never less material than "
+            "there is. Until that setup's toolpaths are all generated and up to date, its "
+            "whole stock is used."
         )
         note.setWordWrap(True)
         note.setObjectName(panels.PREFIX + "preceding_note")

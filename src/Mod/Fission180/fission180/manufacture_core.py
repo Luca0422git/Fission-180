@@ -984,10 +984,13 @@ TAB_POSITIONING = (
 )
 COMPENSATIONS = (
     ("computer", "In computer", True),
-    ("control", "In control", False),
-    ("wear", "Wear", False),
+    ("control", "In control", True),
+    ("wear", "Wear", True),
+    ("inverse_wear", "Inverse wear", True),
     ("off", "Off", True),
 )
+# the compensation types that write G41 / G42 for the machine (2D Contour only)
+MACHINE_COMP = ("control", "wear", "inverse_wear")
 
 OP_DEFAULTS = {
     "tool": None,  # a tool() dictionary
@@ -1036,7 +1039,9 @@ OP_DEFAULTS = {
     "linking": {
         "lead_in": False,
         "lead_out": False,
-        "lead_radius": None,  # None: half the tool's diameter
+        "lead_radius": None,  # None: half the tool's diameter (In control: the diameter)
+        "lead_sweep": 90.0,  # degrees of the lead arcs
+        "lead_linear": None,  # None: 0 (with G41 / G42: the tool's diameter)
         "ramp": "plunge",
         "ramp_angle": 2.0,
         "helix_diameter": None,  # None: 0.95 x the tool's diameter
@@ -1107,6 +1112,16 @@ TOLERANCE_KINDS = (
     "contour3d",
 )
 TOLERANCE_MIN, TOLERANCE_MAX = 0.001, 1.0
+# Operations whose FreeCAD engine FreeCAD itself calls experimental: the dialog and the
+# browser say so, and point at Simulate (3D Adaptive Clearing: Adaptive's
+# ModelAwareExperiment)
+EXPERIMENTAL = {
+    "adaptive3d": (
+        "3D Adaptive Clearing is made by a FreeCAD feature that FreeCAD itself calls "
+        "experimental: run Simulate (ACTIONS > Simulate) and check for rapid moves into the "
+        "stock and cuts into the part before you machine it."
+    )
+}
 RAMP_KINDS = ("pocket2d", "pocket3d", "contour2d")  # a Ramp Type on the Linking tab
 HELIX_KINDS = ("adaptive2d", "adaptive3d")  # always enter on a helix
 
@@ -1118,12 +1133,32 @@ def tolerance(kind, options):
     return float(options["passes"].get("tolerance") or 0.01)
 
 
+def own_leads(kind, options):
+    """Does Fission 180 make this operation's leads itself (manufacture_leads: 2D Contour
+    going straight down, tabs or not), rather than FreeCAD's lead dress-up (2D Contour with
+    a ramp: no leads with tabs there)?"""
+    return kind == "contour2d" and options["linking"].get("ramp", "plunge") == "plunge"
+
+
 def has_lead_in(kind, options):
     return bool(
         kind == "contour2d"
         and options["linking"].get("lead_in")
-        and not options["geometry"]["tabs"].get("on")
+        and (own_leads(kind, options) or not options["geometry"]["tabs"].get("on"))
     )
+
+
+def lead_values(options, diameter):
+    """(radius, sweep in degrees, linear distance) of 2D Contour's leads, mm."""
+    linking = options["linking"]
+    comp = options["passes"].get("compensation")
+    d = float(diameter)
+    radius = linking.get("lead_radius")
+    radius = float(radius) if radius is not None else (d if comp == "control" else d / 2.0)
+    linear = linking.get("lead_linear")
+    linear = float(linear) if linear is not None else (d if comp in MACHINE_COMP else 0.0)
+    sweep = float(linking.get("lead_sweep") or 90.0)
+    return radius, sweep, linear
 
 
 def has_ramp(kind, options):
@@ -1145,7 +1180,10 @@ def unused_fields(kind, options):
         if kind != "contour2d":
             why = "Not used here: this operation has no lead-in."
         elif options["geometry"]["tabs"].get("on"):
-            why = "Not used: with tabs the lead-in is left out (Geometry tab)."
+            why = (
+                "Not used: with tabs and a ramp the lead-in is left out (Ramp Type Plunge "
+                "on the Linking tab gives both)."
+            )
         else:
             why = "Not used: Lead-In is off (Linking tab)."
         out["leadin_feed"] = why
@@ -1327,12 +1365,66 @@ def op_problems(kind, options, picks=None):
                 out.append(
                     "%s is not in Fission 180 yet: FreeCAD's drilling has no such cycle." % cycle[1]
                 )
-        comp = [c for c in COMPENSATIONS if c[0] == passes.get("compensation")]
-        if comp and not comp[0][2]:
-            out.append(
-                "Compensation %s needs G41 / G42 from the machine: FreeCAD's engine only "
-                "compensates in the computer." % comp[0][1]
-            )
+        out += lead_problems(kind, options)
+        out += comp_problems(kind, options)
+    return out
+
+
+def comp_problems(kind, options):
+    """What stops the Compensation Type from being written for the machine (G41 / G42)."""
+    passes, linking = options["passes"], options["linking"]
+    comp = passes.get("compensation") or "computer"
+    found = [c for c in COMPENSATIONS if c[0] == comp]
+    if not found:
+        return ["Unknown compensation type %r." % (comp,)]
+    if comp not in MACHINE_COMP:
+        return []
+    title = found[0][1]
+    if kind != "contour2d":
+        return ["Compensation %s is for 2D Contour; pick In computer or Off." % title]
+    out = []
+    t = options.get("tool") or {}
+    d = float(t.get("diameter") or 0.0)
+    radius, sweep, linear = lead_values(options, d)
+    if not (linking.get("lead_in") and linking.get("lead_out")):
+        out.append(
+            "Compensation %s needs Lead-In and Lead-Out on (Linking tab): the machine turns "
+            "its compensation on along the lead-in and off along the lead-out." % title
+        )
+    if linking.get("ramp", "plunge") != "plunge":
+        out.append("Compensation %s needs Ramp Type Plunge (Linking tab)." % title)
+    if int(passes.get("finishing_passes") or 0) > 0:
+        out.append(
+            "Compensation %s works with one pass round the contour: set the Number of "
+            "Finishing Passes to 0." % title
+        )
+    if linear < d / 2.0 - EPS:
+        out.append(
+            "Compensation %s needs a Linear Lead-In Distance of at least the tool's radius "
+            "(%s mm): the machine moves the tool out along it." % (title, fmt(d / 2.0))
+        )
+    if comp == "control" and radius <= d / 2.0 + EPS:
+        out.append(
+            "Compensation In control needs a Lead Radius larger than the tool's radius (%s "
+            "mm): the machine's own arc is that much smaller." % fmt(d / 2.0)
+        )
+    return out
+
+
+def lead_problems(kind, options):
+    """2D Contour's lead sizes that cannot be made."""
+    linking = options["linking"]
+    if kind != "contour2d" or not (linking.get("lead_in") or linking.get("lead_out")):
+        return []
+    d = float((options.get("tool") or {}).get("diameter") or 0.0)
+    radius, sweep, linear = lead_values(options, d)
+    out = []
+    if radius <= EPS:
+        out.append("The Lead Radius must be more than 0.")
+    if linear < -EPS:
+        out.append("The Linear Lead-In Distance cannot be less than 0.")
+    if not 1.0 - EPS <= sweep <= 180.0 + EPS:
+        out.append("The Lead Sweep is between 1 and 180 degrees.")
     return out
 
 
@@ -1488,10 +1580,12 @@ def engine_plan(kind, options, env):
             inside = source.get("side") == "inside"
             if geometry.get("flip_side"):
                 inside = not inside
-            # holding tabs and lead-ins do not go together in FreeCAD (tabs find no contour in
-            # a path with lead-ins; lead-ins put on a path with tabs retract at every tab): with
-            # tabs the leads are left out, and manufacture.plan says so
-
+            # holding tabs and FreeCAD's lead dress-up do not go together (tabs find no contour
+            # in a path with lead-ins; lead-ins put on a path with tabs retract at every tab):
+            # going straight down (Ramp Type Plunge) Fission 180 adds the leads itself on the
+            # finished path (manufacture_leads, after the engine), with tabs or without, and
+            # the G41 / G42 of compensation in the control; with a ramp FreeCAD's dress-up
+            # makes them, and with tabs and a ramp there are none (manufacture.plan says so)
             dressups = []
             if tabs.get("on"):
                 dressups.append(
@@ -1514,7 +1608,12 @@ def engine_plan(kind, options, env):
                     }
                 )
             dressups += ramp_dressup()
-            if (linking.get("lead_in") or linking.get("lead_out")) and not tabs.get("on"):
+            ours = own_leads(kind, options)
+            if (
+                (linking.get("lead_in") or linking.get("lead_out"))
+                and not tabs.get("on")
+                and not ours
+            ):
                 leads = {
                     "module": "LeadInOut",
                     "props": {
@@ -1535,6 +1634,23 @@ def engine_plan(kind, options, env):
             # outside, climb milling goes clockwise around the part (spindle turning
             # clockwise); inside a pocket or hole it goes anticlockwise
             clockwise = climb != inside
+            comp = passes.get("compensation") or "computer"
+            leads = None
+            if ours and (linking.get("lead_in") or linking.get("lead_out") or comp in MACHINE_COMP):
+                radius, sweep, linear = lead_values(options, d)
+                leads = {
+                    "inside": inside,
+                    "lead_in": bool(linking.get("lead_in")),
+                    "lead_out": bool(linking.get("lead_out")),
+                    "radius": radius,
+                    "sweep": sweep,
+                    "linear": linear,
+                    "lift": h["feed"],  # (between passes the tool goes up to the Feed Height)
+                    "comp": comp,
+                    "tool_radius": d / 2.0,
+                    "lead_feed": float(speeds["leadin_feed"]),  # mm/min
+                    "register": int(t.get("number") or 1),  # D: the tool's own number
+                }
             part(
                 {
                     "Side": "Inside" if inside else "Outside",
@@ -1554,6 +1670,8 @@ def engine_plan(kind, options, env):
                 source,
                 dressups,
             )
+            if leads is not None:
+                parts[-1]["leads"] = leads
     elif kind == "slot":
         for source in given:
             part({"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"}, source)
@@ -2079,7 +2197,9 @@ def check_gcode(text, expect=None):
     the moves must stay in, "stay_down": True when an operation keeps the tool down between
     cuts (such rapids are then a note, not a problem)} (all in the program's units; each
     optional). Moves in the machine's own coordinates (G28, G53) and by an amount (G91) are
-    not followed."""
+    not followed. Cutter compensation (G41 / G42) must be turned on with a D register on a
+    straight move, never cross a rapid move, a drilling cycle or a tool change, and be turned
+    off (G40) on a straight move (manufacture_leads.check_comp)."""
     expect = expect or {}
     tol = 1e-3
     problems, notes = [], []
@@ -2116,6 +2236,11 @@ def check_gcode(text, expect=None):
             lines[-1][1].append(command)
         else:
             lines.append((line, [command], params))
+    from . import manufacture_leads  # (cutter compensation: G41 / G42 on, G40 off)
+
+    for text_ in manufacture_leads.check_comp(lines):
+        problems.append(text_)
+        flagged.add(text_)
     for line, codes, params in lines:
         if "S" in params:
             spindle_speed = params["S"]

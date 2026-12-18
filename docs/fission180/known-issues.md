@@ -38,11 +38,14 @@ time you start it, but treat that as a safety net, not a plan.
   until the free ffmpeg program is installed (the entry's tip says where to get it).
   *Workaround:* in Design, right-click the bodies > Create Components from Bodies, and show
   what should be seen; use AVI or PNG pictures, or install ffmpeg.
-- **The MANUFACTURE workspace is new in this beta** and mills only. With holding tabs, 2D
-  Contour has no lead-in or lead-out; "In control" compensation (G41 / G42) is not offered;
-  Stock From preceding setup is the whole block (safe, a little slower); 3D Adaptive Clearing
-  uses a FreeCAD feature FreeCAD itself calls experimental. *Workaround:* cut the tabs' contour
-  as a second operation without tabs; simulate 3D Adaptive before running it.
+- **The MANUFACTURE workspace is new in this beta** and mills only. 3D Adaptive Clearing uses
+  a FreeCAD feature FreeCAD itself calls experimental (its dialog says so). Compensation "In
+  control", "Wear" and "Inverse wear" (G41 / G42) are written by the LinuxCNC, Mach3 / Mach4
+  and Fanuc post processors only (Grbl, Marlin, Smoothieware and RepRapFirmware have no cutter
+  compensation; FreeCAD's Centroid and Masso G3 posts leave out its D register), and need
+  Ramp Type Plunge and no finishing passes. Stock From preceding setup is what that setup's
+  simulation leaves, a little rounded up (never less material than there is). *Workaround:*
+  simulate 3D Adaptive before running it; for the other posts use compensation In computer.
 - **Auto Timeline needs an AI** (Fission 180's chat with your own key, or an AI app connected to
   Fission 180), and it reads blocks, plates, turned parts, holes, pockets, bosses, fillets and
   chamfers. Free-form shapes (lofts, sweeps, sculpted surfaces) and threads are listed as "not
