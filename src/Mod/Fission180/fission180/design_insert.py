@@ -490,6 +490,8 @@ def top_level(other):
     for obj in other.Objects:
         if obj.TypeId not in (components.PART, components.BODY):
             continue
+        if obj.TypeId == components.BODY and bodies.is_bare(obj):
+            continue  # (the empty body that holds the design's Origin is no part of it)
         if components.container_of(obj) is None and _parent(obj) is None:
             found.append(obj)
     return sorted(found, key=lambda o: o.ID)

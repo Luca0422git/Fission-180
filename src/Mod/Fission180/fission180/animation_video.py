@@ -18,6 +18,12 @@ FFmpeg library and no Qt Multimedia.)
 The frames are rendered off screen (the view's saveImage) at the size asked, one per timer
 tick, so the window stays alive, shows the progress and Cancel stops it. Nothing of the
 design changes; when it ends the view shows the playhead's moment again.
+
+A video file is written under a name of its own beside the one asked (PART_SUFFIX) and takes
+that name only once it is complete: a video stopped half way (Cancel, an error, the design or
+the program closed meanwhile) never leaves a half-written file under the name asked, nor takes
+away a file of that name that was there before. A design closed while its video is written
+ends the video at once (its 3D view is going: touching it would crash).
 """
 
 import errno
@@ -37,6 +43,41 @@ MAX_MP4_WIDTH, MAX_MP4_HEIGHT = 4096, 2304  # (mp4_h264_core: what Windows plays
 EXTENSIONS = {"avi": "avi", "mp4": "mp4", "png": "png"}
 JPEG_QUALITY = 92
 _JOB = [None]
+PART_SUFFIX = ".part"  # the file being written: "Video.mp4.part" until it is complete
+CLOSED = "the design was closed"
+_LIVE = []  # the jobs not finished yet (Publish Video's, Motion Study's Save Video, the AI's)
+_WATCH = [None]
+
+
+def part_path(path):
+    """Where the video asked at `path` is written until it is complete."""
+    return path + PART_SUFFIX
+
+
+class _Watch:
+    """A design closed (also by quitting the program) ends its videos at once."""
+
+    def slotDeletedDocument(self, doc):
+        try:
+            name = doc.Name
+        except Exception:
+            return
+        for job in list(_LIVE):
+            try:
+                if not job.finished and job.doc_name == name:
+                    job.design_closed()
+            except Exception as exc:
+                warn("publish video: %s" % exc)
+
+
+def _watch():
+    if _WATCH[0] is None:
+        try:
+            _WATCH[0] = _Watch()
+            App.addDocumentObserver(_WATCH[0])
+        except Exception as exc:
+            _WATCH[0] = None
+            warn("publish video: closed designs not watched (%s)" % exc)
 
 
 def mp4_problem():
@@ -173,6 +214,8 @@ class Job:
 
     def __init__(self, doc, settings, on_progress=None, on_finished=None):
         self.doc = doc
+        self.doc_name = doc.Name
+        self.gone = False  # its design was closed
         self.settings = settings
         self.on_progress = on_progress
         self.on_finished = on_finished
@@ -185,16 +228,14 @@ class Job:
         self.finished = False
         self.cancelled = False
         self.camera = animation_view.camera_of(self.view) if self.view is not None else None
-        self.doc_name = doc.Name
-        self.doc_closed = False
         self.folder = tempfile.mkdtemp(prefix="fission180-video-")
         self.writer = None
         self.out_folder = None
+        self.part = None  # the file being written (it takes settings["path"] when complete)
         kind = settings["format"]
-        # Written under a part name beside the final one and renamed when it is whole: a run
-        # stopped half-way (Cancel, a full disk, the design or Fission 180 closed) leaves no
-        # broken video under the final name, and an older video of that name stays until the
-        # new one is whole (before, Cancel deleted it).
+        # PNG pictures too go into a part folder that takes the name when every one is there
+        # (an older folder of pictures of that name stays until then); a file or folder that
+        # cannot be made (a full disk, a folder that cannot be written) is said in plain words
         self.final = settings["path"] if kind != "png" else os.path.splitext(settings["path"])[0]
         self.part = part_path(self.final)
         try:
@@ -219,11 +260,13 @@ class Job:
         self.timer = QtCore.QTimer()
         self.timer.setInterval(0)
         self.timer.timeout.connect(self._tick)
+        _LIVE.append(self)
+        _watch()
 
-    def alive(self):
+    def _alive(self):
         """The design and its 3D view are still there (a design closed while its video is
-        written: its view is gone, touching it would crash Fission 180)."""
-        if self.doc_closed:
+        written: its view is gone, touching it would crash)."""
+        if self.gone:
             return False
         try:
             return self.doc_name in App.listDocuments() and animation_view.view_of(self.doc) is not None
@@ -231,15 +274,14 @@ class Job:
             return False
 
     def design_closed(self):
-        """The design is being closed (also when Fission 180 quits: FreeCAD closes every
-        design first): the writing stops at once, nothing is left on the disk."""
-        self.doc_closed = True
+        """Its design is being closed: the video ends now, nothing of it kept, the view not
+        touched."""
+        self.gone = True
         self._end(error=CLOSED)
 
     def start(self):
         if self.view is None:
             raise core.AnimationError("The design's 3D view is not open.")
-        _watch_documents()
         log(
             "publishing %d frames (%s, %d x %d, %d fps) to %s"
             % (
@@ -257,7 +299,8 @@ class Job:
         try:
             if self.finished:
                 return
-            if not self.alive():
+            if not self._alive():
+                self.gone = True
                 self._end(error=CLOSED)
                 return
             if self.done >= len(self.frames):
@@ -269,7 +312,7 @@ class Job:
             if self.on_progress is not None:
                 self.on_progress(self.done, len(self.frames))
         except OSError as exc:
-            self._end(error=plain_error(exc))
+            self._end(error=plain_error(exc))  # (a full disk: said in plain words)
         except Exception as exc:
             self._end(error=str(exc))
 
@@ -279,6 +322,8 @@ class Job:
 
     def _restore_view(self):
         """The view as it was: the playhead's moment and the person's camera."""
+        if not self._alive():
+            return
         if self.camera is not None and self.view is not None:
             animation_view.set_camera(self.view, self.camera)
         from . import animation_ui
@@ -328,7 +373,7 @@ class Job:
         try:
             if s["format"] == "png" and os.path.isdir(self.final):
                 shutil.rmtree(self.final)  # (the older pictures of that name: replaced whole)
-            os.replace(self.part, self.final)
+            os.replace(self.part, self.final)  # complete: it takes its name
         except OSError as exc:
             self._end(error=plain_error(exc))
             return
@@ -348,18 +393,21 @@ class Job:
         self.error, self.result = error, path
         if self.writer is not None and not self.writer.closed:
             self.writer.abort()
-        if error:
-            _remove_part(self.part)  # (never the final name: an older video there stays)
+        if self.part is not None:
+            _remove_part(self.part)  # (stopped half way: only what was being written goes)
         shutil.rmtree(self.folder, ignore_errors=True)
         if _JOB[0] is self:
             _JOB[0] = None
+        if self in _LIVE:
+            _LIVE.remove(self)
         try:
-            if self.alive():
-                self._restore_view()
+            self._restore_view()
         except Exception as exc:
             warn("publish video: %s" % exc)
-        if error and not quiet:
-            log("publish video stopped: %s" % error)  # (the dialog shows it to the person)
+        if error == CLOSED:
+            log("publish video stopped: %s" % error)
+        elif error and not quiet:
+            log("publish video failed: %s" % error)  # (the dialog shows it to the person)
         if self.on_finished is not None and not (quiet and self.cancelled):
             try:
                 self.on_finished(path, error)
@@ -367,28 +415,19 @@ class Job:
                 warn("publish video: %s" % exc)
 
 
-CLOSED = "The design was closed while its video was written: nothing was saved."
-
-
-def part_path(final):
-    """Where a video is written until it is whole: beside `final`, hidden, never mistaken
-    for a finished one."""
-    folder, name = os.path.split(final)
-    return os.path.join(folder, ".%s.fission180-part" % name)
-
-
 def _remove_part(path):
+    """The file or folder of pictures being written, when a run stopped half way."""
     try:
         if os.path.isdir(path):
             shutil.rmtree(path, ignore_errors=True)
         elif os.path.exists(path):
             os.remove(path)
-    except Exception:
-        pass
+    except Exception as exc:
+        warn("publish video: %s not removed (%s)" % (path, exc))
 
 
 def plain_error(exc):
-    """Words for a person for a file that could not be written."""
+    """Words for a person for a video file that could not be written."""
     code = getattr(exc, "errno", None)
     if code in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
         return (
@@ -399,28 +438,6 @@ def plain_error(exc):
         return "That folder cannot be written to: choose another place to save the video."
     reason = getattr(exc, "strerror", None) or str(exc)
     return "The video could not be written (%s). Nothing was saved." % reason
-
-
-class _DocumentWatch:
-    """A design closed while its video is written (FreeCAD closes every design when
-    Fission 180 quits): the writing stops at once."""
-
-    def slotDeletedDocument(self, doc):
-        try:
-            job = _JOB[0]
-            if job is not None and not job.finished and doc.Name == job.doc_name:
-                job.design_closed()
-        except Exception as exc:
-            warn("publish video: %s" % exc)
-
-
-_WATCH = [None]
-
-
-def _watch_documents():
-    if _WATCH[0] is None:
-        _WATCH[0] = _DocumentWatch()
-        App.addDocumentObserver(_WATCH[0])
 
 
 def _image_bytes(image):

@@ -2558,7 +2558,7 @@
   },
   "note": "an M3 x 10 socket head screw with its hole",
   "answer": {
-   "text": "Done: AI: Hardware iso4762. Its id is 'Hardware'. Bodies now: Body1: 23827.3 mm3, 60 x 40 x 10 mm; Body001: 134.924 mm3, 5.5 x 5.5 x 13 mm.",
+   "text": "Done: AI: Hardware iso4762. Its id is 'Hardware'. Bodies now: Body1: 23827.3 mm3, 60 x 40 x 10 mm; Body1: 134.924 mm3, 5.5 x 5.5 x 13 mm.",
    "is_error": false
   }
  },
@@ -4104,7 +4104,7 @@
   },
   "note": "a linked copy of the wheel 40 mm along X",
   "answer": {
-   "text": "Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body001: 36000 mm3, 60 x 60 x 10 mm; Body002: 3534.29 mm3, 30 x 30 x 5 mm; Body003: 3534.29 mm3, 30 x 30 x 5 mm.",
+   "text": "Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.",
    "is_error": false
   }
  },
@@ -4308,7 +4308,7 @@
   },
   "note": "the wheel sits on the base and turns about the joint's axis",
   "answer": {
-   "text": "Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [3.19189e-15, 7.4607e-16, -10]). Bodies now: Body001: 36000 mm3, 60 x 60 x 10 mm; Body002: 3534.29 mm3, 30 x 30 x 5 mm.",
+   "text": "Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [3.19189e-15, 7.4607e-16, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.",
    "is_error": false
   }
  },
@@ -4420,7 +4420,7 @@
   },
   "note": "turn the joint 45 degrees (the joint is made first)",
   "answer": {
-   "text": "Done: Revolute 1 at angle 45 degrees, slide 0 mm. Bodies now: Body001: 36000 mm3, 60 x 60 x 10 mm; Body002: 3534.29 mm3, 30 x 30 x 5 mm.",
+   "text": "Done: Revolute 1 at angle 45 degrees, slide 0 mm. Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.",
    "is_error": false
   }
  },
@@ -4577,7 +4577,7 @@
   },
   "note": "three wheels around Z",
   "answer": {
-   "text": "Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body001: 36000 mm3, 60 x 60 x 10 mm; Body002: 3534.29 mm3, 30 x 30 x 5 mm; Body003: 3534.29 mm3, 30 x 30 x 5 mm; Body004: 3534.29 mm3, 30 x 30 x 5 mm.",
+   "text": "Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.",
    "is_error": false
   }
  },
@@ -6013,7 +6013,7 @@
   },
   "note": "insert a STEP file (written first by the setup)",
   "answer": {
-   "text": "Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body001: 1000 mm3, 10 x 10 x 10 mm.",
+   "text": "Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body1: 1000 mm3, 10 x 10 x 10 mm.",
    "is_error": false
   }
  },
@@ -7577,7 +7577,7 @@
   },
   "note": "the imported plate becomes the reference; Body002 is made for the rebuild",
   "answer": {
-   "text": "Done: AI: Start rebuild of Body001. Body001 is the reference now (id 'RebuildReference': frozen, drawn faint; 7 faces, 23497.35 mm3, 60 x 40 x 10 mm). The new empty body 'Body001 (rebuilt)' is active: build the rebuild there. Its id is 'Body002'. Next: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature, finish_rebuild when it says done. Bodies now: Body001: 23497.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Start rebuild of Body001. Body1 is the reference now (id 'RebuildReference': frozen, drawn faint; 7 faces, 23497.35 mm3, 60 x 40 x 10 mm). The new empty body 'Body1 (rebuilt)' is active: build the rebuild there. Its id is 'Body002'. Next: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature, finish_rebuild when it says done. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.",
    "is_error": false
   }
  },
@@ -7667,7 +7667,7 @@
   "args": {},
   "note": "the plate's features and a plan of tool calls",
   "answer": {
-   "text": "Body001, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in the active body 'Body001 (rebuilt)', compare_to_reference after each feature.\n{\n \"reference\": \"RebuildReference\",\n \"original\": \"Body001\",\n \"original_kind\": \"body\",\n \"rebuilt\": \"Body002\",\n \"coordinates\": \"design\",\n \"summary\": {\n  \"volume\": 23497.345175,\n  \"area\": 6950.796447,\n  \"bbox\": [0.0, 0.0, 0.0, 60.0, 40.0, 10.0],\n  \"size\": [60.0, 40.0, 10.0],\n  \"solids\": 1,\n  \"faces\": 7,\n  \"edges\": 15,\n  \"surfaces\": {\"plane\": 6, \"cylinder\": 1}\n },\n \"base\": {\n  \"kind\": \"extrude\",\n  \"plane\": \"XY\",\n  \"direction\": \"Z\",\n  \"offset\": 0.0,\n  \"distance\": 10.0,\n  \"from\": 0.0,\n  \"to\": 10.0,\n  \"profile\": [\n   [\n    {\"line\": [0.0, 40.0, 0.0, 0.0]},\n    {\"line\": [0.0, 0.0, 60.0, 0.0]},\n    {\"line\": [60.0, 0.0, 60.0, 40.0]},\n    {\"line\": [60.0, 40.0, 0.0, 40.0]}\n   ]\n  ],\n  \"profile_words\": \"rectangle 60 x 40\",\n  \"levels\": [0.0, 10.0],\n  \"steps\": [1, 2]\n },\n \"features\": [\n  {\n   \"id\": \"F1\",\n   \"kind\": \"hole\",\n   \"diameter\": 8.0,\n   \"through\": true,\n   \"axis\": [0.0, 0.0, -1.0],\n   \"start\": [30.0, 20.0, 10.0],\n   \"steps\": [3, 4],\n   \"face_count\": 1\n  }\n ],\n \"plan\": [\n  {\n   \"step\": 1,\n   \"tool\": \"create_sketch\",\n   \"args\": {\"plane\": \"XY\", \"geometry\": [{\"rect\": [0.0, 0.0, 60.0, 40.0], \"name\": \"base\"}]},\n   \"why\": \"The base profile (rectangle 60 x 40) on the XY plane.\",\n   \"features\": [],\n   \"id\": \"Sketch1\"\n  },\n  {\n   \"step\": 2,\n   \"tool\": \"extrude\",\n   \"args\": {\"profile\": \"Sketch1\", \"distance\": 10.0},\n   \"why\": \"Extrude it 10 mm: the base shape.\",\n   \"features\": [],\n   \"id\": \"Extrude1\",\n   \"uses\": {\"profile\": 1}\n  },\n  {\n   \"step\": 3,\n   \"tool\": \"create_sketch\",\n   \"args\": {\n    \"plane\": \"XY\",\n    \"offset\": 10.0,\n    \"geometry\": [{\"circle\": [30.0, 20.0, 4.0], \"name\": \"hole\"}],\n    \"face\": {\"normal\": [0.0, 0.0, 1.0], \"at\": {\"axis\": \"z\", \"value\": 10.0}, \"count\": 1}\n   },\n   \"why\": \"The centre of the hole d 8 on the XY plane at 10 mm, where the hole starts, on that face (it follows the face).\",\n   \"features\": [],\n   \"id\": \"Sketch2\"\n  },\n  {\n   \"step\": 4,\n   \"tool\": \"hole\",\n   \"args\": {\"sketch\": \"Sketch2\", \"diameter\": 8.0, \"through_all\": true},\n   \"why\": \"Drill the hole d 8 through the part.\",\n   \"features\": [\"F1\"],\n   \"id\": \"Hole1\",\n   \"uses\": {\"sketch\": 3}\n  }\n ],\n \"unrecognized\": [],\n \"confidence\": 1.0,\n \"notes\": []\n}",
+   "text": "Body1, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in the active body 'Body1 (rebuilt)', compare_to_reference after each feature.\n{\n \"reference\": \"RebuildReference\",\n \"original\": \"Body1\",\n \"original_kind\": \"body\",\n \"rebuilt\": \"Body002\",\n \"coordinates\": \"design\",\n \"summary\": {\n  \"volume\": 23497.345175,\n  \"area\": 6950.796447,\n  \"bbox\": [0.0, 0.0, 0.0, 60.0, 40.0, 10.0],\n  \"size\": [60.0, 40.0, 10.0],\n  \"solids\": 1,\n  \"faces\": 7,\n  \"edges\": 15,\n  \"surfaces\": {\"plane\": 6, \"cylinder\": 1}\n },\n \"base\": {\n  \"kind\": \"extrude\",\n  \"plane\": \"XY\",\n  \"direction\": \"Z\",\n  \"offset\": 0.0,\n  \"distance\": 10.0,\n  \"from\": 0.0,\n  \"to\": 10.0,\n  \"profile\": [\n   [\n    {\"line\": [0.0, 40.0, 0.0, 0.0]},\n    {\"line\": [0.0, 0.0, 60.0, 0.0]},\n    {\"line\": [60.0, 0.0, 60.0, 40.0]},\n    {\"line\": [60.0, 40.0, 0.0, 40.0]}\n   ]\n  ],\n  \"profile_words\": \"rectangle 60 x 40\",\n  \"levels\": [0.0, 10.0],\n  \"steps\": [1, 2]\n },\n \"features\": [\n  {\n   \"id\": \"F1\",\n   \"kind\": \"hole\",\n   \"diameter\": 8.0,\n   \"through\": true,\n   \"axis\": [0.0, 0.0, -1.0],\n   \"start\": [30.0, 20.0, 10.0],\n   \"steps\": [3, 4],\n   \"face_count\": 1\n  }\n ],\n \"plan\": [\n  {\n   \"step\": 1,\n   \"tool\": \"create_sketch\",\n   \"args\": {\"plane\": \"XY\", \"geometry\": [{\"rect\": [0.0, 0.0, 60.0, 40.0], \"name\": \"base\"}]},\n   \"why\": \"The base profile (rectangle 60 x 40) on the XY plane.\",\n   \"features\": [],\n   \"id\": \"Sketch1\"\n  },\n  {\n   \"step\": 2,\n   \"tool\": \"extrude\",\n   \"args\": {\"profile\": \"Sketch1\", \"distance\": 10.0},\n   \"why\": \"Extrude it 10 mm: the base shape.\",\n   \"features\": [],\n   \"id\": \"Extrude1\",\n   \"uses\": {\"profile\": 1}\n  },\n  {\n   \"step\": 3,\n   \"tool\": \"create_sketch\",\n   \"args\": {\n    \"plane\": \"XY\",\n    \"offset\": 10.0,\n    \"geometry\": [{\"circle\": [30.0, 20.0, 4.0], \"name\": \"hole\"}],\n    \"face\": {\"normal\": [0.0, 0.0, 1.0], \"at\": {\"axis\": \"z\", \"value\": 10.0}, \"count\": 1}\n   },\n   \"why\": \"The centre of the hole d 8 on the XY plane at 10 mm, where the hole starts, on that face (it follows the face).\",\n   \"features\": [],\n   \"id\": \"Sketch2\"\n  },\n  {\n   \"step\": 4,\n   \"tool\": \"hole\",\n   \"args\": {\"sketch\": \"Sketch2\", \"diameter\": 8.0, \"through_all\": true},\n   \"why\": \"Drill the hole d 8 through the part.\",\n   \"features\": [\"F1\"],\n   \"id\": \"Hole1\",\n   \"uses\": {\"sketch\": 3}\n  }\n ],\n \"unrecognized\": [],\n \"confidence\": 1.0,\n \"notes\": []\n}",
    "is_error": false
   }
  },
@@ -7917,7 +7917,7 @@
   "args": {},
   "note": "the rebuild matches: it takes the original's name and place",
   "answer": {
-   "text": "Done: AI: Finish rebuild. Body001 is now the rebuilt part (id 'Body002') with 4 timeline steps; the original was deleted, the reference removed. Bodies now: Body001: 23497.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Finish rebuild. Body1 is now the rebuilt part (id 'Body002') with 4 timeline steps; the original was deleted, the reference removed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.",
    "is_error": false
   }
  },
@@ -7992,7 +7992,7 @@
   },
   "note": "15 mm walls on the four top edges of a 1 mm plate: an open tray",
   "answer": {
-   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.",
+   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.",
    "is_error": false
   }
  },
@@ -9067,7 +9067,7 @@
   },
   "note": "the tray laid flat from its floor",
   "answer": {
-   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.\n{\n \"id\": \"FlatPattern1\",\n \"label\": \"Flat Pattern\",\n \"body\": \"Body\",\n \"stationary_face\": \"Face5\",\n \"flat_size_mm\": [78.5239, 58.5239],\n \"bbox_mm\": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],\n \"thickness_mm\": 1.0,\n \"k_factor\": 0.44,\n \"volume_mm3\": 3553.4913,\n \"bends\": [\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.969053492, 43.392920066], [62.554839929, 43.392920066]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[63.392920066, 42.554839929], [63.392920066, 15.969053492]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[62.554839929, 15.130973355], [15.969053492, 15.130973355]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.130973355, 15.969053492], [15.130973355, 42.554839929]]\n  }\n ]\n}",
+   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.\n{\n \"id\": \"FlatPattern1\",\n \"label\": \"Flat Pattern\",\n \"body\": \"Body\",\n \"stationary_face\": \"Face5\",\n \"flat_size_mm\": [78.5239, 58.5239],\n \"bbox_mm\": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],\n \"thickness_mm\": 1.0,\n \"k_factor\": 0.44,\n \"volume_mm3\": 3553.4912,\n \"bends\": [\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[63.392920066, 41.743405207], [63.392920066, 16.780488214]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[61.743405207, 15.130973355], [16.780488214, 15.130973355]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.130973355, 16.780488214], [15.130973355, 41.743405207]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[16.780488214, 43.392920066], [61.743405207, 43.392920066]]\n  }\n ]\n}",
    "is_error": false
   }
  },
@@ -9381,7 +9381,7 @@
   },
   "note": "pan head screws in the bosses",
   "answer": {
-   "text": "Done: AI: Boss fastener. Its id is 'Fastener' (shown as 'Fastener001'). Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm; Body2: 8531.15 mm3, 60 x 40 x 10 mm; Screw: 392.306 mm3, 46 x 26 x 22.35 mm.",
+   "text": "Done: AI: Boss fastener. Its id is 'Fastener'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm; Body2: 8531.15 mm3, 60 x 40 x 10 mm; Screw: 392.306 mm3, 46 x 26 x 22.35 mm.",
    "is_error": false
   }
  },
@@ -10347,7 +10347,7 @@
   "args": {},
   "note": "play the facing and the contour against the stock",
   "answer": {
-   "text": "Simulated Setup1: no rapid move into the stock, 1:51, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\n \"setup\": \"Setup1\",\n \"time_s\": 110.55,\n \"time\": \"1:51\",\n \"cut_length_mm\": 1826.85,\n \"rapid_length_mm\": 42.0,\n \"stock_volume_mm3\": 73715.09,\n \"removed_mm3\": 13811.09,\n \"left_mm3\": 59904.0,\n \"grid_cell_mm\": 0.3331,\n \"operations\": [\n  {\"name\": \"Face1\", \"id\": \"CamOp\", \"removed_mm3\": 6656.1},\n  {\"name\": \"2D Contour1\", \"id\": \"CamOp001\", \"removed_mm3\": 7155.0}\n ],\n \"collisions\": [],\n \"gouges\": {\"cells\": 0, \"area_mm2\": 0.0, \"deepest_mm\": 0.0, \"volume_mm3\": 0.0},\n \"stock_left_on_model\": {\"max_mm\": 0.0, \"mean_mm\": 0.0, \"volume_mm3\": 0.0, \"at\": [0.16653, 0.16653, -Infinity]},\n \"gouge_tolerance_mm\": 0.083267,\n \"seconds\": 0.2\n}",
+   "text": "Simulated Setup1: no rapid move into the stock, 1:51, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\n \"setup\": \"Setup1\",\n \"time_s\": 110.55,\n \"time\": \"1:51\",\n \"cut_length_mm\": 1826.85,\n \"rapid_length_mm\": 42.0,\n \"stock_volume_mm3\": 73715.09,\n \"removed_mm3\": 13811.09,\n \"left_mm3\": 59904.0,\n \"grid_cell_mm\": 0.3331,\n \"operations\": [\n  {\"name\": \"Face1\", \"id\": \"CamOp\", \"removed_mm3\": 6656.1},\n  {\"name\": \"2D Contour1\", \"id\": \"CamOp001\", \"removed_mm3\": 7155.0}\n ],\n \"collisions\": [],\n \"holder_collisions\": [],\n \"gouges\": {\"cells\": 0, \"area_mm2\": 0.0, \"deepest_mm\": 0.0, \"volume_mm3\": 0.0},\n \"stock_left_on_model\": {\"max_mm\": 0.0, \"mean_mm\": 0.0, \"volume_mm3\": 0.0, \"at\": [0.16653, 0.16653, -Infinity]},\n \"gouge_tolerance_mm\": 0.083267,\n \"seconds\": 0.2\n}",
    "is_error": false
   }
  },
@@ -13311,7 +13311,7 @@
   },
   "note": "the arm turns on the base about its round hole, where it stands",
   "answer": {
-   "text": "Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. It holds. Next: drive_joint Joint to move it. Bodies now: Body001: 111749 mm3, 140 x 80 x 10 mm; Body002: 2608.63 mm3, 55 x 10 x 5 mm; Body003: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. It holds. Next: drive_joint Joint to move it. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
    "is_error": false
   }
  },
@@ -13465,7 +13465,7 @@
   },
   "note": "a joint origin 5 mm above the middle of the stop's top face",
   "answer": {
-   "text": "Done: joint origin 'Joint Origin 1' on Stop at [25, -15, 20], its Z along [0, 0, 1]. Its id is 'JointOrigin'; use it in joint or as_built_joint as {\"component\": \"Component002\", \"joint_origin\": \"JointOrigin\"}. Bodies now: Body001: 111749 mm3, 140 x 80 x 10 mm; Body002: 2608.63 mm3, 55 x 10 x 5 mm; Body003: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: joint origin 'Joint Origin 1' on Stop at [25, -15, 20], its Z along [0, 0, 1]. Its id is 'JointOrigin'; use it in joint or as_built_joint as {\"component\": \"Component002\", \"joint_origin\": \"JointOrigin\"}. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
    "is_error": false
   }
  },
@@ -13626,7 +13626,7 @@
   },
   "note": "the stop now turns with the arm",
   "answer": {
-   "text": "Done: rigid group 'Rigid Group 1' (id 'RigidGroup') locks Arm, Stop together where they stand; they now move as one. Bodies now: Body001: 111749 mm3, 140 x 80 x 10 mm; Body002: 2608.63 mm3, 55 x 10 x 5 mm; Body003: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: rigid group 'Rigid Group 1' (id 'RigidGroup') locks Arm, Stop together where they stand; they now move as one. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
    "is_error": false
   }
  },
@@ -13854,7 +13854,7 @@
   },
   "note": "a turn of the arm slides the block 36 mm",
   "answer": {
-   "text": "Done: motion link 'Motion Link 1' (id 'MotionLink'): when Revolute 1 moves 1 degree (angle), Slider 1 moves 0.1 mm (slide). Next: drive_joint Joint and check that Joint001 follows. Bodies now: Body001: 111749 mm3, 140 x 80 x 10 mm; Body002: 2608.63 mm3, 55 x 10 x 5 mm; Body003: 500 mm3, 10 x 10 x 5 mm; Body004: 1000 mm3, 10 x 10 x 10 mm.",
+   "text": "Done: motion link 'Motion Link 1' (id 'MotionLink'): when Revolute 1 moves 1 degree (angle), Slider 1 moves 0.1 mm (slide). Next: drive_joint Joint and check that Joint001 follows. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm; Body1: 1000 mm3, 10 x 10 x 10 mm.",
    "is_error": false
   }
  },
@@ -14016,7 +14016,7 @@
   },
   "note": "the arm stops where it hits the stop",
   "answer": {
-   "text": "Done: contact is on for contact sets (the components of a set stop where they touch). New contact set 'Contact Set 1' (id 'ContactSet'). Contact sets: Contact Set 1 (id ContactSet): Arm, Stop. Bodies now: Body001: 111749 mm3, 140 x 80 x 10 mm; Body002: 2608.63 mm3, 55 x 10 x 5 mm; Body003: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: contact is on for contact sets (the components of a set stop where they touch). New contact set 'Contact Set 1' (id 'ContactSet'). Contact sets: Contact Set 1 (id ContactSet): Arm, Stop. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
    "is_error": false
   }
  },
@@ -14181,7 +14181,7 @@
   },
   "note": "keep the arm turned 20 degrees as the assembly's position",
   "answer": {
-   "text": "Done: captured the positions as 'Position 1' (id 'Position') in the timeline. Components: Base at [0, 0, 0]; Arm at [0, 0, 0]; Stop at [0, 0, 0]. Bodies now: Body001: 111749 mm3, 140 x 80 x 10 mm; Body002: 2608.63 mm3, 55 x 10 x 5 mm; Body003: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: captured the positions as 'Position 1' (id 'Position') in the timeline. Components: Base at [0, 0, 0]; Arm at [0, 0, 0]; Stop at [0, 0, 0]. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
    "is_error": false
   }
  },
@@ -14411,7 +14411,7 @@
   },
   "note": "a second pin in the other hole, joined like the first",
   "answer": {
-   "text": "Done: 1 duplicate of Pin joined like Rigid 1: Pin:2 (id Component004) at [0, -60, 0]. Bodies now: Body001: 111749 mm3, 140 x 80 x 10 mm; Body002: 2608.63 mm3, 55 x 10 x 5 mm; Body003: 500 mm3, 10 x 10 x 5 mm; Body004: 100.531 mm3, 4 x 4 x 8 mm; Body005: 100.531 mm3, 4 x 4 x 8 mm.",
+   "text": "Done: 1 duplicate of Pin joined like Rigid 1: Pin:2 (id Component004) at [0, -60, 0]. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm; Body1: 100.531 mm3, 4 x 4 x 8 mm; Body1: 100.531 mm3, 4 x 4 x 8 mm.",
    "is_error": false
   }
  },
@@ -15546,7 +15546,7 @@
   },
   "note": "the mesh's faces grouped by the way they face",
   "answer": {
-   "text": "Done: AI: Generate Face Groups (208 -> 208 triangles). The body now: plate001 (id 'FaceGroups'): 208 triangles, 60 x 40 x 10 mm, closed (watertight), 23498.8 mm3. plate001 has 7 face groups (inspect_mesh detail groups lists them). plate001 is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.\nTook under a second.",
+   "text": "Done: AI: Generate Face Groups (208 -> 208 triangles). The body now: plate (id 'FaceGroups'): 208 triangles, 60 x 40 x 10 mm, closed (watertight), 23498.8 mm3. plate has 7 face groups (inspect_mesh detail groups lists them). plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.\nTook under a second.",
    "is_error": false
   }
  },
@@ -15635,7 +15635,7 @@
   },
   "note": "everything above 5 mm cut away, the cut closed",
   "answer": {
-   "text": "Done: AI: Plane Cut (208 -> 312 triangles). The body now: plate001 (id 'PlaneCut'): 312 triangles, 60 x 40 x 5 mm, closed (watertight), 11749.4 mm3. Cut at the XY plane (normal [0, 0, 1]). plate001 is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.\nTook under a second.",
+   "text": "Done: AI: Plane Cut (208 -> 312 triangles). The body now: plate (id 'PlaneCut'): 312 triangles, 60 x 40 x 5 mm, closed (watertight), 11749.4 mm3. Cut at the XY plane (normal [0, 0, 1]). plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.\nTook under a second.",
    "is_error": false
   }
  },

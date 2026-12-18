@@ -56,6 +56,31 @@ def _motion_label(motion):
     return "Angle" if motion == "angle" else "Distance"
 
 
+def _swap_box(layout, old, new):
+    """Put the value box `new` where the box `old` stands in the form `layout`, also in the
+    Tab order. The cell is emptied first: a QFormLayout cell takes no second widget (setWidget
+    on it was refused, "Cell already occupied", and the new box opened as a window of its
+    own). A box added later comes last in the Tab order, where Tab found nothing to go to
+    and the box kept the keyboard: a parameter typed there and Tab was never taken."""
+    row = layout.getWidgetPosition(old)[0]
+    before = old.previousInFocusChain()
+    for _ in range(2000):  # (the widget Tab came from, a label has no focus)
+        if before is None or before is old:
+            before = None
+            break
+        if before.focusPolicy() != QtCore.Qt.NoFocus and not old.isAncestorOf(before):
+            break
+        before = before.previousInFocusChain()
+    else:
+        before = None
+    old.hide()
+    layout.removeWidget(old)
+    layout.setWidget(row, QtWidgets.QFormLayout.FieldRole, new)
+    old.setParent(None)
+    if before is not None:
+        QtWidgets.QWidget.setTabOrder(before, new)
+
+
 # -- Motion Study graph ---------------------------------------------------------------------------
 GRAPH_COLOURS = ("#4fa8f0", "#f0a04f", "#6fd08c", "#e06f9a", "#b08cf0", "#d8d060")
 
@@ -355,12 +380,9 @@ class MotionLinkPanel(_JointsPanel):
             old.set_value(value)
             return
         # a new box of the right unit in the same place (a DistanceField keeps its unit)
-        position = self.layout.getWidgetPosition(old.widget)
         field = DistanceField(value, unit=unit, on_change=lambda v: self.changed())
         field.widget.setObjectName(old.widget.objectName())
-        old.widget.hide()
-        self.layout.setWidget(position[0], QtWidgets.QFormLayout.FieldRole, field.widget)
-        old.widget.setParent(None)
+        _swap_box(self.layout, old.widget, field.widget)
         row["field"] = field
         key = "value%d" % (index + 1)
         preview.FormulaInput(self, key, field)
@@ -735,16 +757,10 @@ def _study_video_job():
             self.boards = {None: None}
 
         def _alive(self):
-            """The design and its view are still there (a design closed while its video is
-            written: its view is gone, touching it would crash)."""
+            """The design and its view are still there (Publish Video's check: a design
+            closed while its video is written, its view gone) and so is the study's dialog."""
             try:
-                from . import animation_view
-
-                return (
-                    self.doc.Name in App.listDocuments()
-                    and not self.panel._closed
-                    and animation_view.view_of(self.doc) is not None
-                )
+                return super()._alive() and not self.panel._closed
             except Exception:
                 return False
 
@@ -960,12 +976,9 @@ class MotionStudyPanel(_JointsPanel):
         motion = joints.default_motion(joint) if joint is not None else "angle"
         unit = _unit(motion)
         if getattr(self.value_field, "unit", None) != unit:
-            position = self.layout.getWidgetPosition(self.value_field.widget)
             field = DistanceField(0.0, unit=unit, on_change=lambda v: None)
             field.widget.setObjectName("Fission180Study_value")
-            self.value_field.widget.hide()
-            self.layout.setWidget(position[0], QtWidgets.QFormLayout.FieldRole, field.widget)
-            self.value_field.widget.setParent(None)
+            _swap_box(self.layout, self.value_field.widget, field.widget)
             self.value_field = field
             self._watch_enter(field.widget)
         self.value_field.widget.setObjectName("Fission180Study_value")

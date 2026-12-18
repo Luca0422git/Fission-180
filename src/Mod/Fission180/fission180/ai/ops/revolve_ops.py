@@ -123,7 +123,7 @@ def op_sf_revolve(self, step):
             tool = revolve.tool_shape(profiles, axis, dict(options, operation="join"))
         except revolve.RevolveError as exc:
             raise BuildError("sf_revolve %r: %s" % (step["id"], exc))
-        step_rules.choose_bodies(self.doc, tool, options, self.notes)
+        step_rules.choose_bodies(self.doc, tool, options, self.notes, self.body, step)
     elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
@@ -141,7 +141,9 @@ def op_sf_revolve(self, step):
     self.ops[step["id"]] = "sf_revolve"
     body = revolve.owner_body(feature)
     if body is not None and body is not self.body:
-        self.body = body  # Fusion: a new body becomes the one you work on
+        # Fusion: a new body becomes the one you work on; a body of another component the
+        # revolve cut or joined does not (rules 4: step_rules.works_in)
+        self.body = step_rules.works_in(self.body, body, feature, step)
     self._recompute(step, feature)
     return feature
 

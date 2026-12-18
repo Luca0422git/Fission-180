@@ -434,8 +434,9 @@ def closure_gap():
         "submissive edge picked", p is not None and len(p.picks["submissive"]) == 1, p and p.picks
     )
     if p is not None:
+        # Use Rule Defaults stays on: the rule's Round relief, cut straight into the folded
+        # corner between the two hemmed flanges (since 2026-12-18, round 3)
         h.check("Use Rule Defaults on when the dialog opens", p.value("rule_defaults"))
-        smm.toggle(p, "rule_defaults")  # the dialog's own relief: Trim To Bend
         smm.toggle(p, "use_rule_gap")
         smm.type_into(p, "gap_value", "0.2")
 
@@ -448,6 +449,18 @@ def closure_preview():
     h.check("front wall closer to the corner", inside(V(58.6, 0.75, 10)))
     h.check("right wall closer to the corner", inside(V(59.25, 1.4, 10)))
     h.check("a 0.2 gap is left on the bisector", not inside(V(59.6, 0.4, 10)))
+    from fission180 import sheetmetal, sheetmetal_corner as sc
+
+    obj = getattr(p, "target", None)
+    used = None
+    if obj is not None:
+        rule = sheetmetal.rule_for_body(body())
+        used = sc.rule_relief(sc.options_of(obj), rule).get("relief")
+    h.check(
+        "the rule's Round relief at the corner (Use Rule Defaults)",
+        obj is not None and obj.UseRuleDefaults and used == "round",
+        (obj and obj.UseRuleDefaults, used),
+    )
     h.shot("4-closure")
     smm.ok()
 

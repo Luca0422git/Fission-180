@@ -79,7 +79,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Plane Cut (208 -> 312 triangles). The body now: plate001 (id 'PlaneCut'): 312 triangles, 60 x 40 x 5 mm, closed (watertight), 11749.4 mm3. Cut at the XY plane (normal [0, 0, 1]). plate001 is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.
+Done: AI: Plane Cut (208 -> 312 triangles). The body now: plate (id 'PlaneCut'): 312 triangles, 60 x 40 x 5 mm, closed (watertight), 11749.4 mm3. Cut at the XY plane (normal [0, 0, 1]). plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.
 Took under a second.
 ```
 

@@ -68,7 +68,7 @@ Fission 180 holds at the largest size that fits (Luca's decision, scenario limit
 
 import math
 
-from . import blend, fillet_core
+from . import blend, edge_kind, fillet_core, flat_faces
 from . import merge_faces
 
 TOL = 1e-6
@@ -85,26 +85,33 @@ def _unit(vector):
     return vector * (1.0 / length)
 
 
-def _axis_of(surface):
+# (flat whatever surface OpenCASCADE gave the face: flat_faces, Luca's tapered prism 2026-12-18)
+_plane_of = flat_faces.plane_of
+flat = flat_faces.flat
+
+
+def _axis_of(face):
     """(point, unit direction) of a flat face's normal line / a cylinder's or cone's axis,
     with the kind ("plane", "cylinder", "cone"), or None."""
+    surface = face.Surface
     name = surface.__class__.__name__
     try:
-        if name == "Plane":
-            return "plane", surface.Position, _unit(surface.Axis)
         if name == "Cylinder":
             return "cylinder", surface.Center, _unit(surface.Axis)
         if name == "Cone":
             return "cone", surface.Center, _unit(surface.Axis)
+        plane = _plane_of(face)
+        if plane is not None:
+            return "plane", plane.Position, _unit(plane.Axis)
     except Exception:
         return None
     return None
 
 
-def _about(surface, center, axis):
-    """True when `surface` is turned about the line (center, axis): a plane across it, a
+def _about(face, center, axis):
+    """True when `face` is turned about the line (center, axis): a plane across it, a
     cylinder or cone around it."""
-    found = _axis_of(surface)
+    found = _axis_of(face)
     if found is None:
         return False
     kind, point, direction = found
@@ -116,38 +123,92 @@ def _about(surface, center, axis):
     return (offset - axis * offset.dot(axis)).Length < 1e-6
 
 
+SURFACE_WORDS = {
+    "Cylinder": "a cylinder",
+    "Cone": "a cone",
+    "Sphere": "a sphere",
+    "Toroid": "a torus",
+    "SurfaceOfRevolution": "a turned (revolved) surface",
+    "SurfaceOfExtrusion": "an extruded curve",
+    "OffsetSurface": "an offset surface",
+}
+CURVE_WORDS = {
+    "Ellipse": "an ellipse",
+    "Hyperbola": "a hyperbola",
+    "Parabola": "a parabola",
+    "OffsetCurve": "an offset curve",
+}
+
+
+def _surface_words(face):
+    name = face.Surface.__class__.__name__
+    return SURFACE_WORDS.get(name, "a freeform (spline) surface")
+
+
+class Why(str):
+    """A reason asymmetric() gives ("shape", "corner", ...), with `detail`: the words that say
+    what of these edges stops it (None: no more to say)."""
+
+    detail = None
+
+
+def _why(kind, detail=None):
+    out = Why(kind)
+    out.detail = detail
+    return out
+
+
 class _Piece:
-    """One edge of the group: what it is swept along and its section."""
+    """One edge of the group: what it is swept along and its section. `why`: what keeps it
+    from being swept (words for the dialog), None when it can be."""
 
     def __init__(self, shape, item, edges=None):
         self.index, self.a, self.b = item
         self.edge = (edges if edges is not None else shape.Edges)[self.index - 1]
         self.ok = False
         self.frame = None
+        self.why = "it does not lie between two faces"
         self.faces = blend.faces_of(shape, self.edge)
         if len(self.faces) != 2:
             return
+        self.why = "its two faces meet smoothly there, with no corner to round"
         self.frame = blend.frame(shape, self.edge, self.faces)
         if self.frame is None:
             return
         curve = self.edge.Curve
         name = curve.__class__.__name__
+        if name != "Line" and edge_kind.is_straight(self.edge):
+            name = "Line"  # (a straight B-spline: a tapered extrude's upright edge)
         first, last = self.edge.FirstParameter, self.edge.LastParameter
         self.start, self.end = self.edge.valueAt(first), self.edge.valueAt(last)
         self.closed = False
         if name == "Line":
-            if any(f.Surface.__class__.__name__ != "Plane" for f in self.faces):
+            bent = [f for f in self.faces if not flat(f)]
+            if bent:
+                self.why = "it is straight but runs along a curved face (%s)" % _surface_words(
+                    bent[0]
+                )
                 return
             self.kind = "line"
             self.direction = _unit(self.end - self.start)
+            self.why = "it has no length"
             if self.direction is None:
                 return
             self.length = (self.end - self.start).Length
         elif name == "Circle":
             self.center, self.axis = curve.Center, _unit(curve.Axis)
+            self.why = "it has no axis"
             if self.axis is None:
                 return
-            if not all(_about(f.Surface, self.center, self.axis) for f in self.faces):
+            off = [f for f in self.faces if not _about(f, self.center, self.axis)]
+            if off:
+                if flat(off[0]) or _axis_of(off[0]) is not None:
+                    self.why = (
+                        "it is a circle but a face along it is not turned round the circle's "
+                        "own axis"
+                    )
+                else:
+                    self.why = "it is a circle but runs along %s" % _surface_words(off[0])
                 return
             self.kind = "circle"
             self.angle = last - first
@@ -157,10 +218,14 @@ class _Piece:
             self.out_start = _unit(self.axis.cross(self.start - self.center)) * -1.0
             self.out_end = _unit(self.axis.cross(self.end - self.center))
         else:
+            self.why = "it is %s, not a straight line or a circle" % CURVE_WORDS.get(
+                name, "a freeform (spline) curve"
+            )
             return
         if self.kind == "line":
             self.out_start, self.out_end = self.direction * -1.0, self.direction
         self.ok = True
+        self.why = None
 
     def marks(self, kind):
         """The section's points across the middle of the edge (blend.frame's place):
@@ -289,6 +354,15 @@ class _Piece:
         return self.center + turn.multVec(point - self.center)
 
 
+def sweeps(shape, index, edges=None):
+    """True when asymmetric() can sweep its section along edge `index` of `shape`: the edge's
+    kind and faces (_Piece), not its ends nor its size."""
+    try:
+        return _Piece(shape, (index, 1.0, 1.0), edges).ok
+    except Exception:
+        return False
+
+
 def _conic_edge(p1, middle, p2, ellipse):
     """The Asymmetric round's curve from p1 through `middle` to p2: an arc of the ellipse
     (center, major and minor direction, half axes a >= b) fillet_core.conic_ellipse gives, a
@@ -398,7 +472,7 @@ def _clip(shape, tool, point, out, own, size):
         return None
     cut = 0
     for face in faces:
-        if face.Surface.__class__.__name__ != "Plane":
+        if not flat(face):
             return None
         try:
             u, v = face.Surface.parameter(point)
@@ -760,7 +834,7 @@ def _margin(shape, piece, point, out, how, extent):
     else:
         normals = []
         for face in _end_faces(shape, point, piece.faces):
-            if face.Surface.__class__.__name__ != "Plane":
+            if not flat(face):
                 return None
             normal = _normal_at(face, point)
             if normal is None:
@@ -806,7 +880,7 @@ def _outline(face, reach):
         normal = _unit(face.normalAt(u, v))
         if normal is None:
             return None
-        if name == "Plane":
+        if flat(face):
             return _half_space(point, normal, reach), True
         if name == "Sphere":
             center = surface.Center
@@ -928,7 +1002,7 @@ def _past(shape, face, other, box, reach, depth):
     seen from above, extended, crosses the spoke the bevel stands on (the Tensegrity Tower's
     arm, 20 mm), and nothing over the spoke is past it. None when it cannot be worked out
     (a curved face, a face beyond that cannot be extended); an empty list when it is empty."""
-    if face.Surface.__class__.__name__ != "Plane" or not face.Vertexes:
+    if not flat(face) or not face.Vertexes:
         return None
     made = _outline(other, reach)
     normal = _normal_at(face, face.Vertexes[0].Point)
@@ -1277,7 +1351,7 @@ def _end_planes(shape, piece, point, out, how):
         return [(point, out)]
     planes = []
     for face in _end_faces(shape, point, piece.faces):
-        if face.Surface.__class__.__name__ != "Plane":
+        if not flat(face):
             return None
         normal = _normal_at(face, point)
         if normal is None:
@@ -1287,6 +1361,15 @@ def _end_planes(shape, piece, point, out, how):
             continue  # the edge runs along this face: it does not end the round
         planes.append((point, normal if along > 0 else normal * -1.0))
     return planes or None
+
+
+def _end_words(shape, piece, point):
+    """Why nothing flat ends `piece` at its end `point` (asymmetric()'s "shape" there), in
+    words for the dialog."""
+    for face in _end_faces(shape, point, piece.faces):
+        if not flat(face):
+            return "it ends on a curved face (%s)" % _surface_words(face)
+    return "no face ends it across its end (the faces there run along it)"
 
 
 def _within(point, planes, tol=1e-7):
@@ -1392,9 +1475,11 @@ def asymmetric(shape, items, onto=None, square=()):
     corner already (the vertex is gone from `onto`), the round runs on through it instead
     and meets that round as the rounds of one set meet. An inside corner's round that runs
     past the rim of a ledge is cut flush there (overhang's _trim, bug 5). Straight edges
-    between flat faces and circles on flat, cylindrical or conical faces about one axis.
+    between flat faces (flat whatever surface OpenCASCADE gave them: _plane_of) and circles on
+    flat, cylindrical or conical faces about one axis.
 
-    Returns (solid, None), or (None, why): "shape" (an edge or face of another kind), "corner"
+    Returns (solid, None), or (None, why): "shape" (an edge or face of another kind: a Why whose
+    detail says what), "corner"
     (an outside edge and an inside corner meet, three picked edges at a point other than a
     box's or a pocket's corner, two rounds that would step where they meet, a round that
     would run on into the part past a corner), "size" (it does not fit on its faces: a
@@ -1403,8 +1488,9 @@ def asymmetric(shape, items, onto=None, square=()):
         return None, "shape"
     every = shape.Edges
     pieces = [_Piece(shape, item, every) for item in items]
-    if not all(p.ok for p in pieces):
-        return None, "shape"
+    for piece in pieces:
+        if not piece.ok:
+            return None, _why("shape", piece.why)
     plan = _corners("conic", pieces, square)
     if plan is None:
         return None, "corner"
@@ -1438,7 +1524,7 @@ def asymmetric(shape, items, onto=None, square=()):
                     found = _end_planes(shape, piece, point, out, ("free",))
                     margin = _margin(shape, piece, point, out, ("free",), extent)
                     if found is None or margin is None:
-                        return None, "shape"
+                        return None, _why("shape", _end_words(shape, piece, point))
                     if piece.kind == "circle":
                         margin = _turn_past(piece, hair, side, found)
                     fit.extend(found)
@@ -1448,7 +1534,7 @@ def asymmetric(shape, items, onto=None, square=()):
                 found = _end_planes(shape, piece, point, out, how)
                 margin = _margin(shape, piece, point, out, how, extent)
                 if found is None or margin is None:
-                    return None, "shape"
+                    return None, _why("shape", _end_words(shape, piece, point))
                 if piece.kind == "circle" and how[0] != "joined":
                     margin = min(math.radians(10.0), (2.0 * math.pi - piece.angle) / 3.0)
                 elif (

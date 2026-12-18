@@ -317,6 +317,15 @@ class FlangePanel(Panel):
         if self.kind == "contour" and self.attached is not None:
             keys -= {"orientation"}  # the side that carries the sheet on
             keys.add("override_bend_radius")
+            # along its edge like an edge flange: Full Edge, Symmetric, Two Sides (G)
+            keys.add("width_type")
+            if o["width_type"] == "symmetric":
+                keys.add("width")
+            elif o["width_type"] in ("two_sides", "two_offsets"):
+                keys |= {"distance1", "width2"}
+            keys.add("override_bend_relief")
+            if o["override_bend_relief"]:
+                keys |= {"relief_shape", "relief_width", "relief_depth", "relief_remnant"}
         elif self.kind == "contour":
             keys |= {"distance", "direction", "flip", "override_bend_radius"}
             if o["direction"] == "two_sides":
@@ -361,7 +370,8 @@ class FlangePanel(Panel):
             if label is not None:
                 label.setVisible(visible)
         self.mode.setText(
-            "Contour flange on the edge of %s: it runs the whole edge, bent out of the sheet."
+            "Contour flange on the edge of %s: it runs along the edge (the Width you choose), "
+            "bent out of the sheet."
             % (self._join_body().Label if self._join_body() is not None else "the body")
             if self.kind == "contour" and self.attached is not None
             else MODE_TEXT[self.kind]
@@ -557,7 +567,7 @@ class FlangePanel(Panel):
 
     def _check_attached(self):
         """A contour drawn from the end of a sheet edge joins that edge (Fusion): Operation
-        Join, the Distance options hidden (it runs the whole edge)."""
+        Join, the Distance options hidden (it runs along the edge, by the Width)."""
         self.attached = None
         if self.kind != "contour" or not self.refs:
             return

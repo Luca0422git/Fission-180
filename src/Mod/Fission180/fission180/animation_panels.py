@@ -1592,8 +1592,8 @@ class PublishPanel(AnimPanel):
 
     def _finished(self, path, error):
         self.job = None
-        if self._closed:
-            return
+        if self._closed or error == self.video.CLOSED:
+            return  # (a design closed: the workspace ends its dialog)
         if error:
             self.message.setText("⚠ %s" % error)
             self.progress.setVisible(False)

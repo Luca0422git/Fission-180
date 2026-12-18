@@ -218,6 +218,24 @@ def plain_value(number, unit="mm"):
         return float(number)
 
 
+_MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
+
+
+def _exact_text(value, unit):
+    """`value` (mm, deg) as a box's text, exact and in the design's units ("0.375 in")."""
+    if unit == "mm":
+        try:
+            from . import design_units
+
+            shown = design_units.length_unit()
+        except Exception:
+            shown = "mm"
+        return "%.12g %s" % (value / _MM_PER.get(shown, 1.0), shown if shown in _MM_PER else "mm")
+    if unit == "deg":
+        return "%.12g deg" % value
+    return "%.12g" % value
+
+
 class DistanceField:
     """A plain number typed in the box is in the design's units (mm, inches...; degrees for
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
@@ -393,7 +411,14 @@ class DistanceField:
             if not self.widget.isVisible():
                 return True
             value = self._read(typed).value
-            if abs(float(self.widget.property("rawValue")) - value) > 1e-12:
+            # The box gets the exact value as text, as if it had been typed ("0.375 in" for
+            # "3/8 in"). Setting the value made the box show it rounded ("0.37 in": 9.525 / 25.4
+            # is 0.37499...), and FreeCAD read that text back when the focus left the box: a
+            # 3/8 in hole came out 0.37 in deep (fix/ki-animation 6db1353f, this part only).
+            edit = self.widget.findChild(QtWidgets.QLineEdit)
+            if edit is not None:
+                edit.setText(_exact_text(value, self.unit))
+            if edit is None or abs(float(self.widget.property("rawValue")) - value) > 1e-9:
                 self.set_value(value)
             owner = getattr(self._on_change, "__self__", None)
             if self._on_change is not None and not getattr(owner, "_closed", False):

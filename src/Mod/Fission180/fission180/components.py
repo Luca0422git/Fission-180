@@ -260,13 +260,19 @@ def bodies_in(doc, component, recursive=False):
 
 
 def present_bodies_in(doc, component, recursive=False):
-    """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off): what
-    the component has now, as the browser lists it (bodies.present_bodies)."""
-    found = bodies_in(doc, component, recursive)
-    if not found:
-        return found
+    """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off) and
+    those that are no body to a person (bodies.is_placeholder): what the component has now,
+    as the browser lists it (bodies.present_bodies)."""
     from . import bodies
 
+    off = bodies.suppressed_components(doc)
+    found = [
+        b
+        for b in bodies_in(doc, component, recursive)
+        if not bodies.is_placeholder(b) and not bodies.in_suppressed_component(b, off)
+    ]
+    if not found:
+        return found
     gone = bodies.unlisted(doc)
     return [b for b in found if b.Name not in gone] if gone else found
 
@@ -400,6 +406,10 @@ def keep_root_origin(doc):
     try:
         if doc is None or not App.GuiUp or has_root_body(doc):
             return None
+        if not of_type(doc, PART):
+            # (a design without components whose last body was deleted is empty, as before:
+            # CI selection_dialogs, Del of the only body must leave no body)
+            return None
         body = new_body_in(doc, None)
         log("the design's Origin: an empty body at the root holds it (%s)" % body.Label)
         return body
@@ -418,6 +428,11 @@ def keep_root_origin_opened(doc):
             return None
         if not of_type(doc, "App::Part"):
             return None  # (only a design of components: a drawing's file has none)
+        if App.ActiveDocument is not doc:
+            # (a design opened hidden for its links or to be copied in, Data Panel: it is not
+            # what the browser shows, and an empty body was copied in with it: CI
+            # data_panel_fusion)
+            return None
         gdoc = None
         try:
             import FreeCADGui as Gui

@@ -423,9 +423,13 @@ def components_of(sources):
     a body inside a component counts as that component; a body at the root as itself."""
     from . import components, material
 
+    from . import bodies
+
     found = []
     index = {}
     for body in sources:
+        if bodies.is_bare(body):
+            continue  # (the empty body that holds the design's Origin is no part)
         comp = components.component_of(body)
         unit = comp if comp is not None else body
         key = unit.Name

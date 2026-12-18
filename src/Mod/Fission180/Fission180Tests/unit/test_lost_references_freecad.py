@@ -7,7 +7,7 @@ Pull of a side, a sketch's projected edge (before 2026-12-18 it stayed frozen wh
 was, silently; one not found for sure stays frozen and the timeline warns now); a hole taken
 away under a fillet, or replaced by two either side of it, leaves the fillet red ("pick it
 again") instead of moving it onto another hole; a memory saved before 2026-12-18 still works;
-a joint's face is taken only when it is clearly the most alike.
+a joint's face is taken only when it is clearly the most alike, a moved hole's rim followed.
 Skipped when FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
 import os
@@ -40,7 +40,7 @@ class LostReferences(unittest.TestCase):
         self.assertNotIn("lost refs ERROR", self.output)
         done = re.search(r"lost refs done (\d+) (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-3000:])
-        self.assertEqual(int(done.group(1)), 15, self.output[-3000:])
+        self.assertEqual(int(done.group(1)), 17, self.output[-3000:])
 
     def test_every_case_passed(self):
         self.assertEqual(re.findall(r"lost refs (.*): FAIL", self.output), [], self.output[-4000:])

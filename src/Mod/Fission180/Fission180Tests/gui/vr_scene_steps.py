@@ -967,8 +967,9 @@ s5_double_aim.while_busy = True
 
 
 def s5_double():
-    """Two quick trigger clicks on the value: a double-click (2 frames each: also at xr_check's
-    ~15 pictures a second, well within Qt's double-click time)."""
+    """Two quick trigger clicks on the value: a double-click (2 frames each: 4 / 72 s of the
+    pretend headset's time between the presses, well within Qt's double-click time at any
+    frame rate: vr_drive gives its frames that time, also from Monado)."""
     a.hands().then(2, right={"trigger": 1.0}).then(2, right={"trigger": 0.0}) \
         .then(2, right={"trigger": 1.0}).then(3, right={"trigger": 0.0})
 

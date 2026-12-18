@@ -24,7 +24,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, edge_kind, joints_core as core, log, motion_core, warn
+from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
 ASSEMBLY_LABEL = "Assembly"
@@ -471,10 +471,10 @@ def planar_face_ref(pick):
     shape = pick.obj.Shape
     if pick.element.startswith("Face"):
         face = shape.getElement(pick.element)
-        if face is not None and face.Surface.TypeId == "Part::GeomPlane":
+        if face is not None and flat_faces.flat(face):
             return pick.ref
     for i, face in enumerate(shape.Faces):
-        if face.Surface.TypeId == "Part::GeomPlane":
+        if flat_faces.flat(face):
             return reference(pick.part, pick.obj, "Face%d" % (i + 1))
     raise JointError(
         "%s has no flat face: a Planar or Pin-Slot joint needs one on each component."
@@ -485,7 +485,7 @@ def planar_face_ref(pick):
 # -- snap points -----------------------------------------------------------------------------------
 def _face_frame(face):
     """(point, Z, X hint) of a face's centre snap in shape coordinates."""
-    surface = face.Surface
+    surface = flat_faces.surface(face)  # (a B-spline wall that is flat: its plane)
     kind = surface.TypeId
     if kind == "Part::GeomPlane":
         centre = face.CenterOfMass
@@ -531,7 +531,7 @@ def _longest_edge_direction(face):
         edges = face.Edges
     else:
         edges = list(wires[0].Edges)
-        best = max((e.Length for e in edges if e.Curve.TypeId == "Part::GeomLine"), default=0.0)
+        best = max((e.Length for e in edges if edge_kind.is_straight(e)), default=0.0)
         for wire in wires[1:]:
             try:
                 if wire.BoundBox.DiagonalLength >= best - 1e-9:
@@ -540,7 +540,7 @@ def _longest_edge_direction(face):
                 edges.extend(wire.Edges)
     best = None
     for edge in edges:
-        if edge.Curve.TypeId == "Part::GeomLine" and (best is None or edge.Length > best.Length):
+        if edge_kind.is_straight(edge) and (best is None or edge.Length > best.Length):
             best = edge
     if best is None:
         return None
@@ -737,7 +737,7 @@ def _true_loop(shape, snap):
                     centre, radius = c, r
                 elif (c - centre).Length > 1e-6 or abs(r - radius) > 1e-6:
                     return snap  # arcs of different circles (a slot): the centre of area
-            elif kind in ("Part::GeomLine", "Part::GeomLineSegment"):
+            elif kind in ("Part::GeomLine", "Part::GeomLineSegment") or edge_kind.is_straight(edge):
                 return snap
             else:
                 other = True
@@ -1160,7 +1160,46 @@ def find_alike(shape, sig):
         score = likeness(shape, name, sig, size)
         if score is not None:
             scored.append((score, name))
-    return refind.clear_best(scored)
+    return refind.clear_best(_one_per_axis(shape, scored))
+
+
+AXIS_TOL = 1e-3  # (mm) round elements whose axes are this close share one axis line
+
+
+def _axis_line(shape, name):
+    """(a point, direction) of the axis of a round element (a circle, a cylinder, a cone),
+    or None."""
+    sig = element_signature(shape, name)
+    if not sig or "axis" not in sig or "centre" not in sig:
+        return None
+    return _vec(sig["centre"]), _vec(sig["axis"])
+
+
+def _same_line(one, other):
+    (c1, a1), (c2, a2) = one, other
+    if abs(a1.dot(a2)) < 1.0 - 1e-6:
+        return False
+    off = c2 - c1
+    return (off - a1 * off.dot(a1)).Length <= AXIS_TOL
+
+
+def _one_per_axis(shape, scored):
+    """[(score, name)] with only the most alike of the round elements on one axis line: the
+    rims of one hole or one counterbore are one place, not rivals, so refind.clear_best weighs
+    places (two holes, two faces) against each other. Without this a hole moved 6.7 mm in a
+    10 mm plate lost its screw's joint: its top rim 6.7 mm away, its counterbore floor 7.5."""
+    kept, lines = [], []
+    for score, name in sorted(scored, key=lambda pair: pair[0]):
+        try:
+            line = _axis_line(shape, name)
+        except Exception:
+            line = None
+        if line is not None:
+            if any(_same_line(line, other) for other in lines):
+                continue
+            lines.append(line)
+        kept.append((score, name))
+    return kept
 
 
 def _record_elements(record):
@@ -1417,7 +1456,7 @@ def note_lost(doc):
 # -- position modes: Between Two Faces, Two Edge Intersection -------------------------------------
 def _plane_of(shape, element):
     face = shape.getElement(element) if element.startswith("Face") else None
-    if face is None or face.Surface.TypeId != "Part::GeomPlane":
+    if face is None or not flat_faces.flat(face):
         raise JointError("Between Two Faces needs flat faces: pick a flat face.")
     centre = face.CenterOfMass
     u, v = face.Surface.parameter(centre)
@@ -1454,7 +1493,7 @@ def _shared_face_normal(shape, e1, e2):
     try:
         a, b = shape.getElement(e1), shape.getElement(e2)
         for face in shape.Faces:
-            if face.Surface.TypeId != "Part::GeomPlane":
+            if not flat_faces.flat(face):
                 continue
             names = [x for x in face.Edges]
             if any(x.isSame(a) for x in names) and any(x.isSame(b) for x in names):

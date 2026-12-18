@@ -87,6 +87,21 @@ class View3D:
         x, y = self.view.getPointOnViewport(world)
         return (x / self.ratio, self.gl.height() - y / self.ratio)
 
+    def facing(self, local):
+        """(right, up, mm per pixel): the screen's directions at sketch point `local`, in
+        sketch coordinates (a snap dot faces the viewer)."""
+        try:
+            rot = self.view.getCameraOrientation()
+            inv = self.inverse.Rotation
+            right = _tuple(inv.multVec(rot.multVec(App.Vector(1, 0, 0))))
+            up = _tuple(inv.multVec(rot.multVec(App.Vector(0, 1, 0))))
+        except Exception:
+            right, up = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+        a = self.screen(local)
+        b = self.screen(core.add(local, right))
+        d = math.hypot(a[0] - b[0], a[1] - b[1])
+        return right, up, (1.0 / d if d > 1e-9 else self.mm_per_px(local))
+
     def mm_per_px(self, local):
         a = self.screen(local)
         b = self.screen(core.add(local, (1.0, 0.0, 0.0)))
@@ -738,7 +753,8 @@ class Manipulator:
 # -- the 3D tools ---------------------------------------------------------------------------
 class Snap3D:
     """Where a 3D point goes: point (sketch x, y, z), tie (a sketch point: "v:id:pos"),
-    on (what it sits on, for the hint: "point", "corner", "edge", "plane"), vertex (the
+    on (what it sits on: "point", "corner", "curve" (of the sketch, its included geometry
+    or its 3D curves), "edge" (of the design), "plane"), vertex (the
     sketch vertex (geo, pos) it sits on, the origin and projected points too, or None)."""
 
     def __init__(self, point, tie="", on="plane", free=False, vertex=None):
@@ -769,6 +785,7 @@ class Line3D(draw.DrawTool):
         self.made = []  # (object, edge number) of the curves made (tests)
         self.flat = []  # geometry numbers of the sketch lines made on its plane (tests)
         self._included = None  # [(point, tie)] of the included geometry, read once
+        self._curves = None  # (the Geometry they were read with, snap_curves())
 
     # -- life cycle ---------------------------------------------------------------------
     def start(self):
@@ -786,7 +803,7 @@ class Line3D(draw.DrawTool):
         plane = LABELS[layer(self.session).plane]
         if not self.chain:
             return (
-                "click the start point (on the %s, or a corner); the manipulator's planes "
+                "click the start point (on the %s, or a point or curve); the manipulator's planes "
                 "change the plane." % plane
             )
         return "click the next point (on the %s); Enter or Esc ends." % plane
@@ -821,18 +838,28 @@ class Line3D(draw.DrawTool):
         hit = core.ray_plane(origin, direction, anchor, plane)
         if ctrl:
             return Snap3D(hit if hit is not None else anchor, free=True)
-        # points drawn in 3D, the sketch's own points, then corners and edges of the design
+        # Fusion: whatever plane the line draws on, what is under the pointer takes the point
+        # where it is in space (Luca, 2026-12-18: on another plane than the sketch's, the
+        # snaps only worked where that plane happened to pass): the points of the sketch,
+        # of its included geometry and of its 3D curves (ends, middles, centres, quadrants),
+        # a corner of the design, a point along one of those curves, an edge of the design
         found = self._near_point(v, pos)
         if found is not None:
             return found
-        found = self._on_design(v, pos)
+        design = self._on_design(v, pos)
+        if design is not None and design.on == "corner":
+            return design
+        grid = None
+        if hit is not None:
+            from .sketch_infer import _grid_size
+
+            grid = core.grid_snap(hit, anchor, plane, _grid_size(self.session))
+        found = self._on_curve(v, pos, grid)
         if found is not None:
             return found
-        if hit is None:
-            return Snap3D(anchor)
-        from .sketch_infer import _grid_size
-
-        return Snap3D(core.grid_snap(hit, anchor, plane, _grid_size(self.session)))
+        if design is not None:
+            return design
+        return Snap3D(grid if grid is not None else anchor)
 
     def _near_point(self, v, pos):
         best = None
@@ -845,6 +872,9 @@ class Line3D(draw.DrawTool):
         geometry = self.geometry()
         for key, (x, y) in geometry.verts:
             candidates.append(((x, y, 0.0), _VERTEX_TIE, key))
+        for spot in geometry.snaps:
+            if spot.key is None:  # middles, quadrants, crossings (ends and centres: verts)
+                candidates.append(((spot.point[0], spot.point[1], 0.0), "", None))
         pick = draw.pick_pixels()
         for p, tie, key in candidates:
             s = v.screen(p)
@@ -871,6 +901,117 @@ class Line3D(draw.DrawTool):
                 warn("3D Sketch: %s" % exc)
                 self._included = []
         return self._included
+
+    def snap_curves(self):
+        """[(3D polyline, its shape or None)] in sketch coordinates of the curves a point
+        lands on: the sketch's own and projected curves (on its plane), its included 3D
+        geometry and its 3D curves; read again when the sketch changed."""
+        import Part
+
+        geometry = self.geometry()
+        if self._curves is not None and self._curves[0] is geometry:
+            return self._curves[1]
+        out = []
+        seen = set()
+        try:
+            from .sketch_build import geometry as geometry_of
+
+            for geo, _curve in geometry.hits:
+                if geo in (-1, -2) or geo in seen:  # (the sketch's axes: endless)
+                    continue
+                seen.add(geo)
+                poly = geometry.curve_points(geo, 48)
+                if len(poly) < 2:
+                    continue
+                try:
+                    edge = geometry_of(self.sketch, geo).toShape()
+                except Exception:
+                    edge = None
+                out.append(([(x, y, 0.0) for x, y in poly], edge))
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
+        try:
+            from . import sketch_include3d
+
+            for edge in sketch_include3d.snap_edges(self.sketch):
+                out.append(([_tuple(p) for p in edge.discretize(48)], edge))
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
+        found = layer(self.session, create=False)
+        for _key, poly in found.curve_polylines() if found is not None else []:
+            try:
+                shape = Part.makePolygon([_vec(p) for p in poly])
+            except Exception:
+                shape = None
+            out.append((poly, shape))
+        self._curves = (geometry, out)
+        return out
+
+    def _on_curve(self, v, pos, grid=None):
+        """A point along a curve of the sketch (its own, projected, included or 3D) under
+        the pointer, wherever it is in space, or None. grid: the grid point on the drawing
+        plane there, taken when it lies on the curve (a click on a grid point of a line
+        stays exact)."""
+        import Part
+
+        here = _pixel(pos)
+        pick = draw.pick_pixels()
+        best = None
+        for poly, edge in self.snap_curves():
+            found = core.polyline_nearest(here, poly, [v.screen(p) for p in poly])
+            if found is not None and found[0] <= pick and (best is None or found[0] < best[0]):
+                best = (found[0], found[1], edge)
+        if best is None:
+            return None
+        point, shape = best[1], best[2]
+        if shape is not None:
+            if grid is not None:
+                s = v.screen(grid)
+                try:
+                    on = shape.distToShape(Part.Vertex(_vec(grid)))[0] <= 1e-6
+                except Exception:
+                    on = False
+                if on and math.hypot(s[0] - here[0], s[1] - here[1]) <= pick:
+                    return Snap3D(grid, "", "curve")
+            point = self._onto(shape, point, v, pos)
+        return Snap3D(point, "", "curve")
+
+    def _onto(self, edge, near, v, pos):
+        """The point of the edge (or wire) under the pointer (nearest to its ray), else the
+        one nearest to `near` (a point on the polyline along it)."""
+        import Part
+
+        try:
+            origin, direction = v.ray(pos)
+            t = core.dot(core.sub(near, origin), direction)
+            reach = 1000.0 + core.length(near)
+            ray = Part.LineSegment(
+                _vec(core.add(origin, core.mul(direction, t - reach))),
+                _vec(core.add(origin, core.mul(direction, t + reach))),
+            ).toShape()
+            found = _tuple(edge.distToShape(ray)[1][0][0])
+            s = v.screen(found)
+            if math.hypot(s[0] - pos.x(), s[1] - pos.y()) <= draw.pick_pixels():
+                return found
+        except Exception:
+            pass
+        try:
+            return _tuple(edge.distToShape(Part.Vertex(_vec(near)))[1][0][0])
+        except Exception:
+            return near
+
+    def show_dot(self, snap):
+        """The snap dot where the point lands on something (a point, a curve, a corner, an
+        edge), at its place in space, facing the viewer (Fusion's 3D sketch shows it on any
+        plane)."""
+        try:
+            if snap is None or snap.free or snap.on == "plane":
+                self.preview.show_dot(None, None)
+                return
+            right, up, px = View3D(self.session).facing(snap.point)
+            self.preview.show_dot(snap.point, px, facing=(right, up))
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
 
     def _on_design(self, v, pos):
         """A corner (or an edge) of a body under the pointer: the point lands on it."""
@@ -1025,6 +1166,7 @@ class Line3D(draw.DrawTool):
         super().undone()
         self.chain = []
         self._included = None
+        self._curves = None
         self._show_manipulator()
 
     def state(self):
