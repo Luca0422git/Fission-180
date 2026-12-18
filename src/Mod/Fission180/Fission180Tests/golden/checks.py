@@ -44,7 +44,7 @@ import tempfile
 
 import FreeCAD as App
 
-from fission180.ai.ops.extrude_bodies_ops import _body as _step_body
+from fission180.ai.ops.extrude_bodies_ops import _body
 from fission180.ai.ops.inspect_ops import _bodies, _ref
 
 from .builder import Builder, BuildError
@@ -55,22 +55,6 @@ TOL = 1e-6
 
 def _close(a, b, tol=1e-6):
     return abs(a - b) <= tol * max(1.0, abs(b))
-
-
-def _body(builder, step_id):
-    """The body of a step, for a check: also a body a later step used up (the AI's steps
-    refuse those, bodies_ops._body; a check names them on purpose: used_up, a Combine's
-    tool kept or gone, a body's volume before it was joined)."""
-    from fission180 import bodies
-
-    try:
-        return _step_body(builder, step_id)
-    except BuildError:
-        obj = builder.objects.get(step_id)
-        body = bodies.body_of(obj) if obj is not None else None
-        if body is None:
-            raise
-        return body
 
 
 def _check_body(where, body, want):
