@@ -29,8 +29,9 @@ time you start it, but treat that as a safety net, not a plan.
   are not there yet (for example weld corner reliefs, and a flat pattern for a Brake Form
   lofted flange), and Design Advice is slow on big parts. The details are in
   [parity/sheet-metal.md](parity/sheet-metal.md) and [parity/plastic.md](parity/plastic.md).
-- **Simulation has Fusion's Static Stress study only**, one set of loads per study (make a
-  second study for another load case). Bodies that touch are glued (Bonded) unless you pick
+- **Simulation has Fusion's Static Stress study only.** A study can hold several load cases
+  (right-click a Load Case in the browser: New Load Case); gravity, when on, acts in every
+  load case. Bodies that touch are glued (Bonded) unless you pick
   another contact type: Separation, Sliding, Rough and No Contact work (Automatic Contacts for
   every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet.
   Separation and Rough take longer to solve (the solver works in steps), and a body held only

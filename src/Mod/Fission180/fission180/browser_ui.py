@@ -56,7 +56,7 @@ DRAGGABLE = ("body", "component")
 SELECTABLE_TYPES = core.BODY_TYPES | core.MESH_TYPES | core.COMPONENT_TYPES
 DROP_TARGETS = ("component", "document")
 # The SIMULATION workspace's rows (simulation_browser.py, beta 3) that can be renamed.
-SIM_RENAMABLE = ("sim_study", "sim_item", "sim_document")
+SIM_RENAMABLE = ("sim_study", "sim_item", "sim_document", "sim_loadcase")
 # The MANUFACTURE workspace's rows (manufacture_browser.py, wave 7 cam): their kinds start with
 # "sim_cam_" so they take the SIMULATION hooks below, which hand them to manufacture_browser.
 SIM_RENAMABLE += ("sim_cam_setup", "sim_cam_op", "sim_cam_document")

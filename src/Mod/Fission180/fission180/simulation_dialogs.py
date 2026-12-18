@@ -1446,7 +1446,7 @@ def attribute_rows(study):
     units = design_units(study.Document)
     lost = {i.Name for i in sim.lost_items(study)}
     rows = []
-    for item in sim.items(study):
+    for item in sim.items(study, case="active"):
         data = sim.item_data(item)
         if data["category"] not in ("constraint", "load"):
             continue  # (local mesh controls are not in the load case)
@@ -1491,7 +1491,8 @@ def open_attributes(study):
         study.Document,
         _table_dialog(
             "Fission180SimAttributes",
-            "Load Case Attributes: %s" % study.Label,
+            "Load Case Attributes: %s, %s"
+            % (study.Label, _sim().case_label(study, _sim().active_case(study))),
             ["Name", "Type", "Location", "Magnitude", "Direction", "Status"],
             attribute_rows(study),
         ),

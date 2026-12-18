@@ -313,18 +313,16 @@ def _item_node(study_name, item):
     return node
 
 
-def study_node(study, active):
-    """One study's subtree. `study`: {"name", "label", "type", "constraints": [item], "loads":
-    [item], "gravity": bool, "gravity_text", "mesh": "made" | "" , "mesh_text", "local": [item],
-    "solved": bool, "out_of_date": bool, "results_text", "contacts_text", "materials_text"};
-    item: {"name", "label", "category", "kind", "suppressed", "lost", "unbuilt", "describe"}."""
-    name = study["name"]
-    constraints = [_item_node(name, i) for i in study.get("constraints", [])]
-    loads = [_item_node(name, i) for i in study.get("loads", [])]
+def _case_node(study, name, case, first, count):
+    """One load case's row with its Constraints and Loads (the first case keeps the keys a
+    study had when it had one: open rows and tests still find them)."""
+    suffix = "" if first else ":" + case["id"]
+    constraints = [_item_node(name, i) for i in case.get("constraints", [])]
+    loads = [_item_node(name, i) for i in case.get("loads", [])]
     if study.get("gravity"):
         loads.append(
             bcore._node(
-                "sim_gravity:" + name,
+                "sim_gravity:" + name + suffix,
                 "Gravity",
                 "sim_gravity",
                 "sim_gravity",
@@ -334,9 +332,9 @@ def study_node(study, active):
                 tip=study.get("gravity_text", "Gravity on: every body weighs on the model"),
             )
         )
-    case_children = [
+    children = [
         bcore._node(
-            "sim_constraints:" + name,
+            "sim_constraints:" + name + suffix,
             "Constraints",
             "folder",
             "sim_folder",
@@ -347,7 +345,7 @@ def study_node(study, active):
             tip="Where the model is held",
         ),
         bcore._node(
-            "sim_loads:" + name,
+            "sim_loads:" + name + suffix,
             "Loads",
             "folder",
             "sim_folder",
@@ -358,6 +356,51 @@ def study_node(study, active):
             tip="What pushes on the model",
         ),
     ]
+    node = bcore._node(
+        "sim_loadcase:" + name + suffix,
+        case["label"],
+        "sim_loadcase",
+        "sim_loadcase",
+        name,
+        None,
+        children=children,
+        study=name,
+        object_label=case["label"],
+        tip=(
+            "The constraints and loads solved together"
+            + (
+                ""
+                if count == 1
+                else (
+                    " (active: the SETUP commands add to it)"
+                    if case.get("active")
+                    else "; double-click to make it the active load case"
+                )
+            )
+        ),
+    )
+    node["case"] = case["id"]
+    node["active"] = bool(case.get("active")) and count > 1
+    node["only_case"] = count == 1
+    return node
+
+
+def study_node(study, active):
+    """One study's subtree. `study`: {"name", "label", "type", "constraints": [item], "loads":
+    [item], "gravity": bool, "gravity_text", "mesh": "made" | "" , "mesh_text", "local": [item],
+    "solved": bool, "out_of_date": bool, "results_text", "contacts_text", "materials_text"};
+    item: {"name", "label", "category", "kind", "suppressed", "lost", "unbuilt", "describe"}."""
+    name = study["name"]
+    cases = study.get("cases") or [
+        {
+            "id": "1",
+            "label": "Load Case 1",
+            "active": True,
+            "constraints": study.get("constraints", []),
+            "loads": study.get("loads", []),
+        }
+    ]
+    case_nodes = [_case_node(study, name, c, k == 0, len(cases)) for k, c in enumerate(cases)]
     mesh_children = [_item_node(name, i) for i in study.get("local", [])]
     mesh = bcore._node(
         "sim_mesh:" + name,
@@ -381,17 +424,7 @@ def study_node(study, active):
             study=name,
             tip=study.get("materials_text", "The material of each body in this study"),
         ),
-        bcore._node(
-            "sim_loadcase:" + name,
-            "Load Case 1",
-            "sim_loadcase",
-            "sim_loadcase",
-            name,
-            None,
-            children=case_children,
-            study=name,
-            tip="The constraints and loads solved together",
-        ),
+    ] + case_nodes + [
         bcore._node(
             "sim_contacts:" + name,
             "Contacts",
@@ -517,7 +550,19 @@ MENUS = {
         "Delete",
     ],
     "sim_materials": ["Study Materials"],
-    "sim_loadcase": ["Load Case Attributes", "-", "Structural Constraints", "Structural Loads"],
+    "sim_loadcase": [
+        "Activate Load Case",
+        "Load Case Attributes",
+        "-",
+        "Structural Constraints",
+        "Structural Loads",
+        "-",
+        "New Load Case",
+        "Clone Load Case",
+        "-",
+        "Rename",
+        "Delete Load Case",
+    ],
     "sim_folder": [],
     "sim_item": ["Edit", "-", "Suppress", "-", "Rename", "Delete"],
     "sim_gravity": ["Edit Gravity", "-", "Toggle Gravity Off"],
@@ -535,6 +580,11 @@ def menu_for(node):
     entries = list(MENUS.get(node.get("kind"), []))
     if node.get("kind") == "sim_study" and node.get("active"):
         entries = [e for e in entries if e != "Activate"]
+    if node.get("kind") == "sim_loadcase":
+        if node.get("active") or node.get("only_case"):
+            entries = [e for e in entries if e != "Activate Load Case"]
+        if node.get("only_case"):
+            entries = [e for e in entries if e != "Delete Load Case"]
     if node.get("kind") == "sim_body" and node.get("status") == "suppressed":
         entries = ["Include in Study" if e == "Exclude from Study" else e for e in entries]
     if node.get("kind") == "sim_item" and node.get("status") == "suppressed":
