@@ -39,6 +39,20 @@ class UnitTests(unittest.TestCase):
             self.assertIsNone(insert.dxf_file_unit(path))
             self.assertIsNone(insert.dxf_file_unit(os.path.join(folder, "missing.dxf")))
 
+    def test_fission180_dxf_is_millimetres(self):
+        """Our own drawing / flat pattern DXF (R12: no $INSUNITS) says mm in a comment: it
+        came into an inch design 25.4 times too big (drawings bug hunt 2, 2026-12-18)."""
+        from fission180 import drawing_core
+
+        dxf = drawing_core.DxfWriter()
+        dxf.line(0.0, 0.0, 80.0, 0.0)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "drawing.dxf")
+            with open(path, "w") as handle:
+                handle.write(dxf.to_text())
+            self.assertEqual(insert.dxf_file_unit(path), 1.0)
+            self.assertEqual(insert.dxf_unit_factor(insert.dxf_file_unit(path), None, 25.4), 1.0)
+
 
 class DxfUnitTests(unittest.TestCase):
     """How a DXF's curves are scaled (insert.dxf_unit_factor). FreeCAD reads a DXF that

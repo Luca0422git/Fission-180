@@ -105,6 +105,11 @@ def dxf_file_unit(path):
         return None
     match = re.search(r"\$INSUNITS\s*\n\s*70\s*\n\s*(\d+)", head)
     if not match:
+        # Fission 180's own drawing and flat pattern DXFs are R12, which has no unit
+        # variable: a comment at the top says millimetres (an exported drawing inserted in
+        # an inch design came in 25.4 times too big)
+        if re.search(r"^\s*999\s*\n\s*Fission 180 DXF: units millimetres", head, re.M):
+            return 1.0
         return None
     return DXF_UNITS.get(int(match.group(1)))
 

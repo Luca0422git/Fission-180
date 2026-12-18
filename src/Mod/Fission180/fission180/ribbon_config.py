@@ -1234,6 +1234,12 @@ DRAWING_CREATE = group(
             note="Move round the base view and click: top, side and isometric views.",
         ),
         item(
+            "Auxiliary View",
+            "Fission180_DrawingAuxiliaryView",
+            "dw_projected_view",
+            note="Click a slanted edge of a view, then place a view square to it.",
+        ),
+        item(
             "Section View",
             "Fission180_DrawingSectionView",
             "dw_section_view",

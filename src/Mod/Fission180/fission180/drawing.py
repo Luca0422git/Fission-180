@@ -923,7 +923,13 @@ def _turn_children(view):
         child_kind = _get(child, "Fission180Kind", "")
         if not child_kind:
             continue
-        direction, xdir = core.projected_axes(axes_of(view), child_kind)
+        if child_kind == AUXILIARY:
+            info = _auxiliary_info(view, auxiliary_line_of(child))
+            if info is None:
+                continue
+            direction, xdir, _normal = core.section_axes(axes_of(view), info)
+        else:
+            direction, xdir = core.projected_axes(axes_of(view), child_kind)
         child.Direction = V(*direction)
         child.XDirection = V(*xdir)
         _turn_children(child)
@@ -937,8 +943,8 @@ def is_isometric(view):
     """A view looking at the design from a slant (Home, or an isometric projected view):
     its lengths are foreshortened, so Fusion does not dimension it. A section is a true
     view of its cut whatever its direction; a detail is what its parent is."""
-    if is_section(view):
-        return False
+    if is_section(view) or is_auxiliary(view):
+        return False  # (an auxiliary view shows its slanted face's true size)
     if view.TypeId == DETAIL:
         parent = view.BaseView
         return is_isometric(parent) if alive(parent) else False
@@ -947,25 +953,62 @@ def is_isometric(view):
     return len(big) > 1
 
 
-def _family(view):
-    """A view and the projected views made from it, at any depth."""
-    found = [view]
-    for child in children_of(view):
-        found += _family(child)
+OWN_STYLE = "Fission180OwnStyle"
+OWN_SCALE = "Fission180OwnScale"
+
+
+def _family(view, own=None):
+    """A view and the views that take a setting from it: the projected views made from it
+    at any depth, and a broken view's hidden original (it stands for the same view) or an
+    original's broken stand-in. `own` (OWN_STYLE / OWN_SCALE): a projected view whose
+    setting was changed on itself keeps it, and so do the views made from it (Fusion: "if
+    you override a property in the projected view, it will not update when the base view
+    changes")."""
+    found = []
+
+    def visit(v):
+        if any(same(v, f) for f in found):
+            return
+        found.append(v)
+        for child in children_of(v):
+            if not (own and _get(child, own, False)):
+                visit(child)
+        original = _get(v, "Fission180BrokenOf", None)
+        if v.TypeId == BROKEN and alive(original):
+            visit(original)
+        for user in getattr(v, "InList", []):
+            if user.TypeId == BROKEN and same(_get(user, "Fission180BrokenOf", None), v):
+                visit(user)
+
+    visit(view)
     return found
+
+
+def _set_own(view, own):
+    """A projected view's setting changed on itself: it no longer follows its parent's."""
+    targets = [view]
+    original = _get(view, "Fission180BrokenOf", None)
+    if view.TypeId == BROKEN and alive(original):
+        targets.append(original)
+    for target in targets:
+        if alive(_get(target, "Fission180Parent", None)):
+            _add(target, "App::PropertyBool", own, True)
 
 
 def set_view_style(view, style, tangent=None):
     """Style of a view; its projected views follow (Fusion: projected views inherit their
-    parent's properties)."""
+    parent's properties), except those whose style was set on them."""
     tangent = tangent or tangent_of(view)
-    for target in _family(view):
+    _set_own(view, OWN_STYLE)
+    for target in _family(view, OWN_STYLE):
         _style(target, style, tangent)
 
 
 def set_scale(view, scale):
-    """Scale of a view; its projected views follow."""
-    for target in _family(view):
+    """Scale of a view; its projected views follow, except those whose scale was set on
+    them (Fusion's Drawing View dialog has Scale for a projected view too)."""
+    _set_own(view, OWN_SCALE)
+    for target in _family(view, OWN_SCALE):
         target.ScaleType = "Custom"
         target.Scale = scale
         if target.TypeId == DETAIL:
@@ -1009,6 +1052,118 @@ def add_projected(parent, kind_name, x, y):
     return view
 
 
+AUXILIARY = "Auxiliary"  # Fission180Kind of an auxiliary view
+
+
+def is_auxiliary(view):
+    return _get(view, "Fission180Kind", "") == AUXILIARY
+
+
+def auxiliary_line_of(view):
+    """(p1, p2, side) of an auxiliary view: the parent's edge it looks square to and a
+    point on the side it stands (parent view coordinates), or None."""
+    try:
+        p1, p2, side = json.loads(view.Fission180AuxLine)
+        return tuple(p1), tuple(p2), tuple(side)
+    except Exception:
+        return None
+
+
+def _auxiliary_info(parent, line):
+    """section_line of an auxiliary view's edge. Whatever the drawing's projection, the
+    view shows the part as seen from the side it stands on: moving away from a slanted
+    face shows that face (in first angle projection it would have shown its back, and the
+    face's true shape only with the view across the parent)."""
+    if line is None:
+        return None
+    return core.section_line(line[0], line[1], line[2], "Third angle")
+
+
+def add_auxiliary(parent, p1, p2, place):
+    """Fusion's Auxiliary View: `parent` seen square to the line p1-p2 (a straight edge of
+    the view, parent view coordinates, unscaled), so a slanted face that the parent shows
+    foreshortened shows its true shape. The view goes on the side of the page point
+    `place`, lined up with the parent across the line (it slides only away from it); like
+    a projected view it takes the parent's style and scale. It shows the part as seen
+    from the side it stands on (_auxiliary_info)."""
+    page = page_of(parent)
+    doc = parent.Document
+    if parent.TypeId not in (PART_VIEW, ITEM) or is_isometric(parent):
+        raise DrawingError(
+            "Pick an edge of a base, projected or auxiliary view seen square (not an "
+            "isometric, section or detail view)."
+        )
+    side = page_to_local(parent, place)
+    info = _auxiliary_info(parent, (p1, p2, side))
+    if info is None:
+        raise DrawingError("Pick a straight edge of the view (the line has no length).")
+    reach = (side[0] - info["mid"][0]) * info["n"][0] + (side[1] - info["mid"][1]) * info["n"][1]
+    if abs(reach) < 1e-6:
+        raise DrawingError("Move off the edge to the side the view should stand on, then click.")
+    direction, xdir, _normal = core.section_axes(axes_of(parent), info)
+    view = doc.addObject(PART_VIEW, "AuxiliaryView")
+    view.Source = _view_sources(parent)
+    from . import drawing_exploded
+
+    drawing_exploded.inherit(parent, view)
+    view.Direction = V(*direction)
+    view.XDirection = V(*xdir)
+    view.ScaleType = "Custom"
+    view.Scale = scale_of(parent)
+    _style(view, style_of(parent), tangent_of(parent))
+    _mark(view, "AuxiliaryView")
+    _add(view, "App::PropertyLink", "Fission180Parent", parent)
+    _add(view, "App::PropertyString", "Fission180Kind", AUXILIARY)
+    _add(
+        view,
+        "App::PropertyString",
+        "Fission180AuxLine",
+        json.dumps([list(p1)[:2], list(p2)[:2], list(side)[:2]]),
+    )
+    axis = _axis_of(view)
+    px, py = view_position(parent)
+    along = (place[0] - px) * axis[0] + (place[1] - py) * axis[1]
+    shift = _axis_shift(view)
+    offset = [shift[0] + axis[0] * along, shift[1] + axis[1] * along]
+    view.X = px + offset[0]
+    view.Y = py + offset[1]
+    _add(view, "App::PropertyFloatList", "Fission180Offset", offset)
+    view.Label = "Auxiliary View"
+    _add_to_page(page, view)
+    return view
+
+
+def _axis_shift(view):
+    """Where across its axis a view stands from its parent's middle (page mm): (0, 0) but
+    for an auxiliary view, which is lined up with its parent point by point along the
+    picked edge: the middles of the two views lie apart along the edge by as much as the
+    middles of what they show do."""
+    if not is_auxiliary(view):
+        return (0.0, 0.0)
+    try:
+        parent = parent_of(view)
+        line = auxiliary_line_of(view)
+        info = _auxiliary_info(parent, line)
+        t = info["t"]
+        x, y, _d = axes_of(parent)
+        big_t = core.v_add(core.v_mul(x, t[0]), core.v_mul(y, t[1]))
+        cc, cp = centre_of(view), centre_of(parent)
+        apart = sum((cc[i] - cp[i]) * big_t[i] for i in range(3)) * (scale_of(parent) or 1.0)
+        page_t = _page_dir(parent, t)
+        return (page_t[0] * apart, page_t[1] * apart)
+    except Exception as exc:
+        log("auxiliary view %s: %s" % (getattr(view, "Label", "?"), exc))
+        return (0.0, 0.0)
+
+
+def _page_dir(view, d):
+    """A direction in a view's own coordinates on the page (the view may be turned)."""
+    a = local_to_page(view, (0.0, 0.0))
+    b = local_to_page(view, (d[0], d[1]))
+    length = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+    return ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+
+
 def _axis_of(view):
     """The page direction a view may slide along from its parent (None: free)."""
     child_kind = _get(view, "Fission180Kind", "")
@@ -1016,6 +1171,14 @@ def _axis_of(view):
         return (1.0, 0.0)
     if child_kind in ("Top", "Bottom"):
         return (0.0, 1.0)
+    if child_kind == AUXILIARY:
+        parent = parent_of(view)
+        line = auxiliary_line_of(view)
+        if parent is not None and line is not None:
+            info = core.section_line(line[0], line[1], line[2], "Third angle")
+            if info is not None:
+                return _page_dir(parent, info["n"])
+        return None
     if is_section(view):
         line = section_line_of(view)
         parent = parent_of(view)
@@ -1060,8 +1223,9 @@ def keep_aligned(page):
         if child_moved and not parent_moved:
             offset = [cx - px, cy - py]
         if axis is not None:
-            along = offset[0] * axis[0] + offset[1] * axis[1]
-            offset = [axis[0] * along, axis[1] * along]
+            shift = _axis_shift(view)
+            along = (offset[0] - shift[0]) * axis[0] + (offset[1] - shift[1]) * axis[1]
+            offset = [shift[0] + axis[0] * along, shift[1] + axis[1] * along]
         if list(_get(view, "Fission180Offset", []) or []) != offset:
             _add(view, "App::PropertyFloatList", "Fission180Offset", offset)
         tx, ty = px + offset[0], py + offset[1]
@@ -2120,9 +2284,14 @@ def refresh_extensions(view):
 
 # ------------------------------------------------------------------ text, balloons, tables
 def add_text(page, lines, position, size=3.5, width=None):
+    """A text note at the page point `position`. Empty text is refused, as in the dialog
+    (2026-12-18: through the API an empty note was made, an invisible object to find)."""
+    lines = [str(line) for line in (lines or [])]
+    if not "".join(lines).strip():
+        raise DrawingError("Type some text: a text note cannot be empty.")
     doc = page.Document
     note = doc.addObject(ANNOTATION, "Text")
-    note.Text = [str(line) for line in lines] or [""]
+    note.Text = lines
     note.TextSize = size
     if width:
         try:
@@ -3187,6 +3356,8 @@ def delete_objects(doc, objects):
                     names.append(copy.Name)
     rank = {DIMENSION: 0, BALLOON: 0, SYMBOL: 0, ANNOTATION: 0}
     order = [doc.getObject(n) for n in names if doc.getObject(n) is not None]
+    if any(o.TypeId == DETAIL for o in order):
+        wait_for_detail_cuts()
     order.sort(key=lambda o: (rank.get(o.TypeId, 1), -o.ID))
     removed = []
     for obj in order:
@@ -3205,6 +3376,23 @@ def delete_objects(doc, objects):
         except Exception as exc:
             warn("could not delete %s: %s" % (getattr(obj, "Label", "?"), exc))
     return removed
+
+
+def wait_for_detail_cuts(timeout_ms=30000):
+    """Without a window, TechDraw (1.1) works a detail view out at once and then a second
+    time in a thread it never waits for (DrawViewDetail::detailExec has no return after its
+    no-GUI branch). A detail deleted (or its document closed) while that thread ran ended
+    FreeCAD ("QUnhandledException", drawings bug hunt 2, 2026-12-18). Waits for the threads
+    when there is no window (with one, the cut runs once and is waited for)."""
+    if App.GuiUp:
+        return True
+    try:
+        from PySide import QtCore
+
+        return bool(QtCore.QThreadPool.globalInstance().waitForDone(int(timeout_ms)))
+    except Exception as exc:
+        log("waiting for detail cuts: %s" % exc)
+        return False
 
 
 def delete_drawing(page):
@@ -3267,6 +3455,10 @@ def export_dxf(page, path):
     dxf.layer("TEXT", 7)
     dxf.layer("TABLE", 7)
     standard, sheet = standard_of(page), sheet_of(page)
+    try:
+        dxf.limits = core.sheet_size(standard, sheet)  # (the paper: $LIMMIN / $LIMMAX)
+    except Exception:
+        pass
     values = title(page)
     for prim in core.template_primitives(
         standard, sheet, values, bool(_get(page, "Fission180TitleBlock", True)), layout_of(page)
@@ -3400,6 +3592,87 @@ def _edge_key(edge, digits=4):
         return None
 
 
+DETAIL_FUDGE = 1.01  # TechDraw's DrawViewDetail cuts 1% beyond the circle (m_fudge)
+
+
+def _detail_clip(view):
+    """The boundary of a detail view on the paper (scaled, from the view's centre): exactly
+    the asked circle (or square, TechDraw's square matting). TechDraw cuts the part 1% beyond
+    it and hides that rim under the white matting on the sheet; a DXF has no matting, so the
+    lines are trimmed to the boundary and the cut's own rim (8.08 for a circle of 8) is left
+    out. {"face", "outline", "rim"} or None."""
+    import Part
+
+    try:
+        r = _value(view.Radius) * (scale_of(view) or 1.0)
+        if r <= 1e-9:
+            return None
+        square = (
+            App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations").GetInt(
+                "MattingStyle", 0
+            )
+            != 0
+        )
+        if square:
+            corners = [V(-r, -r, 0), V(r, -r, 0), V(r, r, 0), V(-r, r, 0), V(-r, -r, 0)]
+            wire = Part.makePolygon(corners)
+            outline = wire
+        else:
+            outline = Part.makeCircle(r)
+            wire = Part.Wire(outline)
+        return {"face": Part.Face(wire), "outline": outline, "r": r, "square": square}
+    except Exception as exc:
+        warn("DXF: boundary of %s: %s" % (getattr(view, "Label", "?"), exc))
+        return None
+
+
+def _on_rim(edge, clip, tol=1e-3):
+    """The edge is part of the cut's rim, 1% beyond a detail view's boundary."""
+    import Part
+
+    rim = clip["r"] * DETAIL_FUDGE
+    try:
+        if clip["square"]:
+            box = edge.BoundBox
+            return (
+                abs(box.XMin - box.XMax) < tol
+                and abs(abs(box.XMin) - rim) < tol
+                or abs(box.YMin - box.YMax) < tol
+                and abs(abs(box.YMin) - rim) < tol
+            )
+        curve = edge.Curve
+        return (
+            isinstance(curve, Part.Circle)
+            and math.hypot(curve.Center.x, curve.Center.y) < tol
+            and abs(curve.Radius - rim) < tol
+        )
+    except Exception:
+        return False
+
+
+def _clipped(edges, clip):
+    """A detail view's edges trimmed to its boundary, without the cut's rim."""
+    out = []
+    r = clip["r"]
+    for edge in edges:
+        if _on_rim(edge, clip):
+            continue
+        try:
+            box = edge.BoundBox
+            corners = [(x, y) for x in (box.XMin, box.XMax) for y in (box.YMin, box.YMax)]
+            if clip["square"]:
+                far = max(max(abs(x), abs(y)) for x, y in corners)
+            else:
+                far = max(math.hypot(x, y) for x, y in corners)
+            if far <= r + 1e-6:
+                out.append(edge)
+                continue
+            out.extend(e for e in edge.common(clip["face"]).Edges if e.Length > 1e-6)
+        except Exception:
+            out.append(edge)
+    return out
+
+
 def _same_segment(edge, segments):
     try:
         a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
@@ -3458,17 +3731,23 @@ def _dxf_view(dxf, view):
         visible = view.getVisibleEdges(True)
     except Exception:
         visible = []
+    clip = _detail_clip(view) if view.TypeId == DETAIL else None
+    if clip is not None:
+        visible = _clipped(visible, clip)
     drawn = set()
     for edge in visible:
         if _same_segment(edge, marks) or _same_segment(edge, hatch) or deeper(edge):
             continue
         _dxf_edge(dxf, edge, ox, oy, "VISIBLE")
         drawn.add(_edge_key(edge))
+    if clip is not None and _get(view, "ShowMatting", True):
+        _dxf_edge(dxf, clip["outline"], ox, oy, "VISIBLE")
     for p, q in hatch:
         dxf.line(ox + p[0], oy + p[1], ox + q[0], oy + q[1], "HATCH")
     if _get(view, "HardHidden", False):
         try:
-            for edge in view.getHiddenEdges(True):
+            hidden = view.getHiddenEdges(True)
+            for edge in _clipped(hidden, clip) if clip is not None else hidden:
                 # (a hidden edge right under a visible one, a through hole's far end seen
                 # through it, was written a second time on HIDDEN: on the sheet the visible
                 # line covers it, in the DXF it was a duplicate; Fusion leaves it out)

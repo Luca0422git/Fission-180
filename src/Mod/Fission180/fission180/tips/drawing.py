@@ -40,6 +40,22 @@ TIPS = {
         ],
         "picture": "drawing_projected_view.png",
     },
+    "Fission180_DrawingAuxiliaryView": {
+        "summary": "Show a slanted face at its true size, in a view square to it.",
+        "what": "A face that slants away in the other views looks shorter than it is. The "
+        "auxiliary view looks straight at it, square to one of its edges, so it shows the "
+        "face's real shape and can be dimensioned.",
+        "steps": [
+            "Click the slanted edge on a view (the face seen edge-on).",
+            "Move away from the edge to the side to look from and click to place the view.",
+            "Click OK.",
+        ],
+        "tips": [
+            "The view stays lined up with its parent and takes its scale and style.",
+            "Double-click it to change its Style or Scale.",
+        ],
+        "picture": "drawing_auxiliary_view.png",
+    },
     "Fission180_DrawingSectionView": {
         "summary": "Cut a view along a line and show the cut faces, hatched.",
         "what": "Shows the inside of the part as if it were sawn along a line you draw on a "

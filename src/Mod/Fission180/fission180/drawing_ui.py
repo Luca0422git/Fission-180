@@ -1950,6 +1950,122 @@ class ProjectedPanel(DrawingPanel):
         return super().accept()
 
 
+# ------------------------------------------------------------------ Auxiliary View
+class AuxiliaryPanel(DrawingPanel):
+    """Fusion's Auxiliary View: click a straight edge of a view, move away from it to the
+    side to look from (the view follows, lined up with its parent square to the edge),
+    click to place it; OK."""
+
+    title = "Auxiliary View"
+    icon = "dw_projected_view"
+
+    def __init__(self, page):
+        super().__init__(page, "Auxiliary View")
+        self.parent = None
+        self.line = None
+        self.preview = None
+        self.placed = None
+        if not drawing.base_views(page):
+            raise drawing.DrawingError("Place a base view first (CREATE > Base View).")
+        self.finish_layout()
+        self.say("Click a straight edge of a view: the new view looks square to it.")
+
+    def on_press(self, point, event):
+        if self.placed is not None:
+            return True
+        if self.parent is None:
+            view, name, _local = pick_at(
+                self.page,
+                point,
+                self.tolerance(),
+                want_vertex=False,
+                kinds=(drawing.PART_VIEW, drawing.ITEM),
+                curve="line",
+            )
+            info = drawing.edge_info(view, name) if view is not None and name else None
+            if info is None or info["kind"] != "line":
+                self.message.setText("Click a straight edge of a view.")
+                return True
+            if drawing.is_isometric(view):
+                self.message.setText(
+                    "Pick an edge of a view seen square (an isometric view's edges are "
+                    "foreshortened)."
+                )
+                return True
+            self.message.setText("")
+            self.parent, self.line = view, (info["p1"], info["p2"])
+            self.say("Move away from the edge to the side to look from, then click.")
+            return True
+        self.on_move(point, event)  # (a click with no move before it)
+        if self.preview is None:
+            if not self.message.text():
+                self.message.setText("Move off the edge to the side to look from, then click.")
+            return True
+        self.placed, self.preview = self.preview, None
+        self.message.setText("")
+        self.say("Placed. Change Style or Scale later by double-clicking the view; OK.")
+        return True
+
+    def _side(self, point):
+        """+1 / -1: which side of the picked edge a page point is on (0: on it)."""
+        local = drawing.page_to_local(self.parent, point)
+        (x1, y1), (x2, y2) = self.line
+        cross = (x2 - x1) * (local[1] - y1) - (y2 - y1) * (local[0] - x1)
+        if abs(cross) < 1e-6:
+            return 0
+        return 1 if cross > 0 else -1
+
+    def on_move(self, point, event):
+        if self.parent is None or self.placed is not None or self._closed:
+            return
+        side = self._side(point)
+        if side == 0:
+            return
+        if self.preview is not None and drawing.alive(self.preview):
+            line = drawing.auxiliary_line_of(self.preview)
+            if line is not None and self._side(drawing.local_to_page(self.parent, line[2])) != side:
+                self._drop_preview()  # (the other side: the view looks the other way)
+        if self.preview is None:
+            try:
+                self.preview = drawing.add_auxiliary(
+                    self.parent, self.line[0], self.line[1], point
+                )
+            except drawing.DrawingError as exc:
+                self.message.setText(str(exc))
+                return
+            self.message.setText("")
+            self.schedule()
+            return
+        axis = drawing._axis_of(self.preview)
+        if axis is None:
+            return
+        px, py = drawing.view_position(self.parent)
+        shift = drawing._axis_shift(self.preview)
+        along = (point[0] - px) * axis[0] + (point[1] - py) * axis[1]
+        offset = [shift[0] + axis[0] * along, shift[1] + axis[1] * along]
+        self.preview.X = px + offset[0]
+        self.preview.Y = py + offset[1]
+        self.preview.Fission180Offset = offset
+
+    def _drop_preview(self):
+        if self.preview is not None and drawing.alive(self.preview):
+            name = self.preview.Name
+            try:
+                self.page.removeView(self.preview)
+            except Exception:
+                pass
+            self.doc.removeObject(name)
+            self.schedule()
+        self.preview = None
+
+    def accept(self):
+        if self.placed is None:
+            self._drop_preview()
+            self.message.setText("Click a straight edge, then click where the view goes.")
+            return False
+        return super().accept()
+
+
 # ------------------------------------------------------------------ Section View
 PLACE_ZONE = 12.0  # mm beyond the parent view's box: a click there places the section
 
@@ -3119,7 +3235,10 @@ class BalloonPanel(DrawingPanel):
 
 # ------------------------------------------------------------------ editing views, title block
 class EditViewPanel(DrawingPanel):
-    """Fusion's Drawing View dialog for a projected or broken view: style and scale."""
+    """Fusion's Drawing View dialog for a projected, auxiliary or broken view: Style and
+    Scale (the views projected from it follow; set here, the view keeps them when its
+    parent's change, as Fusion's overrides do), a broken view's Gap, the label and centre
+    marks."""
 
     title = "Edit View"
     icon = "dw_base_view"
@@ -3131,6 +3250,10 @@ class EditViewPanel(DrawingPanel):
         self.style.setObjectName("Fission180DrawingStyle")
         self.layout.addRow("Style", self.style)
         self.style.currentTextChanged.connect(self._style)
+        self.scale = _combo(core.scale_choices(), core.format_scale(drawing.scale_of(view)), True)
+        self.scale.setObjectName("Fission180DrawingScale")
+        self.layout.addRow("Scale", self.scale)
+        self.scale.currentTextChanged.connect(self._scale)
         self.gap = None
         if view.TypeId == drawing.BROKEN:
             self.gap = LengthBox(page, 1.0, 100.0, float(view.Gap))
@@ -3146,6 +3269,17 @@ class EditViewPanel(DrawingPanel):
 
     def _style(self, text):
         drawing.set_view_style(self.view, text)
+        self.schedule()
+
+    def _scale(self, text):
+        if self._closed:
+            return
+        value = core.parse_scale(text)
+        if value is None:
+            self.message.setText("Type a scale like 1:2 or 2:1.")
+            return
+        self.message.setText("")
+        drawing.set_scale(self.view, value)
         self.schedule()
 
     def _gap(self, _value):
@@ -3547,6 +3681,15 @@ class ProjectedViewCommand(_Base):
         _start(ProjectedPanel)
 
 
+class AuxiliaryViewCommand(_Base):
+    title = "Auxiliary View"
+    tip = "A view square to a slanted edge: its face's true shape"
+    icon = "dw_projected_view"
+
+    def run(self):
+        _start(AuxiliaryPanel)
+
+
 class SectionViewCommand(_Base):
     title = "Section View"
     tip = "Cut a view along a line and show the cut"
@@ -3729,6 +3872,7 @@ COMMANDS = {
     "Fission180_DrawingBaseView": BaseViewCommand,
     "Fission180_DrawingProjectedView": ProjectedViewCommand,
     "Fission180_DrawingSectionView": SectionViewCommand,
+    "Fission180_DrawingAuxiliaryView": AuxiliaryViewCommand,
     "Fission180_DrawingDetailView": DetailViewCommand,
     "Fission180_DrawingBreakView": BreakViewCommand,
     "Fission180_DrawingCenterMark": CenterMarkCommand,

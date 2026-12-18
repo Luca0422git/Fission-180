@@ -19,6 +19,10 @@ D  The base view's dialog: View label "TOP VIEW", shown: it is written under the
 E  TEXT > Text dragged open (press, move, release) instead of two clicks: the text box;
    typed; OK.
 F  The design changes (hole 1 moved 5 mm right, by script): the centre marks follow.
+G  The projected view's dialog has Scale (Fusion's Drawing View dialog; drawings bug hunt 2,
+   2026-12-18: it had Style only): 1:2 makes it half size, the base view stays 1:1; OK.
+   The base view's dialog: 2:1 leaves the projected view at 1:2 (a scale set on it is its
+   own, as Fusion keeps an override); Cancel. Undo: the projected view is 1:1 again.
 """
 
 from PySide import QtCore
@@ -270,6 +274,50 @@ def f_followed():
     h.shot("f-followed")
 
 
+# -- G ------------------------------------------------------------------------------------------
+def g_scale():
+    p = d.panel_of("EditViewPanel")
+    if not h.check("the projected view's dialog", p is not None, d.panel()):
+        return
+    if not h.check("it has Scale", getattr(p, "scale", None) is not None):
+        return
+    d.set_combo_text(p.scale, "1:2")
+
+
+def g_scaled():
+    view = projected()
+    h.check(
+        "the projected view is 1:2, the base view 1:1",
+        (view.Scale, w.base().Scale) == (0.5, 1.0),
+        (view.Scale, w.base().Scale),
+    )
+    d.ok()
+
+
+def g_base_scale():
+    p = d.panel_of("BaseViewPanel")
+    if h.check("the base view's dialog", p is not None, d.panel()):
+        d.set_combo_text(p.scale, "2:1")
+
+
+def g_base_scaled():
+    h.check(
+        "the base view 2:1 leaves the projected view's own 1:2",
+        (w.base().Scale, projected().Scale) == (2.0, 0.5),
+        (w.base().Scale, projected().Scale),
+    )
+    d.cancel()
+
+
+def g_cancelled():
+    h.check("Cancel: the base view is 1:1 again", w.base().Scale == 1.0, w.base().Scale)
+    d.undo()
+
+
+def g_undone():
+    h.check("undo: the projected view is 1:1 again", projected().Scale == 1.0, projected().Scale)
+
+
 def base_view():
     return w.base()
 
@@ -287,6 +335,8 @@ h.run(
     + [c_measured]
     + [open_view(base_view), d_label, d_shown, d_undo, d_undone]
     + [e_command, e_drag, e_typed, e_done]
-    + [f_move, f_followed],
+    + [f_move, f_followed]
+    + [open_view(projected), g_scale, g_scaled, open_view(base_view), g_base_scale]
+    + [g_base_scaled, g_cancelled, g_undone],
     paced_by="state",
 )
