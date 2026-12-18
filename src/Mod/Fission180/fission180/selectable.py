@@ -18,6 +18,7 @@ unselectable body is unselectable at once.
 import FreeCAD as App
 
 from . import bodies, components, log, warn
+from . import transactions
 
 PROP = "Fission180Selectable"
 MENU_TEXT = "Selectable/Unselectable"
@@ -87,9 +88,9 @@ def set_selectable(objects, on):
             for obj in changed:
                 setattr(obj, PROP, on)
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         log(
             "%s: %s"
             % ("selectable" if on else "unselectable", ", ".join(o.Label for o in changed)),

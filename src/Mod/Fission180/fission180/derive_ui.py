@@ -27,6 +27,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, log, taskui, ui_icon_path, warn
+from . import transactions
 from . import derive, derive_core as core
 from .compat import QtCore, QtWidgets
 
@@ -493,9 +494,9 @@ class DerivePanel(taskui.Panel):
             master = derive.derive(target, self.data, keys, self.origin.isChecked())
             target.recompute()
         except Exception:
-            target.abortTransaction()
+            transactions.close(target, abort=True)
             raise
-        target.commitTransaction()
+        transactions.close(target)
         name = target.Name
         QtCore.QTimer.singleShot(0, lambda: _show_design(name))
         commands.tell("Derived %s into %s." % (core.summary(keys), target.Label or target.Name))
@@ -719,9 +720,9 @@ def update_derive(master):
             gone = derive.update(master)
             doc.recompute()
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         _told.pop((doc.Name, master.Name), None)
         commands.tell(
             "%s updated from %s%s."
@@ -749,9 +750,9 @@ def break_derive_link(master):
         try:
             derive.break_link(master)
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         commands.tell(
             "%s keeps its objects; they no longer follow %s." % (master.Label, master.SourceName)
         )

@@ -12,6 +12,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, drawing, drawing_ui, log, ui_icon_path, warn
+from . import transactions
 from . import drawing_core as core
 from . import flatpattern_drawing as fpd
 
@@ -50,13 +51,13 @@ def bend_table(page=None):
     try:
         table, balloons = fpd.add_bend_table(page, view, (x0 + 4.0, y1 - 4.0))
         doc.recompute()
-        doc.commitTransaction()
+        transactions.close(doc)
     except drawing.DrawingError as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         commands.tell(str(exc))
         return None
     except Exception as exc:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         warn("bend table: %s" % exc)
         return None
     log("bend table with %d bends on %s" % (len(balloons), page.Label))

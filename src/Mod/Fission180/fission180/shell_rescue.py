@@ -20,6 +20,7 @@ Ctrl+Y the switch.
 """
 
 from . import log, warn
+from . import transactions
 
 _busy = set()  # document names being repaired (a repair recomputes)
 
@@ -166,9 +167,9 @@ def _later(name):
             done = repair(doc)
         finally:
             if done:
-                doc.commitTransaction()
+                transactions.close(doc)
             else:
-                doc.abortTransaction()
+                transactions.close(doc, abort=True)
     except Exception as exc:
         warn("shell switch failed: %s" % exc)
 

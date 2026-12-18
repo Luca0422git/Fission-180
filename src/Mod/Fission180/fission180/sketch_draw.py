@@ -36,6 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, warn
+from . import transactions
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -1678,7 +1679,7 @@ class DrawTool:
                 warn("%s: the typed formula was not kept: %s" % (self.title, exc))
             sketch.solve()
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             self._applying = False
             try:
                 sketch.solve()
@@ -1688,7 +1689,7 @@ class DrawTool:
             self._enter_step(0)
             self.preview.clear()
             return
-        doc.commitTransaction()
+        transactions.close(doc)
         self._applying = False
         log(
             "%s: added (%s)"
@@ -1735,7 +1736,7 @@ class DrawTool:
             sketch_used_up.merge(sketch, new, guides_too)
             sketch.solve()
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             self._applying = False
             try:
                 sketch.solve()
@@ -1743,7 +1744,7 @@ class DrawTool:
                 pass
             log("%s: the shape stays as drawn along the line there (%s)" % (self.title, exc))
             return
-        doc.commitTransaction()
+        transactions.close(doc)
         self._applying = False
 
     def after_make(self, kept):

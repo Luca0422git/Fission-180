@@ -13,6 +13,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import components, doc_epoch, log, warn
+from . import transactions
 from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore
@@ -572,9 +573,9 @@ def cycle(component):
     doc.openTransaction("Cycle Component Color")
     try:
         next_color(component)
-        doc.commitTransaction()
+        transactions.close(doc)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
     return shown(component)
 

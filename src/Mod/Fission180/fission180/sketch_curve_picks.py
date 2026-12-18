@@ -24,6 +24,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, warn
+from . import transactions
 from .compat import QtCore
 
 CLICK_PIXELS = 4  # a press and release further apart were a drag, not a click
@@ -300,12 +301,12 @@ def delete_selected(sketch):
         if owners:
             gone += sketch3d.remove_curves(cur, owners)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
     if gone:
-        doc.commitTransaction()
+        transactions.close(doc)
     else:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
     drop_from_selection(items)
     others = bool(Gui.Selection.getSelectionEx())
     log("sketch: %d kept curve(s) deleted" % gone)
@@ -371,12 +372,12 @@ def break_selected(sketch):
             _gone, own = sketch_external.take_curves(sketch, flat, keep_as_own=True)
             made += len(own)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
     if made:
-        doc.commitTransaction()
+        transactions.close(doc)
     else:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
     Gui.Selection.clearSelection()
     return made
 

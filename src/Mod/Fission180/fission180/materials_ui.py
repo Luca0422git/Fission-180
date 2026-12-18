@@ -18,6 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import appearance, bodies, commands, log, material, ui_icon, ui_icon_path, warn
+from . import transactions
 from .browser_core import tree_items
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -413,9 +414,9 @@ class _Tab(QtWidgets.QWidget):
                     appearance.set_body(body, find_look(key))
             doc.recompute()
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         try:
             from . import bodies_gui
 

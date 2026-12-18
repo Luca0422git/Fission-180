@@ -149,12 +149,14 @@ class Grips:
             box = moved(self.box, side, value)
             self.live = None
             if box != self.box:
+                from . import transactions
+
                 doc = self.datum.Document
                 doc.openTransaction("Resize Plane")
                 try:
                     plane_size.store(self.datum, box)
                 finally:
-                    doc.commitTransaction()
+                    transactions.close(doc)
                 self.resized += 1
                 plane_size.draw(self.datum, box)
                 from . import log

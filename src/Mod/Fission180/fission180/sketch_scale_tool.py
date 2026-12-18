@@ -25,6 +25,7 @@ there should be drag to select what you want to scale."
 import math
 
 from . import log, warn
+from . import transactions
 from . import sketch_move_core as core
 from .compat import QtWidgets
 from .sketch_move_tool import (
@@ -239,7 +240,7 @@ class SketchScale(ObjectsTool):
             plan = core.scale_plan(records(sketch), ids, k)
             result = apply_plan(sketch, changes, plan, ("scale", k, set(ids)))
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             try:
                 sketch.solve()
             except Exception:
@@ -250,7 +251,7 @@ class SketchScale(ObjectsTool):
             warn("Sketch Scale: %s" % exc)
             self._changed()
             return False
-        doc.commitTransaction()
+        transactions.close(doc)
         self._geometry = None
         log(
             "Sketch Scale: %d curve(s) scaled by %.6g about (%.6g, %.6g) (ties dropped: %s; "

@@ -46,6 +46,7 @@ undrafted() finds any face the result left untouched.
 import json
 import math
 from . import flat_faces, merge_faces
+from . import transactions
 
 NATIVE = "PartDesign::Draft"
 OWN_TYPE = "PartDesign::FeaturePython"
@@ -729,7 +730,7 @@ def mend(doc):
             _warn("Draft %s could not be mended: %s" % (feature.Label, exc))
     if step:
         try:
-            doc.commitTransaction()
+            transactions.close(doc)
         except Exception:
             pass
     return mended

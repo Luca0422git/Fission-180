@@ -12,6 +12,7 @@ No Qt here: Create Sketch (sketch_ui.create_sketch) and the golden-model builder
 import FreeCAD as App
 
 from . import log
+from . import transactions
 
 PARAM = ("User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference", "AutoProject")
 
@@ -184,9 +185,9 @@ def add_edges(sketch, obj, names):
             sketch.addExternal(obj.Name, name, True, False)
         doc.recompute()
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return len(sketch.ExternalGeo) - before
 
 

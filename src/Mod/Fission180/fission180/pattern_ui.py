@@ -31,6 +31,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, log, origin_look, pattern, pattern_core, pattern_light, pattern_progress
+from . import transactions
 from . import preview, ui_icon_path, warn
 from . import hole_common as common
 from . import edge_kind, profile_pick
@@ -2900,9 +2901,9 @@ def _remove_orphans(doc_name):
         try:
             pattern.remove_orphans(doc)
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         preview.recompute(doc)
         log("copies of a deleted pattern removed")
     except Exception as exc:

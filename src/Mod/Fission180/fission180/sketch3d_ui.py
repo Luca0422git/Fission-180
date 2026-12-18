@@ -29,6 +29,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import handle_look, log, warn
+from . import transactions
 from . import sketch3d
 from . import sketch3d_core as core
 from . import sketch_draw as draw
@@ -330,10 +331,10 @@ class Layer(QtCore.QObject):
         try:
             sketch3d.delete_curves(obj, **args)
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             warn("3D Sketch: %s" % exc)
             return
-        doc.commitTransaction()
+        transactions.close(doc)
         try:
             self.session.view.redraw()
         except Exception:
@@ -557,7 +558,7 @@ class Triad:
     def _end_drag(self):
         drag, self.drag = self.drag, None
         if drag is not None and drag["moved"]:
-            self.session.doc.commitTransaction()
+            transactions.close(self.session.doc)
             log("3D Sketch: point %d moved along %s" % (self.index, drag["axis"]))
         self.draw()
 
@@ -622,10 +623,10 @@ class Triad:
             d = core.AXIS_DIRECTIONS[self.axis]
             self._move(core.add(self.start, core.mul(d, value)))
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             warn("3D Sketch: %s" % exc)
             return
-        doc.commitTransaction()
+        transactions.close(doc)
         log("3D Sketch: point %d set %s mm along %s" % (self.index, _num(value), self.axis))
 
     def remove(self):
@@ -1097,11 +1098,11 @@ class Line3D(draw.DrawTool):
             else:
                 made = sketch3d.add_line(self.sketch, last, point, last_tie, tie)
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             warn("3D Line: %s" % exc)
             self._geometry = None
             return
-        doc.commitTransaction()
+        transactions.close(doc)
         self._geometry = None  # the sketch's points changed
         if flat:
             self.flat.append(geo)
@@ -1221,10 +1222,10 @@ class Spline3D(Line3D):
                 self.sketch, [p for p, _t in self.chain], [t for _p, t in self.chain]
             )
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             warn("3D Spline: %s" % exc)
             return
-        doc.commitTransaction()
+        transactions.close(doc)
         self.made.append(made)
         self.chain = []
 

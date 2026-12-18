@@ -14,6 +14,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, log, ui_icon, warn
+from . import transactions
 from . import simulation_core as core
 from . import simulation_setup_core as score
 from .compat import QtCore, QtWidgets
@@ -105,10 +106,10 @@ def _transaction(doc, name, change):
     try:
         change()
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         _close_active()
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     _close_active()
     return True
 
@@ -1435,7 +1436,7 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
                     for a, b, key, friction, penetration in changed:
                         _sim().set_contact(self.study, a, b, key, friction, penetration)
                 finally:
-                    doc.commitTransaction()
+                    transactions.close(doc)
                 _refresh(self.study)
         except Exception as exc:
             warn("contact manager: %s" % exc)

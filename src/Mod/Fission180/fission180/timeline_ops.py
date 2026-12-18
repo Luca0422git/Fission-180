@@ -15,6 +15,7 @@ import json
 import FreeCAD as App
 
 from . import timeline_core as core
+from . import transactions
 
 # Console observers that show messages to the user (FreeCAD's Report view, its
 # notification pop-ups and the status bar).
@@ -1576,9 +1577,9 @@ def roll(doc, tips, title="Roll History Marker", before=None):
             _set_marker_note(doc, before)
             show_marker_state(doc)
         except Exception:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             raise
-        doc.commitTransaction()
+        transactions.close(doc)
         return True
     _transaction(doc, title)
     try:
@@ -1586,9 +1587,9 @@ def roll(doc, tips, title="Roll History Marker", before=None):
         _set_tips(doc, tips)
         recompute(doc)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return True
 
 
@@ -1847,10 +1848,10 @@ def suppress(doc, names):
             _add_prop(obj, "App::PropertyString", SUPPRESS_INFO, "Suppressed together with this")
             setattr(obj, SUPPRESS_INFO, info)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         recompute(doc)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return sorted(group - set(names))
 
 
@@ -1897,10 +1898,10 @@ def unsuppress(doc, names):
             if SUPPRESS_INFO in obj.PropertiesList:
                 setattr(obj, SUPPRESS_INFO, "")
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         recompute(doc)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return [n for n in group if n not in names]
 
 
@@ -2020,10 +2021,10 @@ def delete(doc, names):
             _follow_root_steps(doc)
         recompute(doc)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         recompute(doc)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return True
 
 
@@ -2050,10 +2051,10 @@ def _delete_hardware(doc, names):
         _follow_root_steps(doc)
         recompute(doc)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         recompute(doc)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return True
 
 
@@ -2105,11 +2106,11 @@ def delete_bodies(doc, names, transaction=True):
             recompute(doc)
     except Exception:
         if transaction:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             recompute(doc)
         raise
     if transaction:
-        doc.commitTransaction()
+        transactions.close(doc)
     return True
 
 
@@ -2257,10 +2258,10 @@ def move(doc, name, slot):
             if body is not None and getattr(body, "Tip", None) is not None:
                 _show_only_tip(body, body.Tip)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         recompute(doc)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return True
 
 
@@ -2389,10 +2390,10 @@ def move_group(doc, gid, slot):
             what = item.display if item is not None else name
             raise TimelineError(_fails_there(doc, name, what))
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         recompute(doc)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return True
 
 
@@ -2824,9 +2825,9 @@ def group(doc, names, title=None):
         for n in names:
             _set_group(doc.getObject(n), gid, title)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return gid
 
 
@@ -2843,9 +2844,9 @@ def ungroup(doc, gid):
         for n in members:
             _set_group(doc.getObject(n), "", "")
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return True
 
 
@@ -2861,9 +2862,9 @@ def rename_group(doc, gid, text):
             with _untouched(obj):
                 setattr(obj, GROUP_NAME, text)
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         raise
-    doc.commitTransaction()
+    transactions.close(doc)
     return True
 
 
@@ -2899,9 +2900,13 @@ def rename(doc, name, text):
     if obj is None or not text or text == _step_label(obj):
         return False
     _transaction(doc, "Rename %s" % _step_label(obj))
-    if STEP_LABEL in obj.PropertiesList:
-        setattr(obj, STEP_LABEL, text)
-    else:
-        obj.Label = text
-    doc.commitTransaction()
+    try:
+        if STEP_LABEL in obj.PropertiesList:
+            setattr(obj, STEP_LABEL, text)
+        else:
+            obj.Label = text
+    except Exception:
+        transactions.close(doc, abort=True)
+        raise
+    transactions.close(doc)
     return True

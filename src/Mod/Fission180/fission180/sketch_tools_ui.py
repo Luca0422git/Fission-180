@@ -25,6 +25,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, log, sketch_mode, ui_icon_path, warn
+from . import transactions
 from .compat import QtCore, QtWidgets
 from . import pointer
 
@@ -839,9 +840,9 @@ class _GlyphClicks(QtCore.QObject):
             except Exception:
                 made = False
             if made:
-                doc.commitTransaction()
+                transactions.close(doc)
             else:
-                doc.abortTransaction()
+                transactions.close(doc, abort=True)
                 commands.tell("Project: %s could not be projected onto the sketch." % sub)
         except Exception as exc:
             warn("Project: %s" % exc)
@@ -924,10 +925,10 @@ class _PlaneClicks(QtCore.QObject):
             except Exception:
                 made = False
             if made:
-                doc.commitTransaction()
+                transactions.close(doc)
                 commands.tell("Intersect: the line where %s cuts the sketch's plane." % name)
             else:
-                doc.abortTransaction()
+                transactions.close(doc, abort=True)
                 commands.tell(
                     "Intersect: %s does not stand square to the sketch, so its line cannot "
                     "be brought in. Click a face or an edge of the part." % name

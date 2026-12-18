@@ -18,6 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, components, instances, log, ui_icon_path, warn
+from . import transactions
 from .compat import QtCore
 
 _CLIP = {"doc": None, "names": []}
@@ -123,12 +124,12 @@ def paste(into=None, new=False):
                     made.append(instances.make_instance(part, where, placement=here))
             doc.recompute()
         except Exception as exc:
-            doc.abortTransaction()
+            transactions.close(doc, abort=True)
             doc.recompute()
             commands.tell("Could not paste: %s" % exc)
             warn("paste: %s" % exc)
             return []
-        doc.commitTransaction()
+        transactions.close(doc)
         log("pasted %s" % ", ".join(p.Label for p in made))
         _refresh_browser()
         step = "Paste New" if new else "Paste"
