@@ -258,7 +258,7 @@ def needs_reference(sketch, obj):
         return False
 
 
-def project_across(sketch, obj, sub, defining=True):
+def project_across(sketch, obj, sub, defining=True, intersection=False):
     """Project the face, edge or corner `sub` of `obj`, which belongs to another body or
     component, onto `sketch`: Fusion's Project (P) takes any component's geometry; FreeCAD's
     takes only the sketch's own body's (Hot End, Pizza Cutter, Tesla Turbine: "project the
@@ -269,6 +269,7 @@ def project_across(sketch, obj, sub, defining=True):
     keeps the place the two components had when it was made, as a Fusion projection does),
     and the sketch projects that. A face gives all its edges, as FreeCAD's own Project
     does. `defining` False: reference curves that make no profile (Include 3D Geometry).
+    `intersection`: where the element cuts the sketch plane instead (Intersect).
 
     Returns the number of curves it added (0: it was projected already). Raises ValueError
     with a sentence for the person when it cannot be done. No undo step of its own."""
@@ -282,6 +283,10 @@ def project_across(sketch, obj, sub, defining=True):
     kind = "".join(c for c in (sub or "") if c.isalpha())
     if kind not in ("Face", "Edge", "Vertex"):
         raise ValueError("Project takes faces, edges and corners.")
+    if built_on(obj, sketch):
+        # (the reference would be made, then FreeCAD refuses it with "Reference is not
+        # allowed as external geometry of this sketch": the same cycle, in other words)
+        raise NotYet(made_after(obj))
     try:
         obj.Shape.getElement(sub)
     except Exception:
@@ -305,7 +310,7 @@ def project_across(sketch, obj, sub, defining=True):
         return 0
     before = len(sketch.ExternalGeo)
     try:
-        sketch.addExternal(binder.Name, name, bool(defining), False)
+        sketch.addExternal(binder.Name, name, bool(defining), bool(intersection))
     except Exception as exc:
         raise ValueError("%s of %s cannot be projected here: %s" % (sub, obj.Label, exc))
     added = len(sketch.ExternalGeo) - before
@@ -333,3 +338,211 @@ def source_of_reference(obj):
         if source is not None:
             return source, subs
     return obj, None
+
+
+# -- the design at a sketch's place in the timeline (2026-12-17) ------------------------------
+def design_step(sketch):
+    """(body, step): the sketch's body and the step whose solid it shows while the sketch is
+    open: the design as it is at the sketch's place in the timeline (timeline_core.
+    shown_while_sketching; Fusion rolls the timeline back to a sketch edited from it). step
+    None: nothing solid there yet. body None: not in a body, or its Tip is no solid step
+    (FreeCAD's own "Set tip" on a sketch): left as it is drawn. No Qt (the AI tools use it)."""
+    from . import timeline_core, timeline_ops
+
+    body = sketch.getParentGeoFeatureGroup()
+    if body is None or body.TypeId != "PartDesign::Body":
+        return None, None
+    if body.Tip is not None and "BaseFeature" not in body.Tip.PropertiesList:
+        return None, None
+    users = {o.Name for o in sketch.InListRecursive}
+    try:
+        tl = timeline_ops.timeline(sketch.Document, deps=False)
+        index = {item.name: item.index for item in tl.items}
+    except Exception:
+        index = {}
+    chain, seen = [], set()
+    step = body.Tip
+    while step is not None and step.Name not in seen and "BaseFeature" in step.PropertiesList:
+        if step.getParentGeoFeatureGroup() is not body:
+            break  # a copied body starts from a step outside it
+        seen.add(step.Name)
+        chain.append((step.Name, index.get(step.Name), step.Name in users))
+        step = step.BaseFeature
+    name = timeline_core.shown_while_sketching(chain, index.get(sketch.Name))
+    return body, (sketch.Document.getObject(name) if name else None)
+
+
+def built_on(obj, sketch):
+    """True when `obj` uses `sketch` (it comes after the sketch in the timeline: an extrude
+    of it, or anything built on that): it does not exist yet at the sketch's place."""
+    target = obj
+    if getattr(obj, "TypeId", "") == "PartDesign::Body":
+        target = getattr(obj, "Tip", None)
+        if target is None or target is sketch:
+            return False
+    try:
+        return target is sketch or sketch in target.OutListRecursive
+    except Exception:
+        return False
+
+
+def same_element(shape, element, kind):
+    """Name of the element of `shape` that is geometrically `element` (same place, same size),
+    or ''."""
+    from . import delete
+
+    try:
+        return delete._same_element(shape, element, kind)
+    except Exception:
+        return ""
+
+
+class NotYet(ValueError):
+    """The element is made after the sketch in the timeline (a sentence for the person)."""
+
+
+def made_after(obj):
+    """The sentence for `obj` that uses the sketch (built_on): it is not there yet."""
+    return (
+        "%s is made after this sketch in the timeline (it uses the sketch), so it does not "
+        "exist yet where the sketch is." % getattr(obj, "Label", "?")
+    )
+
+
+def _later_steps(body, step):
+    """Names of the body's solid steps after `step` (from its Tip back to `step`); every
+    solid step when `step` is None."""
+    later, seen = set(), set()
+    current = getattr(body, "Tip", None)
+    while current is not None and current is not step and current.Name not in seen:
+        if "BaseFeature" not in current.PropertiesList:
+            break
+        seen.add(current.Name)
+        later.add(current.Name)
+        current = current.BaseFeature
+    return later
+
+
+def at_sketch(sketch, obj, sub):
+    """(object, sub-element) of element `sub` of `obj` as it is at the sketch's place in the
+    timeline. Fusion rolls the timeline back to a sketch edited from it, so only what was
+    made before the sketch exists and can be projected or included. A step of the sketch's
+    own body made after that place (one that uses the sketch, or comes later in the
+    timeline), or the body itself: the same element of the step shown at the sketch
+    (design_step), when it is there unchanged. Anything else built on the sketch (another
+    body's extrude of it): refused. Raises NotYet with a sentence for the person."""
+    is_body = getattr(obj, "TypeId", "") == "PartDesign::Body"
+    body, step = design_step(sketch)
+    if is_body and obj is not body:
+        return (obj.Tip if obj.Tip is not None else obj), sub
+    label = getattr(obj, "Label", "?")
+    later = _later_steps(body, step) if body is not None else set()
+    if is_body:
+        source = obj.Tip
+        if source is None or (source.Name not in later and not built_on(source, sketch)):
+            return (source if source is not None else obj), sub
+    else:
+        source = obj
+        if obj.Name not in later:
+            if built_on(obj, sketch):
+                raise NotYet(made_after(obj))
+            return obj, sub
+    if step is None:
+        raise NotYet("Nothing of %s exists yet where this sketch is in the timeline." % label)
+    kind = "".join(c for c in (sub or "") if c.isalpha())
+    try:
+        element = source.Shape.getElement(sub)
+    except Exception:
+        element = None
+    name = same_element(step.Shape, element, kind) if element is not None else ""
+    if not name:
+        raise NotYet(
+            "%s of %s is made or changed after this sketch in the timeline, so it does not "
+            "exist yet where the sketch is." % (sub, label)
+        )
+    log(
+        "sketch %s: %s.%s taken from %s (the part where the sketch is in the timeline)"
+        % (sketch.Label, label, sub, step.Label)
+    )
+    return step, name
+
+
+# -- one projected curve taken out, or its link broken (2026-12-17) ---------------------------
+def take_curves(sketch, indexes, keep_as_own=False):
+    """Take projected (purple) curves out of `sketch`, the other curves of the same reference
+    staying projected (Fusion deletes one projected curve; FreeCAD's own delete removes the
+    whole reference: every edge of a projected face; sketch_auto_project.delete_projected
+    splits a face's link into one link per edge first). indexes: their places in the
+    projected list ("ExternalEdgeN" is N - 1).
+
+    keep_as_own: Fusion's Break Link: each taken curve stays as the sketch's own curve where
+    it is (a construction curve when it made no profile: Include 3D Geometry's reference
+    curves), with the constraints on it, and no longer follows the part.
+
+    Returns (how many projected curves went, [geometry numbers of the curves made]). No undo
+    step of its own."""
+    import Sketcher
+
+    from . import sketch_auto_project as auto
+
+    def ids_now():
+        return [Sketcher.ExternalGeometryFacade(g).Id for g in list(sketch.ExternalGeo)[2:]]
+
+    now = ids_now()
+    ids = {now[j] for j in indexes if 0 <= j < len(now)}
+    if not ids:
+        return 0, []
+    made = []
+    if keep_as_own:
+        # each taken curve its own link first (a face's link split), so that it alone goes
+        refs = {}
+        for _index, ident, ref in auto._rows(sketch):
+            refs.setdefault(ref, set()).add(ident)
+        for ref, members in refs.items():
+            taken = members & ids
+            if not taken or taken == members:
+                continue
+            twins = auto.split_link(sketch, ref)
+            if twins is None:
+                ids |= members  # (it cannot be split: all its curves are broken)
+            else:
+                ids = (ids - taken) | {twins[i] for i in taken if i in twins}
+        now = ids_now()
+        geos = list(sketch.ExternalGeo)
+        remap = {}
+        for j, ident in enumerate(now):
+            if ident not in ids:
+                continue
+            geo = geos[j + 2]
+            construction = not Sketcher.ExternalGeometryFacade(geo).testFlag("Defining")
+            number = sketch.addGeometry(geo.copy(), construction)
+            # (the copy keeps the projected curve's own construction flag: set it)
+            if bool(sketch.getConstruction(number)) != construction:
+                sketch.setConstruction(number, construction)
+            remap[-(j + 3)] = number
+            made.append(number)
+        moved = []
+        for constraint in sketch.Constraints:
+            for attr in ("First", "Second", "Third"):
+                value = getattr(constraint, attr)
+                if value in remap:
+                    setattr(constraint, attr, remap[value])
+            moved.append(constraint)
+        sketch.Constraints = moved
+    gone = auto.delete_projected(sketch, ids)
+    sketch.solve()
+    log(
+        "sketch %s: %d projected curve(s) %s, the others of their references kept"
+        % (sketch.Label, gone, "made the sketch's own" if keep_as_own else "taken out")
+    )
+    return gone, made
+
+
+def external_index(name):
+    """The place in the projected list of "ExternalEdgeN" (N - 1), or None."""
+    if not name.startswith("ExternalEdge"):
+        return None
+    try:
+        return int(name[len("ExternalEdge") :]) - 1
+    except ValueError:
+        return None

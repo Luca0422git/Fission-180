@@ -65,8 +65,8 @@ class CoilPanel(PlacedPanel):
     def limit_check(self, options):
         coil.check(coil.with_defaults(options))
 
-    def _auto(self, base):
-        return coil.auto_operation(base, self.ref, self.options)
+    def _into(self):
+        return coil.auto_into(self.doc, self.ref, self.options, self.target)
 
     # -- form -----------------------------------------------------------------------------------------
     def _build_fields(self, form):

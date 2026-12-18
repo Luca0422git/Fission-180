@@ -10,6 +10,13 @@ Insert Fastener reference); for a countersunk fastener the edge of the cone. So 
   a countersink or a chamfer on a hole's rim   (the cone)
   a shaft's side     the part goes to the shaft's end nearest the click
   a flat face        the part goes where it was clicked, square to the face
+  a screw            (any face or edge of a screw put in by Hardware, a nut or a washer
+                     being placed) the part goes onto the screw: on its axis, past the
+                     parts the screw holds and the washers already on it, facing the tip
+                     (Insert Fastener takes "another fastener")
+  a sketch point     the part stands on the point, along the sketch's normal (out of the
+                     face the sketch is on); Flip turns it round (Insert Fastener takes "a
+                     sketch point")
 
 Whatever part of a hole was clicked, the whole hole is read: every round face on its axis,
 from the opening nearest the click inwards (its "stack": countersink, counterbore, the hole
@@ -34,17 +41,22 @@ TOL = 1e-6
 PROBE = 0.05  # mm beside a rim where the material is looked for
 ROUND = ("Part::GeomCylinder", "Part::GeomCone")
 WAITING = (
-    "Click a hole (its rim, its wall or its countersink), a round edge, a shaft or a flat "
-    "face of the part."
+    "Click a hole (its rim, its wall or its countersink), a round edge, a shaft, a flat "
+    "face of the part or a sketch point (a nut or a washer: a screw)."
 )
+SHANK_GAP = 0.02  # mm around a screw's shank the parts it holds are looked for from
+SKETCH = "Sketcher::SketchObject"
 
 
 def global_shape(obj):
-    shape = obj.Shape.copy()
+    """`obj`'s shape in design coordinates (copied only when it must be moved there: a copy
+    of a plate with hundreds of holes takes tens of milliseconds). Never changed in place."""
+    shape = obj.Shape
     parent = obj.getParentGeoFeatureGroup()
     if parent is not None:
         place = parent.getGlobalPlacement()
         if not place.isIdentity():
+            shape = shape.copy()
             shape.transformShape(place.toMatrix())
     return shape
 
@@ -58,25 +70,30 @@ def _perpendicular(axis):
 
 def _inside(shape, point):
     try:
+        if not shape.BoundBox.isInside(point):
+            return False  # (a classifier of the whole solid is built on every isInside)
         return shape.isInside(point, 1e-7, False)
     except Exception:
         return False
 
 
-def _on_face(shape, point, normal, tol=1e-6):
-    """True when `point` lies on a flat face of `shape` square to `normal`."""
+def _on_face(shape, point, normal, tol=1e-6, faces=None):
+    """True when `point` lies on a flat face of `shape` (of `faces`, when given) square to
+    `normal`."""
     import Part
 
     vertex = Part.Vertex(point)
-    for face in shape.Faces:
+    for face in shape.Faces if faces is None else faces:
         try:
+            box = face.BoundBox  # (first: most faces are far away)
+            box.enlarge(1e-3)
+            if not box.isInside(point):
+                continue
             if face.Surface.TypeId != "Part::GeomPlane":
                 continue
             if abs(hole.face_normal_at(face, point).dot(normal)) < 1.0 - 1e-9:
                 continue
-            box = face.BoundBox
-            box.enlarge(1e-3)
-            if box.isInside(point) and face.distToShape(vertex)[0] <= tol:
+            if face.distToShape(vertex)[0] <= tol:
                 return True
         except Exception:
             continue
@@ -142,9 +159,13 @@ def _stack(shape, origin, axis, internal):
     """The round faces on this axis (holes' walls when `internal`, else shafts' sides)."""
     found = []
     for i, face in enumerate(shape.Faces):
-        if _type(face, "Surface") not in ROUND:
+        try:
+            surface = face.Surface  # (read once: each read makes a new object)
+        except Exception:
             continue
-        base, direction = _axis_of(face.Surface)
+        if surface.TypeId not in ROUND:
+            continue
+        base, direction = _axis_of(surface)
         if abs(abs(direction.dot(axis)) - 1.0) > 1e-9 or not _on_line(base, origin, axis, 1e-5):
             continue
         try:
@@ -180,17 +201,33 @@ def _flat_beside(shape, centre, axis, radius, normal):
     """A point on the flat face around an opening (just outside its rim), or None."""
     side = _perpendicular(axis)
     other = axis.cross(side)
+    near = _faces_near(shape, centre, radius + 2.0 * PROBE)  # (once, not per probe)
     for k in range(8):
         a = math.pi / 4.0 * k
         point = centre + (side * math.cos(a) + other * math.sin(a)) * (radius + PROBE)
-        if _on_face(shape, point, normal):
+        if _on_face(shape, point, normal, faces=near):
             return point
     return None
 
 
-def _hole_place(shape, body, seed, ref):
+def _faces_near(shape, point, reach):
+    """The faces of `shape` whose boxes come within `reach` of `point`."""
+    found = []
+    for face in shape.Faces:
+        try:
+            box = face.BoundBox
+            box.enlarge(reach + 1e-3)
+            if box.isInside(point):
+                found.append(face)
+        except Exception:
+            continue
+    return found
+
+
+def _hole_place(shape, body, seed, ref, every=False):
     """The place a click on a hole gives (seed: one of its walls; ref: where it was
-    clicked)."""
+    clicked); `every`: the places at each of its openings (the hole read once), nearest
+    first."""
     origin, axis = _axis_of(seed.Surface)
     pieces = _stack(shape, origin, axis, True)
     mine = [p for p in pieces if p.face.isSame(seed)]
@@ -204,7 +241,21 @@ def _hole_place(shape, body, seed, ref):
             ends.append((abs((ref - origin).dot(axis) - z), z, out))
     if not ends:
         raise HardwareError("That hole is closed at both ends: nothing can be put into it.")
-    _gap, z_open, normal = min(ends, key=lambda e: e[0])
+    ends.sort(key=lambda e: e[0])
+    if every:
+        found = []
+        for _gap, z, normal in ends:
+            try:
+                found.append(_opening(shape, body, chain, origin, axis, z, normal))
+            except HardwareError:
+                continue
+        return found
+    _gap, z_open, normal = ends[0]
+    return _opening(shape, body, chain, origin, axis, z_open, normal)
+
+
+def _opening(shape, body, chain, origin, axis, z_open, normal):
+    """The place at one opening of a hole (chain: its round faces on the axis)."""
     centre = origin + axis * z_open
 
     def depth(z):
@@ -252,6 +303,24 @@ def _hole_place(shape, body, seed, ref):
         place["cbore_depth"] = first[1] - first[0]  # a counterbore over a narrower hole
         place["hole_diameter"] = 2.0 * after[2]
     return place
+
+
+def hole_ends(obj, sub):
+    """The places of a hole's wall `sub` (a cylinder or a cone of a hole) at each opening of
+    its hole, nearest first to nothing in particular: the hole is read once (the preview
+    under the pointer keeps them and takes the one nearer the pointer). [] for anything
+    else."""
+    try:
+        body = bodies.body_of(obj)
+        shape = global_shape(obj)
+        face = shape.getElement(sub)
+        if body is None or _type(face, "Surface") not in ROUND or not _internal(face):
+            return []
+        return _hole_place(shape, body, face, face.CenterOfMass, every=True)
+    except HardwareError:
+        return []
+    except Exception:
+        return []
 
 
 def _shaft_place(shape, body, seed, ref):
@@ -333,18 +402,272 @@ def _edge_place(shape, body, edge):
     }
 
 
-def spot(obj, sub, point=None):
+# -- a screw put in by Hardware: a nut or a washer goes onto it --------------------------------
+def fastener_at(obj):
+    """(Hardware step, its options, the clicked body) when `obj` is (in) a part put in by
+    INSERT > Hardware, or one of its occurrences; else None."""
+    import json
+
+    try:
+        body = bodies.body_of(obj) if obj is not None else None
+        if body is None:
+            return None
+        source = body
+        try:
+            from . import instances
+
+            source = instances.source_body(body) or body
+        except Exception:
+            source = body
+        for step in source.Group:
+            if getattr(step, "Fission180Type", "") == "Hardware":
+                meta = json.loads(getattr(step, "Fission180Hardware", "") or "{}")
+                return step, meta.get("options", {}), body
+    except Exception:
+        return None
+    return None
+
+
+def fastener_step(body):
+    """The Hardware step a screw's body (or an occurrence's body) repeats, or None."""
+    found = fastener_at(body)
+    return found[0] if found is not None else None
+
+
+def is_shank(obj):
+    """True for a screw put in by Hardware (what a nut or a washer goes onto)."""
+    found = fastener_at(obj)
+    if found is None:
+        return False
+    from . import hardware_core as core
+
+    return core.with_defaults(found[1])["kind"] in core.SHANK_KINDS
+
+
+def _screw_line(options, body):
+    """(point under the head, direction towards the tip, shank length, thread radius) of a
+    screw in design coordinates."""
+    from . import hardware, hardware_core as core
+
+    o = core.with_defaults(options)
+    step = fastener_step(body)
+    lift = hardware.lift_of(step) if step is not None else 0.0
+    own = body.getGlobalPlacement().multiply(hardware.local_placement(o, lift))
+    bottom, _top = core.extent(o)
+    tip = own.Rotation.multVec(App.Vector(0, 0, -1))
+    radius = 0.5 * float(core.thread_diameter(o["standard"], o["size"]))
+    return App.Vector(own.Base), tip, -float(bottom), radius
+
+
+def _solid_bodies(doc, skip_bodies):
+    for obj in doc.Objects:
+        if obj.TypeId != "PartDesign::Body" or obj.Name in skip_bodies:
+            continue
+        try:
+            if obj.Shape.isNull() or not obj.Shape.Solids:
+                continue
+        except Exception:
+            continue
+        yield obj
+
+
+def _spans(shape, origin, direction):
+    """(least, most) of `shape` along a line through origin in direction (its corners and
+    points along its edges)."""
+    values = [(v.Point - origin).dot(direction) for v in shape.Vertexes]
+    for edge in shape.Edges:
+        try:
+            values += [(p - origin).dot(direction) for p in edge.discretize(12)]
+        except Exception:
+            continue
+    return (min(values), max(values)) if values else None
+
+
+def stack_intervals(doc, head, tip, length, radius, skip_bodies=()):
+    """[(start, end)] along the screw (0 under the head, towards the tip) of the solids in a
+    ring around its shank (the parts it holds, washers on it), every body but
+    `skip_bodies` (names)."""
+    import Part
+
+    reach = max(2.0 * radius, radius + 1.0)
+    span = length + 2.0 * reach
+    start = head - tip * reach
+    outer = Part.makeCylinder(reach, span, start, tip)
+    inner = Part.makeCylinder(radius + SHANK_GAP, span, start, tip)
+    ring = outer.cut(inner)
+    box = ring.BoundBox
+    found = []
+    for body in _solid_bodies(doc, set(skip_bodies)):
+        try:
+            shape = global_shape(body)
+            if not shape.BoundBox.intersect(box):
+                continue
+            common = shape.common(ring)
+            if common.isNull() or common.Volume < 1e-9:
+                continue
+            for solid in common.Solids or [common]:
+                found_span = _spans(solid, head, tip)
+                if found_span is not None:
+                    found.append(found_span)
+        except Exception:
+            continue
+    return found
+
+
+def screw_side(found, point):
+    """Which side of a screw a click at `point` is on: "head" on its head (at or above the
+    underside of the head), else "tip"."""
+    if point is None:
+        return "tip"
+    _step, options, body = found
+    head, tip, _length, _radius = _screw_line(options, body)
+    return "head" if (App.Vector(point) - head).dot(tip) <= 1e-6 else "tip"
+
+
+def _fastener_place(found, skip=(), point=None, stack="auto", lifted=0.0):
+    """A nut or a washer put onto a screw. At the end (stack "tip", and always for a nut):
+    on the screw's axis, past the parts it holds and the washers already on it
+    (stack_end), facing the screw's tip. Under the head (stack "head", or auto and the click
+    on the head; a washer only): right under the head, facing it (the caller moves the screw
+    out by the washer's thickness: Fusion's top stack); `lifted`: how far this part has
+    already moved the screw out (its own place stays where the head was)."""
+    from . import components, hardware_core as core
+
+    step, options, body = found
+    o = core.with_defaults(options)
+    if o["kind"] not in core.SHANK_KINDS:
+        raise HardwareError("A nut or a washer goes onto a screw: click a screw.")
+    head, tip, length, radius = _screw_line(o, body)
+    side = screw_side(found, point) if stack == "auto" else stack
+    place = {
+        "body": body,
+        "rim": True,
+        "diameter": 2.0 * radius,
+        "is_hole": False,
+        "face_point": None,
+        "hole_diameter": 2.0 * radius,
+        "cbore_depth": None,
+        "cone": None,
+        "face": "",
+        "shoulder": False,
+        "fastener": {k: o[k] for k in ("kind", "standard", "size", "thread", "length")},
+        "screw": step.Name,
+        "side": side,
+        "too_short": False,
+    }
+    if side == "head":
+        out = tip * -1.0
+        place.update(center=head - out * float(lifted or 0.0), normal=out)
+        return place
+    skip_bodies = {body.Name}
+    for part in skip or ():
+        try:
+            skip_bodies.update(b.Name for b in components.bodies_in(part.Document, part))
+        except Exception:
+            continue
+    spans = stack_intervals(body.Document, head, tip, length, radius, skip_bodies)
+    end = core.stack_end(spans)
+    place.update(center=head + tip * end, normal=App.Vector(tip), too_short=end > length + 1e-6)
+    return place
+
+
+def similar_screws(obj, place, point=None):
+    """Fusion's fastener group: the other occurrences of the screw a nut or a washer was put
+    on (a part on one goes on all, as on every screw of one insert): [(object, element,
+    point)], the point where the click was, moved onto each."""
+    found = fastener_at(obj)
+    if found is None or not place.get("fastener"):
+        return []
+    from . import components, instances
+
+    step, _options, body = found
+    try:
+        source = components.container_of(bodies.body_of(step))  # the screw as inserted
+    except Exception:
+        return []
+    mine = components.container_of(body)
+    at = App.Vector(point) if point is not None else App.Vector(place["center"])
+    to_mine = body.getGlobalPlacement().inverse()
+    out = []
+    for part in [source] + list(instances.instances_of(source)):
+        if part is None or part is mine:
+            continue
+        try:
+            bodies_here = components.bodies_in(part.Document, part)
+            if not bodies_here or bodies_here[0].Tip is None:
+                continue
+            other = bodies_here[0]
+            moved = other.getGlobalPlacement().multVec(to_mine.multVec(at))
+            out.append((other.Tip, "Face1", moved))
+        except Exception:
+            continue
+    out.sort(key=lambda f: (round(f[2].x, 5), round(f[2].y, 5), round(f[2].z, 5)))
+    return out
+
+
+# -- a sketch point ------------------------------------------------------------------------------
+def is_sketch_point(obj, sub):
+    return obj is not None and getattr(obj, "TypeId", "") == SKETCH and sub.startswith("Vertex")
+
+
+def _sketch_place(obj, sub):
+    """A sketch's point: the part stands on it along the sketch's normal (out of the face the
+    sketch is on); its hole can be made when a flat face of the sketch's body is there."""
+    try:
+        vertex = global_shape(obj).getElement(sub)
+    except Exception:
+        raise HardwareError("That sketch point is gone. Click the point again.")
+    if vertex is None or not hasattr(vertex, "Point"):
+        raise HardwareError(WAITING)
+    point = App.Vector(vertex.Point)
+    normal = obj.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+    normal.normalize()
+    body = bodies.body_of(obj)
+    face_point = None
+    try:
+        if body is not None and not body.Shape.isNull() and body.Shape.Solids:
+            if _on_face(global_shape(body), point, normal, 1e-5):
+                face_point = App.Vector(point)
+    except Exception:
+        face_point = None
+    return {
+        "center": point,
+        "normal": normal,
+        "body": body,
+        "rim": False,
+        "diameter": None,
+        "is_hole": False,
+        "face_point": face_point,
+        "hole_diameter": None,
+        "cbore_depth": None,
+        "cone": None,
+        "face": "",
+        "sketch": True,
+    }
+
+
+def spot(obj, sub, point=None, skip=(), stack="auto", lifted=None):
     """Where a click puts the part: {"center", "normal" (out of the part), "body", "rim"
     (round: a hole, a shaft or a round edge), "diameter" (of the opening), "is_hole",
     "face_point" (a point on the flat face the hole is drilled from, None when there is
     none), "hole_diameter" (of the hole itself, below a counterbore or a countersink),
     "cbore_depth", "cone" ({"top_diameter", "bottom_diameter", "depth", "half_angle"}),
-    "face" (a wall of the hole, to find it again)}, all in design coordinates. Raises
-    HardwareError when the click is nothing a part can go on."""
+    "face" (a wall of the hole, to find it again)}, all in design coordinates; on a screw
+    also "fastener" (the screw's options), "screw" (its Hardware step) and "side" ("head":
+    under its head, "tip"), on a sketch point "sketch". `skip`: components left out of a
+    screw's stack (the part being placed and its occurrences); `stack`: the side on a screw
+    ("auto": by the click); `lifted`: {screw step name: mm} this part moved screws out by.
+    Raises HardwareError when the click is nothing a part can go on."""
     import Part
 
     if obj is None or not sub:
         raise HardwareError(WAITING)
+    if is_sketch_point(obj, sub):
+        return _sketch_place(obj, sub)
+    found = fastener_at(obj)
+    if found is not None:
+        by = (lifted or {}).get(found[0].Name, 0.0)
+        return _fastener_place(found, skip, point, stack, by)
     body = bodies.body_of(obj)
     if body is None or obj.Shape.isNull() or not obj.Shape.Solids:
         raise HardwareError("Click a hole, a round edge or a flat face of a solid body.")

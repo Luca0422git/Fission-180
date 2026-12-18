@@ -41,6 +41,8 @@ MANIPULATOR_PX = 56  # the manipulator's planes reach this far from the point (p
 TRIAD_PX = 70  # a triad arrow's length (pixels)
 ARROW_PICK_PX = 8
 POINT_PICK_PX = 8
+CURVE_PICK_PX = 6  # a click this near a 3D line or spline picks it (Delete deletes it)
+PICKED_RGB = (0x3B / 255.0, 0x5B / 255.0, 0xDB / 255.0)  # sketch_mode.SELECT
 LABELS = {"XY": "XY plane", "YZ": "YZ plane", "ZX": "ZX plane"}
 
 
@@ -97,6 +99,14 @@ def _pixel(pos):
     return (pos.x(), pos.y())
 
 
+def _is_delete(event):
+    """Delete or Backspace with no Ctrl / Alt (the keys that delete a pick)."""
+    if event.key() not in (QtCore.Qt.Key_Delete, QtCore.Qt.Key_Backspace):
+        return False
+    held = event.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.AltModifier)
+    return not bool(held)
+
+
 # -- the session's 3D state ---------------------------------------------------------------
 def layer(session, create=True):
     """The open sketch's 3D Sketch layer (made on first use)."""
@@ -121,7 +131,12 @@ def set_on(session, on):
 def starts_on(sketch):
     """A sketch that already has 3D curves opens with 3D Sketch checked (Guess)."""
     obj = sketch3d.curves_of(sketch)
-    return obj is not None and bool(obj.Lines or obj.Splines)
+    return obj is not None and bool(
+        obj.Lines
+        or obj.Splines
+        or getattr(obj, sketch3d.ARCS, None)
+        or getattr(obj, sketch3d.LONE, None)
+    )
 
 
 class Layer(QtCore.QObject):
@@ -134,6 +149,9 @@ class Layer(QtCore.QObject):
         self.on = False
         self.plane = "XY"
         self.triad = None  # Triad while a 3D point is picked
+        self.picked = None  # ("line" | "spline", its number) while a 3D curve is picked
+        self._picked_poly = None  # where it was when picked (an undo since: not deleted)
+        self._shown_pick = None  # its highlight (a coin node over the part)
         self._watching = []
         for widget in (session.gl, session.viewer):
             if widget is not None:
@@ -147,6 +165,7 @@ class Layer(QtCore.QObject):
         self.on = on
         if not on:
             self.drop_triad()
+            self.drop_pick()
         try:
             palette = getattr(self.session, "palette", None)
             box = getattr(palette, "sketch3d", None)
@@ -161,7 +180,8 @@ class Layer(QtCore.QObject):
 
         commands.tell(
             "3D Sketch: Line and Fit Point Spline now draw in 3D (click the manipulator's "
-            "planes to draw on another plane; click a 3D point to move it with the arrows)."
+            "planes to draw on another plane; click a 3D point to move it with the arrows; "
+            "click a 3D curve or point and press Delete to delete it)."
             if on
             else "3D Sketch off: the sketch tools draw on the sketch plane."
         )
@@ -189,6 +209,121 @@ class Layer(QtCore.QObject):
         if triad is not None:
             triad.remove()
 
+    # -- picking a whole curve (Fusion: click a 3D line or spline, Delete) ---------------------
+    def curve_polylines(self):
+        """[(("line" | "spline", number), [sketch points along it])] of the 3D curves."""
+        obj = self.curves()
+        if obj is None:
+            return []
+        pts = sketch3d.resolved_points(obj, self.session.sketch)
+        out = []
+        for k, (a, b) in enumerate(core.pairs(list(obj.Lines))):
+            if a < len(pts) and b < len(pts):
+                out.append((("line", k), [pts[a], pts[b]]))
+        for k, text in enumerate(obj.Splines):
+            idx = [i for i in core.parse_spline(text) if i < len(pts)]
+            if len(idx) >= 2:
+                out.append((("spline", k), _spline_points([pts[i] for i in idx])))
+        return out
+
+    def curve_at(self, pos):
+        """("line" | "spline", number) of the 3D curve under the pointer, or None."""
+        v = View3D(self.session)
+        here = _pixel(pos)
+        best = None
+        for key, poly in self.curve_polylines():
+            screen = [v.screen(p) for p in poly]
+            for a, b in zip(screen, screen[1:]):
+                d = core.segment_distance(here, a, b)
+                if d <= CURVE_PICK_PX and (best is None or d < best[0]):
+                    best = (d, key)
+        return best[1] if best else None
+
+    def pick_curve(self, key):
+        self.drop_pick()
+        self.picked = key
+        try:
+            self._show_pick()
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
+        log("3D Sketch: %s %d picked (Delete deletes it)" % key)
+
+    def _show_pick(self):
+        from pivy import coin
+
+        poly = dict(self.curve_polylines()).get(self.picked)
+        self._picked_poly = poly
+        if not poly:
+            return
+        root = handle_look.top_root(coin)
+        root.setName("Fission180Sketch3DPicked")
+        place = self.session.sketch.getGlobalPlacement()
+        transform = coin.SoTransform()
+        transform.translation.setValue(*place.Base)
+        transform.rotation.setValue(*place.Rotation.Q)
+        root.addChild(transform)
+        colour = coin.SoBaseColor()
+        colour.rgb.setValue(*PICKED_RGB)
+        root.addChild(colour)
+        style = coin.SoDrawStyle()
+        style.lineWidth = 4.0
+        root.addChild(style)
+        coords = coin.SoCoordinate3()
+        coords.point.setValues(0, len(poly), [list(p) for p in poly])
+        root.addChild(coords)
+        line = coin.SoLineSet()
+        line.numVertices.setValue(len(poly))
+        root.addChild(line)
+        self.session.view.getSceneGraph().addChild(root)
+        self._shown_pick = root
+
+    def drop_pick(self):
+        self.picked = None
+        root, self._shown_pick = self._shown_pick, None
+        if root is not None:
+            try:
+                self.session.view.getSceneGraph().removeChild(root)
+            except Exception:
+                pass
+
+    def delete_picked(self):
+        """Delete: the picked 3D curve, or the picked 3D point with every curve through it
+        (one undo step). From a Qt timer: nothing gets out."""
+        try:
+            self._delete_picked()
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
+
+    def _delete_picked(self):
+        obj = self.curves()
+        picked, triad = self.picked, self.triad
+        if picked is not None and dict(self.curve_polylines()).get(picked) != self._picked_poly:
+            picked = None  # the curves changed since the pick (an undo): delete nothing
+            triad = None
+        self.drop_pick()
+        self.drop_triad()
+        if obj is None or (picked is None and triad is None):
+            return
+        doc = self.session.doc
+        if picked is not None:
+            kind, number = picked
+            title = "Delete 3D Line" if kind == "line" else "Delete 3D Spline"
+            args = {"lines": [number]} if kind == "line" else {"splines": [number]}
+        else:
+            title, args = "Delete 3D Point", {"point": triad.index}
+        doc.openTransaction(title)
+        try:
+            sketch3d.delete_curves(obj, **args)
+        except Exception as exc:
+            doc.abortTransaction()
+            warn("3D Sketch: %s" % exc)
+            return
+        doc.commitTransaction()
+        try:
+            self.session.view.redraw()
+        except Exception:
+            pass
+
     # -- events ------------------------------------------------------------------------------
     def _idle(self):
         """No tool runs: the triad and point picks are ours."""
@@ -208,6 +343,21 @@ class Layer(QtCore.QObject):
                 return False
             kind = event.type()
             if kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride):
+                typing = self.triad is not None and self.triad.typing is not None
+                picked = self.picked is not None or (self.triad is not None and not typing)
+                if picked and self._idle() and _is_delete(event):
+                    # Fusion: Delete deletes the picked 3D curve (or point and its curves);
+                    # the key is ours, not FreeCAD's Delete (which sees no selection here)
+                    event.accept()
+                    if kind == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
+                        QtCore.QTimer.singleShot(0, self.delete_picked)
+                    return True
+                if (
+                    self.picked is not None
+                    and kind == QtCore.QEvent.KeyPress
+                    and event.key() == QtCore.Qt.Key_Escape
+                ):
+                    self.drop_pick()  # the sketch's own Esc goes on
                 if self.triad is not None and self._idle():
                     return self.triad.key(event, kind)
                 return False
@@ -219,17 +369,25 @@ class Layer(QtCore.QObject):
                 found = self.point_at(event.position())
                 if found is not None:
                     self.drop_triad()
+                    self.drop_pick()
                     self.triad = Triad(self, found[0])
                     log("3D Sketch: point %d picked (drag an arrow, or type a distance)" % found[0])
                     return True
                 if self.triad is not None:
                     self.drop_triad()
+                curve = self.curve_at(event.position())
+                if curve is not None:
+                    self.pick_curve(curve)
+                    return True
+                if self.picked is not None:
+                    self.drop_pick()
         except Exception as exc:
             warn("3D Sketch: %s" % exc)
         return False
 
     def remove(self):
         self.drop_triad()
+        self.drop_pick()
         for widget in self._watching:
             try:
                 widget.removeEventFilter(self)

@@ -498,3 +498,17 @@ class SecondClickTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LookMenus(unittest.TestCase):
+    """Fusion's right-click menus: a body's and a component's offer Physical Material,
+    Appearance and Remove Appearance Override (a component's act on all its bodies)."""
+
+    def test_body_and_component_menus(self):
+        for kind in ("body", "component"):
+            entries = core.MENUS[kind]
+            for name in ("Physical Material", "Appearance", "Remove Appearance Override"):
+                self.assertIn(name, entries, kind)
+            self.assertEqual(
+                entries.index("Remove Appearance Override"), entries.index("Appearance") + 1, kind
+            )

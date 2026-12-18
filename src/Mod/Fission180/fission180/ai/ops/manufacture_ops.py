@@ -12,7 +12,10 @@ Fission180Tests/golden/manufacture_schema.py.
       stock     mode relative (offset_mode none | sides_top_bottom | all_sides; side, top,
                 bottom, all {xn, xp, yn, yp, zn, zp}, round_up) | fixed (width, depth,
                 height, x_position / y_position / z_position min | center | max with
-                x_offset...) | solid ("stock_body": the step whose body is the stock)
+                x_offset...) | solid ("stock_body": the step whose body is the stock) |
+                rel_cylinder (side, top, bottom) | fix_cylinder (diameter, height,
+                z_position, z_offset) | fix_tube (with inner_diameter): round stock,
+                along "axis" z (default) | x | y
       wcs       orientation model | z_x | z_y | x_y with "z" / "x" picks ({"face": selector}
                 or {"edge": selector}, "of": step), flip_z, flip_x; origin model_origin |
                 stock_point | model_point (box_point: -1 / 0 / 1 along X, Y, Z) | selected
@@ -27,7 +30,7 @@ Fission180Tests/golden/manufacture_schema.py.
       kind      face | adaptive2d | pocket2d | contour2d | slot | trace | engrave |
                 chamfer2d | bore | circular | drill | adaptive3d | pocket3d | parallel |
                 contour3d (manufacture_core.OPERATIONS)
-      tool      type flat | ball | bull | face | chamfer | drill | spot, diameter (mm), and
+      tool      type flat | ball | bull | face | chamfer | drill | spot | tap (pitch), diameter (mm), and
                 anything of manufacture_core.TOOL_DEFAULTS (number, flutes, cutting {...})
       chain     edges: the whole closed loop each picked edge belongs to (as a click does)
       options   the dialog's tabs: geometry, heights {clearance | retract | feed | top |

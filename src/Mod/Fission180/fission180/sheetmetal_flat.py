@@ -39,6 +39,33 @@ def k_factor(body):
     return float(sheetmetal_core.library_rule(sheetmetal_core.DEFAULT_RULE)["k_factor"])
 
 
+LOFTED_KIND = "SheetMetalLoftedFlange"  # sm-more's Lofted Flange step
+
+
+def sharp_folds(body):
+    """The inside radius a sharp fold of the body is unfolded with (sheetmetal_unfold's
+    sharp_radius), or None. A Brake Form lofted flange is a press-brake part: its flat facets
+    meet in sharp folds, each formed by the brake as a bend of the rule's Bend Radius, so the
+    flat pattern lays them out with the rule's radius and K-factor (Fusion: "flattens with
+    bend lines", research 2.2.4). Other bodies keep refusing sharp corners (fillet or Rip)."""
+    try:
+        steps = list(body.Group) if body is not None else []
+    except Exception:
+        return None
+    for obj in steps:
+        try:
+            if bodies.kind(obj) != LOFTED_KIND:
+                continue
+            if "Developable" in obj.PropertiesList and not obj.Developable:
+                continue
+            if str(getattr(obj, "FormingType", "")) != "Brake Form":
+                continue
+            return float(sheetmetal.rule_for_body(body)["bend_radius"])
+        except Exception as exc:
+            warn("flat pattern: the lofted flange %s not read: %s" % (obj.Label, exc))
+    return None
+
+
 def why_not_flat(body, reason):
     """The reason an unfold failed, said better when the body has a step that cannot be laid
     flat by its nature (sm-more's Lofted Flange made with Die Form: Developable = False)."""
@@ -109,7 +136,14 @@ def run_unfold(step, check=True):
             raise FlatError("Pick the bends to unfold, or tick Unfold All Bends.")
     body = bodies.body_of(step)
     try:
-        return unfolder.unfold(base.Shape, face, k_factor(body), bends=keys, check=check)
+        return unfolder.unfold(
+            base.Shape,
+            face,
+            k_factor(body),
+            bends=keys,
+            check=check,
+            sharp_radius=sharp_folds(body),
+        )
     except unfolder.UnfoldError as exc:
         raise FlatError(why_not_flat(body, str(exc)))
 

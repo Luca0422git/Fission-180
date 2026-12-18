@@ -1,0 +1,74 @@
+{
+  "id": "sf_web_draft",
+  "title": "Web with a 2 degree draft (default pull: from the plate up to the curve), thickness at the bottom",
+  "tags": [
+    "rib",
+    "fusion-rib",
+    "plastic"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s0",
+      "plane": "XY",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              -10
+            ],
+            [
+              40,
+              -10
+            ],
+            [
+              40,
+              10
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s0",
+      "distance": 5
+    },
+    {
+      "op": "sf_curves",
+      "id": "r",
+      "plane": "XY",
+      "curves": [
+        {
+          "line": [
+            0,
+            0,
+            40,
+            0
+          ]
+        }
+      ],
+      "offset": 15
+    },
+    {
+      "op": "sf_rib",
+      "id": "web",
+      "kind": "web",
+      "curves": "r",
+      "thickness": 2,
+      "draft_angle": 2
+    }
+  ],
+  "expect": {
+    "volume": 4660.316922033009,
+    "note": "A plate 40 x 20 x 5 (z 0..5) = 4000. A web along the line y = 0 across the whole plate (x 0..40) on a plane 15 above XY, To Next: down to the plate's top, 10 high, 2 thick (40 x 10 x 2 = 800 undrafted). Draft 2 deg: each side tilts 2 deg, so the thickness at height h above the plate is 2 - 2 h tan 2deg; volume 40 * (2 * 10 - 10^2 tan 2deg) = 800 - 4000 tan 2deg = 660.3169220.",
+    "solids": 1,
+    "source": "analytic"
+  }
+}

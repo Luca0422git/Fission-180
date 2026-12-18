@@ -337,8 +337,20 @@ def mitred():
     sm.settle()
     v = vol()
     expect = mitred_volume()
+    from fission180 import sheetmetal_flange as flange
+
+    p = sm.panel()
+    step = p.target if p is not None else None
+    bare = flange.compute(step, corner_reliefs=False).Volume if step is not None else None
     h.check(
-        "two walls mitred at the corner (volume by hand)", sm.near(v, expect, 1e-6), (v, expect)
+        "two walls mitred at the corner (volume by hand, before its corner relief)",
+        bare is not None and sm.near(bare, expect, 1e-6),
+        (bare, expect),
+    )
+    h.check(
+        "the rule's Round corner relief is cut into the folded corner (since 2026-12-18)",
+        bare is not None and 1.0 < bare - v < 60.0,
+        (v, bare),
     )
     b = body()
     h.check("walls up to T + H = 16.5", b is not None and _box_is(b.Shape.BoundBox, 60, 40, 16.5))
@@ -422,6 +434,8 @@ def closure_gap():
         "submissive edge picked", p is not None and len(p.picks["submissive"]) == 1, p and p.picks
     )
     if p is not None:
+        h.check("Use Rule Defaults on when the dialog opens", p.value("rule_defaults"))
+        smm.toggle(p, "rule_defaults")  # the dialog's own relief: Trim To Bend
         smm.toggle(p, "use_rule_gap")
         smm.type_into(p, "gap_value", "0.2")
 

@@ -6,13 +6,14 @@ Fusion: SIMULATION > RESULTS (legend, Show Min / Max, Reaction Force, Results De
 
 ## What it does
 
-The results of a study's last solve as numbers: the minimum and maximum of every result (safety factor, von Mises, 1st / 3rd principal and the stress components in MPa, displacement in mm, strain) with where they are [x, y, z] mm, per body (material, largest stress and displacement, lowest safety factor), the reaction force at every constraint (N), the mesh, and the verdict in a sentence (lowest safety factor against target: "lowest safety factor 1.4 at (x, y, z) on Body1: below 2"; below 1 the part would bend for good), Solver Data (mesh quality, how long the solve took) and, after adaptive refinement, the Convergence Plot's numbers. out_of_date: changed since the solve. results: only these keys. With several studies and none given it lists them. study_probe reads values at points, on faces and on a section. study: the study's id or name (create_study answers it; default the newest study).
+The results of a study's last solve as numbers: the minimum and maximum of every result (safety factor, von Mises, 1st / 3rd principal and the stress components in MPa, displacement in mm, strain) with where they are [x, y, z] mm, per body (material, largest stress and displacement, lowest safety factor), the reaction force at every constraint (N), the mesh, and the verdict in a sentence (lowest safety factor against target: "lowest safety factor 1.4 at (x, y, z) on Body1: below 2"; below 1 the part would bend for good), Solver Data (mesh quality, how long the solve took) and, after adaptive refinement, the Convergence Plot's numbers. out_of_date: changed since the solve. results: only these keys. With several studies and none given it lists them. A study with several load cases answers the active one's (or load_case's) and lists them (load_cases). study_probe reads values at points, on faces and on a section. study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
+| `load_case` | string |  |  |  | which load case's results (name; default: the active one) |
 | `target` | number |  | `2.0` | > 0 | the safety factor the part should reach |
 | `results` | array of strings |  |  | at least 1 item(s) | only these results (default: all) |
 

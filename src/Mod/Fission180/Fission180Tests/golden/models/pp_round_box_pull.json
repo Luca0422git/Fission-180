@@ -1,0 +1,63 @@
+{
+  "id": "pp_round_box_pull",
+  "title": "Press Pull: top of a box with every edge rounded r4 pulled +2, the rounds kept",
+  "tags": [
+    "press-pull"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            30
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 20
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "radius": 4,
+      "edges": {
+        "all": true,
+        "count": 12
+      }
+    },
+    {
+      "op": "press_pull",
+      "id": "p1",
+      "distance": 2,
+      "faces": {
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 25222.135380212025,
+    "faces": 26,
+    "source": "analytic",
+    "note": "Fusion keeps the rounds along a moved face: the result is a 40x30x22 box with every edge rounded r4. With a=32, b=22, c=14 (each side minus 2r): V = abc + 2r(ab+ac+bc) + pi r^2 (a+b+c) + 4/3 pi r^3. Before: the old rounds left a lip and a step (30 faces)."
+  }
+}

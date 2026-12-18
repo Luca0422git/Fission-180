@@ -2131,6 +2131,111 @@ def set_offset(joint, **values):
     _set_json(joint, PROPS["offset"], data)
 
 
+# Offset X / Y / Z and Angle typed as a parameter or formula (Fusion: the joint follows the
+# parameter): an expression on a property of its own on the joint (made only for the values
+# that have one); follow_offset_formulas puts the part where the offsets now take it.
+OFFSET_FORMULAS = {
+    "x": ("Fission180FormulaX", "App::PropertyDistance"),
+    "y": ("Fission180FormulaY", "App::PropertyDistance"),
+    "z": ("Fission180FormulaZ", "App::PropertyDistance"),
+    "angle": ("Fission180FormulaAngle", "App::PropertyAngle"),
+}
+
+
+def offset_formula_values(joint):
+    """{offset key: the value its formula gives now} for the offsets that follow one."""
+    found = {}
+    try:
+        engine = dict(joint.ExpressionEngine)
+        names = joint.PropertiesList
+    except Exception:
+        return found
+    for key, (prop, _kind) in OFFSET_FORMULAS.items():
+        if prop in names and prop in engine:
+            value = getattr(joint, prop)
+            found[key] = float(getattr(value, "Value", value))
+    return found
+
+
+def offset_formulas(joint):
+    """{offset key: the formula (bare parameter names)} of the offsets that follow one."""
+    from . import preview
+
+    out = {}
+    for key in offset_formula_values(joint):
+        text = preview.formula_of(joint, OFFSET_FORMULAS[key][0])
+        if text:
+            out[key] = text
+    return out
+
+
+def set_offset_formulas(joint, formulas, values=None):
+    """Bind each offset typed as a parameter or formula (``formulas``: {key: text}) to the
+    joint as an expression; an offset that is a plain number again loses its expression.
+    ``values``: the offsets' values now (the property starts there)."""
+    from . import preview
+
+    formulas = {k: (v or "").strip() for k, v in (formulas or {}).items()}
+    data = offsets(joint)
+    engine = dict(joint.ExpressionEngine)
+    for key, (prop, kind) in OFFSET_FORMULAS.items():
+        text = formulas.get(key, "")
+        if text:
+            if prop not in joint.PropertiesList:
+                joint.addProperty(kind, prop, "Fission180", "Offset %s, following its formula" % key)
+            if prop not in engine:
+                setattr(joint, prop, float((values or data).get(key, data[key])))
+            preview.set_formula(joint, prop, text)
+        elif prop in joint.PropertiesList and prop in engine:
+            joint.setExpression(prop, None)
+    if any(formulas.values()):
+        try:  # (without the GUI nothing else looks after a recompute)
+            from . import pattern
+
+            pattern.install_count_watch()
+        except Exception:
+            pass
+
+
+def follow_offset_formulas(doc):
+    """Joints whose Offset X / Y / Z or Angle follow a parameter: where the parameter took
+    them since (Change Parameters, an undo), the offsets are set to the formulas' values and
+    the part is put there again, as an edit of the offset in the dialog does. True when a
+    joint changed (the caller recomputes). Never raises."""
+    changed = False
+    before = None
+    for joint in joints(doc):
+        try:
+            values = offset_formula_values(joint)
+            if not values or bool(getattr(joint, "Suppressed", False)) or rolled_back(joint):
+                continue
+            data = offsets(joint)
+            moved = {k: v for k, v in values.items() if abs(v - data[k]) > 1e-9}
+            if not moved:
+                continue
+            if before is None:
+                before = {p.Name: App.Placement(p.Placement) for p in parts(doc)}
+            set_offset(joint, **moved)
+            align(joint)
+            log("%s follows its offsets: %s" % (
+                joint.Label, ", ".join("%s %g" % (k, v) for k, v in sorted(moved.items()))))
+            changed = True
+        except Exception as exc:
+            warn("%s: could not follow its offsets: %s" % (getattr(joint, "Label", "joint"), exc))
+    if changed and before:
+        # where the joints put the parts now is where they belong (a model change, as an
+        # edit of the joint: no pending move for Capture Position / Revert to ask about)
+        try:
+            moved_parts = [
+                p for p in parts(doc)
+                if p.Name in before and not p.Placement.isSame(before[p.Name], 1e-9)
+            ]
+            accept_places(doc, moved_parts)
+        except Exception as exc:
+            warn("joint offsets: %s" % exc)
+    return changed
+
+
 def set_axes(joint, **values):
     data = _json(joint, PROPS["axes"], default_axes(fusion_type(joint)))
     for key, value in values.items():
@@ -3023,6 +3128,21 @@ def tie_own_motions(joint, angle=None, slide=None, lead=None):
         ratio, offset, values[first], values[second], leading
     )
     return values["angle"], values["slide"]
+
+
+def past_limits(joint, angle=None, slide=None):
+    """Sentences for the asked angle / slide that lie past the joint's limits (it stops at
+    them): Drive Joints' note and the AI's drive_joint answer say the same. "" if none."""
+    try:
+        lim = limits(joint)
+        said = [
+            core.past_limit(angle if has_angle(joint) else None, lim["angle"], "degrees"),
+            core.past_limit(slide if has_slide(joint) else None, lim["slide"], "mm"),
+        ]
+        return " ".join(s for s in said if s)
+    except Exception as exc:
+        warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
+        return ""
 
 
 def clamp_values(joint, angle=None, slide=None, lead=None):
@@ -4192,6 +4312,10 @@ def place_joint_origin(obj):
     ref = reference(part, on, getattr(obj, "Fission180Element", ""))
     local = local_placement(ref, _json(obj, PROPS["snap1"]))  # relative to `on`
     data = dict(default_offset(), **_json(obj, PROPS["offset"]))
+    follows = offset_formula_values(obj)  # offsets typed as a parameter: as it is now
+    if any(abs(v - data[k]) > 1e-9 for k, v in follows.items()):
+        data.update(follows)
+        _set_json(obj, PROPS["offset"], data)
     f = to_frame(local)
     f = core.compose(
         f, core.frame((data["x"], data["y"], data["z"]), core.rot_axis_angle(core.Z, data["angle"]))
@@ -4402,9 +4526,6 @@ class _DeleteWatch:
     def slotRedoDocument(self, doc):
         forget_marker(doc)
 
-    def slotFinishRestoreDocument(self, doc):
-        forget_marker(doc)
-
     def slotChangedDocument(self, doc, prop):
         if prop == "Meta":
             forget_marker(doc)
@@ -4455,6 +4576,12 @@ def install_delete_watch():
     if _DELETE_WATCH["observer"] is None:
         _DELETE_WATCH["observer"] = _DeleteWatch()
         App.addDocumentObserver(_DELETE_WATCH["observer"])
+        if App.GuiUp:
+            from . import doc_opened
+
+            # (a file opened or reverted: look again. The slotFinishRestoreDocument this
+            # watch had never ran: FreeCAD has no such Python slot)
+            doc_opened.on_opened(forget_marker)
 
 
 def tidy(doc):

@@ -20,7 +20,8 @@ on the body's XY plane (z = 0).
   the cylinder's top face (its circle, no seam), the cylinder's side face (2 circles, no
   seam line): every curve exactly where its source edge is in space (the component's place
   and turn included); nothing flattened into the sketch (its external geometry unchanged);
-  the same element again adds nothing; an element built on the sketch is refused; the
+  the same element again adds nothing; an element made after the sketch (a pocket of it) is
+  refused with the reason; the
   "Included Curves" object belongs to the sketch, is listed as projected geometry
   (Fission180Type ProjectedCurves) and sits in the sketch's component.
 3 A 3D line of the sketch (sketch3d) from the top edge's start to a corner of the slanted
@@ -43,7 +44,6 @@ on the body's XY plane (z = 0).
   without ties) opens the same: nothing added, no Included Curves made.
 """
 
-import math
 import os
 import tempfile
 
@@ -267,7 +267,9 @@ def check_include(d, n):
     if obj is None:
         return None
     _print(sketch_companions.owner(obj) is sk, "2 ...belong to the sketch")
-    _print(obj.Fission180Type == "ProjectedCurves", "2 ...as projected geometry", obj.Fission180Type)
+    _print(
+        obj.Fission180Type == "ProjectedCurves", "2 ...as projected geometry", obj.Fission180Type
+    )
     _print(
         components.container_of(obj) is d.comp,
         "2 ...in the sketch's component",
@@ -308,7 +310,11 @@ def check_include(d, n):
         refused = None
     except ValueError as exc:
         refused = str(exc)
-    _print(bool(refused) and "built on this sketch" in refused, "2 refused: built on the sketch", refused)
+    _print(
+        bool(refused) and "after this sketch in the timeline" in refused,
+        "2 refused: made after the sketch (a pocket of it), with the reason",
+        refused,
+    )
     d.doc.removeObject(pocket.Name)
     sk.delGeometry(len(sk.Geometry) - 1)
     d.body.Tip = d.chamfer
@@ -329,11 +335,7 @@ def check_line(d, obj):
     start = sk.getGlobalPlacement().inverse().multVec(top.valueAt(top.FirstParameter))
     a = [(p, t) for p, t in spots if _vnear(p, start) and t.split(":")[4] == "s"]
     # a corner of the slanted face low down (z = 6)
-    b = [
-        (p, t)
-        for p, t in spots
-        if abs(p[2] - 6) < EXACT and core.parse_include_tie(t)[1] == 1
-    ]
+    b = [(p, t) for p, t in spots if abs(p[2] - 6) < EXACT and core.parse_include_tie(t)[1] == 1]
     _print(bool(a) and bool(b), "3 the top edge's start and a low corner of the slant", (a, b))
     if not (a and b):
         return None
@@ -474,7 +476,11 @@ def check_ai(d):
     )
     if obj is not None:
         zs = sorted(round(v.Point.z, 6) for e in _global_edges(obj).Edges for v in e.Vertexes)
-        _print(zs and zs[0] == 0 and abs(zs[-1] - d.pad.Length.Value) < EXACT, "6 ...from the floor to the top", zs)
+        _print(
+            zs and zs[0] == 0 and abs(zs[-1] - d.pad.Length.Value) < EXACT,
+            "6 ...from the floor to the top",
+            zs,
+        )
     flat = _sketch(body, "Flat", [(_plane(body, "XY_Plane"), "")])
     d.doc.recompute()
     answer = headless.call(
@@ -514,7 +520,11 @@ def check_reopen(d, height):
         obj is not None and inc.is_included(obj) and sketch_companions.owner(obj) is sk,
         "7 reopened: the Included Curves are the sketch's",
     )
-    _print(obj is not None and len(obj.Shape.Edges) == 8, "7 ...with their 8 curves", obj and len(obj.Shape.Edges))
+    _print(
+        obj is not None and len(obj.Shape.Edges) == 8,
+        "7 ...with their 8 curves",
+        obj and len(obj.Shape.Edges),
+    )
     _print(
         list(getattr(obj, inc.PIECES, [])) == [1, 4, 1, 1, 2],
         "7 ...and what each element gave",
@@ -611,7 +621,9 @@ def check_old_design():
     doc = App.openDocument(path)
     sk = doc.getObject("Sketch")
     curves = sketch3d.curves_of(sk)
-    _print(len(sk.ExternalGeo) == 3, "9 the old flattened curve is still there", len(sk.ExternalGeo))
+    _print(
+        len(sk.ExternalGeo) == 3, "9 the old flattened curve is still there", len(sk.ExternalGeo)
+    )
     _print(inc.curves_of(sk) is None, "9 no Included Curves made")
     _print(
         curves is not None and sketch3d.TIED not in curves.PropertiesList,

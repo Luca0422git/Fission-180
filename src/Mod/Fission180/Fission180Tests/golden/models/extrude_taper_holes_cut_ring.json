@@ -1,0 +1,81 @@
+{
+  "id": "extrude_taper_holes_cut_ring",
+  "title": "A ring cut 6 mm down into a 40 x 40 x 10 block, widening 10 degrees: the island in its hole narrows",
+  "tags": [
+    "extrude",
+    "cut",
+    "taper",
+    "holes"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            -20,
+            -20,
+            20,
+            20
+          ],
+          "name": "block"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 10,
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            10
+          ],
+          "name": "outline"
+        },
+        {
+          "circle": [
+            0,
+            0,
+            4
+          ],
+          "name": "hole"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "c1",
+      "profile": "s2",
+      "distance": 6,
+      "flip": true,
+      "operation": "cut",
+      "taper": 10
+    }
+  ],
+  "expect": {
+    "volume": 14137.447738790159,
+    "solids": 1,
+    "bbox": [
+      -20,
+      -20,
+      0,
+      20,
+      20,
+      10
+    ],
+    "source": "analytic",
+    "note": "The cut is the ring drafted 10 degrees as it goes down 6 mm (d = 6 tan 10 = 1.057962): its outer wall 10 -> 10 + d, the island left in the hole 4 -> 4 - d (every wall leans away from the cut's material). V = 16000 - (cone(10, 10 + d) - cone(4, 4 - d))."
+  }
+}

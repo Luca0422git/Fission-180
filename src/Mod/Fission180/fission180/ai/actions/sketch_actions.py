@@ -145,7 +145,7 @@ def get_sketch(ctx, args):
                 if path.lstrip(".") in ("Constraints[%d]" % i, "Constraints.%s" % c.Name):
                     from ... import parameters_core
 
-                    row["expression"] = parameters_core.from_freecad(expr)
+                    row["expression"] = parameters_core.from_freecad(expr, sketch.Name)
         info["constraints"].append(row)
     try:
         dof = sketch.solve()
@@ -433,6 +433,13 @@ def _explained(ctx, sketch, text, culprits):
             " (constraint%s %s of %s: get_sketch lists them, sketch_delete removes one)."
             % ("s" if len(culprits) > 1 else "", ", ".join(str(i) for i in culprits), sketch.Name)
         )
+        if getattr(ctx, "tool", "") == "sketch_dimension":
+            # (a dimension asked for a size another dimension sets: the AI wanted that size,
+            # or a formula on it; set_sketch_dimension changes the one there is)
+            text = text.rstrip(".") + (
+                ". To change that size or drive it with a formula, give it set_sketch_dimension "
+                '{"sketch": "%s", "index": %d, "value" or "expression"}.' % (sketch.Name, culprits[0])
+            )
     return text
 
 
@@ -675,6 +682,38 @@ def _dimension(kind, refs, value):
     return _con(word, g1, p1, g2, p2, value)
 
 
+_CURVE_WORDS = {
+    "LineSegment": "line",
+    "Circle": "circle",
+    "ArcOfCircle": "arc",
+    "Ellipse": "ellipse",
+    "ArcOfEllipse": "elliptical arc",
+    "BSplineCurve": "spline",
+    "Point": "point",
+}
+
+
+def _check_curve_kind(sketch, kind, refs):
+    """A radius or diameter of a line, a length of a circle: refused with the curve's kind
+    (FreeCAD's solver refused it, and the answer said it did not fit the other constraints)."""
+    index, pos = refs[0]
+    if index < 0 or index >= len(sketch.Geometry):
+        return
+    name = type(sketch.Geometry[index]).__name__
+    word = _CURVE_WORDS.get(name, name)
+    if kind in ("radius", "diameter") and name not in ("Circle", "ArcOfCircle"):
+        raise UserError(
+            "Curve %d is a %s: a %s goes on a circle or an arc (get_sketch lists the curves "
+            "with their type)." % (index, word, kind)
+        )
+    if kind in ("distance", "distance_x", "distance_y") and len(refs) == 1 and not pos:
+        if name != "LineSegment":
+            raise UserError(
+                "Curve %d is a %s: a %s of one item is a line's length (a circle takes a "
+                "diameter; give two items for a distance between points)." % (index, word, kind)
+            )
+
+
 @action("sketch_dimension")
 def sketch_dimension(ctx, args):
     from ... import parameters
@@ -683,6 +722,7 @@ def sketch_dimension(ctx, args):
     _check_items(sketch, args["items"])
     refs = [_ref(i) for i in args["items"]]
     kind = args["kind"]
+    _check_curve_kind(sketch, kind, refs)
     doc = sketch.Document
     if "value" in args:
         value = float(args["value"])
@@ -800,6 +840,31 @@ def sketch_delete(ctx, args):
     for index in constraints:
         if index >= len(sketch.Constraints):
             raise UserError("%s has no constraint %d." % (sketch.Name, index))
+    # a point held at an arc's middle goes as one constraint, its hidden helpers with it
+    # (sketch_arc_middle.delete_also, as Delete in the window)
+    from ... import sketch_arc_middle, sketch_dimension_names
+
+    # the dimensions' names kept first: the ones after a deleted one keep theirs
+    sketch_dimension_names.keep(sketch)
+    from ... import parameters
+
+    gone_dims = [
+        i
+        for i, c in enumerate(sketch.Constraints)
+        if c.Type in sketch_dimension_names.DIMENSION_TYPES
+        and (i in constraints or {c.First, c.Second, c.Third} & set(curves))
+    ]
+    refused = parameters.refuse_dimension_delete(sketch, gone_dims) if gone_dims else ""
+    if refused:
+        raise UserError("Not deleted: %s" % refused)
+
+    names = ["Edge%d" % (i + 1) for i in curves] + ["Constraint%d" % (i + 1) for i in constraints]
+    extra = sketch_arc_middle.delete_also(sketch, names)
+    curves = sorted(set(curves) | {int(n[4:]) - 1 for n in extra if n.startswith("Edge")})
+    constraints = sorted(
+        set(constraints) | {int(n[10:]) - 1 for n in extra if n.startswith("Constraint")},
+        reverse=True,
+    )
 
     def work():
         for index in constraints:
@@ -1350,6 +1415,21 @@ def _offset(sketch, args, construction):
             _model=None,
             side=1 if d > 0 else -1,
         )
+        # the Offset tool takes lines, arcs and circles only, and refuses a pick of any other
+        # curve; here such a curve was left out without a word, and an open loop was made
+        # (a loop of lines with a spline side: the sketch bug hunt, 2026-12-18)
+        bad = [g for g in tool.curves if not tools.SketchOffset._usable(tool, g)]
+        if bad:
+            raise UserError(
+                "offset: only lines, arcs and circles can be offset (curve%s %s %s not); "
+                "leave %s out to offset the rest."
+                % (
+                    "s" if len(bad) > 1 else "",
+                    ", ".join(str(g) for g in bad),
+                    "are" if len(bad) > 1 else "is",
+                    "them" if len(bad) > 1 else "it",
+                )
+            )
         try:
             results = tools.SketchOffset.results(tool, abs(d))
         except sketch_offset_core.OffsetError as exc:
@@ -1544,7 +1624,8 @@ def sketch_pattern(ctx, args):
 # -- Project / Include ----------------------------------------------------------------------------
 def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_body=False):
     """[(object, sub-element)] of the model the selectors pick (on body `of`, default the
-    sketch's own body: its last step's shape)."""
+    sketch's own body: its last step's shape; for the sketch's own body the step at the
+    sketch's place in the timeline, sketch_external.design_step)."""
     from ... import bodies
     from ..ops import selectors
 
@@ -1554,7 +1635,20 @@ def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_
         body = bodies.body_of(sketch) or ctx.host.find_body(sketch.Document)
     if body is None:
         raise UserError("There is no body to take geometry from: give of.")
-    source = body.Tip if getattr(body, "Tip", None) is not None else body
+    from ... import sketch_external
+
+    at_body, at_step = sketch_external.design_step(sketch)
+    if at_body is body and at_body is not None:
+        # Fusion rolls the timeline back to a sketch edited from it: the sketch's own body
+        # as it is at the sketch's place (an extrude of the sketch, a later fillet: not yet)
+        if at_step is None:
+            raise UserError(
+                "Nothing solid exists yet where %s is in the timeline: there is no geometry "
+                "of %s to take." % (sketch.Name, body.Label)
+            )
+        source = at_step
+    else:
+        source = body.Tip if getattr(body, "Tip", None) is not None else body
     if source is sketch or source.Shape.isNull() or not source.Shape.Faces:
         # (the sketch is the tip: the solid before it)
         source = body
@@ -1568,7 +1662,19 @@ def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_
         except (selectors.SelectionError, KeyError, ValueError) as exc:
             raise UserError("The %s selector does not fit %s: %s." % (element, body.Label, exc))
         if not names:
-            raise UserError("The %s selector picked nothing on %s." % (element, body.Label))
+            where = ""
+            tip = getattr(body, "Tip", None)
+            if source is not body and tip is not None and source is not tip:
+                # (the sketch sees its body as it is at its place in the timeline: a later
+                # chamfer's edges are not there yet, as in Fusion)
+                where = (
+                    " as it is where %s stands in the timeline (after %s): what later steps "
+                    "make is not there yet" % (sketch.Name, source.Label)
+                )
+            hint = "" if where else selectors.count_hint(0, 1, element)
+            raise UserError(
+                "The %s selector picked nothing on %s%s%s." % (element, body.Label, where, hint)
+            )
         out += [(source, n) for n in names]
     if args.get("body"):
         if faces_for_body:
@@ -1611,33 +1717,65 @@ def sketch_project(ctx, args):
             )
         if kind in ("project", "include_3d", "intersect"):
             from ... import sketch_include3d
+            from ..ops import selectors
 
-            picks, _body = _model_picks(ctx, sketch, args, faces_for_body=kind == "intersect")
+            picks = []
+            if {"edges", "faces", "body"} & set(args):
+                picks, _body = _model_picks(ctx, sketch, args, faces_for_body=kind == "intersect")
+            for ident in args.get("work") or []:
+                # include_3d: construction points and axes, whole (Fusion's work points and
+                # axes; in the sketch plane they are the sketch's reference curves)
+                obj = ctx.resolve(ident, "construction point or axis")
+                if not sketch_include3d.is_work_geometry(obj):
+                    raise UserError(
+                        "include_3d: %r is no construction point or axis (planes are not "
+                        "included)." % ident
+                    )
+                picks.append((obj, ""))
             defining = kind != "include_3d"
             failed = []
+            missed = 0  # intersect: elements the sketch's plane does not cut
             in_space = 0  # include_3d: edges / corners kept at their place in space
             for obj, sub in picks:
                 try:
-                    if (
-                        kind == "include_3d"
-                        and sketch_include3d.leaves_plane(sketch, obj, sub) is True
+                    if kind == "include_3d" and (
+                        sketch_include3d.leaves_plane(sketch, obj, sub) is True
+                        or (sub == "" and sketch_external.needs_reference(sketch, obj))
                     ):
                         # (Fusion: off the sketch plane it stays where it is, not flattened;
                         # the sketch's Included Curves, sketch_include3d.py)
                         in_space += sketch_include3d.include(sketch, obj, sub)
-                    elif kind != "intersect" and sketch_external.needs_reference(sketch, obj):
-                        # (another body or component: Project's reference, wave 7)
-                        sketch_external.project_across(sketch, obj, sub, defining=defining)
+                    elif sketch_external.needs_reference(sketch, obj):
+                        # (another body or component: Project's reference, wave 7; Intersect
+                        # too: FreeCAD refused another body's faces, "not allowed as
+                        # external geometry of this sketch")
+                        sketch_external.project_across(
+                            sketch, obj, sub, defining=defining, intersection=kind == "intersect"
+                        )
+                    elif sketch_external.built_on(obj, sketch):
+                        raise ValueError(sketch_external.made_after(obj))
                     else:
                         sketch.addExternal(obj.Name, sub, defining, kind == "intersect")
                 except Exception as exc:
-                    failed.append("%s (%s)" % (sub, exc))
-            if failed and (not args.get("body") or len(failed) == len(picks)):
+                    if kind == "intersect" and "Not able to add external shape" in str(exc):
+                        missed += 1  # (FreeCAD's words when the plane does not cut it)
+                        continue
+                    failed.append((sub, str(exc).rstrip(".")))
+            if failed and (not args.get("body") or len(failed) + missed == len(picks)):
                 # (a whole body: the faces the plane does not cut are passed over)
-                raise UserError("%s: could not come in: %s." % (kind, "; ".join(failed[:5])))
+                raise UserError(
+                    "%s: could not come in: %s." % (kind, selectors.grouped_reasons(failed))
+                )
             doc.recompute()
             added = len(sketch.ExternalGeo) - count + in_space
             if added <= 0:
+                if kind == "intersect":
+                    # (a plane that misses the part was answered "projected already?")
+                    raise UserError(
+                        "intersect: nothing came into %s: its plane does not cut what was "
+                        "picked (or that is in it already). query_geometry shows where the "
+                        "faces are; get_sketch where the sketch's plane is." % sketch.Name
+                    )
                 raise UserError(
                     "%s: nothing came into %s (projected already?)." % (kind, sketch.Name)
                 )

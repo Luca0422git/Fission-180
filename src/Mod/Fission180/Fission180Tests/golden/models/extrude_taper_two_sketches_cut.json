@@ -1,0 +1,95 @@
+{
+  "id": "extrude_taper_two_sketches_cut",
+  "title": "Tapered pocket from two touching sketches: 25 x 10 cut 4 deep, narrowing 5 degrees",
+  "tags": [
+    "extrude",
+    "cut",
+    "taper",
+    "multi-profile"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            -10,
+            -10,
+            30,
+            20
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 10,
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            10,
+            10
+          ],
+          "name": "left"
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s3",
+      "plane": "XY",
+      "offset": 10,
+      "geometry": [
+        {
+          "rect": [
+            10,
+            0,
+            25,
+            10
+          ],
+          "name": "right"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "c1",
+      "profile": "s2",
+      "more_profiles": [
+        "s3"
+      ],
+      "distance": 4,
+      "flip": true,
+      "operation": "cut",
+      "taper": -5
+    }
+  ],
+  "expect": {
+    "volume": 11048.340487521564,
+    "faces": 11,
+    "solids": 1,
+    "bbox": [
+      -10,
+      -10,
+      0,
+      30,
+      20,
+      10
+    ],
+    "source": "analytic",
+    "note": "Box 40 x 30 x 10 = 12000. The two sketches on its top share the side x = 10: one 25 x 10 pocket whose walls lean in d = 4 tan(5 deg) = 0.349954654 over the 4 mm, floor (25 - 2d) x (10 - 2d). Pocket V = h/6 (A1 + 4 Am + A2) = 951.659512478 with A1 = 250, Am = (25 - d)(10 - d), A2 = (25 - 2d)(10 - 2d); 12000 - 951.659512478 = 11048.340487522. Faces: the box's 6 (the top with the pocket's opening), the floor and 4 sloped walls. Until 2026-12-17 this failed with 'taper angle too steep' (the two sketches came as one face whose outline ran up the shared side and back down)."
+  }
+}

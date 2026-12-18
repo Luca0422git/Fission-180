@@ -882,6 +882,7 @@ def open_sketch(sketch):
         _HIDDEN_AT_OPEN[key] = _body_hidden(sketch)  # (before FreeCAD's edit shows anything)
     except Exception as exc:
         warn("sketch: %s" % exc)
+    _remember_saved(sketch)  # (before FreeCAD's edit marks the design as changed)
     _no_support_shown(sketch)
     Gui.ActiveDocument.setEdit(sketch.Name)
     show_design_at(sketch)  # (again from sketch_mode for sketches opened elsewhere)
@@ -904,32 +905,11 @@ def _no_support_shown(sketch):
 
 def design_step(sketch):
     """(body, step): the sketch's body and the step whose solid it shows while the sketch is
-    open: the design as it is at the sketch's place in the timeline (timeline_core.
-    shown_while_sketching). step None: nothing solid there yet. body None: not in a body, or
-    its Tip is no solid step (FreeCAD's own "Set tip" on a sketch): left as it is drawn."""
-    from . import timeline_core, timeline_ops
+    open (sketch_external.design_step: the design as it is at the sketch's place in the
+    timeline)."""
+    from . import sketch_external
 
-    body = sketch.getParentGeoFeatureGroup()
-    if body is None or body.TypeId != "PartDesign::Body":
-        return None, None
-    if body.Tip is not None and "BaseFeature" not in body.Tip.PropertiesList:
-        return None, None
-    users = {o.Name for o in sketch.InListRecursive}
-    try:
-        tl = timeline_ops.timeline(sketch.Document, deps=False)
-        index = {item.name: item.index for item in tl.items}
-    except Exception:
-        index = {}
-    chain, seen = [], set()
-    step = body.Tip
-    while step is not None and step.Name not in seen and "BaseFeature" in step.PropertiesList:
-        if step.getParentGeoFeatureGroup() is not body:
-            break  # a copied body starts from a step outside it
-        seen.add(step.Name)
-        chain.append((step.Name, index.get(step.Name), step.Name in users))
-        step = step.BaseFeature
-    name = timeline_core.shown_while_sketching(chain, index.get(sketch.Name))
-    return body, (sketch.Document.getObject(name) if name else None)
+    return sketch_external.design_step(sketch)
 
 
 def show_design_at(sketch):
@@ -1005,6 +985,90 @@ def _body_hidden(sketch):
         body = sketch.getParentGeoFeatureGroup()
         return body is not None and bodies.solid_hidden(body)
     except Exception:
+        return False
+
+
+_SAVED_AT_OPEN = {}  # (design, sketch name): _design_state when it opened with nothing unsaved
+# what the person makes a sketch of: a look at it leaves all of it as it was
+_SKETCH_CONTENT = (
+    "Geometry",
+    "Constraints",
+    "ExternalGeometry",
+    "Placement",
+    "AttachmentSupport",
+    "MapMode",
+    "AttachmentOffset",
+    "ExpressionEngine",
+    "Label",
+)
+_CLOSING_RECOMPUTE = "Sketch recompute"  # (the undo step FreeCAD records as a sketch closes)
+
+
+def _design_state(sketch):
+    """What a sketch only looked at leaves as it was: the design's undo steps (but FreeCAD's
+    recompute as the sketch closes), its objects and bodies' tips, the sketch's curves,
+    dimensions, place and eye."""
+    doc = sketch.Document
+    vp = sketch.ViewObject
+    return (
+        tuple(n for n in doc.UndoNames if n != _CLOSING_RECOMPUTE),
+        tuple(o.Name for o in doc.Objects),
+        tuple(
+            (o.Name, getattr(o.Tip, "Name", ""))
+            for o in doc.Objects
+            if o.TypeId == "PartDesign::Body"
+        ),
+        bool(vp is not None and vp.Visibility),
+        tuple(_content(sketch, prop) for prop in _SKETCH_CONTENT if prop in sketch.PropertiesList),
+    )
+
+
+def _content(obj, prop):
+    """The property's saved form (FreeCAD's dump is a zip file whose time changes)."""
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(bytes(obj.dumpPropertyContent(prop, Compression=0)))) as z:
+        return b"".join(z.read(n) for n in sorted(z.namelist()))
+
+
+def _remember_saved(sketch):
+    """open_sketch, before FreeCAD opens the sketch: a design with nothing unsaved notes how
+    it is (still_saved)."""
+    try:
+        key = (sketch.Document.Name, sketch.Name)
+        _SAVED_AT_OPEN.pop(key, None)
+        gdoc = Gui.getDocument(sketch.Document.Name)
+        if gdoc is not None and not gdoc.Modified:
+            _SAVED_AT_OPEN[key] = _design_state(sketch)
+    except Exception as exc:
+        warn("sketch: %s" % exc)
+
+
+def still_saved(doc_name, name):
+    """After Finish Sketch (sketch_mode._show_finished): a sketch only looked at leaves the
+    design as it was saved, as in Fusion. FreeCAD counts opening a sketch as a change (it
+    turns its own display settings: the plane, the grid, what is hidden while it is open),
+    so closing the design asked to save a design nobody changed. The mark is taken off when
+    the design had nothing unsaved as the sketch opened and nothing of it changed since
+    (the kept dimension names, Fission 180's own note, do not count: they are worked out
+    the same way again). True when it was. Never raises."""
+    state = _SAVED_AT_OPEN.pop((doc_name, name), None)
+    if state is None:
+        return False
+    try:
+        doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
+        sketch = doc.getObject(name) if doc is not None else None
+        gdoc = Gui.getDocument(doc_name) if doc is not None else None
+        if sketch is None or gdoc is None or not gdoc.Modified or gdoc.getInEdit() is not None:
+            return False
+        if _design_state(sketch) != state:
+            return False
+        gdoc.Modified = False
+        log("sketch %s only looked at: the design stays as it was saved" % sketch.Label)
+        return True
+    except Exception as exc:
+        warn("sketch: %s" % exc)
         return False
 
 

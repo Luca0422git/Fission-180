@@ -9,8 +9,9 @@ thickness lofted between two profiles on separate planes. FreeCAD side, no Qt: t
 * Brake Form (a press-brake part): every arc is replaced by straight facets (Facet Control:
   Chord Tolerance, Facet Angle, Facet Distance or Face Number); the two profiles are matched
   point for point (each profile's corners kept) and joined by flat triangular facets. The
-  facets meet in sharp folds (Fission 180 does not round them with the bend radius yet: Known
-  gaps in docs/fission180/parity/sheet-metal-more.md).
+  facets meet in sharp folds, which a press brake bends with its punch: the flat pattern
+  unfolds each one as a bend of the rule's Bend Radius and K-factor (sheetmetal_flat's
+  sharp_folds; the folded model keeps the sharp folds). A closed one needs a Rip first.
 * Die Form (a stamped part): one smooth ruled surface between the two profiles. It is curved
   in two directions and cannot be laid flat exactly: the step says so (Developable = False)
   and the flat pattern refuses it with that reason.
@@ -296,11 +297,11 @@ def _thick_strip(p1, p2, closed, thickness, side, plane1, plane2):
     try:
         if shell.ShapeType != "Shell":
             shell = shell.Shells[0]
-        solid = Part.Solid(shell)
+        from .shell_solid import solid_of
+
+        solid = solid_of(shell)
     except Exception:
         raise sb.SheetMetalError("The facets could not be closed into a sheet.")
-    if solid.Volume < 0:
-        solid.reverse()
     return solid
 
 

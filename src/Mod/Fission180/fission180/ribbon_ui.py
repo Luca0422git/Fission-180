@@ -127,6 +127,10 @@ def _command_running():
 
 
 def is_active(resolved):
+    from . import search_core
+
+    if resolved[0] in search_core.NEVER_ASK:
+        return False  # (asking it crashes FreeCAD: search_core.NEVER_ASK)
     try:
         cmd = Gui.Command.get(resolved[0])
         return bool(cmd.isActive()) if cmd is not None and hasattr(cmd, "isActive") else True
@@ -1392,6 +1396,15 @@ class RibbonWidget(QtWidgets.QWidget):
                 else ""
             )
             self.out_of_date.setVisible(bool(items))
+            seen = tuple((k, n) for k, n, _w in items)
+            if seen != getattr(self, "_out_of_date_seen", ()):
+                # an inserted design saved again (or taken): the browser's link icons follow
+                self._out_of_date_seen = seen
+                from . import browser_ui
+
+                browser = browser_ui.widget()
+                if browser is not None:
+                    browser.refresh(force=True)
         except Exception as exc:
             warn("out of date: %s" % exc)
 

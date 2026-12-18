@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Tessellate Body. The mesh body Plate mesh (id 'Tessellate'): 12 triangles, 60 x 40 x 10 mm, closed (watertight), 24000 mm3; 6 face groups (one per face of Body1). Body1 is used up by it (hidden; undo brings it back). Plate mesh is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+Done: AI: Tessellate Body. The mesh body Plate mesh (id 'Tessellate'): 12 triangles, 60 x 40 x 10 mm, closed (watertight), 24000 mm3; 6 face groups (one per face of Body1). Body1 is used up by it (hidden; undo brings it back). Plate mesh is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.
 Took under a second.
 ```
 

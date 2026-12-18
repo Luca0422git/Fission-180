@@ -64,6 +64,24 @@ def _measure(builder, parts):
     builder.measure_components = [p.Name for p in parts]
 
 
+def alone_in(doc, body):
+    """The component `body` is the only thing of (no other body, no component inside it),
+    else None."""
+    from fission180 import components
+
+    home = components.container_of(body)
+    if home is None or not components.is_component(home):
+        return None
+    if components.components_in(doc, home):
+        return None
+    others = [
+        b
+        for b in components.present_bodies_in(doc, home)
+        if b is not body and not components.is_unused(b)  # (no row in the browser)
+    ]
+    return None if others else home
+
+
 def op_components_from_bodies(self, step):
     from fission180 import bodies, components
 
@@ -72,6 +90,16 @@ def op_components_from_bodies(self, step):
         body = bodies.body_of(self.objects.get(step_id))
         if body is None:
             raise BuildError("components_from_bodies: %r is not in a body" % step_id)
+        alone = alone_in(self.doc, body)
+        if alone is not None:
+            # (Fusion's command would nest a second component inside the first, holding the
+            # same body: the first one is left with nothing of its own)
+            raise BuildError(
+                "components_from_bodies: %s is already the only body of the component %s, "
+                "so it is a component of its own: joint, ground and drive_joint take %s "
+                "(rename gives it another name). A new component would only wrap it inside "
+                "%s" % (body.Label, alone.Label, alone.Label, alone.Label)
+            )
         found.append(body)
     made = components.from_bodies(self.doc, found)
     if step.get("label") and len(made) == 1:

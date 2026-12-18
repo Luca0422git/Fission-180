@@ -232,6 +232,11 @@ def _line_of_datum(obj):
     if obj.TypeId == "App::Line":
         base, x, _z = _datum_frame(obj)
         return base, x
+    if obj.TypeId == "Part::DatumLine":
+        # the line through its placement along its Z: exact (its shape is a line 1e100
+        # long, whose start lost the point's place: z 7 came back as -4e84)
+        base, _x, z = _datum_frame(obj)
+        return base, z
     edges = obj.Shape.Edges if not obj.Shape.isNull() else []
     if edges:
         edge = edges[0]
@@ -241,8 +246,8 @@ def _line_of_datum(obj):
 
 
 def _plane_of_datum(obj):
-    if obj.TypeId == "App::Plane":
-        base, _x, z = _datum_frame(obj)
+    if obj.TypeId in ("App::Plane", "Part::DatumPlane"):
+        base, _x, z = _datum_frame(obj)  # (a Part datum plane's shape is 1e100 wide)
         return base, z
     faces = obj.Shape.Faces if not obj.Shape.isNull() else []
     if faces:
@@ -1738,18 +1743,72 @@ def feature_tools(feature):
     if before_obj is None or before_obj.Shape.isNull():
         return [(after.copy(), "add")]
     before_shape = before_obj.Shape
-    tools = []
-    added = after.cut(before_shape)
-    if added.Solids and added.Volume > TOL:
-        tools.append((added, "add"))
-    removed = before_shape.cut(after)
-    if removed.Solids and removed.Volume > TOL:
-        tools.append((removed, "cut"))
+    tools = _differences(before_shape, after, adds=not _only_cuts(feature))
     if not tools:
         raise PatternError(
             "%s does not change the part, so there is nothing to repeat." % (feature.Label)
         )
     return tools
+
+
+# [(key, before, after, [(tool, how)])], newest last: what a feature added and removed, for
+# the last few. Two booleans of the whole part each time: 3.8 s for the book's Mirror of a
+# groove on the threaded Geocache (FreeCAD's Mirrored: no tool solid of its own), and they
+# ran for each preview of the pattern dialog, its highlight of the picked Mirror and OK. The
+# kept shapes cannot be reused meanwhile, so the same hash codes and isSame are the same
+# shapes, unchanged (decal._mass does the same).
+_DIFFERENCES = []
+
+
+# FreeCAD's own pattern steps (the book's Mirror is one): with TransformMode "Features" they
+# repeat their features' tool solids, joining the additive ones and cutting the subtractive.
+TRANSFORMED = (
+    "PartDesign::Mirrored",
+    "PartDesign::LinearPattern",
+    "PartDesign::PolarPattern",
+    "PartDesign::MultiTransform",
+)
+
+
+def _only_cuts(feature):
+    """True for a FreeCAD pattern step of subtractive features only: it adds nothing, so
+    what it added (a boolean of the whole part, half of the time) need not be worked out."""
+    try:
+        if feature.TypeId not in TRANSFORMED:
+            return False
+        if getattr(feature, "TransformMode", "Features") != "Features":
+            return False  # "Whole shape": the body itself is repeated
+        originals = list(getattr(feature, "Originals", []) or [])
+        # FreeCAD's own subtractive features only (their tool solid is a cut for certain)
+        return bool(originals) and all(
+            o.TypeId in SUBTRACTIVE or o.TypeId.startswith("PartDesign::Subtractive")
+            for o in originals
+        )
+    except Exception:
+        return False
+
+
+def _differences(before, after, adds=True):
+    """[(solid, "add" | "cut")]: what `after` added to `before` (when `adds`) and what it
+    removed."""
+    try:
+        key = (before.hashCode(), after.hashCode(), bool(adds))
+        for k, kept_before, kept_after, tools in _DIFFERENCES:
+            if k == key and kept_before.isSame(before) and kept_after.isSame(after):
+                return [(tool.copy(), how) for tool, how in tools]
+    except Exception:
+        key = None
+    tools = []
+    added = after.cut(before) if adds else None
+    if added is not None and added.Solids and added.Volume > TOL:
+        tools.append((added, "add"))
+    removed = before.cut(after)
+    if removed.Solids and removed.Volume > TOL:
+        tools.append((removed, "cut"))
+    if key is not None:
+        _DIFFERENCES.append((key, before, after, tools))
+        del _DIFFERENCES[:-8]
+    return [(tool.copy(), how) for tool, how in tools]
 
 
 def _divides_faces(feature):
@@ -1848,12 +1907,23 @@ def _heavy_build(tools, moves):
         return False
 
 
-def combine(base_shape, adds, cuts, refine=True):
+def combine(base_shape, adds, cuts, refine=True, heavy=False):
     """The part with `adds` joined and `cuts` cut, each in ONE boolean (the fastest of the
     routes measured for the book's knurl: one by one takes twice as long, in groups a fifth
     longer and leaves some faces split), then tidied. Also what the command-line FreeCAD of
-    a heavy build runs (pattern_worker.py)."""
+    a heavy build runs (pattern_worker.py). `heavy`: built as that program builds it (the
+    kernel's oriented boxes, pattern_worker.boolean; the result without element names, as
+    the one that comes back from there), for the same solid in the same time without a
+    window (the AI tools, the golden models)."""
     result = base_shape.copy()
+    if heavy:
+        from . import pattern_worker
+
+        if adds:
+            result = pattern_worker.boolean("fuse", result, adds)
+        if cuts:
+            result = pattern_worker.boolean("cut", result, cuts)
+        adds = cuts = None
     if adds:
         result = result.fuse(adds)
     if cuts:
@@ -1872,13 +1942,14 @@ def apply_tools(base_shape, tools, moves, kind, refine=True, title=""):
         for move in moves:
             (adds if how == "add" else cuts).append(_moved(tool, move))
     result = None
-    if BUILDER is not None and _heavy_build(tools, moves):
+    heavy = _heavy_build(tools, moves)
+    if BUILDER is not None and heavy:
         # None: it could not run there (no command-line program): built here, as before
         result = BUILDER(
             base_shape, adds, cuts, refine, title or TITLES.get(kind, "Pattern"), CANCELLABLE[0]
         )
     if result is None:
-        result = combine(base_shape, adds, cuts, refine)
+        result = combine(base_shape, adds, cuts, refine, heavy=heavy)
     if result.isNull() or not result.Solids:
         raise PatternError("The pattern leaves no solid.")
     solids = result.Solids
@@ -2124,16 +2195,17 @@ def path_placements(options, tools, center=None):
     return moves
 
 
-def auto_start_point(options, base=None):
+def auto_start_point(options, base=None, center=None):
     """Where a Pattern on Path starts by itself, as a share of the path (0 its start, 1 its
-    end): the point of the path nearest the objects. None until objects and path are
-    picked. ``base``: see objects_center."""
+    end): the point of the path nearest the objects (`center`: given by the caller, else
+    theirs). None until objects and path are picked. ``base``: see objects_center."""
     if not options.get("path") or not options.get("objects"):
         return None
     path = _Path(path_edges(options["path"]))
     if path.total <= 0:
         return None
-    center = objects_center(options, base)[0]
+    if center is None:
+        center = objects_center(options, base)[0]
     return max(0.0, min(1.0, path.locate(center) / path.total))
 
 
@@ -3100,12 +3172,13 @@ class _CountWatch:
             if getattr(doc, "Restoring", False) or getattr(doc, "Transacting", False):
                 return
             before = {o.Name for o in doc.Objects}
-            if not follow_counts(doc):
+            changed = _follow_components(doc)  # (copies of components, components moved)
+            if not follow_counts(doc) and not changed:
                 return
             # (the design's own recompute is still going on: the new copies and their
             # bodies are built one by one)
             for obj in doc.Objects:
-                if obj.Name not in before and is_body_copy(obj):
+                if obj.Name not in before and _body_of_copy(obj) is not None:
                     obj.recompute()
                     body = _body_of_copy(obj)
                     if body is not None:
@@ -3116,6 +3189,33 @@ class _CountWatch:
             pass
         finally:
             _CountWatch.busy = False
+
+
+def _follow_components(doc):
+    """Patterns of components (their count), captured moves of components and joint offsets
+    that follow a parameter (component_pattern.follow_counts, component_move.follow_formulas,
+    joints.follow_offset_formulas). True when something changed."""
+    changed = False
+    try:
+        from . import component_pattern
+
+        changed = component_pattern.follow_counts(doc) or changed
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] patterns of components not matched: %s\n" % exc)
+    try:
+        from . import component_move
+
+        changed = component_move.follow_formulas(doc) or changed
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] component moves not matched: %s\n" % exc)
+    try:  # joints whose offsets follow a parameter: their parts put there again
+        from . import joints
+
+        if joints.assembly(doc) is not None:
+            changed = joints.follow_offset_formulas(doc) or changed
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] joint offsets not followed: %s\n" % exc)
+    return changed
 
 
 _COUNTS = {"observer": None}

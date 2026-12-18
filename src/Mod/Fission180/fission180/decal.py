@@ -244,8 +244,66 @@ def global_place(obj):
 
 
 def _normal_at(face, point):
-    u, v = face.Surface.parameter(point)
-    return face.normalAt(u, v)
+    return normal_function(face)(point)
+
+
+def normal_function(face):
+    """point (App.Vector) -> the face's outward normal there. The face's surface is read once:
+    `face.Surface` and `face.normalAt` each go over every edge of the face (the bounds of its
+    parameters) on each call, 3 ms on a plate face with 400 holes, so asking them for each
+    corner of the decal's mesh took five minutes (54,000 corners); the surface's own normal,
+    turned for a reversed face, is the same vector (edge_faces.normal_function)."""
+    from . import edge_faces
+
+    return edge_faces.normal_function(face)
+
+
+# The angle (radians) a curve may turn between two corners of the decal's mesh: the one the
+# 3D view draws a body with (FreeCAD's AngularDeflection, 28.5 degrees). Part's tessellate()
+# takes 0.1 rad: 63 corners round every hole instead of 13, 9 s instead of 1 s on a plate face
+# with 400 holes, and the face meshed a second time after the 3D view had meshed it.
+MESH_ANGLE = 0.5
+
+
+_MESHES = []  # [(face key, face, tolerance, (vertices, triangles))], newest last
+
+
+def face_mesh(face, tolerance):
+    """(vertices [App.Vector], triangles [(a, b, c)]) of `face`, `tolerance` mm from it and
+    MESH_ANGLE. Kept for the last few faces: each change in the decal's dialog rebuilds it
+    on the same face (the kept face cannot be reused meanwhile, so the same hash code and
+    isSame are the same face, as in _mass). The triangulation also stays on the face
+    (OpenCASCADE stores it in the shape), so the 3D view takes it as it is."""
+    try:
+        key = (face.hashCode(), round(float(tolerance), 9))
+        for k, kept, _tol, found in _MESHES:
+            if k == key and kept.isSame(face):
+                return list(found[0]), list(found[1])
+    except Exception:
+        key = None
+    found = _face_mesh(face, tolerance)
+    if key is not None:
+        _MESHES.append((key, face, tolerance, found))
+        del _MESHES[:-8]
+    return list(found[0]), list(found[1])
+
+
+def _face_mesh(face, tolerance):
+    try:
+        import MeshPart
+
+        mesh = MeshPart.meshFromShape(
+            Shape=face,
+            LinearDeflection=float(tolerance),
+            AngularDeflection=MESH_ANGLE,
+            Relative=False,
+        )
+        points, facets = mesh.Topology
+        if facets:
+            return list(points), [tuple(int(i) for i in t) for t in facets]
+    except Exception:
+        pass
+    return face.tessellate(tolerance)  # without MeshPart: Part's own (finer, slower)
 
 
 def surface_kind(face):
@@ -671,28 +729,33 @@ def remember_face(obj, face=None, shape=None):
 
 def chained(shape, face):
     """The faces reached from `face` across edges where they meet tangentially (Chain Faces)."""
-    import Part  # noqa: F401 (shape methods)
+    from . import edge_faces
 
-    faces = list(shape.Faces)
     done = {face.hashCode()}
     found = [face]
     queue = [face]
     limit = math.cos(math.radians(TANGENT_DEG))
+    # the faces on each side of an edge, read once (shape.ancestorsOfType builds that map of
+    # the whole shape on every call: 0.9 s for a face with 400 holes)
+    neighbours = edge_faces.EdgeFaces(shape).faces
     while queue:
         current = queue.pop()
+        try:
+            here = normal_function(current)
+        except Exception:
+            continue
         for edge in current.Edges:
             mid = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
-            for other in shape.ancestorsOfType(edge, Part.Face):
+            for other in neighbours(edge):
                 if other.hashCode() in done:
                     continue
                 try:
-                    if _normal_at(current, mid).dot(_normal_at(other, mid)) < limit:
+                    if here(mid).dot(_normal_at(other, mid)) < limit:
                         continue
                 except Exception:
                     continue
                 done.add(other.hashCode())
-                same = [f for f in faces if f.isSame(other)]
-                found.append(same[0] if same else other)
+                found.append(other)  # (one of the shape's own faces already)
                 queue.append(other)
     return found
 
@@ -802,15 +865,19 @@ def mesh(obj, shape=None):
     points, uvs, normals, tris = [], [], [], []
     for f in faces:
         try:
-            verts, triangles = f.tessellate(tolerance)
+            verts, triangles = face_mesh(f, tolerance)
         except Exception:
             continue
         if not triangles:
             continue
+        try:
+            outward = normal_function(f)
+        except Exception:
+            outward = None
 
-        def normal_of(p, f=f):
+        def normal_of(p, outward=outward):
             try:
-                return _v(_normal_at(f, _vec(p)))
+                return _v(outward(_vec(p)))
             except Exception:
                 return _v(normal)
 

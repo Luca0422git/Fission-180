@@ -18,7 +18,8 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, handle_look_core, log, pipe, preview, primitives, profile_pick
-from . import bodies_row_ui, ui_icon_path, value_limits, warn
+from . import bodies_row_ui, extrude_bodies, ui_icon_path, value_limits, warn
+from . import extrude_bodies_core as bodies_core
 from .compat import QtCore, QtWidgets
 from .primitives import PrimitiveError
 from .primitives_ui import (
@@ -669,31 +670,30 @@ class PipePanel(Panel, value_limits.LimitedValues):
     def _source_body(self):
         return pipe.source_body(self.path) or self.body
 
-    def _base_shape(self):
-        body = self._source_body()
-        if body is None:
-            return None
-        from . import bodies
-
-        if not self.editing and bodies.solid_hidden(body):
-            return None  # (wave 7, fix-9) a hidden body is never proposed: New Body
-        if self.target is not None and pipe.owner_body(self.target) is body:
-            return primitives.base_shape(body, before=self.target)
-        return primitives.base_shape(body)
-
     def _auto_operation(self):
-        if self.user_picked_operation or not self.path:
+        """Until the person picks one, the operation Fusion proposes: every shown body
+        counts, of any component (extrude_bodies.auto_into); pushed into another body the
+        pipe cuts that body (only the path's body counted before 2026-12-17). The body it
+        acts on is the one it goes into (one_body), for a picked operation too; an edited
+        pipe keeps its operation and its body. A hidden body never counts (wave 7, fix-9)."""
+        if self.editing or not self.path:
             return
         try:
             tool = pipe.tool_shape(self.path, self.options)
-            wanted = primitives.auto_operation(self._base_shape(), tool)
         except Exception:
             return
-        if wanted != self.options["operation"]:
+        wanted, into, joinable = extrude_bodies.auto_into(self.doc, tool, self.target)
+        if not self.user_picked_operation and wanted != self.options["operation"]:
             self.options["operation"] = wanted
             self._quiet = True
             set_combo(self.operation, wanted)
             self._quiet = False
+        home = self._source_body()
+        body = bodies_core.one_body(self.options["operation"], home, into, joinable)
+        if body is None or body is home:
+            self.options.pop("into", None)
+        else:
+            self.options["into"] = body.Name
 
     def _changed(self, new_geometry=False):
         self._collect()
@@ -775,8 +775,9 @@ class PipePanel(Panel, value_limits.LimitedValues):
         Intersect picked by hand is refused with the reason, a Join makes a new body and says
         why (bodies_row_ui.hidden_work_body)."""
         operation = self.options["operation"]
+        work = primitives.work_body(self._source_body(), self.options, self.doc)
         built, refusal, self.hidden_note = bodies_row_ui.hidden_work_body(
-            self, self._source_body(), operation, lambda: pipe.tool_shape(self.path, self.options)
+            self, work, operation, lambda: pipe.tool_shape(self.path, self.options)
         )
         if refusal:
             raise PrimitiveError(refusal)

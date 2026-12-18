@@ -287,7 +287,13 @@ def make_way_for(name):
     command (Fusion finishes the sketch for Extrude too). Returns True when the command can
     start; else tells why not."""
     from .compat import QtWidgets
+    from . import search_core
 
+    if name in search_core.NEVER_ASK:
+        # FreeCAD crashes when it only asks this one whether it can run (search_core)
+        tell("%s is a FreeCAD command that cannot run in Fission 180." % name)
+        log("command %s not run: FreeCAD would crash" % name)
+        return False
     try:
         cmd = Gui.Command.get(name)
     except Exception:

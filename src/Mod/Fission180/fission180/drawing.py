@@ -443,7 +443,7 @@ def components_of(sources):
         except Exception:
             mat = ""
         entry = {
-            "name": _part_name(unit),
+            "name": _part_name(unit, comp if nested is not None else None),
             "description": _get(unit, "Label2", "") or "",
             "material": mat,
             "key": key,
@@ -480,22 +480,19 @@ def _nested_source(occurrence, body):
         return None
 
 
-def _part_name(unit):
-    """A parts-list row's part number: the component's name. An occurrence of a component
-    ("Screw:2", instances.py: Paste, a pattern, a STEP file inserted again, Duplicate With
-    Joints) is the same part as its original (Fusion: one row, the count in Qty), also once
-    the original was deleted (its occurrences stay, named "Screw:2", "Screw:3": the name
-    without the occurrence number; Fusion keeps the component while one remains)."""
+def _part_name(unit, inside=None):
+    """A parts-list row's part number (instances.part_number): the one typed in Properties,
+    else the component's name. An occurrence of a component ("Screw:2", instances.py: Paste,
+    a pattern, a STEP file inserted again, Duplicate With Joints) is the same part as its
+    original (Fusion: one row, the count in Qty), also once the original was deleted (its
+    occurrences stay, named "Screw:2", "Screw:3": the name without the occurrence number;
+    Fusion keeps the component while one remains). A mirrored component is a part of its
+    own (Fusion: a new part number; it was counted as its original). ``inside``: the copy
+    a nested part is counted through."""
     try:
-        from . import components_core, instances
+        from . import instances
 
-        if instances.is_instance(unit):
-            source = instances.source_of(unit)
-            if source is not None:
-                return _number_of(source)
-            base, number = components_core.split_instance_label(unit.Label)
-            if number is not None and base:
-                return base
+        return instances.part_number(unit, inside)
     except Exception:
         pass
     return _number_of(unit)
@@ -515,12 +512,34 @@ def template_folder():
     return path
 
 
-def template_file(standard, sheet, title_block=True):
-    """The SVG of a Fission 180 sheet (written once per size; TechDraw keeps a copy inside
-    the design file, so the drawing opens anywhere)."""
-    name = "Fission180_%s_%s%s.svg" % (standard, sheet, "" if title_block else "_blank")
+LAYOUT_PROP = "Fission180TitleLayout"  # JSON: the sheet's own title block layout ("": ours)
+
+
+def layout_of(page):
+    """The title block layout a sheet was given (drawing_core.default_layout's form), or None
+    for Fission 180's own title block."""
+    text = _get(page, LAYOUT_PROP, "") or ""
+    if not text:
+        return None
+    try:
+        return core.clean_layout(json.loads(text))
+    except (ValueError, TypeError) as exc:
+        warn("title block layout of %s: %s" % (getattr(page, "Label", "?"), exc))
+        return None
+
+
+def template_file(standard, sheet, title_block=True, layout=None):
+    """The SVG of a Fission 180 sheet (written once per size and layout; TechDraw keeps a copy
+    inside the design file, so the drawing opens anywhere)."""
+    suffix = ""
+    if layout is not None and title_block:
+        import zlib
+
+        key = json.dumps(layout, sort_keys=True).encode("utf-8")
+        suffix = "_%08x" % zlib.crc32(key)
+    name = "Fission180_%s_%s%s%s.svg" % (standard, sheet, "" if title_block else "_blank", suffix)
     path = os.path.join(template_folder(), name)
-    text = core.template_svg(standard, sheet, {}, title_block)
+    text = core.template_svg(standard, sheet, {}, title_block, layout)
     try:
         with open(path, "r", encoding="utf-8") as handle:
             if handle.read() == text:
@@ -552,6 +571,7 @@ def create_drawing(
     title_block=True,
     label=None,
     contents="",
+    layout=None,
 ):
     """A new drawing (Fusion: File > New Drawing > From Design) with an empty sheet.
     contents "Full Assembly": the drawing keeps showing every body of the design (one
@@ -569,7 +589,9 @@ def create_drawing(
     page = doc.addObject(PAGE, "Drawing")
     page.Label = label or next_drawing_label(doc)
     template = doc.addObject("TechDraw::DrawSVGTemplate", "Sheet")
-    template.Template = template_file(standard, sheet, title_block)
+    if layout is not None:
+        layout = core.clean_layout(layout)
+    template.Template = template_file(standard, sheet, title_block, layout)
     page.Template = template
     page.ProjectionType = core.projection_of(standard)
     page.KeepUpdated = True
@@ -583,6 +605,7 @@ def create_drawing(
     _add(page, "App::PropertyLinkListGlobal", "Fission180Sources", sources)
     _add(page, "App::PropertyStringList", "Fission180TitleEdits", [])
     _add(page, "App::PropertyString", "Fission180Contents", contents or "")
+    _add(page, "App::PropertyString", LAYOUT_PROP, json.dumps(layout) if layout else "")
     date = datetime.date.today().isoformat()
     values = core.title_values(
         design=doc.Label,
@@ -598,6 +621,27 @@ def create_drawing(
         set_title(page, values, by_hand=False)
     log("drawing %s: %s %s %s" % (page.Label, standard, sheet, units))
     return page
+
+
+def set_layout(page, layout):
+    """Give a sheet another title block layout (None: Fission 180's own). The fields keep
+    what they say where the new layout has them. Raises DrawingError with what is wrong."""
+    try:
+        layout = core.clean_layout(layout) if layout is not None else None
+    except ValueError as exc:
+        raise DrawingError(str(exc))
+    texts = title(page)
+    template = title_template(page) or _get(page, "Template", None)
+    title_block = bool(_get(page, "Fission180TitleBlock", True))
+    _add(page, "App::PropertyString", LAYOUT_PROP)
+    page.Fission180TitleLayout = json.dumps(layout) if layout else ""
+    if template is not None:
+        template.Template = template_file(standard_of(page), sheet_of(page), title_block, layout)
+    if texts:
+        set_title(page, texts, by_hand=False)
+    refresh_title(page)
+    log("title block layout of %s: %s" % (page.Label, "own" if layout else "Fission 180's"))
+    return layout
 
 
 def title_template(page):
@@ -622,8 +666,9 @@ def set_title(page, values, by_hand=True):
     texts = dict(template.EditableTexts)
     changed = False
     edits = list(_get(page, "Fission180TitleEdits", []) or [])
+    own = layout_of(page) is not None  # (a layout of its own: only its fields)
     for key, value in values.items():
-        if key not in texts and key not in core.TITLE_KEYS:
+        if key not in texts and (own or key not in core.TITLE_KEYS):
             continue
         value = str(value if value is not None else "")
         if texts.get(key) != value:
@@ -757,7 +802,7 @@ def automatic_scale(page, sources, orientation="Front"):
     direction, xdir = orientation_axes(orientation)
     axes = core.view_axes(direction, xdir)
     width, height, depth = model_extent(sources, axes)
-    x0, y0, x1, y1 = core.drawing_area(standard_of(page), sheet_of(page))
+    x0, y0, x1, y1 = core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page))
     gap = 0.12
     return core.fit_scale(
         (width + depth) * (1 + gap), (height + depth) * (1 + gap), x1 - x0, y1 - y0
@@ -777,7 +822,7 @@ def automatic_plan(page, sources, orientation="Front"):
         (width, depth),
         (depth, height),
         (iso_w, iso_h),
-        core.drawing_area(standard_of(page), sheet_of(page)),
+        core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page)),
         _get(page, "ProjectionType", "") or core.projection_of(standard_of(page)),
     )
 
@@ -1038,14 +1083,53 @@ def _kind_label(kind):
     return names.get(kind, kind)
 
 
-def used_labels(page):
+def _drawing_sheets(page):
+    try:
+        from . import drawing_sheets
+
+        return drawing_sheets.sheets(page) or [page]
+    except Exception:
+        return [page]
+
+
+def used_labels(page, but=None):
+    """The section and detail letters a drawing uses, on every sheet (a section on sheet 2
+    was lettered A again beside sheet 1's SECTION A-A). `but`: a view left out."""
     labels = []
-    for view in all_views(page):
-        for prop in ("SectionSymbol", "Reference"):
-            value = _get(view, prop, "")
-            if value:
-                labels.append(value)
+    for sheet in _drawing_sheets(page):
+        for view in all_views(sheet):
+            if but is not None and same(view, but):
+                continue
+            for prop in ("SectionSymbol", "Reference"):
+                value = _get(view, prop, "")
+                if value:
+                    labels.append(value)
     return labels
+
+
+def _free_label(page, label=None):
+    """The letter a new section or detail gets: `label` when no view of the drawing has it
+    (else refused), the next free one without it."""
+    if not label:
+        return core.next_label(used_labels(page))
+    owner = label_owner(page, label)
+    if owner:
+        raise DrawingError("%s already has the letter %s: choose another." % (owner, label))
+    return str(label).strip().upper()
+
+
+def label_owner(page, text, but=None):
+    """The caption of the view of the drawing that already has the letter `text` (another
+    than `but`), or None."""
+    text = str(text or "").strip().upper()
+    for sheet in _drawing_sheets(page):
+        for view in all_views(sheet):
+            if but is not None and same(view, but):
+                continue
+            for prop in ("SectionSymbol", "Reference"):
+                if str(_get(view, prop, "") or "").strip().upper() == text:
+                    return view.Label
+    return None
 
 
 def add_section(parent, p1, p2, side, position, label=None, scale=None, points=None, depth=None):
@@ -1071,8 +1155,15 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     axes = axes_of(parent)
     direction, xdir, normal = core.section_axes(axes, line)
     mid = line["mid"]
-    origin = core.to_model(axes, centre_of(parent), mid[0], mid[1])
-    label = label or core.next_label(used_labels(page))
+    middle = centre_of(parent)
+    origin = core.to_model(axes, middle, mid[0], mid[1])
+    if not _line_cuts(parent, pts, axes, middle):
+        # (an empty section view was made: TechDraw had nothing to draw)
+        raise DrawingError(
+            "The cut line does not cross the part: draw it across the part (a section view "
+            "shows what the line cuts)."
+        )
+    label = _free_label(page, label)
     complex_cut = len(pts) > 2
     if depth is not None and depth[0] != "Full":
         # (refused before anything is made)
@@ -1120,6 +1211,38 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     if depth is not None and depth[0] != "Full":
         set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
     return section
+
+
+def _line_cuts(parent, pts, axes, middle):
+    """True when a section line (parent view coordinates) cuts a part the view shows: the
+    plane through one of its segments, along the view's direction, meets a part."""
+    shapes = []
+    from . import bodies
+
+    for src in _view_sources(parent):
+        try:
+            shape = bodies.global_shape(src)
+        except Exception:
+            shape = getattr(src, "Shape", None)
+        if shape is not None and not shape.isNull():
+            shapes.append(shape)
+    if not shapes:
+        return True  # (nothing to tell: TechDraw decides)
+    d = V(*axes[2])
+    for a, b in zip(pts, pts[1:]):
+        pa = V(*core.to_model(axes, middle, a[0], a[1]))
+        pb = V(*core.to_model(axes, middle, b[0], b[1]))
+        n = (pb - pa).cross(d)
+        if n.Length < 1e-12:
+            continue
+        n.normalize()
+        for shape in shapes:
+            try:
+                if shape.slice(n, n.dot(pa)):
+                    return True
+            except Exception:
+                return True  # (cannot tell: let TechDraw cut)
+    return False
 
 
 def section_points(section):
@@ -1305,7 +1428,10 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     doc = parent.Document
     if radius <= 1e-6:
         raise DrawingError("Make the circle bigger: drag away from its centre.")
-    label = label or core.next_label(used_labels(page))
+    if not _circle_shows_part(parent, centre, radius):
+        # (TechDraw made an invalid detail view: an error in the Report view, a red view)
+        raise DrawingError("The circle shows nothing of the part: put it over the part's lines.")
+    label = _free_label(page, label)
     detail = doc.addObject(DETAIL, "Detail")
     detail.Source = _view_sources(parent)
     detail.Direction = parent.Direction
@@ -1324,6 +1450,25 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     detail.Label = detail_caption(detail)
     apply_caption(detail)
     return detail
+
+
+def _circle_shows_part(parent, centre, radius):
+    """True when a detail circle (parent view coordinates, unscaled) holds some of what the
+    view draws: one of its lines comes inside the circle, or the part is under its centre."""
+    import Part
+
+    s = scale_of(parent) or 1.0
+    edges = _visible_edges_local(parent)
+    if not edges:
+        return True  # (not drawn yet: nothing to tell)
+    tip = Part.Vertex(V(centre[0] * s, centre[1] * s, 0.0))
+    for edge in edges:
+        try:
+            if edge.distToShape(tip)[0] < radius * s:
+                return True
+        except Exception:
+            return True
+    return component_at(parent, centre) is not None
 
 
 def add_break(view, a, b, gap=None):
@@ -1470,6 +1615,9 @@ def add_dimension(view, refs, dim_type, position):
     page.addView(dim)
     place_dimension(dim, position)
     _mark(dim, "Dimension")
+    from . import drawing_track  # what it measures, so it follows the part
+
+    drawing_track.record_dimension(dim)
     return dim
 
 
@@ -1670,6 +1818,26 @@ def set_auto_marks(view, settings):
 def has_breakout(view):
     """True when a view has a Breakout Section View (drawing_breakout.py)."""
     return bool(_get(view, "Fission180Breakout", ""))
+
+
+def views_inside(doc, holders):
+    """The views of the design's drawings that show a body inside one of `holders`
+    (components that moved: Drive Joints, a joint, a drag, Move). A view links its bodies,
+    not their components, so FreeCAD does not redraw it when only a component moves."""
+    names = {h.Name for h in holders if alive(h)}
+    if not names:
+        return []
+    found = []
+    for page in all_pages(doc):
+        for view in all_views(page):
+            try:
+                for src in _view_sources(view):
+                    if src.Name in names or names & {o.Name for o in src.InListRecursive}:
+                        found.append(view)
+                        break
+            except Exception:
+                continue
+    return found
 
 
 def _view_sources(view):
@@ -1969,9 +2137,11 @@ def add_text(page, lines, position, size=3.5, width=None):
     return note
 
 
-def add_balloon_at(view, origin, position, text):
+def add_balloon_at(view, origin, position, text, middle=None):
     """A balloon whose arrow points at the page point `origin` and whose circle is at the
-    page point `position` (mm on the sheet), whatever the view's scale.
+    page point `position` (mm on the sheet), whatever the view's scale. The arrow is
+    attached to the part it points at (attach_balloon: it follows the part). `middle`:
+    centre_of(view) when the caller has it.
 
     TechDraw keeps a balloon's two points in its view's own units (it draws them at
     X * the view's scale from the view's middle). Page offsets were written there as they
@@ -1979,12 +2149,17 @@ def add_balloon_at(view, origin, position, text):
     part and the balloons on one another (book parity report, chapter 10)."""
     x, y = view_position(view)
     s = scale_of(view) or 1.0
-    return add_balloon(
+    balloon = add_balloon(
         view,
         (x + (origin[0] - x) / s, y + (origin[1] - y) / s),
         (x + (position[0] - x) / s, y + (position[1] - y) / s),
         text,
     )
+    try:
+        attach_balloon(balloon, middle=middle)
+    except Exception as exc:
+        warn("balloon %s: not attached to its part: %s" % (balloon.Label, exc))
+    return balloon
 
 
 def add_balloon(view, origin, position, text):
@@ -2025,6 +2200,279 @@ def balloon_page_points(balloon):
         (x + _value(balloon.OriginX) * s, y + _value(balloon.OriginY) * s),
         (x + _value(balloon.X) * s, y + _value(balloon.Y) * s),
     )
+
+
+# ------------------------------------------------------------------ balloons follow their parts
+# Fusion's balloon is attached to its part: when the design changes (the part moves, grows,
+# the view takes in another part and is centred again) its arrow stays on the part. Here
+# each balloon remembers the body under its arrow and that point on the body, in the body's
+# own coordinates (Fission180BalloonAt, JSON):
+#     {"body": name, "at": [x, y, z], "origin": [OriginX, OriginY] as last written}
+# After every change (refresh) the point is taken where the view shows the part now; if it
+# is no longer on one of the part's visible edges, the arrow goes to the nearest one (and
+# the point is remembered there). An arrow a person dragged is attached where it points
+# now. ({"none": true, ...}: no part under the arrow; it stays where it is.)
+BALLOON_AT = "Fission180BalloonAt"
+BALLOON_REACH = 0.2  # view units round an outline point that count as on the part
+BALLOON_ON_EDGE = 1e-3  # mm on the paper: an arrow this close to an edge is on it
+BALLOON_TRIES = 8  # the nearest edges looked at for one of the part's own
+
+
+def _followable(view):
+    """A view whose balloons can follow their parts: a base or projected view of parts
+    (sections, details and broken views place their lines otherwise; a flat pattern's bend
+    identifiers follow their bends: flatpattern_drawing)."""
+    if not alive(view) or view.TypeId not in (PART_VIEW, ITEM):
+        return False
+    return not any(kind(s) == "FlatPattern" for s in getattr(view, "Source", []) if alive(s))
+
+
+def balloon_attachment(balloon):
+    try:
+        data = json.loads(_get(balloon, BALLOON_AT, "") or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_attachment(balloon, data):
+    _add(balloon, "App::PropertyString", BALLOON_AT)
+    text = json.dumps(data, sort_keys=True)
+    if _get(balloon, BALLOON_AT, "") != text:
+        setattr(balloon, BALLOON_AT, text)
+
+
+def _origin_of(balloon):
+    return [_value(balloon.OriginX), _value(balloon.OriginY)]
+
+
+def _row_bodies(page, text):
+    """The bodies of the parts-list row a balloon's number names ([] without one)."""
+    table = parts_list_of(page) if page is not None else None
+    if table is None:
+        return []
+    doc = page.Document
+    for row in table_rows(table):
+        if str(row.get("Item")) == str(text).strip():
+            found = [doc.getObject(n) for n in row.get("bodies", [])]
+            return [b for b in found if alive(b)]
+    return []
+
+
+def _owned_at(view, own, local, reach, middle, sources, strict=False):
+    """(body, depth) when the part nearest the viewer at a view point (or a point `reach`
+    round it: on an outline the sight line only touches) is one of the bodies named in
+    `own`; else None. `strict`: not where another part is in front at the point itself (a
+    line where two parts meet, such as a post standing on a plate, is the front one's)."""
+    points = [local]
+    if reach > 0:
+        for k in range(8):
+            angle = k * math.pi / 4.0
+            points.append((local[0] + reach * math.cos(angle), local[1] + reach * math.sin(angle)))
+    for i, point in enumerate(points):
+        hit = _sight_hit(view, sources, point, middle=middle)
+        if hit is not None and hit[0].Name in own:
+            return hit
+        if strict and i == 0 and hit is not None:
+            return None
+    return None
+
+
+def _point_on(view, body, local, depth, middle):
+    """The point of `body` (its shape's own coordinates) a view shows at `local`, `depth`
+    towards the viewer; None when the view hides the body."""
+    axes = axes_of(view)
+    d = axes[2]
+    base = core.to_model(axes, middle, local[0], local[1])
+    p = V(*core.v_add(base, core.v_mul(d, depth - core.v_dot(base, d))))
+    place = _shown_placement(view, body)
+    if place is False:
+        return None
+    if place is not None:
+        p = place.inverse().multVec(p)
+    return [p.x, p.y, p.z]
+
+
+def _edge_boxes(view):
+    """[((x0, y0, x1, y1), edge)] of the visible edges of a view (page mm from the view's
+    position, as getVisibleEdges gives them)."""
+    found = []
+    for edge in _visible_edges_local(view):
+        try:
+            box = edge.BoundBox
+        except Exception:
+            continue
+        found.append(((box.XMin, box.YMin, box.XMax, box.YMax), edge))
+    return found
+
+
+def _nearest_owned(view, own, target, middle, sources, boxes, limit=None):
+    """(spot, body, point on it) of the nearest point of a visible edge of the parts named in
+    `own` to `target` (page mm from the view's position; spot likewise), looking at the
+    BALLOON_TRIES nearest edges (within `limit` mm when given), or None."""
+    import Part
+
+    tip = Part.Vertex(V(target[0], target[1], 0.0))
+
+    def measure(edge):
+        try:
+            return edge.distToShape(tip)[0]
+        except Exception:
+            return float("inf")
+
+    x, y = view_position(view)
+    for d, edge in core.nearest_first(boxes, target, measure, BALLOON_TRIES):
+        if limit is not None and d > limit:
+            break
+        try:
+            p = edge.distToShape(tip)[1][0][0]
+        except Exception:
+            continue
+        local = page_to_local(view, (x + p.x, y + p.y))
+        hit = _owned_at(view, own, local, BALLOON_REACH, middle, sources, strict=True)
+        if hit is None:
+            continue
+        at = _point_on(view, hit[0], local, hit[1], middle)
+        if at is not None:
+            return (p.x, p.y), hit[0], at
+    return None
+
+
+def _set_origin(balloon, view, spot):
+    """Put a balloon's arrow tip at `spot` (page mm from the view's position). True when it
+    moved."""
+    s = scale_of(view) or 1.0
+    origin = [spot[0] / s, spot[1] / s]
+    if not core.moved_by_hand(_origin_of(balloon), origin):
+        return False
+    balloon.OriginX = origin[0]
+    balloon.OriginY = origin[1]
+    return True
+
+
+BALLOON_SNAP = 3.0  # mm on the paper: a placed arrow this near its part goes onto its edge
+
+
+def attach_balloon(balloon, middle=None, boxes=None):
+    """Remember the part a balloon's arrow points at (its parts-list row's when it numbers
+    one) and the point on it, so that the arrow follows the part. An arrow put a little off
+    the part (a click beside its edge) goes onto the nearest edge of the part. False when
+    no such part is there (the arrow then stays where it is)."""
+    view = getattr(balloon, "SourceView", None)
+    if not _followable(view):
+        return False
+    if middle is None:
+        middle = centre_of(view)
+    sources = _view_sources(view)
+    own = _row_bodies(page_of(view), balloon.Text) or sources
+    names = {b.Name for b in own}
+    tip = balloon_page_points(balloon)[0]
+    local = page_to_local(view, tip)
+    hit = _owned_at(view, names, local, BALLOON_REACH, middle, sources)
+    found = None
+    if hit is not None:
+        at = _point_on(view, hit[0], local, hit[1], middle)
+        found = (hit[0], at) if at is not None else None
+    if found is None and has_geometry(view):
+        x, y = view_position(view)
+        boxes = boxes if boxes is not None else _edge_boxes(view)
+        near = _nearest_owned(
+            view, names, (tip[0] - x, tip[1] - y), middle, sources, boxes, limit=BALLOON_SNAP
+        )
+        if near is not None:
+            _set_origin(balloon, view, near[0])
+            found = (near[1], near[2])
+    data = {"origin": _origin_of(balloon)}
+    if found is None:
+        data["none"] = True
+        _save_attachment(balloon, data)
+        return False
+    data.update({"body": found[0].Name, "at": [round(c, 9) for c in found[1]]})
+    _save_attachment(balloon, data)
+    return True
+
+
+def follow_balloons(page, skip=()):
+    """Every balloon's arrow back on its part after the design or a view changed (see
+    above); the balloons of the views named in `skip` are left as they are. True when an
+    arrow moved."""
+    changed = False
+    middles, edges = {}, {}
+    for balloon in [o for o in annotations(page) if o.TypeId == BALLOON]:
+        view = getattr(balloon, "SourceView", None)
+        if view is not None and getattr(view, "Name", None) in skip:
+            continue
+        try:
+            changed |= _follow_balloon(balloon, middles, edges)
+        except Exception as exc:
+            warn("balloon %s: %s" % (getattr(balloon, "Label", "?"), exc))
+    return changed
+
+
+def _follow_balloon(balloon, middles, edges):
+    view = getattr(balloon, "SourceView", None)
+    if not _followable(view) or not has_geometry(view):
+        return False
+    if view.Name not in middles:
+        middles[view.Name] = centre_of(view)
+    middle = middles[view.Name]
+    if view.Name not in edges:
+        edges[view.Name] = _edge_boxes(view)
+    data = balloon_attachment(balloon)
+    if not data or core.moved_by_hand(data.get("origin"), _origin_of(balloon)):
+        # a balloon from before balloons followed their parts, or one whose arrow a person
+        # dragged: attached where it points now
+        before = _origin_of(balloon)
+        attach_balloon(balloon, middle=middle, boxes=edges[view.Name])
+        return core.moved_by_hand(before, _origin_of(balloon))
+    if data.get("none"):
+        return False
+    body = view.Document.getObject(data.get("body") or "")
+    if not alive(body) or not data.get("at"):
+        return False
+    place = _shown_placement(view, body)
+    if place is False:
+        return False  # (an exploded view whose storyboard hides the part: it stays)
+    point = V(*data["at"])
+    if place is not None:
+        point = place.multVec(point)
+    u, v = core.to_view(axes_of(view), middle, (point.x, point.y, point.z))
+    x, y = view_position(view)
+    page_at = local_to_page(view, (u, v))
+    target = (page_at[0] - x, page_at[1] - y)
+    import Part
+
+    tip = Part.Vertex(V(target[0], target[1], 0.0))
+
+    def measure(edge):
+        try:
+            return edge.distToShape(tip)[0]
+        except Exception:
+            return float("inf")
+
+    nearest = core.nearest_first(edges[view.Name], target, measure, 1)
+    spot = target
+    if not (nearest and nearest[0][0] <= BALLOON_ON_EDGE):
+        # the point is no longer on an edge (the part grew, shrank, turned another side to
+        # the view): the nearest visible edge that is the part's own
+        from . import components
+
+        comp = components.component_of(body)
+        sources = _view_sources(view)
+        own = {
+            b.Name
+            for b in sources
+            if b.Name == body.Name or (comp is not None and same(components.component_of(b), comp))
+        }
+        near = _nearest_owned(view, own, target, middle, sources, edges[view.Name])
+        if near is not None:
+            spot = near[0]
+            data["body"], data["at"] = near[1].Name, [round(c, 9) for c in near[2]]
+        # (else no edge of the part near: the arrow goes where the part's point is)
+    moved = _set_origin(balloon, view, spot)
+    data["origin"] = _origin_of(balloon)
+    _save_attachment(balloon, data)
+    return moved
 
 
 def parts_list_of(page):
@@ -2166,14 +2614,20 @@ def add_row_balloons(view, rows):
     blocked = [view_rect(v) for v in all_views(page) if not same(v, view)]
     try:
         blocked += [view_rect_of_symbol(o) for o in annotations(page) if kind(o) == "PartsList"]
+        from . import drawing_revisions
+
+        blocked += [
+            drawing_revisions.rect_of(o) for o in annotations(page) if kind(o) == "RevisionTable"
+        ]
     except Exception:
         pass
     if _get(page, "Fission180TitleBlock", False):
-        blocked.append(core.title_block_rect(standard_of(page), sheet_of(page)))
+        blocked.append(core.title_block_rect(standard_of(page), sheet_of(page), layout_of(page)))
     area = core.frame_rect(standard_of(page), sheet_of(page))
     spots = core.balloon_layout(view_rect(view), [anchor for _row, anchor in found], blocked, area)
     return [
-        add_balloon_at(view, anchor, spot, row["Item"]) for (row, anchor), spot in zip(found, spots)
+        add_balloon_at(view, anchor, spot, row["Item"], middle=middle)
+        for (row, anchor), spot in zip(found, spots)
     ]
 
 
@@ -2473,6 +2927,96 @@ def follow_assembly(page):
     return True
 
 
+# (document name, view name) -> (where the components of the view's parts stood, the
+# view's lines then) at the last look (follow_placements)
+_PLACED = {}
+
+
+def _placed_key(view):
+    """Where the components of the parts a view draws stand ("" when it draws no body of
+    its own: an exploded view's or a breakout's copy is followed by its own module)."""
+    parts = []
+    for src in getattr(view, "Source", []) or []:
+        if not alive(src) or kind(src) == "DrawingDepth":
+            continue
+        place = _parent_placement(src)
+        pose = []
+        if place is not None:
+            b, q = place.Base, place.Rotation.Q
+            pose = [round(v, 7) for v in (b.x, b.y, b.z, q[0], q[1], q[2], q[3])]
+        parts.append([src.Name] + pose)
+    return json.dumps(sorted(parts)) if parts else ""
+
+
+def _lines_key(view):
+    """A short summary of the lines a view has drawn (they change when TechDraw draws the
+    view again with the parts elsewhere)."""
+    total, count = 0.0, 0
+    for edge in _visible_edges_local(view):
+        try:
+            box = edge.BoundBox
+        except Exception:
+            continue
+        count += 1
+        total += box.XMin + 2.0 * box.YMin + 3.0 * box.XMax + 5.0 * box.YMax
+    return "%d:%.6f" % (count, total)
+
+
+def _techdraw_busy():
+    """With the window: TechDraw is still working out a view's lines in Qt's thread pool
+    (what the views show is their old lines until it is done)."""
+    if not App.GuiUp:
+        return False
+    try:
+        from .compat import QtCore
+
+        return QtCore.QThreadPool.globalInstance().activeThreadCount() > 0
+    except Exception:
+        return False
+
+
+def follow_placements(page):
+    """A view draws its parts where their components stand, but TechDraw draws a view
+    again only when a body it links changed: a component moved (Move, a joint, Undo of
+    either) could leave the views showing it where it was. A view whose parts' components
+    stand elsewhere than at the last look, and whose lines are still the ones it had then
+    (nothing drew it again meanwhile), is drawn again: with the window noted in
+    drawing_exploded.STALE (drawn once TechDraw is idle), without it at once. While
+    TechDraw is still drawing (with the window), nothing is decided: a later look does.
+    Returns the names of the views to be drawn again."""
+    if _techdraw_busy():
+        return []
+    doc = page.Document
+    again = []
+    for view in all_views(page):
+        key = _placed_key(view)
+        if not key:
+            continue
+        memo = (doc.Name, view.Name)
+        old = _PLACED.get(memo)
+        # (the lines are read at every look: a view drawn again meanwhile for any reason,
+        # this module's own request included, is then known to show the parts as they stand)
+        lines = _lines_key(view)
+        _PLACED[memo] = (key, lines)
+        if old is not None and old[0] != key and old[1] == lines:
+            again.append(view)
+    for view in again:
+        if App.GuiUp:
+            from . import drawing_exploded
+
+            drawing_exploded.STALE.add((doc.Name, view.Name))
+            continue
+        try:
+            view.touch()
+            view.recompute()
+        except Exception as exc:
+            warn("view %s: %s" % (view.Label, exc))
+        _PLACED[(doc.Name, view.Name)] = (_placed_key(view), _lines_key(view))
+    if again:
+        log("drawing %s: %d view(s) drawn again (a component moved)" % (page.Label, len(again)))
+    return [v.Name for v in again]
+
+
 def refresh(page):
     """After the design changed: the bodies a Full Assembly drawing shows, title block,
     parts list, centre marks. True when anything changed."""
@@ -2481,6 +3025,12 @@ def refresh(page):
         changed |= follow_assembly(page)
     except Exception as exc:
         warn("drawing contents: %s" % exc)
+    redrawing = []
+    try:
+        redrawing = follow_placements(page)
+        changed |= bool(redrawing)
+    except Exception as exc:
+        warn("moved components: %s" % exc)
     try:
         changed |= refresh_title(page)
     except Exception as exc:
@@ -2512,6 +3062,27 @@ def refresh(page):
         except Exception as exc:
             warn("parts list: %s" % exc)
     try:
+        from . import drawing_holetable  # hole tables follow their holes
+
+        changed |= drawing_holetable.refresh(page)
+    except Exception as exc:
+        warn("hole tables: %s" % exc)
+    try:
+        # (arrows on their parts; with the window, while TechDraw still draws, or for a view
+        # still to be drawn again, a later look does it: the lines are the old ones until
+        # then, drawing_ui._follow_when_drawn)
+        if not _techdraw_busy():
+            skip = ()
+            if App.GuiUp:
+                from . import drawing_exploded
+
+                skip = set(redrawing) | {
+                    n for d, n in drawing_exploded.STALE if d == page.Document.Name
+                }
+            changed |= follow_balloons(page, skip=skip)
+    except Exception as exc:
+        warn("balloons: %s" % exc)
+    try:
         from . import flatpattern_drawing  # a flat pattern's bend table (sm-flat)
 
         changed |= flatpattern_drawing.refresh(page)
@@ -2522,6 +3093,12 @@ def refresh(page):
             changed |= follow_center_marks(view)
         except Exception as exc:
             warn("centre marks of %s: %s" % (view.Label, exc))
+        try:
+            from . import drawing_holenote  # a cosmetic thread's own circle, seen end on
+
+            changed |= drawing_holenote.sync_thread_marks(view)
+        except Exception as exc:
+            warn("threads of %s: %s" % (view.Label, exc))
         try:
             from . import drawing_tools
 
@@ -2561,7 +3138,11 @@ def dependents(obj):
         for user in getattr(current, "InList", []):
             if user.TypeId in (DIMENSION, BALLOON, SECTION, DETAIL, BROKEN, COMPLEX):
                 todo.append(user)
-            elif user.TypeId == SYMBOL and kind(user) in ("PartsList", "DrawingAnnotation"):
+            elif user.TypeId == SYMBOL and kind(user) in (
+                "PartsList",
+                "DrawingAnnotation",
+                "HoleTable",
+            ):
                 todo.append(user)
             elif is_view(user) and same(_get(user, "Fission180Parent", None), current):
                 todo.append(user)
@@ -2688,7 +3269,7 @@ def export_dxf(page, path):
     standard, sheet = standard_of(page), sheet_of(page)
     values = title(page)
     for prim in core.template_primitives(
-        standard, sheet, values, bool(_get(page, "Fission180TitleBlock", True))
+        standard, sheet, values, bool(_get(page, "Fission180TitleBlock", True)), layout_of(page)
     ):
         if prim[0] == "line":
             dxf.line(prim[1], prim[2], prim[3], prim[4], "SHEET")
@@ -2718,9 +3299,17 @@ def export_dxf(page, path):
                 from . import drawing_annot
 
                 drawing_annot.to_dxf(dxf, obj)
-            elif kind(obj) in ("PartsList", "BendTable"):
+            elif kind(obj) in ("PartsList", "BendTable", "RevisionTable", "HoleTable"):
                 if kind(obj) == "PartsList":
                     layout, corner = table_layout_of(obj)
+                elif kind(obj) == "RevisionTable":
+                    from . import drawing_revisions
+
+                    layout, corner = drawing_revisions.layout_of(obj)
+                elif kind(obj) == "HoleTable":
+                    from . import drawing_holetable
+
+                    layout, corner = drawing_holetable.layout_of(obj)
                 else:  # a flat pattern's bend table (flatpattern_drawing.py; wave 8: it was
                     # left out of the DXF, so of the AI's picture of the sheet too)
                     from . import flatpattern_drawing
@@ -2785,6 +3374,32 @@ def _dxf_edge(dxf, edge, ox, oy, layer):
     dxf.polyline([(ox + p.x, oy + p.y) for p in points], layer)
 
 
+def _edge_key(edge, digits=4):
+    """What an edge of a view looks like on the paper (kind, ends, centre, radius), rounded:
+    a hidden edge with the key of a visible one lies right under it."""
+    import Part
+
+    def pt(p):
+        return (round(p.x, digits), round(p.y, digits))
+
+    try:
+        curve = edge.Curve
+        ends = tuple(sorted(pt(v.Point) for v in edge.Vertexes))
+        if isinstance(curve, Part.Circle):
+            return ("circle", pt(curve.Center), round(curve.Radius, digits), ends)
+        if curve.__class__.__name__ in ("Line", "LineSegment"):
+            return ("line", ends)
+        box = edge.BoundBox
+        return (
+            "curve",
+            ends,
+            tuple(round(v, digits) for v in (box.XMin, box.YMin, box.XMax, box.YMax)),
+            round(edge.Length, digits),
+        )
+    except Exception:
+        return None
+
+
 def _same_segment(edge, segments):
     try:
         a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
@@ -2843,17 +3458,24 @@ def _dxf_view(dxf, view):
         visible = view.getVisibleEdges(True)
     except Exception:
         visible = []
+    drawn = set()
     for edge in visible:
         if _same_segment(edge, marks) or _same_segment(edge, hatch) or deeper(edge):
             continue
         _dxf_edge(dxf, edge, ox, oy, "VISIBLE")
+        drawn.add(_edge_key(edge))
     for p, q in hatch:
         dxf.line(ox + p[0], oy + p[1], ox + q[0], oy + q[1], "HATCH")
     if _get(view, "HardHidden", False):
         try:
             for edge in view.getHiddenEdges(True):
-                if not deeper(edge):
+                # (a hidden edge right under a visible one, a through hole's far end seen
+                # through it, was written a second time on HIDDEN: on the sheet the visible
+                # line covers it, in the DXF it was a duplicate; Fusion leaves it out)
+                key = _edge_key(edge)
+                if not deeper(edge) and (key is None or key not in drawn):
                     _dxf_edge(dxf, edge, ox, oy, "HIDDEN")
+                    drawn.add(key)
         except Exception:
             pass
     label = _get(view, "Caption", "") or ""

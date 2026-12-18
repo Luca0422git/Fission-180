@@ -3,9 +3,10 @@
 components and bodies weigh and measure.
 
   General         Part Number, Part Name, Description of the one component selected: typed
-                  here, stored on the component (an occurrence: on its original), one undo
-                  step each. The drawing's parts list shows the Part Number and the
-                  Description (drawing._part_name, Label2).
+                  here, stored on the component (an occurrence: on its original; a
+                  mirrored component is a part of its own: on itself), one undo step each.
+                  The drawing's parts list shows the Part Number and the Description
+                  (instances.part_number, Label2).
   Physical        Area, Density, Mass, Volume, Physical Material, Appearance
   Bounding Box    Length (along X), Width (Y), Height (Z)
   Center of Mass  X, Y, Z in the design
@@ -38,14 +39,26 @@ def subject_of_selection(doc):
         selected = [sel.Object for sel in Gui.Selection.getSelectionEx(doc.Name)]
     except Exception:
         return None
-    if len(selected) != 1 or not components.is_component(selected[0]):
+    if len(selected) != 1:
         return None
-    part = selected[0]
+    return subject_of(selected[0])
+
+
+def subject_of(obj):
+    """The component whose General properties show for a selected component: an
+    occurrence's original (the same part), a mirrored component itself (the other hand: a
+    part of its own, as in Fusion; it showed and changed its original's). None for what is
+    no component."""
+    if not components.is_component(obj):
+        return None
+    part = obj
     try:
         from . import instances
 
-        if instances.is_instance(part):
+        if instances.is_instance(part) and not instances.is_mirrored(part):
             part = instances.source_of(part) or part
+        elif instances.is_nested_holder(part) and instances.mirror_around(part) is None:
+            part = components.stands_for(part)  # a row inside a copy: the original's part
     except Exception:
         pass
     return part
@@ -53,8 +66,23 @@ def subject_of_selection(doc):
 
 def part_number(part):
     """A component's Part Number: the one given in Properties, else its name (Fusion starts
-    a component's part number as its name)."""
-    return (getattr(part, NUMBER_PROP, "") or "").strip() or part.Label
+    a component's part number as its name); a mirrored component's own (instances.py)."""
+    try:
+        from . import instances
+
+        return instances.part_number(part)
+    except Exception:
+        return (getattr(part, NUMBER_PROP, "") or "").strip() or part.Label
+
+
+def _default_number(part):
+    """The Part Number a component has while none is typed."""
+    try:
+        from . import instances
+
+        return instances.default_part_number(part)
+    except Exception:
+        return part.Label
 
 
 def general_of(part):
@@ -87,7 +115,8 @@ def set_general(part, key, text):
             if NUMBER_PROP not in part.PropertiesList:
                 part.addProperty("App::PropertyString", NUMBER_PROP, "Fission180", "Part number", 4)
             # the name itself (or nothing) means "as the name": it follows a rename again
-            setattr(part, NUMBER_PROP, "" if text in ("", part.Label) else text)
+            # (a mirrored component's: its original's with " (Mirror)")
+            setattr(part, NUMBER_PROP, "" if text in ("", _default_number(part)) else text)
         else:
             part.Label2 = text
         doc.commitTransaction()
@@ -130,7 +159,7 @@ def targets_of_selection(doc):
             if body not in found:
                 found.append(body)
     if not names:
-        return doc.Label, list(bodies.list_bodies(doc))
+        return doc.Label, list(bodies.present_bodies(doc))
     title = names[0] if len(names) == 1 else "%s and %d more" % (names[0], len(names) - 1)
     return title, found
 

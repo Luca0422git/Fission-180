@@ -173,9 +173,20 @@ def to_freecad(expr, names):
     (`Arm_Length + 5` -> `Parameters.Arm_Length + 5 mm`), for every dialog that stores a
     formula through this function."""
     kinds = getattr(names, "kinds", None)
+    spelled = {}
+    dimensions = None
+    if names_a_dimension(expr, names):
+        dimensions = getattr(names, "dimensions", None)
+    if dimensions:
+        # a sketch dimension named in the formula (d6, "d6 (Sketch 2)"): its own reference
+        try:
+            expr, extra, spelled = with_dimensions(expr, dimensions, set(names))
+            kinds = dict(kinds or {}, **extra)
+        except ParameterError:
+            pass  # (a name two sketches share: the value box said so; left for FreeCAD)
     if kinds is not None:
         try:
-            got = read(expr, kinds, getattr(names, "unit", "mm"), None, False)
+            got = read(expr, kinds, getattr(names, "unit", "mm"), None, False, spelled=spelled)
             if got.freecad:
                 return got.freecad
         except ParameterError:
@@ -183,6 +194,8 @@ def to_freecad(expr, names):
     names = set(names)
 
     def qualified(word):
+        if word in spelled:
+            return spelled[word]
         return "%s.%s" % (CONTAINER, prop_name(word)) if word in names else word
 
     unit_names = [n for n in names if _is_unit(n)]
@@ -203,9 +216,115 @@ _FROM = re.compile(
 _MANGLED = re.compile(r"(?<![A-Za-z0-9_.])%s([A-Za-z_][A-Za-z0-9_]*)" % MANGLE)
 
 
-def from_freecad(expr):
-    """'Parameters.width * 2' -> 'width * 2' (what the user typed)."""
-    return _MANGLED.sub(r"\1", _FROM.sub(lambda m: display_name(m.group(1)), expr))
+def from_freecad(expr, owner=None):
+    """'Parameters.width * 2' -> 'width * 2' (what the user typed); a sketch dimension's
+    reference ('Sketch.Constraints[4]') -> its name ('d6', 'd6 (Sketch 2)') when the design
+    side told how (set_reference_namer). `owner`: the name of the object that holds the
+    formula (a sketch's formula names its own dimensions 'Constraints[4]')."""
+    text = _MANGLED.sub(r"\1", _FROM.sub(lambda m: display_name(m.group(1)), expr))
+    namer = _NAMER.get("fn")
+    if namer is None or "Constraints" not in text:
+        return text
+
+    def named(match, holder=None):
+        index = match.group(3)
+        try:
+            name = namer(
+                holder or match.group(1) or match.group(2),
+                int(index) if index is not None else match.group(4),
+            )
+        except Exception:
+            name = None
+        return name or match.group(0)
+
+    text = _CONSTRAINT_REF.sub(named, text)
+    if owner:
+        text = _OWN_REF.sub(lambda m: named(m, owner), text)
+    return text
+
+
+# Another sketch's dimension in a formula, as FreeCAD writes it: Sketch.Constraints[4],
+# <<Sketch 2>>.Constraints[4], Sketch.Constraints.Width
+_CONSTRAINT_REF = re.compile(
+    r"(?<![A-Za-z0-9_.])(?:<<([^<>]+)>>|([A-Za-z_][A-Za-z0-9_]*))\.Constraints"
+    r"(?:\[(\d+)\]|\.([A-Za-z_][A-Za-z0-9_]*))"
+)
+# ...and a sketch's own, in its own formulas: Constraints[4], .Constraints[4]
+_OWN_REF = re.compile(
+    r"(?<![A-Za-z0-9_.>])()()\.?Constraints(?:\[(\d+)\]|\.([A-Za-z_][A-Za-z0-9_]*))"
+)
+_NAMER = {"fn": None}
+
+
+def set_reference_namer(fn):
+    """fn(object name or label, constraint index or name) -> the name to show, or None
+    (parameters.py tells how its design names its dimensions)."""
+    _NAMER["fn"] = fn
+
+
+# -- sketch dimensions named in a formula ----------------------------------------------------------
+# A dimension's name (d6, or the name it was given) stands for its sketch's constraint
+# (Sketch.Constraints[4] in FreeCAD, which renumbers it when a constraint before it goes). Old
+# sketches can share a name: then only "d6 (Sketch 2)" says which.
+_QUALIFIED = re.compile(r"(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*([^()]*?)\s*\)")
+_D_NAME = re.compile(r"(?<![A-Za-z0-9_.])d\d+(?![A-Za-z0-9_])")
+_WORD = re.compile(r"(?<![A-Za-z0-9_.])[A-Za-z_][A-Za-z0-9_]*")
+
+
+def names_a_dimension(text, known=None):
+    """Can the formula name a sketch dimension: a d-number (d6), or (with `known`, the
+    parameters' names) a word that is no parameter, unit, function or constant (a dimension
+    that was given a name)? Only then are the dimensions looked up."""
+    if _D_NAME.search(text or ""):
+        return True
+    if known is None:
+        return False
+    known = set(known)
+    for word in _WORD.findall(text or ""):
+        if word in known or word in FUNCTIONS or word in CONSTANTS or word in UNIT_NAMES:
+            continue
+        if _is_unit(word):
+            continue
+        return True
+    return False
+
+
+def with_dimensions(text, dimensions, own=()):
+    """(text, {name: kind}, {name: FreeCAD spelling}) for a formula that may name sketch
+    dimensions. `dimensions`: [{"name", "where": [what qualifies it], "kind", "spelled",
+    "ambiguous"}] (parameters.dimension_entries); `own`: the user parameters' names (they
+    win over a dimension of the same name). "d6 (Sketch 2)" becomes a name of its own; a
+    bare name two sketches share is refused with a sentence."""
+    kinds, spelled = {}, {}
+    by_name = {}
+    for entry in dimensions:
+        by_name.setdefault(entry["name"], []).append(entry)
+    own = set(own)
+
+    def qualify(match):
+        name, where = match.group(1), match.group(2)
+        for entry in by_name.get(name, []):
+            if where in entry["where"]:
+                token = "F180dim_%s" % re.sub(r"\W", "_", entry["spelled"])
+                kinds[token] = entry["kind"]
+                spelled[token] = entry["spelled"]
+                return token
+        return match.group(0)
+
+    text = _QUALIFIED.sub(qualify, text)
+    for name in sorted(set(_WORD.findall(text)) & set(by_name)):
+        entries = by_name[name]
+        if name in own:
+            continue
+        if len(entries) > 1:
+            choices = " or ".join("%s (%s)" % (name, e["where"][0]) for e in entries)
+            raise ParameterError(
+                "%s is the name of a dimension in %d sketches: type %s."
+                % (name, len(entries), choices)
+            )
+        kinds[name] = entries[0]["kind"]
+        spelled[name] = entries[0]["spelled"]
+    return text, kinds, spelled
 
 
 UNITS = {"mm": "App::PropertyDistance", "deg": "App::PropertyAngle", "": "App::PropertyFloat"}
@@ -635,7 +754,10 @@ class _Reader:
         if name in self.params:
             if name not in self.used:
                 self.used.append(name)
-            self.swaps.append((node.start, node.end, "%s.%s" % (CONTAINER, prop_name(name))))
+            target = getattr(self, "spelled", {}).get(name)
+            if target is None:
+                target = "%s.%s" % (CONTAINER, prop_name(name))
+            self.swaps.append((node.start, node.end, target))
             return _KIND_DIM.get(self.params[name])
         if node.op == "qualified":
             raise UnknownName(self._unknown(name), name)
@@ -895,7 +1017,16 @@ def split_assignment(text):
     return None, text
 
 
-def read(text, params=None, unit="mm", expect=None, strict=True, resolve=None, angle_unit="deg"):
+def read(
+    text,
+    params=None,
+    unit="mm",
+    expect=None,
+    strict=True,
+    resolve=None,
+    angle_unit="deg",
+    spelled=None,
+):
     """Understand a value or formula typed Fusion's way.
 
     `params`: {parameter name: "length" / "angle" / "number"}; `unit`: the design's length
@@ -904,7 +1035,9 @@ def read(text, params=None, unit="mm", expect=None, strict=True, resolve=None, a
     units where a length is meant and in degrees (`angle_unit`) where an angle is meant. Raises
     ParameterError with a sentence for the person. `strict`: an unknown name is refused
     (else it is left for FreeCAD to judge). `resolve(text)`: the kind of another object's
-    property named in the formula ("Pad.Length" -> "length"), when the caller can tell."""
+    property named in the formula ("Pad.Length" -> "length"), when the caller can tell.
+    `spelled`: {name: FreeCAD text} of names that are no parameter (a sketch dimension's
+    d6: Sketch.Constraints[4], with_dimensions)."""
     expect = KIND_OF.get(expect, expect)
     text = (text or "").strip()
     while text.startswith("="):
@@ -913,6 +1046,7 @@ def read(text, params=None, unit="mm", expect=None, strict=True, resolve=None, a
         raise ParameterError("Type a value.")
     tree = _Parser(text).parse()
     reader = _Reader(text, dict(params or {}), unit, strict, resolve, angle_unit)
+    reader.spelled = dict(spelled or {})
     dim = reader.dim(tree)
     want = _KIND_DIM.get(expect)
     if want is not None and dim is not None and dim != want:

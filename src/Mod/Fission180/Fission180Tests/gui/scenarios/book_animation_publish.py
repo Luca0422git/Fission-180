@@ -7,9 +7,11 @@ face at 3 s is recorded as a View action from 0 to 3 s; scrubbing turns the view
 two; another view change at the same time changes that action, with View off nothing is
 recorded. Publish Video: an empty storyboard is refused; the dialog (Video Scope, Video
 Resolution with a Custom size and Lock Aspect Ratio, Frame Rate, File Type, Save As with
-Browse) writes an AVI whose frames are checked one by one (their number, size, that they are
-pictures and that the first and the last differ), an MP4 when ffmpeg is on the machine (else
-the entry is greyed and says why), a folder of PNG images; Cancel while it renders leaves no
+Browse) starts on MP4 (Fusion's type); it writes an AVI whose frames are checked one by one
+(their number, size, that they are pictures and that the first and the last differ), an MP4
+written by Fission 180 itself with nothing installed (its frames counted, its key frames;
+where an ffmpeg program happens to be on the machine its frames are also decoded and match the
+AVI's), a folder of PNG images; Cancel while it renders leaves no
 file; a folder that does not exist is refused in the dialog. Nothing of it changes the
 design."""
 
@@ -192,7 +194,12 @@ def dialog():
         a.field("size").currentText() == "Current Document Window Size",
     )
     h.check("the frame rate starts at 24", a.field("fps").currentText().startswith("24"))
-    h.check("the file type starts with AVI", a.field("format").currentText().startswith("AVI"))
+    h.check(
+        "the file type starts with MP4 (Fusion's), nothing to install",
+        a.field("format").currentText() == "MP4 video (H.264)"
+        and a.field("path").text().endswith(".mp4"),
+        (a.field("format").currentText(), a.field("path").text()),
+    )
     h.check("the size boxes are greyed until Custom", not a.field("width").isEnabled())
     info = a.field("info").text()
     h.check(
@@ -200,12 +207,7 @@ def dialog():
         info.startswith("3.0 s, 73 frames"),
         info,
     )
-    has = video().ffmpeg() is not None
-    h.check(
-        "it says what encodes",
-        ("ffmpeg was found" in info) if has else ("No video encoder comes with" in info),
-        info,
-    )
+    h.check("it says Fission 180 writes the video itself", "writes the video itself" in info, info)
     a.choose("size", "Custom")
 
 
@@ -234,6 +236,7 @@ def small_size():
         (a.field("width").value(), a.field("height").value()) == (640, 360),
     )
     a.choose("fps", "12 frames a second")
+    a.choose("format", "AVI video (Motion JPEG)")
 
 
 def typed_bad_path():
@@ -354,24 +357,10 @@ avi_written.done_what = "the Publish Video dialog is open"
 
 
 def mp4_or_not():
-    has = video().ffmpeg() is not None
     box = a.field("format")
-    item = box.model().item(1)
-    s["mp4"] = None
-    if not has:
-        h.check("without ffmpeg the MP4 entry is greyed", not item.isEnabled())
-        tip = item.toolTip()
-        h.check(
-            "and its tip says where to get ffmpeg, for each system",
-            "ffmpeg" in item.text()
-            and "ffmpeg.org/download.html" in tip
-            and "winget install ffmpeg" in tip
-            and "brew install ffmpeg" in tip
-            and "AVI (Motion JPEG) needs nothing" in tip,
-            (item.text(), tip),
-        )
-        return
-    h.check("with ffmpeg on the machine MP4 is offered", item.isEnabled(), item.text())
+    item = box.model().item(0)
+    h.check("MP4 is offered with nothing installed", item.isEnabled(), item.text())
+    h.check("its tip says so", "nothing to install" in item.toolTip(), item.toolTip())
     a.choose("size", "640 x 360")
     a.choose("fps", "12 frames a second")
     a.choose("format", item.text())
@@ -382,47 +371,76 @@ def mp4_or_not():
 
 
 def mp4_go():
-    if s["mp4"] is None:
-        a.cancel()
-    else:
-        h.check("the file name follows the type", a.field("path").text().endswith(".mp4"))
-        a.ok()
+    h.check("the file name follows the type", a.field("path").text().endswith(".mp4"))
+    a.ok()
 
 
 mp4_go.done = lambda: a.published() and a.panel() is None
-mp4_go.done_what = "the MP4 was rendered (or the dialog cancelled)"
+mp4_go.done_what = "the MP4 was rendered"
 mp4_go.timeout_s = 600
 
 
 def mp4_written():
-    if s["mp4"] is None:
-        return
+    from fission180 import mp4_h264_core
+
     h.check("the MP4 is on the disk", os.path.isfile(s["mp4"]) and os.path.getsize(s["mp4"]) > 1000)
+    info = mp4_h264_core.mp4_info(s["mp4"])
+    h.check("it is H.264 (avc1), 640 x 360", (info["codec"], info["width"], info["height"]) == (
+        "avc1", 640, 360), info)
+    h.check("it holds %d frames, at 12 a second" % FRAMES,
+            info["frames"] == FRAMES and abs(info["fps"] - 12.0) < 1e-6, info["frames"])
+    h.check("a key frame every 2 seconds (players can jump)", info["keys"] == [1, 25, 49][
+        : 1 + (FRAMES - 1) // 24], info["keys"])
+    h.check("every frame is inside the file", info["samples_in_file"])
     probe = shutil.which("ffprobe")
-    if probe:
-        out = (
-            subprocess.run(
-                [
-                    probe,
-                    "-v",
-                    "error",
-                    "-count_frames",
-                    "-select_streams",
-                    "v:0",
-                    "-show_entries",
-                    "stream=width,height,nb_read_frames",
-                    "-of",
-                    "csv=p=0",
-                    s["mp4"],
-                ],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                timeout=120,
-            )
-            .stdout.decode()
-            .strip()
+    ffmpeg = shutil.which("ffmpeg")
+    if not (probe and ffmpeg):
+        h.note("mp4", "no ffmpeg on this machine: the MP4's pictures were not decoded here")
+        return
+    out = (
+        subprocess.run(
+            [probe, "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+             "stream=codec_name,profile,width,height,nb_read_frames", "-of", "csv=p=0",
+             s["mp4"]],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120,
         )
-        h.check("ffprobe counts every frame in it", out == "640,360,%d" % FRAMES, out)
+        .stdout.decode()
+        .strip()
+    )
+    h.check(
+        "ffprobe reads it as H.264 Constrained Baseline with every frame",
+        out == "h264,Constrained Baseline,640,360,%d" % FRAMES,
+        out,
+    )
+    done = subprocess.run(
+        [ffmpeg, "-v", "error", "-err_detect", "explode", "-i", s["mp4"], "-f", "rawvideo",
+         "-pix_fmt", "rgb24", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300,
+    )
+    h.check("ffmpeg decodes it without a complaint", done.returncode == 0 and not done.stderr,
+            done.stderr[-300:])
+    pictures = done.stdout
+    size = 640 * 360 * 3
+    h.check("into %d pictures" % FRAMES, len(pictures) == FRAMES * size, len(pictures))
+    jpegs = video_core().avi_frames(s["avi"])
+    for index in (0, FRAMES // 2, FRAMES - 1):
+        want = QtGui.QImage.fromData(QtCore.QByteArray(jpegs[index]), "JPG").convertToFormat(
+            QtGui.QImage.Format_RGB888
+        )
+        got = pictures[index * size : (index + 1) * size]
+        diff, count = 0, 0
+        for y in range(0, 360, 6):
+            for x in range(0, 640, 6):
+                c = QtGui.QColor(want.pixel(x, y))
+                at = (y * 640 + x) * 3
+                diff += abs(got[at] - c.red()) + abs(got[at + 1] - c.green()) + abs(
+                    got[at + 2] - c.blue())
+                count += 3
+        h.check(
+            "MP4 frame %d shows what the AVI's frame %d shows" % (index + 1, index + 1),
+            diff / float(count) < 6.0,
+            diff / float(count),
+        )
 
 
 def png_open():
