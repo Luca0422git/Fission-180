@@ -66,9 +66,9 @@
       "op": "cam_expect",
       "target": "face",
       "state": "valid",
-      "bounds": [5, 5, -1, 99, 59, 15],
+      "bounds": [0, 0, -1, 104, 64, 15],
       "min_z": -1,
-      "comment": "the 10 mm tool's edge reaches the stock's edges: its centre stays 5 mm inside the 104 x 64 stock; one pass at the model's top (Z -1); clearance = stock top + 5 + 10"
+      "comment": "the 10 mm tool's centre runs out to the 104 x 64 stock's edges (as Fusion's passes do: the whole top is faced); one pass at the model's top (Z -1); clearance = stock top + 5 + 10"
     },
     {
       "op": "cam_operation",
