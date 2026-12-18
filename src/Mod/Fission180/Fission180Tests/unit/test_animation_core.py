@@ -264,6 +264,14 @@ class StateAtATime(unittest.TestCase):
         with self.assertRaises(core.AnimationError):
             core.set_trail_line(board, core.record_callout(board, "", (0, 0, 0), "x", 1.0)["id"], True)
 
+    def test_a_see_through_part_fades_from_its_own_look(self):
+        self.assertAlmostEqual(core.faded_amount(0.0, 0.5), 0.5)
+        self.assertAlmostEqual(core.faded_amount(0.6, 1.0), 0.6)  # shown: as it is
+        self.assertAlmostEqual(core.faded_amount(0.6, 0.5), 0.8)  # never more solid
+        self.assertAlmostEqual(core.faded_amount(0.6, 0.0), 1.0)
+        for opacity in (0.0, 0.25, 0.5, 0.75, 1.0):
+            self.assertGreaterEqual(core.faded_amount(0.6, opacity), 0.6)
+
     def test_playback_speed(self):
         self.assertEqual(core.play_time(1.0, 2.0), 3.0)
         self.assertEqual(core.play_time(1.0, 2.0, 0.5), 2.0)

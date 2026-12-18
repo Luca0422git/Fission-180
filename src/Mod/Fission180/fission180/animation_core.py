@@ -780,6 +780,14 @@ def set_span(storyboard, action_id, start, end):
     return act
 
 
+def faded_amount(own, opacity):
+    """How see-through a solid is during a fade: its own look (`own`, 0..1) faded by the
+    storyboard's `opacity` (1 shown .. 0 gone). A glass part stays glassier than a solid one
+    all through the fade (one amount for the whole component made it more solid)."""
+    own = max(0.0, min(1.0, float(own)))
+    return max(0.0, min(1.0, 1.0 - (1.0 - own) * max(0.0, min(1.0, float(opacity)))))
+
+
 PLAY_SPEEDS = (0.25, 0.5, 1.0, 2.0)  # playback speeds offered (1: real time, as published)
 
 

@@ -41,6 +41,7 @@ class _Shown:
         self.shown = set()  # components hidden in the design that we draw (switch on)
         self.inside = {}  # such a component -> [names of what in it we switched on too]
         self.faded = {}  # component name -> our material node
+        self.solids = {}  # component name -> {see-through solid's name: our node} (fades)
         self.extras = {}  # sketch / plane / joint mark name -> its switch's child before
         self.extras_key = None
         self.overlay = None
@@ -266,15 +267,57 @@ def _fade(state, comp, vobj, opacity):
         if node is not None:
             _take_out(vobj, node)
             del state.faded[comp.Name]
+        _solids_unfaded(state, comp)
         return
     try:
+        solids = _solids(comp)
+        if node is None:
+            node = _fade_node()
+            # Each solid gets a node of its own (its own see-through look kept: an override
+            # higher up would win over it); a component without bodies is faded whole.
+            if not solids:
+                vobj.RootNode.insertChild(node, 0)
+            state.faded[comp.Name] = node
+        node.transparency.setValue(max(0.0, min(1.0, 1.0 - opacity)))
+        _solids_faded(state, comp, opacity, solids)
+    except Exception as exc:
+        warn("animation fade: %s" % exc)
+
+
+def _solids(comp):
+    """[(view object, own see-through 0..1)] of the solids in `comp` (its bodies' results, at
+    any depth)."""
+    from . import components
+
+    out = []
+    try:
+        for body in components.bodies_in(comp.Document, comp, recursive=True):
+            tip = getattr(body, "Tip", None)
+            vobj = _vobj(tip) if tip is not None else None
+            if vobj is not None:
+                out.append((vobj, float(getattr(vobj, "Transparency", 0) or 0) / 100.0))
+    except Exception as exc:
+        warn("animation fade: %s" % exc)
+    return out
+
+
+def _solids_faded(state, comp, opacity, solids):
+    kept = state.solids.setdefault(comp.Name, {})
+    for vobj, own in solids:
+        name = vobj.Object.Name
+        node = kept.get(name)
         if node is None:
             node = _fade_node()
             vobj.RootNode.insertChild(node, 0)
-            state.faded[comp.Name] = node
-        node.transparency.setValue(max(0.0, min(1.0, 1.0 - opacity)))
-    except Exception as exc:
-        warn("animation fade: %s" % exc)
+            kept[name] = node
+        node.transparency.setValue(core.faded_amount(own, opacity))
+
+
+def _solids_unfaded(state, comp):
+    doc = comp.Document
+    for name, node in state.solids.pop(comp.Name, {}).items():
+        obj = doc.getObject(name)
+        _take_out(_vobj(obj) if obj is not None else None, node)
 
 
 def _fade_node():
@@ -461,6 +504,8 @@ def restore(doc):
     for name, node in list(state.faded.items()):
         comp = doc.getObject(name)
         _take_out(_vobj(comp) if comp is not None else None, node)
+        if comp is not None:
+            _solids_unfaded(state, comp)
     _drop_overlay(state)
     _show_extras(doc, state)
 
@@ -526,6 +571,16 @@ def drawn_hidden(doc, name):
         return vobj is None or int(vobj.SwitchNode.whichChild.getValue()) < 0
     except Exception:
         return False
+
+
+def solid_fade_of(doc, name):
+    """The see-through amount our fade gives a see-through solid (by its name) now, or None."""
+    state = _STATE.get(doc.Name) if doc is not None else None
+    for kept in (state.solids.values() if state is not None else ()):
+        node = kept.get(name)
+        if node is not None:
+            return float(node.transparency.getValues()[0])
+    return None
 
 
 def fade_of(doc, name):

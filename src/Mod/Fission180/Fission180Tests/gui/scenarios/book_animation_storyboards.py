@@ -127,6 +127,8 @@ def fade_made():
         a.spans("visibility", "Knob") == [(2.0, 3.0)],
         a.spans("visibility"),
     )
+    # the Knob's solid looks like glass (60 % see-through, as an appearance makes it)
+    a.body_of("Knob").Tip.ViewObject.Transparency = 60
     a.click_time(2.5)
 
 
@@ -135,7 +137,14 @@ def fade_half():
     h.check(
         "half way the Knob is half see-through", fade is not None and abs(fade - 0.5) < 0.05, fade
     )
+    glass = a.view_module().solid_fade_of(a.doc(), a.body_of("Knob").Tip.Name)
+    h.check(
+        "its glass solid fades from its own look: 80 % see-through, never more solid than 60 %",
+        glass is not None and abs(glass - 0.8) < 0.05,
+        glass,
+    )
     h.check("and still drawn", not a.drawn_hidden("Knob"))
+    a.body_of("Knob").Tip.ViewObject.Transparency = 0
     a.click_time(3.0)
 
 
