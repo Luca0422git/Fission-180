@@ -155,12 +155,24 @@ class Canvas(QtWidgets.QWidget):
         return RULER_H + self.rows.index(row) * ROW_H
 
     def _span_of(self, act):
-        if self._drag is not None and self._drag["id"] == act["id"] and self._drag.get("now"):
-            return self._drag["now"]
-        end = act.get("end")
+        start, end = float(act["start"]), act.get("end")
+        drag = self._drag
+        if drag is not None and drag.get("now"):
+            if drag.get("group") and act["id"] in drag["group"]:
+                # (every selected bar follows the one dragged, as they will move)
+                first = min(
+                    float(a["start"])
+                    for a in (core.action(self.board, i) for i in drag["group"])
+                    if a is not None
+                )
+                shift = max(drag["now"][0] - drag["start"], -first)
+                start += shift
+                end = None if end is None else float(end) + shift
+            elif drag["id"] == act["id"]:
+                start, end = drag["now"]
         if end is None:  # a callout shown to the end: its bar runs to the end of the ruler
-            end = max(self.span, float(act["start"]))
-        return float(act["start"]), float(end)
+            end = max(self.span, float(start))
+        return float(start), float(end)
 
     def bar_rect(self, action_id):
         """The rectangle of an action's bar (an instant one is a marker 10 px wide)."""
@@ -756,6 +768,17 @@ class TimelinePanel(QtWidgets.QWidget):
         self.loop.setCheckable(True)
         self.loop.toggled.connect(lambda on: ui.set_loop(on))
         top.addWidget(self.loop)
+        self.speed = QtWidgets.QComboBox()
+        self.speed.setObjectName("Fission180Animation_speed")
+        self.speed.setToolTip("Playback speed (a published video is always real time)")
+        self.speed.setFocusPolicy(QtCore.Qt.NoFocus)
+        for value in core.PLAY_SPEEDS:
+            self.speed.addItem(core.speed_text(value), value)
+        self.speed.setCurrentIndex(core.PLAY_SPEEDS.index(1.0))
+        self.speed.currentIndexChanged.connect(
+            lambda i: ui.set_speed(self.speed.itemData(i)) if i >= 0 else None
+        )
+        top.addWidget(self.speed)
         top.addSpacing(10)
         self.time = QtWidgets.QLabel("0.0 s")
         self.time.setObjectName("Fission180Animation_time")
@@ -861,6 +884,11 @@ class TimelinePanel(QtWidgets.QWidget):
         icon = ui_icon("anim_pause" if ui.playing() else "anim_play")
         if self.buttons["play"].icon().cacheKey() != icon.cacheKey():
             self.buttons["play"].setIcon(icon)
+        want = core.PLAY_SPEEDS.index(ui.STATE["speed"]) if ui.STATE["speed"] in core.PLAY_SPEEDS else 2
+        if self.speed.currentIndex() != want:
+            self.speed.blockSignals(True)
+            self.speed.setCurrentIndex(want)
+            self.speed.blockSignals(False)
         if self.loop.isChecked() != bool(ui.STATE["loop"]):
             self.loop.blockSignals(True)
             self.loop.setChecked(bool(ui.STATE["loop"]))

@@ -20,6 +20,7 @@ import Part
 
 from . import bodies, sheetmetal
 from . import sheetmetal_unfold as unfolder
+from . import merge_faces
 
 RIP_TYPE = "Rip"
 FP_TYPE = "PartDesign::FeaturePython"
@@ -106,7 +107,81 @@ def _edge_tool(solid, edge, gap):
     p0 = edge.Vertexes[0].Point
     length = (edge.Vertexes[-1].Point - p0).Length
     origin = p0 - m * (gap / 2.0) - q * depth
-    return _box(origin, d, m, q, length, gap, 2 * depth)
+    box = _box(origin, d, m, q, length, gap, 2 * depth)
+    other = _opposite_fold(solid, edge, n1, n2, T)
+    if other is None:
+        return box
+    # the fold's line on the sheet's other skin: where it leaves the slot (the facets of a
+    # Brake Form lofted flange fan out, so the two skins' fold lines are not parallel), the
+    # slot would leave a bridge of sheet and the part stays closed: cut from one skin's line
+    # to the other's instead
+    o0, o1 = other
+    if (o0 - p0).dot(d) > (o1 - p0).dot(d):
+        o0, o1 = o1, o0
+    p1 = edge.Vertexes[-1].Point
+    off = max(abs((o - p0).dot(m)) for o in (o0, o1))
+    if off <= gap / 2.0 - 1e-6:
+        return box
+    return _slab_between(p0, p1, o0, o1, gap, T)
+
+
+def _opposite_fold(solid, edge, n1, n2, T):
+    """(start, end) of the fold's line on the sheet's other skin: the straight edge between
+    two flat faces facing away from the picked edge's two faces (outward normals -n1, -n2),
+    within a few thicknesses; None when there is none (an edge where a wall meets a bend, a
+    corner of two walls whose skins' lines run parallel is found too)."""
+    mid = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+    best = None
+    for other in solid.Edges:
+        if other.isSame(edge) or not isinstance(other.Curve, (Part.Line, Part.LineSegment)):
+            continue
+        omid = other.valueAt(0.5 * (other.FirstParameter + other.LastParameter))
+        dist = (omid - mid).Length
+        if dist > 4.0 * T or (best is not None and dist >= best[0]):
+            continue
+        faces = solid.ancestorsOfType(other, Part.Face)
+        if len(faces) != 2 or not all(isinstance(f.Surface, Part.Plane) for f in faces):
+            continue
+        normals = [unfolder.normal_at(f, omid) for f in faces]
+        hits = 0
+        for n in (n1, n2):
+            if any(k.dot(n) < -1.0 + 1e-3 for k in normals):
+                hits += 1
+        if hits == 2:
+            best = (dist, other.Vertexes[0].Point, other.Vertexes[-1].Point)
+    return None if best is None else (best[1], best[2])
+
+
+def _slab_between(p0, p1, o0, o1, gap, T):
+    """A slab the gap wide from the fold's line p0-p1 on one skin to o0-o1 on the other,
+    carried a thickness past both (out of the sheet) and no further along the lines."""
+    reach = 1.0 + 2.0 * T / max(1e-9, ((o0 - p0).Length + (o1 - p1).Length) / 2.0)
+    # half the gap past the lines' ends: thickening tilts the slab's ends by about that much
+    along = p1 - p0
+    along.normalize()
+    p0, p1 = p0 - along * (gap / 2.0), p1 + along * (gap / 2.0)
+    o0, o1 = o0 - along * (gap / 2.0), o1 + along * (gap / 2.0)
+    corners = [
+        p0 - (o0 - p0) * reach,
+        p0 + (o0 - p0) * (1.0 + reach),
+        p1 + (o1 - p1) * (1.0 + reach),
+        p1 - (o1 - p1) * reach,
+    ]
+    n = (corners[2] - corners[0]).cross(corners[3] - corners[1])
+    n.normalize()
+    # a ruled surface through the two skins' lines (twisted a little where they are not
+    # parallel), thickened the gap, half each side
+    shifted = [c - n * (gap / 2.0) for c in corners]
+    face = Part.makeRuledSurface(
+        Part.LineSegment(shifted[0], shifted[3]).toShape(),
+        Part.LineSegment(shifted[1], shifted[2]).toShape(),
+    )
+    slab = face.makeOffsetShape(gap, 1e-6, fill=True)
+    if slab.Volume < 0:
+        slab.reverse()
+    if not slab.isValid() or abs(slab.Volume) < 1e-9:
+        raise RipError("the rip along that fold could not be made")
+    return slab
 
 
 def _box(origin, u, v, w, lu, lv, lw):
@@ -186,7 +261,7 @@ def build(shape, spec):
     cutter = tool(shape, spec)
     out = shape.cut(cutter)
     try:
-        out = out.removeSplitter()
+        out = merge_faces.refined(out)
     except Exception:
         pass
     solids = out.Solids

@@ -67,6 +67,28 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class MessageLengths(unittest.TestCase):
+    """The PLASTIC dialogs' messages give lengths in mm; an inch design's dialog shows them in
+    inches, as its value boxes (bug hunt 2026-12-18: the Boss said "25.40 mm" for 1 in)."""
+
+    def test_inch_design(self):
+        text = "Side 1: the hole (25.40 mm) must be smaller than the outer diameter (10.00 mm)."
+        self.assertEqual(
+            core.mm_texts_in(text, "in"),
+            "Side 1: the hole (1 in) must be smaller than the outer diameter (0.394 in).",
+        )
+
+    def test_a_millimetre_design_is_unchanged(self):
+        text = "Wall at the edges: 2.00 mm; shoulder beside the lip: 1.00 mm"
+        self.assertIs(core.mm_texts_in(text, "mm"), text)
+
+    def test_other_units_and_texts(self):
+        self.assertEqual(core.mm_texts_in("Too thin: 0.80 mm", "cm"), "Too thin: 0.08 cm")
+        self.assertEqual(core.mm_texts_in("a -3 mm offset", "in"), "a -0.118 in offset")
+        for plain in ("Draft 0.50 deg", "M3 screws", "12 mm3", "Body2 (12mm)", ""):
+            self.assertEqual(core.mm_texts_in(plain, "in"), plain)
+
+
 class _Doc:
     """Stands in for a FreeCAD document: setting its UnitSystem records what
     store_target reads off the statement that set it."""

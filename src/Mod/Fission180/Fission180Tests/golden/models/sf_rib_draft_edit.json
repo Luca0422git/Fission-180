@@ -1,0 +1,79 @@
+{
+  "id": "sf_rib_draft_edit",
+  "title": "Rib made plain, then edited to a 2 degree draft",
+  "tags": [
+    "rib",
+    "fusion-rib",
+    "plastic"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s0",
+      "plane": "XY",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              -10
+            ],
+            [
+              40,
+              -10
+            ],
+            [
+              40,
+              10
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s0",
+      "distance": 5
+    },
+    {
+      "op": "sf_curves",
+      "id": "r",
+      "plane": "XZ",
+      "curves": [
+        {
+          "line": [
+            0,
+            15,
+            40,
+            15
+          ]
+        }
+      ],
+      "offset": 0
+    },
+    {
+      "op": "sf_rib",
+      "id": "rib",
+      "curves": "r",
+      "thickness": 2
+    },
+    {
+      "op": "sf_rib_edit",
+      "target": "rib",
+      "set": {
+        "draft_angle": 2
+      }
+    }
+  ],
+  "expect": {
+    "volume": 4660.316922033009,
+    "note": "A plate 40 x 20 x 5 (z 0..5) = 4000. A rib along the line z = 15 across the whole plate (x 0..40) on the XZ plane through the plate's middle, To Next: down to the plate's top, 10 high, 2 thick (40 x 10 x 2 = 800 undrafted). Draft 2 deg: each side tilts 2 deg, so the thickness at height h above the plate is 2 - 2 h tan 2deg; volume 40 * (2 * 10 - 10^2 tan 2deg) = 800 - 4000 tan 2deg = 660.3169220.",
+    "solids": 1,
+    "source": "analytic"
+  }
+}

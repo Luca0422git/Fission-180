@@ -310,6 +310,27 @@ def count_hint(found, wanted, element, all_ok=True):
     )
 
 
+def grouped_reasons(failed, most=4):
+    """[(element, reason)] in words, one reason once with the elements it stopped ("Edge1,
+    Edge2 and 3 more: Extrude2 is made after this sketch..."), at most `most` reasons."""
+    order, by_reason = [], {}
+    for sub, reason in failed:
+        if reason not in by_reason:
+            order.append(reason)
+            by_reason[reason] = []
+        by_reason[reason].append(sub)
+    parts = []
+    for reason in order[:most]:
+        subs = by_reason[reason]
+        names = ", ".join(subs[:3])
+        if len(subs) > 3:
+            names += " and %d more" % (len(subs) - 3)
+        parts.append("%s: %s" % (names, reason))
+    if len(order) > most:
+        parts.append("%d more with other reasons" % sum(len(by_reason[r]) for r in order[most:]))
+    return "; ".join(parts)
+
+
 def _check_count(spec, result, element, shape=None):
     if "count" in spec and len(result) != spec["count"]:
         message = "selector %r picked %d %s, expected %d: %s" % (

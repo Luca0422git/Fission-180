@@ -855,6 +855,7 @@ class TimelineWidget(QtWidgets.QWidget):
         plane_size.install()  # a construction plane on a face is drawn at the face's size
         plane_resize.install()  # and a selected one can be resized by dragging its edges
         opened_look.install()  # a design saved without a window opens showing its parts
+        components.install_root_origin()  # a design of components only: its root Origin
         try:
             ops.install_guard(_defer)
             if self._undo_watch is None:
@@ -1363,6 +1364,13 @@ class TimelineWidget(QtWidgets.QWidget):
                 if first:
                     ops.roll(doc, first, "Play")
                 self._play_timer.start()
+                return
+            if where == "end":
+                # (also when only sketches, planes or joints after the last solid step
+                # are after the marker: the Tips are the end's already, and Go to End
+                # did nothing)
+                if ops.roll_to_end(doc):
+                    self.refresh(force=True)
                 return
             tips = core.tips_for_step(self._timeline, where)
             if tips:
@@ -1918,17 +1926,22 @@ class TimelineWidget(QtWidgets.QWidget):
         menu.addSeparator()
         many = len(self._selected) > 1
         if many:  # Fusion: Suppress Features works on the whole selection
-            add(
+            suppress = add(
                 "Unsuppress Features" if item.suppressed else "Suppress Features",
                 lambda: self.suppress_selected(not item.suppressed),
                 ops.can_suppress(obj),
             )
         else:
-            add(
+            suppress = add(
                 "Unsuppress Features" if item.suppressed else "Suppress Features",
                 lambda: self.toggle_suppress(item.name),
                 ops.can_suppress(obj),
             )
+        why = ops.why_not_suppress(obj, self._timeline)
+        if why:  # a greyed entry says why (a component's own step)
+            suppress.setToolTip(why)
+            suppress.setStatusTip(why)
+            menu.setToolTipsVisible(True)
         add("Roll History Marker Here", lambda: self.roll_here(item.name), not many)
         menu.addSeparator()
         add("Rename", lambda: self.rename(item.name), not many)

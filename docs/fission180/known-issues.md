@@ -19,20 +19,21 @@ time you start it, but treat that as a safety net, not a plan.
 - **English only.** Fission 180's own screens, menus and messages are in English; there are no
   translations yet.
 - **The SHEET METAL and PLASTIC tabs** are still the least used so far. A few of Fusion's options
-  are not there yet (for example a Round or Square corner relief at a Flange's mitred corner is
-  cut into the flat pattern but not shown in the folded part, and a closed Brake Form lofted
-  flange needs a Rip before it lays flat). Design Advice takes a few seconds on a big part
+  are not there yet (for example Corner Closure's Smooth and Straight Line bend transitions
+  and 3-bend corners, and a closed Brake Form lofted flange needs a Rip before it lays flat; a
+  Lofted Flange is its own command, not a Type of the Flange dialog). Design Advice takes a few seconds on a big part
   (about 5 s for a plate with 400 holes) and runs again after each change to a checked body.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
 - **Simulation has Fusion's Static Stress study only.** A study can hold several load cases
-  (right-click a Load Case in the browser: New Load Case); gravity, when on, acts in every
-  load case. Bodies that touch are glued (Bonded) unless you pick
+  (right-click a Load Case in the browser: New Load Case), each with its own gravity. Bodies
+  that touch are glued (Bonded) unless you pick
   another contact type: Separation, Sliding, Rough and No Contact work (Automatic Contacts for
-  every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet.
-  Separation and Rough take longer to solve (the solver works in steps), and a body held only
-  through such a contact needs a constraint that stops it sliding off. Its numbers are checked
+  every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet, and
+  contact pressure is not shown as a result. Separation and Rough take longer to solve (the
+  solver works in steps); the pre-check names a body that only a frictionless contact holds
+  (it could still slide off). Its numbers are checked
   against hand calculations, but they are only as good as the setup and the mesh: the default
   mesh now makes a thin-walled body's elements about twice as big as its walls are thick (a
   thin plate is about 2 % off plate theory), but a big thin part stops at about 120,000 nodes and
@@ -71,12 +72,15 @@ time you start it, but treat that as a safety net, not a plan.
   dragging a modeled thread before its chamfer takes 10 to 25 seconds (the chamfer is built
   again on the shaft under the thread and the grooves cut again), with a wait cursor and a line
   in the status bar saying so.
-- **Convert Mesh (Prismatic) fits planes, cylinders, cones, spheres and tori only**: free-form
-  areas, and round areas too small or too rough (a very noisy scan) to fit well, stay many
-  small flat faces. Designs converted before 0.1.0-beta.4.5.1 keep their flat faces (so the
-  steps after them still find their faces): convert the mesh again to get round faces.
-  *Workaround:* for an editable part, rebuild the main shapes with sketches and features (an
-  AI can do it: ask it to "rebuild this with a timeline").
+- **Convert Mesh on a very noisy scan keeps some areas as triangles**: Prismatic fits planes,
+  cylinders, cones, spheres and tori, Organic also smooth free-form faces; an area that does
+  not fit well (small round features under heavy noise) stays small flat triangles while the
+  rest keeps its fitted faces, and such a scan takes longer (up to a few seconds per 1,000
+  triangles). Organic makes free-form areas B-spline patches, not Fusion's single T-spline
+  body. Designs converted before 0.1.0-beta.4.5.1 keep their flat faces (so the steps after
+  them still find their faces): convert the mesh again to get round faces. *Workaround:* for
+  an editable part, rebuild the main shapes with sketches and features (an AI can do it: ask
+  it to "rebuild this with a timeline").
 - **Some AI checks on very big designs still take 5 to 25 seconds the first time** (checking a
   1,700-face part: about 7 s on the test machine; comparing a Relic-sized rebuild: about 25 s,
   4.5 to 4.9 s when the AI compares again and nothing changed; Design Advice on 1,700 faces:
@@ -196,9 +200,15 @@ time you start it, but treat that as a safety net, not a plan.
 - **Linux: AI keys are not encrypted** unless your system's key store is available to Fission 180
   (see [privacy.md](privacy.md)). Fission 180 says so next to the key field. Use a key with a
   spending limit you are comfortable with.
-- **A design file whose faces were renamed by a big edit.** After a large change to an early step,
-  a later step that was attached to a specific face or edge can lose it. Fission 180 says in the
-  timeline which step needs its face picked again. It does not mean the file is damaged.
+- **A design file whose faces were renamed by a big edit.** After a large change to an early step
+  (a sketch made bigger or given a hole, an extrude made taller), FreeCAD can lose the name of a
+  face or edge a later step is attached to. Fission 180 finds it again by what it is and where it
+  was (the same kind of face or edge, facing the same way, with the same kind of faces beside it)
+  and says so in the Report view ("... found again"). When it cannot tell for sure which one it
+  was (the hole under a fillet was taken away, or replaced by two holes), it does not guess: the
+  timeline marks the step and says to pick its face or edge again (for a sketch whose projected
+  edge was lost: to delete that curve and project the edge again). It does not mean the file is
+  damaged.
 - **Designs in a folder that a backup program syncs (for example Documents with OneDrive or
   Google Drive backup).** Some of these folders refuse FreeCAD's normal way of saving a file.
   Fission 180 works around it by saving directly in those folders. If a save ever seems to do

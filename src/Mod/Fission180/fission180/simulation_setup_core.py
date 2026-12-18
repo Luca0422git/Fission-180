@@ -319,7 +319,7 @@ def _case_node(study, name, case, first, count):
     suffix = "" if first else ":" + case["id"]
     constraints = [_item_node(name, i) for i in case.get("constraints", [])]
     loads = [_item_node(name, i) for i in case.get("loads", [])]
-    if study.get("gravity"):
+    if case.get("gravity", study.get("gravity")):
         loads.append(
             bcore._node(
                 "sim_gravity:" + name + suffix,
@@ -329,9 +329,13 @@ def _case_node(study, name, case, first, count):
                 name,
                 None,
                 study=name,
-                tip=study.get("gravity_text", "Gravity on: every body weighs on the model"),
+                tip=case.get(
+                    "gravity_text",
+                    study.get("gravity_text", "Gravity on: every body weighs on the model"),
+                ),
             )
         )
+        loads[-1]["case"] = case["id"]
     children = [
         bcore._node(
             "sim_constraints:" + name + suffix,

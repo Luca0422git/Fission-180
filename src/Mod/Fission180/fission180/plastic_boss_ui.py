@@ -94,6 +94,7 @@ def selected_points():
 
 
 class BossPanel(Panel):
+    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Boss"
     icon = "pl_boss"
     last = None

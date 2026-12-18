@@ -202,18 +202,56 @@ def check_half_pipe():
     )
 
 
-def check_outside_message():
+def check_outside_sharp():
+    """Outside walls with sharp corners on the box with rounded top edges (2026-12-18): the box
+    grown t with sharp upright corners and its rounds at 2 + t, minus the part, cut flush with
+    the opening (where the rounds meet the top opening smoothly, the rim stands t above it)."""
     part = _rounded_box()
-    name = _face(part, -1)
-    result, why = _try(part, [name], {"direction": "outside", "outside": 1.0})
+    bottom, top = _face(part, -1), _face(part, 1)
+    for t in (0.5, 1.0, 2.5):
+        result, why = _try(part, [bottom], {"direction": "outside", "outside": t})
+        want = _vf(40 + 2 * t, 30 + 2 * t, 10 + t, 2 + t) - _vf(40, 30, 10, 2)
+        _print(
+            result is not None and abs(result.Volume - want) < 1e-6 * want,
+            "outside Sharp %g mm, open bottom (%s, want %.6f) %s"
+            % (t, result and result.Volume, want, why),
+        )
+        result, why = _try(part, [top], {"direction": "outside", "outside": t})
+        want = _vf(40 + 2 * t, 30 + 2 * t, 10 + 2 * t, 2 + t) - _vf(40, 30, 10, 2) - 36 * 26 * t
+        _print(
+            result is not None and abs(result.Volume - want) < 1e-6 * want,
+            "outside Sharp %g mm, open top (%s, want %.6f) %s"
+            % (t, result and result.Volume, want, why),
+        )
+    result, why = _try(part, [bottom], {"direction": "both", "inside": 1.0, "outside": 1.0})
+    want = _vf(42, 32, 11, 3) - _vf(38, 28, 8, 1) - 38 * 28
     _print(
-        result is None and "Choose Shell Type Rounded" in why and "thinner" not in why,
-        "outside Sharp on the rounded box open at the bottom: says to choose Rounded (%s)" % why,
+        result is not None and abs(result.Volume - want) < 1e-6 * want,
+        "Both 1 + 1 mm Sharp, open bottom (%s, want %.6f) %s" % (result and result.Volume, want, why),
     )
-    result, why = _try(
-        part, [name], {"direction": "outside", "outside": 1.0, "shell_type": "rounded"}
+    result, why = _try(part, [], {"direction": "outside", "outside": 1.0})
+    want = _vf(42, 32, 12, 3) - _vf(40, 30, 10, 2)
+    _print(
+        result is not None and abs(result.Volume - want) < 1e-6 * want,
+        "hollow, outside 1 mm Sharp (%s, want %.6f) %s" % (result and result.Volume, want, why),
     )
-    _print(result is not None and result.isValid(), "... and Rounded is built (%s)" % why)
+
+
+def check_hollow_under_rounds():
+    """A hollow body 2.99 mm inside under 3 mm rounds (a 0.01 mm round inside): built
+    exactly; it was refused while 3 mm was built (2026-12-18)."""
+    import Part
+
+    box = Part.makeBox(60, 40, 10)
+    part = box.makeFillet(3, [e for e in box.Edges if e.BoundBox.ZMin > 9.99])
+    for t in (2.99, 2.5):
+        result, why = _try(part, [], {"inside": t})
+        want = _vf(60, 40, 10, 3) - _vf(60 - 2 * t, 40 - 2 * t, 10 - 2 * t, 3 - t)
+        _print(
+            result is not None and abs(result.Volume - want) < 1e-6 * want,
+            "hollow %g mm under 3 mm rounds (%s, want %.6f) %s"
+            % (t, result and result.Volume, want, why),
+        )
 
 
 def main():
@@ -224,7 +262,8 @@ def main():
         check_rounded_all_round,
         check_inside_corners,
         check_half_pipe,
-        check_outside_message,
+        check_outside_sharp,
+        check_hollow_under_rounds,
     ):
         try:
             check()

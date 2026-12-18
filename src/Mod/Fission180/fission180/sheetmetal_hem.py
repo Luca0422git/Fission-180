@@ -15,6 +15,7 @@ can unfold it. Sources: docs/fission180/dev/research/fusion-sheet-metal.md 2.4, 
 import FreeCAD as App
 
 from . import bodies, log, sheetmetal_bend as sb, sheetmetal_bend_core as core
+from . import merge_faces
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -239,7 +240,7 @@ def build(obj):
     result = hem_shape(shape, names, opts, thickness, radius, float(rule["miter_gap"]))
     if obj.Refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     return result

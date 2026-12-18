@@ -148,7 +148,40 @@ class Builder:
         handler = getattr(self, "op_" + step["op"], None)
         if handler is None:
             raise BuildError("op %r is not implemented by the builder yet" % step["op"])
-        return handler(step)
+        later = self._later_steps(step)
+        result = handler(step)
+        if later:
+            self._follow(later)
+        return result
+
+    # A step put in with the history marker rolled back: the steps after it keep the faces and
+    # edges they use (follow.py), as the window's dialogs do (pickpanel.follow_later).
+    NOT_INSERTS = ("roll", "edit", "reopen", "parameter", "use_body", "suppress", "unsuppress",
+                   "delete", "move")
+
+    def _later_steps(self, step):
+        if step["op"] in self.NOT_INSERTS:
+            return None
+        try:
+            from fission180 import follow
+
+            body = self.body
+            group = list(body.Group)
+            tip = body.Tip
+            if tip is None or tip not in group or group.index(tip) == len(group) - 1:
+                return None
+            return follow.snapshot(body, tip) or None
+        except Exception:
+            return None
+
+    def _follow(self, later):
+        try:
+            from fission180 import follow
+
+            if follow.repair(self.doc, later):
+                follow.recompute(self.doc, later)
+        except Exception as exc:
+            print("[Fission 180] later steps not followed: %s" % exc)
 
     def op_sketch(self, step):
         sketch = self.body.newObject("Sketcher::SketchObject", step["id"])
@@ -606,10 +639,36 @@ class Builder:
         self.ops[step["name"]] = "parameter"
         self.doc.recompute()
 
+    def _edit_shell(self, step, target):
+        """A shell's thickness, changed the way the Shell dialog does it (shelling.update): the
+        step may be FreeCAD's Thickness or Fission 180's own shell (made by the dialog, or
+        switched to after an earlier edit: shell_rescue), and the new wall may need the other."""
+        from fission180 import shelling
+
+        base, names, options, formulas = shelling.read(target)
+        key = "outside" if options.get("direction") == "outside" else "inside"
+        options[key] = float(step["set"]["thickness"])
+        formulas[key] = ""
+        try:
+            shelling.trial(base.Shape, names, options)
+            new = shelling.update(target, base, names, options, formulas)
+        except shelling.ShellError as exc:
+            raise BuildError("edit %r: %s" % (step["target"], exc))
+        self.objects[step["target"]] = new
+        self.doc.recompute()
+        broken = [o.Label for o in self.body.Group if "Invalid" in list(getattr(o, "State", []))]
+        if broken:
+            raise BuildError(
+                "after editing %r these features broke: %s" % (step["target"], ", ".join(broken))
+            )
+        return new
+
     def op_edit(self, step):
         """Change an earlier step, like double-clicking it in Fusion's timeline."""
         target = self.objects[step["target"]]
         op = self.ops[step["target"]]
+        if op == "shell" and set(step.get("set", {})) == {"thickness"} and "constraint" not in step:
+            return self._edit_shell(step, target)
         if "constraint" in step:
             if op != "sketch":
                 raise BuildError("edit %r: 'constraint' needs a sketch target" % step["target"])

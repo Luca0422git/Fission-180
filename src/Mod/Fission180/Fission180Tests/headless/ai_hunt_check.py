@@ -149,11 +149,11 @@ def case_used_up_body():
     doc = App.ActiveDocument
     steps = len(timeline_ops.timeline(doc).items)
     text, error, warned = call("combine", {"target": "Extrude2", "tools": ["Extrude1"]})
-    _print(error and "was used up by Combine" in text, "the used-up box is no tool of a second combine: %s" % text[:200])
+    _print(error and "used it up" in text, "the used-up box is no tool of a second combine: %s" % text[:200])
     _print(not warned, "... a refusal, not a warning: %s" % warned)
     _print(len(timeline_ops.timeline(doc).items) == steps, "... no step was added")
     text, error, _w = call("move_copy", {"bodies": ["Extrude1"], "move_type": "translate", "dx": 5})
-    _print(error and "was used up by Combine" in text, "... nor moved: %s" % text[:160])
+    _print(error and "used it up" in text, "... nor moved: %s" % text[:160])
     _done(*call("move_copy", {"bodies": ["Extrude2"], "move_type": "translate", "dx": 5})[:2], "the lid moved")
 
 

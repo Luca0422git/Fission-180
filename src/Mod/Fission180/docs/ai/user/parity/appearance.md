@@ -165,4 +165,4 @@ computer where one is missing gets it made again.
   Component Color, Part Number / Part Name / Description, the default look on new bodies.)
 - Cycle Component Color for the design's own row (the top component keeps the first colour).
 - (Properties is in a body's right-click menu: `browser_core.MENUS["body"]`; a component's
-  menu has Physical Material, Appearance and Remove Appearance Override since 0.1.0-beta.4.5.x.)
+  menu has Physical Material, Appearance and Remove Appearance Override since 0.1.0-beta.4.5.1.)

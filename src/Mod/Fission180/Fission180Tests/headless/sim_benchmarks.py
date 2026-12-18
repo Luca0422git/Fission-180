@@ -1813,7 +1813,7 @@ def check_contact_settings(doc, out):
         )
     )
     got = sim.set_contact(study, b, a, "separation", 0.3)
-    out.append(("the pair's own: separation, friction 0.3", got == {"type": "separation", "friction": 0.3}, got))
+    out.append(("the pair's own: separation, friction 0.3", got == {"type": "separation", "friction": 0.3, "penetration": "symmetric"}, got))
     clone = sim.clone_study(study)
     out.append(("Clone Study keeps it", sim.contact_options(clone, a, b) == got, sim.contact_options(clone, a, b)))
     got = sim.set_contact(study, a, b, "rough", 0.3)
@@ -1900,6 +1900,224 @@ def check_load_cases(doc, out):
     except sim.SimulationError as exc:
         refused = str(exc)
     out.append(("a study keeps one load case", bool(refused) and len(sim.load_cases(study)) == 1, refused))
+
+
+@engine_check("contacts: penetration type")
+def check_penetration(doc, out):
+    """Fusion's Penetration Type on a Separation contact: two 10 mm steel blocks pressed
+    0.01 mm (hand: E * 400 * 0.01 / 20 = 40 000 N). Symmetric (the default: each body's nodes
+    against the other's faces, two contact pairs in CalculiX) and Unsymmetric (one pair) both
+    within 0.5 %; pulled, both let go."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+
+    for penetration in ("symmetric", "unsymmetric"):
+        for dz in (-0.01, 0.01):
+            d = App.newDocument("Penetration")
+            try:
+                study, a, b, E = _stacked(d, "separation", dz)
+                sim.set_contact(study, a, b, "separation", None, penetration)
+                job = sim.Job(study)
+                job.wait(600)
+                if job.state != "done":
+                    out.append(("%s %s: solved" % (penetration, dz), False, job.message))
+                    continue
+                force = abs(_top_force(job.summary)[1])
+                hand = E * 400.0 * 0.01 / 20.0
+                if dz < 0:
+                    out.append(("%s pressed: %.0f N (hand %.0f, within 0.5 %%)" % (penetration, force, hand), abs(force / hand - 1) <= 0.005, force))
+                else:
+                    out.append(("%s pulled: %.3g N (lets go)" % (penetration, force), force < 1e-3 * hand, force))
+            finally:
+                App.closeDocument(d.Name)
+
+
+@engine_check("contacts: three bodies along one edge")
+def check_three_bodies(doc, out):
+    """Blocks B and C stand side by side on block A and are glued (Bonded) to each other; A-B
+    and A-C are Separation. The mesh is cut apart between A and the B + C pair only: no node
+    of A is a node of B or C, and B and C still share every node of their common face,
+    including the line where all three meet (before 0.1.0-beta.4.5.1 C's nodes on that line
+    went with A, and B and C came apart there). Hand calculation: A fixed at its base, B and C
+    pressed 0.01 mm at their tops: E * 400 mm2 * 0.01 / 20 mm = 40 000 N through the
+    contact, B + C's joint face unloaded."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    a = make_body(doc, Part.makeBox(20, 20, 10), "A")
+    b = make_body(doc, Part.makeBox(20, 10, 10, App.Vector(0, 0, 10)), "B")
+    c = make_body(doc, Part.makeBox(20, 10, 10, App.Vector(0, 10, 10)), "C")
+    study = sim.create_study(doc)
+    sim.set_settings(study, {"mesh": {"size_pct": 15.0}})
+    sim.add_item(study, "constraint", "frictionless", [(a, one_face(a, lambda f: near(f.CenterOfMass.z, 0)))])
+    for body in (a, b, c):
+        sim.add_item(study, "constraint", "frictionless", [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 0)))])
+    sim.add_item(study, "constraint", "frictionless", [(a, one_face(a, lambda f: near(f.CenterOfMass.y, 0)))])
+    sim.add_item(study, "constraint", "frictionless", [(b, one_face(b, lambda f: near(f.CenterOfMass.y, 0)))])
+    tops = [(body, one_face(body, lambda f: near(f.CenterOfMass.z, 20))) for body in (b, c)]
+    sim.add_item(study, "constraint", "displacement", tops, {"x": None, "y": None, "z": -0.01})
+    sim.set_contact(study, a, b, "separation")
+    sim.set_contact(study, a, c, "separation")
+    kinds = sorted((p.Label, q.Label, k) for p, q, k in sim.contacts(study))
+    out.append(("A-B, A-C separation, B-C bonded", kinds == [("A", "B", "separation"), ("A", "C", "separation"), ("B", "C", "bonded")], kinds))
+    job = sim.Job(study)
+    job.wait(600)
+    out.append(("solved", job.state == "done", job.message))
+    if job.state != "done":
+        return
+    plain = job._plain
+    nodes_of = {}
+    for index, body in enumerate(job._owners, 1):
+        for e in plain.groups["Solid"][index][0]:
+            nodes_of.setdefault(body.Label, set()).update(plain.volumes[e])
+    out.append(("no node of A is B's or C's", not (nodes_of["A"] & (nodes_of["B"] | nodes_of["C"])), None))
+    joint = {n for n in nodes_of["B"] & nodes_of["C"]}
+    wanted = {n for n in nodes_of["B"] | nodes_of["C"] if abs(plain.nodes[n][1] - 10.0) < 1e-6}
+    edge = {n for n in wanted if abs(plain.nodes[n][2] - 10.0) < 1e-6}
+    out.append(("B and C share their whole joint face (%d nodes), the line all three meet on (%d) too" % (len(wanted), len(edge)), joint == wanted and edge and edge <= joint, (len(joint), len(wanted), len(edge & joint), len(edge))))
+    E = material(study, a)["youngs_mpa"]
+    hand = E * 400.0 * 0.01 / 20.0
+    got = abs(job.summary["reactions"]["Prescribed Displacement 1"]["z"])
+    out.append(("pressed 0.01 mm: %.0f N (hand %.0f, within 0.5 %%)" % (got, hand), abs(got / hand - 1) <= 0.005, job.summary["reactions"]))
+
+
+@engine_check("held only through a frictionless contact")
+def check_contact_held(doc, out):
+    """Block B rests on block A, which is fixed at its base; B is pushed down. Bonded or Rough:
+    B is held through A. Sliding, or Separation without friction: across the contact A holds
+    B only along the contact's normal, so B could still slide in X and Y and turn about Z:
+    the pre-check names it (CalculiX would fail on it), and DOF View shows those three ways.
+    Frictionless planes on B's x = 0 and y = 0 sides hold the rest: no error."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    a = make_body(doc, Part.makeBox(20, 20, 10), "A")
+    b = make_body(doc, Part.makeBox(20, 20, 10, App.Vector(0, 0, 10)), "B")
+    study = sim.create_study(doc)
+    sim.add_item(study, "constraint", "fixed", [(a, one_face(a, lambda f: near(f.CenterOfMass.z, 0)))])
+    sim.add_item(study, "load", "force", [(b, one_face(b, lambda f: near(f.CenterOfMass.z, 20)))], {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0})
+
+    def b_errors():
+        return [t for l, t in sim.precheck(study) if l == "error" and "B" in t]
+
+    for kind, friction, held in (("bonded", None, True), ("rough", None, True), ("separation", 0.3, True), ("sliding", None, False), ("separation", 0.0, False)):
+        sim.set_contact(study, a, b, kind, friction)
+        errors = b_errors()
+        name = "%s%s" % (kind, "" if friction is None else " (friction %g)" % friction)
+        if held:
+            out.append(("%s: B held through A" % name, not errors, errors))
+        else:
+            out.append(("%s: the pre-check says B can still slide" % name, bool(errors) and "slide" in errors[0], errors))
+            free = [m for piece, _c, modes in sim.free_motions(study) if [x.Label for x in piece] == ["B"] for m in modes]
+            kinds = sorted((k, tuple(round(abs(v), 3) for v in d)) for k, d, _p in free)
+            out.append(("%s: DOF View: slides in X and Y, turns about Z" % name, kinds == [("slide", (0.0, 1.0, 0.0)), ("slide", (1.0, 0.0, 0.0)), ("turn", (0.0, 0.0, 1.0))], kinds))
+    sim.set_contact(study, a, b, "sliding")
+    sim.add_item(study, "constraint", "frictionless", [(b, one_face(b, lambda f: near(f.CenterOfMass.x, 0)))])
+    sim.add_item(study, "constraint", "frictionless", [(b, one_face(b, lambda f: near(f.CenterOfMass.y, 0)))])
+    out.append(("sliding with B's sides on frictionless planes: held", not b_errors(), b_errors()))
+    job = sim.Job(study)
+    job.wait(300)
+    out.append(("and it solves", job.state == "done", job.message))
+
+
+@engine_check("a report covering several load cases")
+def check_case_report(doc, out):
+    """RESULT TOOLS > Report on a study with two load cases (a cantilever: 100 N down at the
+    tip, then fixed at the other end with 300 N up): one part per case, each with its own
+    loads and reactions (100 N and 300 N, the hand's statics), the case shown first."""
+    import tempfile
+
+    import Part
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_results as results
+
+    body = make_body(doc, Part.makeBox(100, 10, 10))
+    study = sim.create_study(doc)
+    end0 = one_face(body, lambda f: near(f.CenterOfMass.x, 0))
+    end1 = one_face(body, lambda f: near(f.CenterOfMass.x, 100))
+    sim.add_item(study, "constraint", "fixed", [(body, end0)])
+    sim.add_item(study, "load", "force", [(body, end1)], {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0})
+    second = sim.add_load_case(study, "Turned")
+    sim.add_item(study, "constraint", "fixed", [(body, end1)])
+    sim.add_item(study, "load", "force", [(body, end0)], {"direction": "vector", "vector": [0, 0, 1], "magnitude": 300.0})
+    sim.solve(study, timeout=600)
+    sim.set_active_case(study, "1")
+    with tempfile.TemporaryDirectory() as work:
+        path = results.write_report(study, work + "/report.html")
+        text = open(path, encoding="utf-8").read()
+    import re
+
+    one = text.find('<h1 class="study">Study 1 - Static Stress, Load Case 1')
+    two = text.find('<h1 class="study">Study 1 - Static Stress, Turned')
+    out.append(("a part per load case, the one shown first", 0 <= one < two, (one, two)))
+    first, rest = text[one:two], text[two:]
+
+    def reaction(part, label):
+        found = re.search(
+            r"<td>%s</td>(?:<td>[^<]*</td>){3}<td>([^<]*)</td>" % re.escape(label), part
+        )
+        return float(found.group(1)) if found else None
+
+    r1, r2 = reaction(first, "Fixed 1"), reaction(rest, "Fixed 2")
+    out.append(("Load Case 1's part: Force 1 (100 N), Fixed 1 takes %s N" % r1, "Force 100 N" in first and "Force 2" not in first and r1 is not None and abs(r1 - 100.0) < 1.0, r1))
+    out.append(("Turned's part: Force 2 (300 N), Fixed 2 takes %s N" % r2, "Force 300 N" in rest and "Force 1<" not in rest and r2 is not None and abs(r2 - 300.0) < 3.0, r2))
+    out.append(("the contacts line is honest", "No bodies of the study touch." in text, None))
+    del second
+
+
+@engine_check("gravity per load case")
+def check_case_gravity(doc, out):
+    """Fusion keeps gravity in each load case. A steel bar 20 x 20 x 200 mm hanging from its
+    top (as the hanging_bar benchmark): Load Case 1 with gravity, the top stress rho g L;
+    Load Case 2 (Clone Load Case, gravity switched off there) pulled by 20 N at its bottom: the
+    top stress 20 N / 400 mm2 = 0.05 MPa and a reaction of 20 N, no weight in it (with the
+    weight it would read 0.065 MPa). A New Load Case starts without gravity."""
+    import Part
+
+    from fission180 import simulation as sim
+
+    L = 200.0
+    body = make_body(doc, Part.makeBox(20, 20, L))
+    study = sim.create_study(doc)
+    sim.set_settings(study, {"gravity": {"on": True, "direction": [0, 0, -1]}})
+    top = one_face(body, lambda f: near(f.CenterOfMass.z, L))
+    sim.add_item(study, "constraint", "frictionless", [(body, top)])
+    sim.add_item(study, "constraint", "fixed", [(body, vertex_at(body, (0, 0, L)))], {"z": False})
+    sim.add_item(study, "constraint", "fixed", [(body, vertex_at(body, (20, 0, L)))], {"x": False, "z": False})
+    pulled = sim.add_load_case(study, "Pulled", copy_from="1")
+    out.append(("Clone Load Case keeps gravity", sim.settings(study)["gravity"]["on"], sim.settings(study)["gravity"]))
+    sim.set_settings(study, {"gravity": {"on": False}})
+    bottom = one_face(body, lambda f: near(f.CenterOfMass.z, 0))
+    sim.add_item(study, "load", "force", [(body, bottom)], {"direction": "vector", "vector": [0, 0, -1], "magnitude": 20.0})
+    out.append(("switched off in Pulled only", sim.case_gravity(study, "1")["on"] and not sim.case_gravity(study, pulled)["on"], (sim.case_gravity(study, "1"), sim.case_gravity(study, pulled))))
+    fresh = sim.add_load_case(study, "Empty")
+    out.append(("a New Load Case starts without gravity", not sim.case_gravity(study, fresh)["on"], sim.case_gravity(study, fresh)))
+    sim.delete_load_case(study, fresh)
+    job = sim.Job(study)
+    job.wait(600)
+    out.append(("solved", job.state == "done", job.message))
+    if job.state != "done":
+        return
+    props = material(study, body)
+    weight_stress = props["density"] * 1e-12 * 9806.65 * L
+
+    def top_stress():
+        return mean(v for p, v in node_values(study, "szz") if near(p[2], L, 1e-6))
+
+    sim.set_active_case(study, "1")
+    got = top_stress()
+    out.append(("Load Case 1: top stress %.5f MPa = rho g L %.5f (within 3 %%)" % (got, weight_stress), abs(got / weight_stress - 1) <= 0.03, got))
+    sim.set_active_case(study, pulled)
+    got = top_stress()
+    out.append(("Pulled: top stress %.5f MPa = 20 N / 400 mm2 (no weight in it)" % got, abs(got / 0.05 - 1) <= 0.03, got))
+    total = sum(r["z"] for r in sim.summary(study, pulled)["reactions"].values())
+    out.append(("Pulled: the supports take 20 N (%.3f)" % total, abs(abs(total) - 20.0) <= 0.2, sim.summary(study, pulled)["reactions"]))
 
 
 @engine_check("a load case with nothing to hold it is named by the pre-check")

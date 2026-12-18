@@ -95,6 +95,9 @@ def _prepare(base, faces, margin):
     merged = _union_groups([r[0] for r in regions])
     if len(merged) != len(regions):
         return None
+    alike = _alike_pieces(base, regions)
+    if alike is not None:
+        return alike
     solids = [
         Part.makeBox(b.XLength, b.YLength, b.ZLength, App.Vector(b.XMin, b.YMin, b.ZMin))
         for b, _f in regions
@@ -115,6 +118,105 @@ def _prepare(base, faces, margin):
                 return None
             found.append(twin)
         pieces.append((piece, box, found, _shape_key(piece, found)))
+    return pieces
+
+
+def _local(base_faces, box):
+    """What of the part lies in `box`, measured from its corner: the faces inside it and the
+    flat faces crossing it (their planes), or None when a crossing face is not flat or has an
+    edge inside the box that is not an inside face's (then the piece is not told by these)."""
+    corner = _corner(box)
+    inside, crossing = [], []
+    for entry in base_faces:
+        face, fbox, kind = entry[0], entry[1], entry[2]
+        if not box.intersect(fbox):
+            continue
+        if box.isInside(fbox):
+            inside.append(face)
+        else:
+            if kind != "Plane":
+                return None
+            crossing.append(entry)
+    inner_edges = [e for f in inside for e in f.Edges]
+    planes = []
+    for entry in crossing:
+        face = entry[0]
+        if len(entry) == 3:  # the face's edges and their boxes, read once for all boxes
+            entry.append([(e, e.BoundBox) for e in face.Edges])
+        for edge, ebox in entry[3]:
+            if not box.intersect(ebox):
+                continue
+            if not any(edge.isSame(e) for e in inner_edges):
+                return None  # an edge of its own inside the box (a corner, a step)
+        n = face.Surface.Axis
+        planes.append((_key(n, 9), round((face.Surface.Position - corner).dot(n), 9)))
+    key = (
+        round(box.XLength, 9),
+        round(box.YLength, 9),
+        round(box.ZLength, 9),
+        tuple(sorted(planes)),
+        tuple(
+            sorted(
+                (type(f.Surface).__name__, _key(f.CenterOfMass - corner), round(f.Area, 6))
+                for f in inside
+            )
+        ),
+    )
+    return key, inside
+
+
+def _alike_pieces(base, regions):
+    """The pieces when every region holds the same thing (the same faces inside, moved, the
+    same flat faces crossing it and nothing else): one piece is cut out and moved to the
+    others (cutting 100 out of a plate was 0.5 s of the first preview). None otherwise."""
+    import FreeCAD as App
+    import Part
+
+    base_faces = [[f, f.BoundBox, type(f.Surface).__name__] for f in base.Faces]
+    keys = []
+    for box, _group in regions:
+        found = _local(base_faces, box)
+        if found is None:
+            return None
+        keys.append(found[0])
+    if len(set(keys)) != 1:
+        return None
+    ref_box = regions[0][0]
+    tool = Part.makeBox(
+        ref_box.XLength,
+        ref_box.YLength,
+        ref_box.ZLength,
+        App.Vector(ref_box.XMin, ref_box.YMin, ref_box.ZMin),
+    )
+    ref = base.common(tool)
+    if len(ref.Solids) != 1:
+        return None
+    ref = ref.Solids[0]
+    ref_faces = ref.Faces
+    pieces = []
+    ref_key = None
+    ref_where = None
+    for box, group in regions:
+        shift = _corner(box) - _corner(ref_box)
+        piece = ref.copy()
+        piece.translate(shift)
+        if ref_where is None:  # the first: its faces found as usual, their places kept
+            found = []
+            for face in group:
+                twin = _twin(piece, face)
+                if twin is None:
+                    return None
+                found.append(twin)
+            ref_where = [next(i for i, f in enumerate(piece.Faces) if f.isSame(t)) for t in found]
+            ref_key = _shape_key(piece, found)
+        else:  # the same faces of a moved copy (its faces come in the same order)
+            moved_faces = piece.Faces
+            found = [moved_faces[i] for i in ref_where]
+            for face, twin in zip(group, found):
+                if (face.CenterOfMass - twin.CenterOfMass).Length > 1e-6:
+                    return None  # not where they should be: not alike after all
+        pieces.append((piece, box, found, ref_key))
+    del ref_faces
     return pieces
 
 
@@ -267,6 +369,14 @@ def _outside(base, boxes):
             continue  # inside a piece: the piece's own faces stand for it
         else:
             cross.append(face)
+    left = []
+    for face in cross:
+        quick = _flat_outside(face, boxes)
+        if quick is None:
+            left.append(face)
+        else:
+            keep.append(quick)
+    cross = left
     if cross:
         region = Part.Compound(
             [
@@ -277,6 +387,81 @@ def _outside(base, boxes):
         for face in cross:
             keep += face.cut(region).Faces
     return keep
+
+
+def _flat_outside(face, boxes):
+    """A flat face square to an axis, crossed by boxes: the part of it outside them, built from
+    its own outline and the boxes' rectangles (no boolean: the cut of a plate's top round 100
+    boxes was 0.3 s). Only when each box's rectangle lies inside the outline and each of the
+    face's holes is inside a box or clear of all of them; None otherwise."""
+    import FreeCAD as App
+    import Part
+
+    if type(face.Surface).__name__ != "Plane":
+        return None
+    n = face.Surface.Axis
+    axis = None
+    for i, c in enumerate((n.x, n.y, n.z)):
+        if abs(abs(c) - 1.0) < 1e-12:
+            axis = i
+    if axis is None:
+        return None
+    level = (face.Surface.Position.x, face.Surface.Position.y, face.Surface.Position.z)[axis]
+    outer = face.OuterWire
+    outline = Part.Face(outer)
+    obox = outer.BoundBox
+    # an outline that is its own box (a plate's rectangle): a corner is inside it when it is
+    # inside the box, clear of its sides (no classification of every corner)
+    square = abs(outline.Area - _area_across(obox, axis)) < 1e-9 * max(1.0, outline.Area)
+    holes = [w for w in face.Wires if not w.isSame(outer)]
+    rects = []
+    for box in boxes:
+        low = (box.XMin, box.YMin, box.ZMin)
+        high = (box.XMax, box.YMax, box.ZMax)
+        if not (low[axis] < level < high[axis]):
+            continue
+        a, b = [i for i in range(3) if i != axis]
+        corners = []
+        for u, v in ((low[a], low[b]), (high[a], low[b]), (high[a], high[b]), (low[a], high[b])):
+            p = [0.0, 0.0, 0.0]
+            p[axis], p[a], p[b] = level, u, v
+            corners.append(App.Vector(*p))
+        for c in corners:
+            if square:
+                xyz = (c.x, c.y, c.z)
+                lo, hi = (obox.XMin, obox.YMin, obox.ZMin), (obox.XMax, obox.YMax, obox.ZMax)
+                if not all(lo[i] + 1e-6 < xyz[i] < hi[i] - 1e-6 for i in (a, b)):
+                    return None  # the box reaches the face's outline
+            elif not outline.isInside(c, 1e-7, True) or outer.distToShape(Part.Vertex(c))[0] < 1e-6:
+                return None
+        rects.append(Part.makePolygon(corners + [corners[0]]))
+    kept_holes = []
+    for hole in holes:
+        hb = hole.BoundBox
+        inside = [b for b in boxes if b.isInside(hb)]
+        touching = [b for b in boxes if b.intersect(hb)]
+        if inside:
+            continue
+        if touching:
+            return None
+        kept_holes.append(hole)
+    try:
+        made = Part.Face([outer] + kept_holes + rects, "Part::FaceMakerBullseye")
+    except Exception:
+        return None
+    if made.isNull() or not made.isValid() or len(made.Faces) != 1:
+        return None
+    made = made.Faces[0]
+    u, v = made.Surface.parameter(made.CenterOfMass)
+    if made.normalAt(u, v).dot(n if face.Orientation != "Reversed" else -n) < 0:
+        made.reverse()
+    return made
+
+
+def _area_across(box, axis):
+    sides = [box.XLength, box.YLength, box.ZLength]
+    del sides[axis]
+    return sides[0] * sides[1]
 
 
 def _on_box_side(face, box, tol=1e-7):

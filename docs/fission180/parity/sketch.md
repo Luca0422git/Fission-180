@@ -20,7 +20,7 @@ sketch plane by snapping to body vertices"). **Guess** where marked.
 | Include 3D Geometry brings picked edges and vertices into the sketch where they are in space, linked (purple, they follow the model), no profile; Project flattens onto the sketch plane | Both flattened: Include 3D Geometry ran FreeCAD's Project tool with reference curves | A click on an edge, a corner or a face (its edges; **Guess** that Fusion takes a face) that leaves the sketch plane is taken before FreeCAD's tool sees it (`sketch_tools_ui._Include3DClicks`) and kept where it is, in the sketch's **Included Curves** (`sketch_include3d.py`): a companion of the sketch like Project to Surface's Projected Curves (listed under the sketch, shown, hidden and deleted with it, part of its timeline step, hidden by Show Projected Geometries, saved and opened again), a parametric feature linking the picked elements, drawn in the projected purple a hair in front of the part so it shows over the edge it came from. Faces, edges and corners of other bodies and components too (linked directly). One undo step per click; the same element again adds nothing. A face gives its outline (no seam line, no pole). Project (P) still flattens |
 | (Geometry in the sketch plane) | Reference curves of the sketch (FreeCAD's external geometry) | Unchanged: FreeCAD's tool takes the click, the sketch's own reference curves, no profile (**Guess**: Fusion may let included curves in the plane make profiles; Fission 180 kept what it did) |
 | Include 3D Geometry needs no 3D Sketch box (the box is for the line and spline tools) | (no 3D) | Same: works with the box off. With 3D Sketch on, 3D Line and 3D Spline snap to the included curves' ends, middles and centres, and to their edges; a point placed on an included point is tied to it (`sketch3d_core.include_tie`; the 3D curves link the Included Curves, so they recompute after them): a 3D line joins a point of one face to a point of another and follows them when the part changes |
-| Included geometry follows the model | FreeCAD's naming loses some elements when a part changes, for its own projections too (an upright edge or a top corner of a pad made taller: "?Edge5", see Known gaps) | An element whose name FreeCAD lost is found again by its old number when the element there is of the same kind and gives as many edges of the same kinds (a change of size keeps the numbers); otherwise its curves stay where they were (as FreeCAD keeps a lost projection), with a line in the Report view; picked again, it is linked again in its place (ties kept) |
+| Included geometry follows the model | FreeCAD's naming loses some elements when a part changes, for its own projections too (an upright edge or a top corner of a pad made taller: "?Edge5", see Known gaps) | An element whose name FreeCAD lost is found again where it was (since 2026-12-18 by the rule every step uses, `refind.py`: the same kind, facing the same way, and only when there is no doubt which one it is; before, the element at its old number, which after a renumbering could be another one); otherwise its curves stay where they were (as FreeCAD keeps a lost projection), with a line in the Report view; picked again, it is linked again in its place (ties kept) |
 | The AI tool (`sketch_project`, kind `include_3d`) | Flattened | The same rule: what leaves the sketch plane comes in at its place (the answer says how many, "in its Included Curves") |
 
 ### Second round (Luca's rule of 2026-12-17: every gap found gets fixed)
@@ -315,6 +315,34 @@ copy, on the mirror's glyph; the right-click menu on the glyph).
 | (A trimmed copy: not documented; **Guess**) | The edit put the copy back whole over the trimmed one, the trim's piece stayed | A copy that is no longer its original moved (trimmed, extended) stays as it is while its instance keeps its place; when the instance moves it is made again whole, and the pieces the trim split off it go (`_changed_copies`) |
 | (Other Objects in an edit: not documented; **Guess**) | Every copy made again: new curves, what was tied to them lost | Copy by copy (`sketch_pattern_core.object_plan`): copies of Objects that stay keep their curves and ties; an Object taken out loses its copies; one put in gets a copy in every instance |
 | (Older patterns) | Patterns made before 4.5.1 could not be edited | Recognised from their hidden ties (`sketch_pattern_record.legacy`: X and Y distances between the same point of two curves of one kind, or the circular pattern's spokes and angles; a side tied only through its corners joined in) when every copy is exactly its original moved or turned and the dialog's values give exactly those places (Spacing; Full or Angle; gaps as Suppression); nothing is written until an edit's OK. One with a spline or ellipse (their copies were not tied then), along a slanted line or with copies to both sides is not offered: it stays as it is. Older mirrors are not recognised (their Symmetric constraints look like anyone's) |
+
+### The second sketch bug hunt (2026-12-18): Trim and Break on splines and ellipses
+
+Source: a bug hunt over splines, ellipses, conics, Text, Offset, Fillet / Chamfer, Trim,
+Extend, Break and the solver's messages. Headless `sketch_hunt_check` (unit
+`test_sketch_hunt_freecad`), scenario `sketch_trim_curves`.
+
+| Fusion | Fission 180 before | Fission 180 now |
+|---|---|---|
+| Trim removes the piece of a spline or ellipse between the curves crossing it (Autodesk "Trim or extend sketch geometry") | Every piece was refused: "this piece cannot be removed without moving 10 other curve(s)": the curve's own control circles, fit points and axes (FreeCAD makes them anew or deletes them) were counted as other curves | `sketch_modify_tools._trim_piece` leaves the cut curve's own helpers out of the "nothing else moves" check |
+| A trimmed or broken fit point spline keeps its fit points; an ellipse keeps its axes and their dimensions (**Guess** for the ellipse: Fusion's axes are construction lines of their own) | (once trimmed) what was left had no fit points or control points (nothing to drag) and an ellipse arc no axes; the dimensions on the axes went without a word (the ellipse's size came free). FreeCAD's split (Break) deleted a spline's points and left an ellipse's axes as loose dimensioned construction lines | `_helpers_before` / `_helpers_after`: each piece gets the helpers the curve had (`exposeInternalGeometry`), shown or hidden as they were (a fit point spline's control circles stay hidden), no focus points where Fission 180 had deleted them; the constraints on the old axes come back on the first piece, and axes Break left loose are tied to it again |
+| A click on an ellipse's half trims that half | FreeCAD's trim stops at the ellipse's own axis ends: three quarters were left (once trimming worked), and an ellipse nothing crosses lost a quarter instead of going | `_trim_freecad` trims again what is left inside the piece (`_left_in_piece`); a closed spline or ellipse nothing crosses twice is deleted whole, as the preview shows |
+| A curve's role (an ellipse's axis, a spline's control point) is known whatever happened before | After a trim that was taken back (refused), the helpers' own mark of their role read "None": the next trim or tidy found no fit points or axes | `sketch_draw_helpers.aligned_to` reads the role from the InternalAlignment constraint when the curve's own mark is lost |
+| The AI's answer to a trim names the pieces | A spline's new control circles were listed as "curve 5 is the rest of it, a circle round..." | Helpers are left out; a curve FreeCAD makes anew "was cut and made anew" |
+| Offset takes lines, arcs and circles (Fission 180's rule, see Known gaps) | The AI's `sketch_modify` offset of a chain with a spline left the spline out without a word: an open loop | Refused with the reason and the curve, as the Offset tool refuses it |
+
+Checked and found as they should be: Fillet and Chamfer (equal, two distances, distance and
+angle) at the corners of a fully dimensioned rectangle (still fully defined, nothing redundant)
+and Offset of that loop with its fillet and chamfers; a Chamfer where a line runs on smoothly
+into an arc is refused ("there is no corner"); the solver's refusals name the constraints in
+the way (a Horizontal on an upright side names the dimension it conflicts with; a dimension
+that disagrees with another names it and offers to change it; one already true names the
+constraint that makes it so); a conic's middle piece trims to two conics with their points;
+construction toggle of a spline (its points go with it), Fix and Unfix of a spline; Explode
+Text (the extrude of the text follows the letters, same volume; one undo brings the text back).
+Not changed: a fit point spline whose first and last points are the same is open at that
+point (not periodic), so Trim treats the point as an end; Extend and Fillet take lines and
+arcs only (refused with the reason for a spline: **Guess**, Fusion's own rule not found).
 
 ## Luca's fourth round (patch 0.1.0-beta.3.3.4, `develop`, 2026-11-06)
 
@@ -776,7 +804,7 @@ Dimension, T Trim, O Offset, P Project, X Normal/Construction (and, everywhere, 
 Q Press Pull, M Move/Copy, S the toolbox). No other sketch tool has a default key. T runs
 Fission 180's Trim and P Fission 180's Project (`config.PREFERRED`).
 
-## Spline tangent handles: design (spec pass, 2026-12-18; not built yet)
+## Spline tangent handles (design 2026-12-18, built 2026-12-18)
 
 Fusion (behaviour only; Autodesk help "Fit Point Spline", tech tips; **Guess** where marked):
 a fit point spline shows a **tangent handle** at each fit point when the spline is selected:
@@ -822,11 +850,22 @@ So the design (direction **and** magnitude in FreeCAD's own solver, no core chan
 6. Older splines (simple knots) get the knot raised only when a handle is activated; nothing
    changes in a file by opening it.
 
-Tests to write with it: unit (which poles flank a fit point, from knots and multiplicities);
+**Built** (`sketch_spline_handle.py`, the overlay, drag and menu in `sketch_spline_handle_ui.py`):
+the handles of a selected fit point spline show as thin blue lines along the tangent with a dot
+at each end; a press on a dot and a drag makes the handle (if it was not) and moves its end,
+the fit points held still while dragging (temporary Block constraints, taken out before the
+undo step closes), one undo step "Tangent Handle"; right-click a fit point (or with it
+selected) > Tangent Handle makes it. At an end of the spline the handle runs from the end along
+the first (last) pole leg (not centred on the fit point: the end is a pole). Not built: a
+handle's own glyph when the spline is not selected, Fusion's look of a dragged handle's dots
+(Fission's square dots), deleting a handle returning the knot to simple (kept doubled: the
+shape stays).
+
+Tests written with it: unit (which poles flank a fit point, from knots and multiplicities);
 scenario with real input: a fit point spline drawn by clicks, its fit point's handle dragged
 (direction and length change, the fit points stay), Ctrl+Z, a 30 deg angle dimension on the
 handle (the tangent reads 30), Collinear with a line, save and reopen. They fail on the old
-code (no handle).
+code (no handle). Done: unit `test_sketch_spline_handle`, scenario `sketch_spline_handles` (the drag, Ctrl+Z / Ctrl+Y, right-click > Tangent Handle, an Angle on the handle, save and reopen).
 
 ## Known gaps
 

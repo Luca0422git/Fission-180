@@ -18,19 +18,33 @@ part).
 Both always join the body (Fusion's rib and web have no operation choice). What would not
 touch the part, or To Next with nothing to stop at, is refused with the reason.
 
+Draft and base fillet (Fusion's plastic options of Rib and Web): a Draft Angle tilts the two
+side faces so the rib or web gets narrower along the pull direction (the way a mould comes
+off it). The pull direction is a plane or flat face (its outward side, as for Draft), or by
+default the way from the part to the curve; Flip Pull turns it round. The thickness is
+measured at the bottom (where the rib meets the part) or, with Thickness At "top", at its far
+end. Each side tilts by the angle about the rib's middle, so the rib keeps its centre. A
+Rib's pull must run along its sketch plane, a Web's across it. The Fillet Radius rounds the
+edges where the rib or web meets the part (0 = none).
+
 Options (dict, see DEFAULTS): kind (rib | web), thickness, thickness_side (symmetric |
-one_side), flip_side, depth_type (to_next | depth), depth, flip, extend.
+one_side), flip_side, depth_type (to_next | depth), depth, flip, extend, draft_angle (deg),
+pull ((object, element) or None), flip_pull, thickness_at (bottom | top), fillet (radius).
 """
+
+import math
 
 import json
 
 import FreeCAD as App
 
 from . import curves, extrude
+from . import merge_faces
 
 KINDS = ("rib", "web")
 SIDES = ("symmetric", "one_side")
 DEPTHS = ("to_next", "depth")
+THICKNESS_AT = ("bottom", "top")
 DEFAULTS = {
     "kind": "rib",
     "thickness": 2.0,
@@ -41,7 +55,13 @@ DEFAULTS = {
     "flip": False,
     "extend": True,
     "chain": True,
+    "draft_angle": 0.0,
+    "pull": None,
+    "flip_pull": False,
+    "thickness_at": "bottom",
+    "fillet": 0.0,
 }
+MAX_DRAFT = 30.0
 
 META = "Fission180Rib"
 FP_TYPE = "PartDesign::FeaturePython"
@@ -62,12 +82,13 @@ def options_with_defaults(options):
         ("kind", KINDS),
         ("thickness_side", SIDES),
         ("depth_type", DEPTHS),
+        ("thickness_at", THICKNESS_AT),
     ):
         if merged[name] not in allowed:
             raise RibError("unknown %s %r" % (name, merged[name]))
-    for name in ("thickness", "depth"):
+    for name in ("thickness", "depth", "draft_angle", "fillet"):
         merged[name] = float(merged[name])
-    for name in ("flip_side", "flip", "extend", "chain"):
+    for name in ("flip_side", "flip", "extend", "chain", "flip_pull"):
         merged[name] = bool(merged[name])
     return merged
 
@@ -77,6 +98,10 @@ def check_options(options):
         raise RibError("The thickness must be more than 0.")
     if options["depth_type"] == "depth" and options["depth"] <= 1e-6:
         raise RibError("The depth must be more than 0.")
+    if not -1e-9 <= options["draft_angle"] <= MAX_DRAFT:
+        raise RibError("The draft angle must be from 0 to %g degrees." % MAX_DRAFT)
+    if options["fillet"] < -1e-9:
+        raise RibError("The fillet radius cannot be less than 0.")
 
 
 def word(options):
@@ -262,7 +287,11 @@ def _rib_tool(refs, options, base):
         if not kept:
             raise RibError("The rib curve lies inside the part: there is nothing to fill. Flip it.")
         face = kept[0] if len(kept) == 1 else kept[0].fuse(kept[1:])
-    slab = _thicken(face, normal, options)
+    if _drafted(options):
+        pull = _pull(options, direction * -1.0, sketch)
+        slab = _drafted_rib(face, normal, mid, pull, options, direction)
+    else:
+        slab = _thicken(face, normal, options)
     if options["depth_type"] == "depth" and base is not None:
         if slab.distToShape(base)[0] > 1e-5:
             raise RibError("The rib does not touch the part. Move the curve onto the part.")
@@ -304,6 +333,125 @@ def _thicken(face, normal, options):
     if not solids:
         raise RibError("The rib cannot be made this thick.")
     return _fuse(solids)
+
+
+# -- draft ---------------------------------------------------------------------------------------
+def _drafted(options):
+    return options.get("draft_angle", 0.0) > 1e-9
+
+
+def _pull(options, default, sketch):
+    """Unit pull direction (global): the picked plane / face's (drafting.pull_direction, in
+    its body's coordinates), or `default` (from the part to the curve); Flip Pull turns it."""
+    ref = options.get("pull")
+    if ref is not None and ref[0] is not None:
+        from . import drafting
+
+        try:
+            pull = drafting.pull_direction(tuple(ref))
+        except drafting.DraftError as exc:
+            raise RibError("Pull direction: %s" % exc)
+        body = owner_body(sketch)
+        if body is not None:
+            pull = body.getGlobalPlacement().Rotation.multVec(pull)
+    else:
+        pull = App.Vector(default)
+    pull.normalize()
+    return pull * -1.0 if options.get("flip_pull") else pull
+
+
+def _h_range(shape, origin, d):
+    """(lowest, highest) of (p - origin) . d over the shape's edges."""
+    values = []
+    for edge in shape.Edges:
+        try:
+            points = edge.discretize(Number=32)
+        except Exception:
+            points = [v.Point for v in edge.Vertexes]
+        values.extend((p - origin).dot(d) for p in points)
+    if not values:
+        raise RibError("The rib's outline is empty.")
+    return min(values), max(values)
+
+
+def _widths(options, low, high, part_low):
+    """width(h): the thickness at height h along the pull, narrower the further along it.
+    The thickness is the Thickness at the bottom (the end where the %s meets the part:
+    `low` when `part_low`, else `high`) or, with Thickness At top, at the curve's end.
+    Refuses a draft that would bring the narrow end to nothing."""
+    t = options["thickness"]
+    slope = 2.0 * math.tan(math.radians(options["draft_angle"]))
+    at_part = options["thickness_at"] != "top"
+    ref = low if part_low == at_part else high
+
+    def width(h):
+        return t - slope * (h - ref)
+
+    if width(high) <= 0.02 * t:
+        raise RibError(
+            "With a %g degree draft the %s would come to an edge before its end (%.2f mm "
+            "high, %.2f mm thick at the %s). Use a smaller draft angle, a thicker %s, or "
+            "measure the thickness at the other end."
+            % (
+                options["draft_angle"],
+                word(options),
+                high - low,
+                t,
+                "bottom" if at_part else "top",
+                word(options),
+            )
+        )
+    return width
+
+
+def _centre_offset(options):
+    """Where the rib's middle lies across its plane: 0 (Symmetric), or half the thickness to
+    the One Side."""
+    if options["thickness_side"] == "symmetric":
+        return 0.0
+    t = options["thickness"]
+    return -t / 2.0 if options["flip_side"] else t / 2.0
+
+
+def _drafted_rib(face, normal, origin, pull, options, toward):
+    """The rib's in-plane outline made thick with both side faces tilted by the draft angle
+    along the pull: a slab as thick as the widest point, cut by the tapered region."""
+    import Part
+
+    d = pull - normal * pull.dot(normal)
+    if d.Length < 0.2:
+        raise RibError(
+            "The pull direction runs across the rib's sketch plane: a rib's sides can only be "
+            "drafted along it. Pick a plane or face square to the sketch plane, or set the "
+            "draft to 0."
+        )
+    d.normalize()
+    low, high = _h_range(face, origin, d)
+    width = _widths(options, low, high, part_low=toward.dot(d) < 0.0)
+    c = _centre_offset(options)
+    widest = max(width(low), width(high))
+    slab = face.copy()
+    slab.translate(normal * (c - widest / 2.0 - 0.01))
+    slab = slab.extrude(normal * (widest + 0.02))
+    margin = 0.5
+    slope = 2.0 * math.tan(math.radians(options["draft_angle"]))
+    top = high + min(margin, 0.25 * width(high) / max(1e-9, slope))
+    pts = []
+    for h, sign in ((low - margin, -1.0), (top, -1.0), (top, 1.0), (low - margin, 1.0)):
+        pts.append(origin + d * h + normal * (c + sign * width(h) / 2.0))
+    across = normal.cross(d)
+    across.normalize()
+    span = 3.0 * face.BoundBox.DiagonalLength + 10.0
+    trapezoid = Part.Face(Part.makePolygon(pts + [pts[0]]))
+    trapezoid.translate(across * -span)
+    wedge = trapezoid.extrude(across * (2.0 * span))
+    try:
+        solid = slab.common(wedge)
+    except Exception as exc:
+        raise RibError("The drafted rib cannot be made (%s)." % exc)
+    if not solid.Solids:
+        raise RibError("The drafted rib cannot be made: try a smaller draft angle.")
+    return _fuse(solid.Solids)
 
 
 def _toward_part(base, point, direction, reach):
@@ -386,6 +534,56 @@ def _free_ends(edges):
     return ends
 
 
+def _drafted_web(refs, options, base, pieces, normal, direction, length, sketch):
+    """(prism, far end) of a drafted web: each curve's band lofted from its width where the
+    web starts (the sketch plane) to its width at the far end, both sides tilted about the
+    band's middle along the pull (which must run across the sketch plane)."""
+    import Part
+
+    pull = _pull(options, direction * -1.0, sketch)
+    along = pull.dot(normal)
+    if abs(along) < 0.2:
+        raise RibError(
+            "The pull direction runs along the web's sketch plane: a web's sides can only be "
+            "drafted across it. Pick a plane or face parallel to the sketch plane, or set the "
+            "draft to 0."
+        )
+    for edge in pieces:
+        if edge.Curve.TypeId not in ("Part::GeomLine", "Part::GeomLineSegment", "Part::GeomCircle"):
+            raise RibError("A drafted web takes lines and arcs only. Set the draft to 0.")
+    d = normal * (1.0 if along > 0 else -1.0)  # heights are measured square to the plane
+    plain = dict(options, draft_angle=0.0)
+    undrafted = _web_tool(refs, plain, base)
+    low, high = _h_range(undrafted, App.Vector(pieces[0].Vertexes[0].Point), d)
+    if options["depth_type"] == "depth":
+        reach_h = (direction * length).dot(d)
+        low, high = min(0.0, reach_h), max(0.0, reach_h)
+    origin = App.Vector(pieces[0].Vertexes[0].Point)
+    width = _widths(options, low, high, part_low=direction.dot(d) < 0.0)
+    c = _centre_offset(options)
+    end_h = (direction * length).dot(d)
+
+    def band_at(edge, h):
+        w = width(h)
+        b = _band(edge, normal, c + w / 2.0, -c + w / 2.0)
+        b.translate(d * h)
+        return b
+
+    solids, far = [], []
+    for edge in pieces:
+        h0 = (edge.Vertexes[0].Point - origin).dot(d)  # 0: the curves lie in the plane
+        near, end = band_at(edge, h0), band_at(edge, h0 + end_h)
+        try:
+            loft = Part.makeLoft([near.OuterWire, end.OuterWire], True, True)
+        except Exception as exc:
+            raise RibError("The drafted web cannot be made (%s)." % exc)
+        solids.extend(loft.Solids)
+        far.append(end)
+    if not solids:
+        raise RibError("The drafted web cannot be made: try a smaller draft angle.")
+    return _fuse(solids), Part.Compound(far)
+
+
 def _web_tool(refs, options, base):
     import Part
 
@@ -442,10 +640,14 @@ def _web_tool(refs, options, base):
     bands = [_band(e, normal, left, right) for e in pieces]
     region = bands[0] if len(bands) == 1 else bands[0].fuse(bands[1:])
     try:
-        region = region.removeSplitter()
+        region = merge_faces.refined(region)
     except Exception:
         pass
-    prism = region.extrude(direction * length)
+    far = None
+    if _drafted(options):
+        prism, far = _drafted_web(refs, options, base, pieces, normal, direction, length, sketch)
+    else:
+        prism = region.extrude(direction * length)
     if not prism.Solids:
         raise RibError("The web cannot be made from these curves.")
     if options["depth_type"] == "depth":
@@ -456,8 +658,9 @@ def _web_tool(refs, options, base):
     if base is None:
         raise RibError("To Next needs a part to grow to. Use Depth, or make the part first.")
     start = Part.Compound([_band(e, normal, left, right) for e in edges])
-    far = region.copy()
-    far.translate(direction * length)
+    if far is None:
+        far = region.copy()
+        far.translate(direction * length)
     kept = _keep_touching(prism.cut(base).Solids, start, far, "web")
     if not kept:
         raise RibError("The web curves lie inside the part: there is nothing to fill. Flip it.")
@@ -469,7 +672,7 @@ def _fuse(solids):
         return solids[0]
     result = solids[0].multiFuse(solids[1:])
     try:
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception:
         pass
     return result
@@ -486,6 +689,48 @@ def tool_shape(refs, options, base):
     if base is not None:
         _check_joins(base, tool, options)
     return tool
+
+
+def junction_edges(result, base, tool, tol=1e-6):
+    """Edges of the joined part where the rib / web meets the part (on both)."""
+    import Part
+
+    found = []
+    for edge in result.Edges:
+        try:
+            mid = Part.Vertex(edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0))
+            if base.distToShape(mid)[0] < tol and tool.distToShape(mid)[0] < tol:
+                found.append(edge)
+        except Exception:
+            continue
+    return found
+
+
+def join(base, tool, options, refine=True):
+    """The part with the rib / web added, its base rounded by the Fillet Radius."""
+    result = base.fuse(tool)
+    if refine:
+        try:
+            result = merge_faces.refined(result)
+        except Exception:
+            pass
+    radius = options.get("fillet", 0.0)
+    if radius > 1e-9:
+        edges = junction_edges(result, base, tool)
+        if not edges:
+            raise RibError("The %s meets the part nowhere a fillet can go." % word(options))
+        try:
+            rounded = result.makeFillet(radius, edges)
+            ok = rounded.isValid() and rounded.Solids and rounded.Volume > result.Volume - 1e-9
+        except Exception:
+            ok = False
+        if not ok:
+            raise RibError(
+                "The %g mm fillet where the %s meets the part cannot be made: make it smaller "
+                "(or 0)." % (radius, word(options))
+            )
+        result = rounded
+    return result
 
 
 def _check_joins(base, tool, options):
@@ -559,6 +804,12 @@ class RibFeature:
             obj.ExtendCurves = True
         if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
             obj.Refine = True
+        add("App::PropertyAngle", "DraftAngle", "Tilt of the side faces along the pull (0 = none)")
+        add("App::PropertyLinkSub", "PullDirection", "Plane or flat face (none: part to curve)")
+        add("App::PropertyBool", "FlipPull", "Turn the pull direction round")
+        if add("App::PropertyEnumeration", "ThicknessAt", "Where the thickness is measured"):
+            obj.ThicknessAt = ["Bottom", "Top"]
+        add("App::PropertyLength", "FilletRadius", "Round where it meets the part (0 = none)")
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = "Web" if kind == "web" else "Rib"
@@ -576,13 +827,9 @@ class RibFeature:
         if base is None:
             raise RibError("A %s needs a part to join. Make the part first." % word(options))
         refs = _links(obj.Curves)
+        options["pull"] = _pull_ref(obj)
         tool = tool_shape(refs, options, base)
-        result = base.fuse(tool)
-        if obj.Refine:
-            try:
-                result = result.removeSplitter()
-            except Exception:
-                pass
+        result = join(base, tool, options, refine=obj.Refine)
         body = owner_body(obj)
         if body is not None:
             inverse = body.getGlobalPlacement().inverse()
@@ -623,7 +870,20 @@ def fp_options(obj):
         "depth": obj.Depth.Value,
         "flip": bool(obj.Flip),
         "extend": bool(obj.ExtendCurves),
+        "draft_angle": float(getattr(obj, "DraftAngle", 0.0)),
+        "flip_pull": bool(getattr(obj, "FlipPull", False)),
+        "thickness_at": "top" if getattr(obj, "ThicknessAt", "Bottom") == "Top" else "bottom",
+        "fillet": float(getattr(getattr(obj, "FilletRadius", None), "Value", 0.0) or 0.0),
+        "pull": _pull_ref(obj),
     }
+
+
+def _pull_ref(obj):
+    link = getattr(obj, "PullDirection", None)
+    if not link or link[0] is None:
+        return None
+    subs = link[1] or [""]
+    return (link[0], subs[0] if subs else "")
 
 
 def _attach_view_provider(obj):
@@ -653,7 +913,7 @@ def build(refs, options, name=None, feature=None, hide=True):
         base = curves.to_global(before.Shape, before)
     if base is None:
         raise RibError("A %s needs a part to join: make the part first (Extrude)." % word(options))
-    tool_shape(refs, options, base)  # fails early with the reason
+    join(base, tool_shape(refs, options, base), options)  # fails early with the reason
     if feature is not None and owner_body(feature) is not body:
         raise RibError("The curves must be in the body of the %s." % word(options))
     if feature is None:
@@ -681,6 +941,16 @@ def _update(feature, refs, options, hide=True):
         feature.Flip = options["flip"]
     if feature.ExtendCurves != options["extend"]:
         feature.ExtendCurves = options["extend"]
+    RibFeature.ensure_properties(feature)
+    feature.DraftAngle = options["draft_angle"]
+    pull = options.get("pull")
+    feature.PullDirection = (pull[0], [pull[1]] if pull[1] else []) if pull else None
+    if feature.FlipPull != options["flip_pull"]:
+        feature.FlipPull = options["flip_pull"]
+    at = "Top" if options["thickness_at"] == "top" else "Bottom"
+    if feature.ThicknessAt != at:
+        feature.ThicknessAt = at
+    feature.FilletRadius = options["fillet"]
     feature.Refine = True
     meta = load_meta(feature)
     meta.update({"v": 1, "chain": options["chain"], "curves": [[o.Name, s] for o, s in refs]})

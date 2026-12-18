@@ -81,6 +81,7 @@ A Join that touches no body at all makes a new body (Fusion). Followers link the
 import json
 
 import FreeCAD as App
+from . import merge_faces
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 DIRECTIONS = ("one_side", "two_sides", "symmetric")
@@ -1514,7 +1515,7 @@ class ExtrudeFeature:
             else:
                 result = tool
             if obj.Refine:
-                result = result.removeSplitter()
+                result = merge_faces.refined(result)
         except prism.PrismError as exc:
             raise ExtrudeError(str(exc))
         if result.isNull() or not result.Solids or result.Volume < TOL:
@@ -1641,6 +1642,8 @@ def dependents(feature):
     for obj in feature.InList:
         if obj.TypeId in ("PartDesign::Body", "App::Part") or is_helper(obj):
             continue
+        if any(o is obj for o in found):
+            continue  # (InList names an object once per link: "used by Sketch, Sketch")
         skip = ("BaseFeature",)
         if getattr(obj, "BaseFeature", None) is feature and _base_object(obj) is feature:
             skip = ("BaseFeature", "Base")

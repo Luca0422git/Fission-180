@@ -206,20 +206,36 @@ test there only checks that the border is asked for.
   cone radius changes sign between its two ends).
   Every picture's `trouble()` is also run at sizes the step built (golden `live_blend_expect`,
   `live_shapes_check`, `live_stop_check`'s "short"): a picture may stop late, never early.
-- **After booleans of your own on a part, merge faces with OpenCASCADE's UnifySameDomain,
-  not FreeCAD's `removeSplitter`, and judge the result by its faces, not its volume.**
-  (2026-12-18, the Tesla Turbine's inlet round, `fillet_runout.py`) On the housing as its body
-  holds it, `removeSplitter` merged the longer tube's faces wrongly (the tube's edge gone, 19,500
-  mm3 added) and called the solid valid; on the same part built clean it left edges off their
-  faces, and the next boolean with the part found no overlap at all. `Part.ShapeUpgrade.
-  UnifySameDomain(shape, True, True, False)` merged the same faces cleanly. Keep a merge only
-  when every edge it took away lay between two faces on one surface (`fillet_runout._refined`).
-  OpenCASCADE's `Volume` of that housing is up to 6 % apart for one solid (B-spline faces, a part
-  that is not clean): measure a blend as the boolean difference with the part on a fine mesh
-  (`MeshPart.meshFromShape(..., LinearDeflection=0.001)`), and check it against something
-  OpenCASCADE builds itself (the same tube passed right through: half of that round). And a
-  document's step blends its body's copy of the base (`step.BaseFeature`, the body's
-  coordinates), not `base.Shape` (the placement the file gave it): compare with that one.
+- **Merge faces after a boolean with `merge_faces.refined`, never a bare `removeSplitter`, and
+  measure a part, never trust one number about it.** (2026-12-18, the Tesla Turbine's inlet
+  round, `fillet_runout.py`) On the housing built clean, `removeSplitter` merged the round's
+  faces and made a new edge 0.000035 mm long, marked "degenerated" though it is not a pole:
+  OpenCASCADE's check of booleans found edges off their faces, and the next boolean with the
+  part found no overlap at all; `Part.ShapeUpgrade.UnifySameDomain(shape, True, True, False)`
+  merged the same faces cleanly. `merge_faces.refined` keeps `removeSplitter`'s merge only when
+  it made no new sliver and kept every crease (edge between two different surfaces), else
+  UnifySameDomain's under the same check, else the faces as they were; every Fission call goes
+  through it. And `removeSplitter` changes its input: the part it was run on failed the check
+  afterwards, and UnifySameDomain could no longer merge it (`merge_faces.splitter` runs it on
+  `shape.copy(False)`: new topology, the same curves and surfaces; a full `shape.copy()` made
+  the merge of the overhang round on Luca's prism fail OpenCASCADE's check, where the merge of
+  the part itself passed: fillet_overhang_check's limit fell from 26 to 18.86 mm;
+  `fillet_section._splits` ran it on the user's part before every blend). Likewise a fuse
+  of that clean housing with a 1 mm round's fill dropped the 57 mm of tube standing out of the
+  housing (34,311 mm3, at every fuzzy value) while the same fuse into `shape.copy()` was right:
+  check that a boolean changed the part by what you added. I first blamed `removeSplitter` for
+  losing the tube's edge on the housing as its
+  body holds it (+19,500 mm3): wrong, the fuse before it had come back unorientable (its volume
+  596,000 mm3 by OpenCASCADE, 524,000 on a mesh); "the edge is not carried onto the merged
+  part" was a check of mine failing, not the merge. OpenCASCADE's `Volume` of that housing is
+  up to 6 % apart for one solid (B-spline faces, a part that is not clean): measure a blend as
+  the boolean difference with the part, by that small piece's own volume (2068.9 mm3, 2068.3 on
+  a fine mesh), never as a difference of two volumes of the part; and not on a mesh when the
+  blend is thin (a 0.15 mm round: 4.7 million facets, 7 minutes, 4.6 times off). Check it
+  against something OpenCASCADE builds itself (the same tube passed right through: half of
+  that round). A document's step blends its body's
+  copy of the base (`step.BaseFeature`, the body's coordinates), not `base.Shape` (the
+  placement the file gave it): compare with that one.
 - **OpenCASCADE's offsets turn a round wall inside out and call the result valid.**
   (2026-12-16, Shell) An inside wall thicker than a round's radius is offset through the axis
   and out the other side: a 12 mm wall in a cylinder of radius 10 came back as a hole of radius
@@ -558,6 +574,16 @@ test there only checks that the border is asked for.
   (`git diff <c>^ <c> -- <files> | git apply --index`, a message naming the source commit), then
   grep the ported files for `pointer`, `vr_`, `quest_`, `flat_mode` and `touch_input`: none may be
   imported or called on the PC (2026-12-15, the port for 0.1.0-beta.4.4.0).
+- **FreeCAD's sketch trim and split do not look after a curve's helpers** (2026-12-18, the
+  sketch bug hunt). A spline's control circles and knot points and an ellipse's axes and focus
+  points are curves of their own, tied by InternalAlignment: `sketch.trim` deletes them with
+  the curve (and the dimensions on them), `sketch.split` of an ellipse leaves its axes as loose
+  construction lines, and the trim also stops at those helpers (an ellipse's axis ends). Code
+  that changes a spline or ellipse must leave its helpers out of any "did something else move"
+  check and give the pieces their helpers back (`sketch_modify_tools._helpers_before` /
+  `_helpers_after`). After a change taken back by abortTransaction a helper's own mark of its
+  role can read "None": read the role from its InternalAlignment constraint
+  (`sketch_draw_helpers.aligned_to`).
 - **Never read `edge.Curve` (or `face.Surface`) bare on edges you did not pick yourself.**
   (2026-12-15, Luca's Body1) A degenerated edge (a sphere's pole, where a revolved round runs
   into its axis) and an edge with no 3D curve raise TypeError "undefined curve type", so one
@@ -640,6 +666,11 @@ test there only checks that the border is asked for.
   sketch or a component was a Meta note: Ctrl+Z put the bodies' Tips back but not the note,
   and the marker came back somewhere else. State that must follow Undo / Redo is a property of
   an object (the design's settings object, `direct.settings`), changed inside the undo step.
+- **A body whose only step is suppressed is broken for FreeCAD.** (2026-12-18) Its recompute
+  fails with "Tip shape is empty" (Fission 180 keeps it quiet) and FreeCAD then recomputes
+  nothing that uses it, even when touched: the copies a pasted occurrence or a Hardware part's
+  other places make of it kept their last solid. What must follow such a body is done after
+  the recompute, from its state (`instances.follow_suppressed`), not in a feature's `execute`.
 
 ## Helpers (subagents)
 
