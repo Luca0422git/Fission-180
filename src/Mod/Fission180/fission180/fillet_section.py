@@ -68,7 +68,7 @@ Fission 180 holds at the largest size that fits (Luca's decision, scenario limit
 
 import math
 
-from . import blend, fillet_core
+from . import blend, fillet_core, flat_faces
 from . import merge_faces
 
 TOL = 1e-6
@@ -85,62 +85,9 @@ def _unit(vector):
     return vector * (1.0 / length)
 
 
-FLAT = 1e-7  # mm: a face whose surface lies this near to one plane is flat
-
-
-def _plane_of(face):
-    """The plane a flat face lies in, or None: its own Plane, or the plane of a B-spline
-    (Bezier, ...) surface that lies in one. OpenCASCADE's loft makes the walls of a tapered
-    extrude (extrude_prism.tapered) and of a ruled loft B-spline surfaces, flat as they are:
-    Luca's tapered prism (2026-12-18), whose top edges an Asymmetric round refused as "of
-    another kind"."""
-    try:
-        surface = face.Surface
-        name = surface.__class__.__name__
-        if name == "Plane":
-            return surface
-        if name in ("BSplineSurface", "BezierSurface"):
-            # flat when its poles are (OpenCASCADE's own test, isPlanar, says no to one of
-            # the three walls of Luca's prism, whose poles lie within 1e-12 mm of one plane)
-            return _plane_through([p for row in surface.getPoles() for p in row])
-        if name in ("Cylinder", "Cone", "Sphere", "Toroid") or not surface.isPlanar(FLAT):
-            return None
-        plane = face.findPlane(FLAT)
-    except Exception:
-        return None
-    if plane is None or plane.__class__.__name__ != "Plane":
-        return None
-    return plane
-
-
-def _plane_through(points):
-    """The Part.Plane all `points` lie in (within FLAT), or None."""
-    import Part
-
-    if len(points) < 3:
-        return None
-    first = points[0]
-    far = max(points, key=lambda p: (p - first).Length)
-    along = _unit(far - first)
-    if along is None:
-        return None
-
-    def off_line(p):
-        d = p - first
-        return (d - along * d.dot(along)).Length
-
-    third = max(points, key=off_line)
-    normal = _unit(along.cross(third - first))
-    if normal is None:
-        return None
-    if any(abs((p - first).dot(normal)) > FLAT for p in points):
-        return None
-    return Part.Plane(first, normal)
-
-
-def flat(face):
-    """True for a flat face, whatever surface OpenCASCADE gave it (_plane_of)."""
-    return _plane_of(face) is not None
+# (flat whatever surface OpenCASCADE gave the face: flat_faces, Luca's tapered prism 2026-12-18)
+_plane_of = flat_faces.plane_of
+flat = flat_faces.flat
 
 
 def _axis_of(face):
