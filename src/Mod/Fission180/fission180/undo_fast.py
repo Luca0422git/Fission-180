@@ -37,7 +37,11 @@ the observer need FreeCAD.
 PROBLEMS = ("Touched", "Invalid", "Error")
 # Objects that hold only values (no shape, nothing computed): an Undo / Redo that puts their
 # values back leaves them exactly as they were (user parameters).
-VALUE_ONLY = {"App::VarSet"}
+# A component (App::Part) holds only its placement and what is in it: its own recompute
+# computes nothing, and what is built from where it stands (a copy of it, a joint) has its
+# Shape put back by the same Undo. Undo of a component's move rebuilt the whole design
+# (found 2026-12-17 with the drawings' undo check).
+VALUE_ONLY = {"App::VarSet", "App::Part"}
 # Objects without a Shape that depend on the restored shapes but compute nothing that an Undo
 # could have left stale (groups, links, the origin, value holders: what they show is in their
 # properties or is the linked shape itself). Every other dependent without a Shape (a drawing
@@ -220,21 +224,40 @@ def ledger(doc_name):
     return _ledgers[doc_name]
 
 
+def derived(obj):
+    """True for what only shows the design: a drawing's sheets, views, balloons, notes,
+    tables and template (TechDraw), and the hidden copies a drawing draws from (an exploded
+    view's, a breakout's: Fission180Type "DrawingDepth"). No shape of the design is built
+    from them, and the drawing brings them up to date after every change and every Undo
+    (drawing.refresh): changed outside a transaction (a balloon's arrow following its part,
+    a centre mark following its hole) or left out of date, they say nothing about whether
+    the design's shapes are the right ones. They were counted, and every Undo in a design
+    with such a drawing rebuilt the whole design (known issue found 2026-12-17)."""
+    try:
+        if obj.TypeId.startswith("TechDraw::"):
+            return True
+        return getattr(obj, "Fission180Type", "") == "DrawingDepth"
+    except Exception:
+        return False
+
+
 def _clean(doc):
+    """No object of the design out of date (what only shows it does not count: derived)."""
     try:
         for obj in doc.Objects:
             state = obj.State
             if "Touched" in state or "Invalid" in state or "Error" in state:
-                return False
+                if not derived(obj):
+                    return False
         return True
     except Exception:
         return False
 
 
 def _dirty(doc):
-    """Names of the objects not up to date (None when they cannot be read)."""
+    """Names of the design's objects not up to date (None when they cannot be read)."""
     try:
-        return [name for name, _shape, _broken in touched(doc)]
+        return [name for name, _shape, _broken in touched(doc) if not derived(doc.getObject(name))]
     except Exception:
         return None
 
@@ -253,7 +276,7 @@ class _Watch:
                 else:
                     ledger(doc.Name).transacting_change()
                 return
-            if (doc.Name, obj.Name) in _quiet:
+            if (doc.Name, obj.Name) in _quiet or derived(obj):
                 return
             if not doc.HasPendingTransaction and prop not in NOT_GEOMETRY:
                 ledger(doc.Name).outside_change(obj.isDerivedFrom("Sketcher::SketchObject"))
@@ -443,7 +466,12 @@ def settle_without_rebuild(doc):
         return False
     try:
         led = _ledgers.get(doc.Name)
-        stale = touched(doc)
+        stale, shown = [], []
+        for entry in touched(doc):
+            # (a drawing's objects out of date are drawn again below, with what depends on
+            # the shapes put back: they are no reason to rebuild the design)
+            obj = doc.getObject(entry[0])
+            (shown if obj is not None and derived(obj) and not entry[2] else stale).append(entry)
         why = "no ledger" if led is None else led.why_not(stale)
         if why:
             stats["rebuilt"] += 1
@@ -460,6 +488,11 @@ def settle_without_rebuild(doc):
             # what depends on the shapes put back but computed something from them that the
             # Undo / Redo could not put back (a drawing view): recomputed, nothing else
             dependents = stale_dependents(doc, restored)
+            known = {o.Name for o in dependents}
+            for name, _has_shape, _broken in shown:
+                obj = doc.getObject(name)
+                if obj is not None and obj.Name not in known:
+                    dependents.append(obj)
             if dependents:
                 _refresh(dependents)
                 if _DEBUG:

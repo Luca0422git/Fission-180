@@ -366,6 +366,14 @@ class _Observer:
         except Exception:
             pass
 
+    def slotUndoDocument(self, doc):
+        # (an Undo that needs no rebuild, undo_fast, recomputes nothing: the drawings still
+        # follow what it put back, a component's place among it)
+        self.slotRecomputedDocument(doc)
+
+    def slotRedoDocument(self, doc):
+        self.slotRecomputedDocument(doc)
+
     def slotDeletedDocument(self, doc):
         # (after FreeCAD's own handling: its drawing tabs are closed, not yet deleted)
         _drop_closed_tabs()

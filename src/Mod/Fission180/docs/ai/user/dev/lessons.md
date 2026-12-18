@@ -303,6 +303,17 @@ test there only checks that the border is asked for.
   wrote a balloon, which touched the view: a later move of the same kind failed. Check a
   drawing change on the view's own lines (`getVisibleEdges`), and know what touched it.
 
+- **What only shows the design must not count as a change of the design.** (2026-12-17,
+  `undo_fast`) A drawing brings its balloons, centre marks and leaders up to date after a
+  recompute, outside any transaction: `undo_fast` counted each of those writes as a script
+  change, and the balloon left "Touched" made the next transaction start "not up to date",
+  so every Undo / Redo in a design with such a drawing rebuilt the whole design. TechDraw
+  objects and a drawing's hidden copies are `undo_fast.derived` now (not counted, drawn
+  again after a fast Undo). The same check found Undo of a component's move always rebuilt
+  ("Component001 has no shape to put back"): an `App::Part` holds only values. Measure such
+  a path with `FISSION180_UNDO_DEBUG=1` (it prints every outside change and each decision),
+  as `Fission180Tests/headless/undo_drawing_check.py` does.
+
 ## A freeze or a slow command
 
 - **Find where it hangs before guessing.** (2026-12-13, Luca's turntable: Extrude froze on a
