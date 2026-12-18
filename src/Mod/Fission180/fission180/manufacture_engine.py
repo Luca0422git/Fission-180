@@ -133,6 +133,8 @@ def _has_cut(path):
             "G82",
             "G83",
             "G85",
+            "G84",
+            "G74",
         ):
             return True
     return False

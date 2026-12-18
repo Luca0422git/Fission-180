@@ -483,6 +483,103 @@ def _comp_program_ok(cam, core, leads, setup, op, what):
 def _more_checks(cam, core, leads):
     import Part
 
+    # -- Drill > Tapping with a sample M6 tap; the sample tools' holders ---------------------
+    m6 = [t for t in core.sample_library("mm") if t["type"] == "tap" and t["thread"] == "M6"][0]
+    mill = [t for t in core.sample_library("mm") if t["name"] == "6 mm flat end mill"][0]
+    deep = [t for t in core.sample_library("mm") if t["type"] == "drill" and t["diameter"] == 5.0][
+        0
+    ]
+    b = _build(
+        [
+            BLOCK,
+            {
+                "op": "sf_primitive",
+                "id": "h1",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 20,
+                "y": 20,
+                "diameter": 5,
+                "height": 10,
+                "operation": "cut",
+            },
+            SETUP,
+            {
+                "op": "cam_operation",
+                "id": "tap",
+                "setup": "s1",
+                "kind": "drill",
+                "faces": {"type": "cylinder", "radius": 2.5, "count": 1},
+                "tool": m6,
+                "options": {"passes": {"cycle": "tapping"}},
+            },
+            {
+                "op": "cam_operation",
+                "id": "g83",
+                "setup": "s1",
+                "kind": "drill",
+                "faces": {"type": "cylinder", "radius": 2.5, "count": 1},
+                "tool": deep,
+                "options": {"passes": {"cycle": "deep_drilling", "peck_depth": 3}},
+            },
+            dict(contour("sample", passes={"multiple_depths": True, "stepdown": 4}), tool=mill),
+        ]
+    )
+    setup, tap = b.objects["s1"], b.objects["tap"]
+    _print(cam.state(tap) == "valid", "tapping: a toolpath", cam.result(tap).get("error"))
+    speed = m6["cutting"]["spindle_speed"]
+    for post, units, want in (
+        ("fanuc", "mm", "F%.3f" % (speed * 1.0)),
+        ("centroid", "mm", "F%.1f" % (speed * 1.0)),
+        ("linuxcnc", "mm", "K1.0000"),
+        ("fanuc", "in", "F%.4f" % (speed / 25.4)),
+        ("linuxcnc", "in", "K0.0394"),
+    ):
+        cam.set_suppressed(b.objects["g83"], True)
+        cam.set_suppressed(b.objects["sample"], True)
+        out = cam.post_process(setup, post, units=units)
+        lines = [ln for ln in out["gcode"].splitlines() if "G84" in ln or "G33.1" in ln]
+        _print(
+            out["check"]["problems"] == [],
+            "tapping / %s %s: the checker reads it clean" % (post, units),
+            out["check"]["problems"],
+        )
+        _print(
+            lines and all(want in ln for ln in lines),
+            "tapping / %s %s: one pitch a turn (%s)" % (post, units, want),
+            lines,
+        )
+    for post in ("grbl", "marlin", "smoothie", "rrf", "mach3_mach4", "refactored_masso_g3"):
+        try:
+            cam.post_process(setup, post)
+            _print(False, "tapping / %s: refused" % post)
+        except core.CamError as exc:
+            _print("taps, but" in str(exc), "tapping / %s: refused" % post, exc)
+    cam.set_suppressed(tap, True)
+    cam.set_suppressed(b.objects["g83"], False)
+    for post in ("rrf", "grbl", "marlin"):
+        out = cam.post_process(setup, post)
+        words = {w for ln in out["gcode"].splitlines() for w in core.strip_comment(ln).split()}
+        _print(
+            not ({"G81", "G82", "G83", "G73", "G85"} & words),
+            "deep drilling / %s: as plain moves" % post,
+            sorted(words & {"G83"}),
+        )
+    cam.set_suppressed(tap, False)
+    cam.set_suppressed(b.objects["sample"], False)
+    play = cam.playback(setup)
+    play.finish()
+    _print(play.collisions == [], "tapping, drilling, sample end mill: no rapid into the stock")
+    _print(
+        play.hits == [],
+        "sample tools in their ER holders: nothing but the flutes in the stock",
+        play.hits[:2],
+    )
+    _print(
+        all(float(t["holder"]["diameter"]) > 0 for t in (m6, mill, deep)),
+        "sample tools carry their holders",
+    )
+
     # -- Drill: Reaming (G85), and the cycles as moves for controllers without them -------------
     b = _build(
         [
