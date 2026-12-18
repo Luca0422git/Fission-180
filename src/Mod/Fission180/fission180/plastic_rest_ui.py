@@ -13,7 +13,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, components, curve_pick, curves, extrude, log, plastic, plastic_rest as pr
-from . import preview, profile_pick, ui_icon_path, warn
+from . import preview, profile_pick, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
@@ -109,6 +109,11 @@ class RestPanel(Panel):
         self.rule_label.setObjectName("Fission180Rest_rule")
         self.rule_label.setWordWrap(True)
         form.addRow(self.rule_label)
+        # a thickness held at the largest the profile takes says so (value_limits' notes)
+        self.limit_note = value_limits.note_label()
+        form.addRow(self.limit_note)
+        self.limit_shower = value_limits.ShowWhenLeft()
+        self._thickness_edit = None  # "typed" / "dragged": the thickness changed last
         self.finish_layout()
         lines = self.message.fontMetrics().lineSpacing()
         self.message.setMinimumHeight(lines * 3 + 4)
@@ -151,6 +156,7 @@ class RestPanel(Panel):
         if key == "thickness":
             self.options["thickness"] = float(self.thickness.value())
             links["thickness"] = False
+            self._thickness_edit = "typed"
         elif key == "draft":
             self.options["draft"] = float(self.draft.value())
             links["draft"] = False
@@ -358,7 +364,81 @@ class RestPanel(Panel):
     def feature(self):
         return self.target
 
+    # -- a thickness past what the profile takes stops at the largest that fits -----------------
+    TOO_THICK = "too small for this thickness"
+
+    def _thickness_limit(self):
+        """The largest thickness (mm) whose walls still leave room inside the profile (the
+        walls of a rest in a shelled part: plastic_rest.rest_shape offsets each profile face
+        in by the thickness), tidied to the box's precision; None when there is none."""
+        try:
+            faces = pr.profile_faces(self.refs)
+        except Exception:
+            return None
+
+        def fits(t):
+            for face in faces:
+                try:
+                    inner = face.makeOffset2D(-t, 2)
+                except Exception:
+                    return False
+                if inner.isNull() or not inner.Faces or inner.Area < 1e-6:
+                    return False
+            return True
+
+        step = value_limits.step_for("mm")
+        hi = float(self.options["thickness"])
+        if fits(hi) or not fits(step):
+            return None
+        lo = step
+        for _ in range(30):
+            mid = 0.5 * (lo + hi)
+            if fits(mid):
+                lo = mid
+            else:
+                hi = mid
+        limit = value_limits.tidy(lo, step, 0.0)
+        while limit >= step and not fits(limit):
+            limit = round(limit - step, 6)
+        return limit if limit >= step else None
+
+    def _hold_thickness(self, text):
+        """A thickness the profile cannot take (its walls would leave no room inside: the
+        rest is refused) is held at the largest that fits, like every Fission 180 value past
+        what fits (value_limits; Luca, 2026-10-21): the arrow stops there, a typed number is
+        set to it, the note says so, and the preview is made again. True when held."""
+        how, self._thickness_edit = self._thickness_edit, None
+        if how is None or self.TOO_THICK not in (text or ""):
+            return False
+        typed = float(self.options["thickness"])
+        limit = self._thickness_limit()
+        if limit is None or limit >= typed:
+            return False
+        self.options["thickness"] = limit
+        if how == "typed":
+            note = value_limits.note_typed(typed, limit)
+            value_limits.show_held(self.limit_shower, "thickness", self.thickness, typed, limit)
+        else:
+            note = value_limits.note_reached(limit, "hi")
+            self._quiet = True
+            try:
+                self.thickness.set_value(limit)
+            finally:
+                self._quiet = False
+        value_limits.show_note(self.limit_note, note)
+        self._held_thickness = limit
+        self._changed(arrow=how == "typed")
+        return True
+
     def show_status(self):
+        failed = self.error or preview.failure(self.target)
+        if failed and self._hold_thickness(failed):
+            self.message.setText("")
+            return
+        held = getattr(self, "_held_thickness", None)
+        if held is None or abs(float(self.options["thickness"]) - held) > 1e-9:
+            self._held_thickness = None
+            value_limits.show_note(self.limit_note, "")  # (another value since: no note)
         if self.error:
             self.message.setText("⚠ " + self.error)
             return
@@ -428,6 +508,7 @@ class RestPanel(Panel):
             self._quiet = False
         self.options["thickness"] = value
         self.options.setdefault("links", {})["thickness"] = False
+        self._thickness_edit = "dragged"
         self._changed()
 
     # -- OK / Cancel -------------------------------------------------------------------------------
@@ -442,6 +523,7 @@ class RestPanel(Panel):
             return False
 
     def _accept(self):
+        self.limit_shower.show_now()  # (a number typed and held: the box shows the value used)
         if not self.refs:
             self.message.setText("⚠ Pick a closed sketch profile first.")
             return False
