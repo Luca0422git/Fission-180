@@ -1123,7 +1123,7 @@ def stands_for(obj):
     parts list, a balloon, a bill of materials): the nested component of the original for a
     holder, the original for an occurrence ("Screw:2"), else ``obj`` itself. Followed to the
     end (a holder of an occurrence nested in the original). A copy whose original is gone
-    stands for itself."""
+    stands for itself, and so does a mirrored copy (the other hand: a part of its own)."""
     current = obj
     for _ in range(20):
         try:
@@ -1132,7 +1132,9 @@ def stands_for(obj):
             nxt = None
             if instances.is_nested_holder(current):
                 nxt = instances.nested_source(current)
-            elif instances.is_instance(current):
+            elif instances.is_instance(current) and not instances.is_mirrored(current):
+                # (a mirrored copy is the other hand of its original: a part of its own,
+                # with a part number of its own; instances.part_number)
                 nxt = instances.source_of(current)
             if nxt is None or nxt is current:
                 return current
