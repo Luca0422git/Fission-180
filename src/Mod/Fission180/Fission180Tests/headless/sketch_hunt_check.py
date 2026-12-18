@@ -12,6 +12,8 @@ code, as the AI apps call it). Prints "sketch hunt check BAD <what>" for every f
    points (nothing left to drag), an ellipse arc its axes (nothing to dimension), and the
    dimensions on them (the ellipse's size). It keeps them now, as Fusion keeps a trimmed
    spline's fit points. A helper whose mark of its role was lost is known by its constraint.
+   Break (FreeCAD's split) lost them the same way, and left an ellipse's axes as loose
+   construction lines.
 3. FreeCAD's trim stops at an ellipse's own axis ends: a click on an ellipse's half left three
    quarters of it, and an ellipse nothing crosses lost a quarter instead of going whole.
 4. Offset of a chain with a spline in it (sketch_modify offset) left the spline out without a
@@ -98,7 +100,7 @@ def _new_design(host, name):
     return _call(host, "create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]})
 
 
-# -- 1, 2: Trim on splines and ellipses --------------------------------------------------------
+# -- 1, 2, 3: Trim on splines and ellipses -----------------------------------------------------
 def case_spline_trim():
     host = _host()
     _new_design(host, "HuntSplineTrim")
@@ -424,7 +426,75 @@ def case_spline_middle_trim():
     App.closeDocument(App.ActiveDocument.Name)
 
 
-# -- 3: Offset of a chain with a spline ---------------------------------------------------------
+# -- 2: Break on splines and ellipses ------------------------------------------------------------
+def case_spline_break():
+    host = _host()
+    _new_design(host, "HuntSplineBreak")
+    _call(
+        host,
+        "sketch_draw",
+        {
+            "sketch": "Sketch1",
+            "kind": "fit_point_spline",
+            "points": [[-10, 20], [20, 35], [40, 5], [70, 20]],
+        },
+    )
+    sk = _sketch()
+    spline = _main_curves(sk, "BSplineCurve")[0]
+    r = _call(host, "sketch_modify", {"sketch": "Sketch1", "kind": "break", "points": [_on_curve(sk, spline, 0.4)]})
+    _print(not r["is_error"], "Break of the spline at the rectangle's sides is done: %s" % r["text"][:200])
+    sk = _sketch()
+    pieces = _main_curves(sk, "BSplineCurve")
+    _print(len(pieces) == 3, "three spline pieces: %s" % pieces)
+    _print(
+        all(
+            _roles(sk, g).get("BSplineControlPoint", 0) > 0 and _roles(sk, g).get("BSplineKnotPoint", 0) > 0
+            for g in pieces
+        ),
+        "each piece keeps its control points and fit points: %s" % [_roles(sk, g) for g in pieces],
+    )
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
+    App.closeDocument(App.ActiveDocument.Name)
+
+
+def case_ellipse_break():
+    import math
+
+    host = _host()
+    _new_design(host, "HuntEllipseBreak")
+    ellipse = _ellipse(host, (60, 20), sized=True)
+    if ellipse is None:
+        return
+    a = math.radians(45)
+    r = _call(
+        host,
+        "sketch_modify",
+        {"sketch": "Sketch1", "kind": "break", "points": [[60 + 15 * math.cos(a), 20 + 6 * math.sin(a)]]},
+    )
+    _print(not r["is_error"], "Break of the ellipse at the rectangle's side is done: %s" % r["text"][:200])
+    sk = _sketch()
+    arcs = _main_curves(sk, "ArcOfEllipse")
+    _print(len(arcs) == 2 and not _main_curves(sk, "Ellipse"), "two ellipse arcs: %s" % arcs)
+    _print(
+        all("EllipseMajorDiameter" in _roles(sk, g) and "EllipseMinorDiameter" in _roles(sk, g) for g in arcs),
+        "each arc has its two axes: %s" % [_roles(sk, g) for g in arcs],
+    )
+    helpers = {c.First for c in sk.Constraints if c.Type == "InternalAlignment"}
+    loose = [
+        i
+        for i, g in enumerate(sk.Geometry)
+        if i > 3 and g.TypeId == "Part::GeomLineSegment" and i not in helpers
+    ]
+    _print(not loose, "no axis is left loose (FreeCAD's split leaves them so): %s" % loose)
+    sizes = [round(c.Value, 6) for c in sk.Constraints if c.Type == "Distance"]
+    _print(sorted(sizes) == [12.0, 30.0], "the axes' two dimensions stay, once each: %s" % sizes)
+    on_axes = [c.First for c in sk.Constraints if c.Type == "Distance"]
+    _print(all(i in helpers for i in on_axes), "...on axes of the arcs: %s" % on_axes)
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
+    App.closeDocument(App.ActiveDocument.Name)
+
+
+# -- 4: Offset of a chain with a spline ---------------------------------------------------------
 def case_offset_spline_refused():
     host = _host()
     _call(host, "new_design", {"name": "HuntOffsetSpline"})
@@ -486,6 +556,8 @@ def main():
             case_ellipse_trim_off_axis,
             case_ellipse_nothing_crosses,
             case_spline_middle_trim,
+            case_spline_break,
+            case_ellipse_break,
             case_offset_spline_refused,
         ):
             try:

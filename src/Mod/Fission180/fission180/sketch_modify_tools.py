@@ -1100,8 +1100,7 @@ def _trim_piece(sketch, geo, point):
         for c in sketch.Constraints
         if c.Type == "InternalAlignment" and c.Second in group and c.First >= 0
     }
-    roles = [_helper_roles(sketch, i) for i in group]
-    ties = [_helper_ties(sketch, i) for i in group]
+    kept = [_helpers_before(sketch, i) for i in group]
     before = snapshot(sketch, skip=set(group) | helpers_of)
     flagged = len(_flagged(sketch, partly=False))  # (as the last solve left the sketch)
     pieces = {}
@@ -1120,11 +1119,7 @@ def _trim_piece(sketch, geo, point):
     sketch.solve()
     _keep_twins_on(sketch, held, pieces)
     for k, ids in pieces.items():
-        for gid in ids:
-            at = _index_by_id(sketch, gid)
-            if at is not None and _show_helpers(sketch, at, roles[k]) and ties[k]:
-                _restore_helper_ties(sketch, at, ties[k])
-                ties[k] = []  # (one piece takes them: the first left)
+        _helpers_after(sketch, kept[k], ids)
     sketch.solve()
     moved = moved_curves(sketch, before)
     if moved:
@@ -1263,7 +1258,7 @@ def _helper_roles(sketch, geo):
             for role, ids in dh.aligned_to(sketch, geo).items()
         }
     except Exception as exc:
-        warn("Trim: helpers of curve %d not read: %s" % (geo + 1, exc))
+        warn("helpers of curve %d not read: %s" % (geo + 1, exc))
         return {}
 
 
@@ -1279,11 +1274,15 @@ def _show_helpers(sketch, geo, roles):
     try:
         if not roles or sketch.Geometry[geo].TypeId not in HELPED_TYPES:
             return False
-        if dh.aligned_to(sketch, geo):
+        have = dh.aligned_to(sketch, geo)
+        if all(role in have for role in roles):
             return False  # (FreeCAD kept them)
-        sketch.exposeInternalGeometry(geo)
+        had = {i for ids in have.values() for i in ids}
+        sketch.exposeInternalGeometry(geo)  # (makes the ones missing)
         made = dh.aligned_to(sketch, geo)
-        extra = sorted(i for role, ids in made.items() if role not in roles for i in ids)
+        extra = sorted(
+            i for role, ids in made.items() if role not in roles for i in ids if i not in had
+        )
         if extra:
             sketch.delGeometries(extra)  # (made last: no other curve is renumbered)
             made = dh.aligned_to(sketch, geo)
@@ -1293,13 +1292,117 @@ def _show_helpers(sketch, geo, roles):
         if unseen:
             dh.hide_curves(sketch, unseen)
         log(
-            "Trim: curve %d keeps its %s"
+            "curve %d keeps its %s"
             % (geo + 1, ", ".join(sorted(r for r in made)) or "helpers")
         )
         return True
     except Exception as exc:
-        warn("Trim: helpers of curve %d not restored: %s" % (geo + 1, exc))
+        warn("helpers of curve %d not restored: %s" % (geo + 1, exc))
         return False
+
+
+def _helpers_before(sketch, geo):
+    """What curve `geo` has of helpers before a Trim or Break cuts it (_helpers_after):
+    {"roles": _helper_roles, "ties": _helper_ties, "old": {role: [geometry ids]}}."""
+    from . import sketch_draw_helpers as dh
+
+    out = {"roles": _helper_roles(sketch, geo), "ties": [], "old": {}}
+    if out["roles"]:
+        out["ties"] = _helper_ties(sketch, geo)
+        try:
+            out["old"] = {
+                role: [_geometry_id(sketch, i) for i in ids]
+                for role, ids in dh.aligned_to(sketch, geo).items()
+            }
+        except Exception:
+            out["old"] = {}
+    return out
+
+
+def _helpers_after(sketch, before, pieces):
+    """After the cut: the pieces (geometry ids, the first the curve itself) of a spline or
+    ellipse get the helpers it had (_show_helpers). FreeCAD's trim deletes them; its split
+    (Break) keeps an ellipse's axes as loose construction lines, still dimensioned: those are
+    tied to the first piece again (they keep their own constraints), the rest of the first
+    piece's constraints on helpers come back on its new ones (_restore_helper_ties)."""
+    from . import sketch_draw_helpers as dh
+
+    if not before["roles"]:
+        return
+    try:
+        ties = before["ties"]
+        loose = {}
+        helpers = build.internal_geometry(sketch)
+        for role, gids in before["old"].items():
+            at = [i for i in (_index_by_id(sketch, g) for g in gids) if i is not None]
+            at = [i for i in at if i not in helpers]
+            if at:
+                loose[role] = at
+        for gid in pieces:
+            at = _index_by_id(sketch, gid)
+            if at is None or sketch.Geometry[at].TypeId not in HELPED_TYPES:
+                continue
+            if loose and not dh.aligned_to(sketch, at):
+                tied = _align_again(sketch, at, loose)
+                loose = {}
+                # (their own constraints stayed on them; any other helper's come back)
+                ties = [t for t in ties if not any(k == "role" and w in tied for k, w in t[1])]
+            if _show_helpers(sketch, at, before["roles"]) and ties:
+                _restore_helper_ties(sketch, at, ties)
+                ties = []  # (one piece takes them: the first left)
+        if loose:
+            warn(
+                "%d helper curve(s) of the cut curve left loose"
+                % sum(len(v) for v in loose.values())
+            )
+    except Exception as exc:
+        warn("helpers of the cut curve's pieces not restored: %s" % exc)
+
+
+def _align_again(sketch, geo, loose):
+    """Tie the helper curves FreeCAD's split left loose ({role: [index]}) to curve `geo` again
+    (InternalAlignment, one per role). Returns the roles tied."""
+    import Sketcher
+
+    tied = set()
+    for role, indices in loose.items():
+        if len(indices) != 1:
+            continue
+        i = indices[0]
+        try:
+            if sketch.Geometry[i].TypeId == "Part::GeomPoint":
+                con = Sketcher.Constraint("InternalAlignment:" + role, i, START, geo)
+            else:
+                con = Sketcher.Constraint("InternalAlignment:" + role, i, geo)
+            sketch.addConstraint(con)
+            tied.add(role)
+        except Exception as exc:
+            warn("the %s of curve %d not tied again: %s" % (role, geo + 1, exc))
+    if tied:
+        sketch.solve()
+        log("curve %d: its %s tied to it again" % (geo + 1, ", ".join(sorted(tied))))
+    return tied
+
+
+def keeping_helpers(sketch, geo, change):
+    """Run change() (a Break's splits of curve `geo`) so that the pieces it leaves of a spline
+    or ellipse keep the helpers the curve had and the constraints on them (_helpers_before,
+    _helpers_after: FreeCAD's split deleted a fit point spline's fit points and left an
+    ellipse's axes loose, the sketch bug hunt, 2026-12-18). Returns what change() returns."""
+    before = _helpers_before(sketch, geo)
+    if not before["roles"]:
+        return change()
+    own = _geometry_id(sketch, geo)
+    known = {_geometry_id(sketch, i) for i in range(sketch.GeometryCount)}
+    result = change()
+    pieces = [own] + [
+        gid
+        for gid in (_geometry_id(sketch, i) for i in range(sketch.GeometryCount))
+        if gid not in known
+    ]
+    _helpers_after(sketch, before, pieces)
+    sketch.solve()
+    return result
 
 
 def _helper_ties(sketch, geo):
@@ -1338,7 +1441,7 @@ def _helper_ties(sketch, geo):
             if slots:
                 out.append((c, slots, _expression(sketch, i, c.Name)))
     except Exception as exc:
-        warn("Trim: constraints on the helpers of curve %d not read: %s" % (geo + 1, exc))
+        warn("constraints on the helpers of curve %d not read: %s" % (geo + 1, exc))
     return out
 
 
@@ -1366,7 +1469,7 @@ def _restore_helper_ties(sketch, geo, ties):
                     refs.append(_index_by_id(sketch, what))
             what = "%s %s" % (con.Type, con.Name or "")
             if any(r is None for r in refs):
-                warn("Trim: %s not kept: a curve it named is gone" % what.strip())
+                warn("%s not kept: a curve it named is gone" % what.strip())
                 continue
             con.First, con.Second, con.Third = refs
             index = sketch.addConstraint(con)
@@ -1374,19 +1477,19 @@ def _restore_helper_ties(sketch, geo, ties):
             if len(_flagged(sketch, partly=False)) > flagged:
                 sketch.delConstraint(index)
                 sketch.solve()
-                warn("Trim: %s not kept: it no longer fits the sketch" % what.strip())
+                warn("%s not kept: it no longer fits the sketch" % what.strip())
                 continue
             if expression:
                 path = ".Constraints.%s" % con.Name if con.Name else "Constraints[%d]" % index
                 try:
                     sketch.setExpression(path, expression)
                 except Exception as exc:
-                    warn("Trim: %s no longer follows %s (%s)" % (what.strip(), expression, exc))
+                    warn("%s no longer follows %s (%s)" % (what.strip(), expression, exc))
             kept += 1
         if kept:
-            log("Trim: %d constraint(s) on the helpers of curve %d kept" % (kept, geo + 1))
+            log("%d constraint(s) on the helpers of curve %d kept" % (kept, geo + 1))
     except Exception as exc:
-        warn("Trim: constraints on the helpers of curve %d not kept: %s" % (geo + 1, exc))
+        warn("constraints on the helpers of curve %d not kept: %s" % (geo + 1, exc))
 
 
 def _geometry_id(sketch, index):
