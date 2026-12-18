@@ -53,8 +53,9 @@ STOCK_HELP = (
     'zp}; round_up) | "fixed" (width, depth, height along X, Y, Z of the setup; x_position / '
     "y_position / z_position min | center | max with x_offset / y_offset / z_offset) | "
     '"solid" (stock_body: the id of the body that is the stock) | "rel_cylinder" (round stock '
-    'round the model, its axis the setup\'s Z: side / top / bottom) | "fix_cylinder" (diameter, '
-    'height, z_position / z_offset) | "preceding" (what the setup '
+    'round the model: side / top / bottom; axis z | x | y) | "fix_cylinder" (diameter, height, '
+    '<axis>_position / _offset, axis) | "fix_tube" (fix_cylinder with inner_diameter) | '
+    '"preceding" (what the setup '
     "before this one leaves: its stock, for the second side of a part)}."
 )
 WCS_HELP = (

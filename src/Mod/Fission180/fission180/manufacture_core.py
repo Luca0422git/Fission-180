@@ -88,6 +88,7 @@ STOCK_MODES = (
     ("solid", "From solid", True, ""),
     ("rel_cylinder", "Relative size cylinder", True, ""),
     ("fix_cylinder", "Fixed size cylinder", True, ""),
+    ("fix_tube", "Fixed size tube", True, ""),
     ("preceding", "From preceding setup", True, ""),
 )
 OFFSET_MODES = (
@@ -138,7 +139,9 @@ SETUP_DEFAULTS = {
         "y_offset": 0.0,
         "z_position": "max",  # the model sits `z_offset` under the stock's top
         "z_offset": 1.0,
-        "diameter": 100.0,  # fixed size cylinder (its axis the WCS's Z)
+        "diameter": 100.0,  # fixed size cylinder / tube: across
+        "inner_diameter": 50.0,  # fixed size tube: its bore
+        "axis": "z",  # round stock: along the setup's Z, X or Y
     },
     "post": {"program": "1001", "comment": "", "wcs_offset": 1},
 }
@@ -168,8 +171,17 @@ def setup_options(given=None):
         stock[key] = _number(stock[key], key)
         if stock["mode"] == "fixed" and key != "diameter" and stock[key] <= 0:
             raise CamError("The stock's %s must be more than 0." % key)
-        if stock["mode"] == "fix_cylinder" and key in ("height", "diameter") and stock[key] <= 0:
+        if (
+            stock["mode"] in ("fix_cylinder", "fix_tube")
+            and key in ("height", "diameter")
+            and stock[key] <= 0
+        ):
             raise CamError("The stock's %s must be more than 0." % key)
+    stock["inner_diameter"] = _number(stock["inner_diameter"], "inner_diameter")
+    if stock["mode"] == "fix_tube" and not 0 < stock["inner_diameter"] < stock["diameter"]:
+        raise CamError("A tube's inner diameter is more than 0 and less than its diameter.")
+    if stock.get("axis") not in ("x", "y", "z"):
+        raise CamError("Round stock lies along X, Y or Z.")
     for key in list(stock["all"]):
         stock["all"][key] = _number(stock["all"][key], key)
     if opts["operation_type"] != "milling":
@@ -217,7 +229,56 @@ def box_point(b, index):
     return out
 
 
-CYLINDER_MODES = ("rel_cylinder", "fix_cylinder")
+CYLINDER_MODES = ("rel_cylinder", "fix_cylinder", "fix_tube")
+AXES = {"x": 0, "y": 1, "z": 2}
+
+
+def round_stock(model_box, stock, reach=None):
+    """A round stock (Relative / Fixed size cylinder, Fixed size tube) along the setup's
+    `stock["axis"]` (Z, X or Y), through the middle of the model's box: {"axis": 0 / 1 / 2,
+    "centre": [x, y, z] (the middle, on the axis), "radius", "inner" (a tube's bore radius,
+    else 0), "lo", "hi" (where it starts and ends along the axis)}. `reach`: how far the model
+    reaches from that axis (default: half its box's diagonal across it). Relative: that plus
+    the Side Offset, the Top Offset past the model's + end and the Bottom Offset past its -
+    end; Fixed: the Diameter and the Height (its length), placed along the axis as a fixed
+    box is (that axis's Model Position and Offset)."""
+    m = box(model_box)
+    a = AXES[stock.get("axis") or "z"]
+    others = [i for i in range(3) if i != a]
+    centre = [(m[i] + m[i + 3]) / 2.0 for i in range(3)]
+    if reach is None:
+        reach = math.hypot(*[m[i + 3] - m[i] for i in others]) / 2.0
+    out = {"axis": a, "centre": centre, "inner": 0.0}
+    if stock.get("mode") in ("fix_cylinder", "fix_tube"):
+        out["radius"] = float(stock["diameter"]) / 2.0
+        if stock.get("mode") == "fix_tube":
+            out["inner"] = float(stock["inner_diameter"]) / 2.0
+        length = float(stock["height"])
+        name = "xyz"[a]
+        position = stock.get(name + "_position", "max" if a == 2 else "center")
+        offset = float(stock.get(name + "_offset", 0.0))
+        if position == "min":
+            lo = m[a] - offset
+        elif position == "max":
+            lo = m[a + 3] + offset - length
+        else:
+            lo = centre[a] - length / 2.0
+        out["lo"], out["hi"] = lo, lo + length
+        return out
+    out["radius"] = float(reach) + float(stock.get("side", 0.0))
+    out["lo"] = m[a] - float(stock.get("bottom", 0.0))
+    out["hi"] = m[a + 3] + float(stock.get("top", 0.0))
+    if out["radius"] <= EPS or out["hi"] - out["lo"] <= EPS:
+        raise CamError("The stock offsets leave no stock: make them less negative.")
+    return out
+
+
+def round_box(r):
+    """The box round a round_stock()."""
+    lo = [c - r["radius"] for c in r["centre"]]
+    hi = [c + r["radius"] for c in r["centre"]]
+    lo[r["axis"]], hi[r["axis"]] = r["lo"], r["hi"]
+    return lo + hi
 
 
 def stock_cylinder(model_box, stock, reach=None):
@@ -257,8 +318,7 @@ def stock_box(model_box, stock):
     m = box(model_box)
     mode = stock.get("mode", "relative")
     if mode in CYLINDER_MODES:
-        cx, cy, r, z0, z1 = stock_cylinder(model_box, stock)
-        return [cx - r, cy - r, z0, cx + r, cy + r, z1]
+        return round_box(round_stock(model_box, stock))
     if mode == "relative":
         offset_mode = stock.get("offset_mode", "sides_top_bottom")
         if offset_mode == "none":
