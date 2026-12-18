@@ -187,6 +187,7 @@ def _updated(view, src, now=None, seen=None):
 def record_dimension(dim):
     """Note the source of each reference of a dimension just made (its view is drawn)."""
     try:
+        enable()
         flat = _flat(dim.References2D)
         sources = [source_of(view, name) for view, name in flat]
         if PROP not in dim.PropertiesList:
@@ -240,6 +241,7 @@ def follow_page(page):
     doc = getattr(page, "Document", None)
     if doc is None or getattr(doc, "Transacting", False) or getattr(doc, "Restoring", False):
         return False
+    enable()
     changed = False
     for obj in list(getattr(page, "Views", [])):
         if obj.TypeId != drawing.DIMENSION:
@@ -358,3 +360,79 @@ def prepare_views(views):
                     dim.SavedGeometry = shapes
             except Exception as exc:
                 warn("dimension %s: %s" % (getattr(dim, "Label", "?"), exc))
+
+
+# -- Undo / Redo ------------------------------------------------------------------------------
+# An Undo / Redo of a move puts back references meant for the drawing to come (TechDraw's
+# own correction while a part was driven was recorded in that step), and FreeCAD then
+# recomputes the dimensions before TechDraw has drawn the view again: TechDraw reported
+# "2d reference is a Line" once (bug hunt 2026-12-18). So the references a tracked dimension
+# had just before the Undo / Redo (right on the drawing still shown) are put back when it
+# ends, and TechDraw is told where the sources will be drawn (prepare_views); its redraw
+# then re-attaches them, and follow_page checks after.
+_BEFORE = {}  # (document, dimension) -> [(view name, element)] before the Undo / Redo
+
+
+class _UndoObserver:
+    def slotBeforeChangeObject(self, obj, prop):
+        try:
+            if prop != "References2D" or obj.TypeId != "TechDraw::DrawViewDimension":
+                return
+            doc = obj.Document
+            if not getattr(doc, "Transacting", False) or PROP not in obj.PropertiesList:
+                return
+            key = (doc.Name, obj.Name)
+            if key not in _BEFORE:
+                _BEFORE[key] = [(v.Name, n) for v, n in _flat(obj.References2D)]
+        except Exception:
+            pass
+
+    def slotUndoDocument(self, doc):
+        self._ended(doc)
+
+    def slotRedoDocument(self, doc):
+        self._ended(doc)
+
+    def _ended(self, doc):
+        try:
+            put_back(doc)
+        except Exception as exc:
+            warn("dimensions after Undo / Redo: %s" % exc)
+
+
+def put_back(doc):
+    """After an Undo / Redo: the references noted before it, then prepare_views."""
+    keys = [k for k in _BEFORE if k[0] == doc.Name]
+    views = {}
+    for key in keys:
+        refs = _BEFORE.pop(key)
+        dim = doc.getObject(key[1])
+        if dim is None or not refs:
+            continue
+        pairs = []
+        for view_name, element in refs:
+            view = doc.getObject(view_name)
+            if view is None:
+                break
+            pairs.append((view, element))
+            views[view.Name] = view
+        else:
+            if [(v.Name, n) for v, n in _flat(dim.References2D)] != refs:
+                dim.References2D = pairs
+    if views:
+        prepare_views(list(views.values()))
+
+
+_OBSERVER = {"undo": None}
+
+
+def enable():
+    """Watch Undo / Redo for the tracked dimensions (once)."""
+    if _OBSERVER["undo"] is not None:
+        return
+    try:
+        observer = _UndoObserver()
+        App.addDocumentObserver(observer)
+        _OBSERVER["undo"] = observer
+    except Exception as exc:
+        warn("dimensions: cannot watch Undo / Redo: %s" % exc)
