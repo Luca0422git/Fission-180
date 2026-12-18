@@ -1421,6 +1421,12 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
 
         class Observer:
             def addSelection(self, doc, obj, sub, pnt):
+                # A click is judged by when it was made, not by when the dialog gets to it:
+                # after a slow preview rebuild the release of an angle drag reached
+                # _selection_changed past the handle's "just dragged" moment and was taken
+                # as a pick of the revolve's own face ("That face belongs to this revolve
+                # itself": CI, scenario auto_operation_into; bodies_panel had the same).
+                panel._picked_at = time.time()
                 QtCore.QTimer.singleShot(30, panel._selection_changed)
 
         self.observer = Observer()
@@ -1660,11 +1666,14 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
             return
         try:
             # Only this design's objects: a click in another open design is no pick.
+            when, self._picked_at = getattr(self, "_picked_at", None), None
             picks = [pk for pk in profile_pick.picks() if _in_doc(pk[0], self.doc)]
             if not picks:
                 return
             Gui.Selection.clearSelection()
-            if any(handle.busy() for handle in self.handles.values()):
+            if handles3d.just_used(now=when) or any(
+                handle.busy(now=when) for handle in self.handles.values()
+            ):
                 return  # the click grabbed a handle (the part under it is not a pick)
             if self.to_planes is not None and self.to_planes.clicked_recently():
                 return  # the click went to an origin square (the object to revolve to)
