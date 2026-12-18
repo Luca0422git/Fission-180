@@ -1144,6 +1144,12 @@ def _axis_shift(view):
     try:
         parent = parent_of(view)
         line = auxiliary_line_of(view)
+        # (keep_aligned asks while a view is dragged, ten times a second: the two middles
+        # come from the parts' boxes, worked out again only when something they depend on
+        # changed)
+        key = _shift_key(view, parent, line)
+        if key is not None and _SHIFTS.get((view.Document.Name, view.Name), (None,))[0] == key:
+            return _SHIFTS[(view.Document.Name, view.Name)][1]
         info = _auxiliary_info(parent, line)
         t = info["t"]
         x, y, _d = axes_of(parent)
@@ -1151,10 +1157,39 @@ def _axis_shift(view):
         cc, cp = centre_of(view), centre_of(parent)
         apart = sum((cc[i] - cp[i]) * big_t[i] for i in range(3)) * (scale_of(parent) or 1.0)
         page_t = _page_dir(parent, t)
-        return (page_t[0] * apart, page_t[1] * apart)
+        shift = (page_t[0] * apart, page_t[1] * apart)
+        if key is not None:
+            _SHIFTS[(view.Document.Name, view.Name)] = (key, shift)
+        return shift
     except Exception as exc:
         log("auxiliary view %s: %s" % (getattr(view, "Label", "?"), exc))
         return (0.0, 0.0)
+
+
+_SHIFTS = {}  # (document, auxiliary view) -> (_shift_key, shift)
+
+
+def _shift_key(view, parent, line):
+    """What an auxiliary view's shift depends on: the two views' axes, scales and turns,
+    its edge, and the parts (their shapes and where they stand)."""
+    try:
+        parts = []
+        for src in list(getattr(view, "Source", []) or []):
+            if alive(src):
+                parts.append(
+                    (src.Name, src.Shape.hashCode(), str(src.getGlobalPlacement()))
+                )
+        return (
+            tuple(axes_of(view)),
+            tuple(axes_of(parent)),
+            scale_of(view),
+            scale_of(parent),
+            _value(getattr(parent, "Rotation", 0.0)),
+            tuple(map(tuple, line)),
+            tuple(parts),
+        )
+    except Exception:
+        return None
 
 
 def _page_dir(view, d):
