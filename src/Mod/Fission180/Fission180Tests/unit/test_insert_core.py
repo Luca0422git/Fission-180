@@ -133,7 +133,7 @@ class FileKindTests(unittest.TestCase):
         self.assertIn(".jpeg", insert.IMAGE_EXTENSIONS)
 
     def test_methods_and_operations_are_fusions(self):
-        self.assertEqual(insert.METHODS, ["Faceted", "Prismatic"])
+        self.assertEqual(insert.METHODS, ["Faceted", "Prismatic", "Organic"])
         self.assertEqual(insert.OPERATIONS, ["Parametric", "Base Feature"])
 
 
