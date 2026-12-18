@@ -22,6 +22,7 @@ safe = curve_pick.safe("rest")
 
 
 class RestPanel(Panel):
+    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Rest"
     icon = "pl_rest"
     last = None

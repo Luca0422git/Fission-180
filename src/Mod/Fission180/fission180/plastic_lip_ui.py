@@ -54,6 +54,7 @@ def _rule_here(doc, body=None):
 
 
 class LipPanel(Panel):
+    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Lip"
     icon = "pl_lip"
     last = None

@@ -122,6 +122,9 @@ class AssignPanel(Panel):
         from . import preview
 
         self.escape = preview.EscapeCancels(self)
+        # Enter finishes the dialog (OK), also with the pointer over the 3D view, as in
+        # every other Fission 180 dialog (bug hunt 2026-12-18: it did nothing here)
+        self.enter = preview.EnterFinishes(self)
         self.observer = None
         self.components = [None] + list(components.list_components(doc))
         self.component = components.active_component(doc)
@@ -260,10 +263,11 @@ class AssignPanel(Panel):
             except Exception:
                 pass
             self.observer = None
-        try:
-            self.escape.remove()
-        except Exception:
-            pass
+        for guard in (self.escape, self.enter):
+            try:
+                guard.remove()
+            except Exception:
+                pass
         super().cleanup()
 
 
@@ -279,6 +283,7 @@ class ManagePanel(Panel):
         from . import preview
 
         self.escape = preview.EscapeCancels(self)
+        self.enter = preview.EnterFinishes(self)  # (Enter: OK, a rule being edited saved first)
         self.editing = None  # (where, old name or None for a new rule)
         form = self.layout
         self.rules = RuleTree(self, "Fission180Plastic_manage_rules")
@@ -524,10 +529,11 @@ class ManagePanel(Panel):
         return super().accept()
 
     def cleanup(self):
-        try:
-            self.escape.remove()
-        except Exception:
-            pass
+        for guard in (self.escape, self.enter):
+            try:
+                guard.remove()
+            except Exception:
+                pass
         super().cleanup()
 
 
