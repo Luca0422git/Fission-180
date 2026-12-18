@@ -71,12 +71,15 @@ time you start it, but treat that as a safety net, not a plan.
   show again. *Workaround:* hide the planes (the Construction folder's eye) while you click
   behind them; right-click the triangle in the browser > Hide.
 
-- **Convert Mesh (Prismatic) fits planes, cylinders, cones, spheres and tori only**: free-form
-  areas, and round areas too small or too rough (a very noisy scan) to fit well, stay many
-  small flat faces. Designs converted before 0.1.0-beta.4.5.x keep their flat faces (so the
-  steps after them still find their faces): convert the mesh again to get round faces.
-  *Workaround:* for an editable part, rebuild the main shapes with sketches and features (an
-  AI can do it: ask it to "rebuild this with a timeline").
+- **Convert Mesh on a very noisy scan keeps some areas as triangles**: Prismatic fits planes,
+  cylinders, cones, spheres and tori, Organic also smooth free-form faces; an area that does
+  not fit well (small round features under heavy noise) stays small flat triangles while the
+  rest keeps its fitted faces, and such a scan takes longer (up to a few seconds per 1,000
+  triangles). Organic makes free-form areas B-spline patches, not Fusion's single T-spline
+  body. Designs converted before 0.1.0-beta.4.5.x keep their flat faces (so the steps after
+  them still find their faces): convert the mesh again to get round faces. *Workaround:* for
+  an editable part, rebuild the main shapes with sketches and features (an AI can do it: ask
+  it to "rebuild this with a timeline").
 - **Some AI checks on very big designs still take 5 to 20 seconds** (checking a 1,700-face
   part, comparing a Relic-sized rebuild). The window keeps drawing and shows the AI's working
   line with Stop, but during one single geometry calculation inside it Windows may briefly

@@ -17,6 +17,10 @@ D  OK: the mesh body hidden, the new body active, "Convert Mesh 1" in the timeli
 E  Ctrl+Z: the body gone; Ctrl+Y: back with its 9 faces.
 F  INSERT > Insert Mesh with plate.stl, OK; MESH > Convert Mesh, click it: the progress window
    was opened and is closed again; 80 cylinders of radius 1.5 and 86 flat faces; OK.
+G  INSERT > Insert Mesh with bump.stl (a plate whose top is a smooth hill, with a hole), OK;
+   MESH > Convert Mesh, click it: Method offers Organic; Prismatic leaves the hill as
+   triangles; Organic: the part's own 7 faces (one smooth B-spline top, the hole a cylinder,
+   5 flat); OK: "Convert Mesh" step with Method Organic.
 """
 
 import math
@@ -72,6 +76,13 @@ def write_fixtures():
     state["plate"] = os.path.join(folder, "plate.stl")
     state["plate_n"] = mesh_tools.write_stl(state["plate"], "holes", (0.005, 0.25))
     h.check("the plate is over 8,000 triangles", state["plate_n"] > 8000, state["plate_n"])
+    from Fission180Tests.headless import mesh_fit_check
+
+    bump = mesh_fit_check.bump()
+    state["bump_volume"] = bump.Volume
+    mesh_b = MeshPart.meshFromShape(Shape=bump, LinearDeflection=0.02, AngularDeflection=0.3)
+    state["bump"] = os.path.join(folder, "bump.stl")
+    mesh_b.write(state["bump"])
 
 
 # -- A ----------------------------------------------------------------------------------------
@@ -241,6 +252,73 @@ def f_check():
 
 def f_finish():
     h.task_button("OK")
+
+
+# -- G ----------------------------------------------------------------------------------------
+def g_insert():
+    i.use_file(state["bump"])
+    h.ribbon("Insert Mesh")
+
+
+def g_ok():
+    h.task_button("OK")
+
+
+def g_convert():
+    h.fit()
+    h.ribbon("Convert Mesh")
+
+
+def g_click():
+    h.click(i.mesh_click_point(mesh("bump")))
+
+
+def g_check_prismatic():
+    p = i.panel()
+    items = [p.method.itemText(k) for k in range(p.method.count())] if p is not None else []
+    h.check("Method offers Organic", "Organic" in items, items)
+    found = body()
+    faces = found.Shape.Faces if found is not None else []
+    h.check(
+        "prismatic: the hill stays triangles",
+        len(faces) > 100 and not any(f.Surface.TypeId == "Part::GeomBSplineSurface" for f in faces),
+        len(faces),
+    )
+
+
+def g_organic():
+    p = i.panel()
+    if p is not None:
+        b.choose(p.method, "Organic")
+
+
+def g_check_organic():
+    found = body()
+    shape = found.Shape if found is not None else None
+    kinds = _kinds(shape) if shape is not None else {}
+    h.check(
+        "organic: 7 faces, one smooth top, the hole, 5 flat",
+        kinds == {"plane": 5, "cylinder": 1, "bsplinesurface": 1},
+        kinds,
+    )
+    if shape is not None:
+        h.check("a valid solid", shape.isValid() and len(shape.Solids) == 1)
+        h.check(
+            "the part's volume",
+            i.within(shape.Volume, state["bump_volume"], 1e-3),
+            (shape.Volume, state["bump_volume"]),
+        )
+    s.no_popups("Convert Mesh Organic")
+
+
+def g_finish():
+    h.task_button("OK")
+    found = body()
+    h.check(
+        "the step keeps Method Organic",
+        found is not None and found.Tip.Method == "Organic",
+        found and found.Tip.Method,
+    )
     i.no_file()
     h.shot("end")
 
@@ -272,6 +350,14 @@ h.run(
         f_click,
         f_check,
         f_finish,
+        g_insert,
+        g_ok,
+        g_convert,
+        g_click,
+        g_check_prismatic,
+        g_organic,
+        g_check_organic,
+        g_finish,
     ],
     paced_by="state",
 )

@@ -906,7 +906,7 @@ two honest routes. Session log: `docs/fission180/sessions/ai-mesh.md`.
 
 | What | Fusion | Fission 180's AI tool | Source |
 |---|---|---|---|
-| Convert Mesh methods | Faceted: one face per mesh face; Prismatic: for parts made with solid tools, face groups used to infer prismatic features; Organic: scans, a Fusion extension | `convert_mesh` method faceted / prismatic (flat faces merged; round areas stay facets: no surface fitting); organic refused by the schema (it does not exist here) | Autodesk ([Convert Mesh](https://help.autodesk.com/cloudhelp/ENU/Fusion-Mesh/files/MESH-CONVERT-TO-SOLID.htm), [convert a mesh to a solid](https://www.autodesk.com/products/fusion-360/blog/convert-mesh-to-solid-surface-body-fusion-360/)) |
+| Convert Mesh methods | Faceted: one face per mesh face; Prismatic: for parts made with solid tools, face groups used to infer prismatic features; Organic: scans, a Fusion extension | `convert_mesh` method faceted / prismatic (flat faces merged, round areas fitted: cylinders, cones, spheres, tori) / organic (also free-form areas as smooth B-spline faces) | Autodesk ([Convert Mesh](https://help.autodesk.com/cloudhelp/ENU/Fusion-Mesh/files/MESH-CONVERT-TO-SOLID.htm), [convert a mesh to a solid](https://www.autodesk.com/products/fusion-360/blog/convert-mesh-to-solid-surface-body-fusion-360/)) |
 | Operation Parametric / Base Feature | the converted body follows the mesh, or is made once | `operation` parametric / base_feature | Autodesk ([Convert Mesh](https://help.autodesk.com/cloudhelp/ENU/Fusion-Mesh/files/MESH-CONVERT-TO-SOLID.htm)) |
 | Face groups before Prismatic | Generate Face Groups, Combine Face Groups and Direct Edit align groups to features; a failed conversion says to | `mesh_prepare` generate / create / combine face groups, `mesh_modify` direct_edit | Autodesk ([Mastering Mesh Conversion](https://www.autodesk.com/products/fusion-360/blog/generate-face-groups-fusion/), [Generate Face Groups](https://help.autodesk.com/cloudhelp/ENU/Fusion-Mesh/files/MESH-GENERATE-FACE-GROUPS.htm)) |
 | Prismatic on organic shapes | does not work; repair a broken mesh first | inspect_mesh's advice: repair first; for domes / free-form, convert keeps facets and the rebuild says it reads no plan | Forum ([cannot convert](https://forums.autodesk.com/t5/fusion-design-validate-document/quot-cannot-convert-mesh-body-to-solid-or-surface-body-quot/m-p/10460309), [difficulty converting](https://forums.autodesk.com/t5/fusion-design-validate-document/difficulty-converting-mesh-to-solid-body/m-p/13239464/highlight/true)) |
@@ -1003,8 +1003,8 @@ mesh_tessellate_groups, rebuild_chat, rebuild_mesh_reopen, rebuild_start.
 
 ### Still open
 
-- Fusion's Prismatic fits cylinders, cones and spheres to face groups; Fission 180's merges flat
-  faces only (round areas stay facets): true round holes need the rebuild route.
+- (Fixed in patch 4.5.x: Prismatic fits cylinders, cones, spheres and tori; Organic exists.)
+  The converted solid's sizes are still not editable features: that is the rebuild route.
 - `edit_step` does not change a MESH step's values (undo and call again; the timeline's
   double-click opens its dialog).
 - start_rebuild's 10,000-triangle limit for a mesh (rebuild.py) and its words date from the
