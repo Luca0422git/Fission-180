@@ -8,6 +8,83 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.5.1
+
+**A big patch: about 130 fixes and additions, all in Fission 180's own files.** It started from
+four problems Luca reported (an Extrude taper preview leaning the wrong way, Draft refusing the
+XY plane, previews overshooting past their limit, and 3D sketches that could not include faces
+outside their plane) and grew into a bug hunt through every workspace.
+
+### Fixed (the four reported)
+
+- **Extrude's taper preview leans the way the result does.** While you drag the taper angle the
+  live picture now matches the finished part, also for holes (a positive taper grows the outside
+  and shrinks the holes, as in Fusion) and for two touching sketches extruded together.
+- **Draft takes the XY, XZ or YZ plane as its fixed plane**, not only a face.
+- **Live previews stop at the limit.** Dragging a Fillet, Chamfer, Taper or Press Pull past what
+  the part allows no longer shows a wild overshoot: the picture stops where the part can follow,
+  and hides where it cannot be drawn exactly (the exact preview appears when you pause).
+- **3D sketches: Include 3D Geometry** brings in edges and faces outside the sketch's plane, so
+  you can connect two faces in one sketch.
+
+### Added
+
+- **Selection Sets:** right-click > Create Selection Set; click the set in the browser to select
+  the same things again, even after later changes.
+- **Inserted designs stay linked** like Fusion's external components: an "out of date" mark, Get
+  Latest, Open, and edits refused with the reason.
+- **Sketch:** tangent handles on fit-point splines; Trim and Break on splines and ellipses; sketch
+  dimension names (d6) in any formula; a mirrored component is a component of its own.
+- **Joints:** offsets, limits and Motion Link values can be parameters; Motion Study can save an
+  MP4 video; a part inside a pasted copy of a subassembly can be jointed on its own.
+- **Simulation:** several load cases in one study, each with its own gravity; Penetration Type for
+  contacts; one report for every load case.
+- **Convert Mesh:** true round faces (cylinders, cones, spheres, tori), and a new Organic method
+  for free-form scans; only an area that cannot be fitted stays as triangles.
+- **Manufacture:** round stock along X or Y, and a Fixed size tube stock.
+- **Sheet metal and plastic:** reliefs in the folded corners, Corner Closure from your rule,
+  contour flange narrower than its edge, edge flange as a New Body, flat pattern to STEP, Rib and
+  Web draft angle and base fillet.
+- **Appearances:** replace a look everywhere at once, Remove Appearance Override, a material copy
+  with its own stiffness and strength.
+- **Drawings:** Hole Table, revision markers and clouds, title block layouts.
+- **Animation:** playback speed (quarter to double), callouts with a leader line.
+- **Delete Face** heals more: one round of a part rounded all round, a dome's top, a slot's end.
+- **Inch designs:** type "1 1/2", "3/4 in" or "1 3/8 in"; mesh export starts in the design's unit.
+- **Look At** works with nothing selected: click it, then a face.
+
+### Fixed
+
+- **Manufacture: Bore and Circular no longer move at rapid speed into the stock above the hole**
+  (they feed in at cutting speed). Bore and Circular toolpaths saved before show as out of date:
+  regenerate them before posting.
+- **Later steps keep their faces and edges after a big early edit.** When Fission 180 cannot tell
+  for sure which face it was, the step turns red and asks you to pick it again instead of
+  guessing; edges projected into a sketch follow the part.
+- **No more hidden broken edges after face tidy-ups**, which could make later steps fail for no
+  visible reason. The Tesla Turbine's inlet round builds, faster.
+- **Modeled threads** (Thread tool) have one face per flank and root, as in Fusion.
+- **The 3D view no longer gets stuck** when a message pops up during a drag; each design tab keeps
+  its own selection; the Layout Grid shows at once on a reopened design.
+- **Opening a sketch just to look at it** no longer asks you to save.
+- **The same design open in two windows** asks first instead of letting them overwrite each other.
+- **Mesh:** true volumes far from the origin, Smooth keeps the size, Reduce twice as fast, Plane Cut
+  through the middle closes.
+- **Shell:** Sharp corners on outside walls over rounded edges; walls just thinner than the rounds.
+- **Drawings:** DXF no longer draws edges twice; section and detail letters unique across sheets;
+  an empty section or detail is refused with the reason.
+- **The AI** cuts into the part the shape is in, names the operation it chose, and no longer wraps
+  a component in another one.
+- **Hardware:** suppressing a Hardware step removes the screws in all its holes.
+- **The browser's Origin** stays at the top after the last root body moves into a component.
+- Many more small fixes; the details are in docs/fission180/parity and known-issues.md.
+
+### Changed
+
+- **Rib and Web take a plastic rule's draft angle** by default (untick to choose your own).
+- **Corner Closure's relief sits where Fusion puts it** (on the crossing of the bend lines), so
+  a round or square corner relief now takes a little more material than before.
+
 ## 0.1.0-beta.4.5.0
 
 **A full build: VR comes to Fission 180, as a beta.** VR used to be a test version of its own (the
