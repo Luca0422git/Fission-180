@@ -20,6 +20,7 @@ tick, so the window stays alive, shows the progress and Cancel stops it. Nothing
 design changes; when it ends the view shows the playhead's moment again.
 """
 
+import errno
 import os
 import shutil
 import tempfile
@@ -184,30 +185,61 @@ class Job:
         self.finished = False
         self.cancelled = False
         self.camera = animation_view.camera_of(self.view) if self.view is not None else None
+        self.doc_name = doc.Name
+        self.doc_closed = False
         self.folder = tempfile.mkdtemp(prefix="fission180-video-")
         self.writer = None
         self.out_folder = None
         kind = settings["format"]
-        if kind == "avi":
-            self.writer = video.AviWriter(
-                settings["path"], settings["width"], settings["height"], settings["fps"]
-            )
-        elif kind == "mp4":
-            from . import mp4_h264_core
+        # Written under a part name beside the final one and renamed when it is whole: a run
+        # stopped half-way (Cancel, a full disk, the design or Fission 180 closed) leaves no
+        # broken video under the final name, and an older video of that name stays until the
+        # new one is whole (before, Cancel deleted it).
+        self.final = settings["path"] if kind != "png" else os.path.splitext(settings["path"])[0]
+        self.part = part_path(self.final)
+        try:
+            if kind == "avi":
+                self.writer = video.AviWriter(
+                    self.part, settings["width"], settings["height"], settings["fps"]
+                )
+            elif kind == "mp4":
+                from . import mp4_h264_core
 
-            self.writer = mp4_h264_core.Mp4Writer(
-                settings["path"], settings["width"], settings["height"], settings["fps"]
-            )
-        elif kind == "png":
-            self.out_folder = os.path.splitext(settings["path"])[0]
-            os.makedirs(self.out_folder, exist_ok=True)
+                self.writer = mp4_h264_core.Mp4Writer(
+                    self.part, settings["width"], settings["height"], settings["fps"]
+                )
+            elif kind == "png":
+                shutil.rmtree(self.part, ignore_errors=True)
+                os.makedirs(self.part, exist_ok=True)
+                self.out_folder = self.part
+        except OSError as exc:
+            shutil.rmtree(self.folder, ignore_errors=True)
+            _remove_part(self.part)
+            raise core.AnimationError(plain_error(exc))
         self.timer = QtCore.QTimer()
         self.timer.setInterval(0)
         self.timer.timeout.connect(self._tick)
 
+    def alive(self):
+        """The design and its 3D view are still there (a design closed while its video is
+        written: its view is gone, touching it would crash Fission 180)."""
+        if self.doc_closed:
+            return False
+        try:
+            return self.doc_name in App.listDocuments() and animation_view.view_of(self.doc) is not None
+        except Exception:
+            return False
+
+    def design_closed(self):
+        """The design is being closed (also when Fission 180 quits: FreeCAD closes every
+        design first): the writing stops at once, nothing is left on the disk."""
+        self.doc_closed = True
+        self._end(error=CLOSED)
+
     def start(self):
         if self.view is None:
             raise core.AnimationError("The design's 3D view is not open.")
+        _watch_documents()
         log(
             "publishing %d frames (%s, %d x %d, %d fps) to %s"
             % (
@@ -225,6 +257,9 @@ class Job:
         try:
             if self.finished:
                 return
+            if not self.alive():
+                self._end(error=CLOSED)
+                return
             if self.done >= len(self.frames):
                 self._encode()
                 return
@@ -233,6 +268,8 @@ class Job:
             self.done += 1
             if self.on_progress is not None:
                 self.on_progress(self.done, len(self.frames))
+        except OSError as exc:
+            self._end(error=plain_error(exc))
         except Exception as exc:
             self._end(error=str(exc))
 
@@ -288,9 +325,14 @@ class Job:
         s = self.settings
         if s["format"] in ("avi", "mp4"):
             self.writer.close()
-            self._end(path=s["path"])
-        else:
-            self._end(path=self.out_folder)
+        try:
+            if s["format"] == "png" and os.path.isdir(self.final):
+                shutil.rmtree(self.final)  # (the older pictures of that name: replaced whole)
+            os.replace(self.part, self.final)
+        except OSError as exc:
+            self._end(error=plain_error(exc))
+            return
+        self._end(path=self.final)
 
     def cancel(self):
         if self.finished:
@@ -307,26 +349,78 @@ class Job:
         if self.writer is not None and not self.writer.closed:
             self.writer.abort()
         if error:
-            for leftover in (self.settings["path"],):
-                try:
-                    if self.settings["format"] != "png" and os.path.isfile(leftover):
-                        os.remove(leftover)
-                except Exception:
-                    pass
+            _remove_part(self.part)  # (never the final name: an older video there stays)
         shutil.rmtree(self.folder, ignore_errors=True)
         if _JOB[0] is self:
             _JOB[0] = None
         try:
-            self._restore_view()
+            if self.alive():
+                self._restore_view()
         except Exception as exc:
             warn("publish video: %s" % exc)
         if error and not quiet:
-            log("publish video failed: %s" % error)  # (the dialog shows it to the person)
+            log("publish video stopped: %s" % error)  # (the dialog shows it to the person)
         if self.on_finished is not None and not (quiet and self.cancelled):
             try:
                 self.on_finished(path, error)
             except Exception as exc:
                 warn("publish video: %s" % exc)
+
+
+CLOSED = "The design was closed while its video was written: nothing was saved."
+
+
+def part_path(final):
+    """Where a video is written until it is whole: beside `final`, hidden, never mistaken
+    for a finished one."""
+    folder, name = os.path.split(final)
+    return os.path.join(folder, ".%s.fission180-part" % name)
+
+
+def _remove_part(path):
+    try:
+        if os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+        elif os.path.exists(path):
+            os.remove(path)
+    except Exception:
+        pass
+
+
+def plain_error(exc):
+    """Words for a person for a file that could not be written."""
+    code = getattr(exc, "errno", None)
+    if code in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
+        return (
+            "The disk is full: free some space, or save the video in another place, and try "
+            "again. Nothing was saved."
+        )
+    if code in (errno.EACCES, errno.EPERM, errno.EROFS):
+        return "That folder cannot be written to: choose another place to save the video."
+    reason = getattr(exc, "strerror", None) or str(exc)
+    return "The video could not be written (%s). Nothing was saved." % reason
+
+
+class _DocumentWatch:
+    """A design closed while its video is written (FreeCAD closes every design when
+    Fission 180 quits): the writing stops at once."""
+
+    def slotDeletedDocument(self, doc):
+        try:
+            job = _JOB[0]
+            if job is not None and not job.finished and doc.Name == job.doc_name:
+                job.design_closed()
+        except Exception as exc:
+            warn("publish video: %s" % exc)
+
+
+_WATCH = [None]
+
+
+def _watch_documents():
+    if _WATCH[0] is None:
+        _WATCH[0] = _DocumentWatch()
+        App.addDocumentObserver(_WATCH[0])
 
 
 def _image_bytes(image):
