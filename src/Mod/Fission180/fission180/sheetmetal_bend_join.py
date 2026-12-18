@@ -19,6 +19,7 @@ Sources: docs/fission180/dev/research/fusion-sheet-metal.md 2.5 (geometry G).
 import FreeCAD as App
 
 from . import bodies, log, sheetmetal, sheetmetal_bend as sb, sheetmetal_bend_core as core
+from . import merge_faces
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -243,7 +244,7 @@ def build(obj):
         _keep(obj, shape_b, edge_b)
     if obj.Refine:
         try:
-            joined = joined.removeSplitter()
+            joined = merge_faces.refined(joined)
         except Exception:
             pass
     return bodies.to_local(joined, body)

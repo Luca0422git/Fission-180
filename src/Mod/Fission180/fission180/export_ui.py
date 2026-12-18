@@ -125,6 +125,17 @@ def _remember_folder(path):
         pass
 
 
+def _start_at_design_unit(combo, doc):
+    """Unit Type starts at the design's own unit (an inch design's mesh counts in inches), as
+    the parity doc promises; it always started at Millimeter."""
+    try:
+        from . import design_units
+
+        combo.setCurrentText(export.unit_name_for(design_units.length_unit(doc)))
+    except Exception as exc:
+        warn("Export: unit type: %s" % exc)
+
+
 def _design_name(doc):
     if doc.FileName:
         return os.path.splitext(os.path.basename(doc.FileName))[0]
@@ -365,6 +376,7 @@ class ExportDialog(_MeshDialog):
         form.addRow("Type", self.type)
         self.unit = QtWidgets.QComboBox()
         self.unit.addItems(export.UNIT_NAMES)
+        _start_at_design_unit(self.unit, doc)
         form.addRow("Unit Type", self.unit)
         self.structure = QtWidgets.QComboBox()
         self.structure.addItems(export.STRUCTURES)

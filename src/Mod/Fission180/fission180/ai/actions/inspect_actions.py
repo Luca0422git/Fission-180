@@ -28,6 +28,8 @@ def get_design(ctx, args):
     if doc is None:
         return bridge_core.result("No design is open. create_sketch starts a new one.")
     active = ctx.host.find_body(doc)
+    if active is not None and bodies.is_placeholder(active):
+        active = None  # (the empty body that holds the design's Origin is no body yet)
     info = {
         "design": doc.Label,
         "id": doc.Name,
@@ -124,14 +126,17 @@ def get_design(ctx, args):
 
         comps = components.list_components(doc)
         if comps:
-            info["components"] = [
-                {
+            info["components"] = []
+            for c in comps:
+                row = {
                     "id": c.Name,
                     "label": c.Label,
                     "bodies": [b.Name for b in components.present_bodies_in(doc, c)],
                 }
-                for c in comps
-            ]
+                parent = components.container_of(c)
+                if parent is not None:  # (nested: a component with no body may hold this)
+                    row["in"] = parent.Name
+                info["components"].append(row)
     except Exception:
         pass
     try:

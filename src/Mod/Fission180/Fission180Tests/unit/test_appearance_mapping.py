@@ -245,6 +245,63 @@ class OldDesigns(unittest.TestCase):
         self.assertEqual(mapping.VERSION, 2)
 
 
+class OldBodiesConverted(unittest.TestCase):
+    """An old body moved to today's arithmetic (its first new look or map) keeps its pattern
+    where it was: converted_v1 gives the map that draws it in the same place."""
+
+    OLD = {"offset_u": 7.5, "offset_v": -3.0, "rotation": 25.0, "scale": 80.0}
+    SIDE_X = ("plane", (1.0, 0.0, 0.0))
+    POINTS_TOP = [(3.0, 4.0, 10.0), (37.0, 2.0, 10.0), (20.0, 29.0, 10.0)]
+    POINTS_SIDE = [(40.0, 3.0, 1.0), (40.0, 27.0, 9.0), (40.0, 15.0, 5.0)]
+
+    def same_everywhere(self, options, face, points, solid=None, look_rotation=10.0):
+        new = mapping.converted_v1(options, MIDDLE, EXTENT, (0, 0, 1), solid)
+        size = mapping.repeat_mm(SIZE, 100.0, options.get("scale", 100.0))
+        old_uv = mapping.triangle_uvs(points, options, size, look_rotation, face, MIDDLE, 25.0, legacy=True)
+        new_uv = mapping.triangle_uvs(points, new, size, look_rotation, face, MIDDLE, 25.0, solid=solid)
+        return old_uv, new_uv
+
+    def assertSame(self, a, b, what):
+        for x, y in zip(a, b):
+            self.assertAlmostEqual(x[0], y[0], 6, what)
+            self.assertAlmostEqual(x[1], y[1], 6, what)
+
+    def test_planar_exactly(self):
+        for axis, face, points in (("z", TOP, self.POINTS_TOP), ("x", self.SIDE_X, self.POINTS_SIDE)):
+            options = dict(self.OLD, projection="planar", axis=axis)
+            old, new = self.same_everywhere(options, face, points)
+            self.assertSame(old, new, axis)
+
+    def test_cylindrical_and_spherical_exactly(self):
+        for kind in ("cylindrical", "spherical"):
+            options = dict(self.OLD, projection=kind, axis="z")
+            old, new = self.same_everywhere(options, None, self.POINTS_SIDE)
+            self.assertSame(old, new, kind)
+
+    def test_automatic_exactly_on_the_side_it_shows_most(self):
+        for kind in ("automatic", "box"):
+            options = dict(self.OLD, projection=kind)
+            old, new = self.same_everywhere(options, TOP, self.POINTS_TOP)
+            self.assertSame(old, new, kind)
+
+    def test_a_default_map_converts_too(self):
+        """A body with no map was drawn from the design's origin: converted, it keeps that."""
+        old, new = self.same_everywhere({}, TOP, self.POINTS_TOP)
+        self.assertSame(old, new, "default")
+
+    def test_wood_matched_at_the_middle_of_its_top(self):
+        solid = mapping.solid_axes(EXTENT)
+        options = dict(self.OLD, projection="automatic")
+        centre = [(20.0, 15.0, 10.0), (20.5, 15.0, 10.0), (20.0, 15.5, 10.0)]
+        old, new = self.same_everywhere(options, TOP, centre, solid)
+        self.assertSame(old[:1], new[:1], "the middle of the top")
+        # along the grain (X on this board) the pattern moves the same way as before
+        du_old = (old[1][0] - old[0][0], old[1][1] - old[0][1])
+        du_new = (new[1][0] - new[0][0], new[1][1] - new[0][1])
+        self.assertAlmostEqual(du_old[0], du_new[0], 6)
+        self.assertAlmostEqual(du_old[1], du_new[1], 6)
+
+
 class Colours(unittest.TestCase):
     OAK = (0.72, 0.56, 0.36)
 

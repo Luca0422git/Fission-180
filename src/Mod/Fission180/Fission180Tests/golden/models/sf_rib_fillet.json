@@ -1,0 +1,73 @@
+{
+  "id": "sf_rib_fillet",
+  "title": "Rib with a 1 mm fillet where it meets the plate",
+  "tags": [
+    "rib",
+    "fusion-rib",
+    "plastic"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s0",
+      "plane": "XY",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              -10
+            ],
+            [
+              40,
+              -10
+            ],
+            [
+              40,
+              10
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s0",
+      "distance": 5
+    },
+    {
+      "op": "sf_curves",
+      "id": "r",
+      "plane": "XZ",
+      "curves": [
+        {
+          "line": [
+            0,
+            15,
+            40,
+            15
+          ]
+        }
+      ],
+      "offset": 0
+    },
+    {
+      "op": "sf_rib",
+      "id": "rib",
+      "curves": "r",
+      "thickness": 2,
+      "fillet": 1
+    }
+  ],
+  "expect": {
+    "volume": 4817.168146928204,
+    "note": "A plate 40 x 20 x 5 (z 0..5) = 4000. A rib along the line z = 15 across the whole plate (x 0..40) on the XZ plane through the plate's middle, To Next: down to the plate's top, 10 high, 2 thick (40 x 10 x 2 = 800 undrafted). Fillet 1 where it meets the plate: the two inside corners along x (40 long each) gain 1 - pi/4 of area: 80 (1 - pi/4) = 17.1681469. The rib's ends are flush with the plate's sides (no other junction).",
+    "solids": 1,
+    "source": "analytic"
+  }
+}

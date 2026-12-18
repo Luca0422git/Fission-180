@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Revolve, Sweep, Loft, Coil, Pipe, Box, Cylinder, Sphere, Torus and Gear pushed into
 ANOTHER body propose Cut and act on that body (extrude_bodies.auto_into, coil.auto_into,
-primitives.work_body), and a new Gear on the Front plane grows to +Y (gear.thickness_sign),
-in real FreeCAD: runs Fission180Tests/headless/auto_operation_check.py without a window.
+primitives.work_body), a new Gear on the Front plane grows to +Y (gear.thickness_sign), and
+the AI's steps stay in the component they work in (step rules 4), in real FreeCAD: runs
+Fission180Tests/headless/auto_operation_check.py without a window.
 Skipped when FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
 import os
@@ -34,7 +35,7 @@ class AutoOperationIntoOtherBodies(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"auto check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 55, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 82, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"auto check BAD (.*)", self.output), [])

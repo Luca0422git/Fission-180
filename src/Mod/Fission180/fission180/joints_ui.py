@@ -269,7 +269,7 @@ class SnapHover:
         pick = self._pick_at(self.position)
         if pick is not None and not self.allow(pick):
             pick = None
-        if self._keep_hole(pick):
+        if self._keep_hole(pick) or self._into_hole(pick):
             self.holding = True
             return True
         self.holding = False
@@ -338,25 +338,52 @@ class SnapHover:
         except Exception:
             return False
 
-    def _through_opening(self, hot):
+    def _into_hole(self, pick):
+        """The pointer left the face for the inside of one of that face's holes (nothing under
+        it, or a part behind the hole): the hole is the one the click takes, though another
+        dot of the face was lit (the pointer came from further away than the hole reaches).
+        A screw put through a wall's hole is jointed to the wall, the first part the hole
+        goes through (the nearest along the view), not to what is seen through it (replay
+        13: Duplicate With Joints in the Steam Side Wall's hole took the gasket behind it,
+        and its centre: the copy stood on the turbine's axis). False otherwise; when True
+        the hole's centre is lit by _choose (the pointer is inside it)."""
+        mine = self.pick
+        if mine is None or not self.candidates:
+            return False
+        if pick is not None and pick.obj is mine.obj:
+            return False  # (the same body: a wall of the hole offers the hole itself)
+        try:
+            look = App.Vector(self.view.getViewDirection())
+        except Exception:
+            return False
+        for snap in self.candidates:
+            if not snap.get("radius") or not self._through_opening(snap, strict=True):
+                continue
+            if pick is None or pick.point is None:
+                return True
+            if (pick.point - snap["point"]).dot(look) > 1e-6:
+                return True  # (what is under the pointer lies behind the hole's opening)
+        return False
+
+    def _through_opening(self, hot, strict=False):
         """The pointer looks through the round opening itself: its ray crosses the circle's
         own plane inside the circle. On the screen a rim seen at a slant is an ellipse far
         narrower than its radius; a pointer beside it, on a part behind, is not "in the
         hole" (the book's Pizza Cutter: the pointer crossed the End Cap's rim on its way to
         the blade's bore, and the click on the blade took the End Cap's centre). True when
-        it cannot be told (a rim seen edge-on)."""
+        it cannot be told (a rim seen edge-on), unless `strict`."""
         from . import hole_snaps_core
 
         try:
             radius = float(hot.get("radius") or 0.0)
             frame = hot.get("frame")
             if radius <= 0 or frame is None or self.position is None:
-                return True
+                return not strict
             normal = frame.Rotation.multVec(App.Vector(0, 0, 1))
             look = App.Vector(self.view.getViewDirection())
             along = normal.dot(look)
             if abs(along) < 1e-3:
-                return True
+                return not strict
             start = App.Vector(*self.view.getPoint(int(self.position[0]), int(self.position[1])))
             centre = App.Vector(hot["point"])
             crossing = start + look * ((centre - start).dot(normal) / along)
@@ -364,7 +391,7 @@ class SnapHover:
             reach = max(radius, hole_snaps_core.MIN_ZONE_PIXELS * self._scale(centre))
             return (crossing - centre).Length <= reach
         except Exception:
-            return True
+            return not strict
 
     def _scale(self, point):
         try:
@@ -1275,6 +1302,16 @@ class _Limits:
             check.toggled.connect(lambda on, k=key: self._toggled(k, on))
             layout.addRow(check, field.widget)
             self.rows[key] = (check, field)
+            # a parameter or formula typed here: the limit follows it (joints.LIMIT_PROPS)
+            preview.FormulaInput(self, key, field)
+        # key -> (formula, the value it gave): a row set another way since (a drag of the
+        # limit, Flip) shows another value and is a number again (formulas())
+        self._formulas = {}
+        self.formula_label = QtWidgets.QLabel("")
+        self.formula_label.setObjectName("Fission180Joint_%s_formulas" % unit)
+        self.formula_label.setWordWrap(True)
+        self.formula_label.setVisible(False)
+        layout.addRow(self.formula_label)
         # Fusion: Preview Motion plays this degree of motion alone, without the other
         # relationships; With All Limits plays the joint with all its motions and limits
         self.preview = QtWidgets.QPushButton("Preview Motion")
@@ -1292,6 +1329,53 @@ class _Limits:
         )
         self.all_limits.toggled.connect(lambda *_: self._preview(self.preview.isChecked()))
         layout.addRow(self.preview, self.all_limits)
+
+    # -- formulas (preview.FormulaInput calls these; it sees this object as its panel) ---------
+    @property
+    def doc(self):
+        return self.panel.doc
+
+    @property
+    def _closed(self):
+        return getattr(self.panel, "_closed", True)
+
+    NAMES = {"min": "Minimum", "max": "Maximum", "rest": "Rest"}
+
+    def formulas(self):
+        """{key: formula} of the rows that are on and still show what their formula gave."""
+        out = {}
+        for key, (text, value) in list(self._formulas.items()):
+            check, field = self.rows[key]
+            if check.isChecked() and abs(field.value() - value) < 1e-6:
+                out[key] = text
+        return out
+
+    def show_formulas(self):
+        try:
+            rows = ["%s = %s" % (self.NAMES[k], v) for k, v in sorted(self.formulas().items())]
+            self.formula_label.setText("\n".join(rows))
+            self.formula_label.setVisible(bool(rows) and self.caption.isVisible())
+        except Exception as exc:
+            warn("joint limits: %s" % exc)
+
+    def formula_typed(self, key, text, value):
+        if self._closed:
+            return
+        self._formulas[key] = (text, float(value))
+        self.show_formulas()
+        self.on_change()
+
+    def formula_cleared(self, key):
+        if self._closed:
+            return
+        if self._formulas.pop(key, None) is not None:
+            self.show_formulas()
+            self.on_change()
+
+    def formula_failed(self, key, text):
+        if self._closed:
+            return
+        self.panel.message.setText("⚠ %s" % text)
 
     def _flip(self):
         """Fusion's Flip: Minimum and Maximum change places, on the other side of the
@@ -1363,6 +1447,7 @@ class _Limits:
             field.widget.setVisible(shown)
         for widget in (self.flip, self.preview, self.all_limits):
             widget.setVisible(shown)
+        self.formula_label.setVisible(shown and bool(self.formulas()))
 
     def values(self):
         out = {}
@@ -1370,7 +1455,7 @@ class _Limits:
             out[key] = field.value() if check.isChecked() else None
         return out
 
-    def show(self, data):
+    def show(self, data, formulas=None):
         for key, (check, field) in self.rows.items():
             value = data.get(key)
             check.setChecked(value is not None)
@@ -1378,6 +1463,12 @@ class _Limits:
             if value is not None:
                 field.set_value(value)
         self.flip.setEnabled(data.get("min") is not None or data.get("max") is not None)
+        self._formulas = {
+            k: (text, float(data[k]))
+            for k, text in (formulas or {}).items()
+            if data.get(k) is not None
+        }
+        self.show_formulas()
 
 
 # -- Joint (J) -------------------------------------------------------------------------------------
@@ -1473,7 +1564,7 @@ class PositionSlot:
                     face = pick.obj.Shape.getElement(pick.element)
             except Exception:
                 face = None
-            if face is None or face.Surface.TypeId != "Part::GeomPlane":
+            if face is None or not joints.flat_faces.flat(face):
                 return "Between Two Faces needs a flat face: click one."
         elif not pick.element.startswith("Edge"):
             return "Two Edge Intersection needs an edge: click one."
@@ -1533,7 +1624,63 @@ class PositionSlot:
             self.panel.fields[self.name + ("_a", "_b")[index]].set_text(_label(pick))
 
 
-class JointPanel(_JointsPanel):
+class _OffsetFormulas:
+    """Offset X / Y / Z and Angle take a parameter or a formula ("gap", "gap / 2"), as in
+    Fusion, and the joint (or joint origin) follows it after OK (joints.OFFSET_FORMULAS).
+    preview.FormulaInput calls formula_typed / formula_cleared / formula_failed."""
+
+    FORMULA_NAMES = {"x": "Offset X", "y": "Offset Y", "z": "Offset Z", "angle": "Angle"}
+
+    def _formula_inputs(self, layout):
+        self._formulas = {}
+        for key, field in list(self.offset_fields.items()) + [("angle", self.angle)]:
+            preview.FormulaInput(self, key, field)
+        self.formulas = QtWidgets.QLabel("")
+        self.formulas.setObjectName("Fission180JointFormulas")
+        self.formulas.setWordWrap(True)
+        self.formulas.setVisible(False)
+        layout.addRow(self.formulas)
+
+    def _read_formulas(self, obj):
+        self._formulas = joints.offset_formulas(obj)
+        self.show_formulas()
+
+    def show_formulas(self):
+        label = getattr(self, "formulas", None)
+        if label is None:
+            return
+        rows = [
+            "%s = %s" % (self.FORMULA_NAMES.get(k, k), v)
+            for k, v in sorted(self._formulas.items())
+            if v
+        ]
+        label.setText("\n".join(rows))
+        label.setVisible(bool(rows))
+
+    def formula_typed(self, key, text, value):
+        if self._closed:
+            return
+        self._formulas[key] = text
+        self.show_formulas()
+        self._formula_value(key, value)
+
+    def formula_cleared(self, key):
+        if self._closed:
+            return
+        if self._formulas.pop(key, None) is not None:
+            self.show_formulas()
+            self.changed()  # the formula goes even when the number is the same
+
+    def formula_failed(self, key, text):
+        if self._closed:
+            return
+        self.message.setText("⚠ %s" % text)
+
+    def _formula_value(self, key, value):
+        self.changed()
+
+
+class JointPanel(_OffsetFormulas, _JointsPanel):
     """Fusion's Joint dialog. Component 1 moves onto component 2."""
 
     title = "Joint"
@@ -1612,6 +1759,7 @@ class JointPanel(_JointsPanel):
         self.angle, _ = self.form_field(
             pos, "Angle", 0.0, "deg", lambda v: self._offset("angle", v)
         )
+        self._formula_inputs(pos)  # (a parameter or formula: the joint follows it)
         self.flip = QtWidgets.QPushButton("Flip")
         self.flip.setObjectName("Fission180Joint_flip")
         self.flip.setCheckable(True)
@@ -1668,12 +1816,14 @@ class JointPanel(_JointsPanel):
                 field.set_value(data[key])
             self.angle.set_value(data["angle"])
             self.flip.setChecked(bool(data["flip"]))
+            self._read_formulas(joint)
             axes = joints._json(joint, joints.PROPS["axes"], joints.default_axes(kind))
             for label, (box, _c) in self.axis_boxes.items():
                 hole_common.set_combo(box, axes.get(AXIS_KEYS[label], "z"))
             lim = joints.limits(joint)
-            self.angle_limits.show(lim["angle"])
-            self.slide_limits.show(lim["slide"])
+            found = joints.limit_formulas(joint)
+            self.angle_limits.show(lim["angle"], found["angle"])
+            self.slide_limits.show(lim["slide"], found["slide"])
             for name, index in (("comp1", 0), ("comp2", 1)):
                 ref = joint.Reference1 if index == 0 else joint.Reference2
                 if ref:
@@ -1809,6 +1959,9 @@ class JointPanel(_JointsPanel):
             self.restart()
 
     # -- fields ------------------------------------------------------------------------------------
+    def _formula_value(self, key, value):
+        self._offset(key, value)
+
     def _offset(self, key, value):
         if self._quiet or self._closed:
             return
@@ -1951,6 +2104,7 @@ class JointPanel(_JointsPanel):
             joints.set_offset(self.joint, **offset)
             if axes:
                 joints.set_axes(self.joint, **axes)
+        joints.set_offset_formulas(self.joint, self._formulas, offset)
         self._apply_limits()
         attach_views(self.doc)
         realign, self._realign = made or self._realign, False
@@ -1972,6 +2126,11 @@ class JointPanel(_JointsPanel):
         angle = self.angle_limits.values() if kind in core.ANGLE_LIMITS else None
         slide = self.slide_limits.values() if kind in core.LENGTH_LIMITS else None
         joints.set_limits(self.joint, angle=angle, slide=slide)
+        joints.set_limit_formulas(
+            self.joint,
+            angle=self.angle_limits.formulas() if angle is not None else {},
+            slide=self.slide_limits.formulas() if slide is not None else {},
+        )
 
     def after_recompute(self):
         if self.joint is None:
@@ -2092,8 +2251,9 @@ class AsBuiltPanel(_JointsPanel):
             self.parts = [p for p in (joints.part1(joint), joints.part2(joint)) if p is not None]
             self.fields["components"].set_text(", ".join(p.Label for p in self.parts))
             lim = joints.limits(joint)
-            self.angle_limits.show(lim["angle"])
-            self.slide_limits.show(lim["slide"])
+            found = joints.limit_formulas(joint)
+            self.angle_limits.show(lim["angle"], found["angle"])
+            self.slide_limits.show(lim["slide"], found["slide"])
             for index in (0, 1):
                 record = joints._json(joint, joints.PROPS["snap1" if index == 0 else "snap2"])
                 if record.get("kind") not in ("asbuilt", None):
@@ -2242,6 +2402,11 @@ class AsBuiltPanel(_JointsPanel):
         angle = self.angle_limits.values() if kind in core.ANGLE_LIMITS else None
         slide = self.slide_limits.values() if kind in core.LENGTH_LIMITS else None
         joints.set_limits(self.joint, angle=angle, slide=slide)
+        joints.set_limit_formulas(
+            self.joint,
+            angle=self.angle_limits.formulas() if angle is not None else {},
+            slide=self.slide_limits.formulas() if slide is not None else {},
+        )
         attach_views(self.doc)
         code = joints.solve(self.doc)
         if code == 0:
@@ -2266,7 +2431,7 @@ class AsBuiltPanel(_JointsPanel):
 
 
 # -- Joint Origin ----------------------------------------------------------------------------------
-class JointOriginPanel(_JointsPanel):
+class JointOriginPanel(_OffsetFormulas, _JointsPanel):
     """Fusion's Joint Origin: one snap point plus offsets, angle and flip."""
 
     title = "Joint Origin"
@@ -2299,6 +2464,7 @@ class JointOriginPanel(_JointsPanel):
             field, _ = self.form_field(self.layout, label, 0.0, "mm", lambda v: self.changed())
             self.offset_fields[key] = field
         self.angle, _ = self.form_field(self.layout, "Angle", 0.0, "deg", lambda v: self.changed())
+        self._formula_inputs(self.layout)  # (a parameter or formula: the origin follows it)
         self.flip = QtWidgets.QPushButton("Flip")
         self.flip.setCheckable(True)
         self.flip.toggled.connect(lambda on: self._guarded(self.changed))
@@ -2312,6 +2478,7 @@ class JointOriginPanel(_JointsPanel):
                 field.set_value(data[key])
             self.angle.set_value(data["angle"])
             self.flip.setChecked(bool(data["flip"]))
+            self._read_formulas(origin)
             on = joints.joint_origin_owner(origin)
             if on is not None:
                 part = joints.part_of(on) or on
@@ -2393,7 +2560,8 @@ class JointOriginPanel(_JointsPanel):
             joints._set_json(
                 self.origin, joints.PROPS["offset"], dict(joints.default_offset(), **offset)
             )
-            joints.place_joint_origin(self.origin)
+        joints.set_offset_formulas(self.origin, self._formulas, offset)
+        joints.place_joint_origin(self.origin)
 
     def preview_steps(self):
         return [self.origin] if self.origin is not None else []
@@ -2705,7 +2873,8 @@ class DrivePanel(_JointsPanel):
                 % (hit[0].Label, hit[1].Label)
             )
         else:
-            self.note.setText("")
+            # (a value past a limit stops at it: the box shows the limit, this says why)
+            self.note.setText(joints.past_limits(self.joint, angle, slide))
 
     def _fit_slider(self, slider, value, scale):
         """The slider shows `value`, its range widened when the value goes past it (a joint
@@ -2771,6 +2940,28 @@ def toggle_ground(obj):
     return True
 
 
+def _last_id(doc):
+    try:
+        from . import components
+
+        return components.last_id(doc)
+    except Exception:
+        return None
+
+
+def _claim_for_active(doc, since):
+    """(assembly context) A step a command without a dialog made while a component is active
+    is that component's, as the dialogs' are (taskui._claim_new_steps): Capture Position with
+    a subassembly active put "Position 1" in the design's timeline only, so the active
+    component's timeline showed nothing after the click."""
+    try:
+        from . import components
+
+        components.claim_steps(doc, since, components.active_component(doc))
+    except Exception as exc:
+        warn("timeline owner of the new step: %s" % exc)
+
+
 def capture_position(doc):
     if doc is None:
         commands.tell("Open or start a design first.")
@@ -2779,8 +2970,10 @@ def capture_position(doc):
         return None
     doc.openTransaction("Capture Position")
     try:
+        since = _last_id(doc)
         obj = joints.capture_position(doc)
         attach_views(doc)
+        _claim_for_active(doc, since)
         preview.recompute(doc)
     except Exception as exc:
         _close_step(doc, abort=True)

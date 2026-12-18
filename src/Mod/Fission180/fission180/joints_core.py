@@ -343,6 +343,30 @@ def clamp(value, low=None, high=None):
     return float(value)
 
 
+def past_limit(asked, limits, unit):
+    """A sentence when `asked` lies past the Minimum or Maximum of `limits` ({"min", "max"},
+    None = off): the joint stops at that limit (clamp). "" when it is inside or not asked.
+    unit: "degrees" or "mm". Drive Joints (the dialog's note) and the AI's drive_joint."""
+    if asked is None or not limits:
+        return ""
+    low, high = limits.get("min"), limits.get("max")
+    if low is not None and high is not None and low > high:
+        low, high = high, low
+    if high is not None and asked > high + 1e-9:
+        word, limit = "Maximum", high
+    elif low is not None and asked < low - 1e-9:
+        word, limit = "Minimum", low
+    else:
+        return ""
+    return "%.6g %s is past the joint's %s limit (%.6g %s): it stops there." % (
+        asked,
+        unit,
+        word,
+        limit,
+        unit,
+    )
+
+
 def normalize_limits(limits):
     """A limits dict ({"min": v or None, "max": v or None, "rest": v or None}) with values as
     floats and a refused rest outside the range."""

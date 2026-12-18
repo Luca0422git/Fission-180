@@ -13,6 +13,7 @@ Hold part of the model in a study (Fusion's structural constraints). kind: fixed
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
+| `load_case` | string |  |  |  | the load case it belongs to (name; default: the study's active one) |
 | `kind` (required) | `fixed` \| `pin` \| `frictionless` \| `displacement` |  |  |  | the kind of constraint |
 | `on` (required) | array of objects |  |  | at least 1 item(s) | where it holds |
 | `x` | boolean or number or null |  |  |  | fixed: held along X (default true); displacement: mm or null |

@@ -101,12 +101,18 @@ def finish():
 
 
 def reliefs_off():
-    # the Flat Pattern's own Corner Reliefs setting (property): without it the flat is whole
+    # the Flat Pattern's own Corner Reliefs setting (property): since 2026-12-18 the Flange
+    # cuts its corner reliefs into the folded part (as Fusion does), so the flat keeps them
     fp = fs.flat()
     fp.CornerReliefs = False
     App.ActiveDocument.recompute()
     v = fp.Shape.Solids[0].Volume
-    h.check("the four reliefs took material away", v > s["with"] + 1.0, (v, s["with"]))
+    h.check("the four reliefs are the part's: still there", abs(v - s["with"]) < 1e-6, (v, s["with"]))
+    h.check(
+        "the folded tray has them (golden sheetmetal_edge_flange_tray)",
+        abs(fs.body().Shape.Volume - 2867.64005) < 1e-3,
+        fs.body().Shape.Volume,
+    )
 
 
 h.run(

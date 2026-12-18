@@ -423,9 +423,13 @@ def components_of(sources):
     a body inside a component counts as that component; a body at the root as itself."""
     from . import components, material
 
+    from . import bodies
+
     found = []
     index = {}
     for body in sources:
+        if bodies.is_bare(body):
+            continue  # (the empty body that holds the design's Origin is no part)
         comp = components.component_of(body)
         unit = comp if comp is not None else body
         key = unit.Name
@@ -1083,14 +1087,53 @@ def _kind_label(kind):
     return names.get(kind, kind)
 
 
-def used_labels(page):
+def _drawing_sheets(page):
+    try:
+        from . import drawing_sheets
+
+        return drawing_sheets.sheets(page) or [page]
+    except Exception:
+        return [page]
+
+
+def used_labels(page, but=None):
+    """The section and detail letters a drawing uses, on every sheet (a section on sheet 2
+    was lettered A again beside sheet 1's SECTION A-A). `but`: a view left out."""
     labels = []
-    for view in all_views(page):
-        for prop in ("SectionSymbol", "Reference"):
-            value = _get(view, prop, "")
-            if value:
-                labels.append(value)
+    for sheet in _drawing_sheets(page):
+        for view in all_views(sheet):
+            if but is not None and same(view, but):
+                continue
+            for prop in ("SectionSymbol", "Reference"):
+                value = _get(view, prop, "")
+                if value:
+                    labels.append(value)
     return labels
+
+
+def _free_label(page, label=None):
+    """The letter a new section or detail gets: `label` when no view of the drawing has it
+    (else refused), the next free one without it."""
+    if not label:
+        return core.next_label(used_labels(page))
+    owner = label_owner(page, label)
+    if owner:
+        raise DrawingError("%s already has the letter %s: choose another." % (owner, label))
+    return str(label).strip().upper()
+
+
+def label_owner(page, text, but=None):
+    """The caption of the view of the drawing that already has the letter `text` (another
+    than `but`), or None."""
+    text = str(text or "").strip().upper()
+    for sheet in _drawing_sheets(page):
+        for view in all_views(sheet):
+            if but is not None and same(view, but):
+                continue
+            for prop in ("SectionSymbol", "Reference"):
+                if str(_get(view, prop, "") or "").strip().upper() == text:
+                    return view.Label
+    return None
 
 
 def add_section(parent, p1, p2, side, position, label=None, scale=None, points=None, depth=None):
@@ -1116,8 +1159,15 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     axes = axes_of(parent)
     direction, xdir, normal = core.section_axes(axes, line)
     mid = line["mid"]
-    origin = core.to_model(axes, centre_of(parent), mid[0], mid[1])
-    label = label or core.next_label(used_labels(page))
+    middle = centre_of(parent)
+    origin = core.to_model(axes, middle, mid[0], mid[1])
+    if not _line_cuts(parent, pts, axes, middle):
+        # (an empty section view was made: TechDraw had nothing to draw)
+        raise DrawingError(
+            "The cut line does not cross the part: draw it across the part (a section view "
+            "shows what the line cuts)."
+        )
+    label = _free_label(page, label)
     complex_cut = len(pts) > 2
     if depth is not None and depth[0] != "Full":
         # (refused before anything is made)
@@ -1165,6 +1215,38 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     if depth is not None and depth[0] != "Full":
         set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
     return section
+
+
+def _line_cuts(parent, pts, axes, middle):
+    """True when a section line (parent view coordinates) cuts a part the view shows: the
+    plane through one of its segments, along the view's direction, meets a part."""
+    shapes = []
+    from . import bodies
+
+    for src in _view_sources(parent):
+        try:
+            shape = bodies.global_shape(src)
+        except Exception:
+            shape = getattr(src, "Shape", None)
+        if shape is not None and not shape.isNull():
+            shapes.append(shape)
+    if not shapes:
+        return True  # (nothing to tell: TechDraw decides)
+    d = V(*axes[2])
+    for a, b in zip(pts, pts[1:]):
+        pa = V(*core.to_model(axes, middle, a[0], a[1]))
+        pb = V(*core.to_model(axes, middle, b[0], b[1]))
+        n = (pb - pa).cross(d)
+        if n.Length < 1e-12:
+            continue
+        n.normalize()
+        for shape in shapes:
+            try:
+                if shape.slice(n, n.dot(pa)):
+                    return True
+            except Exception:
+                return True  # (cannot tell: let TechDraw cut)
+    return False
 
 
 def section_points(section):
@@ -1350,7 +1432,10 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     doc = parent.Document
     if radius <= 1e-6:
         raise DrawingError("Make the circle bigger: drag away from its centre.")
-    label = label or core.next_label(used_labels(page))
+    if not _circle_shows_part(parent, centre, radius):
+        # (TechDraw made an invalid detail view: an error in the Report view, a red view)
+        raise DrawingError("The circle shows nothing of the part: put it over the part's lines.")
+    label = _free_label(page, label)
     detail = doc.addObject(DETAIL, "Detail")
     detail.Source = _view_sources(parent)
     detail.Direction = parent.Direction
@@ -1369,6 +1454,25 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     detail.Label = detail_caption(detail)
     apply_caption(detail)
     return detail
+
+
+def _circle_shows_part(parent, centre, radius):
+    """True when a detail circle (parent view coordinates, unscaled) holds some of what the
+    view draws: one of its lines comes inside the circle, or the part is under its centre."""
+    import Part
+
+    s = scale_of(parent) or 1.0
+    edges = _visible_edges_local(parent)
+    if not edges:
+        return True  # (not drawn yet: nothing to tell)
+    tip = Part.Vertex(V(centre[0] * s, centre[1] * s, 0.0))
+    for edge in edges:
+        try:
+            if edge.distToShape(tip)[0] < radius * s:
+                return True
+        except Exception:
+            return True
+    return component_at(parent, centre) is not None
 
 
 def add_break(view, a, b, gap=None):
@@ -3274,6 +3378,32 @@ def _dxf_edge(dxf, edge, ox, oy, layer):
     dxf.polyline([(ox + p.x, oy + p.y) for p in points], layer)
 
 
+def _edge_key(edge, digits=4):
+    """What an edge of a view looks like on the paper (kind, ends, centre, radius), rounded:
+    a hidden edge with the key of a visible one lies right under it."""
+    import Part
+
+    def pt(p):
+        return (round(p.x, digits), round(p.y, digits))
+
+    try:
+        curve = edge.Curve
+        ends = tuple(sorted(pt(v.Point) for v in edge.Vertexes))
+        if isinstance(curve, Part.Circle):
+            return ("circle", pt(curve.Center), round(curve.Radius, digits), ends)
+        if curve.__class__.__name__ in ("Line", "LineSegment"):
+            return ("line", ends)
+        box = edge.BoundBox
+        return (
+            "curve",
+            ends,
+            tuple(round(v, digits) for v in (box.XMin, box.YMin, box.XMax, box.YMax)),
+            round(edge.Length, digits),
+        )
+    except Exception:
+        return None
+
+
 def _same_segment(edge, segments):
     try:
         a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
@@ -3332,17 +3462,24 @@ def _dxf_view(dxf, view):
         visible = view.getVisibleEdges(True)
     except Exception:
         visible = []
+    drawn = set()
     for edge in visible:
         if _same_segment(edge, marks) or _same_segment(edge, hatch) or deeper(edge):
             continue
         _dxf_edge(dxf, edge, ox, oy, "VISIBLE")
+        drawn.add(_edge_key(edge))
     for p, q in hatch:
         dxf.line(ox + p[0], oy + p[1], ox + q[0], oy + q[1], "HATCH")
     if _get(view, "HardHidden", False):
         try:
             for edge in view.getHiddenEdges(True):
-                if not deeper(edge):
+                # (a hidden edge right under a visible one, a through hole's far end seen
+                # through it, was written a second time on HIDDEN: on the sheet the visible
+                # line covers it, in the DXF it was a duplicate; Fusion leaves it out)
+                key = _edge_key(edge)
+                if not deeper(edge) and (key is None or key not in drawn):
                     _dxf_edge(dxf, edge, ox, oy, "HIDDEN")
+                    drawn.add(key)
         except Exception:
             pass
     label = _get(view, "Caption", "") or ""

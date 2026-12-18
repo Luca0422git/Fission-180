@@ -202,9 +202,9 @@ def closure_preview():
     smm.settle(p, 15000)
     h.check("no message", smm.message(p) == "", smm.message(p))
     v = vol()
-    h.check(
-        "the Round relief cut at the corner (less material)", v < s["tray"] - 0.5, (v, s["tray"])
-    )
+    # the closure puts back the Flange's own corner relief, closes the corner and cuts its
+    # Round relief there (Fusion's Corner Closure replaces the corner's relief)
+    h.check("the corner changed (closed, its own Round relief)", abs(v - s["tray"]) > 0.5, (v, s["tray"]))
     h.shot("2-closure")
     smm.ok()
 

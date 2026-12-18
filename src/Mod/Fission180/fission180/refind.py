@@ -1,0 +1,529 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A face, edge or corner of the part found again after FreeCAD lost its name: one rule for
+every step that picks them (picks.py's watcher: fillets, chamfers, shells, drafts, sketches on
+a face and their projected curves, holes...; curves.refind: Sweep, Loft, Press Pull, Move /
+Replace / Split Face, constructions; joints.py's references).
+
+FreeCAD 1.1 names what a step picked ("Edge4", "Face6") and follows the names through the
+part's history, but after some edits of an earlier step it marks one lost ("?Edge4",
+"missing element reference"): a sketch made wider renames the box's upright edges, a pad made
+taller all of them. Fusion keeps the step on its element. So does Fission 180: where every
+picked element was is remembered after each good compute (describe(): what it is and where,
+saved with the step), and when its name is lost the element of the new shape that is the same
+one is looked for (find_again()) - and taken only when there is no doubt:
+
+  * alike: the same kind of face or edge (plane, cylinder, line, circle...), facing or running
+    about the same way (30 degrees: a taper added under it tilts it), about the same size and
+    radius, and for an edge the same kind of faces on both sides of it (a box's upright edges
+    are told apart by the walls they join);
+  * the alike element in the same place and of the same size is it;
+  * otherwise the alike elements are counted: the ones still where an alike element was
+    before are other elements (kept), the rest of the old ones are lost. Only when as many
+    alike elements are new as were lost is the nearest one taken (relative to the part's
+    bounding box, so a corner of a box made bigger is still its corner), and only when it is
+    clearly the nearest (half the distance of the next) both ways round, and no farther than a
+    quarter of the part's size. A hole taken away under a fillet on its edge leaves the fillet
+    red (Fusion says the edge is gone): the other hole is still where it was, so it is not
+    the fillet's edge, although it is the nearest one like it (picks.py chose it until
+    2026-12-18).
+
+What is not found for sure stays lost, and the step says so in the timeline ("pick it
+again"), as before. describe() / find_again() work on records (JSON-able dicts) so the
+memory survives saving and reopening; records made before 2026-12-18 (no count of the
+alike elements) are read as "the only one like it, or clearly the nearest".
+"""
+
+import math
+
+from . import log
+
+TOL = 1e-7
+SAME_WAY = math.cos(math.radians(30.0))
+FAR = 0.25  # (of the part's size, relative to its box) farther is no longer the same element
+MARGIN = 2.0  # the nearest must be this much nearer than the next
+RADIUS = 2.0  # a radius up to this many times smaller or bigger
+SIZE = 5.0  # an area or a length up to this many times smaller or bigger
+OTHERS = 400  # alike elements remembered with an element at most (beyond: counted only)
+VERSION = 2
+
+LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
+PLANE = "Part::GeomPlane"
+AXIAL = ("Part::GeomCylinder", "Part::GeomCone")
+
+
+# -- what an element is --------------------------------------------------------------------------
+def _vec(v):
+    return [float(v.x), float(v.y), float(v.z)]
+
+
+def _flat(face):
+    try:
+        return face.findPlane() is not None
+    except Exception:
+        return False
+
+
+def kind_of(name):
+    """ "Face" / "Edge" / "Vertex" of an element name ("?Face6", "Edge4"), or ""."""
+    plain = (name or "").split(".")[-1].lstrip("?")
+    for kind in ("Face", "Edge", "Vertex"):
+        if plain.startswith(kind) and plain[len(kind) :].isdigit():
+            return kind
+    return ""
+
+
+def _shape_part(element, kind):
+    """{t, d, r}: the element's type, the way it faces or runs, its radius (no integrals)."""
+    rec = {"k": kind}
+    if kind == "Vertex":
+        return rec
+    try:
+        if kind == "Edge":
+            curve = element.Curve
+            rec["t"] = curve.TypeId
+            if curve.TypeId in LINE_TYPES:
+                d = element.Vertexes[-1].Point - element.Vertexes[0].Point
+                if d.Length > TOL:
+                    d.normalize()
+                    rec["d"] = _vec(d)
+            elif hasattr(curve, "Axis") and hasattr(curve, "Radius"):
+                rec["d"] = _vec(curve.Axis)
+                rec["r"] = float(curve.Radius)
+            return rec
+        surface = element.Surface
+        rec["t"] = surface.TypeId
+        if rec["t"] != PLANE and _flat(element):
+            rec["t"] = PLANE  # a tapered extrude's flat sides are B-splines
+        if rec["t"] == PLANE:
+            u0, u1, v0, v1 = element.ParameterRange
+            n = element.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+            if n.Length > TOL:
+                n.normalize()
+                rec["d"] = _vec(n)
+        elif rec["t"] in AXIAL:
+            rec["d"] = _vec(surface.Axis)
+            if hasattr(surface, "Radius"):
+                rec["r"] = float(surface.Radius)
+        elif hasattr(surface, "Radius"):  # a sphere
+            rec["r"] = float(surface.Radius)
+    except Exception:
+        pass
+    return rec
+
+
+def _place_part(element, kind):
+    """{c, s}: where the element is (its centre) and its size (area, length)."""
+    try:
+        if kind == "Vertex":
+            return {"c": _vec(element.Point)}
+        if kind == "Edge":
+            mid = 0.5 * (element.FirstParameter + element.LastParameter)
+            return {"c": _vec(element.valueAt(mid)), "s": float(element.Length)}
+        return {"c": _vec(element.CenterOfMass), "s": float(element.Area)}
+    except Exception:
+        return {}
+
+
+def _box(shape):
+    try:
+        b = shape.BoundBox
+        return [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
+    except Exception:
+        return None
+
+
+class Pool:
+    """One shape's elements, described once for any number of elements remembered or looked
+    for on it: their type and way, place and size, and an edge's faces on both sides. Kept
+    for a few shapes (pool_of) so that the steps built on one part share it in a recompute (a
+    fillet of a hundred edges described them once, not a hundred times)."""
+
+    def __init__(self, shape):
+        self.shape = shape
+        self._box = None
+        self._items = {}
+        self._shape_recs = {}
+        self._place_recs = {}
+        self._edge_faces = None
+        self._neighbours = {}
+        self._alike = {}  # what an element is like (no size) -> the indices of that kind alike
+
+    def box(self):
+        if self._box is None:
+            self._box = _box(self.shape)
+        return self._box
+
+    def items(self, kind):
+        if kind not in self._items:
+            try:
+                found = {"Face": self.shape.Faces, "Edge": self.shape.Edges}.get(kind)
+                if found is None:
+                    found = self.shape.Vertexes if kind == "Vertex" else []
+            except Exception:
+                found = []
+            self._items[kind] = list(found)
+        return self._items[kind]
+
+    def count(self, kind):
+        return len(self.items(kind))
+
+    def element(self, kind, index):
+        items = self.items(kind)
+        return items[index - 1] if 1 <= index <= len(items) else None
+
+    def shape_rec(self, kind, index):
+        key = (kind, index)
+        if key not in self._shape_recs:
+            element = self.element(kind, index)
+            self._shape_recs[key] = _shape_part(element, kind) if element is not None else {}
+        return self._shape_recs[key]
+
+    def place_rec(self, kind, index):
+        key = (kind, index)
+        if key not in self._place_recs:
+            element = self.element(kind, index)
+            self._place_recs[key] = _place_part(element, kind) if element is not None else {}
+        return self._place_recs[key]
+
+    def neighbours(self, kind, index):
+        """[[t, d]] of the faces on both sides of edge `index` (sorted), or None."""
+        if kind != "Edge":
+            return None
+        if index in self._neighbours:
+            return self._neighbours[index]
+        found = None
+        try:
+            if self._edge_faces is None:
+                faces = {}
+                for f, face in enumerate(self.items("Face"), start=1):
+                    for edge in face.Edges:
+                        faces.setdefault(edge.hashCode(), []).append(f)
+                self._edge_faces = faces
+            edge = self.element("Edge", index)
+            found = []
+            for f in self._edge_faces.get(edge.hashCode(), []):
+                rec = self.shape_rec("Face", f)
+                found.append([rec.get("t", ""), rec.get("d")])
+            found.sort(key=lambda item: (item[0], item[1] or []))
+        except Exception:
+            found = None
+        self._neighbours[index] = found
+        return found
+
+    def alike(self, kind, rec):
+        """The indices of the elements like `rec` (_alike), worked out once per kind of
+        element asked for (a hundred holes' edges: once)."""
+        key = (
+            kind,
+            rec.get("t"),
+            tuple(round(x, 6) for x in rec["d"]) if rec.get("d") else None,
+            round(rec["r"], 6) if "r" in rec else None,
+            repr(rec.get("n")) if kind == "Edge" else None,
+        )
+        found = self._alike.get(key)
+        if found is None:
+            found = []
+            for i in range(1, self.count(kind) + 1):
+                if not _shape_alike(rec, self.shape_rec(kind, i)):
+                    continue
+                if kind == "Edge" and rec.get("n") is not None:
+                    if not _neighbours_alike(rec["n"], self.neighbours(kind, i)):
+                        continue
+                found.append(i)
+            self._alike[key] = found
+        return [i for i in found if _size_alike(rec, self.place_rec(kind, i))]
+
+    def record(self, kind, index):
+        """The full record of an element (as remembered)."""
+        rec = dict(self.shape_rec(kind, index))
+        rec.update(self.place_rec(kind, index))
+        n = self.neighbours(kind, index)
+        if n is not None:
+            rec["n"] = n
+        return rec
+
+
+_POOLS = []  # [(shape, Pool)] most recent last
+POOLS_KEPT = 6
+
+
+def pool_of(shape):
+    """The Pool of `shape`, shared while the same shape is asked for again (a recompute's
+    steps on one part); a new shape (the part recomputed) gets a new one."""
+    for kept, pool in _POOLS:
+        try:
+            if kept.isSame(shape):
+                return pool
+        except Exception:
+            continue
+    pool = Pool(shape)
+    _POOLS.append((shape, pool))
+    del _POOLS[:-POOLS_KEPT]
+    return pool
+
+
+# -- alike ----------------------------------------------------------------------------------------
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _same_way(a, b, facing):
+    """Two directions within 30 degrees (`facing`: a flat face's normal keeps its side)."""
+    if a is None or b is None:
+        return a is None and b is None
+    dot = _dot(a, b)
+    return dot > SAME_WAY if facing else abs(dot) > SAME_WAY
+
+
+def _shape_alike(a, b):
+    """The same kind of element, facing / running about the same way, about the same radius."""
+    if a.get("k") != b.get("k") or a.get("t") != b.get("t"):
+        return False
+    if ("d" in a) != ("d" in b):
+        return False
+    if "d" in a and not _same_way(a["d"], b["d"], a.get("t") == PLANE and a.get("k") == "Face"):
+        return False
+    if "r" in a and "r" in b:
+        ra, rb = a["r"], b["r"]
+        if ra > TOL and not 1.0 / RADIUS <= rb / ra <= RADIUS:
+            return False
+    return True
+
+
+def _neighbours_alike(a, b):
+    """The faces on both sides of two edges alike, pair by pair."""
+    if a is None or b is None:
+        return True  # (not known for one of them: not a reason to refuse)
+    if len(a) != len(b):
+        return False
+    left = list(b)
+    for t, d in a:
+        hit = None
+        for k, (t2, d2) in enumerate(left):
+            if t2 == t and _same_way(d, d2, t == PLANE):
+                hit = k
+                break
+        if hit is None:
+            return False
+        left.pop(hit)
+    return True
+
+
+def _size_alike(a, b):
+    sa, sb = a.get("s", 0.0), b.get("s", 0.0)
+    if sa > TOL:
+        return 1.0 / SIZE <= sb / sa <= SIZE
+    return True
+
+
+def _close(c1, c2, scale):
+    return all(abs(x - y) <= 1e-6 * scale for x, y in zip(c1, c2))
+
+
+def _same_place(a, b, scale):
+    """Two records of elements in the same place and of the same size."""
+    if "c" not in a or "c" not in b or not _close(a["c"], b["c"], scale):
+        return False
+    sa, sb = a.get("s"), b.get("s")
+    if sa is None or sb is None:
+        return True
+    return abs(sa - sb) <= 1e-6 * max(1.0, abs(sa))
+
+
+def _scale(box):
+    if not box:
+        return 1.0
+    return max(1.0, math.sqrt(sum((box[i + 3] - box[i]) ** 2 for i in range(3))))
+
+
+def _where(c, box):
+    """`c` relative to the bounding box (0 .. 1 along each side it spans)."""
+    out = []
+    for i in range(3):
+        lo, hi = box[i], box[i + 3]
+        out.append((c[i] - lo) / (hi - lo) if hi - lo > TOL else 0.0)
+    return out
+
+
+def _gap(a, b):
+    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+
+
+# -- remembering ----------------------------------------------------------------------------------
+def describe(pool, name):
+    """The record of element `name` ("Edge4") of the pool's shape: what it is and where
+    (record), the part's box, and where the other elements like it are (to tell later which
+    of them were kept), or None."""
+    kind = kind_of(name)
+    if not kind:
+        return None
+    try:
+        index = int(name.lstrip("?")[len(kind) :])
+    except ValueError:
+        return None
+    if pool.element(kind, index) is None:
+        return None
+    rec = pool.record(kind, index)
+    rec["b"] = pool.box()
+    rec["v"] = VERSION
+    others = []
+    count = 0
+    for i in pool.alike(kind, rec):
+        if i == index:
+            continue
+        count += 1
+        if len(others) < OTHERS:
+            place = pool.place_rec(kind, i)
+            if "c" in place:
+                others.append(list(place["c"]) + [place.get("s", 0.0)])
+    rec["o"] = others
+    if count > len(others):
+        rec["oc"] = count
+    return rec
+
+
+# -- finding again --------------------------------------------------------------------------------
+class Found:
+    """What find_again found: `name` ("Edge7") or None, and `why` in words."""
+
+    def __init__(self, name, why, alike=0):
+        self.name = name
+        self.why = why
+        self.alike = alike
+
+    @property
+    def ambiguous(self):
+        return self.name is None and self.why.startswith("not sure")
+
+    def __repr__(self):
+        return "Found(%r, %r)" % (self.name, self.why)
+
+
+def find_again(pool, rec, taken=()):
+    """The element of the pool's shape that is the one `rec` (describe()) remembers: Found
+    with its name, or with None when there is none (`why` "gone") or no telling which
+    ("not sure: ..."). `taken`: names already used by the same step's other picks (counted
+    with the alike ones, never taken twice)."""
+    kind = rec.get("k") if rec else None
+    if kind not in ("Face", "Edge", "Vertex") or "c" not in rec:
+        return Found(None, "gone: nothing remembered")
+    box_old = rec.get("b")
+    box_new = pool.box()
+    scale = _scale(box_new or box_old)
+    taken = set(taken or ())
+    alike = pool.alike(kind, rec)
+    for i in alike:
+        if _same_place(rec, pool.place_rec(kind, i), scale):
+            if "%s%d" % (kind, i) in taken:
+                return Found(None, "not sure: another pick of the step is there", len(alike))
+            return Found("%s%d" % (kind, i), "in the same place", len(alike))
+    others = rec.get("o")
+    lost_others = []
+    if others is not None:
+        kept = set()
+        for o in others:
+            spot = {"c": o[:3], "s": o[3]}
+            hit = next(
+                (
+                    i
+                    for i in alike
+                    if i not in kept and _same_place(spot, pool.place_rec(kind, i), scale)
+                ),
+                None,
+            )
+            if hit is None:
+                lost_others.append(o[:3])
+            else:
+                kept.add(hit)
+        alike = [i for i in alike if i not in kept]
+    if not alike:
+        return Found(None, "gone: nothing like it is left")
+    if box_old and box_new:
+        here = _where(rec["c"], box_old)
+
+        def gap(c):
+            return _gap(_where(c, box_new), here)
+
+        def gap_old(c, c_new):
+            return _gap(_where(c, box_old), _where(c_new, box_new))
+
+    else:
+
+        def gap(c):
+            return _gap(c, rec["c"]) / scale
+
+        def gap_old(c, c_new):
+            return _gap(c, c_new) / scale
+
+    gaps = sorted((gap(pool.place_rec(kind, i).get("c", rec["c"])), i) for i in alike)
+    best_gap, best = gaps[0]
+    if best_gap > FAR:
+        return Found(None, "gone: nothing like it near where it was", len(alike))
+    if others is not None and "oc" not in rec:
+        lost = 1 + len(lost_others)
+        if len(alike) != lost:
+            return Found(
+                None,
+                "not sure: %d like it were lost and %d are new" % (lost, len(alike)),
+                len(alike),
+            )
+    if len(gaps) > 1 and gaps[1][0] < MARGIN * best_gap + 1e-9:
+        return Found(None, "not sure: %d like it, as near" % len(alike), len(alike))
+    if "%s%d" % (kind, best) in taken:
+        return Found(None, "not sure: another pick of the step took it", len(alike))
+    if lost_others:
+        # and it is the nearest of the lost ones to that new element, clearly
+        c_new = pool.place_rec(kind, best).get("c", rec["c"])
+        mine = gap_old(rec["c"], c_new)
+        for o in lost_others:
+            if gap_old(o, c_new) < MARGIN * mine + 1e-9:
+                return Found(None, "not sure: another one like it was as near", len(alike))
+    why = "the only one like it" if len(alike) == 1 else "the nearest of %d like it" % len(alike)
+    return Found("%s%d" % (kind, best), why, len(alike))
+
+
+def clear_best(scored, margin=MARGIN):
+    """The item of [(score, item)] with the smallest score when it is clearly the smallest
+    (the next one at least `margin` times as big), else None. For finders that score their
+    own way (joints.find_alike)."""
+    scored = sorted(scored, key=lambda pair: pair[0])
+    if not scored:
+        return None
+    if len(scored) > 1 and scored[1][0] < margin * scored[0][0] + 1e-9:
+        return None
+    return scored[0][1]
+
+
+_SAID = set()  # (document, step, element) told it could not be found for sure
+
+
+def _said_key(step, old):
+    return (step.Document.Name, step.Name, old)
+
+
+def forget(doc_name):
+    """A document closed (picks.Keeper): a design opened again under its name is told again."""
+    for key in [k for k in _SAID if k[0] == doc_name]:
+        _SAID.discard(key)
+
+
+def tell(step, linked, old, found):
+    """The Report view's line for a reference found again, or (once) not found for sure."""
+    try:
+        if found.name is not None:
+            log(
+                "%s: %s of %s found again (%s, %s)"
+                % (step.Label, old, linked.Label, found.name, found.why)
+            )
+            _SAID.discard(_said_key(step, old))
+            return
+        key = _said_key(step, old)
+        if key in _SAID:
+            return
+        _SAID.add(key)
+        log(
+            "%s: %s of %s not found again for sure (%s): pick it again"
+            % (step.Label, old, linked.Label, found.why)
+        )
+    except Exception:
+        pass

@@ -45,6 +45,7 @@ import json
 import FreeCAD as App
 
 from . import curves, extrude, loft_ends
+from . import merge_faces
 
 GUIDES = ("rails", "centerline")
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
@@ -708,7 +709,7 @@ class LoftFeature:
             result = base.Shape.fuse(tool)
         if obj.Refine:
             try:
-                result = result.removeSplitter()
+                result = merge_faces.refined(result)
             except Exception:
                 pass
             if result.ShapeType == "Solid" and result.Volume < 0:

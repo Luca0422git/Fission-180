@@ -260,13 +260,19 @@ def bodies_in(doc, component, recursive=False):
 
 
 def present_bodies_in(doc, component, recursive=False):
-    """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off): what
-    the component has now, as the browser lists it (bodies.present_bodies)."""
-    found = bodies_in(doc, component, recursive)
-    if not found:
-        return found
+    """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off) and
+    those that are no body to a person (bodies.is_placeholder): what the component has now,
+    as the browser lists it (bodies.present_bodies)."""
     from . import bodies
 
+    off = bodies.suppressed_components(doc)
+    found = [
+        b
+        for b in bodies_in(doc, component, recursive)
+        if not bodies.is_placeholder(b) and not bodies.in_suppressed_component(b, off)
+    ]
+    if not found:
+        return found
     gone = bodies.unlisted(doc)
     return [b for b in found if b.Name not in gone] if gone else found
 
@@ -379,6 +385,87 @@ def new_body_in(doc, container, label=None):
         container.addObject(body)
     body.Label = label
     return body
+
+
+def has_root_body(doc):
+    """True when a body stands at the design's root (outside every component)."""
+    return any(container_of(b) is None for b in of_type(doc, BODY))
+
+
+def keep_root_origin(doc):
+    """Fusion's design always shows its Origin at the top of the browser. FreeCAD gives every
+    body its own origin and the root has none of its own, so the root's Origin is a root
+    body's (browser_core: the active one, else the first). When the root has no body left
+    (its last one moved into a component, made into a component, deleted), an empty body is
+    put at the root to hold it: not listed (bodies.is_empty, like a new design's first body),
+    its origin the design's Origin, saved with the design, where new work at the root goes.
+    Before, the root's Origin folder went away with that body. Call it inside the step that
+    took the body away (one undo step); returns the body made, else None. Only with the
+    window up (the browser is where it shows): a design built without one (the golden
+    models, the AI's tests) is left as it was, and gets it when it is opened. Never raises."""
+    try:
+        if doc is None or not App.GuiUp or has_root_body(doc):
+            return None
+        if not of_type(doc, PART):
+            # (a design without components whose last body was deleted is empty, as before:
+            # CI selection_dialogs, Del of the only body must leave no body)
+            return None
+        body = new_body_in(doc, None)
+        log("the design's Origin: an empty body at the root holds it (%s)" % body.Label)
+        return body
+    except Exception as exc:
+        warn("the design's Origin: %s" % exc)
+        return None
+
+
+def keep_root_origin_opened(doc):
+    """A design read from its file (saved before 2026-12-18) whose bodies are all in
+    components gets its root Origin back; the design is not marked as changed by that (what
+    it is made of does not change). Not a new design (doc_opened calls back for those too):
+    its first body is still to come."""
+    try:
+        if doc is None or not getattr(doc, "FileName", "") or has_root_body(doc):
+            return None
+        if not of_type(doc, "App::Part"):
+            return None  # (only a design of components: a drawing's file has none)
+        if App.ActiveDocument is not doc:
+            # (a design opened hidden for its links or to be copied in, Data Panel: it is not
+            # what the browser shows, and an empty body was copied in with it: CI
+            # data_panel_fusion)
+            return None
+        gdoc = None
+        try:
+            import FreeCADGui as Gui
+
+            gdoc = Gui.getDocument(doc.Name)
+        except Exception:
+            pass
+        was = gdoc.Modified if gdoc is not None else True
+        body = keep_root_origin(doc)
+        if body is not None:
+            # built now, not left touched: a touched body made the next Ctrl+Z rebuild the
+            # whole design (undo_fast)
+            try:
+                doc.recompute([body] + list(body.OutListRecursive))
+            except Exception:
+                body.recompute()
+        if gdoc is not None and not was and gdoc.Modified:
+            gdoc.Modified = False
+        return body
+    except Exception as exc:
+        warn("the design's Origin: %s" % exc)
+        return None
+
+
+def install_root_origin():
+    """keep_root_origin_opened for every design opened or reverted (once). Never raises."""
+    try:
+        if App.GuiUp:
+            from . import doc_opened
+
+            doc_opened.on_opened(keep_root_origin_opened)  # (adds it once)
+    except Exception as exc:
+        warn("the design's Origin: %s" % exc)
 
 
 def body_beside(body):
@@ -1274,6 +1361,11 @@ def editable(component):
     try:
         from . import instances
 
+        if _in_mirror(component):
+            # a mirrored component is a component of its own (Fusion: the Mirror of
+            # components makes a new component, edited on its own): its features go on top
+            # of the mirrored shape, which still follows the original (bug hunt round 6)
+            return component
         if instances.is_instance(component):
             source = instances.source_of(component)
             if source is not None:
@@ -1288,6 +1380,21 @@ def editable(component):
     return component
 
 
+def _in_mirror(component):
+    """True for a Mirror's copy of a component, or a component inside it."""
+    try:
+        from . import instances
+
+        if component is None:
+            return False
+        if instances.is_instance(component):
+            return instances.is_mirrored(component)
+        around = instances.instance_around(component)
+        return around is not None and instances.is_mirrored(around)
+    except Exception:
+        return False
+
+
 def activate_body(body):
     """Make a body the active one; its component becomes the active component with it
     (the active body always lies in the active component). A copy body of an instance
@@ -1298,7 +1405,7 @@ def activate_body(body):
         from . import instances
 
         source = instances.source_body(body)
-        if source is not None:
+        if source is not None and not _in_mirror(container_of(body)):
             body = source
     except Exception:
         pass

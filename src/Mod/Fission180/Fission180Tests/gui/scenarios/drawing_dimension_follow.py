@@ -21,10 +21,8 @@ at 1:1, and on it:
      Post 50 to the right: 20, hypot(80, 15), 8, 4, 90, ordinate 90; every reference on the
      element its source is seen as
   C  Workspace > Design, Ctrl+Z: the drawing: the values of A again; Ctrl+Y: those of B.
-     Known (not fixed): right after Ctrl+Y (and Ctrl+Z) FreeCAD recomputes the dimensions before TechDraw
-     has drawn the view again, with the references the Undo / Redo put back for the new drawing, and
-     TechDraw reports "2d reference is a Line" / "Invalid selection" once; the dimensions are
-     right as soon as the view is drawn. Only those messages are let through, only here.
+     No error is reported on the way (before: after Ctrl+Y TechDraw reported "2d reference
+     is a Line" once: the dimensions were recomputed before the view was drawn again)
   D  save, close, reopen: the values of B
   E  a design edit (the pin's radius 5, by script): diameter 10, radius 5, the rest as B
 """
@@ -246,39 +244,21 @@ def c_design():
     d.workspace("Design")
 
 
-import re
-
-KNOWN_UNDO = re.compile(r"2d reference is a |Invalid selection - Det = 0")
-
-
-def known_undo_messages(where):
-    """Errors so far: only TechDraw's known message after Undo (see C) may be among them."""
-    h.settle()
-    errors = h.new_errors()
-    others = [e for e in errors if not KNOWN_UNDO.search(e)]
-    h.check("%s: no other error" % where, not others, others)
-    if errors and not others:
-        print("[Fission 180] %s: TechDraw's known message after Undo: %d lines" % (where, len(errors)), flush=True)
-
-
 def c_undo():
     s.undo()
 
 
 def c_drawing():
-    known_undo_messages("C after Ctrl+Z")
     d.workspace("Drawing", state["label"])
 
 
 def c_undone():
     check_values("C after Ctrl+Z", 0.0)
-    known_undo_messages("C the drawing after Ctrl+Z")
 
 
 def c_redo():
     s.redo()
     check_values("C after Ctrl+Y", 50.0)
-    known_undo_messages("C after Ctrl+Y")
 
 
 def d_save():

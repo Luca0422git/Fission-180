@@ -7,7 +7,7 @@ It builds the design step(s) `sf_rib` (the golden models' step language).
 
 ## What it does
 
-Fusion's Web: a thin wall from open sketch curves; the web grows out of the sketch plane, always joined to the part. curves: (rules: [curves](fission180://docs/tools.md#help-curves)) thickness (mm), thickness_side symmetric | one_side (flip_side: the other side), depth_type to_next (up to the part) | depth (with depth), flip (the other direction), extend (the ends reach the part). All lengths are in millimetres (mm) and all angles in degrees.
+Fusion's Web: a thin wall from open sketch curves; the web grows out of the sketch plane, always joined to the part. curves: (rules: [curves](fission180://docs/tools.md#help-curves)) thickness (mm), thickness_side symmetric | one_side (flip_side: the other side), depth_type to_next (up to the part) | depth (with depth), flip (the other direction), extend (the ends reach the part), draft_angle (deg, the sides tilt along the pull: pull XY | XZ | YZ, by default from the part to the curve; flip_pull; thickness_at bottom | top), fillet (radius where it meets the part). All lengths are in millimetres (mm) and all angles in degrees.
 
 ## Arguments
 
@@ -21,6 +21,11 @@ Fusion's Web: a thin wall from open sketch curves; the web grows out of the sket
 | `depth` | number | mm |  | > 0 | depth (mm), depth_type depth |
 | `flip` | boolean |  | `false` |  |  |
 | `extend` | boolean |  | `true` |  |  |
+| `draft_angle` | number |  | `0` | >= 0, <= 30 | draft of the sides (deg) |
+| `pull` | `XY` \| `XZ` \| `YZ` |  |  |  | pull direction: an origin plane |
+| `flip_pull` | boolean |  | `false` |  |  |
+| `thickness_at` | `bottom` \| `top` |  | `"bottom"` |  |  |
+| `fillet` | number | mm | `0` | >= 0 | fillet radius where it meets the part (mm) |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 
 ## Answer
@@ -67,5 +72,5 @@ Done: AI: Web. Its id is 'Web1'. Bodies now: Body1: 13728 mm3, 60 x 40 x 20 mm.
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `sf_rib_arc`, `sf_rib_depth`, `sf_rib_edit_thickness`, `sf_rib_far_from_origin`, `sf_rib_gusset`, `sf_rib_one_side`, `sf_rib_one_side_flip`, `sf_web_arc`, `sf_web_cross`, `sf_web_depth`, `sf_web_depth_thin_wall`, `sf_web_not_extended` and 2 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `sf_rib_arc`, `sf_rib_depth`, `sf_rib_draft`, `sf_rib_draft_edit`, `sf_rib_draft_pull_flipped`, `sf_rib_draft_top`, `sf_rib_edit_thickness`, `sf_rib_far_from_origin`, `sf_rib_fillet`, `sf_rib_gusset`, `sf_rib_one_side`, `sf_rib_one_side_flip` and 9 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

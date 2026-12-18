@@ -358,6 +358,31 @@ class Faces:
 
 
 # -- Press Pull / Offset Face --------------------------------------------------------------------
+def _offset_not_shown(shape, moved):
+    """Why OffsetPicture cannot show this Press Pull exactly, or None. Its points move in step
+    with the distance; the exact result does not, in three cases (each was off by up to the
+    whole distance against the exact solid, live check of the press-pull-complex fix):
+    - a face that stays runs smoothly into a moved one (a dome on its cylinder, a slot's
+      round end): the neighbour goes on along its own surface by sqrt((r+d)^2 - r^2);
+    - every picked face is a round: Press Pull changes their radius, it does not move them;
+    - a moved face is freeform: its edge slides along the faces beside it on a curve."""
+    try:
+        from . import presspull_blends, presspull_core
+
+        if all(presspull_blends.is_blend(f) for f in moved):
+            return "rounds: their radius changes"
+        analytic = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
+        if any(type(f.Surface).__name__ not in analytic for f in moved):
+            return "a freeform face"
+        smooth = presspull_core._tangent_neighbours(shape, moved)
+        # (rounds along the faces are taken off and made again, which the picture follows)
+        if any(not presspull_blends.is_blend(n) for _f, n in smooth):
+            return "a face beside it runs smoothly into it"
+    except Exception:
+        return None
+    return None
+
+
 class OffsetPicture(Mesh):
     """Faces `names` of `shape` moved by the value along their outward normals; the faces beside
     them stay (the moved points slide along them). Side quads join the old and the new outline
@@ -378,12 +403,18 @@ class OffsetPicture(Mesh):
         self.moved = [shape.getElement(n) for n in names]
         if not self.moved:
             raise ValueError("no faces")
+        self._why_not = _offset_not_shown(shape, self.moved)
         # (a face that isSame one of them has the same hashCode: the set answers most asks)
         self._moved_hashes = {f.hashCode() for f in self.moved}
         self._build()
         self._moves, self.info._keys = {}, {}  # (only for the build)
         self.compile()
         self.box, self.margin = live_stop.part_box(shape, 2e-4 * self.size + 10.0 * self.tol)
+
+    def shows(self, values):
+        """Not for moves a picture whose points move in step with the distance cannot show
+        (_offset_not_shown): no picture then, the exact preview follows on pauses."""
+        return self._why_not is None
 
     def inside(self, values):
         """Pushed in, the faces move into the part: they stay inside it (pushed further than

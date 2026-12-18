@@ -198,16 +198,26 @@ class SetupPanel(panels.CamPanel):
         row("fixed", "Width (X)", self.number("width", stock["width"]).widget)
         row("fixed", "Depth (Y)", self.number("depth", stock["depth"]).widget)
         row(
+            "axis",
+            "Axis",
+            self.choice("axis", [("Z", "z"), ("X", "x"), ("Y", "y")], stock.get("axis", "z")),
+        )
+        row(
             "round",
             "Diameter",
             self.number(
                 "diameter", stock["diameter"], "A round stock's axis is the setup's Z"
             ).widget,
         )
-        row("height", "Height (Z)", self.number("height", stock["height"]).widget)
+        row(
+            "tube",
+            "Inner Diameter",
+            self.number("inner_diameter", stock["inner_diameter"], "The tube's bore").widget,
+        )
+        row("height", "Height (Z) / Length", self.number("height", stock["height"]).widget)
         for axis, name in AXIS_NAMES:
             row(
-                "fixed" if axis != "z" else "zplace",
+                axis + "place",
                 "Model Position %s" % name,
                 self.choice(
                     axis + "_position",
@@ -216,7 +226,7 @@ class SetupPanel(panels.CamPanel):
                 ),
             )
             row(
-                "fixed" if axis != "z" else "zplace",
+                axis + "place",
                 "Offset %s" % name,
                 self.number(axis + "_offset", stock[axis + "_offset"]).widget,
             )
@@ -265,15 +275,20 @@ class SetupPanel(panels.CamPanel):
         self.boxes[POINT].widget.setVisible(origin == "selected")
         mode = self.value("mode")
         offset_mode = self.value("offset_mode")
+        axis = self.value("axis")
         show = {
             "relative": mode == "relative",
             "sides": (mode == "relative" and offset_mode == "sides_top_bottom")
             or mode == "rel_cylinder",
             "all": mode == "relative" and offset_mode == "all_sides",
             "fixed": mode == "fixed",
-            "round": mode == "fix_cylinder",
-            "height": mode in ("fixed", "fix_cylinder"),
-            "zplace": mode in ("fixed", "fix_cylinder"),
+            "round": mode in ("fix_cylinder", "fix_tube"),
+            "tube": mode == "fix_tube",
+            "axis": mode in core.CYLINDER_MODES,
+            "height": mode in ("fixed", "fix_cylinder", "fix_tube"),
+            "xplace": mode == "fixed" or (mode in ("fix_cylinder", "fix_tube") and axis == "x"),
+            "yplace": mode == "fixed" or (mode in ("fix_cylinder", "fix_tube") and axis == "y"),
+            "zplace": mode == "fixed" or (mode in ("fix_cylinder", "fix_tube") and axis == "z"),
             "solid": mode == "solid",
             "preceding": mode == "preceding",
         }
@@ -339,6 +354,8 @@ class SetupPanel(panels.CamPanel):
         }
         for key in ("side", "top", "bottom", "width", "depth", "height", "diameter"):
             stock[key] = self.value(key)
+        stock["inner_diameter"] = self.value("inner_diameter")
+        stock["axis"] = self.value("axis")
         for axis, _name in AXIS_NAMES:
             stock[axis + "_position"] = self.value(axis + "_position")
             stock[axis + "_offset"] = self.value(axis + "_offset")
@@ -397,11 +414,26 @@ class SetupPanel(panels.CamPanel):
             self.say(str(exc), error=True)
             return
         size = core.box_size(frame.stock_box)
-        if frame.options["stock"]["mode"] in core.CYLINDER_MODES:
-            what = "Stock round, %s mm across and %s mm high" % (
-                core.fmt(size[0], 2),
-                core.fmt(size[2], 2),
-            )
+        stock = frame.options["stock"]
+        if stock["mode"] in core.CYLINDER_MODES:
+            a = core.AXES[stock.get("axis") or "z"]
+            across = size[(a + 1) % 3]
+            kind = "tube" if stock["mode"] == "fix_tube" else "round"
+            if a == 2:
+                what = "Stock %s, %s mm across and %s mm high" % (
+                    kind,
+                    core.fmt(across, 2),
+                    core.fmt(size[2], 2),
+                )
+            else:
+                what = "Stock %s along %s, %s mm across and %s mm long" % (
+                    kind,
+                    "XYZ"[a],
+                    core.fmt(across, 2),
+                    core.fmt(size[a], 2),
+                )
+            if kind == "tube":
+                what += " (bore %s mm)" % core.fmt(stock["inner_diameter"], 2)
         else:
             what = "Stock %s x %s x %s mm" % (
                 core.fmt(size[0], 2),

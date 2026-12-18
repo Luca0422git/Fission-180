@@ -1164,8 +1164,8 @@ def _find(view, elements, pick, index, what="picks[%d]"):
             # coordinates, the sheet's, gave a dimension on an edge nobody asked for)
             raise UserError(
                 "%s: nothing is near [%s] (the nearest %s is %.1f mm from it): near is a point "
-                "of the view in the part's own mm, as get_drawing with edges true lists the "
-                "edges (not a point of the sheet)."
+                "of the view in model mm from the view's centre (x right, y up), as "
+                "get_drawing with edges true lists the edges (not a point of the sheet)."
                 % (label, ", ".join("%g" % v for v in pick["near"]), best["kind"], gap)
             )
         return best
@@ -1295,13 +1295,47 @@ def add_drawing_dimension(ctx, args):
         )
         position = drawing.local_to_page(view, local)
     page = drawing.page_of(view)
+    twin = _same_dimension(view, refs, result["type"])
     dim = _change(
         ctx, lambda: drawing.add_dimension(view, refs, result["type"], position), page.Document
     )
-    return bridge_core.result(
-        "Done: dimension on %s: %s; it measures %s."
-        % (view.Label, _dimension_answer([dim]), ", ".join(aicore.element_text(i) for i in infos))
+    text = "Done: dimension on %s: %s; it measures %s." % (
+        view.Label,
+        _dimension_answer([dim]),
+        ", ".join(aicore.element_text(i) for i in infos),
     )
+    if twin is not None:
+        # (Fusion lets a drawing hold the same dimension twice; the agent is told, as a
+        # second call with the same picks is most often a repeat by mistake)
+        text += (
+            " %s measures the same on this view already: the drawing now shows it twice "
+            '(modify_drawing kind "delete" with items ["%s"] takes this one away).'
+            % (twin.Name, dim.Name)
+        )
+    return bridge_core.result(text)
+
+
+def _same_dimension(view, refs, dim_type):
+    """A dimension of `view` of the same type on the same elements (in any order), or None."""
+    from ... import drawing
+
+    wanted = sorted(refs)
+    page = drawing.page_of(view)
+    for obj in getattr(page, "Views", None) or []:
+        try:
+            if obj.TypeId != drawing.DIMENSION or obj.Type != dim_type:
+                continue
+            links = obj.References2D or []
+            if not links or not all(v is view for v, _s in links):
+                continue
+            subs = []
+            for _v, sub in links:  # (a sub-element name, or a tuple of them)
+                subs += [sub] if isinstance(sub, str) else list(sub)
+            if sorted(subs) == wanted:
+                return obj
+        except Exception:
+            continue
+    return None
 
 
 def _local_extent(view):

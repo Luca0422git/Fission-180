@@ -1396,6 +1396,15 @@ class RibbonWidget(QtWidgets.QWidget):
                 else ""
             )
             self.out_of_date.setVisible(bool(items))
+            seen = tuple((k, n) for k, n, _w in items)
+            if seen != getattr(self, "_out_of_date_seen", ()):
+                # an inserted design saved again (or taken): the browser's link icons follow
+                self._out_of_date_seen = seen
+                from . import browser_ui
+
+                browser = browser_ui.widget()
+                if browser is not None:
+                    browser.refresh(force=True)
         except Exception as exc:
             warn("out of date: %s" % exc)
 

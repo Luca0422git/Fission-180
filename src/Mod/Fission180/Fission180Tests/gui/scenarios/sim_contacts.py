@@ -23,6 +23,7 @@ from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simsetup_steps as s
 
 state = {}
+SEPARATION = {"type": "separation", "friction": 0.2, "penetration": "symmetric"}
 
 
 def setup():
@@ -69,6 +70,7 @@ def b_separation():
     friction = dialog.frictions[0]
     h.check("Automatic (Bonded)", kind.currentText() == "Automatic (Bonded)", kind.currentText())
     h.check("friction greyed for bonded", not friction.isEnabled())
+    h.check("penetration greyed for bonded", not dialog.penetrations[0].isEnabled())
     titles = [kind.itemText(i) for i in range(kind.count())]
     h.check(
         "Fusion's types",
@@ -79,6 +81,10 @@ def b_separation():
     h.check("Offset Bonded greyed, with why", not offset.isEnabled() and offset.toolTip(), None)
     ui.choose(kind, "Separation")
     h.check("friction for separation", friction.isEnabled())
+    h.check(
+        "penetration for separation, Symmetric by default",
+        dialog.penetrations[0].isEnabled() and dialog.penetrations[0].currentText() == "Symmetric",
+    )
     ui.type_into(friction, "0.2")
 
 
@@ -91,7 +97,7 @@ def b_ok():
 
 def b_check():
     h.check("closed", _manager() is None)
-    h.check("separation, friction 0.2", _pair() == {"type": "separation", "friction": 0.2}, _pair())
+    h.check("separation, friction 0.2", _pair() == SEPARATION, _pair())
     s.undo()
 
 
@@ -121,7 +127,7 @@ def c_sliding_esc():
 
 
 def c_check():
-    h.check("Esc: nothing changed", _pair() == {"type": "separation", "friction": 0.2}, _pair())
+    h.check("Esc: nothing changed", _pair() == SEPARATION, _pair())
 
 
 # -- D ------------------------------------------------------------------------------------------

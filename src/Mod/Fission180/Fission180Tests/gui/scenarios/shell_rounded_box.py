@@ -11,7 +11,9 @@ only the top (it used to say "try a thinner wall"). Tangent Chain off: the 1 mm 
 then 1.5 typed; 5 typed builds with sharp inside corners (Fusion's result; it was refused
 past the rounds' 2 mm); 12 stops at the largest that fits, 9.99 (the part is 10 high;
 Luca's rule); 1.5 again, OK: the preview is what is made, by Fission 180's own shell
-step, nothing in error. Ctrl+Z, Ctrl+Y. Edited from the timeline to 1 mm.
+step, nothing in error. Ctrl+Z, Ctrl+Y. Edited from the timeline: Direction Outside (sharp
+corners: the box grown t with rounds 2 + t, the rim standing t over the opening; refused
+before 2026-12-18), then Inside 1 mm.
 
 Volumes by hand: a box L x W x H with rounds r on its top edges is
 Vf = LWH - r^2 (1 - pi/4) 2 (L + W) + 4 r^3 (5/3 - pi/2); the shell open at the top is
@@ -181,6 +183,23 @@ def redone():
 def edit():
     p = sd.shell_panel()
     if h.check("the shell opens for editing", p is not None):
+        b.choose(p.direction, "Outside")
+
+
+def outside():
+    p = sd.shell_panel()
+    h.check("Outside, Sharp: no refusal", msg(p) == "", msg(p))
+    v = h.solid_volume()
+    t = p.outside.value() if p else 0.0
+    want = vf(40 + 2 * t, 30 + 2 * t, 10 + 2 * t, 2 + t) - vf(40, 30, 10, 2) - 36 * 26 * t
+    h.check("Outside: the box grown with sharp corners, rounds 2 + t", b.close(v, want), (v, want, t))
+    if p:
+        b.choose(p.direction, "Inside")
+
+
+def inside_again():
+    p = sd.shell_panel()
+    if p:
         b.type_into(p.inside.widget, "1")
 
 
@@ -218,6 +237,8 @@ h.run(
         undone,
         redone,
         edit,
+        outside,
+        inside_again,
         edit_ok,
         end,
     ],

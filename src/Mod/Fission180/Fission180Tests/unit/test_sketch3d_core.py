@@ -118,9 +118,7 @@ class DeleteCurves(unittest.TestCase):
 
     def test_point_takes_every_curve_through_it(self):
         # 0-1, 1-2, 2-3 and a spline 3,4,5: point 1 takes the first two lines
-        kept, lines, splines = core.without_curves(
-            6, [0, 1, 1, 2, 2, 3], ["3,4,5"], drop_point=1
-        )
+        kept, lines, splines = core.without_curves(6, [0, 1, 1, 2, 2, 3], ["3,4,5"], drop_point=1)
         self.assertEqual(kept, [None, None, 0, 1, 2, 3])
         self.assertEqual(lines, [0, 1])
         self.assertEqual(splines, ["1,2,3"])
@@ -161,6 +159,36 @@ class Include3D(unittest.TestCase):
         # a closed curve: one end, no middle (its start is its end), its centre
         circle = core.edge_spots((5, 0, 3), (5, 0, 3), (-5, 0, 3), centre=(0, 0, 3))
         self.assertEqual([s for s, _p in circle], ["s", "c"])
+
+    def test_quadrants_follow_the_sketch_axes(self):
+        # a circle parallel to the sketch: along X, Y, -X, -Y whichever way its axis points
+        for axis in ((0, 0, 1), (0, 0, -1)):
+            found = dict(core.quadrants((0, 0, 10), 20, axis))
+            self.assertEqual(found["q0"], (20.0, 0.0, 10.0))
+            self.assertEqual(found["q1"], (0.0, 20.0, 10.0))
+            self.assertEqual(found["q3"], (0.0, -20.0, 10.0))
+        # standing on edge (axis along X): the first along the sketch's Y, then up Z
+        found = dict(core.quadrants((0, 0, 0), 5, (1, 0, 0)))
+        self.assertEqual(found["q0"], (0.0, 5.0, 0.0))
+        self.assertEqual(found["q1"], (0.0, 0.0, 5.0))
+        self.assertEqual(core.quadrants((0, 0, 0), 0.0, (0, 0, 1)), [])
+        spots = core.edge_spots(
+            (5, 0, 3), (5, 0, 3), centre=(0, 0, 3), quadrants=[("q1", (0, 5, 3))]
+        )
+        self.assertEqual([s for s, _p in spots], ["s", "c", "q1"])
+        tie = core.include_tie("IncludedCurves", 0, 0, "q3", "Pad")
+        self.assertEqual(core.parse_include_tie(tie)[3], "q3")
+
+    def test_polyline_nearest(self):
+        poly = [(0, 0, 0), (10, 0, 5), (10, 10, 5)]
+        screen = [(0, 0), (100, 0), (100, 100)]
+        d, p = core.polyline_nearest((50, 3), poly, screen)
+        self.assertAlmostEqual(d, 3.0)
+        self.assertEqual(p, (5.0, 0.0, 2.5))
+        d, p = core.polyline_nearest((104, 50), poly, screen)
+        self.assertAlmostEqual(d, 4.0)
+        self.assertEqual(p, (10.0, 5.0, 5.0))
+        self.assertIsNone(core.polyline_nearest((0, 0), [(1, 2, 3)], [(0, 0)]))
 
     def test_tie_round_trip(self):
         tie = core.include_tie("IncludedCurves001", 3, 2, "m", "Chamfer")

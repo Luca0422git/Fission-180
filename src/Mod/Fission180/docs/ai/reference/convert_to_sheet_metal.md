@@ -60,5 +60,5 @@ Done: AI: Convert to sheet metal. Its id is 'ConvertToSheetMetal1'. Bodies now: 
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `sm_flat_l_bracket`, `sm_flat_moved_body`, `sm_flat_rip_points`, `sm_flat_rip_tube`, `sm_flat_u_channel_hole`, `sm_flat_unfold_cut_refold`, `sm_flat_unfold_one_bend`
+- Golden models built with its steps (read one with docs_read golden/<id>): `sm_flat_l_bracket`, `sm_flat_moved_body`, `sm_flat_rip_points`, `sm_flat_rip_tube`, `sm_flat_u_channel_hole`, `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside`, `sm_flat_unfold_one_bend`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)
