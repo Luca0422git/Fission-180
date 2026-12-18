@@ -17,7 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, components, curve_pick, extrude, log, plastic, plastic_lip
-from . import plastic_core, preview, profile_pick, ui_icon_path, value_limits, warn
+from . import plastic_core, plastic_hold, preview, profile_pick, ui_icon_path, value_limits, warn
 from . import plastic_lip_core as core
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
@@ -160,7 +160,7 @@ class LipPanel(Panel):
         # a width held below the wall at the edges says so (value_limits' notes)
         self.limit_note = value_limits.note_label()
         form.addRow(self.limit_note)
-        self.limit_shower = value_limits.ShowWhenLeft()
+        self.holder = plastic_hold.Holder(self.limit_note)
         self.finish_layout()
         for combo in (self.type, self.guide):
             combo.currentIndexChanged.connect(self._choice_changed)
@@ -449,7 +449,7 @@ class LipPanel(Panel):
 
     def _picks_changed(self):
         self._refresh_picks()
-        value_limits.show_note(self.limit_note, "")  # (other edges: another wall)
+        self.holder.clear()  # (other edges: another wall)
         if not self.names:
             if self.target is not None and not self.editing:
                 plastic_lip.remove(self.target)
@@ -614,8 +614,6 @@ class LipPanel(Panel):
         field.take(value)
 
     # -- a width past the wall stops at the largest that fits (Luca's rule, value_limits) ------
-    WALL_KEYS = ("lip_width", "groove_width")
-
     def _rim_now(self):
         """The rim of the picked edges (plastic_lip.rim_of), or None before a preview."""
         try:
@@ -638,37 +636,39 @@ class LipPanel(Panel):
             return False
 
     def _held(self, key, value, how):
-        """`value` for `key`; a Lip Width or Groove Width that leaves no shoulder on the wall
-        at the edges (refused: plastic_lip.check_fit) is held at the largest that fits, like
-        every Fission 180 value past what fits (value_limits; Luca, 2026-10-21): a dragged
-        arrow stops there, a typed number is set to it, and the note under the message says
-        so. Other values as they are."""
-        if key not in self.WALL_KEYS:
+        """`value` for option `key`, held at the largest (smallest) value the lip takes with
+        its other values, like every Fission 180 value past what fits (value_limits; Luca,
+        2026-10-21; plastic_hold): a Lip Width or Groove Width that leaves no shoulder on the
+        wall at the edges (plastic_lip.check_fit, drafts included), drafts that close the
+        lip or the groove, a Tip / Root Radius too big for the lip (plastic_lip_core.validate).
+        A dragged arrow stops there, a typed number is set to it, the note says so."""
+        import json
+
+        if not isinstance(self.options.get(key), (int, float)):
             return value
         rim = self._rim_now()
-        if rim is None or value <= 0 or self._fits(rim, key, value):
-            value_limits.show_note(self.limit_note, "")
-            return value
-        step = value_limits.step_for("mm")
-        limit = value_limits.tidy(rim.wall - step, step, 0.0)  # (no draft: the wall)
-        if limit <= 0 or not self._fits(rim, key, limit):
-            lo, hi = 0.0, min(value, rim.wall)  # (drafts widen the lip's foot: look)
-            for _ in range(24):
-                mid = 0.5 * (lo + hi)
-                if self._fits(rim, key, mid):
-                    lo = mid
-                else:
-                    hi = mid
-            limit = value_limits.tidy(lo, step, 0.0)
-            if limit <= 0 or not self._fits(rim, key, limit):
-                return value  # nothing fits: the refusal says why
-        if how == "typed":
-            note = value_limits.note_typed(value, limit)
-            value_limits.show_held(self.limit_shower, key, self.fields[key], value, limit)
-        else:
-            note = value_limits.note_reached(limit, "hi")
-        value_limits.show_note(self.limit_note, note)
-        return limit
+
+        def fits(v):
+            options = dict(self.options, **{key: v})
+            if core.validate(options):
+                return False
+            return rim is None or self._fits(rim, key, v)
+
+        field = self.fields.get(key)
+        unit = getattr(field, "unit", None) or "mm"
+        context = json.dumps(dict(self.options, **{key: None}), sort_keys=True, default=str)
+        context += repr(tuple(self.names))
+        return self.holder.hold(
+            key,
+            value,
+            self.options[key],
+            fits,
+            how,
+            field if how == "typed" else None,
+            unit,
+            core.LABELS.get(key, ""),
+            context,
+        )
 
     def _dragged(self, key):
         @safe
@@ -698,7 +698,7 @@ class LipPanel(Panel):
             return False
 
     def _accept(self):
-        self.limit_shower.show_now()  # (a number typed and held: the box shows the value used)
+        self.holder.show_now()  # (a number typed and held: the box shows the value used)
         if not self.names:
             self.message.setText("⚠ Pick the rim's edges first.")
             return False
