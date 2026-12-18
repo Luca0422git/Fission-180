@@ -9,6 +9,9 @@
      Ctrl+Z over the 3D view: the dialog is cancelled, the rule is 2 mm again, still
      assigned, the part still there.
   K4 Manage again, Edit, Thickness 2.5, Save Rule, Enter over the 3D view: OK (2.5 kept).
+  K5 Manage: Library > Default (mm) > New, Save Rule ("New rule" in the library), Set As
+     Default, Edit, Name "My Rule", Save Rule: the library holds My Rule (not New rule beside
+     it) and My Rule is still the default (renaming the default rule left both).
 """
 
 import FreeCAD as App
@@ -161,6 +164,60 @@ def k4_done():
     h.check("K4: 2.5 kept", pc_thickness() == 2.5, pc_thickness())
 
 
+# -- K5 ---------------------------------------------------------------------------------------
+def k5_open():
+    ps.menu("SETUP", "Manage Plastic Rules")
+
+
+def k5_new():
+    p = ps.manage_panel()
+    if h.check("K5: Manage open", p is not None):
+        ps.click_tree_row(p.rules.tree, "Default (mm)", "Library")
+        ps.click(p.buttons["new"])
+
+
+def k5_save_new():
+    p = ps.manage_panel()
+    if h.check("K5: a new library rule in the editor", p is not None and p.editor.isVisible()):
+        h.check("K5: called New rule", p.fields["name"].text() == "New rule", p.fields["name"].text())
+        ps.click(p.save_button)
+
+
+def k5_default():
+    from fission180 import plastic
+
+    p = ps.manage_panel()
+    h.check("K5: New rule in the library", plastic.library_rule("New rule") is not None)
+    ps.click_tree_row(p.rules.tree, "New rule", "Library")
+    ps.click(p.buttons["default"])
+
+
+def k5_edit():
+    from fission180 import plastic
+
+    p = ps.manage_panel()
+    h.check("K5: New rule is the default", plastic.default_rule_name() == "New rule", plastic.default_rule_name())
+    ps.click_tree_row(p.rules.tree, "New rule", "Library")
+    ps.click(p.buttons["edit"])
+
+
+def k5_rename():
+    p = ps.manage_panel()
+    if h.check("K5: the editor shows New rule", p is not None and p.editor.isVisible()):
+        ps.type_into(p.fields["name"], "My Rule")
+        ps.click(p.save_button)
+
+
+def k5_renamed():
+    from fission180 import plastic
+
+    names = [r["name"] for r in plastic.library_rules()]
+    h.check("K5: My Rule in the library", "My Rule" in names, names)
+    h.check("K5: New rule is gone (renamed, not copied)", "New rule" not in names, names)
+    h.check("K5: My Rule is the default", plastic.default_rule_name() == "My Rule", plastic.default_rule_name())
+    ps.ok()
+
+
 h.run(
     "plastic_hunt_rules",
     [
@@ -184,6 +241,13 @@ h.run(
         k4_thicker,
         k4_enter,
         k4_done,
+        k5_open,
+        k5_new,
+        k5_save_new,
+        k5_default,
+        k5_edit,
+        k5_rename,
+        k5_renamed,
     ],
     paced_by="state",
 )

@@ -505,12 +505,7 @@ class ManagePanel(Panel):
                         plastic.apply_material(self.doc, component)
                 self.doc.recompute()
             else:
-                plastic.save_library_rule(rule)
-                if old and old != rule["name"]:
-                    try:
-                        plastic.delete_library_rule(old)
-                    except ValueError:
-                        pass
+                plastic.rename_library_rule(old, rule)
             self.message.setText("")
             self._close_editor()
             self.rules.fill(self.doc, rule["name"], where)

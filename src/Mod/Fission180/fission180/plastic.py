@@ -103,6 +103,22 @@ def delete_library_rule(name):
     _pref().SetString("Library", json.dumps([r for r in _user_library() if r["name"] != name]))
 
 
+def rename_library_rule(old, rule):
+    """Save `rule` in the user's library in place of `old` (Manage Plastic Rules: Edit with a
+    new name). The default rule follows its new name (it was kept under the old one, which
+    could then not be deleted: renaming the default left both rules; bug hunt 2026-12-18);
+    one of Fission 180's own rules stays beside the renamed copy."""
+    save_library_rule(rule)
+    if not old or old == rule["name"]:
+        return
+    if default_rule_name() == old:
+        set_default_rule(rule["name"])
+    try:
+        delete_library_rule(old)
+    except ValueError:
+        pass  # one of Fission 180's own rules: it stays
+
+
 def default_rule_name():
     name = ""
     try:
