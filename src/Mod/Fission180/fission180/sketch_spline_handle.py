@@ -11,9 +11,9 @@ a construction line joined to the centres of those two poles: turning it turns t
 lengthening it carries the curve further along it (the magnitude: for a cubic the derivative
 there is 3 (P_b - P_a) / the two knot spans), and the fit points stay. It is an ordinary
 sketch line from then on: dragged, dimensioned (angle, length), constrained (Horizontal,
-Collinear with a line...), deleted. At the spline's ends the handle runs from the end along
-the first (last) pole leg. A spline nobody touched is never changed: old files open as
-they were.
+Collinear with a line...), deleted. At the spline's ends the fit point is the end pole: the
+handle is centred on it (Fusion), one end joined to the next pole, the line kept symmetric
+about the end. A spline nobody touched is never changed: old files open as they were.
 
 Pure functions first (no FreeCAD: unit tested), then the parts that change the sketch.
 """
@@ -118,6 +118,29 @@ def spline_of_point(sketch, geo):
     return None
 
 
+def _end_pole(pair, n):
+    """The end pole (the fit point) of a handle at an end of the spline, else None."""
+    if pair == (0, 1):
+        return 0
+    if pair == (n - 2, n - 1):
+        return n - 1
+    return None
+
+
+def _symmetric_about(sketch, line, circle):
+    for c in sketch.Constraints:
+        if (
+            c.Type == "Symmetric"
+            and c.First == line
+            and c.Second == line
+            and {c.FirstPos, c.SecondPos} == {1, 2}
+            and c.Third == circle
+            and c.ThirdPos == 3
+        ):
+            return True
+    return False
+
+
 def _coincident_to(sketch, line, pos, circle):
     for c in sketch.Constraints:
         if c.Type != "Coincident":
@@ -140,11 +163,17 @@ def handle_of(sketch, spline, point):
     a, b = circles.get(pair[0]), circles.get(pair[1])
     if a is None or b is None:
         return None
+    end = _end_pole(pair, len(poles))
     for i, g in enumerate(sketch.Geometry):
         if g.TypeId != "Part::GeomLineSegment" or not sketch.getConstruction(i):
             continue
-        if _coincident_to(sketch, i, 1, a) and _coincident_to(sketch, i, 2, b):
-            return i
+        if end is None:
+            if _coincident_to(sketch, i, 1, a) and _coincident_to(sketch, i, 2, b):
+                return i
+        else:
+            tip, next_pole = (a, b) if end == pair[0] else (b, a)
+            if _coincident_to(sketch, i, 1, next_pole) and _symmetric_about(sketch, i, tip):
+                return i
     return None
 
 
@@ -206,11 +235,24 @@ def activate(sketch, spline, point):
     if pair is None or pair[0] not in circles or pair[1] not in circles:
         raise ValueError("no handle can be made at this fit point")
     a, b = poles[pair[0]], poles[pair[1]]
-    line = sketch.addGeometry(
-        Part.LineSegment(App.Vector(a[0], a[1], 0), App.Vector(b[0], b[1], 0)), True
-    )
-    sketch.addConstraint(Sketcher.Constraint("Coincident", line, 1, circles[pair[0]], 3))
-    sketch.addConstraint(Sketcher.Constraint("Coincident", line, 2, circles[pair[1]], 3))
+    end = _end_pole(pair, len(poles))
+    if end is None:
+        line = sketch.addGeometry(
+            Part.LineSegment(App.Vector(a[0], a[1], 0), App.Vector(b[0], b[1], 0)), True
+        )
+        sketch.addConstraint(Sketcher.Constraint("Coincident", line, 1, circles[pair[0]], 3))
+        sketch.addConstraint(Sketcher.Constraint("Coincident", line, 2, circles[pair[1]], 3))
+    else:
+        # at an end the fit point is the end pole: centred on it (Fusion), one end on the next
+        # pole, the other its mirror image through the end
+        tip, nxt = (pair[0], pair[1]) if end == pair[0] else (pair[1], pair[0])
+        t, q = poles[tip], poles[nxt]
+        far = (2 * t[0] - q[0], 2 * t[1] - q[1])
+        line = sketch.addGeometry(
+            Part.LineSegment(App.Vector(q[0], q[1], 0), App.Vector(far[0], far[1], 0)), True
+        )
+        sketch.addConstraint(Sketcher.Constraint("Coincident", line, 1, circles[nxt], 3))
+        sketch.addConstraint(Sketcher.Constraint("Symmetric", line, 1, line, 2, circles[tip], 3))
     log("tangent handle %d at (%.4g, %.4g) of spline %d" % (line, point[0], point[1], spline))
     return line, spline
 

@@ -120,13 +120,9 @@ time you start it, but treat that as a safety net, not a plan.
   pick its folder under Home > Connect a cloud or NAS.
 - **Components.** New Component cannot start an External component (an empty one saved as its
   own design): save a design and use INSERT > Insert into Current Design, which links it (Get
-  Latest brings its changes; Break Link makes it part of this design). A part inside a copy of
-  a subassembly can be moved on its own (Move), but not jointed on its own; a part inside a
-  pattern's copy cannot be moved on its own; a mirrored component cannot be edited on its own
-  (in Fusion it is a component of its own).
-  *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
-  change the original, and every copy and mirror follows. Details:
-  [parity/components.md](parity/components.md).
+  Latest brings its changes; Break Link makes it part of this design). A part inside a pattern's
+  copy moves with the pattern, as in Fusion, whose component patterns are always instances: use
+  Paste New for a copy of its own. Details: [parity/components.md](parity/components.md).
 - **Some sketch patterns made before 0.1.0-beta.4.5.1 cannot be edited**, and no older sketch
   Mirror can. An older pattern gets its glyph (double-click it to edit) when Fission 180 can tell
   exactly what it was; one with a spline or ellipse, along a slanted line or with copies to both
