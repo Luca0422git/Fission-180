@@ -90,7 +90,39 @@ Autodesk forums, often by Autodesk staff), **Guess** (nothing found; Fission 180
   made at the press, from the handles' own screen extents (`extrude_presspull_qa` P3
   turned into a box before that).
 
+## Selection Sets (branch `feat/selection-sets-external`, 2026-12-18)
+
+Sources: **Autodesk** help "Create a selection set" and the Fusion browser's Selection Sets
+folder (titles only: help.autodesk.com is not reachable from the sandbox; the workflow below is
+how Fusion is used: select things, right-click > Create Selection Set, the set appears in the
+browser, a click on it selects the same things again, its right-click menu updates, renames or
+deletes it). **Guess**: the folder's place in the browser, the set's tooltip, the wording of the
+messages, and that Update takes what is selected at the moment of the right-click.
+
+| Fusion | Fission 180 |
+|---|---|
+| Select things, right-click > Create Selection Set | The 3D view's right-click list has **Create Selection Set** under its other rows while something is selected (not while a command is open: its list is OK / Cancel). The browser's right-click menu of a component or a body has it too (a set of the selected rows). Also the command `Fission180_CreateSelectionSet`. One undo step "Create Selection Set". Faces, edges and corners are kept on their body (a face picked on a body's step belongs to the body); bodies, components, sketches and planes picked whole are kept whole. |
+| The browser's Selection Sets folder | A **Selection Sets** folder at the top of the design's row (after Named Views), open by default; each set a row with the Select icon, called Selection Set1, Selection Set2... Its tooltip says what it holds ("2 faces, 1 body"). A set is no step of the timeline and has no eye. |
+| A click on a set selects its things again | A click on its row clears the selection and selects its things in the 3D view (through their component path). |
+| Right-click > Update / Rename / Delete | **Update Selection Set** puts what the 3D view had selected when the right button went down into the set (the right-click itself selects the row); Rename (also F2 or a slow second click); Delete (also the Delete key). Each is one undo step. |
+| The set follows the model | The things are kept in FreeCAD's element-mapped links (`App::PropertyLinkSubListGlobal`): a face renumbered by a later hole or boss is still the same face. An element FreeCAD loses track of is found again by what it was (`joints.element_signature`: its kind, place and size). A deleted body leaves the set; undo puts it back. Saved with the design. |
+
+Code: `selection_sets.py` (the document side, no Qt: `create`, `update`, `members`,
+`describe`), `selection_sets_ui.py` (the right-click entry, `reselect`, the undo steps),
+`browser_core.py` (the folder, the `selection_set` menu), `browser_ui.py` (a click reselects;
+the 3D selection taken at the right button's press for Update). Tests: headless
+`selection_external_check.py` (a set through later steps, a lost edge, no timeline step, a
+deleted body, save and open again, Update and its undo; unit wrapper
+`test_selection_external_freecad`); scenario `selection_sets_browser` (real clicks on faces,
+the right-click list, browser clicks, Update, F2, save and open again, Delete, Ctrl+Z / Ctrl+Y,
+a component's menu; 52 checks).
+
 ## Gaps and guesses (check in real Fusion)
+
+- Selection Sets: where Fusion puts the folder, whether a set can be dragged onto or out of,
+  and whether its right-click menu has more (Fusion may offer to select the set's things
+  inside a command too); a set of things in another design (an external component's faces)
+  is kept like any other, but is not checked yet.
 
 - The box's colours and the dashed outline (Fission 180: solid blue / dashed green).
 - Whether a box outside a command takes vertices at all (Fission 180: only with faces and

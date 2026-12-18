@@ -254,7 +254,9 @@ def _rib_tool(kind):
         "Fusion's %s: a thin wall from %s, always joined to the part. curves: %s "
         "thickness (mm), thickness_side symmetric | one_side (flip_side: the other side), "
         "depth_type to_next (up to the part) | depth (with depth), flip (the other "
-        "direction), extend (the ends reach the part). %s"
+        "direction), extend (the ends reach the part), draft_angle (deg, the sides tilt "
+        "along the pull: pull XY | XZ | YZ, by default from the part to the curve; "
+        "flip_pull; thickness_at bottom | top), fillet (radius where it meets the part). %s"
         % (kind.capitalize(), what, kit.CURVES_HELP, UNITS),
         schema(
             {
@@ -266,6 +268,11 @@ def _rib_tool(kind):
                 "depth": positive("depth (mm), depth_type depth"),
                 "flip": boolean(default=False),
                 "extend": boolean(default=True),
+                "draft_angle": number("draft of the sides (deg)", default=0, minimum=0, maximum=30),
+                "pull": enum(["XY", "XZ", "YZ"], "pull direction: an origin plane"),
+                "flip_pull": boolean(default=False),
+                "thickness_at": enum(["bottom", "top"], default="bottom"),
+                "fillet": number("fillet radius where it meets the part (mm)", default=0, minimum=0),
             },
             ["curves"],
         ),
@@ -893,6 +900,10 @@ _HARDWARE_STANDARDS = (
 )  # fmt: skip
 
 
+# the washers among them (hardware_core.kind_of "washer"; a unit test keeps the two alike)
+_WASHERS = ("iso7089", "din127", "asme_washer_sae", "asme_washer_uss", "asme_lockwasher")
+
+
 def _extra_hardware(args, problems):
     places = [key for key in ("face", "edge", "wall", "onto", "sketch") if key in args]
     if len(places) != 1:
@@ -907,6 +918,14 @@ def _extra_hardware(args, problems):
         problems.append("sketch needs point: [x, y] of the sketch's point, in the sketch")
     if "stack" in args and "onto" not in args:
         problems.append("stack is for a washer put onto a screw (onto)")
+    elif "stack" in args and args.get("standard", "iso7089") not in _WASHERS:
+        # (a nut given stack head went where a washer under the head goes: over the nut
+        # already on the screw)
+        problems.append(
+            "stack is for a washer (head: under the screw's head, tip: at its end); %s is no "
+            "washer, and a nut always goes at the screw's end, past the parts it holds: leave "
+            "stack out" % args["standard"]
+        )
     if "face" in args:
         if "at" not in args:
             problems.append("face needs at: the clicked point [x, y, z]")

@@ -1,0 +1,76 @@
+{
+  "id": "shell_rounded_box_outside_sharp",
+  "title": "A box with 2 mm rounds on its top edges, a 1 mm outside wall with sharp corners, open at the bottom (OpenCASCADE gave up; refused before 2026-12-18)",
+  "tags": [
+    "shell",
+    "fillet",
+    "enclosure"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            30
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "radius": 2,
+      "edges": {
+        "type": "line",
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 4
+      }
+    },
+    {
+      "op": "shell",
+      "id": "sh1",
+      "thickness": 1,
+      "faces": {
+        "normal": [
+          0,
+          0,
+          -1
+        ],
+        "count": 1
+      },
+      "direction": "outside"
+    },
+    {
+      "op": "reopen"
+    }
+  ],
+  "expect": {
+    "volume": 2625.613528,
+    "bbox": [
+      -1,
+      -1,
+      0,
+      41,
+      31,
+      11
+    ],
+    "source": "analytic",
+    "note": "V = Vf(42,32,11,3) - Vf(40,30,10,2): the box grown 1 mm (sharp upright corners, rounds 2 + 1), minus the part; Vf(L,W,H,r) = LWH - r^2(1-pi/4)*2(L+W) + 4 r^3(5/3-pi/2)"
+  }
+}

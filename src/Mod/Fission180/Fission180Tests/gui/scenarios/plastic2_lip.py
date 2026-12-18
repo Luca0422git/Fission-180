@@ -9,7 +9,9 @@ golden model plastic2_lip_drafted). Inner / Outer Draft typed 0, Lip Height 1.5:
 gains (58 x 38 - 56 x 36) x 1.5 = 282, the lid loses (58.2 x 38.2 - 56 x 36) x 1.6 = 331.584.
 The height arrow dragged: the lip follows. Swap: the other way round. Type Groove: the lid
 is left alone, the base loses 207.24 x 1.1 = 227.964. Type Lip: only the lip. Lip Width 2.5
-(wider than the 2 mm wall): refused in the dialog, OK keeps it open. Back to Lip And Groove,
+(wider than the 2 mm wall): held at the largest that fits, 1.99 (the note says so; Luca's
+rule for values past what fits, bug hunt 2026-12-18: it was refused); the width arrow
+dragged out past the wall stops there too. Lip Width 1. Back to Lip And Groove,
 OK: one "Lip 1" in the timeline. Undo / Redo. Double-click "Lip 1": the values read back;
 Lip Height 1, OK. Double-click again, 2, Esc: unchanged. Save, close, reopen: the same.
 A lip ring on a cone's rim (Pull Direction and Face Guide); walls of different draft refused.
@@ -192,15 +194,40 @@ def too_wide():
     ps.settle(ps.lip_panel)
     p = ps.lip_panel()
     text = ps.message(p)
-    h.check("Lip Width 2.5 refused: wider than the wall", "less than the wall" in text, text)
-    ps.ok()
+    note = p.limit_note.text() if p is not None else ""
+    h.check("Lip Width 2.5: no refusal", "less than the wall" not in text and "⚠" not in text, text)
+    h.check(
+        "Lip Width 2.5 held at the largest that fits: 1.99",
+        p is not None and ps.near(p.options["lip_width"], 1.99, 1e-9),
+        p and p.options["lip_width"],
+    )
+    h.check("the note says so", "limited to 1.99 mm" in note and p.limit_note.isVisible(), note)
+    base, lid = changes()
+    wide = ((56 + 2 * 1.99) * (36 + 2 * 1.99) - 56 * 36) * 1.5
+    h.check("built: the lip 1.99 wide, 1.5 high", ps.near(base, wide, 1e-6), (base, wide))
+    ps.type_field(p, "lip_width", "1")
 
 
 def ok_refused():
     p = ps.lip_panel()
-    h.check("OK keeps the dialog open", p is not None)
+    h.check("the dialog stays open", p is not None)
     if p is None:
         return
+    ps.settle(ps.lip_panel)
+    h.check("Lip Width 1 again: the note goes", not p.limit_note.isVisible(), p.limit_note.text())
+    ps.drag_arrow(p, "lip_width", 3.0)
+
+
+def dragged_past():
+    ps.settle(ps.lip_panel)
+    p = ps.lip_panel()
+    h.check(
+        "the width arrow dragged past the wall stops at 1.99",
+        p is not None and ps.near(p.options["lip_width"], 1.99, 1e-9),
+        p and p.options["lip_width"],
+    )
+    h.check("no refusal", "⚠" not in ps.message(p), ps.message(p))
+    h.check("Largest that fits here", "Largest that fits here: 1.99 mm" in p.limit_note.text(), p.limit_note.text())
     ps.type_field(p, "lip_width", "1")
 
 
@@ -538,6 +565,7 @@ h.run(
         lip_only,
         too_wide,
         ok_refused,
+        dragged_past,
         back_to_both,
         both_again,
         face_guide_square,

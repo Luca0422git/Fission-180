@@ -160,8 +160,11 @@ follows a rule once its component gets one (QA pass).
 - **Thicken and Emboss defaults**: Thicken lives in the SURFACE builders' files (surface-3
   owns them); Emboss has no draft in Fusion either (critic C4) and its depth mapping is a
   guess. Not wired.
-- **Rib / Web draft and base fillet** (Fusion's Design Extension step): Fission 180's Rib has no
-  draft yet, so the rule's draft has nowhere to go.
+- (built 2026-12-18, fix/ki-sheetmetal-plastic) **Rib / Web draft and base fillet**: the Rib
+  and Web dialogs have Draft Angle (the rule's draft by default, linked to the rule like the
+  thickness), Pull Direction (a plane or flat face; empty: from the part to the curve), Flip
+  Pull, Thickness At Bottom / Top and Fillet Radius (where it meets the part; 0 by default,
+  Fusion's API default). See sweep-loft-rib.md.
 - **Configurations' plastic rule table**: not built (Fission 180 has no configurations).
 - **Rules of nested components** (QA pass): a rule assigned to a component gives its
   material, and its rule links, to the bodies of its sub-components that have no rule of
@@ -235,3 +238,37 @@ A whole enclosure built with real input across every PLASTIC tool (scenarios
   skin, so the rest's walls ran through the whole part (+1717 mm3 instead of about 312). Only
   the first layer of material along the rest's direction is used now
   (`plastic_rest._first_layer`).
+
+## Bug hunt (fix/hunt-plastic, 2026-12-18)
+
+The PLASTIC tab driven as a beginner meets it (real input; speed, knife-edge and thickness
+readings were another session's). Fixed, each with a test that fails on the old code:
+
+- **Enter did nothing in Assign Plastic Rule and Manage Plastic Rules** with the pointer over
+  the 3D view (every other dialog finishes with it): `preview.EnterFinishes` (scenario
+  `plastic_hunt_rules` K2, K4).
+- **Renaming the library's default rule** (Manage > Edit, a new name) kept both rules and left
+  the default on the old name (it could not be deleted, being the default):
+  `plastic.rename_library_rule` moves the default first (`plastic_hunt_rules` K5).
+- **Sizes in millimetres in an inch design**: the Boss, Rest, Snap Fit, Lip and Design Advice
+  messages (and Design Advice's issue rows) said "the hole (25.40 mm) must be smaller than the
+  outer diameter (10.00 mm)" for a 1 in hole typed in a box that shows inches. Their labels
+  now give a message's lengths in the design's units (`design_units_core.mm_texts_in`,
+  `Panel.DESIGN_UNIT_TEXTS`; `plastic_hunt_inch`, unit `test_design_units_core`).
+- **Values past what fits were refused, not held** (Luca's rule, `value_limits`): a Lip Width
+  wider than the wall (plastic-2.md, Lip) and a Rest thickness that leaves no room inside its
+  profile ("The profile is too small for this thickness"): both now stop at the largest that
+  fits, arrow or typed, with the usual note (`plastic2_lip`, `plastic_hunt_rest`).
+
+Checked and fine (no change): the whole existing PLASTIC suite on develop (16 scenarios);
+Ctrl+Z in both rule dialogs cancels them (nothing assigned, a saved rule edit undone, the
+part kept); Rib (and Web, same code) takes 0.6 x the rule's thickness, follows a rule edit,
+Ctrl+Z / Ctrl+Y, shows the followed value in its edit, and follows a rule edit after save /
+reopen (`plastic_hunt_rib`); inch rules are converted to mm before they drive a step.
+
+Left, with the reason: the other PLASTIC values that a build refuses (the Boss's diameters
+and radii against each other, Snap Fit's catch against its beam) are still refused with the
+reason rather than held at a limit: each is a check between two of the dialog's own values,
+said in words, and the Boss has 25 of them; holding them needs the full `value_limits`
+machinery per field (a follow-up).
+

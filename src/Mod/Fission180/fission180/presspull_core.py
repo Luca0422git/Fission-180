@@ -158,7 +158,9 @@ def _closed_solid(shape):
         shells = [s for s in shape.Shells if s.isClosed()]
         if len(shells) != 1:
             return shape
-        shape = Part.Solid(shells[0])
+        from .shell_solid import solid_of
+
+        shape = solid_of(shells[0])
     elif len(shape.Solids) == 1:
         shape = shape.Solids[0]
     if shape.Volume < 0:
@@ -292,6 +294,8 @@ def _press_pull(base, faces, distance, refine=True, report=None, pieces=None):
             out.transformShape(place.toMatrix(), True)
         return out
     base, faces = _baked(base, faces)
+    if distance < 0:
+        check_through(base, faces, distance)
     from . import presspull_blends
 
     try:
@@ -347,6 +351,35 @@ def _press_pull(base, faces, distance, refine=True, report=None, pieces=None):
         if pieces:
             del pieces[:]
     return _move(base, faces, distance, refine, report, pieces)
+
+
+def check_through(base, faces, distance):
+    """A flat face pushed in as deep as the part reaches behind it, or deeper, goes through
+    the whole part: refused (Fusion refuses it too). The cut by its slab left whatever stood
+    outside the face's outline (a drafted side's wedge: a plate pushed 500 mm down came back
+    as a 0.9 mm sliver, "done"). How deep the part reaches is read off its bounding box (at
+    least as deep as the part: only a push that surely goes through is refused)."""
+    import itertools
+
+    box = base.BoundBox
+    corners = [
+        (x, y, z)
+        for x, y, z in itertools.product(
+            (box.XMin, box.XMax), (box.YMin, box.YMax), (box.ZMin, box.ZMax)
+        )
+    ]
+    for face in faces:
+        if type(face.Surface).__name__ != "Plane" or not face.Vertexes:
+            continue
+        n = face_normal(face)
+        p = face.Vertexes[0].Point
+        depth = max((p.x - x) * n.x + (p.y - y) * n.y + (p.z - z) * n.z for x, y, z in corners)
+        if -distance >= depth - 1e-7:
+            raise PressPullError(
+                "Pushing this face in by %g mm goes through the whole part: it is %.4g mm deep "
+                "behind the face. Use a smaller distance, between -%.4g and 0."
+                % (-distance, depth, depth)
+            )
 
 
 def _baked(base, faces):

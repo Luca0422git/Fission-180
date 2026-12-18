@@ -624,6 +624,7 @@ class TransformPanel(AnimPanel):
                 on_drag=self._dragged,
                 on_release=self._released,
                 on_handle=self._triad_handle,
+                planes=True,  # (Fusion's squares: move in a plane)
             )
             if self._box_handle:
                 self.triad.use(self._box_handle)
@@ -672,11 +673,15 @@ class TransformPanel(AnimPanel):
     def _dragged(self, kind, index, value):
         if self._closed:
             return
-        fields = self.distance_fields if kind == "move" else self.angle_fields
+        fields = self.distance_fields if kind in ("move", "plane") else self.angle_fields
         if self._drag_start is None:
             self._drag_start = [f.value() for f in fields]
-        fields[index].set_value(self._drag_start[index] + value)
-        if kind == "move" and self.triad is not None:
+        if kind == "plane":  # (two distances: along the plane's two axes)
+            for axis, amount in zip(((index + 1) % 3, (index + 2) % 3), value):
+                fields[axis].set_value(self._drag_start[axis] + amount)
+        else:
+            fields[index].set_value(self._drag_start[index] + value)
+        if kind in ("move", "plane") and self.triad is not None:
             self.triad.set_center(self._triad_centre())
         self.changed()
 

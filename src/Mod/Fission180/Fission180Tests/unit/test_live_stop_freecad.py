@@ -84,10 +84,17 @@ class LivePicturesStopAtTheLimit(unittest.TestCase):
         self.assertGreater(float(prism[0][3]), 4.0)
 
     def test_the_draft_of_a_cylinder_stops_at_its_point(self):
-        """Drafted past its point, a cylinder's exact draft is an hourglass of two cones
-        meeting at a point (OpenCASCADE calls it valid); the picture stops at the point."""
-        line = re.search(r"cylinder drawn in to a point.*\(step builds to (\S+)\)", self.output)
+        """Drafted past its point, a cylinder's exact draft was an hourglass of two cones
+        meeting at a point (OpenCASCADE calls it valid); the picture stops at the point, and
+        the step now builds only up to it (drafting.past_point: the step, the dialog's limit
+        search and the picture agree)."""
+        line = re.search(
+            r"cylinder drawn in to a point[^:]*: limit (\S+) .*\(step builds to (\S+)\)",
+            self.output,
+        )
         self.assertIsNotNone(line, self.output[-2000:])
+        point, step = float(line.group(1)), float(line.group(2))
+        self.assertLess(abs(step - point), NEAR, (point, step))
 
 
 if __name__ == "__main__":

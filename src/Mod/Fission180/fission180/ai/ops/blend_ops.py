@@ -62,7 +62,10 @@ def op_blend_insert(self, step):
     info = blend.ShapeInfo(base.Shape)
     refs = _picks(base.Shape, step)
     if not refs:
-        raise BuildError("blend_insert %r: nothing picked" % step["id"])
+        raise BuildError(
+            "blend_insert %r: nothing picked: no edge or face of the part matches the selector "
+            "(query_geometry with fewer filters lists the edges and faces there are)" % step["id"]
+        )
     options = _options(kind, step)
     try:
         # the dialog refuses what fails here; FreeCAD's own step is made, so a size only

@@ -78,6 +78,10 @@ switching an existing model would make it build something else.
   and `sf_pipe` looks at every shown body of any component, as their dialogs do (more than
   half inside shown bodies: Cut, of the body it goes into; touching a body of the active
   component: Join; else New Body). Model: `sf_auto_cut_other_body`.
+- 3: a Join, Cut or Intersect GIVEN to `sf_primitive`, `sf_coil` or `sf_pipe` acts on the body
+  it goes into too, as their dialogs do for an operation the person picked (a box cut into the
+  plate while another body was the current one cut nothing). No model asks for it yet; the
+  AI hunt's headless check (`ai_hunt2_check.py`) shows it.
 
 ### Steps
 

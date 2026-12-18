@@ -1682,7 +1682,11 @@ def _direct_profile(profiles):
 
 
 def _insert(body, type_id, name, before=None):
-    """New feature in `body`: at the timeline marker, or just before `before`."""
+    """New feature in `body`: at the timeline marker, or just before `before`. Refused
+    (ValueError with the reason) in a body of a component linked to another design."""
+    from . import bodies
+
+    bodies.check_editable(body)
     doc = body.Document
     if before is not None:
         obj = doc.addObject(type_id, name)

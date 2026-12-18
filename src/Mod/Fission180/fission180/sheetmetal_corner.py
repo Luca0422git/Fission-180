@@ -56,6 +56,10 @@ def default_options():
         "relief": "trim_to_bend",  # or tear, round, square
         "relief_size": None,  # None: the rule's 2-bend corner relief size
         "placement": "intersection",  # Round / Square: intersection, tangent or vertex
+        # Fusion's "Use rule defaults": the relief's shape, size and placement are the body's
+        # rule's 2-bend corner relief, read whenever the step is worked out (the dialog starts
+        # with it on, as Fusion's does; an AI or golden step that names a relief does not)
+        "rule_defaults": False,
     }
 
 
@@ -629,6 +633,11 @@ class CornerClosureFeature:
         if add("App::PropertyEnumeration", "ReliefPlacement", "Where the relief is centred"):
             obj.ReliefPlacement = PLACEMENTS
             obj.ReliefPlacement = PLACEMENTS[0]
+        add(
+            "App::PropertyBool",
+            "UseRuleDefaults",
+            "Relief shape, size and placement from the rule's 2-bend corner relief",
+        )
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
         bodies.mark(obj, KIND)
@@ -638,7 +647,7 @@ class CornerClosureFeature:
         show_used(obj)
 
     def onChanged(self, obj, prop):
-        if prop in ("Alignment", "UseRuleGap", "Relief", "UseRuleRelief"):
+        if prop in ("Alignment", "UseRuleGap", "Relief", "UseRuleRelief", "UseRuleDefaults"):
             show_used(obj)
 
     def execute(self, obj):
@@ -664,7 +673,9 @@ def show_used(obj):
     used changed nothing."""
     try:
         overlap = str(obj.Alignment) == core.CLOSURE_LABELS["overlap"]
-        cut = _key(str(obj.Relief), core.CLOSURE_RELIEF_LABELS) in CUT_RELIEFS
+        rule = bool(getattr(obj, "UseRuleDefaults", False))
+        cut = _key(str(obj.Relief), core.CLOSURE_RELIEF_LABELS) in CUT_RELIEFS and not rule
+        obj.setEditorMode("Relief", 2 if rule else 0)
         obj.setEditorMode("Gap", 2 if obj.UseRuleGap else 0)
         obj.setEditorMode("Overlap", 0 if overlap else 2)
         obj.setEditorMode("FlipOverlap", 0 if overlap else 2)
@@ -692,7 +703,93 @@ def options_of(obj):
         "relief": _key(str(obj.Relief), core.CLOSURE_RELIEF_LABELS),
         "relief_size": None if obj.UseRuleRelief else float(obj.ReliefSize),
         "placement": _key(str(obj.ReliefPlacement), core.CLOSURE_PLACEMENT_LABELS),
+        "rule_defaults": bool(getattr(obj, "UseRuleDefaults", False)),
     }
+
+
+def _same_edge(shape, edge):
+    """The name of shape's straight edge on the same line as edge and overlapping it most."""
+    import Part
+
+    a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+    d = b - a
+    if d.Length < 1e-9:
+        return None
+    d.normalize()
+    best = None
+    for i, other in enumerate(shape.Edges, start=1):
+        if not isinstance(other.Curve, (Part.Line, Part.LineSegment)):
+            continue
+        p, q = other.Vertexes[0].Point, other.Vertexes[-1].Point
+        off = [(x - a) - d * (x - a).dot(d) for x in (p, q)]
+        if any(o.Length > 1e-6 for o in off):
+            continue
+        lo = max(min((p - a).dot(d), (q - a).dot(d)), 0.0)
+        hi = min(max((p - a).dot(d), (q - a).dot(d)), (b - a).Length)
+        if hi - lo > 1e-6 and (best is None or hi - lo > best[0]):
+            best = (hi - lo, "Edge%d" % i)
+    return None if best is None else best[1]
+
+
+def _without_flange_reliefs(obj, body, shape, d, s, thickness):
+    """(shape, d, s): the part with what an edge Flange's 2-bend corner relief took at this
+    closure's corner put back (in Fusion a Corner Closure decides its corner's relief: the
+    flange's is replaced by the closure's own), the picked edges named on it."""
+    from . import sheetmetal_flange as flange
+
+    try:
+        fd = end_frame(shape, d[1][0], thickness)
+        fs = end_frame(shape, s[1][0], thickness)
+        corner, line = _corner_point(fd, fs, thickness)
+    except Exception:
+        return shape, d, s  # closure_shape says what is wrong with the picks
+    try:
+        steps = list(body.Group)
+        earlier = steps[: steps.index(obj)] if obj in steps else []
+    except Exception:
+        earlier = []
+    reach = 4.0 * thickness + 10.0
+    fills = []
+    for step in earlier:
+        try:
+            if flange.is_flange(step):
+                piece = flange.relief_material(step, corner, reach, line)
+                if piece is not None:
+                    fills.append(piece)
+        except Exception as exc:
+            log("corner closure: the flange relief at the corner not read: %s" % exc)
+    if not fills:
+        return shape, d, s
+    try:
+        filled = shape.fuse(fills).removeSplitter()
+        if len(filled.Solids) != 1:
+            return shape, d, s
+        filled = filled.Solids[0]
+    except Exception as exc:
+        log("corner closure: the flange relief not put back: %s" % exc)
+        return shape, d, s
+    names = [_same_edge(filled, fr["edge"]) for fr in (fd, fs)]
+    if not all(names):
+        return shape, d, s
+    log("corner closure: the flange's corner relief put back (%.4f mm3)" % (filled.Volume - shape.Volume))
+    return filled, (d[0], [names[0]]), (s[0], [names[1]])
+
+
+def rule_relief(options, rule):
+    """The options with Use Rule Defaults applied: the relief's shape, size and placement are
+    the rule's 2-bend corner relief (a Square takes Intersection: the rule's Tangent is for a
+    Round)."""
+    if not options.get("rule_defaults"):
+        return options
+    out = dict(options)
+    shape = rule.get("corner_relief_2bend_shape", "round")
+    out["relief"] = shape if shape in core.CLOSURE_RELIEFS else "trim_to_bend"
+    out["relief_size"] = float(rule["corner_relief_2bend_size"])
+    place = rule.get("corner_relief_2bend_placement", "intersection")
+    if shape != "round" and place == "tangent":
+        place = "intersection"
+    out["placement"] = place if place in core.CLOSURE_PLACEMENTS else "intersection"
+    return out
 
 
 def build(obj):
@@ -706,7 +803,8 @@ def build(obj):
         raise sb.SheetMetalError("Pick the Dominant Edge and the Submissive Edge.")
     shape = base.Shape.copy()
     shape.Placement = App.Placement()
-    opts = options_of(obj)
+    shape, d, s = _without_flange_reliefs(obj, body, shape, d, s, thickness)
+    opts = rule_relief(options_of(obj), rule)
     size = opts.get("relief_size")
     if size is None:
         size = float(rule["corner_relief_2bend_size"])
@@ -725,7 +823,12 @@ def build(obj):
             result = result.removeSplitter()
         except Exception:
             pass
-    return result
+    from .sheetmetal_relief import unnamed
+
+    # its cuts and fills are made with throw-away tools whose element names change at every
+    # recompute (a sketch on a closed wall lost its edges after a rule edit): no names, the
+    # faces' numbers instead
+    return unnamed(result)
 
 
 def apply(obj, base, dominant, submissive, options):
@@ -745,6 +848,7 @@ def apply(obj, base, dominant, submissive, options):
     if size is not None:
         obj.ReliefSize = float(size)
     obj.ReliefPlacement = core.CLOSURE_PLACEMENT_LABELS[options.get("placement") or "intersection"]
+    obj.UseRuleDefaults = bool(options.get("rule_defaults", False))
 
 
 def make(body, base, dominant, submissive, options=None, name="CornerClosure"):

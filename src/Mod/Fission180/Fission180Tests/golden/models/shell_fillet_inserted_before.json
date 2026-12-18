@@ -1,0 +1,84 @@
+{
+  "id": "shell_fillet_inserted_before",
+  "title": "A box shelled 1.5 mm open at the top, then a 2 mm fillet on the top edges put in before the shell (marker rolled back): the shell keeps its top face and becomes Fission 180's shell",
+  "tags": [
+    "shell",
+    "fillet",
+    "timeline",
+    "reference-stability"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            30
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "shell",
+      "id": "sh1",
+      "thickness": 1.5,
+      "faces": {
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1
+      }
+    },
+    {
+      "op": "roll",
+      "before": "sh1"
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "radius": 2,
+      "edges": {
+        "type": "line",
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 4
+      }
+    },
+    {
+      "op": "roll",
+      "end": true
+    },
+    {
+      "op": "reopen"
+    }
+  ],
+  "expect": {
+    "volume": 3492.710146,
+    "bbox": [
+      0,
+      0,
+      0,
+      40,
+      30,
+      10
+    ],
+    "source": "analytic",
+    "note": "V = Vf(40,30,10,2) - Vf(37,27,7,0.5) - 36*26*1.5 (as shell_rounded_box_open_top: the shell still takes the top face away)"
+  }
+}

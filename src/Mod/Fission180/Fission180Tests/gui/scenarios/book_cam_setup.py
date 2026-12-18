@@ -7,7 +7,7 @@ the origin put on the stock's top corner by clicking its white dot, the program 
 Post Process tab, OK. Undo / redo, Edit from the browser (a fixed size box), Esc on a new
 one, and back to Design: the design's body is the same throughout."""
 
-from PySide import QtCore, QtWidgets
+from PySide import QtWidgets
 
 from Fission180Tests.gui import cam_steps as cam
 from Fission180Tests.gui import harness as h
@@ -195,10 +195,31 @@ def fixed_typed():
     h.check("the fixed stock", "Stock 120 x 80 x 15 mm" in info, info)
     box = cam.field("mode", QtWidgets.QComboBox)
     row = box.findText("Relative size cylinder")
-    h.check("round stock is listed greyed", row >= 0 and not box.model().item(row).isEnabled())
     h.check(
-        "its reason is its tool tip", "turning" in (box.itemData(row, QtCore.Qt.ToolTipRole) or "")
+        "round stock is offered (Fusion mills bar stock)",
+        row >= 0 and box.model().item(row).isEnabled(),
     )
+    h.check("Fixed size cylinder", cam.choose("mode", "Fixed size cylinder"))
+    cam.type_number("diameter", "130")
+
+
+def round_typed():
+    info = cam.panel().info.text()
+    h.check(
+        "a round stock 130 mm across, 15 high",
+        "Stock round, 130 mm across and 15 mm high" in info,
+        info,
+    )
+    h.check(
+        "no width or depth for it",
+        not cam.field("width").isVisible() and cam.field("diameter").isVisible(),
+    )
+    frame = cam.cam().frame(cam.setup())
+    h.check(
+        "its solid is a cylinder",
+        frame.stock_solid is not None and len(frame.stock_solid.Faces) == 3,
+    )
+    h.check("back to the fixed box", cam.choose("mode", "Fixed size box"))
 
 
 def edited():
@@ -290,6 +311,7 @@ h.run(
         edit,
         fixed_box,
         fixed_typed,
+        round_typed,
         ok,
         edited,
         new_setup,

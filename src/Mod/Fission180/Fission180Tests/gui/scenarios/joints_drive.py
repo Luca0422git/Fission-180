@@ -13,7 +13,8 @@ upright axis through (20, 15)).
      joint > Drive Joints), OK; ASSEMBLE > Revert Position: back at 91.
   D4 Right-click > Edit Joint Limits: the Motion tab; Maximum switched on starts at 91 (nothing
      moves); type 45: the block goes to 45. OK.
-  D5 Drive Joints: 120 stops at 45; -60 is fine; Cancel puts it back at 45.
+  D5 Drive Joints: 120 stops at 45 and the dialog says the Maximum limit stopped it; -60 is
+     fine (the note goes); Cancel puts it back at 45.
   D6 Right-click > Animate Joint: it swings, never past 45; Esc: it stands at 45 again.
   D7 Timeline right-click > Suppress Features: the joint is off; Unsuppress: on again, nothing
      jumped.
@@ -253,6 +254,12 @@ def d5_stopped():
     p = j.panel()
     angle_is("120 stops at the limit", 45)
     h.check("the box shows 45", abs(p.angle.value() - 45) < 1e-6, p.angle.value())
+    # (it said nothing: the box just jumped back to 45; drive_joint's answer says the same)
+    h.check(
+        "the dialog says the Maximum limit stopped it",
+        "Maximum limit (45 degrees)" in p.note.text(),
+        p.note.text(),
+    )
 
 
 def d5_type_minus_60():
@@ -261,6 +268,7 @@ def d5_type_minus_60():
 
 def d5_minus_60():
     angle_is("-60 is inside", -60)
+    h.check("... and the note is gone", j.panel().note.text() == "", j.panel().note.text())
 
 
 def d5_cancel():
