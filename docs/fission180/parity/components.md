@@ -560,11 +560,18 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 - Instances: editing happens through the original (activating an instance, or a part
   inside it, activates the original; a sketch put directly on an instance's face goes into
   the instance's copy body only, Fusion would edit the component); a part inside a copy of
-  a subassembly cannot be moved or jointed on its own (it stands where the original's part
-  stands; refused with the reason; a part of a PASTED copy can be moved on its own since
-  0.1.0-beta.4.5.1, Part 5), and the copies have no joints of their own (they show the
-  pose the original's joints give it; a joint cannot pick a part inside a copy: the copy
-  is one part for joints); instances saved before wave 7 stay flat (no rows for the parts
+  (Fusion: a component pattern's copies are always instances, there is no Break Link to make
+  one independent; Paste New is the way to a copy of its own: Autodesk forum, "How do I make
+  components in pattern individuals?", an Autodesk consultant, and "Remove Patterned Component
+  Associativity", read 2026-12-18)
+  a pattern's or a Mirror's copy of a subassembly cannot be moved or jointed on its own (it
+  stands where the original's part stands; refused with the reason); a part of a PASTED
+  copy can be moved on its own since 0.1.0-beta.4.5.1 (Part 5) and jointed on its own since
+  the bug hunt's round 6 (2026-12-18: `joints.is_part` takes a holder that
+  `instances.moves_on_its_own`; scenario `component_copy_part_joint`: the copy's part lands
+  on another part, the copy's other parts and the original stay, undo / redo, save and
+  reopen); the copies have no joints copied from the original's (they show the pose the
+  original's joints give it); instances saved before wave 7 stay flat (no rows for the parts
   inside);
   deleting the original hands over the whole component to an occurrence (0.1.0-beta.4.5.1:
   until then its features went with the original; a pattern of it keeps repeating it); a
