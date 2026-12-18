@@ -16,8 +16,11 @@ half his weekly allowance in 3.5 hours.
   up" errors (694e9a905e), Revolve/Pipe arrow release (fix/revolve-pick-race), PLA/PET Edit a Copy, stale tests
   (Tesla Esc, pattern and mesh marker undo, plastic rib draft, 5 sheet-metal headless, docs examples, tip
   picture).
-- [ ] Release 0.1.0-beta.4.5.1. It is a patch: Python only since 4.5.0. Luca gave the go-ahead ("Release what we
-  have") once CI is green.
+- [x] **0.1.0-beta.4.5.1 released 2026-12-18 12:23 UTC** (patch run 50287113605, from 2c2cd785d3 after CI
+  50277694237 was all green). The page has the Windows installer and 7z, the Linux AppImage, the quick update and
+  the Quest/Android APK, and its notes have the Quest line. `Release` moved to 2c2cd785d3. Two more fixes came
+  from the last CI runs: Appearance opened in 25 s (value_range scanned the grid per pixel; now 1.6 s), and
+  Open of a linked design that is already open was taken back by the tab in front (versions_ui._to_front).
 - After CI on 7dffa89c12 these were fixed too: the empty root body (fix/ci-root-body: only with components,
   never in a parts list or a copy), the Motion Link value box (fix/ci-joint-formula), a joint's hole rim found
   again (refind one per axis), and inch fractions keeping every decimal.
@@ -32,7 +35,7 @@ half his weekly allowance in 3.5 hours.
       bands; the carabiner replay's click spots).
     - fix/ki-appearances 2004200a0a (edit your own material, thermal values).
     - fix/ki-mesh-combine d119d4de (Remesh volume, Plane Cut root fix).
-    - fix/ki-book-rounds 3a4592bf (raw removeSplitter calls left: sheetmetal_corner/weld/relief, drafting,
+    - fix/ki-book-rounds cfeb6ffc (raw removeSplitter calls left: sheetmetal_corner/weld/relief, drafting,
       delete_heal, presspull_core/local; drift-guard test).
     - fix/ki-sheetmetal-plastic (contour flange rows left).
     - fix/hunt-sketch-assembly c9dedc76 (Interference after a move, Align in a moved subassembly, copy colours).
@@ -68,7 +71,7 @@ test_patch_release.py (base APK). Dispatch patches with `ref=develop` now (lesso
 workflow had no APK jobs). [x] Trial run 50147487191 (publish=false, ref=develop) ALL GREEN: android-base took build #39's APK (4.5.0's
 page has none; core 7222acf2bd matched), android on grid-server 8 min (check_apk, qemu 46/46 on 14 and 10),
 windows, linux (44 min), release lists Fission180_v0.1.0-beta.4.5.0-Android-arm64.apk with the 4 PC files.
-Full unit suite 5921 OK here. [ ] The first real patch: check its APK on the release page. Build #39's APK
+Full unit suite 5921 OK here. [x] The first real patch (4.5.1) has its APK on the release page. Build #39's APK
 artifact expires after 30 days (2027-01-16): until a full release carries an APK, patches on 4.5.0 need it or
 the 4.5.0 page's APK (Luca can drag the one he has).
 
