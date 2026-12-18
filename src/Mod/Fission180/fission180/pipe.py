@@ -507,9 +507,7 @@ class PipeFeature:
                 "%s needs a solid before it in the timeline."
                 % ("Cut" if operation == "cut" else "Intersect")
             )
-        if obj.Spine is None or obj.Profile is None:
-            raise PrimitiveError("The pipe has no path or section.")
-        tool = sweep(obj.Spine.Shape.Wires[0], obj.Profile.Shape)
+        tool = self.tool(obj)
         if not solid:
             result = tool
         elif operation == "cut":
@@ -527,6 +525,14 @@ class PipeFeature:
                 )
             raise PrimitiveError("Nothing is left: the pipe takes the whole body away.")
         obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+
+    @staticmethod
+    def tool(obj):
+        """The pipe's solid in its body's coordinates (primitive_bodies.lead_tool: the other
+        bodies it acts on)."""
+        if obj.Spine is None or obj.Profile is None:
+            raise PrimitiveError("The pipe has no path or section.")
+        return sweep(obj.Spine.Shape.Wires[0], obj.Profile.Shape)
 
     def dumps(self):
         return None
@@ -612,7 +618,10 @@ def build(path, options, feature=None, name="Pipe", body=None):
         raise PrimitiveError("The path must belong to a body. Use Create Sketch first.")
     if feature is not None and any(obj is feature for obj, _ in path):
         raise PrimitiveError("The pipe cannot follow its own edges. Pick other edges.")
-    if options["operation"] == "join":
+    src, found, options = primitives.bodies_for(
+        feature, src, options, lambda: tool_shape(path, options), META, "pipe"
+    )
+    if options["operation"] == "join" and found is None:
         try:
             tool = tool_shape(path, options)
         except Exception:
@@ -634,7 +643,9 @@ def build(path, options, feature=None, name="Pipe", body=None):
     def update(step, target):
         _update(step, target, path, options)
 
-    return primitives.build_step(feature, src, operation, tid, name, update, setup, prop=META)
+    return primitives.build_step(
+        feature, src, operation, tid, name, update, setup, prop=META, participants=found
+    )
 
 
 def _helper(body, feature, old, cls, type_name, role):

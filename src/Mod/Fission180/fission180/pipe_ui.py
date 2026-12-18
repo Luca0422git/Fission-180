@@ -18,7 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, handle_look_core, log, pipe, preview, primitives, profile_pick
-from . import bodies_row_ui, extrude_bodies, ui_icon_path, value_limits, warn
+from . import bodies_row_ui, extrude_bodies, primitive_bodies, ui_icon_path, value_limits, warn
 from . import extrude_bodies_core as bodies_core
 from .compat import QtCore, QtWidgets
 from .primitives import PrimitiveError
@@ -226,6 +226,12 @@ class PipePanel(Panel, value_limits.LimitedValues):
             self._show_sketches()
             clear_selection_soon()  # the timeline's click selected the pipe being edited
         self._build_form()
+        if feature is not None:
+            try:
+                # the bodies it was saved with (None: made before 2026-12-18, its own body)
+                self.bodies_row.read(primitive_bodies.stored(feature, pipe.META), feature)
+            except Exception as exc:
+                warn("Pipe bodies: %s" % exc)
         self._show_fields()
         self._watch()
         if feature is not None:
@@ -269,6 +275,11 @@ class PipePanel(Panel, value_limits.LimitedValues):
         form.addRow(self.thickness_label, self.thickness.widget)
         self.operation = combo(OPERATION_LABELS, self.options["operation"], "Fission180Operation")
         form.addRow("Operation", self.operation)
+        # Bodies to Cut: every body in the way (Fusion's Objects To Cut)
+        self.bodies_active = False
+        self.bodies_field = SelectionField(self, "bodies", "No bodies")
+        self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.bodies_field, "pipe")
+        self._show_bodies_row()
         self.formulas = QtWidgets.QLabel("")  # values that follow a parameter
         self.formulas.setWordWrap(True)
         self.formulas.setStyleSheet("color: #b8c7d9;")
@@ -422,7 +433,10 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self.formulas.setText("\n".join(rows))
 
     def activate(self, name):
+        self.bodies_active = name == "bodies" and bool(self.path)
+        self.bodies_field.set_active(self.bodies_active)
         self.path_field.set_active(name == "path")
+        self._show_bodies_row()
 
     def typing_field(self):
         """Where a number typed over the 3D view goes (Fusion's box next to the handle):
@@ -435,6 +449,12 @@ class PipePanel(Panel, value_limits.LimitedValues):
         return self.size
 
     def clear_field(self, name):
+        if name == "bodies":
+            if self.path:
+                self.bodies_row.clear_all(self.options.get("operation"))
+                self.activate("bodies")
+                self._changed()
+            return
         self.seeds = []
         self.path = []
         self._path_changed()
@@ -507,6 +527,12 @@ class PipePanel(Panel, value_limits.LimitedValues):
         Gui.Selection.clearSelection()
         if any(h.busy() for h in self.handles.values()):
             return  # the press grabbed a handle
+        if self.bodies_active:
+            said = self.bodies_row.picked(picks[-1][0], self.options.get("operation"))
+            self.message.setText("⚠ " + said if said else "")
+            if not said:
+                self._changed()
+            return
         changed = False
         for obj, sub in picks:
             if not sub.startswith("Edge"):
@@ -666,6 +692,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
     def _operation_picked(self, _index):
         self.user_picked_operation = True
         self._changed()
+        self._show_bodies_row()
 
     def _source_body(self):
         return pipe.source_body(self.path) or self.body
@@ -749,16 +776,24 @@ class PipePanel(Panel, value_limits.LimitedValues):
     def _apply_once(self):
         if not self.path:
             return
+        operation = self.options["operation"]
         try:
             before = self.target
-            self.target = self._build_beside_hidden()
+            if operation in primitive_bodies.OPERATIONS:
+                self.bodies_row.update(
+                    lambda: pipe.tool_shape(self.path, self.options), self.target
+                )
+            self.target = self._build_beside_hidden(self.bodies_row.for_build(operation))
             self.error = ""
             if before is None or self.target is not before:
                 self._geometry_changed = True
-        except PrimitiveError as exc:
+        except (PrimitiveError, ValueError) as exc:
             self.error = str(exc)
         except Exception as exc:
             self.error = "This pipe cannot be built: %s" % exc
+        self.bodies_row.built(self.target)
+        self.bodies_row.show_cut(operation, bool(self.error))
+        self._show_bodies_row()
         if self.error and self.target is not None:
             try:
                 actual = pipe.read(self.target)[1]["operation"]
@@ -770,10 +805,11 @@ class PipePanel(Panel, value_limits.LimitedValues):
                 set_combo(self.operation, actual)
                 self._quiet = False
 
-    def _build_beside_hidden(self):
+    def _build_beside_hidden(self, found=None):
         """pipe.build, leaving a hidden work body alone (wave 7, fix-9 / fix-10): a Cut or
         Intersect picked by hand is refused with the reason, a Join makes a new body and says
-        why (bodies_row_ui.hidden_work_body)."""
+        why (bodies_row_ui.hidden_work_body). `found`: the bodies of the Bodies to Cut row
+        (None: its own body only)."""
         operation = self.options["operation"]
         work = primitives.work_body(self._source_body(), self.options, self.doc)
         built, refusal, self.hidden_note = bodies_row_ui.hidden_work_body(
@@ -782,7 +818,15 @@ class PipePanel(Panel, value_limits.LimitedValues):
         if refusal:
             raise PrimitiveError(refusal)
         options = self.options if built == operation else dict(self.options, operation=built)
+        if built == operation and found is not None:
+            options = dict(options, **{primitive_bodies.KEY: found})
         return pipe.build(self.path, options, feature=self.target, body=self.body)
+
+    def _show_bodies_row(self):
+        row = getattr(self, "bodies_row", None)
+        if row is None:
+            return
+        row.show(self.options.get("operation"), self.bodies_active, bool(self.path))
 
     def feature(self):
         return self.target
@@ -803,9 +847,17 @@ class PipePanel(Panel, value_limits.LimitedValues):
         if self.error:
             self.message.setText("⚠ " + self.error)
             return
-        text = _plain(preview.failure(self.target))
+        text = _plain(preview.failure(self.target)) or self._bodies_problem()
         self.message.setText("⚠ " + text if text else "")
         value_limits.show_note(self.limit_label, "" if text else self.limits.note)
+
+    def _bodies_problem(self):
+        """A body of the Bodies to Cut row the pipe cannot change (an Intersect that misses
+        it), or ""."""
+        if self.target is None:
+            return ""
+        kind, reason = primitive_bodies.problem(self.target)
+        return reason if kind == "error" else ""
 
     # -- handles --------------------------------------------------------------------------------------------
     def _remove_handles(self):
@@ -960,7 +1012,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
             self.message.setText("⚠ " + self.error)
             return False
         preview.recompute(self.doc)
-        text = _plain(preview.failure(self.target))
+        text = _plain(preview.failure(self.target)) or self._bodies_problem()
         if text:
             self.message.setText("⚠ " + text)
             return False
@@ -1008,6 +1060,10 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self._remove_handles()
         self.value_boxes.discard()
         self._hide_shown()
+        try:
+            self.bodies_row.cleanup()
+        except Exception as exc:
+            warn("Pipe bodies: %s" % exc)
         super().cleanup()
 
 

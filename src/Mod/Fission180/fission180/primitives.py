@@ -601,11 +601,16 @@ def new_body(src, component=False):
 
 
 def remove_step(feature, keep_body=True, prop=META):
-    """Delete a step with its helpers (and the body it created, when asked)."""
+    """Delete a step with its helpers, its hidden steps in other bodies (primitive_bodies)
+    and the body it created, when asked."""
+    from . import extrude_bodies, primitive_bodies
+
     meta = load_meta(feature, prop)
     doc = feature.Document
     body = owner_body(feature)
     helpers = [doc.getObject(n) for n in meta.get("helpers", [])]
+    for follower in primitive_bodies.followers_of(feature):
+        extrude_bodies.remove_follower(follower)
     delete(feature)
     for helper in helpers:
         if helper is not None:
@@ -655,11 +660,41 @@ def structure(feature, src, operation, prop=META):
     return src, None
 
 
-def build_step(feature, src, operation, type_id, name, update, setup_new=None, prop=META):
+def bodies_for(feature, src, options, tool_fn, prop=META, what="shape"):
+    """Every body in the way (primitive_bodies.py): (the body the step goes in, the bodies
+    it acts on or None for its own body only, the options without the list). A Join that
+    touches no body makes a new body; a Cut or Intersect that reaches none is refused.
+    tool_fn() gives the step's solid in design coordinates (None: a coil)."""
+    from . import extrude_bodies, primitive_bodies
+
+    options = dict(options)
+    wanted = options.pop(primitive_bodies.KEY, None)
+    doc = src.Document if src is not None else None
+    if src is None or options.get("operation") not in primitive_bodies.OPERATIONS:
+        return src, None, options
+    found = primitive_bodies.participants(
+        feature, doc, dict(options, **{primitive_bodies.KEY: wanted}), tool_fn, prop
+    )
+    if found is None:
+        return src, None, options
+    if not found:
+        if options["operation"] == "join":
+            options["operation"] = "new_body"  # touching nothing: a new body (Fusion)
+            return src, None, options
+        raise PrimitiveError(extrude_bodies.nothing_touched(options, what, doc))
+    return primitive_bodies.lead_body(src, found, feature), found, options
+
+
+def build_step(
+    feature, src, operation, type_id, name, update, setup_new=None, prop=META, participants=None
+):
     """Create the step, or rebuild `feature`. update(step, target body) sets everything
     (and raises PrimitiveError when it cannot). setup_new(step) runs once on a new object
-    (Python features get their proxy there). Returns the step (another object when its
+    (Python features get their proxy there). `participants`: the bodies it acts on
+    (bodies_for; None: its own body only). Returns the step (another object when its
     kind or body had to change)."""
+    from . import extrude_bodies, primitive_bodies
+
     if src is None:
         raise PrimitiveError("Select a plane or a face of a body first.")
     if operation in ("cut", "intersect") and not has_solid(
@@ -670,10 +705,16 @@ def build_step(feature, src, operation, type_id, name, update, setup_new=None, p
             % {"cut": "Cut", "intersect": "Intersect"}[operation]
         )
     target, created = structure(feature, src, operation, prop)
+    # (acting on other bodies, or did: its hidden steps there follow; else as before)
+    many = participants is not None or primitive_bodies.is_lead(feature)
     if feature is not None:
         same_type = feature.TypeId == type_id
         if owner_body(feature) is target and same_type:
             update(feature, target)
+            if many or primitive_bodies.stored(feature, prop) is not None:
+                primitive_bodies.sync(feature, participants, operation, prop)
+                primitive_bodies.finish(feature)
+                extrude_bodies._show_only_tip(target)  # (a merge removed: its end shown)
             return feature
         blocking = [o for o in extrude.dependents(feature) if not is_helper(o)]
         if blocking:
@@ -684,8 +725,20 @@ def build_step(feature, src, operation, type_id, name, update, setup_new=None, p
     if target is None:
         target = created = new_body(src, component=operation == "new_component")
     before = feature if (feature is not None and owner_body(feature) is target) else None
-    was_tip = before is not None and target.Tip is before
-    new = insert(target, type_id, name, before)
+    # (its Join's merge after it is its body's end then: extrude_bodies.ends_body)
+    was_tip = before is not None and extrude_bodies.ends_body(target, before)
+    after = None
+    if many and feature is not None and before is None and created is None:
+        # The step moves to another body of its list (its own was left out): at its own
+        # place in time there, as Extrude's lead does.
+        after = extrude_bodies.place_in(target, feature)
+        if after is target.Tip:
+            after = None
+    if after is not None:
+        new = target.Document.addObject(type_id, name)
+        target.insertObject(new, extrude_bodies.insert_point(target, after, feature), True)
+    else:
+        new = insert(target, type_id, name, before)
     if hasattr(new, "Refine"):
         new.Refine = True
     if setup_new is not None:
@@ -696,6 +749,9 @@ def build_step(feature, src, operation, type_id, name, update, setup_new=None, p
     except Exception:
         remove_step(new, keep_body=created is None or before is not None, prop=prop)
         raise
+    if many:
+        # the other bodies' steps follow the new step (before the old one goes)
+        primitive_bodies.sync(new, participants, operation, prop, old=feature)
     if feature is not None:
         label = feature.Label
         old_body = owner_body(feature)
@@ -703,8 +759,16 @@ def build_step(feature, src, operation, type_id, name, update, setup_new=None, p
         new.Label = label
         if old_body is not None and old_body is not target:
             show_tip(old_body)
-    if before is None or was_tip:
+    if (before is None and after is None) or was_tip:
         target.Tip = new
+    elif after is not None:
+        extrude_bodies._show_only_tip(target)
+    if many:
+        primitive_bodies.relabel(new)
+        primitive_bodies.finish(new)
+        # a removed merge or old step left the body's end hidden (the dialog's automatic
+        # operation then took the body for a hidden one, and a Cut turned into a Join)
+        extrude_bodies._show_only_tip(target)
     return new
 
 
@@ -846,14 +910,7 @@ class PrimitiveFeature:
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             raise PrimitiveError("Intersect needs a solid before it in the timeline.")
-        place = obj.Frame  # where the plane was when the step was last edited
-        support = list(obj.AttachmentSupport)
-        if obj.MapMode == "FlatFace" and support:
-            linked, subs = support[0]
-            place = frame((linked, (subs or [""])[0]))
-        options = _fp_options(obj, kind)
-        tool = local_solid(kind, options)
-        tool.Placement = place.multiply(obj.AttachmentOffset).multiply(tool.Placement)
+        tool = self.tool(obj)
         result = base.Shape.common(tool)
         if obj.Refine:
             result = result.removeSplitter()
@@ -863,6 +920,21 @@ class PrimitiveFeature:
                 % TITLES[kind].lower()
             )
         obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+
+    @staticmethod
+    def tool(obj):
+        """The primitive's solid in its body's coordinates (what the body keeps the inside
+        of; primitive_bodies.lead_tool: the other bodies it acts on keep it too)."""
+        kind = KIND_OF_TYPE.get(obj.Fission180Type, "box")
+        place = obj.Frame  # where the plane was when the step was last edited
+        support = list(obj.AttachmentSupport)
+        if obj.MapMode == "FlatFace" and support:
+            linked, subs = support[0]
+            place = frame((linked, (subs or [""])[0]))
+        options = _fp_options(obj, kind)
+        tool = local_solid(kind, options)
+        tool.Placement = place.multiply(obj.AttachmentOffset).multiply(tool.Placement)
+        return tool
 
     def dumps(self):
         return None
@@ -950,7 +1022,10 @@ def build(kind, ref, options, feature=None, name=None):
             "That face belongs to this %s itself. Pick a face that was there before it."
             % TITLES[kind].lower()
         )
-    if options["operation"] == "join":
+    src, found, options = bodies_for(
+        feature, src, options, lambda: tool_shape(kind, ref, options), META, TITLES[kind].lower()
+    )
+    if options["operation"] == "join" and found is None:
         try:
             tool = tool_shape(kind, ref, options)
         except Exception:
@@ -968,7 +1043,9 @@ def build(kind, ref, options, feature=None, name=None):
     def update(step, body):
         _update(step, body, kind, ref, options)
 
-    return build_step(feature, src, operation, tid, name or NATIVE[kind], update, setup)
+    return build_step(
+        feature, src, operation, tid, name or NATIVE[kind], update, setup, participants=found
+    )
 
 
 def _uses_itself(feature, ref):

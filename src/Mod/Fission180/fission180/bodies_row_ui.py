@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fusion's Objects To Cut row for Revolve, Sweep and Loft (wave 4): the bodies a Join, Cut
+"""Fusion's Objects To Cut row for Revolve, Sweep and Loft (wave 4), and Box, Cylinder,
+Sphere, Torus, Coil, Pipe and Gear (2026-12-18, primitive_bodies.py): the bodies a Join, Cut
 or Intersect acts on, the way Extrude's "Bodies to Cut" row works (extrude_ui.py).
 
 The row lists the bodies the feature's solid passes through (a Join: also those it only
@@ -66,7 +67,7 @@ def hidden_work_body(panel, body, operation, tool_fn=None):
 class BodiesRow:
     """One dialog's Objects To Cut row. `field` is the dialog's selection box named
     "bodies" (it calls panel.activate("bodies") / panel.clear_field("bodies")); `what`
-    names the feature in messages ("revolve", "sweep", "loft")."""
+    names the feature in messages ("revolve", "sweep", "loft", "box"...)."""
 
     def __init__(self, panel, form, field, what):
         self.panel = panel
@@ -119,6 +120,17 @@ class BodiesRow:
             self.way = None
             log("%s bodies: not told (%s)" % (self.what, exc))
             return
+        self._take_stored()
+
+    def set_way(self, through, touching, tool=None):
+        """The bodies in the way as the dialog worked them out itself (a Coil: points along
+        its middle, its swept solid is slow to build at every change): [bodies it passes
+        through], [bodies it passes through or touches]."""
+        self.tool = tool
+        self.way = ([b.Name for b in through], [b.Name for b in touching])
+        self._take_stored()
+
+    def _take_stored(self):
         if self.stored is not None:
             # Editing: bodies clicked away before stay away.
             touched = self.touched(self.panel.options.get("operation"))

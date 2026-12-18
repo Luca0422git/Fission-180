@@ -10,6 +10,9 @@
    arrows, or type exact values in the dialog. Dragging into the part switches the
    operation to Cut, like Fusion, unless you picked one yourself. Operation Join / Cut /
    Intersect / New Body / New Component; a Join that touches nothing is a New Body.
+4. Bodies to Cut (Join, Intersect) lists every body the shape passes through (a Join: also
+   those it touches), following the drag: click the row, then a body, to leave it out or
+   take it back (bodies_row_ui.py; the document side is primitive_bodies.py).
 
 OK keeps it (one undo step), Cancel or Esc removes it, Enter is OK. Problems are said in
 the dialog, which then stays open. Double-click the step in the timeline to edit it.
@@ -24,8 +27,8 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, drag_guard, extrude_finish, handle_look, handles3d, log
-from . import bodies_row_ui, extrude_bodies
+from . import commands, drag_guard, extrude_finish, handle_look, handles3d, log
+from . import bodies_row_ui, extrude_bodies, primitive_bodies
 from . import extrude_bodies_core as bodies_core
 from . import preview
 from . import primitives
@@ -808,6 +811,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
     # True for the dialogs whose new steps count Fusion's way on the Front plane (a positive
     # Height goes to +Y: primitives.front_turned). Gear (modify's) builds its own frame.
     COUNTS_FRONT = False
+    BODIES_PROP = primitives.META  # the step's JSON property (its list of bodies is there)
 
     def __init__(self, doc, feature=None):
         super().__init__(doc, self.title if feature is None else "Edit %s" % self.title)
@@ -858,6 +862,13 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         else:
             self.body = self._ensure_body()
         self._build_form()
+        if feature is not None:
+            try:
+                # the bodies it was saved with (None: made before 2026-12-18, its own body)
+                stored = primitive_bodies.stored(feature, self.BODIES_PROP)
+                self.bodies_row.read(stored, feature)
+            except Exception as exc:
+                warn("%s bodies: %s" % (self.title, exc))
         self._show_fields()
         self._watch()
         if feature is not None:
@@ -925,6 +936,13 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self._build_fields(form)
         self.operation = combo(OPERATION_LABELS, self.options["operation"], "Fission180Operation")
         form.addRow("Operation", self.operation)
+        # Bodies to Cut: every body in the way (Fusion's Objects To Cut)
+        self.bodies_active = False
+        self.bodies_field = SelectionField(self, "bodies", "No bodies")
+        self.bodies_row = bodies_row_ui.BodiesRow(
+            self, form, self.bodies_field, self.title.lower()
+        )
+        self._show_bodies_row()
         self.formulas = QtWidgets.QLabel("")
         self.formulas.setWordWrap(True)
         self.formulas.setStyleSheet("color: #b8c7d9;")
@@ -1019,15 +1037,25 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         return None
 
     def activate(self, name):
-        """The Plane box clicked: pick another plane (Fusion re-opens the selection)."""
+        """The Plane box clicked: pick another plane (Fusion re-opens the selection). The
+        Bodies to Cut box clicked: a click on a body leaves it out or takes it back."""
         if name == "plane" and self.state in ("ready", "place"):
+            self.bodies_active = False
+            self.bodies_field.set_active(False)
             self._wait_for_plane()
             return
+        self.bodies_active = name == "bodies" and self.state == "ready"
+        self.bodies_field.set_active(self.bodies_active)
         self.plane_field.set_active(name == "plane")
+        self._show_bodies_row()
 
     def clear_field(self, name):
         if name == "plane" and self.state in ("ready", "place"):
             self._wait_for_plane()
+        elif name == "bodies" and self.state == "ready":
+            self.bodies_row.clear_all(self.options.get("operation"))
+            self.activate("bodies")
+            self._changed()
 
     # -- start ------------------------------------------------------------------------------------------
     def _ensure_body(self):
@@ -1120,6 +1148,15 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
 
         selection = Gui.Selection.getSelectionEx()
         if not selection:
+            return
+        if self.state == "ready" and self.bodies_active and not self._handle_busy():
+            mine = [s for s in selection if s.Object.Document.Name == self.doc.Name]
+            Gui.Selection.clearSelection()
+            if mine:
+                said = self.bodies_row.picked(mine[-1].Object, self.options.get("operation"))
+                self.message.setText("⚠ " + said if said else "")
+                if not said:
+                    self._changed()
             return
         if self.state not in ("plane", "replane") or self._handle_busy():
             Gui.Selection.clearSelection()  # placing / sizing: clicks are not picks
@@ -1574,6 +1611,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
     def _operation_picked(self, _index):
         self.user_picked_operation = True
         self._changed()
+        self._show_bodies_row()
 
     def _home_body(self):
         """The plane's or face's body, else the dialog's."""
@@ -1680,16 +1718,21 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
     def _apply_once(self):
         if self.ref is None:
             return
+        operation = self.options["operation"]
         try:
             before = self.target
-            self.target = self._build_beside_hidden()
+            self._test_bodies()
+            self.target = self._build_beside_hidden(self.bodies_row.for_build(operation))
             self.error = ""
             if before is None or self.target is not before:
                 self._geometry_changed = True
-        except PrimitiveError as exc:
+        except (PrimitiveError, ValueError) as exc:
             self.error = str(exc)
         except Exception as exc:
             self.error = "This %s cannot be built: %s" % (self.title.lower(), exc)
+        self.bodies_row.built(self.target)
+        self.bodies_row.show_cut(operation, bool(self.error))
+        self._show_bodies_row()
         # (never over the person's own choice: that stays as picked, with the reason
         # it cannot be built beside it; extrude_ui does the same)
         if self.error and self.target is not None and not self.user_picked_operation:
@@ -1700,23 +1743,44 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
                 set_combo(self.operation, actual)
                 self._quiet = False
 
-    def _build_beside_hidden(self):
+    def _build_beside_hidden(self, found=None):
         """_build(), leaving a hidden work body alone (wave 7, fix-9 / fix-10): a Cut or
         Intersect picked by hand is refused with the reason (it cut the hidden body, unseen),
-        a Join makes a new body and says why (bodies_row_ui.hidden_work_body)."""
+        a Join makes a new body and says why (bodies_row_ui.hidden_work_body). `found`: the
+        bodies of the Bodies to Cut row (None: its own body only), given to the build as
+        options["bodies"] for that build only."""
         operation = self.options["operation"]
         built, refusal, self.hidden_note = bodies_row_ui.hidden_work_body(
             self, self._work_body(), operation, self._tool
         )
         if refusal:
             raise PrimitiveError(refusal)
-        if built == operation:
-            return self._build()
-        self.options["operation"] = built  # (the box keeps showing the person's choice)
+        if built == operation and found is not None:
+            self.options[primitive_bodies.KEY] = found
+        elif built != operation:
+            self.options["operation"] = built  # (the box keeps showing the person's choice)
         try:
             return self._build()
         finally:
             self.options["operation"] = operation
+            self.options.pop(primitive_bodies.KEY, None)
+
+    # -- Bodies to Cut ------------------------------------------------------------------------------
+    def _test_bodies(self):
+        """Which bodies the shape is in, as it is now (the row follows every drag)."""
+        if self.options.get("operation") not in primitive_bodies.OPERATIONS:
+            return
+        self.bodies_row.update(self._tool, self.target)
+
+    def _show_bodies_row(self):
+        row = getattr(self, "bodies_row", None)
+        if row is None:
+            return
+        row.show(
+            self.options.get("operation"),
+            self.bodies_active,
+            self.ref is not None and self.state == "ready",
+        )
 
     def _feature_operation(self):
         try:
@@ -1805,8 +1869,13 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
                     pass
 
     def _problem(self):
-        """A cut that misses or takes everything, separate pieces (FreeCAD says nothing)."""
-        return primitives.problem(self.target, "the %s" % self.title.lower())
+        """A cut that misses or takes everything, separate pieces (FreeCAD says nothing), or
+        a body of the Bodies to Cut row it cannot change (an Intersect that misses it)."""
+        said = primitives.problem(self.target, "the %s" % self.title.lower())
+        if said or self.target is None:
+            return said
+        kind, reason = primitive_bodies.problem(self.target)
+        return reason if kind == "error" else ""
 
     # -- formulas (preview.FormulaInput calls these) -------------------------------------------------------
     def formula_typed(self, key, text, value):
@@ -2067,6 +2136,10 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self._remove_typing()
         self._remove_handles()
         self.value_boxes.discard()
+        try:
+            self.bodies_row.cleanup()
+        except Exception as exc:
+            warn("%s bodies: %s" % (self.title, exc))
         super().cleanup()
 
 

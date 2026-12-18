@@ -1044,7 +1044,9 @@ def _follower_problem(obj, extrude_bodies=_IMPORT):
             from . import extrude_bodies
         if extrude_bodies is None:
             return "", ""
-        if extrude_bodies.lead_kind(obj):  # an extrude, revolve, sweep or loft
+        # an extrude, revolve, sweep or loft; a Box, Coil... acting on several bodies
+        # (primitive_bodies.py: its hidden steps are an extrude's followers)
+        if extrude_bodies.lead_kind(obj) or extrude_bodies.followers_of(obj):
             return extrude_bodies.follower_problem(obj)
     except Exception:
         pass

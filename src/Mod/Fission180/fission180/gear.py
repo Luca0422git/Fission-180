@@ -252,7 +252,14 @@ def build(ref, options, feature=None, name="Gear"):
     src = primitives.work_body(primitives.owner_body(ref[0]), options, ref[0].Document)
     if feature is not None and ref[0] is feature:
         raise PrimitiveError("That face belongs to this gear itself. Pick another plane.")
-    if options["operation"] == "join" and _joins_nothing(src, feature, ref, options):
+    src, found, options = primitives.bodies_for(
+        feature, src, options, lambda: _tool_shape(ref, options), META, "gear"
+    )
+    if (
+        options["operation"] == "join"
+        and found is None
+        and _joins_nothing(src, feature, ref, options)
+    ):
         options = dict(options, operation="new_body")  # Fusion: a new body, not a lump
     operation = options["operation"]
 
@@ -263,7 +270,8 @@ def build(ref, options, feature=None, name="Gear"):
         _update(step, body, ref, options)
 
     return primitives.build_step(
-        feature, src, operation, type_id(operation), name, update, setup, prop=META
+        feature, src, operation, type_id(operation), name, update, setup, prop=META,
+        participants=found,
     )
 
 

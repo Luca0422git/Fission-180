@@ -46,6 +46,7 @@ REMEMBERED = (
 
 
 class GearPanel(PlacedPanel):
+    BODIES_PROP = gear.META
     FORMULA_KEYS = gear_core.NUMBER_KEYS
     NO_LIMIT_KEYS = ("teeth",)  # a whole number: refused with the reason instead
     TYPE_ORDER = ()

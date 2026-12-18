@@ -16,7 +16,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import coil, primitives, warn
+from . import coil, primitive_bodies, primitives, warn
 from .compat import QtWidgets
 from .primitives_ui import POSITION_LABELS, PlacedPanel, combo, safe, set_combo, start
 
@@ -36,6 +36,7 @@ SECTION_LABELS = [
 
 class CoilPanel(PlacedPanel):
     COUNTS_FRONT = True  # (a positive Height goes to +Y on the Front plane, like Fusion)
+    BODIES_PROP = coil.META
     FORMULA_KEYS = ("diameter", "revolutions", "height", "pitch", "angle", "section_size")
     TYPE_ORDER = ("diameter",)
     READY_KEY = "height"
@@ -67,6 +68,22 @@ class CoilPanel(PlacedPanel):
 
     def _into(self):
         return coil.auto_into(self.doc, self.ref, self.options, self.target)
+
+    def _test_bodies(self):
+        """Bodies to Cut from the points along the coil's middle (coil.auto_into), as its
+        operation is: its swept solid is slow to build at every change."""
+        if self.options.get("operation") not in primitive_bodies.OPERATIONS:
+            return
+        try:
+            found = self._into()
+        except Exception:
+            found = None
+        if found is None:
+            self.bodies_row.way = None
+            return
+        _operation, into, joinable = found
+        older = lambda found: sorted(found, key=lambda b: b.ID)  # noqa: E731
+        self.bodies_row.set_way(older(into), older(joinable))
 
     # -- form -----------------------------------------------------------------------------------------
     def _build_fields(self, form):
