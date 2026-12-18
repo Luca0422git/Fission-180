@@ -197,10 +197,17 @@ class SetupPanel(panels.CamPanel):
         )
         row("fixed", "Width (X)", self.number("width", stock["width"]).widget)
         row("fixed", "Depth (Y)", self.number("depth", stock["depth"]).widget)
-        row("fixed", "Height (Z)", self.number("height", stock["height"]).widget)
+        row(
+            "round",
+            "Diameter",
+            self.number(
+                "diameter", stock["diameter"], "A round stock's axis is the setup's Z"
+            ).widget,
+        )
+        row("height", "Height (Z)", self.number("height", stock["height"]).widget)
         for axis, name in AXIS_NAMES:
             row(
-                "fixed",
+                "fixed" if axis != "z" else "zplace",
                 "Model Position %s" % name,
                 self.choice(
                     axis + "_position",
@@ -209,7 +216,7 @@ class SetupPanel(panels.CamPanel):
                 ),
             )
             row(
-                "fixed",
+                "fixed" if axis != "z" else "zplace",
                 "Offset %s" % name,
                 self.number(axis + "_offset", stock[axis + "_offset"]).widget,
             )
@@ -260,9 +267,13 @@ class SetupPanel(panels.CamPanel):
         offset_mode = self.value("offset_mode")
         show = {
             "relative": mode == "relative",
-            "sides": mode == "relative" and offset_mode == "sides_top_bottom",
+            "sides": (mode == "relative" and offset_mode == "sides_top_bottom")
+            or mode == "rel_cylinder",
             "all": mode == "relative" and offset_mode == "all_sides",
             "fixed": mode == "fixed",
+            "round": mode == "fix_cylinder",
+            "height": mode in ("fixed", "fix_cylinder"),
+            "zplace": mode in ("fixed", "fix_cylinder"),
             "solid": mode == "solid",
             "preceding": mode == "preceding",
         }
@@ -326,7 +337,7 @@ class SetupPanel(panels.CamPanel):
             "round_up": self.value("round_up"),
             "all": {k: self.value("all_" + k) for k in ("xn", "xp", "yn", "yp", "zn", "zp")},
         }
-        for key in ("side", "top", "bottom", "width", "depth", "height"):
+        for key in ("side", "top", "bottom", "width", "depth", "height", "diameter"):
             stock[key] = self.value(key)
         for axis, _name in AXIS_NAMES:
             stock[axis + "_position"] = self.value(axis + "_position")
@@ -386,14 +397,20 @@ class SetupPanel(panels.CamPanel):
             self.say(str(exc), error=True)
             return
         size = core.box_size(frame.stock_box)
-        self.info.setText(
-            "Stock %s x %s x %s mm; origin at (%s) in the design"
-            % (
+        if frame.options["stock"]["mode"] in core.CYLINDER_MODES:
+            what = "Stock round, %s mm across and %s mm high" % (
+                core.fmt(size[0], 2),
+                core.fmt(size[2], 2),
+            )
+        else:
+            what = "Stock %s x %s x %s mm" % (
                 core.fmt(size[0], 2),
                 core.fmt(size[1], 2),
                 core.fmt(size[2], 2),
-                ", ".join(core.fmt(c, 2) for c in frame.placement.Base),
             )
+        self.info.setText(
+            "%s; origin at (%s) in the design"
+            % (what, ", ".join(core.fmt(c, 2) for c in frame.placement.Base))
         )
         self._dots(frame)
         if frame.warnings:

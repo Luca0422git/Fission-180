@@ -93,9 +93,8 @@ class Setup(unittest.TestCase):
     def test_bad_stock_is_refused_with_a_sentence(self):
         with self.assertRaises(core.CamError):
             core.setup_options({"stock": {"mode": "fixed", "width": 0}})
-        with self.assertRaises(core.CamError) as caught:
-            core.setup_options({"stock": {"mode": "rel_cylinder"}})
-        self.assertIn("turning", str(caught.exception))
+        with self.assertRaises(core.CamError):  # (a round stock of no size)
+            core.setup_options({"stock": {"mode": "fix_cylinder", "diameter": 0}})
         stock = core.setup_options({"stock": {"side": -60}})["stock"]
         with self.assertRaises(core.CamError):
             core.stock_box(MODEL, stock)
@@ -659,9 +658,43 @@ class TabsAtPointsAndPrecedingStock(unittest.TestCase):
         # it has no box of its own: manufacture.Frame takes the preceding setup's block
         with self.assertRaises(core.CamError):
             core.stock_box(MODEL, opts["stock"])
-        with self.assertRaises(core.CamError) as caught:
-            core.setup_options({"stock": {"mode": "rel_cylinder"}})
-        self.assertIn("turning", str(caught.exception))
+
+
+class RoundStock(unittest.TestCase):
+    """Before: Relative / Fixed size cylinder were greyed ("round stock is for turning");
+    Fusion mills round bar stock too."""
+
+    def test_relative_cylinder(self):
+        stock = core.setup_options(
+            {"stock": {"mode": "rel_cylinder", "side": 2, "top": 1, "bottom": 0}}
+        )["stock"]
+        cx, cy, r, z0, z1 = core.stock_cylinder([0, 0, -10, 40, 30, 0], stock)
+        self.assertEqual((cx, cy), (20.0, 15.0))
+        self.assertAlmostEqual(r, 25.0 + 2.0)  # (half the 40 x 30 diagonal, and the side offset)
+        self.assertEqual((z0, z1), (-10.0, 1.0))
+        self.assertEqual(
+            core.stock_box([0, 0, -10, 40, 30, 0], stock), [-7.0, -12.0, -10.0, 47.0, 42.0, 1.0]
+        )
+        # the model's own reach (a round part) instead of its box's corners
+        self.assertAlmostEqual(core.stock_cylinder([0, 0, -10, 40, 30, 0], stock, 20.0)[2], 22.0)
+
+    def test_fixed_cylinder(self):
+        stock = core.setup_options(
+            {
+                "stock": {
+                    "mode": "fix_cylinder",
+                    "diameter": 60,
+                    "height": 14,
+                    "z_position": "max",
+                    "z_offset": 1,
+                }
+            }
+        )["stock"]
+        self.assertEqual(
+            core.stock_cylinder([0, 0, -10, 40, 30, 0], stock), (20.0, 15.0, 30.0, -13.0, 1.0)
+        )
+        modes = {k: built for k, _t, built, _why in core.STOCK_MODES}
+        self.assertTrue(modes["rel_cylinder"] and modes["fix_cylinder"])
 
 
 class Paths(unittest.TestCase):
