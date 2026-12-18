@@ -1662,7 +1662,19 @@ def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_
         except (selectors.SelectionError, KeyError, ValueError) as exc:
             raise UserError("The %s selector does not fit %s: %s." % (element, body.Label, exc))
         if not names:
-            raise UserError("The %s selector picked nothing on %s." % (element, body.Label))
+            where = ""
+            tip = getattr(body, "Tip", None)
+            if source is not body and tip is not None and source is not tip:
+                # (the sketch sees its body as it is at its place in the timeline: a later
+                # chamfer's edges are not there yet, as in Fusion)
+                where = (
+                    " as it is where %s stands in the timeline (after %s): what later steps "
+                    "make is not there yet" % (sketch.Name, source.Label)
+                )
+            hint = "" if where else selectors.count_hint(0, 1, element)
+            raise UserError(
+                "The %s selector picked nothing on %s%s%s." % (element, body.Label, where, hint)
+            )
         out += [(source, n) for n in names]
     if args.get("body"):
         if faces_for_body:
@@ -1705,6 +1717,7 @@ def sketch_project(ctx, args):
             )
         if kind in ("project", "include_3d", "intersect"):
             from ... import sketch_include3d
+            from ..ops import selectors
 
             picks = []
             if {"edges", "faces", "body"} & set(args):
@@ -1721,6 +1734,7 @@ def sketch_project(ctx, args):
                 picks.append((obj, ""))
             defining = kind != "include_3d"
             failed = []
+            missed = 0  # intersect: elements the sketch's plane does not cut
             in_space = 0  # include_3d: edges / corners kept at their place in space
             for obj, sub in picks:
                 try:
@@ -1731,19 +1745,37 @@ def sketch_project(ctx, args):
                         # (Fusion: off the sketch plane it stays where it is, not flattened;
                         # the sketch's Included Curves, sketch_include3d.py)
                         in_space += sketch_include3d.include(sketch, obj, sub)
-                    elif kind != "intersect" and sketch_external.needs_reference(sketch, obj):
-                        # (another body or component: Project's reference, wave 7)
-                        sketch_external.project_across(sketch, obj, sub, defining=defining)
+                    elif sketch_external.needs_reference(sketch, obj):
+                        # (another body or component: Project's reference, wave 7; Intersect
+                        # too: FreeCAD refused another body's faces, "not allowed as
+                        # external geometry of this sketch")
+                        sketch_external.project_across(
+                            sketch, obj, sub, defining=defining, intersection=kind == "intersect"
+                        )
+                    elif sketch_external.built_on(obj, sketch):
+                        raise ValueError(sketch_external.made_after(obj))
                     else:
                         sketch.addExternal(obj.Name, sub, defining, kind == "intersect")
                 except Exception as exc:
-                    failed.append("%s (%s)" % (sub, exc))
-            if failed and (not args.get("body") or len(failed) == len(picks)):
+                    if kind == "intersect" and "Not able to add external shape" in str(exc):
+                        missed += 1  # (FreeCAD's words when the plane does not cut it)
+                        continue
+                    failed.append((sub, str(exc).rstrip(".")))
+            if failed and (not args.get("body") or len(failed) + missed == len(picks)):
                 # (a whole body: the faces the plane does not cut are passed over)
-                raise UserError("%s: could not come in: %s." % (kind, "; ".join(failed[:5])))
+                raise UserError(
+                    "%s: could not come in: %s." % (kind, selectors.grouped_reasons(failed))
+                )
             doc.recompute()
             added = len(sketch.ExternalGeo) - count + in_space
             if added <= 0:
+                if kind == "intersect":
+                    # (a plane that misses the part was answered "projected already?")
+                    raise UserError(
+                        "intersect: nothing came into %s: its plane does not cut what was "
+                        "picked (or that is in it already). query_geometry shows where the "
+                        "faces are; get_sketch where the sketch's plane is." % sketch.Name
+                    )
                 raise UserError(
                     "%s: nothing came into %s (projected already?)." % (kind, sketch.Name)
                 )

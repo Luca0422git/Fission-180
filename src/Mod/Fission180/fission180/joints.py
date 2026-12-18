@@ -3130,6 +3130,21 @@ def tie_own_motions(joint, angle=None, slide=None, lead=None):
     return values["angle"], values["slide"]
 
 
+def past_limits(joint, angle=None, slide=None):
+    """Sentences for the asked angle / slide that lie past the joint's limits (it stops at
+    them): Drive Joints' note and the AI's drive_joint answer say the same. "" if none."""
+    try:
+        lim = limits(joint)
+        said = [
+            core.past_limit(angle if has_angle(joint) else None, lim["angle"], "degrees"),
+            core.past_limit(slide if has_slide(joint) else None, lim["slide"], "mm"),
+        ]
+        return " ".join(s for s in said if s)
+    except Exception as exc:
+        warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
+        return ""
+
+
 def clamp_values(joint, angle=None, slide=None, lead=None):
     """(angle, slide) kept inside the joint's limits; None for a motion it does not have. A
     joint whose own motions are tied (tie_own_motions) keeps them tied: a limit reached by
