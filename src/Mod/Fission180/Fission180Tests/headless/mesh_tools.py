@@ -509,9 +509,9 @@ SESSION = [
     },
     {
         "tool": "convert_mesh",
-        "args": {"method": "organic"},
+        "args": {"method": "smooth"},
         "expect": "error",
-        "contains": ["prismatic, faceted"],
+        "contains": ["prismatic, organic, faceted"],
     },
     {
         "tool": "mesh_prepare",

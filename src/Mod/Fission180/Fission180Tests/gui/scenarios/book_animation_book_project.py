@@ -308,6 +308,18 @@ def callout_made():
     h.check("with its text", found and found[0]["text"] == "M4 x 14 screw")
     drawn = a.view_module().drawn_callouts(a.doc())
     h.check("and drawn", len(drawn) == 1 and drawn[0][1] == "M4 x 14 screw", drawn)
+    leaders = a.view_module().drawn_leaders(a.doc())
+    view = a.view_module().view_of(a.doc())
+    if leaders:
+        px, py = view.getPointOnViewport(leaders[0][1])
+        tx, ty = view.getPointOnViewport(leaders[0][2])
+        h.check(
+            "a leader line (Fusion's) goes from the pin up and right to the text, about 45 px",
+            tx - px > 25 and ty - py > 15 and 35 < ((tx - px) ** 2 + (ty - py) ** 2) ** 0.5 < 56,
+            ((px, py), (tx, ty)),
+        )
+    else:
+        h.check("a leader line is drawn", False)
     a.right_click_tab("Storyboard1", "Duplicate")
 
 

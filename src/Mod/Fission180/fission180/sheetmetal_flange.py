@@ -186,6 +186,12 @@ class FlangeFeature:
 
         add("App::PropertyLinkSubListGlobal", "Profiles", "Flange", "Sketch profiles or curves")
         add("App::PropertyLinkSubList", "Edges", "Flange", "Edges of the sheet metal body")
+        add(
+            "App::PropertyLinkSubListGlobal",
+            "SourceEdges",
+            "Flange",
+            "New Body: the edge of the other sheet metal body the flange starts from",
+        )
         add("App::PropertyLinkSubGlobal", "Target", "Flange", "To Object: face or plane")
         add("App::PropertyLinkSubGlobal", "OffsetRef1", "Flange", "Two Offsets: first reference")
         add("App::PropertyLinkSubGlobal", "OffsetRef2", "Flange", "Two Offsets: second reference")
@@ -395,38 +401,94 @@ def _plane_of(target):
     return place.Base, place.Rotation.multVec(App.Vector(0, 0, 1))
 
 
-def _weld_corners(result, base, names, rule, opts, options):
-    """The edge flange with its Linear / Laser Weld corners cut (sheetmetal_weld): a mitred
-    corner whose 2-bend relief (the flange's Corner Relief override, else the rule's) is a
-    weld shape is a closed corner; the mitre already makes the Arc Weld's seam. Raises
-    FormError with the reason when the seam cannot be cut."""
+def _corner_reliefs(obj, body, result, base, names, rule, opts, options):
+    """The edge flange with its mitred corners' 2-bend relief cut into the folded part: the
+    flange's Corner Relief override, else the rule's. Round / Square: the hole on the flat at
+    its Relief Placement, mapped onto the plate, both bends and both walls
+    (sheetmetal_relief). Linear / Laser Weld: the closed corner's seam made straight
+    (sheetmetal_weld; Arc Weld is the mitred corner as it is). Tear and Trim To Bend leave the
+    corner as the flange makes it. Every corner gets its relief, also one a later Corner
+    Closure closes: the closure puts it back first (sheetmetal_corner), so the part is built
+    the same way at every recompute and the faces keep their names (a flange that skipped
+    the relief once a closure existed broke a sketch on the closed wall after a rule edit).
+    Raises FormError with the reason."""
+    from . import sheetmetal_relief as relief
     from . import sheetmetal_weld as weld
     from . import sheetmetal_weld_core as weld_core
 
-    shape = options["corner_shape"] if options["override_corner_relief"] else (
-        rule["corner_relief_2bend_shape"]
-    )
-    if shape not in weld_core.CUT_WELDS:
+    override = options["override_corner_relief"]
+    shape = options["corner_shape"] if override else rule["corner_relief_2bend_shape"]
+    if shape not in weld_core.CUT_WELDS and shape not in relief.SHAPES:
         return result
     corners = form.mitred_corners(base, names, rule, opts)
     if not corners:
         return result
     eff = form.effective_rule(rule, opts)
+    T = rule["thickness"]
+    # an L-shaped plate's inside corner: its two flanges cross, no flat sheet makes it (the
+    # flat pattern refuses it) and Fusion's relief there is not documented: left as it is
+    corners = [c for c in corners if c.get("convex", True)]
+    if not corners:
+        return result
+    if shape in weld_core.CUT_WELDS:
+        todo = [
+            {"point": c["point"], "normal": c["up"], "shape": shape, "gap": eff["miter_gap"]}
+            for c in corners
+        ]
+        try:
+            return weld.weld_corners(result, todo, T, rule["k_factor"])
+        except weld.WeldError as exc:
+            raise FormError(
+                "%s corner relief: %s. Try Arc Weld, or another corner relief."
+                % (weld_core.LABELS[shape], exc)
+            )
+    size = float(options["corner_size"] if override else rule["corner_relief_2bend_size"])
+    placement = (
+        options["corner_placement"] if override else rule["corner_relief_2bend_placement"]
+    )
     todo = [
-        {"point": c["point"], "normal": c["up"], "shape": shape, "gap": eff["miter_gap"]}
+        {"point": c["point"], "normal": c["up"], "shape": shape, "size": size, "placement": placement}
         for c in corners
     ]
     try:
-        return weld.weld_corners(result, todo, rule["thickness"], rule["k_factor"])
-    except weld.WeldError as exc:
+        return relief.cut_corners(result, todo, T, rule["k_factor"])
+    except relief.ReliefError as exc:
         raise FormError(
-            "%s corner relief: %s. Try Arc Weld, or another corner relief."
-            % (weld_core.LABELS[shape], exc)
+            "%s corner relief: %s. Try a smaller size, another placement or another corner "
+            "relief." % (LABELS["corner_shape"].get(shape, shape), exc)
         )
 
 
-def compute(obj):
-    """The step's solid in its body's own coordinates."""
+def relief_material(step, point, reach, line=None):
+    """The material this edge flange's corner relief took within reach of point (or of the
+    line through point along `line`), body coordinates, or None: what a later Corner Closure
+    at that corner puts back before closing it (in Fusion a Corner Closure decides its
+    corner's relief)."""
+    import Part
+
+    if options_of(step)["kind"] != "edge" or step.Shape.isNull():
+        return None
+    try:
+        whole = compute(step, corner_reliefs=False)
+    except Exception as exc:
+        warn("flange %s without its corner reliefs: %s" % (step.Label, exc))
+        return None
+    taken = whole.cut(step.Shape)
+    if taken.isNull() or taken.Volume < 1e-9:
+        return None
+    if line is None:
+        zone = Part.makeSphere(reach, point)
+    else:
+        length = 2.0 * (step.Shape.BoundBox.DiagonalLength + reach)
+        zone = Part.makeCylinder(reach, length, point - line * (length / 2.0), line)
+    near = taken.common(zone)
+    return near if near.Volume > 1e-9 else None
+
+
+def compute(obj, corner_reliefs=True):
+    """The step's solid in its body's own coordinates (corner_reliefs=False: an edge flange's
+    mitred corners without their 2-bend relief, what a Corner Closure at such a corner starts
+    from)."""
     body = owner_body(obj)
     if body is None:
         raise FormError("A flange must be in a body.")
@@ -437,8 +499,17 @@ def compute(obj):
     if base_feature is not None and not base_feature.Shape.isNull() and base_feature.Shape.Solids:
         base = bodies.baked(curves.to_global(base_feature.Shape, base_feature))
     kind = options["kind"]
+    source = source_feature(obj)
+    if kind == "edge" and source is not None:
+        # New Body: the flange starts from another body's edge and is a body of its own;
+        # that body is left as it is (what the flange adds, nothing it would take away)
+        if source.Shape.isNull() or not source.Shape.Solids:
+            raise FormError("The body the flange starts from has no solid any more.")
+        base = bodies.baked(curves.to_global(source.Shape, source))
     if kind == "edge":
-        names = [sub for _o, sub in _links(obj.Edges)]
+        names = [sub for _o, sub in _links(obj.SourceEdges if source is not None else obj.Edges)]
+        if source is not None and len(names) != 1:
+            raise FormError("New Body takes one edge: pick a single edge, or use Join for several.")
         if base is None:
             raise FormError("An edge flange needs a sheet metal body: make a base flange first.")
         opts = form_options(options)
@@ -451,7 +522,14 @@ def compute(obj):
             if all(planes):
                 opts["offset_planes"] = planes
         result = form.edge_flange(base, names, rule, opts)
-        result = _weld_corners(result, base, names, rule, opts, options)
+        if corner_reliefs and source is None:
+            result = _corner_reliefs(obj, body, result, base, names, rule, opts, options)
+        if source is not None:
+            piece = form._clean(result.cut(base))
+            solids = [x for x in piece.Solids if x.Volume > 1e-6]
+            if len(solids) != 1:
+                raise FormError("The flange cannot be made a body of its own here: use Join.")
+            return bodies.to_local(solids[0], body)
     else:
         refs = _links(obj.Profiles)
         if not refs:
@@ -643,12 +721,28 @@ def default_rule_name(doc, component=None):
     return sheetmetal.active_rule_name(doc, component)
 
 
+def source_feature(step):
+    """New Body edge flange: the other body's step whose edge it starts from, else None."""
+    links = getattr(step, "SourceEdges", None) or []
+    for obj, _subs in links:
+        if obj is not None:
+            return obj
+    return None
+
+
 def _set_refs(step, kind, refs, target=None):
     if kind == "edge":
         grouped = {}
         for obj, sub in refs:
             grouped.setdefault(obj.Name, (obj, []))[1].append(sub)
-        step.Edges = [(obj, subs) for obj, subs in grouped.values()]
+        linked = [(obj, subs) for obj, subs in grouped.values()]
+        if refs and owner_body(refs[0][0]) is not owner_body(step):
+            step.SourceEdges = linked  # New Body: an edge of another body
+            step.Edges = []
+        else:
+            step.Edges = linked
+            if "SourceEdges" in step.PropertiesList:
+                step.SourceEdges = []
         step.Profiles = []
     else:
         grouped = {}
@@ -696,11 +790,14 @@ def make(
     target=None,
     hide=True,
     offset_refs=None,
+    edge_operation="join",
 ):
     """Make a flange step. kind: base / contour / edge. refs: [(sketch, "InternalFaceN")]
     (base), [(sketch, "EdgeN")] (contour) or [(feature, "EdgeN")] (edge, the body's last
     step). operation (base/contour): new_body, new_component or join (into `body`, a sheet
-    metal body). Returns the step; raises FormError with the reason (nothing is left behind)."""
+    metal body). edge_operation (edge): join (the edge's body) or new_body (Fusion: one edge
+    only; a sheet metal body of its own, with the edge's body's rule, that body left as it
+    is). Returns the step; raises FormError with the reason (nothing is left behind)."""
     if kind not in KINDS:
         raise FormError("kind must be base, contour or edge")
     opts = dict(DEFAULTS)
@@ -716,6 +813,13 @@ def make(
                 "An edge flange goes on a sheet metal body: pick an edge of one (make it with a "
                 "base flange first)."
             )
+        if edge_operation == "new_body":
+            if len(refs) != 1:
+                raise FormError(
+                    "New Body takes one edge: pick a single edge, or use Join for several."
+                )
+            made_body = new_sheet_body(doc, sheetmetal.body_rule_name(body), "new_body")
+            body = made_body
     elif operation == "join":
         if body is None or not sheetmetal.is_sheet_metal_body(body):
             raise FormError("Join adds the flange to a sheet metal body: pick or make one first.")
@@ -847,6 +951,8 @@ def hide_sketches(refs):
 def picks_of(step):
     """[(object, sub)] of the step's profiles or edges."""
     if options_of(step)["kind"] == "edge":
+        if source_feature(step) is not None:
+            return _links(step.SourceEdges)
         return _links(step.Edges)
     return _links(step.Profiles)
 

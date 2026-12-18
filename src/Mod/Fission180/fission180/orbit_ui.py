@@ -45,6 +45,8 @@ LEFT = QtCore.Qt.LeftButton
 SHIFT = QtCore.Qt.ShiftModifier
 CTRL = QtCore.Qt.ControlModifier
 MODIFIERS = SHIFT | CTRL | QtCore.Qt.AltModifier | QtCore.Qt.MetaModifier
+NONE = QtCore.Qt.NoButton
+NO_KEYS = QtCore.Qt.NoModifier
 
 _state = {
     "filter": None,
@@ -530,8 +532,33 @@ class _ViewFilter(QtCore.QObject):
             warn("orbit: %s" % exc)
         return False
 
+    def _really_up(self, button):
+        try:
+            from . import pointer
+
+            return not (pointer.buttons() & button)
+        except Exception:
+            return False
+
+    def _lost_release(self, obj, event):
+        """The middle button went up where the view never saw it: the drag ends here.
+        FreeCAD gets the release it missed (its pan, orbit or zoom ends, with its pointer),
+        then a move with no button and no key (it takes the keys of an event as held)."""
+        press, self.press = self.press, None
+        if press is None or not press.forwarded:
+            return
+        pos, global_pos = QtCore.QPointF(event.position()), event.globalPosition()
+        modifiers = CTRL if press.plan == "zoom" else press.modifiers
+        self._forward(
+            obj, QtCore.QEvent.MouseButtonRelease, pos, global_pos, MIDDLE, NONE, modifiers
+        )
+        self._forward(obj, QtCore.QEvent.MouseMove, pos, global_pos, NONE, NONE, NO_KEYS)
+        log("middle-drag: its release went elsewhere (a dialog?); ended here")
+
     def _pressed(self, obj, event, double):
         button = event.button()
+        if self.press is not None and button != MIDDLE and self._really_up(MIDDLE):
+            self._lost_release(obj, event)  # (a press after a drag whose release was lost)
         if button == MIDDLE:
             plan = _plan(event.modifiers())
             if plan is None:
@@ -562,6 +589,14 @@ class _ViewFilter(QtCore.QObject):
             # drag there lost the rest of it (the zoom drag did not zoom, the orbit did not
             # turn: CI #145, #148). The drag ends at its release or a new press; FreeCAD
             # does not get that move either (it ended its pan or orbit there).
+            # Unless the button really is up (Qt's own record of it, hunt_navigation D): the
+            # release went elsewhere (a dialog opened in the middle of the drag and took the
+            # mouse). The drag ended there: FreeCAD stayed in its pan with its pan pointer,
+            # and this filter kept every move from the view (nothing lit up under the mouse)
+            # until the next middle press.
+            if self._really_up(MIDDLE):
+                self._lost_release(obj, event)
+                return False
             return True
         if press.done:
             # The second press of a double-click was acted on (Fit, the pivot): a move

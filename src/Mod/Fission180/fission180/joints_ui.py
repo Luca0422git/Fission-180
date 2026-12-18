@@ -1533,7 +1533,63 @@ class PositionSlot:
             self.panel.fields[self.name + ("_a", "_b")[index]].set_text(_label(pick))
 
 
-class JointPanel(_JointsPanel):
+class _OffsetFormulas:
+    """Offset X / Y / Z and Angle take a parameter or a formula ("gap", "gap / 2"), as in
+    Fusion, and the joint (or joint origin) follows it after OK (joints.OFFSET_FORMULAS).
+    preview.FormulaInput calls formula_typed / formula_cleared / formula_failed."""
+
+    FORMULA_NAMES = {"x": "Offset X", "y": "Offset Y", "z": "Offset Z", "angle": "Angle"}
+
+    def _formula_inputs(self, layout):
+        self._formulas = {}
+        for key, field in list(self.offset_fields.items()) + [("angle", self.angle)]:
+            preview.FormulaInput(self, key, field)
+        self.formulas = QtWidgets.QLabel("")
+        self.formulas.setObjectName("Fission180JointFormulas")
+        self.formulas.setWordWrap(True)
+        self.formulas.setVisible(False)
+        layout.addRow(self.formulas)
+
+    def _read_formulas(self, obj):
+        self._formulas = joints.offset_formulas(obj)
+        self.show_formulas()
+
+    def show_formulas(self):
+        label = getattr(self, "formulas", None)
+        if label is None:
+            return
+        rows = [
+            "%s = %s" % (self.FORMULA_NAMES.get(k, k), v)
+            for k, v in sorted(self._formulas.items())
+            if v
+        ]
+        label.setText("\n".join(rows))
+        label.setVisible(bool(rows))
+
+    def formula_typed(self, key, text, value):
+        if self._closed:
+            return
+        self._formulas[key] = text
+        self.show_formulas()
+        self._formula_value(key, value)
+
+    def formula_cleared(self, key):
+        if self._closed:
+            return
+        if self._formulas.pop(key, None) is not None:
+            self.show_formulas()
+            self.changed()  # the formula goes even when the number is the same
+
+    def formula_failed(self, key, text):
+        if self._closed:
+            return
+        self.message.setText("⚠ %s" % text)
+
+    def _formula_value(self, key, value):
+        self.changed()
+
+
+class JointPanel(_OffsetFormulas, _JointsPanel):
     """Fusion's Joint dialog. Component 1 moves onto component 2."""
 
     title = "Joint"
@@ -1612,6 +1668,7 @@ class JointPanel(_JointsPanel):
         self.angle, _ = self.form_field(
             pos, "Angle", 0.0, "deg", lambda v: self._offset("angle", v)
         )
+        self._formula_inputs(pos)  # (a parameter or formula: the joint follows it)
         self.flip = QtWidgets.QPushButton("Flip")
         self.flip.setObjectName("Fission180Joint_flip")
         self.flip.setCheckable(True)
@@ -1668,6 +1725,7 @@ class JointPanel(_JointsPanel):
                 field.set_value(data[key])
             self.angle.set_value(data["angle"])
             self.flip.setChecked(bool(data["flip"]))
+            self._read_formulas(joint)
             axes = joints._json(joint, joints.PROPS["axes"], joints.default_axes(kind))
             for label, (box, _c) in self.axis_boxes.items():
                 hole_common.set_combo(box, axes.get(AXIS_KEYS[label], "z"))
@@ -1809,6 +1867,9 @@ class JointPanel(_JointsPanel):
             self.restart()
 
     # -- fields ------------------------------------------------------------------------------------
+    def _formula_value(self, key, value):
+        self._offset(key, value)
+
     def _offset(self, key, value):
         if self._quiet or self._closed:
             return
@@ -1951,6 +2012,7 @@ class JointPanel(_JointsPanel):
             joints.set_offset(self.joint, **offset)
             if axes:
                 joints.set_axes(self.joint, **axes)
+        joints.set_offset_formulas(self.joint, self._formulas, offset)
         self._apply_limits()
         attach_views(self.doc)
         realign, self._realign = made or self._realign, False
@@ -2266,7 +2328,7 @@ class AsBuiltPanel(_JointsPanel):
 
 
 # -- Joint Origin ----------------------------------------------------------------------------------
-class JointOriginPanel(_JointsPanel):
+class JointOriginPanel(_OffsetFormulas, _JointsPanel):
     """Fusion's Joint Origin: one snap point plus offsets, angle and flip."""
 
     title = "Joint Origin"
@@ -2299,6 +2361,7 @@ class JointOriginPanel(_JointsPanel):
             field, _ = self.form_field(self.layout, label, 0.0, "mm", lambda v: self.changed())
             self.offset_fields[key] = field
         self.angle, _ = self.form_field(self.layout, "Angle", 0.0, "deg", lambda v: self.changed())
+        self._formula_inputs(self.layout)  # (a parameter or formula: the origin follows it)
         self.flip = QtWidgets.QPushButton("Flip")
         self.flip.setCheckable(True)
         self.flip.toggled.connect(lambda on: self._guarded(self.changed))
@@ -2312,6 +2375,7 @@ class JointOriginPanel(_JointsPanel):
                 field.set_value(data[key])
             self.angle.set_value(data["angle"])
             self.flip.setChecked(bool(data["flip"]))
+            self._read_formulas(origin)
             on = joints.joint_origin_owner(origin)
             if on is not None:
                 part = joints.part_of(on) or on
@@ -2393,7 +2457,8 @@ class JointOriginPanel(_JointsPanel):
             joints._set_json(
                 self.origin, joints.PROPS["offset"], dict(joints.default_offset(), **offset)
             )
-            joints.place_joint_origin(self.origin)
+        joints.set_offset_formulas(self.origin, self._formulas, offset)
+        joints.place_joint_origin(self.origin)
 
     def preview_steps(self):
         return [self.origin] if self.origin is not None else []
@@ -2705,7 +2770,8 @@ class DrivePanel(_JointsPanel):
                 % (hit[0].Label, hit[1].Label)
             )
         else:
-            self.note.setText("")
+            # (a value past a limit stops at it: the box shows the limit, this says why)
+            self.note.setText(joints.past_limits(self.joint, angle, slide))
 
     def _fit_slider(self, slider, value, scale):
         """The slider shows `value`, its range widened when the value goes past it (a joint
@@ -2771,6 +2837,28 @@ def toggle_ground(obj):
     return True
 
 
+def _last_id(doc):
+    try:
+        from . import components
+
+        return components.last_id(doc)
+    except Exception:
+        return None
+
+
+def _claim_for_active(doc, since):
+    """(assembly context) A step a command without a dialog made while a component is active
+    is that component's, as the dialogs' are (taskui._claim_new_steps): Capture Position with
+    a subassembly active put "Position 1" in the design's timeline only, so the active
+    component's timeline showed nothing after the click."""
+    try:
+        from . import components
+
+        components.claim_steps(doc, since, components.active_component(doc))
+    except Exception as exc:
+        warn("timeline owner of the new step: %s" % exc)
+
+
 def capture_position(doc):
     if doc is None:
         commands.tell("Open or start a design first.")
@@ -2779,8 +2867,10 @@ def capture_position(doc):
         return None
     doc.openTransaction("Capture Position")
     try:
+        since = _last_id(doc)
         obj = joints.capture_position(doc)
         attach_views(doc)
+        _claim_for_active(doc, since)
         preview.recompute(doc)
     except Exception as exc:
         _close_step(doc, abort=True)

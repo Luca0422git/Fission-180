@@ -894,10 +894,13 @@ def mitred_corners(shape, edge_names, rule, options=None):
             shared = _shared_vertex(frames[i], frames[j])
             if shared is None:
                 continue
-            point = shared[0]
+            point, _ta, tb = shared
             if (frames[j].out - frames[i].out).Length < 1e-6:
                 continue
             corner = point + frames[i].out * xc + frames[j].out * xc
+            # an outside corner of the plate: edge b runs away from the shared vertex against
+            # flange a's outward way (at an L-shaped plate's inside corner it runs along it)
+            away_b = frames[j].axis * (1.0 if tb == 0.0 else -1.0)
             found.append(
                 {
                     "point": corner,
@@ -905,6 +908,7 @@ def mitred_corners(shape, edge_names, rule, options=None):
                     "out_b": V(frames[j].out),
                     "up": V(frames[i].up),
                     "edges": (frames[i].name, frames[j].name),
+                    "convex": frames[i].out.dot(away_b) < 0.0,
                 }
             )
     return found

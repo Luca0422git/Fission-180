@@ -97,7 +97,7 @@
     }
   ],
   "expect": {
-    "volume": 9041.3072,
+    "volume": 9039.36918,
     "bbox": [
       0.0,
       -0.0,
@@ -107,9 +107,9 @@
       21.0
     ],
     "solids": 1,
-    "faces": 24,
+    "faces": 26,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4: the closed corner laid flat (sm-flat's unfolder), a 4 mm circle cut where the bends' centre lines cross, folded back",
+    "note": "measured with FreeCAD 1.1.4: the closed corner laid flat (sm-flat's unfolder), a 4 mm circle cut where the bends' centre lines cross, folded back. Checked through the flat: the circle takes 3.78837 mm2 from the closed corner's flat and the result laid flat has lost 3.78838. Re-measured 2026-12-18: before, the folded-back cut tools failed OpenCASCADE's boolean check and only 0.32890 of the circle was cut (9041.30719, 24 faces)",
     "rel_tol": 1e-05,
     "abs_tol": 0.001
   }

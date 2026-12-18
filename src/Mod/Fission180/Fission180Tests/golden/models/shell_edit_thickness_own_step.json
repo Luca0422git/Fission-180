@@ -1,0 +1,119 @@
+{
+  "id": "shell_edit_thickness_own_step",
+  "title": "An enclosure (rounded top edges, shelled 1.5 mm open at the bottom, three holes in a pattern) whose shell is edited to 3 mm: thicker than the rounds, Fission 180's shell step takes the new thickness (the AI's edit set FreeCAD's Value on it before 2026-12-18)",
+  "tags": [
+    "shell",
+    "edit",
+    "fillet",
+    "hole",
+    "pattern"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            30
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "radius": 2,
+      "edges": {
+        "type": "line",
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 4
+      }
+    },
+    {
+      "op": "shell",
+      "id": "sh1",
+      "thickness": 1.5,
+      "faces": {
+        "normal": [
+          0,
+          0,
+          -1
+        ],
+        "count": 1
+      }
+    },
+    {
+      "op": "hole_at",
+      "id": "h1",
+      "face": {
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 1
+      },
+      "at": [
+        10,
+        10,
+        10
+      ],
+      "extent": "all",
+      "diameter": 4,
+      "tap_type": "simple",
+      "drill_point": "flat"
+    },
+    {
+      "op": "pattern_rect",
+      "id": "p1",
+      "features": [
+        "h1"
+      ],
+      "direction": "X",
+      "count": 3,
+      "spacing": 10
+    },
+    {
+      "op": "edit",
+      "target": "sh1",
+      "set": {
+        "thickness": 3
+      }
+    },
+    {
+      "op": "reopen"
+    }
+  ],
+  "expect": {
+    "volume": 6057.793487,
+    "bbox": [
+      0,
+      0,
+      0,
+      40,
+      30,
+      10
+    ],
+    "source": "analytic",
+    "note": "V = Vf(40,30,10,2) - 34*24*7 (the inside a sharp box: 3 mm under 2 mm rounds) - 3 holes pi*2^2*3 through the 3 mm top"
+  }
+}

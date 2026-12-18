@@ -14,9 +14,9 @@ radius inside out (a 12 mm wall came back as a hole of radius 2 on the other sid
 axis), and until 2026-12-16 the dialog held 30 at 19.99 mm: a side wall 0.01 mm thick.
 
 Shell, a box with its 4 top edges rounded 3 mm (Fillet), Tangent Chain unticked, the flat top
-taken away, 3 typed inside: refused at once, "exactly as thick as the part's 3 mm rounds", not
-held at a limit (a thicker wall may fit); Cancel. OpenCASCADE never returned there: the window
-froze (2026-12-16).
+taken away, 3 typed inside: answered at once (OpenCASCADE never returned there: the window
+froze, 2026-12-16; it was then refused "exactly as thick as the part's 3 mm rounds"): built
+since the 2026-12-17 bug hunt with sharp inside corners, as in Fusion; Cancel.
 
 Draft, a second box, fixed plane XY, the front face: the angle handle turned far stops at
 the steepest angle that works (the preview is the box with that face drafted); 80 typed is
@@ -256,7 +256,8 @@ def cup_made():
 
 # -- Shell on a box with rounded top edges: a wall exactly as thick as the rounds -------------
 # OpenCASCADE never returned for a 3 mm inside wall under 3 mm rounds that meet at the box's
-# corners (the window froze; 2026-12-16): refused at once with the reason, not held as a limit.
+# corners (the window froze; 2026-12-16): built at once without asking it (shelling.
+# _without_rounds: the shell of the box without those rounds, kept where the part is).
 ROUND_EDGES = (V(20, 0, 10), V(40, 15, 10), V(20, 30, 10), V(0, 15, 10))
 ROUNDS_TOP = V(20, 15, 10)
 
@@ -330,17 +331,11 @@ def rounds_refused():
     p = sd.shell_panel()
     text = msg(p)
     h.check("3 mm: the dialog answers (no freeze)", p is not None and Gui.Control.activeDialog())
-    h.check(
-        "refused at once, with the reason",
-        "exactly as thick as the part's 3 mm rounds" in text,
-        text,
-    )
-    h.check("not held at a limit below it", note(p) == "", note(p))
-    # (the 1 mm the dialog opened with is built: a wall under rounds that meet the opening
-    # smoothly, since the 2026-12-17 bug hunt; the preview keeps that last good wall)
-    walls = [o.InsideThickness.Value for o in sd.shells() if hasattr(o, "InsideThickness")]
-    h.check("no 3 mm shell made (the 1 mm preview kept)", walls in ([], [1.0]), walls)
-    h.shot("4-rounds-refused")
+    h.check("3 mm: built, no refusal", text == "" and note(p) == "", (text, note(p)))
+    v = h.solid_volume()
+    want = rounded_top(3) - 34 * 24 * 7  # the inside: a sharp box (Fusion's result)
+    h.check("3 mm: sharp inside corners", sd.close(v, want), (v, want))
+    h.shot("4-rounds-built")
     h.task_button("Cancel")
 
 

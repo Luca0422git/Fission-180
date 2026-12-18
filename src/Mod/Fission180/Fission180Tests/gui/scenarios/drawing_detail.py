@@ -8,7 +8,8 @@ A  Detail View: click the base view, the centre of a filleted corner (it snaps t
    fillet's centre), the circle's size (10 mm), then place the detail: DETAIL A at twice
    the base view's scale (2:1), showing the corner. The label typed C: DETAIL C (2:1).
    OK. Undo removes it; Redo brings it back.
-B  Detail View, centre clicked, Esc: nothing new.
+B  Detail View: a circle off the part (just beyond a rounded corner) is refused with the
+   reason (it made an invalid detail view); a centre clicked again, Esc: nothing new.
 C  Break View: click the base view, then two points 30 mm apart along it: a broken view
    stands in for it (the original hidden), 30 mm shorter plus the 10 mm gap; the gap
    typed 5; OK.
@@ -157,6 +158,18 @@ def b_command():
 def b_clicks():
     x, y = base_pos()
     d.click_at(x + 10, y + 5)
+    # (2026-12-18 bug hunt) a circle off the part, just beyond the rounded corner: TechDraw
+    # made an invalid (red) detail view of it
+    d.click_at(x + 29.5, y + 19.5)
+    d.click_at(x + 30.0, y + 19.5)
+
+
+def b_refused():
+    p = d.panel_of("DetailPanel")
+    said = p.message.text() if p is not None else ""
+    h.check("a circle off the part: it says so", "shows nothing of the part" in said, said)
+    h.check("no detail made of it", len(details()) == 1, details())
+    x, y = base_pos()
     d.click_at(x - 20, y - 10)
 
 
@@ -262,6 +275,7 @@ h.run(
         a_redone,
         b_command,
         b_clicks,
+        b_refused,
         b_escape,
         b_nothing,
         c_command,

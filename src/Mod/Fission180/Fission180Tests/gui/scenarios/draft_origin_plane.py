@@ -187,35 +187,64 @@ def xy_preview():
     h.shot("1-xy-plane")
 
 
-def picture_on_solid(label):
-    """Every point of the live picture lies on the exact drafted solid at its angle (as
-    draft_live checks it): the picture turns the sides about the same line, at z = 0."""
+def watch_live(p):
+    """Keep what the live picture shows each time it shows an angle (draft_ui calls
+    live_shown() right after drawing it). The step looks at what was shown, not at what is on
+    the screen when it looks: under load the 0.2 s rest after the last key can pass while the
+    typed keys are still being handled, and the exact solid then replaces the picture before
+    the step looks (--stress, 2026-12-18: 2 runs of 2 failed "the live picture shows"; the
+    picture had shown 1.0 and 1.5 while the keys were typed, and the exact preview at 1.5 had
+    run inside the same event handling and taken it away, as it must)."""
+    seen = []
+    original = p.live_shown
+
+    def shown(angle):
+        try:
+            pic = p._live.pictures[0]
+            faces, lines = pic.points_at(angle, None)
+            seen.append((float(angle), faces + lines, pic.placement))
+        except Exception as exc:  # (a test's recorder never stops the dialog)
+            seen.append((None, str(exc), None))
+        return original(angle)
+
+    p.live_shown = shown
+    return seen, lambda: setattr(p, "live_shown", original)
+
+
+def picture_on_solid(label, seen, want):
+    """The live picture showed `want` at once, and every point of it lies on the exact drafted
+    solid at that angle (as draft_live checks it): the picture turns the sides about the same
+    line, at z = 0."""
     import Part
 
     from fission180 import drafting
 
     p = panel()
-    live = getattr(p, "_live", None) if p is not None else None
-    if not h.check("%s: the live picture shows" % label, live is not None and live.shown):
+    shown = [x for x in seen if x[0] is not None and abs(x[0] - want) < 1e-9]
+    errors = [x[1] for x in seen if x[0] is None]
+    h.check(
+        "%s: the live picture showed it at once" % label,
+        shown and not errors,
+        (seen and [x[0] for x in seen], errors),
+    )
+    if not shown or p is None:
         return
-    angle = live.angles[0]
+    angle, points, placement = shown[-1]
     options = dict(p._spec_options())
     options["angle"] = angle
     exact = drafting.draft_shape(
         p.base.Shape, list(p.names()), drafting.build_spec(p.plane_ref, options, p.base)
     )
-    pic = live.pictures[0]
-    faces, lines = pic.points_at(angle, None)
-    back = pic.placement.inverse() if pic.placement is not None else None
+    back = placement.inverse() if placement is not None else None
     worst = 0.0
-    for q in faces + lines:
+    for q in points:
         v = V(*q)
         if back is not None:
             v = back.multVec(v)
         worst = max(worst, exact.distToShape(Part.Vertex(v))[0])
     h.check(
         "%s: the picture lies on the drafted solid at %.2f deg" % (label, angle),
-        worst < 2e-3 and abs(angle - 1.5) < 1e-9,
+        worst < 2e-3,
         "worst %.5f mm, angle %s" % (worst, angle),
     )
 
@@ -225,8 +254,12 @@ def typed():
     p = panel()
     if p is None:
         return
-    sd.type_into(p.angle.widget, "1.5")
-    picture_on_solid("typed 1.5")
+    seen, stop = watch_live(p)
+    try:
+        sd.type_into(p.angle.widget, "1.5")
+    finally:
+        stop()
+    picture_on_solid("typed 1.5", seen, 1.5)
 
 
 typed.done = previewed

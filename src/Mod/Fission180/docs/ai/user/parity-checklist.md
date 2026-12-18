@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 569 / 714 (79.7%)**
+**Fusion commands present: 574 / 714 (80.4%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **569 / 643 (88.5%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **574 / 643 (89.3%)**.
 
 What the number means:
 
@@ -124,15 +124,15 @@ What the number means:
 | | Ring | 9 | 9 | 100.0% |
 | | Overflow list | 8 | 7 | 87.5% |
 | | While a command runs | 2 | 2 | 100.0% |
-| **BROWSER** | all | **121** | **97** | **80.2%** |
+| **BROWSER** | all | **121** | **102** | **84.3%** |
 | | Design (top node) | 13 | 9 | 69.2% |
 | | Units | 1 | 1 | 100.0% |
 | | Named Views | 1 | 1 | 100.0% |
 | | Named view | 3 | 3 | 100.0% |
 | | Origin | 1 | 1 | 100.0% |
 | | Folder (Bodies, Sketches, Construction...) | 1 | 1 | 100.0% |
-| | Component | 30 | 19 | 63.3% |
-| | Body | 20 | 15 | 75.0% |
+| | Component | 30 | 23 | 76.7% |
+| | Body | 20 | 16 | 80.0% |
 | | Mesh body | 5 | 5 | 100.0% |
 | | Sketch | 11 | 8 | 72.7% |
 | | Construction plane, axis or point | 6 | 6 | 100.0% |
@@ -241,7 +241,7 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 
 - Overflow list > Fix/Unfix (not sure)
 
-### BROWSER (24)
+### BROWSER (19)
 
 - Design (top node) > Show All Components (not sure)
 - Design (top node) > Physical Material (not sure)
@@ -250,16 +250,11 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - Component > Cut
 - Component > Ground to Parent (not sure)
 - Component > Rigid Group (not sure)
-- Component > Create Selection Set
-- Component > Physical Material
-- Component > Appearance
 - Component > Texture Map Controls
 - Component > Save Copy As
-- Component > Open (not sure)
 - Component > Edit In Place
 - Component > Display Detail Control (not sure)
 - Body > Move/Copy
-- Body > Create Selection Set
 - Body > Texture Map Controls
 - Body > Cut
 - Body > Display Detail Control (not sure)
@@ -344,7 +339,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
 - `tab:sketch`: Isoparametric Curve, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table
-- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Properties
+- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Properties, Export STEP
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
 - `tab:cam_milling`: Environmental Map Analysis, Component Color Swatch, Properties
@@ -353,14 +348,15 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `nav`: Theme, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
 - `marking`: Set Orbit Center, Reset Orbit Center
 - `sketch-marking`: Toggle Driven, Break Link, Edit Pattern, Aligned, Horizontal, Vertical
+- `browser:selection_set`: Update Selection Set, Rename, Delete
 - `browser:document`: Create Drawing
 - `browser:sheet_metal_rule`: Sheet Metal Rules
 - `browser:plastic_rule`: Assign Plastic Rule, Manage Plastic Rules
 - `browser:settings`: Change Active Units
 - `browser:view`: Go to View
 - `browser:origin`: Create Sketch
-- `browser:component`: Move/Copy, Create Drawing, Move to Component
-- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground, Paste, Move to Component
+- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Get Latest, Move to Component
+- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground, Paste, Remove Appearance Override, Move to Component
 - `browser:joint`: Animate Joint Relationships, Rename
 - `browser:rigid_group`: Rename
 - `browser:motion_link`: Edit Motion Link, Suppress, Find in Timeline, Rename, Delete

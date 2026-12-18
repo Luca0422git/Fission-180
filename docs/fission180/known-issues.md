@@ -19,15 +19,16 @@ time you start it, but treat that as a safety net, not a plan.
 - **English only.** Fission 180's own screens, menus and messages are in English; there are no
   translations yet.
 - **The SHEET METAL and PLASTIC tabs** are still the least used so far. A few of Fusion's options
-  are not there yet (for example a Round or Square corner relief at a Flange's mitred corner is
-  cut into the flat pattern but not shown in the folded part, and a closed Brake Form lofted
-  flange needs a Rip before it lays flat). Design Advice takes a few seconds on a big part
+  are not there yet (for example Corner Closure's Smooth and Straight Line bend transitions
+  and 3-bend corners, and a closed Brake Form lofted flange needs a Rip before it lays flat; a
+  Lofted Flange is its own command, not a Type of the Flange dialog). Design Advice takes a few seconds on a big part
   (about 5 s for a plate with 400 holes) and runs again after each change to a checked body.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
-- **Simulation has Fusion's Static Stress study only**, one set of loads per study (make a
-  second study for another load case). Bodies that touch are glued (Bonded) unless you pick
+- **Simulation has Fusion's Static Stress study only.** A study can hold several load cases
+  (right-click a Load Case in the browser: New Load Case); gravity, when on, acts in every
+  load case. Bodies that touch are glued (Bonded) unless you pick
   another contact type: Separation, Sliding, Rough and No Contact work (Automatic Contacts for
   every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet.
   Separation and Rough take longer to solve (the solver works in steps), and a body held only
@@ -67,13 +68,18 @@ time you start it, but treat that as a safety net, not a plan.
   about 11 seconds on the test machine when you press OK (it took 18.5 there before; about
   12 to 30 seconds on a home computer, where it took 20 to 50), with a progress window and
   Cancel: almost all of it is one calculation of the geometry kernel, the 50 crossing grooves;
-  dragging a modeled thread before its chamfer takes 10 to 25 seconds, with no progress note.
-- **Convert Mesh (Prismatic) fits planes, cylinders, cones, spheres and tori only**: free-form
-  areas, and round areas too small or too rough (a very noisy scan) to fit well, stay many
-  small flat faces. Designs converted before 0.1.0-beta.4.5.1 keep their flat faces (so the
-  steps after them still find their faces): convert the mesh again to get round faces.
-  *Workaround:* for an editable part, rebuild the main shapes with sketches and features (an
-  AI can do it: ask it to "rebuild this with a timeline").
+  dragging a modeled thread before its chamfer takes 10 to 25 seconds (the chamfer is built
+  again on the shaft under the thread and the grooves cut again), with a wait cursor and a line
+  in the status bar saying so.
+- **Convert Mesh on a very noisy scan keeps some areas as triangles**: Prismatic fits planes,
+  cylinders, cones, spheres and tori, Organic also smooth free-form faces; an area that does
+  not fit well (small round features under heavy noise) stays small flat triangles while the
+  rest keeps its fitted faces, and such a scan takes longer (up to a few seconds per 1,000
+  triangles). Organic makes free-form areas B-spline patches, not Fusion's single T-spline
+  body. Designs converted before 0.1.0-beta.4.5.1 keep their flat faces (so the steps after
+  them still find their faces): convert the mesh again to get round faces. *Workaround:* for
+  an editable part, rebuild the main shapes with sketches and features (an AI can do it: ask
+  it to "rebuild this with a timeline").
 - **Some AI checks on very big designs still take 5 to 25 seconds the first time** (checking a
   1,700-face part: about 7 s on the test machine; comparing a Relic-sized rebuild: about 25 s,
   4.5 to 4.9 s when the AI compares again and nothing changed; Design Advice on 1,700 faces:
@@ -111,10 +117,12 @@ time you start it, but treat that as a safety net, not a plan.
 - **Cloud accounts.** Fission 180 does not sign in to Dropbox, OneDrive or Google Drive. A "cloud
   place" is the folder your own cloud app keeps in sync. *Workaround:* install the cloud app and
   pick its folder under Home > Connect a cloud or NAS.
-- **Components.** External components (a component in a file of its own) and Create Selection
-  Set are not built. A part inside a copy of a subassembly can be moved on its own (Move), but
-  not jointed on its own; a part inside a pattern's copy cannot be moved on its own; a
-  mirrored component cannot be edited on its own (in Fusion it is a component of its own).
+- **Components.** New Component cannot start an External component (an empty one saved as its
+  own design): save a design and use INSERT > Insert into Current Design, which links it (Get
+  Latest brings its changes; Break Link makes it part of this design). A part inside a copy of
+  a subassembly can be moved on its own (Move), but not jointed on its own; a part inside a
+  pattern's copy cannot be moved on its own; a mirrored component cannot be edited on its own
+  (in Fusion it is a component of its own).
   *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
   change the original, and every copy and mirror follows. Details:
   [parity/components.md](parity/components.md).
@@ -125,10 +133,6 @@ time you start it, but treat that as a safety net, not a plan.
 - **Drawings.** An exploded view shows the end of its storyboard, as Fusion's does: for another
   stage, make a storyboard that ends at that stage. A title block layout is edited as a list of
   fields (MODIFY > Title Block Layout), not drawn freehand on the sheet.
-- **Redo of Drive Joints with a drawing**: the Report view can show a TechDraw message once
-  ("2d reference is a Line", "Invalid selection"): FreeCAD recomputes the drawing's dimensions
-  a moment before TechDraw has drawn the view again. The dimensions are right as soon as the
-  view is drawn. *Workaround:* none needed.
 - **Export DWG needs a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
   on the computer; with one, each sheet is its own DWG. *Workaround:* without one, take the DXF
   the dialog offers: AutoCAD and other DWG programs open it.
@@ -141,9 +145,13 @@ time you start it, but treat that as a safety net, not a plan.
   threads (the Pizza Cutter's Wheel Bracket), on the edges the threads run out through.
   *Workaround:* leave the edges next to the threads out, or make the round before the threads.
   (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.1.)
-- **A modeled thread has one face per turn** on each flank (Fusion has one face for the whole
-  flank), so picking "the thread" face by face takes many clicks. *Workaround:* Offset Face and
-  Press Pull take the whole thread with one click.
+- **A modeled thread's crest has one face per turn** (its flanks and its root are one face each,
+  as in Fusion; a thread longer than 24 turns has a few). A thread saved before 0.1.0-beta.4.5.1,
+  a Hole's modeled thread, and a thread rounded or chamfered where it runs out (the blend is
+  built on the shaft under the thread and the grooves cut again) still have one face per turn
+  on each flank. *Workaround:* Offset Face and Press Pull take the whole thread with
+  one click; an old thread gets one face per flank when One Face Per Side is ticked in its
+  properties (steps after it made on its faces may need their faces picked again).
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.
