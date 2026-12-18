@@ -458,9 +458,9 @@ def _solid_from_regions(mesh, prismatic, tolerance):
         shells = joined.Shells
     if len(shells) != 1 or not shells[0].isClosed() or len(shells[0].Faces) != len(made):
         raise ValueError("the faces do not close into one shell")
-    solid = Part.Solid(shells[0])
-    if solid.Volume < 0:
-        solid.reverse()
+    from .shell_solid import solid_of
+
+    solid = solid_of(shells[0])
     volume = abs(float(mesh.Volume))
     if volume > 0 and abs(solid.Volume - volume) > 0.005 * volume + 1e-9:
         raise ValueError("volume %.6g instead of the mesh's %.6g" % (solid.Volume, volume))

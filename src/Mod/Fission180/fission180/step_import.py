@@ -183,9 +183,9 @@ def _pieces(shape, colours):
         for shell in shells:
             try:
                 if shell.isClosed():
-                    solid = Part.Solid(shell)
-                    if solid.Volume < 0:
-                        solid.reverse()
+                    from .shell_solid import solid_of
+
+                    solid = solid_of(shell)
                     found.append(solid)
                     continue
             except Exception:

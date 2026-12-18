@@ -158,7 +158,9 @@ def _closed_solid(shape):
         shells = [s for s in shape.Shells if s.isClosed()]
         if len(shells) != 1:
             return shape
-        shape = Part.Solid(shells[0])
+        from .shell_solid import solid_of
+
+        shape = solid_of(shells[0])
     elif len(shape.Solids) == 1:
         shape = shape.Solids[0]
     if shape.Volume < 0:
