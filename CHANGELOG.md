@@ -76,6 +76,8 @@ outside their plane) and grew into a bug hunt through every workspace.
 - **The AI** cuts into the part the shape is in, names the operation it chose, and no longer wraps
   a component in another one.
 - **Hardware:** suppressing a Hardware step removes the screws in all its holes.
+- **Revolve and Pipe:** letting go of a blue arrow over the part no longer sometimes picks the
+  face under the mouse when the preview took a moment to update.
 - **The browser's Origin** stays at the top after the last root body moves into a component.
 - Many more small fixes; the details are in docs/fission180/parity and known-issues.md.
 
