@@ -2,8 +2,10 @@
 """A design in inches, end to end (units hunt), with real input.
 
   A  Browser > Units: mm > Change Active Units: Inch, OK.
-  B  A rectangle sketched, E, Distance typed "1 1/2" and Enter (an inch design's mixed
-     number: FreeCAD's box read it as 1, Fission 180's reader refused it): 1.5 in high.
+  B  A rectangle sketched, E, Distance typed "1 1/2", OK clicked (an inch design's mixed
+     number: FreeCAD's box read it as 1, Fission 180's reader refused it): 1.5 in high. The
+     click moves the focus to OK first, so the box finishes as it does for a person (the
+     harness's click left the focus in the box, and FreeCAD's part reading was taken).
   C  E on the top face, Distance typed "3/4 in" and Enter (the unit belongs to the whole
      fraction: it was read as 3 / (4 in), "a value with another unit"): 0.75 in more.
   D  UTILITIES > Export: Unit Type starts at Inch, the design's unit (it always started at
@@ -119,7 +121,7 @@ def b_distance():
 
 
 def b_ok():
-    _enter()
+    h.task_button("OK")  # (a real click: the box finishes first, as for a person)
 
 
 b_ok.done = lambda: h.solid_volume() > 1.0
