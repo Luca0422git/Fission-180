@@ -73,6 +73,15 @@ def _fission180_startup():
         FreeCAD.Console.PrintError("[Fission 180] startup check failed: %s\n" % exc)
 
 
+# Python's garbage collector on the window's thread only: run on a worker thread it could
+# deadlock with Qt (fission180/gc_main_thread.py).
+try:
+    from fission180 import gc_main_thread as _gc_main_thread
+
+    _gc_main_thread.install()
+except Exception as _exc:
+    FreeCAD.Console.PrintWarning("[Fission 180] garbage collection on the window's thread: %s\n" % _exc)
+
 # Once FreeCAD's window runs: follow workbench changes (see shell.startup).
 try:
     from PySide import QtCore

@@ -583,6 +583,16 @@ test there only checks that the border is asked for.
 - **A boolean can "succeed" with nothing done.** A cut with a slab that shares a B-spline face
   came back valid with +0.003 mm^3: compare the volume change with the tool's volume before
   believing it.
+- **A GUI test that hangs only sometimes: get the stacks of the stuck FreeCAD with gdb.**
+  surface4_presspull froze once on CI (2026-12-18) and passed on the retry; the harness's
+  watchdog could not even print the Python stacks (FreeCAD's `sys.stdout` has no file: now
+  written through a temporary file). Locally, a watcher ran the scenario with `--repeat 6` and,
+  once a `freecad` process lived over 200 s, `gdb -p <pid> -batch -ex "thread apply all bt 40"`.
+  It showed a deadlock: the Home page's worker thread ran Python's garbage collector, which
+  disconnected a dead PySide connection (Qt's lock held, waiting for the GIL) while the
+  window's thread held the GIL and waited for Qt's lock to make a QLabel. Python threads that
+  "never touch Qt" still can, through the collector. Cure: `fission180/gc_main_thread.py`
+  (automatic collection off, the window's thread collects on a timer).
 
 ## Changing files
 

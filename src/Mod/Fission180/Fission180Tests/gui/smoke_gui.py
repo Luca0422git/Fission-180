@@ -107,6 +107,10 @@ def step_ribbon():
     from fission180 import registry, ribbon_ui, shell
 
     check("Workbench activates", Gui.activeWorkbench().name() == "Fission180Workbench")
+    from fission180 import gc_main_thread
+
+    # (a worker thread's garbage collection deadlocked FreeCAD with Qt: CI 2026-12-18)
+    check("Garbage is collected on the window's thread only", gc_main_thread.installed())
     check(
         "All configured commands exist",
         not sorted(set(registry.MISSING)),
