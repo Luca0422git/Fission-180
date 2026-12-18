@@ -36,6 +36,8 @@ def broken_native(doc):
                 continue
             if shelling.owner_body(obj) is None:
                 continue
+            if getattr(obj, "Suppressed", False):
+                continue  # (a suppressed step passes the part on unshelled on purpose)
             state = list(getattr(obj, "State", []))
             if "Invalid" in state or "Error" in state:
                 found.append(obj)
