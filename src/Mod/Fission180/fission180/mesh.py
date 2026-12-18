@@ -707,9 +707,15 @@ def remesh_mesh(
     shape_preservation=core.SHAPE_PRESERVATION,
     sharp=False,
     boundaries=False,
+    version=None,
 ):
     """Remesh: new faces of a size set by Density. Adaptive puts more, smaller faces where
-    the shape bends; Uniform makes them all about the same size."""
+    the shape bends; Uniform makes them all about the same size. Version 2 (from 2026-12-18):
+    every new point put onto the original surface (the nearest point of its faces), then the
+    volume the flatter faces lose put back along the normals (a 20 mm ball at Density 0.25
+    lost 2.7 %, points 0.3 mm inside); version 1, FreeCAD's faces as they came, is kept for
+    steps saved before."""
+    version = REMESH_VERSION if version is None else version
     if mesh.CountFacets == 0:
         raise MeshError("The body has no faces to remesh.")
     box = mesh.BoundBox
@@ -736,7 +742,35 @@ def remesh_mesh(
         if rounds and not sharp and not (boundaries and not closed):
             work.smooth(Method="Taubin", Iteration=rounds)
     _orient_outward(work)
+    if version >= 2:
+        work = _onto_surface(mesh, work, edge, closed)
     return work
+
+
+REMESH_VERSION = 2  # what a new Remesh step computes (remesh_mesh)
+
+
+def _onto_surface(original, work, edge, closed):
+    """The remeshed body's points put onto the original's surface (each the nearest point of
+    the original's faces within half a face size), then, for a closed body, the original's
+    volume given back along the normals (the new flat faces cut under a curved surface)."""
+    from . import mesh_distance_core as distance
+
+    points, facets = _arrays(original)
+    if not len(facets):
+        return work
+    surface = distance.Surface(points[facets], max(0.5 * edge, 1e-6))
+    mine, faces = _arrays(work)
+    moved = surface.closest(mine)
+    faces_list = [tuple(f) for f in faces.tolist()]
+    if closed:
+        moved = core.keep_volume(moved.tolist(), faces_list, signed_volume(original))
+    else:
+        moved = [tuple(p) for p in moved.tolist()]
+    result = from_topology(moved, faces_list)
+    if closed and not result.isSolid():
+        return work  # (never a broken body: as FreeCAD made it)
+    return result
 
 
 SMOOTH_VERSION = 2  # what a new Smooth step computes (smooth_mesh)
@@ -881,12 +915,22 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
     if cut_type not in core.CUT_TYPES:
         raise MeshError("Unknown cut type: %s" % cut_type)
     base, away = App.Vector(*origin), App.Vector(*normal)
-    kept = mesh.copy()
-    kept.trimByPlane(base, away)  # keeps the side the normal points away from
-    kept.removeDuplicatedPoints()
-    other = mesh.copy()
-    other.trimByPlane(base, -away)
-    other.removeDuplicatedPoints()
+    # FreeCAD's trimByPlane breaks where the plane runs exactly through the mesh's own
+    # points (an edge in the plane: a 0/0 split, a sliver to (0, 0, 0) and points a little
+    # off the plane; a 44,700-face ball cut at its equator stayed open). There the halves are
+    # trimmed here instead (_trim: points on the plane used as they are).
+    on_plane = _points_on_plane(points, origin, normal, size_of(mesh))
+    if on_plane:
+        facets = [tuple(f) for f in mesh.Topology[1]]
+        kept = _trim(points, facets, origin, normal, on_plane)
+        other = _trim(points, facets, origin, core.scale(normal, -1.0), on_plane)
+    else:
+        kept = mesh.copy()
+        kept.trimByPlane(base, away)  # keeps the side the normal points away from
+        kept.removeDuplicatedPoints()
+        other = mesh.copy()
+        other.trimByPlane(base, -away)
+        other.removeDuplicatedPoints()
     if cut_type == "Split Faces":
         merged, groups = _join_halves(kept, other, size_of(mesh))
         return merged, None, groups
@@ -900,6 +944,63 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
     return kept, (other if cut_type == "Split Body" else None), None
 
 
+CUT_STATE = {"minimal_fallbacks": 0}  # (tests: the Minimal net was needed this often)
+
+
+def _points_on_plane(points, origin, normal, size):
+    """The distance within which a point counts as on the plane (a billionth of the body's
+    size) when some of the mesh's points lie on it, else 0."""
+    near = 1e-9 * max(size, 1e-9)
+    for p in points:
+        if abs(core.dot(core.sub(p, origin), normal)) <= near:
+            return near
+    return 0.0
+
+
+def _trim(points, facets, origin, normal, near):
+    """The part of the mesh on the side `normal` points away from, cut at the plane: points
+    within `near` of it count as on it and are used as they are; an edge across it gets one
+    new point, shared by both its facets; facets in the plane are left out (the cut's fill
+    closes it). (FreeCAD's trimByPlane where points lie on the plane: see plane_cut_mesh.)"""
+    side = []
+    for p in points:
+        d = core.dot(core.sub(p, origin), normal)
+        side.append(0.0 if abs(d) <= near else d)
+    out_points = list(points)
+    made = {}
+
+    def crossing(a, b):
+        key = (a, b) if a < b else (b, a)
+        found = made.get(key)
+        if found is None:
+            t = side[a] / (side[a] - side[b])
+            pa, pb = points[a], points[b]
+            out_points.append(tuple(pa[k] + t * (pb[k] - pa[k]) for k in range(3)))
+            found = made[key] = len(out_points) - 1
+        return found
+
+    out = []
+    for tri in facets:
+        s = [side[i] for i in tri]
+        if all(x <= 0 for x in s):
+            if any(x < 0 for x in s):
+                out.append(tuple(tri))
+            continue  # (all three on the plane: left out)
+        if all(x >= 0 for x in s):
+            continue
+        poly = []
+        for k in range(3):
+            a, b = tri[k], tri[(k + 1) % 3]
+            if side[a] <= 0:
+                poly.append(a)
+            if (side[a] < 0 < side[b]) or (side[b] < 0 < side[a]):
+                poly.append(crossing(a, b))
+        for k in range(1, len(poly) - 1):
+            out.append((poly[0], poly[k], poly[k + 1]))
+    out_points, out = core.compact(out_points, core.drop_degenerate(out))
+    return from_topology(out_points, out)
+
+
 def _capped(half, origin, normal, fill, closed):
     """The half with its cut filled. A Uniform fill that leaves a closed body open (seen where
     the plane runs exactly through a ring of the mesh's own points) is done again the
@@ -910,7 +1011,9 @@ def _capped(half, origin, normal, fill, closed):
         again = half.copy()
         _cap(again, origin, normal, "Minimal")
         if again.isSolid():
-            log("Plane Cut: the Uniform fill left the cut open; filled the Minimal way")
+            # (a net: no known cut needs it; said loudly so a test notices it being used)
+            warn("Plane Cut: the Uniform fill left the cut open; filled the Minimal way")
+            CUT_STATE["minimal_fallbacks"] += 1
             return again
     return work
 
@@ -1780,6 +1883,10 @@ def ensure_properties(obj, step_kind):
         )
         _add(obj, "App::PropertyDistance", "Offset", group, "Rebuild Accurate: offset", 0.0)
     elif step_kind == "MeshRemesh":
+        # (a step saved before 2026-12-18 has none: 1, FreeCAD's faces as they came, a round
+        # body a little smaller; new steps are 2: on the original surface, the volume kept)
+        _add(obj, "App::PropertyInteger", "RemeshVersion", group,
+             "1: as FreeCAD made it, 2: on the original surface, volume kept", 1, hidden=True)
         _enum(obj, "RemeshType", group, "Adaptive or Uniform", core.REMESH_TYPES, "Adaptive")
         _add(obj, "App::PropertyFloat", "Density", group, "0 coarse .. 1 fine", core.REMESH_DENSITY)
         _add(
@@ -2074,6 +2181,7 @@ def compute(obj, step_kind):
             obj.ShapePreservation,
             obj.PreserveSharpEdges,
             obj.PreserveBoundaries,
+            int(getattr(obj, "RemeshVersion", 1) or 1),
         )
         return result, None, "%d -> %d faces" % (before, result.CountFacets)
     if step_kind == "MeshReduce":
@@ -2573,6 +2681,8 @@ def new_step(doc, step_kind, source, label=None):
     MeshStep(obj, step_kind)
     if step_kind == "MeshSmooth":
         obj.SmoothVersion = SMOOTH_VERSION
+    if step_kind == "MeshRemesh":
+        obj.RemeshVersion = REMESH_VERSION
     obj.Source = source
     obj.Label = label or (source.Label if source is not None else name)
     attach_view(obj)

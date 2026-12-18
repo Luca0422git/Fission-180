@@ -6,7 +6,7 @@ dragged, Create Mesh Section Sketch on a scan.
 
 A  Insert Mesh scan.stl: one body, 44,700 triangles, closed.
 B  MESH > Remesh, the scan picked in the browser: Preview off at first, nothing computed; Preview
-   on: a Remesh step with other faces, closed, the volume within 4 %; Density 0.1: the preview
+   on: a Remesh step with other faces, closed, the volume within 0.1 %; Density 0.1: the preview
    follows (fewer faces); Uniform: it follows again; Cancel: no Remesh step, the scan as it was.
 C  MESH > Plane Cut, the scan clicked, the XY square: the cut through the middle keeps the half
    below (closed, about half the volume: before 2026-12-18 the cut stayed open here, the plane
@@ -91,10 +91,10 @@ def b_previewed():
     state["remesh_faces"] = m.facets(st)
     h.check("Preview: other faces", m.facets(st) != state["faces"], m.facets(st))
     h.check("Preview: closed", m.closed(st), m.analysis(st))
-    # (FreeCAD's remesher moves points up to 0.3 mm in on this ball and its fewer, flatter
-    # triangles cut under the curve: 2.7 % less at Density 0.25; open finding of the hunt)
-    h.check("Preview: the volume within 4 %",
-            abs(m.volume(st) - state["volume"]) <= 0.04 * state["volume"], m.volume(st))
+    # (before 2026-12-18 FreeCAD's remesher moved points up to 0.3 mm in on this ball and
+    # lost 2.7 % of its volume; now the points are put back onto the surface)
+    h.check("Preview: the volume within 0.1 %",
+            abs(m.volume(st) - state["volume"]) <= 0.001 * state["volume"], m.volume(st))
     m.set_spin(m.panel().density, 0.1)
 
 
