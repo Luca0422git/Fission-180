@@ -206,7 +206,9 @@ def _checks():
         _print(cam.machine_comp(op), comp + ": a program for the machine beside the toolpath")
         _no_gouge(cam, setup, [op], comp)
         for post in leads.COMP_POSTS:
-            out = cam.post_process(setup, post, background=(post == "fanuc"))
+            # (in this FreeCAD, one after the other: the Fanuc post failed the second time
+            # with "Cannot access attribute 'Proxy' of deleted object" before)
+            out = cam.post_process(setup, post)
             text = out["gcode"]
             lines = [ln for ln in text.splitlines() if word in ln.split()]
             _print(
@@ -417,6 +419,8 @@ def _checks():
     cam.generate(cam.needing(s1))
     _print(cam.Frame(s2).rest, "preceding: Setup1 made again, its rest is used again")
 
+    _more_checks(cam, core, leads)
+
     # -- 4. 3D Adaptive Clearing says it is experimental ------------------------------------------
     b = _build(
         [
@@ -438,3 +442,195 @@ def _checks():
         "3D Adaptive: the plan warns and points at Simulate",
         planned["warnings"],
     )
+
+
+def _comp_program_ok(cam, core, leads, setup, op, what):
+    """The program posted with LinuxCNC reads clean, every pass turns compensation on and
+    off once, and nothing goes down sideways (a ramp) while it is on."""
+    out = cam.post_process(setup, "linuxcnc")
+    _print(
+        out["check"]["problems"] == [],
+        what + ": the checker reads it clean",
+        out["check"]["problems"],
+    )
+    moves = [m for m in leads.read(cam.toolpath(op)) if isinstance(m, leads.Move)]
+    on = off = 0
+    comp = False
+    bad = []
+    pos = [None, None, None]
+    for command, params, n in core.iter_gcode(out["gcode"]):
+        start = list(pos)
+        for i, a in enumerate("XYZ"):
+            if a in params:
+                pos[i] = params[a]
+        if command in ("G41", "G42"):
+            comp, on = True, on + 1
+        if command == "G40" and comp:
+            comp, off = False, off + 1
+        if (
+            comp
+            and None not in start
+            and pos[2] < start[2] - 1e-6
+            and (abs(pos[0] - start[0]) > 1e-6 or abs(pos[1] - start[1]) > 1e-6)
+        ):
+            bad.append(n)
+    _print(on == off and on >= 2, what + ": on and off once a pass", (on, off))
+    _print(bad == [], what + ": no ramp while compensation is on", bad[:5])
+    return out
+
+
+def _more_checks(cam, core, leads):
+    import Part
+
+    # -- compensation with finishing passes, and with a ramp ------------------------------------
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            contour(
+                "fin",
+                passes={
+                    "compensation": "control",
+                    "finishing_passes": 1,
+                    "finishing_stepover": 0.5,
+                },
+            ),
+            contour(
+                "ramp",
+                passes={"compensation": "control", "multiple_depths": True, "stepdown": 4},
+                linking={"ramp": "helix", "ramp_angle": 5},
+                geometry=TABS,
+            ),
+        ]
+    )
+    setup = b.objects["s1"]
+    for name in ("fin", "ramp"):
+        op = b.objects[name]
+        _print(
+            cam.state(op) == "valid", "control + %s: a toolpath" % name, cam.result(op).get("error")
+        )
+        _no_gouge(cam, setup, [op], "control + " + name)
+        _comp_program_ok(cam, core, leads, setup, op, "control + " + name)
+        cam.set_suppressed(op, True)
+    for name in ("fin", "ramp"):
+        cam.set_suppressed(b.objects[name], False)
+
+    # -- the passes come down at rapid speed through what the pass before cut ----------------------
+    b = _build([BLOCK, SETUP, contour("deep", passes={"multiple_depths": True, "stepdown": 4})])
+    setup, op = b.objects["s1"], b.objects["deep"]
+    downs = [
+        s["points"][-1][2]
+        for s in cam.segments(op)
+        if s["kind"] == "rapid" and s["points"][-1][2] < 0.0
+    ]
+    _print(
+        sorted(round(z, 3) for z in downs) == [-7.5, -3.5],
+        "between passes: rapid down to 0.5 mm above the cut before",
+        downs,
+    )
+    stats = _no_gouge(cam, setup, [op], "between passes")
+    _print(stats["time_s"] > 0, "between passes: simulated")
+
+    # -- Entry positions --------------------------------------------------------------------------
+    # a click on the block's left face (design x 0, y 30): the setup's origin is the stock's
+    # -X -Y top corner, 8 mm round the block and 1 mm above it, so the contour starts at
+    # (8 - 3, 38) in the setup
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            contour(
+                "entry",
+                passes={"multiple_depths": True, "stepdown": 6},
+                linking={"entry_points": [[0.0, 30.0, 5.0]]},
+            ),
+        ]
+    )
+    setup, op = b.objects["s1"], b.objects["entry"]
+    _print(cam.state(op) == "valid", "entry: a toolpath", cam.result(op).get("error"))
+    moves = [m for m in leads.read(cam.toolpath(op)) if isinstance(m, leads.Move)]
+    starts = [moves[f].end for f, _l in leads.passes(moves)]
+    _print(
+        starts and all(abs(p[0] - 5.0) < 1e-4 and abs(p[1] - 38.0) < 1e-4 for p in starts),
+        "entry: every pass meets the contour where it was clicked",
+        starts,
+    )
+    _no_gouge(cam, setup, [op], "entry")
+    b.run(
+        {
+            "op": "cam_edit",
+            "target": "entry",
+            "options": {"linking": {"entry_points": [[30.0, 70.0, 5.0]]}},
+            "generate": False,
+        }
+    )
+    try:
+        cam.plan(op)
+        _print(False, "entry: a point off the contour is refused")
+    except core.CamError as exc:
+        _print(
+            "Entry position 1 is not on the picked contour" in str(exc),
+            "entry: a point off the contour is refused",
+            exc,
+        )
+
+    # -- the rest stock knows what was cut from the far side ----------------------------------------
+    # Setup1 faces 4 mm off the top (into the block: only the stock matters here); Setup2 (turned over, stock from Setup1) faces
+    # the bottom; Setup3 (turned back, stock from Setup2) must still see Setup1's pocket
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            {
+                "op": "cam_operation",
+                "id": "pocket",
+                "setup": "s1",
+                "kind": "face",
+                "tool": {"type": "flat", "diameter": 10, "number": 1},
+                "options": {"heights": {"bottom": {"from": "stock_top", "offset": -4.0}}},
+            },
+            {
+                "op": "cam_setup",
+                "id": "s2",
+                "stock": {"mode": "preceding"},
+                "wcs": {"flip_z": True},
+            },
+            {
+                "op": "cam_operation",
+                "id": "back",
+                "setup": "s2",
+                "kind": "face",
+                "tool": {"type": "flat", "diameter": 10, "number": 1},
+            },
+            {"op": "cam_setup", "id": "s3", "stock": {"mode": "preceding"}},
+        ]
+    )
+    s1, s2, s3 = b.objects["s1"], b.objects["s2"], b.objects["s3"]
+    rest1, _w = cam.rest_stock(s1)
+    rest2, why = cam.rest_stock(s2)
+    _print(rest2 is not None, "far side: Setup2 leaves a rest", why)
+    if rest2 is not None:
+        # Setup1 took the top 4 mm (design Z 7..11 over the stock); Setup2, seen from its own
+        # side, cannot see that: the rest must still not have it
+        probe = App.Vector(30.0, 20.0, 9.0)
+        _print(not rest2.isInside(probe, 1e-6, True), "far side: what Setup1 cut stays cut", probe)
+        _print(
+            rest2.Volume <= rest1.Volume + 1e-6,
+            "far side: never more than Setup1 left",
+            (rest2.Volume, rest1.Volume),
+        )
+        # Setup3 (the top up again) starts from both: Setup1's cut on top and Setup2's under
+        # the block are gone in the middle (the corners a round tool cannot reach stay)
+        fr3 = cam.Frame(s3)
+        shape3 = fr3.stock_shape()  # (design coordinates)
+        gone = [App.Vector(30.0, 20.0, 9.0), App.Vector(30.0, 20.0, -1.0)]
+        _print(
+            fr3.rest and not any(shape3.isInside(v, 1e-6, True) for v in gone),
+            "far side: Setup3's stock has neither cut (top and underneath)",
+            [shape3.isInside(v, 1e-6, True) for v in gone],
+        )
+        _print(
+            shape3.isInside(App.Vector(30.0, 20.0, 5.0), 1e-6, True),
+            "far side: the block itself is still there",
+        )
+    del Part

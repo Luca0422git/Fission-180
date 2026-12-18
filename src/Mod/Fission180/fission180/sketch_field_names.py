@@ -137,6 +137,7 @@ class FieldNames:
         self.pending = []  # _Typed of the boxes that took a formula, for the next shape
         self.first = 0  # the sketch's constraint count before that shape's dimensions
         self.bound = 0  # how many dimensions the last shape's formulas were bound to (tests)
+        self.reading = False  # a typed `Name = value` is being read (its own undo step)
 
     # -- starting ---------------------------------------------------------------------------
     def wants(self, field, event):
@@ -231,11 +232,14 @@ class FieldNames:
         try:
             from . import parameters
 
-            # (`Name = value` makes the parameter, in an undo step of its own)
-            got = parameters.read_typed(session.doc, text, kind)
+            # `Name = value` makes the parameter in an undo step of its own, and a value
+            # refused here makes none (the step is taken back: `Len=0mm` left Len behind)
+            self.reading = True
+            try:
+                got = parameters.read_typed(session.doc, text, kind, check=self._limits(kind))
+            finally:
+                self.reading = False
             value = got.value
-            if kind == "length" and value <= 1e-7:
-                raise ValueError("The value must be more than 0.")
         except Exception as exc:
             box.set_bad(True)
             try:
@@ -257,6 +261,16 @@ class FieldNames:
             self._feed(field, number_text(value, kind), key)
         except Exception as exc:
             warn("parameter name in a drawing box: %s" % exc)
+
+    @staticmethod
+    def _limits(kind):
+        """What FreeCAD's box refuses: a length of 0 or less (the tool would draw nothing)."""
+
+        def check(got):
+            if kind == "length" and got.value <= 1e-7:
+                raise ValueError("The value must be more than 0.")
+
+        return check
 
     def _feed(self, field, text, key):
         """Type `text` into FreeCAD's box as a keyboard would (it replaces what the box
@@ -284,8 +298,8 @@ class FieldNames:
     def settled(self, kind):
         """The sketch committed, aborted or undid a step (from FreeCAD's signal: only a
         timer here)."""
-        if not self.pending:
-            return
+        if not self.pending or self.reading:
+            return  # (the step of a parameter typed in the next box: not the shape's)
         if kind == "commit":
             QtCore.QTimer.singleShot(0, self.bind)
         elif kind in ("abort", "undo", "redo"):

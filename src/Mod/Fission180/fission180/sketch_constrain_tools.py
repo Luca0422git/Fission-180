@@ -973,7 +973,7 @@ class Midpoint(PickConstraint):
         sketch = self.sketch
         # an arc: the point on it, on a hidden helper line from the centre that the arc's
         # ends are symmetric about, shown and deleted as one constraint (sketch_arc_middle;
-        # until 0.1.0-beta.4.5.x the helper was a visible construction line and four
+        # until 0.1.0-beta.4.5.0 the helper was a visible construction line and four
         # constraints). The point is first put at the arc's middle (Fusion snaps it there).
         from . import sketch_arc_middle
 

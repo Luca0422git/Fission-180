@@ -38,19 +38,17 @@ time you start it, but treat that as a safety net, not a plan.
   can stop answering for about 3 seconds; the solve itself runs in the background.
   *Workaround:* start coarse, then refine where the colours change most (Local Mesh Control)
   and compare.
-- **The ANIMATION workspace is new in this beta.** It moves components only (a design of plain
-  bodies has nothing to animate), and a component hidden in Design stays hidden in every
-  storyboard. Publish Video writes AVI (plays in VLC and Windows' players): MP4 stays greyed
-  until the free ffmpeg program is installed (the entry's tip says where to get it).
-  *Workaround:* in Design, right-click the bodies > Create Components from Bodies, and show
-  what should be seen; use AVI or PNG pictures, or install ffmpeg.
+- **The ANIMATION workspace is new in this beta.** As in Fusion it moves components (a design
+  of plain bodies is offered Create Components from Bodies in one click). Publish Video's MP4
+  is at most 4096 x 2304 pixels (what Windows' players play). *Workaround:* for a larger
+  video choose AVI or PNG pictures.
 - **The MANUFACTURE workspace is new in this beta** and mills only. 3D Adaptive Clearing uses
   a FreeCAD feature FreeCAD itself calls experimental (its dialog says so). Compensation "In
   control", "Wear" and "Inverse wear" (G41 / G42) are written by the LinuxCNC, Mach3 / Mach4
   and Fanuc post processors only (Grbl, Marlin, Smoothieware and RepRapFirmware have no cutter
-  compensation; FreeCAD's Centroid and Masso G3 posts leave out its D register), and need
-  Ramp Type Plunge and no finishing passes. Stock From preceding setup is what that setup's
-  simulation leaves, a little rounded up (never less material than there is). *Workaround:*
+  compensation; FreeCAD's Centroid and Masso G3 posts leave out its D register). Stock From
+  preceding setup is what that setup's simulation leaves, a little rounded up (never less
+  material than there is). *Workaround:*
   simulate 3D Adaptive before running it; for the other posts use compensation In computer.
 - **Auto Timeline needs an AI** (Fission 180's chat with your own key, or an AI app connected to
   Fission 180), and it reads blocks, plates, turned parts, holes, pockets, bosses, fillets and
@@ -126,6 +124,11 @@ time you start it, but treat that as a safety net, not a plan.
 - **Drawings.** Templates cannot be edited; Hole and Thread notes, weld symbols and revision
   tables are missing. (An exploded view shows the end of its storyboard, as Fusion's does: for
   another stage, make a storyboard that ends at that stage.)
+- **A drawing dimension on a part that moves** (Drive Joints, a joint, a drag) can end up on
+  another edge of the view (it reads 0 or a wrong size): the view is redrawn with the part
+  where it is now, and the dimension keeps the number of the edge it was put on, which is now
+  another edge. Undo brings it back. *Workaround:* put the parts where you want them before
+  dimensioning, or delete the dimension and place it again.
 - **Export DWG needs a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
   on the computer; with one, each sheet is its own DWG. *Workaround:* without one, take the DXF
   the dialog offers: AutoCAD and other DWG programs open it.
@@ -134,11 +137,10 @@ time you start it, but treat that as a safety net, not a plan.
 
 ## Where Fission 180 still works differently from Fusion
 
-- **A few of the book's rounds cannot be built**: where a tube leaves a round housing almost
-  tangent (the Tesla Turbine's inlet; it sometimes builds after the design is reopened), and a
-  small round on a face that ends at modeled threads (the Pizza Cutter's Wheel Bracket), on the
-  edges the threads run out through. *Workaround:* move the tube a little or try a smaller
-  round; leave the edges next to the threads out, or make the round before the threads.
+- **One of the book's rounds cannot be built**: a small round on a face that ends at modeled
+  threads (the Pizza Cutter's Wheel Bracket), on the edges the threads run out through.
+  *Workaround:* leave the edges next to the threads out, or make the round before the threads.
+  (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.1.)
 - **A modeled thread has one face per turn** on each flank (Fusion has one face for the whole
   flank), so picking "the thread" face by face takes many clicks. *Workaround:* Offset Face and
   Press Pull take the whole thread with one click.
@@ -197,8 +199,6 @@ time you start it, but treat that as a safety net, not a plan.
   Fission 180 works around it by saving directly in those folders. If a save ever seems to do
   nothing, check the folder for a file ending in `.FCStd.` and a long code (a half-finished
   save) and tell us which backup program you use.
-- **Fusion's "Pin to Shortcuts" is not built** (a command's "..." menu has Pin to Toolbar
-  only). *Workaround:* pin it to the toolbar, or find it with S.
 - **Updating by "Update now"** is the part least tested on other people's computers. If an
   update fails, Fission 180 keeps a backup of your previous version
   (see [quick-update.md](quick-update.md)) and the manual way (download the new installer)

@@ -11,8 +11,8 @@ In Manufacture (the workspace menu) the browser shows what the AI made; cam_edit
 the operation and the browser's row follows; cam_simulate and cam_post answer their numbers
 and the file. In Animation: anim_storyboard, anim_explode and anim_callout show up in the
 ANIMATION TIMELINE (tabs, bars) and in the view without a click; anim_publish_video renders
-the view to an AVI whose frames are counted, refuses MP4 with where to get ffmpeg when
-there is none, and does not replace a file without asking; undo takes the callout back.
+the view to an AVI whose frames are counted and to an MP4 (nothing installed), and does
+not replace a file without asking; undo takes the callout back.
 The design's bodies and components are as they were."""
 
 import json
@@ -295,13 +295,17 @@ def read_and_publish():
         answer["is_error"] and len(asked) == 1 and "ai-explode.avi" in answer["text"],
         (asked, answer["text"][:300]),
     )
-    if animation_video.ffmpeg() is None:
-        answer = call("anim_publish_video", {"path": s["avi"][:-4] + ".mp4", "format": "mp4"})
-        h.check(
-            "MP4 without ffmpeg is refused with where to get it",
-            answer["is_error"] and "ffmpeg.org/download.html" in answer["text"],
-            answer["text"][:300],
-        )
+    from fission180 import mp4_h264_core
+
+    mp4 = s["avi"][:-4] + ".mp4"
+    answer = call("anim_publish_video", {"path": mp4[:-4], "width": 320, "height": 240, "fps": 12})
+    found = mp4_h264_core.mp4_info(mp4) if os.path.isfile(mp4) else {}
+    ok(
+        "anim_publish_video without a format writes an MP4 of 49 frames, nothing installed",
+        answer,
+        data(answer).get("file") == mp4
+        and (found.get("codec"), found.get("frames"), found.get("width")) == ("avc1", 49, 320),
+    )
     answer = call("undo", {})
     ok("undo takes the callout back", answer, "AI: Create Callout" in answer["text"])
 

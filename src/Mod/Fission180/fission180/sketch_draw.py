@@ -517,16 +517,25 @@ class Field:
             # parameter, parameters.bind_typed in Tool.make), `Name = value` makes Name
             from . import parameters
 
-            got = parameters.read_typed(App.ActiveDocument, text, self.kind)
+            def limits(got):
+                self._limits(math.radians(got.value) if self.kind == ANGLE else got.value)
+
+            # (a value these limits refuse makes no parameter: `Len=0mm` left Len behind)
+            got = parameters.read_typed(App.ActiveDocument, text, self.kind, check=limits)
             self.formula = None if got.plain else got.freecad
             value = math.radians(got.value) if self.kind == ANGLE else got.value
+        self._limits(value)
+        return value
+
+    def _limits(self, value):
+        """ValueError with the reason when the box cannot take `value` (mm, radians, a count
+        or a ratio)."""
         if self.kind == LENGTH and value <= 1e-7:
             raise ValueError("The value must be more than 0.")
         if self.low is not None and value < self.low:
             raise ValueError("The value must be at least %s." % _num(self.low))
         if self.high is not None and value > self.high:
             raise ValueError("The value must be at most %s." % _num(self.high))
-        return value
 
 
 def _length_text(mm):

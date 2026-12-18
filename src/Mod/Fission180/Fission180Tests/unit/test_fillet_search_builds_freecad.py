@@ -4,7 +4,9 @@ size that fits take on the Tesla Turbine's housing (the round where its inlet tu
 counted, in real FreeCAD: runs Fission180Tests/headless/fillet_search_builds_check.py without a
 window. The search past a known limit (a number typed past the size refused then) refused nine
 sizes there, at up to 5 s each: the preview took twice as long, and CI's 30 s wait ran out
-(replay_13_tesla_turbine, run 49790461439). Skipped when FreeCAD is not found (run_tests.sh
+(replay_13_tesla_turbine, run 49790461439); since the round there is built
+(fission180/fillet_runout.py), the sizes the replay takes build in two runs each, and a search
+from a size too big is counted instead. Skipped when FreeCAD is not found (run_tests.sh
 gives its command in FISSION180_FC_CMD)."""
 
 import os
@@ -37,7 +39,7 @@ class FilletSearchBuilds(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"fillet search builds done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 19, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 14, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"fillet search builds BAD (.*)", self.output), [])

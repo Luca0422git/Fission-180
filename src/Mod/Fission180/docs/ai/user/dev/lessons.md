@@ -167,6 +167,20 @@ test there only checks that the border is asked for.
   point into an hourglass (two cones meeting at a point) that `isValid()` and `check()` accept.
   Every picture's `trouble()` is also run at sizes the step built (golden `live_blend_expect`,
   `live_shapes_check`, `live_stop_check`'s "short"): a picture may stop late, never early.
+- **After booleans of your own on a part, merge faces with OpenCASCADE's UnifySameDomain,
+  not FreeCAD's `removeSplitter`, and judge the result by its faces, not its volume.**
+  (2026-12-18, the Tesla Turbine's inlet round, `fillet_runout.py`) On the housing as its body
+  holds it, `removeSplitter` merged the longer tube's faces wrongly (the tube's edge gone, 19,500
+  mm3 added) and called the solid valid; on the same part built clean it left edges off their
+  faces, and the next boolean with the part found no overlap at all. `Part.ShapeUpgrade.
+  UnifySameDomain(shape, True, True, False)` merged the same faces cleanly. Keep a merge only
+  when every edge it took away lay between two faces on one surface (`fillet_runout._refined`).
+  OpenCASCADE's `Volume` of that housing is up to 6 % apart for one solid (B-spline faces, a part
+  that is not clean): measure a blend as the boolean difference with the part on a fine mesh
+  (`MeshPart.meshFromShape(..., LinearDeflection=0.001)`), and check it against something
+  OpenCASCADE builds itself (the same tube passed right through: half of that round). And a
+  document's step blends its body's copy of the base (`step.BaseFeature`, the body's
+  coordinates), not `base.Shape` (the placement the file gave it): compare with that one.
 - **OpenCASCADE's offsets turn a round wall inside out and call the result valid.**
   (2026-12-16, Shell) An inside wall thicker than a round's radius is offset through the axis
   and out the other side: a 12 mm wall in a cylinder of radius 10 came back as a hole of radius
@@ -452,6 +466,13 @@ test there only checks that the border is asked for.
   parameter is made from a formula (headless `parameters_check.name_equals_formula`). Read a
   value back only after a recompute of its object (`obj.recompute()`), or compute the formula
   itself (`parameters.compute`).
+
+- **A lambda connected to a menu entry reads its variables when it is clicked, not when it
+  is made.** (2026-12-18) A command's options menu set `text, on` for Pin to Toolbar, connected
+  `lambda: set_pinned(..., on, ...)`, then set `text, on` again for the new Pin to Shortcuts:
+  Unpin from Toolbar pinned (it read the second `on`); `ribbon_customize` and
+  `ribbon_luca_linux` caught it. Give each entry's values names of their own (or bind them as
+  default arguments, `lambda on=on: ...`).
 
 ## Helpers (subagents)
 
