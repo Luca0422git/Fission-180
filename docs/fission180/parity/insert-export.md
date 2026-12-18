@@ -225,7 +225,8 @@ says nothing, and the Fusion API reference for defaults:
 | Method: Faceted / Prismatic / Organic | Faceted (one flat face per triangle) and Prismatic (flat faces merged: a box becomes 6 faces, a cylinder's sides stay faceted: FreeCAD fits no curved surfaces); Organic not offered (Fusion: extension only) |
 | Live preview; the converted body in the Bodies folder, "Convert Mesh" in the timeline | same; the new body is named "<mesh> (solid)" and becomes the active body |
 | A warning for big meshes | above 10 000 triangles the dialog says the conversion can take a while **(the limit is Fusion's; what it says is Fission 180's)** |
-| Not watertight: cannot convert | the dialog says so and points at MESH > Repair; OK waits |
+| Not watertight: cannot convert | the dialog says so and points at MESH > Repair; OK waits (2026-12-18: the conversion itself refuses too, where it made an invalid solid before, e.g. when the timeline rebuilds a step whose mesh was opened by a later edit) |
+| A closed mesh that cuts itself (an STL of parts pushed into each other) | converted as the body it encloses: its crossings untangled by the exact mesh booleans first (`mesh_boolean_core.untangle`; before 2026-12-18 an invalid solid of both parts whole); one that still does not make a valid solid is refused ("its faces cross or fold": Repair, Rebuild) **(Guess: Fusion converts the solid you see)** |
 | The mesh body afterwards | hidden (its eye off) **(assumed)**; Ctrl+Z shows it again |
 
 ### Insert STEP (INSERT > Insert STEP; File menu; Data Panel > Insert into Current Design)

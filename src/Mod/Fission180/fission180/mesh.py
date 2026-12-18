@@ -564,7 +564,7 @@ def reduce_mesh(
     work = mesh.copy()
     wanted = core.reduce_target_count(count, target, proportion, face_count)
     if wanted is None:
-        work.decimate(core.quadric_tolerance(tolerance), 1.0)
+        work = _reduce_within(mesh, float(tolerance))
     elif reduce_type == "Uniform" and mesh.isSolid():
         edge = math.sqrt(work.Area / (0.4330127018922193 * wanted))
         work = _uniform_surface(work, edge, sharp=True)
@@ -574,6 +574,74 @@ def reduce_mesh(
         work.decimate(int(wanted))
     _orient_outward(work)
     return work
+
+
+REDUCE_STEPS = 7  # tries of fewer faces taken off when FreeCAD's decimation strays too far
+
+
+def _reduce_within(mesh, tolerance):
+    """Reduce to a deviation of `tolerance` mm. FreeCAD's decimation takes the tolerance but
+    on big meshes stops on its reduction factor alone (a 179,400-face sphere "within 0.01
+    mm" came back 2.1 mm off, a fifth of its volume gone), so the result is measured
+    (mesh_distance_core: each mesh's points within the tolerance of the other's surface)
+    and, when it strays, fewer faces are taken off (halving the reduction factor's range)."""
+    quadric = core.quadric_tolerance(tolerance)
+    check = _Deviation(mesh, tolerance)
+    work = mesh.copy()
+    work.decimate(quadric, 1.0)
+    if not check.strays(work):
+        return work
+    count = mesh.CountFacets
+    good, low, high = mesh.copy(), 0.0, 1.0 - work.CountFacets / float(count)
+    for _ in range(REDUCE_STEPS):
+        middle = 0.5 * (low + high)
+        trial = mesh.copy()
+        trial.decimate(quadric, middle)
+        if check.strays(trial):
+            high = middle
+        else:
+            low, good = middle, trial
+    log(
+        "mesh Reduce: FreeCAD's decimation went past %.4g mm; %d -> %d faces within it"
+        % (tolerance, count, good.CountFacets)
+    )
+    return good
+
+
+class _Deviation:
+    """Whether a reduced mesh lies farther than the tolerance from the original somewhere:
+    its corners and face centres from the original's faces, and the original's corners (at
+    most `most`, evenly picked) from its faces."""
+
+    def __init__(self, original, tolerance, most=20000):
+        from . import mesh_distance_core as distance
+
+        self.tolerance = tolerance
+        points, facets = _arrays(original)
+        self.surface = distance.Surface(points[facets], tolerance)
+        self.points = points[:: max(1, len(points) // most)]
+
+    def strays(self, reduced):
+        from . import mesh_distance_core as distance
+
+        points, facets = _arrays(reduced)
+        if not len(facets):
+            return True
+        tris = points[facets]
+        if self.surface.strays(points) or self.surface.strays(tris.mean(axis=1)):
+            return True
+        return distance.Surface(tris, self.tolerance).strays(self.points)
+
+
+def _arrays(mesh):
+    """(points (n, 3), facets (m, 3)) of a FreeCAD mesh as numpy arrays."""
+    import numpy as np
+
+    points, facets = mesh.Topology
+    return (
+        np.array([(p.x, p.y, p.z) for p in points], dtype=float).reshape(-1, 3),
+        np.array(facets, dtype=np.int64).reshape(-1, 3),
+    )
 
 
 def _uniform_surface(mesh, edge, sharp=False):
@@ -665,19 +733,64 @@ def shell_mesh(mesh, thickness):
     _orient_outward(work)
     points, facets = topology(work)
     inner_points = core.offset_points(points, facets, -thickness)
+    inner_facets = facets
     inner = from_topology(inner_points, facets)
     if inner.hasSelfIntersections():
-        raise MeshError(
-            "A %.2f mm wall is too thick for this body: its inside wall would cross itself. "
-            "Try a thinner wall." % thickness
-        )
-    inside = core.signed_volume(inner_points, facets)
+        # where the body has an inside crease (two round parts joined) the moved-in wall
+        # folds over itself: what it encloses is the inside wall (the exact mesh booleans
+        # untangle it), as in Fusion
+        untangled = _untangle(inner_points, facets)
+        if untangled is None:
+            raise MeshError(
+                "A %.2f mm wall is too thick for this body: its inside wall would cross "
+                "itself. Try a thinner wall." % thickness
+            )
+        inner = _without_empty_parts(from_topology(*untangled))
+        inner_points, inner_facets = topology(inner)
+        if not inner.isSolid() or not inner.CountFacets:
+            raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
+    inside = core.signed_volume(inner_points, inner_facets)
     if inside <= 0 or inside >= core.signed_volume(points, facets):
         raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
     inner.flipNormals()
     result = work.copy()
     result.addMesh(inner)
     return result
+
+
+def _without_empty_parts(mesh):
+    """The mesh without its closed parts that enclose (next to) nothing: a millionth of its
+    box (folds of the moved-in wall lying flat on themselves)."""
+    import Mesh
+
+    parts = list(mesh.getSeparateComponents())
+    if len(parts) < 2:
+        return mesh
+    box = mesh.BoundBox
+    least = 1e-6 * max(box.XLength * box.YLength * box.ZLength, 1e-12)
+    kept = [p for p in parts if abs(p.Volume) > least]
+    if len(kept) == len(parts) or not kept:
+        return mesh
+    result = Mesh.Mesh()
+    for part in kept:
+        result.addMesh(part)
+    return result
+
+
+def _untangle(points, facets):
+    """A closed surface that crosses itself as the one it encloses (mesh_boolean_core
+    .untangle): (points, facets), the same when it does not cross itself after all (FreeCAD's
+    check also counts faces that only nearly touch), None when that cannot be worked out."""
+    from . import mesh_boolean_core
+
+    try:
+        found = mesh_boolean_core.untangle(points, facets)
+    except Exception as exc:
+        log("mesh: a surface that crosses itself could not be untangled (%s)" % exc)
+        return None
+    if found is None:
+        return [tuple(p) for p in points], [tuple(f) for f in facets]
+    return [tuple(p) for p in found[0].tolist()], [tuple(f) for f in found[1].tolist()]
 
 
 def _plane_side_counts(points, origin, normal):
