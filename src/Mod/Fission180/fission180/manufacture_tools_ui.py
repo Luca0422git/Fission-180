@@ -199,7 +199,11 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         self._spin(
             form, "holder_length", "Holder Length", float(holder.get("length") or 0.0) / scale
         )
-        note = QtWidgets.QLabel("The holder is kept with the tool; Simulate does not check it yet.")
+        note = QtWidgets.QLabel(
+            "Simulate checks that the holder (and the shoulder and shaft above the flutes) never "
+            "goes into the stock: its diameter and the Length Below Holder (Cutter tab) say "
+            "where it is. Without a diameter the holder is not checked."
+        )
         note.setWordWrap(True)
         form.addRow(note)
 

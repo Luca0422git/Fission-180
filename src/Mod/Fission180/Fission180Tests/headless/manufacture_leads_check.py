@@ -95,6 +95,7 @@ def _no_gouge(cam, setup, ops, what):
     play.finish()
     stats = play.statistics()
     _print(stats["collisions"] == 0, what + ": no rapid move into the stock", play.collisions[:3])
+    _print(play.hits == [], what + ": no shoulder, shaft or holder in the stock", play.hits[:3])
     fr = cam.frame(setup)
     box = fr.model_box
     solid = fr.shapes[0]
@@ -481,6 +482,39 @@ def _comp_program_ok(cam, core, leads, setup, op, what):
 
 def _more_checks(cam, core, leads):
     import Part
+
+    # -- Simulate: the shoulder, the shaft and the holder ----------------------------------------
+    short = dict(TOOL, flute_length=6.0, shoulder_length=7.0, body_length=30.0)
+    # (9.5 mm below the holder: at the last pass, 11 mm down, the holder's face is 1.5 mm
+    # into the stock, which stands 14 mm round the tool)
+    holder = dict(TOOL, flute_length=9.0, shoulder_length=9.0, body_length=9.5)
+    holder["holder"] = {"name": "ER16", "diameter": 28.0, "length": 40.0}
+    b = _build(
+        [
+            BLOCK,
+            SETUP,
+            dict(contour("deep_one"), tool=short),
+            dict(
+                contour("deep_steps", passes={"multiple_depths": True, "stepdown": 4}),
+                tool=short,
+            ),
+            dict(contour("held", passes={"multiple_depths": True, "stepdown": 4}), tool=holder),
+        ]
+    )
+    setup = b.objects["s1"]
+    for name, part, want in (
+        ("deep_one", "shoulder", True),
+        ("deep_steps", None, False),
+        ("held", "holder", True),
+    ):
+        play = cam.playback(setup, [b.objects[name]])
+        play.finish()
+        parts = sorted({h["part"] for h in play.hits})
+        if want:
+            _print(part in parts, "Simulate: %s finds the %s in the stock" % (name, part), parts)
+        else:
+            _print(parts == [], "Simulate: %s has nothing in the stock" % name, play.hits[:2])
+        _print(play.collisions == [], "Simulate: %s has no rapid into the stock" % name)
 
     # -- compensation with finishing passes, and with a ramp ------------------------------------
     b = _build(

@@ -80,7 +80,7 @@ the toolpath (in the background) and draws it.
 |---|---|---|---|
 | T1 | Tool Library: Documents, Local, Fusion Library (vendor tools), Cloud; a table of tools with filters; New Tool, Edit, Copy, Delete | Document (the tools the design's operations use), Local (the person's own, more can be made), Fission 180 Samples Metric / Inch (43 + 26 tools, read only). No Autodesk or vendor data: the samples are generated from standard sizes with formula cutting data | G |
 | T2 | Tool editor tabs: General, Cutter, Shaft, Holder, Cutting Data, Post Processor | General, Cutter (with the shaft), Holder, Cutting Data (with Suggest), Post Processor (the number) | G |
-| T3 | Simulate: play, step, speed, stock shown, tool shown, statistics (machining time, distance), collisions | Player with Play / Pause, Next Move, To End, Restart, a speed and a position slider; the stock is cut as a height field; machining time, cutting and rapid distance, volume removed; every rapid move into material is listed. The holder and shaft are not checked | G |
+| T3 | Simulate: play, step, speed, stock shown, tool shown, statistics (machining time, distance), collisions | Player with Play / Pause, Next Move, To End, Restart, a speed and a position slider; the stock is cut as a height field; machining time, cutting and rapid distance, volume removed; every rapid move into material is listed, and every move during which the shoulder above the flutes, the shaft or the holder is in material (`manufacture_sim.tool_parts`: the cutter's diameter up to the Shoulder Length, the Shaft Diameter up to the Length Below Holder, the holder's diameter above it; a holder without a diameter is not checked; a part only touching a wall beside it, within half a grid cell, is not counted). Clamps and the machine are not checked | G |
 | T4 | Post Process: post, output folder, program name / number, comment, unit, Open NC file in editor | Same fields; nine posts (below). The written file is read back by a checker and the result shown | G |
 | T5 | Setup Sheet: HTML with tools, operations, times, stock | Same | G |
 
@@ -275,8 +275,9 @@ not followed.
   two: `CAMSimulator` (OpenGL, needs a window of its own, gives no numbers) and the older
   `PathSimulator` (a voxel mesh, can be driven from Python, gives no volume and no collision
   report). The height field gives the removed volume and finds every rapid move into
-  material; it cannot show undercuts (three-axis milling from above has none) and does not
-  check the holder or shaft.
+  material, and every move during which the shoulder, the shaft or the holder is in material
+  (checked before the cutter takes it away at each step); it cannot show undercuts
+  (three-axis milling from above has none) and does not know clamps or the machine.
 - **AI tools** (workspaces-2): `cam_setup`, `cam_operation` (all fifteen kinds, a tool of a
   library or described by its sizes), `cam_edit`, `cam_delete`, `cam_generate`,
   `cam_simulate` (time, distances, volume removed, every rapid move into the stock),
