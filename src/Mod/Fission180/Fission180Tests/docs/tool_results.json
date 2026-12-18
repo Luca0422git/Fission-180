@@ -7992,7 +7992,7 @@
   },
   "note": "15 mm walls on the four top edges of a 1 mm plate: an open tray",
   "answer": {
-   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.",
+   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.",
    "is_error": false
   }
  },
@@ -9067,7 +9067,7 @@
   },
   "note": "the tray laid flat from its floor",
   "answer": {
-   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.\n{\n \"id\": \"FlatPattern1\",\n \"label\": \"Flat Pattern\",\n \"body\": \"Body\",\n \"stationary_face\": \"Face5\",\n \"flat_size_mm\": [78.5239, 58.5239],\n \"bbox_mm\": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],\n \"thickness_mm\": 1.0,\n \"k_factor\": 0.44,\n \"volume_mm3\": 3553.4913,\n \"bends\": [\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.969053492, 43.392920066], [62.554839929, 43.392920066]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[63.392920066, 42.554839929], [63.392920066, 15.969053492]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[62.554839929, 15.130973355], [15.969053492, 15.130973355]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.130973355, 15.969053492], [15.130973355, 42.554839929]]\n  }\n ]\n}",
+   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.\n{\n \"id\": \"FlatPattern1\",\n \"label\": \"Flat Pattern\",\n \"body\": \"Body\",\n \"stationary_face\": \"Face5\",\n \"flat_size_mm\": [78.5239, 58.5239],\n \"bbox_mm\": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],\n \"thickness_mm\": 1.0,\n \"k_factor\": 0.44,\n \"volume_mm3\": 3553.4912,\n \"bends\": [\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[63.392920066, 41.743405207], [63.392920066, 16.780488214]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[61.743405207, 15.130973355], [16.780488214, 15.130973355]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.130973355, 16.780488214], [15.130973355, 41.743405207]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[16.780488214, 43.392920066], [61.743405207, 43.392920066]]\n  }\n ]\n}",
    "is_error": false
   }
  },
