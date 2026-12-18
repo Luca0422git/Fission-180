@@ -7,9 +7,10 @@ Real input: the includes, the manipulator, the hovers and the clicks.
 The part: a round base (radius 20, 10 high, round the origin) with a square post on it
 (x -5..5, y -5..5, from z = 10 to 50). A sketch on XY (z = 0).
 
-  A  CREATE > Include 3D Geometry: the base's top circle (z = 10: Included Curves), the
-     post's front right edge (5, -5, 10..50) and the base's bottom circle (in the sketch
-     plane: the sketch's own reference curve); Esc
+  A  CREATE > Include 3D Geometry: the base's top circle (z = 10: Included Curves), its
+     bottom circle (in the sketch plane: the sketch's own reference curve; FreeCAD's tool
+     takes it and leaves the arrow: the tool still runs), then the post's front right edge
+     (5, -5, 10..50): at its place in space, not flattened; Esc
   B  3D Sketch on; L; a click on the manipulator's YZ plane: the 3D line draws on YZ, not
      the sketch's plane
   C  the pointer 2 pixels off the top circle's front quadrant (0, -20, 10): the point snaps
@@ -156,20 +157,37 @@ def a_top():
     h.check("A clicked the base's top circle", h.click_edge(V(r, -r, 10)))
 
 
-def a_post():
+def a_bottom():
     obj = included()
     h.check(
         "A the top circle came in at z = 10 (Included Curves)",
         obj is not None and any(abs(e.Vertexes[0].Point.z - 10) < EXACT for e in obj.Shape.Edges),
         obj and [e.Vertexes[0].Point for e in obj.Shape.Edges],
     )
+    r = 20 / math.sqrt(2)
+    h.check("A clicked the base's bottom circle", h.click_edge(V(r, -r, 0)))
+
+
+def a_post():
+    from fission180 import sketch_tools_ui
+
+    added = len(s["sk"].ExternalGeo) - s["ext"]
+    h.check("A the bottom circle: the sketch's own reference curve", added == 1, added)
+    # FreeCAD's tool took that one and left the arrow on the view: the tool still runs
+    # (the arrow closed the Done panel and Include 3D Geometry's own clicks until
+    # 2026-12-18, so the post's edge below came in flattened)
+    h.wait_for(
+        lambda: st.session() is not None and st.session().drawing_cursor(),
+        "the tool's pointer back on the view",
+    )
+    h.check("A ...Include 3D Geometry still runs", sketch_tools_ui.watched_tool() is not None)
     h.check("A clicked the post's front right edge", h.click_edge(V(5, -5, 30)))
 
 
-def a_bottom():
+def a_done():
     obj = included()
     h.check(
-        "A the post's edge came in (5, -5, 10..50)",
+        "A the post's edge came in where it is (5, -5, 10..50)",
         obj is not None
         and any(
             {tuple(round(c, 6) for c in v.Point) for v in e.Vertexes}
@@ -179,14 +197,8 @@ def a_bottom():
         obj
         and [[tuple(round(c, 3) for c in v.Point) for v in e.Vertexes] for e in obj.Shape.Edges],
     )
-    h.check("A ...not flattened into the sketch", len(s["sk"].ExternalGeo) == s["ext"])
-    r = 20 / math.sqrt(2)
-    h.check("A clicked the base's bottom circle", h.click_edge(V(r, -r, 0)))
-
-
-def a_done():
     added = len(s["sk"].ExternalGeo) - s["ext"]
-    h.check("A the bottom circle: the sketch's own reference curve", added == 1, added)
+    h.check("A ...not flattened into the sketch", added == 1, added)
     h.press(QtCore.Qt.Key_Escape)
 
 
@@ -343,8 +355,8 @@ h.run(
             pick_xy,
             a_include,
             a_top,
-            a_post,
             a_bottom,
+            a_post,
             a_done,
             b_3d_on,
             b_line,
