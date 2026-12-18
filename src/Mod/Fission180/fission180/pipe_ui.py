@@ -239,6 +239,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
         if feature is not None:
             self._refresh_path()
             self._make_handles()
+            self._start_bodies_row()
         else:
             self._start()
 
@@ -783,10 +784,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
         operation = self.options["operation"]
         try:
             before = self.target
-            if operation in primitive_bodies.OPERATIONS:
-                self.bodies_row.update(
-                    lambda: pipe.tool_shape(self.path, self.options), self.target
-                )
+            self._test_bodies()
             self.target = self._build_beside_hidden(self.bodies_row.for_build(operation))
             self.error = ""
             if before is None or self.target is not before:
@@ -825,6 +823,20 @@ class PipePanel(Panel, value_limits.LimitedValues):
         if built == operation and found is not None:
             options = dict(options, **{primitive_bodies.KEY: found})
         return pipe.build(self.path, options, feature=self.target, body=self.body)
+
+    def _test_bodies(self):
+        """Which bodies the pipe's solid is in, as it is now (the row follows every change)."""
+        if self.path and self.options.get("operation") in primitive_bodies.OPERATIONS:
+            self.bodies_row.update(lambda: pipe.tool_shape(self.path, self.options), self.target)
+
+    def _start_bodies_row(self):
+        """Editing: the row starts from the bodies the pipe was saved with (without a test
+        it showed the pipe's own body only until the first change)."""
+        try:
+            self._test_bodies()
+        except Exception as exc:
+            warn("Pipe bodies: %s" % exc)
+        self._show_bodies_row()
 
     def _show_bodies_row(self):
         row = getattr(self, "bodies_row", None)

@@ -879,6 +879,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
             self.activate(None)
             self._show_plane()
             self._make_handles()
+            self._start_bodies_row()
         else:
             self._start()
 
@@ -1773,6 +1774,16 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         if self.options.get("operation") not in primitive_bodies.OPERATIONS:
             return
         self.bodies_row.update(self._tool, self.target)
+
+    def _start_bodies_row(self):
+        """Editing: the row starts from the bodies the step was saved with, as Revolve's
+        does. Without a test it showed the step's own body only until the first change
+        (an edited Box that cuts Plate1 and Plate2 listed Plate1)."""
+        try:
+            self._test_bodies()
+        except Exception as exc:
+            warn("%s bodies: %s" % (self.title, exc))
+        self._show_bodies_row()
 
     def _show_bodies_row(self):
         row = getattr(self, "bodies_row", None)
