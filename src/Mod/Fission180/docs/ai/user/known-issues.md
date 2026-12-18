@@ -64,7 +64,8 @@ time you start it, but treat that as a safety net, not a plan.
 - **Some steps of the book still take a while** (Fusion: seconds). The 25-groove knurl takes
   20 to 50 seconds to build when you press OK, up to a few minutes on a busy computer, with a
   progress window and Cancel; dragging a modeled thread before its chamfer takes 10 to 25
-  seconds, with no progress note.
+  seconds (the chamfer is built again on the shaft under the thread and the grooves cut
+  again), with a wait cursor and a line in the status bar saying so.
 - **Seam lines** show on round faces and where the halves of the Saturn V's thruster cones meet;
   a click on such a line while sketching projects it. *Workaround:* click a little beside it.
 - **Construction geometry can be in the way.** A construction plane is drawn as large as its
@@ -141,9 +142,13 @@ time you start it, but treat that as a safety net, not a plan.
   small round on a face that ends at modeled threads (the Pizza Cutter's Wheel Bracket), on the
   edges the threads run out through. *Workaround:* move the tube a little or try a smaller
   round; leave the edges next to the threads out, or make the round before the threads.
-- **A modeled thread has one face per turn** on each flank (Fusion has one face for the whole
-  flank), so picking "the thread" face by face takes many clicks. *Workaround:* Offset Face and
-  Press Pull take the whole thread with one click.
+- **A modeled thread's crest has one face per turn** (its flanks and its root are one face each,
+  as in Fusion; a thread longer than 24 turns has a few). A thread saved before 0.1.0-beta.4.5.1,
+  a Hole's modeled thread, and a thread rounded or chamfered where it runs out (the blend is
+  built on the shaft under the thread and the grooves cut again) still have one face per turn
+  on each flank. *Workaround:* Offset Face and Press Pull take the whole thread with
+  one click; an old thread gets one face per flank when One Face Per Side is ticked in its
+  properties (steps after it made on its faces may need their faces picked again).
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.
