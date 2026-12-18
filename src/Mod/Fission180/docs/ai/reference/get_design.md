@@ -14,7 +14,7 @@ No arguments.
 
 ## Answer
 
-A plain sentence, then JSON with: `design`, `id`, `file`, `units`, `active_body`, `bodies`, `workspace`, `history_marker`, `timeline`, `parameters`, `sketches`. The example below shows a real one.
+A plain sentence, then JSON with: `design`, `id`, `file`, `units`, `design_units`, `active_body`, `bodies`, `workspace`, `history_marker`, `timeline`, `parameters`, `sketches`. The example below shows a real one.
 
 ## Errors
 
@@ -47,6 +47,7 @@ The answer:
  "id": "Example",
  "file": null,
  "units": "mm",
+ "design_units": "mm",
  "active_body": "Body",
  "bodies": [
   {

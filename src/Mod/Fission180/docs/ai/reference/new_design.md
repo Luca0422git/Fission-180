@@ -37,7 +37,7 @@ The call:
 The answer:
 
 ```text
-New design 'Bracket' (id 'Bracket') with an empty body 'Body'; it is the active design.
+New design 'Bracket' (id 'Bracket') with an empty body 'Body' (units: mm); it is the active design.
 ```
 
 ## More argument examples

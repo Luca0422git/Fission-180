@@ -36,7 +36,7 @@
   "args": {},
   "note": "the plate as JSON",
   "answer": {
-   "text": "{\n \"design\": \"Example\",\n \"id\": \"Example\",\n \"file\": null,\n \"units\": \"mm\",\n \"active_body\": \"Body\",\n \"bodies\": [\n  {\n   \"id\": \"Body\",\n   \"label\": \"Body1\",\n   \"volume_mm3\": 24000.0,\n   \"area_mm2\": 6800.0,\n   \"bbox_mm\": [\n    0.0,\n    0.0,\n    0.0,\n    60.0,\n    40.0,\n    10.0\n   ],\n   \"solids\": 1,\n   \"faces\": 6,\n   \"tip\": \"Extrude1\",\n   \"material\": \"Steel (default)\",\n   \"mass_g\": 189.6\n  }\n ],\n \"workspace\": null,\n \"history_marker\": 2,\n \"timeline\": [\n  {\n   \"id\": \"Sketch1\",\n   \"label\": \"Sketch1\",\n   \"type\": \"Sketcher::SketchObject\",\n   \"name\": \"Sketch 1\",\n   \"state\": \"done\"\n  },\n  {\n   \"id\": \"Extrude1\",\n   \"label\": \"Extrude1\",\n   \"type\": \"PartDesign::Pad\",\n   \"name\": \"Extrude 1\",\n   \"state\": \"done\"\n  }\n ],\n \"parameters\": [],\n \"sketches\": [\n  {\n   \"id\": \"Sketch1\",\n   \"label\": \"Sketch1\",\n   \"closed_areas\": 1\n  }\n ]\n}",
+   "text": "{\n \"design\": \"Example\",\n \"id\": \"Example\",\n \"file\": null,\n \"units\": \"mm\",\n \"design_units\": \"mm\",\n \"active_body\": \"Body\",\n \"bodies\": [\n  {\n   \"id\": \"Body\",\n   \"label\": \"Body1\",\n   \"volume_mm3\": 24000.0,\n   \"area_mm2\": 6800.0,\n   \"bbox_mm\": [\n    0.0,\n    0.0,\n    0.0,\n    60.0,\n    40.0,\n    10.0\n   ],\n   \"solids\": 1,\n   \"faces\": 6,\n   \"tip\": \"Extrude1\",\n   \"material\": \"Steel (default)\",\n   \"mass_g\": 189.6\n  }\n ],\n \"workspace\": null,\n \"history_marker\": 2,\n \"timeline\": [\n  {\n   \"id\": \"Sketch1\",\n   \"label\": \"Sketch1\",\n   \"type\": \"Sketcher::SketchObject\",\n   \"name\": \"Sketch 1\",\n   \"state\": \"done\"\n  },\n  {\n   \"id\": \"Extrude1\",\n   \"label\": \"Extrude1\",\n   \"type\": \"PartDesign::Pad\",\n   \"name\": \"Extrude 1\",\n   \"state\": \"done\"\n  }\n ],\n \"parameters\": [],\n \"sketches\": [\n  {\n   \"id\": \"Sketch1\",\n   \"label\": \"Sketch1\",\n   \"closed_areas\": 1\n  }\n ]\n}",
    "is_error": false
   }
  },
@@ -5550,7 +5550,7 @@
   },
   "note": "a new design",
   "answer": {
-   "text": "New design 'Bracket' (id 'Bracket') with an empty body 'Body'; it is the active design.",
+   "text": "New design 'Bracket' (id 'Bracket') with an empty body 'Body' (units: mm); it is the active design.",
    "is_error": false
   }
  },
