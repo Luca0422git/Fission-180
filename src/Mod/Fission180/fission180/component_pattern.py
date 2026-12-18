@@ -113,6 +113,31 @@ def source_center(source):
 
 SEED = "Fission180Seed"  # where the repeated component stood when the pattern was made from it
 SEEDED = "Fission180Seeded"
+STAND_INS = "Fission180StandIns"  # datums standing in for a deleted original's origin planes
+
+
+def own_stand_in(feature, datum):
+    """`datum` (made for a deleted original's axis or plane the pattern used) belongs to the
+    pattern: it goes when the pattern goes, and stands right before it in the timeline."""
+    if STAND_INS not in feature.PropertiesList:
+        feature.addProperty("App::PropertyLinkListGlobal", STAND_INS, "Pattern", "", 4)
+    have = list(getattr(feature, STAND_INS) or [])
+    if datum not in have:
+        setattr(feature, STAND_INS, have + [datum])
+
+
+def stand_ins(feature):
+    return [d for d in (getattr(feature, STAND_INS, None) or []) if d is not None]
+
+
+def stand_ins_of(doc, names):
+    """Names of the stand-in datums of the patterns among `names` (they go with them)."""
+    found = []
+    for name in names:
+        obj = doc.getObject(name)
+        if obj is not None and is_component_pattern(obj):
+            found += [d.Name for d in stand_ins(obj) if d.Name not in found]
+    return found
 
 
 def seed_shift(feature, source=None):
@@ -479,7 +504,14 @@ def remove(feature):
     doc = feature.Document
     for part in copies(feature):
         components.remove(doc, part, _top=False)
+    owned = [d.Name for d in stand_ins(feature)]
     try:
         doc.removeObject(feature.Name)
     except Exception:
         pass
+    for name in owned:
+        try:
+            if doc.getObject(name) is not None:
+                doc.removeObject(name)
+        except Exception:
+            pass
