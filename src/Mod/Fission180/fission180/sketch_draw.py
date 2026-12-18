@@ -237,6 +237,17 @@ def _type_of(sketch, geo):
         return ""
 
 
+def _on_arc_middle(snap, type_id):
+    """Did the snap land on the middle of an arc of a circle (its triangle glyph)?"""
+    target = getattr(snap, "target", None)
+    return (
+        target is not None
+        and target.kind == icore.MIDDLE
+        and target.geo == snap.curve
+        and type_id == "Part::GeomArcOfCircle"
+    )
+
+
 def project_on(sketch, geo, raw):
     """The point of curve `geo` nearest to raw (sketch coordinates)."""
     if geo in (-1, -2):
@@ -1644,8 +1655,10 @@ class DrawTool:
         try:
             first = len(sketch.Constraints)
             count = len(sketch.Geometry)
+            self._arc_middles = []
             ours = self.build(construction) or []
             kept = self._add_checked(ours)
+            self.hold_arc_middles()
             try:  # a parameter or formula typed in a value box drives its dimension
                 from . import parameters
 
@@ -1726,6 +1739,20 @@ class DrawTool:
     def after_make(self, kept):
         pass
 
+    _arc_middles = ()  # ((geo, pos), arc): points snapped to an arc's middle (make)
+
+    def hold_arc_middles(self):
+        """The points snap_constraints put on an arc's middle are held there (Fusion's
+        Midpoint on an arc, sketch_arc_middle), inside the shape's undo step. A point the
+        shape's own constraints already place elsewhere stays only on the arc."""
+        pending, self._arc_middles = list(self._arc_middles or ()), []
+        if not pending:
+            return
+        from . import sketch_arc_middle
+
+        for point, arc in pending:
+            sketch_arc_middle.hold(self.sketch, point, arc, move=False)
+
     def _add_checked(self, constraints):
         """Add constraints; those that turn out redundant or conflicting are dropped (a
         snap that repeats what the shape already says). When some do not fit, the rest
@@ -1754,6 +1781,11 @@ class DrawTool:
             out.append(Sketcher.Constraint("PointOnObject", geo, pos, snap.curve))
             if snap.curve2 is not None:
                 out.append(Sketcher.Constraint("PointOnObject", geo, pos, snap.curve2))
+            elif _on_arc_middle(snap, self.type_of(snap.curve)):
+                # an arc's middle: held there once the shape is in (make: arc_middles)
+                pending = self.__dict__.get("_arc_middles")
+                if isinstance(pending, list):
+                    pending.append(((geo, pos), snap.curve))
         result = snap.result
         if result is not None:
             from . import sketch_infer

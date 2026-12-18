@@ -153,11 +153,10 @@ time you start it, but treat that as a safety net, not a plan.
   on reference" (a click on a model edge while you draw projects it) and "Scale entire sketch at
   first dimension" (not when the sketch has a spline, a fixed curve or anything projected).
   *Workaround:* switch either off in Preferences > General > Design; tell us Fusion's default.
-- **In sketches, Snap moves a click to the nearest grid crossing**, up to half a grid spacing
-  away, and deleting one automatically projected edge of a face removes all of them.
-  *Workaround:* zoom in (the grid gets finer) or untick Snap; project the edges you want with P.
-- **A point clicked on the middle of an arc** (the Carabiner's slot end) is put on the arc but
-  not held at its middle. *Workaround:* dimension it (an angle, or a distance to another point).
+- **In sketches, Snap moves a free click to the nearest grid crossing** (as Fusion's Snap to
+  Grid does), and the grid that adapts to the zoom can draw its lines up to 75 pixels apart, so
+  a click can move by up to half that. Fusion's grid may be finer on the screen (not confirmed).
+  *Workaround:* zoom in (the grid gets finer) or untick Snap.
 - **In the Line, Circle and Rectangle tools, a new parameter cannot be made in the value box**
   ("Width=5mm"; a name there must start with "="). Fission 180's own tools (slots, polygons,
   arcs, 2-Point Circle) and Sketch Dimension take it. *Workaround:* make the parameter first,
