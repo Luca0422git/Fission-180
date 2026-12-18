@@ -167,8 +167,9 @@ time you start it, but treat that as a safety net, not a plan.
   activate that component, or the design's top row, to see the step.
 - **Appearances are drawn, not rendered**: the 3D view shows a look's colour, shine and pattern
   (in its colours), but no relief, reflections or open holes in a mesh; a pattern other than
-  wood can still show a seam where two faces meet at an edge (Fusion's Box and Automatic do
-  too). *Workaround:* Texture Map Controls: drag its handles, or try Cylindrical or Planar.
+  wood can still show a seam at a sharp edge between two faces (over rounded edges it runs
+  on; Fusion's Box and Automatic seam at sharp edges too). *Workaround:* Texture Map Controls:
+  drag its handles, or try Cylindrical or Planar.
 - **Joint limits' Flip** puts the limits on the other side of the joint's zero; Autodesk's help
   only says it "swaps" them. If Fusion does something else with two limits on, tell us.
 

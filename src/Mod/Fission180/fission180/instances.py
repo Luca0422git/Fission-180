@@ -719,7 +719,7 @@ def hand_over(source, leaving=None):
     component), and it takes the original's properties and file (Insert STEP of the same
     file is another occurrence of it). The caller holds the undo step, deletes `source`
     (empty but for its origin), then calls crown(). Returns (heir, the original's name) or
-    None. (Until 0.1.0-beta.4.5.x the heir kept only the solids it showed, and a pattern's
+    None. (Until 0.1.0-beta.4.5.0 the heir kept only the solids it showed, and a pattern's
     copies froze.)"""
     if not components.is_component(source) or is_instance(source):
         return None

@@ -5,7 +5,7 @@ the whole definition (instances.hand_over calls this; no Qt).
 Fusion keeps a component while one of its occurrences remains, whole: deleting one
 occurrence leaves the others with the component's bodies, features, sketches and joints.
 In Fission 180 the original holds the definition (the bodies with their steps) and every
-occurrence repeats its solids (instances.py: copy bodies). Until 0.1.0-beta.4.5.x the
+occurrence repeats its solids (instances.py: copy bodies). Until 0.1.0-beta.4.5.0 the
 occurrence that took over only kept the solids it showed (a frozen base: the timeline steps,
 sketches, Hardware steps and the joints made inside the component went with the original).
 

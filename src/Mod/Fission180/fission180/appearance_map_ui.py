@@ -107,8 +107,11 @@ class TextureMapPanel(BodyPanel):
         self._drag_start = None
         self._handles_due = False
         self.value_boxes = None
+        self._shown = None  # (body, its pattern) the handles were made for
+        self._doc_watch = None
         super().__init__(doc, "Texture Map Controls")
         self.value_boxes = taskui.ValueBoxes(self, default="u")
+        self._watch_design()
         for obj, _short, _point in bodies_gui.selection_entries():
             body = bodies.body_of(obj)
             if obj.Document is doc and body is not None:
@@ -248,8 +251,83 @@ class TextureMapPanel(BodyPanel):
 
         QtCore.QTimer.singleShot(0, run)
 
+    # -- the body or its looks changed under the dialog (the AI, a script, a deleted body) ------
+    def _watch_design(self):
+        panel = self
+
+        class Watch:
+            def slotChangedObject(self, obj, prop):
+                try:
+                    if obj is panel.body and prop in (appearance.PROP, "Tip", "Visibility"):
+                        panel._recheck_later()
+                except Exception:
+                    pass
+
+            def slotDeletedObject(self, obj):
+                try:
+                    if obj is panel.body:
+                        panel._recheck_later()
+                except Exception:
+                    pass
+
+        try:
+            self._doc_watch = Watch()
+            App.addDocumentObserver(self._doc_watch)
+        except Exception as exc:
+            self._doc_watch = None
+            warn("texture map: %s" % exc)
+
+    def _unwatch_design(self):
+        if self._doc_watch is not None:
+            try:
+                App.removeDocumentObserver(self._doc_watch)
+            except Exception:
+                pass
+            self._doc_watch = None
+
+    def _recheck_later(self):
+        if getattr(self, "_recheck_due", False) or getattr(self, "_closed", False):
+            return
+        self._recheck_due = True
+
+        def run():
+            self._recheck_due = False
+            self._guarded(self._recheck)
+
+        QtCore.QTimer.singleShot(0, run)
+
+    def _recheck(self):
+        """The body gone: the handles go and the dialog asks for a body. Its pattern gone (or
+        another one now): the handles go (or move to it) and the dialog says so."""
+        if self._drag_start is not None:
+            return  # (our own drag writes the map: nothing to look at)
+        body = self.body
+        if body is not None and not bodies.alive(body):
+            self.body = None
+            self._shown = None
+            self._remove_handles()
+            self.body_label.setText("Select")
+            self.info.setText("The body is gone. Click the body whose pattern to place.")
+            return
+        if body is None:
+            return
+        if self._pattern_key() == self._shown:
+            return
+        if has_pattern(body):
+            self.info.setText("")
+        else:
+            self.info.setText(
+                "%s's look has no pattern any more, so there is nothing to place." % body.Label
+            )
+        self._handles_later()
+
+    def _pattern_key(self):
+        look = pattern_look(self.body) if self.body is not None else None
+        return (self.body.Name, look.get("key"), look.get("texture")) if look else None
+
     def _make_handles(self):
         self._remove_handles()
+        self._shown = self._pattern_key() if self.body is not None and bodies.alive(self.body) else None
         if getattr(self, "_closed", False) or self.body is None or self.view is None:
             return
         if not bodies.alive(self.body):
@@ -379,6 +457,7 @@ class TextureMapPanel(BodyPanel):
         return ""
 
     def cleanup(self):
+        self._unwatch_design()
         self._remove_handles()
         try:
             if self.value_boxes is not None:
