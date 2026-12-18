@@ -194,9 +194,11 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   only the storyboard shows takes clicks in the 3D view like any other (FreeCAD picks what
   is drawn). It is drawn by switching the views' displays on
   (`SwitchNode`), never by changing `Visibility`; leaving the workspace switches them back.
-- **A design of plain bodies**: an animation moves components, as in Fusion. Entering the
-  workspace (or a command that needs components) offers **Create Components from Bodies**
-  in one click (one step in the design's timeline, undone in Design).
+- **A design of plain bodies**: an animation moves components, as in Fusion. While the
+  design has no component, the ANIMATION TIMELINE shows a note with a **Create Components
+  from Bodies** button (one step in the design's timeline, undone in Design); it goes once
+  there are components. It never blocks the window (a workspace switch must not stop on a
+  question); a command that needs components says so next to the pointer.
 
 ### The contract for the Drawing workspace (builder drawings uses it)
 

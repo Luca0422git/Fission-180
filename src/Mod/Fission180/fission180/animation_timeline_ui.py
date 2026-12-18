@@ -777,6 +777,25 @@ class TimelinePanel(QtWidgets.QWidget):
         top.addWidget(title)
         layout_items.add_layout(outer, top)
 
+        # A design of plain bodies: a note with the way out, in one click (it never blocks the
+        # window: a workspace switch must not stop on a question)
+        self.components_bar = QtWidgets.QFrame()
+        self.components_bar.setObjectName("Fission180Animation_components")
+        bar = QtWidgets.QHBoxLayout(self.components_bar)
+        bar.setContentsMargins(6, 2, 6, 2)
+        self.components_text = QtWidgets.QLabel("")
+        self.components_text.setObjectName("Fission180Animation_components_text")
+        self.components_text.setWordWrap(True)
+        self.components_text.setStyleSheet("color: #e8c460;")
+        bar.addWidget(self.components_text, 1)
+        self.make_components = QtWidgets.QPushButton("Create Components from Bodies")
+        self.make_components.setObjectName("Fission180Animation_make_components")
+        self.make_components.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.make_components.clicked.connect(lambda _checked=False: _later(ui.make_components))
+        bar.addWidget(self.make_components)
+        self.components_bar.setVisible(False)
+        outer.addWidget(self.components_bar)
+
         self.canvas = Canvas()
         self.scroll = QtWidgets.QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -838,6 +857,7 @@ class TimelinePanel(QtWidgets.QWidget):
         if self.view_state.styleSheet() != style:
             self.view_state.setStyleSheet(style)
         self.note.setText(ui.note())
+        self._components_note(doc)
         icon = ui_icon("anim_pause" if ui.playing() else "anim_play")
         if self.buttons["play"].icon().cacheKey() != icon.cacheKey():
             self.buttons["play"].setIcon(icon)
@@ -846,6 +866,17 @@ class TimelinePanel(QtWidgets.QWidget):
             self.loop.setChecked(bool(ui.STATE["loop"]))
             self.loop.blockSignals(False)
         self._fill_tabs(doc)
+
+    def _components_note(self, doc):
+        """The note of a design of plain bodies: shown while it has no component, gone once it
+        has some."""
+        show = not animation.movables(doc) and bool(animation.loose_bodies(doc))
+        if show:
+            text = animation.no_components_text(doc)
+            if self.components_text.text() != text:
+                self.components_text.setText(text)
+        if self.components_bar.isVisible() != show:
+            self.components_bar.setVisible(show)
 
     def _fill_tabs(self, doc):
         names = ui.storyboard_names(doc)
