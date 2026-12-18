@@ -1813,7 +1813,7 @@ def check_contact_settings(doc, out):
         )
     )
     got = sim.set_contact(study, b, a, "separation", 0.3)
-    out.append(("the pair's own: separation, friction 0.3", got == {"type": "separation", "friction": 0.3}, got))
+    out.append(("the pair's own: separation, friction 0.3", got == {"type": "separation", "friction": 0.3, "penetration": "symmetric"}, got))
     clone = sim.clone_study(study)
     out.append(("Clone Study keeps it", sim.contact_options(clone, a, b) == got, sim.contact_options(clone, a, b)))
     got = sim.set_contact(study, a, b, "rough", 0.3)
@@ -1900,6 +1900,88 @@ def check_load_cases(doc, out):
     except sim.SimulationError as exc:
         refused = str(exc)
     out.append(("a study keeps one load case", bool(refused) and len(sim.load_cases(study)) == 1, refused))
+
+
+@engine_check("contacts: penetration type")
+def check_penetration(doc, out):
+    """Fusion's Penetration Type on a Separation contact: two 10 mm steel blocks pressed
+    0.01 mm (hand: E * 400 * 0.01 / 20 = 40 000 N). Symmetric (the default: each body's nodes
+    against the other's faces, two contact pairs in CalculiX) and Unsymmetric (one pair) both
+    within 0.5 %; pulled, both let go."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+
+    for penetration in ("symmetric", "unsymmetric"):
+        for dz in (-0.01, 0.01):
+            d = App.newDocument("Penetration")
+            try:
+                study, a, b, E = _stacked(d, "separation", dz)
+                sim.set_contact(study, a, b, "separation", None, penetration)
+                job = sim.Job(study)
+                job.wait(600)
+                if job.state != "done":
+                    out.append(("%s %s: solved" % (penetration, dz), False, job.message))
+                    continue
+                force = abs(_top_force(job.summary)[1])
+                hand = E * 400.0 * 0.01 / 20.0
+                if dz < 0:
+                    out.append(("%s pressed: %.0f N (hand %.0f, within 0.5 %%)" % (penetration, force, hand), abs(force / hand - 1) <= 0.005, force))
+                else:
+                    out.append(("%s pulled: %.3g N (lets go)" % (penetration, force), force < 1e-3 * hand, force))
+            finally:
+                App.closeDocument(d.Name)
+
+
+@engine_check("contacts: three bodies along one edge")
+def check_three_bodies(doc, out):
+    """Blocks B and C stand side by side on block A and are glued (Bonded) to each other; A-B
+    and A-C are Separation. The mesh is cut apart between A and the B + C pair only: no node
+    of A is a node of B or C, and B and C still share every node of their common face,
+    including the line where all three meet (before 0.1.0-beta.4.5.1 C's nodes on that line
+    went with A, and B and C came apart there). Hand calculation: A fixed at its base, B and C
+    pressed 0.01 mm at their tops: E * 400 mm2 * 0.01 / 20 mm = 40 000 N through the
+    contact, B + C's joint face unloaded."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    a = make_body(doc, Part.makeBox(20, 20, 10), "A")
+    b = make_body(doc, Part.makeBox(20, 10, 10, App.Vector(0, 0, 10)), "B")
+    c = make_body(doc, Part.makeBox(20, 10, 10, App.Vector(0, 10, 10)), "C")
+    study = sim.create_study(doc)
+    sim.set_settings(study, {"mesh": {"size_pct": 15.0}})
+    sim.add_item(study, "constraint", "frictionless", [(a, one_face(a, lambda f: near(f.CenterOfMass.z, 0)))])
+    for body in (a, b, c):
+        sim.add_item(study, "constraint", "frictionless", [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 0)))])
+    sim.add_item(study, "constraint", "frictionless", [(a, one_face(a, lambda f: near(f.CenterOfMass.y, 0)))])
+    sim.add_item(study, "constraint", "frictionless", [(b, one_face(b, lambda f: near(f.CenterOfMass.y, 0)))])
+    tops = [(body, one_face(body, lambda f: near(f.CenterOfMass.z, 20))) for body in (b, c)]
+    sim.add_item(study, "constraint", "displacement", tops, {"x": None, "y": None, "z": -0.01})
+    sim.set_contact(study, a, b, "separation")
+    sim.set_contact(study, a, c, "separation")
+    kinds = sorted((p.Label, q.Label, k) for p, q, k in sim.contacts(study))
+    out.append(("A-B, A-C separation, B-C bonded", kinds == [("A", "B", "separation"), ("A", "C", "separation"), ("B", "C", "bonded")], kinds))
+    job = sim.Job(study)
+    job.wait(600)
+    out.append(("solved", job.state == "done", job.message))
+    if job.state != "done":
+        return
+    plain = job._plain
+    nodes_of = {}
+    for index, body in enumerate(job._owners, 1):
+        for e in plain.groups["Solid"][index][0]:
+            nodes_of.setdefault(body.Label, set()).update(plain.volumes[e])
+    out.append(("no node of A is B's or C's", not (nodes_of["A"] & (nodes_of["B"] | nodes_of["C"])), None))
+    joint = {n for n in nodes_of["B"] & nodes_of["C"]}
+    wanted = {n for n in nodes_of["B"] | nodes_of["C"] if abs(plain.nodes[n][1] - 10.0) < 1e-6}
+    edge = {n for n in wanted if abs(plain.nodes[n][2] - 10.0) < 1e-6}
+    out.append(("B and C share their whole joint face (%d nodes), the line all three meet on (%d) too" % (len(wanted), len(edge)), joint == wanted and edge and edge <= joint, (len(joint), len(wanted), len(edge & joint), len(edge))))
+    E = material(study, a)["youngs_mpa"]
+    hand = E * 400.0 * 0.01 / 20.0
+    got = abs(job.summary["reactions"]["Prescribed Displacement 1"]["z"])
+    out.append(("pressed 0.01 mm: %.0f N (hand %.0f, within 0.5 %%)" % (got, hand), abs(got / hand - 1) <= 0.005, job.summary["reactions"]))
 
 
 @engine_check("held only through a frictionless contact")

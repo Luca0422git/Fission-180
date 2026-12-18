@@ -1277,7 +1277,7 @@ def contact_options(study, a, b):
     return core.contact_options(saved, data["settings"]["contacts"])
 
 
-def set_contact(study, a, b, kind, friction=None):
+def set_contact(study, a, b, kind, friction=None, penetration=None):
     """Give the pair of bodies `a`, `b` contact type `kind` (simulation_core.CONTACT_TYPES) in
     this study (Fusion's Contact Manager); None goes back to the study's automatic type.
     `friction`: Separation's friction coefficient (0 = none)."""
@@ -1294,6 +1294,8 @@ def set_contact(study, a, b, kind, friction=None):
         raw = {"type": kind}
         if friction is not None:
             raw["friction"] = friction
+        if penetration is not None:
+            raw["penetration"] = penetration
         pairs[key] = core.contact_options(raw)
     _save(study, STUDY_PROP, data)
     return contact_options(study, a, b)
@@ -2432,18 +2434,43 @@ def _contact_plan(study, model, owners):
     if len(set(b.Name for b in owners)) < 2:
         return [], {}
     pairs = []
-    for a, b, kind in contacts(study):
+    touching = contacts(study)
+    glued = {}
+    for a, b, kind in touching:
+        if kind == "bonded":
+            glued.setdefault(a.Name, set()).add(b.Name)
+            glued.setdefault(b.Name, set()).add(a.Name)
+
+    def reach(start, avoid):
+        """The bodies glued (Bonded) to `start`, through others, not through `avoid`."""
+        seen, todo = {start}, [start]
+        while todo:
+            for other in glued.get(todo.pop(), ()):
+                if other not in seen and other != avoid:
+                    seen.add(other)
+                    todo.append(other)
+        return seen
+
+    for a, b, kind in touching:
         if kind == "bonded":
             continue
         opts = contact_options(study, a, b)
-        a_solids = [i for i, o in enumerate(owners, 1) if o.Name == a.Name]
-        b_solids = [i for i, o in enumerate(owners, 1) if o.Name == b.Name]
+        # the second side: B and the bodies glued to it (not those glued to A too), so a body
+        # glued to B that meets A and B along an edge goes with B there (it stayed joined to
+        # A's side before 0.1.0-beta.4.5.1)
+        side_a = reach(a.Name, b.Name)
+        side_b = reach(b.Name, a.Name) - side_a
+        if b.Name not in side_b:
+            continue  # (A and B are glued together through other bodies: it acts as Bonded)
+        a_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_a]
+        b_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_b]
         if a_solids and b_solids:
             pairs.append(
                 {
                     "label": "%s and %s" % (a.Label, b.Label),
                     "type": opts["type"],
                     "friction": opts["friction"],
+                    "penetration": opts.get("penetration", "symmetric"),
                     "a": a_solids,
                     "b": b_solids,
                 }
