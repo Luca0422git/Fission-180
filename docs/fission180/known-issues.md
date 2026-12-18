@@ -37,12 +37,10 @@ time you start it, but treat that as a safety net, not a plan.
   can stop answering for about 3 seconds; the solve itself runs in the background.
   *Workaround:* start coarse, then refine where the colours change most (Local Mesh Control)
   and compare.
-- **The ANIMATION workspace is new in this beta.** It moves components only (a design of plain
-  bodies has nothing to animate), and a component hidden in Design stays hidden in every
-  storyboard. Publish Video writes AVI (plays in VLC and Windows' players): MP4 stays greyed
-  until the free ffmpeg program is installed (the entry's tip says where to get it).
-  *Workaround:* in Design, right-click the bodies > Create Components from Bodies, and show
-  what should be seen; use AVI or PNG pictures, or install ffmpeg.
+- **The ANIMATION workspace is new in this beta.** As in Fusion it moves components (a design
+  of plain bodies is offered Create Components from Bodies in one click). Publish Video's MP4
+  is at most 4096 x 2304 pixels (what Windows' players play). *Workaround:* for a larger
+  video choose AVI or PNG pictures.
 - **The MANUFACTURE workspace is new in this beta** and mills only. With holding tabs, 2D
   Contour has no lead-in or lead-out; "In control" compensation (G41 / G42) is not offered;
   Stock From preceding setup is the whole block (safe, a little slower); 3D Adaptive Clearing
