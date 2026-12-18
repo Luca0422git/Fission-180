@@ -488,7 +488,7 @@ def refresh_drawings(doc_name, again=True, gen=None):
 
                 drawing_track.follow_page(page)
             except Exception as exc:
-                warn("drawing %s: %s" % (page.Label, exc))
+                warn("drawing %s: %s" % (getattr(page, "Label", page), exc))
         try:
             drawing.refresh(page)
             drawing.keep_aligned(page)

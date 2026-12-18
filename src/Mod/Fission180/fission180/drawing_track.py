@@ -237,8 +237,8 @@ def follow_page(page):
     """follow_dimension for every dimension of a drawing sheet. True when one moved."""
     from . import drawing
 
-    doc = page.Document
-    if getattr(doc, "Transacting", False) or getattr(doc, "Restoring", False):
+    doc = getattr(page, "Document", None)
+    if doc is None or getattr(doc, "Transacting", False) or getattr(doc, "Restoring", False):
         return False
     changed = False
     for obj in list(getattr(page, "Views", [])):
