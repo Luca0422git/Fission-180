@@ -1225,6 +1225,102 @@ class WeldPanel(AnnotationPanel):
         }
 
 
+def _revisions(page):
+    """The revision letters of the sheet's revision table (none: ["A"]), the newest last."""
+    try:
+        from . import drawing_revisions
+
+        table = drawing_revisions.revision_table_of(page)
+        revs = [r["Rev"] for r in drawing_revisions.rows_of(table) if r.get("Rev")] if table else []
+    except Exception:
+        revs = []
+    return revs or ["A"]
+
+
+class RevisionMarkerPanel(AnnotationPanel):
+    """A revision marker: a triangle with a revision letter where something changed, one click
+    on the sheet. The letter is one of the sheet's revision table (its newest by default)."""
+
+    kind = "revmark"
+    title = "Revision Marker"
+    first_hint = "Click where the marker goes (next to what changed)."
+
+    def build(self, data):
+        revs = _revisions(self.page)
+        self.rev = _combo(revs, data.get("rev") or revs[-1])
+        self.rev.setObjectName("Fission180RevisionLetter")
+        self.rev.setEditable(True)
+        self.layout.addRow("Revision", self.rev)
+        self.rev.currentTextChanged.connect(self.changed)
+
+    def fields(self):
+        return {"rev": self.rev.currentText().strip() or "A"}
+
+    def on_press(self, point, event):
+        if self.obj is not None:
+            return True
+        return self._create(None, None, point)
+
+
+class RevisionCloudPanel(AnnotationPanel):
+    """A revision cloud round what changed: click two corners; the cloud carries the
+    revision's marker (a letter of the sheet's revision table)."""
+
+    kind = "revcloud"
+    title = "Revision Cloud"
+    first_hint = "Click one corner of the area that changed."
+    place_hint = "Click the opposite corner."
+
+    def build(self, data):
+        self.first = None
+        revs = _revisions(self.page)
+        self.rev = _combo(revs, data.get("rev") or revs[-1])
+        self.rev.setObjectName("Fission180RevisionLetter")
+        self.rev.setEditable(True)
+        self.layout.addRow("Revision", self.rev)
+        self.rev.currentTextChanged.connect(self.changed)
+
+    def fields(self):
+        return {"rev": self.rev.currentText().strip() or "A"}
+
+    def on_press(self, point, event):
+        if self.obj is not None:
+            return True
+        if self.first is None:
+            self.first = point
+            self.say(self.place_hint)
+            return True
+        x0, y0 = min(self.first[0], point[0]), min(self.first[1], point[1])
+        w, h = abs(point[0] - self.first[0]), abs(point[1] - self.first[1])
+        if w < 2.0 or h < 2.0:
+            self.message.setText("Click the opposite corner a little further away.")
+            return True
+        data = {"kind": self.kind, "anchor": None, "off": [x0, y0], "size": [w, h]}
+        data.update(self.fields())
+        self.obj = drawing_annot.add_annotation(self.page, data, None)
+        self.clear_overlay()
+        self.say("Choose the revision, then OK.")
+        self.schedule()
+        return True
+
+    def on_move(self, point, event):
+        if self._closed or self.obj is not None or self.first is None:
+            return
+        self.clear_overlay()
+        a, b = self.first, point
+        corners = [(a[0], a[1]), (b[0], a[1]), (b[0], b[1]), (a[0], b[1]), (a[0], a[1])]
+        for p, q in zip(corners, corners[1:]):
+            self.overlay_line(p, q, dashed=True)
+
+    def escape(self):
+        if self.obj is None and self.first is not None:
+            self.first = None
+            self.clear_overlay()
+            self.say(self.first_hint)
+            return
+        super().escape()
+
+
 class HoleNotePanel(AnnotationPanel):
     """Fusion's Hole and Thread Note: click a hole's edge (a circle) on a view, then where
     the note goes. The note says what the hole is (size, depth or THRU, counterbore or
@@ -1287,6 +1383,8 @@ PANELS = {
     "leader": LeaderPanel,
     "holenote": HoleNotePanel,
     "weld": WeldPanel,
+    "revmark": RevisionMarkerPanel,
+    "revcloud": RevisionCloudPanel,
     "fcf": FeatureControlPanel,
     "datum": DatumPanel,
     "texture": SurfaceTexturePanel,
@@ -1403,6 +1501,20 @@ class WeldCommand(_Command):
     panel = WeldPanel
 
 
+class RevisionMarkerCommand(_Command):
+    title = "Revision Marker"
+    tip = "A triangle with a revision letter next to what changed"
+    icon = "dw_symbol"
+    panel = RevisionMarkerPanel
+
+
+class RevisionCloudCommand(_Command):
+    title = "Revision Cloud"
+    tip = "A cloud round what changed, with its revision's letter"
+    icon = "dw_symbol"
+    panel = RevisionCloudPanel
+
+
 class HoleNoteCommand(_Command):
     title = "Hole and Thread Note"
     tip = "What a hole or thread is (size, depth, thread, count), on its edge"
@@ -1447,6 +1559,8 @@ COMMANDS = {
     "Fission180_DrawingLeader": LeaderCommand,
     "Fission180_DrawingHoleNote": HoleNoteCommand,
     "Fission180_DrawingWeldingSymbol": WeldCommand,
+    "Fission180_DrawingRevisionMarker": RevisionMarkerCommand,
+    "Fission180_DrawingRevisionCloud": RevisionCloudCommand,
     "Fission180_DrawingFeatureControlFrame": FeatureControlCommand,
     "Fission180_DrawingDatumIdentifier": DatumCommand,
     "Fission180_DrawingSurfaceTexture": SurfaceTextureCommand,

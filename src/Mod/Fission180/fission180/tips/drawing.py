@@ -429,6 +429,34 @@ TIPS = {
         ],
         "picture": "drawing_hole_table.png",
     },
+    "Fission180_DrawingRevisionMarker": {
+        "summary": "Mark where the drawing changed.",
+        "what": "Puts a small triangle with a revision letter next to what changed, so the "
+        "change can be found from the revision table's row with the same letter.",
+        "steps": [
+            "Click where the marker goes.",
+            "Choose the revision (the newest is chosen), then OK.",
+        ],
+        "tips": [
+            "The letters come from the sheet's revision table: add the revision there first.",
+            "Drag the marker to move it.",
+        ],
+        "picture": "drawing_revision_marker.png",
+    },
+    "Fission180_DrawingRevisionCloud": {
+        "summary": "Draw a cloud round what changed.",
+        "what": "Draws a scalloped cloud round an area of the sheet, with the revision's "
+        "letter in a triangle at its corner, so a change is easy to see.",
+        "steps": [
+            "Click one corner of the area.",
+            "Click the opposite corner.",
+            "Choose the revision, then OK.",
+        ],
+        "tips": [
+            "Drag the cloud to move it; double-click it to change its revision.",
+        ],
+        "picture": "drawing_revision_cloud.png",
+    },
     "Fission180_DrawingRevisionTable": {
         "summary": "Keep a list of the changes made to the drawing.",
         "what": "Puts a revision table in the sheet's top right corner: one row per change, "

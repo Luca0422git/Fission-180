@@ -625,6 +625,50 @@ def weld_text(data):
     return ", ".join(p for p in parts if p)
 
 
+# ------------------------------------------------------------------ revision markers and clouds
+CLOUD_BUMP = 6.0  # mm: about one scallop of a revision cloud
+
+
+def revision_marker(cx, cy, rev, s=TEXT):
+    """A revision marker: an upright triangle around the revision letter (its middle at
+    (cx, cy))."""
+    side = s * 2.4
+    h = side * math.sqrt(3.0) / 2.0
+    bottom = cy - h / 3.0
+    points = [(cx - side / 2.0, bottom), (cx + side / 2.0, bottom), (cx, bottom + h)]
+    size = s * (0.8 if len(str(rev)) < 2 else 0.6)
+    return [
+        ("poly", points, False, LINE),
+        ("text", cx, bottom + h * 0.18, size, str(rev), "middle", 0.0),
+    ]
+
+
+def revision_cloud(x0, y0, x1, y1, rev=None, s=TEXT, bump=CLOUD_BUMP):
+    """A revision cloud round the rectangle (x0, y0)-(x1, y1): scallops along its sides
+    bulging outwards, and the revision's marker at its top right corner (when `rev`)."""
+    x0, x1 = min(x0, x1), max(x0, x1)
+    y0, y1 = min(y0, y1), max(y0, y1)
+    out = []
+
+    def side(ax, ay, bx, by, start):
+        length = math.hypot(bx - ax, by - ay)
+        n = max(1, int(round(length / bump)))
+        r = length / n / 2.0
+        for i in range(n):
+            t = (i + 0.5) / n
+            out.append(
+                ("arc", ax + (bx - ax) * t, ay + (by - ay) * t, r, start, start + 180.0, LINE)
+            )
+
+    side(x0, y0, x1, y0, 180.0)  # bottom: bulging down
+    side(x1, y0, x1, y1, 270.0)  # right: bulging right
+    side(x0, y1, x1, y1, 0.0)  # top: bulging up
+    side(x0, y0, x0, y1, 90.0)  # left: bulging left
+    if rev:
+        out += revision_marker(x1 + s * 0.9, y1 + s * 0.9, rev, s)
+    return out
+
+
 def surface_text(data):
     names = dict(SURFACE_KINDS)
     parts = [names.get(data.get("kind") or "removal", "")]

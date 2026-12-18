@@ -40,6 +40,8 @@ KIND_LABELS = {
     "holenote": "Hole and Thread Note",
     "weld": "Welding Symbol",
     "holetags": "Hole Tags",
+    "revmark": "Revision Marker",
+    "revcloud": "Revision Cloud",
 }
 DXF_LAYERS = {
     "leader": "TEXT",
@@ -51,6 +53,8 @@ DXF_LAYERS = {
     "holenote": "TEXT",
     "weld": "SYMBOLS",
     "holetags": "TEXT",
+    "revmark": "SYMBOLS",
+    "revcloud": "SYMBOLS",
 }
 
 
@@ -403,6 +407,11 @@ def prims_of(obj, data=None, page=None, spoken=False):
         return ac.leader(anchor_pt, place, data.get("lines") or [""])
     if kind == "weld":
         return ac.weld_symbol(anchor_pt, place, data.get("weld") or {})
+    if kind == "revmark":
+        return ac.revision_marker(place[0], place[1], data.get("rev") or "A")
+    if kind == "revcloud":
+        w, h = data.get("size") or [10.0, 10.0]
+        return ac.revision_cloud(place[0], place[1], place[0] + w, place[1] + h, data.get("rev"))
     if kind == "holetags":
         from . import drawing_holetable
 
@@ -525,6 +534,8 @@ def note_runs(data):
 
 def label_for(data):
     kind = data.get("kind", "")
+    if kind in ("revmark", "revcloud"):
+        return "%s %s" % (KIND_LABELS[kind], data.get("rev") or "")
     if kind == "weld":
         names = dict(ac.WELD_TYPES)
         return "Weld: %s" % names.get((data.get("weld") or {}).get("type") or "fillet", "")
@@ -621,6 +632,8 @@ def describe(obj):
         return "\n".join(data.get("text") or [])
     if kind == "weld":
         return ac.weld_text(data.get("weld") or {})
+    if kind in ("revmark", "revcloud"):
+        return "%s %s" % (KIND_LABELS[kind], data.get("rev") or "")
     return " ".join(ac.texts_of(prims_of(obj, data)))
 
 

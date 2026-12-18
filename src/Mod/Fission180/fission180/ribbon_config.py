@@ -1409,6 +1409,18 @@ DRAWING_SYMBOLS = group(
             "dw_symbol",
             note="Click the joint's edge, then the line's start: type, side, size, length.",
         ),
+        item(
+            "Revision Marker",
+            "Fission180_DrawingRevisionMarker",
+            "dw_symbol",
+            note="Click next to what changed: a triangle with the revision's letter.",
+        ),
+        item(
+            "Revision Cloud",
+            "Fission180_DrawingRevisionCloud",
+            "dw_symbol",
+            note="Click two corners round what changed: a cloud with the revision's letter.",
+        ),
     ],
 )
 DRAWING_TABLES = group(

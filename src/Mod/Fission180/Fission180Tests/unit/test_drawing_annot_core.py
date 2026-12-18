@@ -371,5 +371,36 @@ class WeldTests(unittest.TestCase):
         self.assertEqual(text, "V groove, Other side, size 6, field weld")
 
 
+class RevisionMarkTests(unittest.TestCase):
+    """Revision markers and clouds (known issue fixed 2026-12-18: drawings had none)."""
+
+    def test_marker_is_a_triangle_round_its_letter(self):
+        prims = ac.revision_marker(50.0, 40.0, "B")
+        tri = [p for p in prims if p[0] == "poly"][0][1]
+        self.assertEqual(len(tri), 3)
+        self.assertAlmostEqual(tri[0][1], tri[1][1])  # a level base
+        self.assertGreater(tri[2][1], tri[0][1])  # its point up
+        texts = [p for p in prims if p[0] == "text"]
+        self.assertEqual(texts[0][4], "B")
+        self.assertTrue(tri[0][0] < texts[0][1] < tri[1][0])
+
+    def test_cloud_scallops_bulge_out_on_every_side(self):
+        prims = ac.revision_cloud(0.0, 0.0, 30.0, 18.0)
+        arcs = [p for p in prims if p[0] == "arc"]
+        self.assertEqual(len(arcs), 5 + 3 + 5 + 3)  # about 6 mm a scallop
+        for arc in arcs:
+            mid = math.radians(arc[4] + 90.0)  # the middle of each half circle
+            x, y = arc[1] + arc[3] * math.cos(mid), arc[2] + arc[3] * math.sin(mid)
+            outside = x < -1e-9 or x > 30.0 + 1e-9 or y < -1e-9 or y > 18.0 + 1e-9
+            self.assertTrue(outside, arc)
+        self.assertFalse([p for p in prims if p[0] == "text"])
+
+    def test_cloud_carries_its_revision(self):
+        prims = ac.revision_cloud(30.0, 18.0, 0.0, 0.0, rev="C")  # (corners either way)
+        texts = [p for p in prims if p[0] == "text"]
+        self.assertEqual(texts[0][4], "C")
+        self.assertGreater(texts[0][1], 30.0)  # at the top right corner
+
+
 if __name__ == "__main__":
     unittest.main()
