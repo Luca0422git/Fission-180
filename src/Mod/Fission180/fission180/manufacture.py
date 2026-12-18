@@ -1999,6 +1999,9 @@ def post_process(
         if errors:
             first = [o for o in todo if o.Name in errors][0]
             raise CamError("%s has no toolpath: %s" % (first.Label, errors[first.Name]))
+    clashes = core.tool_number_clashes([(op_data(o)["options"]["tool"], o.Label) for o in chosen])
+    if clashes:
+        raise CamError(" ".join(clashes))
     taps = [o.Label for o in chosen if core.has_tapping(toolpath(o))]
     refused = core.tap_refusal(post) if taps else None
     if refused:

@@ -675,6 +675,54 @@ def tool_title(t):
     return "#%d - %s" % (int(t.get("number", 0)), t.get("name") or tool_size_name(t))
 
 
+# what makes two tools different cutters in the machine (their cutting data may differ)
+TOOL_SHAPE = (
+    "type",
+    "diameter",
+    "shaft_diameter",
+    "flute_length",
+    "shoulder_length",
+    "body_length",
+    "overall_length",
+    "flutes",
+    "corner_radius",
+    "taper_angle",
+    "tip_angle",
+    "tip_diameter",
+    "pitch",
+    "hand",
+)
+
+
+def tool_number_clashes(uses):
+    """Tool numbers given to different cutters in one program: `uses` are (tool, operation
+    label) pairs. The machine loads one cutter for a number, so the other's toolpath would be
+    cut with the wrong tool (Fusion's posts stop on it too). Returns one sentence a clash."""
+    seen = {}
+    for given, label in uses:
+        t = tool(given)
+        shape = tuple(
+            round(float(t[k]), 4) if isinstance(t[k], (int, float)) else t[k] for k in TOOL_SHAPE
+        )
+        seen.setdefault(int(t["number"]), {}).setdefault(shape, (t, []))[1].append(label)
+    out = []
+    for number in sorted(seen):
+        cutters = list(seen[number].values())
+        if len(cutters) < 2:
+            continue
+        out.append(
+            "T%d is %s: give each its own number (Tool Library > Edit > Post Processor)."
+            % (
+                number,
+                " and ".join(
+                    "the %s (%s)" % (t.get("name") or tool_size_name(t), ", ".join(labels))
+                    for t, labels in cutters
+                ),
+            )
+        )
+    return out
+
+
 def cutting_data(tool_type, diameter, flutes=2, material="Carbide", pitch=0.0):
     """Starting speeds and feeds for aluminium and hard woods from the usual formulas:
     spindle speed = 1000 x surface speed / (pi x diameter), feed = speed x flutes x feed per

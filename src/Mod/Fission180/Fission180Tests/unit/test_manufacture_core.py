@@ -320,6 +320,18 @@ class Operations(unittest.TestCase):
         self.assertEqual(props["KeepToolDownRatio"], 0.0)
         self.assertEqual(props["StockToLeave"], 0.5)
 
+    def test_one_number_two_cutters_is_a_clash(self):
+        face = core.make_tool("face", 50.0, number=1)
+        mill = core.make_tool("flat", 6.0, number=1)
+        found = core.tool_number_clashes([(face, "Face1"), (mill, "2D Contour1")])
+        self.assertEqual(len(found), 1)
+        self.assertIn("T1 is the 50 mm face mill (Face1) and the 6 mm flat end mill", found[0])
+        # the same cutter in two operations (other feeds) is no clash; other numbers neither
+        slower = core.make_tool("flat", 6.0, number=1, cutting={"cutting_feed": 300.0})
+        self.assertEqual(core.tool_number_clashes([(mill, "A"), (slower, "B")]), [])
+        other = core.make_tool("flat", 6.0, number=2)
+        self.assertEqual(core.tool_number_clashes([(face, "A"), (other, "B")]), [])
+
     def test_adaptive3d_is_given_stock_round_the_part(self):
         plan = core.engine_plan("adaptive3d", self.options("adaptive3d", "flat", 12.0), self.env())
         self.assertEqual(plan[0]["scan_margin"], 7.0)

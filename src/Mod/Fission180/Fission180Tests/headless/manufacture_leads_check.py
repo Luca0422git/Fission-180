@@ -674,6 +674,64 @@ def _more_checks(cam, core, leads):
             play["removed"],
         )
 
+    # -- two different cutters with one tool number: the machine would cut the second
+    # operation's toolpath with the first one's cutter (both were posted as T1) ----------------
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {"op": "cam_setup", "id": "s1"},
+            {
+                "op": "cam_operation",
+                "id": "f",
+                "setup": "s1",
+                "kind": "face",
+                "tool": core.make_tool("face", 50.0, number=1),
+            },
+            {
+                "op": "cam_operation",
+                "id": "c",
+                "setup": "s1",
+                "kind": "contour2d",
+                "faces": {"normal": [0, 0, -1], "count": 1},
+                "tool": core.make_tool("flat", 6.0, number=1),
+            },
+        ]
+    )
+    try:
+        cam.post_process(b.objects["s1"], "grbl")
+        said = ""
+    except cam.CamError as exc:
+        said = str(exc)
+    _print(
+        "T1 is the 50 mm face mill (Face1) and the 6 mm flat end mill (2D Contour1)" in said,
+        "tool numbers: two cutters as T1 are not posted, and the refusal says which",
+        said,
+    )
+    b.run(
+        {
+            "op": "cam_edit",
+            "target": "c",
+            "options": {"tool": core.make_tool("flat", 6.0, number=2)},
+        }
+    )
+    out = cam.post_process(b.objects["s1"], "grbl")
+    _print(
+        out["check"]["problems"] == [] and "T2" in out["gcode"],
+        "tool numbers: with its own number the program is posted",
+        out["check"]["problems"],
+    )
+
     # -- round stock along X, and a tube --------------------------------------------------------
     b = _build(
         [
