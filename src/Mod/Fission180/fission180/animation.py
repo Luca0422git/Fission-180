@@ -214,8 +214,8 @@ def no_components_text(doc):
             "them from). Model something in Design first."
         )
     return (
-        "An animation moves components (as in Fusion), and this design has %s and no "
-        "component. Create Components from Bodies puts each body in a component of its own, "
+        "An animation moves components (as in Fusion), and this design has no components, "
+        "only %s. Create Components from Bodies puts each body in a component of its own, "
         "where it is: one step in the design's timeline (in Design, Undo takes it back)."
         % ("one body" if len(bodies) == 1 else "%d bodies" % len(bodies))
     )
