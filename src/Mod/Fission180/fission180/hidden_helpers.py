@@ -25,16 +25,33 @@ ROLE = "Fission180Role"  # primitives.ROLE (not imported: primitives pulls in Pa
 
 
 def is_hidden_helper(obj):
-    """True for a helper a step hid on purpose (primitives.hide)."""
+    """True for a helper a step hid on purpose (primitives.hide). Not a body's end (its Tip):
+    the hidden steps a step drives in a body (a multi-body Join's merge, a Snap Fit's or a
+    Lip's groove in the other body: Fission180Role, no browser row) are often the last step of
+    that body, the one the body draws; hiding it hid the whole body after the design was
+    opened again (CI, modeling2_bodies)."""
     try:
         if not getattr(obj, ROLE, ""):
             return False
         vobj = obj.ViewObject
         if vobj is None or "ShowInTree" not in vobj.PropertiesList:
             return False
-        return not vobj.ShowInTree
+        if vobj.ShowInTree:
+            return False
+        return not _ends_a_body(obj)
     except Exception:
         return False
+
+
+def _ends_a_body(obj):
+    """True when `obj` is the Tip of the PartDesign body it is in (what the body shows)."""
+    try:
+        for parent in obj.InList:
+            if getattr(parent, "TypeId", "") == "PartDesign::Body" and parent.Tip is obj:
+                return True
+    except Exception:
+        pass
+    return False
 
 
 def showing(doc):
