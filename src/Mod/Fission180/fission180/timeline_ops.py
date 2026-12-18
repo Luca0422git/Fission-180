@@ -48,7 +48,10 @@ ROLE = "Fission180Role"  # set on helpers made for a step (extrude.py, revolve.p
 GROUP = "Fission180Group"  # timeline group id of a step
 GROUP_NAME = "Fission180GroupName"
 ROLLED_HIDDEN = "Fission180RolledHidden"  # a shown sketch/plane hidden by the marker
-MARKER_NOTE = "Fission180.MarkerBefore"  # Document.Meta: the step right after the marker
+MARKER_NOTE = "Fission180.MarkerBefore"  # Document.Meta (designs saved before 2026-12-18)
+# the step right after the marker, on the design's settings object (direct.DesignSettings):
+# a property, so Undo / Redo of a marker drag put it back with the bodies' Tips
+MARKER_PROP = "MarkerBefore"
 
 
 class TimelineError(RuntimeError):
@@ -1098,9 +1101,18 @@ def timeline(doc, deps=True):
 
 
 def marker_note(doc):
-    """The step right after the marker when it stands before a sketch/plane (see
-    timeline_core), kept in the document so it is saved with it."""
+    """The step right after the marker when it stands before a sketch, a plane or a
+    component (see timeline_core), kept in the document so it is saved with it: a property
+    of the design's settings object, which Undo and Redo put back with the Tips (it was in
+    Document.Meta, which Undo does not cover: Ctrl+Z after the marker was dragged from
+    before a sketch or a component to the end put it before the next solid step, the sketch
+    or component shown). Designs saved before keep theirs in Meta until the marker moves."""
     try:
+        from . import direct
+
+        holder = direct.settings(doc)
+        if holder is not None and MARKER_PROP in holder.PropertiesList:
+            return getattr(holder, MARKER_PROP) or ""
         return doc.Meta.get(MARKER_NOTE, "")
     except Exception:
         return ""
@@ -1108,12 +1120,22 @@ def marker_note(doc):
 
 def _set_marker_note(doc, name):
     try:
+        from . import direct
+
+        holder = direct.settings(doc, create=bool(name))
+        if holder is not None:
+            if MARKER_PROP not in holder.PropertiesList:
+                _add_prop(
+                    holder,
+                    "App::PropertyString",
+                    MARKER_PROP,
+                    "The step right after the history marker (a sketch, plane or component)",
+                )
+            if (getattr(holder, MARKER_PROP) or "") != (name or ""):
+                setattr(holder, MARKER_PROP, name or "")
         meta = dict(doc.Meta)
-        if name:
-            meta[MARKER_NOTE] = name
-        else:
+        if MARKER_NOTE in meta:  # (an older design's: the property holds it from now on)
             meta.pop(MARKER_NOTE, None)
-        if meta != dict(doc.Meta):
             doc.Meta = meta
     except Exception:
         pass
@@ -1222,6 +1244,7 @@ def _follow_root_steps(doc, tl=None):
         tl = tl or timeline(doc, deps=False)
     except Exception:
         return
+    stepped = set(tl.names())
     for item in tl.items:
         if item.body is not None:
             continue
@@ -1232,6 +1255,8 @@ def _follow_root_steps(doc, tl=None):
             if is_component(obj):
                 hide = item.state == "rolled_back" and not _done_inside(doc, tl, obj)
                 hide_by_marker(obj, hide)
+                for copy in _stepless_occurrences(obj, stepped):
+                    hide_by_marker(copy, hide)
             elif getattr(obj, ROLLS, False):
                 hide = item.state == "rolled_back" or is_suppressed(obj)
                 for part in _pattern_parts(doc, obj):
@@ -1240,6 +1265,26 @@ def _follow_root_steps(doc, tl=None):
                     hide_by_marker(body, hide)
         except Exception:
             pass
+
+
+def _stepless_occurrences(part, stepped):
+    """The occurrences of component `part` that have no step of their own in the timeline
+    (a pasted "Bracket:2", the screws a Hardware step put in its other holes): they cannot
+    exist before their original does, so the marker hides them with it (they stayed on show
+    and in the browser while the original was rolled back). A pattern's or a mirror's copies
+    follow their own step (_pattern_parts)."""
+    try:
+        from . import instances
+
+        return [
+            copy
+            for copy in instances.instances_of(part)
+            if copy.Name not in stepped
+            and instances.pattern_of(copy) is None
+            and not instances.is_mirrored(copy)
+        ]
+    except Exception:
+        return []
 
 
 def follow_mesh_steps(doc, tl=None):
@@ -1453,8 +1498,16 @@ def roll(doc, tips, title="Roll History Marker", before=None):
     if not tips:
         if (before or "") == marker_note(doc):
             return False
-        _set_marker_note(doc, before)  # only sketches/planes change sides: no recompute
-        show_marker_state(doc)
+        # only sketches, planes or components change sides: no recompute, but an undo step
+        # like any marker drag (it had none: Ctrl+Z then undid the step before it)
+        _transaction(doc, title)
+        try:
+            _set_marker_note(doc, before)
+            show_marker_state(doc)
+        except Exception:
+            doc.abortTransaction()
+            raise
+        doc.commitTransaction()
         return True
     _transaction(doc, title)
     try:

@@ -1993,6 +1993,17 @@ class BrowserWidget(QtWidgets.QTreeWidget):
     def _set_visible(self, node, visible, refresh=True):
         node = _with_children(self._tree, node)  # (vex: a row's item keeps no children)
         targets = [n for n in core.walk(node) if n["object"] and n["visible"] is not None]
+        if visible:
+            # a sketch or plane that is off in the timeline (suppressed, or after the marker)
+            # does not exist there (Fusion): its eye shows nothing and says why
+            tl = _timeline_of(self._doc)
+            why = _off_in_timeline(self._doc, self._object(node), tl)
+            if why:
+                commands.tell(why)
+                return
+            targets = [
+                n for n in targets if not _off_in_timeline(self._doc, self._object(n), tl)
+            ]
         if node["kind"] == "component":
             targets = self._component_eye(node, targets, visible)
         for n in targets:
@@ -2860,8 +2871,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         types = core.BODY_TYPES if kind == "body" else core.SKETCH_TYPES
         # a body a Combine used up is not in the design (Fusion): Show All Bodies leaves it
         gone = _used_up_bodies(self._doc) if kind == "body" and visible else set()
+        tl = _timeline_of(self._doc) if visible and kind == "sketch" else None
         for obj in self._doc.Objects:
             if obj.TypeId in types and obj.ViewObject is not None and obj.Name not in gone:
+                if tl is not None and _off_in_timeline(self._doc, obj, tl):
+                    continue  # (suppressed, or after the marker: not there to show)
                 body_visibility.set_shown(obj, visible)
         if kind == "body":
             components_ui.ISOLATED.pop(self._doc.Name, None)
@@ -3297,6 +3311,38 @@ def rest(on):
         pass  # (the window is closing)
     except Exception as exc:
         warn("browser: %s" % exc)
+
+
+def _timeline_of(doc):
+    try:
+        return ops.timeline(doc, deps=False) if doc is not None else None
+    except Exception:
+        return None
+
+
+def _off_in_timeline(doc, obj, tl=None):
+    """Why a sketch or construction plane cannot be shown now ("" when it can): suppressed,
+    or after the history marker (Fusion: it does not exist there). Its eye showed it all the
+    same, a plane frozen where its face used to be. Other rows: "". `tl`: the timeline, when
+    the caller has it."""
+    if doc is None or obj is None:
+        return ""
+    if obj.TypeId not in core.SKETCH_TYPES and obj.TypeId not in core.CONSTRUCTION_TYPES:
+        return ""
+    tl = tl or _timeline_of(doc)
+    item = tl.find(obj.Name) if tl is not None else None
+    if item is None:
+        return ""
+    if item.suppressed or ops.is_suppressed(obj):
+        return "%s is suppressed: Unsuppress Features in the timeline brings it back." % (
+            item.display
+        )
+    if item.state == "rolled_back":
+        return (
+            "%s is after the history marker: it does not exist there yet. Move the marker "
+            "past it to show it." % item.display
+        )
+    return ""
 
 
 def find(name):
