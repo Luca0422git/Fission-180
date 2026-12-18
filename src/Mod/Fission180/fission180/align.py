@@ -382,6 +382,17 @@ class AlignComponentStep:
     __setstate__ = loads
 
 
+def _local_move(part, place):
+    """The movement `place` (design coordinates) as it applies to `part`'s own Placement,
+    which is inside its parent component. A component in a moved or turned subassembly went
+    the wrong way (the design movement was applied in the parent's frame) and missed the To
+    geometry (bug hunt 2026-12-18)."""
+    outer = _parent_place(part)
+    if outer is None:
+        return place
+    return outer.inverse().multiply(place).multiply(outer)
+
+
 def _identity(place, tol=1e-12):
     return place.Base.Length < tol and abs(place.Rotation.Angle) < tol
 
@@ -464,7 +475,7 @@ def build(options, steps=None, align_id=None, target=None):
         step.Movement = place
         step.AlignId = align_id
         bodies.save_meta(step, META, meta)
-        new = place.multiply(step.Before)
+        new = _local_move(thing, place).multiply(step.Before)
         if not thing.Placement.isSame(new, 1e-12):
             thing.Placement = new
         return [step]
