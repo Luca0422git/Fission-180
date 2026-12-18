@@ -612,7 +612,12 @@ define(
 # View and the browser's Edit / Suppress / Delete of an item. The actions are the wave 8 block
 # of fission180/ai/actions/simulate_actions.py.
 EXTRA_RESULT_KEYS = ("strain_1", "strain_3", "exx", "eyy", "ezz")
-PROBE_KEYS = RESULT_KEYS + EXTRA_RESULT_KEYS
+# (in the legend's order: Contact Pressure, its own group, after the strains)
+PROBE_KEYS = (
+    tuple(k for k in RESULT_KEYS if k != "contact_pressure")
+    + EXTRA_RESULT_KEYS
+    + ("contact_pressure",)
+)
 DEFORMATIONS = ("undeformed", "actual", "adjusted_half", "adjusted", "adjusted_2", "adjusted_5")
 
 
