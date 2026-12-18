@@ -404,10 +404,9 @@ class Job:
             self._restore_view()
         except Exception as exc:
             warn("publish video: %s" % exc)
-        if error == CLOSED:
+        if error == CLOSED or (error and not quiet):
+            # (stopped, not a fault: a full disk or a closed design is said in the dialog)
             log("publish video stopped: %s" % error)
-        elif error and not quiet:
-            log("publish video failed: %s" % error)  # (the dialog shows it to the person)
         if self.on_finished is not None and not (quiet and self.cancelled):
             try:
                 self.on_finished(path, error)
