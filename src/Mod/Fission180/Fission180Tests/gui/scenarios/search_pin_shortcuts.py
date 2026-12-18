@@ -4,23 +4,23 @@
 Fusion: a command's three-dot menu in a toolbar drop-down has Pin to Toolbar, Pin to Shortcuts
 and Change Keyboard Shortcut; the commands pinned to the shortcuts show in the box S opens.
 Here: Pin to Shortcuts in a ribbon row's options (a right-click on the row) and in a
-right-click on a row of the command search (S); the pinned commands are listed first, under
-"Shortcuts", before anything is typed, those of the workspace shown; the same menus unpin.
-Only real input: keys, right-clicks, menu clicks.
+right-click on a row of the command search (S); as in Fusion the pinned commands are icons in
+the box's top row (the tooltip names each), those of the workspace shown; a right-click on an
+icon unpins it. Only real input: keys, clicks, right-clicks, menu clicks.
 
-A  S in a new design: nothing pinned, no Shortcuts title. `create sketch` typed, a right-click
-   on its row: Pin to Shortcuts; the query cleared: Shortcuts lists Create Sketch, first and
-   current. Esc.
-B  SOLID > MODIFY, a right-click on Fillet in the drop-down: Pin to Shortcuts. S: Shortcuts
-   lists Create Sketch, then Fillet (the order they were pinned), then All commands.
-C  S, `center diameter circle` (a sketch tool), a right-click: Pin to Shortcuts; the query
-   cleared: it is third, greyed with why (works inside a sketch); Down, Down reaches it (the
-   titles are skipped); Enter: it does not run, the box says why. Esc.
-D  S, Enter at once: the first shortcut runs (Create Sketch waits for a plane); Esc.
-E  Manufacture: S lists no Shortcuts (Design's are Design's); Post Process pinned there. Back in
+A  S in a new design: nothing pinned, no icon row. `create sketch` typed, a right-click on its
+   row: Pin to Shortcuts: the box stays open, Create Sketch's icon in its top row (its picture,
+   its name as the tooltip), above the search field. Esc.
+B  SOLID > MODIFY, a right-click on Fillet in the drop-down: Pin to Shortcuts. S: the icons are
+   Create Sketch, then Fillet (the order they were pinned).
+C  S, `center diameter circle` (a sketch tool), a right-click: Pin to Shortcuts: its icon is
+   third, greyed, its tooltip says why (works inside a sketch); clicked: it does not run, the
+   box says why. Esc.
+D  S, a click on Create Sketch's icon: it runs (waits for a plane); Esc.
+E  Manufacture: S shows no icons (Design's are Design's); Post Process pinned there. Back in
    Design: Create Sketch, Fillet, Center Diameter Circle; no Post Process.
-F  A right-click on Fillet under Shortcuts: Unpin from Shortcuts: Create Sketch and Center
-   Diameter Circle left.
+F  A right-click on Fillet's icon: Unpin from Shortcuts: Create Sketch and Center Diameter
+   Circle left.
 G  Kept in the user's settings: Mod/Fission180/Search/Shortcuts holds both workspaces' pins.
 """
 
@@ -66,16 +66,26 @@ def rows(box=None):
     return out
 
 
-def shortcuts(box=None):
-    """The words of the rows under Shortcuts (empty when the box shows no such title)."""
-    from fission180 import search_ui
-
-    found = rows(box)
-    words = [w for w, _c, _r in found]
-    if not found or words[0] != search_ui.SHORTCUTS:
+def icons(box=None):
+    """The icons of the box's top row, left to right (none when nothing is pinned)."""
+    box = box or popup()
+    if box is None or not box._pins.isVisible():
         return []
-    end = words.index(search_ui.ALL) if search_ui.ALL in words else len(words)
-    return words[1:end]
+    return box.shortcut_buttons()
+
+
+def name_of(button):
+    return button.toolTip().split("\n")[0].split("    [")[0]
+
+
+def shortcuts(box=None):
+    """The names of the icons of the box's top row, left to right."""
+    return [name_of(b) for b in icons(box)]
+
+
+def icon_named(words):
+    found = [b for b in icons() if name_of(b) == words]
+    return found[0] if found else None
 
 
 def open_search():
@@ -104,6 +114,25 @@ def close_search():
 
 close_search.done = lambda: popup() is None
 close_search.done_what = "the command search to close"
+
+
+def right_click_icon(words, option):
+    """A right-click on the top row's icon `words`, then `option` in its menu."""
+    button = icon_named(words)
+    if not h.check("the top row has %s's icon" % words, button is not None, shortcuts()):
+        return False
+    pos = button.rect().center()
+
+    def open_it():
+        event = QtGui.QContextMenuEvent(
+            QtGui.QContextMenuEvent.Mouse, pos, button.mapToGlobal(pos), QtCore.Qt.NoModifier
+        )
+        QtWidgets.QApplication.sendEvent(button, event)
+
+    ok = h.choose_from(open_it, [option], "the right-click menu of %s's icon" % words)
+    h.check("a right-click on %s's icon > %s" % (words, option), ok)
+    QtWidgets.QApplication.processEvents()
+    return ok
 
 
 def right_click_row(words, option):
@@ -212,7 +241,8 @@ def ribbon_row_option(title, label, option):
 
 # == A ======================================================================================
 def a_check():
-    h.check("A nothing pinned: no Shortcuts title", shortcuts() == [], rows()[:3])
+    box = popup()
+    h.check("A nothing pinned: no icon row", not box._pins.isVisible() and icons() == [])
     query("create sketch")
     right_click_row("Create Sketch", "Pin to Shortcuts")
 
@@ -220,16 +250,17 @@ def a_check():
 def a_pinned():
     box = popup()
     h.check("A the box stays open after the pin", box is not None)
-    query("")
     got = shortcuts()
-    h.check("A the query cleared: Shortcuts lists Create Sketch", got == ["Create Sketch"], got)
-    item = box._list.currentItem()
+    h.check("A Create Sketch's icon in the box's top row", got == ["Create Sketch"], got)
+    button = icon_named("Create Sketch")
+    h.check("A ...with its picture", button is not None and not button.icon().isNull(), button)
     h.check(
-        "A ...first and current (Enter runs it)",
-        item is not None and item.text().split("    [")[0] == "Create Sketch",
-        item and item.text(),
+        "A ...above the search field",
+        button is not None
+        and button.mapToGlobal(QtCore.QPoint(0, 0)).y()
+        < box._edit.mapToGlobal(QtCore.QPoint(0, 0)).y(),
     )
-    s["sketch_cmd"] = item.data(QtCore.Qt.UserRole) if item is not None else None
+    s["sketch_cmd"] = button.property("command") if button is not None else None
 
 
 # == B ======================================================================================
@@ -245,9 +276,7 @@ def b_ribbon():
 
 def b_check():
     got = shortcuts()
-    h.check("B Shortcuts: Create Sketch, then Fillet", got == ["Create Sketch", "Fillet"], got)
-    words = [w for w, _c, _r in rows()]
-    h.check("B ...then All commands", len(words) > 4 and words[3] == "All commands", words[:6])
+    h.check("B the icons: Create Sketch, then Fillet", got == ["Create Sketch", "Fillet"], got)
 
 
 # == C ======================================================================================
@@ -257,44 +286,39 @@ def c_pin():
 
 
 def c_check():
-    query("")
-    got = rows()
+    got = shortcuts()
     h.check(
-        "C Center Diameter Circle is the third shortcut",
-        [w for w, _c, _r in got[1:4]] == ["Create Sketch", "Fillet", "Center Diameter Circle"],
-        got[:5],
+        "C Center Diameter Circle's icon is third",
+        got == ["Create Sketch", "Fillet", "Center Diameter Circle"],
+        got,
     )
-    reason = got[3][2] if len(got) > 3 else ""
-    h.check("C ...greyed with why (inside a sketch)", "sketch" in reason.lower(), got[:5])
-    box = popup()
-    QtTest.QTest.keyClick(box._edit, QtCore.Qt.Key_Down)
-    QtTest.QTest.keyClick(box._edit, QtCore.Qt.Key_Down)
-    QtWidgets.QApplication.processEvents()
-    item = box._list.currentItem()
-    h.check(
-        "C Down, Down: Center Diameter Circle is current",
-        item is not None and item.text().startswith("Center Diameter Circle"),
-        item and item.text(),
-    )
-    QtTest.QTest.keyClick(box._edit, QtCore.Qt.Key_Return)
+    button = icon_named("Center Diameter Circle")
+    reason = str(button.property("reason") or "") if button is not None else ""
+    tip = button.toolTip() if button is not None else ""
+    h.check("C ...greyed, with why (inside a sketch)", "sketch" in reason.lower(), reason)
+    h.check("C ...its tooltip says why", "sketch" in tip.lower(), tip)
+    if button is not None:
+        QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
     QtWidgets.QApplication.processEvents()
 
 
 def c_refused():
     box = popup()
-    h.check("C Enter on the greyed row keeps the box open", box is not None)
+    h.check("C a click on the greyed icon keeps the box open", box is not None)
     note = box._note.text() if box is not None and box._note.isVisible() else ""
     h.check("C ...and says why", "Center Diameter Circle cannot run now" in note, note)
     h.check("C nothing started", not Gui.Control.activeDialog())
 
 
 # == D ======================================================================================
-def d_enter():
-    QtTest.QTest.keyClick(popup()._edit, QtCore.Qt.Key_Return)
+def d_click():
+    button = icon_named("Create Sketch")
+    if h.check("D Create Sketch's icon", button is not None, shortcuts()):
+        QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
 
 
-d_enter.done = lambda: popup() is None and bool(Gui.Control.activeDialog())
-d_enter.done_what = "Create Sketch to wait for a plane"
+d_click.done = lambda: popup() is None and bool(Gui.Control.activeDialog())
+d_click.done_what = "Create Sketch to wait for a plane"
 
 
 def d_ran():
@@ -302,7 +326,7 @@ def d_ran():
 
     last = recent.last()
     h.check(
-        "D Enter ran the first shortcut, Create Sketch",
+        "D a click on its icon ran Create Sketch",
         bool(last) and last[0] == s["sketch_cmd"],
         last,
     )
@@ -320,10 +344,9 @@ def d_closed():
 
 # == E ======================================================================================
 def e_check():
-    h.check("E Manufacture: no Shortcuts (Design's stay in Design)", shortcuts() == [], rows()[:3])
+    h.check("E Manufacture: no icons (Design's stay in Design)", shortcuts() == [], shortcuts())
     query("post process")
     right_click_row("Post Process", "Pin to Shortcuts")
-    query("")
     got = shortcuts()
     h.check("E Post Process pinned in Manufacture", got == ["Post Process"], got)
 
@@ -339,7 +362,7 @@ def e_design():
 
 # == F ======================================================================================
 def f_unpin():
-    right_click_row("Fillet", "Unpin from Shortcuts")
+    right_click_icon("Fillet", "Unpin from Shortcuts")
 
 
 def f_check():
@@ -393,7 +416,7 @@ steps = [an.new_assembly("PinShortcuts")]
 steps += [open_search, a_check, a_pinned, close_search]
 steps += [b_ribbon] + search_steps("b_check", b_check)
 steps += [open_search, c_pin, c_check, c_refused, close_search]
-steps += [open_search, d_enter, d_ran, d_closed]
+steps += [open_search, d_click, d_ran, d_closed]
 steps += ws.leg("menu_manufacture", lambda: ws.menu("manufacture"), "manufacture")
 steps += search_steps("e_check", e_check)
 steps += ws.leg("menu_design", lambda: ws.menu("design"), "design")
