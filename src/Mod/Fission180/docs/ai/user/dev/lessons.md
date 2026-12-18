@@ -338,6 +338,15 @@ test there only checks that the border is asked for.
   For a stack at such a crash: `gdb -batch -ex run -ex bt --args .../usr/bin/freecad script.py`
   (give the AppImage's PYTHONHOME to the program with `-ex "set environment ..."`, not to gdb).
 
+- **OpenCASCADE's defeaturing: per face, and it can "succeed" without doing anything.**
+  (2026-12-18, Press Pull on complex shapes.) `Shape.defeaturing(faces)` costs about the same
+  per removed face whatever the batch (0.18 s per round on a 206-face plate: 18 s for 100); on
+  a small piece cut out around the faces (`common` with boxes, then add/remove the difference)
+  it is 0.03 s each. It can also return the shape unchanged and valid when it cannot extend a
+  neighbour (a bounded B-spline): compare faces and volume before calling it healed. And a
+  flat face's `BoundBox` is 0 thick: `BoundBox.intersect` with another flat box can say no;
+  `enlarge` it a little first.
+
 ## Changing files
 
 - **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (2026-12-14: Mesher.cpp,

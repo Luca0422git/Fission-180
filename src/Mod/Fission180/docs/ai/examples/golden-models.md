@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 661 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
+Fission 180's golden models are 667 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
 
 ## By feature
 
@@ -348,6 +348,37 @@ Each model is listed under its first tag; its other tags follow it.
 - `bodies_split_two_planes`: Split Body with two splitting tools at once (YZ and XZ planes): four bodies, one step [split]
 - `bodies_split_yz`: A box centred on the origin split by the YZ origin plane into two bodies [split]
 
+### press-pull (28)
+
+- `modify2_presspull_modify_extrude`: Press Pull, Offset Type Modify Existing Feature: the box's top pulled 5 mm makes the extrude 15 long [offset-type, fusion-dialog]
+- `modify2_presspull_modify_offset`: Press Pull, Offset Type Modify Existing Feature on a face an earlier Press Pull moved: that step's distance changes, no new step [offset-type, fusion-dialog]
+- `modify2_presspull_modify_pocket`: Press Pull Modify Existing Feature on a pocket's floor: the pocket gets 1 mm shallower [offset-type, fusion-dialog]
+- `modify2_presspull_new_offset`: Press Pull, Offset Type New Offset: the box's top pulled 5 mm by a Press Pull step [offset-type, fusion-dialog]
+- `pp_boss_grow`: Press Pull: boss wall +2 (boss r5 -> r7)
+- `pp_cone_side_pull`: Press Pull: the slanted side of a cone frustum pulled +1
+- `pp_cone_side_push`: Press Pull: the slanted side of a cone frustum pushed -1
+- `pp_edge_fillet`: Press Pull on an edge = fillet r5
+- `pp_edit_distance`: Edit a Press Pull's distance afterwards [edit]
+- `pp_fillet_face_radius`: Press Pull on a fillet face edits its radius (1 -> 5)
+- `pp_hole_grow`: Press Pull: hole wall -1 (hole r3 -> r4)
+- `pp_hole_shrink`: Press Pull: hole wall +1 (hole r3 -> r2)
+- `pp_multi_face_corner`: Press Pull: top and side together +2
+- `pp_multi_face_push_corner`: Press Pull: top and side together -2 [multi-face]
+- `pp_opposite_faces`: Press Pull: top and bottom +2 together [multi-face]
+- `pp_pocket_deeper`: Press Pull: pocket floor -4 (pocket 8 -> 12 deep)
+- `pp_round_box_pull`: Press Pull: top of a box with every edge rounded r4 pulled +2, the rounds kept
+- `pp_round_box_push`: Press Pull: top of a box with every edge rounded r4 pushed -2, the rounds kept
+- `pp_round_faces_radius`: Press Pull: the four rounds of a box's upright edges (r5) pulled +1 become r4
+- `pp_round_hole_shrink`: Press Pull: a hole with a rounded top edge pulled +1 (smaller), the round kept
+- `pp_side_pull`: Press Pull: side face +10
+- `pp_slanted_neighbours`: Press Pull: top of a trapezoid, sloped sides extend
+- `pp_slanted_push`: Press Pull: top of a trapezoid pushed -5, sloped sides trimmed
+- `pp_slanted_side_pull`: Press Pull: a sloped side of a trapezoid +2 (top and bottom extend) [multi-face]
+- `pp_then_edit_extrude`: Press Pull survives editing the extrude before it [reference-stability]
+- `pp_three_faces_corner`: Press Pull: top, right and back faces +2 meet in one corner [multi-face]
+- `pp_top_pull`: Press Pull: top face of a box +5
+- `pp_top_push`: Press Pull: top face of a box -4
+
 ### pattern (27)
 
 - `book_pattern_bodies_follow_quantity`: Metric Bolt: a pattern of bodies whose Quantity is a parameter; the parameter changed from 3 to 5, then to 2 [rectangular, bodies, parameter, book]
@@ -478,31 +509,6 @@ Each model is listed under its first tag; its other tags follow it.
 - `sf_loft_square_circle`: Loft: a 20 x 20 square up into a circle r10, 30 mm higher [fusion-loft]
 - `sf_loft_three_circles`: Loft: three equal circles r5 at z 0, 20, 40 (a cylinder) [fusion-loft]
 - `sf_loft_two_rails`: Loft: two 10 x 10 squares 40 apart between two bulging rails (a barrel) [fusion-loft, rails]
-
-### press-pull (22)
-
-- `modify2_presspull_modify_extrude`: Press Pull, Offset Type Modify Existing Feature: the box's top pulled 5 mm makes the extrude 15 long [offset-type, fusion-dialog]
-- `modify2_presspull_modify_offset`: Press Pull, Offset Type Modify Existing Feature on a face an earlier Press Pull moved: that step's distance changes, no new step [offset-type, fusion-dialog]
-- `modify2_presspull_modify_pocket`: Press Pull Modify Existing Feature on a pocket's floor: the pocket gets 1 mm shallower [offset-type, fusion-dialog]
-- `modify2_presspull_new_offset`: Press Pull, Offset Type New Offset: the box's top pulled 5 mm by a Press Pull step [offset-type, fusion-dialog]
-- `pp_boss_grow`: Press Pull: boss wall +2 (boss r5 -> r7)
-- `pp_edge_fillet`: Press Pull on an edge = fillet r5
-- `pp_edit_distance`: Edit a Press Pull's distance afterwards [edit]
-- `pp_fillet_face_radius`: Press Pull on a fillet face edits its radius (1 -> 5)
-- `pp_hole_grow`: Press Pull: hole wall -1 (hole r3 -> r4)
-- `pp_hole_shrink`: Press Pull: hole wall +1 (hole r3 -> r2)
-- `pp_multi_face_corner`: Press Pull: top and side together +2
-- `pp_multi_face_push_corner`: Press Pull: top and side together -2 [multi-face]
-- `pp_opposite_faces`: Press Pull: top and bottom +2 together [multi-face]
-- `pp_pocket_deeper`: Press Pull: pocket floor -4 (pocket 8 -> 12 deep)
-- `pp_side_pull`: Press Pull: side face +10
-- `pp_slanted_neighbours`: Press Pull: top of a trapezoid, sloped sides extend
-- `pp_slanted_push`: Press Pull: top of a trapezoid pushed -5, sloped sides trimmed
-- `pp_slanted_side_pull`: Press Pull: a sloped side of a trapezoid +2 (top and bottom extend) [multi-face]
-- `pp_then_edit_extrude`: Press Pull survives editing the extrude before it [reference-stability]
-- `pp_three_faces_corner`: Press Pull: top, right and back faces +2 meet in one corner [multi-face]
-- `pp_top_pull`: Press Pull: top face of a box +5
-- `pp_top_push`: Press Pull: top face of a box -4
 
 ### hole (20)
 
@@ -856,8 +862,8 @@ Each model is listed under its first tag; its other tags follow it.
 | `expect_move_refused` | (a test helper) | 1 | `extrude_multi_move` |
 | `expect_radius` | (a test helper) | 1 | `sf_sweep_guide_surface` |
 | `export_report_expect` | (a test helper) | 2 | `export_report_design`, `export_report_sketch_dxf` |
-| `extrude` | `extrude` | 452 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
-| `fillet` | (a test helper) | 23 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
+| `extrude` | `extrude` | 456 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `fillet` | (a test helper) | 27 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
 | `fillet_sets` | `fillet_sets` | 14 | `fillet2_chamfer_sets_angle_flip`, `fillet2_chord_90_120`, `fillet2_face_and_its_edge_in_two_sets`, `fillet2_presspull_set_radius`, `fillet2_sets_tangent_chain_each` |
 | `full_round` | `full_round_fillet` | 1 | `fillet2_full_round_rib` |
 | `fusion_mirror` | `mirror` | 9 | `mirror_body_join_face`, `mirror_body_new_body`, `mirror_body_new_body_move_after`, `mirror_faces_hole`, `mirror_features_yz_fusion` |
@@ -884,14 +890,14 @@ Each model is listed under its first tag; its other tags follow it.
 | `pattern_circ` | `pattern` | 1 | `flange_polar_holes` |
 | `pattern_edit` | `edit_step` | 2 | `pattern_edit_keeps_later_fillet`, `pattern_edit_quantity_fusion` |
 | `pattern_rect` | `pattern` | 2 | `edit_pattern_count`, `plate_hole_grid` |
-| `press_pull` | `press_pull` | 25 | `blend_fillet_presspull_radius`, `direct_history_off_on`, `direct_split_face_then_press_pull`, `fillet2_presspull_set_radius`, `pp_boss_grow` |
+| `press_pull` | `press_pull` | 31 | `blend_fillet_presspull_radius`, `direct_history_off_on`, `direct_split_face_then_press_pull`, `fillet2_presspull_set_radius`, `pp_boss_grow` |
 | `press_pull_type` | `press_pull` | 4 | `modify2_presspull_modify_extrude`, `modify2_presspull_modify_offset`, `modify2_presspull_modify_pocket`, `modify2_presspull_new_offset` |
 | `rectangular_pattern` | `rectangular_pattern` | 19 | `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope`, `modify2_pattern_identical_to_slope` |
 | `remove_bodies` | `remove_bodies` | 1 | `direct_remove_body` |
 | `reopen` | (a test helper) | 9 | `fillet2_two_sets`, `live_fillet2_two_sets`, `picks_fillet_chamfer_kept_after_reopen`, `sf_coil_old_narrow_upgraded`, `sf_pipe_old_upgraded` |
 | `reopen_check` | (a test helper) | 2 | `extrude_multi_cut_reopen`, `surface3_stitch_join` |
 | `replace_face` | `replace_face` | 6 | `direct_replace_face_edit_down`, `direct_replace_face_up_to_body`, `modify2_replace_face_cone`, `surface4_replace_face`, `surface4_replace_face_curved` |
-| `revolve` | (a test helper) | 4 | `groove_ring`, `revolve_cylinder`, `revolve_quarter`, `revolve_washer` |
+| `revolve` | (a test helper) | 6 | `groove_ring`, `pp_cone_side_pull`, `pp_cone_side_push`, `revolve_cylinder`, `revolve_quarter` |
 | `roll` | `roll_timeline` | 9 | `blend_insert_chamfer_before_fillet`, `comp_move_captured_roll`, `extrude_multi_cut_timeline`, `extrude_multi_move`, `plastic2_snap_rolled_back` |
 | `rule_fillet` | `rule_fillet` | 3 | `fillet2_rule_all_edges`, `fillet2_rule_between_follows_edit`, `live_fillet2_rule_all_edges` |
 | `section_expect` | (a test helper) | 1 | `inspect_measure_section` |
@@ -954,7 +960,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_unfold` | `unfold` | 2 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 28 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 562 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 568 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |

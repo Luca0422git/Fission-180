@@ -1,0 +1,57 @@
+{
+  "id": "pp_cone_side_push",
+  "title": "Press Pull: the slanted side of a cone frustum pushed -1",
+  "tags": [
+    "press-pull"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              5,
+              10
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "revolve",
+      "id": "r1",
+      "profile": "s1",
+      "axis": "Z"
+    },
+    {
+      "op": "press_pull",
+      "id": "p1",
+      "distance": -1,
+      "faces": {
+        "type": "cone",
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 1345.004517935864,
+    "faces": 3,
+    "source": "analytic",
+    "note": "As pp_cone_side_pull, radii 10-sqrt(5)/2 and 5-sqrt(5)/2. Before: a step stayed (4 faces)."
+  }
+}
