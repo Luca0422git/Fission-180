@@ -78,8 +78,8 @@ time you start it, but treat that as a safety net, not a plan.
   features (an AI can do it: ask it to "rebuild this with a timeline").
 - **Some AI checks on very big designs still take 5 to 25 seconds the first time** (checking a
   1,700-face part: about 7 s on the test machine; comparing a Relic-sized rebuild: about 25 s,
-  4.9 s when the AI compares again and nothing changed; Design Advice on 1,700 faces: about
-  19 s, was 46). The window keeps drawing and shows the AI's working line with Stop: the long
+  4.5 to 4.9 s when the AI compares again and nothing changed; Design Advice on 1,700 faces:
+  about 17 s, was 46). The window keeps drawing and shows the AI's working line with Stop: the long
   single geometry calculations of a big part (its validity check, the compare's split) now run
   in a separate program while the window keeps answering.
 - **Claude Desktop may give up on a call after about a minute** (reported by other users of
