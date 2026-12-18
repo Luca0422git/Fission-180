@@ -988,3 +988,11 @@ def edit_shell(obj):
 
 COMMANDS = {"Fission180_Shell": ShellCommand}
 EDITORS = {shelling.NATIVE: edit_shell, "Fission180::" + shelling.KIND: edit_shell}
+
+try:
+    from . import shell_rescue
+
+    if App.GuiUp:
+        shell_rescue.install()  # a FreeCAD shell an earlier edit broke becomes Fission 180's
+except Exception as _exc:  # pragma: no cover
+    warn("shell watch: %s" % _exc)

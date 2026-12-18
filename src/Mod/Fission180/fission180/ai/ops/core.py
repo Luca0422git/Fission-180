@@ -636,6 +636,7 @@ class Builder:
                 raise BuildError("edit %r: cannot set %r on a %s step" % (step["target"], key, op))
             setattr(target, prop, value)
         self.doc.recompute()
+        _rescue_shells(self)
         broken = [o.Label for o in self.body.Group if "Invalid" in list(getattr(o, "State", []))]
         if broken:
             raise BuildError(
@@ -704,6 +705,7 @@ class Builder:
             tips = timeline_core.tips_for_item(tl, tl.names().index(self._step_name(step["after"])))
         if tips:
             timeline_ops.roll(self.doc, tips)
+            _rescue_shells(self)
 
     def shape(self):
         return self.body.Shape
@@ -1061,3 +1063,24 @@ from . import plastic2_ops  # noqa: E402,F401  (PLASTIC: Snap Fit, Lip)
 from . import surface3_ops  # noqa: E402,F401  (SURFACE part 3)
 from . import manufacture_ops  # noqa: E402,F401  (MANUFACTURE: setups, operations, post)
 from . import animation_ops  # noqa: E402,F401  (ANIMATION: storyboards, explode, transform)
+
+
+def _rescue_shells(builder):
+    """FreeCAD Thickness steps an earlier change broke become Fission 180's shell, as in the
+    window (fission180/shell_rescue.py); the steps' ids follow the new objects."""
+    from fission180 import shell_rescue
+
+    labels = {}
+    for key, obj in builder.objects.items():
+        try:
+            labels[key] = obj.Label
+        except Exception:
+            pass
+    for new in shell_rescue.repair(builder.doc):
+        for key, label in labels.items():
+            if label != new.Label:
+                continue
+            try:
+                builder.objects[key].Name
+            except Exception:  # (the old step was removed: the id now names the new one)
+                builder.objects[key] = new

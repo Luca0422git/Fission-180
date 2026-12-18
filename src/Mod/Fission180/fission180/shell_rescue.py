@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A shell step made with FreeCAD's own Thickness that an edit of an earlier step broke is
+switched to Fission 180's own shell step, which builds those walls (shelling.build: the
+rounds a later-added fillet put at the opening, a wall now thicker than the rounds, a sharp
+wall the kernel gives back unshelled).
+
+FreeCAD's Thickness computes in C++ with OpenCASCADE alone: it ends in error, or silently gives
+the part back unshelled, where Fission 180's shell builds the walls. The dialog picks the right
+step when the shell is made or edited (shelling.needs_own_feature), but an edit of an EARLIER
+step (a fillet inserted before the shell by rolling the marker back, a fillet's radius changed,
+the extrude made taller) only recomputes the shell. Fusion has one shell; so after such a
+recompute the step is switched (shelling.update -> _replace: the same label, the same place in
+the timeline, the later steps moved over to its faces).
+
+Undo: in the window the switch is made in the transaction that is open (the dialog's), so one
+Ctrl+Z takes the edit and the switch together; with none open (a script's recompute, a
+marker drag already committed) it is its own step "Shell". Nothing is switched while Ctrl+Z
+has stepped back (something to redo): Ctrl+Z after the switch gives the broken step back,
+Ctrl+Y the switch.
+"""
+
+from . import log, warn
+
+_busy = set()  # document names being repaired (a repair recomputes)
+
+
+def broken_native(doc):
+    """FreeCAD Thickness steps of `doc` that do not shell their part: in error, or the part
+    given back unshelled."""
+    from . import shelling
+
+    found = []
+    for obj in list(getattr(doc, "Objects", [])):
+        try:
+            if getattr(obj, "TypeId", "") != shelling.NATIVE:
+                continue
+            if shelling.owner_body(obj) is None:
+                continue
+            state = list(getattr(obj, "State", []))
+            if "Invalid" in state or "Error" in state:
+                found.append(obj)
+                continue
+            base = obj.BaseFeature
+            shape = obj.Shape
+            if base is not None and not shape.isNull() and not base.Shape.isNull():
+                if shelling._unchanged(shelling.solid_of(base.Shape), shape):
+                    found.append(obj)
+        except Exception:
+            continue
+    return found
+
+
+def repair(doc):
+    """Switch every broken Thickness step of `doc` that Fission 180's shell builds. Returns
+    the new steps. Never raises."""
+    from . import shelling
+
+    name = getattr(doc, "Name", None)
+    if name is None or name in _busy:
+        return []
+    done = []
+    _busy.add(name)
+    try:
+        for obj in broken_native(doc):
+            try:
+                link = obj.Base
+                if any(str(sub).startswith("?") for sub in (link[1] if link else [])):
+                    continue  # a face FreeCAD lost track of: not guessed (the step says why)
+                base, names, options, formulas = shelling.read(obj)
+                if base is None or not names:
+                    continue
+                shelling.trial(base.Shape, names, options)  # (raises: it cannot be built)
+            except Exception:
+                continue
+            label = obj.Label
+            try:
+                new = shelling._replace(obj, base, names, options, formulas)
+            except Exception as exc:
+                warn("%s could not be switched to Fission 180's shell: %s" % (label, exc))
+                continue
+            done.append(new)
+            log(
+                "%s: FreeCAD's shell could not build it after an earlier step changed; "
+                "it is now Fission 180's shell step" % label
+            )
+        if done:
+            doc.recompute()
+    finally:
+        _busy.discard(name)
+    return done
+
+
+# -- in the window: after every recompute -----------------------------------------------------
+class _Observer:
+    def slotRecomputedDocument(self, doc):
+        try:
+            name = doc.Name
+            if name in _busy or _in_history(doc):
+                return
+            if not broken_native(doc):
+                return
+            if _pending(doc):
+                # a dialog's transaction is open (its OK recomputes, then commits): switched
+                # in it, so one Ctrl+Z takes the edit and the switch together
+                repair(doc)
+                return
+            from PySide import QtCore
+
+            QtCore.QTimer.singleShot(0, lambda: _later(name))
+        except Exception as exc:
+            warn("shell check after recompute failed: %s" % exc)
+
+
+def _pending(doc):
+    try:
+        return bool(doc.HasPendingTransaction)
+    except Exception:
+        return False
+
+
+def _in_history(doc):
+    """True while Ctrl+Z has stepped back (there is something to redo): the design is shown
+    as it was then, a broken step included; nothing is switched."""
+    try:
+        return int(doc.RedoCount) > 0
+    except Exception:
+        return False
+
+
+def _later(name):
+    import FreeCAD as App
+
+    try:
+        doc = App.getDocument(name)
+    except Exception:
+        return
+    if _in_history(doc):
+        return
+    try:
+        if _pending(doc):
+            repair(doc)  # (joins the dialog's transaction: one Ctrl+Z)
+            return
+        doc.openTransaction("Shell")
+        done = []
+        try:
+            done = repair(doc)
+        finally:
+            if done:
+                doc.commitTransaction()
+            else:
+                doc.abortTransaction()
+    except Exception as exc:
+        warn("shell switch failed: %s" % exc)
+
+
+_observer = None
+
+
+def install():
+    """Watch every document (once). Never raises."""
+    global _observer
+    if _observer is not None:
+        return
+    try:
+        import FreeCAD as App
+
+        _observer = _Observer()
+        App.addDocumentObserver(_observer)
+    except Exception as exc:
+        warn("shell watch not installed: %s" % exc)
