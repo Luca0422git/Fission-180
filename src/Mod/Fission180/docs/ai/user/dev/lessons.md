@@ -168,6 +168,16 @@ test there only checks that the border is asked for.
   MakeThickSolid did not return in 10 minutes for a sharp inside wall exactly as thick as the
   rounds on the opening's edge (a box with 3 mm top-edge rounds, 3 mm inside; gdb: a loop in
   `IntWalk_PWalking`): a search that builds such a value freezes.
+- **Hunt bugs on everyday sequences across tools, not one tool at a time.** (2026-12-17 bug
+  hunt) Every tool had hundreds of checks, yet a box with rounded top edges could not be
+  shelled at all (every wall "too thick", even 0.5 mm): OpenCASCADE's thick solid gives up
+  where the opening meets a round smoothly, and no test made a fillet before a shell. Two
+  tests had even written the bug down as expected ("on this part no inside wall fits at all,
+  an older and separate matter"; "no Shell made"): when a test says a refusal is expected,
+  ask whether Fusion refuses it. `shelling._rim` now cuts the walls out of the part where that
+  is exact; a sharp inside wall on a part with no inside corner is built with the rounded join
+  (the same solid). A step whose walls FreeCAD's own Thickness cannot rebuild must be
+  Fission 180's own step (`needs_own_feature(..., shape)`), or the preview and the file differ.
 - **A wall exactly as thick as rounds that meet at a sharp edge: OpenCASCADE never returns, and
   a millionth of a mm off it crashes FreeCAD.** (2026-12-16, Shell) Each round's offset by its
   radius is a line, not a surface; where two such rounds meet at a sharp edge (a box's rounded

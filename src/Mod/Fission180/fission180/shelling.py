@@ -114,9 +114,48 @@ def is_shell(obj):
     return obj is not None and (getattr(obj, "TypeId", "") == NATIVE or is_own(obj))
 
 
-def needs_own_feature(names, options):
-    """True when FreeCAD's Thickness cannot make this shell (hollow body, or Both)."""
-    return not names or options.get("direction") == "both"
+def needs_own_feature(names, options, shape=None):
+    """True when FreeCAD's Thickness cannot make this shell (hollow body, or Both, or, given
+    the part's `shape`, walls its kernel call gives up on where Fission 180 builds them
+    another way: _rim)."""
+    if not names or options.get("direction") == "both":
+        return True
+    return shape is not None and _native_breaks(shape, names, options)
+
+
+_BREAKS = {}  # (shape, faces, options) -> _native_breaks' answer (the last few asked)
+
+
+def _native_breaks(shape, names, options):
+    """True when OpenCASCADE's thick solid (what FreeCAD's Thickness computes) does not give
+    a sound shell of `shape` with faces `names` taken away (build() then cuts the walls out
+    another way, which only Fission 180's own shell step does)."""
+    opts = with_defaults(options)
+    inside, outside = thicknesses(opts)
+    offset = -inside if opts["direction"] == "inside" else outside
+    try:
+        solid = solid_of(shape)
+        key = (
+            solid.hashCode(),
+            round(solid.Volume, 9),
+            tuple(names),
+            round(offset, 9),
+            opts["shell_type"],
+        )
+    except Exception:
+        return False
+    if key in _BREAKS:
+        return _BREAKS[key]
+    try:
+        faces = [shape.getElement(n.lstrip("?")) for n in names]
+        result = _kernel_thick(solid, faces, offset, _join(opts))
+        broken = not _sound(result, solid, max(offset, 0.0)) or _unchanged(solid, result)
+    except Exception:
+        broken = True
+    if len(_BREAKS) > 16:
+        _BREAKS.clear()
+    _BREAKS[key] = broken
+    return broken
 
 
 def thicknesses(options):
@@ -300,8 +339,32 @@ def _refuse_collapse(faces, offset, what):
 def _thick(solid, faces, offset, join, what):
     _refuse_collapse(_kept(solid, faces), offset, what)  # (before OpenCASCADE: see collapse)
     try:
-        result = solid.makeThickness(faces, offset, TOL, False, False, 0, join)
+        result = _kernel_thick(solid, faces, offset, join)
     except Exception:
+        result = None
+    if (
+        (result is None or not _sound(result, solid, offset) or _unchanged(solid, result))
+        and join == 2
+        and offset < 0
+        and not _sharp_edges(solid, concave=True)
+    ):
+        # Moved in, outside corners overlap and inside ones open up: on a part with no inside
+        # corner the rounded join is the same solid, and OpenCASCADE builds it more often (a
+        # drafted box with rounded top edges, open at the bottom: the sharp join gave up).
+        try:
+            other = _kernel_thick(solid, faces, offset, 0)
+            if _sound(other, solid, offset) and not _unchanged(solid, other):
+                result = other
+        except Exception:
+            pass
+    if result is None or not _sound(result, solid, offset) or _unchanged(solid, result):
+        # OpenCASCADE's thick solid gives up where the opening meets a round smoothly (a box
+        # with rounded top edges, open at the bottom or the top: the everyday enclosure).
+        # The same walls are cut out of the part another way where that is exact (_rim).
+        rimmed = _rim(solid, faces, offset, join)
+        if rimmed is not None:
+            return rimmed
+    if result is None:
         raise ShellError(
             "The shell cannot be made with a %g mm %s wall here. Try a thinner wall or "
             "take away other faces." % (abs(offset), what)
@@ -312,6 +375,193 @@ def _thick(solid, faces, offset, join, what):
         # whole. build() says why.
         raise Unshelled(too_thick(what, abs(offset)))
     return result
+
+
+def _kernel_thick(solid, faces, offset, join):
+    """OpenCASCADE's thick solid: what FreeCAD's own Thickness step computes."""
+    result = solid.makeThickness(faces, offset, TOL, False, False, 0, join)
+    if result is None or result.isNull():
+        raise ShellError("no result")
+    return result
+
+
+def _sound(result, solid, offset):
+    """True when `result` is a closed, valid solid inside the part's box (grown by an outside
+    wall). Closed and the box first: isValid() can crash on open shells (see _check)."""
+    try:
+        if not result.Solids or not _closed(result):
+            return False
+        if not _inside_box(_box(result), _box(solid), max(offset, 0.0)):
+            return False
+        return result.isValid()
+    except Exception:
+        return False
+
+
+# -- the walls cut out of the part (when OpenCASCADE's thick solid gives up) ----------------
+# An inside wall of thickness t with flat faces taken away is the part minus its inside: the
+# part shrunk by t (every face moved in), and over each opening the slab between that face
+# moved in and the face itself. That is exactly the thick solid when every edge round an
+# opening meets a face that stays either smoothly (a round: its moved edge lies straight
+# under the edge) or square and outward (a side wall: its moved face rises straight to the
+# opening). Elsewhere (a slanted or inside corner at the opening, two openings that meet, a
+# curved opening) it is not, and the part is left to OpenCASCADE alone.
+RIM_PARALLEL = 1e-6  # |cos| of the angle between a side wall and the opening's normal
+RIM_ALONG = (0.1, 0.5, 0.9)  # where along an opening's edge the faces are compared
+RIM_ABOVE = 0.01  # mm: the slab over an opening reaches this far past it (into the air)
+
+
+def _plane_normal(face):
+    """The outward unit normal of a flat face, or None for any other face."""
+    try:
+        if face.Surface.__class__.__name__ != "Plane":
+            return None
+        u0, u1, v0, v1 = face.ParameterRange
+        normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+        if normal.Length <= 0:
+            return None
+        normal.normalize()
+        return normal
+    except Exception:
+        return None
+
+
+def _concave(solid, face, other, point):
+    """True when the part's material wraps round the edge between `face` and `other` at
+    `point` (an inside corner); False for an outside corner."""
+    import FreeCAD as App
+
+    a, b = _normal_at(face, point), _normal_at(other, point)
+    out = a + b
+    if out.Length < 1e-9:
+        return False
+    out.normalize()
+    step = max(1e-3, 10.0 * TOL)
+    try:
+        return solid.isInside(App.Vector(point) + out * step, TOL, True)
+    except Exception:
+        return True  # (not known: not exact)
+
+
+def _sharp_edges(solid, concave):
+    """True when `solid` has an edge between two faces that is not smooth and is an inside
+    corner (`concave`) or an outside one (not `concave`)."""
+    around = {}
+    for face in solid.Faces:
+        for edge in face.Edges:
+            around.setdefault(edge.hashCode(), []).append((face, edge))
+    for found in around.values():
+        for i, (face, edge) in enumerate(found):
+            for other, other_edge in found[i + 1 :]:
+                if face.isSame(other) or not edge.isSame(other_edge):
+                    continue
+                if edge_kind.is_degenerate(edge) or smooth_edge(face, other, edge):
+                    continue
+                mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+                if _concave(solid, face, other, mid) == concave:
+                    return True
+    return False
+
+
+def _rim_exact(solid, faces):
+    """{opening index: outward normal} when cutting the inside out of `solid` is exactly its
+    shell with `faces` taken away (see above), else None."""
+    normals = []
+    for face in faces:
+        normal = _plane_normal(face)
+        if normal is None:
+            return None
+        normals.append(normal)
+    removed = _by_hash(faces)
+    for face, normal in zip(faces, normals):
+        for edge in face.Edges:
+            if edge_kind.is_degenerate(edge):
+                continue
+            neighbours = [
+                other
+                for other in solid.Faces
+                if not other.isSame(face) and any(edge.isSame(e) for e in other.Edges)
+            ]
+            if len(neighbours) != 1 or _known(neighbours[0], removed):
+                return None  # two openings meet, or a seam: not exact
+            other = neighbours[0]
+            t0, t1 = edge.FirstParameter, edge.LastParameter
+            for k in RIM_ALONG:
+                point = edge.valueAt(t0 + (t1 - t0) * k)
+                try:
+                    side = _normal_at(other, point)
+                except Exception:
+                    return None
+                if side.getAngle(normal) < SMOOTH:
+                    continue  # a round meets the opening smoothly
+                if abs(side.dot(normal)) > RIM_PARALLEL:
+                    return None  # a slanted face at the opening
+                if _concave(solid, face, other, point):
+                    return None  # an inside corner at the opening
+    return normals
+
+
+def _rim(solid, faces, offset, join):
+    """The inside wall (`offset` < 0) of `solid` with `faces` taken away, made as the part
+    minus its inside (see above), checked; None where that is not exact or not built."""
+    if offset >= 0 or not faces:
+        return None
+    try:
+        normals = _rim_exact(solid, faces)
+        if normals is None:
+            return None
+        inner = None
+        joins = [join]
+        if join == 2 and not _sharp_edges(solid, concave=True):
+            # Moved in, outside corners overlap and inside ones open up: with no inside corner
+            # the rounded join (which OpenCASCADE builds more often) is the same solid.
+            joins.append(0)
+        for j in joins:
+            try:
+                inner = solid.makeOffsetShape(offset, TOL, False, False, 0, j, False)
+            except Exception:
+                inner = None
+            if inner is not None and _sound(inner, solid, 0.0) and len(inner.Solids) == 1:
+                break
+            inner = None
+        if inner is None:
+            return None
+        inner = inner.Solids[0]
+        depth = -offset
+        slabs = []
+        for face, normal in zip(faces, normals):
+            found = []
+            for low in inner.Faces:
+                low_normal = _plane_normal(low)
+                if low_normal is None or low_normal.getAngle(normal) > 1e-6:
+                    continue
+                gap = (face.CenterOfMass - low.CenterOfMass).dot(normal)
+                if abs(gap - depth) > 1e-5:
+                    continue
+                if face.distToShape(_moved(low.CenterOfMass, normal, depth))[0] > 1e-5:
+                    continue
+                found.append(low.extrude(normal * (depth + RIM_ABOVE)))
+            if not found:
+                return None
+            slabs.extend(found)
+        inside = inner
+        for slab in slabs:
+            inside = inside.fuse(slab)
+        result = solid.cut(inside)
+        if result is None or result.isNull() or len(result.Solids) != 1:
+            return None
+        result = result.Solids[0]
+        if not _sound(result, solid, 0.0) or _unchanged(solid, result):
+            return None
+        return result
+    except Exception:
+        return None
+
+
+def _moved(point, normal, depth):
+    import Part
+
+    return Part.Vertex(point + normal * depth)
 
 
 def _offset(solid, offset, join, what):
@@ -445,6 +695,7 @@ def thin_spot(solid, kept, removed, wall, thickness):
             openings.append(face.Surface)
         except Exception:
             pass
+    rims = None  # (made when first needed)
     for point, tol in spots:
         touch = ON_SURFACE + 2.0 * tol
         limit = thickness - touch
@@ -474,8 +725,31 @@ def thin_spot(solid, kept, removed, wall, thickness):
             if nearest <= touch:
                 break  # on the surface
         if nearest is not None and touch < nearest < limit:
+            if rims is None:
+                rims = _rim_edges(removed)
+            if rims is not None and _at_rim(rims, vertex, nearest + touch):
+                continue  # on the rim of an opening that a round meets smoothly
             return point, nearest
     return None
+
+
+def _rim_edges(removed):
+    """The edges round the openings, as one shape (None: no opening)."""
+    import Part
+
+    edges = [e for face in removed for e in face.Edges if not edge_kind.is_degenerate(e)]
+    return Part.Compound(edges) if edges else None
+
+
+def _at_rim(rims, vertex, within):
+    """True when `vertex` is no further than `within` from an opening's edge: it is on the
+    wall's rim, which runs from that edge into the part (where a round meets the opening
+    smoothly the rim stands across the wall, not in the opening's plane), not in a wall too
+    thin."""
+    try:
+        return rims.distToShape(vertex)[0] <= within
+    except Exception:
+        return False
 
 
 def _closed(shape):
@@ -992,7 +1266,7 @@ def make(body, base, names, options, name="Shell", before=None, formulas=None):
         raise ShellError("Make a solid first (Create Sketch, then Extrude).")
     opts = with_defaults(options)
     names = list(names or [])
-    if needs_own_feature(names, opts):
+    if needs_own_feature(names, opts, base.Shape):
         feature = _new(body, FP_TYPE, name, before)
         ShellFeature(feature)
         _attach_view_provider(feature)
@@ -1013,7 +1287,7 @@ def apply(feature, base, names, options, formulas=None):
     names = list(names or [])
     direction = opts["direction"]
     if feature.TypeId == NATIVE:
-        if needs_own_feature(names, opts):
+        if needs_own_feature(names, opts, _shape_of(base)):
             raise ShellError("FreeCAD's shell cannot do this; use update() to switch.")
         old = feature.Base
         if not (old and old[0] is base and list(old[1]) == names):
@@ -1050,6 +1324,14 @@ def apply(feature, base, names, options, formulas=None):
             "tangent": bool(opts.get("tangent", True)),
         },
     )
+
+
+def _shape_of(base):
+    try:
+        shape = base.Shape
+        return None if shape.isNull() else shape
+    except Exception:
+        return None
 
 
 def read(feature):
@@ -1092,7 +1374,7 @@ def update(feature, base, names, options, formulas=None):
     kind (FreeCAD's Thickness <-> Fission 180's ShellFeature); it takes the old one's place
     and label, and later steps are moved over to it."""
     opts = with_defaults(options)
-    own = needs_own_feature(list(names or []), opts)
+    own = needs_own_feature(list(names or []), opts, _shape_of(base))
     if own == is_own(feature):
         apply(feature, base, names, opts, formulas)
         return feature
