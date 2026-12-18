@@ -506,6 +506,102 @@ class FaceFacts:
                 self.radius = surface.Radius
         except Exception as exc:
             warn("recognize: %s not measured (%s)" % (self.name, exc))
+        if self.kind == "bspline":
+            # A modeled thread's crest or root with one face for the whole thread (thread.py,
+            # 2026-12-18): a B-spline lying exactly on a cylinder, wound round many turns. It
+            # is read as the cylinder it lies on (the bore of a threaded hole, a threaded
+            # shaft), as the one face per turn it replaces was.
+            found = _thread_cylinder(face)
+            if found is not None:
+                self.thread_band = True  # (_crests_only keeps it a cylinder for a crest)
+                self.kind = "cylinder"
+                self.axis, self.point, self.radius = found
+                self.span = 2 * math.pi
+                try:
+                    self.concave = _concave(face, self.point, self.axis)
+                except Exception:
+                    self.concave = None
+
+
+def _thread_cylinder(face, tol=1e-6):
+    """(axis, axis point, radius) of a one-face thread's crest or root (bop_check.long_helical:
+    a ruled surface along helices) when every point of it is that far from one axis, else
+    None. The axis: a helix point and the same point a turn later (v + 1) differ only along
+    it; its place: the centre of the circle through three points a third of a turn apart."""
+    from . import bop_check
+
+    try:
+        if not bop_check.long_helical(face):
+            return None
+        u0, u1, v0, _v1 = face.ParameterRange
+        um = 0.5 * (u0 + u1)
+        a = _t(face.valueAt(um, v0 + 0.25))
+        lift = core.sub(_t(face.valueAt(um, v0 + 1.25)), a)
+        if core.norm(lift) < 1e-9:
+            return None
+        axis = core.unit(lift)
+        flat = []
+        for k in range(3):
+            p = _t(face.valueAt(um, v0 + 0.25 + k / 3.0))
+            flat.append(core.sub(p, core.mul(axis, core.dot(p, axis))))
+        # the circumcentre of the three points (in the plane square to the axis)
+        ab, ac = core.sub(flat[1], flat[0]), core.sub(flat[2], flat[0])
+        n = _cross(ab, ac)
+        nn = core.dot(n, n)
+        if nn < 1e-18:
+            return None
+        centre = core.add(
+            flat[0],
+            core.mul(
+                core.add(
+                    core.mul(_cross(n, ab), core.dot(ac, ac)),
+                    core.mul(_cross(ac, n), core.dot(ab, ab)),
+                ),
+                0.5 / nn,
+            ),
+        )
+        point = _axis_point(centre, core.canonical_direction(axis))
+        axis = core.canonical_direction(axis)
+
+        def off(p):
+            w = core.sub(p, point)
+            return core.norm(core.sub(w, core.mul(axis, core.dot(w, axis))))
+
+        radius = off(a)
+        for i in range(5):
+            for j in range(9):
+                p = _t(face.valueAt(u0 + (u1 - u0) * i / 4.0, v0 + (_v1 - v0) * j / 8.0))
+                if abs(off(p) - radius) > tol * max(1.0, radius):
+                    return None
+        return axis, point, radius
+    except Exception:
+        return None
+
+
+def _crests_only(facts):
+    """Of a one-face thread's faces that lie on a cylinder (FaceFacts: the crest and the root),
+    only the crest is read as one: the bore of a threaded hole (the smallest radius on the
+    axis), the turned shaft of an outside thread (the largest). The root goes back to a
+    free-form face, as the one face per turn it replaces was."""
+    groups = {}
+    for f in facts:
+        if getattr(f, "thread_band", False):
+            key = (tuple(round(x, 6) for x in f.axis), tuple(round(x, 4) for x in f.point))
+            groups.setdefault(key, []).append(f)
+    for group in groups.values():
+        radii = sorted({round(f.radius, 6) for f in group})
+        if len(radii) < 2:
+            continue
+        hole = any(f.concave for f in group)
+        crest = radii[0] if hole else radii[-1]
+        for f in group:
+            if round(f.radius, 6) != crest:
+                f.kind = "bspline"
+                f.axis = f.point = f.radius = f.span = f.concave = None
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
 def _axis_point(anchor, axis):
@@ -623,6 +719,7 @@ class _Reader:
             )
         self.shape = solids[0]
         self.facts = [FaceFacts(i, f) for i, f in enumerate(self.shape.Faces)]
+        _crests_only(self.facts)
         self.topo = Topology(self.shape, self.facts)
         self.refs = None
         self.counter = 0
