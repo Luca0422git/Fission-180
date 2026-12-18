@@ -16,7 +16,7 @@ B  Line (L) from 3 px off the middle of the projected top edge (20, 30): it star
 C  Circle (C) centre (30, 12), rim (34, 12); L from 3 px off its top quadrant (30, 16) to
    3 px off its centre: exactly on both (on the circle; Coincident with the centre).
 D  An arc (reference, centre (10, 22), r 4, upper half); L from 3 px off its middle
-   (10, 26): exactly there, on the arc.
+   (10, 26): exactly there, on the arc, held at its middle (sketch_arc_middle).
 E  A line (15, 25) - (27, 25) crossing the line of B: L from 3 px off the crossing
    (20, 25): exactly there, on both lines.
 F  Fission 180's own Midpoint Line, its middle clicked 3 px off the middle of the projected
@@ -255,15 +255,25 @@ def d_second():
 def d_check():
     esc()
     sk = s["sk"]
-    line = sk.Geometry[-1]
+    from fission180 import sketch_arc_middle, sketch_helpers
+
+    # (the last curve the person drew: the arc's middle adds an unseen helper line after it)
+    hidden = sketch_helpers.hidden(sk)
+    index = max(i for i in range(len(sk.Geometry)) if i not in hidden)
+    line = sk.Geometry[index]
     h.check(
         "D: the line starts exactly at the arc's middle",
         si.vnear(line.StartPoint, V(10, 26, 0), 1e-9),
         line,
     )
-    index = len(sk.Geometry) - 1
     on_arc = [c for c in cons() if c[0] == "PointOnObject" and c[1] == index and c[3] == s["arc"]]
     h.check("D: ... on the arc (PointOnObject)", len(on_arc) == 1, cons())
+    held = [g for g in sketch_arc_middle.groups(sk) if g.point == (index, 1)]
+    h.check(
+        "D: ... and held at its middle (Fusion's Midpoint)",
+        len(held) == 1 and held[0].arc == s["arc"],
+        sketch_arc_middle.groups(sk),
+    )
 
 
 # == E: a crossing ===========================================================================

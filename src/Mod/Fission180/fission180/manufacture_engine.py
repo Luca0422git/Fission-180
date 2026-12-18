@@ -494,6 +494,7 @@ class Engine:
                     pass
                 target = os.path.join(self.folder, "posted.nc")
                 job.PostProcessorOutputFile = target
+                _fresh_fixtures()
                 processor = PostProcessorFactory.get_post_processor(job, spec["post"])
                 if processor is None:
                     raise ValueError("FreeCAD has no post processor named %s" % spec["post"])
@@ -513,6 +514,21 @@ class Engine:
             out["trace"] = traceback.format_exc()[-1500:]
         out["messages"] = capture.text()[:8]
         return out
+
+
+def _fresh_fixtures():
+    """FreeCAD 1.1.4's post processing makes each fixture (G54...) a Path.Post.Processor
+    _TempObject and appends the job to its InList, which is a list of the class itself: one
+    list for every post ever run in this FreeCAD. The second program posted in the same
+    FreeCAD then finds the first, closed job there first, and the Fanuc post (it asks
+    PathUtils.findParentJob for the job's name) failed with "Cannot access attribute 'Proxy'
+    of deleted object". A list of its own for this post."""
+    try:
+        from Path.Post import Processor
+
+        Processor._TempObject.InList = []
+    except Exception as exc:
+        _log("could not reset the post's fixtures: %s" % exc)
 
 
 def engine_info():

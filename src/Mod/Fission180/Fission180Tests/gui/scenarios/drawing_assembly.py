@@ -18,6 +18,9 @@ E  TABLES > Balloon: a click on empty paper says to click a component's edge; a 
 F  The Post renamed Pillar (by script): the parts list's row 2 says Pillar. A third
    component, Pin, added to the design (by script): the Full Assembly drawing's view shows
    it and the parts list has row 3 Pin; the plate-only drawing (Select) stays as it was.
+   The Pillar moved 40 mm to the right (by script, one undo step): the view draws it
+   there (90 wide), and every balloon's arrow is still on its own part (they stayed where
+   they were put: known issue fixed 2026-12-17); Undo: back.
 G  Table again: this drawing already has a parts list.
 H  The browser's right-click menu of the first drawing (Open Drawing, Rename, Delete);
    Delete: that drawing, its view and its tab are gone, the other drawing (still the
@@ -269,6 +272,49 @@ def f_added():
     )
 
 
+def f_move():
+    from fission180 import drawing
+
+    state["width"] = 2 * drawing.view_extent(base())[0]
+    doc = App.ActiveDocument
+    doc.openTransaction("Move")
+    state["post"].Placement = App.Placement(App.Vector(40, 0, 0), App.Rotation())
+    doc.commitTransaction()
+    doc.recompute()
+
+
+def arrows_off():
+    """[(balloon, its row's part, the part under its arrow)] of the balloons whose arrow is
+    not on their own row's part."""
+    names = {str(item): number for item, number, _qty in rows()}
+    return [
+        (b.Text, names.get(b.Text), pointed_at(b))
+        for b in balloons()
+        if pointed_at(b) != names.get(b.Text)
+    ]
+
+
+def f_moved():
+    from fission180 import drawing
+
+    width = 2 * drawing.view_extent(base())[0]
+    h.check("the view draws the Pillar moved: 90 wide", abs(width - 90.0) < 1e-3, width)
+    h.check(
+        "every balloon's arrow is still on its own part",
+        not arrows_off() and len(balloons()) == 4,
+        (arrows_off(), len(balloons())),
+    )
+    d.undo()
+
+
+def f_moved_back():
+    from fission180 import drawing
+
+    width = 2 * drawing.view_extent(base())[0]
+    h.check("Undo: the Pillar back, 80 wide", abs(width - state["width"]) < 1e-3, width)
+    h.check("the arrows went back with it", not arrows_off(), arrows_off())
+
+
 # -- G ------------------------------------------------------------------------------------------
 def g_table():
     h.ribbon("Table")
@@ -347,7 +393,8 @@ h.run(
     + d.drawing_steps("asm", base_at=BASE, scale="1:1", orientation="Front")
     + [c_balloon, c_refused, d_table, d_move, d_place, d_made, d_done]
     + [e_start, e_paper, e_said, e_place_post, e_plate, e_place_plate, e_enter]
-    + [e_made, e_undone, e_redone, f_rename, f_followed, f_added, g_table, g_refused]
+    + [e_made, e_undone, e_redone, f_rename, f_followed, f_added, f_move, f_moved]
+    + [f_moved_back, g_table, g_refused]
     + [h_menu, h_gone, h_back],
     paced_by="state",
 )

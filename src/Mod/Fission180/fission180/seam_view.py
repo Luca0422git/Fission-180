@@ -1,0 +1,347 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""No seam lines in the 3D view (known issue "Seam lines"): the edges seam_edges.hidden()
+names (a round face's seam, the join of two faces of one surface) are not drawn, so they
+cannot be hovered or picked either: the pointer there is on the face, as in Fusion.
+
+FreeCAD draws a solid's edges as one Coin line set (SoBrepEdgeSet, in the "Edge" group of the
+object's display), one polyline per edge in the shape's edge order, each ended by -1; a picked
+line is named "EdgeN" from Coin's count of the lines before it. Each time FreeCAD redraws the
+shape (after a change, when a hidden object is shown again, ...) it writes that list anew. A
+Coin sensor on the list hears every such write: the hidden edges' polylines are then shrunk
+to no length (seam_edges.collapse: twice their first point). Such a line draws nothing and is
+picked only right on that point (the seam's end, on a round edge); every other line keeps its
+number. No FreeCAD file is changed.
+
+The sensors run before the view is drawn (Coin's delay queue, before the redraw), so a seam
+never shows for a frame. Never lets an exception out.
+"""
+
+from . import log, seam_edges, warn
+
+EDGE_SET = "SoBrepEdgeSet"
+BIG = 300  # edges: a part with more gets its seams found a moment after its last change
+LATER_MS = 300
+_STATE = {
+    "on": False,
+    "observer": None,
+    # (document, object) -> (sensor, the line set's address). No node is kept: a node of a
+    # deleted object would be gone under a kept reference; its sensor detaches by itself.
+    "sensors": {},
+    "pending": set(),  # document names whose objects get sensors soon
+    "armed": False,
+    "warned": set(),
+    "later": set(),  # (document, object) whose seams are found when the timer fires
+    "timer": None,
+}
+COUNTS = {"applied": 0, "lines_hidden": 0, "later": 0}  # (tests, diagnostics)
+
+
+def _type_name(node):
+    try:
+        return node.getTypeId().getName().getString()
+    except Exception:
+        return ""
+
+
+def _name(node):
+    try:
+        return node.getName().getString()
+    except Exception:
+        return ""
+
+
+def line_set(vobj):
+    """The line set FreeCAD draws the object's edges with (the SoBrepEdgeSet in its "Edge"
+    group), or None."""
+    try:
+        root = vobj.RootNode
+    except Exception:
+        return None
+    stack = [root]
+    seen = 0
+    while stack and seen < 400:
+        node = stack.pop(0)
+        seen += 1
+        try:
+            count = node.getNumChildren() if hasattr(node, "getNumChildren") else 0
+        except Exception:
+            count = 0
+        children = []
+        for i in range(count):
+            try:
+                children.append(node.getChild(i))
+            except Exception:
+                continue
+        if _name(node) == "Edge":
+            for child in children:
+                if _type_name(child) == EDGE_SET:
+                    return child
+        stack.extend(children)
+    return None
+
+
+def _wanted(obj):
+    """Objects drawn by FreeCAD's part display that can have faces (not sketches)."""
+    try:
+        if obj.TypeId.startswith("Sketcher::"):
+            return False
+        if "Shape" not in obj.PropertiesList:
+            return False
+        vobj = obj.ViewObject
+        return vobj is not None and "LineColorArray" in vobj.PropertiesList
+    except Exception:
+        return False
+
+
+def apply(obj, node=None, now=False):
+    """Cut the hidden edges of `obj` out of its drawn lines. Returns how many lines were
+    cut now (0: none, already cut, put off, or the lines and the shape's edges do not
+    match). A part with many edges whose seams are not known yet gets them a moment after
+    its last change (later), unless `now`: a dialog's live preview changes it at every
+    step of a drag, and finding a big part's seams takes a while (0.5 s for 2,700 edges)."""
+    try:
+        node = node if node is not None else line_set(obj.ViewObject)
+        if node is None:
+            return 0
+        shape = obj.Shape
+        if shape.isNull() or shape.countElement("Face") == 0:
+            return 0
+        edges = shape.countElement("Edge")
+        if not now and edges > BIG and not seam_edges.known(obj, shape):
+            later(obj)
+            return 0
+        hidden = seam_edges.hidden_of(obj, shape)
+        if not hidden:
+            return 0
+        index = list(node.coordIndex.getValues())
+        if not index:
+            return 0
+        if seam_edges.count_lines(index) != edges:
+            key = (obj.Document.Name, obj.Name)
+            if key not in _STATE["warned"]:
+                _STATE["warned"].add(key)
+                log(
+                    "seam lines: %s draws %d lines for %d edges; its seams are left drawn"
+                    % (obj.Label, seam_edges.count_lines(index), edges)
+                )
+            return 0
+        new = seam_edges.collapse(index, {n - 1 for n in hidden})
+        if new is None:
+            return 0
+        node.coordIndex.setValues(0, len(new), new)
+        node.coordIndex.setNum(len(new))
+        COUNTS["applied"] += 1
+        COUNTS["lines_hidden"] += len(hidden)
+        return len(hidden)
+    except Exception as exc:
+        warn("seam lines: %s" % exc)
+        return 0
+
+
+def hidden_lines(obj):
+    """The numbers N ("EdgeN") of the edges of `obj` the 3D view does not draw now (tests)."""
+    node = line_set(getattr(obj, "ViewObject", None)) if obj is not None else None
+    if node is None:
+        return set()
+    lines = seam_edges.polylines(list(node.coordIndex.getValues()))
+    return {k + 1 for k, line in enumerate(lines) if seam_edges.shrunk(line)}
+
+
+def later(obj):
+    """Find obj's seams LATER_MS after the last call (for any part), then cut them out."""
+    try:
+        _STATE["later"].add((obj.Document.Name, obj.Name))
+        COUNTS["later"] += 1
+        timer = _STATE["timer"]
+        if timer is None:
+            from .compat import QtCore
+
+            timer = QtCore.QTimer()
+            timer.setSingleShot(True)
+            timer.timeout.connect(_later_fired)
+            _STATE["timer"] = timer
+        timer.start(LATER_MS)
+    except Exception as exc:
+        warn("seam lines: %s" % exc)
+
+
+def _later_fired():
+    keys, _STATE["later"] = _STATE["later"], set()
+    try:
+        import FreeCAD as App
+
+        for doc_name, name in keys:
+            if not _STATE["on"] or doc_name not in App.listDocuments():
+                continue
+            doc = App.getDocument(doc_name)
+            if getattr(doc, "Recomputing", False):
+                _STATE["later"].add((doc_name, name))  # (once it is done)
+                _STATE["timer"].start(LATER_MS)
+                continue
+            obj = doc.getObject(name)
+            if obj is not None:
+                apply(obj, now=True)
+    except Exception as exc:
+        warn("seam lines: %s" % exc)
+
+
+# -- sensors ---------------------------------------------------------------------------------------
+def _changed(key, _sensor):
+    """FreeCAD wrote an object's lines anew: cut its seams out again (before the redraw)."""
+    try:
+        if not _STATE["on"]:
+            return
+        if key not in _STATE["sensors"]:
+            return
+        import FreeCAD as App
+
+        if key[0] not in App.listDocuments():
+            return
+        obj = App.getDocument(key[0]).getObject(key[1])
+        if obj is None:
+            return
+        apply(obj)
+    except Exception as exc:
+        warn("seam lines: %s" % exc)
+
+
+def _address(node):
+    try:
+        return int(node.this)
+    except Exception:
+        return id(node)
+
+
+def _attached(sensor):
+    try:
+        return sensor.getAttachedField() is not None
+    except Exception:
+        return False
+
+
+def _attach(obj):
+    key = (obj.Document.Name, obj.Name)
+    node = line_set(obj.ViewObject)
+    if node is None:
+        return
+    held = _STATE["sensors"].get(key)
+    if held is not None:
+        if held[1] == _address(node) and _attached(held[0]):
+            return
+        _detach(key)
+    from pivy import coin
+
+    sensor = coin.SoFieldSensor(_changed, key)
+    sensor.attach(node.coordIndex)
+    _STATE["sensors"][key] = (sensor, _address(node))
+    apply(obj, node)
+
+
+def _detach(key):
+    held = _STATE["sensors"].pop(key, None)
+    if held is None:
+        return
+    try:
+        held[0].detach()
+    except Exception:
+        pass
+
+
+def watch(doc):
+    """Sensors on every part of `doc` (once each), its seams cut out now."""
+    for obj in list(doc.Objects):
+        try:
+            if _wanted(obj):
+                _attach(obj)
+        except Exception as exc:
+            warn("seam lines: %s" % exc)
+
+
+def schedule(doc):
+    try:
+        _STATE["pending"].add(doc.Name)
+    except Exception:
+        return
+    if not _STATE["armed"]:
+        _STATE["armed"] = True
+        from .compat import QtCore
+
+        QtCore.QTimer.singleShot(0, _run)
+
+
+def _run():
+    _STATE["armed"] = False
+    names, _STATE["pending"] = _STATE["pending"], set()
+    if not _STATE["on"]:
+        return
+    import FreeCAD as App
+
+    for name in names:
+        try:
+            if name not in App.listDocuments():
+                continue
+            doc = App.getDocument(name)
+            if getattr(doc, "Restoring", False) or getattr(doc, "Recomputing", False):
+                schedule(doc)
+                continue
+            watch(doc)
+        except Exception as exc:
+            warn("seam lines: %s" % exc)
+
+
+def _forget(doc_name):
+    for key in [k for k in _STATE["sensors"] if k[0] == doc_name]:
+        _detach(key)
+    _STATE["warned"] = {k for k in _STATE["warned"] if k[0] != doc_name}
+    seam_edges.forget(doc_name)
+
+
+class _Watch:
+    def slotCreatedObject(self, obj):
+        try:
+            schedule(obj.Document)
+        except Exception:
+            pass
+
+    def slotRecomputedDocument(self, doc):
+        schedule(doc)
+
+    def slotFinishRestoreDocument(self, doc):
+        schedule(doc)
+
+    def slotCreatedDocument(self, doc):
+        schedule(doc)
+
+    def slotDeletedObject(self, obj):
+        try:
+            _detach((obj.Document.Name, obj.Name))
+        except Exception:
+            pass
+
+    def slotDeletedDocument(self, doc):
+        try:
+            _forget(doc.Name)
+        except Exception:
+            pass
+
+
+def enable():
+    """Fission 180's interface is on: no seam lines in any design's 3D view."""
+    try:
+        import FreeCAD as App
+
+        _STATE["on"] = True
+        if _STATE["observer"] is None:
+            _STATE["observer"] = _Watch()
+            App.addDocumentObserver(_STATE["observer"])
+        for doc in App.listDocuments().values():
+            schedule(doc)
+    except Exception as exc:
+        warn("seam lines: %s" % exc)
+
+
+def disable():
+    """Off: the sensors go (FreeCAD draws the seams again at its next redraw of a part)."""
+    _STATE["on"] = False
+    for key in list(_STATE["sensors"]):
+        _detach(key)

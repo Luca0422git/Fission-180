@@ -1405,9 +1405,16 @@ class PublishPanel(AnimPanel):
             item = self.format.model().item(self.format.count() - 1)
             item.setEnabled(enabled)
             item.setToolTip(tip)
+        first = self.format.findData(animation_video.default_format())
+        self.format.setCurrentIndex(max(0, first))
         self.format.currentIndexChanged.connect(lambda *_a: self._format_changed())
         self.layout.addRow("File Type", self.format)
-        self.path = self.named(QtWidgets.QLineEdit(self._default_path("avi")), "path")
+        self.path = self.named(
+            QtWidgets.QLineEdit(
+                self._default_path(animation_video.EXTENSIONS[animation_video.default_format()])
+            ),
+            "path",
+        )
         browse = self.named(QtWidgets.QPushButton("Browse..."), "browse")
         browse.clicked.connect(lambda *_a: self._browse())
         row = QtWidgets.QWidget()

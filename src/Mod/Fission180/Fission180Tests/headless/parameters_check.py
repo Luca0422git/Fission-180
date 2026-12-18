@@ -307,6 +307,50 @@ def name_equals_value(doc):
     expect(parameters.own_names(doc) == before, "a refused line made nothing")
 
 
+@case
+def name_equals_formula(doc):
+    """`Hgt = Wid / 2` typed in a value box: the new parameter has its value at once (FreeCAD
+    works a formula out at the next recompute: it read 0, so a sketch tool's box refused it
+    with "The value must be more than 0" and a dimension bound to it would have been 0)."""
+    from fission180 import parameters
+
+    parameters.read(doc, "Wid = 20 mm", "length", create=True)
+    got = parameters.read(doc, "Hgt = Wid / 2", "length", create=True)
+    expect(got.created == "Hgt" and near(got.value, 10), (got.created, got.value))
+    expect(near(holder(doc).Hgt.Value, 10), holder(doc).Hgt)
+    got = parameters.read(doc, "Ang = 15 deg * 2", "angle", create=True)
+    expect(near(got.value, 30), got.value)
+
+
+@case
+def name_equals_refused_value(doc):
+    """`Len = 0 mm` typed into a sketch tool's box: the box refuses 0, and no parameter Len is
+    left behind (it was: the parameter was made in its own step before the box looked at the
+    value). The parameter and the value are one step; a value taken keeps the parameter."""
+    from fission180 import parameters
+
+    doc.UndoMode = 1
+
+    def more_than_zero(got):
+        if got.value <= 1e-7:
+            raise ValueError("The value must be more than 0.")
+
+    before = list(doc.UndoNames)
+    try:
+        parameters.read_typed(doc, "Len = 0 mm", "length", check=more_than_zero)
+        expect(False, "Len = 0 mm was taken")
+    except ValueError as exc:
+        expect("more than 0" in str(exc), str(exc))
+    expect("Len" not in parameters.user_names(doc), parameters.user_names(doc))
+    expect(list(doc.UndoNames) == before, doc.UndoNames)
+    got = parameters.read_typed(doc, "Len = 4 mm", "length", check=more_than_zero)
+    expect(got.created == "Len" and near(got.value, 4), (got.created, got.value))
+    expect(parameters.user_names(doc) == ["Len"], parameters.user_names(doc))
+    expect(list(doc.UndoNames)[:1] == ["Add Parameter"], doc.UndoNames)
+    refused(lambda: parameters.read_typed(doc, "Wid = Lenn", "length", check=more_than_zero), "")
+    expect(parameters.user_names(doc) == ["Len"], parameters.user_names(doc))
+
+
 # == sketch dimensions =============================================================================
 @case
 def delete_a_constraint(doc):

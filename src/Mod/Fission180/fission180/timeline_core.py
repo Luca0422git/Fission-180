@@ -572,6 +572,7 @@ def signature(timeline, extra=None):
                 i.message,
                 i.group,
                 i.locked,
+                i.component_name,  # whose timeline lists it (a step claimed on OK)
             )
             for i in timeline.items
         ),

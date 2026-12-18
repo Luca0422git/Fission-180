@@ -64,7 +64,8 @@ def get_design(ctx, args):
             pass
         info["bodies"].append(row)
     solid_names = {b.Name for b in solid}
-    others = [b for b in bodies.list_bodies(doc) if b.Name not in solid_names]
+    # (a body a Combine used up is not in the design: solid_bodies and this leave it out)
+    others = [b for b in bodies.present_bodies(doc) if b.Name not in solid_names]
     if others:
         info["empty_or_surface_bodies"] = [{"id": b.Name, "label": b.Label} for b in others]
     try:

@@ -20,12 +20,12 @@ then "shell freeze done <n> checks"):
     with "exactly as thick"; the same for rounds on the bottom edges, two rounds that meet,
     2.5 mm rounds;
   * the sizes beside it (2.99, 3.01, 3 +- 0.0002 mm) are not refused for that reason (the kernel
-    answers them: on this part no inside wall fits at all, an older and separate matter);
+    answers them; walls thinner than the rounds are built since 2026-12-17: shelling._rim);
   * rounds that meet smoothly (a box rounded all round, hollow 3 mm: a sharp box inside) are
     built; an outside wall on convex rounds is not refused for that reason;
   * the AI: shell (faces, FreeCAD's Thickness) and shell body (hollow) with 3 mm on a block
     whose top edges were rounded 3 mm with the fillet tool: refused with "exactly as thick",
-    the design as it was; 2.99 mm answered;
+    the design as it was; 2.99 mm built;
   * a hollow shell step (Fission 180's own feature) whose rounds become 3 mm: the recompute
     returns with the step in error, and again after saving and reopening the design.
 """
@@ -201,12 +201,14 @@ def check_ai():
         answer = headless.call("shell", args, host)
         seconds = time.perf_counter() - t0
         text = answer["text"]
+        # (2.99 mm under 3 mm rounds is built since the 2026-12-17 bug hunt: shelling._rim)
         _print(
-            answer["is_error"] and (WORDS in text) == refused and seconds < 120,
+            answer["is_error"] == refused and (WORDS in text) == refused and seconds < 120,
             "AI %s: %s in %.1f s (%s)"
             % (label, "error" if answer["is_error"] else "done", seconds, text[:240]),
         )
-        _print(_state() == before, "AI %s: the design is as it was" % label)
+        if refused:
+            _print(_state() == before, "AI %s: the design is as it was" % label)
 
 
 def check_recompute():

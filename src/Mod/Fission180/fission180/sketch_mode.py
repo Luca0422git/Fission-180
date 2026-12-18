@@ -671,8 +671,19 @@ class _AppObserver:
                 obj.Name == session.name and obj.Document.Name == session.doc_name
             ):
                 session.changed(prop)
+            else:
+                return
         except Exception:
-            pass
+            return
+        try:
+            if prop == "Geometry" and getattr(obj.Document, "HasPendingTransaction", False):
+                # the stored places of 3D points tied to the sketch's points, in the same
+                # undo step as the change that moved them (sketch3d.sync_ties)
+                from . import sketch3d
+
+                sketch3d.sync_ties(obj)
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
 
     def _settled(self, doc, kind):
         session = _state["session"]
@@ -1215,6 +1226,14 @@ class SketchSession:
             self.right_angles.visible = option("constraints")
         except Exception as exc:
             warn("right-angle marks: %s" % exc)
+        self.pattern_glyphs = None  # the sketch patterns' glyphs (sketch_pattern_glyphs.py)
+        try:
+            from .sketch_pattern_glyphs import PatternGlyphs
+
+            self.pattern_glyphs = PatternGlyphs(self)
+            self.pattern_glyphs.visible = option("constraints")
+        except Exception as exc:
+            warn("pattern glyphs: %s" % exc)
         self.polygon = PolygonPreview(self)
         self.frames = ControlFrames(self)  # control point splines' control frames
         from .sketch_line import LineChain
@@ -1301,8 +1320,16 @@ class SketchSession:
             self.frames.update()
         except Exception as exc:
             warn("sketch display: %s" % exc)
+        try:  # 3D lines drawn from a sketch point follow it while the sketch is open
+            from . import sketch3d
+
+            sketch3d.follow_sketch(self.sketch)
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
         if self.right_angles is not None:
             self.right_angles.update()
+        if self.pattern_glyphs is not None:
+            self.pattern_glyphs.update()
 
     def settled(self, kind, count):
         """A sketch operation was committed, aborted or undone (called by FreeCAD's
@@ -1621,6 +1648,8 @@ class SketchSession:
                 self.display.apply()
                 if name == "constraints" and self.right_angles is not None:
                     self.right_angles.set_visible(value)
+                if name == "constraints" and self.pattern_glyphs is not None:
+                    self.pattern_glyphs.set_visible(value)
         except Exception as exc:
             warn("sketch palette %s: %s" % (name, exc))
 
@@ -2393,6 +2422,29 @@ class SketchSession:
             warn("dimension box: %s" % exc)
         return False
 
+    def glyph_clicked(self, pos):
+        """A double-click on a sketch pattern's glyph with no tool running: the pattern's
+        dialog opens again (Fusion's way to edit a pattern; sketch_pattern_glyphs)."""
+        if self.editor is not None or self.tool_running() or self.pattern_glyphs is None:
+            return False
+        found = self.pattern_glyphs.at(pos)
+        if found is None:
+            return False
+        self.select.swallow_release = True
+
+        def later():
+            try:
+                if self.closed:
+                    return
+                from . import sketch_pattern_tool
+
+                sketch_pattern_tool.edit_record(self.sketch, found)
+            except Exception as exc:
+                warn("Edit Pattern: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, later)
+        return True
+
     def chain_clicked(self, pos):
         """A double-click on a curve with no tool running selects its chain (Fusion)."""
         if self.editor is not None or self.tool_running():
@@ -2436,6 +2488,7 @@ class SketchSession:
         parts.append(self.frames)
         parts.append(self.select)
         parts.append(self.right_angles)
+        parts.append(self.pattern_glyphs)
         if self.sketch3d is not None:
             parts.append(self.sketch3d)
         for part in parts:
@@ -2690,7 +2743,11 @@ class _ViewFilter(QtCore.QObject):
             elif kind == QtCore.QEvent.MouseButtonDblClick:
                 if event.button() == QtCore.Qt.LeftButton:
                     pos = event.position().toPoint()
-                    return session.double_clicked(pos) or session.chain_clicked(pos)
+                    return (
+                        session.double_clicked(pos)
+                        or session.glyph_clicked(pos)
+                        or session.chain_clicked(pos)
+                    )
         except Exception as exc:
             warn("sketch view: %s" % exc)
         return False
@@ -2805,11 +2862,49 @@ def _run(command):
                 return
         if command in LABELS:
             recent.record(command, LABELS[command])
-        if command == "Std_Delete" and _delete_projected():
-            return  # (only projected curves were selected: done)
+        if command == "Std_Delete":
+            delete_in_sketch()
+            return
         Gui.runCommand(command)
     except Exception as exc:
         warn("%s: %s" % (command, exc))
+
+
+def delete_in_sketch():
+    """Delete in an open sketch (Del, the sketch's marking menu, the ribbon's Delete):
+    projected curves one by one (_delete_projected), a point held at an arc's middle as one
+    constraint (_whole_arc_middles), the rest FreeCAD's own sketch Delete, one undo step.
+    Never raises."""
+    try:
+        if _delete_projected():
+            return  # (only projected curves were selected: done)
+        _whole_arc_middles()
+        Gui.runCommand("Std_Delete")
+    except Exception as exc:
+        warn("Delete: %s" % exc)
+
+
+def _whole_arc_middles():
+    """A point held at an arc's middle is one constraint for Delete (sketch_arc_middle):
+    its other constraints and its hidden helper line are added to the selection when one
+    of them, its arc or its point is selected, so FreeCAD's Delete takes all of it."""
+    from . import sketch_arc_middle
+
+    sketch = editing_sketch()
+    if sketch is None:
+        return
+    names = []
+    for sel in Gui.Selection.getSelectionEx():
+        if sel.Object is sketch:
+            names += [n.rsplit(".", 1)[-1] for n in sel.SubElementNames]
+    extra = sketch_arc_middle.delete_also(sketch, names)
+    if not extra:
+        return
+    doc = sketch.Document
+    Gui.Selection.clearSelection()
+    for name in list(dict.fromkeys(names)) + extra:
+        Gui.Selection.addSelection(doc.Name, sketch.Name, name)
+    log("sketch: Delete takes the whole arc middle (%s)" % ", ".join(extra))
 
 
 def _delete_projected():
@@ -2817,10 +2912,14 @@ def _delete_projected():
     removing the reference it came from, and a face's reference carries all its edges:
     with the four Auto-projected edges of a face selected, the first delete took all four
     and the other three failed with "Not able to delete an external geometry with the
-    given index" in the Report view. Here each reference is removed once, in one undo
-    step, and the projected curves are taken out of the selection before FreeCAD's own
-    Delete does the rest. True when nothing else was selected."""
+    given index" in the Report view; with one of them selected, all four went. Here only
+    the selected curves go (sketch_auto_project.delete_projected: a face's link is split
+    into one link per edge first), in one undo step, and the projected curves are taken
+    out of the selection before FreeCAD's own Delete does the rest. True when nothing
+    else was selected."""
     import Sketcher
+
+    from . import sketch_auto_project
 
     sketch = editing_sketch()
     if sketch is None:
@@ -2847,12 +2946,7 @@ def _delete_projected():
     doc = sketch.Document
     doc.openTransaction("Delete Projected Curves")
     try:
-        for _ in range(len(wanted) + 1):
-            now = ids_now()
-            left = [i for i, ident in enumerate(now) if ident in wanted]
-            if not left:
-                break
-            sketch.delExternal(left[-1])
+        sketch_auto_project.delete_projected(sketch, wanted)
         sketch.solve()
     except Exception:
         doc.abortTransaction()

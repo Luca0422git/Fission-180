@@ -336,7 +336,10 @@ def rounds_refused():
         text,
     )
     h.check("not held at a limit below it", note(p) == "", note(p))
-    h.check("no Shell made", not sd.shells(), sd.shells())
+    # (the 1 mm the dialog opened with is built: a wall under rounds that meet the opening
+    # smoothly, since the 2026-12-17 bug hunt; the preview keeps that last good wall)
+    walls = [o.InsideThickness.Value for o in sd.shells() if hasattr(o, "InsideThickness")]
+    h.check("no 3 mm shell made (the 1 mm preview kept)", walls in ([], [1.0]), walls)
     h.shot("4-rounds-refused")
     h.task_button("Cancel")
 

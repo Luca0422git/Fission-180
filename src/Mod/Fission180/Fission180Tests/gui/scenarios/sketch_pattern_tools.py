@@ -134,8 +134,20 @@ def p2(v):
     return V(v[0], v[1], 0)
 
 
+GLYPHS = "Fission180SketchPatternGlyphs"  # the patterns' glyphs (sketch_pattern_glyphs.py)
+
+
 def nodes():
-    return h.view().getSceneGraph().getNumChildren()
+    """The 3D view's top nodes, the patterns' glyphs left out: a made pattern shows its glyph
+    (it stays with the pattern); the tool itself must leave nothing."""
+    graph = h.view().getSceneGraph()
+    names = [str(graph.getChild(i).getName()) for i in range(graph.getNumChildren())]
+    return len([n for n in names if n != GLYPHS])
+
+
+def glyphs_shown():
+    graph = h.view().getSceneGraph()
+    return any(str(graph.getChild(i).getName()) == GLYPHS for i in range(graph.getNumChildren()))
 
 
 def dx_of(t):
@@ -405,6 +417,7 @@ def d_made():
     h.check("D: one undo step Rectangular Pattern", names and names[0] == "Rectangular Pattern", names[:3])
     h.check("D: the panel is gone and the tool ended", panel() is None and st.tool_title() is None, st.tool_title())
     h.check("D: nothing left in the 3D view (no arrows, no preview)", nodes() == s["nodes"], (nodes(), s["nodes"]))
+    h.check("D: the pattern's glyph shows", glyphs_shown())
     s["made"] = len(sk.Geometry)
     h.shot("D-made")
 

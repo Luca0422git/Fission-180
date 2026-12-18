@@ -289,8 +289,6 @@ def check(kind, options):
     if kind == "mirror":
         if options.get("plane") is None:
             raise pattern.NeedsPick("Select the mirror plane: a plane or a flat face.")
-    elif pattern.quantity_formulas(options):
-        raise PatternError("A pattern of components takes a plain number as its quantity.")
     if not instances.source_bodies(source):
         raise PatternError("%s has no body to repeat yet." % source.Label)
 
@@ -384,10 +382,55 @@ def _set_props(obj, kind, options, source):
         pattern._enum_set(obj, prop, options[key])
     pattern._set(obj, "Quantity", max(1, int(options["quantity"])))
     pattern._set(obj, "Quantity2", max(1, int(options["quantity2"])))
+    # A quantity typed as a parameter or formula (Fusion): the step follows it, and the
+    # copies (instances, which no recompute may add or remove) are brought to the new count
+    # right after the recompute (follow_counts, from timeline_ops.settle), as for bodies
+    for prop, key in (("Quantity", "quantity"), ("Quantity2", "quantity2")):
+        formula = pattern._formula(options, key, obj.Document) if kind != "mirror" else ""
+        pattern._expr(obj, prop, "round(%s)" % formula if formula else "")
+        if formula:
+            pattern.install_count_watch()  # (without the GUI nothing else looks after it)
     for prop, key in (("Distance", "distance"), ("Distance2", "distance2"), ("Angle", "angle")):
         pattern._set(obj, prop, float(options[key]))
         pattern._expr(obj, prop, pattern._formula(options, key, obj.Document))
     pattern._set_suppressed(obj, options)
+
+
+def follow_counts(doc):
+    """Patterns of components whose quantity follows a parameter: as many copies (instances)
+    as the step has now; copies are added or removed to match. True when any were (the
+    caller recomputes: the new copies take their shapes). Called after every recompute
+    (timeline_ops.settle; pattern._CountWatch without the GUI), so an undo of the parameter
+    change brings the copies back to the old count the same way."""
+    changed = False
+    for obj in list(doc.Objects):
+        try:
+            if not is_component_pattern(obj) or not pattern.alive(obj):
+                continue
+            engine = dict(obj.ExpressionEngine)
+            if "Quantity" not in engine and "Quantity2" not in engine:
+                continue  # plain numbers: the dialog made the copies
+            if set(obj.State) & {"Invalid", "Error"} or pattern._suppressed(obj):
+                continue
+            kind = pattern.kind_of(obj)
+            source = source_of(obj)
+            if source is None or kind == "mirror":
+                continue
+            count = len(moves(kind, read(obj), source))
+            made = copies(obj)
+            if len(made) == count:
+                continue
+            for part in made[count:]:
+                components.remove(doc, part, _top=False)
+            for index in range(len(made), count):
+                instances.make_instance(source, pattern=obj, index=index)
+            log("%s of %s follows its quantity: %d copies" % (obj.Label, source.Label, count))
+            changed = True
+        except PatternError:
+            continue  # too many copies, a missing reference: the step says so itself
+        except Exception as exc:
+            App.Console.PrintLog("[Fission 180] pattern of components not matched: %s\n" % exc)
+    return changed
 
 
 def remove(feature):

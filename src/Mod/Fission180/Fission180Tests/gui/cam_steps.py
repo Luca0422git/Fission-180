@@ -206,6 +206,24 @@ def stats(label):
     return (cam().result(o).get("stats") or {}) if o is not None else {}
 
 
+def contour_box(label):
+    """The box [xmin, ymin, zmin, xmax, ymax, zmax] of a 2D Contour's passes round the
+    contour, without the lead-in and lead-out at their ends (they reach a lead radius
+    further out, from the middle of a straight side)."""
+    from fission180 import manufacture_leads as leads
+
+    made = [m for m in leads.read(cam().toolpath(op(label))) if isinstance(m, leads.Move)]
+    points = []
+    for first, last in leads.passes(made):
+        for m in made[first + 1 : last]:
+            points += [m.start, m.end] + ([m.point_at(0.5)] if m.is_arc() else [])
+    if not points:
+        return [0.0] * 6
+    return [round(min(p[i] for p in points), 3) for i in range(3)] + [
+        round(max(p[i] for p in points), 3) for i in range(3)
+    ]
+
+
 def view_counts():
     from fission180 import manufacture_view
 

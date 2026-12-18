@@ -358,6 +358,7 @@ class _Observer:
 
     def __init__(self):
         self.pending = set()
+        self.moved = {}  # doc name -> names of components moved since the last redraw
 
     def slotRecomputedDocument(self, doc):
         try:
@@ -365,6 +366,14 @@ class _Observer:
                 _later(refresh_drawings, doc.Name, ms=30)
         except Exception:
             pass
+
+    def slotUndoDocument(self, doc):
+        # (an Undo that needs no rebuild, undo_fast, recomputes nothing: the drawings still
+        # follow what it put back, a component's place among it)
+        self.slotRecomputedDocument(doc)
+
+    def slotRedoDocument(self, doc):
+        self.slotRecomputedDocument(doc)
 
     def slotDeletedDocument(self, doc):
         # (after FreeCAD's own handling: its drawing tabs are closed, not yet deleted)
@@ -382,6 +391,12 @@ class _Observer:
 
     def slotChangedObject(self, obj, prop):
         try:
+            if prop == "Placement" and obj.TypeId == "App::Part":
+                # a component moved (Drive Joints, a joint, a drag, Move): the views that
+                # show its bodies are drawn again (bug hunt 2026-12-18: the drawing kept
+                # the old pose, also in the exported PDF / DXF)
+                self._component_moved(obj)
+                return
             if prop == "Label" and drawing.is_page(obj) and drawing.kind(obj) == drawing.TYPE:
                 # a renamed drawing: its further sheets' tab titles follow
                 _later(_relabel_sheets, obj.Document.Name, obj.Name, ms=0)
@@ -397,6 +412,31 @@ class _Observer:
             _later(self._align, name, ms=20)
         except Exception:
             pass
+
+    def _component_moved(self, part):
+        doc = part.Document
+        if not drawing.all_pages(doc):
+            return
+        self.moved.setdefault(doc.Name, set()).add(part.Name)
+        if len(self.moved[doc.Name]) == 1:
+            _later(self._redraw_moved, doc.Name, ms=50)
+
+    def _redraw_moved(self, doc_name):
+        names = self.moved.pop(doc_name, set())
+        doc = App.listDocuments().get(doc_name)
+        if doc is None or not names:
+            return
+        if getattr(doc, "Transacting", False) or getattr(doc, "Recomputing", False):
+            self.moved[doc_name] = names
+            _later(self._redraw_moved, doc_name, ms=50)
+            return
+        holders = [doc.getObject(n) for n in names]
+        views = drawing.views_inside(doc, [o for o in holders if o is not None])
+        if not views:
+            return
+        drawing_exploded.STALE.update((doc_name, v.Name) for v in views)
+        recompute_stale(doc_name)
+        _later(refresh_drawings, doc_name, ms=30)  # centre marks, dimensions, breakouts
 
     def _align(self, doc_name):
         from . import drawing_annot
@@ -502,6 +542,24 @@ def recompute_stale(doc_name, tries=0):
             apply_view_looks(page)
         except Exception as exc:
             log("drawing looks: %s" % exc)
+    _later(_follow_when_drawn, doc_name, ms=100)
+
+
+def _follow_when_drawn(doc_name, tries=0):
+    """Once TechDraw has drawn the views recompute_stale asked for (a moved component, an
+    exploded view's new storyboard): the balloons' arrows go onto their parts' new lines."""
+    doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
+    if doc is None:
+        return
+    if (hlr_busy() or getattr(doc, "Recomputing", False)) and tries < 1200:
+        _later(_follow_when_drawn, doc_name, tries + 1, ms=100)
+        return
+    for page in drawing.all_pages(doc):
+        try:
+            drawing.follow_placements(page)  # (what the views show now: drawn again)
+            drawing.follow_balloons(page)
+        except Exception as exc:
+            warn("balloons of %s: %s" % (page.Label, exc))
 
 
 def _refresh_when_drawn(doc_name, tries=0, gen=None):

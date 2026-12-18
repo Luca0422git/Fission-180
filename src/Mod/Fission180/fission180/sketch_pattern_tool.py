@@ -39,14 +39,26 @@ transform, the way the body patterns place theirs (pattern_core), and TIED to th
 later dimension, and a sketch that was fully constrained stays so, like Fusion's pattern
 (until wave 7 the copies were only Equal to the original: free to move, 25 to 79 loose
 degrees of freedom in the book's sketches, profiles that did not close by micrometres).
-Splines, ellipses and conic curves cannot be tied (the solver has no handle on their
-shape): their copies keep their shape (sketch_pattern_core.copied_constraints) and stay
-where they are put. FreeCAD's addRectangularArray is not used: it cannot do a direction
+Splines, ellipses and conic arcs are tied through their helper curves (until
+0.1.0-beta.4.5.0 their copies kept their shape and stayed where they were put); a curve of
+another kind keeps its shape (sketch_pattern_core.copied_constraints) and stays where it is
+put. FreeCAD's addRectangularArray is not used: it cannot do a direction
 other than at right angles, Symmetric or a circle.
 
 Suppression (Fusion: a check box over each instance): tick Suppression in the panel, then
 click the copies to leave out (a click brings one back). Symmetric: Quantity is the number
 of instances in all (sketch_pattern_core).
+
+The pattern stays a pattern (Fusion: double-click its glyph, or right-click > Edit Pattern):
+OK keeps what it was with the sketch (sketch_pattern_record); a double-click on its glyph
+(sketch_pattern_glyphs) starts the tool again on it (`edit_record`), with its Objects,
+values, directions or centre and left-out copies; OK then updates the copies in one undo
+step (_rebuild: copies whose original is still an Object and whose instance is still made
+stay, moved, so what was tied to them stays; a copy trimmed by hand stays as it is where
+its instance stays; the others go; new ones are added). Older patterns are recognised from
+their ties (sketch_pattern_record.legacy).
+Splines, ellipses and conic arcs are tied too, through their helper curves (control
+points, axes: sketch_pattern_ties).
 
 The maths: sketch_pattern_core (unit tested). Never lets an exception out of an event
 handler: every handler warns and carries on.
@@ -245,8 +257,9 @@ class _PatternTool(draw.DrawTool):
     snap_dot = False  # it picks curves: they light up instead
     kind = ""
 
-    def __init__(self, session):
+    def __init__(self, session, edit=None):
         super().__init__(session)
+        self.edit = None  # {"index", "record"}: the pattern being edited (sketch_pattern_record)
         self.objects = []  # the curves to repeat (geometry indices), in pick order
         self.field = OBJECTS  # which selection the clicks go to
         self.hover = None
@@ -264,11 +277,109 @@ class _PatternTool(draw.DrawTool):
         self._wheel = None
         self._copies_cache = None  # (moves, objects, polylines of the copies)
         self.suppressed = set()  # indices (into the moves) of the copies left out
-        self.untied = []  # the curves whose copies could not be tied (splines, ellipses)
+        self.untied = []  # the curves whose copies could not be tied
         self._defaults()
+        if edit is not None:
+            self._load(*edit)
 
     def _defaults(self):
         self.values = {}
+
+    # -- editing a pattern made before (sketch_pattern_record) ---------------------------------
+    def _load(self, index, record):
+        """Start from the pattern `record` (number `index` in the sketch): its Objects,
+        values, left-out copies, directions or centre; OK updates its copies."""
+        from . import sketch_pattern_record as records
+
+        found = records.resolve(self.sketch, record)
+        self.objects = [g for g in found["objects"] if g is not None]
+        for key, value in (record.get("values") or {}).items():
+            if key in self.values:
+                self.values[key] = value
+        self.typed = set(self.values)  # (the values are the pattern's: none follows the Objects)
+        self.suppressed = {int(i) for i in record.get("suppressed", [])}
+        self._load_refs(record)
+        self.edit = {"index": None if index is None else int(index), "record": record}
+        self.field = OBJECTS
+        log(
+            "%s: editing pattern %s (%d original curve(s), %d cop%s)"
+            % (
+                self.title,
+                "made before patterns were kept" if index is None else index + 1,
+                len(self.objects),
+                len(found["instances"]),
+                "y" if len(found["instances"]) == 1 else "ies",
+            )
+        )
+
+    def _load_refs(self, record):
+        pass
+
+    def _refs(self):
+        """The directions / the centre as the record keeps them."""
+        return {}
+
+    def _restore_refs(self, refs):
+        """Back to indices after curves were deleted (the record's form, from _refs)."""
+
+    def kept_keys(self):
+        """The numbers of the copies that are made (not suppressed), in order."""
+        return [i for i in range(len(self.moves_now)) if i not in self.suppressed]
+
+    def _edit_now(self):
+        """The edited pattern's curves now (sketch_pattern_record.resolve), or None. Kept
+        while the sketch's curves are the same (a hover asks on every move)."""
+        edit = getattr(self, "edit", None)
+        if edit is None:
+            return None
+        from . import sketch_pattern_record as records
+
+        key = (id(edit), len(self.sketch.Geometry), len(self.sketch.Constraints))
+        held = getattr(self, "_edit_held", None)
+        if held is not None and held[0] == key:
+            return held[1]
+        try:
+            found = records.resolve(self.sketch, edit["record"])
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+            found = None
+        self._edit_held = (key, found)
+        return found
+
+    def _edit_copies(self):
+        """The edited pattern's copies and their helper curves (not Objects to pick)."""
+        found = self._edit_now()
+        if found is None:
+            return set()
+        out = set()
+        for geos in found["instances"].values():
+            out.update(g for g in geos if g is not None)
+        out.update(found["spokes"])
+        return out
+
+    def _leaving(self):
+        """Polylines of the edited pattern's copies that OK deletes (no longer made, left
+        out): shown struck out, as the left-out copies are."""
+        found = self._edit_now()
+        if found is None:
+            return []
+        from . import sketch_pattern_record as records
+
+        ids = records.geometry_ids(self.sketch)
+        objects = [ids[g] for g in self.objects if 0 <= g < len(ids)]
+        old_objects = [int(i) for i in self.edit["record"].get("objects", [])]
+        _keep, drop, _add = core.object_plan(
+            found["instances"], old_objects, objects, self.kept_keys()
+        )
+        key = (tuple(drop), len(self.sketch.Geometry))
+        held = getattr(self, "_leaving_held", None)
+        if held is not None and held[0] == key:
+            return list(held[1])
+        helpers = self._helpers()
+        lines = (draw.curve_points(self.sketch, g) for g in drop if g not in helpers)
+        out = [p for p in lines if p]
+        self._leaving_held = (key, out)
+        return list(out)
 
     # -- life cycle ------------------------------------------------------------------------
     def start(self):
@@ -295,6 +406,17 @@ class _PatternTool(draw.DrawTool):
         count = len(self.sketch.Geometry)
         self.objects = [g for g in self.objects if 0 <= g < count]
         self._forget_gone(count)
+        if getattr(self, "edit", None) is not None:
+            from . import sketch_pattern_record as records
+
+            items = records.records(self.sketch)
+            index = self.edit["index"]
+            if index is not None and (
+                index >= len(items)
+                or items[index].get("objects") != self.edit["record"].get("objects")
+            ):
+                log("%s: the pattern being edited was undone: OK makes a new one" % self.title)
+                self.edit = None
         self._changed()
 
     def _forget_gone(self, count):
@@ -346,7 +468,7 @@ class _PatternTool(draw.DrawTool):
         """A curve of the sketch under the pointer that can be repeated (its own, not a
         helper such as a spline's control circle), or None."""
         tol = draw.pick_pixels() * self._px()
-        helpers = self._helpers()
+        helpers = self._helpers() | self._edit_copies()
         best = None
         for geo, curve in self.geometry().hits:
             if geo < 0 or geo in helpers:
@@ -404,7 +526,14 @@ class _PatternTool(draw.DrawTool):
         """Values the user has not set follow the Objects (copies that clear them)."""
 
     def use_selection(self, selection):
-        """Curves selected before the command are the Objects."""
+        """Curves selected before the command are the Objects (not when a pattern is
+        edited: its own Objects are)."""
+        if getattr(self, "edit", None) is not None:
+            try:
+                Gui.Selection.clearSelection()
+            except Exception:
+                pass
+            return
         helpers = self._helpers()
         picked = []
         for geo, pos in selection:
@@ -485,9 +614,13 @@ class _PatternTool(draw.DrawTool):
         return list(cache[2])
 
     def suppressed_copies(self):
-        """Polylines of the copies left out (Suppression), shown struck out (red)."""
+        """Polylines of the copies left out (Suppression), shown struck out (red); editing a
+        pattern, its copies OK deletes too."""
         self.copies()
-        return list(self._copies_cache[3])
+        out = list(self._copies_cache[3])
+        if getattr(self, "edit", None) is not None:
+            out += self._leaving()
+        return out
 
     def _guides(self):
         return []
@@ -788,8 +921,7 @@ class _PatternTool(draw.DrawTool):
             from . import commands
 
             commands.tell(
-                "%s: splines, ellipses and conic curves cannot be tied to their original "
-                "(the sketch solver has no handle on them): %d cop%s of such a curve keep "
+                "%s: %d cop%s of a curve the pattern cannot tie to its original keep "
                 "their shape and stay where they are; dimension them if they must not move."
                 % (self.title, len(self.untied), "y" if len(self.untied) == 1 else "ies")
             )
@@ -797,30 +929,59 @@ class _PatternTool(draw.DrawTool):
     # -- making it -------------------------------------------------------------------------------
     def build(self, construction):
         """The copies (exact: Part's geometry transform) and what ties them to the originals
-        (sketch_pattern_ties): added here, kept out of sight, checked."""
-        import Sketcher
-
-        from . import sketch_explain, sketch_helpers, sketch_pattern_ties
+        (sketch_pattern_ties): added here, kept out of sight, checked; the pattern is kept
+        with the sketch (sketch_pattern_record) to be edited later. Editing a pattern, its
+        copies are updated instead (_rebuild)."""
+        if getattr(self, "edit", None) is not None:
+            return self._rebuild()
+        from . import sketch_pattern_ties
 
         sketch = self.sketch
         moves = self.kept_moves()
+        keys = self.kept_keys()
+        picked = [g for g in self.objects if 0 <= g < len(sketch.Geometry)]
+        sketch_pattern_ties.ensure_helpers(sketch, picked)
+        items = self._items(picked)
+        mappings = self._add_copies(picked, moves)
+        ties, lines, tied, untied = sketch_pattern_ties.build(
+            sketch, picked, moves, mappings, getattr(self, "center", None), None,
+            self._tie_directions(),
+        )
+        shape = self._shape(items, mappings, set(untied))
+        self.made = sorted(m[g] for m in mappings for g in picked)
+        self.untied = [g for g in untied if g not in self._helpers()]
+        self._tie(ties, lines)
+        self._remember(picked, keys, mappings, lines)
+        return shape
+
+    def _items(self, picked):
+        """The constraints among the picked curves (sketch_pattern_core.copied_constraints'
+        items)."""
+        sketch = self.sketch
         geos = sketch.Geometry
-        picked = [g for g in self.objects if 0 <= g < len(geos)]
-        with_helpers = {
-            c.Second for c in sketch.Constraints if c.Type == "InternalAlignment" and c.Second in picked
-        }
         items = []
         for c in sketch.Constraints:
             kind = geos[c.First].TypeId if 0 <= c.First < len(geos) else ""
             items.append(
                 (c.Type, c.First, c.FirstPos, c.Second, c.SecondPos, c.Third, c.ThirdPos, kind)
             )
+        return core.among(items, set(picked))
+
+    def _add_copies(self, picked, moves):
+        """Add the copies of the picked curves, one set per move (a spline's or conic's
+        copy with its helper curves); returns [{original: copy}] per move."""
+        from . import sketch_pattern_ties
+
+        sketch = self.sketch
+        geos = sketch.Geometry
         copies = []
         for move in moves:
             for g in picked:
                 copy = geos[g].copy()
                 _place(copy, move)
                 copies.append(copy)
+        if not copies:
+            return []
         first = len(geos)
         sketch.addGeometry(copies, False)
         count = len(picked)
@@ -829,24 +990,32 @@ class _PatternTool(draw.DrawTool):
             want = bool(sketch.getConstruction(original))
             if bool(sketch.getConstruction(first + i)) != want:
                 sketch.setConstruction(first + i, want)
-        made = list(range(first, first + len(copies)))
-        turns = self.kind == "circular"
         mappings = [
             {g: first + m * count + k for k, g in enumerate(picked)} for m in range(len(moves))
         ]
-        # the copies of curves that can be tied (lines, circles, arcs, points) follow their
-        # originals; the others (splines, ellipses) keep their shape as before
-        ties, lines, tied, untied = sketch_pattern_ties.build(
-            sketch, picked, moves, mappings, getattr(self, "center", None)
-        )
-        loose = set(untied)
+        shaped = [g for g in picked if geos[g].TypeId in core.HELPER_ROLES]
+        for mapping in mappings:
+            for g in shaped:
+                try:
+                    sketch_pattern_ties.expose_copy(sketch, g, mapping[g])
+                except Exception as exc:
+                    warn("%s: %s" % (self.title, exc))
+        return mappings
+
+    def _shape(self, items, mappings, loose):
+        """What joins or shapes the copies of curves that cannot be tied (the tied ones
+        need none): the picked curves' own constraints among them, and Equal / Parallel to
+        the original for a size of theirs."""
+        import Sketcher
+
         shape = []
-        items = core.among(items, set(picked))  # (every mapping's curves are the picked ones)
+        if not loose:
+            return shape
+        turns = self.kind == "circular"
         for mapping in mappings:
             copied, sized = core.copied_constraints(items, mapping, turns=turns)
             by_copy = {v: k for k, v in mapping.items()}
             for kind, args in copied:
-                # (what joins or shapes a curve that cannot be tied; the tied ones need none)
                 curves_named = [
                     a for i, a in enumerate(args) if core._is_geo_slot(kind, len(args), i)
                 ]
@@ -855,21 +1024,20 @@ class _PatternTool(draw.DrawTool):
             for kind, (a, b) in sized:
                 if a in loose:
                     shape.append(Sketcher.Constraint(kind, a, b))
-            for g in picked:
-                if g in with_helpers:
-                    try:
-                        sketch.exposeInternalGeometry(mapping[g])  # a spline's control points
-                    except Exception as exc:
-                        warn("%s: %s" % (self.title, exc))
-        self.made = made
-        self.untied = [g for g in untied if g not in self._helpers()]
+        return shape
+
+    def _tie(self, ties, lines):
+        """Add the ties (and hide the spokes): they are right by construction; should the
+        sketch not take them all (curves tied to each other in a way the plan does not
+        know), they are tried one by one. Kept out of sight."""
+        from . import sketch_explain, sketch_helpers
+
+        sketch = self.sketch
         if lines:
             sketch_helpers.hide(sketch, lines)
             sketch_helpers.made(self.session)
         start = len(sketch.Constraints)
         if ties:
-            # they are right by construction; should the sketch not take them all (curves
-            # tied to each other in a way the plan does not know), they are tried one by one
             sketch.addConstraint(ties)
             code = sketch.solve()
             if code != 0 or sketch.RedundantConstraints or sketch.ConflictingConstraints:
@@ -884,7 +1052,240 @@ class _PatternTool(draw.DrawTool):
             except Exception:
                 pass
         self.tied_count = len(hidden)
+
+    def _remember(self, picked, keys, mappings, lines, index=None):
+        """Keep the pattern with the sketch, to be edited later (sketch_pattern_record)."""
+        from . import sketch_pattern_record as records
+
+        try:
+            record = records.make(
+                self.sketch, self.kind, picked, self.values, self.suppressed, keys, mappings,
+                lines, self._refs(),
+            )
+            where = records.save(self.sketch, record, index)
+            log(
+                "%s: pattern %d kept with the sketch (%d cop%s)"
+                % (self.title, (where or 0) + 1, len(keys), "y" if len(keys) == 1 else "ies")
+            )
+        except Exception as exc:
+            warn("%s: the pattern cannot be edited later: %s" % (self.title, exc))
+
+    def _rebuild(self):
+        """OK on an edited pattern: its copies follow the dialog, in the same undo step.
+        Copies stay while their original is still an Object and their instance is still
+        made (moved to the instance's place: what the user tied to them stays tied); the
+        others go; new ones are added; every copy is tied again. A copy the user changed
+        (a trim) stays as it is where its instance stays; where the instance moves it is
+        made again, without the pieces the trim left. The originals are not touched."""
+        from . import sketch_pattern_record as records
+        from . import sketch_pattern_ties as pties
+
+        sketch = self.sketch
+        index, record = self.edit["index"], self.edit["record"]
+        picked = [g for g in self.objects if 0 <= g < len(sketch.Geometry)]
+        pties.ensure_helpers(sketch, picked)
+        found = records.resolve(sketch, record)
+        keys = self.kept_keys()
+        moves = self.kept_moves()
+        move_of = dict(zip(keys, moves))
+        old_move = self._old_moves()
+        ids = records.geometry_ids(sketch)
+        old_objects = [int(i) for i in record.get("objects", [])]
+        # copies the user changed (a trim): kept as they are where their instance stays,
+        # made again (with the pieces the trim left) where it moves
+        frozen, broken, pieces = self._changed_copies(found, old_objects, old_move, move_of)
+        picked_ids = [ids[g] for g in picked]
+        keep, drop, add = core.object_plan(
+            found["instances"], old_objects, picked_ids, keys, broken
+        )
+        # by id from here: indices move when curves are deleted
+        keep_ids = {k: {o: ids[c] for o, c in kept.items()} for k, kept in keep.items()}
+        frozen_ids = {ids[g] for g in frozen}
+        refs = self._refs()
+        # 1. the ties of the copies that stay go (they are made again for the new places)
+        constraints = sketch.Constraints
+        helpers = pties.helpers_by_owner(constraints)
+        kept_side, original_side = set(), set(picked)
+        for kept in keep.values():
+            for c in kept.values():
+                if c in frozen:
+                    continue
+                kept_side.add(c)
+                kept_side.update(helpers.get(c, ()))
+        for g in picked:
+            original_side.update(helpers.get(g, ()))
+        doomed = []
+        for i, c in enumerate(constraints):
+            if not c.InVirtualSpace:
+                continue
+            named = {c.First, c.Second, c.Third}
+            if named & kept_side and named & original_side:
+                doomed.append(i)
+        if doomed:
+            sketch.delConstraints(doomed, False, True)
+        # 2. the copies that stay go to their new places, exactly
+        self._replace(picked, picked_ids, ids, keep, move_of, frozen)
+        # 3. the copies no longer made, the trims' pieces and the old hidden lines go
+        gone = sorted(set(drop) | set(found["spokes"]) | set(pieces))
+        if gone:
+            sketch.delGeometries(gone, True)
+        # 4. back to indices
+        by_id = records.index_by_id(sketch)
+        picked = [by_id[i] for i in picked_ids]
+        self.objects = list(picked)
+        self._restore_refs(refs)
+        frozen = {by_id[i] for i in frozen_ids if i in by_id}
+        # 5. the new copies, then the ties of all
+        items = self._items(picked)
+        jobs = [(move_of[k], [by_id[o] for o in add[k]]) for k in keys if k in add]
+        made = dict(zip([k for k in keys if k in add], self._add_jobs(jobs)))
+        mappings, joined = [], []
+        for k in keys:
+            mapping = {by_id[o]: by_id[c] for o, c in keep_ids.get(k, {}).items()}
+            new = made.get(k, {})
+            mapping.update(new)
+            mappings.append(mapping)
+            joined.append(set(new.values()) if keep_ids.get(k) else True)
+        ties, lines, tied, untied = pties.build(
+            sketch, picked, moves, mappings, getattr(self, "center", None), joined,
+            self._tie_directions(), frozen,
+        )
+        shape = self._shape(items, [made[k] for k in made if len(made[k]) == len(picked)],
+                            set(untied))
+        self.made = sorted(c for m in made.values() for c in m.values())
+        self.untied = [g for g in untied if g not in self._helpers()]
+        self._tie(ties, lines)
+        self._remember(picked, keys, mappings, lines, index)
+        log(
+            "%s: pattern %d edited: %d cop%s kept (%d as the user changed it), %d curve(s) "
+            "deleted, %d added"
+            % (
+                self.title,
+                (index if index is not None else -1) + 1,
+                sum(len(v) for v in keep_ids.values()),
+                "y" if sum(len(v) for v in keep_ids.values()) == 1 else "ies",
+                len(frozen),
+                len(gone),
+                len(self.made),
+            )
+        )
         return shape
+
+    def _old_moves(self):
+        """{instance key: move} of the pattern as it was (its record's values, the
+        directions or centre as they are now: the copies follow those)."""
+        edit = self.edit
+        saved = (dict(self.values), dict(getattr(self, "directions", {}) or {}),
+                 getattr(self, "center", None))
+        try:
+            record = edit["record"]
+            for key, value in (record.get("values") or {}).items():
+                if key in self.values:
+                    self.values[key] = value
+            self._load_refs(record)
+            moves = core.unique_moves(self.moves())
+            return dict(enumerate(moves))
+        except Exception as exc:
+            log("%s: the pattern as it was cannot be worked out: %s" % (self.title, exc))
+            return {}
+        finally:
+            self.values = saved[0]
+            if hasattr(self, "directions"):
+                self.directions = saved[1]
+            if hasattr(self, "center"):
+                self.center = saved[2]
+
+    def _changed_copies(self, found, old_objects, old_move, move_of):
+        """(frozen, broken, pieces): copies the user changed since the pattern was made (a
+        trim, an extend: the copy is no longer its original moved), those whose instance
+        stays where it is (left as they are), those whose instance moves (made again), and
+        the curves a trim split off the broken ones (they go with them)."""
+        from . import sketch_pattern_record as records
+
+        sketch = self.sketch
+        geos = sketch.Geometry
+        by_id = records.index_by_id(sketch)
+        frozen, broken, carriers = set(), set(), []
+        for key, copies in found["instances"].items():
+            move = old_move.get(key)
+            if move is None:
+                continue
+            for original_id, copy in zip(old_objects, copies):
+                original = by_id.get(original_id)
+                if copy is None or original is None:
+                    continue
+                placed = geos[original].copy()
+                _place(placed, move)
+                if _same_curve(placed, geos[copy]):
+                    continue
+                new = move_of.get(key)
+                if new is not None and _same_move(new, move):
+                    frozen.add(copy)
+                else:
+                    broken.add(copy)
+                    carriers.append((copy, placed))
+        pieces = set()
+        if carriers:
+            known = set(self._helpers())
+            for record in records.records(sketch):
+                found_all = records.resolve(sketch, record)
+                known.update(g for g in found_all["objects"] if g is not None)
+                for copies in found_all["instances"].values():
+                    known.update(g for g in copies if g is not None)
+            for copy, placed in carriers:
+                for g, curve in enumerate(geos):
+                    if g not in known and g != copy and _on_carrier(curve, placed):
+                        pieces.add(g)
+        if frozen or broken:
+            log(
+                "%s: %d cop%s changed by hand (kept where they stay: %d; made again: %d, "
+                "%d piece(s) of them deleted)"
+                % (self.title, len(frozen | broken), "y" if len(frozen | broken) == 1 else "ies",
+                   len(frozen), len(broken), len(pieces))
+            )
+        return frozen, broken, pieces
+
+    def _tie_directions(self):
+        """sketch_pattern_ties.directions_of for a rectangular pattern (None: X and Y)."""
+        return None
+
+    def _add_jobs(self, jobs):
+        """Add copies: jobs [(move, [originals])]; returns [{original: copy}] per job."""
+        out = []
+        for move, originals in jobs:
+            out.append(self._add_copies(originals, [move])[0] if originals else {})
+        return out
+
+    def _replace(self, picked, picked_ids, ids, keep, move_of, frozen=()):
+        """Put the copies that stay (and their helper curves) where their instance is now:
+        the original's curve placed again, keeping the copy's geometry id. Copies the user
+        changed stay as they are (frozen)."""
+        from . import sketch_pattern_ties as pties
+
+        if not keep:
+            return
+        sketch = self.sketch
+        facades = sketch.GeometryFacadeList
+        geos = sketch.Geometry
+        constraints = sketch.Constraints
+        index_of = {ident: g for g, ident in zip(picked, picked_ids)}
+        for key, kept in keep.items():
+            move = move_of[key]
+            for original_id, c in kept.items():
+                g = index_of.get(original_id)
+                if g is None or c in frozen:
+                    continue
+                pairs = [(g, c)]
+                if geos[g].TypeId in core.HELPER_ROLES:
+                    found = pties.helper_pairs(sketch, [g], {g: c}, constraints, facades, geos)
+                    pairs += [(h, hc) for h, hc, _role in found]
+                for original, copy in pairs:
+                    placed = geos[original].copy()
+                    _place(placed, move)
+                    ident = facades[copy].Id
+                    facades[copy].Geometry = placed
+                    facades[copy].Id = ident
+        sketch.GeometryFacadeList = facades
 
     def after_make(self, kept):
         made = len(self.kept_moves())
@@ -920,6 +1321,76 @@ class _PatternTool(draw.DrawTool):
         return out
 
 
+def _same_move(a, b, tol=1e-9):
+    if a[0] != b[0]:
+        return False
+    if a[0] == "move":
+        return math.hypot(a[1][0] - b[1][0], a[1][1] - b[1][1]) <= tol
+    return (
+        math.hypot(a[1][0] - b[1][0], a[1][1] - b[1][1]) <= tol
+        and abs(core.wrap180(a[2] - b[2])) <= tol
+    )
+
+
+def _points_of(g):
+    """Points that say where a curve is and how big (for telling a changed copy)."""
+    out = []
+    for name in ("StartPoint", "EndPoint", "Center"):
+        p = getattr(g, name, None)
+        if p is not None:
+            out.append((p.x, p.y))
+    if g.TypeId == "Part::GeomPoint":
+        out.append((g.X, g.Y))
+    for name in ("Radius", "MajorRadius", "MinorRadius"):
+        value = getattr(g, name, None)
+        if value is not None:
+            out.append((float(value), 0.0))
+    if g.TypeId == "Part::GeomBSplineCurve":
+        out += [(p.x, p.y) for p in g.getPoles()]
+    return out
+
+
+def _same_curve(a, b, tol=1e-6):
+    """Is curve b curve a (same kind, same place and size)?"""
+    try:
+        if a.TypeId != b.TypeId:
+            return False
+        pa, pb = _points_of(a), _points_of(b)
+        if len(pa) != len(pb):
+            return False
+        return all(math.hypot(p[0] - q[0], p[1] - q[1]) <= tol for p, q in zip(pa, pb))
+    except Exception:
+        return True
+
+
+def _on_carrier(piece, carrier, tol=1e-6):
+    """Does `piece` lie on what `carrier` was (a piece a trim split off a copy: a line
+    along it within its length, an arc on its circle)?"""
+    try:
+        if carrier.TypeId == "Part::GeomLineSegment" and piece.TypeId == carrier.TypeId:
+            a, b = carrier.StartPoint, carrier.EndPoint
+            d = b - a
+            n = d.Length
+            if n < 1e-12:
+                return False
+            for p in (piece.StartPoint, piece.EndPoint):
+                w = p - a
+                t = w.dot(d) / (n * n)
+                off = abs(d.x * w.y - d.y * w.x) / n
+                if off > tol or t < -tol or t > 1 + tol:
+                    return False
+            return True
+        if carrier.TypeId in ("Part::GeomCircle", "Part::GeomArcOfCircle") and piece.TypeId in (
+            "Part::GeomCircle",
+            "Part::GeomArcOfCircle",
+        ):
+            same = (piece.Center - carrier.Center).Length <= tol
+            return same and abs(piece.Radius - carrier.Radius) <= tol
+    except Exception:
+        return False
+    return False
+
+
 def _place(geo, move):
     """Move or turn a copy of a sketch curve exactly (Part's geometry transform)."""
     if move[0] == "move":
@@ -946,6 +1417,9 @@ class SketchRectangularPattern(_PatternTool):
             "direction_type2": "one",
         }
         self.directions = {DIRECTION: -1, DIRECTION2: -2}  # the sketch's X and Y
+        # Fusion takes two lines in a row for the directions: after Direction 1 the next line
+        # is Direction 2, until a line was picked for Direction 2 (its x puts it back)
+        self.direction2_chosen = False
 
     def prompt(self):
         if not self.objects:
@@ -991,15 +1465,27 @@ class SketchRectangularPattern(_PatternTool):
                 self.say("the two directions run the same way: pick another line.")
         except Exception:
             pass
-        self.field = OBJECTS
+        if name == DIRECTION2:
+            self.direction2_chosen = True
+        self.field = self.field_after(name)
         self._default_values()
         self._changed()
+
+    def field_after(self, name):
+        """The box the next click goes to once `name` took a line: Direction 2 right after
+        Direction 1 (Fusion's Directions box takes two edges in a row), unless Direction 2
+        was picked already or there is nothing to repeat yet (then the Objects)."""
+        if name == DIRECTION and self.objects and not self.direction2_chosen:
+            return DIRECTION2
+        return OBJECTS
 
     def reset_direction(self, name):
         """The x beside a direction: back to the sketch's axis."""
         self.directions[name] = -1 if name == DIRECTION else -2
         if name == DIRECTION and self.directions.get(DIRECTION2) == PERPENDICULAR:
             self.directions[DIRECTION2] = -2
+        if name == DIRECTION2:
+            self.direction2_chosen = False
         self.field = OBJECTS
         self._default_values()
         self._changed()
@@ -1009,6 +1495,45 @@ class SketchRectangularPattern(_PatternTool):
             ref = self.directions.get(name)
             if isinstance(ref, int) and ref >= count:
                 self.directions[name] = -1 if name == DIRECTION else -2
+
+    def _tie_directions(self):
+        from . import sketch_pattern_ties
+
+        try:
+            refs = (self.directions.get(DIRECTION), self.directions.get(DIRECTION2))
+            vectors = (self.direction_vector(DIRECTION), self.direction_vector(DIRECTION2))
+            return sketch_pattern_ties.directions_of(self.sketch, refs, vectors)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+            return None
+
+    def _refs(self):
+        from . import sketch_pattern_record as records
+
+        out = {}
+        for name in (DIRECTION, DIRECTION2):
+            ref = self.directions.get(name)
+            if ref == PERPENDICULAR or not isinstance(ref, int):
+                out[name] = PERPENDICULAR if ref == PERPENDICULAR else None
+            else:
+                try:
+                    out[name] = records.ref_of(self.sketch, ref)
+                except Exception:
+                    out[name] = None
+        return {"directions": out}
+
+    def _restore_refs(self, refs):
+        from . import sketch_pattern_record as records
+
+        for name, ref in (refs.get("directions") or {}).items():
+            if ref == PERPENDICULAR:
+                self.directions[name] = PERPENDICULAR
+                continue
+            geo = records.resolve_ref(self.sketch, ref)
+            self.directions[name] = geo if geo is not None else (-1 if name == DIRECTION else -2)
+
+    def _load_refs(self, record):
+        self._restore_refs({"directions": record.get("directions") or {}})
 
     def _picked(self, hit):
         if self.field in (DIRECTION, DIRECTION2):
@@ -1148,6 +1673,26 @@ class SketchCircularPattern(_PatternTool):
     def _forget_gone(self, count):
         if self.center is not None and 0 <= self.center[0] and self.center[0] >= count:
             self.center = None
+
+    def _refs(self):
+        from . import sketch_pattern_record as records
+
+        if self.center is None:
+            return {"center": None}
+        try:
+            return {"center": records.ref_of(self.sketch, self.center[0], self.center[1])}
+        except Exception:
+            return {"center": None}
+
+    def _restore_refs(self, refs):
+        from . import sketch_pattern_record as records
+
+        ref = refs.get("center")
+        geo = records.resolve_ref(self.sketch, ref)
+        self.center = (geo, int(ref.get("pos", 0))) if geo is not None else None
+
+    def _load_refs(self, record):
+        self._restore_refs({"center": record.get("center")})
 
     def _picked(self, hit):
         if self.field == CENTER:
@@ -1580,3 +2125,89 @@ _BUTTONS = """
 
 
 TOOLS = {"rectangular": SketchRectangularPattern, "circular": SketchCircularPattern}
+
+
+# -- editing a pattern after OK --------------------------------------------------------------------
+_AT_HAND = {"sketch": None, "found": None}
+
+
+def editable(sketch, geo):
+    """Is curve `geo` a copy of a pattern that can be edited?"""
+    from . import sketch_pattern_record as records
+
+    return records.record_at(sketch, geo) is not None
+
+
+def edit_record(sketch, found):
+    """Fusion's Edit Pattern: the pattern's dialog again (the pattern tools, or Mirror),
+    with what it was. found: (index, or None for one made before patterns were kept;
+    record). True when the dialog opened."""
+    index, record = found
+    kind = record.get("kind")
+    if kind == "mirror":
+        from . import sketch_mirror_tool
+
+        tool_class = sketch_mirror_tool.SketchMirror
+    else:
+        tool_class = TOOLS.get(kind)
+    if tool_class is None:
+        return False
+    tool = draw.run(tool_class, found)
+    if tool is None:
+        return False
+    log(
+        "%s: pattern %s opened to edit"
+        % (tool_class.title, "made before" if index is None else index + 1)
+    )
+    return True
+
+
+def edit(sketch, geo):
+    """Edit Pattern on a copy (the right-click menu): True when `geo` is a copy of a
+    pattern that can be edited and its dialog opened."""
+    from . import sketch_pattern_record as records
+
+    found = records.record_at(sketch, geo)
+    return found is not None and edit_record(sketch, found)
+
+
+def remember_at_hand(session, global_pos=None):
+    """The right-click menu opens: the pattern whose glyph is under the pointer, or a copy
+    of which is selected or under the pointer, is the one its Edit Pattern means (the
+    pointer is over the menu by the time it is clicked). Returns (index, record) or None."""
+    found = None
+    try:
+        from . import sketch_pattern_record as records
+        from .sketch_tools_ui import selected_curves
+
+        sketch = session.sketch
+        pos = None
+        if global_pos is not None and session.gl is not None:
+            pos = session.gl.mapFromGlobal(global_pos)
+            glyphs = getattr(session, "pattern_glyphs", None)
+            if glyphs is not None:
+                found = glyphs.at(pos)
+        if found is None:
+            for g in selected_curves(sketch) or []:
+                found = records.record_at(sketch, g)
+                if found is not None:
+                    break
+        if found is None and pos is not None:
+            g = session.select.curve_at(pos)
+            if g is not None:
+                found = records.record_at(sketch, g)
+        _AT_HAND.update(sketch=sketch.Name if found is not None else None, found=found)
+    except Exception as exc:
+        warn("Edit Pattern: %s" % exc)
+    return found
+
+
+def forget_at_hand():
+    _AT_HAND.update(sketch=None, found=None)
+
+
+def at_hand(sketch):
+    """The pattern remember_at_hand found for `sketch`, or None."""
+    if _AT_HAND["sketch"] != getattr(sketch, "Name", None):
+        return None
+    return _AT_HAND["found"]

@@ -184,7 +184,10 @@ m-p/12566467); SolidWorks' help (an analogue) says fillets become bends.
   the rule's; Round / Square, Intersection / Tangent) is cut into the flat pattern where two
   bends meet, but the folded part keeps the corner the Flange made (sm-forming's gap), so
   an Unfold / Refold does not show it (a Corner Closure with a Round / Square relief does
-  cut it into the folded part). The weld shapes are not built. A corner counts as closed
+  cut it into the folded part). The weld shapes (Linear / Arc / Laser Weld) are closed
+  corners built in the folded part by the Flange or Corner Closure (sheetmetal_weld.py), so
+  the flat shows them as they are (Linear / Laser: straight seams; Arc: the mitre laid flat,
+  curved; golden `sm_flat_weld_*`, hand-worked outlines). A corner counts as closed
   by a Corner Closure when both its picked flange ends lie within 2 (R + T) + 2 mm of where
   the two bend axes meet. Bend reliefs are whatever the folded part has (sm-forming's
   flanges cut them).
@@ -192,10 +195,22 @@ m-p/12566467); SolidWorks' help (an analogue) says fillets become bends.
   of the inside corner) lie over each other when laid flat: the flat pattern is refused
   ("the flat shape overlaps itself"); Fusion's handling is not documented. No single flat
   sheet makes that part: both flanges need the same square of sheet next to the corner.
-- **sm-more's Brake Form lofted flange** meets in sharp folds (no bend radius): the flat
-  pattern refuses it naming a sharp edge; with bends of the rule's radius between its facets
-  it would lay flat. Die Form (curved two ways) is refused saying the step is formed by a die
-  (its `Developable` property).
+- **sm-more's Brake Form lofted flange** meets in sharp folds (no bend radius in the folded
+  model). Built 2026-12-18 (fix/ki-sheetmetal-plastic): the flat pattern of a body holding a
+  Brake Form lofted flange lays each sharp fold out as a bend of the rule's Bend Radius and
+  K-factor (`sheetmetal_unfold.unfold(sharp_radius=...)`, `sheetmetal_flat.sharp_folds`):
+  the walls' faces measured to the fold line, plus the bend allowance angle (R + K T), less
+  the setback R tan(angle / 2) each (inside faces) or (R + T) tan(angle / 2) (outside faces),
+  so both faces give the same flat (golden `sm_flat_lofted_brake_*`, hand-worked). Each fold
+  is a bend line on the flat, in the DXF and the bend table (angle, the rule's radius, up /
+  down). Fusion's own unfolding of a brake-formed loft is not documented beyond "flattens
+  with bend lines" (research 2.2.4): the setback reading is G. A closed one (a square to a
+  circle) needs a Rip first, as in Fusion (F[F12]): laid out from the facets' inside faces it
+  then unfolds; from an outside face it can still be refused as closing on itself (not
+  found why). Where the profiles' planes cut the sheet at a slant (a fan between a line and
+  an arc), the flat takes the stationary side's outline (the bevel's width differs between
+  the two faces), as for mitres. Die Form (curved two ways) is refused saying the step is
+  formed by a die (its `Developable` property).
 - **Along Edge between two walls** cuts symmetrically about the corner's bisector plane;
   Fusion's exact gap placement is not documented (research §5 item 6).
 - **The DXF is R12**: a SPLINE entity in an R12 file is read by FreeCAD, LibreCAD and most

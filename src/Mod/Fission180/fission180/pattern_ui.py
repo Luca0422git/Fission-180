@@ -726,6 +726,11 @@ class PatternPanel(Panel):
             )
             self.base = self.body.Tip if self.body is not None else None
         self.active = "objects"
+        # Fusion's Directions box takes two edges in a row: the first is Direction 1, the
+        # next Direction 2. Here the two are boxes of their own: after Direction 1 the
+        # Direction 2 box takes the next click, until a second direction was chosen (an
+        # edited pattern's own counts as chosen; the one offered at right angles does not)
+        self._direction2_chosen = self.editing and self.options.get("direction2") is not None
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
         self.enter = preview.EnterFinishes(self)
@@ -1035,9 +1040,7 @@ class PatternPanel(Panel):
         self.formula_error = ""
         if key.startswith("quantity"):
             problem = ""
-            if self.options["pattern_type"] == "components":
-                problem = "A pattern of components takes a plain number as its quantity."
-            elif value < 0.5:
+            if value < 0.5:
                 problem = "'%s' is less than 1: the quantity must be 1 or more." % text
             if problem:
                 _CountAdapter(getattr(self, key)).set_value(self.options[key])  # as it was
@@ -1093,6 +1096,8 @@ class PatternPanel(Panel):
             self.options["objects"] = []
         else:
             self.options[name] = None
+        if name == "direction2":
+            self._direction2_chosen = False
         self.activate(name)
         self._changed(new_geometry=True)
 
@@ -1770,9 +1775,25 @@ class PatternPanel(Panel):
         self.message.setText("")
         if name == "direction" and self.options.get("direction2") is None:
             self.options["direction2"] = self._perpendicular(ref)
+        if name == "direction2":
+            self._direction2_chosen = True
         self._default_distances(name)
-        self.activate("objects")
+        self.activate(self._box_after(name))
         self._changed(new_geometry=True)
+
+    def _box_after(self, name):
+        """The box that takes the next click once `name` was picked. Fusion's Directions box
+        takes two edges in a row: after Direction 1 the next edge is Direction 2 (the one
+        offered at right angles is replaced), unless a second direction was chosen already.
+        With nothing picked to repeat yet, the Objects box comes first."""
+        if (
+            name == "direction"
+            and "direction2" in self.fields
+            and not self._direction2_chosen
+            and self.options.get("objects")
+        ):
+            return "direction2"
+        return "objects"
 
     def _perpendicular(self, ref):
         """Fusion offers the second direction at right angles to the first, in the floor plane

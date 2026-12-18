@@ -18,7 +18,9 @@ body (bold in the browser) is where new sketches and features go.
 
 Tools that "use up" bodies (Combine without Keep Tools) hide them while that step is part of
 the design, and show them again when the step is deleted, undone, suppressed or rolled back
-(sync_consumed, run after every recompute/undo by bodies_gui.Watch).
+(sync_consumed, run after every recompute/undo by bodies_gui.Watch). Fusion takes such a body
+out of the design: it is not listed (unlisted, present_bodies, solid_bodies), and nothing shows
+it again while it is used up (keep_hidden).
 """
 
 import json
@@ -261,9 +263,11 @@ def is_empty(body):
 
 
 def solid_bodies(doc, visible_only=False):
-    """Bodies that hold a solid (optionally only those shown)."""
+    """Bodies that hold a solid (optionally only those shown); not the ones a step uses up
+    (present_bodies): a drawing, a parts list, a study or the AI's view of the design has no
+    Combine's used-up tool body, as in Fusion."""
     found = []
-    for body in list_bodies(doc):
+    for body in present_bodies(doc):
         if not has_solid(body):
             continue
         if visible_only and not is_shown(body):
@@ -613,9 +617,13 @@ def consumed(doc):
     return set(consumers(doc))
 
 
+COPY_KIND = "InstanceCopy"  # a body's copy in a copy of a component (instances.py)
+
+
 def consumers(doc):
     """{body name: the step that uses it up} for the bodies active steps use up."""
     found = {}
+    copies = []
     for obj in doc.Objects:
         if getattr(obj, USED_UP, False):
             try:
@@ -625,7 +633,11 @@ def consumers(doc):
             except Exception:
                 pass
             continue
-        user = CONSUMERS.get(kind(obj))
+        k = kind(obj)
+        if k == COPY_KIND:
+            copies.append(obj)
+            continue
+        user = CONSUMERS.get(k)
         if user is None:
             continue
         try:
@@ -636,23 +648,121 @@ def consumers(doc):
                     found.setdefault(body.Name, obj)
         except Exception:
             continue
+    if copies and found:
+        _copies_used_up(copies, found)
     return found
+
+
+def _copies_used_up(copies, found):
+    """A copy of a component (Paste New, a component pattern) repeats the bodies of its
+    original: the copy of a body a step uses up is used up with it (Fusion: the occurrences of
+    a component all have the body, or none has). A copy of a copy too."""
+    changed = True
+    while changed:
+        changed = False
+        for feature in copies:
+            try:
+                source = getattr(feature, "Source", None)
+                step = found.get(source.Name) if source is not None else None
+                if step is None:
+                    continue
+                for user in feature.InList:
+                    if is_body(user) and user.BaseFeature is feature and user.Name not in found:
+                        found[user.Name] = step
+                        changed = True
+            except Exception:
+                continue
 
 
 _CONSUMED_BEFORE = {}  # document name -> {body names} at the last sync
 PAUSED = set()  # documents with a body-tool dialog open: it shows the bodies it works on
+_OWN = {}  # document name -> function giving the open dialog's own steps (pause)
 
 
-def pause(doc):
+def pause(doc, own=None):
+    """A body tool's dialog opened: used-up bodies are neither hidden nor shown while it is
+    open (it shows the ones it works on). `own`: a function giving the dialog's own steps
+    (its preview, the step it edits): the bodies those use up stay listed while it is open
+    (unlisted); every other used-up body stays out of the browser."""
     PAUSED.add(doc.Name)
+    if own is not None:
+        _OWN[doc.Name] = own
+    else:
+        _OWN.pop(doc.Name, None)
 
 
 def resume(doc):
     PAUSED.discard(doc.Name)
+    _OWN.pop(doc.Name, None)
 
 
 def forget(doc_name):
     _CONSUMED_BEFORE.pop(doc_name, None)
+    _OWN.pop(doc_name, None)
+
+
+def _own_steps(doc):
+    """Names of the steps of the body-tool dialog open in `doc` (pause's `own`)."""
+    get = _OWN.get(doc.Name)
+    if get is None:
+        return set()
+    try:
+        return {step.Name for step in (get() or []) if alive(step)}
+    except Exception:
+        return set()
+
+
+def unlisted(doc):
+    """{name} of the bodies the design does not have now: Fusion takes a body a Combine used
+    up (without Keep Tools) out of the design, so it is not listed in the browser, counted,
+    drawn, exported or offered by any tool. While a body tool's dialog is open (pause), the
+    bodies its own steps use up stay listed: it shows them, see-through, to be clicked again
+    (a new Combine's tools; editing a Combine rolls the design back to before it, where its
+    tools exist). Bodies an earlier step used up stay out then too."""
+    if doc is None:
+        return set()
+    users = consumers(doc)
+    if users and doc.Name in PAUSED:
+        own = _own_steps(doc)
+        users = {name: step for name, step in users.items() if step.Name not in own}
+    return set(users)
+
+
+def present_bodies(doc):
+    """Every body the design has now, as the browser lists it: list_bodies without the bodies
+    a step uses up (unlisted)."""
+    found = list_bodies(doc)
+    if not found:
+        return found
+    gone = unlisted(doc)
+    return [b for b in found if b.Name not in gone] if gone else found
+
+
+def keep_hidden(doc):
+    """A used-up body is not in the design (Fusion): whatever showed it since (Show All, the
+    marking menu's Show All, a script) it is hidden again, its solid only: a sketch of it
+    shown stays (Fusion keeps the sketches). Not while a body tool's dialog is open (it shows
+    the bodies it works on). Returns the names hidden."""
+    if doc is None or doc.Name in PAUSED:
+        return []
+    hidden = []
+    for name in consumers(doc):
+        obj = doc.getObject(name)
+        if obj is None:
+            continue
+        try:
+            if is_body(obj):
+                from . import body_visibility
+
+                if body_visibility.body_shown(obj):
+                    body_visibility.show_body(obj, False)
+                    hidden.append(name)
+            elif is_shown(obj):  # (a mesh body: MESH > Combine's tools, a step's source)
+                set_shown(obj, False)
+                hidden.append(name)
+        except Exception:
+            continue
+    return hidden
 
 
 def sync_consumed(doc, initial=False):

@@ -840,6 +840,93 @@ class SizeForHoleTests(unittest.TestCase):
         self.assertIsNone(core.size_for_hole("din6885", 4.0))
 
 
+class OntoScrewTests(unittest.TestCase):
+    """A nut or a washer clicked onto a screw put in by Hardware (Insert Fastener: "another
+    fastener")."""
+
+    def test_a_nut_takes_the_screw_s_size(self):
+        o = core.fit_to_fastener({"standard": "iso4032", "size": "8"}, SHCS)
+        self.assertEqual((o["standard"], o["size"], o["make_hole"]), ("iso4032", "3", False))
+
+    def test_a_washer_takes_the_screw_s_size(self):
+        screw = {"standard": "iso4017", "size": "10", "length": 30.0}
+        o = core.fit_to_fastener({"standard": "iso7089", "size": "3"}, screw)
+        self.assertEqual((o["kind"], o["size"]), ("washer", "10"))
+
+    def test_an_inch_screw_takes_an_inch_nut(self):
+        screw = {"standard": "asme_shcs", "size": "1/4", "length": 12.7}
+        o = core.fit_to_fastener({"standard": "iso4032", "size": "3"}, screw)
+        self.assertEqual((o["standard"], o["size"]), ("asme_nut", "1/4"))
+
+    def test_a_kind_without_the_size_gives_way_to_one_with_it(self):
+        # ISO 7040 lock nuts start at M3: an M2 screw gets a plain hex nut
+        screw = {"standard": "iso4762", "size": "2", "length": 6.0}
+        o = core.fit_to_fastener({"standard": "iso7040", "size": "3"}, screw)
+        self.assertEqual((o["kind"], o["size"]), ("nut", "2"))
+        self.assertIn(o["standard"], ("iso4032", "iso4035"))
+
+    def test_the_screw_s_fine_thread_goes_with_it(self):
+        screw = dict(SHCS, size="8", length=20.0, thread="M8x1")
+        o = core.fit_to_fastener({"standard": "iso4032"}, screw)
+        threads = [d.label for d in core.designations("iso4032", "8")]
+        self.assertEqual(o["thread"], "M8x1" if "M8x1" in threads else "")
+
+    def test_a_shoulder_screw_takes_a_nut_of_its_thread(self):
+        screw = {"standard": "iso7379", "size": "8", "length": 20.0}
+        o = core.fit_to_fastener({"standard": "iso4032"}, screw)
+        self.assertEqual(o["size"], core.thread_size("iso7379", "8"))
+
+    def test_only_nuts_and_washers_go_onto_a_screw(self):
+        for standard in ("iso4762", "as568", "bearing", "insert"):
+            with self.assertRaises(core.HardwareError):
+                core.fit_to_fastener({"standard": standard}, SHCS)
+
+    def test_nothing_goes_onto_a_nut(self):
+        with self.assertRaises(core.HardwareError):
+            core.fit_to_fastener({"standard": "iso4032"}, {"standard": "iso4032", "size": "3"})
+
+    def test_the_stack_ends_past_the_parts_held(self):
+        # two plates (5 and 3 mm) under the head, the material of a counterbore above it
+        self.assertAlmostEqual(core.stack_end([(-3.0, 5.0), (5.0, 8.0)]), 8.0)
+        # a washer already on: the nut goes past it
+        self.assertAlmostEqual(core.stack_end([(0.0, 5.0), (5.0, 8.0), (8.0, 8.5)]), 8.5)
+
+    def test_a_gap_ends_the_stack(self):
+        self.assertAlmostEqual(core.stack_end([(0.0, 5.0), (6.0, 9.0)]), 5.0)
+
+    def test_a_countersink_starts_the_stack_below_the_head(self):
+        # the countersink leaves no material right under the head: the plate starts lower
+        self.assertAlmostEqual(core.stack_end([(1.2, 6.0)]), 6.0)
+
+    def test_a_washer_goes_where_the_click_says_unless_chosen(self):
+        washer = {"standard": "iso7089"}
+        self.assertEqual(core.stack_side(washer, "head"), "head")
+        self.assertEqual(core.stack_side(washer, "tip"), "tip")
+        self.assertEqual(core.stack_side(washer, None), "tip")
+        self.assertEqual(core.stack_side(dict(washer, stack="head"), "tip"), "head")
+        self.assertEqual(core.stack_side(dict(washer, stack="tip"), "head"), "tip")
+
+    def test_a_nut_always_goes_at_the_end(self):
+        for stack in ("auto", "head", "tip"):
+            nut = {"standard": "iso4032", "stack": stack}
+            self.assertEqual(core.stack_side(nut, "head"), "tip")
+
+    def test_no_washer_under_a_countersunk_head(self):
+        self.assertIn("countersunk", core.under_head_problem({"standard": "iso10642"}))
+        self.assertIn("countersunk", core.under_head_problem({"standard": "asme_fhcs"}))
+        for standard in ("iso4762", "iso7380", "iso4017", "iso7045", "iso7379"):
+            self.assertEqual(core.under_head_problem({"standard": standard}), "", standard)
+
+    def test_a_washer_s_side_is_kept_with_its_options(self):
+        self.assertEqual(core.with_defaults({"stack": "head"})["stack"], "head")
+        self.assertEqual(core.with_defaults({"stack": "sideways"})["stack"], "auto")
+        self.assertEqual(core.with_defaults({})["stack"], "auto")
+
+    def test_nothing_around_the_shank_puts_it_under_the_head(self):
+        self.assertEqual(core.stack_end([]), 0.0)
+        self.assertEqual(core.stack_end([(-4.0, 0.0)]), 0.0)  # all of it above the head
+
+
 class VolumeTests(unittest.TestCase):
     def test_socket_head(self):
         expect = math.pi * 2.75**2 * 3 - math.sqrt(3) / 2 * 2.5**2 * 1.3 + math.pi * 1.5**2 * 10

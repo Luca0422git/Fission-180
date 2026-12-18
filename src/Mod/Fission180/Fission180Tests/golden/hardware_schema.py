@@ -20,6 +20,7 @@ OPTIONS = {
     "sink_head",
     "hole_depth",
     "clearance",
+    "stack",
 }
 # (the standards: fission180/hardware_core.STANDARD_ORDER; a unit test keeps the two alike)
 CHOICES = {
@@ -37,13 +38,15 @@ CHOICES = {
     "fit": ("close", "normal", "loose"),
     "hole_depth": ("all", "length"),
     "variant": ("open", "zz", "2rs"),
+    "stack": ("auto", "tip", "head"),
 }  # fmt: skip
 FLAGS = ("flip", "make_hole", "sink_head", "modeled")
 TEXTS = ("size", "thread")
 
 schema.STEP_KEYS["sf_hardware"] = (
     {"id"},
-    {"face", "at", "edge", "wall", "auto", "similar", "joint", "hardware_count"}
+    {"face", "at", "edge", "wall", "onto", "sketch", "point", "auto", "similar", "joint"}
+    | {"hardware_count"}
     | {"hardware_bbox", "comment"}
     | OPTIONS,
 )
@@ -84,9 +87,18 @@ def check_steps(model):
         here = "%s.steps[%d]" % (where, i)
         op = step["op"]
         if op == "sf_hardware":
-            places = [k for k in ("face", "edge", "wall") if k in step]
+            places = [k for k in ("face", "edge", "wall", "onto", "sketch") if k in step]
             if len(places) > 1:
-                schema._fail(here, "give one of 'face' (with 'at'), 'edge', 'wall', or none")
+                schema._fail(
+                    here,
+                    "give one of 'face' (with 'at'), 'edge', 'wall', 'onto', 'sketch', or none",
+                )
+            if "onto" in step and seen.get(step["onto"]) != "sf_hardware":
+                schema._fail(here, "'onto' must name an earlier sf_hardware step (a screw)")
+            if "sketch" in step:
+                point = step.get("point")
+                if not isinstance(point, list) or len(point) != 2:
+                    schema._fail(here, "'point' is [x, y]: the sketch's point, in the sketch")
             if "wall" in step:
                 at = step.get("at")
                 if at is not None and (not isinstance(at, list) or len(at) != 3):

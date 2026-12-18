@@ -141,6 +141,7 @@ class Curves3D:
             obj.Shape = Part.Shape()
             return
         points = resolved_points(obj, sketch)
+        self.built = list(points)  # (follow_sketch: rebuilt when a tied point moves)
         place = sketch_companions.sketch_placement(sketch, obj)
         world = [place.multVec(_vec(p)) for p in points]
         edges = []
@@ -331,6 +332,74 @@ def move_point(obj, index, point):
         ties[index] = ""
         obj.PointTies = ties
     obj.recompute()
+
+
+def delete_curves(obj, lines=(), splines=(), point=None):
+    """Delete 3D lines and splines (their numbers: lines first pair 0, splines 0...) or, with
+    `point`, every curve through that point; points no curve uses any more go too (their
+    ties with them). No transaction here. Returns how many curves went."""
+    count = len(obj.Points)
+    before = len(obj.Lines) // 2 + len(obj.Splines)
+    kept, new_lines, new_splines = core.without_curves(
+        count, list(obj.Lines), list(obj.Splines), lines, splines, point
+    )
+    points = [_tuple(p) for p in obj.Points]
+    ties = list(obj.PointTies) + [""] * (count - len(obj.PointTies))
+    obj.Points = [_vec(points[i]) for i in range(count) if kept[i] is not None]
+    obj.PointTies = [ties[i] for i in range(count) if kept[i] is not None]
+    obj.Lines = new_lines
+    obj.Splines = new_splines
+    obj.recompute()
+    gone = before - (len(new_lines) // 2 + len(new_splines))
+    log("3D Sketch: %d curve%s deleted" % (gone, "" if gone == 1 else "s"))
+    return gone
+
+
+def sync_ties(sketch):
+    """Write each tied point's stored place where its sketch point is now, so a point whose
+    sketch point is deleted later stays where it was last (not where it was first drawn).
+    Called while the sketch's own change is still in its undo step (sketch_mode), so Undo
+    and Redo bring the stored points back with the sketch; never while FreeCAD is undoing.
+    Returns True when a point was written."""
+    obj = curves_of(sketch)
+    if obj is None or getattr(sketch.Document, "Transacting", False):
+        return False
+    ties = list(obj.PointTies)
+    if not any(t.startswith("v:") for t in ties):
+        return False
+    points = [_tuple(p) for p in obj.Points]
+    indexes = geo_indexes(sketch)
+    changed = False
+    for i, ref in enumerate(ties[: len(points)]):
+        if not ref.startswith("v:"):
+            continue
+        found = resolve(sketch, ref, indexes)
+        if found is not None and core.length(core.sub(found, points[i])) > 1e-9:
+            points[i] = found
+            changed = True
+    if changed:
+        obj.Points = [_vec(p) for p in points]
+    return changed
+
+
+def follow_sketch(sketch):
+    """The open sketch changed (a dimension, a drag): 3D curves tied to its points are
+    rebuilt where those points are now. FreeCAD rebuilds the 3D curves object only when the
+    whole design recomputes, which it does not while a sketch is open: a 3D line drawn from a
+    sketch corner stayed where the corner had been until Finish Sketch (bug hunt 2026-12-17).
+    Only when the points differ from those the shape was built from. Returns True when the
+    curves were rebuilt."""
+    obj = curves_of(sketch)
+    if obj is None or not any(t.startswith("v:") for t in obj.PointTies):
+        return False
+    sync_ties(sketch)
+    now = resolved_points(obj, sketch)
+    built = getattr(getattr(obj, "Proxy", None), "built", None)
+    if built is not None and len(built) == len(now):
+        if all(core.length(core.sub(a, b)) <= 1e-9 for a, b in zip(built, now)):
+            return False
+    obj.recompute()
+    return True
 
 
 def global_points(obj):
