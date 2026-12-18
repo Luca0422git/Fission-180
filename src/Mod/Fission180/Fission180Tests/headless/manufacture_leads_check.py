@@ -481,10 +481,164 @@ def _comp_program_ok(cam, core, leads, setup, op, what):
 
 
 def _more_checks(cam, core, leads):
+    import math as _math
+
     import Part
 
+    # -- Bore / Circular with stock above the hole (the default 1 mm): no rapid into it -------
+    b = _build(
+        [
+            BLOCK,
+            {
+                "op": "sf_primitive",
+                "id": "big",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 20,
+                "y": 20,
+                "diameter": 12,
+                "height": 10,
+                "operation": "cut",
+            },
+            SETUP,
+        ]
+        + [
+            {
+                "op": "cam_operation",
+                "id": kind,
+                "setup": "s1",
+                "kind": kind,
+                "faces": {"type": "cylinder", "radius": 6, "count": 1},
+                "tool": TOOL,
+            }
+            for kind in ("bore", "circular")
+        ]
+    )
+    for kind in ("bore", "circular"):
+        _no_gouge(cam, b.objects["s1"], [b.objects[kind]], kind + " under 1 mm of stock")
+
+    # -- round stock along X, and a tube --------------------------------------------------------
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "bar",
+                "kind": "cylinder",
+                "plane": "YZ",
+                "x": 0,
+                "y": 0,
+                "diameter": 20,
+                "height": 50,
+                "operation": "new_body",
+            },
+            {
+                "op": "cam_setup",
+                "id": "s1",
+                "stock": {"mode": "rel_cylinder", "axis": "x", "side": 2, "top": 1, "bottom": 1},
+                "wcs": {"origin": "stock_point", "box_point": [0, 0, 1]},
+            },
+            {
+                "op": "cam_operation",
+                "id": "face",
+                "setup": "s1",
+                "kind": "face",
+                "tool": {"type": "flat", "diameter": 10, "number": 1},
+                "options": {"heights": {"bottom": {"from": "stock_top", "offset": -1.0}}},
+            },
+        ]
+    )
+    setup = b.objects["s1"]
+    fr = cam.frame(setup)
+    sb = fr.stock_box
+    _print(
+        fr.stock_solid is not None
+        and abs(fr.stock_solid.Volume - _math.pi * 12.0**2 * 52.0) < 1.0
+        and abs((sb[3] - sb[0]) - 52.0) < 1e-6
+        and abs((sb[4] - sb[1]) - 24.0) < 1e-6,
+        "round stock along X: 24 mm across (the bar's 20 and 2), 52 long, lying down",
+        (fr.stock_solid.Volume if fr.stock_solid is not None else None, sb),
+    )
+    play = cam.playback(setup)
+    lying = 52.0 * (24.0 * 12.0 + _math.pi * 12.0**2 / 2.0)  # (seen from above: under the top)
+    _print(
+        abs(play.stock.start_volume() - lying) < 0.03 * lying,
+        "round stock along X: Simulate starts from its top, seen from above",
+        (play.stock.start_volume(), lying),
+    )
+    _no_gouge(cam, setup, [b.objects["face"]], "round stock along X")
+
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "ring",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "diameter": 60,
+                "height": 10,
+                "operation": "new_body",
+            },
+            {
+                "op": "sf_primitive",
+                "id": "hole",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "diameter": 30,
+                "height": 10,
+                "operation": "cut",
+            },
+            {
+                "op": "cam_setup",
+                "id": "s1",
+                "stock": {
+                    "mode": "fix_tube",
+                    "diameter": 66,
+                    "inner_diameter": 26,
+                    "height": 12,
+                    "z_position": "max",
+                    "z_offset": 1,
+                },
+                "wcs": {"origin": "stock_point", "box_point": [0, 0, 1]},
+            },
+            {
+                "op": "cam_operation",
+                "id": "face",
+                "setup": "s1",
+                "kind": "face",
+                "tool": {"type": "flat", "diameter": 10, "number": 1},
+            },
+        ]
+    )
+    setup = b.objects["s1"]
+    fr = cam.frame(setup)
+    tube = _math.pi * (33.0**2 - 13.0**2) * 12.0
+    _print(
+        fr.stock_solid is not None
+        and abs(fr.stock_solid.Volume - tube) < 1.0
+        and fr.warnings == [],
+        "tube: 66 across, a 26 bore, 12 high, round the ring with nothing in its bore",
+        (fr.stock_solid.Volume if fr.stock_solid is not None else None, tube, fr.warnings),
+    )
+    play = cam.playback(setup)
+    _print(
+        abs(play.stock.start_volume() - tube) < 0.04 * tube,
+        "tube: Simulate starts from the tube (its bore empty)",
+        (play.stock.start_volume(), tube),
+    )
+    _no_gouge(cam, setup, [b.objects["face"]], "tube")
+    b.run({"op": "cam_edit", "target": "s1", "stock": {"inner_diameter": 40}})
+    fr = cam.Frame(setup)
+    _print(
+        any("bore" in w for w in fr.warnings),
+        "tube: a bore that cuts into the part says so",
+        fr.warnings,
+    )
+
     # -- round stock (Relative size cylinder) round a round part ------------------------------
-    import math as _math
 
     b = _build(
         [
