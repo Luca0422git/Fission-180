@@ -535,8 +535,8 @@ class SettingsForm(QtWidgets.QTabWidget):
         self.thin_walls.setObjectName("Fission180SimMeshThinWalls")
         self.thin_walls.setChecked(bool(mesh.get("thin_walls", True)))
         self.thin_walls.setToolTip(
-            "A body with thin walls gets elements at most twice as big as its walls are thick "
-            "(a thin wall meshed coarsely comes out too stiff)"
+            "A body whose walls are much thinner than its elements gets elements about twice "
+            "as big as its walls are thick (a thin wall meshed coarsely comes out too stiff)"
         )
         form.addRow(self.thin_walls)
         self.order = QtWidgets.QComboBox()

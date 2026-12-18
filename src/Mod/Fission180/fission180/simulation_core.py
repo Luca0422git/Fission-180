@@ -1747,8 +1747,10 @@ def mesh_quality_note(info, limit):
 # size, so it is not taken for a wall), the elements' size their median edge.
 THIN_WALL_RATIO = 3.0
 # The default mesh sizes each body's elements from its walls (Study Settings > Mesh, "Size
-# elements to thin walls", on): at most THIN_WALL_FACTOR times the wall's thickness 2 V / A, so
-# that note is rarely needed. Measured (2026-12-18, the clamped 2.5 mm plate against Roark plus
+# elements to thin walls", on): a body whose elements would be more than THIN_WALL_RATIO times
+# its wall thickness 2 V / A (the note's threshold) gets THIN_WALL_FACTOR times it, so that note
+# is rarely needed; a solid bar keeps its mesh (a 10 x 10 mm bar's 10 mm elements would have
+# become 9 mm: no gain, every such mesh changed). Measured (2026-12-18, the clamped 2.5 mm plate against Roark plus
 # Mindlin's shear): 3 times 3.3 % too stiff, 2.5 times 2.4 %, 2 times 1.9 %, 1.5 times 1.5 %.
 # The finer elements stop at THIN_WALL_NODES nodes for the whole model (about a minute of
 # solving): a big thin part then keeps coarser elements and the note says so.
@@ -1761,14 +1763,14 @@ NODES_PER_CUBE = {"parabolic": 30.0, "linear": 4.5}
 
 def thin_wall_sizes(bodies, order="parabolic", factor=THIN_WALL_FACTOR, budget=THIN_WALL_NODES):
     """{key: element size} for the bodies whose walls want smaller elements than they get.
-    bodies: [(key, size they get mm, wall thickness 2V/A mm, volume mm3)]. Each such body gets
-    `factor` times its wall thickness; when the whole model's nodes (estimated from the
+    bodies: [(key, size they get mm, wall thickness 2V/A mm, volume mm3)]. A body whose size is
+    more than THIN_WALL_RATIO times its wall thickness gets `factor` times it; when the whole model's nodes (estimated from the
     volumes, NODES_PER_CUBE) would pass `budget`, the smaller sizes grow together until it
     fits (never past the size a body gets anyway)."""
     per = NODES_PER_CUBE.get(order, NODES_PER_CUBE["parabolic"])
     wanted = {}
     for key, size, thickness, _volume in bodies:
-        if thickness > 0 and size > 0 and factor * thickness < size:
+        if thickness > 0 and size > THIN_WALL_RATIO * thickness:
             wanted[key] = factor * thickness
     if not wanted:
         return {}

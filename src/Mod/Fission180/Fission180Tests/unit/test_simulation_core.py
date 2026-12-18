@@ -765,6 +765,8 @@ class ThinWallSizes(unittest.TestCase):
         self.assertAlmostEqual(got["Plate"], 2 * 2.38)
         # a solid block (2V/A a third of its size) keeps the size it gets
         self.assertEqual(core.thin_wall_sizes([("Block", 3.46, 6.67, 8000.0)]), {})
+        # so does a 100 x 10 x 10 mm bar: 10.1 mm elements, 2V/A 4.76 mm (not past 3 times)
+        self.assertEqual(core.thin_wall_sizes([("Bar", 10.1, 4.76, 10000.0)]), {})
         self.assertEqual(core.thin_wall_sizes([("Odd", 5.0, 0.0, 10.0)]), {})
 
     def test_node_budget(self):

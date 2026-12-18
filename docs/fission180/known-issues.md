@@ -34,8 +34,8 @@ time you start it, but treat that as a safety net, not a plan.
   Separation and Rough take longer to solve (the solver works in steps), and a body held only
   through such a contact needs a constraint that stops it sliding off. Its numbers are checked
   against hand calculations, but they are only as good as the setup and the mesh: the default
-  mesh now makes each body's elements at most twice as big as its walls are thick (a thin
-  plate is about 2 % off plate theory), but a big thin part stops at about 120,000 nodes and
+  mesh now makes a thin-walled body's elements about twice as big as its walls are thick (a
+  thin plate is about 2 % off plate theory), but a big thin part stops at about 120,000 nodes and
   can then still come out a little too stiff (Fission 180 says so in a note; a finer mesh or a
   Local Mesh Control on the wall fixes it). A very fine mesh (over about 150,000 nodes) takes
   minutes and a lot of memory; the solve's message warns first.
