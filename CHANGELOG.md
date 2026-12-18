@@ -73,8 +73,9 @@ outside their plane) and grew into a bug hunt through every workspace.
 - **Shell:** Sharp corners on outside walls over rounded edges; walls just thinner than the rounds.
 - **Drawings:** DXF no longer draws edges twice; section and detail letters unique across sheets;
   an empty section or detail is refused with the reason.
-- **The AI** cuts into the part the shape is in, names the operation it chose, and no longer wraps
-  a component in another one.
+- **The AI** cuts into the part the shape is in, names the operation it chose (and the component,
+  when it cut another component's part), stays in its own component afterwards, and no longer
+  wraps a component in another one.
 - **Hardware:** suppressing a Hardware step removes the screws in all its holes.
 - **Revolve and Pipe:** letting go of a blue arrow over the part no longer sometimes picks the
   face under the mouse when the preview took a moment to update.
