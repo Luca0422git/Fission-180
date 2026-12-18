@@ -81,6 +81,8 @@ outside their plane) and grew into a bug hunt through every workspace.
   face under the mouse when the preview took a moment to update.
 - **Motion Link and Motion Study:** a value typed for a sliding joint is kept when you press OK
   straight away (its box had slipped out of the dialog's layout).
+- **The Appearance dialog opens in about a second** the first time (it took about 25 seconds while
+  it drew the pattern swatches).
 - **The browser's Origin** stays at the top after the last root body moves into a component.
 - Many more small fixes; the details are in docs/fission180/parity and known-issues.md.
 
