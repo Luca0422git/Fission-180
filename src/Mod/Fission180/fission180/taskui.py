@@ -218,10 +218,39 @@ def plain_value(number, unit="mm"):
         return float(number)
 
 
+# Sums of numbers and units only ("1/2", "10/2", "2*3 mm", "1 in + 3 mm"): FreeCAD's box takes
+# them as an expression and spends the next Enter working them out (the dialog keeps the
+# formula: preview.FormulaInput). A parameter's name is no such sum.
+_UNIT_WORDS = r"(?:mm|cm|m|um|in|inch|inches|ft|foot|feet|thou|mil|deg|°|rad|\"|')"
+_ARITHMETIC = re.compile(
+    r"\s*[-+]?\s*[(]*\s*[\d.,]+\s*%s?\s*[)]*(?:\s*[-+*/]\s*[(]*\s*[\d.,]+\s*%s?\s*[)]*)+\s*"
+    % (_UNIT_WORDS, _UNIT_WORDS)
+)
+
+
+_MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
+
+
+def _exact_text(value, unit):
+    """`value` (mm, deg) as a box's text, exact and in the design's units ("0.375 in")."""
+    if unit == "mm":
+        try:
+            from . import design_units
+
+            shown = design_units.length_unit()
+        except Exception:
+            shown = "mm"
+        return "%.12g %s" % (value / _MM_PER.get(shown, 1.0), shown if shown in _MM_PER else "mm")
+    if unit == "deg":
+        return "%.12g deg" % value
+    return "%.12g" % value
+
+
 class _FractionEnter(QtCore.QObject):
-    """Enter after a fraction ("3/4 in", "1 1/2") finishes the command at once, as in
-    Fusion: the fraction is settled first, so FreeCAD's box (which spends the first Enter
-    after an expression rewriting it) passes the Enter on to the dialog."""
+    """Enter after a fraction ("3/4 in", "1 1/2") or a sum ("1/2", "10/2") finishes the
+    command at once, as in Fusion. FreeCAD's box spends the first Enter after an expression
+    rewriting it: a fraction is settled first, so the Enter goes on to the dialog; a sum is a
+    formula the dialog keeps, so the box takes the Enter and the same Enter is sent again."""
 
     def __init__(self, field):
         super().__init__()
@@ -233,18 +262,29 @@ class _FractionEnter(QtCore.QObject):
                 QtCore.Qt.Key_Return,
                 QtCore.Qt.Key_Enter,
             ):
-                if self.field._settle_fraction():
+                field = self.field
+                if field._again:  # (the Enter sent again below: it goes on to the dialog)
+                    field._again = False
+                    return False
+                key, mods = event.key(), event.modifiers()
+                if field._settle_fraction():
                     # this Enter would only make FreeCAD's box rewrite the text: the same
                     # Enter again, now that the box holds a plain value, goes to the dialog
-                    key, mods = event.key(), event.modifiers()
-                    QtCore.QTimer.singleShot(0, lambda: _press_again(obj, key, mods))
+                    field._again = True
+                    QtCore.QTimer.singleShot(0, lambda: _press_again(obj, key, mods, field))
                     return True
+                typed = field._typed
+                if typed and _ARITHMETIC.fullmatch(typed):
+                    # a formula ("1/2", "100/2"): FreeCAD's box takes this Enter to work it
+                    # out (the dialog keeps the formula), and the same Enter again finishes
+                    field._again = True
+                    QtCore.QTimer.singleShot(0, lambda: _press_again(obj, key, mods, field))
         except Exception as exc:
             warn("value box: %s" % exc)
         return False  # (the Enter goes on)
 
 
-def _press_again(widget, key, modifiers):
+def _press_again(widget, key, modifiers, field=None):
     try:
         if widget.isVisible():
             for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
@@ -253,6 +293,8 @@ def _press_again(widget, key, modifiers):
         pass  # (the box went with its dialog)
     except Exception as exc:
         warn("value box: %s" % exc)
+    if field is not None:
+        field._again = False  # (not sent: the next Enter is a person's again)
 
 
 class DistanceField:
@@ -263,6 +305,7 @@ class DistanceField:
 
     def __init__(self, value=0.0, unit="mm", on_change=None):
         self.unit = unit
+        self._again = False  # (_FractionEnter: an Enter it sends again)
         self.widget = Gui.UiLoader().createWidget("Gui::QuantitySpinBox")
         self.widget.setProperty("unit", unit)
         self.widget.setProperty("minimum", -1e9)
@@ -432,10 +475,17 @@ class DistanceField:
             if not self.widget.isVisible():
                 return True
             value = self._read(typed).value
-            # (the box shows the value as a plain number again, even when FreeCAD had worked
-            # out the same value: its text "3/4 in" would make it spend the next Enter)
-            self.set_value(value + 1e-6)
-            self.set_value(value)
+            # The box gets the exact value as text, as if it had been typed ("0.375 in" for
+            # "3/8 in"): FreeCAD reads a plain value at once (its text "3/4 in" would make it spend
+            # the next Enter). Setting the value instead made the box show it rounded ("0.37
+            # in": 9.525 / 25.4 is 0.37499...), and FreeCAD read that text back when the focus
+            # left the box: a 3/8 in hole came out 0.37 in deep.
+            edit = self.widget.findChild(QtWidgets.QLineEdit)
+            if edit is not None:
+                edit.setText(_exact_text(value, self.unit))
+            if edit is None or abs(self.widget.property("rawValue") - value) > 1e-9:
+                self.set_value(value + 1e-6)
+                self.set_value(value)
             owner = getattr(self._on_change, "__self__", None)
             if self._on_change is not None and not getattr(owner, "_closed", False):
                 self._on_change(value)

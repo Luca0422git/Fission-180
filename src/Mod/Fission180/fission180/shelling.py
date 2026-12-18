@@ -159,7 +159,8 @@ def _native_breaks(shape, names, options):
             # crashes FreeCAD); only build() makes it (_without_rounds).
             _BREAKS[key] = True
             return True
-        result = _kernel_thick(solid, faces, offset, _join(opts))
+        # (as FreeCAD's Thickness computes it: without _baked's second try)
+        result = _kernel_thick(solid, faces, offset, _join(opts), bake=False)
         broken = not _sound(result, solid, max(offset, 0.0)) or _unchanged(solid, result)
     except Exception:
         broken = True
@@ -755,12 +756,60 @@ def _without_rounds(solid, faces, offset, join, what):
         return None
 
 
-def _kernel_thick(solid, faces, offset, join):
-    """OpenCASCADE's thick solid: what FreeCAD's own Thickness step computes."""
-    result = solid.makeThickness(faces, offset, TOL, False, False, 0, join)
+def _kernel_thick(solid, faces, offset, join, bake=True):
+    """OpenCASCADE's thick solid: what FreeCAD's own Thickness step computes. When it gives
+    up on a part whose faces carry their own placement, it is tried once more on the same
+    part with those placements worked into the faces (_baked)."""
+    try:
+        result = solid.makeThickness(faces, offset, TOL, False, False, 0, join)
+    except Exception:
+        result = None
+    if bake and (result is None or result.isNull() or not _sound(result, solid, offset)):
+        baked = _baked(solid, faces)
+        if baked is not None:
+            try:
+                again = baked[0].makeThickness(baked[1], offset, TOL, False, False, 0, join)
+                if again is not None and not again.isNull() and _sound(again, solid, offset):
+                    return again
+            except Exception:
+                pass
     if result is None or result.isNull():
         raise ShellError("no result")
     return result
+
+
+def _baked(solid, faces):
+    """(the part, the faces to take away) with every face's own placement worked into its
+    geometry; None when no face has one. A hole's drill point is made at the origin and
+    placed there, an Offset Face moves its face the same way: OpenCASCADE's thick solid gave
+    up on such a cone ("The shell cannot be made with a 1.5875 mm inside wall here": a plate
+    with one 1/4 in hole, opened at the bottom, units hunt), and shelled the same part made
+    in place."""
+    if not any(not face.Placement.isIdentity() for face in solid.Faces):
+        return None
+    try:
+        import Part
+
+        made, chosen = [], []
+        for index, face in enumerate(solid.Faces):
+            copy = face.copy()
+            place = copy.Placement
+            if not place.isIdentity():
+                copy.Placement = place.__class__()
+                copy.transformShape(place.toMatrix(), True)
+            made.append(copy)
+            if any(face.isSame(f) for f in faces):
+                chosen.append(index)
+        if len(chosen) != len(faces):
+            return None
+        part = Part.Solid(Part.Shell(made))
+        if len(part.Faces) != len(made) or not part.isValid():
+            return None
+        if abs(part.Volume - solid.Volume) > 1e-6 * max(1.0, solid.Volume):
+            return None
+        return part, [part.Faces[i] for i in chosen]
+    except Exception:
+        return None
 
 
 def _sound(result, solid, offset):
