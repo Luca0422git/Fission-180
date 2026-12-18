@@ -8,8 +8,12 @@ Deviation (the largest angle between neighbouring triangles, degrees). STEP keep
 exact, with the bodies' names and colours.
 """
 
+import contextlib
+import errno
 import os
 import re
+import shutil
+import tempfile
 import zipfile
 
 from . import log, warn
@@ -301,25 +305,69 @@ def _scaled(mesh, factor):
     return copy
 
 
+@contextlib.contextmanager
+def _whole(path):
+    """Write `path` whole or not at all: the writer gets the same name in a hidden folder
+    beside it, moved into place once it is written. A write that stops half-way (a full
+    disk, an error, Fission 180 closed or killed) leaves no broken file under the final
+    name, and an older file of that name stays until the new one is whole."""
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    temp = tempfile.mkdtemp(prefix=".fission180-part-", dir=folder)
+    part = os.path.join(temp, os.path.basename(path))
+    try:
+        yield part
+        if not os.path.isfile(part) or os.path.getsize(part) == 0:
+            raise ExportError("The file could not be written: nothing came out. Nothing was saved.")
+        os.replace(part, path)
+    except OSError as exc:
+        raise ExportError(write_problem(exc)) from exc
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+
+
+def write_problem(exc):
+    """Words for a person for a file that could not be written."""
+    code = getattr(exc, "errno", None)
+    if code in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
+        return (
+            "The disk is full: free some space, or export to another place, and try again. "
+            "Nothing was saved."
+        )
+    if code in (errno.EACCES, errno.EPERM, errno.EROFS):
+        return "That folder cannot be written to: choose another place."
+    return "The file could not be written (%s). Nothing was saved." % (
+        getattr(exc, "strerror", None) or exc
+    )
+
+
+def _write_stl(union, path, kind):
+    union.write(path, "AST" if kind == "stl_ascii" else "STL")
+
+
 def write_meshes(named_meshes, path, fmt, unit="Millimeter"):
     """Write [(name, mesh)] to one file. STL holds one mesh (the union); 3MF and OBJ keep
-    one object per body with its name. Returns the number of triangles written."""
-    import Mesh
-
+    one object per body with its name. Returns the number of triangles written. The file is
+    written whole or not at all (_whole)."""
     if not named_meshes:
         raise ExportError("There is nothing to export.")
+    with _whole(path) as part:
+        total = _write_meshes(named_meshes, part, fmt, unit)
+    return total
+
+
+def _write_meshes(named_meshes, path, fmt, unit):
+    import Mesh
+
     factor = unit_factor(unit)
     kind = format_entry(fmt)[2]
-    folder = os.path.dirname(path)
-    if folder and not os.path.isdir(folder):
-        os.makedirs(folder, exist_ok=True)
     total = 0
     if kind in ("stl", "stl_ascii"):
         union = Mesh.Mesh()
         for _name, mesh in named_meshes:
             union.addMesh(_scaled(mesh, factor))
             total += mesh.CountFacets
-        union.write(path, "AST" if kind == "stl_ascii" else "STL")
+        _write_stl(union, path, kind)
         return total
     # 3MF / OBJ: through Mesh features in a throw-away document, one object per body.
     import FreeCAD as App
@@ -605,9 +653,6 @@ def export_step(body_list, path):
             "Mesh), or export them as STL, 3MF or OBJ."
         )
     path = with_extension(path, ".step")
-    folder = os.path.dirname(path)
-    if folder and not os.path.isdir(folder):
-        os.makedirs(folder, exist_ok=True)
     writer = None
     if App.GuiUp:
         try:
@@ -620,7 +665,8 @@ def export_step(body_list, path):
         import Import
 
         writer = Import
-    writer.export(list(body_list), path)
+    with _whole(path) as part:  # (whole or not at all; an older file stays until then)
+        writer.export(list(body_list), part)
     log("export: %s (%d bodies)" % (path, len(body_list)))
     return path
 
