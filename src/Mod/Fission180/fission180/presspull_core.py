@@ -435,6 +435,13 @@ def _tangent_neighbours(base, faces):
                 if j in moved or any(n is index.faces[j] for _f, n in out):
                     continue
                 if presspull_blends.smooth(index.faces[i], index.faces[j], edge):
+                    point = index.point(j)
+                    if presspull_blends._on_surface(
+                        index.faces[i], point
+                    ) and presspull_blends._facing(index.faces[j], index.faces[i], point):
+                        # the other part of a split face, on the very same surface: no
+                        # neighbour to extend; the moved part leaves a step wall beside it
+                        continue
                     out.append((index.faces[i], index.faces[j]))
     except Exception:
         return []
@@ -609,11 +616,14 @@ def step_faces(base, moved, slabs, result):
     sides = []
     for face, solid in zip(moved, slabs):
         analytic = type(face.Surface).__name__ in _ANALYTIC
+        walls = _split_edges(face, unmoved)
         for side in solid.Faces:
             if analytic and _parallel_surface(side, face):
                 continue  # the slab's bottom (the face itself) or its top (the moved face)
             if not analytic and _cap_of(side, face):
                 continue  # the same for a cone, a ring, a freeform face...
+            if walls and _stands_on(side, walls):
+                continue  # beside the rest of a split face: a wall, as in Fusion, no step
             sides.append(side)
     side_info = [_surface_info(side) for side in sides]
     # The unmoved faces by surface kind: a face is only ever on the same surface as one of
@@ -644,6 +654,35 @@ def step_faces(base, moved, slabs, result):
 
 
 _ANALYTIC = ("Plane", "Cylinder", "Sphere")
+
+
+def _split_edges(face, unmoved):
+    """Edges of `face` it shares with a face that stays and lies on the same surface (the
+    other part of a split face): moved, the face leaves a wall there, which is no step."""
+    out = []
+    info = _surface_info(face)
+    for other in unmoved:
+        if not other.BoundBox.intersect(face.BoundBox):
+            continue
+        same = _same_info(info, _surface_info(other)) if info[0] in _ANALYTIC else False
+        if not same:
+            continue
+        for edge in face.Edges:
+            if any(edge.isSame(e) for e in other.Edges):
+                out.append(edge)
+    return out
+
+
+def _stands_on(side, edges, tol=1e-6):
+    """True if the slab side `side` contains one of `edges` (it rises from it)."""
+    for edge in edges:
+        mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+        if _on_face(side, mid, tol * 10) and any(
+            (e.valueAt((e.FirstParameter + e.LastParameter) / 2.0) - mid).Length < 1e-5
+            for e in side.Edges
+        ):
+            return True
+    return False
 
 
 def _cap_of(side, face):

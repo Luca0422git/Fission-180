@@ -379,6 +379,11 @@ def check_tangent():
             ]
         )
     ).extrude(V(0, 0, 10))
+    # a top split in two halves on the same plane: the other half is no tangent neighbour to
+    # extend (it lies on the very same plane); the half moved leaves a step wall beside it
+    halves = Part.makeBox(20, 30, 10).fuse(Part.makeBox(20, 30, 10, V(20, 0, 0)))
+    half = [f for f in halves.Faces if f.CenterOfMass.z > 9.9 and f.CenterOfMass.x > 20.0]
+    _run("half of a split top +3", halves, half, 3.0, 12000.0 + 20 * 30 * 3, None)
     right = [f for f in end.Faces if _kind(f) == "Cylinder" and f.CenterOfMass.x > 10.0]
     grown = 5.0 * math.sqrt(11.0) + 36.0 * math.asin(5.0 / 6.0) - math.pi * 25.0 / 2.0
     _run("slot end +1: the sides go on", end, right, 1.0, end.Volume + 10.0 * grown, 6)
