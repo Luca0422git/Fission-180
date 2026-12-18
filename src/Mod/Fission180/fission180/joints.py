@@ -531,7 +531,7 @@ def _longest_edge_direction(face):
         edges = face.Edges
     else:
         edges = list(wires[0].Edges)
-        best = max((e.Length for e in edges if e.Curve.TypeId == "Part::GeomLine"), default=0.0)
+        best = max((e.Length for e in edges if edge_kind.is_straight(e)), default=0.0)
         for wire in wires[1:]:
             try:
                 if wire.BoundBox.DiagonalLength >= best - 1e-9:
@@ -540,7 +540,7 @@ def _longest_edge_direction(face):
                 edges.extend(wire.Edges)
     best = None
     for edge in edges:
-        if edge.Curve.TypeId == "Part::GeomLine" and (best is None or edge.Length > best.Length):
+        if edge_kind.is_straight(edge) and (best is None or edge.Length > best.Length):
             best = edge
     if best is None:
         return None
@@ -737,7 +737,7 @@ def _true_loop(shape, snap):
                     centre, radius = c, r
                 elif (c - centre).Length > 1e-6 or abs(r - radius) > 1e-6:
                     return snap  # arcs of different circles (a slot): the centre of area
-            elif kind in ("Part::GeomLine", "Part::GeomLineSegment"):
+            elif kind in ("Part::GeomLine", "Part::GeomLineSegment") or edge_kind.is_straight(edge):
                 return snap
             else:
                 other = True

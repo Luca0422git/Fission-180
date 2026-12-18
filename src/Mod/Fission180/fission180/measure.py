@@ -366,7 +366,7 @@ def _direction(e):
         return ("line", e.direction)
     if e.kind == "plane":
         return ("plane", e.direction)
-    if e.kind == "edge" and edge_kind.is_line(e.shape):
+    if e.kind == "edge" and edge_kind.is_straight(e.shape):  # (B-spline lines too)
         a = e.shape.valueAt(e.shape.FirstParameter)
         b = e.shape.valueAt(e.shape.LastParameter)
         return ("line", b - a)

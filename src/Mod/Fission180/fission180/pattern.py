@@ -266,7 +266,14 @@ def _unit(vec):
 
 
 def _is_line(edge):
-    return edge_kind.is_line(edge)
+    # (straight whatever curve it has: a tapered extrude's upright edges are B-splines)
+    return edge_kind.is_straight(edge)
+
+
+def _ends_direction(edge):
+    """(start, unit direction) of a straight edge, from its ends (any curve)."""
+    a = edge.valueAt(edge.FirstParameter)
+    return a, _unit(edge.valueAt(edge.LastParameter) - a)
 
 
 def _is_circle(edge):
@@ -314,7 +321,7 @@ def direction_of(ref):
     if sub.startswith("Edge"):
         if not _is_line(element):
             raise PatternError("The direction must be a straight edge. Pick a straight edge.")
-        return element.valueAt(element.FirstParameter), _unit(element.tangentAt(0))
+        return _ends_direction(element)
     if sub.startswith("Face"):
         if not flat_faces.flat(element):
             raise PatternError("Only a flat face gives a direction (its normal).")
@@ -333,7 +340,7 @@ def axis_of(ref):
     element = _element(obj, sub)
     if sub.startswith("Edge"):
         if _is_line(element):
-            return element.valueAt(element.FirstParameter), _unit(element.tangentAt(0))
+            return _ends_direction(element)
         if _is_circle(element):
             return App.Vector(element.Curve.Center), _unit(element.Curve.Axis)
         raise PatternError("That edge has no axis. Pick a straight or round edge.")
@@ -459,6 +466,12 @@ def implementation(kind, options):
         _flat_not_plane(options.get(k)) for k in ("direction", "direction2")
     ):
         return "engine"  # (and its LinearPattern only a Plane as a direction face)
+    if kind == "rectangular" and any(
+        _straight_not_line(options.get(k)) for k in ("direction", "direction2")
+    ):
+        return "engine"  # (and only a Line as a direction edge)
+    if kind == "circular" and _straight_not_line(options.get("axis")):
+        return "engine"  # (its PolarPattern too, as an axis)
     if kind_type == "bodies" and _surface_pick(options):
         return "engine"  # FreeCAD's Mirrored needs a solid; Fission 180's stitches (surface-4)
     if kind_type == "features" and not natively_patternable(_features(options)):
@@ -475,6 +488,19 @@ def _flat_not_plane(ref):
             return False
         face = obj.Shape.getElement(sub)
         return face.Surface.TypeId != "Part::GeomPlane" and flat_faces.flat(face)
+    except Exception:
+        return False
+
+
+def _straight_not_line(ref):
+    """True for a straight edge whose curve is not a Line (a tapered extrude's upright edge,
+    a B-spline: edge_kind.is_straight), which FreeCAD's own features refuse as a line."""
+    try:
+        obj, sub = ref
+        if not sub or not sub.startswith("Edge"):
+            return False
+        edge = obj.Shape.getElement(sub)
+        return not edge_kind.is_line(edge) and edge_kind.is_straight(edge)
     except Exception:
         return False
 
