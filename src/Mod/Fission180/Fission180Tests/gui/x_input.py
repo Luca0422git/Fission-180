@@ -147,6 +147,32 @@ def move_to(pos, widget=None):
     return at
 
 
+def move_global(at):
+    """The real pointer onto screen pixel `at` (a QPoint), anywhere: off the window too (a
+    drag a person ends outside it)."""
+    _need()
+    _xtst.XTestFakeMotionEvent(_display, -1, int(at.x()), int(at.y()), 0)
+    _x11.XFlush(_display)
+    end = time.monotonic() + 2.0
+    while time.monotonic() < end:
+        _pump(10)
+        if QtGui.QCursor.pos() == at:
+            break
+    _pump(20)
+
+
+def wheel(steps, pos=None, widget=None):
+    """Turn the real mouse wheel `steps` notches (positive: away from you, zoom in) over
+    widget pixel `pos` of the 3D view (where the pointer is when None)."""
+    if pos is not None:
+        move_to(pos, widget)
+    number = 4 if steps > 0 else 5
+    for _i in range(abs(int(steps))):
+        button(True, number)
+        button(False, number)
+    _pump(30)
+
+
 def glide_to(pos, widget=None, steps=6):
     """Come to `pos` from where the pointer is in a few moves, as a hand does."""
     widget = widget or h.gl_widget()

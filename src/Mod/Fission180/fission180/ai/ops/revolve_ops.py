@@ -123,7 +123,7 @@ def op_sf_revolve(self, step):
             tool = revolve.tool_shape(profiles, axis, dict(options, operation="join"))
         except revolve.RevolveError as exc:
             raise BuildError("sf_revolve %r: %s" % (step["id"], exc))
-        step_rules.choose_bodies(self.doc, tool, options)
+        step_rules.choose_bodies(self.doc, tool, options, self.notes)
     elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None

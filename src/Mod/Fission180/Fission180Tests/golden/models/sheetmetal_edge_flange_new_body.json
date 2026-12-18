@@ -1,0 +1,54 @@
+{
+  "id": "sheetmetal_edge_flange_new_body",
+  "title": "Edge flange, Operation New Body: a body of its own on one edge, the plate left as it is",
+  "tags": [
+    "sheetmetal",
+    "flange"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            50,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f1",
+      "kind": "base",
+      "profile": "s1"
+    },
+    {
+      "op": "sf_flange",
+      "id": "f2",
+      "kind": "edge",
+      "operation": "new_body",
+      "edges": [
+        [
+          50,
+          15,
+          1
+        ]
+      ],
+      "options": {
+        "height": 10,
+        "position": "adjacent"
+      }
+    }
+  ],
+  "expect": {
+    "volume": 340.68583470577033,
+    "solids": 1,
+    "source": "analytic",
+    "note": "Measured: the new body only. Steel (mm): T 1, bend radius 1. Bend Position Adjacent: the bend starts at the plate's edge x = 50, so nothing of the plate is taken. The bend: a quarter ring of radii 1 and 2, 30 long: 30 * pi/4 * (2^2 - 1^2) = 22.5 pi = 70.68583. The wall: height 10 to the inner face less the bend radius 1 = 9 long, 1 thick, 30 wide: 270. Total 270 + 22.5 pi = 340.68583. The plate (Body) stays 50 x 30 x 1 = 1500."
+  }
+}

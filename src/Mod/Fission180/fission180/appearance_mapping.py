@@ -405,3 +405,48 @@ def handle_frame(options, middle, extent, size, solid=None):
     anchor = _add(_add(anchor, u_dir, ou), v_dir, ov)
     return {"anchor": anchor, "u": u_dir, "v": v_dir, "turn": _neg(normal), "radius": radius}
 
+
+
+# -- an old body moved to today's arithmetic without its pattern moving ---------------------------
+def _sub3(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def converted_v1(options, middle, extent, facing=(0.0, 0.0, 1.0), solid=None):
+    """The map (today's arithmetic) that draws a body's pattern where triangle_uvs_v1 drew it
+    with `options`: exactly for Planar, Cylindrical and Spherical (only the pivot and the
+    offset's direction changed), and for Box and Automatic exactly on the faces that look
+    along `facing` (the side the body shows most: each face had its own plane before, one
+    offset cannot match them all). A wood grain under Automatic (a solid block now) is matched
+    at the middle of that side, its grain turned the same way. Returns the new options."""
+    options = with_defaults(options)
+    kind = options["projection"]
+    out = dict(options)
+    ou, ov = float(options["offset_u"]), float(options["offset_v"])
+    if kind in ("cylindrical", "spherical"):
+        out["offset_u"], out["offset_v"] = -ou, -ov
+        return _tidy(out)
+    normal = AXES[options["axis"]] if kind == "planar" else snapped(facing)
+    u_dir, v_dir = plane_frame(normal)
+    if kind == "automatic" and solid is not None:
+        grain, across = _unit(solid[0]), _unit(solid[1])
+        centre = _add(middle, normal, _half_along(extent, normal))
+        old = (_dot(centre, u_dir) + ou, _dot(centre, v_dir) + ov)  # (before the turn)
+        # the grain ran along that side's u: the block's grain is turned onto it
+        gu, gv = _dot(grain, u_dir), _dot(grain, v_dir)
+        delta = 0.0 if abs(gu) + abs(gv) < 1e-9 else math.degrees(math.atan2(gv, gu))
+        rel = _sub3(centre, middle)
+        new = (_dot(rel, grain), _dot(rel, across))
+        back_u, back_v = rotated(old[0], old[1], -delta)
+        out["rotation"] = float(options["rotation"]) + delta
+        out["offset_u"], out["offset_v"] = new[0] - back_u, new[1] - back_v
+        return _tidy(out)
+    out["offset_u"] = -ou - _dot(middle, u_dir)
+    out["offset_v"] = -ov - _dot(middle, v_dir)
+    return _tidy(out)
+
+
+def _tidy(options):
+    for key in ("offset_u", "offset_v", "rotation"):
+        options[key] = round(float(options[key]), 9)
+    return options

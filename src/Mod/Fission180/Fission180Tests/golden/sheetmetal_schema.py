@@ -191,6 +191,7 @@ SMM_OPTIONS = {
         ),
         "relief_size": "number",
         "placement": ("intersection", "tangent", "vertex"),
+        "rule_defaults": "bool",
     },
     "sf_sm_lofted_flange": {
         "forming": ("brake", "die"),

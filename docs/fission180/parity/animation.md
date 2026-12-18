@@ -41,7 +41,8 @@ choice.
 | The **scratch zone** is the area left of time 0. With the playhead there (or at 0) nothing is recorded as an action, "but the transforms performed are honored": it sets up how the storyboard starts (moved components, hidden components, the first view). | Autodesk (help, blog) |
 | A change made with the playhead at a time T > 0 becomes an **action**: a bar on the row of its component that **ends at the playhead**. | Autodesk blog ("end time at the current location of the playhead") |
 | The bar starts where that component's previous action ended, or at 0. | Guess (the blog says Auto Explode's actions start at 0; tutorials then drag the left end later) |
-| An action is moved by dragging it, and made longer or shorter by dragging either end. Right-click an action: Edit Start/End (type the times; "a change to the duration adds or removes time at the end"), Delete. | Autodesk (help), Tutorial |
+| An action is moved by dragging it, and made longer or shorter by dragging either end. Right-click an action: Edit Start/End (type the times; "a change to the duration adds or removes time at the end"), Delete. Several actions can be selected and moved together. | Autodesk (help), Tutorial |
+| Trail lines are shown per component, and a single trail line can be hidden. | Autodesk (Transformations), Forum |
 | Transport: go to start, previous action, play / pause, next action, go to end. Space plays. | Tutorial; Autodesk support article (space bar) |
 
 ### TRANSFORM
@@ -109,6 +110,26 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   (move: that fraction of the distance; turn: that fraction of the angle about its axis
   through its pivot, which is the slerp between the two orientations). Offsets are in the
   frame of the component's parent, like `Placement`.
+- **The manipulator** of Transform Components: three arrows, three turn handles and, as in
+  Fusion, three plane squares between the arrows (in the colour of the axis each faces):
+  dragging a square moves in that plane, both distances at once (`move_ui.Triad(...,
+  planes=True)`; Design's Move keeps its manipulator as it was).
+- **Selecting and moving several actions** (ki-animation): Ctrl+click picks bars, a box
+  dragged over empty rows selects the bars it touches (Ctrl adds); dragging one selected bar
+  moves them all, their spacing kept, the earliest stopping at 0 (one undo step, "Move
+  Actions"; `animation_core.move_actions`, `selected_in`). A click on an empty row moves the
+  playhead; a click on one of several selected bars leaves it alone selected.
+- **Playback speed**: the timeline's speed box (0.25x, 0.5x, 1x, 2x) plays slower or faster;
+  changed while playing it goes on from the playhead. A published video is always real time.
+- **Callouts** are drawn like Fusion's: the pin (green on a component, red in space), a leader
+  line up and right on the screen (a fixed length in pixels, whatever the zoom) and the text
+  at its end, in the view and in the video.
+- **Fades** keep each solid's own look: every solid of a fading component gets its own
+  see-through amount, 1 - (1 - its own) x the opacity (`animation_core.faded_amount`), so a
+  glass part stays glassier than a solid one all through the fade.
+- **Trail lines**: per component (the dialogs' Trail Line Visibility, or right-click the
+  row's name), and per action: right-click a move's bar > Trail Line shows or hides that
+  line alone (`animation_core.set_trail_line`).
 - **The playhead and recording**: at 0 (the scratch zone, drawn left of the ruler's 0)
   nothing is recorded as an action: a transform, an explode or a Show/Hide there changes
   how the storyboard starts. Past 0 a change becomes an action that ends at the playhead
@@ -181,9 +202,11 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   only the storyboard shows takes clicks in the 3D view like any other (FreeCAD picks what
   is drawn). It is drawn by switching the views' displays on
   (`SwitchNode`), never by changing `Visibility`; leaving the workspace switches them back.
-- **A design of plain bodies**: an animation moves components, as in Fusion. Entering the
-  workspace (or a command that needs components) offers **Create Components from Bodies**
-  in one click (one step in the design's timeline, undone in Design).
+- **A design of plain bodies**: an animation moves components, as in Fusion. While the
+  design has no component, the ANIMATION TIMELINE shows a note with a **Create Components
+  from Bodies** button (one step in the design's timeline, undone in Design); it goes once
+  there are components. It never blocks the window (a workspace switch must not stop on a
+  question); a command that needs components says so next to the pointer.
 
 ### The contract for the Drawing workspace (builder drawings uses it)
 
@@ -237,27 +260,23 @@ Golden: `anim_auto_explode_one_level`, `anim_sequential_transform_reverse` (hand
 Scenarios (real input): `book_animation_workspace`, `_transform`, `_storyboards`, `_explode`,
 `_publish`, `_playback`, `_switching`, `_bodies_visibility` (plain bodies, storyboard
 visibility, an MP4 checked frame by frame), `_eye_reopen` (the Design eye's memory after a
-reopen, a click on a component only the storyboard shows).
+reopen, a click on a component only the storyboard shows), `_timeline_select` (a box,
+moving selected bars together, single trail lines), `_plane_handle`, `_speed`,
+`_timeline_edits` (a callout's bar dragged, a group drag with it, Del and Undo, leaving while
+playing, a reopen).
 
 ## Gaps
 
-- **AI tools** (workspaces-2): `anim_storyboard` (new / duplicate / reverse / rename /
-  delete / activate), `anim_transform`, `anim_explode`, `anim_manual_explode`,
-  `anim_show_hide`, `anim_restore_home`, `anim_callout`, `anim_storyboards` (the storyboards,
-  a storyboard's actions, the components' places at a time) and `anim_publish_video` (needs
-  the window). Not yet a tool: editing or deleting one action (its start and end), and the
-  View actions (the camera).
 - **File > New Drawing > From Animation / Base View of a storyboard** is the drawings
   builder's (the contract above is what it needs).
-- **Trails** are on or off per component (the dialogs' Trail Line Visibility, or
-  right-click the row's name); Fusion can also show and hide single trail lines.
-- **Fades** are one see-through amount for the whole component (a material in front of
-  it), not per body appearance.
-- **Callouts** are a pin and a text; no leader styles, no font choice.
+- **Callouts**: a pin, a leader line and the text; no font choice, no leader styles (Fusion
+  offers none either, as far as its help shows).
 - **Render-quality video** (materials, lights): the video shows the 3D view as it is.
-  Fusion's users ask for it too (Forum: "Publish a video with rendering quality").
+  Fusion's users ask for it too (Forum: "Publish a video with rendering quality"). Rendering
+  is out of scope (feature outline, section 0 rule 5 and section 8) and Fission 180 has no
+  renderer: it would take a renderer behind Publish Video (FreeCAD's Render / Raytracing
+  add-ons drive external programs such as POV-Ray, LuxCore or Cycles), materials and lights
+  per design, and minutes per frame. Not started.
 - **Joints do not drive the animation** ("Animate Joints" is a Design command): a
   storyboard moves components freely, as in Fusion.
-- **The manipulator has arrows and turn handles**, not Fusion's plane squares (move in a
-  plane: drag two arrows, or type two distances).
-- **Playback speed** is real time only; no audio.
+- **No audio** in a video.

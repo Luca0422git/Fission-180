@@ -1,0 +1,68 @@
+{
+  "id": "modify_move_face_rounded_top_up",
+  "title": "Move Face: the top of a box with every edge rounded r4 moved +3, the rounds kept",
+  "tags": [
+    "move-face",
+    "press-pull"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            30
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 20
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "radius": 4,
+      "edges": {
+        "all": true,
+        "count": 12
+      }
+    },
+    {
+      "op": "move_face",
+      "id": "m1",
+      "faces": {
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 1
+      },
+      "move": [
+        0,
+        0,
+        3
+      ]
+    }
+  ],
+  "expect": {
+    "volume": 26408.400862669463,
+    "faces": 26,
+    "source": "analytic",
+    "note": "A flat face moved square to itself onto a parallel plane is a Press Pull by that distance: the rounds along it are made again. Rounded box 40x30x23, r4: V = abc + 2r(ab+ac+bc) + pi r^2 (a+b+c) + 4/3 pi r^3 with a,b,c the sides minus 2r. Before: the old rounds were cut or left as a lip (30 faces)."
+  }
+}

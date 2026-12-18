@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""How far one mesh strays from another, up to a tolerance (MESH > Reduce's Tolerance).
+
+No FreeCAD, no Qt: numpy only (unit tested, test_mesh_distance_core.py). FreeCAD's mesh
+decimation takes a tolerance but on big meshes stops on its reduction factor alone (a
+179,400-face sphere reduced "within 0.01 mm" lost 2.1 mm and a fifth of its volume), so
+Reduce checks what it made: every point of one mesh (corners, and the centres of the faces
+for the reduced one) must lie within the tolerance of the other mesh's surface. Only
+triangles near a point are looked at (a grid of cells about the tolerance big, or the
+triangles' size when that is bigger), so a point farther than that is simply "too far"."""
+
+import numpy as np
+
+
+def strays(points, tri_points, tolerance):
+    """Whether any of `points` (n, 3) lies farther than `tolerance` from the surface of the
+    triangles `tri_points` (m, 3, 3)."""
+    return Surface(tri_points, tolerance).strays(points)
+
+
+class Surface:
+    """Triangles on a grid of cells, asked whether points lie within the tolerance (the
+    grid is made once, for many questions)."""
+
+    def __init__(self, tri_points, tolerance):
+        tris = np.asarray(tri_points, dtype=float).reshape(-1, 3, 3)
+        self.tris = tris
+        self.tol = tol = float(tolerance)
+        if not len(tris):
+            return
+        lo, hi = tris.min(axis=1), tris.max(axis=1)
+        self.lo, self.hi = lo - tol, hi + tol
+        self.size = size = max(tol, float(np.median((hi - lo).max(axis=1))), 1e-12)
+        self.origin = lo.min(axis=0) - tol - size
+        c0 = np.floor((lo - tol - self.origin) / size).astype(np.int64)
+        c1 = np.floor((hi + tol - self.origin) / size).astype(np.int64)
+        self.dims = c1.max(axis=0) + 2
+        span = c1 - c0 + 1
+        count = span.prod(axis=1)
+        owner = np.repeat(np.arange(len(tris)), count)
+        local = np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
+        sx, sy = span[owner, 0], span[owner, 1]
+        cx = c0[owner, 0] + local % sx
+        cy = c0[owner, 1] + (local // sx) % sy
+        cz = c0[owner, 2] + local // (sx * sy)
+        keys = cx + self.dims[0] * (cy + self.dims[1] * cz)
+        order = np.argsort(keys, kind="stable")
+        self.keys, self.owner = keys[order], owner[order]
+
+    def strays(self, points, chunk=100000):
+        points = np.asarray(points, dtype=float).reshape(-1, 3)
+        if not len(points):
+            return False
+        if not len(self.tris):
+            return True
+        cell = np.floor((points - self.origin) / self.size).astype(np.int64)
+        if np.any(cell < 0) or np.any(cell >= self.dims):
+            return True  # outside the grid: farther than the tolerance from every triangle
+        pkey = cell[:, 0] + self.dims[0] * (cell[:, 1] + self.dims[1] * cell[:, 2])
+        first = np.searchsorted(self.keys, pkey, side="left")
+        last = np.searchsorted(self.keys, pkey, side="right")
+        many = last - first
+        if np.any(many == 0):
+            return True  # no triangle within the tolerance's reach at all
+        ends = np.cumsum(many)
+        start = 0
+        while start < len(points):
+            # whole points per chunk, so each point's candidates are all in one chunk
+            base = ends[start - 1] if start else 0
+            stop = max(start + 1, int(np.searchsorted(ends, base + chunk, side="right")))
+            m = many[start:stop]
+            who = np.repeat(np.arange(start, stop), m)
+            at = np.repeat(first[start:stop], m) + (
+                np.arange(int(m.sum())) - np.repeat(np.cumsum(m) - m, m)
+            )
+            tri = self.owner[at]
+            p = points[who]
+            # (a triangle whose box, grown by the tolerance, misses the point is too far)
+            box = np.all((p >= self.lo[tri]) & (p <= self.hi[tri]), axis=1)
+            who, tri, p = who[box], tri[box], p[box]
+            d2 = _distance2(p, self.tris[tri])
+            near = np.zeros(stop - start, dtype=bool)
+            near[who[d2 <= self.tol * self.tol] - start] = True
+            if not np.all(near):
+                return True  # (one point too far is enough)
+            start = stop
+        return False
+
+
+def _distance2(p, t):
+    """Squared distance from points p (k, 3) to triangles t (k, 3, 3), row by row (the
+    closest point on a triangle, Ericson's regions)."""
+    a, b, c = t[:, 0], t[:, 1], t[:, 2]
+    ab, ac, ap = b - a, c - a, p - a
+    d1 = np.einsum("ij,ij->i", ab, ap)
+    d2 = np.einsum("ij,ij->i", ac, ap)
+    bp = p - b
+    d3 = np.einsum("ij,ij->i", ab, bp)
+    d4 = np.einsum("ij,ij->i", ac, bp)
+    cp = p - c
+    d5 = np.einsum("ij,ij->i", ab, cp)
+    d6 = np.einsum("ij,ij->i", ac, cp)
+    va = d3 * d6 - d5 * d4
+    vb = d5 * d2 - d1 * d6
+    vc = d1 * d4 - d3 * d2
+    with np.errstate(divide="ignore", invalid="ignore"):
+        denom = va + vb + vc
+        v = np.where(denom != 0, vb / denom, 0.0)
+        w = np.where(denom != 0, vc / denom, 0.0)
+        closest = a + ab * v[:, None] + ac * w[:, None]  # inside the face
+        # corners
+        closest = np.where(((d1 <= 0) & (d2 <= 0))[:, None], a, closest)
+        closest = np.where(((d3 >= 0) & (d4 <= d3))[:, None], b, closest)
+        closest = np.where(((d6 >= 0) & (d5 <= d6))[:, None], c, closest)
+        # edges
+        t_ab = np.where(d1 - d3 != 0, d1 / (d1 - d3), 0.0)
+        e_ab = (vc <= 0) & (d1 >= 0) & (d3 <= 0)
+        closest = np.where(e_ab[:, None], a + ab * t_ab[:, None], closest)
+        t_ac = np.where(d2 - d6 != 0, d2 / (d2 - d6), 0.0)
+        e_ac = (vb <= 0) & (d2 >= 0) & (d6 <= 0)
+        closest = np.where(e_ac[:, None], a + ac * t_ac[:, None], closest)
+        bc = c - b
+        t_bc = np.where((d4 - d3) + (d5 - d6) != 0, (d4 - d3) / ((d4 - d3) + (d5 - d6)), 0.0)
+        e_bc = (va <= 0) & ((d4 - d3) >= 0) & ((d5 - d6) >= 0)
+        closest = np.where(e_bc[:, None], b + bc * t_bc[:, None], closest)
+    diff = p - closest
+    return np.einsum("ij,ij->i", diff, diff)

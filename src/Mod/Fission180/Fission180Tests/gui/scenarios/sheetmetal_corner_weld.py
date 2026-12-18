@@ -12,8 +12,8 @@ only real input.
 2. The Flange's Corner Relief override: a plate with flanges on two edges that meet (built),
    the Flange edited from the timeline, Override Corner Relief ticked, Linear Weld chosen (no
    Placement row: it is for Round and Square), OK: the folded part is the golden model
-   sheetmetal_weld_linear_folded's (2220.66596 mm3), and Ctrl+Z gives the Arc Weld corner
-   back (the rule's Round leaves the folded corner as the Flange makes it: 2222.67736)."""
+   sheetmetal_weld_linear_folded's (2220.36688 mm3), and Ctrl+Z gives the rule's Round
+   relief back (cut into the folded corner: 2216.15779, golden sheetmetal_edge_flange_miter)."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -39,8 +39,8 @@ L_STEPS = [
         "options": {"height": 10},
     },
 ]
-LINEAR_FOLDED = 2220.66596  # golden sheetmetal_weld_linear_folded
-ARC_FOLDED = 2222.67736
+LINEAR_FOLDED = 2220.36688  # golden sheetmetal_weld_linear_folded
+ROUND_FOLDED = 2216.15779  # with the rule's Round relief (golden sheetmetal_edge_flange_miter)
 
 
 def same(a, b):
@@ -96,10 +96,17 @@ def click_submissive():
     h.click_edge(SUBMISSIVE)
 
 
-def choose_tear():
+def own_relief():
     p = panel()
     st.settle(p)
     h.check("both edges picked", p is not None and all(len(p.picks[k]) == 1 for k in p.picks))
+    st.toggle(p, "rule_defaults")  # Use Rule Defaults off: the dialog's own Relief Shape
+
+
+def choose_tear():
+    p = panel()
+    st.settle(p)
+    h.check("Use Rule Defaults off", p is not None and not p.value("rule_defaults"))
     st.choose(p, "relief", "Tear")
 
 
@@ -230,7 +237,7 @@ def setup_flange():
     fs.tab("sheet_metal")
     s["fbody"] = fs.STATE["body"]
     v = s["fbody"].Shape.Volume
-    h.check("the Flange's mitred corner (the Arc Weld's)", abs(v - ARC_FOLDED) < 1e-3, v)
+    h.check("the Flange's mitred corner with the rule's Round relief", abs(v - ROUND_FOLDED) < 1e-3, v)
 
 
 def edit_flange():
@@ -275,7 +282,7 @@ def flange_undo():
 def after_flange_undo():
     fs.settle()
     v = s["fbody"].Shape.Volume
-    h.check("Ctrl+Z: the Flange's own corner again", abs(v - ARC_FOLDED) < 1e-3, v)
+    h.check("Ctrl+Z: the rule's Round relief again", abs(v - ROUND_FOLDED) < 1e-3, v)
 
 
 h.run(
@@ -286,6 +293,7 @@ h.run(
         weld_items_offered,
         click_dominant,
         click_submissive,
+        own_relief,
         choose_tear,
         tear_done,
         choose_arc,

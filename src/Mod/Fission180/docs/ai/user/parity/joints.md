@@ -138,7 +138,10 @@ themselves were not reachable from the sandbox):
    previewed: the joint animates through its freedom and comes back.
 4. Position tab: Mode (Simple; Between Two Faces and Two Edge Intersection), Offset X / Y / Z
    (along component 2's joint origin axes), Angle (about its Z), Flip (component 1 turned over
-   the joint origin). Motion tab: Type (Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar,
+   the joint origin). Offsets and Angle take a parameter or formula and follow it later
+   (Fission 180 since 2026-12-18, `joints.OFFSET_FORMULAS`; the dialog lists the formulas; a
+   parameter change puts the part where the offsets now take it, as an edit does; Joint
+   Origin's offsets the same). Motion tab: Type (Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar,
    Ball) with the axis choices of (1), Animate, and the motion limits (Minimum / Maximum /
    Rest). OK / Enter keeps it, Cancel / Esc puts component 1 back.
 5. The joint appears in the browser's **Joints** folder and as a step in the timeline;
@@ -216,11 +219,17 @@ Pick a joint (browser row, timeline step or a jointed component); a value box (R
 degrees, Distance in mm; Cylindrical has both) with a slider over the joint's range; the
 components follow live; Animate plays through the range and back; OK keeps the position (the
 POSITION panel then offers Capture Position / Revert), Cancel puts everything back.
+**(Fission 180)** A value typed past a limit stops at it, and the dialog says which limit
+stopped it ("120 degrees is past the joint's Maximum limit (45 degrees)"); the AI's drive_joint
+answers the same sentence (`joints.past_limits`). With no limits a joint turns on and keeps its
+whole turns (720 degrees is two turns on: a gear linked to it follows), in the dialog and the AI.
 
 ### Capture Position / Revert
 
 After components were moved (Drive Joints), Fusion shows a POSITION panel: Capture Position
-records the new positions as a step in the timeline ("Position N"); Revert returns the
+records the new positions as a step in the timeline ("Position N"; made with a component
+active, it is that component's step, like every feature: before 2026-12-18 it went to the
+design's timeline only, so the active component's showed nothing after the click); Revert returns the
 components to the last captured position (or, without one, to where the joints had put them).
 A command that depends on positions (Joint, As-built Joint, Joint Origin, Rigid Group) first
 asks: Fission 180 shows a question "Some components were moved since the last captured position"

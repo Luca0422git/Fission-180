@@ -8,7 +8,8 @@ A block 60 x 40 x 20 drawn on an ISO A3 sheet: a base view and a projected view 
 the title block's Title typed. A2: the template is A2 (594 x 420), Size says A2, the typed
 Title is kept. ASME without a size: C (the size that stands where A2 does), third angle, its
 template ASME's, the projected view on the other side of the base view. A4 with a view placed far right:
-that view is named as off the sheet. Undo of the A2 puts the A3 sheet back, Redo A2. Saved and
+that view is named as off the sheet. A revision table in the frame's corner goes to the new
+corner; one moved beyond the sheet's edge is named. Undo of the A2 puts the A3 sheet back, Redo A2. Saved and
 opened: kept.
 """
 
@@ -49,11 +50,21 @@ def main():
     drawing.set_title(page, {"Title": "BRACKET"}, by_hand=True)
     _print(_template_size(page) == (420.0, 297.0), "an A3 sheet", _template_size(page))
 
+    from fission180 import drawing_core, drawing_revisions
+
+    revisions = drawing_revisions.add_revision_table(page)
     doc.openTransaction("Sheet Settings")
     off = drawing_sheets.set_sheet_settings(page, sheet="A2")
     doc.commitTransaction()
     doc.recompute()
     _print(drawing.sheet_of(page) == "A2" and not off, "A2", (drawing.sheet_of(page), off))
+    corner = drawing_revisions.rect_of(revisions)[2:]
+    frame = drawing_core.frame_rect("ISO", "A2")[2:]
+    _print(
+        abs(corner[0] - frame[0]) < 1e-6 and abs(corner[1] - frame[1]) < 1e-6,
+        "the revision table hangs from the A2 frame's corner (it stayed at A3's)",
+        (corner, frame),
+    )
     _print(
         _template_size(page) == (594.0, 420.0), "its template is 594 x 420", _template_size(page)
     )
@@ -95,6 +106,13 @@ def main():
     off = drawing_sheets.set_sheet_settings(page, standard="ISO", sheet="A4")
     doc.recompute()
     _print(right.Label in off, "A4: the view beyond its edge is named", off)
+    _print(revisions.Label not in off, "the revision table went to A4's corner", off)
+    from fission180 import drawing_tools
+
+    drawing_tools.move_to(doc, drawing_tools.places_of([revisions]), 200.0, 0.0)
+    off = drawing_sheets.set_sheet_settings(page, standard="ISO", sheet="A3")
+    off = drawing_sheets.set_sheet_settings(page, standard="ISO", sheet="A4")
+    _print(revisions.Label in off, "a table moved beyond the edge is named too", off)
     try:
         drawing_sheets.set_sheet_settings(page, standard="ISO", sheet="B")
         refused = ""

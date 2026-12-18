@@ -258,7 +258,7 @@ def needs_reference(sketch, obj):
         return False
 
 
-def project_across(sketch, obj, sub, defining=True):
+def project_across(sketch, obj, sub, defining=True, intersection=False):
     """Project the face, edge or corner `sub` of `obj`, which belongs to another body or
     component, onto `sketch`: Fusion's Project (P) takes any component's geometry; FreeCAD's
     takes only the sketch's own body's (Hot End, Pizza Cutter, Tesla Turbine: "project the
@@ -269,6 +269,7 @@ def project_across(sketch, obj, sub, defining=True):
     keeps the place the two components had when it was made, as a Fusion projection does),
     and the sketch projects that. A face gives all its edges, as FreeCAD's own Project
     does. `defining` False: reference curves that make no profile (Include 3D Geometry).
+    `intersection`: where the element cuts the sketch plane instead (Intersect).
 
     Returns the number of curves it added (0: it was projected already). Raises ValueError
     with a sentence for the person when it cannot be done. No undo step of its own."""
@@ -282,6 +283,10 @@ def project_across(sketch, obj, sub, defining=True):
     kind = "".join(c for c in (sub or "") if c.isalpha())
     if kind not in ("Face", "Edge", "Vertex"):
         raise ValueError("Project takes faces, edges and corners.")
+    if built_on(obj, sketch):
+        # (the reference would be made, then FreeCAD refuses it with "Reference is not
+        # allowed as external geometry of this sketch": the same cycle, in other words)
+        raise NotYet(made_after(obj))
     try:
         obj.Shape.getElement(sub)
     except Exception:
@@ -305,7 +310,7 @@ def project_across(sketch, obj, sub, defining=True):
         return 0
     before = len(sketch.ExternalGeo)
     try:
-        sketch.addExternal(binder.Name, name, bool(defining), False)
+        sketch.addExternal(binder.Name, name, bool(defining), bool(intersection))
     except Exception as exc:
         raise ValueError("%s of %s cannot be projected here: %s" % (sub, obj.Label, exc))
     added = len(sketch.ExternalGeo) - before
@@ -396,6 +401,14 @@ class NotYet(ValueError):
     """The element is made after the sketch in the timeline (a sentence for the person)."""
 
 
+def made_after(obj):
+    """The sentence for `obj` that uses the sketch (built_on): it is not there yet."""
+    return (
+        "%s is made after this sketch in the timeline (it uses the sketch), so it does not "
+        "exist yet where the sketch is." % getattr(obj, "Label", "?")
+    )
+
+
 def _later_steps(body, step):
     """Names of the body's solid steps after `step` (from its Tip back to `step`); every
     solid step when `step` is None."""
@@ -432,10 +445,7 @@ def at_sketch(sketch, obj, sub):
         source = obj
         if obj.Name not in later:
             if built_on(obj, sketch):
-                raise NotYet(
-                    "%s is made after this sketch in the timeline (it uses the sketch), so it "
-                    "does not exist yet where the sketch is." % label
-                )
+                raise NotYet(made_after(obj))
             return obj, sub
     if step is None:
         raise NotYet("Nothing of %s exists yet where this sketch is in the timeline." % label)

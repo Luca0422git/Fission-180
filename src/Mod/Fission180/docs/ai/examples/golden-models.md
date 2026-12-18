@@ -2,13 +2,13 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 696 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
+Fission 180's golden models are 715 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
 
 ## By feature
 
 Each model is listed under its first tag; its other tags follow it.
 
-### sheetmetal (91)
+### sheetmetal (97)
 
 - `sheetmetal_base_flange_join`: A second base flange joined to the first plate (Operation Join) [flange]
 - `sheetmetal_base_flange_new_component`: Base flange as New Component: a Sheet Metal component with its own body [flange]
@@ -24,6 +24,7 @@ Each model is listed under its first tag; its other tags follow it.
 - `sheetmetal_edge_flange_l_bracket`: Edge flange: an L bracket (90 degrees, Inside, Inner Faces, height 10) [flange]
 - `sheetmetal_edge_flange_miter`: Edge flanges on two edges that meet: mitred corner with the rule's gap [flange]
 - `sheetmetal_edge_flange_miter_outside`: Edge flanges on two edges that meet, Bend Position Outside: the flanges stand 1 mm out past the plate, run on past the corner and close the mitre up to the gap [flange]
+- `sheetmetal_edge_flange_new_body`: Edge flange, Operation New Body: a body of its own on one edge, the plate left as it is [flange]
 - `sheetmetal_edge_flange_partial_relief`: Edge flange 10 mm wide (Symmetric) with Straight bend reliefs [flange]
 - `sheetmetal_edge_flange_to_object`: Edge flange To Object: up to a plane 25 mm above [flange]
 - `sheetmetal_edge_flange_tray`: Edge flanges on all four edges of a plate: a tray with four mitred corners [flange]
@@ -48,6 +49,8 @@ Each model is listed under its first tag; its other tags follow it.
 - `sheetmetal_smm_corner_closure_not_aligned`: Corner Closure with Extend Aligned off: on a square corner it closes the same as aligned [sm-more]
 - `sheetmetal_smm_corner_closure_overlap`: Corner Closure: Overlap (the dominant flange runs over the other's end) [sm-more]
 - `sheetmetal_smm_corner_closure_round`: Corner Closure: Symmetric Gap with a Round corner relief (the rule's size, 4 mm across) [sm-more]
+- `sheetmetal_smm_corner_closure_rule_defaults`: Corner Closure with Use Rule Defaults: the rule's Round 4 mm relief at Intersection [sm-more]
+- `sheetmetal_smm_corner_closure_rule_square`: Corner Closure with Use Rule Defaults in a rule whose 2-bend relief is a 3 mm Square [sm-more]
 - `sheetmetal_smm_corner_closure_tangent`: Corner Closure: Symmetric Gap with a Round relief at the Tangent placement (it touches the far side of both bends) [sm-more]
 - `sheetmetal_smm_corner_closure_tear`: Corner Closure: Symmetric Gap with the Tear relief (no cut: the bends meet at the mitre) [sm-more]
 - `sheetmetal_smm_corner_closure_vertex`: Corner Closure on two edge flanges made together (mitred), 0.2 mm gap, a Square relief at the Vertex placement [sm-more]
@@ -87,6 +90,7 @@ Each model is listed under its first tag; its other tags follow it.
 - `sm_flat_lofted_brake_angle_outside`: The same L-angle laid out from its outside face: the same flat [flat-pattern, sm-more, lofted]
 - `sm_flat_lofted_brake_arc`: Brake Form lofted flange on a quarter arc's three chords: two 30 degree folds unfold with the rule's radius and K-factor [flat-pattern, sm-more, lofted]
 - `sm_flat_lofted_brake_k_factor`: A Brake Form lofted flange's flat follows the rule's K-factor (0.3) [flat-pattern, sm-more, lofted, rules]
+- `sm_flat_lofted_brake_square_round_rip`: A closed Brake Form lofted flange (square to round) ripped along a fold, then laid flat [flat-pattern, sm-more, lofted, rip]
 - `sm_flat_partial_relief`: Flat pattern of a narrow edge flange with straight bend reliefs [flat-pattern, flange, relief]
 - `sm_flat_rip_points`: Rip a converted tube between two points, flat pattern from another wall [rip, convert, flat-pattern]
 - `sm_flat_rip_tube`: Convert a shelled tube, rip one bend away, flat pattern [rip, convert, flat-pattern]
@@ -96,10 +100,12 @@ Each model is listed under its first tag; its other tags follow it.
 - `sm_flat_tray_square_relief`: Flat pattern of a tray whose edge Flange overrides the corner relief: 3 mm Square [flat-pattern, flange, corner-relief]
 - `sm_flat_u_channel_hole`: Flat pattern of a U channel with a hole in a side wall [flat-pattern]
 - `sm_flat_unfold_cut_refold`: Unfold an L bracket, cut a slot across the bend, refold [unfold, refold]
+- `sm_flat_unfold_cut_refold_inside`: Unfold from the bend's inside face, a slot cut on the bend in the flat state, Refold: the slot is folded back [unfold, refold]
 - `sm_flat_unfold_one_bend`: Unfold one bend of a U channel (the other stays folded) [unfold]
 - `sm_flat_weld_arc`: Arc Weld corner relief: the bends meet on the mitre, no hole cut in the flat [flat-pattern, flange, weld]
 - `sm_flat_weld_laser`: Flat pattern with the Flange's Laser Weld corner relief: straight seams ending in a round of the gap [flat-pattern, flange, weld]
 - `sm_flat_weld_linear`: Flat pattern of a corner with the Flange's Linear Weld corner relief: straight seams [flat-pattern, flange, weld]
+- `sm_flat_weld_linear_outside`: The Linear Weld corner laid out from the outside face: straight seams there too [flat-pattern, flange, weld]
 - `sm_flat_weld_rule`: A rule whose 2-bend corner relief is Linear Weld: the flange's mitred corner gets straight seams [flat-pattern, rules, weld]
 
 ### extrude (61)
@@ -429,6 +435,35 @@ Each model is listed under its first tag; its other tags follow it.
 - `pattern_symmetric_parameter`: A tab patterned Symmetric with Spacing = gap; gap changed from 20 to 30 [rectangular, symmetric, parameter, fusion-dialog]
 - `plate_hole_grid`: Plate 60x40x5 with a 3x2 rectangular pattern of holes [rectangular]
 
+### draft (26)
+
+- `modify2_draft_fixed_symmetric`: The same box, its sides drafted Symmetric by 4 deg about the XY plane [symmetric, fusion-dialog]
+- `modify2_draft_fixed_two_side`: Box 20x20x20 around the XY plane, its 4 sides drafted Two Side: 5 deg up, 3 deg down [two-side, fusion-dialog]
+- `modify2_draft_parting_plane_two_side`: Box z -8..12, Parting Line at the XY plane, pull from the top face, Two Side 5 / 2 deg [parting-line, two-side, fusion-dialog]
+- `modify2_draft_parting_sketch_one_side`: The same box, Parting Line a sketch line at z = 0 on the XZ plane, One Side 5 deg [parting-line, one-side, fusion-dialog]
+- `modify2_draft_symmetric_cylinder`: Cylinder r5 around the XY plane (z -5..5), its round face drafted Symmetric 2.5 degrees about XY (2026-12-17: froze, OpenCASCADE never returned) [symmetric, round, fusion-dialog]
+- `modify2_draft_two_bodies`: Two boxes (two bodies) drafted in one step: Fixed Plane XY, One Side, 3 deg [multi-body, fusion-dialog]
+- `sf_draft_base_top_face`: The same part, the base's top face as the fixed plane (Luca's working case): the sides turn about their bottom edges [fission180-draft, fixed-plane]
+- `sf_draft_boss_short_of_point`: Cylinder r5 h10 drafted 25 degrees about XY: short of where its side closes to a point (26.565 deg); past the point the draft is refused (2026-12-17: an hourglass was built) [fission180-draft, round]
+- `sf_draft_bottom_face_flipped`: The same part, the base's bottom face as the fixed plane with the pull flipped (up): the same solid as the XY plane [fission180-draft, fixed-plane]
+- `sf_draft_cylinder`: Cylinder r10 h10, Draft of its round face 5 degrees about XY: a cone frustum [fission180-draft, round]
+- `sf_draft_edit_angle`: Box, Draft of the front face 5 degrees, edited to 3 degrees [fission180-draft, edit]
+- `sf_draft_ellipse_wall`: Ellipse 12 x 6 extruded 10, Draft of its free-form wall 5 degrees about XY (FreeCAD's own Draft cannot tilt such a face) [fission180-draft, free-form]
+- `sf_draft_ellipse_wall_edit`: The ellipse wall drafted 3 degrees, then the step edited to 6 degrees [fission180-draft, free-form, edit]
+- `sf_draft_ellipse_wall_flip`: The ellipse wall drafted 5 degrees with the pull direction flipped: wider toward the top [fission180-draft, free-form]
+- `sf_draft_flip`: Box, Draft: fixed plane XY with the pull direction flipped, 4 sides 5 degrees [fission180-draft]
+- `sf_draft_four_sides`: Box, Draft: fixed plane XY, the 4 sides 5 degrees (narrower toward the top) [fission180-draft]
+- `sf_draft_front_face`: Box, Draft: fixed plane XY, the front face 5 degrees [fission180-draft]
+- `sf_draft_mended_after_edit`: A prism in a 3 mm base, 1 mm from its rim, drafted out 12 degrees about XY (FreeCAD's Draft builds it); then the base made 5 thick, so the foot passes the rim: the step becomes Fission 180's own draft and builds [fission180-draft, fixed-plane, edit]
+- `sf_draft_spline_pocket`: Box 40 x 30 x 10 with a closed-spline pocket cut through it, the pocket wall drafted 4 degrees about XY (the pocket opens up toward the top) [fission180-draft, free-form, pocket]
+- `sf_draft_spline_side_corners`: Three straight sides and a spline side meeting at sharp corners, extruded 10; all 4 side walls drafted 5 degrees about XY [fission180-draft, free-form, corners]
+- `sf_draft_tangent_chain`: Rounded rectangle with a spline side, extruded 10; one Draft of its 8 side walls (lines, arcs, the spline: one tangent chain) 3 degrees about XY [fission180-draft, free-form, tangent-chain]
+- `sf_draft_then_shell`: Box, Draft the 4 sides 2 degrees about XY, then Shell 1.5 mm with the top taken away [shell, fission180-draft, fission180-shell, enclosure]
+- `sf_draft_top_face_fixed`: Box, Draft: the top face is the fixed plane (pull up), the 4 sides 5 degrees [fission180-draft]
+- `sf_draft_xy_flush_side`: A prism with a side in line with the D-shaped base's flat side (one face from z 0 to 63), Draft of its 3 sides 1 degree about XY [fission180-draft, fixed-plane]
+- `sf_draft_xy_past_rim`: A 10 x 10 prism standing 1 mm from its base's rim, its 4 walls drafted out 12 degrees about XY: the foot overhangs the rim (FreeCAD's Draft refuses; Fission 180's own draft builds it, as Fusion does) [fission180-draft, fixed-plane]
+- `sf_draft_xy_under_base`: Luca's prism on a D-shaped base (its tip on the base's rim), Draft of its 3 sides 1 degree about the XY plane under the base (2026-12-17: refused before) [fission180-draft, fixed-plane]
+
 ### revolve (23)
 
 - `groove_ring`: Cylinder r10 h20 with a 2 mm deep ring groove [cut]
@@ -454,31 +489,6 @@ Each model is listed under its first tag; its other tags follow it.
 - `sf_revolve_to_then_angle`: Revolve dialog: a Type To revolve edited back to Angle keeps working [fusion-revolve, revolve-to]
 - `sf_revolve_to_vertex_follows`: Revolve dialog: Type To a corner of the part follows when the part changes [fusion-revolve, revolve-to, reference-stability]
 - `sf_revolve_torus`: Revolve dialog: circle r5 at x = 20 about Z, Full: a torus [fusion-revolve]
-
-### draft (22)
-
-- `modify2_draft_fixed_symmetric`: The same box, its sides drafted Symmetric by 4 deg about the XY plane [symmetric, fusion-dialog]
-- `modify2_draft_fixed_two_side`: Box 20x20x20 around the XY plane, its 4 sides drafted Two Side: 5 deg up, 3 deg down [two-side, fusion-dialog]
-- `modify2_draft_parting_plane_two_side`: Box z -8..12, Parting Line at the XY plane, pull from the top face, Two Side 5 / 2 deg [parting-line, two-side, fusion-dialog]
-- `modify2_draft_parting_sketch_one_side`: The same box, Parting Line a sketch line at z = 0 on the XZ plane, One Side 5 deg [parting-line, one-side, fusion-dialog]
-- `modify2_draft_two_bodies`: Two boxes (two bodies) drafted in one step: Fixed Plane XY, One Side, 3 deg [multi-body, fusion-dialog]
-- `sf_draft_base_top_face`: The same part, the base's top face as the fixed plane (Luca's working case): the sides turn about their bottom edges [fission180-draft, fixed-plane]
-- `sf_draft_bottom_face_flipped`: The same part, the base's bottom face as the fixed plane with the pull flipped (up): the same solid as the XY plane [fission180-draft, fixed-plane]
-- `sf_draft_cylinder`: Cylinder r10 h10, Draft of its round face 5 degrees about XY: a cone frustum [fission180-draft, round]
-- `sf_draft_edit_angle`: Box, Draft of the front face 5 degrees, edited to 3 degrees [fission180-draft, edit]
-- `sf_draft_ellipse_wall`: Ellipse 12 x 6 extruded 10, Draft of its free-form wall 5 degrees about XY (FreeCAD's own Draft cannot tilt such a face) [fission180-draft, free-form]
-- `sf_draft_ellipse_wall_edit`: The ellipse wall drafted 3 degrees, then the step edited to 6 degrees [fission180-draft, free-form, edit]
-- `sf_draft_ellipse_wall_flip`: The ellipse wall drafted 5 degrees with the pull direction flipped: wider toward the top [fission180-draft, free-form]
-- `sf_draft_flip`: Box, Draft: fixed plane XY with the pull direction flipped, 4 sides 5 degrees [fission180-draft]
-- `sf_draft_four_sides`: Box, Draft: fixed plane XY, the 4 sides 5 degrees (narrower toward the top) [fission180-draft]
-- `sf_draft_front_face`: Box, Draft: fixed plane XY, the front face 5 degrees [fission180-draft]
-- `sf_draft_spline_pocket`: Box 40 x 30 x 10 with a closed-spline pocket cut through it, the pocket wall drafted 4 degrees about XY (the pocket opens up toward the top) [fission180-draft, free-form, pocket]
-- `sf_draft_spline_side_corners`: Three straight sides and a spline side meeting at sharp corners, extruded 10; all 4 side walls drafted 5 degrees about XY [fission180-draft, free-form, corners]
-- `sf_draft_tangent_chain`: Rounded rectangle with a spline side, extruded 10; one Draft of its 8 side walls (lines, arcs, the spline: one tangent chain) 3 degrees about XY [fission180-draft, free-form, tangent-chain]
-- `sf_draft_then_shell`: Box, Draft the 4 sides 2 degrees about XY, then Shell 1.5 mm with the top taken away [shell, fission180-draft, fission180-shell, enclosure]
-- `sf_draft_top_face_fixed`: Box, Draft: the top face is the fixed plane (pull up), the 4 sides 5 degrees [fission180-draft]
-- `sf_draft_xy_flush_side`: A prism with a side in line with the D-shaped base's flat side (one face from z 0 to 63), Draft of its 3 sides 1 degree about XY [fission180-draft, fixed-plane]
-- `sf_draft_xy_under_base`: Luca's prism on a D-shaped base (its tip on the base's rim), Draft of its 3 sides 1 degree about the XY plane under the base (2026-12-17: refused before) [fission180-draft, fixed-plane]
 
 ### hardware (22)
 
@@ -636,6 +646,23 @@ Each model is listed under its first tag; its other tags follow it.
 - `direct_split_face_then_press_pull`: Split Face then Press Pull on one half of the split top [modify, split-face, press-pull]
 - `direct_split_face_yz`: Split Face: a box's top split by the YZ origin plane (one more face, same solid) [modify, split-face]
 
+### rib (14)
+
+- `sf_rib_arc`: Rib: a quarter arc r20 (centre (25, 25)) across the inside corner, To Next [fusion-rib]
+- `sf_rib_depth`: Rib: Depth 5 instead of To Next: a strip 5 wide along the corner line [fusion-rib]
+- `sf_rib_draft`: Rib with a 2 degree draft (default pull: from the plate to the curve), thickness at the bottom [fusion-rib, plastic]
+- `sf_rib_draft_edit`: Rib made plain, then edited to a 2 degree draft [fusion-rib, plastic]
+- `sf_rib_draft_pull_flipped`: Rib, 2 degree draft pulled down (the XY plane, Flip Pull), thickness at the top: narrows towards the plate [fusion-rib, plastic]
+- `sf_rib_draft_top`: Rib with a 2 degree draft, thickness measured at the top [fusion-rib, plastic]
+- `sf_rib_edit_thickness`: Rib: the corner gusset, then edited to 4 thick [fusion-rib]
+- `sf_rib_far_from_origin`: Rib: the gusset of sf_rib_gusset 450 mm along X (the sketch's origin far from the part) [fusion-rib, ai-tools]
+- `sf_rib_fillet`: Rib with a 1 mm fillet where it meets the plate [fusion-rib, plastic]
+- `sf_rib_gusset`: Rib: a line across the inside corner of an L bracket, To Next, 2 thick (a gusset) [fusion-rib]
+- `sf_rib_one_side`: Rib: the gusset line on the bracket's side face y = 0, One Side 3 thick [fusion-rib]
+- `sf_rib_one_side_flip`: Rib: the gusset line on the bracket's far face y = -20, One Side 3 thick, Flip Side [fusion-rib]
+- `sf_web_draft`: Web with a 2 degree draft (default pull: from the plate up to the curve), thickness at the bottom [fusion-rib, plastic]
+- `sf_web_fillet`: Web with a 1 mm fillet where it meets the plate [fusion-rib, plastic]
+
 ### sketch (12)
 
 - `sketch_face_line_through_circle`: Block 100x40x20, sketch on its top with the face's edges projected, a line across the face and a circle r6 on it: both halves of the circle extruded 10 [auto-project, regions]
@@ -710,16 +737,6 @@ Each model is listed under its first tag; its other tags follow it.
 - `sf_gear_join_block`: Gear joined onto the top of a 60 x 60 x 10 block, 5 mm up (module 1.5, 16 teeth, 6 mm bore) [join]
 - `sf_gear_rack`: Rack on XY: module 2, 10 teeth, 20 degrees, root fillet 0.5, 5 mm under the root, 6 thick [rack]
 - `sf_gear_spur_basic`: Spur gear on XY: module 2, 24 teeth, 20 degrees, root fillet 0.5, 10 thick, 10 mm bore [spur]
-
-### rib (7)
-
-- `sf_rib_arc`: Rib: a quarter arc r20 (centre (25, 25)) across the inside corner, To Next [fusion-rib]
-- `sf_rib_depth`: Rib: Depth 5 instead of To Next: a strip 5 wide along the corner line [fusion-rib]
-- `sf_rib_edit_thickness`: Rib: the corner gusset, then edited to 4 thick [fusion-rib]
-- `sf_rib_far_from_origin`: Rib: the gusset of sf_rib_gusset 450 mm along X (the sketch's origin far from the part) [fusion-rib, ai-tools]
-- `sf_rib_gusset`: Rib: a line across the inside corner of an L bracket, To Next, 2 thick (a gusset) [fusion-rib]
-- `sf_rib_one_side`: Rib: the gusset line on the bracket's side face y = 0, One Side 3 thick [fusion-rib]
-- `sf_rib_one_side_flip`: Rib: the gusset line on the bracket's far face y = -20, One Side 3 thick, Flip Side [fusion-rib]
 
 ### web (7)
 
@@ -804,6 +821,11 @@ Each model is listed under its first tag; its other tags follow it.
 - `export_report_design`: Export report: what STEP, IGES, STL, 3MF and OBJ leave out of a design with components, a hidden body and a material [export-report, components]
 - `export_report_sketch_dxf`: Export report: what Save As DXF leaves out of a sketch (dimensions, constraints, construction, points, reference curves, its place in 3D) [export-report, dxf, sketch]
 
+### move-face (2)
+
+- `modify_move_face_rounded_top_down`: Move Face: the top of a box with every edge rounded r4 moved -3, the rounds kept [press-pull]
+- `modify_move_face_rounded_top_up`: Move Face: the top of a box with every edge rounded r4 moved +3, the rounds kept [press-pull]
+
 ### picks (2)
 
 - `picks_fillet_chamfer_kept_after_reopen`: A round and a chamfer keep their edges when the extrude under them gets a taper, after the design was saved and opened again [reference-stability, reopen]
@@ -873,7 +895,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `cam_post` | `cam_post` | 1 | `cam_plate_face_contour_drill` |
 | `cam_setup` | `cam_setup` | 3 | `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill` |
 | `chamfer` | (a test helper) | 2 | `chamfer_one_edge`, `chamfer_top_edges` |
-| `check` | (a test helper) | 91 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
+| `check` | (a test helper) | 92 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
 | `circular_pattern` | `circular_pattern` | 4 | `pattern_circ_after_primitive_off_origin`, `pattern_circ_faces_bolt_circle`, `pattern_circ_suppressed_bodies`, `pattern_circ_symmetric_holes` |
 | `com_expect` | (a test helper) | 2 | `inspect_com_interference`, `inspect_com_materials` |
 | `combine` | `combine` | 10 | `bodies_combine_cut`, `bodies_combine_cut_cylinder`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool`, `bodies_combine_intersect` |
@@ -887,15 +909,15 @@ Each model is listed under its first tag; its other tags follow it.
 | `delete` | `delete_step` | 6 | `book_thread_survives_deleted_chamfer`, `extrude_multi_cut_timeline`, `extrude_multi_join_delete`, `hole_second_survives_first`, `tl_delete_before_fillet` |
 | `delete_bodies` | `delete_bodies` | 2 | `bodies_combine_new_body_target_deleted`, `bodies_combine_tool_deleted` |
 | `delete_face` | `delete_face` | 2 | `bodies_delete_face_fillet`, `bodies_delete_face_hole` |
-| `edit` | `set_sketch_dimension`, `edit_step` | 36 | `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows` |
+| `edit` | `set_sketch_dimension`, `edit_step` | 37 | `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows` |
 | `emboss` | `emboss` | 4 | `emboss_cylinder_deboss`, `emboss_cylinder_rect`, `emboss_flat_deboss`, `emboss_flat_rect` |
 | `expect_bodies` | (a test helper) | 78 | `boundary_fill_box_one_cell`, `boundary_fill_box_two_cells`, `boundary_fill_join_plate`, `extrude_multi_cut`, `extrude_multi_cut_all` |
 | `expect_component` | (a test helper) | 1 | `sf_cylinder_new_component` |
 | `expect_move_refused` | (a test helper) | 1 | `extrude_multi_move` |
 | `expect_radius` | (a test helper) | 1 | `sf_sweep_guide_surface` |
 | `export_report_expect` | (a test helper) | 2 | `export_report_design`, `export_report_sketch_dxf` |
-| `extrude` | `extrude` | 474 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
-| `fillet` | (a test helper) | 35 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
+| `extrude` | `extrude` | 488 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `fillet` | (a test helper) | 38 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
 | `fillet_sets` | `fillet_sets` | 14 | `fillet2_chamfer_sets_angle_flip`, `fillet2_chord_90_120`, `fillet2_face_and_its_edge_in_two_sets`, `fillet2_presspull_set_radius`, `fillet2_sets_tangent_chain_each` |
 | `full_round` | `full_round_fillet` | 1 | `fillet2_full_round_rib` |
 | `fusion_mirror` | `mirror` | 9 | `mirror_body_join_face`, `mirror_body_new_body`, `mirror_body_new_body_move_after`, `mirror_faces_hole`, `mirror_features_yz_fusion` |
@@ -915,7 +937,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `modify_edit` | `edit_step` | 2 | `direct_replace_face_edit_down`, `direct_silhouette_edit_to_faces` |
 | `move` | `move_step` | 4 | `book_thread_dragged_before_chamfer`, `book_thread_quarter_inch_before_chamfer`, `extrude_multi_move`, `tl_move_fillet_earlier` |
 | `move_bodies` | `move_copy` | 14 | `bodies_move_copy`, `bodies_move_edit`, `bodies_move_free`, `bodies_move_point_to_point`, `bodies_move_point_to_position` |
-| `move_face` | `move_copy` | 6 | `modify2_move_face_boss_down`, `modify2_move_face_edit`, `modify2_move_face_hole`, `modify2_move_face_tilt`, `modify2_move_face_top` |
+| `move_face` | `move_copy` | 8 | `modify2_move_face_boss_down`, `modify2_move_face_edit`, `modify2_move_face_hole`, `modify2_move_face_tilt`, `modify2_move_face_top` |
 | `move_face_edit` | `edit_step` | 1 | `modify2_move_face_edit` |
 | `parameter` | `set_parameter` | 14 | `book_pattern_bodies_follow_quantity`, `export_report_design`, `param_driven_box`, `pattern_quantity_parameter`, `pattern_symmetric_parameter` |
 | `path_pattern` | `pattern_on_path` | 5 | `modify2_pattern_path_auto_start`, `modify2_pattern_path_start_point`, `pattern_path_bosses`, `pattern_path_circle_turned`, `surface4_pattern_path` |
@@ -936,13 +958,13 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_boss` | `boss` | 9 | `plastic_boss_alignment_roots`, `plastic_boss_blends`, `plastic_boss_enclosure`, `plastic_boss_fastener`, `plastic_boss_hole_radii` |
 | `sf_boss_fastener` | `boss_fastener` | 1 | `plastic_boss_fastener` |
 | `sf_coil` | `coil` | 13 | `sf_coil_basic`, `sf_coil_cut_block`, `sf_coil_edit_turns`, `sf_coil_old_narrow_upgraded`, `sf_coil_param_driven` |
-| `sf_curves` | `create_curve_sketch` | 97 | `extrude_thin_arc_center`, `extrude_thin_open_l`, `sf_loft_centerline_ends`, `sf_loft_centerline_torus`, `sf_loft_cone_point` |
-| `sf_draft` | `draft` | 18 | `sf_draft_base_top_face`, `sf_draft_bottom_face_flipped`, `sf_draft_cylinder`, `sf_draft_edit_angle`, `sf_draft_ellipse_wall` |
-| `sf_draft2` | `draft` | 5 | `modify2_draft_fixed_symmetric`, `modify2_draft_fixed_two_side`, `modify2_draft_parting_plane_two_side`, `modify2_draft_parting_sketch_one_side`, `modify2_draft_two_bodies` |
+| `sf_curves` | `create_curve_sketch` | 104 | `extrude_thin_arc_center`, `extrude_thin_open_l`, `sf_loft_centerline_ends`, `sf_loft_centerline_torus`, `sf_loft_cone_point` |
+| `sf_draft` | `draft` | 21 | `sf_draft_base_top_face`, `sf_draft_boss_short_of_point`, `sf_draft_bottom_face_flipped`, `sf_draft_cylinder`, `sf_draft_edit_angle` |
+| `sf_draft2` | `draft` | 6 | `modify2_draft_fixed_symmetric`, `modify2_draft_fixed_two_side`, `modify2_draft_parting_plane_two_side`, `modify2_draft_parting_sketch_one_side`, `modify2_draft_symmetric_cylinder` |
 | `sf_draft_edit` | `edit_step` | 2 | `sf_draft_edit_angle`, `sf_draft_ellipse_wall_edit` |
-| `sf_flange` | `flange` | 78 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
+| `sf_flange` | `flange` | 82 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
 | `sf_flange_edit` | `edit_step` | 6 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_two_sides`, `sheetmetal_edge_flange_angle_edit`, `sheetmetal_edge_flange_bend_positions`, `sheetmetal_extrude_cut_then_edit` |
-| `sf_flat_pattern` | `flat_pattern` | 28 | `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld` |
+| `sf_flat_pattern` | `flat_pattern` | 30 | `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld` |
 | `sf_gear` | `gear` | 7 | `sf_gear_cut_block`, `sf_gear_edit_teeth`, `sf_gear_english`, `sf_gear_internal`, `sf_gear_join_block` |
 | `sf_gear_edit` | `edit_step` | 1 | `sf_gear_edit_teeth` |
 | `sf_hardware` | `insert_hardware` | 22 | `hardware_auto_wall_similar`, `hardware_bearing_608_bore`, `hardware_button_head_m4`, `hardware_countersunk_m4_on_rim`, `hardware_dowel_3x10` |
@@ -956,30 +978,30 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_plastic_rule` | `plastic_rule` | 2 | `plastic_rule_boss_wall`, `plastic_rule_edit_moves_boss` |
 | `sf_primitive` | `primitive` | 38 | `anim_auto_explode_one_level`, `anim_sequential_transform_reverse`, `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill` |
 | `sf_primitive_edit` | `edit_step` | 3 | `sf_box_pocket_edit_join`, `sf_coil_edit_turns`, `sf_pipe_triangle_edit` |
-| `sf_refold` | `refold` | 1 | `sm_flat_unfold_cut_refold` |
+| `sf_refold` | `refold` | 2 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside` |
 | `sf_rest` | `rest` | 3 | `plastic_rest_closed_box`, `plastic_rest_cut`, `plastic_rest_cylinder` |
 | `sf_revolve` | `revolve` | 21 | `modify2_replace_face_cone`, `sf_auto_cut_other_body`, `sf_revolve_cone`, `sf_revolve_construction_follows`, `sf_revolve_cut_other_body` |
 | `sf_revolve_edit` | `edit_step` | 3 | `sf_revolve_edit_operation`, `sf_revolve_face_profile_follows`, `sf_revolve_to_then_angle` |
-| `sf_rib` | `rib`, `web` | 14 | `sf_rib_arc`, `sf_rib_depth`, `sf_rib_edit_thickness`, `sf_rib_far_from_origin`, `sf_rib_gusset` |
-| `sf_rib_edit` | `edit_step` | 3 | `sf_rib_edit_thickness`, `sf_web_not_extended`, `sf_web_one_side_flip` |
-| `sf_rip` | `rip` | 2 | `sm_flat_rip_points`, `sm_flat_rip_tube` |
+| `sf_rib` | `rib`, `web` | 21 | `sf_rib_arc`, `sf_rib_depth`, `sf_rib_draft`, `sf_rib_draft_edit`, `sf_rib_draft_pull_flipped` |
+| `sf_rib_edit` | `edit_step` | 4 | `sf_rib_draft_edit`, `sf_rib_edit_thickness`, `sf_web_not_extended`, `sf_web_one_side_flip` |
+| `sf_rip` | `rip` | 3 | `sm_flat_lofted_brake_square_round_rip`, `sm_flat_rip_points`, `sm_flat_rip_tube` |
 | `sf_scale` | `scale` | 7 | `sf_scale_about_corner`, `sf_scale_corner_follows_edit`, `sf_scale_edit_factor`, `sf_scale_non_uniform`, `sf_scale_non_uniform_keeps_faces` |
 | `sf_scale_bodies` | `scale` | 1 | `modify2_scale_two_bodies` |
 | `sf_scale_edit` | `edit_step` | 2 | `sf_scale_edit_factor`, `sf_scale_non_uniform_keeps_faces` |
 | `sf_scale_sketch` | `scale` | 1 | `modify2_scale_sketch` |
 | `sf_scale_sketch_edit` | `edit_step` | 1 | `modify2_scale_sketch` |
-| `sf_sheet_rule` | `sheet_metal_rule` | 8 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_rule_edit_recomputes`, `sm_flat_k_factor`, `sm_flat_lofted_brake_k_factor`, `sm_flat_moved_body` |
+| `sf_sheet_rule` | `sheet_metal_rule` | 9 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_rule_edit_recomputes`, `sheetmetal_smm_corner_closure_rule_square`, `sm_flat_k_factor`, `sm_flat_lofted_brake_k_factor` |
 | `sf_shell` | `shell` | 13 | `picks_shell_kept_on_taper`, `sf_draft_then_shell`, `sf_shell_both`, `sf_shell_both_edit_presspull`, `sf_shell_both_follows_extrude_edit` |
 | `sf_shell_bodies` | `shell` | 1 | `modify2_shell_two_bodies` |
 | `sf_shell_edit` | `edit_step` | 3 | `sf_shell_both_edit_presspull`, `sf_shell_edit_to_both`, `sf_shell_swap_presspull_follows` |
 | `sf_sm_bend` | `bend` | 14 | `sheetmetal_smm_bend_after_flange`, `sheetmetal_smm_bend_box`, `sheetmetal_smm_bend_center`, `sheetmetal_smm_bend_diagonal`, `sheetmetal_smm_bend_flip_start_45` |
 | `sf_sm_chamfer` | `sheet_metal_chamfer` | 1 | `sheetmetal_smm_fillet_chamfer` |
-| `sf_sm_convert` | `convert_to_sheet_metal` | 7 | `sm_flat_l_bracket`, `sm_flat_moved_body`, `sm_flat_rip_points`, `sm_flat_rip_tube`, `sm_flat_u_channel_hole` |
-| `sf_sm_corner_closure` | `corner_closure` | 13 | `sheetmetal_smm_corner_closure`, `sheetmetal_smm_corner_closure_60`, `sheetmetal_smm_corner_closure_mitred`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_corner_closure_not_aligned` |
+| `sf_sm_convert` | `convert_to_sheet_metal` | 8 | `sm_flat_l_bracket`, `sm_flat_moved_body`, `sm_flat_rip_points`, `sm_flat_rip_tube`, `sm_flat_u_channel_hole` |
+| `sf_sm_corner_closure` | `corner_closure` | 15 | `sheetmetal_smm_corner_closure`, `sheetmetal_smm_corner_closure_60`, `sheetmetal_smm_corner_closure_mitred`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_corner_closure_not_aligned` |
 | `sf_sm_fillet` | `sheet_metal_fillet` | 2 | `sheetmetal_smm_fillet_chamfer`, `sheetmetal_smm_reopen_all` |
 | `sf_sm_hem` | `hem` | 14 | `sheetmetal_smm_hem_after_bend`, `sheetmetal_smm_hem_beside_flange`, `sheetmetal_smm_hem_double`, `sheetmetal_smm_hem_edit_type`, `sheetmetal_smm_hem_flat` |
 | `sf_sm_join_bend` | `join_by_bend` | 3 | `sheetmetal_smm_join_bend`, `sheetmetal_smm_join_bend_below`, `sheetmetal_smm_join_bend_overlap` |
-| `sf_sm_lofted_flange` | `lofted_flange` | 8 | `sheetmetal_smm_lofted_brake`, `sheetmetal_smm_lofted_die`, `sheetmetal_smm_lofted_join`, `sheetmetal_smm_lofted_lines`, `sm_flat_lofted_brake_angle` |
+| `sf_sm_lofted_flange` | `lofted_flange` | 9 | `sheetmetal_smm_lofted_brake`, `sheetmetal_smm_lofted_die`, `sheetmetal_smm_lofted_join`, `sheetmetal_smm_lofted_lines`, `sm_flat_lofted_brake_angle` |
 | `sf_sm_more_edit` | `edit_step` | 6 | `sheetmetal_smm_bend_diagonal`, `sheetmetal_smm_bend_flip_start_45`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_hem_edit_type`, `sheetmetal_smm_lofted_die` |
 | `sf_snap_fit` | `snap_fit` | 9 | `plastic2_snap_distance`, `plastic2_snap_edit_taper`, `plastic2_snap_loop`, `plastic2_snap_parallel`, `plastic2_snap_perpendicular` |
 | `sf_snap_fit_edit` | `edit_step` | 1 | `plastic2_snap_edit_taper` |
@@ -989,10 +1011,10 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_surface_modify_edit` | `edit_step` | 2 | `surface4_fillet_box`, `surface4_press_pull` |
 | `sf_sweep` | `sweep` | 18 | `sf_sweep_both_sides`, `sf_sweep_distance_parameter`, `sf_sweep_edit_distance`, `sf_sweep_face_taper`, `sf_sweep_groove_cut` |
 | `sf_sweep_edit` | `edit_step` | 1 | `sf_sweep_edit_distance` |
-| `sf_unfold` | `unfold` | 2 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_one_bend` |
+| `sf_unfold` | `unfold` | 3 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 36 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 597 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 616 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |
