@@ -743,6 +743,8 @@ def _fall_through(view, gl, pos, refused, radius=None):
         except Exception:
             radius = 5.0
     if _is_glyph_info(refused):
+        if _dialog_looks_through():
+            return None  # (the dialog picks what is behind the plane itself)
         return _behind_glyphs(view, gl, pos, radius)
     if short.startswith(("Vertex", "Edge")):
         found = _same_object(view, gl, pos, refused, radius)
@@ -751,6 +753,15 @@ def _fall_through(view, gl, pos, refused, radius=None):
     if short.startswith(("Vertex", "Edge", "Face")):
         return _sketch_on(view, gl, pos, refused, radius)
     return None
+
+
+def _dialog_looks_through():
+    """The open command picks what is behind a plane or axis itself (its gate says
+    `looks_through`: Fillet and Chamfer prefer the edge a few pixels away, on the press and
+    the release of the click, fillet_ui.BlendPanel._behind_glyph). The fall-through here
+    then stays out: both picked, the edge and the face behind it (CI 2026-12-18:
+    replay_04_tensegrity's Chamfer through the XZ plane got ['Edge47', 'Face5'])."""
+    return bool(getattr(_state["inner"], "looks_through", False))
 
 
 def _is_glyph_info(info):
@@ -2709,7 +2720,7 @@ def _behind_hover(view, info):
     which lit nothing there (its gate refused the plane), so it stays lit until the
     pointer leaves it."""
     try:
-        if _state["inner"] is None or not _in_dialog():
+        if _state["inner"] is None or not _in_dialog() or _dialog_looks_through():
             _state["behind"] = None
             return
         pre = Gui.Selection.getPreselection()
