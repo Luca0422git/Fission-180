@@ -222,6 +222,29 @@ class StateAtATime(unittest.TestCase):
         self.assertEqual(core.hidden_at(board, 0.0, {"A": False}), set())
         self.assertEqual(core.opacity_at(board, 0.0, {"A": False})["A"], 1.0)
 
+    def test_several_selected_actions_move_together(self):
+        board = core.new_storyboard("S")
+        a = core.add_action(board, move("A", 1.0, 2.0, (5, 0, 0)))
+        b = core.add_action(board, move("B", 2.5, 4.0, (0, 5, 0)))
+        c = core.record_callout(board, "", (0, 0, 0), "note", 3.0)
+        self.assertEqual(core.move_actions(board, [a["id"], b["id"], c["id"]], 1.5), 1.5)
+        spans = [(x["start"], x["end"]) for x in (a, b)]
+        self.assertEqual(spans, [(2.5, 3.5), (4.0, 5.5)])
+        self.assertEqual(c["start"], 4.5)
+        # the earliest stops at 0, the spacing stays
+        self.assertEqual(core.move_actions(board, [a["id"], b["id"]], -9.0), -2.5)
+        self.assertEqual([(x["start"], x["end"]) for x in (a, b)], [(0.0, 1.0), (1.5, 3.0)])
+
+    def test_a_selection_box_takes_the_bars_it_touches(self):
+        board = core.new_storyboard("S")
+        a = core.add_action(board, move("A", 1.0, 2.0, (5, 0, 0)))
+        b = core.add_action(board, move("B", 2.5, 4.0, (0, 5, 0)))
+        c = core.add_action(board, move("A", 5.0, 6.0, (5, 0, 0)))
+        self.assertEqual(core.selected_in(board, {"A", "B"}, 1.8, 3.0), [a["id"], b["id"]])
+        self.assertEqual(core.selected_in(board, {"A"}, 3.0, 1.8), [a["id"]])  # either way
+        self.assertEqual(core.selected_in(board, {"B"}, 4.5, 7.0), [])
+        self.assertEqual(core.selected_in(board, {"A", "B"}, 0.0, 9.0), [a["id"], b["id"], c["id"]])
+
     def test_callouts_show_from_their_start(self):
         board = core.new_storyboard("S")
         act = core.record_callout(board, "A", (1, 2, 3), " Lid ", 2.0)

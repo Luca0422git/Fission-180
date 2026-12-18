@@ -6,7 +6,10 @@ row), and the storyboards as tabs. Spec: docs/fission180/parity/animation.md.
 
     click or drag on the ruler / an empty row   move the playhead (0 and the scratch zone:
                                                 nothing is recorded there)
-    drag a bar                                  move the action in time
+    drag a bar                                  move the action in time (several selected:
+                                                they move together)
+    drag over empty rows                        a box: selects the bars it touches (Ctrl:
+                                                adds them); a click there moves the playhead
     drag a bar's end                            make it longer or shorter
     double-click a bar / right-click > Edit Start/End   type its times
     click a bar, Del                            delete it (Ctrl+click picks several)
@@ -104,6 +107,7 @@ class Canvas(QtWidgets.QWidget):
         self.playhead = 0.0
         self.span = core.DEFAULT_SPAN
         self.selected = set()
+        self._box = None  # a selection box being dragged over empty rows
         self._drag = None  # {"id", "part", "x", "start", "end", "moved", "now": (start, end)}
         self._scrub = False
         self.setMinimumHeight(RULER_H + MIN_ROWS * ROW_H + 2)
@@ -199,6 +203,19 @@ class Canvas(QtWidgets.QWidget):
     def paintEvent(self, event):
         try:
             self._paint()
+            box = self._box
+            if box is not None and box["moved"]:
+                painter = QtGui.QPainter(self)
+                colour = QtGui.QColor(_palette().get("accent", "#3fa9f5"))
+                painter.setPen(QtGui.QPen(colour, 1, QtCore.Qt.DashLine))
+                fill = QtGui.QColor(colour)
+                fill.setAlpha(40)
+                painter.setBrush(fill)
+                painter.drawRect(
+                    QtCore.QRect(QtCore.QPoint(int(box["x0"]), int(box["y0"])),
+                                 QtCore.QPoint(int(box["x1"]), int(box["y1"]))).normalized()
+                )
+                painter.end()
         except Exception as exc:
             warn("animation timeline: %s" % exc)
 
@@ -381,8 +398,12 @@ class Canvas(QtWidgets.QWidget):
             elif action_id not in self.selected:
                 self.selected = {action_id}
             start, end = float(act["start"]), act.get("end")
+            group = None
+            if part == "body" and action_id in self.selected and len(self.selected) > 1:
+                group = sorted(self.selected)  # (Fusion: the selected bars move as one)
             self._drag = {
                 "id": action_id,
+                "group": group,
                 "part": part,
                 "x": pos.x(),
                 "start": start,
@@ -390,6 +411,14 @@ class Canvas(QtWidgets.QWidget):
                 "moved": False,
                 "now": None,
             }
+            self.update()
+            return
+        if pos.y() > RULER_H and pos.x() >= LABEL_W:
+            # an empty part of the rows: a drag makes a selection box, a click moves the
+            # playhead (on release)
+            base = set(self.selected) if event.modifiers() & QtCore.Qt.ControlModifier else set()
+            self._box = {"x0": pos.x(), "y0": pos.y(), "x1": pos.x(), "y1": pos.y(),
+                         "moved": False, "base": base}
             self.update()
             return
         self.selected = set()
@@ -408,6 +437,15 @@ class Canvas(QtWidgets.QWidget):
         pos = event.pos()
         if self._scrub:
             ui.set_playhead(self.time_at(pos.x()))
+            return
+        box = self._box
+        if box is not None:
+            if not box["moved"] and abs(pos.x() - box["x0"]) + abs(pos.y() - box["y0"]) < DRAG_START:
+                return
+            box["moved"] = True
+            box["x1"], box["y1"] = pos.x(), pos.y()
+            self.selected = box["base"] | set(self.box_selection(box))
+            self.update()
             return
         drag = self._drag
         if drag is None:
@@ -443,8 +481,18 @@ class Canvas(QtWidgets.QWidget):
         new = core.snap(max(start + least, end + shift))
         return start, max(new, start + least)
 
+    def box_selection(self, box):
+        """The ids of the bars a selection box touches."""
+        top, bottom = sorted((box["y0"], box["y1"]))
+        first = max(0, int((top - RULER_H) // ROW_H))
+        last = min(len(self.rows) - 1, int((bottom - RULER_H) // ROW_H))
+        rows = set(self.rows[first : last + 1]) if last >= first else set()
+        return core.selected_in(
+            self.board, rows, self.time_at(box["x0"]), self.time_at(box["x1"])
+        )
+
     def _preview_drag(self):
-        """The 3D view follows the bar being dragged."""
+        """The 3D view follows the bar (or the selected bars) being dragged."""
         drag = self._drag
         doc = _doc()
         if drag is None or drag["now"] is None or doc is None:
@@ -452,8 +500,11 @@ class Canvas(QtWidgets.QWidget):
         import copy
 
         temp = copy.deepcopy(self.board)
-        act = core.action(temp, drag["id"])
-        act["start"], act["end"] = drag["now"]
+        if drag.get("group"):
+            core.move_actions(temp, drag["group"], drag["now"][0] - drag["start"])
+        else:
+            act = core.action(temp, drag["id"])
+            act["start"], act["end"] = drag["now"]
         animation_view.show(doc, temp, self.playhead)
 
     def mouseReleaseEvent(self, event):
@@ -466,10 +517,21 @@ class Canvas(QtWidgets.QWidget):
         if event.button() != QtCore.Qt.LeftButton:
             return
         self._scrub = False
+        box, self._box = self._box, None
+        if box is not None:
+            if not box["moved"]:
+                self.selected = box["base"]
+                ui.set_playhead(self.time_at(box["x0"]))
+            self.update()
+            return
         drag, self._drag = self._drag, None
         if drag is None:
             return
         if not drag["moved"] or drag["now"] is None:
+            if drag.get("group") and not drag["moved"] and not (
+                event.modifiers() & QtCore.Qt.ControlModifier
+            ):
+                self.selected = {drag["id"]}  # (a click, not a drag: that bar alone)
             self.update()
             return
         start, end = drag["now"]
@@ -478,6 +540,14 @@ class Canvas(QtWidgets.QWidget):
             self.update()
             return
         action_id = drag["id"]
+        if drag.get("group"):
+            group, shift = drag["group"], start - drag["start"]
+
+            def change_all(board):
+                return core.move_actions(board, group, shift)
+
+            _later(self._commit_group, change_all, len(group), shift)
+            return
         name = "Move Action" if drag["part"] == "body" else "Change Action Length"
 
         def change(board):
@@ -488,6 +558,13 @@ class Canvas(QtWidgets.QWidget):
             return act
 
         _later(self._commit, name, change, start, end)
+
+    def _commit_group(self, change, count, shift):
+        if ui.edit("Move Actions", change) is not None:
+            ui.note(
+                "Move Actions: %d actions %s %s."
+                % (count, "later by" if shift >= 0 else "earlier by", core.time_text(abs(shift)))
+            )
 
     def _commit(self, name, change, start, end):
         if ui.edit(name, change) is not None:

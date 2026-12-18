@@ -778,6 +778,38 @@ def set_span(storyboard, action_id, start, end):
     return act
 
 
+def move_actions(storyboard, action_ids, shift):
+    """Drag several selected bars together (Fusion: the selected actions move as one): each
+    starts `shift` seconds later (earlier when negative), their spacing kept; the earliest
+    stops at 0. Returns the shift used."""
+    acts = [a for a in (action(storyboard, i) for i in action_ids) if a is not None]
+    if not acts:
+        return 0.0
+    first = min(float(a["start"]) for a in acts)
+    shift = max(float(shift), -first)
+    for act in acts:
+        start = float(act["start"]) + shift
+        if act.get("end") is not None:
+            act["end"] = round(_end(act) + shift, 6)
+        act["start"] = round(start, 6)
+    return shift
+
+
+def selected_in(storyboard, rows, t0, t1):
+    """The ids of the actions on the given rows (row keys, as row_of gives them) that a
+    selection box from time t0 to t1 touches (Fusion: drag a window over bars)."""
+    lo, hi = min(t0, t1), max(t0, t1)
+    out = []
+    for act in storyboard["actions"]:
+        if row_of(act) not in rows:
+            continue
+        start = float(act["start"])
+        end = start if act.get("end") is None else _end(act)
+        if end >= lo - EPS and start <= hi + EPS:
+            out.append(act["id"])
+    return out
+
+
 def move_action(storyboard, action_id, start):
     """Drag a whole bar: its start goes to `start` (not below 0), its length stays."""
     act = action(storyboard, action_id)
