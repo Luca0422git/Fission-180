@@ -59,7 +59,7 @@ UNIT_BY_SHORT = {"mm": "Millimeter", "cm": "Centimeter", "m": "Meter", "in": "In
 # DXF $INSUNITS codes -> mm (the file says what its numbers mean).
 DXF_UNITS = {1: 25.4, 2: 304.8, 4: 1.0, 5: 10.0, 6: 1000.0, 8: 0.0254, 9: 0.0254 * 1000}
 
-METHODS = ["Faceted", "Prismatic"]
+METHODS = ["Faceted", "Prismatic", "Organic"]
 OPERATIONS = ["Parametric", "Base Feature"]
 FACET_WARNING = 10000  # Fusion warns above this many faces (conversion gets slow)
 
@@ -352,7 +352,9 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     fits true surfaces where the mesh is round (mesh_fit: a hole becomes one cylindrical
     face, a countersink a cone, a dome a sphere, a round fillet a torus; patch 0.1.0-beta.4.5.1).
     fit=False keeps the round areas as thin flat faces (the reading of a mesh for a rebuild,
-    recognize_mesh, works on those); None: fit for Prismatic.
+    recognize_mesh, works on those); None: fit for Prismatic. Organic (Fusion's is a T-spline
+    fit, an extension) does what Prismatic does and then fits smooth B-spline surfaces to the
+    free-form areas left (mesh_organic_core).
 
     The flat faces are built from the mesh's own edges (mesh_convert_core, wave 8: 76,000
     triangles in about 11 s instead of 4 min 40 s of sewing); a mesh that way does not close
@@ -366,19 +368,19 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
         tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
     mesh, clean = _untangled(mesh)
     if fit is None:
-        fit = method == "Prismatic"
+        fit = method in ("Prismatic", "Organic")
     if fit:
-        fitted = _fitted_solid(mesh)
+        fitted = _fitted_solid(mesh, method == "Organic")
         if fitted is not None:
             return fitted
     try:
-        solid = _solid_from_regions(mesh, method == "Prismatic", tolerance)
+        solid = _solid_from_regions(mesh, method != "Faceted", tolerance)
     except Exception as exc:  # (never a wrong body: the old way instead, said in the log)
         solid = None
         clean = False
         log("Convert Mesh: built by sewing (%s)" % exc)
     if solid is None:
-        solid = _sewn_solid(mesh, method, tolerance)
+        solid = _sewn_solid(mesh, "Faceted" if method == "Faceted" else "Prismatic", tolerance)
     # (faces built one per region of a mesh known not to cut itself cannot cross: the
     # costly check, 8 s at 44,700 triangles, only where that is not known)
     if not clean and not solid.isValid():
@@ -423,13 +425,13 @@ def _untangled(mesh):
     return fixed, True
 
 
-def _fitted_solid(mesh):
+def _fitted_solid(mesh, organic=False):
     """Prismatic's round areas fitted (mesh_fit.solid), or None: then the flat faces. Never
     raises: a failed or cancelled fitting is said in the log."""
     from . import mesh_fit, mesh_fit_core
 
     try:
-        solid, stats = mesh_fit.solid(mesh)
+        solid, stats = mesh_fit.solid(mesh, organic=organic)
     except mesh_fit_core.Cancelled:
         mesh_fit.STATE["cancelled"] = True
         log("Convert Mesh: fitting the round areas was cancelled; flat faces built instead")
@@ -554,9 +556,22 @@ class ConvertMeshFeature:
             return False
 
         add("App::PropertyLink", "Source", "The mesh body it converts")
-        if add("App::PropertyEnumeration", "Method", "Faceted, or Prismatic (flat faces merged)"):
+        if add(
+            "App::PropertyEnumeration",
+            "Method",
+            "Faceted; Prismatic (flat faces merged, round areas fitted); Organic (and free-form "
+            "areas smooth surfaces)",
+        ):
             obj.Method = METHODS
             obj.Method = "Prismatic"
+        else:
+            try:  # (a step saved before Organic was offered)
+                if list(obj.getEnumerationsOfProperty("Method")) != METHODS:
+                    kept = obj.Method
+                    obj.Method = METHODS
+                    obj.Method = kept
+            except Exception:
+                pass
         if add("App::PropertyBool", "Parametric", "Follows the mesh body; off: a base feature"):
             obj.Parametric = True
         add("App::PropertyFloat", "Tolerance", "Sewing tolerance (0: from the mesh size)")
@@ -586,7 +601,9 @@ class ConvertMeshFeature:
         if source is None or not is_mesh_body(source):
             raise InsertError("Its mesh body is gone (deleted?). Edit the step and pick one.")
         tolerance = float(obj.Tolerance) or None
-        fit = obj.Method == "Prismatic" and bool(getattr(obj, "FitRound", True))
+        fit = obj.Method == "Organic" or (
+            obj.Method == "Prismatic" and bool(getattr(obj, "FitRound", True))
+        )
         solid = solid_from_mesh(kernel_copy(source), obj.Method, tolerance, fit=fit)
         solid.Placement = source.Placement.multiply(solid.Placement)
         body = bodies.body_of(obj)

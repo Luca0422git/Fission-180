@@ -413,7 +413,7 @@ def _join(shape):
 
 
 # True: the groove swept along FreeCAD's long helix, one face per turn (how threads were built
-# before 0.1.0-beta.4.5.x). Kept for the tests that compare the two.
+# before 0.1.0-beta.4.5.1). Kept for the tests that compare the two.
 PER_TURN_FACES = False
 
 

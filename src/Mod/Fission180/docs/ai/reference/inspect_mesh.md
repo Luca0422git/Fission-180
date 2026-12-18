@@ -93,7 +93,7 @@ plate (id 'MeshBody'): 208 triangles, 60 x 40 x 10 mm, closed (watertight), 2349
   ],
   "words": "A part 60 x 40 x 10 mm: 96 % of its area is 6 big flat faces (most facing along z), and 1 small detail (round or free-form: facets of curved surfaces): 1 round through hole about 8 x 8 mm, through the 10 mm, on its -z face."
  },
- "estimates": {"convert_prismatic_s": 0.2, "convert_faceted_s": 0.2},
+ "estimates": {"convert_prismatic_s": 0.2, "convert_organic_s": 0.3, "convert_faceted_s": 0.2},
  "advice": "plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second."
 }
 ```
