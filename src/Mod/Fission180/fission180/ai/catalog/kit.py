@@ -469,7 +469,24 @@ def check(schema_obj, value, path, problems):
                 check(props[key], item, prefix + key, problems)
             elif schema_obj.get("additionalProperties") is False:
                 where = (" in %s" % path) if path else ""
-                problems.append("%s is not a known argument%s" % (key, where))
+                problems.append(
+                    "%s is not a known argument%s%s" % (key, where, close_name(key, props, value))
+                )
+
+
+def close_name(key, props, given):
+    """" (did you mean steps?)" for an argument name close to a known one (the singular for
+    the plural, a typo, another word order), or "" (none is close). `given`: the arguments
+    given (a known name already given is no suggestion)."""
+    import difflib
+
+    if not isinstance(key, str) or not props:
+        return ""
+    names = [n for n in props if n not in given]
+    low = key.lower()
+    found = [n for n in names if n.lower() in (low + "s", low + "es") or low in (n + "s", n + "es")]
+    found = found or difflib.get_close_matches(key, names, n=1, cutoff=0.8)
+    return " (did you mean %s?)" % found[0] if found else ""
 
 
 def check_selector(spec, path, element, problems):

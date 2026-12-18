@@ -59,6 +59,15 @@ def _body(builder, step_id):
             body = move.copy_body(obj)
     if body is None:
         raise BuildError("step %r is not in a body" % step_id)
+    user = bodies.consumers(builder.doc).get(body.Name)
+    if user is not None:
+        # (Fusion: a body a Combine used up is gone from the design; get_design leaves it out)
+        raise BuildError(
+            "%s (the body of %r) was used up by %s: it is no longer a body of the design "
+            "(get_design lists the bodies there are). Pick another body, or undo or delete %s "
+            "to bring it back (a combine with keep_tools true keeps its tool bodies)"
+            % (body.Label, step_id, user.Label, user.Label)
+        )
     return body
 
 

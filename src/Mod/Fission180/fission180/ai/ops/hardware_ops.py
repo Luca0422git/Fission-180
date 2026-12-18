@@ -131,19 +131,19 @@ def op_sf_hardware(self, step):
         tip = self._tip()
         names = selectors.select(tip.Shape, step["edge"], "edges")
         if len(names) != 1:
-            raise BuildError("sf_hardware %r: 'edge' must select one edge" % step["id"])
+            raise BuildError(_one(step, "edge", names, "edges"))
         pick = (tip, names[0], None)
     elif "wall" in step:
         tip = self._tip()
         names = selectors.select(tip.Shape, step["wall"], "faces")
         if len(names) != 1:
-            raise BuildError("sf_hardware %r: 'wall' must select one face" % step["id"])
+            raise BuildError(_one(step, "wall", names, "faces"))
         pick = (tip, names[0], App.Vector(*step["at"]) if "at" in step else None)
     else:
         tip = self._tip()
         names = selectors.select(tip.Shape, step["face"], "faces")
         if len(names) != 1:
-            raise BuildError("sf_hardware %r: 'face' must select one face" % step["id"])
+            raise BuildError(_one(step, "face", names, "faces"))
         pick = (tip, names[0], App.Vector(*step["at"]))
     try:
         options = _options(step)
@@ -158,6 +158,15 @@ def op_sf_hardware(self, step):
             place = hardware.spot(*pick, stack=options.get("stack", "auto"))
             if step.get("auto") or place.get("fastener"):
                 options = hardware.fit_to_place(options, place, given=set(step))
+            if place.get("fastener") and "size" in step and options.get("size") != step["size"]:
+                # (onto a screw the screw's thread size is taken, whatever size was asked: say
+                # so, the answer showed only the part's box)
+                notes = getattr(self, "notes", None)
+                if notes is not None:
+                    notes.append(
+                        "Size %s, not %s: a nut or a washer onto a screw takes the screw's thread."
+                        % (options.get("size"), step["size"])
+                    )
             if step.get("similar") and place.get("fastener"):
                 more = hardware_place.similar_screws(pick[0], place)
             elif step.get("similar"):
@@ -181,6 +190,22 @@ def op_sf_hardware(self, step):
             % (step["id"], len(hardware.occurrences(feature)), want)
         )
     return feature
+
+
+def _one(step, key, names, element):
+    """Why a place selector that picks other than one element is refused, and the fix."""
+    from .selectors import count_hint
+
+    text = "sf_hardware %r: %r picks %d %s (%s), the part goes on one" % (
+        step["id"],
+        key,
+        len(names),
+        element,
+        ", ".join(names[:8]) + (", ..." if len(names) > 8 else "") if names else "nothing",
+    )
+    if len(names) > 1 and key != "face":
+        text += " (similar: true then fills every hole like it)"
+    return text + count_hint(len(names), 1, element, all_ok=False)
 
 
 def _onto(self, step):

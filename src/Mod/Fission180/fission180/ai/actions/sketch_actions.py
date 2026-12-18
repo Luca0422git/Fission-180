@@ -433,6 +433,13 @@ def _explained(ctx, sketch, text, culprits):
             " (constraint%s %s of %s: get_sketch lists them, sketch_delete removes one)."
             % ("s" if len(culprits) > 1 else "", ", ".join(str(i) for i in culprits), sketch.Name)
         )
+        if getattr(ctx, "tool", "") == "sketch_dimension":
+            # (a dimension asked for a size another dimension sets: the AI wanted that size,
+            # or a formula on it; set_sketch_dimension changes the one there is)
+            text = text.rstrip(".") + (
+                ". To change that size or drive it with a formula, give it set_sketch_dimension "
+                '{"sketch": "%s", "index": %d, "value" or "expression"}.' % (sketch.Name, culprits[0])
+            )
     return text
 
 
@@ -675,6 +682,38 @@ def _dimension(kind, refs, value):
     return _con(word, g1, p1, g2, p2, value)
 
 
+_CURVE_WORDS = {
+    "LineSegment": "line",
+    "Circle": "circle",
+    "ArcOfCircle": "arc",
+    "Ellipse": "ellipse",
+    "ArcOfEllipse": "elliptical arc",
+    "BSplineCurve": "spline",
+    "Point": "point",
+}
+
+
+def _check_curve_kind(sketch, kind, refs):
+    """A radius or diameter of a line, a length of a circle: refused with the curve's kind
+    (FreeCAD's solver refused it, and the answer said it did not fit the other constraints)."""
+    index, pos = refs[0]
+    if index < 0 or index >= len(sketch.Geometry):
+        return
+    name = type(sketch.Geometry[index]).__name__
+    word = _CURVE_WORDS.get(name, name)
+    if kind in ("radius", "diameter") and name not in ("Circle", "ArcOfCircle"):
+        raise UserError(
+            "Curve %d is a %s: a %s goes on a circle or an arc (get_sketch lists the curves "
+            "with their type)." % (index, word, kind)
+        )
+    if kind in ("distance", "distance_x", "distance_y") and len(refs) == 1 and not pos:
+        if name != "LineSegment":
+            raise UserError(
+                "Curve %d is a %s: a %s of one item is a line's length (a circle takes a "
+                "diameter; give two items for a distance between points)." % (index, word, kind)
+            )
+
+
 @action("sketch_dimension")
 def sketch_dimension(ctx, args):
     from ... import parameters
@@ -683,6 +722,7 @@ def sketch_dimension(ctx, args):
     _check_items(sketch, args["items"])
     refs = [_ref(i) for i in args["items"]]
     kind = args["kind"]
+    _check_curve_kind(sketch, kind, refs)
     doc = sketch.Document
     if "value" in args:
         value = float(args["value"])
