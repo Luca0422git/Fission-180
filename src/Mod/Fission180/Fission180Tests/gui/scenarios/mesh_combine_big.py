@@ -9,7 +9,8 @@ the window shows on every machine, however fast, and no step waits for real time
 
 A  Insert Mesh sphere_a.stl and sphere_b.stl (10 mm spheres, centres 8.04 mm apart).
 B  MESH > Combine, the first sphere then the second (browser rows): Join, one closed body,
-   volume within 0.5 % of the spheres' (6,577.6 mm3), the small progress window was shown.
+   volume within 0.5 % of the spheres' (6,577.6 mm3), the small progress window was shown
+   while the work ran on a worker thread.
 C  Cut, with Cancel pressed as soon as the progress window shows: the dialog says
    "Cancelled"; then Intersect (no Cancel): 1,800 mm3 within 0.5 %, closed.
 D  Join again, OK: "Combine 1" in the timeline, the second sphere used up, one body.
@@ -76,6 +77,7 @@ def drive_clock():
 
     mesh_progress.clock = ticking
     state["shown"] = mesh_progress.STATE["shown"]
+    state["threads"] = mesh_progress.STATE["threads"]
 
 
 def progress_state():
@@ -128,6 +130,8 @@ def b_join():
     h.check("no message", p.message.text() == "", p.message.text())
     ui = progress_state()
     h.check("the progress window was shown", ui.STATE["shown"] > state["shown"], ui.STATE)
+    h.check("the Combine ran on a worker thread", ui.STATE["threads"] > state["threads"],
+            ui.STATE)
     h.check("and closed again", ui.STATE["open"] is None, ui.STATE)
     state["shown"] = ui.STATE["shown"]
     ui.ON_SHOW = lambda dialog: dialog.cancel()  # Cancel as soon as it shows

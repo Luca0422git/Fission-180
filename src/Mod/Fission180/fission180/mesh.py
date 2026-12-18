@@ -1009,7 +1009,9 @@ BOOLEAN_TRIES = 6  # facet orders tried before a Combine gives up (_boolean)
 
 # Set by the window (mesh_progress.install): called once per Combine, it gives a function
 # that is called with how far the Combine is (0..1), shows that, and raises
-# mesh_boolean_core.Cancelled when Cancel was pressed; it may have a close(). None: no window.
+# mesh_boolean_core.Cancelled when Cancel was pressed; it may have a close(), and a
+# run(work) that calls work(that function) on a worker thread while the window stays alive.
+# None: no window.
 PROGRESS = None
 CANCELLED_WORDS = "Cancelled: the bodies were not combined."
 
@@ -1030,14 +1032,20 @@ def _corefined(target, tool, operation):
     try:
         points_a, facets_a = target.Topology
         points_b, facets_b = tool.Topology
-        points, facets = boolean_core.boolean(
+        inputs = (
             [(p.x, p.y, p.z) for p in points_a],
-            facets_a,
+            [tuple(f) for f in facets_a],
             [(p.x, p.y, p.z) for p in points_b],
-            facets_b,
-            operation,
-            progress=progress,
+            [tuple(f) for f in facets_b],
         )
+
+        def work(report):  # (plain numbers only: it may run on another thread)
+            return boolean_core.boolean(*inputs, operation, progress=report)
+
+        if progress is not None and hasattr(progress, "run"):
+            points, facets = progress.run(work)  # the window's: on a worker thread
+        else:
+            points, facets = work(progress)
     except boolean_core.Cancelled:
         log("mesh %s: cancelled" % operation)
         raise MeshError(CANCELLED_WORDS)
@@ -1096,14 +1104,15 @@ def _boolean(target, tool, operation):
 
     First the exact co-refinement (mesh_boolean_core, _corefined): exact arithmetic, so faces
     in one plane, bodies that touch at a corner or an edge, and big round bodies are combined
-    right, in seconds (two crossing spheres of 10,000 faces each: 0.3 s in plain Python; two
-    boxes of 5,000+ faces sharing a face: 1.5 s). Its result is checked to be closed. A result
+    right, in seconds, also for bodies that cut themselves (two crossing spheres of 10,000
+    faces each: under a second in plain Python; two boxes of 5,000+ faces sharing a face:
+    about 2 s). Its result is checked to be closed. A result
     that looks as if nothing was done (a Cut that leaves the body whole, an empty Intersect, a
     Join of both volumes) while the bodies' boxes meet is worked out a second way: as solids
     when small (that answer is taken if the two disagree), else by FreeCAD's mesh booleans
     when no faces share a plane (logged; the exact answer is kept).
 
-    When the co-refinement gives no answer (a body that cuts itself, a facet of no area), the
+    When the co-refinement gives no answer (none known: a bug, or a body it cannot read), the
     ways used before it: bodies with faces in one plane that overlap (mesh_core.touching
     "plane") never reach FreeCAD's mesh booleans, which crash the whole program on them (a
     segfault in MeshCore's Delaunay step: a box and a cylinder standing on one floor): they
@@ -1151,8 +1160,7 @@ def _boolean(target, tool, operation):
                 "not; the exact way's answer is kept" % operation
             )
         return result
-    # 2. the ways used before it (it gave no answer: a body that cuts itself, a facet of no
-    # area)
+    # 2. the ways used before it (it gave no answer: none known; a bug, a body it cannot read)
     if contact == "plane" or (contact and small):
         # (faces in one plane crash MeshCore; a corner on a face gives wrong bodies but has
         # not crashed it, so big touching bodies still try it below, checked as always)
