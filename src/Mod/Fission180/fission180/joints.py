@@ -3451,6 +3451,99 @@ def default_motion(joint):
     return motions[0] if motions else ""
 
 
+# A Motion Link's two values typed as a parameter or formula (a ratio from a gear's teeth or
+# a pinion's circumference): an expression on a property of its own on the link, its type
+# the motion's (an angle or a distance); follow_link_formulas redefines the link with the
+# values the formulas give now, the joints staying where they stand (as an edit does).
+LINK_FORMULAS = {"value1": "Fission180FormulaValue1", "value2": "Fission180FormulaValue2"}
+_LINK_KINDS = {"angle": "App::PropertyAngle", "slide": "App::PropertyDistance"}
+
+
+def link_formula_values(link):
+    """{"value1" / "value2": the value its formula gives now} of the values that follow one."""
+    found = {}
+    try:
+        engine = dict(link.ExpressionEngine)
+        names = link.PropertiesList
+    except Exception:
+        return found
+    for key, prop in LINK_FORMULAS.items():
+        if prop in names and prop in engine:
+            value = getattr(link, prop)
+            found[key] = float(getattr(value, "Value", value))
+    return found
+
+
+def link_formulas(link):
+    from . import preview
+
+    out = {}
+    for key in link_formula_values(link):
+        text = preview.formula_of(link, LINK_FORMULAS[key])
+        if text:
+            out[key] = text
+    return out
+
+
+def set_link_formulas(link, formulas):
+    """Bind the link's values typed as a parameter or formula ({"value1": text, ...}); a value
+    that is a number again loses its expression. A property of the other motion's kind (the
+    joint's motion changed) is made again."""
+    from . import preview
+
+    data = _json(link, LINK_PROP)
+    any_formula = False
+    for index, (key, prop) in enumerate(sorted(LINK_FORMULAS.items()), start=1):
+        text = ((formulas or {}).get(key) or "").strip()
+        kind = _LINK_KINDS.get(data.get("motion%d" % index) or "angle", "App::PropertyAngle")
+        if prop in link.PropertiesList and (
+            not text or link.getTypeIdOfProperty(prop) != kind
+        ):
+            if prop in dict(link.ExpressionEngine):
+                link.setExpression(prop, None)
+            if text:
+                link.removeProperty(prop)
+        if not text:
+            continue
+        any_formula = True
+        if prop not in link.PropertiesList:
+            link.addProperty(kind, prop, "Fission180", "Joint %d's value, following its formula" % index)
+            setattr(link, prop, float(data.get(key, 0.0)))
+        preview.set_formula(link, prop, text)
+    if any_formula:
+        try:  # (without the GUI nothing else looks after a recompute)
+            from . import pattern
+
+            pattern.install_count_watch()
+        except Exception:
+            pass
+
+
+def follow_link_formulas(doc):
+    """Motion links whose values follow a parameter: where a parameter changed them, the link
+    is redefined with the new values, both joints staying where they stand (as an edit of
+    the link does: the new ratio counts from here). True when a link changed."""
+    changed = False
+    for link in motion_links(doc):
+        try:
+            values = link_formula_values(link)
+            if not values:
+                continue
+            data = link_data(link)
+            if all(abs(v - data[k]) < 1e-9 for k, v in values.items()):
+                continue
+            new = dict(data, **values)
+            set_motion_link(
+                link, link.Joint1, link.Joint2, new["value1"], new["value2"],
+                new["reverse"], new["motion1"], new["motion2"],
+            )
+            log("%s follows its values: %g : %g" % (link.Label, new["value1"], new["value2"]))
+            changed = True
+        except Exception as exc:
+            warn("%s: could not follow its values: %s" % (getattr(link, "Label", "link"), exc))
+    return changed
+
+
 def link_data(link):
     data = {
         "value1": 360.0,
