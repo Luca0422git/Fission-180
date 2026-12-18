@@ -217,6 +217,7 @@ def op_sf_sweep(self, step):
         feature = sweep.make(profiles, path, options, rail, step["id"])
     except (sweep.SweepError, curves.CurveError) as exc:
         raise BuildError("%s: %s" % (where, exc))
+    step_rules.keep_whole(step, feature)  # (rules 5: its areas, once more is drawn)
     return _settle(self, step, feature, sweep.owner_body)
 
 
@@ -305,6 +306,7 @@ def op_sf_loft(self, step):
         feature = loft.make(profiles, options, rails, line, step["id"])
     except (loft.LoftError, curves.CurveError) as exc:
         raise BuildError("%s: %s" % (where, exc))
+    step_rules.keep_whole(step, feature)  # (rules 5: its areas, once more is drawn)
     return _settle(self, step, feature, loft.owner_body)
 
 

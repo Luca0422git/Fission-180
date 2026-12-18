@@ -95,6 +95,53 @@ def match(signature, current, gaps):
     return None
 
 
+# The pieces of a split area must add up to it this closely (share of its area).
+SPLIT_SHARE = 1e-5
+
+
+def pieces(signature, current, gaps):
+    """The areas of `current` an area was split into by curves drawn across it later (a line,
+    a projected edge), or None: Fusion's extrude keeps the profile it was built from, so a
+    step takes all of them and stays as it was.
+
+    A piece keeps some of the area's own bounds on the same side, and every other curve
+    around it is one that did not bound the area at all (a new one); the pieces add up to
+    the area (SPLIT_SHARE) and the remembered point lies in one of them. Two or more such
+    pieces, in the sketch's order; else None (the area is the same, moved, or gone)."""
+    wanted = bounds_key(signature)
+    area = signature.get("area")
+    if not wanted or not area:
+        return None
+    own_curves = {c for c, _s in wanted}
+    found = []
+    for name in current:
+        bounds = bounds_key(current[name])
+        if not bounds & wanted:
+            continue
+        if all((c, side) in wanted or c not in own_curves for c, side in bounds):
+            found.append(name)
+    if len(found) < 2:
+        return None
+    total = sum(float(current[n].get("area") or 0.0) for n in found)
+    if abs(total - float(area)) > SPLIT_SHARE * max(1.0, float(area)):
+        return None
+    if not any(gaps.get(n, float("inf")) <= 1e-9 for n in found):
+        return None
+    return found
+
+
+def match_all(signature, current, gaps):
+    """[the names of the areas in `current` that are the remembered area now]: one (match),
+    the pieces it was split into (pieces), or [] when it is gone."""
+    wanted = bounds_key(signature)
+    if wanted and not any(bounds_key(current[n]) == wanted for n in current):
+        split = pieces(signature, current, gaps)
+        if split:
+            return split
+    one = match(signature, current, gaps)
+    return [one] if one is not None else []
+
+
 def rewire(stored, current, gaps_of):
     """Where the remembered areas are now: ({old name: new name}, [old names that are gone]).
 
