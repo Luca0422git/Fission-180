@@ -16,7 +16,8 @@ Options are move.py's (move_type, dx/dy/dz, rx/ry/rz, pivot, axis, points...) pl
   faces   (feature, ["FaceN", ...]): the faces, on the body's current end
 The step: "Move" in the timeline (Fission180Type "MoveFace", MoveFaceFeature), at the history
 marker of the faces' body; the movement is stored as a placement in design coordinates,
-like Fusion's Move feature.
+like Fusion's Move feature. A value typed as a parameter or formula follows it, as for a
+Move of bodies (move.FORMULA_PROPS, move.follow_formulas).
 """
 
 import FreeCAD as App
@@ -199,6 +200,7 @@ class MoveFaceFeature:
     def _build(self, obj):
         from . import curves
 
+        move.follow_formulas(obj)  # a value that follows a parameter: the movement again
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Faces:
             raise MoveFaceError("There is no solid or surface before this step.")
@@ -292,19 +294,13 @@ def build(options, feature=None, name="Move"):
     meta = move._meta(options)
     meta["move_object"] = "faces"
     bodies.save_meta(feature, META, meta)
+    move._bind_formulas(feature, options)
     return feature
 
 
 def read(feature):
     """The dialog options of a Move step of faces."""
-    meta = bodies.load_meta(feature, META)
-    options = move.with_defaults({})
-    for key in ("move_type", "axis_label", "from_label", "to_label") + move.NUMBERS:
-        if key in meta:
-            options[key] = meta[key]
-    for key in move.POINTS:
-        if meta.get(key) is not None:
-            options[key] = list(meta[key])
+    options = move._options_of(feature)  # (a value with a formula: as it gives it now)
     link = feature.Faces
     options["faces"] = (link[0], [n.lstrip("?") for n in link[1]]) if link else None
     options["move_object"] = "faces"

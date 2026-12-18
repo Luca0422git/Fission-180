@@ -114,8 +114,9 @@ reserved.
   it rebuilds; the modify builder's item).
 - Joint offsets and other fields without a stored formula take a parameter's value when it
   is typed and do not follow it afterwards. (The Move dialog's values follow it since the
-  known-issues pass of 2026-12-17, for bodies, copies and captured moves of components; a
-  Move of faces still takes the value once.)
+  known-issues pass of 2026-12-17, for bodies, copies, faces and captured moves of
+  components. A move of components without Capture Position is no timeline step, in Fusion
+  either: it takes the value once and its dialog lists no formula.)
 - A length under 0.1 mm is written in µm by FreeCAD's value boxes (the "Standard" unit
   schema; the only schema that always writes mm would write pressure as kg/(mm*s^2)).
 - `log` is the natural logarithm (FreeCAD's); `ln` is accepted too. Fusion's `log` is base 10

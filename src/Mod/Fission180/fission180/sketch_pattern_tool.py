@@ -68,6 +68,7 @@ import FreeCADGui as Gui
 
 from . import handle_look, log, sketch_panel_buttons, theme, ui_icon, warn
 from . import sketch_draw as draw
+from . import pattern_core as pcore
 from . import sketch_pattern_core as core
 from .compat import QtCore, QtWidgets
 from .pattern_core import PatternError
@@ -1282,9 +1283,25 @@ class SketchRectangularPattern(_PatternTool):
             pass
         if name == DIRECTION2:
             self.direction2_chosen = True
+            self._second_quantity()
         self.field = self.field_after(name)
         self._default_values()
         self._changed()
+
+    def _second_quantity(self):
+        """A line picked for Direction 2: Quantity 2 takes Direction 1's quantity while it is
+        still the 1 it starts with and was not typed (pattern_core.second_quantity)."""
+        v = self.values
+        wanted = pcore.second_quantity(v["quantity"], v["quantity2"], "quantity2" in self.typed)
+        if wanted is None:
+            return
+        try:
+            pcore.check_total(
+                core.rect_count(v["quantity"], v["direction_type"], wanted, v["direction_type2"])
+            )
+        except PatternError:
+            wanted = 2
+        v["quantity2"] = wanted
 
     def field_after(self, name):
         """The box the next click goes to once `name` took a line: Direction 2 right after
@@ -1338,6 +1355,14 @@ class SketchRectangularPattern(_PatternTool):
 
     def _load_refs(self, record):
         self._restore_refs({"directions": record.get("directions") or {}})
+        # an edited pattern's Direction 2 counts as chosen when it is in use (a line picked
+        # for it, or more than one instance that way): Direction 1 picked again does not
+        # take the next line for it. The sketch's Y axis or the one at right angles with
+        # Quantity 1: the next line after Direction 1 is Direction 2, as in a new pattern
+        self.direction2_chosen = (
+            self.directions.get(DIRECTION2) not in (-2, PERPENDICULAR)
+            or int(self.values.get("quantity2") or 1) > 1
+        )
 
     def _picked(self, hit):
         if self.field in (DIRECTION, DIRECTION2):

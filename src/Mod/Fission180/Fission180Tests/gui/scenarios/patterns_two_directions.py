@@ -7,16 +7,21 @@ Only real input.
 2. Rectangular Pattern; the hole's step clicked in the timeline; the Direction box; the
    box's front top edge (along X): Direction 1. The Direction 2 box is now the blue one (it
    shows the axis offered at right angles until an edge is clicked).
-3. The right top edge (along Y) clicked straight away: Direction 2, no box clicked between.
-   The Objects box takes the clicks again. Quantity 2, Distance 14 in direction 2,
-   Distance 24 in direction 1: a 2 x 2 grid of holes.
+3. Quantity 3 typed for direction 1; the right top edge (along Y) clicked straight away:
+   Direction 2, no box clicked between, and Quantity 2 goes from 1 to 3 (Direction 1's:
+   Fusion's default is not documented). The Objects box takes the clicks again. Quantity 2
+   typed 2, Distance 14 in direction 2, Distance 24 in direction 1: a 3 x 2 grid of holes.
 4. Direction 1's box clicked again, the origin X axis clicked: Direction 1 replaced,
    Direction 2 kept (a second direction once chosen is not asked for again).
-5. OK: 4 holes, one step; Ctrl+Z / Ctrl+Y.
+5. OK: 6 holes, one step; Ctrl+Z / Ctrl+Y.
 6. With nothing picked to repeat, a direction clicked first hands the clicks back to Objects
    (the next click is what to repeat, as before).
 7. The sketch Rectangular Pattern: a circle picked, Direction 1's box, a line: Direction 1;
-   the next line clicked is Direction 2. OK: copies along both lines.
+   the next line clicked is Direction 2 (Quantity 2 takes Direction 1's 3). OK: copies along
+   both lines.
+8. The sketch pattern edited (Edit Pattern on a copy): its Direction 2 (a line) is kept when
+   Direction 1 is picked again; Direction 2's x (back to the sketch's Y), then Direction 1's
+   box and a line: the next line is Direction 2 again, as in a new pattern. OK.
 
 Hand-derived: a through hole of radius r removes pi r^2 * 10 from the box (V = 12000).
 """
@@ -88,7 +93,15 @@ def first_taken():
 
 
 # -- 3. the second edge, straight away -----------------------------------------------------------------
+def quantity1():
+    p = ps.panel()
+    h.check("Quantity 2 starts at 1", p.quantity2.value() == 1, p.quantity2.value())
+    ps.type_quantity(p.quantity, 3)
+
+
 def second_edge():
+    p = ps.panel()
+    h.check("typing Quantity left the Direction 2 box active", p.active == "direction2", p.active)
     h.click_edge(V(40, 15, 10))  # the right top edge, along Y
 
 
@@ -103,6 +116,11 @@ def second_taken():
         h.check("Direction 2 runs along Y", abs(abs(_dir(d2).y) - 1) < 1e-9, _dir(d2))
     h.check("the Objects box takes the clicks again", p.active == "objects", p.active)
     h.check("nothing added to the objects", len(p.options["objects"]) == 1, p.options["objects"])
+    h.check(
+        "Quantity 2 takes Direction 1's quantity (3)",
+        p.quantity2.value() == 3 and p.options["quantity2"] == 3,
+        (p.quantity2.value(), p.options["quantity2"]),
+    )
     h.check("no warning", p.message.text() == "", p.message.text())
 
 
@@ -120,11 +138,14 @@ def distance1():
     ps.type_value(p.distance_field.widget, "24" if _dir(p.options["direction"]).x > 0 else "-24")
 
 
+GRID = [(x, y) for x in (8, 20, 32) for y in (8, 22)]
+
+
 def grid():
     v = h.solid_volume()
-    h.check("2 x 2 grid: 4 holes", ps.close(v, ps.BOX - 4 * HOLE), v)
+    h.check("3 x 2 grid: 6 holes", ps.close(v, ps.BOX - 6 * HOLE), v)
     centres = ps.circle_centres(h.body().Shape, R, z=10)
-    h.check("holes at x 8/32, y 8/22", centres == [(8, 8), (8, 22), (32, 8), (32, 22)], centres)
+    h.check("holes at x 8/20/32, y 8/22", centres == GRID, centres)
     h.shot("2-grid")
 
 
@@ -154,7 +175,7 @@ def distance1_again():
 
 def grid_again():
     centres = ps.circle_centres(h.body().Shape, R, z=10)
-    h.check("still x 8/32, y 8/22", centres == [(8, 8), (8, 22), (32, 8), (32, 22)], centres)
+    h.check("still x 8/20/32, y 8/22", centres == GRID, centres)
 
 
 def ok():
@@ -166,7 +187,7 @@ def ok():
 def after_ok():
     h.check("dialog closed", ps.panel() is None and not Gui.Control.activeDialog())
     shape = h.body().Shape
-    h.check("4 holes", ps.close(shape.Volume, ps.BOX - 4 * HOLE), shape.Volume)
+    h.check("6 holes", ps.close(shape.Volume, ps.BOX - 6 * HOLE), shape.Volume)
     h.check("one pattern step", len(ps.patterns()) == 1, ps.patterns())
     h.check("valid solid", shape.isValid())
     s["v"] = shape.Volume
@@ -185,7 +206,7 @@ def redo():
 
 
 def after_redo():
-    h.check("Ctrl+Y: 4 holes", ps.close(h.solid_volume(), s["v"]) and len(ps.patterns()) == 1)
+    h.check("Ctrl+Y: 6 holes", ps.close(h.solid_volume(), s["v"]) and len(ps.patterns()) == 1)
 
 
 # -- 6. a direction before the objects -----------------------------------------------------------------
@@ -316,6 +337,12 @@ def sketch_direction2_taken():
         sketch_panel_widget("Fission180PatternDirection2").text() == "1 selected",
         sketch_panel_widget("Fission180PatternDirection2").text(),
     )
+    q2 = sketch_panel_widget("Fission180PatternQuantity2")
+    h.check(
+        "Quantity 2 takes Direction 1's quantity (3)",
+        t.values["quantity2"] == 3 and q2 is not None and q2.value() == 3,
+        (t.values["quantity2"], q2 and q2.value()),
+    )
 
 
 def sketch_quantity2():
@@ -369,6 +396,82 @@ def sketch_made():
     h.shot("3-sketch")
 
 
+# -- 8. the sketch pattern edited --------------------------------------------------------------------
+def edit_pattern():
+    sk = st.s["sk"]
+    copies = [
+        i for i, g in enumerate(sk.Geometry)
+        if g.TypeId == "Part::GeomCircle" and g.Center.Length > 1e-6
+    ]
+    if not h.check("a copy to edit", bool(copies), copies):
+        return
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(sk.Document.Name, sk.Name, "Edge%d" % (copies[0] + 1))
+    Gui.runCommand("Fission180_SketchEditPattern")
+
+
+edit_pattern.done = lambda: st.tool() is not None and getattr(st.tool(), "edit", None) is not None
+edit_pattern.done_what = "the pattern opened for editing"
+
+
+def edit_open():
+    t = st.tool()
+    if not h.check("editing the pattern", t is not None and t.edit is not None):
+        return
+    h.check("its directions: line C and line B", t.directions == {"direction": 3, "direction2": 2}, t.directions)
+    h.check("its Quantity 2 (2)", t.values["quantity2"] == 2, t.values)
+    click_panel("Fission180PatternDirection1")
+
+
+def edit_line_a():
+    st.click((A[0] + A[1]) * 0.5, towards=V(0, 1, 0))
+
+
+def edit_direction1_replaced():
+    t = st.tool()
+    if not h.check("tool running", t is not None):
+        return
+    h.check("line A is Direction 1 now", t.directions.get("direction") == 1, t.directions)
+    h.check("the pattern's Direction 2 (line B) is kept", t.directions.get("direction2") == 2, t.directions)
+    h.check("the Objects take the next click (Direction 2 is in use)", t.field == "objects", t.field)
+    click_panel("Fission180PatternDirection2Clear")
+
+
+def edit_direction2_dropped():
+    t = st.tool()
+    h.check("Direction 2 back to the sketch's Y", t.directions.get("direction2") == -2, t.directions)
+    click_panel("Fission180PatternDirection1")
+
+
+def edit_line_c():
+    st.click((C[0] + C[1]) * 0.5, towards=V(0, 1, 0))
+
+
+def edit_direction2_waits():
+    t = st.tool()
+    h.check("line C is Direction 1", t.directions.get("direction") == 3, t.directions)
+    h.check("the Direction 2 box takes the next line again", t.field == "direction2", t.field)
+
+
+def edit_line_b():
+    st.click((B[0] + B[1]) * 0.5, towards=V(1, 0, 0))
+
+
+def edit_direction2_taken():
+    t = st.tool()
+    h.check("line B is Direction 2 again", t.directions.get("direction2") == 2, t.directions)
+    h.check("the Objects take the clicks again", t.field == "objects", t.field)
+    h.check("the edited Quantity 2 stays (2)", t.values["quantity2"] == 2, t.values)
+    click_panel("Fission180PatternOK")
+
+
+def edit_made():
+    sk = st.s["sk"]
+    circles = [g for g in sk.Geometry if g.TypeId == "Part::GeomCircle"]
+    h.check("still 3 x 2 circles after the edit", len(circles) == 6, len(circles))
+    h.check("the tool closed", st.tool() is None or getattr(st.tool(), "edit", None) is None)
+
+
 h.run(
     "patterns_two_directions",
     b.box_steps("PatternTwoDirections")
@@ -379,6 +482,7 @@ h.run(
         direction_box,
         first_edge,
         first_taken,
+        quantity1,
         second_edge,
         second_taken,
         quantity2,
@@ -420,6 +524,16 @@ h.run(
         sketch_direction1_replaced,
         sketch_ok,
         sketch_made,
+        edit_pattern,
+        edit_open,
+        edit_line_a,
+        edit_direction1_replaced,
+        edit_direction2_dropped,
+        edit_line_c,
+        edit_direction2_waits,
+        edit_line_b,
+        edit_direction2_taken,
+        edit_made,
     ],
     paced_by="state",
 )
