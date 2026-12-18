@@ -60,9 +60,10 @@ time you start it, but treat that as a safety net, not a plan.
   robot the browser can take a second or so to catch up after Ctrl+Z.
   *Workaround:* none needed; once open, hovering, joints and Drive Joints are quick.
 - **Some steps of the book still take a while** (Fusion: seconds). The 25-groove knurl takes
-  20 to 50 seconds to build when you press OK, up to a few minutes on a busy computer, with a
-  progress window and Cancel; dragging a modeled thread before its chamfer takes 10 to 25
-  seconds, with no progress note.
+  about 11 seconds on the test machine when you press OK (it took 18.5 there before; about
+  12 to 30 seconds on a home computer, where it took 20 to 50), with a progress window and
+  Cancel: almost all of it is one calculation of the geometry kernel, the 50 crossing grooves;
+  dragging a modeled thread before its chamfer takes 10 to 25 seconds, with no progress note.
 - **Seam lines** show on round faces and where the halves of the Saturn V's thruster cones meet;
   a click on such a line while sketching projects it. *Workaround:* click a little beside it.
 - **Construction geometry can be in the way.** A construction plane is drawn as large as its
@@ -75,15 +76,15 @@ time you start it, but treat that as a safety net, not a plan.
   made of many small flat faces; Fusion fits cylinders there. The result is a correct solid,
   just heavier. *Workaround:* for an editable part, rebuild the main shapes with sketches and
   features (an AI can do it: ask it to "rebuild this with a timeline").
-- **Some AI checks on very big designs still take 5 to 20 seconds** (checking a 1,700-face
-  part, comparing a Relic-sized rebuild). The window keeps drawing and shows the AI's working
-  line with Stop, but during one single geometry calculation inside it Windows may briefly
-  call the window "Not responding". It comes back on its own.
+- **Some AI checks on very big designs still take 5 to 25 seconds the first time** (checking a
+  1,700-face part: about 7 s on the test machine; comparing a Relic-sized rebuild: about 25 s,
+  4.9 s when the AI compares again and nothing changed; Design Advice on 1,700 faces: about
+  19 s, was 46). The window keeps drawing and shows the AI's working line with Stop: the long
+  single geometry calculations of a big part (its validity check, the compare's split) now run
+  in a separate program while the window keeps answering.
 - **Claude Desktop may give up on a call after about a minute** (reported by other users of
   Claude Desktop; not something Fission 180 controls). Fission 180 then tells the AI honestly
   what was done or not done; ask the AI to carry on.
-- **A decal on a face with hundreds of holes takes minutes** (the face is meshed twice), by
-  hand and for an AI.
 - **Tooltip pictures look a little soft** when Windows' display scaling is above 100 %
   (they are drawn at 320 x 200 and enlarged).
 - **VR is a beta** (UTILITIES > UTILITY > **VR (beta)**, new in 0.1.0-beta.4.5.0). It has been
