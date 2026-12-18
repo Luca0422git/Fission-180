@@ -1434,11 +1434,30 @@ def _promote_now(path, info, description, from_doc=None):
 def volume_of_file(path):
     """Total volume of the bodies in a saved design, by loading it hidden; None if that
     fails."""
-    # A design that is open already is read as it is: FreeCAD hands the open document back
-    # for its path, and closing that would close the user's design.
+    # A design that is open already is read as it is when nothing in it is unsaved: FreeCAD
+    # hands the open document back for its path, and closing that would close the user's
+    # design. With unsaved changes the window is not the file (Home's Compare of a sync
+    # app's conflict copy showed the unsaved volume as the file's: files bug hunt,
+    # 2026-12-18): a copy of the file is read instead.
+    copy_folder = None
     for name in App.listDocuments():
-        if core.same_path(App.getDocument(name).FileName, path):
-            return _bodies_volume(App.getDocument(name))
+        open_doc = App.getDocument(name)
+        if core.same_path(open_doc.FileName, path):
+            if not is_modified(open_doc):
+                return _bodies_volume(open_doc)
+            import shutil
+            import tempfile
+
+            copy_folder = tempfile.mkdtemp(prefix="fission180-volume-")
+            copy = os.path.join(copy_folder, os.path.basename(path))
+            try:
+                shutil.copyfile(path, copy)
+            except OSError as exc:
+                warn("could not read the volume of %s: %s" % (path, exc))
+                shutil.rmtree(copy_folder, ignore_errors=True)
+                return None
+            path = copy
+            break
     doc = None
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     try:
@@ -1454,6 +1473,10 @@ def volume_of_file(path):
         except Exception:
             pass
         _restore_active(active)
+        if copy_folder is not None:
+            import shutil
+
+            shutil.rmtree(copy_folder, ignore_errors=True)
 
 
 def _bodies_volume(doc):
