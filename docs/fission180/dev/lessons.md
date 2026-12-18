@@ -150,6 +150,16 @@ test there only checks that the border is asked for.
   `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
   Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
   =0.5)` leaves the window's coarsest on it).
+- **Coin does not count a polyline of ONE point; FreeCAD names a picked edge from Coin's count.**
+  (2026-12-18, seam lines) Hiding an edge by cutting its polyline in FreeCAD's line set
+  (`SoBrepEdgeSet.coordIndex`) down to one point (`[p, -1]`) stops it drawing, but Coin's
+  `SoLineDetail.getLineIndex()` skips such a line, and FreeCAD names a pick "Edge(index + 1)":
+  every edge after it got the name of the one before it. The seam_lines scenario still passed
+  (the top circle came back as the bottom one, also a circle); replay_02_saturn_v failed at
+  stage 9 (the top face clicked in Extrude picked an earlier stage's seam). Shrink such a line
+  to no length instead (`[p, p, -1]`: counted, draws nothing; `seam_edges.collapse`), and check
+  an edge's name against where the pointer was (the edge passes through the hovered point),
+  not only its kind. A zero-length line is still picked right on its point.
 - **A rule that second-guesses the kernel's blend: try it on blends that end on a narrow face.**
   (2026-12-16, `fillet_robust.strays`) "No face away from the picked edges may lose area" held
   book_params_units' fillet (1.27 mm on an upright edge under a 0.508 mm chamfer) at a false
