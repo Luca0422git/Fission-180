@@ -1035,13 +1035,17 @@ def model_parameters(doc):
         expressions = expressions_of(obj)
         found = []
         if obj.TypeId == "Sketcher::SketchObject":
+            from . import sketch_dimension_names
+
+            # (each dimension's name kept with the sketch: d6 stays d6 when d5 is deleted)
+            dimension_names = sketch_dimension_names.names(obj)
             for i, constraint in enumerate(obj.Constraints):
                 if constraint.Type not in DIMENSION_TYPES or not constraint.Driving:
                     continue
                 if constraint.InVirtualSpace:
                     continue  # the unseen ties of a sketch pattern or offset: not parameters
                 path = ".Constraints[%d]" % i
-                label = constraint.Name or "d%d" % (i + 1)
+                label = constraint.Name or dimension_names.get(i) or "d%d" % (i + 1)
                 quantity = obj.getDatum(i)
                 expr = expressions.get(path, "")
                 if not expr and constraint.Name:

@@ -20,6 +20,13 @@ D  A starred sketch dimension (a model parameter in Favorites) keeps its star wh
 E  A parameter that turns a Plane at Angle: what uses it is named as the timeline names the
    plane ("Plane1"), not by its hidden helper ("Plane1 frame"), in the refusals of Delete and
    of a unit change.
+F  Measure on round faces: a whole ball shows its radius and diameter and no "Perimeter 0";
+   a cone's side its half angle and the radius at each end (one end for a cone to a point);
+   a half ball (cut) keeps its perimeter.
+G  Sketch dimensions keep their names (d5, d6) when an earlier one is deleted; undo and
+   redo; a new one gets the next number, never a deleted one's; a named dimension keeps its
+   name; an old sketch (no names kept) shows the names it showed before; save and reopen;
+   the explanation of a dimension that cannot be 0 uses the kept name.
 Prints "hunt check OK|BAD <what>" per check and "hunt check done <n>".
 """
 
@@ -385,6 +392,126 @@ def check_construction_users():
     App.closeDocument(doc.Name)
 
 
+# -- F --------------------------------------------------------------------------------------------
+def check_round_faces():
+    import math
+
+    from fission180 import measure as M
+
+    doc = App.newDocument("HuntF")
+    body = doc.addObject("PartDesign::Body", "Body")
+    ball = body.newObject("PartDesign::AdditiveSphere", "Sphere")
+    ball.Radius = 7
+    body2 = doc.addObject("PartDesign::Body", "Body001")
+    cone = body2.newObject("PartDesign::AdditiveCone", "Cone")
+    cone.Radius1, cone.Radius2, cone.Height = 5, 2, 10
+    body3 = doc.addObject("PartDesign::Body", "Body002")
+    point = body3.newObject("PartDesign::AdditiveCone", "Point")
+    point.Radius1, point.Radius2, point.Height = 4, 0, 6
+    body4 = doc.addObject("PartDesign::Body", "Body003")
+    half = body4.newObject("PartDesign::AdditiveSphere", "Half")
+    half.Radius = 3
+    half.Angle1 = 0  # (from the equator up: a dome)
+    doc.recompute()
+
+    def rows(obj, kind):
+        index = [i for i, f in enumerate(obj.Shape.Faces, 1) if f.Surface.TypeId == kind][0]
+        return dict((n, v) for n, v, _q in M.properties(M.entity(obj, "Face%d" % index)))
+
+    got = rows(ball, "Part::GeomSphere")
+    _print(
+        abs(got.get("Radius", 0) - 7) < 1e-9 and abs(got.get("Diameter", 0) - 14) < 1e-9,
+        "F a ball: radius 7, diameter 14 (%s)" % got,
+    )
+    _print("Perimeter" not in got, "F ...no Perimeter 0 for a whole ball")
+    got = rows(cone, "Part::GeomCone")
+    half_angle = math.degrees(math.atan(3.0 / 10.0))
+    _print(abs(got.get("Half Angle", 0) - half_angle) < 1e-9, "F a cone's half angle (%s)" % got)
+    _print(
+        abs(got.get("Small End Radius", 0) - 2) < 1e-9
+        and abs(got.get("Large End Radius", 0) - 5) < 1e-9,
+        "F ...the radius at each end, 2 and 5",
+    )
+    _print(abs(got.get("Perimeter", 0) - 14 * math.pi) < 1e-6, "F ...its perimeter, the circles")
+    got = rows(point, "Part::GeomCone")
+    _print(
+        abs(got.get("End Radius", 0) - 4) < 1e-9 and "Small End Radius" not in got,
+        "F a cone to a point: one end radius, 4 (%s)" % got,
+    )
+    got = rows(half, "Part::GeomSphere")
+    _print(
+        abs(got.get("Perimeter", 0) - 6 * math.pi) < 1e-6 and abs(got.get("Radius", 0) - 3) < 1e-9,
+        "F a dome keeps its perimeter (its rim) and shows its radius (%s)" % got,
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- G --------------------------------------------------------------------------------------------
+def check_dimension_names():
+    from fission180 import parameters as P
+    from fission180 import sketch_dimension_names as N
+    from fission180 import sketch_explain, sketch_explain_core
+
+    doc, _body, sk, _pad = _block("HuntG")
+    sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 40.0))
+    sk.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 30.0))
+    doc.recompute()
+
+    def labels():
+        return [
+            (r["label"], round(r["value"], 6))
+            for r in P.model_parameters(doc)
+            if r["object"] == "Base"
+        ]
+
+    def step(name, fn):
+        doc.openTransaction(name)
+        fn()
+        doc.commitTransaction()
+        doc.recompute()
+        N.keep(sk)  # (as the open sketch does after each change)
+
+    _print(labels() == [("d5", 40.0), ("d6", 30.0)], "G an old sketch: d5 and d6 (%s)" % labels())
+    _print(N.keep(sk), "G names kept")
+    step("Delete", lambda: sk.delConstraint(4))
+    _print(labels() == [("d6", 30.0)], "G the width deleted: the height stays d6 (%s)" % labels())
+    info = sketch_explain.constraint_info(sk, 4)
+    said = sketch_explain_core.bad_size_reason(info, {})
+    _print("d6" in said and "d5" not in said, "G the explanation says d6 (%r)" % said)
+    doc.undo()
+    doc.recompute()
+    _print(
+        labels() == [("d5", 40.0), ("d6", 30.0)],
+        "G undo: the width is back as d5, the height d6 (%s)" % labels(),
+    )
+    doc.redo()
+    doc.recompute()
+    _print(labels() == [("d6", 30.0)], "G redo: the height d6 (%s)" % labels())
+    step("Dimension", lambda: sk.addConstraint(Sketcher.Constraint("DistanceY", 3, 1, 3, 2, -30.0)))
+    _print(
+        labels() == [("d6", 30.0), ("d7", -30.0)] or labels() == [("d6", 30.0), ("d7", 30.0)],
+        "G a new dimension: d7, not the deleted d5 (%s)" % labels(),
+    )
+    step("Name", lambda: sk.renameConstraint(4, "Height"))
+    _print(
+        [n for n, _v in labels()] == ["Height", "d7"],
+        "G a named one keeps its name (%s)" % labels(),
+    )
+    path = os.path.join(tempfile.mkdtemp(prefix="f180-hunt-"), "g.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    doc.recompute()
+    sk = doc.getObject("Base")
+    _print(
+        [n for n, _v in labels()] == ["Height", "d7"],
+        "G saved and opened: the same (%s)" % labels(),
+    )
+    step("Delete", lambda: sk.delConstraint(4))
+    _print([n for n, _v in labels()] == ["d7"], "G the named one deleted: d7 stays (%s)" % labels())
+    App.closeDocument(doc.Name)
+
+
 def main():
     for check in (
         check_constructions,
@@ -392,6 +519,8 @@ def main():
         check_measure,
         check_starred_dimension,
         check_construction_users,
+        check_round_faces,
+        check_dimension_names,
     ):
         try:
             check()

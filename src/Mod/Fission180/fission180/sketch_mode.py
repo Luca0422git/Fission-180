@@ -1357,6 +1357,10 @@ class SketchSession:
             self.right_angles.update()
         if self.pattern_glyphs is not None:
             self.pattern_glyphs.update()
+        # each dimension's name kept before a delete can renumber it (d6 stays d6)
+        from . import sketch_dimension_names
+
+        sketch_dimension_names.keep(self.sketch)
 
     def settled(self, kind, count):
         """A sketch operation was committed, aborted or undone (called by FreeCAD's
