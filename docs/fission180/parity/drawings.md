@@ -366,6 +366,14 @@ Wave 7 (2026-11-11):
   on its body in the body's own coordinates (`Fission180BalloonAt`) and projected again with
   `centre_of` / `to_view`, which match TechDraw's own centring exactly, so an arrow still on
   its edge lands on TechDraw's line to 1e-3 mm.
+- (2026-12-17) What follows the design on a drawing (balloons, centre marks, leaders, the
+  parts list) is written outside any transaction, after the recompute. `undo_fast` takes
+  TechDraw objects and the drawing's hidden copies as derived data (`undo_fast.derived`):
+  those writes do not stop a later Undo / Redo from skipping the design's rebuild (they did:
+  every Undo in a design with such a drawing rebuilt it), and after a fast Undo the
+  drawing's objects left out of date are drawn again; `drawing_ui` also refreshes the
+  drawings on Undo / Redo themselves (a fast Undo recomputes nothing). Checked by
+  `Fission180Tests/headless/undo_drawing_check.py` (`test_undo_drawing_freecad.py`).
 - **`DrawViewPart.execute()` does nothing while its last hidden-line removal still runs**
   (already known for breakouts). A view whose source changed outside a document recompute
   (an exploded view following its storyboard), or was changed twice in a row from a dialog,
