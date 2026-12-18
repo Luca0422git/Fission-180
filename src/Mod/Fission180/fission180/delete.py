@@ -24,6 +24,7 @@ Everything is one undo step.
 import FreeCAD as App
 
 from . import bodies
+from . import merge_faces
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "DeleteFace"
@@ -721,7 +722,7 @@ def _heal(shape, faces, refine=True):
         healed = other_ways()
     if refine:
         try:
-            healed = healed.removeSplitter()
+            healed = merge_faces.refined(healed)
         except Exception:
             pass
     return healed

@@ -28,6 +28,8 @@ def get_design(ctx, args):
     if doc is None:
         return bridge_core.result("No design is open. create_sketch starts a new one.")
     active = ctx.host.find_body(doc)
+    if active is not None and bodies.is_placeholder(active):
+        active = None  # (the empty body that holds the design's Origin is no body yet)
     info = {
         "design": doc.Label,
         "id": doc.Name,

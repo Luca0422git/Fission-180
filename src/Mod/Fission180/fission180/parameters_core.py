@@ -1017,6 +1017,32 @@ def split_assignment(text):
     return None, text
 
 
+_UNIT_AFTER = r"""(?=\s*(?:"|'|(?:in|inch|inches|ft|foot|feet|mm|cm|m|um|thou|mil)(?![A-Za-z0-9_])))"""
+_MIXED = re.compile(r"(?<![\w.)])(\d+)\s+(\d+)\s*/\s*(\d+)(?![\w.(])")
+_FRACTION_UNIT = re.compile(r"(?<![\w.)/])(\d+)\s*/\s*(\d+)" + _UNIT_AFTER)
+
+
+def _number(value):
+    text = repr(float(value))
+    return text[:-2] if text.endswith(".0") else text
+
+
+def fractions(text):
+    """Fractions as an inch design types them, made numbers: a mixed number ("1 1/2",
+    "1 3/8 in") and a fraction with a unit after it ("3/4 in", where the unit belongs to the
+    whole fraction, not to the 4). Other fractions ("1/2", "Width/2") stay divisions."""
+
+    def mixed(match):
+        whole, top, bottom = (int(g) for g in match.groups())
+        return _number(whole + top / float(bottom)) if bottom else match.group(0)
+
+    def simple(match):
+        top, bottom = (int(g) for g in match.groups())
+        return _number(top / float(bottom)) if bottom else match.group(0)
+
+    return _FRACTION_UNIT.sub(simple, _MIXED.sub(mixed, text))
+
+
 def read(
     text,
     params=None,
@@ -1044,6 +1070,7 @@ def read(
         text = text[1:].strip()
     if not text:
         raise ParameterError("Type a value.")
+    text = fractions(text)  # ("1 1/2", "3/4 in": numbers, as an inch design types them)
     tree = _Parser(text).parse()
     reader = _Reader(text, dict(params or {}), unit, strict, resolve, angle_unit)
     reader.spelled = dict(spelled or {})

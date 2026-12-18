@@ -71,7 +71,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Hardware iso4762. Its id is 'Hardware'. Bodies now: Body1: 23827.3 mm3, 60 x 40 x 10 mm; Body001: 134.924 mm3, 5.5 x 5.5 x 13 mm.
+Done: AI: Hardware iso4762. Its id is 'Hardware'. Bodies now: Body1: 23827.3 mm3, 60 x 40 x 10 mm; Body1: 134.924 mm3, 5.5 x 5.5 x 13 mm.
 ```
 
 ## More argument examples

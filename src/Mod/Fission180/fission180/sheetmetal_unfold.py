@@ -32,6 +32,7 @@ import math
 
 import FreeCAD as App
 import Part
+from . import merge_faces
 
 from . import sheetmetal_core as sm_core
 
@@ -536,7 +537,7 @@ def unfold(
         except Exception as exc:
             raise UnfoldError("the laid-flat pieces could not be joined (%s)" % exc)
     try:
-        fused = fused.removeSplitter()
+        fused = merge_faces.refined(fused)
     except Exception:
         pass
     total = sum(s.Volume for s in shapes)
@@ -970,7 +971,7 @@ def refold(folded, result, flat_after, gap=0.02):
     if adds:
         out = out.fuse(adds)
     try:
-        out = out.removeSplitter()
+        out = merge_faces.refined(out)
     except Exception:
         pass
     return out

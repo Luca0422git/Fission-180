@@ -34,7 +34,7 @@ try:
 except ImportError:  # the ribbon's unit tests read SPECS without FreeCAD
     App = V = None
 
-from . import edge_kind, labels  # noqa: E402
+from . import edge_kind, flat_faces, labels  # noqa: E402
 
 EPS = 1e-9
 TOL = 1e-6  # mm: "on", "meets", "in one plane"
@@ -270,7 +270,8 @@ def alive(obj):
 
 
 def _surface_kind(face):
-    return type(face.Surface).__name__
+    # "Plane" for every flat face: a tapered extrude's B-spline walls too (flat_faces)
+    return flat_faces.kind(face)
 
 
 def _curve_kind(edge):
@@ -278,7 +279,8 @@ def _curve_kind(edge):
 
 
 def is_straight(edge):
-    return _curve_kind(edge) in ("Line", "LineSegment")
+    # (a tapered extrude's upright edges are straight B-spline curves: edge_kind.is_straight)
+    return edge_kind.is_straight(edge)
 
 
 def is_circular(edge):

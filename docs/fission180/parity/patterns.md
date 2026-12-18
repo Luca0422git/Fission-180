@@ -159,7 +159,6 @@ two-direction patterns are right on stock FreeCAD and in old files too (golden
 | A pattern of bodies whose references lie in another body with a moved placement | The references are read in the copied body's coordinates |
 | Delete on one copy of a pattern of bodies (Fusion: deletes the whole pattern, source 12; Remove takes one) | Fission 180 deletes that copy only; a later edit of the pattern does not make it again (its hidden copy step stays). Not changed by the 2026-10-16 fix |
 | Editing a pattern of bodies shows the body as it is now, not as it was at the pattern (Fusion rolls the design back to the step being edited) | An edge a later step made or moved is refused with the reason ("That was made after this pattern..."); origin axes and planes always work |
-| Undo of a history-marker roll that stood right before a step outside the bodies (a pattern of bodies, a component) | The marker comes back after that step: the "marker before" note is kept in the document's Meta, which FreeCAD's undo does not restore (all such steps, not only patterns) |
 | Pattern on Path: Start Point dragged along the path in the view | Typed in its field only (no handle on the path yet) |
 | Timeline icon of Pattern on Path | Named "Pattern on Path", shown with the Rectangular Pattern's icon (there is no icon of its own yet) |
 | Patterning a pattern step alone | Repeats the step's copies, not the original it copies (as Fusion's pattern feature stands for its copies); pick the original step too for whole rows |

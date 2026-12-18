@@ -2,13 +2,13 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 715 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
+Fission 180's golden models are 718 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
 
 ## By feature
 
 Each model is listed under its first tag; its other tags follow it.
 
-### sheetmetal (97)
+### sheetmetal (99)
 
 - `sheetmetal_base_flange_join`: A second base flange joined to the first plate (Operation Join) [flange]
 - `sheetmetal_base_flange_new_component`: Base flange as New Component: a Sheet Metal component with its own body [flange]
@@ -16,6 +16,8 @@ Each model is listed under its first tag; its other tags follow it.
 - `sheetmetal_base_flange_side2_rule`: Base flange with a 0.5 mm rule, Side 2 then Centered [flange]
 - `sheetmetal_contour_flange_l`: Contour flange from an L line: the corner becomes a bend of the rule's radius [flange]
 - `sheetmetal_contour_flange_on_edge`: Contour flange drawn from the end of a sheet edge: it runs along the edge, bent out of the sheet [flange]
+- `sheetmetal_contour_flange_on_edge_symmetric`: Contour flange from a sheet edge, Width Symmetric 10 (bend reliefs at both ends) [flange]
+- `sheetmetal_contour_flange_on_edge_two_sides`: Contour flange from a sheet edge, Width Two Sides 5 / 10 from the edge's middle [flange]
 - `sheetmetal_contour_flange_two_sides`: Contour flange Direction Two Sides (20 one way, 5 the other) and Side 2 [flange]
 - `sheetmetal_edge_flange_adjacent_later`: A second Flange on the plate edge next to an earlier edge flange (its side face runs on into the first flange's end face) [flange]
 - `sheetmetal_edge_flange_angle_edit`: Edge flange edited from 90 to 45 degrees [flange]
@@ -816,6 +818,11 @@ Each model is listed under its first tag; its other tags follow it.
 - `live_spline_top_chamfer`: Live picture on the exact result: spline wall's top edge, chamfer 1 mm [chamfer, live-blend, free-form]
 - `live_spline_top_fillet`: Live picture on the exact result: spline wall's top edge, fillet 1 mm [fillet, live-blend, free-form]
 
+### coil (2)
+
+- `sf_coil_old_narrow_upgraded`: A narrowing coil saved by Fission 180 before the 2026-10-11 fixes (its mirror image) is rebuilt right when the file is opened [reopen, upgrade]
+- `sf_coil_section_inside_outside`: Coil diameter 20, 4 turns, 20 high, a 2 mm round section Inside the diameter, edited to Outside, saved and reopened [primitives, edit]
+
 ### export (2)
 
 - `export_report_design`: Export report: what STEP, IGES, STL, 3MF and OBJ leave out of a design with components, a hidden body and a material [export-report, components]
@@ -830,10 +837,6 @@ Each model is listed under its first tag; its other tags follow it.
 
 - `picks_fillet_chamfer_kept_after_reopen`: A round and a chamfer keep their edges when the extrude under them gets a taper, after the design was saved and opened again [reference-stability, reopen]
 - `picks_shell_kept_on_taper`: A shell keeps its open top face when the extrude under it gets a taper [reference-stability, edit]
-
-### coil (1)
-
-- `sf_coil_old_narrow_upgraded`: A narrowing coil saved by Fission 180 before the 2026-10-11 fixes (its mirror image) is rebuilt right when the file is opened [reopen, upgrade]
 
 ### flat-pattern (1)
 
@@ -895,7 +898,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `cam_post` | `cam_post` | 1 | `cam_plate_face_contour_drill` |
 | `cam_setup` | `cam_setup` | 3 | `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill` |
 | `chamfer` | (a test helper) | 2 | `chamfer_one_edge`, `chamfer_top_edges` |
-| `check` | (a test helper) | 92 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
+| `check` | (a test helper) | 93 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
 | `circular_pattern` | `circular_pattern` | 4 | `pattern_circ_after_primitive_off_origin`, `pattern_circ_faces_bolt_circle`, `pattern_circ_suppressed_bodies`, `pattern_circ_symmetric_holes` |
 | `com_expect` | (a test helper) | 2 | `inspect_com_interference`, `inspect_com_materials` |
 | `combine` | `combine` | 10 | `bodies_combine_cut`, `bodies_combine_cut_cylinder`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool`, `bodies_combine_intersect` |
@@ -948,7 +951,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `press_pull_type` | `press_pull` | 4 | `modify2_presspull_modify_extrude`, `modify2_presspull_modify_offset`, `modify2_presspull_modify_pocket`, `modify2_presspull_new_offset` |
 | `rectangular_pattern` | `rectangular_pattern` | 19 | `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope`, `modify2_pattern_identical_to_slope` |
 | `remove_bodies` | `remove_bodies` | 1 | `direct_remove_body` |
-| `reopen` | (a test helper) | 18 | `boundary_fill_box_two_cells`, `fillet2_two_sets`, `live_fillet2_two_sets`, `picks_fillet_chamfer_kept_after_reopen`, `sf_coil_old_narrow_upgraded` |
+| `reopen` | (a test helper) | 19 | `boundary_fill_box_two_cells`, `fillet2_two_sets`, `live_fillet2_two_sets`, `picks_fillet_chamfer_kept_after_reopen`, `sf_coil_old_narrow_upgraded` |
 | `reopen_check` | (a test helper) | 2 | `extrude_multi_cut_reopen`, `surface3_stitch_join` |
 | `replace_face` | `replace_face` | 6 | `direct_replace_face_edit_down`, `direct_replace_face_up_to_body`, `modify2_replace_face_cone`, `surface4_replace_face`, `surface4_replace_face_curved` |
 | `revolve` | (a test helper) | 7 | `groove_ring`, `pp_cone_side_pull`, `pp_cone_side_push`, `pp_tangent_dome_pull`, `revolve_cylinder` |
@@ -957,12 +960,12 @@ Each model is listed under its first tag; its other tags follow it.
 | `section_expect` | (a test helper) | 1 | `inspect_measure_section` |
 | `sf_boss` | `boss` | 9 | `plastic_boss_alignment_roots`, `plastic_boss_blends`, `plastic_boss_enclosure`, `plastic_boss_fastener`, `plastic_boss_hole_radii` |
 | `sf_boss_fastener` | `boss_fastener` | 1 | `plastic_boss_fastener` |
-| `sf_coil` | `coil` | 13 | `sf_coil_basic`, `sf_coil_cut_block`, `sf_coil_edit_turns`, `sf_coil_old_narrow_upgraded`, `sf_coil_param_driven` |
-| `sf_curves` | `create_curve_sketch` | 104 | `extrude_thin_arc_center`, `extrude_thin_open_l`, `sf_loft_centerline_ends`, `sf_loft_centerline_torus`, `sf_loft_cone_point` |
+| `sf_coil` | `coil` | 14 | `sf_coil_basic`, `sf_coil_cut_block`, `sf_coil_edit_turns`, `sf_coil_old_narrow_upgraded`, `sf_coil_param_driven` |
+| `sf_curves` | `create_curve_sketch` | 106 | `extrude_thin_arc_center`, `extrude_thin_open_l`, `sf_loft_centerline_ends`, `sf_loft_centerline_torus`, `sf_loft_cone_point` |
 | `sf_draft` | `draft` | 21 | `sf_draft_base_top_face`, `sf_draft_boss_short_of_point`, `sf_draft_bottom_face_flipped`, `sf_draft_cylinder`, `sf_draft_edit_angle` |
 | `sf_draft2` | `draft` | 6 | `modify2_draft_fixed_symmetric`, `modify2_draft_fixed_two_side`, `modify2_draft_parting_plane_two_side`, `modify2_draft_parting_sketch_one_side`, `modify2_draft_symmetric_cylinder` |
 | `sf_draft_edit` | `edit_step` | 2 | `sf_draft_edit_angle`, `sf_draft_ellipse_wall_edit` |
-| `sf_flange` | `flange` | 82 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
+| `sf_flange` | `flange` | 84 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
 | `sf_flange_edit` | `edit_step` | 6 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_two_sides`, `sheetmetal_edge_flange_angle_edit`, `sheetmetal_edge_flange_bend_positions`, `sheetmetal_extrude_cut_then_edit` |
 | `sf_flat_pattern` | `flat_pattern` | 30 | `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld` |
 | `sf_gear` | `gear` | 7 | `sf_gear_cut_block`, `sf_gear_edit_teeth`, `sf_gear_english`, `sf_gear_internal`, `sf_gear_join_block` |
@@ -977,7 +980,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_pipe` | `pipe` | 14 | `sf_join_away_new_body`, `sf_pipe_corner_hollow_cut`, `sf_pipe_corner_intersect`, `sf_pipe_corner_mitre_join`, `sf_pipe_edge_auto_join` |
 | `sf_plastic_rule` | `plastic_rule` | 2 | `plastic_rule_boss_wall`, `plastic_rule_edit_moves_boss` |
 | `sf_primitive` | `primitive` | 38 | `anim_auto_explode_one_level`, `anim_sequential_transform_reverse`, `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill` |
-| `sf_primitive_edit` | `edit_step` | 3 | `sf_box_pocket_edit_join`, `sf_coil_edit_turns`, `sf_pipe_triangle_edit` |
+| `sf_primitive_edit` | `edit_step` | 4 | `sf_box_pocket_edit_join`, `sf_coil_edit_turns`, `sf_coil_section_inside_outside`, `sf_pipe_triangle_edit` |
 | `sf_refold` | `refold` | 2 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside` |
 | `sf_rest` | `rest` | 3 | `plastic_rest_closed_box`, `plastic_rest_cut`, `plastic_rest_cylinder` |
 | `sf_revolve` | `revolve` | 21 | `modify2_replace_face_cone`, `sf_auto_cut_other_body`, `sf_revolve_cone`, `sf_revolve_construction_follows`, `sf_revolve_cut_other_body` |
@@ -1014,7 +1017,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_unfold` | `unfold` | 3 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 36 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 616 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 618 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |

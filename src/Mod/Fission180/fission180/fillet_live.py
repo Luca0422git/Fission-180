@@ -27,7 +27,7 @@ to the exact limit (value_limits).
 
 import math
 
-from . import blend, edge_kind, fillet_core, fillet_sets, live_stop
+from . import blend, edge_kind, fillet_core, fillet_section, fillet_sets, live_stop
 from . import fillet_live_core as core
 
 try:  # FreeCAD ships numpy
@@ -100,7 +100,12 @@ def plan(info, spec, groups, refs2=(), features=(), features2=()):
             continue
         chain = bool(row.get("tangent_chain", True))
         sides = fillet_sets.asymmetric_faces(info, refs, chain, bool(row.get("flip")))
+        every = info.shape.Edges
         for name, face in sides.items():
+            if not fillet_section.sweeps(info.shape, int(name[4:]), every):
+                # an edge the exact solid refuses at every size: no picture of a round that
+                # never comes (Luca, 2026-12-18: a picture over his tapered prism, refused)
+                raise ValueError("an Asymmetric round cannot be swept along %s" % name)
             out.append((name, {"kind": "conic", "row": i, "d1": face}))
         taken.update(sides)
     for name, i, wanted in fillet_sets._claims(info, rows, groups, taken):

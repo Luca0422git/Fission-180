@@ -1,0 +1,46 @@
+{
+  "id": "sf_coil_section_inside_outside",
+  "title": "Coil diameter 20, 4 turns, 20 high, a 2 mm round section Inside the diameter, edited to Outside, saved and reopened",
+  "tags": [
+    "coil",
+    "primitives",
+    "edit"
+  ],
+  "steps": [
+    {
+      "op": "sf_coil",
+      "id": "c1",
+      "plane": "XY",
+      "diameter": 20,
+      "revolutions": 4,
+      "height": 20,
+      "section_size": 2,
+      "section_position": "inside"
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 710.6115168784338,
+        "solids": 1,
+        "source": "analytic",
+        "note": "Inside: the section's centre 9 from the axis; Pappus (the section is upright, rising adds nothing): pi 1^2 x 2 pi 9 x 4 = 72 pi^2"
+      }
+    },
+    {
+      "op": "sf_primitive_edit",
+      "target": "c1",
+      "set": {
+        "section_position": "outside"
+      }
+    },
+    {
+      "op": "reopen"
+    }
+  ],
+  "expect": {
+    "volume": 868.5251872958635,
+    "solids": 1,
+    "source": "analytic",
+    "note": "Outside: the section's centre 11 from the axis: pi 1^2 x 2 pi 11 x 4 = 88 pi^2"
+  }
+}

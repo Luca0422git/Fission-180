@@ -342,19 +342,42 @@ def on_edge():
     h.check("a contour flange", p is not None and p.kind == "contour", p and p.kind)
     h.check("found the sheet edge it starts at", p is not None and p.attached is not None)
     h.check("Operation Join", p is not None and p.operation_box.currentData() == "join")
-    h.check("no Distance (it runs the whole edge)", not sm.shown("distance"))
+    h.check("no Distance (it runs along the edge)", not sm.shown("distance"))
     h.check(
-        "says so", p is not None and "runs the whole edge" in p.mode.text(), p and p.mode.text()
+        "says so", p is not None and "runs along the edge" in p.mode.text(), p and p.mode.text()
     )
+    h.check("the Width row, Full Edge", sm.shown("width_type") and sm.widget("width_type").currentText() == "Full Edge")
     vol = sm.volume(s["plate"])
     expect = 1470 + 30 * (2 * (math.pi / 2) * 1.5 + 7 + 8)
     h.check(
         "bent out of the sheet along the edge (by hand)", sm.near(vol, expect, 1e-7), (vol, expect)
     )
     h.shot("3-on-edge")
+    sm.choose("width_type", "Symmetric")
+
+
+def on_edge_symmetric():
+    sm.settle()
+    h.check("Width shown", sm.shown("width"))
+    sm.type_field("width", "10")
+
+
+def on_edge_ten():
+    sm.settle()
+    vol = sm.volume(s["plate"])
+    # 10 of the 30 mm edge: cut back 1 x 10, the section x 10, a Round bend relief (1 wide,
+    # 0.5 deep past the cut back) at each end (golden sheetmetal_contour_flange_on_edge_symmetric)
+    expect = 1500 - 10 + 10 * (3 * math.pi / 2 + 15) - 2 * (1 + math.pi * 0.25 / 2)
+    h.check("Symmetric 10 with bend reliefs (by hand)", sm.near(vol, expect, 1e-7), (vol, expect))
+    h.check("no message", sm.message() == "", sm.message())
+    sm.choose("width_type", "Full Edge")
 
 
 def ok_on_edge():
+    sm.settle()
+    vol = sm.volume(s["plate"])
+    expect = 1470 + 30 * (2 * (math.pi / 2) * 1.5 + 7 + 8)
+    h.check("Full Edge again", sm.near(vol, expect, 1e-7), (vol, expect))
     sm.ok()
 
 
@@ -414,6 +437,8 @@ h.run(
         edge_contour,
         click_side_line,
         on_edge,
+        on_edge_symmetric,
+        on_edge_ten,
         ok_on_edge,
         on_edge_done,
     ],

@@ -84,6 +84,7 @@ import time
 from . import log, warn
 from . import recognize_core as core
 from .ai import progress
+from . import merge_faces
 
 
 class RecognizeError(ValueError):
@@ -1536,7 +1537,7 @@ class _Reader:
             if not got.isNull() and got.isValid() and len(got.Solids) == 1:
                 out = got.Solids[0]
                 try:
-                    refined = out.removeSplitter()
+                    refined = merge_faces.refined(out)
                     if not refined.isNull() and refined.isValid() and len(refined.Solids) == 1:
                         out = refined.Solids[0]
                 except Exception:
@@ -2023,7 +2024,7 @@ class _Reader:
             base, ok = start, []
         if base is not start or holes_ok:
             try:
-                refined = base.removeSplitter()
+                refined = merge_faces.refined(base)
                 if not refined.isNull() and refined.isValid() and len(refined.Solids) == 1:
                     base = refined.Solids[0]
             except Exception:
@@ -2035,7 +2036,7 @@ class _Reader:
             if base is None:
                 base, ok = start, []
             try:
-                refined = base.removeSplitter()
+                refined = merge_faces.refined(base)
                 if not refined.isNull() and refined.isValid() and len(refined.Solids) == 1:
                     base = refined.Solids[0]
             except Exception:
@@ -4236,7 +4237,7 @@ def _extrude_faces(faces, plane, lo, hi):
     shape = solids[0]
     for s in solids[1:]:
         shape = shape.fuse(s)
-    return shape if len(solids) == 1 else shape.removeSplitter()
+    return shape if len(solids) == 1 else merge_faces.refined(shape)
 
 
 def _op(kind, faces, plane, lo, hi):

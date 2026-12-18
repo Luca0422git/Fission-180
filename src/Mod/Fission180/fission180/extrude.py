@@ -81,6 +81,7 @@ A Join that touches no body at all makes a new body (Fusion). Followers link the
 import json
 
 import FreeCAD as App
+from . import merge_faces
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 DIRECTIONS = ("one_side", "two_sides", "symmetric")
@@ -1514,7 +1515,7 @@ class ExtrudeFeature:
             else:
                 result = tool
             if obj.Refine:
-                result = result.removeSplitter()
+                result = merge_faces.refined(result)
         except prism.PrismError as exc:
             raise ExtrudeError(str(exc))
         if result.isNull() or not result.Solids or result.Volume < TOL:
@@ -2243,12 +2244,14 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
             if hide:
                 _sync_pieces(feature, options)
             return feature
-        blocking = dependents(feature)
+        # Rebuilt as another kind in its own body (a taper FreeCAD's extrude cannot make,
+        # another operation), later steps are moved onto the new step (_move_users below),
+        # as Fusion keeps them; only a move to another body cannot take them along.
+        blocking = [] if owner_body(feature) is target else dependents(feature)
         if blocking:
             raise ExtrudeError(
-                "%s is used by %s, and this change needs a new kind of extrude (another "
-                "operation or body, or a taper FreeCAD's extrude cannot make), so it cannot be "
-                "made here. Make a new extrude instead."
+                "%s is used by %s, and this change moves it to another body, where they "
+                "cannot follow it. Make a new extrude instead."
                 % (feature.Label, ", ".join(o.Label for o in blocking))
             )
     old_meta = load_meta(feature) if feature is not None else {}
@@ -2288,6 +2291,8 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
         raise
     # The other bodies' steps follow the new lead (before the old one goes, with its links).
     sync_followers(new, participants, options, old=feature)
+    if before is not None:
+        _move_users(feature, new)
     if feature is not None:
         from .extrude_bodies import followers_of, is_pieces
 
@@ -2308,6 +2313,34 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     if hide:
         _sync_pieces(new, options)
     return new
+
+
+def _move_users(old, new):
+    """The later steps of the body that use `old`'s faces and edges (a sketch on its top, a
+    fillet on its edge, a hole's sketch on its face) moved onto `new`, its replacement of
+    another kind, before `old` goes. Each face or edge is taken where it is the same one, or
+    found again by refind.py's rule, which refuses when in doubt: a step whose face cannot be
+    found for sure turns red and says to pick it again (curves.relink_users, sure). Inside
+    the caller's undo step. Never raises: a step left on `old` reports its lost link itself."""
+    from . import curves
+    from .extrude_bodies import followers_of
+
+    try:
+        followers = followers_of(old)
+        users = [
+            o
+            for o in old.InList
+            if o is not new
+            and o.TypeId not in ("PartDesign::Body", "App::Part", "App::Origin")
+            and not is_helper(o)
+            and not any(o is f for f in followers)
+        ]
+        if users and curves.computed(new):
+            curves.relink_users(old, new, sure=True, users=users)
+    except Exception as exc:
+        from . import warn
+
+        warn("extrude: later steps not moved onto the new extrude: %s" % exc)
 
 
 def _sync_pieces(feature, options):

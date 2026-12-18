@@ -32,7 +32,7 @@ import math
 
 import FreeCAD as App
 
-from . import hole_tables, shape_checks
+from . import flat_faces, hole_tables, shape_checks
 from . import thread_tables as tables
 
 TYPE = "PartDesign::Hole"
@@ -403,7 +403,7 @@ def earliest_face(base, face_name, point, same_outline=False):
         face = base.Shape.getElement(face_name)
     except Exception:
         return base, face_name
-    if face.Surface.TypeId != "Part::GeomPlane":
+    if not flat_faces.flat(face):
         return base, face_name
     normal = face_normal_at(face, point)
     best = (base, face_name)
@@ -422,7 +422,7 @@ def earliest_face(base, face_name, point, same_outline=False):
             other = obj.Shape.getElement(name)
         except Exception:
             break
-        if other.Surface.TypeId != "Part::GeomPlane":
+        if not flat_faces.flat(other):
             break
         if face_normal_at(other, point).dot(normal) < 1.0 - 1e-9:
             break
@@ -487,7 +487,7 @@ def _attach(sketch, body, base, face_name, point, hole=None):
     HoleOnFace helper: cylinders, cones, spheres and tori; other faces keep the spot)."""
     face = base.Shape.getElement(face_name)
     point = snap_to_face(face, point)
-    if face.Surface.TypeId == "Part::GeomPlane":
+    if flat_faces.flat(face):
         _drop_follow_face(hole, sketch)
         sketch.AttachmentOffset = App.Placement()
         sketch.AttachmentSupport = [earliest_face(base, face_name, point)]
@@ -604,7 +604,7 @@ def on_flat_face(hole):
     if spot is None:
         return True
     try:
-        return spot[0].Shape.getElement(spot[1]).Surface.TypeId == "Part::GeomPlane"
+        return flat_faces.flat(spot[0].Shape.getElement(spot[1]))
     except Exception:
         return True
 
@@ -625,7 +625,7 @@ def on_freeform_face(hole):
     if spot is None:
         return False
     try:
-        kind = spot[0].Shape.getElement(spot[1]).Surface.TypeId
+        kind = flat_faces.type_id(spot[0].Shape.getElement(spot[1]))
     except Exception:
         return False
     return kind != "Part::GeomPlane" and kind not in CURVED_KINDS
@@ -664,7 +664,7 @@ def set_position(hole, base, face_name, point, refs=None):
     except Exception:
         raise HoleError("That face is gone. Click a face of the part.")
     current = sketch.AttachmentSupport
-    if face.Surface.TypeId == "Part::GeomPlane":
+    if flat_faces.flat(face):
         src, src_name = earliest_face(base, face_name, point)
     else:
         src, src_name = None, ""  # a curved face: always placed again (tangent plane)
@@ -1016,7 +1016,7 @@ def depth_along(point, direction, ref):
     base_place = body_placement(obj)
     if not base_place.isIdentity():
         face.transformShape(base_place.toMatrix())
-    if face.Surface.TypeId == "Part::GeomPlane":
+    if flat_faces.flat(face):
         c = face.Vertexes[0].Point if face.Vertexes else face.CenterOfMass
         return _plane_distance(point, direction, c, face.normalAt(0, 0))
     else:

@@ -17,7 +17,9 @@ Enter.
   E  the fit point (10, 0) clicked (selected), right-click > Tangent Handle: a handle line at
      that fit point; an Angle of 0 on it (by script: dimensioning a line is the subject of
      other scenarios): the spline runs level through (10, 0); Horizontal works the same way
-  F  save, close, reopen: both handles and the angle are there, the sketch solves
+  G  the end fit point (-30, 0), right-click > Tangent Handle: the handle is centred on the
+     fit point (Fusion; it ran from the end along the first pole leg), the tangent along it
+  F  save, close, reopen: the three handles and the angle are there, the sketch solves
 """
 
 import math
@@ -263,6 +265,41 @@ def e_made():
     st.sketch_ok("E with the angle")
 
 
+# -- G ------------------------------------------------------------------------------------
+def g_pick():
+    st.esc()
+    Gui.Selection.clearSelection()
+    s["end"] = min(fits(), key=lambda p: math.hypot(p[0] + 30, p[1]))
+    st.click(V(s["end"][0], s["end"][1], 0), towards=V(-1.0, 0.6, 0))
+
+
+def g_menu():
+    pos = h.screen_point(st.g(V(s["end"][0], s["end"][1], 0)))
+    QtTest.QTest.mouseClick(h.gl_widget(), QtCore.Qt.RightButton, QtCore.Qt.NoModifier, pos)
+
+
+g_menu.done = lambda: si.marking_menu() is not None
+g_menu.done_what = "the sketch's right-click menu is open"
+
+
+def g_made():
+    h.wait_for(lambda: len(handle_lines()) == 3, "the end handle")
+    found = [(p, l) for p, l in handle_lines() if near(p, s["end"], 1e-6)]
+    h.check("G a handle at the end fit point", len(found) == 1, handle_lines())
+    if not found:
+        return
+    p, line = found[0]
+    g = sk().Geometry[line]
+    mid = (g.StartPoint + g.EndPoint) * 0.5
+    h.check("G ...centred on the fit point", near((mid.x, mid.y), p, 1e-6), (mid, p))
+    d = g.EndPoint - g.StartPoint
+    handle_deg = math.degrees(math.atan2(d.y, d.x))
+    tangent = model().tangent_degrees(sk(), spline(), p)
+    h.check("G ...the tangent along it", abs((handle_deg - tangent + 90) % 180 - 90) < 1e-6,
+            (handle_deg, tangent))
+    st.sketch_ok("G with the end handle")
+
+
 # -- F ------------------------------------------------------------------------------------
 def f_finish():
     st.esc()
@@ -281,7 +318,7 @@ def f_reopen():
 
 
 def f_check():
-    h.check("F both handles are there after reopening", len(handle_lines()) == 2, handle_lines())
+    h.check("F the three handles are there after reopening", len(handle_lines()) == 3, handle_lines())
     h.check("F the angle is there", any(c.Type == "Angle" for c in sk().Constraints))
     h.check("F the sketch solves", sk().solve() == 0, sk().solve())
 
@@ -290,6 +327,6 @@ h.run(
     "sketch_spline_handles",
     st.start_steps("SplineHandles")
     + [start] + click_steps() + [finish_spline, a_check, b_select, b_shown, c_drag, c_check]
-    + [d_undo, d_undone, d_redone, e_pick, e_menu, e_choose, e_made, f_finish, f_reopen, f_check],
+    + [d_undo, d_undone, d_redone, e_pick, e_menu, e_choose, e_made, g_pick, g_menu, e_choose, g_made, f_finish, f_reopen, f_check],
     paced_by="state",
 )

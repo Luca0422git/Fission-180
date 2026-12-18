@@ -84,16 +84,16 @@ def _clean(start):
 
 
 def _round_of(result, base):
-    """(what the round added, what it took away) in mm3: the boolean difference with the
-    part, measured on a fine mesh. OpenCASCADE's own volume of this part is up to 6 % apart
-    for one solid (B-spline faces), its difference of two volumes useless here."""
-    import MeshPart
+    """(what the round added, what it took away) in mm3: OpenCASCADE's volume of the boolean
+    difference with the part, the round itself. (OpenCASCADE's volume of the whole housing is
+    up to 6 % apart for one solid, so a difference of two such volumes is useless; the round's
+    own piece measures 2068.9 mm3 at 0.25 in, 2068.3 on a fine mesh. A mesh fine enough for a
+    0.15 mm round had 4.7 million facets, took 7 minutes and was 4.6 times off.)"""
 
     def volume(shape):
         if shape.isNull() or not shape.Solids:
             return 0.0
-        mesh = MeshPart.meshFromShape(Shape=shape, LinearDeflection=0.001, AngularDeflection=0.02)
-        return abs(mesh.Volume)
+        return abs(shape.Volume)
 
     return volume(result.cut(base)), volume(base.cut(result))
 
@@ -313,6 +313,142 @@ def case_documents(half):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _through_round(size):
+    """Half of OpenCASCADE's own round of the tube passed right through (see case_reference)."""
+    through = _clean(-ROD_END)
+    loop = [
+        e
+        for e in through.Edges
+        if sorted(
+            round(f.Surface.Radius, 3)
+            for f in blend.faces_of(through, e)
+            if hasattr(f.Surface, "Radius")
+        )
+        == [round(ROD, 3), round(R_OUT, 3)]
+    ]
+    return _round_of(through.makeFillet(size, loop), through)[0] / 2.0
+
+
+def case_small():
+    """0.15 mm was refused on the replay's housing (a boolean on that part went wrong, and
+    FreeCAD's removeSplitter, run on the part itself before every blend, changed its edges)."""
+    for size in (0.15, 0.1):
+        fillet_robust.reset()
+        shape = _fixture()
+        name = _junction(shape)
+        result, route = _trial(shape, name, size)
+        if not _print(result is not None, "%g mm builds on the housing (%s)" % (size, route)):
+            continue
+        added, lost = _round_of(result, shape)
+        expect = _through_round(size)
+        _print(
+            # (measured to about 0.02 mm3: the boolean difference with a part that is not
+            # clean; OpenCASCADE's whole-part volumes are a few mm3 apart)
+            abs(added - expect) < max(0.02 * expect, 0.03) and lost < 1e-3,
+            "%g mm adds %.4f mm3, half the through tube's %.4f (takes away %.4f)"
+            % (size, added, expect, lost),
+        )
+
+
+def _split_junction():
+    """The housing built clean with the tube's seam on its side: the junction comes in two
+    edges, as on the housing built by sketches (golden book_tesla_inlet_round)."""
+    housing = Part.makeCylinder(R_OUT, WIDTH, V(0, -WIDTH / 2.0, 0), V(0, 1, 0))
+    tube = Part.makeCylinder(ROD, ROD_END, V(0, 0, CENTER), V(1, 0, 0))
+    tube.rotate(V(0, 0, CENTER), V(1, 0, 0), 90)
+    chamber = Part.makeCylinder(R_IN, WIDTH, V(0, -WIDTH / 2.0, 0), V(0, 1, 0))
+    shape = housing.fuse(tube).cut(chamber).removeSplitter()
+    pieces = []
+    for i, edge in enumerate(shape.Edges, start=1):
+        radii = sorted(
+            round(f.Surface.Radius, 3)
+            for f in blend.faces_of(shape, edge)
+            if hasattr(f.Surface, "Radius")
+        )
+        if radii == [round(ROD, 3), round(R_OUT, 3)]:
+            pieces.append(i)
+    return shape, pieces
+
+
+def case_half_picked():
+    """One of the junction's two edges picked: the round runs along the whole junction, as
+    OpenCASCADE's own blend does along edges that run on into each other smoothly (and as
+    Fusion's Tangent Chain, on by default): the same solid from either edge, and from both."""
+    shape, pieces = _split_junction()
+    if not _print(len(pieces) == 2, "the junction comes in two edges (%r)" % pieces):
+        return
+    whole = _through_round(BOOK)
+    volumes = []
+    for picked in ([pieces[0]], [pieces[1]], pieces):
+        fillet_robust.reset()
+        info = blend.ShapeInfo(shape)
+        try:
+            result = blend.trial("fillet", info, ["Edge%d" % i for i in picked], {"radius": BOOK})
+        except blend.BlendError as exc:
+            result = None
+            route = str(exc)
+        else:
+            route = fillet_robust.used()
+        added = result.Volume - shape.Volume if result is not None else 0.0
+        volumes.append(added)
+        _print(
+            result is not None and abs(added - whole) < 0.005 * whole,
+            "Edge%s picked (%s): the whole round (%.3f mm3, %.3f)"
+            % ("+".join(str(i) for i in picked), route, added, whole),
+        )
+    _print(
+        max(volumes) - min(volumes) < 1e-6 * max(1.0, max(volumes)),
+        "the same solid whichever is picked (%r)" % volumes,
+    )
+
+
+def case_step_reuses_check():
+    """The step a dialog makes after its check builds nothing again: the kernel's refusal and
+    the route's solid are remembered for the same part and blend (the golden's AI step took
+    10 s, two full builds)."""
+    from fission180 import bodies
+
+    calls = []
+    once, build = fillet_sets.kernel_once, blend._build
+    ran = fillet_sets._kernel_once
+
+    def counted(*args, **kw):
+        calls.append(1)
+        return ran(*args, **kw)
+
+    def counted_build(*args, **kw):
+        calls.append(1)
+        return build(*args, **kw)
+
+    fillet_sets._kernel_once = counted
+    blend._build = counted_build
+    doc = App.newDocument("TeslaInletReuse")
+    try:
+        body = bodies.new_body(doc, "Housing")
+        base = doc.addObject("Part::Feature", "Housing")
+        base.Shape = _fixture()
+        body.BaseFeature = base
+        doc.recompute()
+        fillet_robust.reset()
+        tip = body.Tip  # (what the dialog rounds: the body's base feature)
+        name = _junction(tip.Shape)
+        info = blend.ShapeInfo(tip.Shape)
+        blend.check_build("fillet", info, [name], {"radius": BOOK})
+        checked = len(calls)
+        step = blend.make_best(body, tip, [name], "fillet", {"radius": BOOK})
+        doc.recompute()
+        _print(
+            checked >= 1 and len(calls) == checked and "Invalid" not in list(step.State),
+            "the step after the check runs the kernel no more (%d runs for the check, %d after)"
+            % (checked, len(calls) - checked),
+        )
+    finally:
+        fillet_sets._kernel_once = ran
+        blend._build = build
+        App.closeDocument(doc.Name)
+    del once
+
+
 def main():
     try:
         half = case_reference()
@@ -321,6 +457,9 @@ def main():
             lambda: case_clean_part(half),
             lambda: case_history(half),
             lambda: case_documents(half),
+            case_small,
+            case_half_picked,
+            case_step_reuses_check,
         ):
             try:
                 case()

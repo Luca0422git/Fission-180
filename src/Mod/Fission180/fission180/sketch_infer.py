@@ -49,6 +49,8 @@ and counted from the clicks.
 Never lets an exception out of an event handler or timer (warn() and carry on).
 """
 
+import math
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -1022,6 +1024,20 @@ class Inference:
         except Exception as exc:
             warn("sketch inference: %s" % exc)
 
+    def line_restarted(self):
+        """Fission 180 started FreeCAD's Line tool again (TangentArc._go_on: the chain goes
+        on from the tangent arc's free end): the line FreeCAD was drawing from the joint
+        (only its first click made) went with it, so its record goes too and the next
+        click starts a new one, as after any finished shape. The arc's own step commits
+        while _applying, so commit_signal never closed that record: the line from the
+        arc's end was read as clicked from the joint before the arc, and _spurious_ties
+        left out FreeCAD's Coincident of the line with the arc's end and moved the line
+        onto the old joint (CI 2026-12-18: replay_05_carabiner's path left with 2 DoF and
+        227 mm round, vr_pointer's line after the arc not joined to it)."""
+        self.current = {"points": []}
+        self.placed = []
+        self.last_move = None
+
     def line_undone(self):
         """Undo or redo while the line tool is drawing: FreeCAD's tool keeps the sketch
         point it was started on (the end of a curve that may be gone now), and would
@@ -1387,13 +1403,17 @@ class Inference:
                 return none
             at = record.get("at") or []
             points = record.get("points") or []
-            if len(at) < 2 or len(points) < 2 or at[0] is None or at[1] is None:
+            if len(at) < 2 or len(points) < 2 or at[0] is None or at[-1] is None:
                 return none
-            px = max([p for _r, p in points[:2] if p] or [0.0])
+            px = max([p for _r, p in (points[0], points[-1]) if p] or [0.0])
             if not px:
                 return none
             reach = 1.5 * snap_pixels() * px
-            clicks = {1: at[0], 2: at[1]}
+            # the line's first click and the click that ended it: a click FreeCAD made
+            # nothing of in between (on the line's own start: a line of no length) is no
+            # end of it (read as the end, the line was put back onto its start: "Both
+            # points are equal", sketch_tangent_arc F)
+            clicks = {1: at[0], 2: at[-1]}
             sketch = self.session.sketch
             drops, keep = set(), []
 
@@ -1881,6 +1901,7 @@ class TangentArc:
             if session.closed or point is None:
                 return
             Gui.runCommand("Sketcher_CreateLine")
+            self.infer.line_restarted()
             with pointer.as_seen(seen):
                 clicked = session.line._click_at(App.Vector(point[0], point[1], 0))
             if clicked:
@@ -2273,6 +2294,17 @@ DOT_PIXELS = (5.5, 3.5)  # their radii, in screen pixels
 DOT_PIXELS_IN_GLYPH = (2.4, 1.4)
 
 
+def _facing_disc(point, radius, facing, n=20):
+    """A round dot at the 3D point in the plane of the screen (right, up)."""
+    (rx, ry, rz), (ux, uy, uz) = facing
+    x0, y0, z0 = point
+    out = []
+    for i in range(n):
+        c, s = math.cos(2 * math.pi * i / n) * radius, math.sin(2 * math.pi * i / n) * radius
+        out.append((x0 + c * rx + s * ux, y0 + c * ry + s * uy, z0 + c * rz + s * uz))
+    return out
+
+
 class SnapDot:
     """A dot where the point being placed snaps to something (an end, a middle, a centre,
     a crossing, a curve, a corner): a white disc with a dark rim, a few screen pixels wide
@@ -2302,16 +2334,21 @@ class SnapDot:
         self.point = None
         self.clear()
 
-    def show(self, point, px, in_glyph=False):
+    def show(self, point, px, in_glyph=False, facing=None):
         """The dot at sketch point `point`; px: mm per screen pixel there. in_glyph: a snap
-        glyph is drawn round the point: the small dot."""
+        glyph is drawn round the point: the small dot. facing: (right, up), the screen's
+        directions in sketch coordinates: a dot at a 3D point (x, y, z) that faces the
+        viewer (3D Sketch)."""
         self.small = bool(in_glyph)
         for (coords, faces), radius in zip(
             self.parts, DOT_PIXELS_IN_GLYPH if in_glyph else DOT_PIXELS
         ):
-            pts = core.disc(point, radius * px)
+            if facing is None:
+                pts = [(x, y, 0.0) for x, y in core.disc(point, radius * px)]
+            else:
+                pts = _facing_disc(point, radius * px, facing)
             coords.point.setNum(0)
-            coords.point.setValues(0, len(pts), [(x, y, 0.0) for x, y in pts])
+            coords.point.setValues(0, len(pts), pts)
             faces.numVertices.setValues(0, 1, [len(pts)])
         self.point = tuple(point)
 

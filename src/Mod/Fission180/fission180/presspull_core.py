@@ -22,6 +22,7 @@ has and gives exact planes (golden models pp_multi_face_corner and
 pp_slanted_neighbours).
 """
 import math
+from . import flat_faces, merge_faces
 
 TOL = 1e-6
 
@@ -40,8 +41,9 @@ def slab(face, distance):
 
     Planes and cylinders are built exactly (prism / revolved ring) so their side
     and end faces are true planes that merge with the neighbours when refined,
-    like Fusion's result. Other surfaces use OpenCASCADE's offset with fill."""
-    kind = type(face.Surface).__name__
+    like Fusion's result. Other surfaces use OpenCASCADE's offset with fill. (A flat face
+    is a plane whatever surface it has: a tapered extrude's B-spline wall, flat_faces.)"""
+    kind = flat_faces.kind(face)
     try:
         if kind == "Plane":
             solid = face.extrude(face_normal(face) * distance)
@@ -271,6 +273,24 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     return face_merge.merge(result)
 
 
+def _on_planes(base, faces):
+    """(base, faces) with base's flat B-spline faces (a tapered extrude's or a loft's walls)
+    rebuilt on their planes (flat_faces.as_planes): OpenCASCADE's defeaturing then carries
+    the neighbours on exactly, and the result's walls are planes (a wall pulled 2 mm on
+    Luca's tapered prism gave 9 faces before, its neighbours not carried on). Should
+    OpenCASCADE refuse the planes, the faces as they are are tried (_press_pull)."""
+    planar = flat_faces.as_planes(base)
+    if planar is None or planar is base:
+        return base, faces
+    moved = []
+    for face in faces:
+        found = [i for i, f in enumerate(base.Faces) if f.isSame(face)]
+        if len(found) != 1:
+            return base, faces
+        moved.append(planar.Faces[found[0]])
+    return planar, moved
+
+
 def _press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     """New shape: `base` with `faces` (Part.Face objects of base) moved by `distance` mm.
 
@@ -294,6 +314,24 @@ def _press_pull(base, faces, distance, refine=True, report=None, pieces=None):
             out.transformShape(place.toMatrix(), True)
         return out
     base, faces = _baked(base, faces)
+    planar, on = _on_planes(base, faces)
+    if planar is not base:
+        notes, made = [], []
+        try:
+            result = _moving(planar, on, distance, refine, notes, made)
+        except Exception:
+            result = None  # (OpenCASCADE refused the planes: the faces as they are, below)
+        if result is not None:
+            if report is not None:
+                report.extend(notes)
+            if pieces is not None:
+                pieces.extend(made)
+            return result
+    return _moving(base, faces, distance, refine, report, pieces)
+
+
+def _moving(base, faces, distance, refine, report, pieces):
+    """_press_pull of a baked base."""
     if distance < 0:
         check_through(base, faces, distance)
     from . import presspull_blends
@@ -369,7 +407,7 @@ def check_through(base, faces, distance):
         )
     ]
     for face in faces:
-        if type(face.Surface).__name__ != "Plane" or not face.Vertexes:
+        if not flat_faces.flat(face) or not face.Vertexes:
             continue
         n = face_normal(face)
         p = face.Vertexes[0].Point
@@ -415,7 +453,7 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
     try:
         result = _combine(base, tool, distance)
         if refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
     except Exception as exc:
         raise PressPullError("The kernel could not combine the result: %s" % exc)
     if abs(result.Volume - base.Volume) < 1e-3 * abs(tool.Volume):
@@ -499,7 +537,7 @@ def _inside_of(face, size):
     import FreeCAD as App
     import Part
 
-    surf = face.Surface
+    surf = flat_faces.surface(face)
     kind = type(surf).__name__
     u, v = _middle(face)
     point = face.valueAt(u, v)
@@ -586,7 +624,7 @@ def _surface_info(face):
     Directions and points are kept as plain (x, y, z) numbers: _same_info does the very sums
     FreeCAD's Vector does (x*x' + y*y' + z*z', in that order) without making a new Vector for
     every pair of faces it compares (S10-11)."""
-    sa = face.Surface
+    sa = flat_faces.surface(face)
     kind = type(sa).__name__
     if kind == "Plane":
         return (kind, _xyz(sa.Axis), _xyz(sa.Position), 0.0)
@@ -631,7 +669,7 @@ def _same_info(ia, ib, tol=1e-6):
 
 def _parallel_surface(a, b, tol=1e-6):
     """Parallel planes, or cylinders on the same axis (any radius): a face and its offset."""
-    sa, sb = a.Surface, b.Surface
+    sa, sb = flat_faces.surface(a), flat_faces.surface(b)
     kind = type(sa).__name__
     if kind != type(sb).__name__:
         return False
@@ -854,7 +892,7 @@ def extend_neighbours(shape, steps, refine=True):
     try:
         healed = shape.defeaturing(steps)
         if refine:
-            healed = healed.removeSplitter()
+            healed = merge_faces.refined(healed)
     except Exception:
         return None
     if healed.isNull() or not healed.Solids or not healed.isValid():
@@ -1164,7 +1202,7 @@ def moved_surface(face, distance):
     on the preview), or None for surfaces that are not planes or cylinders."""
     import Part
 
-    kind = type(face.Surface).__name__
+    kind = flat_faces.kind(face)
     try:
         if kind == "Plane":
             moved = face.copy()

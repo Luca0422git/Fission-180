@@ -273,6 +273,14 @@ def g_click():
     h.click(i.mesh_click_point(mesh("bump")))
 
 
+# Prismatic tries its round surfaces on every patch of the free-form hill before leaving it
+# as triangles: about 12 s on an idle machine, 25 to 29 s with run_tests.sh --stress, where
+# the harness's 30 s for the app to settle ran out while the design was still recomputing
+# (the flaky failure "waited 30 s for the app to settle after g_click"). A hang is still
+# caught, later.
+g_click.timeout_s = 180
+
+
 def g_check_prismatic():
     p = i.panel()
     items = [p.method.itemText(k) for k in range(p.method.count())] if p is not None else []
@@ -290,6 +298,9 @@ def g_organic():
     p = i.panel()
     if p is not None:
         b.choose(p.method, "Organic")
+
+
+g_organic.timeout_s = 180  # (the Organic fit of the hill: about 5 s, 9 s under --stress)
 
 
 def g_check_organic():

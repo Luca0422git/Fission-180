@@ -107,12 +107,12 @@
     }
   ],
   "expect": {
-    "volume": 9041.21952,
+    "volume": 9039.24223,
     "solids": 1,
-    "faces": 28,
+    "faces": 26,
     "rel_tol": 1e-06,
     "abs_tol": 0.001,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4: a rule whose 2-bend corner relief is a 3 mm Square (Intersection); Use Rule Defaults gives exactly the closure with Relief Square, Relief Size 3, Intersection named on the step (checked: the same volume and faces)"
+    "note": "Re-measured 2026-12-18 (round 3): cut straight into the folded corner. Checked by hand on the flat: a 3 mm square along the bends, centred where the bend centre lines cross (98 + BA/2, 58 + BA/2), takes 5.53987 mm2 x 1 mm from the closed corner's flat; the result laid flat has lost 5.53986. Earlier: measured with FreeCAD 1.1.4: a rule whose 2-bend corner relief is a 3 mm Square (Intersection); Use Rule Defaults gives exactly the closure with Relief Square, Relief Size 3, Intersection named on the step (checked: the same volume and faces)"
   }
 }

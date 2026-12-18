@@ -511,8 +511,24 @@ def include(sketch, obj, sub):
 
 
 # -- points to snap to, and ties ------------------------------------------------------------
-def _spot_points(piece):
-    """[(spot, global point)] of one piece (sketch3d_core.edge_spots)."""
+def sketch_axes(sketch):
+    """The sketch's X, Y and Z in global coordinates (a circle's quadrants follow them)."""
+    rot = sketch.getGlobalPlacement().Rotation
+    return tuple(_tuple(rot.multVec(App.Vector(*a))) for a in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
+
+
+def _on_piece(piece, p, tol):
+    import Part
+
+    try:
+        return piece.distToShape(Part.Vertex(App.Vector(*p)))[0] <= tol
+    except Exception:
+        return False
+
+
+def _spot_points(piece, axes=None):
+    """[(spot, global point)] of one piece (sketch3d_core.edge_spots); axes: the sketch's
+    (sketch_axes), for a circle's or an arc's quadrants (Fusion snaps to them)."""
     from . import edge_kind
 
     if piece.ShapeType == "Vertex":
@@ -525,10 +541,18 @@ def _spot_points(piece):
     except Exception:
         pass
     centre = None
+    quarters = []
     found = edge_kind.describe(piece).circle()
     if found is not None:
         centre = tuple(found[0])
-    return core.edge_spots(start, end, middle, centre)
+        if axes is not None:
+            tol = 1e-6 * max(1.0, found[2])
+            quarters = [
+                (spot, p)
+                for spot, p in core.quadrants(centre, found[2], found[1], *axes)
+                if _on_piece(piece, p, tol)
+            ]
+    return core.edge_spots(start, end, middle, centre, quadrants=quarters)
 
 
 def _built_pieces(obj):
@@ -572,6 +596,7 @@ def spots(sketch):
     out = []
     try:
         inverse = sketch.getGlobalPlacement().inverse()
+        axes = sketch_axes(sketch)
         built = _built_pieces(obj)
     except Exception:
         return []
@@ -579,12 +604,38 @@ def spots(sketch):
         source = getattr(linked, "Name", "")
         for j, piece in enumerate(built.get(k, [])):
             try:
-                found = _spot_points(piece)
+                found = _spot_points(piece, axes)
             except Exception:
                 continue
             for spot, p in found:
                 local = _tuple(inverse.multVec(App.Vector(*p)))
                 out.append((local, core.include_tie(obj.Name, k, j, spot, source)))
+    return out
+
+
+def snap_edges(sketch):
+    """The sketch's included edges where they are now, in sketch coordinates: a 3D line's
+    point lands on one under the pointer (Fusion: anywhere along it, whatever plane the
+    line draws on)."""
+    obj = curves_of(sketch)
+    if obj is None:
+        return []
+    try:
+        matrix = sketch.getGlobalPlacement().inverse().toMatrix()
+        built = _built_pieces(obj)
+    except Exception:
+        return []
+    out = []
+    for items in built.values():
+        for piece in items:
+            if piece.ShapeType != "Edge":
+                continue
+            try:
+                piece = piece.copy()
+                piece.transformShape(matrix)
+                out.append(piece)
+            except Exception:
+                pass
     return out
 
 
@@ -610,7 +661,7 @@ def tie_point(sketch, tie):
         items = _built_pieces(obj).get(k, [])
         if j >= len(items):
             return None
-        for name_, p in _spot_points(items[j]):
+        for name_, p in _spot_points(items[j], sketch_axes(sketch)):
             if name_ == spot:
                 place = sketch.getGlobalPlacement().inverse()
                 return _tuple(place.multVec(App.Vector(*p)))
