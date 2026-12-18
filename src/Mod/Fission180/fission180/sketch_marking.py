@@ -92,6 +92,22 @@ def _dimension_entries():
     return []
 
 
+def _pattern_entries(center=None):
+    """Edit Pattern while a copy made by a sketch pattern is selected or under the pointer
+    (Fusion's right-click menu on a pattern)."""
+    try:
+        session = _session()
+        if session is None or _tool_running():
+            return []
+        from . import sketch_pattern_tool
+
+        if sketch_pattern_tool.remember_at_hand(session, center) is not None:
+            return [item("Edit Pattern", "Fission180_SketchEditPattern", "sk_pattern_rect")]
+    except Exception as exc:
+        warn("sketch marking menu: %s" % exc)
+    return []
+
+
 def _placing_entries():
     """Aligned / Horizontal / Vertical while Sketch Dimension has a length following the
     pointer (Fusion's right-click menu while a dimension is being placed)."""
@@ -158,7 +174,13 @@ def _menu_class():
                     int(RADIUS * math.cos(angle)), int(-RADIUS * math.sin(angle))
                 )
                 self.slots.append(self._slot(entry, pos, available))
-            entries = _placing_entries() + _dimension_entries() + _text_entries() + LIST
+            entries = (
+                _placing_entries()
+                + _dimension_entries()
+                + _pattern_entries(center)
+                + _text_entries()
+                + LIST
+            )
             listing = build_menu(self, entries, available)
             self.list = QtWidgets.QListWidget(self)
             self.list.setObjectName("Fission180MarkingList")

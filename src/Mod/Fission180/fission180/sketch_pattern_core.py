@@ -442,20 +442,48 @@ def _is_geo_slot(kind, count, index):
 # each copy is tied point by point (sketch_pattern_ties.py):
 #   a line by its two ends, a circle by its centre and Equal, an arc by its two ends and
 #   Equal, a point by itself;
+#   a spline by its control points (the circles FreeCAD keeps for them: centre and Equal,
+#   the weight), an ellipse by its major axis (both ends) and its minor axis (Equal), an arc
+#   of an ellipse, hyperbola or parabola by its axes the same way and each end by one
+#   distance (the end can only slide along its curve: until 0.1.0-beta.4.5.0 these
+#   copies were placed but not tied);
 #   points the originals share (a Coincident between picked curves) are tied once: the
-#   copies get that Coincident too, and one of the joined points carries the tie.
+#   copies get that Coincident too, and one of the joined points carries the tie (none when
+#   one of them is set by its own curve's ties: a spline's end, an ellipse's centre).
 LINE, CIRCLE, ARC, POINT = (
     "Part::GeomLineSegment",
     "Part::GeomCircle",
     "Part::GeomArcOfCircle",
     "Part::GeomPoint",
 )
-TIED_TYPES = (LINE, CIRCLE, ARC, POINT)
+BSPLINE = "Part::GeomBSplineCurve"
+ELLIPSE = "Part::GeomEllipse"
+CONIC_ARCS = ("Part::GeomArcOfEllipse", "Part::GeomArcOfHyperbola", "Part::GeomArcOfParabola")
+# curves tied through their helper curves (FreeCAD's internal geometry): the roles they need
+HELPER_ROLES = {
+    BSPLINE: ("BSplineControlPoint",),
+    ELLIPSE: ("EllipseMajorDiameter", "EllipseMinorDiameter"),
+    "Part::GeomArcOfEllipse": ("EllipseMajorDiameter", "EllipseMinorDiameter"),
+    "Part::GeomArcOfHyperbola": ("HyperbolaMajor", "HyperbolaMinor"),
+    "Part::GeomArcOfParabola": ("ParabolaFocalAxis",),
+}
+# how a helper of the copy is tied to the original's: (its points tied in full, Equal)
+HELPER_TIES = {
+    "BSplineControlPoint": ((3,), True),  # the pole and the weight (the circle's radius)
+    "EllipseMajorDiameter": ((1, 2), False),  # centre, direction and major radius
+    "EllipseMinorDiameter": ((), True),  # the minor radius (the line's length)
+    "HyperbolaMajor": ((1, 2), False),
+    "HyperbolaMinor": ((), True),
+    "ParabolaFocalAxis": ((1, 2), False),  # the vertex and the focus
+}
+TIED_TYPES = (LINE, CIRCLE, ARC, POINT) + tuple(HELPER_ROLES)
 
 
 def tie_points(kind):
     """((pos, ...), equal) for a curve of that type: the points that carry its ties and
-    whether it also needs Equal with its copy."""
+    whether it also needs Equal with its copy. A spline or an ellipse has none of its own:
+    its helper curves carry its ties (HELPER_TIES); a conic arc's ends are tied by one
+    distance each (point_freedom)."""
     if kind == LINE:
         return (1, 2), False
     if kind == CIRCLE:
@@ -464,15 +492,37 @@ def tie_points(kind):
         return (1, 2), True
     if kind == POINT:
         return (1,), False
+    if kind in CONIC_ARCS:
+        return (1, 2), False
     return (), False
 
 
-def tie_plan(types, coincidents):
-    """What ties a copy of the picked curves: (points, equals, joins).
+def point_freedom(kind, pos):
+    """How many ties point `pos` of a curve of that type takes once the curve's shape is
+    tied: 2 (free in the plane), 1 (it slides along its curve: a conic arc's end), 0 (set
+    by the curve's other ties: a spline's ends, an ellipse's centre, an arc's centre)."""
+    if kind in (LINE, POINT):
+        return 2 if pos in (1, 2) else 0
+    if kind == CIRCLE:
+        return 2 if pos == 3 else 0
+    if kind == ARC:
+        return 2 if pos in (1, 2) else 0
+    if kind in CONIC_ARCS:
+        return 1 if pos in (1, 2) else 0
+    return 0
+
+
+def tie_groups(types, coincidents):
+    """What ties a copy of the picked curves: (points, singles, equals, joins).
     types {geo: TypeId} of the picked curves that can be tied; coincidents [(g1, p1, g2, p2)]
-    the point-to-point Coincidents among them. points: the (geo, pos) to tie to the original
-    (one per group of joined points); equals: the curves that need Equal with their copy;
-    joins: the coincidents to repeat among the copy's curves."""
+    the point-to-point Coincidents among them. points: the (geo, pos) tied in full to the
+    original; singles: the (geo, pos) tied by one distance (a point that can only slide
+    along its curve); equals: the curves that need Equal with their copy; joins: the
+    coincidents to repeat among the copy's curves.
+
+    Joined points are a group: it takes as many ties as its points' freedoms add up to, less
+    two for each Coincident that joins them (none when one of them is set by its own curve:
+    a line ending on a spline's end follows the spline)."""
     parent = {}
 
     def find(x):
@@ -484,10 +534,12 @@ def tie_plan(types, coincidents):
 
     order = []
     equals = []
+    freedom = {}
     for geo in types:
         positions, equal = tie_points(types[geo])
         for pos in positions:
             order.append((geo, pos))
+            freedom[(geo, pos)] = point_freedom(types[geo], pos)
             find((geo, pos))
         if equal:
             equals.append(geo)
@@ -497,19 +549,87 @@ def tie_plan(types, coincidents):
             continue
         joins.append((g1, p1, g2, p2))
         a, b = (g1, p1), (g2, p2)
-        if a in parent and b in parent:
-            ra, rb = find(a), find(b)
-            if ra != rb:
-                parent[rb] = ra
+        for point, geo, pos in ((a, g1, p1), (b, g2, p2)):
+            if point not in freedom:
+                freedom[point] = point_freedom(types[geo], pos)
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+    listed = set(order)
+    groups = {}
+    for point in order + [p for p in freedom if p not in listed]:
+        groups.setdefault(find(point), []).append(point)
     seen = set()
-    points = []
+    points, singles = [], []
     for point in order:
         root = find(point)
         if root in seen:
             continue
         seen.add(root)
-        points.append(point)
+        group = groups[root]
+        need = sum(freedom[p] for p in group) - 2 * (len(group) - 1)
+        if need >= 2:
+            full = [p for p in group if freedom[p] == 2]
+            if full:
+                points.append(full[0])
+        elif need == 1:
+            sliding = [p for p in group if freedom[p] == 1] or [p for p in group if freedom[p]]
+            if sliding:
+                singles.append(sliding[0])
+    return points, singles, equals, joins
+
+
+def tie_plan(types, coincidents):
+    """tie_groups without the one-distance ties: (points, equals, joins)."""
+    points, _singles, equals, joins = tie_groups(types, coincidents)
     return points, equals, joins
+
+
+def single_tie(tangent, spoke=None):
+    """Which one distance ties a point that slides along its curve, its tangent there
+    `tangent`: "x" or "y" for a moved copy (the coordinate the point changes most in as it
+    slides), "angle" or "length" for a turned copy (spoke: centre to the point; the angle
+    when the point slides round the centre more than away from it)."""
+    t = (float(tangent[0]), float(tangent[1]))
+    if spoke is None:
+        return "x" if abs(t[0]) >= abs(t[1]) else "y"
+    r = unit(spoke)
+    across = abs(t[0] * r[1] - t[1] * r[0])
+    along = abs(dot(t, r))
+    return "angle" if across >= along else "length"
+
+
+def nearest_index(point, points):
+    """The index of the point of `points` nearest to `point` (a spline's control circle to
+    its pole), or None."""
+    best = None
+    for index, p in enumerate(points):
+        d = math.hypot(p[0] - point[0], p[1] - point[1])
+        if best is None or d < best[1]:
+            best = (index, d)
+    return best[0] if best else None
+
+
+# -- editing a pattern after OK -------------------------------------------------------------------
+def edit_plan(old, new_keys, same_objects=True):
+    """What an edited pattern does with the copies it made: (keep, drop, add).
+    old {instance key: [copy geo, or None for one that is gone]} of the pattern as it is;
+    new_keys: the instances the edited pattern makes (the index of each copy's place, in
+    order). keep {key: [geo]}: copies that stay (moved to the instance's new place; what was
+    tied to them stays); drop: the copies to delete (instances no longer made or left out by
+    Suppression, and what is left of an instance a curve of which was deleted: it is made
+    again); add: the keys made anew. With other Objects (same_objects False) every copy is
+    made again."""
+    keep, drop = {}, []
+    wanted = set(new_keys)
+    for key in sorted(old):
+        geos = list(old[key])
+        if same_objects and key in wanted and geos and all(g is not None for g in geos):
+            keep[key] = geos
+        else:
+            drop.extend(g for g in geos if g is not None)
+    add = [k for k in new_keys if k not in keep]
+    return keep, sorted(set(drop)), add
 
 
 def wrap_turn(degrees):
