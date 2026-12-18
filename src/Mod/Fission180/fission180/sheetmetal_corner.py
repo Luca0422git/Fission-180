@@ -13,8 +13,9 @@ bend ends in the same plane) is taken further in line with the flange (Extend Al
   (1 - Overlap) of the thickness, Flip Overlap swaps which runs over); the submissive one
   stops the Gap short of the dominant's inside face.
 
-Relief: Tear (no cut: the bends are carried to the mitre with the walls, the Gap between
-them); Trim To Bend (whatever lies inside both bend zones is cut away: each bend stops where
+Relief: Tear and Arc Weld (no cut: the bends are carried to the mitre with the walls, the Gap
+between them: the Arc Weld's seam); Linear Weld and Laser Weld (that, then the seam made
+straight on the flat and folded back: sheetmetal_weld); Trim To Bend (whatever lies inside both bend zones is cut away: each bend stops where
 the other one starts, the corner stays open under the closed walls; trim_to_bend); or, with
 Symmetric Gap, a Round / Square hole cut in the flat state at its Relief Placement
 (Intersection, Vertex, or Tangent for a Round): the closed part is laid flat with sm-flat's
@@ -33,8 +34,17 @@ KIND = "SheetMetalCornerClosure"
 ALIGNMENTS = [core.CLOSURE_LABELS[k] for k in core.CLOSURE_ALIGNMENTS]
 RELIEFS = [core.CLOSURE_RELIEF_LABELS[k] for k in core.CLOSURE_RELIEFS]
 PLACEMENTS = [core.CLOSURE_PLACEMENT_LABELS[k] for k in core.CLOSURE_PLACEMENTS]
-BUILT_RELIEFS = ("tear", "trim_to_bend", "round", "square")
+BUILT_RELIEFS = (
+    "tear",
+    "trim_to_bend",
+    "round",
+    "square",
+    "linear_weld",
+    "arc_weld",
+    "laser_weld",
+)
 CUT_RELIEFS = ("round", "square")
+WELD_CUTS = ("linear_weld", "laser_weld")  # sheetmetal_weld: cut on the flat, folded back
 
 
 def default_options():
@@ -47,6 +57,10 @@ def default_options():
         "relief": "trim_to_bend",  # or tear, round, square
         "relief_size": None,  # None: the rule's 2-bend corner relief size
         "placement": "intersection",  # Round / Square: intersection, tangent or vertex
+        # Fusion's "Use rule defaults": the relief's shape, size and placement are the body's
+        # rule's 2-bend corner relief, read whenever the step is worked out (the dialog starts
+        # with it on, as Fusion's does; an AI or golden step that names a relief does not)
+        "rule_defaults": False,
     }
 
 
@@ -256,16 +270,17 @@ def closure_shape(
     else:
         raise sb.SheetMetalError("Alignment must be Symmetric Gap or Overlap.")
     pieces = [p for p in pieces if not p.isNull() and p.Volume > 1e-9]
-    if not pieces and relief not in ("trim_to_bend",) + CUT_RELIEFS:
+    if not pieces and relief not in ("trim_to_bend",) + CUT_RELIEFS + WELD_CUTS:
         # a corner already closed to this gap (two flanges mitred by Flange) can still get
         # its relief: only a Tear there changes nothing
         raise sb.SheetMetalError("The corner is already closed this far; nothing to add.")
     size = relief_size if relief_size is not None else options.get("relief_size")
     size = float(size or 4 * thickness)
-    if relief in CUT_RELIEFS and alignment == "overlap":
+    if relief in CUT_RELIEFS + WELD_CUTS and alignment == "overlap":
         raise sb.SheetMetalError(
-            "An overlapped corner lies over itself when laid flat, so a Round or Square relief "
-            "cannot be cut there: use Trim To Bend or Tear, or Symmetric Gap."
+            "An overlapped corner lies over itself when laid flat, so a %s relief cannot be "
+            "cut there: use Trim To Bend, Tear or Arc Weld, or Symmetric Gap."
+            % core.CLOSURE_RELIEF_LABELS.get(relief, relief)
         )
     merged = sb.fuse_all(shape, pieces)
     closed = sb.one_solid(merged, "This corner closure")
@@ -299,6 +314,21 @@ def closure_shape(
             raise sb.SheetMetalError(
                 "The corner relief could not be cut here (%s): try another Relief Placement "
                 "or a different Relief Size." % exc
+            )
+    if relief in WELD_CUTS:
+        from . import sheetmetal_weld as weld
+
+        try:
+            closed = weld.weld_corners(
+                closed,
+                [{"point": corner, "normal": _dl, "shape": relief, "gap": gap}],
+                thickness,
+                k_factor,
+            )
+        except weld.WeldError as exc:
+            raise sb.SheetMetalError(
+                "The %s seam could not be cut here (%s): try Arc Weld or Tear."
+                % (core.CLOSURE_RELIEF_LABELS.get(relief, relief), exc)
             )
     return closed
 
@@ -432,41 +462,11 @@ def _lays_flat(solid, line_dir, thickness, k_factor):
     return reason
 
 
-def corner_relief(
-    solid, corner, line_dir, shape_kind, size, thickness, k_factor, placement="intersection"
-):
-    """Cut a 2-bend corner relief where the two bends meet: the part is laid flat (sm-flat's
-    unfolder), a circle of diameter `size` (Round) or a square of side `size` (Square) is cut
-    at the Relief Placement (Intersection: where the two bends' centre lines cross; Vertex:
-    where both bends start on the flat side; Tangent: a Round touching the far side of both
-    bend zones; core.relief_centre), and the cut is folded back onto the bends and walls (the
-    unfolder's refold). Raises SheetMetalError."""
-    import Part
-
-    from . import sheetmetal_unfold as uf
-
-    if size <= 0:
-        raise sb.SheetMetalError("The relief size must be more than 0.")
-    if placement == "tangent" and shape_kind == "square":
-        raise sb.SheetMetalError(
-            "Tangent placement is for a Round relief only; use Intersection or Vertex."
-        )
-    bases = _flat_bases(solid, line_dir, thickness)
-    base = bases[0] if bases else None
-    if base is None:
-        # the corner line is not square to a flat sheet: no sheet joins the bends, or the
-        # flanges are bent at another angle than 90 degrees (Fission 180 cuts the relief only
-        # where the corner line stands square to the sheet)
-        raise sb.SheetMetalError(
-            "A Round or Square relief can be cut only where both flanges stand square (90°) on "
-            "one flat sheet: use Trim To Bend or Tear at this corner."
-        )
-    try:
-        result = uf.unfold(solid, base[0], k_factor)
-    except uf.UnfoldError as exc:
-        raise sb.SheetMetalError("The corner relief needs the part laid flat: %s" % exc)
-    normal = sb.plane_normal(base[1])
-    plane_point = base[1].Vertexes[0].Point
+def corner_bends(result, normal, plane_point, corner, thickness):
+    """(crossing, direction, bend_a, bend_b): the two bends of an unfolded part (sm-flat's
+    unfolder Result) whose centre lines cross nearest to `corner` (3D, projected onto the
+    stationary plane through plane_point with unit `normal`), where they cross, and bend a's
+    centre line direction. Raises SheetMetalError when no two bends meet there."""
     target = corner - normal * (corner - plane_point).dot(normal)
     best = None
     bends = [bend for bend in result.bends if (bend.centre[1] - bend.centre[0]).Length > 1e-9]
@@ -491,9 +491,98 @@ def corner_relief(
             gap = (point - target).Length
             if best is None or gap < best[0]:
                 best = (gap, point, da, bends[i], bends[j])
-    if best is None or best[0] > 4.0 * (thickness + max(b.inner_radius for b in result.bends)):
+    if not bends or best is None or best[0] > 4.0 * (
+        thickness + max(b.inner_radius for b in result.bends)
+    ):
         raise sb.SheetMetalError("The two flanges' bends do not meet at this corner.")
-    _gap, crossing, da, bend_a, bend_b = best
+    return best[1], best[2], best[3], best[4]
+
+
+def _direct_relief(solid, corner, line_dir, shape_kind, size, thickness, k_factor, placement):
+    """The relief cut straight into the folded corner (sheetmetal_relief: the flat's hole
+    mapped onto the plate, both bends and both walls, no unfold / refold), or None when that
+    cannot be built here (then the part is laid flat as before). Laying the part flat
+    refused corners whose flat overlaps itself (between two hemmed flanges); the direct cut
+    needs only the two bends."""
+    from . import sheetmetal_relief as relief
+
+    try:
+        tools = relief.corner_tools(
+            solid,
+            {
+                "point": corner,
+                "normal": line_dir,
+                "shape": shape_kind,
+                "size": size,
+                "placement": placement,
+            },
+            thickness,
+            k_factor,
+        )
+    except Exception as exc:
+        log("corner relief: not cut directly (%s), laying the part flat" % exc)
+        return None
+    if not tools:
+        return None
+    try:
+        out = solid.cut(tools)
+    except Exception as exc:
+        log("corner relief: direct cut failed (%s), laying the part flat" % exc)
+        return None
+    kept = [x for x in out.Solids if x.Volume > 1e-3 * thickness**3]
+    if len(kept) != 1:
+        return None
+    cut = kept[0]
+    taken = solid.Volume - cut.Volume
+    if taken < 1e-6 or not cut.isValid():
+        return None
+    try:
+        cut = cut.removeSplitter()
+    except Exception:
+        pass
+    log("corner relief: cut directly, %.4f mm3" % taken)
+    return cut
+
+
+def corner_relief(
+    solid, corner, line_dir, shape_kind, size, thickness, k_factor, placement="intersection"
+):
+    """Cut a 2-bend corner relief where the two bends meet: the part is laid flat (sm-flat's
+    unfolder), a circle of diameter `size` (Round) or a square of side `size` (Square) is cut
+    at the Relief Placement (Intersection: where the two bends' centre lines cross; Vertex:
+    where both bends start on the flat side; Tangent: a Round touching the far side of both
+    bend zones; core.relief_centre), and the cut is folded back onto the bends and walls (the
+    unfolder's refold). Raises SheetMetalError."""
+    import Part
+
+    from . import sheetmetal_unfold as uf
+
+    if size <= 0:
+        raise sb.SheetMetalError("The relief size must be more than 0.")
+    if placement == "tangent" and shape_kind == "square":
+        raise sb.SheetMetalError(
+            "Tangent placement is for a Round relief only; use Intersection or Vertex."
+        )
+    direct = _direct_relief(solid, corner, line_dir, shape_kind, size, thickness, k_factor, placement)
+    if direct is not None:
+        return direct
+    bases = _flat_bases(solid, line_dir, thickness)
+    base = bases[0] if bases else None
+    if base is None:
+        # the corner line is not square to a flat sheet: no sheet joins the bends, or the
+        # flanges are bent at another angle than 90 degrees (Fission 180 cuts the relief only
+        # where the corner line stands square to the sheet)
+        raise sb.SheetMetalError(
+            "A Round or Square relief can be cut only where both flanges stand square (90°) on "
+            "one flat sheet: use Trim To Bend or Tear at this corner."
+        )
+    try:
+        result = uf.unfold(solid, base[0], k_factor)
+    except uf.UnfoldError as exc:
+        raise sb.SheetMetalError("The corner relief needs the part laid flat: %s" % exc)
+    normal = sb.plane_normal(base[1])
+    plane_point = base[1].Vertexes[0].Point
+    crossing, da, bend_a, bend_b = corner_bends(result, normal, plane_point, corner, thickness)
     e2 = normal.cross(da)
     flat_a = _bend_2d(bend_a, crossing, da, e2)
     flat_b = _bend_2d(bend_b, crossing, da, e2)
@@ -594,6 +683,11 @@ class CornerClosureFeature:
         if add("App::PropertyEnumeration", "ReliefPlacement", "Where the relief is centred"):
             obj.ReliefPlacement = PLACEMENTS
             obj.ReliefPlacement = PLACEMENTS[0]
+        add(
+            "App::PropertyBool",
+            "UseRuleDefaults",
+            "Relief shape, size and placement from the rule's 2-bend corner relief",
+        )
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
         bodies.mark(obj, KIND)
@@ -603,7 +697,7 @@ class CornerClosureFeature:
         show_used(obj)
 
     def onChanged(self, obj, prop):
-        if prop in ("Alignment", "UseRuleGap", "Relief", "UseRuleRelief"):
+        if prop in ("Alignment", "UseRuleGap", "Relief", "UseRuleRelief", "UseRuleDefaults"):
             show_used(obj)
 
     def execute(self, obj):
@@ -629,7 +723,9 @@ def show_used(obj):
     used changed nothing."""
     try:
         overlap = str(obj.Alignment) == core.CLOSURE_LABELS["overlap"]
-        cut = _key(str(obj.Relief), core.CLOSURE_RELIEF_LABELS) in CUT_RELIEFS
+        rule = bool(getattr(obj, "UseRuleDefaults", False))
+        cut = _key(str(obj.Relief), core.CLOSURE_RELIEF_LABELS) in CUT_RELIEFS and not rule
+        obj.setEditorMode("Relief", 2 if rule else 0)
         obj.setEditorMode("Gap", 2 if obj.UseRuleGap else 0)
         obj.setEditorMode("Overlap", 0 if overlap else 2)
         obj.setEditorMode("FlipOverlap", 0 if overlap else 2)
@@ -657,7 +753,93 @@ def options_of(obj):
         "relief": _key(str(obj.Relief), core.CLOSURE_RELIEF_LABELS),
         "relief_size": None if obj.UseRuleRelief else float(obj.ReliefSize),
         "placement": _key(str(obj.ReliefPlacement), core.CLOSURE_PLACEMENT_LABELS),
+        "rule_defaults": bool(getattr(obj, "UseRuleDefaults", False)),
     }
+
+
+def _same_edge(shape, edge):
+    """The name of shape's straight edge on the same line as edge and overlapping it most."""
+    import Part
+
+    a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+    d = b - a
+    if d.Length < 1e-9:
+        return None
+    d.normalize()
+    best = None
+    for i, other in enumerate(shape.Edges, start=1):
+        if not isinstance(other.Curve, (Part.Line, Part.LineSegment)):
+            continue
+        p, q = other.Vertexes[0].Point, other.Vertexes[-1].Point
+        off = [(x - a) - d * (x - a).dot(d) for x in (p, q)]
+        if any(o.Length > 1e-6 for o in off):
+            continue
+        lo = max(min((p - a).dot(d), (q - a).dot(d)), 0.0)
+        hi = min(max((p - a).dot(d), (q - a).dot(d)), (b - a).Length)
+        if hi - lo > 1e-6 and (best is None or hi - lo > best[0]):
+            best = (hi - lo, "Edge%d" % i)
+    return None if best is None else best[1]
+
+
+def _without_flange_reliefs(obj, body, shape, d, s, thickness):
+    """(shape, d, s): the part with what an edge Flange's 2-bend corner relief took at this
+    closure's corner put back (in Fusion a Corner Closure decides its corner's relief: the
+    flange's is replaced by the closure's own), the picked edges named on it."""
+    from . import sheetmetal_flange as flange
+
+    try:
+        fd = end_frame(shape, d[1][0], thickness)
+        fs = end_frame(shape, s[1][0], thickness)
+        corner, line = _corner_point(fd, fs, thickness)
+    except Exception:
+        return shape, d, s  # closure_shape says what is wrong with the picks
+    try:
+        steps = list(body.Group)
+        earlier = steps[: steps.index(obj)] if obj in steps else []
+    except Exception:
+        earlier = []
+    reach = 4.0 * thickness + 10.0
+    fills = []
+    for step in earlier:
+        try:
+            if flange.is_flange(step):
+                piece = flange.relief_material(step, corner, reach, line)
+                if piece is not None:
+                    fills.append(piece)
+        except Exception as exc:
+            log("corner closure: the flange relief at the corner not read: %s" % exc)
+    if not fills:
+        return shape, d, s
+    try:
+        filled = shape.fuse(fills).removeSplitter()
+        if len(filled.Solids) != 1:
+            return shape, d, s
+        filled = filled.Solids[0]
+    except Exception as exc:
+        log("corner closure: the flange relief not put back: %s" % exc)
+        return shape, d, s
+    names = [_same_edge(filled, fr["edge"]) for fr in (fd, fs)]
+    if not all(names):
+        return shape, d, s
+    log("corner closure: the flange's corner relief put back (%.4f mm3)" % (filled.Volume - shape.Volume))
+    return filled, (d[0], [names[0]]), (s[0], [names[1]])
+
+
+def rule_relief(options, rule):
+    """The options with Use Rule Defaults applied: the relief's shape, size and placement are
+    the rule's 2-bend corner relief (a Square takes Intersection: the rule's Tangent is for a
+    Round)."""
+    if not options.get("rule_defaults"):
+        return options
+    out = dict(options)
+    shape = rule.get("corner_relief_2bend_shape", "round")
+    out["relief"] = shape if shape in core.CLOSURE_RELIEFS else "trim_to_bend"
+    out["relief_size"] = float(rule["corner_relief_2bend_size"])
+    place = rule.get("corner_relief_2bend_placement", "intersection")
+    if shape != "round" and place == "tangent":
+        place = "intersection"
+    out["placement"] = place if place in core.CLOSURE_PLACEMENTS else "intersection"
+    return out
 
 
 def build(obj):
@@ -671,7 +853,8 @@ def build(obj):
         raise sb.SheetMetalError("Pick the Dominant Edge and the Submissive Edge.")
     shape = base.Shape.copy()
     shape.Placement = App.Placement()
-    opts = options_of(obj)
+    shape, d, s = _without_flange_reliefs(obj, body, shape, d, s, thickness)
+    opts = rule_relief(options_of(obj), rule)
     size = opts.get("relief_size")
     if size is None:
         size = float(rule["corner_relief_2bend_size"])
@@ -690,7 +873,12 @@ def build(obj):
             result = merge_faces.refined(result)
         except Exception:
             pass
-    return result
+    from .sheetmetal_relief import unnamed
+
+    # its cuts and fills are made with throw-away tools whose element names change at every
+    # recompute (a sketch on a closed wall lost its edges after a rule edit): no names, the
+    # faces' numbers instead
+    return unnamed(result)
 
 
 def apply(obj, base, dominant, submissive, options):
@@ -710,6 +898,7 @@ def apply(obj, base, dominant, submissive, options):
     if size is not None:
         obj.ReliefSize = float(size)
     obj.ReliefPlacement = core.CLOSURE_PLACEMENT_LABELS[options.get("placement") or "intersection"]
+    obj.UseRuleDefaults = bool(options.get("rule_defaults", False))
 
 
 def make(body, base, dominant, submissive, options=None, name="CornerClosure"):

@@ -62,6 +62,8 @@ DEFAULT_SETTINGS = {
         "max_turn": 60.0,  # degrees an element may turn along a curve
         "adjacent_ratio": 1.5,  # largest size ratio of neighbouring elements (local controls)
         "aspect_ratio": 10.0,  # elements longer than this x their height are reported
+        # each body's elements at most THIN_WALL_FACTOR x its wall thickness (thin_wall_sizes)
+        "thin_walls": True,
     },
     "adaptive": {
         # Fusion's Adaptive Mesh Refinement: "none" (default) or "custom"/"low"/"medium"/
@@ -76,7 +78,9 @@ DEFAULT_SETTINGS = {
     },
     "gravity": {"on": False, "direction": [0.0, 0.0, -1.0], "g": 9806.65},  # mm/s2
     "safety_basis": "yield",  # yield | ultimate: what the safety factor divides
-    "contacts": "bonded",  # bodies that touch are glued (Fusion's automatic contacts)
+    # the type Fusion's automatic contacts get (CONTACT_TYPES; a pair can have its own in the
+    # study's "contacts", Contact Manager): bonded = bodies that touch are glued
+    "contacts": "bonded",
     "contact_tolerance": 0.1,  # mm: faces closer than this touch
     # Fusion's Remove rigid body modes (General tab, off): for a model held by nothing whose
     # loads balance; Fission 180 holds each free piece at three of its corners, statically
@@ -138,6 +142,8 @@ def settings(data=None):
     adaptive["tolerance"] = min(max(float(adaptive["tolerance"]), 0.1), 50.0)
     adaptive["portion"] = min(max(float(adaptive["portion"]), 1.0), 100.0)
     out["contact_tolerance"] = min(max(float(out["contact_tolerance"]), 0.0), 10.0)
+    if not contact_type_available(out["contacts"]):
+        out["contacts"] = DEFAULT_SETTINGS["contacts"]
     return out
 
 
@@ -1288,7 +1294,7 @@ def node_forces_from_dat(text, set_name):
     return out
 
 
-def split_reactions(forces, applied, held):
+def split_reactions(forces, applied, held, project=()):
     """{label: [fx, fy, fz]}: the force each constraint takes. forces: CalculiX's RF at the
     held nodes (the whole external force at a node: the reaction plus the loads acting right
     there), applied: the loads acting right at them (inp_loads_at), held: {node: [(label,
@@ -1296,7 +1302,10 @@ def split_reactions(forces, applied, held):
     constraint gives it all its reaction; a node several hold (the edge where a Fixed face
     meets a Frictionless plane) is shared along the directions each holds (a direction held
     by two: half each), so no reaction is counted twice (CalculiX's totals over node sets
-    counted a shared node's whole reaction in every set)."""
+    counted a shared node's whole reaction in every set). `project`: nodes whose force is
+    taken along their held directions only, even with one constraint (a Sliding contact's
+    equation puts its own force on a node there)."""
+    project = set(project)
     out = {}
     for node, owners in held.items():
         f = forces.get(node)
@@ -1308,7 +1317,7 @@ def split_reactions(forces, applied, held):
         for label, _d in owners:
             if label not in labels:
                 labels.append(label)
-        if len(labels) == 1:
+        if len(labels) == 1 and node not in project:
             acc = out.setdefault(labels[0], [0.0, 0.0, 0.0])
             for k in range(3):
                 acc[k] += r[k]
@@ -1614,27 +1623,104 @@ def mesh_crossed_itself(output):
 
 
 # -- contacts --------------------------------------------------------------------------------------
-# Fusion's contact types (research 3.6) and what Fission 180 does with each: bodies that touch or
-# come closer than the contact tolerance are glued (Bonded, made automatically at solve time,
-# Fusion's default); the others make the solve nonlinear (the bodies may open, slide or press
-# harder as the load grows), which a linear Static Stress solve cannot do.
+# Fusion's contact types (research 3.6) and what Fission 180 does with each. Bodies that touch or
+# come closer than the contact tolerance get the study's automatic contact type (Bonded, glued,
+# by default: Fusion's default), and each pair can be given another in the Contact Manager:
+#   Bonded      glued: no opening, no sliding (the bodies share their mesh where they touch)
+#   Separation  may open (no pull across the contact) and slide; pressed, they push; a friction
+#               coefficient (0 = no friction) resists sliding while they press
+#   Sliding     may slide without friction but never opens (no pull lost, no gap)
+#   Rough       may open, never slides while pressed (friction without limit)
+#   No Contact  the bodies do not act on each other at all
+# Separation and Rough are nonlinear (CalculiX's node-to-face penalty contact, solved in
+# increments; its face-to-face contact gave forces that did not balance with 10-node elements);
+# Sliding is linear (each pair of nodes on the contact moves together across it); No Contact
+# cuts the shared mesh apart. Offset Bonded (glued across a gap) is not built.
 CONTACT_TYPES = (
     ("bonded", "Bonded", True),
     ("offset_bonded", "Offset Bonded", False),
-    ("separation", "Separation", False),
-    ("sliding", "Sliding", False),
-    ("rough", "Rough", False),
-    ("no_contact", "No Contact", False),
+    ("separation", "Separation", True),
+    ("sliding", "Sliding", True),
+    ("rough", "Rough", True),
+    ("no_contact", "No Contact", True),
 )
+CONTACT_NONLINEAR = ("separation", "rough")
+CONTACT_DESCRIPTIONS = {
+    "bonded": "Glued: the faces neither open nor slide.",
+    "offset_bonded": "Glued across a gap.",
+    "separation": "The faces may open and slide; pressed together they push.",
+    "sliding": "The faces slide freely but never open.",
+    "rough": "The faces may open but never slide while pressed together.",
+    "no_contact": "The bodies pass through each other: no force between them.",
+}
 CONTACT_NOT_AVAILABLE = (
-    "Not in Fission 180 yet: only bonded contacts, found automatically (bodies that touch or are "
-    "closer than the contact tolerance are glued). Separation, sliding and rough contacts make "
-    "the solve nonlinear, which a linear Static Stress study cannot do."
+    "Not in Fission 180 yet: Offset Bonded (glued across a gap). Bodies closer than the contact "
+    "tolerance touch; give a pair Bonded, Separation, Sliding, Rough or No Contact in the "
+    "Contact Manager."
 )
+# a Rough contact's friction coefficient: high enough that pressed faces do not slide
+ROUGH_FRICTION = 1.0e4
+# the contact's penalty stiffness (pressure per mm of overclosure) as a multiple of the stiffest
+# touching material's Young's modulus divided by the element size: pressed, the faces sink into
+# each other by about 1/CONTACT_PENALTY of an element's strain (two 10 mm steel blocks pressed
+# 0.01 mm: 50 gave 0.5 % too soft, 500 0.05 %, with no more increments)
+CONTACT_PENALTY = 500.0
 
 
 def contact_type_available(key):
     return any(k == key and ok for k, _t, ok in CONTACT_TYPES)
+
+
+def contact_title(key):
+    return next((t for k, t, _ok in CONTACT_TYPES if k == key), key)
+
+
+def contact_key(name_a, name_b):
+    """The key of a pair of bodies (their object names, in a fixed order)."""
+    a, b = sorted((str(name_a), str(name_b)))
+    return "%s|%s" % (a, b)
+
+
+PENETRATION_TYPES = (
+    # Fusion's Penetration Type of a contact that can open (research 3.6): symmetric checks
+    # each body's nodes against the other's faces (the default), unsymmetric only the second
+    # body's against the first's (faster)
+    ("symmetric", "Symmetric"),
+    ("unsymmetric", "Unsymmetric"),
+)
+
+
+def contact_options(raw, default="bonded"):
+    """{"type", "friction", "penetration"} of a pair's contact from what was saved (`raw`: a
+    dict, or None for the study's automatic type `default`): an unknown or unbuilt type falls
+    back to the default (Bonded when that is not built either); friction 0..10 (Separation
+    only); penetration symmetric / unsymmetric (Separation and Rough only)."""
+    raw = raw if isinstance(raw, dict) else {}
+    kind = raw.get("type", default)
+    if not contact_type_available(kind):
+        kind = default if contact_type_available(default) else "bonded"
+    try:
+        friction = float(raw.get("friction", 0.0))
+    except (TypeError, ValueError):
+        friction = 0.0
+    if friction != friction:
+        friction = 0.0
+    friction = min(max(friction, 0.0), 10.0)
+    penetration = raw.get("penetration", "symmetric")
+    if penetration not in [k for k, _t in PENETRATION_TYPES]:
+        penetration = "symmetric"
+    return {
+        "type": kind,
+        "friction": friction if kind == "separation" else 0.0,
+        "penetration": penetration if kind in CONTACT_NONLINEAR else "symmetric",
+    }
+
+
+def contact_penalty(youngs_mpa, element_size):
+    """The penalty stiffness (MPa per mm of overclosure) of a contact between materials whose
+    stiffest has Young's modulus `youngs_mpa`, meshed at `element_size` mm."""
+    size = max(float(element_size or 1.0), 1e-3)
+    return CONTACT_PENALTY * float(youngs_mpa) / size
 
 
 # -- mesh statistics -------------------------------------------------------------------------------
@@ -1677,6 +1763,61 @@ def mesh_quality_note(info, limit):
 # thickness is 2 V / A of its body (a plate: its thickness; a solid block reads a third of its
 # size, so it is not taken for a wall), the elements' size their median edge.
 THIN_WALL_RATIO = 3.0
+# The default mesh sizes each body's elements from its walls (Study Settings > Mesh, "Size
+# elements to thin walls", on): a body whose elements would be more than THIN_WALL_RATIO times
+# its wall thickness 2 V / A (the note's threshold) gets THIN_WALL_FACTOR times it, so that note
+# is rarely needed; a solid bar keeps its mesh (a 10 x 10 mm bar's 10 mm elements would have
+# become 9 mm: no gain, every such mesh changed). Measured (2026-12-18, the clamped 2.5 mm plate against Roark plus
+# Mindlin's shear): 3 times 3.3 % too stiff, 2.5 times 2.4 %, 2 times 1.9 %, 1.5 times 1.5 %.
+# The finer elements stop at THIN_WALL_NODES nodes for the whole model (about a minute of
+# solving): a big thin part then keeps coarser elements and the note says so.
+THIN_WALL_FACTOR = 2.0
+THIN_WALL_NODES = 120000
+# nodes per element volume (h^3) of a tetrahedral mesh, measured on Gmsh's meshes of plates
+# (parabolic: 25 to 33; linear about a seventh)
+NODES_PER_CUBE = {"parabolic": 30.0, "linear": 4.5}
+
+
+def thin_wall_sizes(bodies, order="parabolic", factor=THIN_WALL_FACTOR, budget=THIN_WALL_NODES):
+    """{key: element size} for the bodies whose walls want smaller elements than they get.
+    bodies: [(key, size they get mm, wall thickness 2V/A mm, volume mm3)]. A body whose size is
+    more than THIN_WALL_RATIO times its wall thickness gets `factor` times it; when the whole model's nodes (estimated from the
+    volumes, NODES_PER_CUBE) would pass `budget`, the smaller sizes grow together until it
+    fits (never past the size a body gets anyway)."""
+    per = NODES_PER_CUBE.get(order, NODES_PER_CUBE["parabolic"])
+    wanted = {}
+    for key, size, thickness, _volume in bodies:
+        if thickness > 0 and size > THIN_WALL_RATIO * thickness:
+            wanted[key] = factor * thickness
+    if not wanted:
+        return {}
+
+    def nodes(scale):
+        total = 0.0
+        for key, size, _t, volume in bodies:
+            h = min(wanted[key] * scale, size) if key in wanted else size
+            total += per * max(volume, 0.0) / max(h, 1e-9) ** 3
+        return total
+
+    scale = 1.0
+    if nodes(1.0) > budget:
+        lo, hi = 1.0, max(size / wanted[key] for key, size, _t, _v in bodies if key in wanted)
+        if nodes(hi) > budget:
+            return {}  # (even the sizes they get anyway are past it: nothing finer)
+        for _ in range(40):
+            mid = (lo + hi) / 2.0
+            if nodes(mid) > budget:
+                lo = mid
+            else:
+                hi = mid
+        scale = hi
+    out = {}
+    for key, size, _t, _v in bodies:
+        if key in wanted:
+            h = min(wanted[key] * scale, size)
+            if h < size * 0.999:
+                out[key] = h
+    return out
 
 
 def thin_wall_note(rows, ratio=THIN_WALL_RATIO):

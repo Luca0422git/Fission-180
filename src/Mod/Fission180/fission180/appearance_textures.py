@@ -4,14 +4,18 @@ made here by plain arithmetic: no picture file, nothing downloaded or copied. Pu
 FreeCAD, no Qt, no numpy), unit tested (test_appearance_textures.py).
 
 A pattern is a function of (u, v) in 0..1, the same at 0 and at 1 on both sides (it repeats
-without a seam), giving a number -1..1: below 0 the look's colour is darkened by that much
-there, above 0 lightened. pixels() draws one as an RGBA picture the 3D view lays over the
-look's colour (black or white with the strength as its alpha), so one pattern serves a look
-of any colour and an edited colour keeps its grain.
+without a seam), giving a number -1..1: below 0 the pattern's dark colour shows there, above 0
+its light colour, the more the further from 0. The two colours (inks()) come from the look:
+by default its own colour as dark and as light as the pattern makes it, a wood's or a
+leather's dark a deeper, warmer shade of it (a grain is not grey); a look's "pattern_color"
+sets the dark one (veins of another colour). colored_pixels() draws the pattern in those
+colours as an RGBA picture the 3D view lays over the look's colour (the strength as alpha),
+so an edited colour keeps its grain.
 
 TILE: how many millimetres one repeat covers at Scale 100 %.
 """
 
+import colorsys
 import math
 import random
 
@@ -281,6 +285,12 @@ LABELS = {
 
 SIZE = 128  # pixels on a side of the picture the 3D view uses
 _PIXELS = {}
+_VALUES = {}  # (name, size) -> the pattern's values on the picture's grid
+_COLORED = {}  # (name, dark, light, size) -> RGBA bytes (at most _COLORED_KEPT kept)
+_COLORED_KEPT = 64
+# Patterns whose dark parts are a deeper, warmer shade of the look's colour, not a greyer one:
+# a wood's late wood, a leather's creases.
+RICH = ("wood_", "leather")
 
 
 def names():
@@ -299,10 +309,105 @@ def label(name):
     return LABELS.get(name, name)
 
 
+_FUNCTIONS = {}
+
+
 def function(name):
-    """The pattern's function of (u, v), or None for an unknown name."""
+    """The pattern's function of (u, v), or None for an unknown name. Made once (its random
+    grid is the same every time: a fixed seed)."""
+    if name in _FUNCTIONS:
+        return _FUNCTIONS[name]
     maker = MAKERS.get(name)
-    return maker() if maker is not None else None
+    if maker is None:
+        return None
+    _FUNCTIONS[name] = maker()
+    return _FUNCTIONS[name]
+
+
+def is_solid(name):
+    """True for a wood grain: Automatic cuts it from a solid block of wood (no seams)."""
+    return str(name or "").startswith("wood_")
+
+
+def _values(name, size=SIZE):
+    """The pattern's values on a size x size grid (rows from v = 0), or None. Cached."""
+    key = (name, int(size))
+    if key in _VALUES:
+        return _VALUES[key]
+    at = function(name)
+    if at is None:
+        return None
+    size = int(size)
+    step = 1.0 / size
+    values = [at((column + 0.5) * step, (row + 0.5) * step) for row in range(size) for column in range(size)]
+    _VALUES[key] = values
+    return values
+
+
+def value_range(name):
+    """(lowest, highest) value of the pattern (lowest <= 0 <= highest)."""
+    values = _values(name) or [0.0]
+    return min(0.0, min(values)), max(0.0, max(values))
+
+
+def _clamp(color):
+    return tuple(max(0.0, min(1.0, float(c))) for c in color)
+
+
+def inks(name, color, pattern_color=None):
+    """(dark, light): the colours (r, g, b 0..1) the pattern's darkest and lightest spots
+    show on a look of `color`. Dark: `pattern_color` when the look has one; else the look's
+    colour as dark as the pattern makes it, for a wood or a leather a richer, warmer shade of
+    it at that brightness. Light: the look's colour as light as the pattern makes it."""
+    low, high = value_range(name)
+    color = _clamp(color)
+    if pattern_color:
+        dark = _clamp(pattern_color)
+    else:
+        dark = blend(color, low)
+        if str(name or "").startswith(RICH):
+            h, s, v = colorsys.rgb_to_hsv(*dark)
+            if s > 0.02:  # (a grey wood stays grey: it has no hue to deepen)
+                s = min(1.0, s * 1.35 + 0.08)
+                h = (h - 0.012) % 1.0  # a touch towards red
+            dark = _clamp(colorsys.hsv_to_rgb(h, s, v))
+    light = blend(color, high) if high > 0.0 else color
+    return tuple(dark), tuple(light)
+
+
+def _strength(value, low, high):
+    """How much of the dark (value < 0) or light ink shows (0..1)."""
+    if value < 0.0:
+        return min(1.0, value / low) if low < 0.0 else 0.0
+    return min(1.0, value / high) if high > 0.0 else 0.0
+
+
+def colored_pixels(name, dark, light, size=SIZE):
+    """The pattern in its colours as RGBA bytes, size x size, rows from v = 0: the dark ink
+    where it is below 0, the light ink above, its strength as alpha. None for an unknown
+    name. Cached (the last _COLORED_KEPT colourings)."""
+    dark = tuple(int(round(c * 255.0)) for c in _clamp(dark))
+    light = tuple(int(round(c * 255.0)) for c in _clamp(light))
+    key = (name, dark, light, int(size))
+    if key in _COLORED:
+        return _COLORED[key]
+    values = _values(name, size)
+    if values is None:
+        return None
+    low, high = value_range(name)
+    data = bytearray(len(values) * 4)
+    index = 0
+    for value in values:
+        ink = dark if value < 0.0 else light
+        data[index] = ink[0]
+        data[index + 1] = ink[1]
+        data[index + 2] = ink[2]
+        data[index + 3] = int(_strength(value, low, high) * 255.0 + 0.5)
+        index += 4
+    if len(_COLORED) >= _COLORED_KEPT:
+        _COLORED.pop(next(iter(_COLORED)))
+    _COLORED[key] = bytes(data)
+    return _COLORED[key]
 
 
 def pixels(name, size=SIZE):
@@ -330,13 +435,18 @@ def pixels(name, size=SIZE):
     return _PIXELS[key]
 
 
-def shade(name, color, u, v):
-    """The look's colour (r, g, b 0..1) with the pattern laid on it at (u, v): what the 3D
-    view shows there before the light (swatches, tests)."""
+def shade(name, color, u, v, pattern_color=None):
+    """The look's colour (r, g, b 0..1) with the pattern laid on it at (u, v) in its colours
+    (inks): what the 3D view shows there before the light (swatches, tests)."""
     at = function(name)
     if at is None:
         return tuple(color)
-    return blend(color, at(u, v))
+    value = at(u, v)
+    low, high = value_range(name)
+    dark, light = inks(name, color, pattern_color)
+    ink = dark if value < 0.0 else light
+    a = _strength(value, low, high)
+    return tuple(c * (1.0 - a) + i * a for c, i in zip(_clamp(color), ink))
 
 
 def blend(color, value):

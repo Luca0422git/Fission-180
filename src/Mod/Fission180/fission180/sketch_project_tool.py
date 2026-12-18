@@ -73,19 +73,17 @@ class ProjectToSurface(draw.DrawTool):
 
     # -- picking ---------------------------------------------------------------------------
     def _object_at(self, pos):
-        """(object, sub-element) of a body under the widget pixel, or None."""
+        """(object, sub-element) of a body under the widget pixel, or None. An origin or
+        construction plane or axis drawn in front is looked through: Fusion's Project to
+        Surface takes faces, edges and points, so the click goes on to what is behind it
+        (it took the plane, and then said "click a face of the part": known issue
+        "Construction geometry can be in the way"). A body in front still hides what is
+        behind it."""
         gl = self.session.gl
         view = self.session.view
         ratio = gl.devicePixelRatioF() or 1.0
-        info = view.getObjectInfo((pos.x() * ratio, (gl.height() - pos.y()) * ratio))
-        if not info:
-            return None
-        doc = self.sketch.Document
-        obj = doc.getObject(info.get("Object", ""))
-        component = str(info.get("Component", ""))
-        if obj is None or obj is self.sketch or not component:
-            return None
-        return obj, component
+        spot = (pos.x() * ratio, (gl.height() - pos.y()) * ratio)
+        return first_through_glyphs(_infos(view, spot), self.sketch)
 
     def _sketch_curve(self, snap):
         geo = self.geometry()
@@ -216,6 +214,42 @@ class ProjectToSurface(draw.DrawTool):
                 sub = name
             out.append((obj, sub))
         return out
+
+
+def _infos(view, spot):
+    """Everything under the Coin pixel `spot`, the nearest first (getObjectsInfo; the
+    nearest alone when that is not answered)."""
+    try:
+        infos = view.getObjectsInfo(spot) or []
+    except Exception:
+        infos = []
+    if not infos:
+        try:
+            info = view.getObjectInfo(spot)
+        except Exception:
+            info = None
+        infos = [info] if info else []
+    return infos
+
+
+def first_through_glyphs(infos, sketch):
+    """(object, sub-element) of the first of `infos` (getObjectsInfo's dictionaries, the
+    nearest first) that is not an origin or construction plane or axis, or None (nothing
+    there, the sketch itself, or no element). `sketch`: the open sketch."""
+    from . import profile_pick
+
+    doc = sketch.Document
+    for info in infos:
+        if not info:
+            continue
+        obj = doc.getObject(str(info.get("Object", "")))
+        if obj is not None and profile_pick.is_glyph(obj):
+            continue  # drawn over the part: look behind it
+        component = str(info.get("Component", ""))
+        if obj is None or obj is sketch or not component:
+            return None
+        return obj, component
+    return None
 
 
 def _grouped(items):

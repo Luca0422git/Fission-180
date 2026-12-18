@@ -25,7 +25,8 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, drag_guard, extrude_finish, handle_look, handles3d, log
-from . import bodies_row_ui
+from . import bodies_row_ui, extrude_bodies
+from . import extrude_bodies_core as bodies_core
 from . import preview
 from . import primitives
 from . import profile_pick, taskui, ui_icon_path, value_limits, warn
@@ -484,9 +485,11 @@ class LinearHandle(BoxCarrier):
     def dragging(self):
         return self._drag
 
-    def busy(self, seconds=0.6):
-        """True while dragging and just after: the click was the handle's, not a pick."""
-        return self._drag or time.time() - self._last_event < seconds
+    def busy(self, seconds=0.6, now=None):
+        """True while dragging and just after (at `now`, a click's time): the click was the
+        handle's, not a pick."""
+        now = time.time() if now is None else now
+        return self._drag or now - self._last_event < seconds
 
     def _poll(self):
         try:
@@ -828,6 +831,8 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self.options = self._defaults()
         if feature is None and self.COUNTS_FRONT:
             self.options["front"] = True  # (a step being edited keeps what it was made with)
+        if feature is None:
+            self._defaults_for_new()
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
@@ -870,6 +875,10 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
     def _defaults(self):
         return primitives.with_defaults(self.kind, {})
 
+    def _defaults_for_new(self):
+        """Options only a new step gets (a step being edited keeps what it was made with).
+        Subclasses."""
+
     def _read(self, feature):
         kind, ref, options = primitives.read(feature)
         return ref, options
@@ -880,8 +889,9 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
     def _tool(self):
         return primitives.tool_shape(self.kind, self.ref, self.options)
 
-    def _auto(self, base):
-        return primitives.auto_operation(base, self._tool())
+    def _auto(self, wanted):
+        """The operation proposed, from the rule's (extrude_bodies_core.operation_into)."""
+        return wanted
 
     def _build_fields(self, form):
         pass
@@ -1567,35 +1577,53 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self.user_picked_operation = True
         self._changed()
 
-    def _work_body(self):
-        """The body the step acts on: the plane's or face's body, else the dialog's."""
+    def _home_body(self):
+        """The plane's or face's body, else the dialog's."""
         return primitives.owner_body(self.ref[0]) if self.ref else self.body
 
-    def _base_shape(self):
-        """The part the step builds on (global), for the operation Fusion picks."""
-        body = self._work_body()
-        if body is None:
+    def _work_body(self):
+        """The body the step acts on: the one it goes into (options["into"]: Fusion cuts
+        the body the shape is pushed into), else the plane's or face's body."""
+        return primitives.work_body(self._home_body(), self.options, self.doc)
+
+    def _into(self):
+        """(the operation the rule proposes, [bodies the step goes into, most first],
+        [bodies of the active component it touches]) for the step as the dialog shows it
+        (extrude_bodies.auto_into); None when it cannot be told yet. Subclasses."""
+        tool = self._tool()
+        if tool is None:
             return None
-        if not self.editing and bodies.solid_hidden(body):
-            return None  # (wave 7, fix-9) a hidden body is never proposed: New Body
-        if self.target is not None and primitives.owner_body(self.target) is body:
-            return primitives.base_shape(body, before=self.target)
-        return primitives.base_shape(body)
+        return extrude_bodies.auto_into(self.doc, tool, self.target)
 
     def _auto_operation(self):
-        if self.user_picked_operation or self.ref is None or self.state != "ready":
-            return
+        """Until the person picks one, the operation Fusion proposes. Every shown body
+        counts, of any component (extrude_bodies_core.operation_into): pushed into the
+        block beside its plane's body, a box cuts that block; before 2026-12-17 only the
+        plane's body counted and it stayed a New Body or a Join. The body the step acts on
+        is the one it goes into (one_body), for an operation the person picked too; a step
+        being edited stays in its body. A hidden body never counts (wave 7, fix-9)."""
+        if self.editing or self.ref is None or self.state != "ready":
+            return  # (an edited step keeps its operation and its body)
         try:
-            wanted = self._auto(self._base_shape())
-        except PrimitiveError:
-            return
+            found = self._into()
         except Exception:
+            found = None  # (sizes that make no shape yet: decided once they do)
+        if found is None:
             return
-        if wanted != self.options["operation"]:
-            self.options["operation"] = wanted
-            self._quiet = True
-            set_combo(self.operation, wanted)
-            self._quiet = False
+        wanted, into, joinable = found
+        if not self.user_picked_operation:
+            wanted = self._auto(wanted)
+            if wanted != self.options["operation"]:
+                self.options["operation"] = wanted
+                self._quiet = True
+                set_combo(self.operation, wanted)
+                self._quiet = False
+        home = self._home_body()
+        body = bodies_core.one_body(self.options["operation"], home, into, joinable)
+        if body is None or body is home:
+            self.options.pop("into", None)
+        else:
+            self.options["into"] = body.Name
 
     def _changed(self, new_geometry=False):
         self._collect()

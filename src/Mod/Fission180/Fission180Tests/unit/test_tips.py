@@ -99,7 +99,7 @@ class Loader(unittest.TestCase):
             tips.PICTURE_DIR = folder
             try:
                 with open(os.path.join(folder, "fillet.png"), "wb") as handle:
-                    handle.write(_png(320, 200))
+                    handle.write(_png(*tips.PICTURE_FILE_SIZE))
                 self.assertEqual(tips.problems("Fission180_Fillet", GOOD), [])
             finally:
                 tips.PICTURE_DIR = old
@@ -140,9 +140,13 @@ class Loader(unittest.TestCase):
                 with open(os.path.join(folder, "small.png"), "wb") as handle:
                     handle.write(_png(160, 100))
                 with open(os.path.join(folder, "big.png"), "wb") as handle:
-                    handle.write(_png(320, 200, extra=tips.PICTURE_BYTES))
+                    handle.write(_png(*tips.PICTURE_FILE_SIZE, extra=tips.PICTURE_BYTES))
                 entry = dict(GOOD, picture="small.png")
-                self.assertIn("is 160x100 (320x200)", "\n".join(tips.problems("X", entry)))
+                self.assertIn("is 160x100 (640x400)", "\n".join(tips.problems("X", entry)))
+                with open(os.path.join(folder, "old.png"), "wb") as handle:
+                    handle.write(_png(320, 200))  # (a picture made before they were 640 x 400)
+                entry = dict(GOOD, picture="old.png")
+                self.assertIn("is 320x200 (640x400)", "\n".join(tips.problems("X", entry)))
                 entry = dict(GOOD, picture="big.png")
                 self.assertIn("bytes (at most", "\n".join(tips.problems("X", entry)))
                 entry = dict(GOOD, picture="none.png")
@@ -227,6 +231,16 @@ class Placement(unittest.TestCase):
         _x, y = tips.place((100, 1100, 220, 24), (340, 400), self.SCREEN, beside=True)
         self.assertEqual(y, 1200 - 400)
 
+    def test_beside_a_button_when_no_room_under_or_above(self):
+        # 1920 x 1200 at 200 % display scaling: 960 x 600 points; the expanded card is 507 tall
+        short = (0, 0, 960, 600)
+        x, y = tips.place((339, 76, 48, 48), (340, 507), short)
+        self.assertEqual((x, y), (339 + 48 + 4, 76))  # right of it, level with it
+        self.assertFalse(x < 339 + 48 and x + 340 > 339, "the card covers the button")
+        # a button at the screen's right edge: left of it
+        x, _y = tips.place((900, 76, 48, 48), (340, 507), short)
+        self.assertEqual(x, 900 - 4 - 340)
+
     def test_a_second_screen(self):
         screen = (1920, 0, 1280, 1024)
         x, y = tips.place((3150, 80, 48, 48), (340, 400), screen)
@@ -236,6 +250,26 @@ class Placement(unittest.TestCase):
         self.assertEqual(tips.numbered(["Pick.", "Drag."]), "1. Pick.\n2. Drag.")
         self.assertEqual(tips.numbered([]), "")
         self.assertEqual(tips.bulleted(["Hold Ctrl."]), "• Hold Ctrl.")
+
+
+class ScreenPixels(unittest.TestCase):
+    """A tooltip picture is drawn in the screen's own pixels (it looked soft above 100 %
+    display scaling: drawn at 320 x 200 and enlarged by Qt as it painted)."""
+
+    def test_the_picture_in_the_screens_pixels(self):
+        self.assertEqual(tips.picture_pixels(1), (320, 200))
+        self.assertEqual(tips.picture_pixels(1.25), (400, 250))
+        self.assertEqual(tips.picture_pixels(1.5), (480, 300))
+        self.assertEqual(tips.picture_pixels(2), (640, 400))
+
+    def test_a_ratio_that_cannot_be_read_counts_as_100_percent(self):
+        for bad in (None, "", "x", 0, -2, float("nan"), float("inf")):
+            self.assertEqual(tips.screen_ratio(bad), 1.0, bad)
+            self.assertEqual(tips.picture_pixels(bad), (320, 200), bad)
+
+    def test_ratios_are_rounded_to_a_hundredth(self):
+        self.assertEqual(tips.screen_ratio(1.2500001), 1.25)
+        self.assertEqual(tips.screen_ratio("1.75"), 1.75)
 
 
 class Coverage(unittest.TestCase):
@@ -345,22 +379,58 @@ class PictureHelpers(unittest.TestCase):
             images[width] = image
         return self.tp.Shot(images, box, [])
 
+    def test_made_at_twice_the_size(self):
+        """The files are made in the pixels of a screen at 200 % (640 x 400), what the
+        tooltip expects (fission180/tips); --scale 1 makes 320 x 200 ones."""
+        self.assertEqual(self.tp.K, tips.PICTURE_SCALE)
+        self.assertEqual(self.tp.SIZE, tips.PICTURE_FILE_SIZE)
+        self.assertEqual(self.tp.SIZE, (640, 400))
+        self.assertEqual(self.tp.MAX_BYTES, tips.PICTURE_BYTES)
+        self.assertEqual(self.tp.px(6), 12)
+        old = os.environ.get("FISSION180_TIP_SCALE")
+        os.environ["FISSION180_TIP_SCALE"] = "1"
+        try:
+            one = _helpers()
+        finally:
+            if old is None:
+                del os.environ["FISSION180_TIP_SCALE"]
+            else:
+                os.environ["FISSION180_TIP_SCALE"] = old
+        self.assertEqual(one.SIZE, (320, 200))
+        self.assertEqual(one.LEVELS, (480, 720, 1080, 1600))
+
+    def test_letters_and_arrows_grow_with_the_scale(self):
+        from PIL import Image
+
+        def inked(image):
+            return image.convert("L").point(lambda v: 255 if v > 60 else 0).getbbox()
+
+        image = Image.new("RGB", self.tp.SIZE, (0, 0, 0))
+        self.tp.text(image, (10, 10), "Before", px=11)
+        x0, y0, x1, y1 = inked(image)
+        self.assertGreater(y1 - y0, 11)  # 11 points of letters: about 16 pixels at 2x
+        image = Image.new("RGB", self.tp.SIZE, (0, 0, 0))
+        self.tp.arrow(image, 10, 100, 50)
+        x0, y0, x1, y1 = inked(image)
+        self.assertGreaterEqual(y1 - y0, 2 * (8 - 2) * self.tp.K - 2)  # the head, 8 points
+
     def test_crop_box_has_the_pictures_shape(self):
         x, y, w, h = self.tp._crop_box((0.25, 0.25, 0.75, 0.75), (320, 200), 0.1)
         self.assertAlmostEqual(w / h, 1.6, places=6)
         x, y, w, h = self.tp._crop_box((0.4, 0.1, 0.6, 0.9), (145, 200), 0.1)
         self.assertAlmostEqual(w / h, 145 / 200.0, places=6)
 
-    def test_finish_and_before_after_are_320_by_200(self):
+    def test_finish_and_before_after_are_the_pictures_size(self):
+        size = self.tp.SIZE
         a = self.shot((0.3, 0.3, 0.6, 0.7))
         b = self.shot((0.3, 0.3, 0.7, 0.7), color=(59, 91, 219))
-        self.assertEqual(self.tp.finish(a).size, (320, 200))
+        self.assertEqual(self.tp.finish(a).size, size)
         pair = self.tp.before_after(a, b)
-        self.assertEqual(pair.size, (320, 200))
+        self.assertEqual(pair.size, size)
         # the arrow in the middle is the accent blue
-        middle = pair.getpixel((160, 100))
+        middle = pair.getpixel((size[0] // 2, size[1] // 2))
         self.assertEqual(middle, self.tp.ACCENT)
-        self.assertEqual(self.tp.side_by_side([a, b, a], ["Join", "Cut", "New"]).size, (320, 200))
+        self.assertEqual(self.tp.side_by_side([a, b, a], ["Join", "Cut", "New"]).size, size)
 
     def test_one_scale_for_before_and_after(self):
         # the smaller "before" keeps its size next to the larger "after"
@@ -373,7 +443,8 @@ class PictureHelpers(unittest.TestCase):
                 pair.crop(area).convert("L").point(lambda v: 255 if v > 150 else 0).histogram()[255]
             )
 
-        self.assertLess(lit((0, 0, 145, 200)) * 10, lit((175, 0, 320, 200)))
+        k = self.tp.K
+        self.assertLess(lit((0, 0, 145 * k, 200 * k)) * 10, lit((175 * k, 0, 320 * k, 200 * k)))
 
     def test_encode_keeps_pictures_small(self):
         import random
@@ -381,32 +452,37 @@ class PictureHelpers(unittest.TestCase):
         from PIL import Image
 
         rng = random.Random(4)
-        image = Image.new("RGB", (320, 200))
+        size = self.tp.SIZE
+        image = Image.new("RGB", size)
         image.putdata(
-            [(rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(64000)]
+            [
+                (rng.randrange(256), rng.randrange(256), rng.randrange(256))
+                for _ in range(size[0] * size[1])
+            ]
         )
         data = self.tp.encode(image)
-        self.assertEqual(Image.open(io.BytesIO(data)).size, (320, 200))
+        self.assertEqual(Image.open(io.BytesIO(data)).size, size)
         with self.assertRaises(ValueError):
             self.tp.encode(Image.new("RGB", (100, 100)))
-        flat = self.tp.encode(Image.new("RGB", (320, 200), self.tp.BACKGROUND))
+        flat = self.tp.encode(Image.new("RGB", size, self.tp.BACKGROUND))
         self.assertLess(len(flat), tips.PICTURE_BYTES)
 
     def test_dialog_picture_fits(self):
         from PIL import Image
 
-        tall = Image.new("RGB", (300, 900), (59, 68, 83))
-        self.assertEqual(self.tp.dialog_picture(tall).size, (320, 200))
-        wide = Image.new("RGB", (900, 120), (59, 68, 83))
-        self.assertEqual(self.tp.dialog_picture(wide).size, (320, 200))
+        tall = Image.new("RGB", (600, 1800), (59, 68, 83))
+        self.assertEqual(self.tp.dialog_picture(tall).size, self.tp.SIZE)
+        wide = Image.new("RGB", (1800, 240), (59, 68, 83))
+        self.assertEqual(self.tp.dialog_picture(wide).size, self.tp.SIZE)
 
     def test_with_dialog(self):
         from PIL import Image
 
-        panel = Image.new("RGB", (300, 700), (59, 68, 83))
+        panel = Image.new("RGB", (600, 1400), (59, 68, 83))
         out = self.tp.with_dialog(self.shot((0.3, 0.3, 0.7, 0.7)), panel)
-        self.assertEqual(out.size, (320, 200))
-        self.assertEqual(out.getpixel((300, 100)), (59, 68, 83))  # the dialog on the right
+        self.assertEqual(out.size, self.tp.SIZE)
+        right = (self.tp.px(300), self.tp.px(100))
+        self.assertEqual(out.getpixel(right), (59, 68, 83))  # the dialog on the right
 
     def test_picture_names(self):
         with self.assertRaises(ValueError):

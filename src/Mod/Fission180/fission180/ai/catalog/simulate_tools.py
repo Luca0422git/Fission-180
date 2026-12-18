@@ -42,6 +42,10 @@ def _study():
     return string("the study's id or name (default: the newest study)")
 
 
+def _load_case():
+    return string("the load case it belongs to (name; default: the study's active one)")
+
+
 def _picks(description):
     return array(free_object("a pick on a body (see the tool's description)"), description, 1)
 
@@ -165,6 +169,7 @@ define(
     schema(
         {
             "study": _study(),
+            "load_case": _load_case(),
             "kind": enum(CONSTRAINT_KINDS, "the kind of constraint"),
             "on": _picks("where it holds"),
             "x": {
@@ -239,6 +244,7 @@ define(
     schema(
         {
             "study": _study(),
+            "load_case": _load_case(),
             "kind": enum(LOAD_KINDS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
@@ -382,7 +388,12 @@ define(
     "accurate) or linear; curved_elements; gravity on / off (off by default) and "
     "gravity_direction; remove_rigid_body_modes: for a model held by nothing whose loads "
     "balance (off by default); contact_tolerance: bodies closer than this (mm, default 0.1) "
-    "are glued; safety_basis yield / ultimate; keep_results: keep the mesh and results in the "
+    "touch; contact_type: the contact touching bodies get (Fusion's automatic contacts: "
+    "bonded = glued, the default; separation = may open and slide; sliding = slides, never "
+    "opens; rough = may open, never slides; no_contact = no force between them); contacts: "
+    "a type for one pair ([{bodies: [a, b], type, friction}], Fusion's Contact Manager; "
+    "automatic = back to contact_type; friction for separation only); thin_walls: elements at "
+    "most twice a thin wall's thickness (on); safety_basis yield / ultimate; keep_results: keep the mesh and results in the "
     "design file (on; off keeps only the numbers, the file stays small); adaptive_refinement "
     "(Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress "
     "changes the most, solve again until the peak von Mises stress changes by less than "
@@ -400,8 +411,51 @@ define(
             "gravity_direction": dict(kit.vector3("which way gravity pulls [x, y, z]")),
             "remove_rigid_body_modes": boolean("hold free pieces whose loads balance"),
             "contact_tolerance": number(
-                "bodies closer than this are glued (mm)", minimum=0, maximum=10
+                "bodies closer than this touch (mm)", minimum=0, maximum=10
             ),
+            "contact_type": enum(
+                ("bonded", "separation", "sliding", "rough", "no_contact"),
+                "the contact touching bodies get",
+            ),
+            "contacts": {
+                "type": "array",
+                "description": "a contact type for a pair of bodies (Contact Manager)",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "bodies": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "the two bodies",
+                        },
+                        "type": {
+                            "type": "string",
+                            "enum": [
+                                "automatic",
+                                "bonded",
+                                "separation",
+                                "sliding",
+                                "rough",
+                                "no_contact",
+                            ],
+                        },
+                        "friction": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 10,
+                            "description": "separation's friction coefficient (0: none)",
+                        },
+                        "penetration": {
+                            "type": "string",
+                            "enum": ["symmetric", "unsymmetric"],
+                            "description": "separation / rough: symmetric (default) keeps "
+                            "either body out of the other, unsymmetric only the second",
+                        },
+                    },
+                    "required": ["bodies", "type"],
+                },
+            },
+            "thin_walls": boolean("elements at most twice a thin wall's thickness"),
             "safety_basis": enum(("yield", "ultimate"), "what the safety factor divides"),
             "keep_results": boolean("keep the mesh and results in the design file"),
             "adaptive_refinement": enum(
@@ -416,6 +470,41 @@ define(
     examples=[
         example({}, "the settings as they are"),
         example({"mesh_size": 5, "gravity": True}, "a finer mesh and gravity on"),
+        example(
+            {"contacts": [{"bodies": ["Lid", "Box"], "type": "separation"}]},
+            "the lid may lift off the box",
+        ),
+    ],
+)
+
+define(
+    "load_case",
+    "Load case",
+    "simulate",
+    "SIMULATION > SETUP browser > Load Case (right-click)",
+    "Fusion's load cases: one Static Stress study can hold several sets of constraints and "
+    "loads (load cases) that share its bodies, materials, contacts and mesh; solve_study "
+    "solves every one, study_results answers one at a time. action: list (the cases, which "
+    "is active, their constraints and loads), new (an empty case, made active: add_constraint "
+    "and add_load then go into it), clone (a copy of load_case with its constraints and "
+    "loads), rename (load_case to name), delete (load_case with its items; a study keeps "
+    "one), activate (load_case becomes the active one: the window's setup and results show "
+    "it). " + STUDY_HELP,
+    schema(
+        {
+            "study": _study(),
+            "action": enum(
+                ("list", "new", "clone", "rename", "delete", "activate"), "what to do"
+            ),
+            "load_case": string("the load case (name or id; default: the active one)"),
+            "name": string("new / clone / rename: its name (default: Load Case N)"),
+        },
+        ["action"],
+    ),
+    title_fn=lambda a: "AI: %s load case" % str(a.get("action", "")).capitalize(),
+    examples=[
+        example({"action": "new", "name": "Lifted"}, "a second load case"),
+        example({"action": "list"}, "the load cases"),
     ],
 )
 
@@ -470,11 +559,14 @@ define(
     'target: "lowest safety factor 1.4 at (x, y, z) on Body1: below 2"; below 1 the part '
     "would bend for good), Solver Data (mesh quality, how long the solve took) and, after "
     "adaptive refinement, the Convergence Plot's numbers. out_of_date: changed since the "
-    "solve. results: only these keys. With several studies and none given it lists them. "
+    "solve. results: only these keys. With several studies and none given it lists them. A "
+    "study with several load cases answers the active one's (or load_case's) and lists them "
+    "(load_cases). "
     "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
     schema(
         {
             "study": _study(),
+            "load_case": string("which load case's results (name; default: the active one)"),
             "target": positive("the safety factor the part should reach", default=2.0),
             "results": array(enum(RESULT_KEYS), "only these results (default: all)", 1),
         }

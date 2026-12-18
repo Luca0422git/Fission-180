@@ -20,13 +20,17 @@ import time
 import FreeCAD as App
 
 from . import commands, hole_common, joints, joints_drag, joints_ui, log, motion_core
-from . import ui_icon_path, warn
+from . import preview, ui_icon_path, warn
 from .bodies_panel import edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
 from .joints_ui import NeedsPick, _JointsPanel, attach_views
 from .taskui import DistanceField
 
 PLAY_MS = 40
+# Save Video: the file chosen (a test answers here instead of Qt's file dialog:
+# SAVE_PICKER[0] = lambda start: path)
+SAVE_PICKER = [None]
+VIDEO_FPS = 24
 
 
 def _joint_from(root, sub, point, doc):
@@ -239,6 +243,7 @@ class MotionLinkPanel(_JointsPanel):
                 self.layout, "Angle", 360.0, "deg", lambda v: self.changed()
             )
             field.widget.setObjectName("Fission180MotionLink_value%d" % (index + 1))
+            preview.FormulaInput(self, "value%d" % (index + 1), field)
             self.rows.append(
                 {
                     "caption": caption,
@@ -253,6 +258,13 @@ class MotionLinkPanel(_JointsPanel):
         self.reverse.setToolTip("Joint 2 moves the other way")
         self.reverse.toggled.connect(lambda *_: self._guarded(self.changed))
         self.layout.addRow(QtWidgets.QLabel(""), self.reverse)
+        # a value typed as a parameter or formula: the link follows it (joints.LINK_FORMULAS)
+        self._formulas = {}
+        self.formulas = QtWidgets.QLabel("")
+        self.formulas.setObjectName("Fission180MotionLink_formulas")
+        self.formulas.setWordWrap(True)
+        self.formulas.setVisible(False)
+        self.layout.addRow(self.formulas)
         self.animate = QtWidgets.QPushButton("Animate")
         self.animate.setObjectName("Fission180MotionLink_animate")
         self.animate.setCheckable(True)
@@ -350,6 +362,42 @@ class MotionLinkPanel(_JointsPanel):
         self.layout.setWidget(position[0], QtWidgets.QFormLayout.FieldRole, field.widget)
         old.widget.setParent(None)
         row["field"] = field
+        key = "value%d" % (index + 1)
+        preview.FormulaInput(self, key, field)
+        if getattr(self, "_formulas", {}).pop(key, None) is not None:
+            self.show_formulas()  # (another kind of value: its formula does not fit)
+
+    # -- formulas (preview.FormulaInput calls these) -------------------------------------------
+    def show_formulas(self):
+        label = getattr(self, "formulas", None)
+        if label is None:
+            return
+        rows = []
+        for index, key in ((0, "value1"), (1, "value2")):
+            text = self._formulas.get(key)
+            if text:
+                rows.append("Joint %d = %s" % (index + 1, text))
+        label.setText("\n".join(rows))
+        label.setVisible(bool(rows))
+
+    def formula_typed(self, key, text, value):
+        if self._closed:
+            return
+        self._formulas[key] = text
+        self.show_formulas()
+        self.changed()
+
+    def formula_cleared(self, key):
+        if self._closed:
+            return
+        if self._formulas.pop(key, None) is not None:
+            self.show_formulas()
+            self.changed()
+
+    def formula_failed(self, key, text):
+        if self._closed:
+            return
+        self.message.setText("⚠ %s" % text)
 
     def _motion_changed(self, index):
         row = self.rows[index]
@@ -373,6 +421,8 @@ class MotionLinkPanel(_JointsPanel):
                 )
                 self._set_unit(index, motion or "angle", value=data[key])
             self.reverse.setChecked(bool(data["reverse"]))
+            self._formulas = joints.link_formulas(link)
+            self.show_formulas()
             same = len(self.picked) == 2 and self.picked[0] is self.picked[1]
             self.same.setChecked(same)
             names = [self.picked[0].Label] if same else [j.Label for j in self.picked]
@@ -500,6 +550,7 @@ class MotionLinkPanel(_JointsPanel):
                 self.motions[0],
                 self.motions[1],
             )
+        joints.set_link_formulas(self.link, self._formulas)
         attach_views(self.doc)
 
     def after_recompute(self):
@@ -665,6 +716,60 @@ def set_contact(mode):
 
 
 # -- Motion Study ----------------------------------------------------------------------------------
+def _study_video_job():
+    from . import animation_video
+
+    class StudyVideoJob(animation_video.Job):
+        """Save Video of a Motion Study: Publish Video's frame-by-frame writer, each frame the
+        study posed at its step; the parts go back to the playhead's step after."""
+
+        def __init__(self, panel, settings, steps):
+            self.panel = panel
+            super().__init__(
+                panel.doc,
+                settings,
+                on_progress=panel._video_progress,
+                on_finished=panel._video_finished,
+            )
+            self.frames = [(None, step) for step in steps]
+            self.boards = {None: None}
+
+        def _alive(self):
+            """The design and its view are still there (a design closed while its video is
+            written: its view is gone, touching it would crash)."""
+            try:
+                from . import animation_view
+
+                return (
+                    self.doc.Name in App.listDocuments()
+                    and not self.panel._closed
+                    and animation_view.view_of(self.doc) is not None
+                )
+            except Exception:
+                return False
+
+        def _show_frame(self, board, step):
+            if not self._alive():
+                raise RuntimeError("the Motion Study was closed")
+            # (the view's saveImage renders the scene as the pose left it: nothing to wait for)
+            self.panel._pose(float(step))
+
+        def _restore_view(self):
+            if not self._alive():
+                return
+            if self.camera is not None and self.view is not None:
+                from . import animation_view
+
+                animation_view.set_camera(self.view, self.camera)
+            self.panel._pose(float(self.panel.slider.value()))
+
+    return StudyVideoJob
+
+
+def StudyVideoJob(panel, settings, steps):
+    return _study_video_job()(panel, settings, steps)
+
+
 class MotionStudyPanel(_JointsPanel):
     """Fusion's Motion Study: the joints to move, a value for each at chosen steps (0 to
     100), the step slider to look, Play (once, loop or ping-pong) at a speed. The
@@ -758,6 +863,19 @@ class MotionStudyPanel(_JointsPanel):
         self.play.setCheckable(True)
         self.play.toggled.connect(lambda on: self._guarded(lambda: self._play(on)))
         self.layout.addRow(QtWidgets.QLabel(""), self.play)
+        # Fusion renders a motion study into a video (Autodesk blog "Rendering Motion
+        # Studies"); here the 3D view is written frame by frame, as Publish Video does
+        self.save_video = QtWidgets.QPushButton("Save Video...")
+        self.save_video.setObjectName("Fission180Study_video")
+        self.save_video.setToolTip(
+            "Save the study, played once at its speed, as a video (MP4, or AVI by the name)"
+        )
+        self.save_video.clicked.connect(lambda *_: self._guarded(self._save_video))
+        self.video_note = QtWidgets.QLabel("")
+        self.video_note.setObjectName("Fission180Study_video_note")
+        self.video_note.setWordWrap(True)
+        self.layout.addRow(self.save_video, self.video_note)
+        self.video_job = None
 
     # -- Enter and the graph -----------------------------------------------------------------
     def _watch_enter(self, widget):
@@ -984,6 +1102,65 @@ class MotionStudyPanel(_JointsPanel):
             warn("Motion Study: %s" % exc)
             self._play(False)
 
+    # -- Save Video ----------------------------------------------------------------------------
+    def _save_video(self):
+        if self.video_job is not None and not self.video_job.finished:
+            self.video_job.cancel()  # pressed again while saving: stop
+            return
+        if not self._joints():
+            self.refuse("Pick the joints to move first.")
+            return
+        import os
+
+        from . import animation_video
+
+        start = animation_video.default_path(self.doc, "Motion Study", "mp4")
+        picker = SAVE_PICKER[0]
+        if picker is not None:
+            chosen = picker(start)
+        else:
+            import FreeCADGui as Gui
+
+            chosen, _filter = QtWidgets.QFileDialog.getSaveFileName(
+                Gui.getMainWindow(), "Save Video", start, "MP4 video (*.mp4);;AVI video (*.avi)"
+            )
+        if not chosen:
+            return
+        if not os.path.splitext(chosen)[1]:
+            chosen += ".mp4"
+        kind = "avi" if chosen.lower().endswith(".avi") else "mp4"
+        if kind == "mp4" and animation_video.mp4_problem() is not None:
+            kind = "avi"
+            chosen = os.path.splitext(chosen)[0] + ".avi"
+        width, height = animation_video.window_size(self.doc)
+        settings = {
+            "names": [],
+            "format": kind,
+            "path": chosen,
+            "fps": VIDEO_FPS,
+            "width": int(width) // 2 * 2,
+            "height": int(height) // 2 * 2,
+        }
+        self._play(False)
+        steps = motion_core.video_steps(VIDEO_FPS, self.data.get("speed", 1.0))
+        self.video_job = StudyVideoJob(self, settings, steps)
+        self.save_video.setText("Stop")
+        self.video_note.setText("Saving the video: 0 of %d frames." % len(steps))
+        self.video_job.start()
+
+    def _video_progress(self, done, total):
+        self.video_note.setText("Saving the video: %d of %d frames." % (done, total))
+
+    def _video_finished(self, path, error):
+        if self._closed:
+            return
+        self.save_video.setText("Save Video...")
+        if error:
+            self.video_note.setText("" if error == "cancelled" else "⚠ The video was not saved: %s" % error)
+            return
+        self.video_note.setText("Saved %s." % path)
+        log("motion study video saved: %s" % path)
+
     # -- the step ----------------------------------------------------------------------------
     def apply(self):
         if not self._joints():
@@ -1006,6 +1183,8 @@ class MotionStudyPanel(_JointsPanel):
 
     def before_close(self, ok):
         self._play(False)
+        if self.video_job is not None and not self.video_job.finished:
+            self.video_job.cancel()
         try:
             joints.apply_placements(self.doc, self.start_places)
             joints.solve(self.doc)

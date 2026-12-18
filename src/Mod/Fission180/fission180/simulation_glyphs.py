@@ -671,7 +671,8 @@ def _study_key(doc, study):
         parts.append(tuple((b.Name, b.Shape.hashCode()) for b in simulation.study_bodies(study)))
     except Exception:
         pass
-    for item in simulation.items(study):
+    parts.append(simulation.active_case(study))
+    for item in simulation.items(study, case="active"):
         refs = [(o.Name, s) for o, s in simulation._picks(item.References)]
         parts.append(
             (item.Name, getattr(item, simulation.ITEM_PROP, ""), tuple(refs), item.Suppressed)
@@ -702,7 +703,7 @@ def refresh(doc, study, force=False):
         from . import simulation
 
         lost = {i.Name for i in simulation.lost_items(study)}
-        for item in simulation.items(study):
+        for item in simulation.items(study, case="active"):
             if item.Suppressed:
                 continue
             data = simulation.item_data(item)

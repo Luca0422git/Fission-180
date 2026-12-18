@@ -411,6 +411,26 @@ from the old place. Golden
 `gaps_picks_kept.py`. Left: a Draft of a tapered extrude's side face is found again but
 FreeCAD's Draft cannot draft that face (it is a B-spline), so it stays red.
 
+**Only when there is no doubt (2026-12-18, known issue "faces renamed by a big edit").** The
+nearest alike element was taken whatever else was there: a fillet on one of two holes' edges,
+that hole taken away from the sketch, jumped onto the other hole; a hole replaced by two either
+side of it took one of them. One rule now serves every step (`fission180/refind.py`, used by
+`picks.py`, `curves.refind` for Sweep, Loft, Press Pull and the rest, Include 3D Geometry and
+`joints.find_alike`): alike means the same kind, facing within 30 degrees, radius within 2x,
+size within 5x, and for an edge the same kind of faces on both sides (a hole's upright seam is
+no box corner). The alike element in the same place and of the same size is it; otherwise the
+remembered places of the other alike elements tell which of them were kept, and the nearest is
+taken only when as many alike elements are new as were lost, it is twice as near as the next
+both ways round, within a quarter of the part, and not another pick of the same step. What is
+not found for sure stays lost: the step is red in the timeline ("pick them again") and the
+Report view says "not found again for sure ... pick it again"; with the hole taken away, Fusion
+also says the edge is gone (**Guess** for the thresholds, as before). A sketch's projected
+edge FreeCAD lost used to stay frozen where it was without a word (FreeCAD drops the link, the
+sketch stays up to date): it is projected again from the edge found again, its constraints
+moved over; one not found for sure stays frozen and the timeline warns on the sketch.
+`Fission180Tests/headless/lost_references_check.py` (15 cases, 6 of them failing on the code
+before), `test_refind.py`, scenario `lost_references_edit.py`.
+
 ## Picks made while a preview is built (2026-10-16, the Pi 5 case test)
 
 The dialog takes clicks from FreeCAD's selection 30 ms after they happen and then makes the
@@ -435,7 +455,7 @@ edges are covered by the selection fall-through (`parity/selection.md`).
 | Window (drag-box) selection of edges inside the dialog | Not handled specially yet |
 | A formula shown *inside* the value box | FreeCAD's number box can only show the number: the formula is listed under the boxes (as in Extrude) |
 | Edges of several bodies in one fillet | One step belongs to one body: edges of another body are not picked (they do not light up) |
-| Fusion draws no seam line on a cylinder | FreeCAD draws the seam of a round boss as a line; it cannot be picked (it is not an edge to round) |
+| Fusion draws no seam line on a cylinder | Same since 2026-12-18 (`seam_view.py`): the seam of a round boss is not drawn, so a click there picks the round face; the boss's end circles are edges as before (a fillet on the top circle works: `seam_edges_check` C) |
 
 ## Tests
 

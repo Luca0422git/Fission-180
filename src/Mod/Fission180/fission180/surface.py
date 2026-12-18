@@ -144,7 +144,7 @@ def is_surface_body(body):
 def surface_bodies(doc, visible_only=False):
     return [
         b
-        for b in bodies.list_bodies(doc)
+        for b in bodies.present_bodies(doc)  # (not those a Stitch used up)
         if is_surface_body(b) and (not visible_only or bodies.is_shown(b))
     ]
 
@@ -1237,7 +1237,9 @@ def build(kind, refs, options, feature=None, name=None):
         extra["cells"] = [list(map(float, p)) for p in options.get("cells") or []]
     _save(feature, kind, options, extra)
     if kind == "unstitch":
-        _sync_pieces(feature, len(_flat(refs.get("refs"))))
+        # the faces as linked: a whole body picked (its browser row) stands for all its faces
+        # (_on_base); counting the one pick made one body for three faces, and two were lost
+        _sync_pieces(feature, len(refs_of(feature, "Refs")))
     if kind == "untrim":
         _sync_pieces(feature, 1 if options.get("keep_copy") else 0, copy=True)
     return feature

@@ -144,6 +144,63 @@ class ScopeTests(unittest.TestCase):
         self.assertFalse(core.mostly_inside(["x"], 100.0))
 
 
+class OperationIntoTests(unittest.TestCase):
+    """Revolve, Sweep, Loft, Coil, Pipe, the shapes and Gear (operation_into, one_body):
+    pushed into ANY shown body they cut it; before 2026-12-17 only their own body
+    counted (known issue: "pushed into another body they stay New Body or Join")."""
+
+    def test_mostly_inside_another_body_cuts_that_body(self):
+        # a revolve drawn in Body1, its solid (100) lying 80 inside Body2 beside it
+        self.assertEqual(core.operation_into(100.0, [("Body2", 80.0)], []), ("cut", ["Body2"]))
+        # also when it touches its own body (a Join before)
+        self.assertEqual(
+            core.operation_into(100.0, [("Body2", 80.0)], ["Body1"]), ("cut", ["Body2"])
+        )
+
+    def test_the_bodies_count_together(self):
+        # 30 in Body1 and 30 in Body2: neither holds half, together they do
+        op, cut = core.operation_into(100.0, [("Body1", 30.0), ("Body2", 35.0)], ["Body1"])
+        self.assertEqual((op, cut), ("cut", ["Body2", "Body1"]))  # most first
+
+    def test_half_or_less_inside_joins_the_active_components_body(self):
+        self.assertEqual(
+            core.operation_into(100.0, [("Body1", 50.0)], ["Body1"]), ("join", ["Body1"])
+        )
+        self.assertEqual(
+            core.operation_into(100.0, [("Body1", 10.0)], ["Body1"]), ("join", ["Body1"])
+        )
+
+    def test_touching_only_another_components_body_is_a_new_body(self):
+        # a Join never changes a body outside the active component (joinable is empty)
+        self.assertEqual(core.operation_into(100.0, [("Pin", 20.0)], []), ("new_body", []))
+
+    def test_away_from_every_body_is_a_new_body(self):
+        self.assertEqual(core.operation_into(100.0, [], []), ("new_body", []))
+        self.assertEqual(core.operation_into(0.0, [("Body1", 5.0)], []), ("new_body", []))
+
+    def test_the_old_tolerance_for_half_inside(self):
+        # the tools' own rule was inside > outside + 1e-6 * volume: exactly half is no Cut
+        self.assertEqual(core.operation_into(10.0, [("B", 5.0)], ["B"])[0], "join")
+        self.assertEqual(core.operation_into(10.0, [("B", 5.0001)], ["B"])[0], "cut")
+
+    def test_bad_numbers_give_a_new_body(self):
+        self.assertEqual(core.operation_into("x", [("B", 5.0)], []), ("new_body", []))
+
+    def test_one_body_cuts_the_body_it_goes_into_most(self):
+        self.assertEqual(core.one_body("cut", "Body1", ["Body2", "Body1"], ["Body1"]), "Body2")
+        self.assertEqual(core.one_body("intersect", "Body1", ["Body2"], []), "Body2")
+        self.assertEqual(core.one_body("cut", "Body1", [], []), "Body1")
+
+    def test_one_body_joins_its_own_body_else_the_one_it_touches(self):
+        self.assertEqual(core.one_body("join", "Body1", [], ["Body2", "Body1"]), "Body1")
+        self.assertEqual(core.one_body("join", "Body1", [], ["Body2", "Body3"]), "Body2")
+        self.assertEqual(core.one_body("join", "Body1", [], []), "Body1")
+
+    def test_one_body_new_body_stays_home(self):
+        self.assertEqual(core.one_body("new_body", "Body1", ["Body2"], ["Body2"]), "Body1")
+        self.assertEqual(core.one_body("new_component", "Body1", [], ["Body2"]), "Body1")
+
+
 class FollowerPlanTests(unittest.TestCase):
     def test_new_cut_creates_one_per_other_body(self):
         plan = core.follower_plan("cut", "B1", ["B1", "B2", "B3"], [])

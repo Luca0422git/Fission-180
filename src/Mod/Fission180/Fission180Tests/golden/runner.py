@@ -133,6 +133,10 @@ def run_model(model, fission180_build=False):
                 problems = compare(step["expect"], got)
                 result["problems"].extend("after step %d: %s" % (index, p) for p in problems)
             else:
+                # (a model's "rules": every step without its own follows them; a model
+                # without "rules" builds with rules 1, as it always did: step_rules.py)
+                if "rules" in model and "rules" not in step:
+                    step = dict(step, rules=model["rules"])
                 builder.run(step)
             result["steps"].append(
                 {"op": step["op"], "id": step.get("id"), "seconds": round(time.time() - t0, 4)}

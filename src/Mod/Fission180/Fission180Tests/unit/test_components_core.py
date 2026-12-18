@@ -242,6 +242,22 @@ class InstanceLabelTests(unittest.TestCase):
         # no occurrence number is read out of a mirrored component's name
         self.assertEqual(core.split_instance_label("Bracket (Mirror)"), ("Bracket (Mirror)", None))
 
+    def test_mirror_part_number(self):
+        # a mirrored component is a new part (Fusion: "always new part numbers"); it was
+        # listed in the parts list under its original's part number
+        number = core.mirror_part_number
+        self.assertEqual(number("Bracket (Mirror)", "Bracket"), "Bracket (Mirror)")
+        # two mirrors of one original are one part number (the same shape)
+        self.assertEqual(number("Bracket (Mirror) (1)", "Bracket"), "Bracket (Mirror)")
+        # a part number typed on the original carries over
+        self.assertEqual(number("Bracket (Mirror)", "BRK-100"), "BRK-100 (Mirror)")
+        # one typed on the mirror wins; a name of its own is its own part number
+        self.assertEqual(number("Bracket (Mirror)", "BRK-100", " BRK-101 "), "BRK-101")
+        self.assertEqual(number("Steam Side Wall", "Power Side Wall"), "Steam Side Wall")
+        # the original deleted: its name, still with the mirror's mark
+        self.assertEqual(number("Bracket (Mirror) (2)", None), "Bracket (Mirror)")
+        self.assertNotEqual(number("Bracket (Mirror)", "Bracket"), "Bracket")
+
 
 class PickTests(unittest.TestCase):
     def test_root_active_picks_the_part_that_was_clicked(self):

@@ -1012,7 +1012,16 @@ def thread_twin(feature):
             blank = thread.blank(one, blank)
         if blank.isNull() or not blank.Solids:
             return None
-        grooves = _grooves_of(blank, shape, tools)
+        if any(thread.one_face_of(one) for one in chain):
+            # A thread with one face per flank (thread.OneFacePerSide): "blank minus threaded
+            # part" passed the volume check but put the grooves wrong under a fillet 1.5 at
+            # the bottom of a thread chamfered at its top (13 of 90 points, 2026-12-18); the
+            # threads' own cutting solids (one face per turn) cut them right.
+            import Part
+
+            grooves = tools[0] if len(tools) == 1 else Part.makeCompound(tools)
+        else:
+            grooves = _grooves_of(blank, shape, tools)
         if grooves is None:
             return None
     except Exception:

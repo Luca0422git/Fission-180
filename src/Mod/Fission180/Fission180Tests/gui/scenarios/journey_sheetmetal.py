@@ -337,8 +337,20 @@ def mitred():
     sm.settle()
     v = vol()
     expect = mitred_volume()
+    from fission180 import sheetmetal_flange as flange
+
+    p = sm.panel()
+    step = p.target if p is not None else None
+    bare = flange.compute(step, corner_reliefs=False).Volume if step is not None else None
     h.check(
-        "two walls mitred at the corner (volume by hand)", sm.near(v, expect, 1e-6), (v, expect)
+        "two walls mitred at the corner (volume by hand, before its corner relief)",
+        bare is not None and sm.near(bare, expect, 1e-6),
+        (bare, expect),
+    )
+    h.check(
+        "the rule's Round corner relief is cut into the folded corner (since 2026-12-18)",
+        bare is not None and 1.0 < bare - v < 60.0,
+        (v, bare),
     )
     b = body()
     h.check("walls up to T + H = 16.5", b is not None and _box_is(b.Shape.BoundBox, 60, 40, 16.5))
@@ -422,6 +434,9 @@ def closure_gap():
         "submissive edge picked", p is not None and len(p.picks["submissive"]) == 1, p and p.picks
     )
     if p is not None:
+        # Use Rule Defaults stays on: the rule's Round relief, cut straight into the folded
+        # corner between the two hemmed flanges (since 2026-12-18, round 3)
+        h.check("Use Rule Defaults on when the dialog opens", p.value("rule_defaults"))
         smm.toggle(p, "use_rule_gap")
         smm.type_into(p, "gap_value", "0.2")
 
@@ -434,6 +449,18 @@ def closure_preview():
     h.check("front wall closer to the corner", inside(V(58.6, 0.75, 10)))
     h.check("right wall closer to the corner", inside(V(59.25, 1.4, 10)))
     h.check("a 0.2 gap is left on the bisector", not inside(V(59.6, 0.4, 10)))
+    from fission180 import sheetmetal, sheetmetal_corner as sc
+
+    obj = getattr(p, "target", None)
+    used = None
+    if obj is not None:
+        rule = sheetmetal.rule_for_body(body())
+        used = sc.rule_relief(sc.options_of(obj), rule).get("relief")
+    h.check(
+        "the rule's Round relief at the corner (Use Rule Defaults)",
+        obj is not None and obj.UseRuleDefaults and used == "round",
+        (obj and obj.UseRuleDefaults, used),
+    )
     h.shot("4-closure")
     smm.ok()
 

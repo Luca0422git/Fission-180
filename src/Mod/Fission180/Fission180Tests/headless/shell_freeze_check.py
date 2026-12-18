@@ -13,23 +13,28 @@ now refuses that size before OpenCASCADE is asked (the Shell dialog's preview an
 search, the AI's shell / sf_shell / edit / limit search, a shell step's recompute: all build
 through shelling.build).
 
+Since the 2026-12-17 bug hunt such a wall is built, never asking OpenCASCADE to offset those
+rounds: the shell of the part without them (shelling._without_rounds; Fusion gives the inside
+sharp corners there). collapse() still refuses what that cannot build (concave rounds outside).
+
 Checks (each "shell freeze OK|BAD <what>", a "shell freeze start <what>" before each build,
 then "shell freeze done <n> checks"):
   * shelling.build on parts made with Part: a box with 3 mm rounds on its top edges, 3 mm
-    inside with the top taken away, hollow, and a millionth of a mm off (the crash), refused
-    with "exactly as thick"; the same for rounds on the bottom edges, two rounds that meet,
-    2.5 mm rounds;
-  * the sizes beside it (2.99, 3.01, 3 +- 0.0002 mm) are not refused for that reason (the kernel
-    answers them: on this part no inside wall fits at all, an older and separate matter);
+    inside with the top taken away, hollow, and a millionth of a mm off (the crash), rounds on
+    the bottom edges, two rounds that meet, 2.5 mm rounds: answered at once, built;
+    a pocket's 3 mm floor rounds with a 3 mm outside wall: refused with "exactly as thick";
+  * the sizes beside it (2.99, 3.01, 3 +- 0.0002 mm) are answered (walls thinner than the
+    rounds are built since 2026-12-17: shelling._rim);
   * rounds that meet smoothly (a box rounded all round, hollow 3 mm: a sharp box inside) are
     built; an outside wall on convex rounds is not refused for that reason;
-  * the AI: shell (faces, FreeCAD's Thickness) and shell body (hollow) with 3 mm on a block
-    whose top edges were rounded 3 mm with the fillet tool: refused with "exactly as thick",
-    the design as it was; 2.99 mm answered;
+  * the AI: shell (faces) and shell body (hollow) with 3 mm on a block whose top edges were
+    rounded 3 mm with the fillet tool: built; 2.99 mm built;
   * a hollow shell step (Fission 180's own feature) whose rounds become 3 mm: the recompute
-    returns with the step in error, and again after saving and reopening the design.
+    returns at once with the shell built (its volume by hand), and again after saving and
+    reopening the design.
 """
 
+import math
 import os
 import tempfile
 import time
@@ -106,14 +111,17 @@ def _top(shape, z):
 
 # (part, top taken away?, direction, wall, refused for this reason?)
 KERNEL_CASES = [
-    ("top rounds 3", True, "inside", 3.0, True),  # the report (AI shell, dialog)
-    ("top rounds 3", True, "inside", 2.999999, True),  # crashed FreeCAD
-    ("top rounds 3", True, "inside", 3.000001, True),  # crashed FreeCAD
-    ("top rounds 3", False, "inside", 3.0, True),  # hollow: MakeOffsetShape, the same loop
-    ("top rounds 3", True, "both", 3.0, True),
-    ("top rounds 2.5", True, "inside", 2.5, True),
-    ("bottom rounds 3", True, "inside", 3.0, True),
-    ("two rounds 3 that meet", True, "inside", 3.0, True),
+    # Since the 2026-12-17 bug hunt a wall at least as thick as outside rounds is built as the
+    # shell of the part without them (shelling._without_rounds: OpenCASCADE is never asked to
+    # offset such a round), so these are answered, built, at once.
+    ("top rounds 3", True, "inside", 3.0, False),  # the report (AI shell, dialog)
+    ("top rounds 3", True, "inside", 2.999999, False),  # crashed FreeCAD
+    ("top rounds 3", True, "inside", 3.000001, False),  # crashed FreeCAD
+    ("top rounds 3", False, "inside", 3.0, False),  # hollow: MakeOffsetShape, the same loop
+    ("top rounds 3", True, "both", 3.0, False),  # (the outside wall: Sharp refused, say Rounded)
+    ("top rounds 2.5", True, "inside", 2.5, False),
+    ("bottom rounds 3", True, "inside", 3.0, False),
+    ("two rounds 3 that meet", True, "inside", 3.0, False),
     ("pocket with floor rounds 3", False, "outside", 3.0, True),  # concave rounds, outside
     # beside it: the kernel answers (refused for another reason or built)
     ("top rounds 3", True, "inside", 2.99, False),
@@ -178,23 +186,24 @@ def check_ai():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
     from fission180.ai import headless
 
-    host = headless.HeadlessHost(allow_overwrite=True)
-    for tool, args in (
-        ("new_design", {"name": "ShellFreeze"}),
-        ("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]}),
-        ("extrude", {"profile": "Sketch1", "distance": 10}),
-        ("fillet", {"edges": TOP4, "radius": 3}),
-    ):
-        answer = headless.call(tool, args, host)
-        if answer["is_error"]:
-            _print(False, "setup %s: %s" % (tool, answer["text"][:300]))
-            return
-    for label, args, refused in (
-        ("shell faces 3", {"faces": TOP, "thickness": 3}, True),
-        ("shell body 3", {"body": True, "thickness": 3}, True),
-        ("shell faces inside 3", {"faces": TOP, "inside": 3, "direction": "inside"}, True),
+    for label, args, refused in (  # (built since 2026-12-17: shelling._without_rounds)
+        ("shell faces 3", {"faces": TOP, "thickness": 3}, False),
+        ("shell body 3", {"body": True, "thickness": 3}, False),
+        ("shell faces inside 3", {"faces": TOP, "inside": 3, "direction": "inside"}, False),
         ("shell faces 2.99", {"faces": TOP, "thickness": 2.99}, False),
     ):
+        # each on a block of its own (a shell that is built changes the design)
+        host = headless.HeadlessHost(allow_overwrite=True)
+        for tool, setup in (
+            ("new_design", {"name": "ShellFreeze"}),
+            ("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]}),
+            ("extrude", {"profile": "Sketch1", "distance": 10}),
+            ("fillet", {"edges": TOP4, "radius": 3}),
+        ):
+            answer = headless.call(tool, setup, host)
+            if answer["is_error"]:
+                _print(False, "setup %s: %s" % (tool, answer["text"][:300]))
+                return
         before = _state()
         _start("AI " + label)
         t0 = time.perf_counter()
@@ -202,11 +211,16 @@ def check_ai():
         seconds = time.perf_counter() - t0
         text = answer["text"]
         _print(
-            answer["is_error"] and (WORDS in text) == refused and seconds < 120,
+            answer["is_error"] == refused and (WORDS in text) == refused and seconds < 120,
             "AI %s: %s in %.1f s (%s)"
             % (label, "error" if answer["is_error"] else "done", seconds, text[:240]),
         )
-        _print(_state() == before, "AI %s: the design is as it was" % label)
+        if refused:
+            _print(_state() == before, "AI %s: the design is as it was" % label)
+        try:
+            App.closeDocument(App.ActiveDocument.Name)
+        except Exception:
+            pass
 
 
 def check_recompute():
@@ -235,10 +249,11 @@ def check_recompute():
     t0 = time.perf_counter()
     doc.recompute()
     state = list(shell.State)
+    want = 24000 - 9 * (1 - math.pi / 4) * 200 + 4 * 27 * (5 / 3.0 - math.pi / 2) - 54 * 34 * 4
     _print(
-        "Invalid" in state or "Error" in state,
-        "recompute with 3 mm rounds under a 3 mm wall: in %.2f s, the step %s"
-        % (time.perf_counter() - t0, state),
+        not ("Invalid" in state or "Error" in state) and abs(shell.Shape.Volume - want) < 1e-5,
+        "recompute with 3 mm rounds under a 3 mm wall: in %.2f s, the step %s, %.4f (want %.4f)"
+        % (time.perf_counter() - t0, state, shell.Shape.Volume, want),
     )
     path = os.path.join(tempfile.mkdtemp(prefix="fission180_shell_freeze_"), "freeze.FCStd")
     name = shell.Name
@@ -253,7 +268,7 @@ def check_recompute():
     doc.recompute()
     state = list(shell.State)
     _print(
-        "Invalid" in state or "Error" in state,
+        not ("Invalid" in state or "Error" in state) and abs(shell.Shape.Volume - want) < 1e-5,
         "reopened and recomputed: in %.2f s, the step %s" % (time.perf_counter() - t0, state),
     )
     App.closeDocument(doc.Name)

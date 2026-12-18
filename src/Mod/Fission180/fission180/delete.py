@@ -489,6 +489,9 @@ def _run(doc, found, title, heal):
             delete_steps(doc, found["steps"])
         if found["bodies"]:
             delete_bodies(doc, found["bodies"])
+            from . import components
+
+            components.keep_root_origin(doc)  # (the root's last body was deleted)
         timeline_ops.recompute(doc)
         for step in made:
             if bodies.alive(step) and "Invalid" in list(step.State):
@@ -692,16 +695,31 @@ def _heal(shape, faces, refine=True):
 
     if len(faces) >= len(shape.Faces):
         raise DeleteError(refusal())
+
+    def other_ways():
+        # the neighbours cannot simply be extended: a round of a network of rounds, a dome's
+        # ball, a slot's round end are healed the ways Fusion does (delete_heal.py); the
+        # refusal stays where none of them gives a closed valid solid
+        from . import delete_heal
+
+        found = delete_heal.heal(shape, list(faces))
+        if found is None:
+            raise DeleteError(refusal())
+        return found
+
     try:
         healed = shape.defeaturing(faces)
     except Exception:
-        raise DeleteError(refusal())
-    if healed.isNull() or not healed.Solids or not healed.isValid():
-        raise DeleteError(refusal())
-    if len(healed.Solids) != len(shape.Solids):
-        raise DeleteError(refusal())
-    if len(healed.Faces) == len(shape.Faces) and abs(healed.Volume - shape.Volume) < 1e-9:
-        raise DeleteError(refusal())
+        healed = None
+    if (
+        healed is None
+        or healed.isNull()
+        or not healed.Solids
+        or not healed.isValid()
+        or len(healed.Solids) != len(shape.Solids)
+        or (len(healed.Faces) == len(shape.Faces) and abs(healed.Volume - shape.Volume) < 1e-9)
+    ):
+        healed = other_ways()
     if refine:
         try:
             healed = merge_faces.refined(healed)

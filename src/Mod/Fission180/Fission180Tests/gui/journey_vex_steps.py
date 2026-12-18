@@ -2116,9 +2116,11 @@ def sim_steps():
         status = ss.status_dialog()
         text = status.message.text() if status is not None else ""
         S["mesh_warning"] = text
+        # (since 0.1.0-beta.4.5.1 the default mesh sizes the elements to the walls: no note
+        # that it is too coarse for them; before, it was and said so)
         h.check(
-            "j8: the solve says the default mesh is too coarse for the 0.064 in walls",
-            "smaller" in text and "too stiff" in text,
+            "j8: the default mesh fits the 0.064 in walls (no too-stiff note)",
+            "too stiff" not in text,
             text,
         )
         h.check("j8: the RESULTS tab shows", ss.current_tab() == "sim_results", ss.current_tab())
@@ -2142,7 +2144,7 @@ def sim_steps():
                 wi.click(bar, bar.tabRect(k).center())
         h.check("j8: the Mesh tab", p.tabs.tabText(p.tabs.currentIndex()) == "Mesh")
         di.choose(p.tabs.size_kind, "Absolute value (in)")
-        # as the warning says: elements about as small as the walls are thick (0.064 in)
+        # a finer mesh to compare: elements about as small as the walls are thick (0.064 in)
         di.type_into(p.tabs.size_mm, "%g" % FINE_MESH_IN)
         ss.ok()
 

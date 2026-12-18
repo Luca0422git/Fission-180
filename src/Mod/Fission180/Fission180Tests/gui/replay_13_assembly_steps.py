@@ -12,8 +12,8 @@
   Pattern of components. As-built Slider of the Power Side Wall; Motion Link of the two
   sliders, 1 and -1: the walls come off together. Rigid Group of the four screws picked in
   the window (zoomed in: the joints' symbols cover the heads at the whole design's zoom).
-  Duplicate With Joints: a screw, then a hole of the Steam Side Wall: refused with the reason
-  (known open: Hardware's joint is not made on a face of the screw). CREATE > Rectangular
+  Duplicate With Joints: a screw, then a hole of the Steam Side Wall: a copy joined there, OK
+  keeps it (Esc would take it back). CREATE > Rectangular
   Pattern, Pattern Type Components: a click on a screw (inside the Stator Subassembly) picks
   the screw, not the subassembly (report: picked the whole subassembly and OK made nothing);
   Esc. Appearance: search "anodized", Aluminium anodized blue on the Steam Side Wall.
@@ -477,20 +477,12 @@ def duplicate_made():
     p = dup_panel()
     made = len(p.copies) if p is not None else 0
     said = p.message.text() if p is not None else ""
-    if made == 1:
-        h.check("one copy made", True)
-    else:
-        # KNOWN OPEN (replay-e): a screw put in by Hardware is held by a joint that is not
-        # made on one of its faces or edges (Hardware stores where it sits), and Duplicate
-        # With Joints needs one that is. The dialog says so; the book's bolt was jointed by
-        # hand. What it would take: Hardware making its joint on the head's bearing edge.
-        h.check(
-            "known open: Duplicate With Joints says why it cannot copy a Hardware screw",
-            made == 0 and "Duplicate With Joints needs one that is" in said,
-            (made, said),
-        )
+    # (until 0.1.0-beta.4.5: known open, a Hardware screw's joint was not made on its own
+    # geometry and Duplicate With Joints refused it; fix/ki-hardware made it take one)
+    h.check("one copy made", made == 1, (made, said))
     S["duplicated"] = made
-    h.press(QtCore.Qt.Key_Escape)
+    # OK keeps the copy (Esc is Cancel: it takes the copies back, as in Fusion)
+    h.task_button("OK")
 
 
 duplicate_made.done = lambda: dup_panel() is None

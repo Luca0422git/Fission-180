@@ -1,0 +1,116 @@
+{
+  "id": "sheetmetal_smm_corner_closure_rule_defaults",
+  "title": "Corner Closure with Use Rule Defaults: the rule's Round 4 mm relief at Intersection",
+  "tags": [
+    "sheetmetal",
+    "sm-more"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              0
+            ],
+            [
+              100,
+              0
+            ],
+            [
+              100,
+              55
+            ],
+            [
+              95,
+              55
+            ],
+            [
+              95,
+              60
+            ],
+            [
+              0,
+              60
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f1",
+      "kind": "base",
+      "profile": "s1"
+    },
+    {
+      "op": "sf_flange",
+      "id": "f2",
+      "kind": "edge",
+      "edges": [
+        [
+          100,
+          20,
+          1
+        ]
+      ],
+      "options": {
+        "height": 20
+      }
+    },
+    {
+      "op": "sf_flange",
+      "id": "f3",
+      "kind": "edge",
+      "edges": [
+        [
+          50,
+          60,
+          1
+        ]
+      ],
+      "options": {
+        "height": 20
+      }
+    },
+    {
+      "op": "sf_sm_corner_closure",
+      "id": "c1",
+      "dominant": [
+        100,
+        55,
+        12
+      ],
+      "submissive": [
+        95,
+        60,
+        12
+      ],
+      "options": {
+        "alignment": "symmetric",
+        "rule_defaults": true
+      }
+    }
+  ],
+  "expect": {
+    "volume": 9036.91962,
+    "bbox": [
+      0.0,
+      -0.0,
+      -0.0,
+      100.0,
+      60.0,
+      21.0
+    ],
+    "solids": 1,
+    "faces": 24,
+    "source": "baseline-freecad-1.1.4",
+    "note": "Use Rule Defaults: the rule's Round 4 mm at Intersection, the same as sheetmetal_smm_corner_closure_round (re-measured 2026-12-18, round 3: hand check on the flat 8.29587, see that model). Earlier: the same part and result as sheetmetal_smm_corner_closure_round (Relief Round, the rule's size, Intersection): Use Rule Defaults takes the shape, size and placement from the rule (Steel (mm): Round, 4 x Thickness = 4 mm, Intersection)",
+    "rel_tol": 1e-05,
+    "abs_tol": 0.001
+  }
+}

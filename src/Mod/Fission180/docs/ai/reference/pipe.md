@@ -20,7 +20,7 @@ Make a pipe along a path (Fusion's Pipe): path {"sketch": id, "edge": n} (the sk
 | `hollow` | boolean |  | `false` |  |  |
 | `thickness` | number | mm | `0.5` | > 0 | wall (mm), hollow |
 | `distance` | number | 0..1 | `1` | >= 0, <= 1 | 0..1 of the path |
-| `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself), join, cut, intersect or new_body |
+| `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself: cut when more than half of it goes into shown bodies of any component, which it then cuts; join when it touches a body of the active component; else new_body), join, cut, intersect or new_body |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 

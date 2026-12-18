@@ -1,0 +1,68 @@
+{
+  "id": "extrude_taper_two_sketches",
+  "title": "Two touching rectangles from two sketches, extruded together with a +5 degree taper",
+  "tags": [
+    "extrude",
+    "taper",
+    "multi-profile"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            10,
+            10
+          ],
+          "name": "left"
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            10,
+            0,
+            25,
+            10
+          ],
+          "name": "right"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "more_profiles": [
+        "s2"
+      ],
+      "distance": 10,
+      "taper": 5
+    }
+  ],
+  "expect": {
+    "volume": 2816.416010668137,
+    "faces": 6,
+    "solids": 1,
+    "bbox": [
+      -0.87488663525924,
+      -0.87488663525924,
+      0,
+      25.87488663525924,
+      10.87488663525924,
+      10
+    ],
+    "source": "analytic",
+    "note": "The two whole sketches share the side x = 10, so Fusion extrudes them as one 25 x 10 region and the taper leans its outline (not each rectangle by itself). Every side moves out d = 10 tan(5 deg) = 0.874886635 over the 10 mm: top (25 + 2d) x (10 + 2d). V = h/6 (A1 + 4 Am + A2) with A1 = 250, Am = (25 + d)(10 + d), A2 = (25 + 2d)(10 + 2d). Faces: bottom, top, 4 sloped sides. Until 2026-12-17 this failed with 'taper angle too steep': the hidden binder joined both sketches' lines into one face whose outline ran up the shared side and back down it."
+  }
+}

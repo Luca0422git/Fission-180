@@ -64,6 +64,11 @@ def set_current(dialog):
             from . import components
 
             dialog._outside_tips_at_open = components.outside_tips(dialog.doc)
+            # (assembly context) the steps this command makes are the active component's,
+            # also on a body of another component: _end_transaction claims them
+            active = components.active_component(dialog.doc)
+            dialog._active_at_open = active
+            dialog._last_id_at_open = components.last_id(dialog.doc)
         except Exception:
             pass
         try:  # Fusion: starting a command stops the timeline's playback
@@ -346,6 +351,8 @@ class DistanceField:
         in degrees). Only a value FreeCAD read in another unit is corrected; nothing is done
         while the dialog closes (leaving the box then also "finishes" it, after the value
         was taken)."""
+        if self._settle_fraction():
+            return
         raw = self._typed if self._formula_typed() else None
         typed, self._typed = self._bare(), None
         if raw is not None:
@@ -370,6 +377,33 @@ class DistanceField:
                 self._on_change(typed)
         except Exception as exc:
             warn("value box: %s" % exc)
+
+    def _settle_fraction(self):
+        """An inch design's fraction typed ("1 1/2", "3/4 in"): FreeCAD's box reads only part
+        of it ("1 1/2" as 1), so the box takes the value Fission 180 reads. True when done."""
+        typed = self._typed
+        if not typed:
+            return False
+        from .parameters_core import fractions
+
+        if fractions(typed) == typed:
+            return False
+        self._typed = None
+        try:
+            if not self.widget.isVisible():
+                return True
+            value = self._read(typed).value
+            if abs(float(self.widget.property("rawValue")) - value) > 1e-12:
+                self.set_value(value)
+            owner = getattr(self._on_change, "__self__", None)
+            if self._on_change is not None and not getattr(owner, "_closed", False):
+                self._on_change(value)
+        except RuntimeError:
+            pass  # (the box went with its dialog)
+        except Exception as exc:
+            self.refused = str(exc)
+            warn("value box: %s" % exc)
+        return True
 
     def _changed(self, *_):
         if not self._quiet and self._on_change:
@@ -1761,6 +1795,24 @@ class _WidthGuard(QtCore.QObject):
                 continue
 
 
+def _claim_new_steps(doc):
+    """Fusion lists a feature in the timeline of the component that was active when it was
+    made, also when it changes a body of another component: the open dialog's new steps
+    in such a body remember that component (components.claim_steps)."""
+    try:
+        dialog = _OPEN.get("dialog")
+        if dialog is None or getattr(dialog, "doc", None) is not doc:
+            return
+        since = getattr(dialog, "_last_id_at_open", None)
+        if since is None:
+            return
+        from . import components
+
+        components.claim_steps(doc, since, getattr(dialog, "_active_at_open", None))
+    except Exception as exc:
+        warn("timeline owner of the new step: %s" % exc)
+
+
 def _end_transaction(doc, abort=False):
     """Close a dialog's undo step. doc.commitTransaction()/abortTransaction() only close a
     step that holds changes: a dialog OK'd or cancelled without a change left its step name
@@ -1770,6 +1822,7 @@ def _end_transaction(doc, abort=False):
     from . import edit_rollback, preview
 
     if not abort:
+        preview._parameters_ended(doc, ok=True)  # an unused one it made goes, in this step
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         preview.catch_up(doc)  # the steps after the marker waited: rebuilt in this undo step
         if preview._bakes(doc):
@@ -1778,7 +1831,9 @@ def _end_transaction(doc, abort=False):
         edit_rollback.drop(doc)
         preview.release(doc)
         doc.abortTransaction()
+        preview._parameters_ended(doc, ok=False)  # every one it made goes
     else:
+        _claim_new_steps(doc)  # in this undo step
         doc.commitTransaction()
     try:
         App.closeActiveTransaction(abort)
@@ -1818,6 +1873,9 @@ class Panel:
     # (a value of 0) says nothing of one during the drag (review finding DRAFT-2-F2: the
     # first move of a drag froze the handle for 0.5-1.3 s)
     HEAVY_FACES = 120
+    # The dialog's texts write lengths as "<number> mm" (the PLASTIC tools' messages): its
+    # labels show them in the design's units (design_units.follow_in_labels)
+    DESIGN_UNIT_TEXTS = False
 
     def __init__(self, doc, transaction):
         from . import ui_icon
@@ -1846,6 +1904,12 @@ class Panel:
         except Exception as exc:
             warn("undo step watch: %s" % exc)
         doc.openTransaction(transaction)
+        try:  # nothing made by this dialog's boxes yet (parameters.read_in_dialog)
+            from . import parameters
+
+            parameters.dialog_started(doc)
+        except Exception as exc:
+            warn("parameters made in the dialog: %s" % exc)
         self._closed = False
         set_current(self)
         try:  # an edit rolls the marker to its step (in this undo step); the steps after
@@ -1866,6 +1930,13 @@ class Panel:
 
     def finish_layout(self):
         self.layout.addRow(self.message)
+        if self.DESIGN_UNIT_TEXTS:
+            try:  # the dialog's messages say lengths in the design's units
+                from . import design_units
+
+                design_units.follow_in_labels(self.form, self.doc)
+            except Exception as exc:
+                warn("dialog texts in the design's units: %s" % exc)
 
     # -- a number typed over the 3D view --------------------------------------------------
     def typing_box(self):

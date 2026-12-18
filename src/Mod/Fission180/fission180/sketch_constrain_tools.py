@@ -971,34 +971,17 @@ class Midpoint(PickConstraint):
     def constrain(self, picks):
         point, curve = self._split(picks)
         sketch = self.sketch
-        # an arc: the point on it, on the line from the centre that bisects its ends. The
-        # point is first put at the arc's middle (Fusion snaps it there): started far
-        # off, the solver can settle with the constraints unmet (checked in FreeCAD)
-        import Part
+        # an arc: the point on it, on a hidden helper line from the centre that the arc's
+        # ends are symmetric about, shown and deleted as one constraint (sketch_arc_middle;
+        # until 0.1.0-beta.4.5.0 the helper was a visible construction line and four
+        # constraints). The point is first put at the arc's middle (Fusion snaps it there).
+        from . import sketch_arc_middle
 
-        g = build.geometry(sketch, curve)
-        middle = g.value((g.FirstParameter + g.LastParameter) / 2.0)
-        try:
-            sketch.moveGeometry(point[0], point[1], middle, False)
-        except Exception:
-            pass
-        g = build.geometry(sketch, curve)
-        where = sketch.getPoint(point[0], point[1])
-        line = sketch.addGeometry(Part.LineSegment(g.Center, where), True)
-        first = len(sketch.Constraints)
-        sketch.addConstraint(
-            [
-                _con("Coincident", line, 1, curve, 3),
-                _con("Coincident", line, 2, point[0], point[1]),
-                _con("PointOnObject", point[0], point[1], curve),
-                _con("Symmetric", curve, 1, curve, 2, line),
-            ]
-        )
-        sketch.solve()
-        if any(
-            abs(sketch.calculateConstraintError(i)) > 1e-6
-            for i in range(first, len(sketch.Constraints))
-        ):
+        if curve < 0 and point[0] < 0:
+            raise ValueError(BOTH_FIXED)
+        if sketch_arc_middle.held_at(sketch, point, curve) is not None:
+            return None  # (so already: _constrain_own says it)
+        if not sketch_arc_middle.hold(sketch, point, curve):
             raise ValueError("the point cannot reach the arc's middle")
         return None
 

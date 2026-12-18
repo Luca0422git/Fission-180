@@ -151,7 +151,11 @@ class FlatPatternFeature:
             obj.ShowBendLines = True
         if add("App::PropertyBool", "ShowBendExtents", "Show the bend extent lines"):
             obj.ShowBendExtents = True
-        if add("App::PropertyBool", "CornerReliefs", "The rule's corner reliefs where bends meet"):
+        if add(
+            "App::PropertyBool",
+            "CornerReliefs",
+            "Kept for older files: a Flange cuts its corner reliefs into the part itself",
+        ):
             obj.CornerReliefs = True
         for name, doc in (
             ("Thickness", "Sheet thickness"),
@@ -183,7 +187,9 @@ class FlatPatternFeature:
             obj.Face = name
         k = sheetmetal_flat.k_factor(body)
         try:
-            result = unfolder.unfold(shape, name, k)
+            result = unfolder.unfold(
+                shape, name, k, sharp_radius=sheetmetal_flat.sharp_folds(body)
+            )
         except unfolder.UnfoldError as exc:
             raise FlatPatternError(sheetmetal_flat.why_not_flat(body, str(exc)))
         frame = unfolder.flat_frame(result)
@@ -294,12 +300,13 @@ def with_corner_reliefs(flat, bends, body, thickness, folded=None):
     goes only at the corners an edge Flange mitred, the Flange's own (its Override Corner
     Relief, else the rule's); a corner a Corner Closure step closed keeps the closure's
     relief, and corners made otherwise (sm-more's Bend lines or Hems, a converted part) keep
-    what the folded part has. Without `folded`: the rule's relief at every corner. The folded
-    part keeps its corner as the Flange made it (sm-forming's known gap): this relief is the
-    flat's."""
+    what the folded part has. Since 2026-12-18 an edge Flange cuts its corners' relief into
+    the folded part itself (sheetmetal_relief), so with `folded` nothing is cut here any more:
+    every corner's relief is in the folded part (or the Corner Closure's). Without `folded`:
+    the rule's relief at every corner (a preview of what the rule asks for)."""
     from . import flatpattern_core as core
 
-    if len(bends) < 2:
+    if len(bends) < 2 or folded is not None:
         return flat
     thickness = float(thickness)
     try:
@@ -308,32 +315,10 @@ def with_corner_reliefs(flat, bends, body, thickness, folded=None):
         return flat
     rule_shape, rule_size = core.relief_size(rule)
     rule_place = rule.get("corner_relief_2bend_placement", "intersection")
-    closures, flanges = corner_settings(body) if folded is not None else ([], [])
-    radius = max(b["radius"] for b in bends)
-    reach_3d = 2.0 * (radius + thickness) + 2.0
-    biggest = max([rule_size] + [float(c.get("size") or 0.0) for _p, c in flanges])
-    reach = max(b["allowance"] for b in bends) + 2 * thickness + biggest
+    reach = max(b["allowance"] for b in bends) + 2 * thickness + rule_size
     tools = []
     for x, y, i, j in core.corner_points(bends, reach):
         shape, size, place = rule_shape, rule_size, rule_place
-        if folded is not None:
-            a, b = _bend_axis(folded, bends[i]), _bend_axis(folded, bends[j])
-            meet = core.axes_meet(a[0], a[1], b[0], b[1]) if a and b else None
-            if meet is not None and _closed(closures, meet, reach_3d):
-                log(
-                    "flat pattern: the corner at bends %d and %d is the Corner Closure's"
-                    % (i + 1, j + 1)
-                )
-                continue
-            k = None if meet is None else core.nearest(meet, [p for p, _c in flanges], reach_3d)
-            if k is None:
-                # a corner no edge Flange mitred (sm-more's Bend lines or Hems, a converted
-                # part): the folded part has the corner it was made with, the flat keeps it
-                continue
-            corner = flanges[k][1]
-            shape = corner.get("shape", shape)
-            place = corner.get("placement", place)
-            size = float(corner.get("size", 0.0) or 0.0)
         if shape not in core.RELIEF_SHAPES or size <= 0:
             continue
         centre = core.relief_centre(
@@ -424,7 +409,12 @@ def check_face(body, face):
         )
     check_folded(body)
     try:
-        unfolder.unfold(folded_shape(body), face, sheetmetal_flat.k_factor(body))
+        unfolder.unfold(
+            folded_shape(body),
+            face,
+            sheetmetal_flat.k_factor(body),
+            sharp_radius=sheetmetal_flat.sharp_folds(body),
+        )
     except unfolder.UnfoldError as exc:
         raise FlatPatternError(sheetmetal_flat.why_not_flat(body, str(exc)))
 
@@ -543,6 +533,22 @@ def dxf_entities(fp, options=None):
             continue
         interior.extend(_edge_entity(e, opts) for e in wire.OrderedEdges)
     return outer, interior, bends(fp)
+
+
+def export_step(fp, path):
+    """Write the flat pattern's solid (laid on XY as the FLAT PATTERN tab shows it, full size,
+    millimetres) as a STEP file; returns the path written. Fusion's flat pattern STEP export
+    (A[R36]) writes the flat body; the bend lines are the DXF's (they are not part of a
+    solid)."""
+    if not path.lower().endswith((".step", ".stp")):
+        path += ".step"
+    solids = fp.Shape.Solids if fp is not None and not fp.Shape.isNull() else []
+    if len(solids) != 1:
+        raise FlatPatternError("the flat pattern has no solid to export")
+    solid = solids[0].copy()
+    solid.exportStep(path)
+    log("flat pattern STEP: %s (%.3f mm3)" % (path, solid.Volume))
+    return path
 
 
 def export_dxf(fp, path, options=None):

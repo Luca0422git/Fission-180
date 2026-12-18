@@ -22,7 +22,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_row_ui, commands, curve_pick, curves, extrude, extrude_finish, log
-from . import preview
+from . import extrude_bodies, preview
 from . import profile_pick, sweep, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
@@ -802,24 +802,23 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self.options["chain"] = bool(self.chain.isChecked())
 
     def _auto_operation(self):
+        """Fusion: sweeping into material becomes a cut, out of it a join, a new body when
+        there is no solid yet. Every shown body counts, of any component
+        (extrude_bodies.auto_into): a sweep pushed into another body cuts it, which the
+        Bodies to Cut row then lists (only the profile's own body counted before
+        2026-12-17). A hidden body never counts (wave 7, fix-9)."""
         if self.user_picked_operation:
             return
-        # (wave 7, fix-9) a hidden body is not proposed: New Body
-        base = None if bodies_row_ui.hidden_source(self) else self._base_feature()
-        shape = None
-        if base is not None and not base.Shape.isNull():
-            shape = curves.to_global(base.Shape, base)
-        if shape is None or not shape.Solids:
+        if not extrude_bodies.any_solid(self.doc, self.target):
             wanted = "new_body"  # Fusion shows it from the start when there is no solid yet
         elif not self.profiles or not self.path:
             return
         else:
             try:
-                wanted = sweep.auto_operation(
-                    shape, self.profiles, self.path, self._guide(), self.options
-                )
+                tool = sweep.tool_shape(self.profiles, self.path, self._guide(), self.options)
             except Exception:
                 return
+            wanted = extrude_bodies.auto_into(self.doc, tool, self.target)[0]
         if wanted != self.options["operation"]:
             self.options["operation"] = wanted
             self._quiet = True

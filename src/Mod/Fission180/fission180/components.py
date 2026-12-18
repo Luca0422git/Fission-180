@@ -118,6 +118,109 @@ def component_of(obj):
     return container_of(obj)
 
 
+# -- whose timeline a step is in (assembly context) --------------------------------------------
+# Fusion makes every feature in the ACTIVE component's timeline, also one that changes a
+# body of another component (a Fillet, a Hole, a Cut on B's part made with A active): the
+# step is listed, ordered, rolled back, edited, suppressed and deleted as A's. FreeCAD keeps
+# a step inside its body, so the geometry stays in B's body; the step remembers the component
+# that was active when it was made (OWNER: that component's Name, ROOT_OWNER for the design
+# itself). A step without it (made in its own component, or saved before 0.1.0-beta.4.5.1)
+# is its body's component's, as before.
+OWNER = "Fission180StepOwner"
+ROOT_OWNER = "/"
+
+
+def step_home(obj, body=None):
+    """The component whose timeline lists ``obj`` (None: the design's own). ``body``: the
+    body the step is in, when known. An owner that is gone (deleted) gives the step back
+    to its body's component."""
+    try:
+        owner = getattr(obj, OWNER, "") or ""
+    except Exception:
+        owner = ""
+    if owner == ROOT_OWNER:
+        return None
+    if owner:
+        try:
+            part = obj.Document.getObject(owner)
+        except Exception:
+            part = None
+        if part is not None and is_component(part) and alive(part):
+            return part
+    return container_of(body if body is not None else obj)
+
+
+def is_claimed(obj):
+    """True when the step was made in the timeline of a component it is not in."""
+    try:
+        return bool(getattr(obj, OWNER, ""))
+    except Exception:
+        return False
+
+
+def claim(obj, component):
+    """Make ``obj`` a step of ``component``'s timeline (None: the design's). Inside the
+    caller's undo step; the step is not touched (nothing to recompute)."""
+    value = ROOT_OWNER if component is None else component.Name
+    touched = "Touched" in list(getattr(obj, "State", []))
+    if OWNER not in obj.PropertiesList:
+        # Prop_Hidden | Prop_Output: not in the property view, changing it touches nothing
+        obj.addProperty("App::PropertyString", OWNER, "Fission180", "", 4 | 8)
+    if getattr(obj, OWNER) != value:
+        setattr(obj, OWNER, value)
+    if not touched:
+        try:
+            obj.purgeTouched()
+        except Exception:
+            pass
+
+
+def claim_steps(doc, since_id, active):
+    """Steps made after object id ``since_id`` (a dialog's) in a body (or, outside the
+    bodies, a place in the tree) that is not directly in ``active`` (the active component,
+    None: the design) become ``active``'s steps, as in Fusion. A design without components has one timeline: nothing to do. Returns the steps
+    claimed."""
+    claimed = []
+    if doc is None or since_id is None:
+        return claimed
+    try:
+        if not list_components(doc):
+            return claimed
+        from . import timeline_ops
+
+        for obj, body in timeline_ops.steps(doc):
+            if obj.ID <= since_id or is_component(obj):
+                continue
+            # (a step outside the bodies, a Mirror or pattern of bodies, a captured move:
+            # where it stands in the tree)
+            home = container_of(body if body is not None else obj)
+            if home is active or is_claimed(obj):
+                continue
+            if any(c.ID > since_id for c in ([home] + ancestors(home) if home is not None else [])):
+                continue  # a component the command made (New Component, Paste New): its own
+            claim(obj, active)
+            claimed.append(obj)
+        if claimed:
+            log(
+                "%s made in the timeline of %s"
+                % (
+                    ", ".join(o.Label for o in claimed),
+                    active.Label if active is not None else "the design",
+                )
+            )
+    except Exception as exc:
+        warn("could not list the step in the active component's timeline: %s" % exc)
+    return claimed
+
+
+def last_id(doc):
+    """The highest object id in ``doc`` (a dialog's start: steps made after it are new)."""
+    try:
+        return max((o.ID for o in doc.Objects), default=0)
+    except Exception:
+        return None
+
+
 def ancestors(obj):
     """Containers of obj, nearest first."""
     found = []
@@ -154,6 +257,18 @@ def bodies_in(doc, component, recursive=False):
     else:
         found = [o for o in members(doc, component) if o.TypeId == BODY]
     return sorted(found, key=lambda o: o.ID)
+
+
+def present_bodies_in(doc, component, recursive=False):
+    """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off): what
+    the component has now, as the browser lists it (bodies.present_bodies)."""
+    found = bodies_in(doc, component, recursive)
+    if not found:
+        return found
+    from . import bodies
+
+    gone = bodies.unlisted(doc)
+    return [b for b in found if b.Name not in gone] if gone else found
 
 
 def _bodies_under(component):
@@ -264,6 +379,78 @@ def new_body_in(doc, container, label=None):
         container.addObject(body)
     body.Label = label
     return body
+
+
+def has_root_body(doc):
+    """True when a body stands at the design's root (outside every component)."""
+    return any(container_of(b) is None for b in of_type(doc, BODY))
+
+
+def keep_root_origin(doc):
+    """Fusion's design always shows its Origin at the top of the browser. FreeCAD gives every
+    body its own origin and the root has none of its own, so the root's Origin is a root
+    body's (browser_core: the active one, else the first). When the root has no body left
+    (its last one moved into a component, made into a component, deleted), an empty body is
+    put at the root to hold it: not listed (bodies.is_empty, like a new design's first body),
+    its origin the design's Origin, saved with the design, where new work at the root goes.
+    Before, the root's Origin folder went away with that body. Call it inside the step that
+    took the body away (one undo step); returns the body made, else None. Only with the
+    window up (the browser is where it shows): a design built without one (the golden
+    models, the AI's tests) is left as it was, and gets it when it is opened. Never raises."""
+    try:
+        if doc is None or not App.GuiUp or has_root_body(doc):
+            return None
+        body = new_body_in(doc, None)
+        log("the design's Origin: an empty body at the root holds it (%s)" % body.Label)
+        return body
+    except Exception as exc:
+        warn("the design's Origin: %s" % exc)
+        return None
+
+
+def keep_root_origin_opened(doc):
+    """A design read from its file (saved before 2026-12-18) whose bodies are all in
+    components gets its root Origin back; the design is not marked as changed by that (what
+    it is made of does not change). Not a new design (doc_opened calls back for those too):
+    its first body is still to come."""
+    try:
+        if doc is None or not getattr(doc, "FileName", "") or has_root_body(doc):
+            return None
+        if not of_type(doc, "App::Part"):
+            return None  # (only a design of components: a drawing's file has none)
+        gdoc = None
+        try:
+            import FreeCADGui as Gui
+
+            gdoc = Gui.getDocument(doc.Name)
+        except Exception:
+            pass
+        was = gdoc.Modified if gdoc is not None else True
+        body = keep_root_origin(doc)
+        if body is not None:
+            # built now, not left touched: a touched body made the next Ctrl+Z rebuild the
+            # whole design (undo_fast)
+            try:
+                doc.recompute([body] + list(body.OutListRecursive))
+            except Exception:
+                body.recompute()
+        if gdoc is not None and not was and gdoc.Modified:
+            gdoc.Modified = False
+        return body
+    except Exception as exc:
+        warn("the design's Origin: %s" % exc)
+        return None
+
+
+def install_root_origin():
+    """keep_root_origin_opened for every design opened or reverted (once). Never raises."""
+    try:
+        if App.GuiUp:
+            from . import doc_opened
+
+            doc_opened.on_opened(keep_root_origin_opened)  # (adds it once)
+    except Exception as exc:
+        warn("the design's Origin: %s" % exc)
 
 
 def body_beside(body):
@@ -935,6 +1122,14 @@ def _choose(doc, component):
         pass
 
 
+def keep_active(doc, component):
+    """Make ``component`` (None: the design) the active component again while the active
+    body stays where a command needs it (editing a step listed in that component's
+    timeline whose body is in another component); the dialog's close gives the component
+    its own body back (settle_active)."""
+    _choose(doc, component)
+
+
 def working_elsewhere(doc=None):
     """The active body when it is NOT in the active component: a command made the body it
     was aimed at the active one (Shell, Hole, Thread, a Cut of another component's part).
@@ -995,11 +1190,11 @@ def settle_active(doc=None, say=False, before=None):
     """After a command (called when a dialog closes, and before the next command starts):
     give the active component its own body back as the active body when the command made a
     body of another component its work body, and, with ``say`` (the step was kept), tell
-    next to the mouse that a body which is not in the active component was changed
-    (``before``: outside_tips() from the dialog's start, so commands that never touch the
-    active body are told too: Combine, Split Body, Mirror, Press Pull). The step of such a
-    change is in that body's component here, so it does not show in the active
-    component's timeline: never silent. Returns the body named, or None."""
+    next to the mouse where a NEW body made beside a body of another component went
+    (``before``: outside_tips() from the dialog's start: Split Body, Mirror). A step that
+    changed a body of another component is listed in the active component's timeline
+    (claim_steps), as in Fusion, so it needs no note (it had one before 0.1.0-beta.4.5.1).
+    Returns the body found, or None."""
     doc = doc or App.ActiveDocument
     body = working_elsewhere(doc)
     component = active_component(doc) if body is not None else None
@@ -1032,9 +1227,9 @@ def settle_active(doc=None, say=False, before=None):
                     % (body.Label, home.Label if home is not None else "the design", active.Label)
                 )
         else:
-            text = outside_note(body, "step", doc)
-            if text:
-                text += " Activate it there to see the step in its timeline."
+            # (assembly context) the step is listed in the active component's timeline, as
+            # in Fusion (claim_steps): nothing to say about where it went
+            text = ""
         if text:
             commands.tell(text)
     except Exception:
@@ -1123,7 +1318,7 @@ def stands_for(obj):
     parts list, a balloon, a bill of materials): the nested component of the original for a
     holder, the original for an occurrence ("Screw:2"), else ``obj`` itself. Followed to the
     end (a holder of an occurrence nested in the original). A copy whose original is gone
-    stands for itself."""
+    stands for itself, and so does a mirrored copy (the other hand: a part of its own)."""
     current = obj
     for _ in range(20):
         try:
@@ -1132,7 +1327,9 @@ def stands_for(obj):
             nxt = None
             if instances.is_nested_holder(current):
                 nxt = instances.nested_source(current)
-            elif instances.is_instance(current):
+            elif instances.is_instance(current) and not instances.is_mirrored(current):
+                # (a mirrored copy is the other hand of its original: a part of its own,
+                # with a part number of its own; instances.part_number)
                 nxt = instances.source_of(current)
             if nxt is None or nxt is current:
                 return current
@@ -1149,6 +1346,11 @@ def editable(component):
     try:
         from . import instances
 
+        if _in_mirror(component):
+            # a mirrored component is a component of its own (Fusion: the Mirror of
+            # components makes a new component, edited on its own): its features go on top
+            # of the mirrored shape, which still follows the original (bug hunt round 6)
+            return component
         if instances.is_instance(component):
             source = instances.source_of(component)
             if source is not None:
@@ -1163,6 +1365,21 @@ def editable(component):
     return component
 
 
+def _in_mirror(component):
+    """True for a Mirror's copy of a component, or a component inside it."""
+    try:
+        from . import instances
+
+        if component is None:
+            return False
+        if instances.is_instance(component):
+            return instances.is_mirrored(component)
+        around = instances.instance_around(component)
+        return around is not None and instances.is_mirrored(around)
+    except Exception:
+        return False
+
+
 def activate_body(body):
     """Make a body the active one; its component becomes the active component with it
     (the active body always lies in the active component). A copy body of an instance
@@ -1173,7 +1390,7 @@ def activate_body(body):
         from . import instances
 
         source = instances.source_body(body)
-        if source is not None:
+        if source is not None and not _in_mirror(container_of(body)):
             body = source
     except Exception:
         pass
@@ -1189,8 +1406,9 @@ def activate_result(body, feature=None):
     it is in becomes the active body when that body is in the active component (New Body)
     or was made by this feature (New Component: the new component becomes active with it).
     A feature that went into an existing body of ANOTHER component (a Cut through that
-    component's part) leaves the active component alone, as in Fusion, and says where the
-    step is (wave 7, components-2: such a Cut silently made the other component active).
+    component's part) leaves the active component alone, as in Fusion, and is listed in its
+    timeline (claim_steps; wave 7, components-2: such a Cut silently made the other
+    component active).
     Returns True when the body was activated."""
     if not is_body(body):
         return False
@@ -1205,11 +1423,8 @@ def activate_result(body, feature=None):
         if not App.GuiUp or in_active(body) or fresh:
             activate_body(body)
             return True
-        from . import commands
-
-        text = outside_note(body, "step")
-        if text:
-            commands.tell(text + " Activate it there to see the step in its timeline.")
+        # (assembly context) the step is listed in the active component's timeline
+        # (claim_steps), as in Fusion: the active component stays, nothing to say
     except Exception as exc:
         warn("could not activate %s: %s" % (getattr(body, "Label", "the body"), exc))
     return False

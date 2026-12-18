@@ -60,7 +60,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, warn
+from . import bodies, kernel_outside, log, warn
 from . import rebuild_core as core
 from .ai import progress
 from . import merge_faces
@@ -390,7 +390,7 @@ def _solid_of(kind, source):
                 "first (MESH tab > Repair), then try again." % (source.Label, broken)
             )
         try:
-            solid = insert.solid_from_mesh(mesh, "Prismatic")
+            solid = insert.solid_from_mesh(mesh, "Prismatic", fit=False)
         except insert.InsertError as exc:
             raise RebuildError("%s cannot be rebuilt: %s" % (source.Label, exc))
         if not _same_size(solid, mesh):
@@ -484,7 +484,9 @@ def _same_size(solid, mesh):
         ):
             if abs(x - y) > tol:
                 return False
-        volume = abs(float(mesh.Volume))
+        from . import mesh as mesh_steps
+
+        volume = mesh_steps.volume(mesh)
         return volume <= 0 or abs(solid.Volume - volume) <= 0.01 * volume
     except Exception:
         return True
@@ -779,8 +781,8 @@ def compare(ref, target=None, options=None):
     else:
         # (a copy: an OpenCASCADE boolean may touch its arguments' tolerances)
         progress.step("splitting both solids by each other (one OpenCASCADE step)")
-        v_common, v_missing, v_extra, missing, extra, method = _pieces(
-            reference.copy(), rebuilt, rows, (v_ref, v_new)
+        v_common, v_missing, v_extra, missing, extra, method = _kept_pieces(
+            reference, rebuilt, rows, (v_ref, v_new)
         )
     union = v_ref + v_new - v_common
     match = max(0.0, min(1.0, v_common / union)) if union > 1e-12 else 0.0
@@ -933,6 +935,48 @@ def _same_solid(faces, v_ref, v_new):
     )
 
 
+# [(key, answer of _pieces)], newest last: the split of a rebuild by its original, for the
+# last two pairs. A compare asked again while nothing changed (the AI checks its work twice,
+# compare_to_reference then its "full" form) split both solids again: 15 s of a Relic's 26.
+_PIECES = []
+
+
+def _fingerprint(shape, volume):
+    """What tells two solids apart without comparing them: counts, volume, area and every
+    corner (rounded to a nanometre). A rebuilt body is a new copy at every compare (in_frame),
+    so the shape's own identity cannot be the key."""
+    corners = sorted(
+        (round(p.x, 6), round(p.y, 6), round(p.z, 6)) for p in (v.Point for v in shape.Vertexes)
+    )
+    return (
+        len(shape.Faces),
+        len(shape.Edges),
+        len(corners),
+        hash(tuple(corners)),
+        round(float(volume), 6),
+        round(float(shape.Area), 6),
+    )
+
+
+def _kept_pieces(reference, rebuilt, rows, volumes):
+    """_pieces(a copy of the reference, the rebuilt solid), kept for an unchanged pair."""
+    try:
+        key = (_fingerprint(reference, volumes[0]), _fingerprint(rebuilt, volumes[1]))
+    except Exception:
+        key = None
+    if key is not None:
+        for k, answer in _PIECES:
+            if k == key:
+                v_c, v_m, v_e, missing, extra, method = answer
+                return v_c, v_m, v_e, list(missing), list(extra), method
+    answer = _pieces(reference.copy(), rebuilt, rows, volumes)
+    if key is not None and answer[-1] != "sampled":
+        _PIECES.append((key, answer))
+        del _PIECES[:-2]
+    v_c, v_m, v_e, missing, extra, method = answer
+    return v_c, v_m, v_e, list(missing), list(extra), method
+
+
 def _pieces(a, b, rows=None, volumes=None):
     """(common volume, missing volume, extra volume, [(missing solid, its volume)], [(extra
     solid, its volume)], method): a split of both solids by each other (OpenCASCADE's General
@@ -948,7 +992,11 @@ def _pieces(a, b, rows=None, volumes=None):
     index_a, index_b = _BoxIndex(rows_a, on), _BoxIndex(rows_b, on)  # (wave 8: numpy)
     for fuzzy in (0.0, 1e-5 * max(1.0, a.BoundBox.DiagonalLength)):
         try:
-            result, _map = a.generalFuse([b], fuzzy) if fuzzy else a.generalFuse([b])
+            # (in the window, for big solids, by a command-line FreeCAD while the window keeps
+            # answering: kernel_outside)
+            result = kernel_outside.general_fuse(a, b, fuzzy)
+        except progress.Stopped:
+            raise
         except Exception as exc:
             log("rebuild: the general fuse gave nothing (%s)" % exc)
             continue

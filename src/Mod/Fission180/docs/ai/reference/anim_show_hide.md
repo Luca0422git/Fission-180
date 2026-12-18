@@ -7,7 +7,7 @@ It builds the design step(s) `anim_show_hide` (the golden models' step language)
 
 ## What it does
 
-Show or hide components from a moment of a storyboard on (Fusion's Show/Hide: the light-bulb action on the timeline). show true | false (left out: each is toggled). at: the moment (seconds; 0: the storyboard starts that way). A component hidden in the design itself cannot be shown by a storyboard (the answer says so: show it in Design, show_hide). of: the components (ids or names; a body or step inside one stands for it). storyboard: its name (default: the active storyboard; a design without one gets "Storyboard1"). An animation moves a display copy of the design's components: the design itself never changes (a design of plain bodies has nothing to animate: components_from_bodies first).
+Show or hide components from a moment of a storyboard on (Fusion's Show/Hide: the light-bulb action on the timeline). show true | false (left out: each is toggled). at: the moment (seconds; 0: the storyboard starts that way). A storyboard starts with the design's eyes; a component hidden in the design can be shown by it (and one shown hidden), the design itself keeps its eyes. of: the components (ids or names; a body or step inside one stands for it). storyboard: its name (default: the active storyboard; a design without one gets "Storyboard1"). An animation moves a display copy of the design's components: the design itself never changes (a design of plain bodies has nothing to animate: components_from_bodies first).
 
 ## Arguments
 

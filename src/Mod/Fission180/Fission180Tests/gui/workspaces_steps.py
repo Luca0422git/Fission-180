@@ -167,7 +167,8 @@ def search_dialog():
 
 
 def search(text):
-    """S, the command's name, Enter: the command search runs it whatever workspace shows."""
+    """S, the command's name, Enter: the command search runs it (it lists only the commands of
+    the workspace shown, as Fusion's: search_core.for_workspace)."""
     h.press("s")
     h.wait_for(lambda: search_dialog() is not None, "the command search")
     box = search_dialog()
@@ -177,6 +178,25 @@ def search(text):
     item = box._list.currentItem() or box._list.item(0)
     h.check("the search finds %s" % text, text in item.text(), item.text())
     QtTest.QTest.keyClick(box._edit, QtCore.Qt.Key_Return)
+    _process()
+
+
+def run_command(label):
+    """The ribbon command named `label` (in any workspace's tabs), run the way Repeat, a script
+    or an AI app runs it (FreeCAD's runCommand), whatever workspace shows: a command of another
+    workspace enters its workspace by itself."""
+    from fission180 import ribbon_config as cfg
+
+    names = [
+        cfg.command_names(item["command"])[0]
+        for tab in cfg.TABS
+        for group in tab["groups"]
+        for item in cfg.iter_items(group["items"])
+        if item["label"] == label and item.get("command")
+    ]
+    h.check("the ribbon has %s" % label, bool(names), label)
+    if names:
+        Gui.runCommand(names[0])
     _process()
 
 

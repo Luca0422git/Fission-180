@@ -158,7 +158,7 @@ def leave_removed_body(doc):
     active = bodies.active_body(doc)
     if active is None or removed(active) is None:
         return
-    for body in bodies.list_bodies(doc):
+    for body in bodies.present_bodies(doc):  # (not one a Combine used up: hidden too)
         if removed(body) is None and bodies.has_solid(body):
             bodies.set_active_body(body)
             return

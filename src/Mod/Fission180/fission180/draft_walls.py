@@ -618,9 +618,9 @@ class _Wall:
             shape.sewShape()
             if len(shape.Shells) != 1:
                 return None
-            solid = Part.Solid(shape.Shells[0])
-            if solid.Volume < 0:
-                solid.reverse()
+            from .shell_solid import solid_of
+
+            solid = solid_of(shape.Shells[0])
             if not solid.isValid() or solid.Volume < 1e-12:
                 return None
             return solid

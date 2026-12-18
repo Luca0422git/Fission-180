@@ -1,0 +1,88 @@
+{
+  "id": "boundary_fill_box_one_cell",
+  "title": "Boundary Fill: a 40 x 30 x 10 box cut by the YZ and XZ planes into four cells; one kept as a new body, then the box made 20 high (the cell follows)",
+  "tags": [
+    "surface",
+    "boundary_fill"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "center_rect": [
+            0,
+            0,
+            40,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "sf_surface",
+      "id": "bf",
+      "kind": "boundary_fill",
+      "refs": [
+        {
+          "step": "e1"
+        },
+        {
+          "plane": "YZ"
+        },
+        {
+          "plane": "XZ"
+        }
+      ],
+      "cells": [
+        [
+          5,
+          5,
+          5
+        ]
+      ]
+    },
+    {
+      "op": "expect_bodies",
+      "bodies": {
+        "e1": {
+          "volume": 12000
+        },
+        "bf": {
+          "volume": 3000
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "target": "e1",
+      "set": {
+        "distance": 20
+      }
+    },
+    {
+      "op": "expect_bodies",
+      "bodies": {
+        "e1": {
+          "volume": 24000
+        },
+        "bf": {
+          "volume": 6000
+        }
+      }
+    }
+  ],
+  "expect": {
+    "source": "analytic",
+    "note": "Each cell is a quarter of the box: 20 x 15 x 10 = 3000; 20 high: 20 x 15 x 20 = 6000",
+    "solids": 1
+  }
+}

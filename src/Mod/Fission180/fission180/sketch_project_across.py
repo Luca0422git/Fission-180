@@ -82,6 +82,14 @@ def _element_of(info):
         obj = obj.Tip
     if obj is None or not element.startswith(("Face", "Edge", "Vertex")):
         return None
+    if element.startswith("Edge"):
+        # a seam (a round face meeting itself, two faces of one surface): no edge in Fusion,
+        # the click is on the face (seam_view does not draw it; this holds whatever drew it)
+        from . import seam_edges
+
+        if seam_edges.is_hidden(obj, element):
+            face = seam_edges.face_of(obj, element)
+            return (obj, face) if face else None
     return obj, element
 
 
@@ -178,17 +186,29 @@ class AcrossWatch(QtCore.QObject):
             warn("%s: %s" % (self.title, exc))
 
     def _project(self, sketch, obj, element):
+        from . import seam_edges
+
+        # a face split along a seam (the Saturn V's two half cones) is one face in Fusion:
+        # its whole outline comes in, not each half with the join down its middle
+        names = (seam_edges.outline(obj, element) if element.startswith("Face") else None) or [
+            element
+        ]
         doc = sketch.Document
         doc.openTransaction(self.title)
+        added, refused = 0, None
         try:
-            added = sketch_external.project_across(sketch, obj, element, self.defining)
-        except ValueError as exc:
-            _close(doc, abort=True)
-            commands.tell("%s: %s" % (self.title, exc))
-            return
+            for name in names:
+                try:
+                    added += sketch_external.project_across(sketch, obj, name, self.defining)
+                except ValueError as exc:
+                    refused = exc
         except Exception:
             _close(doc, abort=True)
             raise
+        if not added and refused is not None:
+            _close(doc, abort=True)
+            commands.tell("%s: %s" % (self.title, refused))
+            return
         _close(doc, abort=not added)  # projected already: no undo step that does nothing
         try:
             sketch.solve()
@@ -214,7 +234,7 @@ class AcrossWatch(QtCore.QObject):
             )
         else:
             commands.tell("%s: that is projected already." % self.title)
-        log("%s: %s.%s (%d curves)" % (self.title, obj.Label, element, added))
+        log("%s: %s.%s (%d curves)" % (self.title, obj.Label, ", ".join(names), added))
 
 
 def _close(doc, abort):

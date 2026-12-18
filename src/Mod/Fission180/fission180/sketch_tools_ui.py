@@ -10,6 +10,9 @@
   something that leaves the plane is taken before FreeCAD's tool sees it (it would flatten
   it) and kept where it is, in the sketch's Included Curves (_Include3DClicks,
   sketch_include3d.py). No 3D Sketch box needed; with it, 3D lines snap to their points.
+  Origin and construction points and axes are included too (a click on one).
+- Break Link (the sketch's right-click menu with projected or included curves selected):
+  they become the sketch's own curves where they are (sketch_curve_picks.break_selected).
 - Project, Include 3D Geometry and Intersect run FreeCAD's own tools; a small panel at the
   top of the sketch panel says what to click and has Done, which ends the tool (Luca,
   2026-11-10: "there should be a button to finish that operation"). Esc still ends it; the
@@ -448,15 +451,53 @@ class _Include3DClicks(QtCore.QObject):
             pass
 
     OWN = "own"  # a click on the sketch's own 3D curves or included curves
+    WORK = "work"  # (WORK, object): a click on an origin or construction point or axis
+
+    def _work_at(self, pos):
+        """An origin or construction point or axis under widget pixel `pos` (Fusion's Include
+        3D Geometry takes work points and axes; the other Project / Include clicks look
+        through axes to what is behind), or None. Planes are looked through (**Guess**: a
+        plane brings nothing in)."""
+        from . import sketch_include3d
+
+        ratio = self.gl.devicePixelRatioF() or 1.0
+        spot = (pos.x() * ratio, (self.gl.height() - pos.y()) * ratio)
+        try:
+            infos = self.session.view.getObjectsInfo(spot) or []
+        except Exception:
+            return None
+        for info in infos:
+            try:
+                doc = App.getDocument(str(info["Document"]))
+                obj = doc.getObject(str(info.get("Object", "")))
+                parent = info.get("ParentObject")
+                path = str(info.get("SubName", "") or "")
+                if parent is not None and "." in path:
+                    inner = parent.getSubObject(path.rsplit(".", 1)[0] + ".", retType=1)
+                    if inner is not None:
+                        obj = inner
+            except Exception:
+                return None
+            if obj is None:
+                return None
+            if sketch_include3d.is_work_geometry(obj):
+                return obj
+            if getattr(obj, "TypeId", "") not in sketch_include3d.PLANE_TYPES + ("App::Origin",):
+                return None  # something in front of any axis or point
+        return None
 
     def _off_plane(self, pos):
         """(object, element) under the widget pixel `pos` when it leaves the sketch plane;
+        (WORK, object) for an origin or construction point or axis (in the plane or not);
         OWN on a curve the sketch keeps beside it (its 3D, included or projected curves: in
         the sketch already; FreeCAD's tool refuses them and Project's watch would flatten
         them); else None (nothing there, the sketch's own curves, or it lies in the plane:
         FreeCAD's tool takes it)."""
         from . import sketch_companions, sketch_include3d, sketch_project_across
 
+        work = self._work_at(pos)
+        if work is not None:
+            return (self.WORK, work)
         found = sketch_project_across.element_at(self.session.view, self.gl, pos)
         if found is None:
             return None
@@ -518,13 +559,21 @@ class _Include3DClicks(QtCore.QObject):
             if found == self.OWN:
                 commands.tell("%s: that is in the sketch already." % self.title)
                 return
-            from . import sketch_include3d, sketch_project_across
+            from . import sketch_external, sketch_include3d, sketch_project_across
 
             obj, sub = found
+            if obj == self.WORK:
+                obj, sub = sub, ""
             doc = session.sketch.Document
             doc.openTransaction(self.title)
             try:
-                added = sketch_include3d.include(session.sketch, obj, sub)
+                flat = sub == "" and sketch_include3d.leaves_plane(session.sketch, obj, "") is False
+                if flat and not sketch_external.needs_reference(session.sketch, obj):
+                    # a point or an axis in the sketch plane: the sketch's own reference
+                    # curve, as other geometry in the plane (FreeCAD's tool looks through it)
+                    added = _include_flat_work(session.sketch, obj)
+                else:
+                    added = sketch_include3d.include(session.sketch, obj, sub)
             except ValueError as exc:
                 sketch_project_across._close(doc, abort=True)
                 commands.tell("%s: %s" % (self.title, exc))
@@ -537,8 +586,14 @@ class _Include3DClicks(QtCore.QObject):
             # end of FreeCAD's tool)
             sketch_project_across._close(doc, abort=not added)
             self.count += added
+            try:
+                session.display.apply()  # (Show Projected Geometries off: hidden at once)
+            except Exception:
+                pass
             if added:
                 what = "corner" if sub.startswith("Vertex") else "curve"
+                if sub == "":
+                    what = "point" if sketch_include3d.is_point(obj) else "axis"
                 commands.tell(
                     "%s: %d %s%s of %s, where %s in space. Click more, or Done."
                     % (
@@ -554,6 +609,66 @@ class _Include3DClicks(QtCore.QObject):
                 commands.tell("%s: that is in the sketch already." % self.title)
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
+
+
+def _include_flat_work(sketch, obj):
+    """A point or an axis lying in the sketch plane, included: the sketch's own reference
+    curve (FreeCAD's external geometry, no profile). Returns the curves it added (0: in
+    already). No undo step of its own."""
+    from . import sketch_external
+
+    for linked, subs in sketch.ExternalGeometry or []:
+        if linked is obj and "" in ([subs] if isinstance(subs, str) else list(subs)):
+            return 0
+    if sketch_external.built_on(obj, sketch):
+        raise ValueError(
+            "%s is made after this sketch in the timeline (it uses the sketch), so it does "
+            "not exist yet where the sketch is." % obj.Label
+        )
+    before = len(sketch.ExternalGeo)
+    sketch.addExternal(obj.Name, "", False, False)
+    sketch.recompute()
+    return len(sketch.ExternalGeo) - before
+
+
+# -- Break Link (the sketch's right-click menu) ----------------------------------------------
+class SketchBreakLink(_SketchCommand):
+    """Fusion's right-click > Break Link on projected or included geometry: the selected
+    curves become the sketch's own where they are (sketch_curve_picks.break_selected)."""
+
+    title = "Break Link"
+    tip = (
+        "Make the selected projected or included curves the sketch's own: they stay where "
+        "they are and no longer follow the part"
+    )
+    icon = "sk_project"
+    gives_way = False  # (the selection is what it works on)
+
+    def run(self):
+        sketch = _in_sketch(self.title)
+        if sketch is None:
+            return
+        from . import sketch_curve_picks
+
+        made = sketch_curve_picks.break_selected(sketch)
+        if made:
+            commands.tell(
+                "Break Link: %d curve%s now the sketch's own: %s where %s and no longer "
+                "follow%s the part."
+                % (
+                    made,
+                    " is" if made == 1 else "s are",
+                    "it stays" if made == 1 else "they stay",
+                    "it is" if made == 1 else "they are",
+                    "s" if made == 1 else "",
+                )
+            )
+            log("Break Link: %d included curve(s) of %s" % (made, sketch.Label))
+        else:
+            commands.tell(
+                "Break Link: select projected or included (purple) curves of the sketch first, "
+                "then Break Link."
+            )
 
 
 class _GlyphClicks(QtCore.QObject):
@@ -942,5 +1057,6 @@ COMMANDS = {
     "Fission180_PolygonInscribed": PolygonInscribed,
     "Fission180_SketchProject": SketchProject,
     "Fission180_SketchInclude3D": SketchInclude3D,
+    "Fission180_SketchBreakLink": SketchBreakLink,
     "Fission180_SketchIntersect": SketchIntersect,
 }

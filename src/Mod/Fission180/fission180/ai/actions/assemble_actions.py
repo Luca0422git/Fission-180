@@ -222,12 +222,15 @@ def drive_joint(ctx, args):
         except joints.JointError as exc:
             raise UserError(str(exc))
 
+    stops = joints.past_limits(obj, args.get("angle"), args.get("slide"))
     angle, slide, hit = ctx.change(work)
     text = "Done: %s at angle %.6g degrees, slide %.6g mm." % (
         obj.Label,
         angle or 0.0,
         slide or 0.0,
     )
+    if stops:
+        text += " " + stops
     if hit is not None:
         text += " %s and %s touch: the motion stopped there (contact is on)." % (
             hit[0].Label,

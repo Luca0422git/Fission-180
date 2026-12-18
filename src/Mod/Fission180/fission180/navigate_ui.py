@@ -151,6 +151,8 @@ class _Filter(QtCore.QObject):
                 if self.press is None:
                     return False
                 if not (event.buttons() & QtCore.Qt.LeftButton):
+                    if self._really_up():
+                        self._lost()
                     return False
                 self._moved(QtCore.QPointF(event.position()))
                 return True
@@ -181,6 +183,25 @@ class _Filter(QtCore.QObject):
         elif _STATE["mode"] == "window" and self.band is not None:
             self.band.setGeometry(QtCore.QRect(self.press.toPoint(), pos.toPoint()).normalized())
         self.last = pos
+
+    def _really_up(self):
+        try:
+            from . import pointer
+
+            return not (pointer.buttons() & QtCore.Qt.LeftButton)
+        except Exception:
+            return False
+
+    def _lost(self):
+        """The button went up where the view never saw it (a dialog opened in the middle of
+        the drag and took the mouse, hunt_navigation Z): the drag ends here. Pan's closed
+        hand of a drag and Zoom Window's box were left on the screen; the tool stays on."""
+        self.press = None
+        if _STATE["mode"] == "pan" and _STATE["gl"] is not None:
+            _STATE["gl"].setCursor(CURSORS["pan"])
+        if self.band is not None:
+            self.band.hide()
+        log("navigation: a drag's release went elsewhere; ended here")
 
     def _released(self, pos):
         press, self.press = self.press, None

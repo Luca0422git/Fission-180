@@ -71,5 +71,5 @@ Done: AI: Rectangular pattern x3. Its id is 'Pattern1'. Bodies now: Body1: 25178
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `edit_pattern_count`, `plate_hole_grid`, `flange_polar_holes`
+- Golden models built with its steps (read one with docs_read golden/<id>): `edit_pattern_count`, `plate_hole_grid`, `shell_edit_thickness_own_step`, `flange_polar_holes`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

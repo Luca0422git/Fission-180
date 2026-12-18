@@ -1,0 +1,80 @@
+{
+  "id": "sheetmetal_weld_linear_folded",
+  "title": "Linear Weld corner relief in the folded part: the seam cut back onto the bends",
+  "tags": [
+    "sheetmetal",
+    "flange",
+    "weld"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            50,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f1",
+      "kind": "base",
+      "profile": "s1"
+    },
+    {
+      "op": "sf_flange",
+      "id": "f2",
+      "kind": "edge",
+      "edges": [
+        [
+          50,
+          15,
+          1
+        ],
+        [
+          25,
+          30,
+          1
+        ]
+      ],
+      "options": {
+        "height": 10,
+        "override_corner_relief": true,
+        "corner_shape": "linear_weld"
+      }
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 2220.36688,
+        "solids": 1,
+        "rel_tol": 1e-06,
+        "abs_tol": 0.001,
+        "source": "baseline-freecad-1.1.4",
+        "note": "measured with FreeCAD 1.1.4: the Arc Weld corner (2222.67736, the flange's mitred corner) less, in each bend, what lies beyond the straight seam (the inner face's chord, cut square through the sheet). Re-measured 2026-12-18 when the cut was built directly in the folded part: the first version (folded back from the flat, 2220.66596) left a sliver on the bends' outside face, which sm_flat_weld_linear_outside (hand-worked) now catches"
+      }
+    },
+    {
+      "op": "sf_flange_edit",
+      "target": "f2",
+      "set": {
+        "corner_shape": "arc_weld"
+      }
+    }
+  ],
+  "expect": {
+    "volume": 2222.67736,
+    "solids": 1,
+    "rel_tol": 1e-06,
+    "abs_tol": 0.001,
+    "source": "baseline-freecad-1.1.4",
+    "note": "edited to Arc Weld: the flange's mitred corner as before the weld reliefs were built (sheetmetal_edge_flange_miter's corner)"
+  }
+}

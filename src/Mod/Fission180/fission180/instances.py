@@ -24,11 +24,12 @@ the browser, joints, export, measure, drawings, interference):
 - ``sync(doc)`` adds a copy body when the source gets a new body and removes copies whose
   source body is gone; the labels follow the source's name. It runs after recomputes (a
   watch installed by the workbench) and after every instance operation.
-- Deleting the original keeps the component in its other occurrences (Fusion: a component
-  lives while one occurrence remains): the first one that stays takes over as the original
-  (``hand_over``, called by components.remove). Its copy bodies become bodies whose first
-  step holds the solid they showed (the original's features go with the original), the
-  others repeat it, and it takes the original's name and file.
+- Deleting the original keeps the component in its other occurrences, whole (Fusion: a
+  component lives while one occurrence remains): the first one that stays takes over the
+  definition (``hand_over``, called by components.remove; handover.py): the original's
+  bodies with their steps, its nested components and the joints inside it move into it,
+  where its copies stood, the others repeat it, and it takes the original's name,
+  properties and file.
 
 Paste New copies the source component with every object in it (``doc.copyObject``): an
 independent component named "<source> (1)".
@@ -110,6 +111,83 @@ def is_mirrored(part):
         return False
 
 
+NUMBER_PROP = "Fission180PartNumber"  # a Part Number typed in Properties (properties_ui)
+
+
+def typed_number(part):
+    """The Part Number typed in Properties for a component ("" when none)."""
+    try:
+        return (getattr(part, NUMBER_PROP, "") or "").strip()
+    except Exception:
+        return ""
+
+
+def mirror_around(part):
+    """The mirrored copy `part` is, or that holds it (a row inside a mirrored copy of a
+    subassembly), else None."""
+    if part is None:
+        return None
+    if is_mirrored(part):
+        return part
+    around = instance_around(part)
+    return around if around is not None and is_mirrored(around) else None
+
+
+def default_part_number(part):
+    """A component's Part Number while none is typed in Properties: its name (Fusion starts
+    a part number as the name); a mirrored component's: core.mirror_part_number."""
+    if is_mirrored(part):
+        source = source_of(part)
+        return core.mirror_part_number(
+            part.Label, part_number(source) if source is not None else None
+        )
+    if is_nested_holder(part) and mirror_around(part) is not None:
+        nested = nested_source(part)
+        return part_number(nested) + core.MIRROR_TAG if nested is not None else part.Label
+    return part.Label
+
+
+def part_number(part, inside=None):
+    """The Part Number of a component wherever part numbers show (a drawing's parts list
+    and its CSV, Properties):
+
+      - an occurrence ("Screw:2": Paste, a pattern, Insert again) and a row inside a copy
+        of a subassembly: the original's (the same part); an occurrence whose original was
+        deleted: its name without the occurrence number;
+      - a mirrored component: a part of its own (core.mirror_part_number); a row inside a
+        mirrored copy of a subassembly: the original's part's number with " (Mirror)";
+      - any other component: the one typed in Properties, else its name.
+
+    ``inside``: the copy whose body is counted as ``part`` (drawing.components_of counts a
+    body of a copy as the original's nested component): inside a mirrored copy that part
+    is mirrored too."""
+    mirror = mirror_around(inside) if inside is not None else None
+    if mirror is None:
+        mirror = mirror_around(part)
+    if mirror is not None and mirror is not part:
+        # (a row of a mirrored copy keeps a Part Number typed on it in Properties)
+        for row in (inside, part):
+            if row is not None and is_nested_holder(row) and typed_number(row):
+                return typed_number(row)
+        original = nested_source(part) if is_nested_holder(part) else part
+        if original is None:
+            return part.Label
+        return part_number(original) + core.MIRROR_TAG
+    if mirror is part:
+        return typed_number(part) or default_part_number(part)
+    if is_nested_holder(part):
+        nested = nested_source(part)
+        return part_number(nested) if nested is not None else part.Label
+    if is_instance(part):
+        source = source_of(part)
+        if source is not None:
+            return part_number(source)
+        base, n = core.split_instance_label(part.Label)
+        if n is not None and base:
+            return base
+    return typed_number(part) or part.Label
+
+
 def occurrences_of(source):
     """The numbered occurrences of a component ("Bracket:2" ...): its instances without
     the mirrored copies."""
@@ -170,6 +248,57 @@ def follow(doc):
     return touched
 
 
+SUPPRESSED_HIDDEN = "Fission180HiddenBySuppress"
+SUPPRESSED_SHOWN = "Fission180ShownBeforeSuppress"
+
+
+def suppressed_away(body):
+    """True when a body shows nothing because its last step is suppressed (a Hardware part's
+    only step, a block's only Extrude): FreeCAD then calls the body broken ("Tip shape is
+    empty") and recomputes nothing that uses it."""
+    try:
+        tip = getattr(body, "Tip", None)
+        return tip is not None and bool(getattr(tip, "Suppressed", False)) and body.Shape.isNull()
+    except Exception:
+        return False
+
+
+def follow_suppressed(doc):
+    """Every occurrence shows what its original shows (Fusion: one component): the copy of a
+    body that is suppressed away is hidden, and shown again once it is back. FreeCAD does not
+    recompute a copy of such a body (it is broken), so it kept the last solid: Suppress
+    Features on a Hardware step took one of its three screws away, the other two stayed in
+    their holes. GUI only; never raises."""
+    if not App.GuiUp:
+        return
+    try:
+        for part in [o for o in components.of_type(doc, "App::Part") if is_instance(o)]:
+            for feature, body in copy_features(part):
+                if body is not None:
+                    _hide_suppressed(body, suppressed_away(_link(feature, "Source")))
+    except Exception as exc:
+        warn("instances: %s" % exc)
+
+
+def _hide_suppressed(body, hide):
+    vobj = getattr(body, "ViewObject", None)
+    if vobj is None:
+        return
+    if hide:
+        if getattr(body, SUPPRESSED_HIDDEN, False):
+            return
+        bodies.add_prop(body, "App::PropertyBool", SUPPRESSED_HIDDEN, "Fission180")
+        bodies.add_prop(body, "App::PropertyBool", SUPPRESSED_SHOWN, "Fission180")
+        setattr(body, SUPPRESSED_SHOWN, bool(vobj.Visibility))
+        setattr(body, SUPPRESSED_HIDDEN, True)
+        if vobj.Visibility:
+            vobj.Visibility = False
+    elif getattr(body, SUPPRESSED_HIDDEN, False):
+        setattr(body, SUPPRESSED_HIDDEN, False)
+        if getattr(body, SUPPRESSED_SHOWN, True) and not vobj.Visibility:
+            vobj.Visibility = True
+
+
 def _matrix(place):
     return tuple(place.toMatrix().A)
 
@@ -194,6 +323,13 @@ def _copy_inputs(obj):
     if pattern is not None:
         moves = list(getattr(pattern, "Moves", []) or [])
         found.append((pattern.Name, obj.Index, len(moves)))
+        try:
+            from . import component_pattern
+
+            shift = component_pattern.seed_shift(pattern, obj.Root)
+        except Exception:
+            shift = None
+        found.append(_matrix(shift) if shift is not None else None)
         if obj.Index < len(moves):
             found.append(_matrix(moves[obj.Index]))
             try:  # a Mirror of components: the plane it mirrors across
@@ -255,6 +391,18 @@ def instance_around(part):
     return current if current is not part and is_instance(current) else None
 
 
+def moves_on_its_own(part):
+    """True for a part inside a pasted copy of a subassembly (a holder of an instance that
+    no pattern or Mirror places): it can be moved on its own in that copy, as in Fusion
+    where every occurrence of a subassembly is flexible. Its Placement is then an offset
+    inside the copy, on top of where the original's part stands (InstanceCopy builds the
+    copy in the source component's frame; the holders' Placements place it), so a move of
+    the part in the original still shows in the copy. A pattern's or a Mirror's copies are
+    placed by their step: their parts move with the original's."""
+    around = instance_around(part)
+    return around is not None and pattern_of(around) is None
+
+
 def keeps_structure(part):
     return bool(getattr(part, NESTED, False)) if is_instance(part) else False
 
@@ -263,8 +411,9 @@ def _holder_for(part, body, source):
     """The component inside the instance ``part`` that the copy of ``body`` goes into: the
     instance itself for a body directly in ``source``, else a holder per nested component
     on the way down to the body, named like it, nested like it, made when missing. A
-    holder's Placement stays none: the copy features place the solids (so a part moved
-    inside the original moves in every copy)."""
+    holder's Placement starts as none: the copy features place the solids (so a part moved
+    inside the original moves in every copy); a part moved on its own in a pasted copy
+    (moves_on_its_own) keeps that move in its holder's Placement."""
     if not keeps_structure(part):
         return part
     chain = []
@@ -376,6 +525,14 @@ class InstanceCopy:
         shape = bodies.global_shape(source)
         pattern = obj.Pattern
         if pattern is not None:
+            try:  # the definition moved to another occurrence: as it stood for the pattern
+                from . import component_pattern
+
+                shift = component_pattern.seed_shift(pattern, obj.Root)
+                if shift is not None:
+                    shape.transformShape(shift.toMatrix(), True)
+            except Exception as exc:
+                warn("copy %s: %s" % (obj.Label, exc))
             moves = list(getattr(pattern, "Moves", []) or [])
             if obj.Index >= len(moves):
                 return  # about to be removed (the pattern has fewer copies now)
@@ -600,17 +757,21 @@ def _sync_one(part):
 
 # -- the original deleted: an occurrence takes over ---------------------------------------------
 def hand_over(source, leaving=None):
-    """Fusion keeps a component while one of its occurrences remains. Before `source`, an
-    original with occurrences, is deleted (`leaving`: what the user deletes, `source` or a
-    component around it), its first occurrence that stays (outside `leaving`, not a
-    pattern's) takes over as the original: each of its copy bodies becomes a body of its own
-    whose first step holds the solid it showed (a frozen base, as direct.py keeps a body
-    without history: the original's features go with the original), the other occurrences
-    repeat it, and it takes the original's file (Insert STEP of the same file is another
-    occurrence of it). A pattern's copies stay as they are. The caller holds the undo step,
-    deletes `source`, then calls crown(). Returns (heir, the original's name) or None.
-    (Before, beta 3 VEX QA: the occurrences stayed frozen, could not be copied or duplicated
-    any more, and the file inserted again was a part of its own.)"""
+    """Fusion keeps a component while one of its occurrences remains, whole. Before `source`,
+    an original with occurrences, is deleted (`leaving`: what the user deletes, `source` or a
+    component around it), an occurrence that stays (outside `leaving`; a Hardware part's
+    further places first, a pattern's copy when no other is left; never a mirrored copy)
+    takes over the definition: the original's bodies with every step, sketch, decal and
+    Hardware step, its nested components and the joints made inside it move into it, where
+    its copies stood; what was tied to its copies (joints, drawing views) is tied to them;
+    the joints of the occurrence being deleted go (handover.take_over). The other
+    occurrences repeat it, a pattern that repeated the original repeats it, placed as the
+    original stood (component_pattern.reseed: its copies stay where they are and follow the
+    component), and it takes the original's properties and file (Insert STEP of the same
+    file is another occurrence of it). The caller holds the undo step, deletes `source`
+    (empty but for its origin), then calls crown(). Returns (heir, the original's name) or
+    None. (Until 0.1.0-beta.4.5.0 the heir kept only the solids it showed, and a pattern's
+    copies froze.)"""
     if not components.is_component(source) or is_instance(source):
         return None
     leaving = source if leaving is None else leaving
@@ -618,65 +779,79 @@ def hand_over(source, leaving=None):
     def staying(part):
         return part is not leaving and not components.is_inside(part, leaving)
 
-    others = [p for p in instances_of(source) if pattern_of(p) is None and staying(p)]
-    if not others:
+    from . import component_pattern, handover
+
+    everyone = [p for p in instances_of(source) if staying(p)]
+    plain = [p for p in everyone if pattern_of(p) is None]
+    patterned = [p for p in everyone if pattern_of(p) is not None and not is_mirrored(p)]
+    if plain:
+        heir = handover.preferred(source, plain)[0]
+    elif patterned:
+        heir = patterned[0]
+    else:
         return None
-    heir, rest = others[0], others[1:]
-    kept = {}  # a body the original repeats (its name) -> the heir's body holding it now
-    for feature, body in copy_features(heir):
-        src = _link(feature, "Source")
-        if body is None:
-            heir.Document.removeObject(feature.Name)  # a copy step without its body
+    seed = global_placement(source)
+    place = _out_of_pattern(heir, source) if pattern_of(heir) is not None else None
+    steps = [
+        o
+        for o in source.Document.Objects
+        if component_pattern.is_component_pattern(o) and component_pattern.source_of(o) is source
+    ]
+    handover.take_over(source, heir, place=place)
+    for part in everyone:
+        if part is heir:
             continue
-        _freeze_copy(feature, body)
-        if src is not None:
-            kept[src.Name] = body
-    for part in rest:
         setattr(part, INSTANCE_OF, heir)
         for feature, _body in copy_features(part):
-            src = _link(feature, "Source")
-            if src is not None and src.Name in kept:
-                feature.Source = kept[src.Name]
             feature.Root = heir
-    stand_ins = {}  # a nested component of the original (its name) -> the heir's holder
-    for holder in nested_holders(heir):
-        comp = _link(holder, NESTED_OF)
-        if comp is not None:
-            stand_ins[comp.Name] = holder
-        holder.removeProperty(NESTED_OF)  # an ordinary component of the new original
-        if getattr(holder, "Fission180Timeline", True) is False:
-            holder.Fission180Timeline = True
-    for part in rest:
-        for holder in nested_holders(part):
-            comp = _link(holder, NESTED_OF)
-            if comp is not None and comp.Name in stand_ins:
-                setattr(holder, NESTED_OF, stand_ins[comp.Name])
+    for step in steps:
+        component_pattern.reseed(step, seed, heir)
     for prop in (INSTANCE_OF, PATTERN, INDEX, NESTED):
         if prop in heir.PropertiesList:
             heir.removeProperty(prop)
     if getattr(heir, "Fission180Timeline", True) is False:
         heir.Fission180Timeline = True  # an ordinary component: a step of the timeline
     _take_file(source, heir)
+    _step_before_its_features(heir)
     log("%s takes over from %s (deleted)" % (heir.Label, source.Label))
     return heir, source.Label
 
 
-def _freeze_copy(feature, body):
-    """A copy body of the occurrence that takes over: its first step takes the solid from a
-    hidden plain solid in its component (direct.py's base shape); the copy step goes."""
-    from . import direct
+def _out_of_pattern(heir, source):
+    """A pattern's copy that takes the component over leaves its pattern: the pattern leaves
+    its place out (as Suppress does) and the copies after it are numbered down. Returns the
+    placement (in its container) that stands it where its copy stood."""
+    from . import component_pattern
 
-    doc = feature.Document
-    try:  # the solid as the original is now (a change not recomputed yet)
-        if feature.Shape.isNull() or "Touched" in feature.State:
-            feature.recompute()
-    except Exception:
-        pass
-    holder = direct._new_shape_holder(doc, body)
-    holder.Shape = feature.Shape
-    body.BaseFeature = holder
-    doc.removeObject(feature.Name)
-    return holder
+    pattern = pattern_of(heir)
+    pairs = copy_features(heir)
+    index = int(pairs[0][0].Index) if pairs else int(getattr(heir, INDEX, 0) or 0)
+    moves = list(getattr(pattern, "Moves", []) or [])
+    base = global_placement(source)
+    shift = component_pattern.seed_shift(pattern, source)
+    if shift is not None:
+        base = shift.multiply(base)
+    frame = moves[index].multiply(base) if index < len(moves) else base
+    skipped = sorted(int(i) for i in (getattr(pattern, "SuppressedCopies", []) or []))
+    raw, seen, i = None, -1, 0
+    while raw is None and i < 100000:
+        if i not in skipped:
+            seen += 1
+            if seen == index:
+                raw = i
+        i += 1
+    if raw is not None:
+        pattern.SuppressedCopies = sorted(skipped + [raw])
+    for part in instances_of(source):
+        if part is heir or pattern_of(part) is not pattern:
+            continue
+        if int(getattr(part, INDEX, 0) or 0) > index:
+            setattr(part, INDEX, int(getattr(part, INDEX)) - 1)
+        for feature, _body in copy_features(part):
+            if int(feature.Index) > index:
+                feature.Index = int(feature.Index) - 1
+    outer = components._container_placement(components.container_of(heir))
+    return outer.inverse().multiply(frame)
 
 
 def _take_file(source, heir):

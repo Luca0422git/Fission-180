@@ -1,0 +1,697 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Fission 180's Static Stress files without FreeCAD: the mesh Gmsh writes (UNV), CalculiX's
+input (the mesh, materials, pressures, gravity, the step) and the numbers worked out from its
+results. Plain Python (numpy where it helps), no document: simulation.Job runs these in its
+background thread, so a big study is handed to the solver and read back while the window
+keeps answering (before 0.1.0-beta.4.5.1 FreeCAD's own reader and writer ran on the window's
+thread: about 3 s of freeze on a 160 000-node study).
+
+Node orders: a UNV element lists its nodes in the UNV order; FreeCAD's mesh (SMESH) and
+CalculiX each have their own. The permutations below were read from FreeCAD 1.1's own reader
+(Fem.read) and writer (writeABAQUS) on the same Gmsh mesh (the unit tests keep a sample)."""
+
+import math
+
+# UNV FE descriptor -> (kind, nodes, [index into the UNV list] for FreeCAD's mesh (SMESH),
+# [index into the UNV list] for CalculiX)
+_TET10 = "C3D10"
+_TET4 = "C3D4"
+UNV_TYPES = {
+    118: ("volume", 10, (0, 4, 2, 9, 5, 3, 1, 6, 8, 7), (4, 0, 2, 9, 5, 1, 3, 8, 6, 7)),
+    111: ("volume", 4, (0, 2, 1, 3), (2, 0, 1, 3)),
+    92: ("face", 6, (0, 2, 4, 1, 3, 5), None),
+    91: ("face", 3, (0, 1, 2), None),
+    24: ("edge", 3, (0, 2, 1), None),
+    22: ("edge", 3, (0, 2, 1), None),
+    21: ("edge", 2, (0, 1), None),
+    11: ("edge", 2, (0, 1), None),
+}
+_BEAMS = (11, 21, 22, 23, 24)  # (a line of beam orientation before the nodes)
+
+# CalculiX's faces of a tetrahedron, by its corner nodes (CCX order, 0-based): face 1..4
+CCX_TET_FACES = ((0, 1, 2), (0, 3, 1), (1, 3, 2), (2, 3, 0))
+
+
+class Cancelled(Exception):
+    """The job was cancelled while a file was read or written."""
+
+
+class PlainMesh:
+    """A mesh as plain Python: nodes {id: (x, y, z)}, volumes {id: node ids in CalculiX's
+    order}, faces / edges {id: node ids in FreeCAD's order}, and Gmsh's groups ({"Face" /
+    "Edge" / "Solid": {model index: (element ids, sorted node ids)}}, as
+    simulation._mesh_groups gave them from FreeCAD's mesh)."""
+
+    def __init__(self):
+        self.nodes = {}
+        self.volumes = {}
+        self.faces = {}
+        self.edges = {}
+        self.groups = {"Face": {}, "Edge": {}, "Solid": {}}
+        self.kind = None  # "C3D10" | "C3D4"
+        self.smesh = {}  # volume id -> node ids in FreeCAD's order
+
+    @property
+    def node_count(self):
+        return len(self.nodes)
+
+    @property
+    def volume_count(self):
+        return len(self.volumes)
+
+    def element_nodes(self, element):
+        """Node ids of any element (volume: CalculiX order; face / edge: FreeCAD's order)."""
+        for table in (self.faces, self.edges, self.smesh):
+            if element in table:
+                return table[element]
+        return self.volumes.get(element, ())
+
+
+def _number(text):
+    return float(text.replace("D", "E").replace("d", "e"))
+
+
+def read_unv(path, cancelled=None):
+    """The PlainMesh of a UNV file (Gmsh's or Netgen's). `cancelled()`: checked now and then,
+    raising Cancelled when it says True."""
+    mesh = PlainMesh()
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        lines = handle.read().splitlines()
+    i, count = 0, len(lines)
+    groups_raw = []
+    while i < count:
+        if lines[i].strip() != "-1" or i + 1 >= count:
+            i += 1
+            continue
+        dataset = lines[i + 1].strip()
+        i += 2
+        if cancelled is not None and cancelled():
+            raise Cancelled()
+        if dataset == "2411":  # nodes
+            while i < count and lines[i].strip() != "-1":
+                node = int(lines[i].split()[0])
+                x, y, z = (_number(v) for v in lines[i + 1].split()[:3])
+                mesh.nodes[node] = (x, y, z)
+                i += 2
+                if cancelled is not None and not node % 20000 and cancelled():
+                    raise Cancelled()
+            i += 1
+        elif dataset == "2412":  # elements
+            n = 0
+            while i < count and lines[i].strip() != "-1":
+                head = lines[i].split()
+                element, fe, size = int(head[0]), int(head[1]), int(head[5])
+                i += 1
+                if fe in _BEAMS:
+                    i += 1
+                found = []
+                while len(found) < size:
+                    found += [int(v) for v in lines[i].split()]
+                    i += 1
+                info = UNV_TYPES.get(fe)
+                if info is None:
+                    continue
+                kind, _size, smesh, ccx = info
+                if kind == "volume":
+                    mesh.volumes[element] = tuple(found[k] for k in ccx)
+                    mesh.smesh[element] = tuple(found[k] for k in smesh)
+                    mesh.kind = _TET10 if fe == 118 else _TET4
+                elif kind == "face":
+                    mesh.faces[element] = tuple(found[k] for k in smesh)
+                else:
+                    mesh.edges[element] = tuple(found[k] for k in smesh)
+                n += 1
+                if cancelled is not None and not n % 20000 and cancelled():
+                    raise Cancelled()
+            i += 1
+        elif dataset in ("2477", "2467", "2452", "2435"):  # groups
+            while i < count and lines[i].strip() != "-1":
+                head = lines[i].split()
+                if not head:  # (an empty group is followed by an empty line)
+                    i += 1
+                    continue
+                entries = int(head[-1])
+                name = lines[i + 1].strip()
+                i += 2
+                ids = []
+                while len(ids) < entries * 4 and i < count and lines[i].strip() != "-1":
+                    ids += [int(v) for v in lines[i].split()]
+                    i += 1
+                members = [(ids[k], ids[k + 1]) for k in range(0, len(ids), 4)]
+                groups_raw.append((name, members))
+            i += 1
+        else:
+            while i < count and lines[i].strip() != "-1":
+                i += 1
+            i += 1
+    _make_groups(mesh, groups_raw)
+    return mesh
+
+
+def _make_groups(mesh, groups_raw):
+    import re
+
+    pattern = re.compile(r"^(Edge|Face|Solid)(\d+)(?:_\w+)?$")
+    found = {"Face": {}, "Edge": {}, "Solid": {}}
+    for name, members in groups_raw:
+        match = pattern.match(name)
+        if not match:
+            continue
+        kind, number = match.group(1), int(match.group(2))
+        elements, nodes = found[kind].setdefault(number, ([], set()))
+        for code, ident in members:
+            if code == 7:  # a node
+                nodes.add(ident)
+            elif code == 8:  # an element
+                elements.append(ident)
+                nodes.update(mesh.element_nodes(ident))
+    mesh.groups = {
+        kind: {n: (elements, sorted(nodes)) for n, (elements, nodes) in table.items()}
+        for kind, table in found.items()
+    }
+
+
+def _corners(mesh, element):
+    nodes = mesh.volumes[element]
+    return [mesh.nodes[n] for n in nodes[:4]]
+
+
+def mesh_stats(mesh, limit):
+    """simulation._mesh_stats of a PlainMesh: {"nodes", "elements", "smallest", "largest",
+    "worst_aspect", "over_limit", "sampled"} (element edges and aspect ratios from the
+    corner nodes; a big mesh is measured on an even sample of its elements)."""
+    from . import simulation_core as core
+
+    volumes = sorted(mesh.volumes)
+    step = max(1, len(volumes) // 15000)
+    lengths, ratios = [], []
+    for e in volumes[::step]:
+        pts = _corners(mesh, e)
+        for i in range(4):
+            for j in range(i + 1, 4):
+                lengths.append(distance(pts[i], pts[j]))
+        ratios.append(core.tetra_aspect(*pts))
+    out = core.mesh_quality(lengths, ratios, limit)
+    out.update({"nodes": mesh.node_count, "elements": mesh.volume_count, "sampled": step > 1})
+    return out
+
+
+def thin_wall_rows(mesh, walls, sample=2000):
+    """simulation_core.thin_wall_note's rows: [(label, wall thickness, median element edge)]
+    for walls [(label, thickness, [model solid indexes])] (Gmsh's groups say which elements
+    are whose; without them, the whole mesh against all the bodies together)."""
+    import statistics
+
+    solids = mesh.groups.get("Solid", {})
+    rows_in = []
+    for label, thickness, indexes in walls:
+        elements = []
+        for index in indexes:
+            found = solids.get(index)
+            if found:
+                elements += [e for e in found[0] if e in mesh.volumes]
+        rows_in.append((label, thickness, elements))
+    if walls and not any(elements for _l, _t, elements in rows_in):
+        thickness = sum(t for _l, t, _i in walls) / len(walls)
+        rows_in = [(" and ".join(l for l, _t, _i in walls), thickness, sorted(mesh.volumes))]
+    rows = []
+    for label, thickness, elements in rows_in:
+        if not elements:
+            continue
+        step = max(1, len(elements) // sample)
+        sizes = []
+        for e in elements[::step]:
+            p = _corners(mesh, e)
+            sizes.append(sum(distance(p[i], p[j]) for i in range(4) for j in range(i + 1, 4)) / 6)
+        if sizes:
+            rows.append((label, thickness, statistics.median(sizes)))
+    return rows
+
+
+def faces_on_nodes(mesh, nodes):
+    """[(volume id, CalculiX face number)] of the volume faces whose nodes all lie in `nodes`
+    (a model face's mesh nodes, when Gmsh's groups are missing)."""
+    nodes = set(nodes)
+    out = []
+    if not nodes:
+        return out
+    for volume, vn in mesh.volumes.items():
+        if sum(1 for n in vn[:4] if n in nodes) < 3:
+            continue
+        for number, corners in enumerate(CCX_TET_FACES, 1):
+            if all(vn[k] in nodes for k in corners):
+                if len(vn) == 10 and not all(vn[m] in nodes for m in _TET10_MIDS[number - 1]):
+                    continue
+                out.append((volume, number))
+    out.sort()
+    return out
+
+
+# the mid-side nodes (CCX order, 0-based) of each CalculiX face of a 10-node tetrahedron
+_TET10_MIDS = ((4, 5, 6), (7, 8, 4), (5, 8, 9), (6, 9, 7))
+
+
+# -- CalculiX's input ------------------------------------------------------------------------
+def _write_ids(handle, ids, per_line=10):
+    ids = list(ids)
+    for k in range(0, len(ids), per_line):
+        handle.write(",".join(str(v) for v in ids[k : k + per_line]) + "\n")
+
+
+def element_faces(mesh, face_elements):
+    """[(volume id, CalculiX face number)] of the volume faces lying on the given surface
+    elements (a model face's triangles)."""
+    wanted = {}
+    for element in face_elements:
+        nodes = mesh.faces.get(element)
+        if nodes:
+            wanted[frozenset(nodes[:3])] = element
+    if not wanted:
+        return []
+    corners = set()
+    for key in wanted:
+        corners |= key
+    out = []
+    for volume, nodes in mesh.volumes.items():
+        if nodes[0] not in corners and nodes[1] not in corners and nodes[2] not in corners:
+            continue
+        for number, (a, b, c) in enumerate(CCX_TET_FACES, 1):
+            if frozenset((nodes[a], nodes[b], nodes[c])) in wanted:
+                out.append((volume, number))
+    out.sort()
+    return out
+
+
+def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None):
+    """CalculiX's input, as FreeCAD's writer made it for Fission 180's studies (the same cards
+    and the same numbers), from a PlainMesh:
+
+    materials: [(name, youngs MPa, poisson, density kg/m3, [volume ids] or None for all)]
+    pressures: [(label, MPa (negative pulls), [(volume, face)])]
+    gravity: None or (g mm/s2, (dx, dy, dz))
+    extra: {"model": text before the step, "step": text inside the step, "steps": [texts of
+    further steps], "nonlinear": bool} (simulation._solver_cards' and the contacts' cards)."""
+    extra = extra or {}
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("** written by Fission 180 for CalculiX\n")
+        f.write("*Node, NSET=Nall\n")
+        for n, node in enumerate(sorted(mesh.nodes)):
+            x, y, z = mesh.nodes[node]
+            f.write("%d, %.13e, %.13e, %.13e\n" % (node, x, y, z))
+            if cancelled is not None and not n % 20000 and cancelled():
+                raise Cancelled()
+        f.write("*Element, TYPE=%s, ELSET=Evolumes\n" % (mesh.kind or _TET10))
+        for n, element in enumerate(sorted(mesh.volumes)):
+            f.write("%d, %s\n" % (element, ", ".join(str(v) for v in mesh.volumes[element])))
+            if cancelled is not None and not n % 20000 and cancelled():
+                raise Cancelled()
+        f.write("*ELSET, ELSET=Eall\nEvolumes\n")
+        for k, (name, _e, _nu, _rho, elements) in enumerate(materials, 1):
+            f.write("*ELSET,ELSET=SimMaterial%dSolid\n" % k)
+            if elements is None:
+                f.write("Evolumes\n")
+            else:
+                _write_ids(f, sorted(elements))
+        f.write("*PHYSICAL CONSTANTS, ABSOLUTE ZERO=0, STEFAN BOLTZMANN=5.670374419e-11\n")
+        for k, (name, youngs, poisson, density, _elements) in enumerate(materials, 1):
+            f.write("** %s\n" % name.replace("\n", " "))
+            f.write("*MATERIAL, NAME=SimMaterial%d\n*ELASTIC\n%r,%r\n" % (k, youngs, poisson))
+            if gravity is not None:
+                # kg/m3 -> t/mm3
+                f.write("*DENSITY\n%.13e\n" % (float(density) * 1e-12))
+        for k in range(1, len(materials) + 1):
+            f.write(
+                "*SOLID SECTION, ELSET=SimMaterial%dSolid, MATERIAL=SimMaterial%d\n" % (k, k)
+            )
+        if extra.get("model"):
+            f.write(extra["model"])
+        f.write("*STEP, INC=2000\n")
+        f.write("*STATIC\n")
+        f.write(extra.get("static", "1.0,1.0,1e-05,1.0") + "\n")
+        _step_loads(f, pressures, gravity)
+        f.write("*NODE FILE\nU\n*EL FILE\nS, E\n")
+        if extra.get("contact_output"):
+            f.write(extra["contact_output"])
+        f.write(extra.get("step", ""))
+        f.write("*END STEP\n")
+        for text in extra.get("steps", ()):
+            f.write(text)
+    return path
+
+
+def _step_loads(f, pressures, gravity):
+    for label, value, faces in pressures:
+        if not faces:
+            continue
+        f.write("** %s\n*DLOAD\n" % label)
+        for volume, number in faces:
+            f.write("%d,P%d,%r\n" % (volume, number, value))
+    if gravity is not None:
+        g, (dx, dy, dz) = gravity
+        f.write("*DLOAD\nEall,GRAV,%r,%r,%r,%r\n" % (float(g), dx, dy, dz))
+
+
+# -- contacts other than Bonded -----------------------------------------------------------------
+def _volumes_of(mesh, solids):
+    found = []
+    for index in solids:
+        group = mesh.groups.get("Solid", {}).get(index)
+        if group:
+            found += [e for e in group[0] if e in mesh.volumes]
+    return found
+
+
+def _tet_faces_on(mesh, volumes, nodes):
+    """[(volume, CalculiX face number, corner node ids, the volume's 4th corner)] of the faces
+    of `volumes` whose nodes all lie in `nodes`."""
+    out = []
+    for volume in volumes:
+        vn = mesh.volumes[volume]
+        if sum(1 for n in vn[:4] if n in nodes) < 3:
+            continue
+        for number, corners in enumerate(CCX_TET_FACES, 1):
+            if not all(vn[k] in nodes for k in corners):
+                continue
+            if len(vn) == 10 and not all(vn[m] in nodes for m in _TET10_MIDS[number - 1]):
+                continue
+            other = next(vn[k] for k in range(4) if k not in corners)
+            out.append((volume, number, tuple(vn[k] for k in corners), other))
+    return out
+
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def split_contacts(mesh, pairs, face_solids):
+    """Cut the shared mesh apart where two bodies meet with a contact other than Bonded (the
+    model's bodies share their faces, so the two sides' nodes are the same: each node there
+    gets a twin for the second body, at the same place).
+
+    pairs: [{"label", "type", "friction", "a": [model solid indexes], "b": [...]}]
+    face_solids: {model face index: [model solid indexes it bounds]}: a face of the second
+    body alone keeps its group (loads and constraints on it) with the twins.
+
+    The mesh is changed in place; returns one dict per pair that met in the mesh: "pairs"
+    [(node, twin)], "a_faces" / "b_faces" [(volume, face number)], "normals" {node: unit
+    normal out of the first body}, and the pair's "label", "type", "friction"."""
+    out = []
+    next_id = max(mesh.nodes) + 1 if mesh.nodes else 1
+    for pair in pairs:
+        a_vol = _volumes_of(mesh, pair["a"])
+        b_vol = _volumes_of(mesh, pair["b"])
+        if not a_vol or not b_vol:
+            continue
+        a_nodes = set()
+        for e in a_vol:
+            a_nodes.update(mesh.volumes[e])
+        shared = set()
+        for e in b_vol:
+            shared.update(n for n in mesh.volumes[e] if n in a_nodes)
+        if not shared:
+            continue
+        twin = {}
+        for node in sorted(shared):
+            twin[node] = next_id
+            mesh.nodes[next_id] = mesh.nodes[node]
+            next_id += 1
+        for e in b_vol:
+            mesh.volumes[e] = tuple(twin.get(n, n) for n in mesh.volumes[e])
+            if e in mesh.smesh:
+                mesh.smesh[e] = tuple(twin.get(n, n) for n in mesh.smesh[e])
+        b_solids = set(pair["b"])
+        for index in pair["b"]:
+            group = mesh.groups.get("Solid", {}).get(index)
+            if group:
+                mesh.groups["Solid"][index] = (group[0], sorted(twin.get(n, n) for n in group[1]))
+        for face, solids in face_solids.items():
+            if not solids or not set(solids) <= b_solids:
+                continue
+            group = mesh.groups.get("Face", {}).get(face)
+            if not group:
+                continue
+            for element in group[0]:
+                if element in mesh.faces:
+                    mesh.faces[element] = tuple(twin.get(n, n) for n in mesh.faces[element])
+            mesh.groups["Face"][face] = (group[0], sorted(twin.get(n, n) for n in group[1]))
+        a_faces = _tet_faces_on(mesh, a_vol, shared)
+        b_faces = _tet_faces_on(mesh, b_vol, set(twin.values()))
+        normals = {}
+        for _volume, _number, corners, other in a_faces:
+            p = [mesh.nodes[n] for n in corners]
+            normal = _cross(_sub(p[1], p[0]), _sub(p[2], p[0]))
+            if _dot(normal, _sub(mesh.nodes[other], p[0])) > 0:
+                normal = (-normal[0], -normal[1], -normal[2])  # (out of the first body)
+            for n in corners:
+                acc = normals.setdefault(n, [0.0, 0.0, 0.0])
+                for k in range(3):
+                    acc[k] += normal[k]
+        for n, v in list(normals.items()):
+            length = math.sqrt(_dot(v, v))
+            normals[n] = tuple(c / length for c in v) if length > 0 else None
+        # mid-side nodes: the normal of the corners beside them
+        for volume, number, corners, _other in a_faces:
+            vn = mesh.volumes[volume]
+            if len(vn) != 10:
+                continue
+            face_normal = [0.0, 0.0, 0.0]
+            for n in corners:
+                if normals.get(n):
+                    for k in range(3):
+                        face_normal[k] += normals[n][k]
+            for m in _TET10_MIDS[number - 1]:
+                if vn[m] not in normals or normals[vn[m]] is None:
+                    length = math.sqrt(_dot(face_normal, face_normal))
+                    if length > 0:
+                        normals[vn[m]] = tuple(c / length for c in face_normal)
+        out.append(
+            {
+                "label": pair.get("label", ""),
+                "type": pair["type"],
+                "friction": float(pair.get("friction", 0.0)),
+                "penetration": pair.get("penetration", "symmetric"),
+                "pairs": sorted(twin.items()),
+                "a_faces": sorted((v, f) for v, f, _c, _o in a_faces),
+                "b_faces": sorted((v, f) for v, f, _c, _o in b_faces),
+                "normals": normals,
+            }
+        )
+    return out
+
+
+def _equation(terms):
+    """CalculiX *EQUATION lines for sum(coef * u(node, dof)) = 0 (the first term is the one
+    CalculiX works out from the others)."""
+    lines = ["*EQUATION", str(len(terms))]
+    row = []
+    for node, dof, coef in terms:
+        row.append("%d,%d,%.13g" % (node, dof, coef))
+        if len(row) == 4:
+            lines.append(",".join(row))
+            row = []
+    if row:
+        lines.append(",".join(row))
+    return lines
+
+
+def contact_cards(contacts, penalty, held=(), in_equations=None):
+    """(CalculiX lines before the step, nonlinear) for the contacts split_contacts made:
+    Separation and Rough as node-to-face penalty contact (the second body's nodes slave to the
+    first's faces), Sliding as an equation per node and its twin (they move together across the
+    contact, freely along it), No Contact as nothing. `penalty`: MPa per mm of overclosure
+    (simulation_core.contact_penalty); `held`: nodes a constraint holds (an equation must not
+    work out a held direction)."""
+    from . import simulation_core as core
+
+    # the directions a constraint holds at each node: an equation must not work one out
+    blocked = set()
+    for node, rows in (held.items() if isinstance(held, dict) else ((n, None) for n in held)):
+        for _label, d in rows or (("", (1.0, 1.0, 1.0)),):
+            for i in range(3):
+                if abs(d[i]) > 1e-9:
+                    blocked.add((node, i + 1))
+    lines = []
+    nonlinear = False
+    used = set()  # (node, dof) worked out by an equation already
+    if in_equations is None:
+        in_equations = set()  # (filled: the nodes in a Sliding contact's equations)
+    for k, c in enumerate(contacts, 1):
+        kind = c["type"]
+        if kind in core.CONTACT_NONLINEAR and c["a_faces"] and c["b_faces"]:
+            nonlinear = True
+            lines.append("** contact %d: %s (%s)" % (k, c["label"], core.contact_title(kind)))
+            for name, faces in (("SFCA%d" % k, c["a_faces"]), ("SFCB%d" % k, c["b_faces"])):
+                lines.append("*SURFACE, NAME=%s, TYPE=ELEMENT" % name)
+                lines += ["%d,S%d" % (v, f) for v, f in faces]
+            lines.append("*SURFACE INTERACTION, NAME=SFCI%d" % k)
+            lines.append("*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR")
+            lines.append("%.6g" % penalty)
+            friction = core.ROUGH_FRICTION if kind == "rough" else c["friction"]
+            if friction > 0:
+                lines.append("*FRICTION")
+                lines.append("%.6g,%.6g" % (friction, penalty / 10.0))
+            # (node-to-face: CalculiX's face-to-face contact gave forces that did not balance
+            # with 10-node elements, 62 kN against 18 kN on two pressed blocks)
+            lines.append("*CONTACT PAIR, INTERACTION=SFCI%d, TYPE=NODE TO SURFACE" % k)
+            lines.append("SFCB%d,SFCA%d" % (k, k))
+            if c.get("penetration", "symmetric") == "symmetric":
+                # (Fusion's Symmetric: the first body's nodes against the second's faces too)
+                lines.append("*CONTACT PAIR, INTERACTION=SFCI%d, TYPE=NODE TO SURFACE" % k)
+                lines.append("SFCA%d,SFCB%d" % (k, k))
+        elif kind == "sliding":
+            lines.append("** contact %d: %s (Sliding)" % (k, c["label"]))
+            for node, twin in c["pairs"]:
+                normal = c["normals"].get(node)
+                if not normal:
+                    continue
+                order = sorted(range(3), key=lambda i: -abs(normal[i]))
+                terms = []
+                for first, second in ((twin, node), (node, twin)):
+                    dof = next(
+                        (
+                            i
+                            for i in order
+                            if (first, i + 1) not in used and (first, i + 1) not in blocked
+                        ),
+                        None,
+                    )
+                    if dof is None or abs(normal[dof]) < 1e-6:
+                        continue
+                    sign = 1.0 if first == twin else -1.0
+                    terms = [(first, dof + 1, sign * normal[dof])]
+                    terms += [
+                        (first, i + 1, sign * normal[i])
+                        for i in range(3)
+                        if i != dof and abs(normal[i]) > 1e-12
+                    ]
+                    terms += [
+                        (second, i + 1, -sign * normal[i])
+                        for i in range(3)
+                        if abs(normal[i]) > 1e-12
+                    ]
+                    used.add((first, dof + 1))
+                    break
+                if terms:
+                    lines += _equation(terms)
+                    in_equations.update((node, twin))
+    return lines, nonlinear
+
+
+# -- results -----------------------------------------------------------------------------------
+def last_sets(frd):
+    """The result sets of a parsed frd (FreeCAD's read_frd_result) that are the end of a step:
+    a nonlinear step (contacts) writes one per increment; the last one of each step counts.
+    Steps are told apart by the step number CalculiX writes, else by time going back to its
+    start."""
+    sets = list(frd.get("Results") or [])
+    if not sets:
+        return []
+    out = []
+    last_time = None
+    for result in sets:
+        t = result.get("time", 0.0)
+        if out and last_time is not None and t > last_time:
+            out[-1] = result  # a later increment of the same step
+        else:
+            out.append(result)
+        last_time = t
+    return out
+
+
+def result_arrays(frd, result_set, cancelled=None):
+    """Everything a result object holds, worked out with numpy from one parsed result set:
+    nodes numbered 1..N in the solve's node order (FreeCAD's compact_result), elements 1..M,
+    and per node: displacement vectors and lengths, the stress and strain tensors, von Mises,
+    the principal stresses and the largest shear, FreeCAD's Stats list."""
+    import numpy as np
+
+    disp = result_set.get("disp") or {}
+    node_ids = list(disp)
+    mesh_nodes = frd.get("Nodes") or {}
+    order = sorted(mesh_nodes)
+    new_id = {old: k for k, old in enumerate(order, 1)}
+    volumes = []
+    for key in ("Tetra10Elem", "Tetra4Elem"):
+        table = frd.get(key) or {}
+        for element in sorted(table):
+            volumes.append(tuple(new_id[n] for n in table[element]))
+    if cancelled is not None and cancelled():
+        raise Cancelled()
+    d = np.array([disp[n] for n in node_ids], dtype=float).reshape(-1, 3)
+    lengths = np.sqrt((d * d).sum(axis=1))
+    stress = result_set.get("stress") or {}
+    strain = result_set.get("strain") or {}
+    s = np.array([stress.get(n, (0.0,) * 6) for n in node_ids], dtype=float).reshape(-1, 6)
+    e = np.array([strain.get(n, (0.0,) * 6) for n in node_ids], dtype=float).reshape(-1, 6)
+    normal, shear = s[:, :3], s[:, 3:]
+    pressure = normal.mean(axis=1, keepdims=True)
+    vm = np.sqrt(1.5 * ((normal - pressure) ** 2).sum(axis=1) + 3.0 * (shear**2).sum(axis=1))
+    bad = np.isnan(s).any(axis=1)
+    t = np.where(bad[:, None], 0.0, s)
+    n = len(node_ids)
+    sigma = np.empty((n, 3, 3))
+    sigma[:, 0, 0], sigma[:, 1, 1], sigma[:, 2, 2] = t[:, 0], t[:, 1], t[:, 2]
+    sigma[:, 0, 1] = sigma[:, 1, 0] = t[:, 3]
+    sigma[:, 0, 2] = sigma[:, 2, 0] = t[:, 4]
+    sigma[:, 1, 2] = sigma[:, 2, 1] = t[:, 5]
+    eig = np.linalg.eigvalsh(sigma) if n else np.zeros((0, 3))
+    big, mid, small = eig[:, 2].copy(), eig[:, 1].copy(), eig[:, 0].copy()
+    for values in (big, mid, small):
+        values[bad] = np.nan
+    shear_max = (big - small) / 2.0
+
+    def lo_hi(a):
+        a = np.asarray(a, dtype=float)
+        if not a.size:
+            return 0.0, 0.0
+        return float(np.nanmin(a)), float(np.nanmax(a))
+
+    stats = []
+    for column in range(3):
+        lo, hi = lo_hi(d[:, column]) if n else (0.0, 0.0)
+        stats += [lo, hi]
+    for values in (lengths, vm, big, mid, small, shear_max):
+        stats += list(lo_hi(values))
+    # (Peeq, temperature, mass flow, network pressure: none in Static Stress)
+    stats += [0.0] * 8
+    return {
+        "nodes": [(new_id[k],) + tuple(mesh_nodes[k]) for k in order],
+        "volumes": volumes,
+        "node_numbers": [new_id[k] for k in node_ids],
+        "old_node_ids": node_ids,
+        "displacement": d,
+        "lengths": lengths,
+        "stress": s,
+        "strain": e,
+        "von_mises": vm,
+        "principal_max": big,
+        "principal_med": mid,
+        "principal_min": small,
+        "max_shear": shear_max,
+        "stats": stats,
+        "time": result_set.get("time", 1.0),
+    }
+
+
+def equivalent_strain(e):
+    """von Mises equivalent strain per node from the (N, 6) strain tensors (xx, yy, zz, xy,
+    xz, yz), as simulation._equivalent_strain."""
+    import numpy as np
+
+    e = np.asarray(e, dtype=float).reshape(-1, 6)
+    exx, eyy, ezz, exy, exz, eyz = (e[:, k] for k in range(6))
+    a = (exx - eyy) ** 2 + (eyy - ezz) ** 2 + (ezz - exx) ** 2
+    b = 6.0 * (exy**2 + eyz**2 + exz**2)
+    return (2.0 / 3.0) * np.sqrt((a + b) / 2.0)
+
+
+def distance(a, b):
+    return math.sqrt(sum((p - q) ** 2 for p, q in zip(a, b)))

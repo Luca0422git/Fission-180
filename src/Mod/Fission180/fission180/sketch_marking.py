@@ -92,6 +92,50 @@ def _dimension_entries():
     return []
 
 
+def _link_entries():
+    """Break Link while included or projected curves of the open sketch are selected
+    (Fusion's right-click menu on them; a right-click on an included one selects it:
+    sketch_curve_picks)."""
+    try:
+        session = _session()
+        if session is None:
+            return []
+        from . import sketch_curve_picks
+
+        if sketch_curve_picks.can_break(session.sketch):
+            return [item("Break Link", "Fission180_SketchBreakLink", "sk_project")]
+    except Exception as exc:
+        warn("sketch marking menu: %s" % exc)
+    return []
+
+
+def _pattern_entries(center=None):
+    """Edit Pattern while a copy made by a sketch pattern is selected or under the pointer
+    (Fusion's right-click menu on a pattern)."""
+    try:
+        session = _session()
+        if session is None or _tool_running():
+            return []
+        from . import sketch_pattern_tool
+
+        if sketch_pattern_tool.remember_at_hand(session, center) is not None:
+            return [item("Edit Pattern", "Fission180_SketchEditPattern", "sk_pattern_rect")]
+    except Exception as exc:
+        warn("sketch marking menu: %s" % exc)
+    return []
+
+
+def _handle_entries(center=None):
+    """Tangent Handle while a fit point of a spline is selected or under the pointer."""
+    try:
+        from . import sketch_spline_handle_ui
+
+        return sketch_spline_handle_ui.marking_entries(center)
+    except Exception as exc:
+        warn("sketch marking menu: %s" % exc)
+    return []
+
+
 def _placing_entries():
     """Aligned / Horizontal / Vertical while Sketch Dimension has a length following the
     pointer (Fusion's right-click menu while a dimension is being placed)."""
@@ -158,7 +202,15 @@ def _menu_class():
                     int(RADIUS * math.cos(angle)), int(-RADIUS * math.sin(angle))
                 )
                 self.slots.append(self._slot(entry, pos, available))
-            entries = _placing_entries() + _dimension_entries() + _text_entries() + LIST
+            entries = (
+                _placing_entries()
+                + _dimension_entries()
+                + _pattern_entries(center)
+                + _handle_entries(center)
+                + _text_entries()
+                + _link_entries()
+                + LIST
+            )
             listing = build_menu(self, entries, available)
             self.list = QtWidgets.QListWidget(self)
             self.list.setObjectName("Fission180MarkingList")

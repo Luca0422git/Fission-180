@@ -340,7 +340,7 @@ def e_made():
         stats.get("min_cut_z") <= -(S["stock_top"] + 12.0) + 1e-6,
         stats.get("min_cut_z"),
     )
-    bounds = stats.get("bounds") or [0] * 6
+    bounds = cam.contour_box("2D Contour1")  # (its passes, without the leads at their ends)
     h.check(
         "E round the outside (the tool's middle 3 mm off the board)",
         abs(bounds[0] + 103.0) < 0.01 and abs(bounds[1] + 33.0) < 0.01,

@@ -3102,7 +3102,7 @@
   },
   "note": "cut the box out of the plate",
   "answer": {
-   "text": "Done: AI: Combine (cut). Its id is 'Combine'. Bodies now: Body1: 20000 mm3, 60 x 40 x 10 mm; Body2: 16000 mm3, 40 x 20 x 20 mm.",
+   "text": "Done: AI: Combine (cut). Its id is 'Combine'. Bodies now: Body1: 20000 mm3, 60 x 40 x 10 mm.",
    "is_error": false
   }
  },
@@ -3416,7 +3416,7 @@
   },
   "note": "remove the box (a timeline step)",
   "answer": {
-   "text": "Done: AI: Remove. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm; Body2: 16000 mm3, 40 x 20 x 20 mm.",
+   "text": "Done: AI: Remove. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
    "is_error": false
   }
  },
@@ -4709,7 +4709,7 @@
   },
   "note": "every option of the extrude",
   "answer": {
-   "text": "{\n \"id\": \"Extrude1\",\n \"label\": \"Extrude1\",\n \"type\": \"PartDesign::Pad\",\n \"kind\": \"extrude\",\n \"name\": \"Extrude 1\",\n \"state\": \"done\",\n \"status\": \"ok\",\n \"suppressed\": false,\n \"uses\": [\n  \"Sketch1\"\n ],\n \"definition\": {\n  \"profiles\": [\n   \"Sketch1\"\n  ],\n  \"options\": {\n   \"operation\": \"join\",\n   \"start\": \"profile\",\n   \"start_offset\": 0.0,\n   \"start_object\": null,\n   \"direction\": \"one_side\",\n   \"extent\": \"distance\",\n   \"distance\": 10.0,\n   \"extent_object\": null,\n   \"extend\": \"\",\n   \"object_offset\": 0.0,\n   \"taper\": 0.0,\n   \"extent2\": \"distance\",\n   \"distance2\": 10.0,\n   \"extent_object2\": null,\n   \"extend2\": \"\",\n   \"object_offset2\": 0.0,\n   \"taper2\": 0.0,\n   \"measurement\": \"whole\",\n   \"flip\": false,\n   \"bodies\": null,\n   \"thin\": false,\n   \"wall_location\": \"side1\",\n   \"wall_thickness\": 1.0,\n   \"wall_location2\": \"side1\",\n   \"wall_thickness2\": 1.0,\n   \"expressions\": {}\n  }\n },\n \"values\": {\n  \"Distance\": 10.0,\n  \"Taper\": 0.0\n }\n}",
+   "text": "{\n \"id\": \"Extrude1\",\n \"label\": \"Extrude1\",\n \"type\": \"PartDesign::Pad\",\n \"kind\": \"extrude\",\n \"name\": \"Extrude 1\",\n \"state\": \"done\",\n \"status\": \"ok\",\n \"suppressed\": false,\n \"uses\": [\n  \"Sketch1\"\n ],\n \"definition\": {\n  \"profiles\": [\n   \"Sketch1\"\n  ],\n  \"options\": {\n   \"operation\": \"join\",\n   \"start\": \"profile\",\n   \"start_offset\": 0.0,\n   \"start_object\": null,\n   \"direction\": \"one_side\",\n   \"extent\": \"distance\",\n   \"distance\": 10.0,\n   \"extent_object\": null,\n   \"extend\": \"\",\n   \"object_offset\": 0.0,\n   \"taper\": 0.0,\n   \"extent2\": \"distance\",\n   \"distance2\": 10.0,\n   \"extent_object2\": null,\n   \"extend2\": \"\",\n   \"object_offset2\": 0.0,\n   \"taper2\": 0.0,\n   \"measurement\": \"whole\",\n   \"flip\": false,\n   \"bodies\": null,\n   \"thin\": false,\n   \"wall_location\": \"side1\",\n   \"wall_thickness\": 1.0,\n   \"wall_location2\": \"side1\",\n   \"wall_thickness2\": 1.0,\n   \"hole_taper\": \"fusion\",\n   \"expressions\": {}\n  }\n },\n \"values\": {\n  \"Distance\": 10.0,\n  \"Taper\": 0.0\n }\n}",
    "is_error": false
   }
  },
@@ -7078,7 +7078,98 @@
   },
   "note": "a finer mesh and gravity on",
   "answer": {
-   "text": "Done: Study 1 - Static Stress's settings changed.\n{\n \"study\": \"Study 1 - Static Stress\",\n \"id\": \"SimStudy\",\n \"mesh_size\": 5.0,\n \"mesh_size_mm\": 0.0,\n \"element_order\": \"parabolic\",\n \"curved_elements\": true,\n \"gravity\": true,\n \"gravity_direction\": [\n  0.0,\n  0.0,\n  -1.0\n ],\n \"remove_rigid_body_modes\": false,\n \"contact_tolerance\": 0.1,\n \"safety_basis\": \"yield\",\n \"keep_results\": true,\n \"adaptive_refinement\": \"none\",\n \"local_mesh_controls\": []\n}",
+   "text": "Done: Study 1 - Static Stress's settings changed.\n{\n \"study\": \"Study 1 - Static Stress\",\n \"id\": \"SimStudy\",\n \"mesh_size\": 5.0,\n \"mesh_size_mm\": 0.0,\n \"element_order\": \"parabolic\",\n \"curved_elements\": true,\n \"gravity\": true,\n \"gravity_direction\": [\n  0.0,\n  0.0,\n  -1.0\n ],\n \"remove_rigid_body_modes\": false,\n \"contact_tolerance\": 0.1,\n \"contact_type\": \"bonded\",\n \"contacts\": [],\n \"thin_walls\": true,\n \"safety_basis\": \"yield\",\n \"keep_results\": true,\n \"adaptive_refinement\": \"none\",\n \"local_mesh_controls\": []\n}",
+   "is_error": false
+  }
+ },
+ "load_case#1": {
+  "setup": "sim_ready",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {}
+   },
+   {
+    "tool": "add_constraint",
+    "args": {
+     "kind": "fixed",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         -1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "force",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "magnitude": 2000,
+     "direction": "vector",
+     "vector": [
+      0,
+      0,
+      -1
+     ]
+    }
+   }
+  ],
+  "args": {
+   "action": "new",
+   "name": "Lifted"
+  },
+  "note": "a second load case",
+  "answer": {
+   "text": "Done: new load case 'Lifted', active: add_constraint and add_load go into it.\n{\n \"study\": \"Study 1 - Static Stress\",\n \"load_cases\": [\n  {\n   \"load_case\": \"Load Case 1\",\n   \"id\": \"1\",\n   \"active\": false,\n   \"constraints\": [\n    \"Fixed 1\"\n   ],\n   \"loads\": [\n    \"Force 1\"\n   ]\n  },\n  {\n   \"load_case\": \"Lifted\",\n   \"id\": \"2\",\n   \"active\": true,\n   \"constraints\": [],\n   \"loads\": []\n  }\n ]\n}",
    "is_error": false
   }
  },
@@ -7901,7 +7992,7 @@
   },
   "note": "15 mm walls on the four top edges of a 1 mm plate: an open tray",
   "answer": {
-   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.",
+   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.",
    "is_error": false
   }
  },
@@ -8158,7 +8249,7 @@
   },
   "note": "join a standing plate to a flat one with one bend",
   "answer": {
-   "text": "Done: AI: Join by bend. Its id is 'JoinByBend1'. Bodies now: Body1: 2000 mm3, 50 x 40 x 1 mm; Body2: 3887.12 mm3, 61 x 60 x 45 mm.",
+   "text": "Done: AI: Join by bend. Its id is 'JoinByBend1'. Bodies now: Body2: 3887.12 mm3, 61 x 60 x 45 mm.",
    "is_error": false
   }
  },
@@ -8976,7 +9067,7 @@
   },
   "note": "the tray laid flat from its floor",
   "answer": {
-   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.\n{\n \"id\": \"FlatPattern1\",\n \"label\": \"Flat Pattern\",\n \"body\": \"Body\",\n \"stationary_face\": \"Face5\",\n \"flat_size_mm\": [78.5239, 58.5239],\n \"bbox_mm\": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],\n \"thickness_mm\": 1.0,\n \"k_factor\": 0.44,\n \"volume_mm3\": 3553.4913,\n \"bends\": [\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.969053492, 43.392920066], [62.554839929, 43.392920066]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[63.392920066, 42.554839929], [63.392920066, 15.969053492]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[62.554839929, 15.130973355], [15.969053492, 15.130973355]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.130973355, 15.969053492], [15.130973355, 42.554839929]]\n  }\n ]\n}",
+   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.\n{\n \"id\": \"FlatPattern1\",\n \"label\": \"Flat Pattern\",\n \"body\": \"Body\",\n \"stationary_face\": \"Face5\",\n \"flat_size_mm\": [78.5239, 58.5239],\n \"bbox_mm\": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],\n \"thickness_mm\": 1.0,\n \"k_factor\": 0.44,\n \"volume_mm3\": 3553.4912,\n \"bends\": [\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[63.392920066, 41.743405207], [63.392920066, 16.780488214]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[61.743405207, 15.130973355], [16.780488214, 15.130973355]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.130973355, 16.780488214], [15.130973355, 41.743405207]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[16.780488214, 43.392920066], [61.743405207, 43.392920066]]\n  }\n ]\n}",
    "is_error": false
   }
  },
@@ -10256,7 +10347,7 @@
   "args": {},
   "note": "play the facing and the contour against the stock",
   "answer": {
-   "text": "Simulated Setup1: no rapid move into the stock, 1:51, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\n \"setup\": \"Setup1\",\n \"time_s\": 110.55,\n \"time\": \"1:51\",\n \"cut_length_mm\": 1826.85,\n \"rapid_length_mm\": 42.0,\n \"stock_volume_mm3\": 73715.09,\n \"removed_mm3\": 13811.09,\n \"left_mm3\": 59904.0,\n \"grid_cell_mm\": 0.3331,\n \"operations\": [\n  {\"name\": \"Face1\", \"id\": \"CamOp\", \"removed_mm3\": 6656.1},\n  {\"name\": \"2D Contour1\", \"id\": \"CamOp001\", \"removed_mm3\": 7155.0}\n ],\n \"collisions\": [],\n \"gouges\": {\"cells\": 0, \"area_mm2\": 0.0, \"deepest_mm\": 0.0, \"volume_mm3\": 0.0},\n \"stock_left_on_model\": {\"max_mm\": 0.0, \"mean_mm\": 0.0, \"volume_mm3\": 0.0, \"at\": [0.16653, 0.16653, -Infinity]},\n \"gouge_tolerance_mm\": 0.083267,\n \"seconds\": 0.2\n}",
+   "text": "Simulated Setup1: no rapid move into the stock, 1:51, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\n \"setup\": \"Setup1\",\n \"time_s\": 110.55,\n \"time\": \"1:51\",\n \"cut_length_mm\": 1826.85,\n \"rapid_length_mm\": 42.0,\n \"stock_volume_mm3\": 73715.09,\n \"removed_mm3\": 13811.09,\n \"left_mm3\": 59904.0,\n \"grid_cell_mm\": 0.3331,\n \"operations\": [\n  {\"name\": \"Face1\", \"id\": \"CamOp\", \"removed_mm3\": 6656.1},\n  {\"name\": \"2D Contour1\", \"id\": \"CamOp001\", \"removed_mm3\": 7155.0}\n ],\n \"collisions\": [],\n \"holder_collisions\": [],\n \"gouges\": {\"cells\": 0, \"area_mm2\": 0.0, \"deepest_mm\": 0.0, \"volume_mm3\": 0.0},\n \"stock_left_on_model\": {\"max_mm\": 0.0, \"mean_mm\": 0.0, \"volume_mm3\": 0.0, \"at\": [0.16653, 0.16653, -Infinity]},\n \"gouge_tolerance_mm\": 0.083267,\n \"seconds\": 0.2\n}",
    "is_error": false
   }
  },
@@ -11808,7 +11899,7 @@
   "args": {},
   "note": "everything the study holds",
   "answer": {
-   "text": "Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body is held.\n{\n \"study\": \"Study 1 - Static Stress\",\n \"id\": \"SimStudy\",\n \"solved\": false,\n \"out_of_date\": false,\n \"bodies\": [\"Body1\"],\n \"materials\": [\n  {\n   \"material\": \"Steel-Generic\",\n   \"from\": \"the body\",\n   \"youngs_mpa\": 200000.0,\n   \"poisson\": 0.30000001192092896,\n   \"density\": 7900.0,\n   \"yield_mpa\": 207.0,\n   \"ultimate_mpa\": 345.0,\n   \"filled_in\": [\"yield_mpa\", \"ultimate_mpa\"],\n   \"body\": \"Body1\",\n   \"id\": \"Body\"\n  }\n ],\n \"items\": [\n  {\n   \"id\": \"SimItem\",\n   \"label\": \"Fixed 1\",\n   \"category\": \"constraint\",\n   \"kind\": \"fixed\",\n   \"what\": \"Fixed\",\n   \"on\": \"Body1: 1 face\",\n   \"options\": {\"x\": true, \"y\": true, \"z\": true},\n   \"suppressed\": false,\n   \"status\": \"ok\"\n  },\n  {\n   \"id\": \"SimItem001\",\n   \"label\": \"Force 1\",\n   \"category\": \"load\",\n   \"kind\": \"force\",\n   \"what\": \"Force 2000 N\",\n   \"on\": \"Body1: 1 face\",\n   \"options\": {\n    \"direction\": \"vector\",\n    \"flip\": false,\n    \"magnitude\": 2000.0,\n    \"per_entity\": false,\n    \"vector\": [0.0, 0.0, -1.0]\n   },\n   \"suppressed\": false,\n   \"status\": \"ok\"\n  }\n ],\n \"gravity\": {\"on\": false, \"direction\": [0.0, 0.0, -1.0]},\n \"contact_tolerance_mm\": 0.1,\n \"contacts\": [],\n \"overlapping\": [],\n \"touching_only_at_edge_or_corner\": [],\n \"free_motions\": [],\n \"mesh\": {}\n}",
+   "text": "Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body is held.\n{\n \"study\": \"Study 1 - Static Stress\",\n \"id\": \"SimStudy\",\n \"solved\": false,\n \"out_of_date\": false,\n \"bodies\": [\"Body1\"],\n \"materials\": [\n  {\n   \"material\": \"Steel-Generic\",\n   \"from\": \"the body\",\n   \"youngs_mpa\": 200000.0,\n   \"poisson\": 0.30000001192092896,\n   \"density\": 7900.0,\n   \"yield_mpa\": 207.0,\n   \"ultimate_mpa\": 345.0,\n   \"filled_in\": [\"yield_mpa\", \"ultimate_mpa\"],\n   \"body\": \"Body1\",\n   \"id\": \"Body\"\n  }\n ],\n \"items\": [\n  {\n   \"id\": \"SimItem\",\n   \"label\": \"Fixed 1\",\n   \"category\": \"constraint\",\n   \"kind\": \"fixed\",\n   \"what\": \"Fixed\",\n   \"on\": \"Body1: 1 face\",\n   \"options\": {\"x\": true, \"y\": true, \"z\": true},\n   \"suppressed\": false,\n   \"status\": \"ok\",\n   \"load_case\": \"Load Case 1\"\n  },\n  {\n   \"id\": \"SimItem001\",\n   \"label\": \"Force 1\",\n   \"category\": \"load\",\n   \"kind\": \"force\",\n   \"what\": \"Force 2000 N\",\n   \"on\": \"Body1: 1 face\",\n   \"options\": {\n    \"direction\": \"vector\",\n    \"flip\": false,\n    \"magnitude\": 2000.0,\n    \"per_entity\": false,\n    \"vector\": [0.0, 0.0, -1.0]\n   },\n   \"suppressed\": false,\n   \"status\": \"ok\",\n   \"load_case\": \"Load Case 1\"\n  }\n ],\n \"load_cases\": [\n  {\n   \"load_case\": \"Load Case 1\",\n   \"id\": \"1\",\n   \"active\": true,\n   \"constraints\": [\"Fixed 1\"],\n   \"loads\": [\"Force 1\"]\n  }\n ],\n \"gravity\": {\"on\": false, \"direction\": [0.0, 0.0, -1.0]},\n \"contact_tolerance_mm\": 0.1,\n \"contacts\": [],\n \"overlapping\": [],\n \"touching_only_at_edge_or_corner\": [],\n \"free_motions\": [],\n \"mesh\": {}\n}",
    "is_error": false
   }
  },
@@ -15283,7 +15374,7 @@
   "args": {},
   "note": "the plate's mesh: closed, its shapes, and what to do next",
   "answer": {
-   "text": "plate (id 'MeshBody'): 208 triangles, 60 x 40 x 10 mm, closed (watertight), 23498.8 mm3. A part 60 x 40 x 10 mm: 96 % of its area is 6 big flat faces (most facing along z), and 1 small detail (round or free-form: facets of curved surfaces): 1 round through hole about 8 x 8 mm, through the 10 mm, on its -z face. plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second.\n{\n \"body\": \"MeshBody\",\n \"label\": \"plate\",\n \"triangles\": 208,\n \"points\": 104,\n \"size\": [60.0, 40.0, 10.0],\n \"box\": [0.0, 0.0, 0.0, 60.0, 40.0, 10.0],\n \"area\": 6950.909668,\n \"closed\": true,\n \"volume\": 23498.779427,\n \"problems\": [],\n \"holes\": 0,\n \"open_edges\": 0,\n \"non_manifold\": 0,\n \"flipped\": 0,\n \"shells\": 1,\n \"duplicated\": 0,\n \"degenerate\": 0,\n \"inside_out\": false,\n \"face_groups\": 1,\n \"overview\": {\n  \"triangles\": 208,\n  \"size\": [60.0, 40.0, 10.0],\n  \"flat_faces\": 6,\n  \"flat_share\": 0.9639,\n  \"axis\": \"z\",\n  \"details\": 1,\n  \"detail_groups\": [\n   {\n    \"count\": 1,\n    \"kind\": \"round through hole\",\n    \"face\": \"-z\",\n    \"footprint\": [8.0, 8.0],\n    \"height\": 10.0,\n    \"triangles\": 96,\n    \"centres\": [[30.0, 20.0, 5.0]]\n   }\n  ],\n  \"words\": \"A part 60 x 40 x 10 mm: 96 % of its area is 6 big flat faces (most facing along z), and 1 small detail (round or free-form: facets of curved surfaces): 1 round through hole about 8 x 8 mm, through the 10 mm, on its -z face.\"\n },\n \"estimates\": {\"convert_prismatic_s\": 0.2, \"convert_faceted_s\": 0.2},\n \"advice\": \"plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second.\"\n}",
+   "text": "plate (id 'MeshBody'): 208 triangles, 60 x 40 x 10 mm, closed (watertight), 23498.8 mm3. A part 60 x 40 x 10 mm: 96 % of its area is 6 big flat faces (most facing along z), and 1 small detail (round or free-form: facets of curved surfaces): 1 round through hole about 8 x 8 mm, through the 10 mm, on its -z face. plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second.\n{\n \"body\": \"MeshBody\",\n \"label\": \"plate\",\n \"triangles\": 208,\n \"points\": 104,\n \"size\": [60.0, 40.0, 10.0],\n \"box\": [0.0, 0.0, 0.0, 60.0, 40.0, 10.0],\n \"area\": 6950.909668,\n \"closed\": true,\n \"volume\": 23498.779427,\n \"problems\": [],\n \"holes\": 0,\n \"open_edges\": 0,\n \"non_manifold\": 0,\n \"flipped\": 0,\n \"shells\": 1,\n \"duplicated\": 0,\n \"degenerate\": 0,\n \"inside_out\": false,\n \"face_groups\": 1,\n \"overview\": {\n  \"triangles\": 208,\n  \"size\": [60.0, 40.0, 10.0],\n  \"flat_faces\": 6,\n  \"flat_share\": 0.9639,\n  \"axis\": \"z\",\n  \"details\": 1,\n  \"detail_groups\": [\n   {\n    \"count\": 1,\n    \"kind\": \"round through hole\",\n    \"face\": \"-z\",\n    \"footprint\": [8.0, 8.0],\n    \"height\": 10.0,\n    \"triangles\": 96,\n    \"centres\": [[30.0, 20.0, 5.0]]\n   }\n  ],\n  \"words\": \"A part 60 x 40 x 10 mm: 96 % of its area is 6 big flat faces (most facing along z), and 1 small detail (round or free-form: facets of curved surfaces): 1 round through hole about 8 x 8 mm, through the 10 mm, on its -z face.\"\n },\n \"estimates\": {\"convert_prismatic_s\": 0.2, \"convert_organic_s\": 0.3, \"convert_faceted_s\": 0.2},\n \"advice\": \"plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second.\"\n}",
    "is_error": false
   }
  },
@@ -15369,7 +15460,7 @@
   },
   "note": "a solid body from the mesh, flat faces merged",
   "answer": {
-   "text": "Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 54 faces from 208 triangles (flat faces merged; 6 big flat faces, the rest are the small flat facets of round or free-form areas), 23498.8 mm3 against the mesh's 23498.8 mm3 (0 % apart). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23498.8 mm3, 60 x 40 x 10 mm.\nTook under a second.",
+   "text": "Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 7 faces from 208 triangles (flat faces merged, round areas fitted; 6 big flat faces, 1 round or smooth faces fitted, 0 small flat facets of unfitted areas), 23497.3 mm3 against the mesh's 23498.8 mm3 (0.0061 % apart: fitted round faces follow the true surface, not the triangles cutting across it). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23497.3 mm3, 60 x 40 x 10 mm.\nTook under a second.",
    "is_error": false
   }
  },
@@ -15588,7 +15679,7 @@
   },
   "note": "the plate as a mesh body, one face group per face",
   "answer": {
-   "text": "Done: AI: Tessellate Body. The mesh body Plate mesh (id 'Tessellate'): 12 triangles, 60 x 40 x 10 mm, closed (watertight), 24000 mm3; 6 face groups (one per face of Body1). Body1 is used up by it (hidden; undo brings it back). Plate mesh is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.\nTook under a second.",
+   "text": "Done: AI: Tessellate Body. The mesh body Plate mesh (id 'Tessellate'): 12 triangles, 60 x 40 x 10 mm, closed (watertight), 24000 mm3; 6 face groups (one per face of Body1). Body1 is used up by it (hidden; undo brings it back). Plate mesh is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.\nTook under a second.",
    "is_error": false
   }
  },

@@ -128,6 +128,7 @@ def _own_spec(feature):
         "length2": feature.Length2.Value,
         "taper2": feature.TaperAngle2.Value,
         "target2": _link_shape(feature.UpToFace2),
+        "holes": extrude.hole_rule(feature),
     }
     if thin:
         names = {v: k for k, v in extrude.WALL_NAMES.items()}
@@ -160,7 +161,8 @@ def _native_spec(feature):
     sides = [("Type", "UpToFace", "UpToShape")]
     if feature.SideType == "Two sides":
         sides.append(("Type2", "UpToFace2", "UpToShape2"))
-    spec = {"side_type": feature.SideType, "reversed": bool(feature.Reversed)}
+    # (FreeCAD's Pad / Pocket taper holes with the outline: "same as outer")
+    spec = {"side_type": feature.SideType, "reversed": bool(feature.Reversed), "holes": "outer"}
     for i, (type_prop, face_prop, shape_prop) in enumerate(sides):
         method = NATIVE_TYPES.get(getattr(feature, type_prop))
         if method is None:

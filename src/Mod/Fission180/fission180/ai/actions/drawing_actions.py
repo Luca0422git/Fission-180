@@ -95,7 +95,9 @@ def _sheet(page):
 def _area(page):
     from ... import drawing, drawing_core
 
-    return drawing_core.drawing_area(drawing.standard_of(page), drawing.sheet_of(page))
+    return drawing_core.drawing_area(
+        drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
+    )
 
 
 def _offset(page, kind):
@@ -248,7 +250,9 @@ def _blocked(page, skip=()):
             pass
     if getattr(page, "Fission180TitleBlock", False):
         rects.append(
-            drawing_core.title_block_rect(drawing.standard_of(page), drawing.sheet_of(page))
+            drawing_core.title_block_rect(
+                drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+            )
         )
     return rects
 
@@ -630,11 +634,15 @@ def _section_side(args, line, side):
 def add_drawing_view(ctx, args):
     from ... import drawing, drawing_breakout, drawing_exploded
 
-    page = _page(ctx, args.get("drawing") or args.get("parent"))
+    # (the parent is a view: "There is no drawing called ..." named the wrong thing)
+    parent = _view(ctx, args["parent"]) if args.get("parent") else None
+    if args.get("drawing") or parent is None:
+        page = _page(ctx, args.get("drawing"))
+    else:
+        page = _sheet_of_item(parent) or _page(ctx)
     kind = args["kind"]
     w, h = _sheet(page)
     doc = page.Document
-    parent = _view(ctx, args["parent"]) if args.get("parent") else None
     if kind == "exploded":
         why = drawing_exploded.why_none(doc)
         if why:
@@ -1101,6 +1109,33 @@ def _distance(info, point):
     return float("inf")
 
 
+def _gap(info, point):
+    """How far `point` is from an element, for the check that a pick is near it: a circle or
+    an arc also counts as near at its centre (it is picked by its centre too)."""
+    gap = _distance(info, point)
+    if info["kind"] in ("circle", "arc"):
+        cx, cy = info["center"]
+        gap = min(gap, math.hypot(point[0] - cx, point[1] - cy))
+    return gap
+
+
+def _near_room(elements):
+    """How far from an element a pick may be (mm of the part): a quarter of the view's size,
+    at least 5 mm."""
+    xs, ys = [], []
+    for e in elements:
+        for key in ("p1", "p2", "point", "center"):
+            if key in e:
+                xs.append(e[key][0])
+                ys.append(e[key][1])
+        if "center" in e and "radius" in e:
+            xs += [e["center"][0] - e["radius"], e["center"][0] + e["radius"]]
+            ys += [e["center"][1] - e["radius"], e["center"][1] + e["radius"]]
+    if not xs:
+        return float("inf")
+    return max(5.0, 0.25 * math.hypot(max(xs) - min(xs), max(ys) - min(ys)))
+
+
 def _find(view, elements, pick, index, what="picks[%d]"):
     label = what % index if "%d" in what else what
     kind = pick.get("kind")
@@ -1119,9 +1154,21 @@ def _find(view, elements, pick, index, what="picks[%d]"):
             "%s: the view has no such element (get_drawing with edges true " "lists them)." % label
         )
     if "near" in pick:  # (a visible edge before the hidden one drawn on it)
-        return min(
+        best = min(
             candidates, key=lambda e: (round(_distance(e, pick["near"]), 6), bool(e.get("hidden")))
         )
+        gap = _gap(best, pick["near"])
+        room = _near_room(elements or candidates)
+        if math.isfinite(gap) and gap > room:
+            # (a point far from every element took the nearest anyway: a point in the wrong
+            # coordinates, the sheet's, gave a dimension on an edge nobody asked for)
+            raise UserError(
+                "%s: nothing is near [%s] (the nearest %s is %.1f mm from it): near is a point "
+                "of the view in model mm from the view's centre (x right, y up), as "
+                "get_drawing with edges true lists the edges (not a point of the sheet)."
+                % (label, ", ".join("%g" % v for v in pick["near"]), best["kind"], gap)
+            )
+        return best
     shown = [e for e in candidates if not e.get("hidden")]
     if len(shown) == 1:
         return shown[0]
@@ -1248,13 +1295,47 @@ def add_drawing_dimension(ctx, args):
         )
         position = drawing.local_to_page(view, local)
     page = drawing.page_of(view)
+    twin = _same_dimension(view, refs, result["type"])
     dim = _change(
         ctx, lambda: drawing.add_dimension(view, refs, result["type"], position), page.Document
     )
-    return bridge_core.result(
-        "Done: dimension on %s: %s; it measures %s."
-        % (view.Label, _dimension_answer([dim]), ", ".join(aicore.element_text(i) for i in infos))
+    text = "Done: dimension on %s: %s; it measures %s." % (
+        view.Label,
+        _dimension_answer([dim]),
+        ", ".join(aicore.element_text(i) for i in infos),
     )
+    if twin is not None:
+        # (Fusion lets a drawing hold the same dimension twice; the agent is told, as a
+        # second call with the same picks is most often a repeat by mistake)
+        text += (
+            " %s measures the same on this view already: the drawing now shows it twice "
+            '(modify_drawing kind "delete" with items ["%s"] takes this one away).'
+            % (twin.Name, dim.Name)
+        )
+    return bridge_core.result(text)
+
+
+def _same_dimension(view, refs, dim_type):
+    """A dimension of `view` of the same type on the same elements (in any order), or None."""
+    from ... import drawing
+
+    wanted = sorted(refs)
+    page = drawing.page_of(view)
+    for obj in getattr(page, "Views", None) or []:
+        try:
+            if obj.TypeId != drawing.DIMENSION or obj.Type != dim_type:
+                continue
+            links = obj.References2D or []
+            if not links or not all(v is view for v, _s in links):
+                continue
+            subs = []
+            for _v, sub in links:  # (a sub-element name, or a tuple of them)
+                subs += [sub] if isinstance(sub, str) else list(sub)
+            if sorted(subs) == wanted:
+                return obj
+        except Exception:
+            continue
+    return None
 
 
 def _local_extent(view):
@@ -1582,7 +1663,7 @@ def add_drawing_annotation(ctx, args):
                 "(create_drawing or add_drawing_view with flat_pattern)." % view.Label
             )
         x0, _y0, _x1, y1 = drawing_core.drawing_area(
-            drawing.standard_of(page), drawing.sheet_of(page)
+            drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
         )
         at = args.get("at", (x0 + 4.0, y1 - 4.0))
         table, balloons = _change(
