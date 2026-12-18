@@ -18,6 +18,9 @@ time you start it, but treat that as a safety net, not a plan.
   part stays where you dropped it meanwhile. Most of the wait is FreeCAD drawing a hidden copy
   of the body again after every change; removing it needs a change inside FreeCAD and a full
   build, so it is planned for a full release, not a patch.
+- **A design without components shows no Origin in the browser after its only body is
+  deleted** (until you make the next body). A design with components keeps its Origin.
+  *Workaround:* Undo the Delete, or start the next sketch: its body brings the Origin back.
 - **English only.** Fission 180's own screens, menus and messages are in English; there are no
   translations yet.
 - **The SHEET METAL and PLASTIC tabs** are still the least used so far. A few of Fusion's options

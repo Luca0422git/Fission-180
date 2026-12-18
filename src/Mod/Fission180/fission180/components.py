@@ -400,6 +400,10 @@ def keep_root_origin(doc):
     try:
         if doc is None or not App.GuiUp or has_root_body(doc):
             return None
+        if not of_type(doc, PART):
+            # (a design without components whose last body was deleted is empty, as before:
+            # CI selection_dialogs, Del of the only body must leave no body)
+            return None
         body = new_body_in(doc, None)
         log("the design's Origin: an empty body at the root holds it (%s)" % body.Label)
         return body
@@ -418,6 +422,11 @@ def keep_root_origin_opened(doc):
             return None
         if not of_type(doc, "App::Part"):
             return None  # (only a design of components: a drawing's file has none)
+        if App.ActiveDocument is not doc:
+            # (a design opened hidden for its links or to be copied in, Data Panel: it is not
+            # what the browser shows, and an empty body was copied in with it: CI
+            # data_panel_fusion)
+            return None
         gdoc = None
         try:
             import FreeCADGui as Gui

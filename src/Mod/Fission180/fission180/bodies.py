@@ -295,6 +295,16 @@ def is_empty(body):
         return False
 
 
+def is_bare(body):
+    """True for a body with nothing in it (is_empty, and not even a sketch): the one that holds
+    the design's Origin (components.keep_root_origin), a new design's first body before its
+    first sketch. It is no part of the design: no parts list or copy of the design takes it."""
+    try:
+        return is_empty(body) and not list(body.Group)
+    except Exception:
+        return False
+
+
 def solid_bodies(doc, visible_only=False):
     """Bodies that hold a solid (optionally only those shown); not the ones a step uses up
     (present_bodies): a drawing, a parts list, a study or the AI's view of the design has no
