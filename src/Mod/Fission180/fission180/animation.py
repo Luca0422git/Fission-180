@@ -392,14 +392,18 @@ def _shown(obj):
 
 def eye_memory(doc, comp):
     """What the Design browser's eye of a component hid along with it ({object names} that
-    were shown), or None when it does not know (hidden another way, or before a reopen)."""
+    were shown), or None when it does not know (hidden another way, or an older design)."""
+    from . import eye_memory
+
     try:
         from . import browser_ui
 
         found = browser_ui.BrowserWidget._eye_memory.get((doc.Name, comp.Name))
-        return set(found) if found is not None else None
+        if found is not None:
+            return set(found)
     except Exception:
-        return None
+        pass
+    return eye_memory.recall(comp)  # (saved with the design: after a reopen too)
 
 
 def _hidden_along(comp, name):
