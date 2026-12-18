@@ -41,6 +41,8 @@ from . import manufacture_leads
 
 SETUP = "CamSetup"
 OP = "CamOp"
+NC = "CamNCProgram"
+NC_PROP = "Fission180CamNCProgram"
 SETUP_PROP = "Fission180CamSetup"
 OP_PROP = "Fission180CamOp"
 RESULT_PROP = "Fission180CamResult"
@@ -138,8 +140,12 @@ def is_op(obj):
     return _type(obj) == OP
 
 
+def is_nc_program(obj):
+    return _type(obj) == NC
+
+
 def is_cam_object(obj):
-    return _type(obj) in (SETUP, OP)
+    return _type(obj) in (SETUP, OP, NC)
 
 
 def _clean(*objs):
@@ -1598,6 +1604,10 @@ class Run:
                 if self.post_spec["post"] in core.EXPAND_CYCLES_POSTS:
                     # (a controller without G73 / G85: the cycles as plain moves)
                     text = core.expand_cycles(text)
+                lines = (self.post_spec.get("prefix") or {}).get(op.Name)
+                if lines:
+                    # (another setup's work offset, or a stop before it)
+                    text = "\n".join(lines) + "\n" + text
                 items.append({"label": op.Label, "tool": key, "gcode": text})
             job["post"] = {
                 "post": self.post_spec["post"],
@@ -1964,7 +1974,7 @@ def post_expect(setup, ops, units="mm"):
     return expect
 
 
-def _header(setup, post, program, comment):
+def _header(label, post, program, comment):
     if post in ("heidenhain", "opensbp"):
         return ""
     mark = (
@@ -1974,7 +1984,7 @@ def _header(setup, post, program, comment):
     lines = [mark[0] % clean("Program %s" % program)]
     if comment:
         lines.append(mark[1] % clean(comment))
-    lines.append(mark[1] % clean("Setup %s - check before running" % setup.Label))
+    lines.append(mark[1] % clean("Setup %s - check before running" % label))
     return "\n".join(lines) + "\n"
 
 
@@ -1985,20 +1995,47 @@ def post_process(
     FreeCAD's post processor `post` (manufacture_core.POSTS) as one program. Toolpaths that
     are missing or out of date are generated first. Returns {"gcode", "file" (written when
     `path` is given), "check": manufacture_core.check_gcode(), "operations": [labels]}."""
-    post = post or core.DEFAULT_POST
-    if post not in core.POSTS:
-        raise CamError("Unknown post processor %r." % (post,))
     chosen = postable(setup, ops)
     if not chosen:
         raise CamError(
             "There is no operation to post: add one to %s first (or unsuppress them)." % setup.Label
         )
-    todo = [o for o in chosen if state(o, setup) != "valid"]
-    if todo:
-        errors = generate(todo, background=background)
-        if errors:
-            first = [o for o in todo if o.Name in errors][0]
-            raise CamError("%s has no toolpath: %s" % (first.Label, errors[first.Name]))
+    return post_groups(
+        [(setup, chosen)], post, units, program, comment, path, background=background
+    )
+
+
+def turn_stop(label):
+    """The lines that stop the machine before a setup that uses the same work offset as the
+    one before it (the part is turned or moved in the same vise between them)."""
+    return ["(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label), "M0"]
+
+
+def _comment_text(text):
+    return "".join(c for c in str(text) if c not in "()\r\n;")[:60]
+
+
+def post_groups(
+    groups, post=None, units="mm", program=None, comment=None, path=None, background=False
+):
+    """One program of the operations of one or more setups (Fusion's NC Program): `groups`
+    [(setup, [operations])] in the order they are cut. Each setup's operations run in its
+    own work offset (WCS Offset: G54, G55...); where a setup uses the same offset as the one
+    before it, the program stops (M0) with what to do first. Same answer as post_process."""
+    post = post or core.DEFAULT_POST
+    if post not in core.POSTS:
+        raise CamError("Unknown post processor %r." % (post,))
+    groups = [(setup, list(ops)) for setup, ops in groups if ops]
+    if not groups:
+        raise CamError("There is no operation to post: pick at least one.")
+    for setup, ops in groups:
+        todo = [o for o in ops if state(o, setup) != "valid"]
+        if todo:
+            errors = generate(todo, background=background)
+            if errors:
+                first = [o for o in todo if o.Name in errors][0]
+                raise CamError("%s has no toolpath: %s" % (first.Label, errors[first.Name]))
+    chosen = [o for _setup, ops in groups for o in ops]
     clashes = core.tool_number_clashes([(op_data(o)["options"]["tool"], o.Label) for o in chosen])
     if clashes:
         raise CamError(" ".join(clashes))
@@ -2017,16 +2054,28 @@ def post_process(
             "LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
             % (", ".join(comp), "uses" if len(comp) == 1 else "use", refused)
         )
-    opts = setup_options(setup)["post"]
+    first_setup = groups[0][0]
+    opts = setup_options(first_setup)["post"]
     program = str(program or opts["program"])
     comment = opts["comment"] if comment is None else comment
+    fixtures = ["G%d" % (53 + int(setup_options(st)["post"]["wcs_offset"])) for st, _o in groups]
+    prefix = {}
+    for index, (setup, ops) in enumerate(groups):
+        lines = []
+        if index and fixtures[index] == fixtures[index - 1] and setup != groups[index - 1][0]:
+            lines = turn_stop(setup.Label)
+        for k, op in enumerate(ops):
+            # (FreeCAD's post puts the job's offset before every operation)
+            own = [fixtures[index]] if fixtures[index] != fixtures[0] else []
+            prefix[op.Name] = (lines if k == 0 else []) + own
     spec = {
         "post": post,
         "args": core.post_args(post, units),
         "ops": chosen,
-        "fixture": "G%d" % (53 + int(opts["wcs_offset"])),  # WCS Offset 1 is G54
+        "fixture": fixtures[0],  # WCS Offset 1 is G54
+        "prefix": prefix,
     }
-    run = Run(setup, [], post=spec, background=background).start()
+    run = Run(first_setup, [], post=spec, background=background).start()
     run.wait()
     if run.state != "done" or not run.posted:
         raise CamError(
@@ -2049,19 +2098,41 @@ def post_process(
                 if c in ("G84", "G74"):
                     pitches.append(p * scale)
         gcode = core.fix_g331(gcode, pitches)
-    header = _header(setup, post, program, comment)
+    label = ", ".join(st.Label for st, _o in groups)
+    header = _header(label, post, program, comment)
     if gcode.lstrip().startswith("%"):  # (a tape start: the comments go after it)
         first, _nl, rest = gcode.lstrip().partition("\n")
         gcode = first + "\n" + header + rest
     else:
         gcode = header + gcode
+    expect = None
+    for setup, ops in groups:
+        one = post_expect(setup, ops, units)
+        if expect is None:
+            expect = one
+            continue
+        expect["safe_z"] = max(expect["safe_z"], one["safe_z"])
+        if one.get("stay_down"):
+            expect["stay_down"] = True
+        if "min_z" in one:
+            if "min_z" not in expect:
+                expect["min_z"], expect["bounds"] = one["min_z"], one["bounds"]
+            else:
+                expect["min_z"] = min(expect["min_z"], one["min_z"])
+                a, b = expect["bounds"], one["bounds"]
+                expect["bounds"] = [
+                    min(a[0], b[0]),
+                    min(a[1], b[1]),
+                    max(a[2], b[2]),
+                    max(a[3], b[3]),
+                ]
     out = {
         "gcode": gcode,
         "file": None,
         "post": post,
         "units": units,
         "operations": [o.Label for o in chosen],
-        "check": core.check_gcode(gcode, post_expect(setup, chosen, units)),
+        "check": core.check_gcode(gcode, expect),
     }
     if path:
         folder = os.path.dirname(os.path.abspath(path))
@@ -2070,11 +2141,121 @@ def post_process(
         with open(path, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(gcode)
         out["file"] = os.path.abspath(path)
-        log(
-            "posted %s (%s, %d lines) to %s"
-            % (setup.Label, post, out["check"]["lines"], out["file"])
-        )
+        log("posted %s (%s, %d lines) to %s" % (label, post, out["check"]["lines"], out["file"]))
     return out
+
+
+# -- NC programs (Fusion: an NC Program in the browser: the operations of one or more setups,
+# a post, an output folder and a file, posted again whenever they change) -------------------
+class NCProgramProxy:
+    """An NC Program. Saved as "fission180.manufacture.NCProgramProxy"."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+        NCProgramProxy.ensure(obj)
+
+    @staticmethod
+    def ensure(obj):
+        bodies.add_prop(obj, "App::PropertyString", NC_PROP, "Fission180")
+
+    def onDocumentRestored(self, obj):
+        NCProgramProxy.ensure(obj)
+
+    def execute(self, obj):
+        pass
+
+    def onChanged(self, obj, prop):
+        pass
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
+def nc_programs(doc):
+    if doc is None:
+        return []
+    return sorted((o for o in doc.Objects if is_nc_program(o)), key=lambda o: o.ID)
+
+
+def nc_options(obj):
+    return core.nc_options(bodies.load_meta(obj, NC_PROP))
+
+
+def create_nc_program(doc, options=None, ops=None, label=None):
+    """A new NC Program (Fusion: Post Process makes one). `ops`: its operations (default:
+    every operation of every setup that is not suppressed)."""
+    if doc is None:
+        raise CamError("Open a design first.")
+    if ops is None:
+        ops = [o for st in setups(doc) for o in postable(st)]
+    opts = core.nc_options(core.merge(options or {}, {"operations": [o.Name for o in ops]}))
+    obj = doc.addObject("App::FeaturePython", "CamNCProgram")
+    NCProgramProxy(obj)
+    bodies.mark(obj, NC)
+    bodies.hide_from_timeline(obj)
+    obj.Label = label or _next_label(doc, "NC Program", obj)
+    bodies.save_meta(obj, NC_PROP, opts)
+    return obj
+
+
+def update_nc_program(obj, options=None, ops=None):
+    opts = core.merge(nc_options(obj), options or {})
+    if ops is not None:
+        opts["operations"] = [o.Name for o in ops]
+    opts = core.nc_options(opts)
+    bodies.save_meta(obj, NC_PROP, opts)
+    return opts
+
+
+def nc_operations(obj):
+    """The NC Program's operations that are still there, in browser order."""
+    names = set(nc_options(obj)["operations"])
+    return [o for st in setups(obj.Document) for o in operations(st) if o.Name in names]
+
+
+def nc_groups(obj):
+    """[(setup, [operations])] the NC Program posts: browser order, suppressed ones left out
+    (as Fusion's NC Program does)."""
+    names = set(nc_options(obj)["operations"])
+    out = []
+    for st in setups(obj.Document):
+        if getattr(st, "Suppressed", False):
+            continue
+        ops = [o for o in postable(st) if o.Name in names]
+        if ops:
+            out.append((st, ops))
+    return out
+
+
+def post_nc_program(obj, background=False):
+    """Post the NC Program into its output folder (post_groups' answer, "file" set)."""
+    opts = nc_options(obj)
+    groups = nc_groups(obj)
+    if not groups:
+        raise CamError(
+            "%s has no operation to post: pick some in its Operations tab (suppressed ones are "
+            "left out)." % obj.Label
+        )
+    folder = opts["folder"]
+    if not folder or not os.path.isdir(folder):
+        raise CamError("The output folder of %s does not exist: choose one." % obj.Label)
+    path = os.path.join(folder, core.nc_file_name(opts))
+    return post_groups(
+        groups,
+        opts["post"],
+        opts["units"],
+        program=opts["name"],
+        comment=opts["comment"],
+        path=path,
+        background=background,
+    )
+
+
+def delete_nc_program(obj):
+    obj.Document.removeObject(obj.Name)
 
 
 # -- simulate ----------------------------------------------------------------------------------

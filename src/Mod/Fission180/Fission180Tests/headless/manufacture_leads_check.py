@@ -732,6 +732,132 @@ def _more_checks(cam, core, leads):
         out["check"]["problems"],
     )
 
+    # -- NC Program: two setups (the part turned) in one file -----------------------------------
+    import re as _re
+    import tempfile as _tempfile
+
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {
+                "op": "sf_primitive",
+                "id": "bp",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 30,
+                "y": 20,
+                "diameter": 16,
+                "height": 4,
+                "operation": "cut",
+            },
+            {"op": "cam_setup", "id": "s1"},
+            {
+                "op": "cam_operation",
+                "id": "f1",
+                "setup": "s1",
+                "kind": "face",
+                "tool": core.make_tool("face", 50.0, number=1),
+            },
+            {
+                "op": "cam_setup",
+                "id": "s2",
+                "stock": {"mode": "preceding"},
+                "wcs": {"flip_z": True},
+            },
+            {
+                "op": "cam_operation",
+                "id": "f2",
+                "setup": "s2",
+                "kind": "face",
+                "tool": core.make_tool("face", 50.0, number=1),
+            },
+            {
+                "op": "cam_operation",
+                "id": "p2",
+                "setup": "s2",
+                "kind": "pocket2d",
+                "faces": {"type": "plane", "at": {"axis": "z", "value": 4}, "count": 1},
+                "tool": core.make_tool("flat", 6.0, number=2),
+            },
+        ]
+    )
+    doc = b.objects["s1"].Document
+    folder = _tempfile.mkdtemp(prefix="fission180-nc-")
+    prog = cam.create_nc_program(doc, {"name": "2001", "post": "linuxcnc", "folder": folder})
+    _print(
+        [o.Label for o in cam.nc_operations(prog)] == ["Face1", "Face2", "2D Pocket1"],
+        "NC Program: every operation of both setups by default, in browser order",
+        [o.Label for o in cam.nc_operations(prog)],
+    )
+    out = cam.post_nc_program(prog)
+    text = open(out["file"], encoding="utf-8").read() if out.get("file") else ""
+    words = _re.findall(r"^(?:N\d+ )?(M0|M00|G5[4-9])\b", text, _re.M)
+    stop = text.find("\nM0")
+    _print(
+        out["file"].endswith("2001.ngc")
+        and out["check"]["problems"] == []
+        and "M0" in words
+        and stop > text.find("finish operation: Face1")
+        and not _re.search(r"^G[0-3]\b", text[text.find("begin operation: Face2") : stop], _re.M),
+        "NC Program: one LinuxCNC file, the program stops (M0) before the turned setup (both "
+        "G54), nothing the checker minds",
+        (out["file"], out["check"]["problems"], words),
+    )
+    b.run({"op": "cam_edit", "target": "s2", "post": {"wcs_offset": 2}})
+    out = cam.post_nc_program(prog)
+    lines = out["gcode"].splitlines()
+
+    # every move of Setup2's operations comes after a G55 since the last G54
+    def offset_at(marker):
+        at = out["gcode"].find(marker)
+        before = out["gcode"][:at]
+        after = out["gcode"][at:]
+        first_move = _re.search(r"^G[0-3]\b", after, _re.M)
+        chunk = before + after[: first_move.start()] if first_move else before
+        found = _re.findall(r"^(G5[4-9])\b", chunk, _re.M)
+        return found[-1] if found else None
+
+    _print(
+        "M0" not in _re.findall(r"^(M0)\b", out["gcode"], _re.M)
+        and offset_at("(Face2") == "G55"
+        and offset_at("(2D Pocket1") == "G55"
+        and offset_at("(Face1") == "G54",
+        "NC Program: Setup2 in G55 (WCS Offset 2): its moves after G55, no stop",
+        [ln for ln in lines if ln.split() and ln.split()[0] in ("G54", "G55", "M0")],
+    )
+    cam.update_nc_program(prog, ops=[b.objects["f1"], b.objects["p2"]])
+    doc.removeObject(b.objects["f1"].Name)
+    _print(
+        [o.Label for o in cam.nc_operations(prog)] == ["2D Pocket1"],
+        "NC Program: a deleted operation is simply gone from it",
+        [o.Label for o in cam.nc_operations(prog)],
+    )
+    b.run(
+        {
+            "op": "cam_edit",
+            "target": "p2",
+            "options": {"tool": core.make_tool("flat", 6.0, number=1)},
+        }
+    )
+    cam.update_nc_program(prog, ops=[b.objects["f2"], b.objects["p2"]])
+    try:
+        cam.post_nc_program(prog)
+        said = ""
+    except cam.CamError as exc:
+        said = str(exc)
+    _print("T1 is the" in said, "NC Program: a tool number clash is refused", said)
+
     # -- round stock along X, and a tube --------------------------------------------------------
     b = _build(
         [

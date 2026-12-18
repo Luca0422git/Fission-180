@@ -85,6 +85,7 @@ the toolpath (in the background) and draws it.
 | T3 | Simulate: play, step, speed, stock shown, tool shown, statistics (machining time, distance), collisions | Player with Play / Pause, Next Move, To End, Restart, a speed and a position slider; the stock is cut as a height field; machining time, cutting and rapid distance, volume removed; every rapid move into material is listed, and every move during which the shoulder above the flutes, the shaft or the holder is in material (`manufacture_sim.tool_parts`: the cutter's diameter up to the Shoulder Length, the Shaft Diameter up to the Length Below Holder, the holder's diameter above it; a holder without a diameter is not checked; a part only touching a wall beside it, within half a grid cell, is not counted). Clamps and the machine are not checked | G |
 | T4 | Post Process: post, output folder, program name / number, comment, unit, Open NC file in editor | Same fields; nine posts (below). The written file is read back by a checker and the result shown. Two different cutters with one tool number in the program are not posted (the machine would cut one's toolpath with the other: `manufacture_core.tool_number_clashes`); the refusal names both and their operations | G |
 | T5 | Setup Sheet: HTML with tools, operations, times, stock | Same | G |
+| T6 | NC Program (Autodesk Help: "NC Programs"): a browser object under NC Programs; Settings (name / number, comment, post, unit, output folder, file name) and Operations (operations of one or more setups); one file, each operation in its setup's work offset; edited and posted again | ACTIONS > NC Program and the browser's NC Programs folder (Edit, Post, Rename, Delete; double-click edits): the same Settings and an Operations tab of ticked operations from every setup; OK keeps it, Post keeps it and writes its file, checked as Post Process's. Each setup's operations run in its WCS Offset (G54...: FreeCAD's post puts the job's offset before every operation, so a later setup's own offset is the first line of each of its operations); where a setup has the same offset as the one before it the program stops there (M0, with a comment to set up the part: Fission 180's choice, so a turned part is never cut as if it had not been turned). Suppressed operations and setups are left out, deleted ones simply drop out; two cutters with one tool number are refused | G |
 
 ## Mapping onto FreeCAD's CAM
 
@@ -269,8 +270,7 @@ not followed.
   solid), so a third setup sees both the first setup's cuts and the second's.
 - **Engrave** as Fusion's V-carve (variable depth in closed shapes),
   **Thread milling**, **rest machining** (rest material), **dragging
-  the height planes**, **NC Programs** as browser objects (Post Process posts a setup or the
-  picked operations), **machine definitions**, **templates**, **patterns of operations**,
+  the height planes**, **machine definitions**, **templates**, **patterns of operations**,
   **stock contours / machining boundaries** for the 3D strategies (they machine the whole
   model inside the stock): not built.
 - **Simulate**: Fission 180's own height-field model, not FreeCAD's simulator. FreeCAD 1.1.4 has

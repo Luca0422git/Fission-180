@@ -2071,6 +2071,7 @@ CAM_ACTIONS = group(
         item("Generate", "Fission180_CamGenerate", "cam_generate"),
         item("Simulate", "Fission180_CamSimulate", "cam_simulate"),
         item("Post Process", "Fission180_CamPostProcess", "cam_post"),
+        item("NC Program", "Fission180_CamNCProgram", "cam_post"),
         item("Setup Sheet", "Fission180_CamSetupSheet", "cam_sheet"),
     ],
 )

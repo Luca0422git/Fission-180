@@ -2822,6 +2822,42 @@ def post_title(name):
     return POSTS.get(name, (name, ".nc", ""))[0]
 
 
+NC_DEFAULTS = {
+    "name": "1001",  # Name / number: the program's number, and the file's name by default
+    "comment": "",
+    "post": "grbl",
+    "units": "mm",
+    "folder": "",  # the output folder
+    "file": "",  # the file's name ("": from the name and the post's extension)
+    "operations": [],  # the operations' object names, in any order (posted in browser order)
+}
+
+
+def nc_options(given=None):
+    """An NC Program's settings (Fusion's NC Program dialog), complete and checked."""
+    out = merge(NC_DEFAULTS, given or {})
+    out["name"] = str(out["name"] or "").strip()
+    if not out["name"]:
+        raise CamError("Give the NC program a name or number.")
+    if out["post"] not in POSTS:
+        raise CamError("Unknown post processor %r." % (out["post"],))
+    if out["units"] not in ("mm", "in"):
+        raise CamError("The unit is mm or in.")
+    out["operations"] = [str(n) for n in out.get("operations") or []]
+    out["file"] = str(out.get("file") or "").strip()
+    out["folder"] = str(out.get("folder") or "").strip()
+    return out
+
+
+def nc_file_name(options):
+    """The file an NC Program writes: its File name, or its name with the post's extension."""
+    if options.get("file"):
+        name = re.sub(r"[\\/:*?\"<>|]+", "_", options["file"]).strip()
+        if name:
+            return name if "." in name else name + POSTS.get(options["post"], ("", ".nc", ""))[1]
+    return post_file_name(options["name"], options["post"])
+
+
 def post_file_name(program, post):
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", str(program or "1001")).strip("_") or "1001"
     return safe + POSTS.get(post, ("", ".nc", ""))[1]
@@ -3225,6 +3261,8 @@ MENUS = {
         "Delete",
     ],
     "sim_cam_setups": ["New Setup", "-", "Generate All"],
+    "sim_cam_program": ["Edit", "Post", "-", "Rename", "Delete"],
+    "sim_cam_programs": ["New NC Program"],
     "sim_cam_document": ["Rename"],
     "sim_cam_model": [],
 }
@@ -3237,7 +3275,9 @@ def menu_for(node):
     return entries
 
 
-def tree_nodes(doc_label, units, setups, views=(), node=None, folder=None, named_views=()):
+def tree_nodes(
+    doc_label, units, setups, views=(), node=None, folder=None, named_views=(), programs=()
+):
     """The MANUFACTURE browser: Document Settings, Named Views, then Setups with their
     operations in order. `setups`: [{"name", "label", "suppressed", "state", "tip",
     "operations": [{"name", "label", "kind", "state", "tip", "tool_number"}]}]; `node`:
@@ -3315,4 +3355,28 @@ def tree_nodes(doc_label, units, setups, views=(), node=None, folder=None, named
         node("views", "Named Views", "folder", "views", children=named),
         setups_node,
     ]
+    if programs:
+        # (Fusion: NC Programs, each the operations of one or more setups and its post)
+        children.append(
+            node(
+                "sim_cam_programs",
+                "NC Programs",
+                "folder",
+                "sim_cam_programs",
+                children=[
+                    node(
+                        "sim_cam_program:" + p["name"],
+                        p["label"],
+                        "cam_post",
+                        "sim_cam_program",
+                        p["name"],
+                        None,
+                        object_label=p["label"],
+                        tip=p.get("tip") or "",
+                    )
+                    for p in programs
+                ],
+                tip="Each NC program posts the operations it holds into one file",
+            )
+        )
     return node("document", doc_label, "document", "sim_cam_document", children=children)

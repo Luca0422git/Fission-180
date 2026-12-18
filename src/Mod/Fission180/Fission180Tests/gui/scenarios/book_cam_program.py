@@ -464,6 +464,75 @@ def sheet_made():
 
 
 # -- save, close, reopen --------------------------------------------------------------------------
+def nc_program():
+    h.check("ACTIONS > NC Program", cam.menu_item("ACTIONS", "NC Program"))
+
+
+nc_program.done = lambda: cam.post_dialog() is not None
+nc_program.done_what = "the NC Program dialog is open"
+
+
+def nc_opened():
+    from PySide import QtWidgets
+
+    dialog = cam.post_dialog()
+    h.check("the NC Program dialog", dialog.windowTitle() == "NC Program", dialog.windowTitle())
+    h.check(
+        "every operation ticked at first",
+        [o.Label for o in dialog.ticked()] == ["Face1", "Drill1", "2D Contour1"],
+        [o.Label for o in dialog.ticked()],
+    )
+    dialog.findChild(QtWidgets.QLineEdit, "Fission180CamNCProgram_folder").setText(cam.out_dir())
+    name = dialog.findChild(QtWidgets.QLineEdit, "Fission180CamNCProgram_name")
+    name.setText("3001")
+    dialog.tick(["Face1", "2D Contour1"])  # (Drill1 unticked, as a click does)
+    shown = dialog.findChild(QtWidgets.QLabel, "Fission180CamNCProgram_file_shown")
+    # (the post chosen last: LinuxCNC, from the Post Process before)
+    h.check("its file: 3001 and the post's extension", shown.text() == "3001.ngc", shown.text())
+    button = dialog.findChild(QtWidgets.QPushButton, "Fission180CamNCProgram_post_now")
+    button.click()
+
+
+def nc_posted():
+    from fission180 import manufacture_post_ui
+
+    dialog = cam.post_dialog()
+    result = dialog.result.text() if dialog is not None else ""
+    path = os.path.join(cam.out_dir(), "3001.ngc")
+    h.check(
+        "Post wrote the file and checked it",
+        "Wrote" in result and "nothing found" in result,
+        result,
+    )
+    h.check("the file is there", os.path.isfile(path), path)
+    posted = manufacture_post_ui.LAST["posted"] or {}
+    h.check(
+        "with the ticked operations only",
+        posted.get("operations") == ["Face1", "2D Contour1"],
+        posted.get("operations"),
+    )
+    from PySide import QtWidgets
+
+    dialog.findChild(QtWidgets.QPushButton, "Fission180CamNCProgram_ok").click()
+
+
+def nc_kept():
+    labels = cam.browser_labels()
+    h.check("the dialog closed", cam.post_dialog() is None)
+    h.check(
+        "the browser has it under NC Programs",
+        labels[-2:] == ["NC Programs", "NC Program1"],
+        labels,
+    )
+    m = cam.cam()
+    progs = m.nc_programs(cam.doc())
+    h.check(
+        "kept with its settings",
+        len(progs) == 1 and m.nc_options(progs[0])["name"] == "3001",
+        [m.nc_options(p) for p in progs],
+    )
+
+
 def save_reopen():
     doc = cam.doc()
     s["stats"] = {n: cam.stats(n) for n in ("Face1", "2D Contour1", "Drill1")}
@@ -488,7 +557,15 @@ def after_reopen():
     labels = cam.browser_labels()
     h.check(
         "the setup and its operations are back, in their order",
-        labels[-4:] == ["Setup1", "[T1] Face1", "[T3] Drill1", "[T2] 2D Contour1"],
+        labels[-6:-2] == ["Setup1", "[T1] Face1", "[T3] Drill1", "[T2] 2D Contour1"],
+        labels,
+    )
+    m = cam.cam()
+    progs = m.nc_programs(cam.doc())
+    h.check(
+        "the NC Program is back, with its operations",
+        labels[-2:] == ["NC Programs", "NC Program1"]
+        and [o.Label for o in m.nc_operations(progs[0])] == ["Face1", "2D Contour1"],
         labels,
     )
     states = {n: cam.state(n) for n in ("Face1", "2D Contour1", "Drill1")}
@@ -550,6 +627,10 @@ h.run(
         sheet,
         sheet_go,
         sheet_made,
+        nc_program,
+        nc_opened,
+        nc_posted,
+        nc_kept,
         save_reopen,
         reopen,
         reopened,

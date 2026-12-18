@@ -983,6 +983,28 @@ class Browser(unittest.TestCase):
         self.assertIn("Unsuppress", core.menu_for(rows[2]))
         self.assertNotIn("Suppress", core.menu_for(rows[2]))
         self.assertEqual(core.menu_for(setup)[0], "Edit")
+        # NC Programs: a folder of their own after the setups, only when there is one
+        programs = [{"name": "CamNCProgram", "label": "NC Program1", "tip": "1001.nc"}]
+        tree = core.tree_nodes("Plate", "mm", setups, node=node, programs=programs)
+        folder = tree["children"][-1]
+        self.assertEqual((folder["kind"], folder["label"]), ("sim_cam_programs", "NC Programs"))
+        row = folder["children"][0]
+        self.assertEqual((row["kind"], row["label"]), ("sim_cam_program", "NC Program1"))
+        self.assertEqual(core.menu_for(row)[:2], ["Edit", "Post"])
+        self.assertEqual(
+            core.tree_nodes("Plate", "mm", setups, node=node)["children"][-1]["kind"],
+            "sim_cam_setups",
+        )
+
+    def test_nc_program_settings(self):
+        opts = core.nc_options({"name": " 2001 ", "post": "linuxcnc"})
+        self.assertEqual((opts["name"], opts["units"], opts["operations"]), ("2001", "mm", []))
+        self.assertEqual(core.nc_file_name(opts), "2001.ngc")
+        self.assertEqual(core.nc_file_name(dict(opts, file="side a")), "side a.ngc")
+        self.assertEqual(core.nc_file_name(dict(opts, file="a/b.tap")), "a_b.tap")
+        for bad in ({"name": ""}, {"post": "nowhere"}, {"units": "cm"}):
+            with self.assertRaises(core.CamError):
+                core.nc_options(bad)
 
 
 @unittest.skipIf(sim.np is None, "numpy is not installed")
