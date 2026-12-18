@@ -464,6 +464,11 @@ def sheet_made():
 
 
 # -- save, close, reopen --------------------------------------------------------------------------
+def no_open_step():
+    """(the application's active undo step, whether the design has a pending one)"""
+    return App.getActiveTransaction(), bool(cam.doc().HasPendingTransaction)
+
+
 def nc_program():
     h.check("ACTIONS > NC Program", cam.menu_item("ACTIONS", "NC Program"))
 
@@ -511,6 +516,7 @@ def nc_posted():
         posted.get("operations") == ["Face1", "2D Contour1"],
         posted.get("operations"),
     )
+    h.check("Post left no undo step open", no_open_step() == (None, False), no_open_step())
     from PySide import QtWidgets
 
     dialog.findChild(QtWidgets.QPushButton, "Fission180CamNCProgram_ok").click()
@@ -531,6 +537,28 @@ def nc_kept():
         len(progs) == 1 and m.nc_options(progs[0])["name"] == "3001",
         [m.nc_options(p) for p in progs],
     )
+    # (OK after Post changed nothing: its empty step used to stay open, the next action joined it)
+    h.check("OK left no undo step open", no_open_step() == (None, False), no_open_step())
+    names = list(cam.doc().UndoNames)
+    h.check("one undo step, NC Program", names[:1] == ["NC Program"], names[:3])
+    cam.undo()
+
+
+def nc_undone():
+    labels = cam.browser_labels()
+    h.check(
+        "one Undo takes the NC Program away, and only it",
+        cam.cam().nc_programs(cam.doc()) == []
+        and "NC Program1" not in labels
+        and "[T2] 2D Contour1" in labels,
+        labels,
+    )
+    cam.redo()
+
+
+def nc_redone():
+    labels = cam.browser_labels()
+    h.check("Redo brings it back", labels[-2:] == ["NC Programs", "NC Program1"], labels)
 
 
 def save_reopen():
@@ -631,6 +659,8 @@ h.run(
         nc_opened,
         nc_posted,
         nc_kept,
+        nc_undone,
+        nc_redone,
         save_reopen,
         reopen,
         reopened,

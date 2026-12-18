@@ -61,6 +61,37 @@ def _open_file(path):
         warn("could not open %s: %s" % (path, exc))
 
 
+STEP = "NC Program"  # the NC Program dialog's undo step
+
+
+def undo_step(doc, name, change, *args):
+    """change(*args) as one undo step `name`, closed whatever happens (a failed change is
+    taken back). FreeCAD's doc.commitTransaction() only closes a step that holds changes: an
+    OK that changed nothing left `name` open as the application's active step, and the next
+    action joined it (one Ctrl+Z then took back too much)."""
+    doc.openTransaction(name)
+    try:
+        done = change(*args)
+    except Exception:
+        close_step(doc, abort=True)
+        raise
+    close_step(doc, abort=False)
+    return done
+
+
+def close_step(doc, abort):
+    try:
+        if abort:
+            doc.abortTransaction()
+        else:
+            doc.commitTransaction()
+    finally:
+        try:
+            App.closeActiveTransaction(abort)  # (the step's name, when nothing changed)
+        except Exception as exc:
+            warn("closing the undo step: %s" % exc)
+
+
 class PostDialog(FocusBack, QtWidgets.QDialog):
     def __init__(self, doc, setup, ops=None, sheet=False):
         super().__init__(Gui.getMainWindow())
@@ -266,12 +297,8 @@ class PostDialog(FocusBack, QtWidgets.QDialog):
         )
         if new == opts:
             return
-        doc = self.doc
-        doc.openTransaction("Program %s" % new["program"])
-        try:
-            cam.update_setup(self.setup, {"post": new})
-        finally:
-            doc.commitTransaction()
+        name = "Program %s" % new["program"]
+        undo_step(self.doc, name, cam.update_setup, self.setup, {"post": new})
 
 
 def open_post(doc, setup=None, ops=None, sheet=False):
@@ -491,14 +518,10 @@ class NCProgramDialog(FocusBack, QtWidgets.QDialog):
             ops = self.ticked()
             if not ops:
                 raise core.CamError("Tick at least one operation (Operations tab).")
-            self.doc.openTransaction("NC Program")
-            try:
-                if self.obj is None or not cam.is_nc_program(self.obj):
-                    self.obj = cam.create_nc_program(self.doc, opts, ops)
-                else:
-                    cam.update_nc_program(self.obj, opts, ops)
-            finally:
-                self.doc.commitTransaction()
+            if self.obj is None or not cam.is_nc_program(self.obj):
+                self.obj = undo_step(self.doc, STEP, cam.create_nc_program, self.doc, opts, ops)
+            else:
+                undo_step(self.doc, STEP, cam.update_nc_program, self.obj, opts, ops)
             prefs = App.ParamGet(PREFS)
             prefs.SetString("Post", opts["post"])
             prefs.SetString("Units", opts["units"])
@@ -516,6 +539,17 @@ class NCProgramDialog(FocusBack, QtWidgets.QDialog):
     def ok(self):
         if self.keep() is not None:
             self.accept()
+
+    def reject(self):
+        """Cancel / Esc / the window's X: nothing more is kept, and an "NC Program" undo step
+        still open is taken back (keep() closes its own; this is the safety net)."""
+        try:
+            active = App.getActiveTransaction()
+            if active and active[0] == STEP:
+                close_step(self.doc, abort=True)
+        except Exception as exc:
+            warn("NC program: cancelling its undo step: %s" % exc)
+        super().reject()
 
     def post_now(self):
         """Keep it, then post it; the dialog stays open and says what happened."""
