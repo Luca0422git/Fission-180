@@ -367,11 +367,20 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
         raise InsertError(NOT_WATERTIGHT)
     if tolerance is None:
         tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
+    original = mesh
     mesh, clean = _untangled(mesh)
     if fit is None:
         fit = method in ("Prismatic", "Organic")
     if fit:
-        fitted = _fitted_solid(mesh, method == "Organic")
+        fitted = None
+        if _only_folds(original, mesh):
+            # (a noisy scan's "crossings" are folds of its noise: cut apart they leave
+            # slivers the fitting cannot close round, while the fitted faces replace the
+            # folds; mesh_fit keeps a solid only when it is valid and of the mesh's volume)
+            log("Convert Mesh: the crossings are only folds of the noise; fitting the mesh as it came")
+            fitted = _fitted_solid(original, method == "Organic")
+        if fitted is None:
+            fitted = _fitted_solid(mesh, method == "Organic")
         if fitted is not None:
             return fitted
     try:
@@ -396,6 +405,19 @@ NOT_WATERTIGHT = (
     "The mesh is not watertight (it has holes or loose triangles), so it cannot become a "
     "solid. Repair the mesh first (MESH tab > Repair)."
 )
+
+
+def _only_folds(original, untangled):
+    """Whether untangling changed the mesh only a little (folds of a scan's noise, not two
+    bodies pushed into each other): under 1 % of its triangles and 0.1 % of its volume."""
+    if untangled is original:
+        return False
+    try:
+        before, after = int(original.CountFacets), int(untangled.CountFacets)
+        volume = abs(float(original.Volume))
+        return abs(after - before) <= 0.01 * before and abs(abs(float(untangled.Volume)) - volume) <= 1e-3 * volume
+    except Exception:
+        return False
 
 
 def _untangled(mesh):
