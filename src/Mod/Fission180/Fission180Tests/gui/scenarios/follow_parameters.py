@@ -23,8 +23,8 @@ Gap = 30 mm.
      moved). M, Move Object Components, the Hub clicked, X Distance typed `Shift`: it moves
      5 mm, and no formula is listed (without Capture Position the move is no timeline step,
      so nothing could follow the parameter; Fusion keeps no feature for it either). Capture
-     Position ticked: "X Distance = Shift" listed. OK: a Move step; Shift 9: the Hub's
-     component follows.
+     Position ticked: "X Distance = Shift" listed. OK: a Move step; Shift 9: the Hub goes
+     8 mm (its own Move, Shift * 2) plus 9 mm (the component's Move).
 """
 
 import os
@@ -437,8 +437,10 @@ def u_done():
 
 
 def u_followed():
-    h.check("U: Shift 9: the component follows (9 mm from where it was)",
-            abs(c.box_of(hub_part())[0] - state["part_x"] - 9) < 1e-6, (c.box_of(hub_part()), state["part_x"]))
+    # Shift 5 -> 9: the Hub's own Move (Shift * 2, section E) takes the body 8 mm further,
+    # and the component's captured Move (Shift) takes it 9 mm from where it stood
+    h.check("U: Shift 9: the body's Move and the component's both follow (8 + 9 mm)",
+            abs(c.box_of(hub_part())[0] - state["part_x"] - 17) < 1e-6, (c.box_of(hub_part()), state["part_x"]))
 
 
 h.run(
