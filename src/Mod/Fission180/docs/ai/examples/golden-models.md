@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 680 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
+Fission 180's golden models are 684 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
 
 ## By feature
 
@@ -102,7 +102,7 @@ Each model is listed under its first tag; its other tags follow it.
 - `sm_flat_weld_linear`: Flat pattern of a corner with the Flange's Linear Weld corner relief: straight seams [flat-pattern, flange, weld]
 - `sm_flat_weld_rule`: A rule whose 2-bend corner relief is Linear Weld: the flange's mitred corner gets straight seams [flat-pattern, rules, weld]
 
-### extrude (57)
+### extrude (61)
 
 - `box_basic`: Rectangle 40x20 extruded 10 [basic]
 - `box_symmetric`: Center rectangle 30x30, symmetric extrude 20 [symmetric]
@@ -139,6 +139,10 @@ Each model is listed under its first tag; its other tags follow it.
 - `extrude_symmetric_half`: Symmetric extrude, distance measured per side (Half Length) [symmetric]
 - `extrude_taper_cut`: Tapered pocket: 20x20 cut 5 deep, narrowing 10 degrees [cut, taper]
 - `extrude_taper_cut_to_plane`: Tapered hole from the top of a 20 mm block Cut To Object (the XY plane), narrowing 5 degrees [cut, to-object, taper]
+- `extrude_taper_holes_cut_ring`: A ring cut 6 mm down into a 40 x 40 x 10 block, widening 10 degrees: the island in its hole narrows [cut, taper, holes]
+- `extrude_taper_holes_ring_widening`: A ring (r 10, hole r 4) extruded 10 mm widening 10 degrees: the hole narrows (Fusion's draft) [taper, holes]
+- `extrude_taper_holes_square_narrowing`: A 30 x 20 plate with a 10 x 10 square hole extruded 10 mm narrowing 8 degrees: the hole widens [taper, holes]
+- `extrude_taper_holes_thin_ring`: Thin Extrude of a ring (1 mm walls into the profile), 6 mm widening 7 degrees: the outline's wall leans out, the hole's wall into the hole, both keep their thickness [thin, taper, holes]
 - `extrude_taper_join_all`: Tapered column from a sketch 30 up, Join with Extent All downwards, widening 10 degrees [all, taper]
 - `extrude_taper_to_body`: Tapered column To Object a whole other body (its bottom 30 up), widening 5 degrees, joined to the plate [to-object, taper, bodies]
 - `extrude_taper_to_face`: Tapered column from a sketch 30 up, down To Object (the box top), widening 10 degrees [to-object, taper]
@@ -875,7 +879,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `expect_move_refused` | (a test helper) | 1 | `extrude_multi_move` |
 | `expect_radius` | (a test helper) | 1 | `sf_sweep_guide_surface` |
 | `export_report_expect` | (a test helper) | 2 | `export_report_design`, `export_report_sketch_dxf` |
-| `extrude` | `extrude` | 459 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `extrude` | `extrude` | 463 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `fillet` | (a test helper) | 30 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
 | `fillet_sets` | `fillet_sets` | 14 | `fillet2_chamfer_sets_angle_flip`, `fillet2_chord_90_120`, `fillet2_face_and_its_edge_in_two_sets`, `fillet2_presspull_set_radius`, `fillet2_sets_tangent_chain_each` |
 | `full_round` | `full_round_fillet` | 1 | `fillet2_full_round_rib` |
@@ -973,7 +977,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_unfold` | `unfold` | 2 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 31 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 581 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 585 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |
