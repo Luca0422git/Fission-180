@@ -6,14 +6,14 @@ Fusion: MESH > CONVERT > Convert Mesh. Category: Mesh. Changes the design (one u
 
 ## What it does
 
-Make a solid body from a closed mesh body (MESH > Convert Mesh). A new body whose first step builds the solid, so fillet, chamfer, hole, press_pull, combine work on it. method prismatic (default): flat areas become one face each, round areas one true surface each as in Fusion (hole or boss a cylinder, chamfer a cone, dome a sphere, round fillet a torus); free-form areas stay small flat faces; faceted: one face per triangle. operation parametric (default: follows later MESH steps of the mesh) or base_feature (made once). The mesh body is hidden. Refused for a mesh that is not closed (mesh_prepare kind repair first) and when it would take more than a minute (about 0.25 s per 1,000 triangles: mesh_modify kind reduce first, or allow_slow). Answers faces, volume against the mesh's and seconds. No timeline of features: that is start_rebuild.
+Make a solid body from a closed mesh body (MESH > Convert Mesh). A new body whose first step builds the solid, so fillet, chamfer, hole, press_pull, combine work on it. method prismatic (default): flat areas one face each, round areas one true surface each (hole a cylinder, chamfer a cone, dome a sphere, fillet a torus), free-form areas small flat faces; organic: also free-form areas smooth B-spline faces; faceted: a face per triangle. operation parametric (default: follows later MESH steps of the mesh) or base_feature (made once). The mesh body is hidden. Refused for a mesh that is not closed (mesh_prepare kind repair first) and when it would take more than a minute (0.25 s per 1,000 triangles, up to 2 for a noisy scan: mesh_modify kind reduce first, or allow_slow). Answers faces, volume against the mesh's and seconds. No timeline of features: that is start_rebuild.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `body` | string |  |  |  | the mesh body: its id (import_file answers it; any step of its history works) or name; default: the only mesh body of the design |
-| `method` | `prismatic` \| `faceted` |  | `"prismatic"` |  | how the faces are made |
+| `method` | `prismatic` \| `organic` \| `faceted` |  | `"prismatic"` |  | how the faces are made |
 | `operation` | `parametric` \| `base_feature` |  | `"parametric"` |  | parametric follows the mesh; base_feature is made once |
 | `allow_slow` | boolean |  | `false` |  | convert even when it is estimated to take more than a minute |
 | `name` | string |  |  |  | the new solid body's name (default '<mesh> (solid)') |
@@ -54,7 +54,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 7 faces from 208 triangles (flat faces merged, round areas fitted; 6 big flat faces, 1 round faces fitted, 0 small flat facets of free-form or unfitted areas), 23497.3 mm3 against the mesh's 23498.8 mm3 (0.0061 % apart: fitted round faces follow the true surface, not the triangles cutting across it). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23497.3 mm3, 60 x 40 x 10 mm.
+Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 7 faces from 208 triangles (flat faces merged, round areas fitted; 6 big flat faces, 1 round or smooth faces fitted, 0 small flat facets of unfitted areas), 23497.3 mm3 against the mesh's 23498.8 mm3 (0.0061 % apart: fitted round faces follow the true surface, not the triangles cutting across it). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23497.3 mm3, 60 x 40 x 10 mm.
 Took under a second.
 ```
 
