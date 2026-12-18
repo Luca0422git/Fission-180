@@ -7992,7 +7992,7 @@
   },
   "note": "15 mm walls on the four top edges of a 1 mm plate: an open tray",
   "answer": {
-   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.",
+   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.",
    "is_error": false
   }
  },
@@ -9067,7 +9067,7 @@
   },
   "note": "the tray laid flat from its floor",
   "answer": {
-   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.\n{\n \"id\": \"FlatPattern1\",\n \"label\": \"Flat Pattern\",\n \"body\": \"Body\",\n \"stationary_face\": \"Face5\",\n \"flat_size_mm\": [78.5239, 58.5239],\n \"bbox_mm\": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],\n \"thickness_mm\": 1.0,\n \"k_factor\": 0.44,\n \"volume_mm3\": 3553.4913,\n \"bends\": [\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.969053492, 43.392920066], [62.554839929, 43.392920066]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[63.392920066, 42.554839929], [63.392920066, 15.969053492]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[62.554839929, 15.130973355], [15.969053492, 15.130973355]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.130973355, 15.969053492], [15.130973355, 42.554839929]]\n  }\n ]\n}",
+   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.\n{\n \"id\": \"FlatPattern1\",\n \"label\": \"Flat Pattern\",\n \"body\": \"Body\",\n \"stationary_face\": \"Face5\",\n \"flat_size_mm\": [78.5239, 58.5239],\n \"bbox_mm\": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],\n \"thickness_mm\": 1.0,\n \"k_factor\": 0.44,\n \"volume_mm3\": 3553.4912,\n \"bends\": [\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[63.392920066, 41.743405207], [63.392920066, 16.780488214]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[61.743405207, 15.130973355], [16.780488214, 15.130973355]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[15.130973355, 16.780488214], [15.130973355, 41.743405207]]\n  },\n  {\n   \"angle_deg\": 90.0,\n   \"inside_radius_mm\": 1.0,\n   \"direction\": \"up\",\n   \"allowance_mm\": 2.261947,\n   \"centre_line_mm\": [[16.780488214, 43.392920066], [61.743405207, 43.392920066]]\n  }\n ]\n}",
    "is_error": false
   }
  },
@@ -10347,7 +10347,7 @@
   "args": {},
   "note": "play the facing and the contour against the stock",
   "answer": {
-   "text": "Simulated Setup1: no rapid move into the stock, 1:51, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\n \"setup\": \"Setup1\",\n \"time_s\": 110.55,\n \"time\": \"1:51\",\n \"cut_length_mm\": 1826.85,\n \"rapid_length_mm\": 42.0,\n \"stock_volume_mm3\": 73715.09,\n \"removed_mm3\": 13811.09,\n \"left_mm3\": 59904.0,\n \"grid_cell_mm\": 0.3331,\n \"operations\": [\n  {\"name\": \"Face1\", \"id\": \"CamOp\", \"removed_mm3\": 6656.1},\n  {\"name\": \"2D Contour1\", \"id\": \"CamOp001\", \"removed_mm3\": 7155.0}\n ],\n \"collisions\": [],\n \"gouges\": {\"cells\": 0, \"area_mm2\": 0.0, \"deepest_mm\": 0.0, \"volume_mm3\": 0.0},\n \"stock_left_on_model\": {\"max_mm\": 0.0, \"mean_mm\": 0.0, \"volume_mm3\": 0.0, \"at\": [0.16653, 0.16653, -Infinity]},\n \"gouge_tolerance_mm\": 0.083267,\n \"seconds\": 0.2\n}",
+   "text": "Simulated Setup1: no rapid move into the stock, 1:51, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\n \"setup\": \"Setup1\",\n \"time_s\": 110.55,\n \"time\": \"1:51\",\n \"cut_length_mm\": 1826.85,\n \"rapid_length_mm\": 42.0,\n \"stock_volume_mm3\": 73715.09,\n \"removed_mm3\": 13811.09,\n \"left_mm3\": 59904.0,\n \"grid_cell_mm\": 0.3331,\n \"operations\": [\n  {\"name\": \"Face1\", \"id\": \"CamOp\", \"removed_mm3\": 6656.1},\n  {\"name\": \"2D Contour1\", \"id\": \"CamOp001\", \"removed_mm3\": 7155.0}\n ],\n \"collisions\": [],\n \"holder_collisions\": [],\n \"gouges\": {\"cells\": 0, \"area_mm2\": 0.0, \"deepest_mm\": 0.0, \"volume_mm3\": 0.0},\n \"stock_left_on_model\": {\"max_mm\": 0.0, \"mean_mm\": 0.0, \"volume_mm3\": 0.0, \"at\": [0.16653, 0.16653, -Infinity]},\n \"gouge_tolerance_mm\": 0.083267,\n \"seconds\": 0.2\n}",
    "is_error": false
   }
  },

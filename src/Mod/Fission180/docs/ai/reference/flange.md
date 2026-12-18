@@ -82,7 +82,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.
+Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.
 ```
 
 ## More argument examples
