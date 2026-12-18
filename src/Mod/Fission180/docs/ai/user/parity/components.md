@@ -556,7 +556,7 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
   it would hide the body.
 - Sheet Metal components, New Component > External (an empty component started as its own
   file; Insert into Current Design gives one from a saved design), Opacity Control,
-  Selectable, component colour cycling and Properties are not built.
+  Selectable and Properties are not built (component colour cycling is: appearance.md, row 18).
 - A sketch that sits outside every body cannot exist in FreeCAD's PartDesign, so "a sketch at
   the root while the body goes to a component" (Fusion's Create Components from Bodies) is
   approximated: the body's sketches move with the body.
