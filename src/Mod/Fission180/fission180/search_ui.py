@@ -71,7 +71,14 @@ ALSO_CALLED = (
     ("Add-Ins", "Fission180_ScriptsAddIns"),
     ("Fit to View", "Fission180_Fit"),
     ("New Design", "Fission180_NewDesign"),
+    ("Rotate (Move/Copy)", "Fission180_SketchRotate"),
 )
+
+# FreeCAD commands the search leaves out: Fission 180's own command (listed) does their job
+# the Fusion way. FreeCAD's Rotate / Polar Transform snapped its angle only while Ctrl was held
+# (known issue "Sketch Rotate still snaps with Ctrl"); Fusion turns sketch curves with
+# Move/Copy (Rotate (Move/Copy) here) and copies them round a centre with Circular Pattern.
+REPLACED = {"Sketcher_Rotate": "Fission180_SketchRotate"}
 
 
 def _also_called(available, entries):
@@ -91,6 +98,8 @@ def _build_entries():
     for name in Gui.listCommands():
         if LEAVE_OUT is not None and LEAVE_OUT.left_out_command(name):
             continue  # (a phone: PHONE HOOK)
+        if REPLACED.get(name) in available:
+            continue  # (Fission 180's own is listed)
         text, shortcut = name, ""
         try:
             info = Gui.Command.get(name).getInfo()

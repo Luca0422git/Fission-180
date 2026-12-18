@@ -307,6 +307,21 @@ def name_equals_value(doc):
     expect(parameters.own_names(doc) == before, "a refused line made nothing")
 
 
+@case
+def name_equals_formula(doc):
+    """`Hgt = Wid / 2` typed in a value box: the new parameter has its value at once (FreeCAD
+    works a formula out at the next recompute: it read 0, so a sketch tool's box refused it
+    with "The value must be more than 0" and a dimension bound to it would have been 0)."""
+    from fission180 import parameters
+
+    parameters.read(doc, "Wid = 20 mm", "length", create=True)
+    got = parameters.read(doc, "Hgt = Wid / 2", "length", create=True)
+    expect(got.created == "Hgt" and near(got.value, 10), (got.created, got.value))
+    expect(near(holder(doc).Hgt.Value, 10), holder(doc).Hgt)
+    got = parameters.read(doc, "Ang = 15 deg * 2", "angle", create=True)
+    expect(near(got.value, 30), got.value)
+
+
 # == sketch dimensions =============================================================================
 @case
 def delete_a_constraint(doc):

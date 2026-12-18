@@ -131,8 +131,14 @@ Luca's reports after the CI #131 quick update:
 | Turn handles snap to 0 / 45 / 90 / 135 / 180 ... | Luca (Fusion: rotation increments depend on the zoom, no fixed 45 / 90 snap: Forum, [Smallest rotation unit too large](https://forums.autodesk.com/t5/fusion-support-forum/smallest-rotation-unit-too-large/td-p/11811166)): beyond Fusion | `angle_snap_core.py` (unit `test_angle_snap_core`): the angle is pulled onto the nearest multiple of 45 degrees when the hand is within 6 px of it along the ring as drawn (between 1 and 4 degrees); **Ctrl held: free**; Incremental Move (navigation bar) on: its steps instead. Every turn handle: Move's triad turns and Rotate handle, Revolve, the taper and Draft discs, Plane at Angle, Section, Emboss, the Mesh plane cut, the patterns' angle handle, Insert's and Decal's turn handles. A disc (Coin dragger) keeps the snap at the release too |
 | A protractor wheel while a turn handle is held | Luca: beyond Fusion | `protractor.ProtractorRing`: a ring in the plane the handle turns in, a tick every 15 degrees (longer at every 45, longest at every 90), the tick the angle sits on lit yellow, a dashed needle at the current angle and the angle as text ("90.0 deg"); gone when the handle is let go. Scenario `view_angle_snap` |
 
-Not built: the sketch's own Rotate (FreeCAD's `Sketcher_Rotate`, which snaps with Ctrl) keeps
-FreeCAD's behaviour; the 45-degree snap of sketch lines is the sketch area's (sf/sketch-3).
+The sketch's Rotate: Fusion has none of its own (Move/Copy turns sketch curves). Fission 180's
+sketch Move/Copy (`sketch_move_tool.py`) turns them with the same snap and protractor
+(`protractor.snap_angle`: 45-degree steps by itself, Ctrl held = free) or the Angle typed. The
+command search (S) offers "Rotate (Move/Copy)" (`Fission180_SketchRotate`: Move/Copy started on
+Rotate) in place of FreeCAD's Rotate / Polar Transform (`Sketcher_Rotate`, whose angle snapped
+only with Ctrl held, 5-degree steps), which it no longer lists (`search_ui.REPLACED`; scenario
+`sketch_rotate_search`, 2026-12-18). The 45-degree snap of sketch lines is the sketch area's
+(sf/sketch-3).
 
 ## Drag handles: one look and one screen size (2026-10-18, branch `sf/arrows`)
 

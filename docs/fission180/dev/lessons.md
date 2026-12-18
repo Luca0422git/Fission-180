@@ -376,6 +376,14 @@ test there only checks that the border is asked for.
   `self._limit_next`: "'NoneType' object is not callable", every refused wall left red; only
   `primitives_qa_pipe` showed it. `test_value_limits.NoClash` now checks both ways.
 
+- **A formula given to a FreeCAD property is worked out at the next recompute, not when it is
+  set.** (2026-12-18) `Hgt=Wid/2` typed into a sketch tool's box made the parameter Hgt with
+  that formula, but Hgt read 0 until the design recomputed: the box refused "The value must be
+  more than 0". `parameters._work_out` recomputes the Parameters object alone right after a
+  parameter is made from a formula (headless `parameters_check.name_equals_formula`). Read a
+  value back only after a recompute of its object (`obj.recompute()`), or compute the formula
+  itself (`parameters.compute`).
+
 ## Helpers (subagents)
 
 - Start them with `isolation: worktree` and tell them to use only basic tools (they got stuck on

@@ -154,10 +154,6 @@ time you start it, but treat that as a safety net, not a plan.
   *Workaround:* zoom in (the grid gets finer) or untick Snap; project the edges you want with P.
 - **A point clicked on the middle of an arc** (the Carabiner's slot end) is put on the arc but
   not held at its middle. *Workaround:* dimension it (an angle, or a distance to another point).
-- **In the Line, Circle and Rectangle tools, a new parameter cannot be made in the value box**
-  ("Width=5mm"; a name there must start with "="). Fission 180's own tools (slots, polygons,
-  arcs, 2-Point Circle) and Sketch Dimension take it. *Workaround:* make the parameter first,
-  or type it into the dimension afterwards.
 - **Rectangular Pattern takes its second direction from the Direction 2 box only** (Fusion takes
   two edges in a row). *Workaround:* click the Direction 2 box, then the second edge.
 - **Combine leaves the bodies it used up in the browser, hidden** (Fusion removes them).
@@ -211,8 +207,8 @@ time you start it, but treat that as a safety net, not a plan.
   Fission 180 works around it by saving directly in those folders. If a save ever seems to do
   nothing, check the folder for a file ending in `.FCStd.` and a long code (a half-finished
   save) and tell us which backup program you use.
-- **Sketch Rotate still snaps with Ctrl** the way FreeCAD does; hold Ctrl as you would in
-  FreeCAD. Fusion's "Pin to Shortcuts" is not built.
+- **Fusion's "Pin to Shortcuts" is not built** (a command's "..." menu has Pin to Toolbar
+  only). *Workaround:* pin it to the toolbar, or find it with S.
 - **MESH > Combine on big bodies** (more than 5,000 faces in all) that share a flat face is
   refused, and FreeCAD's mesh booleans sometimes give a body with holes on big round bodies
   (two crossing spheres of 10,000 faces each), so Combine refuses those too.
