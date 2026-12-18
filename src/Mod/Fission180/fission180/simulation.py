@@ -4275,7 +4275,7 @@ def mesh_signature(study):
     h = hashlib.sha1()
     for body in study_bodies(study):
         h.update(json.dumps(_shape_key(body)).encode())
-    h.update(json.dumps(settings(study)["mesh"], sort_keys=True).encode())
+    h.update(json.dumps(_mesh_key(settings(study)["mesh"]), sort_keys=True).encode())
     h.update(json.dumps(settings(study)["contact_tolerance"]).encode())
     for item in items(study, "mesh"):
         h.update(json.dumps(_item_key(item), sort_keys=True).encode())
@@ -4474,10 +4474,21 @@ def signature(study):
     data = dict(study_data(study))
     # (whether the results are kept in the file changes nothing they say)
     data["settings"] = {k: v for k, v in data["settings"].items() if k != "keep_results"}
+    data["settings"]["mesh"] = _mesh_key(data["settings"]["mesh"])
     h.update(json.dumps(data, sort_keys=True).encode())
     for item in items(study):
         h.update(json.dumps(_item_key(item), sort_keys=True).encode())
     return h.hexdigest()
+
+
+def _mesh_key(mesh):
+    """The mesh settings as the fingerprints take them: a setting added later is left out at
+    its default (on), so a study solved before it came (0.1.0-beta.4.5.1's "Size elements to
+    thin walls") is not out of date after an update; changed, it counts."""
+    out = dict(mesh)
+    if out.get("thin_walls", True):
+        out.pop("thin_walls", None)
+    return out
 
 
 def _item_key(item):

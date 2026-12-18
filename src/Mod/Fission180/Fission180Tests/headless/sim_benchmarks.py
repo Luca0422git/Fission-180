@@ -1836,6 +1836,39 @@ def check_contact_settings(doc, out):
     )
 
 
+@engine_check("a study solved before thin-wall sizing is not out of date")
+def check_old_signature(doc, out):
+    """A study saved by a version without "Size elements to thin walls" (its settings have no
+    such key) keeps its fingerprints after the update (its results are not marked out of
+    date); switching the setting off counts as a change, on again is as before."""
+    from fission180 import bodies
+    from fission180 import simulation as sim
+
+    body, study = _cantilever(doc)
+    now = (sim.signature(study), sim.mesh_signature(study))
+    data = sim.study_data(study)
+    data["settings"]["mesh"].pop("thin_walls", None)
+    bodies.save_meta(study, sim.STUDY_PROP, data)
+    out.append(
+        (
+            "saved without the setting: the same fingerprints",
+            (sim.signature(study), sim.mesh_signature(study)) == now,
+            now,
+        )
+    )
+    sim.set_settings(study, {"mesh": {"thin_walls": False}})
+    off = (sim.signature(study), sim.mesh_signature(study))
+    out.append(("switched off: both change", off[0] != now[0] and off[1] != now[1], off))
+    sim.set_settings(study, {"mesh": {"thin_walls": True}})
+    out.append(
+        (
+            "on again: as before",
+            (sim.signature(study), sim.mesh_signature(study)) == now,
+            None,
+        )
+    )
+
+
 @engine_check("a big study is handed over without freezing the window")
 def check_big_handover(doc, out):
     """A plate with 144 holes meshed fine (about 156 000 nodes): every turn the solve takes on
