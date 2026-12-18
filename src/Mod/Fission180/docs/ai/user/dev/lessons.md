@@ -152,6 +152,18 @@ test there only checks that the border is asked for.
   `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
   Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
   =0.5)` leaves the window's coarsest on it).
+- **A press that opens a popup never gets its release, and a release sent with Ctrl leaves
+  Ctrl "held".** (2026-12-18, select_other_then_project) Select Other opens its list while the
+  button is held: a person's release goes to the list (a popup takes the mouse), not to the
+  3D view, so FreeCAD's navigation went on thinking the button was down. And the release
+  Fission 180 hands FreeCAD after a box or a list (`selection_ui._release_for_freecad`)
+  carries Ctrl so it clears nothing: FreeCAD's navigation takes an event's Ctrl as held
+  until an event without it. Both left FreeCAD's pointing hand on the view; a sketch tool
+  started next was not seen running (`sketch_mode.drawing_cursor` reads the pointer) and
+  Project (P) did nothing until the mouse moved. The list's closing now hands FreeCAD the
+  release it missed, and every such release is followed by a move with no button and no key.
+  QtTest's release reaches the view directly (only the Ctrl half shows): check a popup
+  opened mid-press with real input too (`x_input`).
 - **Coin does not count a polyline of ONE point; FreeCAD names a picked edge from Coin's count.**
   (2026-12-18, seam lines) Hiding an edge by cutting its polyline in FreeCAD's line set
   (`SoBrepEdgeSet.coordIndex`) down to one point (`[p, -1]`) stops it drawing, but Coin's

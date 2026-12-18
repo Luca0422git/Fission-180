@@ -695,10 +695,8 @@ h.run(
     + f_click(0)
     + f_click(1)
     + f_click(2)
-    # (I before G: after a Select Other long press made with the test's events, FreeCAD's
-    # Project did not start in the sketch; the same on develop before this work, reported)
+    + [g_hold, g_list, g_closed, h_pick, h_swapped, h_script]
     + [i_open, i_project, i_click, i_done, i_check]
-    + [j_build, j_check]
-    + [g_hold, g_list, g_closed, h_pick, h_swapped, h_script],
+    + [j_build, j_check],
     paced_by="state",
 )
