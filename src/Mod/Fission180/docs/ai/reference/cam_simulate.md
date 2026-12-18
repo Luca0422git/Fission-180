@@ -6,7 +6,7 @@ Fusion: MANUFACTURE > MILLING > ACTIONS > Simulate. Category: Manufacture. Read-
 
 ## What it does
 
-Play a setup's toolpaths against its stock and answer the numbers (Fusion's Simulate without the pictures): machining time (s), cutting and rapid distances (mm), the stock's volume and the volume removed (mm3, within a few percent: a grid of columns), collisions (rapid moves into material: operation, G-code line, place in setup coordinates, depth mm), and the stock compared with the model: gouges (the tool cut into the part: area, deepest, where, the operation) and stock_left_on_model (most and mean left above the part: a finishing pass needed?). Empty collisions and no gouge is what a safe program has. operations: only these; each needs an up-to-date toolpath (cam_generate). Only the cutter is checked, not the holder or clamps. 1 to 10 s (a 3D finishing toolpath of 100,000 moves: a minute). Changes nothing. setup: the setup's id or name (cam_setup answers it; default: the newest setup).
+Play a setup's toolpaths against its stock and answer the numbers (Fusion's Simulate without the pictures): machining time (s), cutting and rapid distances (mm), the stock's volume and the volume removed (mm3, within a few percent: a grid of columns), collisions (rapid moves into material: operation, G-code line, place in setup coordinates, depth mm), holder_collisions (the shoulder above the flutes, the shaft or the holder in material during any move: part, operation, G-code line, place, depth; the holder only when the tool has a holder diameter), and the stock compared with the model: gouges (the tool cut into the part: area, deepest, where, the operation) and stock_left_on_model (most and mean left above the part: a finishing pass needed?). Empty collisions and holder_collisions and no gouge is what a safe program has. operations: only these; each needs an up-to-date toolpath (cam_generate). Clamps and the machine are not checked. 1 to 10 s (a 3D finishing toolpath of 100,000 moves: a minute). Changes nothing. setup: the setup's id or name (cam_setup answers it; default: the newest setup).
 
 ## Arguments
 
@@ -17,7 +17,7 @@ Play a setup's toolpaths against its stock and answer the numbers (Fusion's Simu
 
 ## Answer
 
-A plain sentence, then JSON with: `setup`, `time_s`, `time`, `cut_length_mm`, `rapid_length_mm`, `stock_volume_mm3`, `removed_mm3`, `left_mm3`, `grid_cell_mm`, `operations`, `collisions`, `gouges`, `stock_left_on_model`, `gouge_tolerance_mm`, `seconds`. The example below shows a real one.
+A plain sentence, then JSON with: `setup`, `time_s`, `time`, `cut_length_mm`, `rapid_length_mm`, `stock_volume_mm3`, `removed_mm3`, `left_mm3`, `grid_cell_mm`, `operations`, `collisions`, `holder_collisions`, `gouges`, `stock_left_on_model`, `gouge_tolerance_mm`, `seconds`. The example below shows a real one.
 
 ## Errors
 
@@ -66,6 +66,7 @@ Simulated Setup1: no rapid move into the stock, 1:51, 13811.1 mm3 of 73715.1 mm3
   {"name": "2D Contour1", "id": "CamOp001", "removed_mm3": 7155.0}
  ],
  "collisions": [],
+ "holder_collisions": [],
  "gouges": {"cells": 0, "area_mm2": 0.0, "deepest_mm": 0.0, "volume_mm3": 0.0},
  "stock_left_on_model": {"max_mm": 0.0, "mean_mm": 0.0, "volume_mm3": 0.0, "at": [0.16653, 0.16653, -Infinity]},
  "gouge_tolerance_mm": 0.083267,

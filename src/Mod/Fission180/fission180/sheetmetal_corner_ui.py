@@ -36,6 +36,19 @@ RELIEF_ITEMS = [
     ("Square", "square", True, "A square hole where the two bends meet (Size: its side)"),
     ("Tear", "tear", True, "No cut: the bends meet at the corner, the gap between them"),
     ("Trim To Bend", "trim_to_bend", True, "Each bend stops where the other one starts"),
+    (
+        "Linear Weld",
+        "linear_weld",
+        True,
+        "Closed for welding: the bends meet, their seam straight when laid flat",
+    ),
+    ("Arc Weld", "arc_weld", True, "Closed for welding: the bends meet on the corner's mitre"),
+    (
+        "Laser Weld",
+        "laser_weld",
+        True,
+        "Like Linear Weld, the seam ending in a round of the gap's size",
+    ),
 ]
 
 
@@ -59,6 +72,7 @@ class CornerPanel(smp.SmPanel):
             opts["relief_value"] = 4.0
         opts["use_rule_gap"] = True
         opts["use_rule_relief"] = True
+        opts["rule_defaults"] = True  # Fusion's "Use rule defaults" starts on
         return opts
 
     def build_fields(self):
@@ -79,6 +93,11 @@ class CornerPanel(smp.SmPanel):
             TRANSITION_ITEMS,
             "How the bend zones end at the corner",
         )
+        self.add_check(
+            "rule_defaults",
+            "Use Rule Defaults",
+            "The relief's shape, size and placement are the sheet metal rule's 2-bend corner relief",
+        )
         self.add_combo("relief", "Relief Shape", RELIEF_ITEMS, "Corner relief")
         self.add_combo("placement", "Relief Placement", PLACEMENT_ITEMS, "Where the relief sits")
         self.add_check("use_rule_relief", "Rule Relief Size", "Use the rule's 2-bend relief size")
@@ -90,7 +109,9 @@ class CornerPanel(smp.SmPanel):
         self.show_row("overlap", overlap)
         self.show_row("flip_overlap", overlap)
         self.show_row("gap_value", not self.value("use_rule_gap"))
-        cut = self.value("relief") in ("round", "square")
+        own = not self.value("rule_defaults")
+        cut = own and self.value("relief") in ("round", "square")
+        self.show_row("relief", own)
         self.show_row("placement", cut)
         self.show_row("use_rule_relief", cut)
         self.show_row("relief_value", cut and not self.value("use_rule_relief"))
@@ -122,14 +143,20 @@ class CornerPanel(smp.SmPanel):
         return opts
 
     def check(self, options):
+        try:
+            options = sc.rule_relief(options, sb.rule_values(self.body)[3])
+        except Exception:
+            pass
         if options.get("relief") == "square" and options.get("placement") == "tangent":
             raise sb.SheetMetalError(
                 "Tangent placement is for a Round relief only; use Intersection or Vertex."
             )
-        if options.get("relief") in sc.CUT_RELIEFS and options.get("alignment") == "overlap":
+        relief = options.get("relief")
+        if relief in sc.CUT_RELIEFS + sc.WELD_CUTS and options.get("alignment") == "overlap":
             raise sb.SheetMetalError(
-                "An overlapped corner lies over itself when laid flat, so a Round or Square "
-                "relief cannot be cut there: use Trim To Bend or Tear, or Symmetric Gap."
+                "An overlapped corner lies over itself when laid flat, so a %s relief cannot be "
+                "cut there: use Trim To Bend, Tear or Arc Weld, or Symmetric Gap."
+                % dict((key, label) for label, key, _on, _tip in RELIEF_ITEMS).get(relief, relief)
             )
         core.closure_reach(
             options["alignment"], options["gap"] or 0.0, 1.0, float(options.get("overlap", 1.0))

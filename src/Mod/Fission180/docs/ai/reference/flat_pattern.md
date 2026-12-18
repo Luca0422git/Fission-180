@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3645.43 mm3, 50 x 30 x 16 mm.
+Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.
 {
  "id": "FlatPattern1",
  "label": "Flat Pattern",
@@ -59,35 +59,35 @@ Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 
  "bbox_mm": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],
  "thickness_mm": 1.0,
  "k_factor": 0.44,
- "volume_mm3": 3553.4913,
+ "volume_mm3": 3553.4912,
  "bends": [
   {
    "angle_deg": 90.0,
    "inside_radius_mm": 1.0,
    "direction": "up",
    "allowance_mm": 2.261947,
-   "centre_line_mm": [[15.969053492, 43.392920066], [62.554839929, 43.392920066]]
+   "centre_line_mm": [[63.392920066, 41.743405207], [63.392920066, 16.780488214]]
   },
   {
    "angle_deg": 90.0,
    "inside_radius_mm": 1.0,
    "direction": "up",
    "allowance_mm": 2.261947,
-   "centre_line_mm": [[63.392920066, 42.554839929], [63.392920066, 15.969053492]]
+   "centre_line_mm": [[61.743405207, 15.130973355], [16.780488214, 15.130973355]]
   },
   {
    "angle_deg": 90.0,
    "inside_radius_mm": 1.0,
    "direction": "up",
    "allowance_mm": 2.261947,
-   "centre_line_mm": [[62.554839929, 15.130973355], [15.969053492, 15.130973355]]
+   "centre_line_mm": [[15.130973355, 16.780488214], [15.130973355, 41.743405207]]
   },
   {
    "angle_deg": 90.0,
    "inside_radius_mm": 1.0,
    "direction": "up",
    "allowance_mm": 2.261947,
-   "centre_line_mm": [[15.130973355, 15.969053492], [15.130973355, 42.554839929]]
+   "centre_line_mm": [[16.780488214, 43.392920066], [61.743405207, 43.392920066]]
   }
  ]
 }
@@ -102,5 +102,5 @@ Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 
 
 - Recipe: [a laser-cut sheet metal bracket and its flat pattern (SHEET METAL)](fission180://docs/recipes/laser-cut-bracket.md)
 - Recipe: [a sheet metal drawing with the flat pattern, a bend table and bend notes](fission180://docs/recipes/sheet-metal-drawing.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_tangent`, `sm_flat_edge_flange`, `sm_flat_hem_flat`, `sm_flat_hem_open`, `sm_flat_k_factor`, `sm_flat_l_bracket`, `sm_flat_moved_body`, `sm_flat_partial_relief` and 7 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld`, `sm_flat_corner_closure_tangent`, `sm_flat_edge_flange`, `sm_flat_hem_flat`, `sm_flat_hem_open`, `sm_flat_k_factor`, `sm_flat_l_bracket`, `sm_flat_lofted_brake_angle` and 18 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

@@ -155,6 +155,23 @@ def show(study):
         return False
 
 
+def study_changed(study):
+    """The active load case (or what else is shown of a study) changed elsewhere: its
+    results, when they show, follow."""
+    try:
+        session = SESSIONS.get(study.Document.Name)
+        if session is not None and session.active and session.study_name == study.Name:
+            session.activate()
+            if session.active:
+                ACTIVE["session"] = session
+            if session.legend is not None:
+                done = simulation.summary(study)
+                cases = sorted((done.get("cases") or {}).items(), key=lambda kv: kv[0])
+                session.legend.set_cases(cases, simulation.active_case(study))
+    except Exception as exc:
+        warn("results: %s" % exc)
+
+
 def _select_results_tab():
     ribbon = _ribbon()
     if ribbon is None:
@@ -566,8 +583,17 @@ class Session:
                     "span": lambda lo, hi: self.set_range((lo, hi)),
                     "span_reset": lambda: self.set_range(None),
                     "grey": lambda on: self.set_option("grey_outside", on),
+                    "case": self.set_case,
                 },
             )
+            try:
+                done = simulation.summary(study)
+                cases = sorted((done.get("cases") or {}).items(), key=lambda kv: kv[0])
+                self.legend.set_cases(
+                    [(c, label) for c, label in cases], simulation.active_case(study)
+                )
+            except Exception as exc:
+                warn("results: the load cases: %s" % exc)
             self.tags = view_mod.TagLayer(gl, self.view)
         self.active = True
         self.refresh_status(apply=False)
@@ -579,6 +605,23 @@ class Session:
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         log("results shown: %s, %s" % (study.Label, core.result_name(self.result)))
+
+    def set_case(self, case):
+        """The Load Case selector: that load case's results shown (and its setup made the
+        active one, as Fusion's selector does)."""
+        study = self.study
+        if study is None or not case:
+            return
+        simulation.set_active_case(study, case)
+        self.activate()  # (a new result object: rebuilt)
+        if self.active:
+            ACTIVE["session"] = self  # (the rebuild took it off the screen's record)
+        try:
+            from . import simulation_ui
+
+            simulation_ui.refresh()
+        except Exception as exc:
+            warn("results: %s" % exc)
 
     def _rebuild(self, study):
         was = self.active

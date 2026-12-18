@@ -20,6 +20,11 @@ also stand before a sketch or plane that comes after the last active solid step:
 name of the step right after the marker (``marker_before``) says so; it is ignored when
 it does not fit the Tips (after an undo, say). Before the first solid step every body
 has no Tip (an empty design, like Fusion's timeline rolled to the beginning).
+
+A Hardware part (INSERT > Hardware...) is two steps here, its component's and its Hardware
+step right after it; Fusion's inserted part is one. The marker never stands between them:
+by the Tips alone (its Hardware step rolled back) it goes before both, and a marker put
+right after the component step (dropped there, Roll History Marker Here) goes after both.
 """
 
 import re
@@ -440,6 +445,21 @@ def _status(f):
     return "ok", ""
 
 
+def _part_pair(first, second):
+    """True for a Hardware part's component step (``first``) followed by its own Hardware
+    step: one inserted part. Rows (dicts) or Items."""
+
+    def get(row, key):
+        return row.get(key) if isinstance(row, dict) else getattr(row, key, None)
+
+    if get(first, "type_id") != "App::Part":
+        return False
+    second_type = get(second, "type_id") or ""
+    if classify(second_type) != "hardware":
+        return False
+    return bool(get(first, "name")) and get(second, "component_name") == get(first, "name")
+
+
 def build(features, tips, marker_before=None):
     """The whole timeline. ``tips``: {body name: tip name or None}; ``marker_before``:
     the step right after the marker when it stands before a sketch/plane (see above)."""
@@ -465,6 +485,8 @@ def build(features, tips, marker_before=None):
             active[i] = seq.index(f["name"]) <= seq.index(tip)
     inactive = [i for i in active if not active[i]]
     marker = min(inactive) if inactive else len(rows)
+    if 0 < marker < len(rows) and _part_pair(rows[marker - 1], rows[marker]):
+        marker -= 1  # the part is not there yet: its component goes back with it
     before = ""
     if marker_before:
         names = [f["name"] for f in rows]
@@ -572,6 +594,7 @@ def signature(timeline, extra=None):
                 i.message,
                 i.group,
                 i.locked,
+                i.component_name,  # whose timeline lists it (a step claimed on OK)
             )
             for i in timeline.items
         ),
@@ -709,6 +732,9 @@ def marker_for_slot(timeline, slot):
     stands before a sketch/plane that follows the last of those. tips is None when the
     Tips stay as they are (only marker_before may change). A design without solid steps
     (mesh bodies only) has no Tips to set: the note alone places the marker there."""
+    items = timeline.items
+    if 0 < slot < len(items) and _part_pair(items[slot - 1], items[slot]):
+        slot += 1  # right after a Hardware part's component step: after the part
     solids = _solid_indexes(timeline)
     if not solids:
         if 0 <= slot < len(timeline.items):

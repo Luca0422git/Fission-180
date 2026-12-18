@@ -67,5 +67,5 @@ Done: AI: Rip (face). Its id is 'Rip1'. Bodies now: Body1: 2621.37 mm3, 40 x 30 
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `sm_flat_rip_points`, `sm_flat_rip_tube`
+- Golden models built with its steps (read one with docs_read golden/<id>): `sm_flat_lofted_brake_square_round_rip`, `sm_flat_rip_points`, `sm_flat_rip_tube`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

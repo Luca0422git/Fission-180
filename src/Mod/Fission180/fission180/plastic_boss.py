@@ -37,6 +37,7 @@ import math
 import FreeCAD as App
 
 from . import bodies, curves, log, warn
+from . import merge_faces
 from .plastic_boss_core import (  # noqa: F401  (the Boss's settings, re-exported)
     SHAPES,
     HOLES,
@@ -204,7 +205,7 @@ def side_shapes(base, frame, s, label="Side"):
                 raise BossError("%s: the alignment root radius is too big for the step." % label)
             joined = adds.pop().fuse(step_solid)
             try:
-                joined = joined.removeSplitter()
+                joined = merge_faces.refined(joined)
             except Exception:
                 pass
             step_solid = _fillet_circle_at(
@@ -535,7 +536,7 @@ def build_shape(base, frames, side_settings, label="Side", notes=None):
     if adds:
         result = base.fuse(adds)
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
         radius = float(side_settings["root_radius"])
@@ -544,7 +545,7 @@ def build_shape(base, frames, side_settings, label="Side", notes=None):
     if cuts:
         result = result.cut(cuts)
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     if result.isNull() or not result.Solids or not result.isValid():
@@ -883,7 +884,7 @@ def compute(obj):
         result = bodies.to_local(result, body)
     if obj.Refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     solids = result.Solids

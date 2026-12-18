@@ -191,6 +191,73 @@ def smooth_iterations(smoothness):
     return max(1, int(round(1 + 59 * smoothness)))
 
 
+TAUBIN_LAMBDA = 0.5
+TAUBIN_MU = -0.53
+
+
+def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
+    """Taubin smoothing (each round: every point moved `lam` of the way to the middle of its
+    neighbours, then `mu` back), then the volume it took put back: every point moved along its
+    normal by (volume lost) / (area), twice. Points on an open edge stay where they are. Returns
+    the new points (numpy, as lists of tuples)."""
+    import numpy as np
+
+    p = np.array(points, dtype=float).reshape(-1, 3)
+    f = np.array(facets, dtype=np.int64).reshape(-1, 3)
+    if not len(f) or rounds <= 0:
+        return [tuple(q) for q in p.tolist()]
+    centre = 0.5 * (p.min(axis=0) + p.max(axis=0))
+    p = p - centre
+    u = f.reshape(-1)
+    v = np.roll(f, -1, axis=1).reshape(-1)
+    edges = np.unique(np.sort(np.stack([u, v], axis=1), axis=1), axis=0)
+    a, b = edges[:, 0], edges[:, 1]
+    degree = np.bincount(np.concatenate([a, b]), minlength=len(p)).astype(float)
+    degree[degree == 0] = 1.0
+    # points on an open edge (an edge of one facet only) stay: the body's rim keeps its place
+    directed = np.stack([u, v], axis=1)
+    key = np.minimum(directed[:, 0], directed[:, 1]) * len(p) + np.maximum(directed[:, 0], directed[:, 1])
+    _keys, counts = np.unique(key, return_counts=True)
+    open_keys = _keys[counts == 1]
+    fixed = np.zeros(len(p), dtype=bool)
+    if len(open_keys):
+        fixed[open_keys // len(p)] = True
+        fixed[open_keys % len(p)] = True
+
+    def laplace(q):
+        total = np.zeros_like(q)
+        np.add.at(total, a, q[b])
+        np.add.at(total, b, q[a])
+        move = total / degree[:, None] - q
+        move[fixed] = 0.0
+        return move
+
+    def measure(q):
+        x, y, z = q[f[:, 0]], q[f[:, 1]], q[f[:, 2]]
+        n = np.cross(y - x, z - x)
+        vol = float(np.einsum("ij,ij->i", x, np.cross(y, z)).sum() / 6.0)
+        return vol, n
+
+    before, _n = measure(p)
+    for _ in range(int(rounds)):
+        p = p + lam * laplace(p)
+        p = p + mu * laplace(p)
+    for _ in range(2):
+        after, n = measure(p)
+        area = 0.5 * float(np.linalg.norm(n, axis=1).sum())
+        if area <= 0:
+            break
+        normals = np.zeros_like(p)
+        for k in range(3):
+            np.add.at(normals, f[:, k], n)
+        length = np.linalg.norm(normals, axis=1)
+        length[length == 0] = 1.0
+        normals /= length[:, None]
+        normals[fixed] = 0.0
+        p = p + ((before - after) / area) * normals
+    return [tuple(q) for q in (p + centre).tolist()]
+
+
 def rebuild_cell(size, density):
     """Edge of a voxel cell: the body's longest side split into `density` cells (8..256)."""
     lo, hi, _default = REBUILD_DENSITY
@@ -399,6 +466,8 @@ def signed_volume(points, facets):
 # Join / Cut / Intersect: 4 crashes, 13 wrong bodies or false refusals; OpenCASCADE's solid
 # booleans got all 30 right. So Combine looks for touching first (touching below) and
 # combines touching bodies as solids (mesh.py _exact_boolean); see docs/fission180/parity/mesh.md.
+# Since 2026-12-18 the exact mesh booleans (mesh_boolean_core.py) come first, at any size;
+# touching and the ways above are used when they give no answer.
 CONTACT_TOLERANCE = 1e-5  # of the two bodies' size (the diagonal of both together)
 # A corner or an edge on the other's face counts within a tenth of that: on dense meshes
 # (two spheres of 35,000 faces crossing) a corner lies that close to the other surface by

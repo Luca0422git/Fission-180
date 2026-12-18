@@ -135,6 +135,8 @@ def move_objects(doc, objs, target, transaction=True):
         for obj in objs:
             if components.place(obj, target):
                 moved += 1
+        if moved:
+            components.keep_root_origin(doc)  # (the root's last body went into a component)
         ops.recompute(doc)
     except Exception:
         if transaction:
@@ -214,6 +216,7 @@ def create_from_bodies(doc, bodies, parent=components.KEEP, label=None, activate
     try:
         parts = components.from_bodies(doc, bodies, parent=parent, label=label)
         ground_first(doc, parts, had)
+        components.keep_root_origin(doc)  # (the root's last body became a component)
         ops.recompute(doc)
     except Exception:
         doc.abortTransaction()
@@ -461,6 +464,7 @@ class NewComponentPanel(taskui.Panel):
                     self.message.setText("⚠ Click at least one body, or untick From Bodies.")
                     return False
                 parts = components.from_bodies(self.doc, self.bodies, parent=parent, label=name)
+                components.keep_root_origin(self.doc)  # (the root's last body went in it)
             else:
                 parts = [components.new_component(self.doc, name, parent)]
             ground_first(self.doc, parts, had)
@@ -473,10 +477,14 @@ class NewComponentPanel(taskui.Panel):
         except Exception as exc:
             self.message.setText("⚠ %s" % exc)
             return False
+        # (read before the dialog closes: finished from elsewhere, a timeline drag or another
+        # command, its widgets are gone at once and the component was left inactive with a
+        # "could not close the open dialog" warning)
+        activate = self.activate.isChecked()
         self.cleanup()
         taskui._end_transaction(self.doc)
         self._close()
-        if self.activate.isChecked() and parts:
+        if activate and parts:
             components.set_active(parts[-1], self.doc)
         else:
             body = components.active_body(self.doc)

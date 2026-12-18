@@ -147,6 +147,9 @@ def check_contacts_at():
             def study_bodies(self, _study):
                 return list(found)
 
+            def contact_options(self, _study, _a, _b):
+                return {"type": "bonded", "friction": 0.0}  # (the study's automatic type)
+
         keep = simulate_actions._sim
         simulate_actions._sim = lambda: FakeSim()
         try:

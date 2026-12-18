@@ -19,6 +19,7 @@ import os
 import re
 
 from . import log, warn
+from . import merge_faces
 
 
 class _LazyBodies:
@@ -109,6 +110,19 @@ def dxf_file_unit(path):
     return DXF_UNITS.get(int(match.group(1)))
 
 
+def dxf_unit_factor(file_unit, chosen=None, design=1.0):
+    """How much the curves FreeCAD read from a DXF are scaled (pure). FreeCAD reads a DXF
+    that declares its unit ($INSUNITS, `file_unit` mm per unit) in mm already, and one that
+    declares none as if its numbers were mm. `chosen`: mm per unit of the Unit Type the
+    person chose (None: "As in the file"); `design`: mm per unit of the design's unit.
+    Fusion: "if the DXF has no units information, the design's units are used" (help Insert
+    DXF), so a unit-less file in an inch design counts in inches (it came in 25.4 times too
+    small: files bug hunt, 2026-12-18)."""
+    if chosen is None:
+        return 1.0 if file_unit else float(design or 1.0)
+    return float(chosen) / (file_unit or 1.0)
+
+
 # -- mesh placement maths (pure) ---------------------------------------------------------
 def scale_matrix(factor):
     import FreeCAD as App
@@ -179,6 +193,29 @@ def read_mesh(path):
     if mesh.CountFacets == 0:
         raise InsertError("The file holds no triangles.")
     return mesh
+
+
+def mesh_file_unit(path):
+    """The Unit Type a mesh file names itself, or None. A 3MF says its unit (`<model
+    unit="inch">`, millimetre when it says none); STL and OBJ say nothing. FreeCAD reads the
+    numbers as they are, so Insert Mesh starts at the unit the file names: a 3MF exported in
+    inches came back 25.4 times too small (files bug hunt, 2026-12-18)."""
+    if os.path.splitext(path or "")[1].lower() != ".3mf":
+        return None
+    try:
+        import zipfile
+
+        from . import export_report_core
+
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                if name.lower().endswith(".model"):
+                    text = archive.read(name).decode("utf-8", "replace")
+                    unit = export_report_core.three_mf_facts(text)["file_unit"]
+                    return unit if unit in UNIT_NAMES else None
+    except Exception:
+        return None
+    return None
 
 
 def mesh_bounds(mesh):
@@ -314,7 +351,7 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     """A solid from a watertight mesh. Faceted keeps one flat face per triangle; Prismatic
     merges the triangles that lie in one plane into one face and, like Fusion's Prismatic,
     fits true surfaces where the mesh is round (mesh_fit: a hole becomes one cylindrical
-    face, a countersink a cone, a dome a sphere, a round fillet a torus; patch 4.5.x).
+    face, a countersink a cone, a dome a sphere, a round fillet a torus; patch 0.1.0-beta.4.5.1).
     fit=False keeps the round areas as thin flat faces (the reading of a mesh for a rebuild,
     recognize_mesh, works on those); None: fit for Prismatic. Organic (Fusion's is a T-spline
     fit, an extension) does what Prismatic does and then fits smooth B-spline surfaces to the
@@ -326,8 +363,11 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     round area, cannot make a right solid of it, or is cancelled, the flat faces are built."""
     if mesh is None or mesh.CountFacets == 0:
         raise InsertError("The mesh body has no triangles.")
+    if not mesh.isSolid():
+        raise InsertError(NOT_WATERTIGHT)
     if tolerance is None:
         tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
+    mesh, clean = _untangled(mesh)
     if fit is None:
         fit = method in ("Prismatic", "Organic")
     if fit:
@@ -338,10 +378,52 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
         solid = _solid_from_regions(mesh, method != "Faceted", tolerance)
     except Exception as exc:  # (never a wrong body: the old way instead, said in the log)
         solid = None
+        clean = False
         log("Convert Mesh: built by sewing (%s)" % exc)
-    if solid is not None:
-        return solid
-    return _sewn_solid(mesh, "Faceted" if method == "Faceted" else "Prismatic", tolerance)
+    if solid is None:
+        solid = _sewn_solid(mesh, "Faceted" if method == "Faceted" else "Prismatic", tolerance)
+    # (faces built one per region of a mesh known not to cut itself cannot cross: the
+    # costly check, 8 s at 44,700 triangles, only where that is not known)
+    if not clean and not solid.isValid():
+        raise InsertError(
+            "The mesh does not make a valid solid (its faces cross or fold). Repair it first "
+            "(MESH tab > Repair, Rebuild)."
+        )
+    return solid
+
+
+NOT_WATERTIGHT = (
+    "The mesh is not watertight (it has holes or loose triangles), so it cannot become a "
+    "solid. Repair the mesh first (MESH tab > Repair)."
+)
+
+
+def _untangled(mesh):
+    """A closed mesh that cuts itself (two shells crossing or touching, as an STL of parts
+    pushed into each other often is) as the one body it encloses, by the exact mesh
+    booleans; the mesh itself when it does not, or when that cannot be worked out. (As a
+    solid, crossing faces make an invalid shape.) Returns (mesh, known not to cut itself)."""
+    import Mesh
+
+    from . import mesh_boolean_core
+
+    try:
+        points, facets = mesh.Topology
+        found = mesh_boolean_core.untangle([(p.x, p.y, p.z) for p in points], facets)
+    except Exception as exc:
+        log("Convert Mesh: crossings not looked for (%s)" % exc)
+        return mesh, False
+    if found is None:
+        return mesh, True
+    import FreeCAD as App
+
+    fixed = Mesh.Mesh(([App.Vector(*p) for p in found[0].tolist()],
+                       [tuple(f) for f in found[1].tolist()]))
+    log(
+        "Convert Mesh: the mesh cuts itself; converted as the body it encloses "
+        "(%d -> %d triangles)" % (mesh.CountFacets, fixed.CountFacets)
+    )
+    return fixed, True
 
 
 def _fitted_solid(mesh, organic=False):
@@ -424,10 +506,12 @@ def _solid_from_regions(mesh, prismatic, tolerance):
         shells = joined.Shells
     if len(shells) != 1 or not shells[0].isClosed() or len(shells[0].Faces) != len(made):
         raise ValueError("the faces do not close into one shell")
-    solid = Part.Solid(shells[0])
-    if solid.Volume < 0:
-        solid.reverse()
-    volume = abs(float(mesh.Volume))
+    from .shell_solid import solid_of
+
+    solid = solid_of(shells[0])
+    from . import mesh as mesh_steps
+
+    volume = mesh_steps.volume(mesh)  # (right far from the origin too)
     if volume > 0 and abs(solid.Volume - volume) > 0.005 * volume + 1e-9:
         raise ValueError("volume %.6g instead of the mesh's %.6g" % (solid.Volume, volume))
     return solid
@@ -444,17 +528,14 @@ def _sewn_solid(mesh, method, tolerance):
     try:
         solid = Part.makeSolid(shape)
     except Exception:
-        raise InsertError(
-            "The mesh is not watertight (it has holes or loose triangles), so it cannot "
-            "become a solid. Repair the mesh first (MESH tab > Repair)."
-        )
+        raise InsertError(NOT_WATERTIGHT)
     if solid.isNull() or not solid.Solids:
         raise InsertError("The mesh does not close into a solid.")
     if solid.Volume < 0:
         solid.reverse()
     if method == "Prismatic":
         try:
-            merged = solid.removeSplitter()
+            merged = merge_faces.refined(solid)
             if not merged.isNull() and merged.Solids:
                 solid = merged
         except Exception as exc:
@@ -501,7 +582,7 @@ class ConvertMeshFeature:
             "App::PropertyBool",
             "FitRound",
             "Prismatic: round areas fitted with true surfaces (off in designs converted before "
-            "0.1.0-beta.4.5.x, so their faces and the steps that use them stay as they were)",
+            "0.1.0-beta.4.5.1, so their faces and the steps that use them stay as they were)",
         ):
             obj.FitRound = bool(new)
         bodies.mark(obj, TYPE_CONVERT)

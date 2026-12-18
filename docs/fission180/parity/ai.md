@@ -1003,7 +1003,7 @@ mesh_tessellate_groups, rebuild_chat, rebuild_mesh_reopen, rebuild_start.
 
 ### Still open
 
-- (Fixed in patch 4.5.x: Prismatic fits cylinders, cones, spheres and tori; Organic exists.)
+- (Fixed in patch 0.1.0-beta.4.5.1: Prismatic fits cylinders, cones, spheres and tori; Organic exists.)
   The converted solid's sizes are still not editable features: that is the rebuild route.
 - `edit_step` does not change a MESH step's values (undo and call again; the timeline's
   double-click opens its dialog).

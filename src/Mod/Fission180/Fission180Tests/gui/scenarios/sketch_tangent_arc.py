@@ -11,6 +11,11 @@ tangent to the first arc, dragged onto the end of another line it snaps there
 (Coincident). One Ctrl+Z takes an arc back (its own step), Ctrl+Y brings it back. A
 plain click on the chain's point (no drag) adds nothing, as before; a plain click
 elsewhere still makes a straight line; a typed length still works.
+
+E: line, tangent arc, then a click: a line from the arc's free end to the click, joined
+to the arc's end, the arc as drawn (the Carabiner's path, replay_05_carabiner). F: a click
+on a line's own start adds nothing, the next click on another line's end ends the line
+there, joined, with nothing said.
 """
 
 import math
@@ -221,7 +226,9 @@ def a_drag():
         (state.get("arc"), len(preview)),
     )
     h.check(
-        "...and Fission 180's tangent mark at the joint", len(marks) == 1 and len(marks[0]) == 2, marks
+        "...and Fission 180's tangent mark at the joint",
+        len(marks) == 1 and len(marks[0]) == 2,
+        marks,
     )
     if preview:
         pts = preview[0]
@@ -487,6 +494,187 @@ def d_typed_check():
         )
 
 
+# == E: the click after a tangent arc draws a line from the arc's free end, joined to it =====
+# (CI 2026-12-18, replay_05_carabiner and vr_pointer: the line's record still began with the
+# click on the joint before the arc, so the line was read as clicked from there: FreeCAD's
+# Coincident of the line with the arc's end was left out and the line moved onto the joint)
+E_A, E_B, E_P, E_Q = V(-40, -20, 0), V(-20, -20, 0), V(0, -10, 0), V(20, -30, 0)
+
+
+def e_line():
+    esc()
+    line_key()
+
+
+def e_start():
+    si.click(g(E_A))
+
+
+def e_end():
+    si.click(g(E_B))
+
+
+def e_press():
+    s["e_count"] = len(s["sk"].Geometry)
+    press_at(g(E_B))
+    h.check(
+        "E: pressing on the chain's point arms the tangent arc",
+        infer_state().get("arc") == "armed",
+        infer_state().get("arc"),
+    )
+
+
+def e_drag():
+    s["e_pos"] = drag_to(g(E_P))
+
+
+def e_release():
+    release_at(s["e_pos"])
+
+
+def e_arc_check():
+    sk = s["sk"]
+    h.check(
+        "E: the press and drag drew an arc",
+        len(sk.Geometry) == s["e_count"] + 1 and sk.Geometry[-1].TypeId == "Part::GeomArcOfCircle",
+        sk.Geometry[-1].TypeId,
+    )
+    index = len(sk.Geometry) - 1
+    arc = sk.Geometry[index]
+    # its free end is the one away from B (where it leaves the line)
+    s["e_arc"] = index
+    s["e_free_pos"] = 1 if (arc.StartPoint - E_B).Length > (arc.EndPoint - E_B).Length else 2
+    s["e_free"] = arc.StartPoint if s["e_free_pos"] == 1 else arc.EndPoint
+    s["e_arc_was"] = (V(arc.Center), arc.Radius)
+    s["e_cons"] = len(sk.Constraints)
+
+
+def e_chain():
+    approach(E_Q + V(-4, 4, 0), V(1.0, 1.0, 0))
+    from fission180 import sketch_mode
+
+    coords, _ = sketch_mode.find_node(h.view().getSceneGraph(), "EditCurvesCoordinate")
+    points = coords.point.getValues(0) if coords is not None else []
+    start = points[0].getValue() if len(points) == 2 else None
+    free = s["e_free"]
+    h.check(
+        "E: the next line starts at the arc's end",
+        start is not None and abs(start[0] - free.x) < 1e-3 and abs(start[1] - free.y) < 1e-3,
+        (start, free),
+    )
+
+
+def e_click():
+    s["e_line_count"] = len(s["sk"].Geometry)
+    si.click(g(E_Q))
+
+
+def e_check():
+    sk = s["sk"]
+    h.check(
+        "E: the click after the arc adds one curve",
+        len(sk.Geometry) == s["e_line_count"] + 1,
+        len(sk.Geometry) - s["e_line_count"],
+    )
+    line_i = len(sk.Geometry) - 1
+    line = sk.Geometry[line_i]
+    free = s["e_free"]
+    h.check(
+        "E: the click after the arc draws a line from the arc's free end",
+        line.TypeId == "Part::GeomLineSegment" and (line.StartPoint - free).Length < 1e-6,
+        (line.TypeId, getattr(line, "StartPoint", None), free),
+    )
+    h.check(
+        "E: ...to where it was clicked",
+        line.TypeId == "Part::GeomLineSegment" and (line.EndPoint - E_Q).Length < 1.5 * s["px"],
+        (getattr(line, "EndPoint", None), E_Q),
+    )
+    joined = [
+        c
+        for c in cons()
+        if c[0] in ("Coincident", "Tangent")
+        and {(c[1], c[2]), (c[3], c[4])} == {(line_i, 1), (s["e_arc"], s["e_free_pos"])}
+    ]
+    h.check("E: ...joined to the arc's end (FreeCAD's Coincident kept)", len(joined) == 1, cons())
+    arc = sk.Geometry[s["e_arc"]]
+    centre, radius = s["e_arc_was"]
+    h.check(
+        "E: the arc stays as it was drawn",
+        (arc.Center - centre).Length < 1e-6 and abs(arc.Radius - radius) < 1e-6,
+        (arc.Center, arc.Radius, centre, radius),
+    )
+    h.check(
+        "E: sketch solves cleanly",
+        not sk.ConflictingConstraints
+        and not sk.RedundantConstraints
+        and not sk.MalformedConstraints,
+    )
+
+
+# == F: a click on the line's own start adds nothing; the next click ends the line ===========
+# (the line's record then holds three clicks: its end is the last one, not the second;
+# read as the second, the line was put back onto its start, a line of no length)
+F_A, F_END = V(-40, -50, 0), V(90, 60, 0)  # F_END: the reference line's far end
+
+
+def f_line():
+    esc()
+    line_key()
+
+
+def f_start():
+    si.click(g(F_A))
+
+
+def f_start_again():
+    s["f_count"] = len(s["sk"].Geometry)
+    approach(F_A + V(6, 6, 0), V(1.0, 1.0, 0))  # (a hand moves off and back: no double-click)
+    si.click(g(F_A))
+
+
+def f_nothing():
+    h.check(
+        "F: a click on the line's own start adds nothing",
+        len(s["sk"].Geometry) == s["f_count"],
+        len(s["sk"].Geometry) - s["f_count"],
+    )
+
+
+def f_end():
+    s["f_cons"] = len(s["sk"].Constraints)
+    si.click(g(F_END))
+
+
+def f_check():
+    sk = s["sk"]
+    h.check(
+        "F: the next click adds the line",
+        len(sk.Geometry) == s["f_count"] + 1,
+        len(sk.Geometry) - s["f_count"],
+    )
+    line_i = len(sk.Geometry) - 1
+    line = sk.Geometry[line_i]
+    h.check(
+        "F: ...from its start to the reference line's end",
+        line.TypeId == "Part::GeomLineSegment"
+        and (line.StartPoint - F_A).Length < 1.5 * s["px"]
+        and (line.EndPoint - F_END).Length < 1e-6,
+        (line.TypeId, getattr(line, "StartPoint", None), getattr(line, "EndPoint", None)),
+    )
+    joined = [
+        c
+        for c in cons()
+        if c[0] == "Coincident" and {(c[1], c[2]), (c[3], c[4])} == {(line_i, 2), (s["ref"], 2)}
+    ]
+    h.check("F: ...joined to it (FreeCAD's Coincident kept)", len(joined) == 1, cons())
+    h.check(
+        "F: sketch solves cleanly",
+        not sk.ConflictingConstraints
+        and not sk.RedundantConstraints
+        and not sk.MalformedConstraints,
+    )
+
+
 def finish():
     esc()
     sk = s["sk"]
@@ -529,6 +717,22 @@ h.run(
             d_type,
             d_enter,
             d_typed_check,
+            e_line,
+            e_start,
+            e_end,
+            e_press,
+            e_drag,
+            e_release,
+            e_arc_check,
+            e_chain,
+            e_click,
+            e_check,
+            f_line,
+            f_start,
+            f_start_again,
+            f_nothing,
+            f_end,
+            f_check,
             finish,
         ]
     ),

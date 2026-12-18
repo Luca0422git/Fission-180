@@ -32,9 +32,13 @@ import math
 
 import FreeCAD as App
 import Part
+from . import merge_faces
+
+from . import sheetmetal_core as sm_core
 
 LIN_TOL = 1e-4  # mm
 COS_TANGENT = 1.0 - 1e-6
+SHARP_THICKNESS_TOL = 0.25  # share of T a face across a sharp fold may be off (sharp_fold)
 TWO_PI = 2.0 * math.pi
 
 
@@ -418,11 +422,23 @@ def bend_key(face):
     return (App.Vector(cyl.Center), App.Vector(cyl.Axis).normalize())
 
 
-def unfold(shape, face_name, k_factor, bends=None, thickness=None, check=True, lay_flat=True):
+def unfold(
+    shape,
+    face_name,
+    k_factor,
+    bends=None,
+    thickness=None,
+    check=True,
+    lay_flat=True,
+    sharp_radius=None,
+):
     """Unfold the solid shape. face_name: the stationary face ('FaceN' of shape). bends: None
     for every bend, else a list of bend_key(face) of the bends to unfold. lay_flat=False only
-    finds and checks the sheet (no result shape: Convert to Sheet Metal). Returns a Result.
-    Raises UnfoldError with the reason."""
+    finds and checks the sheet (no result shape: Convert to Sheet Metal). sharp_radius: None
+    refuses a sharp fold between two walls (a corner no sheet can be bent into); a number
+    unfolds each sharp fold as a bend of that inside radius (a press brake's punch: sm-more's
+    Brake Form lofted flange, whose facets meet in sharp folds; sharp_fold()). Returns a
+    Result. Raises UnfoldError with the reason."""
     if shape is None or shape.isNull():
         raise UnfoldError("there is no solid to unfold")
     solids = shape.Solids
@@ -461,6 +477,7 @@ def unfold(shape, face_name, k_factor, bends=None, thickness=None, check=True, l
     queue = [first]
     all_bends = bends is None
     picks = [] if bends is None else list(bends)
+    sharp = []  # SharpBend of every sharp fold unfolded (sharp_radius)
     while queue:
         cur = queue.pop(0)
         for edge in cur.face.Edges:
@@ -469,6 +486,19 @@ def unfold(shape, face_name, k_factor, bends=None, thickness=None, check=True, l
                     continue
                 face = faces[other]
                 if not _tangent(cur.face, face, edge):
+                    if sharp_radius is None or cur.kind != "wall":
+                        continue
+                    fold = sharp_fold(solid, cur, other, face, edge, T, k, sharp_radius)
+                    if fold is None:
+                        continue
+                    fmap, line = fold
+                    if other in maps:
+                        _check_sharp_loop(maps[other], fmap, edge, T)
+                        continue
+                    maps[other] = fmap
+                    order.append(fmap)
+                    queue.append(fmap)
+                    sharp.append(line)
                     continue
                 if other in maps:
                     _check_loop(cur, maps[other], edge, T)
@@ -478,7 +508,9 @@ def unfold(shape, face_name, k_factor, bends=None, thickness=None, check=True, l
                 order.append(fmap)
                 queue.append(fmap)
     result.maps = order
-    if check:
+    if check and sharp:
+        _check_fill_sharp(solid, order, T)
+    elif check:
         _check_fill(solid, order, T)
     if not lay_flat:
         return result
@@ -495,6 +527,8 @@ def unfold(shape, face_name, k_factor, bends=None, thickness=None, check=True, l
             )
     result.slabs = slabs
     shapes = [s for _m, s in slabs]
+    # a sharp fold's bend allowance: the strip between its two walls laid flat
+    shapes.extend(line.strip for line in sharp if line.strip is not None)
     if len(shapes) == 1:
         fused = shapes[0]
     else:
@@ -503,10 +537,15 @@ def unfold(shape, face_name, k_factor, bends=None, thickness=None, check=True, l
         except Exception as exc:
             raise UnfoldError("the laid-flat pieces could not be joined (%s)" % exc)
     try:
-        fused = fused.removeSplitter()
+        fused = merge_faces.refined(fused)
     except Exception:
         pass
     total = sum(s.Volume for s in shapes)
+    if sharp:
+        # the facets of a fan (a corner of a square fanned out to a circle) meet at one point:
+        # their fold strips cross there, and a fold measured on its outside overlaps its walls
+        # by design; what may overlap is that much
+        total = max(fused.Volume, total - sum(line.overlap for line in sharp))
     if check and fused.Volume < total - max(1e-3, total * 1e-4):
         raise UnfoldError(
             "the flat shape overlaps itself (%.3f mm3 counted twice): add a Rip or "
@@ -516,8 +555,144 @@ def unfold(shape, face_name, k_factor, bends=None, thickness=None, check=True, l
         raise UnfoldError("the unfolded shape falls apart into %d pieces" % len(fused.Solids))
     result.shape = fused.Solids[0]
     result.flat = all(m.kind != "kept" for m in order)
-    result.bends = [_bend_lines(m, T) for m in order if m.kind == "bend"]
+    result.bends = [_bend_lines(m, T) for m in order if m.kind == "bend"] + sharp
     return result
+
+
+class SharpBend:
+    """A sharp fold unfolded as a bend (sharp_fold): the same fields as Bend."""
+
+    def __init__(self, index, angle, radius, up, allowance, width, lines, strip, overlap):
+        self.face_index = index
+        self.angle = math.degrees(angle)
+        self.inner_radius = radius
+        self.up = up
+        self.allowance = allowance
+        self.width = width
+        self.start, self.centre, self.end = lines
+        self.strip = strip  # the solid filling the fold's allowance on the flat, or None
+        self.overlap = overlap  # mm3 the two walls overlap on the flat (measured outside)
+
+    def as_dict(self):
+        return Bend.as_dict(self)
+
+
+def sharp_fold(solid, cur, index, face, edge, T, k, radius):
+    """(FaceMap, SharpBend) of a flat face of the sheet reached from the wall `cur` across a
+    sharp fold `edge`, or None when `face` is not a face of the sheet (a thickness face)."""
+    if not is_planar(face) or not isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
+        return None
+    if not _sheet_wide(face, T):
+        return None
+    try:
+        # a lofted flange's facets are about T thick (each corner also stays in its
+        # profile's plane); a thickness face of the sheet measures its whole width
+        if abs(thickness_at(solid, face) - T) > SHARP_THICKNESS_TOL * T:
+            return None
+    except UnfoldError:
+        return None
+    a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+    if (b - a).Length < 10 * LIN_TOL:
+        return None
+    axis = App.Vector(b - a).normalize()
+    mid = (a + b) * 0.5
+    nc = normal_at(cur.face, mid)
+    no = normal_at(face, mid)
+    angle = math.acos(max(-1.0, min(1.0, nc.dot(no))))
+    if angle < 1e-6 or angle > math.pi - 1e-3:
+        return None
+    turn = None
+    for sign in (1.0, -1.0):
+        rot = _rotation_about(mid, axis, sign * angle)
+        if (rot.Rotation.multVec(no) - nc).Length < 1e-6:
+            turn = rot
+            break
+    if turn is None:
+        return None
+    probe = inner_point(face)
+    inside = (probe - mid).dot(nc) > 0  # the face rises on cur's side: cur is the fold's inside
+    flat_probe = turn.multVec(probe)
+    across = flat_probe - mid
+    across = across - axis * across.dot(axis)
+    if across.Length < 1e-9:
+        return None
+    across.normalize()
+    shift = sm_core.sharp_fold_allowance(angle, radius, T, k, inside)
+    local = App.Placement(across * shift, App.Rotation()).multiply(turn).toMatrix()
+    fmap = FaceMap(index, face, "wall")
+    fmap.rigid = cur.rigid.multiply(local)
+    # the lines on the flat: the fold seen from cur (start), from the face (end)
+    s0, s1 = cur.rigid.multiply(a), cur.rigid.multiply(b)
+    e0, e1 = fmap.rigid.multiply(a), fmap.rigid.multiply(b)
+    centre = ((s0 + e0) * 0.5, (s1 + e1) * 0.5)
+    strip = None
+    overlap = 0.0
+    length = (b - a).Length
+    if shift > 10 * LIN_TOL:
+        try:
+            n_flat = cur.rigid.multiply(mid + nc) - cur.rigid.multiply(mid)
+            n_flat.normalize()
+            outline = Part.Face(Part.makePolygon([s0, s1, e1, e0, s0]))
+            strip = outline.extrude(n_flat * (-T))
+        except Exception:
+            strip = None
+    elif shift < 0:
+        overlap = -shift * length * T
+    line = SharpBend(
+        index,
+        angle,
+        radius,
+        inside,
+        angle * (radius + k * T),
+        length,
+        ((s0, s1), centre, (e0, e1)),
+        strip,
+        overlap,
+    )
+    return fmap, line
+
+
+def _sheet_wide(face, T):
+    """A face wider than the sheet is thick (a top or bottom face, not a thickness face that
+    is T wide: its area over its longest edge is at most about T)."""
+    longest = max((e.Length for e in face.Edges), default=0.0)
+    return longest > 0 and face.Area / longest > 1.5 * T
+
+
+def _check_sharp_loop(existing, fmap, edge, T):
+    """A face reached again across a sharp fold must land where it already lies on the flat,
+    else the sheet closes on itself (a closed lofted flange) and needs a Rip."""
+    mid = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+    if (existing.map_point(mid) - fmap.map_point(mid)).Length > max(1e-3, T * 1e-3):
+        raise UnfoldError(
+            "the sheet closes on itself (a closed loop, like a tube or a box): add a Rip "
+            "to open it, then unfold"
+        )
+
+
+def _check_fill_sharp(solid, maps, T):
+    """The walls found across sharp folds must hold the whole solid: the sheet's volume is
+    T x the mean of its two sides' areas (each fold's wedge too, the sides' faces meeting
+    on the fold's two lines), the far side being every other face of the sheet's thickness."""
+    walked = set(m.index for m in maps)
+    near = sum(m.face.Area for m in maps)
+    far = 0.0
+    for i, face in enumerate(solid.Faces):
+        if i in walked or not is_planar(face) or not _sheet_wide(face, T):
+            continue
+        try:
+            if abs(thickness_at(solid, face) - T) <= SHARP_THICKNESS_TOL * T:
+                far += face.Area
+        except UnfoldError:
+            continue
+    want = solid.Volume
+    mean = T * (near + far) / 2.0
+    # (a lofted flange's facets are only about T thick: a looser check than _check_fill's)
+    if abs(mean - want) > max(1e-2, want * 0.05):
+        raise UnfoldError(
+            "the body is not one sheet of even thickness %.3f mm (the walls found from that "
+            "face hold %.1f of its %.1f mm3)" % (T, mean, want)
+        )
 
 
 def _new_map(index, face, parent, edge, T, k, all_bends, picks):
@@ -771,6 +946,14 @@ def refold(folded, result, flat_after, gap=0.02):
     out = folded
     if tools:
         out = out.cut(tools)
+        taken = abs(folded.Volume - out.Volume)
+        reach = sum(abs(t.Volume) for t in tools)
+        if taken < max(1e-9, 0.01 * reach) and _holds_material(tools, folded):
+            # the cut tools reach into the part but nothing was taken: a failed boolean,
+            # never a silent no-op
+            raise UnfoldError(
+                "the cut could not be folded back onto the part (the boolean failed)"
+            )
     adds = []
     if added.Volume > 1e-6:
         for fmap, slab in result.slabs:
@@ -788,10 +971,29 @@ def refold(folded, result, flat_after, gap=0.02):
     if adds:
         out = out.fuse(adds)
     try:
-        out = out.removeSplitter()
+        out = merge_faces.refined(out)
     except Exception:
         pass
     return out
+
+
+def _holds_material(tools, solid, samples=500):
+    """True when some point well inside a tool is inside the solid (sampled; no boolean)."""
+    import random
+
+    rnd = random.Random(1)
+    for tool in tools:
+        bb = tool.BoundBox
+        for _k in range(samples):
+            p = App.Vector(
+                rnd.uniform(bb.XMin, bb.XMax), rnd.uniform(bb.YMin, bb.YMax), rnd.uniform(bb.ZMin, bb.ZMax)
+            )
+            try:
+                if tool.isInside(p, 1e-6, False) and solid.isInside(p, 1e-6, False):
+                    return True
+            except Exception:
+                continue
+    return False
 
 
 def _column(fmap, slab, result):
@@ -837,17 +1039,57 @@ def _fold_piece(fmap, piece, T, gap):
     hi_r = fmap.inner_radius + T + gap
     for wire in wires:
         try:
-            tools.append(_fold_wire(fmap, wire, base, lo_r, hi_r))
-            continue
+            tool = _boolean_ready(_fold_wire(fmap, wire, base, lo_r, hi_r))
+            if tool is not None:
+                tools.append(tool)
+                continue
         except Exception:
             pass  # a polygon through dense points below is always possible
         try:
-            tools.append(_fold_polygon(fmap, wire, base, lo_r, hi_r))
+            tool = _boolean_ready(_fold_polygon(fmap, wire, base, lo_r, hi_r))
         except Exception as exc:
             raise UnfoldError(
                 "the cut across the bend at Face%d could not be folded: %s" % (fmap.index + 1, exc)
             )
+        if tool is None:
+            raise UnfoldError(
+                "the cut across the bend at Face%d could not be folded into a clean solid"
+                % (fmap.index + 1)
+            )
+        tools.append(tool)
     return tools
+
+
+def _bop_ok(shape):
+    try:
+        shape.check(True)
+        return True
+    except Exception:
+        return False
+
+
+def _boolean_ready(tool):
+    """The folded tool as a boolean can use it, or None. A curve folded onto the bend lies a
+    hair off the cylinders it bounds ("InvalidCurveOnSurface"); OpenCASCADE's booleans then
+    silently do nothing with the tool (a cut laid flat from a bend's inside face was not
+    folded back at all, the part left unchanged without a word): its tolerance is raised
+    until the boolean checker accepts it."""
+    if tool is None or tool.isNull():
+        return None
+    # one check (about 66 ms); a tool that fails it gets a ten-thousandth of a millimetre of
+    # tolerance, which is what the checker wants (a tool that passes is left alone: raising
+    # its tolerance can make it fail). refold() still refuses a cut that takes nothing.
+    if _bop_ok(tool):
+        return tool
+    for tol in (1e-4, 1e-3):
+        fixed = tool.copy()
+        try:
+            fixed.fixTolerance(tol)
+        except Exception:
+            continue
+        if _bop_ok(fixed):
+            return fixed
+    return None
 
 
 def _to_radius(fmap, base, radius):
@@ -888,9 +1130,9 @@ def _fold_wire(fmap, wire, base, lo_r, hi_r):
     sides = [Part.makeRuledSurface(a, b) for a, b in zip(rings[0], rings[1])]
     shell = Part.Shell(sides + caps)
     shell.fix(1e-7, 1e-7, 1e-7)
-    tool = Part.Solid(shell)
-    if tool.Volume < 0:
-        tool.reverse()
+    from .shell_solid import solid_of
+
+    tool = solid_of(shell)
     if not tool.isValid() or tool.Volume < 1e-9:
         raise UnfoldError("ruled tool not valid")
     return tool

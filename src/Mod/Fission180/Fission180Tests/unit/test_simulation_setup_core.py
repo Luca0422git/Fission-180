@@ -324,6 +324,55 @@ class Tree(unittest.TestCase):
         self.assertEqual(s.item_icon("constraint", "new_kind"), "sim_constraints")
 
 
+class LoadCases(unittest.TestCase):
+    def _tree(self):
+        cases = [
+            {"id": "1", "label": "Load Case 1", "active": False, "constraints": [_item("Fixed1")], "loads": []},
+            {
+                "id": "2",
+                "label": "Lifted",
+                "active": True,
+                "constraints": [_item("Fixed2")],
+                "loads": [_item("Force2", "load", "force")],
+            },
+        ]
+        return s.tree("D", "mm", [_study(cases=cases, gravity=True)], "SimStudy", [])
+
+    def test_a_row_per_case_with_its_items(self):
+        tree = self._tree()
+        rows = [n for n in _walk(tree) if n["kind"] == "sim_loadcase"]
+        self.assertEqual([r["label"] for r in rows], ["Load Case 1", "Lifted"])
+        # the first keeps the key a study had with one case (open rows, tests)
+        self.assertEqual(rows[0]["key"], "sim_loadcase:SimStudy")
+        self.assertEqual(rows[1]["key"], "sim_loadcase:SimStudy:2")
+        self.assertEqual([r["case"] for r in rows], ["1", "2"])
+        self.assertTrue(rows[1]["active"] and not rows[0]["active"])
+        second = [n["label"] for n in _walk(rows[1])]
+        self.assertIn("Fixed2", second)
+        self.assertIn("Force2", second)
+        self.assertIn("Gravity", second)  # (gravity acts in every load case)
+        self.assertNotIn("Fixed1", second)
+        keys = [n["key"] for n in _walk(tree)]
+        self.assertEqual(len(keys), len(set(keys)), "keys are unique")
+
+    def test_one_case_as_before(self):
+        tree = s.tree("D", "mm", [_study(constraints=[_item("F")])], "SimStudy", [])
+        row = next(n for n in _walk(tree) if n["kind"] == "sim_loadcase")
+        self.assertEqual((row["label"], row["key"], row["active"]), ("Load Case 1", "sim_loadcase:SimStudy", False))
+        entries = s.menu_for(row)
+        self.assertNotIn("Delete Load Case", entries)  # (a study keeps one)
+        self.assertNotIn("Activate Load Case", entries)
+        self.assertIn("New Load Case", entries)
+
+    def test_menus(self):
+        rows = [n for n in _walk(self._tree()) if n["kind"] == "sim_loadcase"]
+        first = s.menu_for(rows[0])
+        self.assertEqual(first[0], "Activate Load Case")
+        for want in ("Clone Load Case", "Rename", "Delete Load Case", "Structural Loads"):
+            self.assertIn(want, first)
+        self.assertNotIn("Activate Load Case", s.menu_for(rows[1]))  # (already active)
+
+
 class Menus(unittest.TestCase):
     def test_study_menu(self):
         self.assertIn("Activate", s.menu_for({"kind": "sim_study", "active": False}))

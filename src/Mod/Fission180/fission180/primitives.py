@@ -45,6 +45,7 @@ import FreeCAD as App
 
 from . import extrude
 from . import primitives_core as core
+from . import merge_faces
 
 KINDS = core.KINDS
 OPERATIONS = core.OPERATIONS
@@ -336,6 +337,24 @@ def auto_operation(base_shape, tool):
         except Exception:
             gap = 0.0
     return core.operation_for(True, inside, tool.Volume - inside, gap)
+
+
+def work_body(home, options, doc=None):
+    """The body a step acts on: the body its dialog found it going into (options["into"],
+    a body's name, for a Join, Cut or Intersect: Fusion acts on the body the shape goes
+    into, extrude_bodies_core.one_body), else `home` (the plane's, face's or path's body).
+    A step saved before 2026-12-17 has no "into": it stays in `home`, as it was made."""
+    try:
+        name = (options or {}).get("into")
+        if not name or (options or {}).get("operation") not in ("join", "cut", "intersect"):
+            return home
+        doc = doc or (home.Document if home is not None else None)
+        body = doc.getObject(name) if doc is not None else None
+        if body is not None and body.TypeId == "PartDesign::Body":
+            return body
+    except Exception:
+        pass
+    return home
 
 
 def made_operation(meta):
@@ -838,7 +857,7 @@ class PrimitiveFeature:
         tool.Placement = place.multiply(obj.AttachmentOffset).multiply(tool.Placement)
         result = base.Shape.common(tool)
         if obj.Refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         if result.isNull() or not result.Solids or result.Volume < TOL:
             raise PrimitiveError(
                 "The %s does not overlap the body, so Intersect would leave nothing."
@@ -924,7 +943,7 @@ def build(kind, ref, options, feature=None, name=None):
     options = with_defaults(kind, options)
     check(kind, options)
     ref = check_ref(ref)
-    src = owner_body(ref[0])
+    src = work_body(owner_body(ref[0]), options, ref[0].Document)
     if src is None:
         raise PrimitiveError("Select a plane or a face of a body.")
     if feature is not None and _uses_itself(feature, ref):

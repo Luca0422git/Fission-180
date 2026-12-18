@@ -430,7 +430,7 @@ define(
     "points to, XY +Z, XZ -Y, YZ +X, flip the other; split_body; split_faces; fill uniform "
     "| minimal | no_fill closes the cut or not); shell (thickness mm); "
     "smooth (scans: it rounds a CAD part's edges); combine (tools; join | cut | intersect | "
-    "merge; bodies sharing a flat face: exact up to 5,000 faces, else refused); separate; "
+    "merge; exact at any size, touching or not; bodies must be closed); separate; "
     "reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, "
     "erase_fill, group, reverse, move, smooth). groups / faces limit smooth, reverse_normal, "
     "separate. Answers triangles, closed or not, time.",

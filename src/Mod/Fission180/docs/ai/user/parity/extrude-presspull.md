@@ -147,6 +147,7 @@ three planes with the same keys).
 | Box, Cylinder (Height) | plus goes along the plane's normal, +Y, like an extrude and an offset from the same plane (a Box is one "Box Primitive" step in Fusion's timeline, not a sketch and an extrude: Forum) | Guess for the sign (no page found that states it; the plane's normal is the one direction Fusion's other commands count along) | a new primitive notes `"front": true` in its options and is built in Fusion's frame of the Front plane (`primitives.front_turned`, `FRONT_TURN`: x = X, y = -Z, z = +Y) |
 | Coil (Height) | as Cylinder | Guess (same construction) | the same note |
 | Sphere, Torus | lie in the plane's middle: no side | - | the note, no visible change |
+| Gear (Thickness) | as Cylinder (Fusion's gear sample extrudes a sketch on the plane) | Guess (same construction) | a new gear notes `"front_side": true` and turns only its thickness round (`gear.thickness_sign`, 2026-12-17): the gear lies where it was clicked, teeth as before |
 | Hole from a sketch point | drills into the part | Guess (what `hole.py` was built to in wave 3: "Fusion drills into the part"); checked in the scenario on the three planes | already so (`hole.py` turns the hole into the material); nothing changed |
 | Rib, Web (One Side) | plus is +Y | as Extrude | the sketch's mark (first builder) |
 | Revolve (angle), Sweep (distance along the path), Loft, Emboss (depth from the face), the Move triad (world axes) | do not count from a plane's normal | - | nothing to turn |
@@ -164,8 +165,9 @@ models, saved scripts, an AI's earlier calls), and their documentation states th
 every plane. Two things were done so that this stays true next to the dialogs: the extrude
 op turns its options round on a sketch that a person's Extrude marked Fusion's way
 (`_along_plane_normal`: the step still goes to -Y), and the tools' help text says that a
-number typed in a dialog for a step on XZ has the other sign. Gear (`gear*.py`, modify's)
-still counts its thickness FreeCAD's way on the Front plane.
+number typed in a dialog for a step on XZ has the other sign. The Gear dialog counts its
+thickness Fusion's way since 2026-12-17 (the table above); a gear the AI tools make still
+counts FreeCAD's way.
 
 The report's two other sign cases: "Cylinder Height -8 came out going +8 into the first
 body" was the typed -8 landing in the box of another arrow (the one the mouse rested on);
@@ -232,6 +234,51 @@ Fission 180 tapered each profile by itself (FreeCAD's Pad does) and so held -11 
 (`extrude_prism.merged_faces`); such an extrude is Fission 180's own extrude feature
 (`extrude.tapers_as_one`). Profiles that do not touch stay separate. Scenario
 `book_extrude_taper` (22 checks).
+
+Touching profiles from **different sketches** do the same, exactly as if they were drawn in
+one sketch (2026-12-17). Two whole sketches extruded together (a design step's
+`more_profiles`, a script) failed with "taper angle too steep": FreeCAD's hidden profile
+binder joins the lines of every sketch it carries before it makes the face, so two
+rectangles sharing a side became one face whose outline ran up the shared side and back down
+it, which OpenCASCADE cannot offset; a thin wall and Intersect failed on it too. Such a face
+is now split back into its areas first (`extrude_prism.unpinched`), also for one whole sketch
+whose own loops share a side. The dialog was not affected (it takes a sketch's areas). Checks:
+`extrude_taper_picture_check` (two sketches against one, taper +/-5, One Side / Symmetric /
+Two Sides / Join / Cut / thin), goldens `extrude_taper_two_sketches` and
+`extrude_taper_two_sketches_cut`, scenario `extrude_taper_two_sketches`. Still open: an
+**untapered** extrude of such whole sketches is FreeCAD's own Pad, which extrudes the binder's
+face as it is (a solid with a doubled inside wall that OpenCASCADE's check calls
+self-intersecting; three sketches in an L: not valid).
+
+## A taper's holes lean the other way (2026-12-17)
+
+Fusion's taper is a mold's draft: every wall leans away from the material, so the wall of a
+hole in the profile leans the other way from the outline's. A widening (positive) taper
+narrows the holes, a narrowing one widens them; a hole that would close on itself is refused
+(Autodesk Community: "Extrude Taper option odd behavior!", "extrude taper strangeness": the
+hole grows or shrinks opposite to the outer wall). Checked in Fusion by Luca, 2026-12-17: a
+ring (a circle with a smaller circle inside) extruded up 21 mm with a positive taper widens
+outside towards the top, and its hole gets smaller ("in fusion, the hole gets smaller").
+FreeCAD's Pad and Pocket taper a hole the same way as the outline ("same as outer"), as Fission
+180 did before, so a tapered profile with a hole is now Fission 180's own extrude feature
+(`extrude.tapers_holes`, `extrude_prism.tapered`), in every path: One Side, Symmetric, Two
+Sides, Join / Cut / Intersect / New Body, To Object and All (a hole that closes only past the
+object is built), a thin wall (its wall along a hole leans into the hole, keeping its
+thickness), the AI's `extrude`, and the live picture while the taper disc is dragged. A
+taper that closes a hole says so ("The taper closes a hole of the profile ...") and the angle
+is held at the steepest that builds; the picture stops where the hole would close.
+
+An extrude made before keeps the rule it was built with (`hole_taper` "legacy": stored in
+the step, `ExtrudeFeature.HoleTaper` "Legacy"), so an old design opens, and edits, unchanged;
+an old extrude whose shape does not depend on it (no taper, or no hole) takes the new rule
+when edited. Tests: `test_extrude_taper_holes_freecad` (a ring both ways, a square hole,
+Symmetric, Two Sides, thin, a cut, To Object, a hole that closes, an old Pad and an old thin
+extrude saved, reopened and edited, a new one saved), golden models `extrude_taper_holes_*`,
+scenario `extrude_taper_picture` (T5 to T7).
+
+The live picture also stops where far-apart parts of a tapered outline grow into each other
+(a mouth that shuts, two holes widening into each other, a hole widening into the outline:
+`live_stop.meeting`), as the other pictures stop past a limit.
 
 ## Values past what fits stop at the limit (Luca's decision, 2026-10-21)
 
@@ -420,7 +467,7 @@ and `extrude_to_selected_face_extended`.
 | Start: Profile Plane / Offset / Object | Same. Offset has its own blue arrow. Object: a flat face or plane parallel to the profile. |
 | Direction: One Side / Two Sides / Symmetric | Same. Two Sides has a Side Two group (extent, distance, taper). Symmetric has Measurement Half / Whole Length (Half by default). |
 | Extent: Distance / To Object / All | Same. To Object: a face, a plane or another body (extends the face's plane). All: through everything, with Flip. |
-| Taper Angle with a handle | Field plus a curved blue handle at the end of the extrusion; negative narrows (as Fusion). |
+| Taper Angle with a handle | Field plus a curved blue handle at the end of the extrusion; negative narrows (as Fusion); a hole in the profile leans the other way (a widening taper narrows it), see "A taper's holes lean the other way". |
 | Operation: Join / Cut / Intersect / New Body / New Component | Join, Cut, Intersect, New Body, New Component (`parity/components.md`). Dragging into the part switches to Cut unless you chose. The first solid shows New Body. |
 | Live preview, OK / Cancel / Esc, one undo step | Same. Esc works with the mouse in the 3D view. |
 | Manipulators drawn over the model and grabbable through it | Same (2026-10-13, Luca: "arrows get occluded by bodies"): the arrows, the taper disc and the hole's position handle are drawn in front of any body (Coin's annotation node) and a press on a visible arrow starts the drag even when a body is nearer to the camera (pick style "shape on top"); `taskui.on_top_root`, scenario `handles_on_top`. The whole drawn arrow is grabbable, the half that sits inside the part included: a press on its line takes the arrow, a press beside it picks the face (`extrude_presspull_qa3` P14). |
@@ -500,21 +547,107 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
 
 | Fusion | Fission 180 |
 |---|---|
-| Faces: offset, neighbours extended or trimmed | Same: slabs are added/removed, then the step faces left at sloped neighbours or shared corners are removed with OpenCASCADE's defeaturing, which extends the neighbours (golden `pp_multi_face_corner`, `pp_slanted_neighbours`, `pp_three_faces_corner`, `pp_slanted_side_pull`, `pp_slanted_push`). |
+| Faces: offset, neighbours extended or trimmed | Same: slabs are added/removed, then the step faces left at sloped neighbours or shared corners are removed with OpenCASCADE's defeaturing, which extends the neighbours (golden `pp_multi_face_corner`, `pp_slanted_neighbours`, `pp_three_faces_corner`, `pp_slanted_side_pull`, `pp_slanted_push`). Cones, rings, pieces of spheres and freeform faces too (golden `pp_cone_side_pull`, `pp_cone_side_push`; headless `presspull_complex_check`). |
+| Rounds (fillets) along a moved face stay, with their radius | Same: the rounds touching the moved faces smoothly (and the rounds and corner balls joined to them) are taken off, the faces moved on the sharp part, the sharp edges rounded again (`presspull_blends.py`; golden `pp_round_box_pull`, `pp_round_box_push`, `pp_round_hole_shrink`). |
+| A fillet face: change its radius | Same with a fillet step (its radius is edited, as before). On a body without one (a base feature, an imported part) the picked rounds are made again with a new radius: pulled out by d (material added) an outside round gets r - d, an inside round r + d (golden `pp_round_faces_radius`). The balls where rounds meet at a corner, picked alone, are refused with the reason ("pick the rounds next to it"). |
 | Several faces; click again to drop | Same, also on the moved face in the preview. Tangent Chain picks smoothly connected faces (off by default). |
 | Edges -> fillet, fillet face -> radius | Same as before. |
 | Q on a sketch profile -> Extrude | Same: visible sketch areas are shaded while Press Pull waits. |
 
 ## Known gaps (honest list)
 
-- **Complex shapes: work in progress** (Luca, 2026-10-16: "press pulling complex shapes is
-  rough. the whole program freezes ... the shape it spits out is all sorts of
-  'interesting'"). Faces that are not planes or cylinders go through OpenCASCADE's offset
-  with fill and then defeaturing, and every preview tick rebuilds the whole document; on
-  freeform or many-face picks that is slow and the kernel's result can be odd. Until the
-  face-editing engine (outline 9.1) handles them, the Press Pull icon carries a small
-  yellow warning triangle, the ribbon tooltip and the dialog say "Work in progress: on
-  complex shapes ... can be slow and give odd results" (scenario `limits_notes` A).
+- **Complex shapes** (Luca, 2026-10-16: "press pulling complex shapes is rough. the whole
+  program freezes ... the shape it spits out is all sorts of 'interesting'"; the yellow
+  work-in-progress warning on the button and in the dialog came off with the fix
+  `fix/ki-press-pull-complex`, 2026-12-18). What was wrong, and what it does now:
+  - The steps left by a slab's side were found only on planes, cylinders and spheres: on a
+    cone, a ring or a freeform face the side stayed as a lip or step (a frustum's side pulled
+    1 mm: 5 faces, 0.3 % short). Now any surface is compared point by point.
+  - A whole ring, a dome, the ball at a rounded corner could not be offset at all
+    (OpenCASCADE: "no closed bounds"; a closed shell read as "no material"): rings and pieces
+    of spheres bounded by circles have exact slabs now, other closed shells become solids.
+  - Rounds along a moved face were cut through or left as a lip (rounded box, top +2: 30
+    faces, 4 % short). They are taken off and made again (table above). Taking them off on the
+    whole part cost 0.18 s per round (38 s for a plate with 100 rounded holes): it is done on a
+    small piece around each group of rounds and kept for the whole drag (8 s for the first
+    exact preview of those 100 holes, 2.5 s for the next ones; the live picture follows the
+    mouse meanwhile).
+  - A push into a freeform face whose edge leans over its neighbour kept a sliver (the moved
+    face would have to grow past its edge, which OpenCASCADE cannot do with a bounded
+    B-spline; defeaturing then gave the shape back unchanged and called it done): the part is
+    now split by the moved surface continued past the edges (an interpolated B-spline sheet,
+    1e-6 of the volume) and the slab with the sliver is taken away.
+  - A result with less material after a pull (or more after a push) is refused with the reason
+    instead of shown.
+  Second pass (same branch, 2026-12-18, the coordinator's list):
+  - **A face with a tangent neighbour** (a dome on a cylinder, the round end of a slot).
+    Fusion assumption (Guess: no source found): a face that stays is extended along its own
+    surface, the way it goes on smoothly, until it meets the moved face; when it cannot reach
+    it, the move fails. Fission 180: pulled out, the material added next to such a neighbour is
+    kept on the neighbour's side of its surface (the cylinder goes on up to meet the larger
+    ball; before, OpenCASCADE took the other meeting point, the ball bulging down over the
+    cylinder: 7372 instead of 6149 mm^3; golden `pp_tangent_dome_pull`, `pp_slot_end_pull`).
+    Pushed in (the neighbour would have to grow back into the part) it is refused with the
+    reason and the hint to use Tangent Chain, instead of a ledge and a note.
+  - Found on the way: the ring slab of a cylinder whose axis points down (a slot's round end)
+    was turned the wrong way round, inside the part: nothing was added. It is checked now.
+    And a part whose own placement is turned (a revolve of a Front-plane sketch) could not
+    be offset ("BRepOffsetAPI_MakeOffsetShape not done"): the placement goes into the geometry
+    first.
+  - **Freeform push, exact:** the moved surface continued past the edges is now the exact
+    offset of the face's surface continued exactly (`surface_extend.py`: a B-spline's end
+    span continued as the same polynomial, in homogeneous coordinates for rational ones; a
+    spline extruded or turned through its curve), not an interpolated sheet (1e-9 of the
+    volume instead of 1e-7). The interpolation stays as the last fallback. A pull that needs
+    the moved face to grow past its edge uses the same continued face for its slab and cuts
+    what sticks out past the neighbours' surfaces. A boolean that came back with almost nothing
+    added or taken (a wavy B-spline top pushed in: +0.003 mm^3, and that passed) is not taken
+    for a result. Left: on such a pull the side walls keep a seam where the added piece meets
+    them (FreeCAD hands out copies of a surface, so OpenCASCADE does not merge the two faces).
+  - **Speed** (100 rounded holes, real FreeCAD here): first exact preview 8 s -> 3 s, the next
+    drag steps 2.5 s -> 1.8 s. Rounds are taken off once per distinct shape of piece and the
+    result moved to the others; many faces in separate places with rounds next to them are
+    done on small pieces cut out around them, once per distinct piece, and only the material
+    that changed is put back (`presspull_local.py`; a piece whose change reaches its cut sends
+    the whole part the plain way). What is left is one boolean of the plate with the 100
+    changed bits (about 1.6 s): OpenCASCADE's own time.
+  Third pass (same branch, 2026-12-18):
+  - **No seam on continued freeform walls:** faces next to each other on one freeform surface
+    (compared by sampled points and normals, both ways) are made again as one face from their
+    outer edges and sewn back (`face_merge.py`; the wavy block pulled: 10 faces -> 6). Used
+    after every Press Pull and Replace Face.
+  - **Drag steps under 1 s** (100 rounded holes: 1.8 s -> 0.9 s): the part is put together
+    from its faces instead of a boolean: the faces outside the pieces (the plate's top and
+    bottom cut round the pieces once per drag) and the new pieces' own faces, sewn; the fuse
+    stays as the fallback. The first exact preview is 2.9 s (cutting the pieces out).
+  - **Replace Face and Move Face**, bug hunt on the same shapes: flat faces onto a parallel
+    plane are now a Press Pull by the distance between the planes (rounds kept: a rounded
+    box's top replaced or moved had 30 faces and up to 2.4 cm^3 off; golden
+    `modify_move_face_rounded_top_up`, `..._down`); a curved face replaced by a plane is swept
+    along the plane's normal (a dome was swept sideways and kept a piece of the ball: 4581
+    instead of 4712 mm^3); a column side that goes on up a freeform wall is no step (a wavy
+    top replaced by a plane above it kept a step). Delete Face on one round of a network of
+    rounds, on a dome's ball or on a slot's round end is refused with the reason, as Fusion
+    cannot close those gaps either (checked, left as is).
+  Fourth pass (same branch, 2026-12-18):
+  - **Delete Face heals more** (`delete_heal.py`, after defeaturing): one round of a network of
+    rounds is made sharp and the others are made again (the same as Fillet on the other edges);
+    a gap whose edges lie in one plane gets a flat cap (a dome's ball deleted: a flat-topped
+    cylinder); a gap whose straight edges lie in one plane is cut there (a slot's round end
+    deleted: a flat end). Fusion assumption: it heals these too (Guess). The refusal stays where
+    none of these closes the gap into a valid solid.
+  - **First exact preview with 100 rounded holes: 2.8 s -> 2.2 s.** When every piece holds the
+    same thing, one piece is cut out and moved to the others; a flat face crossed by the pieces
+    is built from its outline and their rectangles (no boolean). Not reached: 1.5 s (what is
+    left is OpenCASCADE's: the face with 100 holes, the sewing, the validity check).
+  - **The live picture is shown only where it is exact**: its points move in step with the
+    distance, so a tangent neighbour (sqrt((r+d)^2 - r^2)), rounds whose radius changes and a
+    freeform face's edge sliding along its neighbours were off by up to the whole distance.
+    There it is not shown now and the exact preview follows on pauses; where it is shown (a
+    cone, a box with rounds along the face, 20 rounded holes) every point lies on the exact
+    solid.
+  Still open: whether Fusion's Offset Face (not Press Pull) on a fillet face also changes the
+  radius is a guess.
 
 - **Click a face to end the extrude** (2026-10-16): Press Pull on a *face* (an offset, not an
   extrude) does not snap its arrow to a clicked face yet (Fusion does once the drag started,

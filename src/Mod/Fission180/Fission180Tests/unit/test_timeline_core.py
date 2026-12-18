@@ -514,6 +514,58 @@ class ComponentStepTests(unittest.TestCase):
         self.assertEqual(state["Fillet"], "done")
 
 
+class HardwarePartTests(unittest.TestCase):
+    """A Hardware part is its component's step and its Hardware step (Fusion: one step): the
+    marker never stands between them (2026-12-18: the screws stayed in their holes)."""
+
+    def rows(self):
+        return one_body() + [
+            feat("Screw", "App::Part", 6, body=None, rolls=True, own_label=True),
+            feat("Hardware", "Fission180::Hardware", 7, body="ScrewBody", component_name="Screw"),
+            feat("Rigid", "Fission180::Joint", 8, body=None, rolls=True),
+        ]
+
+    def tips(self, hardware="Hardware"):
+        return {"Body": "Fillet", "ScrewBody": hardware}
+
+    def test_the_part_rolled_back_rolls_its_component_back(self):
+        tl = core.build(self.rows(), self.tips(None))
+        state = {i.name: i.state for i in tl.items}
+        self.assertEqual(state["Screw"], "rolled_back")  # (it was done: between the two)
+        self.assertEqual(state["Hardware"], "rolled_back")
+        self.assertEqual(state["Fillet"], "done")
+        self.assertEqual(tl.marker, tl.names().index("Screw"))
+
+    def test_dropped_between_goes_after_the_part(self):
+        tl = core.build(self.rows(), self.tips())
+        slot = tl.names().index("Hardware")  # right after the component's step
+        tips, before = core.marker_for_slot(tl, slot)
+        self.assertEqual(tips, None)  # every solid step stays done
+        self.assertEqual(before, "Rigid")  # the marker after the Hardware step
+
+    def test_roll_here_on_the_component_is_after_the_part(self):
+        tl = core.build(self.rows(), self.tips(None))
+        slot = tl.find("Screw").index + 1
+        tips, before = core.marker_for_slot(tl, slot)
+        self.assertEqual(tips["ScrewBody"], "Hardware")
+        self.assertEqual(before, "Rigid")
+
+    def test_other_components_keep_their_place(self):
+        # a component then a step of its own body: the marker can stand between (Fusion)
+        rows = one_body() + [
+            feat("Comp", "App::Part", 6, body=None, rolls=True, own_label=True),
+            feat("Pad9", PAD, 7, body="CompBody", component_name="Comp"),
+        ]
+        tl = core.build(rows, {"Body": "Fillet", "CompBody": None})
+        state = {i.name: i.state for i in tl.items}
+        self.assertEqual(state["Comp"], "done")
+        self.assertEqual(state["Pad9"], "rolled_back")
+        slot = tl.names().index("Pad9")
+        tips, before = core.marker_for_slot(tl, slot)
+        self.assertEqual(before, None)
+        self.assertEqual(tips, None)  # already there
+
+
 class ShownWhileSketchingTests(unittest.TestCase):
     """What a body shows while one of its sketches is open (Luca: a sketch on an edited
     face showed the part as it was before the edits)."""

@@ -116,7 +116,9 @@ def add_sheet(page, index=None):
     name = _next_name(main)
     sources = [s for s in (drawing._get(page, "Fission180Sources", []) or []) if drawing.alive(s)]
     if not sources:
-        sources = [s for s in (drawing._get(main, "Fission180Sources", []) or []) if drawing.alive(s)]
+        sources = [
+            s for s in (drawing._get(main, "Fission180Sources", []) or []) if drawing.alive(s)
+        ]
     new = drawing.create_drawing(
         doc,
         sources or drawing.design_bodies(doc),
@@ -126,6 +128,7 @@ def add_sheet(page, index=None):
         title_block=bool(drawing._get(page, "Fission180TitleBlock", True)),
         label=page_label(main, name),
         contents=drawing._get(main, "Fission180Contents", ""),
+        layout=drawing.layout_of(page),
     )
     drawing._mark(new, SHEET_TYPE)
     drawing._add(new, "App::PropertyString", "Fission180DrawingOf", main.Name)
@@ -141,6 +144,108 @@ def add_sheet(page, index=None):
     refresh_titles(main)
     log("sheet %s added to %s (%d sheets)" % (name, main.Label, len(order)))
     return new
+
+
+def set_sheet_settings(page, standard=None, sheet=None):
+    """Another standard (ISO / ASME) or size for one sheet of a drawing (Fusion: a sheet's
+    size and standard can be changed after the drawing was made; it was fixed at Create
+    Drawing). The sheet is drawn again at its new size with its title block (every field
+    kept: what was typed and what follows the design, Size and Standard now the new ones);
+    the projection follows the standard (first angle for ISO, third angle for ASME: the
+    projected views go to their sides). Without a size, a new standard takes the size that
+    stands where the old one did (A3 -> B). Views, tables and notes stay where they are on
+    the paper: returns the labels of those that are now (partly) off the sheet."""
+    standard = standard or drawing.standard_of(page)
+    if standard not in drawing.core.STANDARDS:
+        raise SheetError("Choose ASME or ISO.")
+    old_standard, old_sheet = drawing.standard_of(page), drawing.sheet_of(page)
+    if not sheet:
+        sheet = drawing.core.same_size_in(old_standard, old_sheet, standard)
+    if sheet not in drawing.core.sheet_names(standard):
+        raise SheetError(
+            "%s has no %s sheet: choose one of %s."
+            % (standard, sheet, ", ".join(drawing.core.sheet_names(standard)))
+        )
+    if (standard, sheet) == (old_standard, old_sheet):
+        return []
+    old_corner = drawing.core.frame_rect(old_standard, old_sheet)[2:]
+    texts = drawing.title(page)
+    template = drawing._get(page, "Template", None)
+    title_block = bool(drawing._get(page, "Fission180TitleBlock", True))
+    if template is not None:
+        template.Template = drawing.template_file(
+            standard, sheet, title_block, drawing.layout_of(page)
+        )
+    page.Fission180Standard = standard
+    page.Fission180Sheet = sheet
+    if page.ProjectionType != drawing.core.projection_of(standard):
+        page.ProjectionType = drawing.core.projection_of(standard)
+        _swap_projected(page)
+    if texts:
+        drawing.set_title(page, texts, by_hand=False)
+    drawing.refresh_title(page)
+    drawing.keep_aligned(page)
+    rects, labels = [], []
+    for view in drawing.all_views(page):
+        try:
+            rects.append(drawing.view_rect(view))
+            labels.append(view.Label)
+        except Exception:
+            continue
+    _keep_in_corner(page, old_corner, drawing.core.frame_rect(standard, sheet)[2:])
+    from . import drawing_tools
+
+    for obj in drawing.annotations(page):
+        # (every table: the parts list, a hole table, a revision table, a bend table; they
+        # were left out, so a table now beyond the sheet's edge was not said)
+        if drawing_tools._is_table(obj):
+            try:
+                rects.append(drawing_tools.table_rect(obj))
+                labels.append(obj.Label)
+            except Exception:
+                continue
+    off = [labels[i] for i in drawing.core.off_sheet(rects, standard, sheet)]
+    log(
+        "sheet %s: %s %s (was %s %s)%s"
+        % (
+            page.Label,
+            standard,
+            sheet,
+            old_standard,
+            old_sheet,
+            (", off it: %s" % off) if off else "",
+        )
+    )
+    return off
+
+
+def _keep_in_corner(page, old, new):
+    """A revision table hanging from the frame's top right corner (where it is made) goes to
+    the new frame's corner: it stayed at the old one, in the middle of a bigger sheet or off
+    a smaller one."""
+    from . import drawing_revisions
+
+    table = drawing_revisions.revision_table_of(page)
+    if table is None:
+        return
+    corner = list(drawing._get(table, "Fission180Corner", []) or [])
+    if len(corner) == 2 and abs(corner[0] - old[0]) < 1e-6 and abs(corner[1] - old[1]) < 1e-6:
+        drawing_revisions.move_corner(table, new[0] - old[0], new[1] - old[1])
+
+
+def _swap_projected(page):
+    """First angle <-> third angle: each projected view goes to the other side of its parent
+    (the view from the right stands left of the front view in first angle, right of it in
+    third angle)."""
+    for view in drawing.all_views(page):
+        parent = drawing._get(view, "Fission180Parent", None)
+        if not drawing.alive(parent) or not drawing._get(view, "Fission180Kind", ""):
+            continue
+        px, py = drawing.view_position(parent)
+        x, y = drawing.view_position(view)
+        drawing.set_place(view, px - (x - px), py - (y - py))
+        if "Fission180Offset" in view.PropertiesList:
+            view.Fission180Offset = [px - x, py - y]
 
 
 def rename_sheet(page, name):

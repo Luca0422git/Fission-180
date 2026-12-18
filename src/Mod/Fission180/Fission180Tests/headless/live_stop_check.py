@@ -21,9 +21,10 @@ stop at a value the exact step builds (a little below the limit: "-" when it doe
 Extrude's taper is checked on the picture alone (against the exact extrusion:
 extrude_taper_picture_check): `limit` is where the profile closes up, `raw` how far the end
 lies outside the profile's box. A
-cylinder drafted past its point: the exact draft (drafting.draft_shape) builds an hourglass,
-two cones meeting at a point, that OpenCASCADE calls valid; `limit` is the angle of the point
-there (where a real solid ends), and the line adds "(step builds to <v>)". At the end:
+cylinder drafted past its point: OpenCASCADE's draft builds an hourglass, two cones meeting at
+a point, that it calls valid (drafting.past_point refuses it since 2026-12-17); `limit` is the
+angle of the point (where a real solid ends), and the line adds "(step builds to <v>)": the
+steepest angle the step builds, now the point too. At the end:
 "[Fission 180] live stop done <cases>". Fission180Tests/unit/test_live_stop_freecad.py runs it
 and checks the numbers.
 """

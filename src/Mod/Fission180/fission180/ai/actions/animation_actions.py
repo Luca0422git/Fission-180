@@ -47,9 +47,8 @@ def _need_components(doc):
     """An animation moves components: a design without any is refused, in an AI's words."""
     if not _animation().movables(doc):
         raise UserError(
-            "Not done: an animation moves components, and this design has no components. "
-            "Make them first: components_from_bodies turns the bodies into components, "
-            "new_component makes an empty one."
+            "Not done: %s Make them first: components_from_bodies turns the bodies into "
+            "components, new_component makes an empty one." % _animation().no_components_text(doc)
         )
 
 
@@ -497,9 +496,12 @@ def anim_publish_video(ctx, args):
 
     animation = _animation()
     doc = ctx.need_doc()
-    kind = args.get("format", "avi")
-    if kind == "mp4" and animation_video.ffmpeg() is None:
-        raise UserError("Not done: %s" % animation_video.mp4_help())
+    kind = args.get("format")
+    if not kind:  # (the path's own extension says which, else Fusion's MP4)
+        ext = os.path.splitext(str(args.get("path") or ""))[1].lower().lstrip(".")
+        kind = ext if ext in animation_video.EXTENSIONS else animation_video.default_format()
+    if kind == "mp4" and animation_video.mp4_problem() is not None:
+        raise UserError("Not done: %s Use format avi." % animation_video.mp4_problem())
     if args.get("scope", "current") == "all":
         names = animation.storyboards(doc)
         if not names:

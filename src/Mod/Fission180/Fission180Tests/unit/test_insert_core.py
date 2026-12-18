@@ -40,6 +40,58 @@ class UnitTests(unittest.TestCase):
             self.assertIsNone(insert.dxf_file_unit(os.path.join(folder, "missing.dxf")))
 
 
+class DxfUnitTests(unittest.TestCase):
+    """How a DXF's curves are scaled (insert.dxf_unit_factor). FreeCAD reads a DXF that
+    declares its unit in mm, one that declares none as mm too; Fusion: "if the DXF has no
+    units information, the design's units are used" (files bug hunt, 2026-12-18)."""
+
+    def test_as_in_the_file_a_declared_unit_is_already_read(self):
+        self.assertEqual(insert.dxf_unit_factor(25.4, None, 1.0), 1.0)
+        self.assertEqual(insert.dxf_unit_factor(25.4, None, 25.4), 1.0)
+
+    def test_as_in_the_file_a_unit_less_file_counts_in_the_design_unit(self):
+        self.assertEqual(insert.dxf_unit_factor(None, None, 25.4), 25.4)  # an inch design
+        self.assertEqual(insert.dxf_unit_factor(None, None, 10.0), 10.0)  # a cm design
+        self.assertEqual(insert.dxf_unit_factor(None, None, 1.0), 1.0)  # a mm design
+
+    def test_a_chosen_unit_is_what_the_numbers_count_in(self):
+        self.assertEqual(insert.dxf_unit_factor(None, 25.4, 1.0), 25.4)
+        self.assertAlmostEqual(insert.dxf_unit_factor(25.4, 1.0, 25.4), 1.0 / 25.4)
+        self.assertEqual(insert.dxf_unit_factor(25.4, 25.4, 1.0), 1.0)
+
+
+class MeshFileUnitTests(unittest.TestCase):
+    """A 3MF names its unit and Insert Mesh starts there (insert.mesh_file_unit); STL and
+    OBJ name none (files bug hunt, 2026-12-18)."""
+
+    def _three_mf(self, model):
+        import zipfile
+
+        path = os.path.join(tempfile.mkdtemp(prefix="fission180-3mf-"), "part.3mf")
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("3D/3dmodel.model", model)
+        return path
+
+    def test_a_3mf_names_its_unit(self):
+        inch = self._three_mf('<model unit="inch" xmlns="x"><resources/></model>')
+        self.assertEqual(insert.mesh_file_unit(inch), "Inch")
+        plain = self._three_mf('<model xmlns="x"><resources/></model>')
+        self.assertEqual(insert.mesh_file_unit(plain), "Millimeter")  # the 3MF default
+
+    def test_a_unit_unit_type_has_not_is_left_to_the_design(self):
+        micron = self._three_mf('<model unit="micron" xmlns="x"><resources/></model>')
+        self.assertIsNone(insert.mesh_file_unit(micron))
+
+    def test_stl_obj_and_broken_files_name_none(self):
+        folder = tempfile.mkdtemp(prefix="fission180-mesh-")
+        for name in ("part.stl", "part.obj", "broken.3mf"):
+            path = os.path.join(folder, name)
+            with open(path, "w") as handle:
+                handle.write("solid x\nendsolid x\n")
+            self.assertIsNone(insert.mesh_file_unit(path), name)
+        self.assertIsNone(insert.mesh_file_unit(os.path.join(folder, "gone.3mf")))
+
+
 class MeshPlacementTests(unittest.TestCase):
     BOX = ((0.0, 0.0, 0.0), (20.0, 10.0, 5.0))
 

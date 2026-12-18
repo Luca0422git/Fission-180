@@ -37,9 +37,13 @@ the package is imported.
 
   {"op": "sf_rib", "id": "r1", "curves": <curves>, "kind": "rib" | "web", "thickness": 2,
    "thickness_side": "symmetric" | "one_side", "flip_side": false,
-   "depth_type": "to_next" | "depth", "depth": 10, "flip": false, "extend": true}
+   "depth_type": "to_next" | "depth", "depth": 10, "flip": false, "extend": true,
+   "draft_angle": 0, "pull": "XY" | {"face": selector}, "flip_pull": false,
+   "thickness_at": "bottom" | "top", "fillet": 0}
       a Rib (one open curve, grows in the sketch plane) or a Web (open curves, grows out of
-      the sketch plane); always joins the part.
+      the sketch plane); always joins the part. Draft tilts the sides along the pull (an
+      origin plane or a face of the part; none: from the part to the curves), Fillet rounds
+      where it meets the part.
 
   {"op": "sf_rib_edit", "target": "r1", "set": {"thickness": 3, ...}}
 """
@@ -49,7 +53,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import selectors
+from . import selectors, step_rules
 from .core import _PLANE_ROLE, Builder, BuildError
 
 SWEEP_KEYS = (
@@ -193,7 +197,14 @@ def op_sf_sweep(self, step):
         worked_out = sweep.evaluate_formulas(self.doc, filled)
         for key in options["expressions"]:
             options[key] = worked_out[key]  # the values the formulas give now
-    if options.get("operation", "auto") == "auto":
+    if options.get("operation", "auto") == "auto" and step_rules.auto_into(step):
+        # (rules 2: every shown body counts, as in the dialog; step_rules.py)
+        try:
+            tool = sweep.tool_shape(profiles, path, rail, dict(options, operation="join"))
+        except (sweep.SweepError, curves.CurveError) as exc:
+            raise BuildError("%s: %s" % (where, exc))
+        step_rules.choose_bodies(self.doc, tool, options, self.notes)
+    elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
         if tip is not None and not tip.Shape.isNull():
@@ -274,7 +285,14 @@ def op_sf_loft(self, step):
         options["bodies"] = self._extrude_bodies(step)
     if "centerline" in step:
         options.setdefault("guide", "centerline")
-    if options.get("operation", "auto") == "auto":
+    if options.get("operation", "auto") == "auto" and step_rules.auto_into(step):
+        # (rules 2: every shown body counts, as in the dialog; step_rules.py)
+        try:
+            tool = loft.tool_shape(profiles, rails, line, dict(options, operation="join"))
+        except (loft.LoftError, curves.CurveError) as exc:
+            raise BuildError("%s: %s" % (where, exc))
+        step_rules.choose_bodies(self.doc, tool, options, self.notes)
+    elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
         if tip is not None and not tip.Shape.isNull():
@@ -302,7 +320,24 @@ RIB_KEYS = (
     "depth",
     "flip",
     "extend",
+    "draft_angle",
+    "flip_pull",
+    "thickness_at",
+    "fillet",
 )
+
+
+def _rib_pull(builder, pull, where):
+    """The pull direction reference: an origin plane name, or {"face": selector} on the part."""
+    if pull is None:
+        return None
+    if isinstance(pull, str):
+        return (builder._origin(_PLANE_ROLE[pull]), "")
+    base = builder._tip()
+    names = selectors.select(base.Shape, pull["face"], "faces")
+    if len(names) != 1:
+        raise BuildError("%s: the pull selector must pick one face" % where)
+    return (base, names[0])
 
 
 def op_sf_rib(self, step):
@@ -311,6 +346,8 @@ def op_sf_rib(self, step):
     where = "sf_rib %r" % step["id"]
     refs = curves_of(self, step["curves"], where)
     options = {k: step[k] for k in RIB_KEYS if k in step}
+    if "pull" in step:
+        options["pull"] = _rib_pull(self, step["pull"], where)
     try:
         feature = rib.make(refs, options, step["id"])
     except (rib.RibError, curves.CurveError) as exc:

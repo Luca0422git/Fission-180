@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Convert Mesh, Prismatic, with true round faces: the solid built from mesh_fit_core's fitted
-surfaces and outlines (patch 0.1.0-beta.4.5.x, known issue "Convert Mesh (Prismatic) merges
+surfaces and outlines (patch 0.1.0-beta.4.5.1, known issue "Convert Mesh (Prismatic) merges
 flat faces only"). Needs FreeCAD; the fitting itself is mesh_fit_core (unit tested without it).
 
     solid(mesh, tolerance, progress) -> (Part.Solid or None, stats)
@@ -641,9 +641,9 @@ def _assemble(found, points, m, tol, mesh):
                     free += [f.CenterOfMass for f in sh.Faces]
         bad = _narrow(_near_regions(free, faces, regions, tol), faces, regions, found)
         return None, bad, "the fitted faces do not close into one shell (%d shells)" % len(shells)
-    out = Part.Solid(shells[0])
-    if out.Volume < 0:
-        out.reverse()
+    from .shell_solid import solid_of
+
+    out = solid_of(shells[0])
     raw_wrong = []
     if not out.isValid():
         raw_wrong = [f.CenterOfMass for f in out.Faces if not f.isValid()]
@@ -664,7 +664,9 @@ def _assemble(found, points, m, tol, mesh):
                 if found["faces"][r]["model"].kind != "plane" and not f.isValid()
             }
         return None, bad, "the fitted solid is not valid"
-    volume = abs(float(mesh.Volume))
+    from . import mesh as mesh_steps
+
+    volume = mesh_steps.volume(mesh)  # (right far from the origin too)
     allowed = fc.volume_allowance(m, found, tol, volume)
     found["stats"].update(volume=out.Volume, mesh_volume=volume, allowed=allowed)
     if abs(out.Volume - volume) > allowed:

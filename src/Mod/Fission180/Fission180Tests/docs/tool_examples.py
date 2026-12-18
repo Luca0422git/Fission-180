@@ -1149,6 +1149,12 @@ EXAMPLES = [
         "args": {"mesh_size": 5, "gravity": True},
         "note": "a finer mesh and gravity on",
     },
+    {
+        "tool": "load_case",
+        "setup": "sim_ready",
+        "args": {"action": "new", "name": "Lifted"},
+        "note": "a second load case",
+    },
     {"tool": "precheck_study", "setup": "sim_ready", "args": {}, "note": "ready to solve?"},
     {"tool": "solve_study", "setup": "sim_ready", "args": {}, "note": "solve it"},
     {

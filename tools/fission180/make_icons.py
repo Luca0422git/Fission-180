@@ -489,7 +489,6 @@ def _():
         block(0, 0, 0, 22, 22, 8, GREY, 24, 34)
         + block(0, 0, 8, 22, 22, 3, BLUE, 24, 34)
         + arrow(24, 22, 24, 4, WHITE, 2.4)
-        + warn_badge()  # work in progress (Luca, 2026-10-16)
     )
 
 

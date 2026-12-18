@@ -18,7 +18,7 @@ from . import mesh_core as core
 # build (insert.solid_from_mesh), Prismatic 9,000 triangles 1.9 s, 94,000 18.6 s; Faceted
 # 67,000 48 s. Close to linear; a person's PC is usually faster.
 SECONDS_PER_1000 = {"prismatic": 0.25, "faceted": 0.75, "organic": 1.5}
-# Fitting round and free-form faces (patch 4.5.x, mesh_fit): a CAD export's mesh fits quickly
+# Fitting round and free-form faces (patch 0.1.0-beta.4.5.1, mesh_fit): a CAD export's mesh fits quickly
 # (22,000 triangles of a plate with holes 1 s, 72,000 of a plate with domes 2 s), a noisy scan
 # slowly (its regions grow triangle by triangle, and a region that does not fit is tried
 # again as triangles: 23,000 triangles of a turned part with 0.01 mm noise about 40 s). Added

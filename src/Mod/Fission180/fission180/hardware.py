@@ -52,25 +52,44 @@ TOL = 1e-6
 LOOKS = core.LOOKS  # (kept: the old name)
 RUBBER = ("Rubber (NBR)", "nylon", 1.2)  # name, the library material it is made from, g/cm3
 
-spot = hardware_place.spot
 raw_solid = hardware_shapes.raw_solid
 
 
-# -- the solids ------------------------------------------------------------------------------------
-def local_placement(options):
-    """The part's placement in its component: lifted to its seat and by Offset, turned round
-    by Flip."""
+def spot(obj, sub, point=None, skip=(), stack="auto", lifted=None):
+    """Where a click puts a part (hardware_place.spot); `skip`: the part's own components,
+    left out of a screw's stack when a nut or a washer goes onto it; `stack`: the side of a
+    screw a washer goes on; `lifted`: how far this part moved screws out ({step: mm})."""
+    return hardware_place.spot(obj, sub, point, skip, stack, lifted)
+
+
+def _stack(options):
+    """The side of a screw the part goes on: a washer's choice ("auto": by the click), "tip"
+    for everything else (a nut never goes under the head)."""
     o = core.with_defaults(options)
-    place = App.Placement(App.Vector(0, 0, core.seat(o) + o["offset"]), App.Rotation())
+    return o["stack"] if o["kind"] == "washer" else "tip"
+
+
+def _lifted(meta):
+    lift = meta.get("lift") or {}
+    return {lift["screw"]: float(lift.get("by", 0.0))} if lift.get("screw") else {}
+
+
+# -- the solids ------------------------------------------------------------------------------------
+def local_placement(options, lift=0.0):
+    """The part's placement in its component: lifted to its seat and by Offset (and `lift`:
+    the washers under its head, lift_of), turned round by Flip."""
+    o = core.with_defaults(options)
+    z = core.seat(o) + o["offset"] + float(lift or 0.0)
+    place = App.Placement(App.Vector(0, 0, z), App.Rotation())
     if o["flip"]:
         place = App.Placement(App.Vector(), App.Rotation(App.Vector(1, 0, 0), 180)).multiply(place)
     return place
 
 
-def solid(options):
+def solid(options, lift=0.0):
     """The part in its component's coordinates (the frame on the hole)."""
     shape = hardware_shapes.solid(options).copy()
-    place = local_placement(options)
+    place = local_placement(options, lift)
     if not place.isIdentity():
         # baked into the geometry: a PartDesign feature puts its own Placement on its Shape
         # (a copy of the geometry moved, so circles stay circles)
@@ -87,7 +106,7 @@ def solid(options):
 COSMETIC = "Fission180CosmeticThreads"
 
 
-def cosmetic_threads(options):
+def cosmetic_threads(options, lift=0.0):
     """[{"base", "axis", "radius", "pitch", "z0", "z1", "internal", "left"}] of a part's
     thread while it is not modeled, in its component's coordinates; [] for a part without a
     thread or with a modeled one."""
@@ -113,7 +132,7 @@ def cosmetic_threads(options):
             z1 = z0 + long
         else:
             z0 = z1 - long
-    place = local_placement(o)
+    place = local_placement(o, lift)
     base = place.multVec(cylinder.base)
     axis = place.Rotation.multVec(cylinder.axis)
     return [
@@ -143,7 +162,7 @@ def mark_threads(feature):
     """Keep what the part's steps say about its cosmetic thread in line with its options:
     the Hardware step and the base step of each occurrence's body."""
     try:
-        rows = cosmetic_threads(load_meta(feature).get("options", {}))
+        rows = cosmetic_threads(load_meta(feature).get("options", {}), lift_of(feature))
     except Exception as exc:
         log("hardware: no cosmetic thread (%s)" % exc)
         rows = []
@@ -180,10 +199,16 @@ class HardwareFeature:
 
     def execute(self, obj):
         try:
-            obj.Shape = solid(load_meta(obj).get("options", {}))
+            lift = lift_of(obj)
+            obj.Shape = solid(load_meta(obj).get("options", {}), lift)
         except Exception:
             bodies.pass_through(obj)
             raise
+        try:
+            if lift or getattr(obj, LIFTS, None) is not None:
+                mark_threads(obj)  # (its dashed thread goes out with it)
+        except Exception as exc:
+            log("hardware: cosmetic thread of %s (%s)" % (obj.Label, exc))
 
     def dumps(self):
         return None
@@ -388,6 +413,16 @@ def fit_to_place(options, place, given=()):
     in the hole's counterbore or countersink. `given`: the options the caller set itself
     (kept as they are). A flat face changes nothing."""
     o = core.with_defaults(options)
+    if place.get("fastener"):
+        # onto a screw: the screw's thread size (whatever size was asked: it must fit the
+        # thread), no hole, nothing sunk; a washer under its head or at its end
+        fitted = core.fit_to_fastener(o, place["fastener"])
+        fitted["stack"] = core.stack_side(fitted, place.get("side"))
+        if fitted["stack"] == "head":
+            problem = core.under_head_problem(place["fastener"])
+            if problem:
+                raise HardwareError(problem)
+        return core.check(fitted)
     if not place.get("rim"):
         return o
     standard = core.standard_for_place(o["standard"], place["is_hole"])
@@ -422,6 +457,92 @@ def fit_to_place(options, place, given=()):
             },
         )
     return core.check(o)
+
+
+# -- a washer under a screw's head (Fusion's top stack) ------------------------------------------
+# The washer goes where the underside of the head was and the screw moves out along its axis
+# by the washer's thickness (every occurrence of the screw is the same part, so each one moves
+# out and the washer goes under each head: "All holes like it" puts it on all of them). The
+# washer says how far ("lift": the screw's step and mm) and the screw links the washers under
+# its head (LIFTS, lift_of): the screw's own Offset never changes, so however the washer goes
+# the screw goes back in, and an undo or redo brings back both together.
+LIFTS = "Fission180Lifts"
+
+
+def _lift_wanted(place, options):
+    """(the screw's step name, mm) a part at `place` moves a screw out by, or (None, 0)."""
+    o = core.with_defaults(options)
+    if place is None or place.get("side") != "head" or not place.get("screw"):
+        return None, 0.0
+    if o["kind"] != "washer":
+        return None, 0.0
+    return place["screw"], float(core.extent(o)[1])
+
+
+def lift_of(step):
+    """How far a screw's Hardware step is moved out by the washers under its head: the sum of
+    their thicknesses, of those its link list (LIFTS) still holds. The washers are linked,
+    not counted into its Offset: however a washer goes (its timeline step deleted, its
+    component deleted or cut in the browser, the AI deleting it, the undo of its insert),
+    FreeCAD drops it from the list and the screw is worked out again, back in; an undo puts
+    the link back and the screw out again."""
+    total = 0.0
+    for washer in getattr(step, LIFTS, None) or []:
+        try:
+            if washer is None or not is_hardware(washer):
+                continue
+            lift = load_meta(washer).get("lift") or {}
+            if lift.get("screw") == step.Name:
+                total += float(lift.get("by", 0.0) or 0.0)
+        except Exception:
+            continue
+    return total
+
+
+def _link_lift(doc, name, washer, on):
+    """Add `washer` to (or take it from) the list of washers under screw `name`'s head."""
+    screw = doc.getObject(name or "")
+    if screw is None or not is_hardware(screw):
+        return
+    if LIFTS not in screw.PropertiesList:
+        if not on:
+            return
+        # Global: the washer is in another component's body (a local link is refused there)
+        screw.addProperty(
+            "App::PropertyLinkListGlobal", LIFTS, "Fission180", "Washers under the head", 4
+        )
+    have = [w for w in getattr(screw, LIFTS) or [] if w is not None and w is not washer]
+    if on:
+        have.append(washer)
+    setattr(screw, LIFTS, have)
+    screw.touch()
+    part = component_of(screw)
+    log(
+        "hardware: %s %s (a washer under its head)"
+        % (part.Label if part is not None else screw.Label, "moved out" if on else "back in")
+    )
+
+
+def _set_lift(feature, meta, place, options):
+    """Move the screw a washer goes under the head of out by its thickness (and a screw it
+    left back in): the washer's meta["lift"] says how far, the screw's link list (LIFTS)
+    that it is there. Changes meta["lift"]; the screw is worked out at the next recompute."""
+    doc = feature.Document
+    screw, by = _lift_wanted(place, options)
+    old = meta.get("lift") or {}
+    was = float(old.get("by", 0.0) or 0.0)
+    if old.get("screw") == screw and abs(was - by) < 1e-9:
+        return
+    if old.get("screw") and old["screw"] != screw:
+        _link_lift(doc, old["screw"], feature, False)
+    meta["lift"] = {"screw": screw, "by": by} if screw else None
+    _save_meta(feature, meta)  # (lift_of reads it from the washer)
+    if screw:
+        _link_lift(doc, screw, feature, True)
+    for name in {old.get("screw"), screw} - {None}:
+        found = doc.getObject(name)
+        if found is not None and is_hardware(found):
+            mark_threads(found)
 
 
 # -- the hole --------------------------------------------------------------------------------------
@@ -572,9 +693,11 @@ def _set_more(feature, meta, picks, options):
     have = list(meta.get("more", []))
     wanted = core.hole_options(options)
     kept = []
+    own = occurrences(feature)
+    lifted = _lifted(meta)
     try:
         for i, pick in enumerate(picks):
-            place = spot(*pick)
+            place = spot(*pick, skip=own, stack=_stack(options), lifted=lifted)
             record = have[i] if i < len(have) else {}
             part = _named(doc, record.get("part"), components.is_component)
             if part is None:
@@ -604,7 +727,12 @@ def make(doc, pick, options, more=None):
     if pick is None:
         # no hole, no counterbore to sit in: the part's own frame stands at the origin
         options = core.check(dict(options, make_hole=False, sink_head=False, seat=None))
-    place = spot(*pick) if pick is not None else None
+    place = spot(*pick, stack=_stack(options)) if pick is not None else None
+    if place is not None and place.get("fastener"):
+        # the side the click chose is kept: the screw moves when a washer goes under its head
+        options = core.check(dict(options, stack=core.stack_side(options, place["side"])))
+        if options["stack"] == "head" and core.under_head_problem(place["fastener"]):
+            raise HardwareError(core.under_head_problem(place["fastener"]))
     body_target = place["body"] if place is not None else None
     parent = _parent_for_new(doc, body_target)
     label = _unique_label(doc, core.name(options))
@@ -634,6 +762,7 @@ def make(doc, pick, options, more=None):
         meta["hole"] = made.Name if made is not None else None
         if more:
             _set_more(feature, meta, more, options)
+        _set_lift(feature, meta, place, options)
         _save_meta(feature, meta)
     _material(body, options)
     _look(body, options)
@@ -664,7 +793,13 @@ def update(feature, pick=None, options=None, more=None):
         pick = pick_of(feature)
         if pick is None and not at_origin(feature):
             raise HardwareError("The face it was placed on is gone. Click a new place.")
-    place = spot(*pick) if pick is not None else None
+    own = occurrences(feature)
+    stack, lifted = _stack(merged), _lifted(meta)
+    place = spot(*pick, skip=own, stack=stack, lifted=lifted) if pick is not None else None
+    if place is not None and place.get("side") == "head" and place.get("fastener"):
+        problem = core.under_head_problem(place["fastener"])
+        if problem:
+            raise HardwareError(problem)
     component = component_of(feature)
     old_hole = hole_of(feature)
     made = _place_hole(place, core.hole_options(merged), old_hole)
@@ -687,6 +822,7 @@ def update(feature, pick=None, options=None, more=None):
     if place is None:
         more = []
     _set_more(feature, meta, more, merged)
+    _set_lift(feature, meta, place, merged)
     try:
         _drop_moved_joints(feature, meta)
     except Exception as exc:
@@ -718,20 +854,45 @@ def _rename_occurrences(feature, component):
 
 
 def remove(feature, own_step=True):
-    """Delete a part's component (with its body), its occurrences, holes and joints.
-    ``own_step=False``: inside the caller's undo step (the timeline's Delete of the Hardware
-    step, timeline_ops.delete: wave 7, modify-c)."""
+    """Delete a part's component (with its body), its occurrences, holes and joints, and put
+    a screw it moved out back in. ``own_step=False``: inside the caller's undo step (the
+    timeline's Delete of the Hardware step, timeline_ops.delete: wave 7, modify-c). Its own
+    step opens before anything changes, so one undo brings all of it back (the joints, the
+    holes and a screw's place went into the step before until 0.1.0-beta.4.5.0); with a step
+    already open (a dialog's) the part goes inside that one."""
     doc = feature.Document
-    meta = load_meta(feature)
-    _drop_joints(feature, meta, keep=())
-    for record in meta.get("more", []):
-        _drop_occurrence(doc, record)
-    made = hole_of(feature)
-    component = component_of(feature)
-    if made is not None:
-        hole.remove(made)
-    if component is not None:
-        components.remove(doc, component, _top=bool(own_step))
+    from . import timeline_ops as ops
+
+    opened = False
+    if own_step and not getattr(doc, "HasPendingTransaction", False):
+        part = component_of(feature)
+        ops._transaction(doc, "Delete %s" % (part.Label if part is not None else feature.Label))
+        opened = True
+    try:
+        meta = load_meta(feature)
+        _drop_joints(feature, meta, keep=())
+        try:
+            _set_lift(feature, meta, None, meta.get("options", {}))  # its screw back in
+        except Exception as exc:
+            warn("hardware: %s" % exc)
+        for record in meta.get("more", []):
+            _drop_occurrence(doc, record)
+        made = hole_of(feature)
+        component = component_of(feature)
+        if made is not None:
+            hole.remove(made)
+        if component is not None:
+            # (an original handed over to an occurrence that stays, as a browser Delete)
+            leaving = component if own_step else None
+            components.remove(doc, component, _top=False, _leaving=leaving)
+    except Exception:
+        if opened:
+            doc.abortTransaction()
+            ops.recompute(doc)
+        raise
+    if opened:
+        ops.recompute(doc)
+        doc.commitTransaction()
 
 
 # -- joints ----------------------------------------------------------------------------------------
@@ -797,11 +958,31 @@ def hole_edge(place):
     return (body, best[1]) if best is not None else None
 
 
-def _edge_origin(target, place):
-    """(pick, snap) of the joint origin on the holed part: the centre of the place's round
-    edge; (None, None) when it has none."""
+def _point_origin(target, pick, place):
+    """(pick, snap) of a joint origin on a sketch point (the part follows the point), or
+    (None, None)."""
     from . import joints
 
+    obj, sub, _point = pick
+    origin = joints.Pick(target, obj, sub, App.Vector(place["center"]))
+    found = joints.snap_candidates(origin)
+    if not found:
+        return None, None
+    return origin, joints.nearest_snap(found, App.Vector(place["center"]))
+
+
+def _edge_origin(target, place, pick=None):
+    """(pick, snap) of the joint origin on the holed part: the centre of the place's round
+    edge; on a sketch point, the point; (None, None) when it has none (and on a screw)."""
+    from . import joints
+
+    if pick is not None and hardware_place.is_sketch_point(pick[0], pick[1]):
+        return _point_origin(target, pick, place)
+    if place.get("fastener"):
+        # on a screw: as built to the screw's component, not on an edge of its solid (a
+        # washer put under its head moves the solid out: a joint on its edge would pull the
+        # nut along)
+        return None, None
     found = hole_edge(place)
     if found is None:
         return None, None
@@ -879,11 +1060,14 @@ def _places(feature):
     can no longer be read)."""
     found = []
     picks = [pick_of(feature)] + more_of(feature)
-    for part, pick in zip(occurrences(feature), picks):
+    own = occurrences(feature)
+    meta = load_meta(feature)
+    stack, lifted = _stack(meta.get("options", {})), _lifted(meta)
+    for part, pick in zip(own, picks):
         if pick is None:
             continue
         try:
-            found.append((part, pick, spot(*pick)))
+            found.append((part, pick, spot(*pick, skip=own, stack=stack, lifted=lifted)))
         except Exception as exc:
             log("hardware: a place of %s cannot be read (%s)" % (part.Label, exc))
             found.append((part, pick, None))
@@ -908,9 +1092,9 @@ def join(feature):
             target = joints.part_of(pick[0])
             if target is None or target is part or components.is_inside(part, target):
                 continue
-            wanted.append((part, target, place))
+            wanted.append((part, target, place, pick))
     keep, todo = [], []
-    for part, target, place in wanted:
+    for part, target, place, pick in wanted:
         match = None
         for record in meta.get("joints", []):
             if record.get("part") != part.Name or record.get("target") != target.Name:
@@ -931,14 +1115,14 @@ def join(feature):
         if match is not None:
             keep.append(match)
         else:
-            todo.append((part, target, place))
+            todo.append((part, target, place, pick))
     _drop_joints(feature, meta, keep)
     made = []
-    for part, target, place in todo:
+    for part, target, place, clicked in todo:
         pick = snap = None
         if place is not None:
             try:
-                pick, snap = _edge_origin(target, place)
+                pick, snap = _edge_origin(target, place, clicked)
             except Exception as exc:
                 log("hardware: no round edge for the joint of %s (%s)" % (part.Label, exc))
         try:

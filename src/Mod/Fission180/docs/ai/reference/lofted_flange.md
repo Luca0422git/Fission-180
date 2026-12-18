@@ -65,5 +65,5 @@ Done: AI: Lofted flange. Its id is 'LoftedFlange1'. Bodies now: Body2: 3867.85 m
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `sheetmetal_smm_lofted_brake`, `sheetmetal_smm_lofted_die`, `sheetmetal_smm_lofted_join`, `sheetmetal_smm_lofted_lines`
+- Golden models built with its steps (read one with docs_read golden/<id>): `sheetmetal_smm_lofted_brake`, `sheetmetal_smm_lofted_die`, `sheetmetal_smm_lofted_join`, `sheetmetal_smm_lofted_lines`, `sm_flat_lofted_brake_angle`, `sm_flat_lofted_brake_angle_outside`, `sm_flat_lofted_brake_arc`, `sm_flat_lofted_brake_k_factor`, `sm_flat_lofted_brake_square_round_rip`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

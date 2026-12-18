@@ -199,6 +199,9 @@ PROJECT_COMMANDS = (
     "Sketcher_Projection",
     "Sketcher_External",
 )
+# FreeCAD's Intersect (Fission180_SketchIntersect runs Sketcher_Intersection): a click there on
+# a seam is taken as one on its face too (projection_refused, seam_click)
+INTERSECT_COMMANDS = ("Fission180_SketchIntersect", "Sketcher_Intersection")
 # FreeCAD's spline tools (Fusion's Fit Point / Control Point Spline) and the undo step
 # their points are kept in while a spline is drawn.
 SPLINE_COMMANDS = (
@@ -671,8 +674,19 @@ class _AppObserver:
                 obj.Name == session.name and obj.Document.Name == session.doc_name
             ):
                 session.changed(prop)
+            else:
+                return
         except Exception:
-            pass
+            return
+        try:
+            if prop == "Geometry" and getattr(obj.Document, "HasPendingTransaction", False):
+                # the stored places of 3D points tied to the sketch's points, in the same
+                # undo step as the change that moved them (sketch3d.sync_ties)
+                from . import sketch3d
+
+                sketch3d.sync_ties(obj)
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
 
     def _settled(self, doc, kind):
         session = _state["session"]
@@ -881,8 +895,24 @@ def _start(sketch):
             sketch_helpers.opened(_state["session"])  # hidden helper lines stay unseen
         except Exception as exc:
             warn("sketch helper lines: %s" % exc)
+        # midpoints on arcs made before 0.1.0-beta.4.5.1 get today's form (one undo step),
+        # once FreeCAD has finished opening the sketch
+        QtCore.QTimer.singleShot(0, lambda: _upgrade_midpoints(sketch))
     except Exception as exc:
         warn("sketch mode: %s" % exc)
+
+
+def _upgrade_midpoints(sketch):
+    """sketch_arc_middle.upgrade on the sketch just opened, while it is still the one open."""
+    try:
+        session = current()
+        if session is None or session.closed or session.sketch is not sketch:
+            return
+        from . import sketch_arc_middle
+
+        sketch_arc_middle.upgrade(sketch)
+    except Exception as exc:
+        warn("sketch midpoints: %s" % exc)
 
 
 def _end_if_closed():
@@ -948,7 +978,20 @@ def _show_finished(doc_name, name):
     shown before; a sketch that was hidden then for a reason that is over (opened hidden
     after an Undo and Redo of its making; its only feature deleted since) stayed hidden
     after Finish Sketch, with an empty view (the book parity report: "the sketch had
-    become hidden; right-click > Show"). From a timer, after FreeCAD closed the sketch."""
+    become hidden; right-click > Show"). From a timer, after FreeCAD closed the sketch.
+    A sketch only looked at leaves the design as it was saved (sketch_ui.still_saved)."""
+    try:
+        _show_sketch_finished(doc_name, name)
+    finally:
+        try:
+            from . import sketch_ui
+
+            sketch_ui.still_saved(doc_name, name)
+        except Exception as exc:
+            warn("sketch mode: %s" % exc)
+
+
+def _show_sketch_finished(doc_name, name):
     try:
         doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
         sketch = doc.getObject(name) if doc is not None else None
@@ -1215,6 +1258,14 @@ class SketchSession:
             self.right_angles.visible = option("constraints")
         except Exception as exc:
             warn("right-angle marks: %s" % exc)
+        self.pattern_glyphs = None  # the sketch patterns' glyphs (sketch_pattern_glyphs.py)
+        try:
+            from .sketch_pattern_glyphs import PatternGlyphs
+
+            self.pattern_glyphs = PatternGlyphs(self)
+            self.pattern_glyphs.visible = option("constraints")
+        except Exception as exc:
+            warn("pattern glyphs: %s" % exc)
         self.polygon = PolygonPreview(self)
         self.frames = ControlFrames(self)  # control point splines' control frames
         from .sketch_line import LineChain
@@ -1275,6 +1326,14 @@ class SketchSession:
                 sketch3d_ui.layer(self).set_on(True, quiet=True)
         except Exception as exc:
             warn("3D Sketch: %s" % exc)
+        self.picks = None
+        try:
+            from .sketch_curve_picks import CurvePicks
+
+            # a click on one included or 3D curve selects it (Delete, Break Link)
+            self.picks = CurvePicks(self)
+        except Exception as exc:
+            warn("sketch curves: %s" % exc)
         QtCore.QTimer.singleShot(0, self._add_palette)
         self._refreshed()
 
@@ -1301,8 +1360,20 @@ class SketchSession:
             self.frames.update()
         except Exception as exc:
             warn("sketch display: %s" % exc)
+        try:  # 3D lines drawn from a sketch point follow it while the sketch is open
+            from . import sketch3d
+
+            sketch3d.follow_sketch(self.sketch)
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
         if self.right_angles is not None:
             self.right_angles.update()
+        if self.pattern_glyphs is not None:
+            self.pattern_glyphs.update()
+        # each dimension's name kept before a delete can renumber it (d6 stays d6)
+        from . import sketch_dimension_names
+
+        sketch_dimension_names.keep(self.sketch)
 
     def settled(self, kind, count):
         """A sketch operation was committed, aborted or undone (called by FreeCAD's
@@ -1621,6 +1692,8 @@ class SketchSession:
                 self.display.apply()
                 if name == "constraints" and self.right_angles is not None:
                     self.right_angles.set_visible(value)
+                if name == "constraints" and self.pattern_glyphs is not None:
+                    self.pattern_glyphs.set_visible(value)
         except Exception as exc:
             warn("sketch palette %s: %s" % (name, exc))
 
@@ -1949,7 +2022,9 @@ class SketchSession:
         from . import recent, sketch_auto_project
 
         last = recent.last()
-        if last is None or last[0] not in PROJECT_COMMANDS or not self.tool_running():
+        if last is None or not self.tool_running():
+            return False
+        if last[0] not in PROJECT_COMMANDS and last[0] not in INTERSECT_COMMANDS:
             return False
         try:
             ratio = self.gl.devicePixelRatioF()
@@ -1959,6 +2034,10 @@ class SketchSession:
             obj = self.doc.getObject(info.get("Object", ""))
             sub = info["Component"].rsplit(".", 1)[-1]
             if obj is None or obj is self.sketch:
+                return False
+            if self.seam_click(last[0], obj, sub):
+                return True
+            if last[0] in INTERSECT_COMMANDS:
                 return False
             missing, have = sketch_auto_project.missing_edges(self.sketch, obj, sub)
             if not have:
@@ -1983,6 +2062,77 @@ class SketchSession:
                 )
             except Exception as exc:
                 warn("project: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, add)
+        return True
+
+    def seam_click(self, command, obj, sub):
+        """Project, Include 3D Geometry or Intersect clicked on the sketch's own part: a seam
+        (seam_edges: a round face's seam, the join of two faces of one surface) is no edge,
+        and a face split by such a join is one face, as in Fusion. True when the click is
+        taken here: a seam stands for its face; Project of a face Fusion shows whole (the
+        Saturn V's two half cones) brings in that whole face's outline, not the join FreeCAD
+        would project with each half. False: FreeCAD's tool as usual (a face it projects whole
+        has no seam: FreeCAD leaves seams out)."""
+        from . import seam_edges, sketch_auto_project, sketch_external
+
+        intersect = command in INTERSECT_COMMANDS
+        include = command == "Fission180_SketchInclude3D"
+        try:
+            if sketch_external.needs_reference(self.sketch, obj):
+                return False  # (another body: sketch_project_across takes those clicks)
+        except Exception:
+            pass
+        names = None
+        if sub.startswith("Edge") and seam_edges.is_hidden(obj, sub):
+            face = seam_edges.face_of(obj, sub)
+            if face is None:
+                return True  # (nothing to bring in: the click is not FreeCAD's either)
+            if not (intersect or include):
+                names = seam_edges.outline(obj, face)
+            names = names or [face]
+        elif sub.startswith("Face") and not (intersect or include):
+            names = seam_edges.outline(obj, sub)
+            if names is None:
+                return False
+        else:
+            return False
+        sketch = self.sketch
+        if not (intersect or include):
+            wanted = []
+            for name in names:
+                if name.startswith("Edge"):
+                    missing, _have = sketch_auto_project.missing_edges(sketch, obj, name)
+                    wanted += missing
+                else:
+                    wanted.append(name)
+            names = wanted
+        title = "Intersect" if intersect else ("Include" if include else "Project")
+        if not names:
+            from . import commands
+
+            commands.tell("%s: that face is in the sketch already (projected)." % title)
+            return True
+
+        def add():
+            try:
+                doc = sketch.Document
+                before = len(sketch.ExternalGeo)
+                doc.openTransaction(title)
+                try:
+                    for name in names:
+                        sketch.addExternal(obj.Name, name, not include, intersect)
+                    doc.recompute()
+                except Exception:
+                    doc.abortTransaction()
+                    raise
+                doc.commitTransaction()
+                log(
+                    "%s: %d curve(s) of %s (%s, its seams left out) added"
+                    % (title.lower(), len(sketch.ExternalGeo) - before, obj.Label, ", ".join(names))
+                )
+            except Exception as exc:
+                warn("%s: %s" % (title.lower(), exc))
 
         QtCore.QTimer.singleShot(0, add)
         return True
@@ -2393,6 +2543,29 @@ class SketchSession:
             warn("dimension box: %s" % exc)
         return False
 
+    def glyph_clicked(self, pos):
+        """A double-click on a sketch pattern's glyph with no tool running: the pattern's
+        dialog opens again (Fusion's way to edit a pattern; sketch_pattern_glyphs)."""
+        if self.editor is not None or self.tool_running() or self.pattern_glyphs is None:
+            return False
+        found = self.pattern_glyphs.at(pos)
+        if found is None:
+            return False
+        self.select.swallow_release = True
+
+        def later():
+            try:
+                if self.closed:
+                    return
+                from . import sketch_pattern_tool
+
+                sketch_pattern_tool.edit_record(self.sketch, found)
+            except Exception as exc:
+                warn("Edit Pattern: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, later)
+        return True
+
     def chain_clicked(self, pos):
         """A double-click on a curve with no tool running selects its chain (Fusion)."""
         if self.editor is not None or self.tool_running():
@@ -2436,8 +2609,12 @@ class SketchSession:
         parts.append(self.frames)
         parts.append(self.select)
         parts.append(self.right_angles)
+        parts.append(self.pattern_glyphs)
         if self.sketch3d is not None:
             parts.append(self.sketch3d)
+        if getattr(self, "picks", None) is not None:
+            parts.append(self.picks)
+        parts.append(getattr(self, "_tangent_handles", None))  # (sketch_spline_handle_ui)
         for part in parts:
             try:
                 if part is not None:
@@ -2690,7 +2867,11 @@ class _ViewFilter(QtCore.QObject):
             elif kind == QtCore.QEvent.MouseButtonDblClick:
                 if event.button() == QtCore.Qt.LeftButton:
                     pos = event.position().toPoint()
-                    return session.double_clicked(pos) or session.chain_clicked(pos)
+                    return (
+                        session.double_clicked(pos)
+                        or session.glyph_clicked(pos)
+                        or session.chain_clicked(pos)
+                    )
         except Exception as exc:
             warn("sketch view: %s" % exc)
         return False
@@ -2805,11 +2986,96 @@ def _run(command):
                 return
         if command in LABELS:
             recent.record(command, LABELS[command])
-        if command == "Std_Delete" and _delete_projected():
-            return  # (only projected curves were selected: done)
+        if command == "Std_Delete":
+            delete_in_sketch()
+            return
         Gui.runCommand(command)
     except Exception as exc:
         warn("%s: %s" % (command, exc))
+
+
+def delete_in_sketch():
+    """Delete in an open sketch (Del, the sketch's marking menu, the ribbon's Delete): the
+    picked included and 3D curves one by one (sketch_curve_picks; with 3D Sketch on, a 3D
+    line or point picked by sketch3d_ui.Layer takes the key itself), projected curves one by
+    one (_delete_projected), a point held at an arc's middle as one constraint
+    (_whole_arc_middles), the rest FreeCAD's own sketch Delete, one undo step. Never
+    raises."""
+    try:
+        sketch = editing_sketch()
+        if sketch is not None:
+            from . import sketch_curve_picks
+
+            # the included and 3D curves picked one by one (FreeCAD's Delete would take
+            # all of them at once: it never sees them)
+            gone, others = sketch_curve_picks.delete_selected(sketch)
+            if gone and not others:
+                return
+        if _delete_projected():
+            return  # (only projected curves were selected: done)
+        _whole_arc_middles()
+        refused = _dimensions_in_use()
+        if refused:
+            from . import commands
+
+            commands.tell("Delete: %s" % refused)
+            return
+        Gui.runCommand("Std_Delete")
+    except Exception as exc:
+        warn("Delete: %s" % exc)
+
+
+def _dimensions_in_use():
+    """Why the selection cannot be deleted: a dimension it takes (picked, or on a picked
+    curve) is named in a formula (d6 * 2), as a used parameter cannot be deleted; or ""."""
+    from . import parameters, sketch_dimension_names
+
+    sketch = editing_sketch()
+    if sketch is None:
+        return ""
+    picked, curves = set(), set()
+    for sel in Gui.Selection.getSelectionEx():
+        if sel.Object is not sketch:
+            continue
+        for name in sel.SubElementNames:
+            short = name.rsplit(".", 1)[-1]
+            try:
+                if short.startswith("Constraint"):
+                    picked.add(int(short[len("Constraint") :]) - 1)
+                elif short.startswith("Edge"):
+                    curves.add(int(short[len("Edge") :]) - 1)
+            except ValueError:
+                continue
+    gone = []
+    for i, c in enumerate(sketch.Constraints):
+        if c.Type not in sketch_dimension_names.DIMENSION_TYPES:
+            continue
+        if i in picked or {c.First, c.Second, c.Third} & curves:
+            gone.append(i)
+    return parameters.refuse_dimension_delete(sketch, gone) if gone else ""
+
+
+def _whole_arc_middles():
+    """A point held at an arc's middle is one constraint for Delete (sketch_arc_middle):
+    its other constraints and its hidden helper line are added to the selection when one
+    of them, its arc or its point is selected, so FreeCAD's Delete takes all of it."""
+    from . import sketch_arc_middle
+
+    sketch = editing_sketch()
+    if sketch is None:
+        return
+    names = []
+    for sel in Gui.Selection.getSelectionEx():
+        if sel.Object is sketch:
+            names += [n.rsplit(".", 1)[-1] for n in sel.SubElementNames]
+    extra = sketch_arc_middle.delete_also(sketch, names)
+    if not extra:
+        return
+    doc = sketch.Document
+    Gui.Selection.clearSelection()
+    for name in list(dict.fromkeys(names)) + extra:
+        Gui.Selection.addSelection(doc.Name, sketch.Name, name)
+    log("sketch: Delete takes the whole arc middle (%s)" % ", ".join(extra))
 
 
 def _delete_projected():
@@ -2817,10 +3083,14 @@ def _delete_projected():
     removing the reference it came from, and a face's reference carries all its edges:
     with the four Auto-projected edges of a face selected, the first delete took all four
     and the other three failed with "Not able to delete an external geometry with the
-    given index" in the Report view. Here each reference is removed once, in one undo
-    step, and the projected curves are taken out of the selection before FreeCAD's own
-    Delete does the rest. True when nothing else was selected."""
+    given index" in the Report view; with one of them selected, all four went. Here only
+    the selected curves go (sketch_auto_project.delete_projected: a face's link is split
+    into one link per edge first), in one undo step, and the projected curves are taken
+    out of the selection before FreeCAD's own Delete does the rest. True when nothing
+    else was selected."""
     import Sketcher
+
+    from . import sketch_auto_project
 
     sketch = editing_sketch()
     if sketch is None:
@@ -2847,12 +3117,7 @@ def _delete_projected():
     doc = sketch.Document
     doc.openTransaction("Delete Projected Curves")
     try:
-        for _ in range(len(wanted) + 1):
-            now = ids_now()
-            left = [i for i, ident in enumerate(now) if ident in wanted]
-            if not left:
-                break
-            sketch.delExternal(left[-1])
+        sketch_auto_project.delete_projected(sketch, wanted)
         sketch.solve()
     except Exception:
         doc.abortTransaction()
@@ -3158,7 +3423,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 # FreeCAD's "=Parameters.Arm_Length": book parity report, Drone)
                 from . import parameters_core
 
-                return parameters_core.from_freecad(expressions[path])
+                return parameters_core.from_freecad(expressions[path], self.sketch.Name)
             q = self.sketch.getDatum(self.index)
             if self.is_angle():
                 return "%g deg" % round(q.getValueAs("deg").Value, 6)

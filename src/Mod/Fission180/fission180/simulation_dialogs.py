@@ -531,6 +531,14 @@ class SettingsForm(QtWidgets.QTabWidget):
         self.per_part.setChecked(bool(mesh.get("scale_per_part")))
         self.per_part.setToolTip("Each body's elements sized from its own size, not the model's")
         form.addRow(self.per_part)
+        self.thin_walls = QtWidgets.QCheckBox("Size elements to thin walls")
+        self.thin_walls.setObjectName("Fission180SimMeshThinWalls")
+        self.thin_walls.setChecked(bool(mesh.get("thin_walls", True)))
+        self.thin_walls.setToolTip(
+            "A body whose walls are much thinner than its elements gets elements about twice "
+            "as big as its walls are thick (a thin wall meshed coarsely comes out too stiff)"
+        )
+        form.addRow(self.thin_walls)
         self.order = QtWidgets.QComboBox()
         self.order.setObjectName("Fission180SimMeshOrder")
         self.order.addItem("Parabolic", "parabolic")
@@ -653,6 +661,11 @@ class SettingsForm(QtWidgets.QTabWidget):
             if not available:
                 item.setEnabled(False)
                 item.setToolTip(refused)
+            else:
+                item.setToolTip(core.CONTACT_DESCRIPTIONS.get(key, ""))
+        index = kind.findData(self.base.get("contacts", "bonded"))
+        kind.setCurrentIndex(max(index, 0))
+        self.contact_kind = kind
         form.addRow("Automatic Contacts", kind)
         self.tolerance = LengthSpin(
             "Fission180SimContactTolerance",
@@ -717,6 +730,8 @@ class SettingsForm(QtWidgets.QTabWidget):
                 "scale_per_part": bool(self.per_part.isChecked()),
             }
         )
+        if "thin_walls" in out["mesh"]:
+            out["mesh"]["thin_walls"] = bool(self.thin_walls.isChecked())
         if "size_mm" in out["mesh"]:
             out["mesh"]["size_mm"] = self.size_mm.mm() if absolute else 0.0
         if "adjacent_ratio" in out["mesh"]:
@@ -724,6 +739,8 @@ class SettingsForm(QtWidgets.QTabWidget):
         if "aspect_ratio" in out["mesh"]:
             out["mesh"]["aspect_ratio"] = float(self.aspect.value())
         out["contact_tolerance"] = self.tolerance.mm()
+        if "contacts" in out and core.contact_type_available(self.contact_kind.currentData()):
+            out["contacts"] = self.contact_kind.currentData()
         if "remove_rigid" in out:
             out["remove_rigid"] = bool(self.rigid.isChecked())
         if "keep_results" in out:
@@ -1111,28 +1128,24 @@ class ContactsPanel(_SimPanel):
             0.05,
         )
         self.layout.addRow("Contact Detection Tolerance", self.tolerance)
-        kind = QtWidgets.QComboBox()
-        kind.setObjectName("Fission180SimContactsType")
-        kind.addItem("Bonded")
-        kind.setEnabled(False)
-        kind.setToolTip(
-            "Bodies that touch are bonded (glued); the other types are not in " "Fission 180 yet"
-        )
+        kind = _contact_combo("Fission180SimContactsType", settings["contacts"])
+        self.kind = kind
         self.layout.addRow("Contact Type", kind)
         self.generate = QtWidgets.QPushButton("Generate")
         self.generate.setObjectName("Fission180SimContactsGenerate")
         self.generate.clicked.connect(self._generate)
         self.layout.addRow(self.generate)
-        self.table = QtWidgets.QTableWidget(0, 3)
+        self.table = QtWidgets.QTableWidget(0, 4)
         self.table.setObjectName("Fission180SimContactsTable")
-        self.table.setHorizontalHeaderLabels(["Body 1", "Body 2", "Gap"])
+        self.table.setHorizontalHeaderLabels(["Body 1", "Body 2", "Gap", "Type"])
         self.table.verticalHeader().setVisible(False)
         self.table.setMinimumHeight(120)
         self.layout.addRow(self.table)
         self.layout.addRow(
             _note(
-                "Bodies closer than the tolerance are bonded (glued together) when the study "
-                "solves; bodies farther apart are not joined."
+                "Bodies closer than the tolerance get this contact type when the study solves "
+                "(Bonded: glued together); bodies farther apart are not joined. Contact Manager "
+                "gives a pair a type of its own."
             )
         )
         self.finish_layout()
@@ -1142,26 +1155,63 @@ class ContactsPanel(_SimPanel):
         try:
             self.pairs = contact_pairs(self.study, self.tolerance.mm())
             self.table.setRowCount(len(self.pairs))
+            sim = _sim()
+            automatic = self.kind.currentData()
+            data = sim.study_data(self.study)
+            kinds = []
             for row, (a, b, gap) in enumerate(self.pairs):
                 gap_text = score.format_quantity(gap, "length", 3, self.units["length"])
-                for col, text in enumerate((a.Label, b.Label, gap_text)):
+                saved = data.get("contacts", {}).get(core.contact_key(a.Name, b.Name))
+                kind = core.contact_options(saved, automatic)["type"]
+                kinds.append(kind)
+                for col, text in enumerate((a.Label, b.Label, gap_text, core.contact_title(kind))):
                     item = QtWidgets.QTableWidgetItem(text)
                     item.setFlags(item.flags() & ~QtCore.Qt.ItemIsEditable)
                     self.table.setItem(row, col, item)
             self.message.setStyleSheet(NOTE_STYLE)
-            self.message.setText(
-                "%d bonded contact%s." % (len(self.pairs), "" if len(self.pairs) == 1 else "s")
-                if self.pairs
-                else "No bodies touch within this tolerance."
-            )
+            if not self.pairs:
+                self.message.setText("No bodies touch within this tolerance.")
+            elif len(set(kinds)) == 1:
+                self.message.setText(
+                    "%d %s contact%s."
+                    % (
+                        len(self.pairs),
+                        core.contact_title(kinds[0]).lower(),
+                        "" if len(self.pairs) == 1 else "s",
+                    )
+                )
+            else:
+                self.message.setText("%d contacts." % len(self.pairs))
         except Exception as exc:
             warn("automatic contacts: %s" % exc)
 
     def apply(self):
         if not bodies.alive(self.study):
             return "The study is gone (undone or deleted)."
-        _sim().set_settings(self.study, {"contact_tolerance": self.tolerance.mm()})
+        _sim().set_settings(
+            self.study,
+            {"contact_tolerance": self.tolerance.mm(), "contacts": self.kind.currentData()},
+        )
         return None
+
+
+def _contact_combo(name, current, with_automatic=False):
+    """A list of Fusion's contact types (the ones not built greyed, with why), `current`
+    chosen; with_automatic: a first entry "Automatic" (the study's automatic type)."""
+    kind = QtWidgets.QComboBox()
+    kind.setObjectName(name)
+    if with_automatic:
+        kind.addItem("Automatic", None)
+    for key, title, available in core.CONTACT_TYPES:
+        kind.addItem(title, key)
+        item = kind.model().item(kind.count() - 1)
+        if available:
+            item.setToolTip(core.CONTACT_DESCRIPTIONS.get(key, ""))
+        else:
+            item.setEnabled(False)
+            item.setToolTip(core.CONTACT_NOT_AVAILABLE)
+    kind.setCurrentIndex(max(kind.findData(current), 0))
+    return kind
 
 
 def open_contacts(study):
@@ -1202,25 +1252,174 @@ def _table_dialog(name, title, headers, rows, note=""):
     return _keep(dialog)
 
 
+class ContactManager(FocusBack, QtWidgets.QDialog):
+    """Fusion's Contact Manager (research 3.6): every pair of the study's bodies that touch,
+    with its contact type, which can be changed per pair (Separation also takes a friction
+    coefficient). OK changes the study (one undo step), Cancel / Esc nothing."""
+
+    last = None
+
+    def __init__(self, study):
+        super().__init__(Gui.getMainWindow())
+        ContactManager.last = self
+        self.study = study
+        sim = _sim()
+        self.setObjectName("Fission180SimContactManager")
+        self.setWindowTitle("Contact Manager")
+        layout = QtWidgets.QVBoxLayout(self)
+        length = design_units(study.Document)["length"]
+        self.pairs = contact_pairs(study)
+        self.table = QtWidgets.QTableWidget(len(self.pairs), 6)
+        self.table.setObjectName("Fission180SimContactManagerTable")
+        self.table.setHorizontalHeaderLabels(
+            ["Body 1", "Body 2", "Type", "Friction", "Penetration", "Gap"]
+        )
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        self.kinds, self.frictions, self.penetrations, self.start = [], [], [], []
+        automatic = sim.settings(study)["contacts"]
+        saved = sim.study_data(study).get("contacts", {})
+        for row, (a, b, gap) in enumerate(self.pairs):
+            own = saved.get(core.contact_key(a.Name, b.Name))
+            opts = core.contact_options(own, automatic)
+            self.start.append(
+                (
+                    own["type"] if isinstance(own, dict) else None,
+                    opts["friction"],
+                    opts.get("penetration", "symmetric"),
+                )
+            )
+            texts = (
+                a.Label,
+                b.Label,
+                core.contact_title(opts["type"]),
+                "",
+                "",
+                score.format_quantity(gap, "length", 3, length),
+            )
+            for col, text in enumerate(texts):
+                self.table.setItem(row, col, QtWidgets.QTableWidgetItem(text))
+            kind = _contact_combo(
+                "Fission180SimContactManagerType%d" % row,
+                opts["type"] if isinstance(own, dict) else None,
+                with_automatic=True,
+            )
+            kind.setItemText(0, "Automatic (%s)" % core.contact_title(automatic))
+            friction = QtWidgets.QDoubleSpinBox()
+            friction.setObjectName("Fission180SimContactManagerFriction%d" % row)
+            friction.setRange(0.0, 10.0)
+            friction.setDecimals(2)
+            friction.setSingleStep(0.05)
+            friction.setValue(opts["friction"])
+            friction.setToolTip(
+                "Separation only: how much the faces resist sliding while they press "
+                "(0 = no friction)"
+            )
+            penetration = QtWidgets.QComboBox()
+            penetration.setObjectName("Fission180SimContactManagerPenetration%d" % row)
+            for key, title in core.PENETRATION_TYPES:
+                penetration.addItem(title, key)
+            penetration.setCurrentIndex(
+                max(penetration.findData(opts.get("penetration", "symmetric")), 0)
+            )
+            penetration.setToolTip(
+                "Separation and Rough: Symmetric keeps either body out of the other (the "
+                "default); Unsymmetric only the second out of the first (faster)"
+            )
+            self.table.setCellWidget(row, 2, kind)
+            self.table.setCellWidget(row, 3, friction)
+            self.table.setCellWidget(row, 4, penetration)
+            self.penetrations.append(penetration)
+            kind.currentIndexChanged.connect(lambda _i, r=row: self._kind_changed(r))
+            self.kinds.append(kind)
+            self.frictions.append(friction)
+        for row in range(len(self.pairs)):
+            self._kind_changed(row)
+        self.table.resizeColumnsToContents()
+        self.table.horizontalHeader().setStretchLastSection(True)
+        layout.addWidget(self.table)
+        layout.addWidget(
+            _note(
+                "Bonded: glued. Separation: may open and slide. Sliding: slides but never "
+                "opens. Rough: may open but never slides. No Contact: no force between them. "
+                "Separation and Rough take longer to solve (in steps)."
+                + ("" if self.pairs else " No bodies of this study touch.")
+            )
+        )
+        buttons = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+        )
+        buttons.accepted.connect(self._ok)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.resize(640, 320)
+
+    def _kind(self, row):
+        """The type chosen for row `row` (the study's automatic one for "Automatic")."""
+        key = self.kinds[row].currentData()
+        return key if key else _sim().settings(self.study)["contacts"]
+
+    def _kind_changed(self, row):
+        try:
+            kind = self._kind(row)
+            self.frictions[row].setEnabled(kind == "separation")
+            if row < len(self.penetrations):
+                self.penetrations[row].setEnabled(kind in core.CONTACT_NONLINEAR)
+            item = self.table.item(row, 2)
+            if item is not None:
+                item.setText(core.contact_title(kind))
+        except Exception as exc:
+            warn("contact manager: %s" % exc)
+
+    def changes(self):
+        """[(body, body, type or None, friction, penetration)] of the rows changed since it
+        opened."""
+        out = []
+        for row, (a, b, _gap) in enumerate(self.pairs):
+            key = self.kinds[row].currentData()
+            friction = float(self.frictions[row].value())
+            penetration = self.penetrations[row].currentData()
+            was_key, was_friction, was_penetration = self.start[row]
+            if (
+                key != was_key
+                or (key == "separation" and abs(friction - was_friction) > 1e-12)
+                or (key in core.CONTACT_NONLINEAR and penetration != was_penetration)
+            ):
+                out.append((a, b, key, friction, penetration))
+        return out
+
+    def _ok(self):
+        try:
+            changed = self.changes()
+            if changed and bodies.alive(self.study):
+                doc = self.study.Document
+                doc.openTransaction("Contact Manager")
+                try:
+                    for a, b, key, friction, penetration in changed:
+                        _sim().set_contact(self.study, a, b, key, friction, penetration)
+                finally:
+                    doc.commitTransaction()
+                _refresh(self.study)
+        except Exception as exc:
+            warn("contact manager: %s" % exc)
+        self.accept()
+
+
+def _refresh(study):
+    """The SIMULATION browser and pre-check after a change made outside a task panel."""
+    try:
+        from . import simulation_ui
+
+        simulation_ui.refresh()
+    except Exception as exc:
+        warn("simulation refresh: %s" % exc)
+
+
 def open_contact_manager(study):
-    """Fusion's Contact Manager (research 3.6), read only: the bonded pairs by bodies."""
-    length = design_units(study.Document)["length"]
-    rows = [
-        (a.Label, b.Label, "Bonded (automatic)", score.format_quantity(gap, "length", 3, length))
-        for a, b, gap in contact_pairs(study)
-    ]
-    return _of_design(
-        study.Document,
-        _table_dialog(
-            "Fission180SimContactManager",
-            "Contact Manager",
-            ["Body 1", "Body 2", "Type", "Gap"],
-            rows,
-            "Bodies that touch are bonded when the study solves. Separation, sliding and the "
-            "other contact types are not in Fission 180 yet."
-            + ("" if rows else " No bodies of this study touch."),
-        ),
-    )
+    """Fusion's Contact Manager (research 3.6): the pairs by bodies, a type per pair."""
+    dialog = ContactManager(study)
+    dialog.show()
+    return _of_design(study.Document, _keep(dialog))
 
 
 # -- Load Case Attributes ------------------------------------------------------------------------
@@ -1278,7 +1477,7 @@ def attribute_rows(study):
     units = design_units(study.Document)
     lost = {i.Name for i in sim.lost_items(study)}
     rows = []
-    for item in sim.items(study):
+    for item in sim.items(study, case="active"):
         data = sim.item_data(item)
         if data["category"] not in ("constraint", "load"):
             continue  # (local mesh controls are not in the load case)
@@ -1323,7 +1522,8 @@ def open_attributes(study):
         study.Document,
         _table_dialog(
             "Fission180SimAttributes",
-            "Load Case Attributes: %s" % study.Label,
+            "Load Case Attributes: %s, %s"
+            % (study.Label, _sim().case_label(study, _sim().active_case(study))),
             ["Name", "Type", "Location", "Magnitude", "Direction", "Status"],
             attribute_rows(study),
         ),

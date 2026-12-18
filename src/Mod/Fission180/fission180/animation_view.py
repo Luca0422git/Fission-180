@@ -4,7 +4,8 @@ workspace, docs/fission180/parity/animation.md).
 
 Nothing of the document changes: a component is *drawn* somewhere else by giving its view
 another transform (ViewObject.setTransformation: the Placement stays), hidden by switching
-its display off (its SwitchNode: Visibility stays), faded with a material of our own in front
+its display off (its SwitchNode: Visibility stays), shown although the design hides it by
+switching that display on (Visibility stays false), faded with a material of our own in front
 of it; callouts and trail lines are nodes of our own over the model. restore() puts every
 view back on its component's Placement and takes our nodes out, so the Design workspace finds
 the design exactly as it left it and the design is not marked as changed.
@@ -28,6 +29,7 @@ FADE_NAME = "Fission180AnimationFade"
 TRAIL = Live((0.20, 0.55, 0.95), "pick")
 PIN_ON = (0.20, 0.75, 0.30)  # a callout tied to a component (Fusion: green pin)
 PIN_FREE = (0.90, 0.25, 0.20)  # a callout in space (red pin)
+LEADER_PX = (36.0, 28.0)  # a callout's text: this far right and up of its pin, on the screen
 
 _STATE = {}  # document name -> _Shown
 
@@ -36,12 +38,16 @@ class _Shown:
     def __init__(self):
         self.moved = {}  # component name -> the matrix elements its view has now
         self.hidden = {}  # component name -> its switch's child before we hid it
+        self.shown = set()  # components hidden in the design that we draw (switch on)
+        self.inside = {}  # such a component -> [names of what in it we switched on too]
         self.faded = {}  # component name -> our material node
+        self.solids = {}  # component name -> {see-through solid's name: our node} (fades)
         self.extras = {}  # sketch / plane / joint mark name -> its switch's child before
         self.extras_key = None
         self.overlay = None
         self.overlay_key = None
         self.callouts = []  # [(action id, text, point)] drawn now (tests)
+        self.leaders = []  # [(action id, pin, text point)] the callouts' leader lines (tests)
         self.trails = 0
         self.homes = (None, {})  # (doc_epoch count, {component name: _key(its Placement)})
 
@@ -78,14 +84,13 @@ def show(doc, board, t, camera=False):
     try:
         t = float(t)
         local = animation.placements_of(doc, board, t)
-        opacity = core.opacity_at(board, t)
+        opacity = animation.opacity_of(doc, board, t)
         for comp in animation.movables(doc):
             vobj = _vobj(comp)
             if vobj is None:
                 continue
             _place(state, comp, vobj, local[comp.Name])
-            value = opacity.get(comp.Name)
-            _visible(state, comp, vobj, 1.0 if value is None else value)
+            _visible(state, comp, vobj, opacity.get(comp.Name, 1.0))
         _hide_extras(doc, state)
         _overlay(doc, state, board, t)
         if camera:
@@ -196,16 +201,64 @@ def _place(state, comp, vobj, placement):
 
 def _visible(state, comp, vobj, opacity):
     name = comp.Name
+    switch = vobj.SwitchNode
     if opacity <= 0.0:
-        if name not in state.hidden:
-            switch = vobj.SwitchNode
+        if name in state.shown:  # (hidden in the design: back to its own state, off)
+            state.shown.discard(name)
+            switch.whichChild = -1
+            _inside_off(state, comp)
+        elif name not in state.hidden and int(switch.whichChild.getValue()) >= 0:
             state.hidden[name] = int(switch.whichChild.getValue())
             switch.whichChild = -1
         _fade(state, comp, vobj, None)
         return
     if name in state.hidden:
-        vobj.SwitchNode.whichChild = state.hidden.pop(name)
+        switch.whichChild = state.hidden.pop(name)
+    if int(switch.whichChild.getValue()) < 0:
+        # hidden in the design, shown by the storyboard: its display on, its eye unchanged
+        switch.whichChild = _shown_child(vobj)
+        state.shown.add(name)
+    if name in state.shown:  # (and what the design hid along with it: its bodies)
+        _inside_on(state, comp)
     _fade(state, comp, vobj, None if opacity >= 1.0 else opacity)
+
+
+def _inside_on(state, comp):
+    done = state.inside.setdefault(comp.Name, [])
+    for obj in animation.hidden_with(comp):
+        vobj = _vobj(obj)
+        try:
+            if vobj is not None and int(vobj.SwitchNode.whichChild.getValue()) < 0:
+                vobj.SwitchNode.whichChild = _shown_child(vobj)
+                if obj.Name not in done:
+                    done.append(obj.Name)
+        except Exception as exc:
+            warn("animation view: %s" % exc)
+
+
+def _inside_off(state, comp):
+    doc = comp.Document
+    for name in state.inside.pop(comp.Name, []):
+        obj = doc.getObject(name)
+        vobj = _vobj(obj) if obj is not None else None
+        try:
+            if vobj is not None and not vobj.Visibility:
+                vobj.SwitchNode.whichChild = -1
+        except Exception as exc:
+            warn("animation view: %s" % exc)
+
+
+def _shown_child(vobj):
+    """The child of a view's switch that draws it (a component has one: "Group")."""
+    try:
+        switch = vobj.SwitchNode
+        if switch.getNumChildren() > 1:
+            modes = list(vobj.listDisplayModes())
+            if vobj.DisplayMode in modes:
+                return min(modes.index(vobj.DisplayMode), switch.getNumChildren() - 1)
+    except Exception:
+        pass
+    return 0
 
 
 def _fade(state, comp, vobj, opacity):
@@ -214,15 +267,57 @@ def _fade(state, comp, vobj, opacity):
         if node is not None:
             _take_out(vobj, node)
             del state.faded[comp.Name]
+        _solids_unfaded(state, comp)
         return
     try:
+        solids = _solids(comp)
+        if node is None:
+            node = _fade_node()
+            # Each solid gets a node of its own (its own see-through look kept: an override
+            # higher up would win over it); a component without bodies is faded whole.
+            if not solids:
+                vobj.RootNode.insertChild(node, 0)
+            state.faded[comp.Name] = node
+        node.transparency.setValue(max(0.0, min(1.0, 1.0 - opacity)))
+        _solids_faded(state, comp, opacity, solids)
+    except Exception as exc:
+        warn("animation fade: %s" % exc)
+
+
+def _solids(comp):
+    """[(view object, own see-through 0..1)] of the solids in `comp` (its bodies' results, at
+    any depth)."""
+    from . import components
+
+    out = []
+    try:
+        for body in components.bodies_in(comp.Document, comp, recursive=True):
+            tip = getattr(body, "Tip", None)
+            vobj = _vobj(tip) if tip is not None else None
+            if vobj is not None:
+                out.append((vobj, float(getattr(vobj, "Transparency", 0) or 0) / 100.0))
+    except Exception as exc:
+        warn("animation fade: %s" % exc)
+    return out
+
+
+def _solids_faded(state, comp, opacity, solids):
+    kept = state.solids.setdefault(comp.Name, {})
+    for vobj, own in solids:
+        name = vobj.Object.Name
+        node = kept.get(name)
         if node is None:
             node = _fade_node()
             vobj.RootNode.insertChild(node, 0)
-            state.faded[comp.Name] = node
-        node.transparency.setValue(max(0.0, min(1.0, 1.0 - opacity)))
-    except Exception as exc:
-        warn("animation fade: %s" % exc)
+            kept[name] = node
+        node.transparency.setValue(core.faded_amount(own, opacity))
+
+
+def _solids_unfaded(state, comp):
+    doc = comp.Document
+    for name, node in state.solids.pop(comp.Name, {}).items():
+        obj = doc.getObject(name)
+        _take_out(_vobj(obj) if obj is not None else None, node)
 
 
 def _fade_node():
@@ -283,6 +378,7 @@ def _overlay(doc, state, board, t):
         ),
         _trail_key(doc, board) if trails else None,
         _zoom(view),
+        _turn(view) if callouts else None,  # (the leaders point up and right on the screen)
     )
     if key == state.overlay_key:
         return
@@ -303,17 +399,37 @@ def _overlay(doc, state, board, t):
             overlay.polyline(points, TRAIL, 2.0)
             state.trails += 1
     colour = _text_colour()
+    right, up = _screen_axes(view)
+    state.leaders = []
     for act, point in callouts:
         size = taskui.mm_per_pixel(view, point)
-        overlay.dot(point, 5.0 * size, PIN_ON if act.get("target") else PIN_FREE)
-        overlay.text(point, "   " + act["text"], colour)
+        pin = PIN_ON if act.get("target") else PIN_FREE
+        overlay.dot(point, 5.0 * size, pin)
+        # Fusion's callout: the pin, a leader line up and out, the text at its end
+        label = V(point) + right * (LEADER_PX[0] * size) + up * (LEADER_PX[1] * size)
+        overlay.polyline([V(point), label], pin, 1.5)
+        overlay.text(label, " " + act["text"], colour)
+        state.leaders.append((act["id"], V(point), label))
         state.callouts.append((act["id"], act["text"], V(point)))
+
+
+def _screen_axes(view):
+    """(right, up) unit vectors of the screen in design coordinates."""
+    try:
+        direction = V(*view.getViewDirection())
+        up = V(*view.getUpDirection())
+        right = direction.cross(up)
+        if right.Length > 1e-9 and up.Length > 1e-9:
+            return right.normalize(), up.normalize()
+    except Exception:
+        pass
+    return V(1, 0, 0), V(0, 0, 1)
 
 
 def _trail_key(doc, board):
     names = tuple(board.get("trails", []))
     acts = tuple(
-        (a["id"], a["start"], a["end"], tuple(a["move"]), a["angle"])
+        (a["id"], a["start"], a["end"], tuple(a["move"]), a["angle"], bool(a.get("trail_hidden")))
         for a in board["actions"]
         if a["kind"] == "transform"
     )
@@ -329,6 +445,14 @@ def _zoom(view):
         return round(float(cam.focalDistance.getValue()), 3)
     except Exception:
         return 0.0
+
+
+def _turn(view):
+    try:
+        q = view.getCameraNode().orientation.getValue().getValue()
+        return tuple(round(float(c), 3) for c in q)
+    except Exception:
+        return None
 
 
 def _drop_overlay(state):
@@ -367,9 +491,21 @@ def restore(doc):
                 vobj.SwitchNode.whichChild = child if vobj.Visibility else -1
         except Exception as exc:
             warn("animation view: %s" % exc)
+    for name in list(state.shown):
+        comp = doc.getObject(name)
+        vobj = _vobj(comp) if comp is not None else None
+        try:
+            if vobj is not None and not vobj.Visibility:
+                vobj.SwitchNode.whichChild = -1
+            if comp is not None:
+                _inside_off(state, comp)
+        except Exception as exc:
+            warn("animation view: %s" % exc)
     for name, node in list(state.faded.items()):
         comp = doc.getObject(name)
         _take_out(_vobj(comp) if comp is not None else None, node)
+        if comp is not None:
+            _solids_unfaded(state, comp)
     _drop_overlay(state)
     _show_extras(doc, state)
 
@@ -398,7 +534,9 @@ def showing(doc):
 def untouched(doc):
     """True when no view of the design is drawn away from its component (tests)."""
     state = _STATE.get(doc.Name) if doc is not None else None
-    return state is None or not (state.moved or state.hidden or state.faded or state.overlay)
+    return state is None or not (
+        state.moved or state.hidden or state.shown or state.faded or state.overlay
+    )
 
 
 # -- reading the view (tests, the dialogs) ---------------------------------------------------
@@ -435,6 +573,16 @@ def drawn_hidden(doc, name):
         return False
 
 
+def solid_fade_of(doc, name):
+    """The see-through amount our fade gives a see-through solid (by its name) now, or None."""
+    state = _STATE.get(doc.Name) if doc is not None else None
+    for kept in (state.solids.values() if state is not None else ()):
+        node = kept.get(name)
+        if node is not None:
+            return float(node.transparency.getValues()[0])
+    return None
+
+
 def fade_of(doc, name):
     """The see-through amount (0..1) our fade gives a component now, or None."""
     state = _STATE.get(doc.Name) if doc is not None else None
@@ -448,6 +596,12 @@ def fade_of(doc, name):
 def drawn_callouts(doc):
     state = _STATE.get(doc.Name) if doc is not None else None
     return list(state.callouts) if state is not None else []
+
+
+def drawn_leaders(doc):
+    """[(action id, pin, text point)] of the callouts' leader lines drawn now (tests)."""
+    state = _STATE.get(doc.Name) if doc is not None else None
+    return list(state.leaders) if state is not None else []
 
 
 def drawn_trails(doc):

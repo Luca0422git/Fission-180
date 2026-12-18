@@ -31,6 +31,7 @@ from .compat import QtCore, QtWidgets
 
 GEOMETRY = 0
 TABS = 1  # the selection box that takes the clicks for tabs "At points"
+ENTRY = 2  # the one for 2D Contour's Entry Positions (Linking tab)
 LAST_TOOL = {}  # tool type group -> the tool picked last (new operations start with it)
 
 # field key -> (label, how it is edited, tool tip). "mm": a length; "deg"; "int"; "s";
@@ -50,7 +51,11 @@ PASS_FIELDS = {
     "compensation": (
         "Compensation Type",
         tuple((k, t, b) for k, t, b in core.COMPENSATIONS),
-        "In computer: the toolpath is already moved by the tool's radius",
+        "In computer: the toolpath is already moved by the tool's radius. In control: the "
+        "program follows the part's edge and the machine moves the tool out by the radius in "
+        "its D register (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Wear / Inverse wear: the "
+        "toolpath is moved by the radius and the machine takes off only the wear in its D "
+        "register",
     ),
     "stepover": ("Maximum Stepover", "mm", "How far the passes are apart"),
     "optimal_load": ("Optimal Load", "mm", "The width of cut the adaptive passes keep"),
@@ -93,6 +98,13 @@ LINK_FIELDS = {
     "lead_in": ("Lead-In (Entry)", "tick", "Come onto the contour along an arc"),
     "lead_out": ("Lead-Out (Exit)", "tick", "Leave the contour along an arc"),
     "lead_radius": ("Lead Radius", "mm", "The radius of the lead arcs"),
+    "lead_sweep": ("Lead Sweep", "deg", "How far round the lead arcs turn (90: a quarter circle)"),
+    "lead_linear": (
+        "Linear Lead-In Distance",
+        "mm",
+        "A straight move before the lead-in arc and after the lead-out arc (with compensation "
+        "in the control the machine moves the tool out along it: at least the tool's radius)",
+    ),
     "ramp": ("Ramp Type", core.RAMPS, "How the tool goes down into the material"),
     "ramp_angle": ("Ramping Angle", "deg", "How steep the ramp or helix is"),
     "helix_diameter": (
@@ -139,7 +151,15 @@ LINKING = {
     "face": [],
     "adaptive2d": ["ramp_angle", "helix_diameter", "keep_down"],
     "pocket2d": ["ramp", "ramp_angle", "keep_down"],
-    "contour2d": ["lead_in", "lead_out", "lead_radius", "ramp", "ramp_angle"],
+    "contour2d": [
+        "lead_in",
+        "lead_out",
+        "lead_radius",
+        "lead_sweep",
+        "lead_linear",
+        "ramp",
+        "ramp_angle",
+    ],
     "slot": [],
     "trace": [],
     "engrave": [],
@@ -458,6 +478,20 @@ class OpPanel(panels.CamPanel):
             form.addRow(note)
         for key in keys:
             self._field(form, key, LINK_FIELDS, self.options["linking"])
+        if self.kind == "contour2d":
+            # Fusion's Entry positions: a click on the contour is where it starts (and the
+            # leads and the ramp are)
+            self.entry_points = [list(p) for p in self.options["linking"].get("entry_points") or []]
+            box = self.selection_box(
+                ENTRY, "entry_points", "Click on the contour", kinds=("edges", "faces")
+            )
+            box.widget.setToolTip(
+                "Click on the picked contour where the tool comes onto it (one place a "
+                "contour); the X takes them all away. Without one, each pass starts in the "
+                "middle of its longest straight side"
+            )
+            self._row(form, "entry_points", "Entry Positions", box.widget)
+            self._points_text(ENTRY)
 
     def _tool_default(self, key):
         """What a field left to the tool shows: the tool's own value."""
@@ -470,7 +504,9 @@ class OpPanel(panels.CamPanel):
             "stepdown": cutting.get("stepdown") or 0.5 * d,
             "peck_depth": d,
             "pitch": cutting.get("stepdown") or 0.5 * d,
-            "lead_radius": d / 2.0,
+            "lead_radius": d if self._comp() == "control" else d / 2.0,
+            "lead_linear": d if self._comp() in core.MACHINE_COMP else 0.0,
+            "lead_sweep": 90.0,
             "helix_diameter": round(0.95 * d, 3),
         }.get(key, 0.0)
 
@@ -573,7 +609,12 @@ class OpPanel(panels.CamPanel):
                 label, widget = self.rows[key]
                 label.setVisible(show)
                 widget.setVisible(show)
-        for key, show in (("lead_radius", "lead_in"), ("ramp_angle", "ramp")):
+        for key, show in (
+            ("lead_radius", "lead_in"),
+            ("lead_sweep", "lead_in"),
+            ("lead_linear", "lead_in"),
+            ("ramp_angle", "ramp"),
+        ):
             if key in self.rows and show in self.inputs:
                 value = self.value(show)
                 on = bool(value) if show == "lead_in" else value != "plunge"
@@ -626,12 +667,42 @@ class OpPanel(panels.CamPanel):
         widget = getattr(box, "widget", box)
         return "" if widget.isEnabled() else widget.toolTip()
 
+    def _comp(self):
+        if "compensation" in getattr(self, "inputs", {}):
+            return self.value("compensation")
+        return self.options["passes"].get("compensation")
+
     def fields_changed(self, key):
+        if key == "compensation":
+            self._comp_leads()
         self._show_rows()
+
+    def _comp_leads(self):
+        """Compensation in the control needs both leads, a straight lead at least the tool's
+        radius long and (In control) a lead arc wider than the tool: picking it puts the
+        leads' fields where it works, as Fusion's defaults do."""
+        try:
+            comp = self.value("compensation")
+            if comp not in core.MACHINE_COMP:
+                return
+            d = float((self.tool or core.tool())["diameter"])
+            for key in ("lead_in", "lead_out"):
+                if key in self.inputs and not self.value(key):
+                    self.put(key, True)
+            if "lead_linear" in self.inputs and float(self.value("lead_linear") or 0) < d / 2.0:
+                self.put("lead_linear", d)
+            if (
+                comp == "control"
+                and "lead_radius" in self.inputs
+                and float(self.value("lead_radius") or 0) <= d / 2.0
+            ):
+                self.put("lead_radius", d)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
 
     def _tab_changed(self, index):
         try:  # the Geometry tab's box takes the clicks while that tab shows
-            if GEOMETRY in self.boxes and self.active_box != TABS:
+            if GEOMETRY in self.boxes and self.active_box not in (TABS, ENTRY):
                 self.activate(GEOMETRY if index == 1 else self.active_box)
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
@@ -649,22 +720,28 @@ class OpPanel(panels.CamPanel):
 
     # -- tabs at points ----------------------------------------------------------------------
     def _tabs_text(self):
-        box = self.boxes.get(TABS)
+        self._points_text(TABS)
+
+    def _points(self, index):
+        return self.tab_points if index == TABS else self.entry_points
+
+    def _points_text(self, index):
+        box = self.boxes.get(index)
         if box is not None:
-            count = len(self.tab_points)
+            count = len(self._points(index))
             box.set_text("%d point%s" % (count, "" if count == 1 else "s") if count else None)
 
     def box_text(self, index):
-        if index == TABS:
-            self._tabs_text()
+        if index in (TABS, ENTRY):
+            self._points_text(index)
             return
         super().box_text(index)
 
     def clear_field(self, index):
-        if index == TABS:
+        if index in (TABS, ENTRY):
             try:
-                self.tab_points = []
-                self._tabs_text()
+                del self._points(index)[:]
+                self._points_text(index)
                 self._sync()
                 self.schedule()
             except Exception as exc:
@@ -673,25 +750,27 @@ class OpPanel(panels.CamPanel):
         super().clear_field(index)
 
     def picks_changed(self, added, dropped):
-        """While Tab Positions takes the clicks, a click on the model is a tab's place (the
-        point clicked, in design coordinates), not a face or edge of the contour."""
-        if self.active_box != TABS:
+        """While Tab Positions (or Entry Positions) takes the clicks, a click on the model is
+        a tab's place (an entry's: the point clicked, in design coordinates), not a face or
+        edge of the contour."""
+        if self.active_box not in (TABS, ENTRY):
             return super().picks_changed(added, dropped)
+        points = self._points(self.active_box)
+        if self.active_box == TABS:
+            size = float(self.value("tabs_width"))
+        else:
+            size = float((self.tool or core.tool())["diameter"])
         changed = False
         for obj, short, point in added:
             if point is None or not short or not self.allow(obj, short):
                 continue
             xyz = [round(float(c), 4) for c in point]
-            near = [
-                p
-                for p in self.tab_points
-                if sum((a - b) ** 2 for a, b in zip(p, xyz)) < float(self.value("tabs_width")) ** 2
-            ]
-            if near:  # (a click on a tab takes it away again)
+            near = [p for p in points if sum((a - b) ** 2 for a, b in zip(p, xyz)) < size**2]
+            if near:  # (a click on one takes it away again)
                 for p in near:
-                    self.tab_points.remove(p)
+                    points.remove(p)
             else:
-                self.tab_points.append(xyz)
+                points.append(xyz)
             changed = True
         if changed or added:
             try:  # (the same edge is clicked again for the next tab)
@@ -699,7 +778,7 @@ class OpPanel(panels.CamPanel):
             except Exception:
                 pass
         if changed:
-            self._tabs_text()
+            self._points_text(self.active_box)
         return changed
 
     def _tab_marks(self, frame):
@@ -719,6 +798,14 @@ class OpPanel(panels.CamPanel):
                 marks.append([(c.x - size, c.y, c.z), (c.x + size, c.y, c.z)])
                 marks.append([(c.x, c.y - size, c.z), (c.x, c.y + size, c.z)])
                 marks.append([(c.x, c.y, c.z - size), (c.x, c.y, c.z + size)])
+        if self.kind == "contour2d" and getattr(self, "entry_points", None):
+            inverse = frame.placement.inverse()
+            size = max(1.0, float((self.tool or core.tool())["diameter"]) / 2.0)
+            for point in self.entry_points:  # (an entry: a cross with a short upright)
+                c = inverse.multVec(App.Vector(*point))
+                marks.append([(c.x - size, c.y - size, c.z), (c.x + size, c.y + size, c.z)])
+                marks.append([(c.x - size, c.y + size, c.z), (c.x + size, c.y - size, c.z)])
+                marks.append([(c.x, c.y, c.z), (c.x, c.y, c.z + 2.0 * size)])
         manufacture_view.show_marks(self.doc, frame, marks)
 
     def expand_pick(self, index, pick):
@@ -752,6 +839,8 @@ class OpPanel(panels.CamPanel):
             options["passes"][key] = self.value(key)
         for key in LINKING[self.kind]:
             options["linking"][key] = self.value(key)
+        if self.kind == "contour2d":
+            options["linking"]["entry_points"] = [list(p) for p in self.entry_points]
         for key in core.HEIGHT_KEYS:
             options["heights"][key] = {
                 "from": self.value("from_" + key),

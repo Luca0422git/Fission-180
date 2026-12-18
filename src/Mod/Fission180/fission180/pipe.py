@@ -30,6 +30,7 @@ import FreeCAD as App
 from . import primitives
 from . import primitives_core as core
 from .primitives import PrimitiveError
+from . import merge_faces
 
 SECTIONS = core.PIPE_SECTIONS
 OPERATIONS = primitives.OPERATIONS
@@ -519,7 +520,7 @@ class PipeFeature:
         else:
             result = base.Shape.fuse(tool)
         if obj.Refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         if result.isNull() or not result.Solids or result.Volume < 1e-7:
             if operation == "intersect":
                 raise PrimitiveError(
@@ -607,7 +608,7 @@ def build(path, options, feature=None, name="Pipe", body=None):
     options = with_defaults(options)
     check(options)
     path = check_path(path)
-    src = source_body(path) or body
+    src = primitives.work_body(source_body(path) or body, options, path[0][0].Document)
     if src is None:
         raise PrimitiveError("The path must belong to a body. Use Create Sketch first.")
     if feature is not None and any(obj is feature for obj, _ in path):
