@@ -715,13 +715,19 @@ SHEET_METAL_MODIFY = group(
 FLAT_PATTERN_EXPORT = group(
     "fp_export",
     "EXPORT",
-    ["Export DXF"],
+    ["Export DXF", "Export STEP"],
     [
         item(
             "Export DXF",
             "Fission180_FlatPatternExportDXF",
             "fp_export_dxf",
             note="The flat pattern as DXF for a laser or water-jet cutter, bend lines on layers.",
+        ),
+        item(
+            "Export STEP",
+            "Fission180_FlatPatternExportSTEP",
+            "fp_export_step",
+            note="The flat pattern as a STEP solid at full size, for CAM or another CAD.",
         ),
     ],
 )

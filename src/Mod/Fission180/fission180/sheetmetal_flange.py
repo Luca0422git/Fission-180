@@ -395,38 +395,114 @@ def _plane_of(target):
     return place.Base, place.Rotation.multVec(App.Vector(0, 0, 1))
 
 
-def _weld_corners(result, base, names, rule, opts, options):
-    """The edge flange with its Linear / Laser Weld corners cut (sheetmetal_weld): a mitred
-    corner whose 2-bend relief (the flange's Corner Relief override, else the rule's) is a
-    weld shape is a closed corner; the mitre already makes the Arc Weld's seam. Raises
-    FormError with the reason when the seam cannot be cut."""
+def _closed_later(obj, body, point, reach):
+    """True when a Corner Closure step after this flange in its body closes the corner at
+    point (both its picked flange ends within reach): that corner keeps the closure's relief
+    (flatpattern.corner_settings reads the closures the same way)."""
+    try:
+        from . import flatpattern
+
+        steps = list(body.Group)
+        later = steps[steps.index(obj) + 1 :] if obj in steps else []
+        if not any(bodies.kind(o) == flatpattern.CLOSURE_KIND for o in later):
+            return False
+        closures, _flanges = flatpattern.corner_settings(body)
+        return flatpattern._closed(closures, (point.x, point.y, point.z), reach)
+    except Exception as exc:
+        warn("flange: the Corner Closures after %s not read: %s" % (obj.Label, exc))
+        return False
+
+
+def _corner_reliefs(obj, body, result, base, names, rule, opts, options):
+    """The edge flange with its mitred corners' 2-bend relief cut into the folded part: the
+    flange's Corner Relief override, else the rule's. Round / Square: the hole on the flat at
+    its Relief Placement, mapped onto the plate, both bends and both walls
+    (sheetmetal_relief). Linear / Laser Weld: the closed corner's seam made straight
+    (sheetmetal_weld; Arc Weld is the mitred corner as it is). Tear and Trim To Bend leave the
+    corner as the flange makes it. A corner a later Corner Closure closes keeps the closure's
+    relief. Raises FormError with the reason."""
+    from . import sheetmetal_relief as relief
     from . import sheetmetal_weld as weld
     from . import sheetmetal_weld_core as weld_core
 
-    shape = options["corner_shape"] if options["override_corner_relief"] else (
-        rule["corner_relief_2bend_shape"]
-    )
-    if shape not in weld_core.CUT_WELDS:
+    override = options["override_corner_relief"]
+    shape = options["corner_shape"] if override else rule["corner_relief_2bend_shape"]
+    if shape not in weld_core.CUT_WELDS and shape not in relief.SHAPES:
         return result
     corners = form.mitred_corners(base, names, rule, opts)
     if not corners:
         return result
     eff = form.effective_rule(rule, opts)
+    T = rule["thickness"]
+    reach = 3.0 * (eff["bend_radius"] + T) + 2.0
+    # an L-shaped plate's inside corner: its two flanges cross, no flat sheet makes it (the
+    # flat pattern refuses it) and Fusion's relief there is not documented: left as it is
+    corners = [
+        c
+        for c in corners
+        if c.get("convex", True) and not _closed_later(obj, body, c["point"], reach)
+    ]
+    if not corners:
+        return result
+    if shape in weld_core.CUT_WELDS:
+        todo = [
+            {"point": c["point"], "normal": c["up"], "shape": shape, "gap": eff["miter_gap"]}
+            for c in corners
+        ]
+        try:
+            return weld.weld_corners(result, todo, T, rule["k_factor"])
+        except weld.WeldError as exc:
+            raise FormError(
+                "%s corner relief: %s. Try Arc Weld, or another corner relief."
+                % (weld_core.LABELS[shape], exc)
+            )
+    size = float(options["corner_size"] if override else rule["corner_relief_2bend_size"])
+    placement = (
+        options["corner_placement"] if override else rule["corner_relief_2bend_placement"]
+    )
     todo = [
-        {"point": c["point"], "normal": c["up"], "shape": shape, "gap": eff["miter_gap"]}
+        {"point": c["point"], "normal": c["up"], "shape": shape, "size": size, "placement": placement}
         for c in corners
     ]
     try:
-        return weld.weld_corners(result, todo, rule["thickness"], rule["k_factor"])
-    except weld.WeldError as exc:
+        return relief.cut_corners(result, todo, T, rule["k_factor"])
+    except relief.ReliefError as exc:
         raise FormError(
-            "%s corner relief: %s. Try Arc Weld, or another corner relief."
-            % (weld_core.LABELS[shape], exc)
+            "%s corner relief: %s. Try a smaller size, another placement or another corner "
+            "relief." % (LABELS["corner_shape"].get(shape, shape), exc)
         )
 
 
-def compute(obj):
-    """The step's solid in its body's own coordinates."""
+def relief_material(step, point, reach, line=None):
+    """The material this edge flange's corner relief took within reach of point (or of the
+    line through point along `line`), body coordinates, or None: what a later Corner Closure
+    at that corner puts back before closing it (in Fusion a Corner Closure decides its
+    corner's relief)."""
+    import Part
+
+    if options_of(step)["kind"] != "edge" or step.Shape.isNull():
+        return None
+    try:
+        whole = compute(step, corner_reliefs=False)
+    except Exception as exc:
+        warn("flange %s without its corner reliefs: %s" % (step.Label, exc))
+        return None
+    taken = whole.cut(step.Shape)
+    if taken.isNull() or taken.Volume < 1e-9:
+        return None
+    if line is None:
+        zone = Part.makeSphere(reach, point)
+    else:
+        length = 2.0 * (step.Shape.BoundBox.DiagonalLength + reach)
+        zone = Part.makeCylinder(reach, length, point - line * (length / 2.0), line)
+    near = taken.common(zone)
+    return near if near.Volume > 1e-9 else None
+
+
+def compute(obj, corner_reliefs=True):
+    """The step's solid in its body's own coordinates (corner_reliefs=False: an edge flange's
+    mitred corners without their 2-bend relief, what a Corner Closure at such a corner starts
+    from)."""
     body = owner_body(obj)
     if body is None:
         raise FormError("A flange must be in a body.")
@@ -451,7 +527,8 @@ def compute(obj):
             if all(planes):
                 opts["offset_planes"] = planes
         result = form.edge_flange(base, names, rule, opts)
-        result = _weld_corners(result, base, names, rule, opts, options)
+        if corner_reliefs:
+            result = _corner_reliefs(obj, body, result, base, names, rule, opts, options)
     else:
         refs = _links(obj.Profiles)
         if not refs:

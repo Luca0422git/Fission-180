@@ -514,6 +514,79 @@ class ExportPanel(taskui.Panel):
         return super().accept()
 
 
+class ExportStepPanel(taskui.Panel):
+    """Export the flat pattern as STEP (the file name; OK writes it)."""
+
+    title = "Export STEP"
+    icon = "fp_export_step"
+    last = None
+
+    def __init__(self, fp):
+        super().__init__(fp.Document, "Export STEP")
+        ExportStepPanel.last = self
+        self.fp = fp
+        self.written = None
+        self._replace = None
+        row = QtWidgets.QHBoxLayout()
+        self.path = QtWidgets.QLineEdit(os.path.splitext(default_path(fp))[0] + ".step")
+        self.path.setObjectName("Fission180StepPath")
+        browse = QtWidgets.QPushButton("…")
+        browse.clicked.connect(self._browse)
+        row.addWidget(self.path, 1)
+        row.addWidget(browse)
+        self.layout.addRow("File", row)
+        note = QtWidgets.QLabel("The flat solid at full size, for CAM or a cutting shop's CAD.")
+        note.setWordWrap(True)
+        self.layout.addRow(note)
+        self.finish_layout()
+
+    def _browse(self):
+        try:
+            path, _f = QtWidgets.QFileDialog.getSaveFileName(
+                Gui.getMainWindow(), "Export STEP", self.path.text(), "STEP (*.step *.stp)"
+            )
+            if path:
+                self.path.setText(path)
+                self._replace = _with_step_suffix(path)
+        except Exception as exc:
+            warn("Export STEP browse: %s" % exc)
+
+    def accept(self):
+        path = self.path.text().strip()
+        if not path:
+            self.message.setText("⚠ Give the file a name.")
+            return False
+        target = _with_step_suffix(path)
+        if os.path.exists(target) and self._replace != target:
+            self._replace = target
+            self.message.setText("⚠ %s exists: OK again replaces it." % os.path.basename(target))
+            return False
+        try:
+            self.written = flatpattern.export_step(self.fp, target)
+        except Exception as exc:
+            self.message.setText("⚠ The STEP file could not be written: %s" % exc)
+            return False
+        commands.tell("Flat pattern saved as %s" % os.path.basename(self.written))
+        return super().accept()
+
+
+def _with_step_suffix(path):
+    return path if path.lower().endswith((".step", ".stp")) else path + ".step"
+
+
+def export_step_dialog(fp=None):
+    try:
+        fp = fp or active()
+        if fp is None:
+            commands.tell("Open a flat pattern first (double-click it in the browser).")
+            return
+        if not commands.finish_open_dialog():
+            return
+        Gui.Control.showDialog(ExportStepPanel(fp))
+    except Exception as exc:
+        warn("Export STEP failed to start: %s" % exc)
+
+
 def export_dialog(fp=None):
     try:
         fp = fp or active()
@@ -579,6 +652,21 @@ class ExportDxfCommand:
         export_dialog()
 
 
+class ExportStepCommand:
+    def GetResources(self):
+        return {
+            "MenuText": "Export STEP",
+            "ToolTip": "The open flat pattern as a STEP solid, at full size",
+            "Pixmap": ui_icon_path("fp_export_step"),
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        export_step_dialog()
+
+
 class FinishFlatPatternCommand:
     def GetResources(self):
         return {
@@ -602,6 +690,7 @@ class FinishFlatPatternCommand:
 COMMANDS = {
     "Fission180_CreateFlatPattern": CreateFlatPatternCommand,
     "Fission180_FlatPatternExportDXF": ExportDxfCommand,
+    "Fission180_FlatPatternExportSTEP": ExportStepCommand,
     "Fission180_FinishFlatPattern": FinishFlatPatternCommand,
 }
 EDITORS = {"Fission180::FlatPattern": edit_flat_pattern}

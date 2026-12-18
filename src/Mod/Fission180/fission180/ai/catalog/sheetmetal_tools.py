@@ -583,6 +583,7 @@ _CLOSURE_OPTIONS = (
     "relief",
     "relief_size",
     "placement",
+    "rule_defaults",
 )
 
 
@@ -601,8 +602,10 @@ define(
     "end faces that face each other). alignment symmetric (default: both stop gap / 2 from "
     "the corner's bisector) | overlap (the dominant runs over the other's end: overlap 0..1 "
     "of the thickness, flip_overlap swaps); gap (mm, default the rule's miter gap); "
-    "extend_aligned (default true); relief trim_to_bend (default) | tear | round | square "
-    "with relief_size (mm) and placement intersection | tangent | vertex.",
+    "extend_aligned (default true); relief trim_to_bend (default) | tear | round | square | "
+    "linear_weld | arc_weld | laser_weld, round / square with relief_size (mm) and placement "
+    "intersection | tangent | vertex; rule_defaults true takes the relief's shape, size and "
+    "placement from the body's sheet metal rule (Fusion's Use rule defaults).",
     schema(
         {
             "dominant": edge_pick("an edge of the first flange's end"),
@@ -612,9 +615,21 @@ define(
             "overlap": number("0..1 of the thickness", minimum=0, maximum=1),
             "flip_overlap": boolean(default=False),
             "extend_aligned": boolean(default=True),
-            "relief": enum(["round", "square", "tear", "trim_to_bend"], default="trim_to_bend"),
+            "relief": enum(
+                [
+                    "round",
+                    "square",
+                    "tear",
+                    "trim_to_bend",
+                    "linear_weld",
+                    "arc_weld",
+                    "laser_weld",
+                ],
+                default="trim_to_bend",
+            ),
             "relief_size": positive("mm"),
             "placement": enum(["intersection", "tangent", "vertex"], default="intersection"),
+            "rule_defaults": boolean(default=False),
         },
         ["dominant", "submissive"],
     ),

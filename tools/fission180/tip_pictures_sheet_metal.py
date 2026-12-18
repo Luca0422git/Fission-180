@@ -691,6 +691,25 @@ def export_dxf():
     return tp.with_dialog(shot, image)
 
 
+@tp.picture("fp_export_step.png")
+def export_step():
+    tp.new_design("Sheet")
+    b = builder()
+    _tray(b)
+    fp = _flat_pattern(b, BOTTOM)
+    from fission180 import flatpattern_ui
+
+    flatpattern_ui.enter(fp)
+    tp.settle()
+    tp.camera("top")
+    shot = tp.render()
+    tp.run_command("Fission180_FlatPatternExportSTEP")
+    panel = tp.wait_for_panel()
+    image = trim_panel(tp.grab(panel))
+    _leave_flat()
+    return tp.with_dialog(shot, image)
+
+
 def _leave_flat():
     """Close the dialog and the FLAT PATTERN tab (the next picture starts from nothing)."""
     import FreeCADGui as Gui
