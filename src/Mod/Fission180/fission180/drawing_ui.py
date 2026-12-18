@@ -998,7 +998,8 @@ def _edges_of(view):
             break
         if edge is None:
             break
-        found.append(("Edge%d" % i, edge))
+        if not drawing.is_detail_rim(view, edge):  # (under the matting: not a line)
+            found.append(("Edge%d" % i, edge))
         i += 1
     return found
 

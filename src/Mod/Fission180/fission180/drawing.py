@@ -50,6 +50,7 @@ ANNOTATION = "TechDraw::DrawViewAnnotation"
 SYMBOL = "TechDraw::DrawViewSymbol"
 VIEW_TYPES = (ITEM, PART_VIEW, SECTION, COMPLEX, DETAIL, BROKEN)
 LINE_DASHDOT = 4  # TechDraw line styles: 1 continuous, 2 dash, 3 dot, 4 dash-dot
+LINE_DASHED = 2
 CENTER_EXTENSION = 3.0  # mm on the paper a centre mark reaches past its circle
 HATCH_FILE = "FCPAT.pat"  # TechDraw's own patterns
 HATCH_NAME = "Diagonal4"  # 45 degree lines, like ANSI31
@@ -1883,6 +1884,8 @@ def circles_of(view):
     for edge in edges:
         curve = edge.Curve
         if isinstance(curve, Part.Circle) and edge.isClosed():
+            if is_detail_rim(view, edge, scaled=True):
+                continue
             c = curve.Center
             found.append(((c.x / s, c.y / s), curve.Radius / s))
     return found
@@ -1955,8 +1958,121 @@ def add_centerline(view, first, second):
         mode = 1  # horizontal
     else:
         mode = 2
-    tag = view.makeCenterLine([first, second], mode)
+    tag = _make_centerline(view, [first, second], mode)
+    lines = centerlines_of(view)
+    lines.append({"tag": tag, "mode": mode, "edges": [_line_anchor(view, n) for n in (first, second)]})
+    _save_centerlines(view, lines)
     return tag
+
+
+def _make_centerline(view, names, mode):
+    """A TechDraw centre line between two edges, reaching CENTER_EXTENSION past their ends
+    on the paper like Fission 180's centre marks and automatic centre lines (TechDraw's
+    stopped at the edges' ends)."""
+    tag = view.makeCenterLine(list(names), mode)
+    try:
+        view.getCenterLine(tag).Extension = CENTER_EXTENSION
+    except Exception as exc:
+        warn("centre line of %s: %s" % (getattr(view, "Label", "?"), exc))
+    return tag
+
+
+def _line_anchor(view, name):
+    """An edge of a view remembered so it is found again after the design changes (its
+    3D source when drawing_track knows it, its shape otherwise)."""
+    from . import drawing_annot
+
+    info = edge_info(view, name) or {}
+    p1, p2 = info.get("p1", (0.0, 0.0)), info.get("p2", (0.0, 0.0))
+    anchor = drawing_annot.make_anchor(view, name, ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2))
+    try:
+        from . import drawing_track
+
+        tracked = drawing_track.follow_anchor(view, anchor, drawing_annot.elements(view))
+        if tracked is not None:
+            anchor = tracked
+    except Exception as exc:
+        log("centre line source: %s" % exc)
+    return anchor
+
+
+def centerlines_of(view):
+    """[{"tag", "mode", "edges": [anchor, anchor]}] of the centre lines made with
+    Centerline (drawing_annot anchors on the two edges)."""
+    try:
+        return json.loads(_get(view, "Fission180Centerlines", "") or "[]")
+    except Exception:
+        return []
+
+
+def _save_centerlines(view, lines):
+    _add(view, "App::PropertyString", "Fission180Centerlines", json.dumps(lines, sort_keys=True))
+
+
+def follow_centerlines(view):
+    """After the design changed: a centre line stays between its two edges. TechDraw
+    keeps the edges' names, and a change renumbers them: the line went between two other
+    edges (between the sides of two different holes, in the middle of nowhere; drawings bug
+    hunt 2, 2026-12-18). Edges found again (by their 3D source, else the most alike
+    line) give it its new names; one whose edge is gone is removed. True when something
+    changed."""
+    lines = centerlines_of(view)
+    if not lines or not has_geometry(view):
+        return False
+    from . import drawing_annot, drawing_track
+
+    elems = drawing_annot.elements(view)
+    by_name = dict(elems)
+    changed = False
+    keep = []
+    for line in lines:
+        try:
+            current = view.getCenterLine(line["tag"])
+        except Exception:
+            current = None
+        if current is None:
+            changed = True  # (deleted by a person: forget it)
+            continue
+        anchors = []
+        for anchor in line["edges"]:
+            # (by its 3D source when it was known when the line was made: noted now, it
+            # would be the source of whatever edge has the name after the change)
+            new = drawing_track.follow_anchor(view, anchor, elems) if anchor.get("src") else None
+            if new is None:
+                new, _moved = drawing_annot.resolve_anchor(anchor, elems)
+            info = by_name.get(new.get("ref"))
+            if (
+                info is None
+                or info["kind"] != "line"
+                or not drawing_annot._same_sig(drawing_annot._sig(info), new.get("sig") or [])
+            ):
+                new = None  # (its edge is gone)
+            anchors.append(new)
+        if None in anchors:
+            try:
+                view.removeCenterLine(line["tag"])
+            except Exception:
+                pass
+            changed = True
+            continue
+        names = [a["ref"] for a in anchors]
+        if anchors != line["edges"]:
+            changed = True
+        if list(current.Edges) != names:
+            try:
+                view.removeCenterLine(line["tag"])
+            except Exception:
+                pass
+            line = dict(line, tag=_make_centerline(view, names, line.get("mode", 2)))
+            changed = True
+        keep.append(dict(line, edges=anchors))
+    if changed:
+        _save_centerlines(view, keep)
+        try:
+            view.recompute()
+        except Exception as exc:
+            warn("centre lines of %s: %s" % (view.Label, exc))
+    return changed
 
 
 # ------------------------------------------------------------------ automatic centre marks
@@ -3263,6 +3379,10 @@ def refresh(page):
         except Exception as exc:
             warn("centre marks of %s: %s" % (view.Label, exc))
         try:
+            changed |= follow_centerlines(view)
+        except Exception as exc:
+            warn("centre lines of %s: %s" % (view.Label, exc))
+        try:
             from . import drawing_holenote  # a cosmetic thread's own circle, seen end on
 
             changed |= drawing_holenote.sync_thread_marks(view)
@@ -3566,6 +3686,45 @@ def _dxf_edge(dxf, edge, ox, oy, layer):
     dxf.polyline([(ox + p.x, oy + p.y) for p in points], layer)
 
 
+def _cosmetic_layers(view, s):
+    """{_edge_key: layer} of the view's TechDraw centre lines and of its cosmetic lines that
+    are not solid, as getVisibleEdges(True) gives them (scaled by s): a dash-dot line (a
+    centre line, a centre mark pattern's) goes on CENTER, a dashed one (a hidden thread's
+    circle) on HIDDEN. They were all solid lines on VISIBLE."""
+    layers = {}
+    i = 0
+    while i < 5000:
+        name = "Edge%d" % i
+        try:
+            edge = view.getEdgeBySelection(name)
+        except Exception:
+            break
+        if edge is None:
+            break
+        i += 1
+        layer = None
+        try:
+            if view.getCenterLineBySelection(name) is not None:
+                layer = "CENTER"
+        except Exception:
+            pass
+        if layer is None:
+            try:
+                cosmetic = view.getCosmeticEdgeBySelection(name)
+                style = cosmetic.Format.get("style") if cosmetic is not None else None
+                layer = {LINE_DASHDOT: "CENTER", LINE_DASHED: "HIDDEN"}.get(style)
+            except Exception:
+                pass
+        if layer:
+            try:
+                scaled = edge.copy()
+                scaled.scale(s, V(0, 0, 0))
+                layers[_edge_key(scaled)] = layer
+            except Exception:
+                continue
+    return layers
+
+
 def _edge_key(edge, digits=4):
     """What an edge of a view looks like on the paper (kind, ends, centre, radius), rounded:
     a hidden edge with the key of a visible one lies right under it."""
@@ -3624,6 +3783,27 @@ def _detail_clip(view):
     except Exception as exc:
         warn("DXF: boundary of %s: %s" % (getattr(view, "Label", "?"), exc))
         return None
+
+
+def is_detail_rim(view, edge, scaled=False, tol=1e-3):
+    """True for an edge of a detail view (unscaled view coordinates, or scaled ones with
+    scaled=True) that is only the rim of TechDraw's cut, 1% beyond the detail's circle and
+    hidden under its white matting on the sheet: not a line of the part. It was offered
+    to clicks and to centre marks (a centre mark of 9.09 on a detail of 9, a dimension
+    of 18.18)."""
+    if getattr(view, "TypeId", "") != DETAIL:
+        return False
+    try:
+        r = _value(view.Radius) * ((scale_of(view) or 1.0) if scaled else 1.0)
+        square = (
+            App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations").GetInt(
+                "MattingStyle", 0
+            )
+            != 0
+        )
+    except Exception:
+        return False
+    return _on_rim(edge, {"r": r, "square": square}, tol)
 
 
 def _on_rim(edge, clip, tol=1e-3):
@@ -3706,6 +3886,7 @@ def _dxf_view(dxf, view):
         marks.append(((s * x1, s * y1), (s * x2, s * y2)))
     for p, q in marks:
         dxf.line(ox + p[0], oy + p[1], ox + q[0], oy + q[1], "CENTER")
+    extended = []  # (the extension lines: TechDraw lists them with the view's edges too)
     for item in extensions_of(view):
         point = item.get("point")
         for key in ("a", "b"):
@@ -3716,6 +3897,8 @@ def _dxf_view(dxf, view):
                 a = local_to_page(view, near)
                 b = local_to_page(view, point)
                 dxf.line(a[0], a[1], b[0], b[1], "VISIBLE")
+                extended.append(((s * near[0], s * near[1]), (s * point[0], s * point[1])))
+    cosmetic_layers = _cosmetic_layers(view, s)
     hatch = []
     if has_breakout(view):
         from . import drawing_breakout
@@ -3738,8 +3921,13 @@ def _dxf_view(dxf, view):
     for edge in visible:
         if _same_segment(edge, marks) or _same_segment(edge, hatch) or deeper(edge):
             continue
-        _dxf_edge(dxf, edge, ox, oy, "VISIBLE")
-        drawn.add(_edge_key(edge))
+        if _same_segment(edge, extended):
+            continue  # (written above; it was written twice)
+        key = _edge_key(edge)
+        # a centre line (Centerline), a centre mark pattern's dash-dot line, a hidden
+        # thread's dashed circle: on their layers (they were solid lines on VISIBLE)
+        _dxf_edge(dxf, edge, ox, oy, cosmetic_layers.get(key, "VISIBLE"))
+        drawn.add(key)
     if clip is not None and _get(view, "ShowMatting", True):
         _dxf_edge(dxf, clip["outline"], ox, oy, "VISIBLE")
     for p, q in hatch:

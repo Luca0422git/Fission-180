@@ -4,7 +4,8 @@ Fission180Tests/unit/test_drawing_hunt2_freecad.py. Prints "drawing hunt2 check 
 for every failed check and "drawing hunt2 check done <n>" at the end.
 
 1 A detail view in the DXF: its boundary circle is the asked size (8 at 1:1 is 8), and its
-  lines stop there. TechDraw cuts 1% beyond the circle (and hides that rim under the white
+  lines stop there; the cut's rim is no element of the view (a centre mark of 8.08 was put
+  on it, a dimension measured it). TechDraw cuts 1% beyond the circle (and hides that rim under the white
   matting on the sheet): the DXF had the rim, 8.08, and no circle of 8.
 2 The DXF header gives the drawing's extents and the sheet ($EXTMIN / $EXTMAX / $LIMMIN /
   $LIMMAX) and, in a comment, its units; FreeCAD's own DXF importer still reads it.
@@ -13,7 +14,10 @@ for every failed check and "drawing hunt2 check done <n>" at the end.
   broken view's scale is its original's too: the views projected from that follow.
 4 An empty text note is refused with the reason (the dialog asks for text; the API made an
   invisible note).
-5 Auxiliary view: square to a slanted edge it shows the slanted face's true size, lined up
+5 A centre line (Centerline) stays between its edges after a design change (TechDraw keeps
+  the edges' names, and a change renumbers them), reaches 3 mm past them like the centre
+  marks, and is a centre line in the DXF; an edge extension is written once in the DXF.
+6 Auxiliary view: square to a slanted edge it shows the slanted face's true size, lined up
   with its parent; it follows the parent's scale and moves, a design change, save and
   reopen; deleting the parent takes it along.
 """
@@ -121,6 +125,17 @@ def check_detail(doc, page, view):
         "the detail's lines stop at its boundary",
         sorted(far)[-3:],
     )
+    rims = [
+        (name, round(info["radius"], 4))
+        for name, info in drawing_annot.elements(detail)
+        if info["kind"] in ("circle", "arc") and abs(info["radius"] - 8.08) < 1e-3
+    ]
+    rims += [c for c in drawing.circles_of(detail) if abs(c[1] - 8.08) < 1e-3]
+    _print(
+        not rims,
+        "the cut's rim (8.08, under the matting) is no line to click, dimension or centre-mark",
+        rims,
+    )
     # (made and deleted at once: without a window TechDraw cut it a second time in a thread,
     # and deleting it while that ran ended FreeCAD)
     fresh = drawing.add_detail(view, (-20.0, -10.0), 8.0, (300.0, 100.0), scale=1.0)
@@ -208,6 +223,101 @@ def check_scale(doc, page, body):
     )
     drawing.delete_objects(doc, [broken])
     drawing.delete_objects(doc, [base])
+    doc.recompute()
+
+
+def check_centerline(doc, page, body):
+    """A centre line between a hole's two sides (Front view, hidden lines) follows the hole
+    after a design change, reaches 3 mm past them, is a centre line in the DXF; an edge
+    extension is written once."""
+    top = drawing.add_base_view(page, [body], 120.0, 230.0, orientation="Top", scale=1.0)
+    doc.recompute()
+    front = drawing.add_projected(top, "Bottom", 120.0, 160.0)
+    front.HardHidden = True
+    doc.recompute()
+    sides = {
+        round(info["p1"][0], 3): name
+        for name, info in drawing_annot.elements(front)
+        if info["kind"] == "line" and abs(info["p1"][0] - info["p2"][0]) < 1e-6
+    }
+    drawing.add_centerline(front, sides[-25.0], sides[-15.0])
+    lines = [(n, i) for n, i in drawing_annot.elements(top) if i["kind"] == "line"]
+    top_edge = [n for n, i in lines if abs(i["p1"][1] - 25) < 1e-6 and abs(i["p2"][1] - 25) < 1e-6]
+    right_edge = [n for n, i in lines if abs(i["p1"][0] - 40) < 1e-6 and abs(i["p2"][0] - 40) < 1e-6]
+    drawing.add_edge_extension(top, top_edge[0], right_edge[0])
+    doc.recompute()
+
+    def axis():
+        found = []
+        for e in front.getVisibleEdges(True):
+            p, q = e.Vertexes[0].Point, e.Vertexes[-1].Point
+            if abs(p.x - q.x) < 1e-6 and abs(p.x) < 30 and abs(abs(p.y - q.y) - 10) > 0.5:
+                found.append((round(p.x, 3), round(min(p.y, q.y), 3), round(max(p.y, q.y), 3)))
+        return found
+
+    _print(axis() == [(-20.0, -8.0, 8.0)], "a centre line on hole 1's axis, 3 mm past it", axis())
+    _path, text = _dxf_text(page)
+    ents = drawing_core.read_dxf_entities(text)
+    fx0, fy0 = drawing.view_position(front)
+    on_axis = [
+        c[8][0]
+        for k, c in ents
+        if k == "LINE"
+        and abs(float(c[10][0]) - (fx0 - 20.0)) < 1e-3
+        and abs(float(c[11][0]) - (fx0 - 20.0)) < 1e-3
+    ]
+    _print(on_axis == ["CENTER"], "in the DXF it is one centre line (it was a solid VISIBLE one)", on_axis)
+    tx0, ty0 = drawing.view_position(top)
+    ext = [
+        c[8][0]
+        for k, c in ents
+        if k == "LINE"
+        and sorted(
+            [(round(float(c[10][0]), 3), round(float(c[20][0]), 3)),
+             (round(float(c[11][0]), 3), round(float(c[21][0]), 3))]
+        ) == [(round(tx0 + 32.0, 3), round(ty0 + 25.0, 3)), (round(tx0 + 40.0, 3), round(ty0 + 25.0, 3))]
+    ]
+    _print(len(ext) == 1, "an edge extension's line is written once (it was twice)", ext)
+    # a dashed cosmetic circle (a hidden thread's, drawing_holenote) and a dash-dot cosmetic
+    # line (a centre mark pattern's, drawing_tools): on HIDDEN and CENTER
+    top.makeCosmeticCircle(V(0.0, 0.0, 0), 3.0, drawing.LINE_DASHED, 0.13)
+    top.makeCosmeticLine(V(-10.0, 20.0, 0), V(10.0, 20.0, 0), drawing.LINE_DASHDOT, 0.18)
+    doc.recompute()
+    _path, text = _dxf_text(page)
+    ents = drawing_core.read_dxf_entities(text)
+    circle = [
+        c[8][0]
+        for k, c in ents
+        if k == "CIRCLE"
+        and abs(float(c[10][0]) - tx0) < 1e-3
+        and abs(float(c[20][0]) - ty0) < 1e-3
+        and abs(float(c[40][0]) - 3.0) < 1e-3
+    ]
+    dashdot = [
+        c[8][0]
+        for k, c in ents
+        if k == "LINE"
+        and abs(float(c[20][0]) - (ty0 + 20.0)) < 1e-3
+        and abs(float(c[21][0]) - (ty0 + 20.0)) < 1e-3
+    ]
+    _print(
+        circle == ["HIDDEN"] and dashdot == ["CENTER"],
+        "dashed and dash-dot cosmetic lines are on HIDDEN and CENTER (they were solid VISIBLE)",
+        (circle, dashdot),
+    )
+    doc.getObject("Hole1").Placement.Base = V(24.0, 15.0, 0)
+    doc.getObject("Box").Height = 12.0
+    doc.recompute()
+    drawing.refresh(page)
+    doc.recompute()
+    _print(
+        axis() == [(-16.0, -9.0, 7.0)],
+        "the design changed: it is on the hole's axis again (it went between two other edges)",
+        axis(),
+    )
+    drawing.delete_objects(doc, [top])
+    doc.getObject("Hole1").Placement.Base = V(20.0, 15.0, 0)
+    doc.getObject("Box").Height = 10.0
     doc.recompute()
 
 
@@ -342,6 +452,13 @@ def main():
             _print(False, "a check ran through", exc)
     drawing.delete_objects(doc, [view])
     doc.recompute()
+    try:
+        check_centerline(doc, page, body)
+    except Exception as exc:
+        import traceback
+
+        traceback.print_exc()
+        _print(False, "the centre line checks ran through", exc)
     try:
         check_scale(doc, page, body)
     except Exception as exc:
