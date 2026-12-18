@@ -672,6 +672,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         kind = first.kind if first.kind in ("length", "angle", "number") else expect
         new_unit = {"length": unit or design_unit(doc), "angle": "deg"}.get(kind, "")
         add_user(doc, name, new_unit, rest, comment)
+        _work_out(doc, name)
         out = read(doc, name, expect, unit=unit)
         out.created = name
         return out
@@ -733,6 +734,19 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
     except Exception:
         raise core.ParameterError("'%s' is not a number." % rest)
     return out
+
+
+def _work_out(doc, name):
+    """A parameter just made from a formula (`Hgt = Wid / 2` typed in a value box) gets its
+    value now: FreeCAD works a formula out at the next recompute, and until then the
+    parameter read 0 (the box refused "The value must be more than 0", a dimension bound to
+    it would have been made 0). Only the Parameters object is recomputed."""
+    obj = container(doc)
+    if obj is None:
+        return
+    prop = core.prop_name(name)
+    if any(path.lstrip(".") == prop for path, _expr in obj.ExpressionEngine):
+        obj.recompute()
 
 
 def read_typed(doc, text, expect=None):

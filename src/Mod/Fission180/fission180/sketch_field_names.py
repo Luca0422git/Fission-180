@@ -8,9 +8,9 @@ boxes of FreeCAD's Line, Rectangle, Circle, Arc, Ellipse... are C++ number field
 typed there is dropped (params' wave 7 hand-over: "FreeCAD's own drawing tools take numbers
 only: draw the shape, then double-click the dimension and type the parameter").
 
-No C++ here. While one of those boxes has the keyboard, a letter that starts a parameter's
-name (or "=") opens a small text box of Fission 180's own over it (NameBox, a marked value
-box: the list of parameters_complete.py opens under it as in every other value box). Enter
+No C++ here. While one of those boxes has the keyboard, a letter (or "_", or "=") typed into
+it opens a small text box of Fission 180's own over it (NameBox, a marked value box: the list
+of parameters_complete.py opens under it as in every other value box). Enter
 or Tab there reads the text the one way every value box does (parameters.read_typed); the
 number it works out is typed into FreeCAD's box, with its unit, and the same Enter or Tab
 is handed on, so FreeCAD's tool goes on exactly as if the number had been typed. When the
@@ -18,7 +18,11 @@ tool has made its shape, the dimension it added for that box gets the formula
 (parameters.bind_typed), in a step glued to the shape's own: one Ctrl+Z takes back the
 shape with its dimension.
 
-A letter no parameter starts with is still a tool's shortcut (L, C, R...), as before.
+`Width=5mm` there makes the user parameter Width (its own undo step) and the dimension
+follows it, as in Fission 180's own tools' boxes: any letter starts a name, a parameter's or
+a new one, whatever key it is elsewhere (sketch_draw_core.field_key_starts_name; before,
+only a letter that starts an existing parameter did, the others ran as tool keys). A tool's
+key switches tools before the first click, or after Esc.
 Never lets an exception out of an event handler (warn() and carry on).
 """
 
@@ -142,20 +146,17 @@ class FieldNames:
         mods = event.modifiers() & ~(QtCore.Qt.ShiftModifier | QtCore.Qt.KeypadModifier)
         if mods != QtCore.Qt.NoModifier:
             return False
-        text = event.text()[:1]
-        typed = self.typed_so_far(field)
-        if typed is not None:
-            # a number is being typed: a letter after it is a unit ("12 mm"), unless it
-            # follows an operator ("2 * W...": the formula goes on in the text box)
-            if not typed.rstrip().endswith(("+", "-", "*", "/", "(")):
-                return False
-        elif text == "=":
-            return True
         try:
-            from . import parameters_complete
+            from . import sketch_draw_core
 
-            return parameters_complete.starts_a_name(text)
-        except Exception:
+            # Fusion: while a value box is shown the keys go to it, letters too: a new
+            # name with its value ("Width=5mm") as well as an existing one (the rule of
+            # Fission 180's own boxes)
+            return sketch_draw_core.field_key_starts_name(
+                event.text()[:1], self.typed_so_far(field)
+            )
+        except Exception as exc:
+            warn("parameter name in a drawing box: %s" % exc)
             return False
 
     def typed_so_far(self, field):
@@ -230,6 +231,7 @@ class FieldNames:
         try:
             from . import parameters
 
+            # (`Name = value` makes the parameter, in an undo step of its own)
             got = parameters.read_typed(session.doc, text, kind)
             value = got.value
             if kind == "length" and value <= 1e-7:
