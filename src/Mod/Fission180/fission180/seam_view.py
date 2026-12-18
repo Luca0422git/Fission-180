@@ -30,10 +30,11 @@ _STATE = {
     "pending": set(),  # document names whose objects get sensors soon
     "armed": False,
     "warned": set(),
+    "picks": None,  # the selection guard (_Picks)
     "later": set(),  # (document, object) whose seams are found when the timer fires
     "timer": None,
 }
-COUNTS = {"applied": 0, "lines_hidden": 0, "later": 0}  # (tests, diagnostics)
+COUNTS = {"applied": 0, "lines_hidden": 0, "later": 0, "swapped": 0}  # (tests, diagnostics)
 
 
 def _type_name(node):
@@ -325,15 +326,69 @@ class _Watch:
             pass
 
 
+# -- a seam is never selected -----------------------------------------------------------------------
+class _Picks:
+    """A last guard: an invisible line picked anyway (the selection's own click paths take
+    the next thing there, selection_ui._click; a click FreeCAD handles alone, as in a sketch,
+    can still meet the spot a seam is shrunk to) is swapped for its face. Only picks made in
+    the 3D view (they carry the point clicked); a script may select any edge."""
+
+    def addSelection(self, doc, obj, sub, pnt=None):
+        try:
+            if not _STATE["on"] or not sub or "Edge" not in str(sub):
+                return
+            if not pnt or all(abs(float(c)) < 1e-12 for c in pnt):
+                return
+            from .compat import QtCore
+
+            QtCore.QTimer.singleShot(0, lambda: unselect_seam(doc, obj, str(sub)))
+        except Exception as exc:
+            warn("seam lines: %s" % exc)
+
+
+def unselect_seam(doc_name, obj_name, sub):
+    """If `sub` of the selected object is an invisible line, select its face instead.
+    True when it was swapped."""
+    try:
+        import FreeCAD as App
+        import FreeCADGui as Gui
+
+        top = App.getDocument(doc_name).getObject(obj_name)
+        if top is None:
+            return False
+        path, _dot, leaf = sub.rpartition(".")
+        owner = top.getSubObject(path + ".", retType=1) if path else top
+        if owner is None or not leaf.startswith("Edge"):
+            return False
+        if not seam_edges.is_hidden(owner, leaf):
+            return False
+        if not Gui.Selection.isSelected(top, sub):
+            return False
+        face = seam_edges.face_of(owner, leaf)
+        Gui.Selection.removeSelection(top, sub)
+        if face:
+            Gui.Selection.addSelection(top, (path + "." if path else "") + face)
+        COUNTS["swapped"] += 1
+        log("seam lines: %s.%s is no edge (a seam): %s selected" % (top.Label, sub, face))
+        return True
+    except Exception as exc:
+        warn("seam lines: %s" % exc)
+        return False
+
+
 def enable():
     """Fission 180's interface is on: no seam lines in any design's 3D view."""
     try:
         import FreeCAD as App
+        import FreeCADGui as Gui
 
         _STATE["on"] = True
         if _STATE["observer"] is None:
             _STATE["observer"] = _Watch()
             App.addDocumentObserver(_STATE["observer"])
+        if _STATE["picks"] is None:
+            _STATE["picks"] = _Picks()
+            Gui.Selection.addObserver(_STATE["picks"])
         for doc in App.listDocuments().values():
             schedule(doc)
     except Exception as exc:

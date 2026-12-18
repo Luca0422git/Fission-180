@@ -389,7 +389,7 @@ def view():
         widget = animation_timeline_ui.widget()
         image = tp.grab(widget)
         # the rows and the first seconds: the View row and the bars, readable
-        return tp.dialog_picture(image, area=(0, 0, min(image.width, 560), image.height))
+        return tp.dialog_picture(image, area=(0, 0, min(image.width, tp.px(560)), image.height))
     finally:
         leave()
 

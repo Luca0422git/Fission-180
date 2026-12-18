@@ -174,9 +174,10 @@ define(
     "MESH > CONVERT > Convert Mesh",
     "Make a solid body from a closed mesh body (MESH > Convert Mesh). A new body whose first "
     "step builds the solid, so fillet, chamfer, hole, press_pull, combine work on it. "
-    "method prismatic (default): triangles in one plane become one flat face, round or "
-    "free-form areas stay many small flat faces (Fission 180 fits no cylinders: use the "
-    "rebuild route for true round holes); faceted: one face per triangle. operation "
+    "method prismatic (default): flat areas become one face each, round areas one true "
+    "surface each as in Fusion (hole or boss a cylinder, chamfer a cone, dome a sphere, round "
+    "fillet a torus); free-form areas stay small flat faces; faceted: one face per "
+    "triangle. operation "
     "parametric (default: follows later MESH steps of the mesh) or base_feature (made once). "
     "The mesh body is hidden. Refused for a mesh that is not closed (mesh_prepare kind repair "
     "first) and when it would take more than a minute (about 0.25 s per 1,000 triangles: "

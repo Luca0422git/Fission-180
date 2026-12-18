@@ -142,7 +142,9 @@ def _component_rows(doc, rows, items):
             "children": [
                 core.item_key("component", c.Name) for c in components.components_in(doc, part)
             ],
-            "bodies": [core.item_key("body", b.Name) for b in components.bodies_in(doc, part)],
+            "bodies": [
+                core.item_key("body", b.Name) for b in components.present_bodies_in(doc, part)
+            ],
         }
 
 

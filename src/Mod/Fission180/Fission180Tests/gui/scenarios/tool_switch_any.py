@@ -13,6 +13,10 @@ A  In a sketch: L (Fission 180's Line), then the ribbon's 2-Point Rectangle butt
    the Fillet has stopped, the circle tool runs.
    L again, then S (the command search), "2-Point Rectangle", Enter: the Line has stopped,
    FreeCAD's Rectangle runs (the search ran commands without ending the running one).
+   The keys of A are typed as a real keyboard sends them (h.keyboard: to the widget with the
+   keyboard focus; h.press aimed at the 3D view). After the Rectangle's first click its value
+   box has the keyboard: C goes into it (the text box for a parameter's name, "c"; Fusion's
+   value boxes take letters); Esc closes it, Esc stops the Rectangle, then C starts the circle.
 B  Finish Sketch. Extrude (E) open, then CONSTRUCT > User Coordinate System: no question pops
    up, the Extrude panel is gone, the coordinate system's panel is open.
 C  ... and the Fission 180 interface stays on with it (FreeCAD switches to Part Design to edit
@@ -28,6 +32,7 @@ from PySide6 import QtTest
 from Fission180Tests.gui import harness as h
 
 state = {}
+V = App.Vector
 
 
 def session():
@@ -80,11 +85,12 @@ def setup():
     state["sketch"] = sk
     Gui.ActiveDocument.setEdit(sk.Name)
     h.fit(iso=False)
+    h.gl_widget().setFocus()  # (the person's last click was in the 3D view: it has the keys)
 
 
 def a_line():
     h.check("the sketch is open", session() is not None)
-    h.press("l")
+    h.keyboard("l")
 
 
 def a_rectangle():
@@ -97,7 +103,7 @@ def a_rectangle_runs():
     s = session()
     h.check("the ribbon's Rectangle: the Line has stopped", s is not None and not s.line.active)
     h.check("...and FreeCAD's Rectangle runs", freecad_tool_running())
-    h.press(QtCore.Qt.Key_Escape)
+    h.keyboard(QtCore.Qt.Key_Escape)
 
 
 def a_fillet():
@@ -108,7 +114,7 @@ def a_circle_key():
     s = session()
     h.check("Fillet runs", s is not None and s.tool is not None and s.tool.active
             and type(s.tool).__name__ == "SketchFillet", s and s.tool)
-    h.press("c")
+    h.keyboard("c")
 
 
 def a_circle_runs():
@@ -116,17 +122,92 @@ def a_circle_runs():
     h.check("C: the Fillet has stopped", s is not None and (s.tool is None or not s.tool.active),
             s and s.tool)
     h.check("...and the circle tool runs", freecad_tool_running())
-    h.press(QtCore.Qt.Key_Escape)
+    h.keyboard(QtCore.Qt.Key_Escape)
+
+
+def a_rectangle_click():
+    h.ribbon("2-Point Rectangle")
+
+
+def a_rectangle_first():
+    h.check("the Rectangle runs", freecad_tool_running())
+    _click(V(60, 30, 0))
+
+
+def a_after_click_key():
+    _move(V(70, 36, 0))
+    from Fission180Tests.gui import sketch_input as si
+
+    h.check(
+        "after its first click the Rectangle's value box has the keyboard",
+        si.focus_class() == "Gui::QuantitySpinBox",
+        si.focus_class(),
+    )
+    h.keyboard("c")
+
+
+def a_into_the_box():
+    s = session()
+    box = s.names.box if s is not None else None
+    h.check(
+        "...so C goes into it: the text box for a parameter's name opens",
+        box is not None and box.isVisible() and box.text() == "c",
+        box and box.text(),
+    )
+    h.check("...and the Rectangle still runs", freecad_tool_running())
+    h.keyboard(QtCore.Qt.Key_Escape)
+
+
+def a_box_closed():
+    s = session()
+    h.check("Esc closes that text box, the Rectangle still runs",
+            s is not None and s.names.box is None and freecad_tool_running())
+    h.keyboard(QtCore.Qt.Key_Escape)
+
+
+def a_rectangle_stopped():
+    h.check("a second Esc stops the Rectangle", not freecad_tool_running())
+    h.keyboard("c")
+
+
+def a_circle_after():
+    from fission180 import recent
+
+    last = recent.last()
+    h.check("then C starts the circle tool",
+            last is not None and last[0] == "Sketcher_CreateCircle" and freecad_tool_running(),
+            last)
+    h.keyboard(QtCore.Qt.Key_Escape)
+
+
+def _sketch_point(p):
+    return state["sketch"].getGlobalPlacement().multVec(p)
+
+
+def _move(p):
+    from PySide import QtGui as _QtGui
+
+    pos = h.screen_point(_sketch_point(p))
+    _QtGui.QCursor.setPos(h.gl_widget().mapToGlobal(pos))
+    h.move(pos)
+    h.view_drawn()
+
+
+def _click(p):
+    _move(p)
+    pos = h.screen_point(_sketch_point(p))
+    QtTest.QTest.mouseClick(h.gl_widget(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, pos)
+    QtWidgets.QApplication.processEvents()
 
 
 def a_line_again():
-    h.press("l")
+    h.keyboard("l")
 
 
 def a_search():
     s = session()
     h.check("L: the Line runs again", s is not None and s.line.active)
-    h.press("s")
+    h.keyboard("s")
 
 
 def a_search_type():
@@ -154,7 +235,7 @@ def a_search_runs():
     s = session()
     h.check("the search's Rectangle: the Line has stopped", s is not None and not s.line.active)
     h.check("...and FreeCAD's Rectangle runs", freecad_tool_running())
-    h.press(QtCore.Qt.Key_Escape)
+    h.keyboard(QtCore.Qt.Key_Escape)
 
 
 def b_finish():
@@ -224,7 +305,9 @@ def b_closed():
 
 h.run(
     "tool_switch_any",
-    [setup, a_line, a_rectangle, a_rectangle_runs, a_fillet, a_circle_key, a_circle_runs, a_line_again,
+    [setup, a_line, a_rectangle, a_rectangle_runs, a_fillet, a_circle_key, a_circle_runs,
+     a_rectangle_click, a_rectangle_first, a_after_click_key, a_into_the_box, a_box_closed,
+     a_rectangle_stopped, a_circle_after, a_line_again,
      a_search, a_search_type, a_search_runs, b_finish,
      b_extrude, b_ucs, b_ucs_open, c_interface_on, c_extrude, b_closed],
     paced_by="state",

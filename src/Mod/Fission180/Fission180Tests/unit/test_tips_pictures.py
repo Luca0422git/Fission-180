@@ -2,7 +2,7 @@
 """The expanded tooltip keeps only the last pictures it showed (fission180/tips_ui.py,
 Card.picture_of): at most PICTURES_KEPT decoded pictures, the one shown longest ago goes
 first, a kept one is not read again, a missing file is not kept; each in the pixels of the
-screen it shows on (640 x 400 at 200 % display scaling). Runs without Qt: a stand-in QPixmap
+screen it shows on (the 640 x 400 file as it is at 200 % display scaling, scaled down below). Runs without Qt: a stand-in QPixmap
 counts the files read and the enlargements."""
 
 import os
@@ -17,8 +17,9 @@ class _Pixmap:
     reads = []
     scalings = []
 
-    def __init__(self, path, size=(320, 200)):
-        if size == (320, 200):
+    def __init__(self, path, size=None):
+        if size is None:  # (a file read: the pictures are 640 x 400 files)
+            size = (640, 400)
             _Pixmap.reads.append(path)
         self.path = path
         self.size = size
@@ -117,14 +118,14 @@ class TipPictures(unittest.TestCase):
         self.assertEqual(len(self.card._pictures), 0)
 
     def test_in_the_screens_pixels(self):
-        """At 100 % the file's own 320 x 200; at 200 % enlarged once, smoothly, to 640 x 400
-        and marked with the ratio (Qt draws it 320 x 200 in size, pixel for pixel)."""
-        plain = self.picture_of("a.png", 1.0)
-        self.assertEqual((plain.width(), plain.height(), plain.ratio), (320, 200, 1.0))
-        self.assertEqual(_Pixmap.scalings, [])
+        """At 200 % the 640 x 400 file's own pixels, marked with the ratio (Qt draws it 320 x
+        200 in size, pixel for pixel: sharp); at 100 % scaled down once, smoothly."""
         sharp = self.picture_of("a.png", 2.0)
         self.assertEqual((sharp.width(), sharp.height(), sharp.ratio), (640, 400, 2.0))
-        self.assertEqual(_Pixmap.scalings, [("a.png", 640, 400, "IgnoreAspectRatio", "SmoothTransformation")])
+        self.assertEqual(_Pixmap.scalings, [])  # not enlarged, not changed at all
+        plain = self.picture_of("a.png", 1.0)
+        self.assertEqual((plain.width(), plain.height(), plain.ratio), (320, 200, 1.0))
+        self.assertEqual(_Pixmap.scalings, [("a.png", 320, 200, "IgnoreAspectRatio", "SmoothTransformation")])
         at_150 = self.picture_of("a.png", 1.5)
         self.assertEqual((at_150.width(), at_150.height(), at_150.ratio), (480, 300, 1.5))
         # one kept per screen size; each read again only when it is gone

@@ -2054,12 +2054,22 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         """Fusion: a component's eye hides the component and shows it again as it was; what
         is inside keeps its own eyes. Showing every row under it turned on its origin planes
         and the sketches its extrudes had hidden (they then took the clicks in the view)."""
+        from . import eye_memory
+
         key = (self._doc.Name if self._doc is not None else "", node["object"])
+        comp = self._doc.getObject(node["object"]) if self._doc is not None else None
         if not visible:
-            type(self)._eye_memory[key] = {n["object"] for n in targets if n["visible"]}
+            shown = {n["object"] for n in targets if n["visible"]}
+            type(self)._eye_memory[key] = shown
+            if comp is not None:  # (kept in the design too: it outlives a reopen)
+                eye_memory.remember(comp, shown)
             return targets
         shown = type(self)._eye_memory.pop(key, None)
-        if shown is None:  # hidden some other way (or before a reopen): not the extras
+        if shown is None:
+            shown = eye_memory.recall(comp)
+        if comp is not None:
+            eye_memory.forget(comp)
+        if shown is None:  # hidden some other way (or an older design): not the extras
             hidden = ("origin", "sketch", "sketch_curves", "construction")
             return [n for n in targets if n is node or n["kind"] not in hidden]
         return [n for n in targets if n is node or n["object"] in shown]

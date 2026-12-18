@@ -80,6 +80,8 @@ class _Index:
         self.faces = shape.Faces
         self._kind = {}
         self._point = {}
+        self._edges = {}
+        self._boxes = None
         self._by_edge = None
 
     def kind(self, i):
@@ -102,20 +104,31 @@ class _Index:
 
     def neighbours(self, i):
         """(index of a face sharing an edge with face i, that edge)."""
+        self.edge_table()
+        for edge in self.edges(i):
+            for j in self._by_edge.get(edge.hashCode(), ()):
+                if j != i and any(edge.isSame(e) for e in self.edges(j)):
+                    yield j, edge
+
+    def edge_table(self):
+        """The faces of each edge, by the edge's hash code."""
         if self._by_edge is None:
             self._by_edge = {}
-            for j, f in enumerate(self.faces):
-                for e in f.Edges:
+            for j in range(len(self.faces)):
+                for e in self.edges(j):
                     self._by_edge.setdefault(e.hashCode(), []).append(j)
-        face = self.faces[i]
-        for edge in face.Edges:
-            for j in self._by_edge.get(edge.hashCode(), ()):
-                if j != i and any(edge.isSame(e) for e in self.faces[j].Edges):
-                    yield j, edge
+        return self._by_edge
+
+    def edges(self, i):
+        if i not in self._edges:
+            self._edges[i] = self.faces[i].Edges
+        return self._edges[i]
 
     def near(self, box):
         """Indices of the faces whose bounding box meets `box`."""
-        return [i for i, f in enumerate(self.faces) if f.BoundBox.intersect(box)]
+        if self._boxes is None:
+            self._boxes = [f.BoundBox for f in self.faces]
+        return [i for i, b in enumerate(self._boxes) if b.intersect(box)]
 
 
 def blends_next_to(index, moved):
@@ -196,26 +209,29 @@ def _moved_place(face, point, distance, tol=1e-4):
 
 
 def _became(index, candidates, face, is_moved, distance):
-    """Of `candidates` (indices), the faces that `face` (of the sharp part) became: the same
-    surface, or for a moved face its surface moved by `distance`."""
+    """Of `candidates` (indices), those of the faces that `face` (of the sharp part) became:
+    the same surface, or for a moved face its surface moved by `distance`."""
     out = []
     kind = None if is_moved else _kind(face)
     for i in candidates:
         point = index.point(i)
         if is_moved:
             if _moved_place(face, point, distance):
-                out.append(index.faces[i])
+                out.append(i)
         elif index.kind(i) == kind and _on_surface(face, point):
             if _facing(index.faces[i], face, point):
-                out.append(index.faces[i])
+                out.append(i)
     return out
 
 
 def _edges_to_round(shape, records, moved, distance):
     """The edges of `shape` to round for these rounds: between the faces each round's two
-    supports became (a moved support: its surface moved by `distance`), near the round."""
+    supports became (a moved support: its surface moved by `distance`), near the round.
+    Edges are read once per face and found by their hash codes (a plate's top face has an
+    edge for each of its 100 holes: reading them for every round cost 0.6 s)."""
     index = _Index(shape)
-    taken = []
+    index.edge_table()
+    taken = {}  # hashCode -> edges taken
     out = []
     reach = abs(distance) * 3.0
     for rad, a, b, blend_box in records:
@@ -223,21 +239,26 @@ def _edges_to_round(shape, records, moved, distance):
         box.enlarge(reach + rad * 3.0 + 1e-3)
         near = index.near(box)
         faces_a = _became(index, near, a, any(a.isSame(m) for m in moved), distance)
-        faces_b = _became(index, near, b, any(b.isSame(m) for m in moved), distance)
+        faces_b = set(_became(index, near, b, any(b.isSame(m) for m in moved), distance))
         edges = []
-        for fa in faces_a:
-            for fb in faces_b:
-                for edge in fa.Edges:
-                    if not edge.BoundBox.intersect(box):
-                        continue
-                    if not any(edge.isSame(e) for e in fb.Edges):
-                        continue
-                    if any(edge.isSame(e) for e in taken):
-                        continue
-                    if smooth(fa, fb, edge):
-                        continue  # already smooth: nothing to round
-                    edges.append(edge)
-                    taken.append(edge)
+        for ia in faces_a:
+            for edge in index.edges(ia):
+                if not edge.BoundBox.intersect(box):
+                    continue
+                key = edge.hashCode()
+                ib = None
+                for j in index._by_edge.get(key, ()):
+                    if j in faces_b and j != ia and any(edge.isSame(e) for e in index.edges(j)):
+                        ib = j
+                        break
+                if ib is None:
+                    continue
+                if any(edge.isSame(e) for e in taken.get(key, ())):
+                    continue
+                if smooth(index.faces[ia], index.faces[ib], edge):
+                    continue  # already smooth: nothing to round
+                edges.append(edge)
+                taken.setdefault(key, []).append(edge)
         if not edges:
             return None
         out.extend(edges)
@@ -272,8 +293,33 @@ def _take_off(base, index, blends):
     region = boxes[0].multiFuse(boxes[1:])
     pieces = base.common(region)
     hashes = {f.hashCode() for f in faces}
+    centres = [f.CenterOfMass for f in faces]
     add, remove = [], []
+    done = {}  # the shape of a piece -> [(piece, its rounds' centres, grown, shrunk)]
     for piece in pieces.Solids:
+        box = piece.BoundBox
+        inside = sorted(
+            (_key(c - _corner(box)) for c in centres if box.isInside(c)), key=lambda k: k
+        )
+        if not inside:
+            continue
+        # A piece with the same shape as one done already (the 100 holes of a plate, each
+        # with its round, are one shape): the rounds come off the same way, moved there
+        # (0.03 s a piece: 3 s of the 8 s the plate took)
+        same = None
+        for ref, ref_inside, grown, shrunk in done.get(_shape_key(piece), ()):
+            if ref_inside == inside and _congruent(ref, piece):
+                same = (ref, grown, shrunk)
+                break
+        if same is not None:
+            ref, grown, shrunk = same
+            shift = _corner(box) - _corner(ref.BoundBox)
+            for solid, out in ((grown, add), (shrunk, remove)):
+                if solid is not None:
+                    moved = solid.copy()
+                    moved.translate(shift)
+                    out.append(moved)
+            continue
         mine = [f for f in piece.Faces if _is_one_of(f, faces, hashes)]
         if not mine:
             continue
@@ -282,19 +328,58 @@ def _take_off(base, index, blends):
             return None
         grown = sharp.cut(piece)
         grown_volume = 0.0 if grown.isNull() else grown.Volume
-        if grown_volume > TOL:
-            add.append(grown)
+        grown = grown if grown_volume > TOL else None
+        shrunk = None
         # a piece with only outside corners rounded only grows: no second boolean for it
         if abs(sharp.Volume - piece.Volume - grown_volume) > 1e-7 * max(1.0, piece.Volume):
             shrunk = piece.cut(sharp)
-            if not shrunk.isNull() and shrunk.Volume > TOL:
-                remove.append(shrunk)
+            if shrunk.isNull() or shrunk.Volume <= TOL:
+                shrunk = None
+        if grown is not None:
+            add.append(grown)
+        if shrunk is not None:
+            remove.append(shrunk)
+        done.setdefault(_shape_key(piece), []).append((piece, inside, grown, shrunk))
     out = base
     if add:
         out = out.fuse(add[0].multiFuse(add[1:]) if len(add) > 1 else add[0])
     if remove:
         out = out.cut(remove[0].multiFuse(remove[1:]) if len(remove) > 1 else remove[0])
     return out.removeSplitter()
+
+
+def _corner(box):
+    import FreeCAD as App
+
+    return App.Vector(box.XMin, box.YMin, box.ZMin)
+
+
+def _key(vector, digits=6):
+    return (round(vector.x, digits), round(vector.y, digits), round(vector.z, digits))
+
+
+def _shape_key(piece):
+    box = piece.BoundBox
+    return (
+        len(piece.Faces),
+        len(piece.Vertexes),
+        round(piece.Volume, 6),
+        round(box.XLength, 6),
+        round(box.YLength, 6),
+        round(box.ZLength, 6),
+    )
+
+
+def _congruent(a, b):
+    """True if piece b is piece a moved (no turn): the same corners, the same faces' kinds."""
+    ca, cb = _corner(a.BoundBox), _corner(b.BoundBox)
+    va = sorted(_key(v.Point - ca, 5) for v in a.Vertexes)
+    vb = sorted(_key(v.Point - cb, 5) for v in b.Vertexes)
+    if va != vb:
+        return False
+    ka = sorted((_kind(f), _key(f.CenterOfMass - ca, 5)) for f in a.Faces)
+    kb = sorted((_kind(f), _key(f.CenterOfMass - cb, 5)) for f in b.Faces)
+    return ka == kb
 
 
 def _is_one_of(face, faces, hashes):
@@ -415,13 +500,13 @@ def press_pull(base, faces, distance, move, refine=True):
             shape = shape.makeFillet(groups[key][0][0], edges)
         except Exception:
             return None
-        if shape.isNull() or not shape.isValid():
+        if shape.isNull():
             return None
         if refine:
             shape = shape.removeSplitter()
     if len(shape.Solids) != len(base.Solids):
         return None
-    return shape
+    return shape  # (presspull_core.check_result checks it is valid)
 
 
 def picked_rounds(base, faces):

@@ -37,6 +37,11 @@ KIND_LABELS = {
     "texture": "Surface Texture",
     "ordinate": "Ordinate Dimension",
     "arc": "Arc Length",
+    "holenote": "Hole and Thread Note",
+    "weld": "Welding Symbol",
+    "holetags": "Hole Tags",
+    "revmark": "Revision Marker",
+    "revcloud": "Revision Cloud",
 }
 DXF_LAYERS = {
     "leader": "TEXT",
@@ -45,6 +50,11 @@ DXF_LAYERS = {
     "texture": "SYMBOLS",
     "ordinate": "DIMENSIONS",
     "arc": "DIMENSIONS",
+    "holenote": "TEXT",
+    "weld": "SYMBOLS",
+    "holetags": "TEXT",
+    "revmark": "SYMBOLS",
+    "revcloud": "SYMBOLS",
 }
 
 
@@ -395,6 +405,28 @@ def prims_of(obj, data=None, page=None, spoken=False):
         if anchor_pt is None:
             return ac.text_lines(data.get("lines") or [""], place[0], place[1])
         return ac.leader(anchor_pt, place, data.get("lines") or [""])
+    if kind == "weld":
+        return ac.weld_symbol(anchor_pt, place, data.get("weld") or {})
+    if kind == "revmark":
+        return ac.revision_marker(place[0], place[1], data.get("rev") or "A")
+    if kind == "revcloud":
+        w, h = data.get("size") or [10.0, 10.0]
+        return ac.revision_cloud(place[0], place[1], place[0] + w, place[1] + h, data.get("rev"))
+    if kind == "holetags":
+        from . import drawing_holetable
+
+        return drawing_holetable.tag_prims(view, data) if view is not None else []
+    if kind == "holenote":
+        from . import drawing_holenote_core as hc
+
+        lines = note_runs(data)
+        if anchor_pt is None:
+            return [
+                p
+                for i, runs in enumerate(lines)
+                for p in hc.draw_line(runs, place[0], place[1] - i * ac.TEXT * 1.5, spoken=spoken)
+            ]
+        return hc.note(anchor_pt, place, lines, spoken=spoken)
     if kind == "fcf":
         prims, _box = ac.feature_control(anchor_pt, place, data.get("fcf") or {}, spoken=spoken)
         return prims
@@ -495,8 +527,21 @@ def add_annotation(page, data, view=None):
     return obj
 
 
+def note_runs(data):
+    """A Hole and Thread Note's lines as drawing_holenote_core runs (kept as JSON lists)."""
+    return [[tuple(run) for run in runs] for runs in (data.get("note") or [[["t", ""]]])]
+
+
 def label_for(data):
     kind = data.get("kind", "")
+    if kind in ("revmark", "revcloud"):
+        return "%s %s" % (KIND_LABELS[kind], data.get("rev") or "")
+    if kind == "weld":
+        names = dict(ac.WELD_TYPES)
+        return "Weld: %s" % names.get((data.get("weld") or {}).get("type") or "fillet", "")
+    if kind == "holenote":
+        first = (data.get("text") or [""])[0]
+        return ("Hole Note: %s" % first) if first else "Hole and Thread Note"
     if kind == "datum":
         return "Datum %s" % (data.get("letter") or "A")
     if kind == "leader":
@@ -538,8 +583,9 @@ def follow(page, geometry=False):
                 elems = cache.get(view.Name)
                 if elems is None:
                     elems = cache[view.Name] = elements(view)
+                in_3d = data.get("kind") == "holenote" and data.get("hole3d")
                 for key in ("anchor", "origin"):
-                    if data.get(key):
+                    if data.get(key) and not (in_3d and key == "anchor"):
                         # on the part's edge it was put on, also when the part moved
                         # (drawing_track); else the most alike element
                         from . import drawing_track
@@ -550,6 +596,17 @@ def follow(page, geometry=False):
                         if new != data[key]:
                             data[key] = new
                             dirty = True
+                if data.get("kind") == "holenote":
+                    # its hole found again in the design (not by the view's edges: another
+                    # hole's circle may be the most alike), and what the note says brought
+                    # up to date (the hole's size, depth, thread or count)
+                    from . import drawing_holenote
+
+                    if drawing_holenote.refresh(obj, data, view, elems):
+                        dirty = True
+                        label = label_for(data)
+                        if obj.Label != label:
+                            obj.Label = label
             if dirty:
                 save(obj, data)
             changed |= render(obj, data) or dirty
@@ -577,6 +634,12 @@ def describe(obj):
         return data.get("letter", "")
     if kind == "leader":
         return "\n".join(data.get("lines") or [])
+    if kind == "holenote":
+        return "\n".join(data.get("text") or [])
+    if kind == "weld":
+        return ac.weld_text(data.get("weld") or {})
+    if kind in ("revmark", "revcloud"):
+        return "%s %s" % (KIND_LABELS[kind], data.get("rev") or "")
     return " ".join(ac.texts_of(prims_of(obj, data)))
 
 

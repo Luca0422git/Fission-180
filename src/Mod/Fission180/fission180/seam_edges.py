@@ -170,15 +170,66 @@ def one_surface(fa, fb, edge, tol=TOL, sa=None, sb=None):
     if kind == "Part::GeomPlane":
         return True
     try:
+        same = True
         for p in _points(fb) or [None]:
             if p is None or _off(sa, p) > tol:
+                same = False
+                break
+        if same:
+            for p in _points(fa) or [None]:
+                if p is None or _off(sb, p) > tol:
+                    same = False
+                    break
+    except Exception:
+        same = False
+    if same:
+        return True
+    if kind in FREE_FORM:
+        return smooth_join(fa, fb, edge)
+    return False
+
+
+# Free-form surfaces: two faces of one loft or sweep are two patches (a centerline loft of
+# two circles is two half tubes); their surfaces end at the join, so neither lies on the
+# other's. They count as one face when they meet without a crease AND bend the same way on
+# both sides all along the edge (curvature continuous): a round between two faces (a
+# fillet's boundary, which Fusion draws) changes the bending at its edge.
+FREE_FORM = (
+    "Part::GeomBSplineSurface",
+    "Part::GeomBezierSurface",
+    "Part::GeomSurfaceOfRevolution",
+    "Part::GeomSurfaceOfExtrusion",
+    "Part::GeomOffsetSurface",
+)
+JOIN_SAMPLES = (0.1, 0.3, 0.5, 0.7, 0.9)  # where along the edge both sides are compared
+
+
+def _bending(face, point):
+    """(normal, sorted principal curvatures) of the face at a point on it, or None."""
+    u, v = face.Surface.parameter(point)
+    n = face.normalAt(u, v)
+    if n.Length < 1e-12:
+        return None
+    k = sorted(float(c) for c in face.curvatureAt(u, v))
+    return n.normalize(), k
+
+
+def smooth_join(fa, fb, edge):
+    """True when fa and fb go on into each other along all of `edge` with the same normal
+    and the same bending (principal curvatures) on both sides."""
+    try:
+        t0, t1 = edge.FirstParameter, edge.LastParameter
+        for a in JOIN_SAMPLES:
+            p = edge.valueAt(t0 + (t1 - t0) * a)
+            one, two = _bending(fa, p), _bending(fb, p)
+            if one is None or two is None or one[0].dot(two[0]) < 1.0 - ANGLE:
                 return False
-        for p in _points(fa) or [None]:
-            if p is None or _off(sb, p) > tol:
-                return False
+            for k1, k2 in zip(one[1], two[1]):
+                if abs(k1 - k2) > max(1e-4, 0.02 * max(abs(k1), abs(k2))):
+                    return False
+        return True
     except Exception:
         return False
-    return True
 
 
 def _r(value, places=4):
@@ -540,6 +591,49 @@ def face_of(obj, sub):
     except Exception:
         return None
     return None
+
+
+def outline(obj, face_sub):
+    """["EdgeN", ...] of the outline of the face Fusion shows at `face_sub` of `obj`: the
+    face with the faces it meets along hidden joins (one surface, such as the Saturn V's two
+    half cones), their seams and joins left out. None when the face meets no other face along
+    a hidden line: it is one face as it is (FreeCAD projects it whole, without its seam)."""
+    try:
+        shape = obj.Shape
+        hidden = hidden_of(obj, shape)
+        if not hidden:
+            return None
+        faces = shape.Faces
+        numbers = _edge_numbers(shape)
+        index = int(str(face_sub)[4:]) - 1
+        edges_of = []
+        for face in faces:
+            found = []
+            for edge in face.Edges:
+                n = _number(numbers, edge)
+                if n is not None and n not in found:
+                    found.append(n)
+            edges_of.append(found)
+        group, todo = {index}, [index]
+        while todo:
+            i = todo.pop()
+            for n in edges_of[i]:
+                if n not in hidden:
+                    continue
+                for j, others in enumerate(edges_of):
+                    if j not in group and n in others:
+                        group.add(j)
+                        todo.append(j)
+        if len(group) < 2:
+            return None
+        names = []
+        for i in sorted(group):
+            for n in edges_of[i]:
+                if n not in hidden and "Edge%d" % n not in names:
+                    names.append("Edge%d" % n)
+        return names
+    except Exception:
+        return None
 
 
 def forget(doc_name):

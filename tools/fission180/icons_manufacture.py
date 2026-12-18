@@ -360,3 +360,15 @@ def _():
         + ellipse(24, 40, 9, 2.5, GREY[2])
         + poly([(20, 39.5), (28, 39.5), (24, 43)], DARK)
     )
+
+
+@icon("cam_tool_tap")
+def _():
+    # a tap: a narrower shank, the threaded body (its threads as slanted lines), a chamfered tip
+    threads = "".join(line(18.6, y + 1.6, 29.4, y, DARK, 0.8) for y in (22.0, 25.5, 29.0, 32.5))
+    return (
+        rect(20.5, 4, 7, 16, GOLD[1], 0.6, 'stroke="%s" stroke-width="0.6"' % DARK)
+        + rect(18.5, 19.5, 11, 16.5, GOLD[2], 0.6, 'stroke="%s" stroke-width="0.6"' % DARK)
+        + threads
+        + poly([(18.5, 35.9), (29.5, 35.9), (27, 40.5), (21, 40.5)], GOLD[2], 'stroke="%s" stroke-width="0.6"' % DARK)
+    )

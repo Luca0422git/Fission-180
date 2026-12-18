@@ -3102,7 +3102,7 @@
   },
   "note": "cut the box out of the plate",
   "answer": {
-   "text": "Done: AI: Combine (cut). Its id is 'Combine'. Bodies now: Body1: 20000 mm3, 60 x 40 x 10 mm; Body2: 16000 mm3, 40 x 20 x 20 mm.",
+   "text": "Done: AI: Combine (cut). Its id is 'Combine'. Bodies now: Body1: 20000 mm3, 60 x 40 x 10 mm.",
    "is_error": false
   }
  },
@@ -3416,7 +3416,7 @@
   },
   "note": "remove the box (a timeline step)",
   "answer": {
-   "text": "Done: AI: Remove. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm; Body2: 16000 mm3, 40 x 20 x 20 mm.",
+   "text": "Done: AI: Remove. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
    "is_error": false
   }
  },
@@ -7078,7 +7078,7 @@
   },
   "note": "a finer mesh and gravity on",
   "answer": {
-   "text": "Done: Study 1 - Static Stress's settings changed.\n{\n \"study\": \"Study 1 - Static Stress\",\n \"id\": \"SimStudy\",\n \"mesh_size\": 5.0,\n \"mesh_size_mm\": 0.0,\n \"element_order\": \"parabolic\",\n \"curved_elements\": true,\n \"gravity\": true,\n \"gravity_direction\": [\n  0.0,\n  0.0,\n  -1.0\n ],\n \"remove_rigid_body_modes\": false,\n \"contact_tolerance\": 0.1,\n \"safety_basis\": \"yield\",\n \"keep_results\": true,\n \"adaptive_refinement\": \"none\",\n \"local_mesh_controls\": []\n}",
+   "text": "Done: Study 1 - Static Stress's settings changed.\n{\n \"study\": \"Study 1 - Static Stress\",\n \"id\": \"SimStudy\",\n \"mesh_size\": 5.0,\n \"mesh_size_mm\": 0.0,\n \"element_order\": \"parabolic\",\n \"curved_elements\": true,\n \"gravity\": true,\n \"gravity_direction\": [\n  0.0,\n  0.0,\n  -1.0\n ],\n \"remove_rigid_body_modes\": false,\n \"contact_tolerance\": 0.1,\n \"contact_type\": \"bonded\",\n \"contacts\": [],\n \"thin_walls\": true,\n \"safety_basis\": \"yield\",\n \"keep_results\": true,\n \"adaptive_refinement\": \"none\",\n \"local_mesh_controls\": []\n}",
    "is_error": false
   }
  },
@@ -8158,7 +8158,7 @@
   },
   "note": "join a standing plate to a flat one with one bend",
   "answer": {
-   "text": "Done: AI: Join by bend. Its id is 'JoinByBend1'. Bodies now: Body1: 2000 mm3, 50 x 40 x 1 mm; Body2: 3887.12 mm3, 61 x 60 x 45 mm.",
+   "text": "Done: AI: Join by bend. Its id is 'JoinByBend1'. Bodies now: Body2: 3887.12 mm3, 61 x 60 x 45 mm.",
    "is_error": false
   }
  },
@@ -15369,7 +15369,7 @@
   },
   "note": "a solid body from the mesh, flat faces merged",
   "answer": {
-   "text": "Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 54 faces from 208 triangles (flat faces merged; 6 big flat faces, the rest are the small flat facets of round or free-form areas), 23498.8 mm3 against the mesh's 23498.8 mm3 (0 % apart). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23498.8 mm3, 60 x 40 x 10 mm.\nTook under a second.",
+   "text": "Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 7 faces from 208 triangles (flat faces merged, round areas fitted; 6 big flat faces, 1 round faces fitted, 0 small flat facets of free-form or unfitted areas), 23497.3 mm3 against the mesh's 23498.8 mm3 (0.0061 % apart: fitted round faces follow the true surface, not the triangles cutting across it). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23497.3 mm3, 60 x 40 x 10 mm.\nTook under a second.",
    "is_error": false
   }
  },
@@ -15588,7 +15588,7 @@
   },
   "note": "the plate as a mesh body, one face group per face",
   "answer": {
-   "text": "Done: AI: Tessellate Body. The mesh body Plate mesh (id 'Tessellate'): 12 triangles, 60 x 40 x 10 mm, closed (watertight), 24000 mm3; 6 face groups (one per face of Body1). Body1 is used up by it (hidden; undo brings it back). Plate mesh is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.\nTook under a second.",
+   "text": "Done: AI: Tessellate Body. The mesh body Plate mesh (id 'Tessellate'): 12 triangles, 60 x 40 x 10 mm, closed (watertight), 24000 mm3; 6 face groups (one per face of Body1). Body1 is used up by it (hidden; undo brings it back). Plate mesh is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.\nTook under a second.",
    "is_error": false
   }
  },
