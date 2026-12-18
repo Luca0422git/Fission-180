@@ -186,6 +186,12 @@ class FlangeFeature:
 
         add("App::PropertyLinkSubListGlobal", "Profiles", "Flange", "Sketch profiles or curves")
         add("App::PropertyLinkSubList", "Edges", "Flange", "Edges of the sheet metal body")
+        add(
+            "App::PropertyLinkSubListGlobal",
+            "SourceEdges",
+            "Flange",
+            "New Body: the edge of the other sheet metal body the flange starts from",
+        )
         add("App::PropertyLinkSubGlobal", "Target", "Flange", "To Object: face or plane")
         add("App::PropertyLinkSubGlobal", "OffsetRef1", "Flange", "Two Offsets: first reference")
         add("App::PropertyLinkSubGlobal", "OffsetRef2", "Flange", "Two Offsets: second reference")
@@ -513,8 +519,17 @@ def compute(obj, corner_reliefs=True):
     if base_feature is not None and not base_feature.Shape.isNull() and base_feature.Shape.Solids:
         base = bodies.baked(curves.to_global(base_feature.Shape, base_feature))
     kind = options["kind"]
+    source = source_feature(obj)
+    if kind == "edge" and source is not None:
+        # New Body: the flange starts from another body's edge and is a body of its own;
+        # that body is left as it is (what the flange adds, nothing it would take away)
+        if source.Shape.isNull() or not source.Shape.Solids:
+            raise FormError("The body the flange starts from has no solid any more.")
+        base = bodies.baked(curves.to_global(source.Shape, source))
     if kind == "edge":
-        names = [sub for _o, sub in _links(obj.Edges)]
+        names = [sub for _o, sub in _links(obj.SourceEdges if source is not None else obj.Edges)]
+        if source is not None and len(names) != 1:
+            raise FormError("New Body takes one edge: pick a single edge, or use Join for several.")
         if base is None:
             raise FormError("An edge flange needs a sheet metal body: make a base flange first.")
         opts = form_options(options)
@@ -527,8 +542,14 @@ def compute(obj, corner_reliefs=True):
             if all(planes):
                 opts["offset_planes"] = planes
         result = form.edge_flange(base, names, rule, opts)
-        if corner_reliefs:
+        if corner_reliefs and source is None:
             result = _corner_reliefs(obj, body, result, base, names, rule, opts, options)
+        if source is not None:
+            piece = form._clean(result.cut(base))
+            solids = [x for x in piece.Solids if x.Volume > 1e-6]
+            if len(solids) != 1:
+                raise FormError("The flange cannot be made a body of its own here: use Join.")
+            return bodies.to_local(solids[0], body)
     else:
         refs = _links(obj.Profiles)
         if not refs:
@@ -720,12 +741,28 @@ def default_rule_name(doc, component=None):
     return sheetmetal.active_rule_name(doc, component)
 
 
+def source_feature(step):
+    """New Body edge flange: the other body's step whose edge it starts from, else None."""
+    links = getattr(step, "SourceEdges", None) or []
+    for obj, _subs in links:
+        if obj is not None:
+            return obj
+    return None
+
+
 def _set_refs(step, kind, refs, target=None):
     if kind == "edge":
         grouped = {}
         for obj, sub in refs:
             grouped.setdefault(obj.Name, (obj, []))[1].append(sub)
-        step.Edges = [(obj, subs) for obj, subs in grouped.values()]
+        linked = [(obj, subs) for obj, subs in grouped.values()]
+        if refs and owner_body(refs[0][0]) is not owner_body(step):
+            step.SourceEdges = linked  # New Body: an edge of another body
+            step.Edges = []
+        else:
+            step.Edges = linked
+            if "SourceEdges" in step.PropertiesList:
+                step.SourceEdges = []
         step.Profiles = []
     else:
         grouped = {}
@@ -773,11 +810,14 @@ def make(
     target=None,
     hide=True,
     offset_refs=None,
+    edge_operation="join",
 ):
     """Make a flange step. kind: base / contour / edge. refs: [(sketch, "InternalFaceN")]
     (base), [(sketch, "EdgeN")] (contour) or [(feature, "EdgeN")] (edge, the body's last
     step). operation (base/contour): new_body, new_component or join (into `body`, a sheet
-    metal body). Returns the step; raises FormError with the reason (nothing is left behind)."""
+    metal body). edge_operation (edge): join (the edge's body) or new_body (Fusion: one edge
+    only; a sheet metal body of its own, with the edge's body's rule, that body left as it
+    is). Returns the step; raises FormError with the reason (nothing is left behind)."""
     if kind not in KINDS:
         raise FormError("kind must be base, contour or edge")
     opts = dict(DEFAULTS)
@@ -793,6 +833,13 @@ def make(
                 "An edge flange goes on a sheet metal body: pick an edge of one (make it with a "
                 "base flange first)."
             )
+        if edge_operation == "new_body":
+            if len(refs) != 1:
+                raise FormError(
+                    "New Body takes one edge: pick a single edge, or use Join for several."
+                )
+            made_body = new_sheet_body(doc, sheetmetal.body_rule_name(body), "new_body")
+            body = made_body
     elif operation == "join":
         if body is None or not sheetmetal.is_sheet_metal_body(body):
             raise FormError("Join adds the flange to a sheet metal body: pick or make one first.")
@@ -924,6 +971,8 @@ def hide_sketches(refs):
 def picks_of(step):
     """[(object, sub)] of the step's profiles or edges."""
     if options_of(step)["kind"] == "edge":
+        if source_feature(step) is not None:
+            return _links(step.SourceEdges)
         return _links(step.Edges)
     return _links(step.Profiles)
 

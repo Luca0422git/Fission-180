@@ -229,7 +229,11 @@ def _extra_flange(args, problems):
             problems.append("an edge flange needs edges (the sheet edges it stands on)")
         else:
             check_edges(args["edges"], "edges", problems)
-        _not_with(args, ("profile", "at", "rule", "operation"), "is not for kind edge", problems)
+        _not_with(args, ("profile", "at", "rule"), "is not for kind edge", problems)
+        if args.get("operation", "join") not in ("join", "new_body"):
+            problems.append("an edge flange's operation is join (default) or new_body")
+        elif args.get("operation") == "new_body" and kit.is_type(args.get("edges"), "array") and len(args["edges"]) != 1:
+            problems.append("operation new_body takes one edge")
     if args.get("extent") == "to_object" and "target" not in args:
         problems.append("extent to_object needs target (the plane the flange runs to)")
     refs = args.get("offset_refs")
@@ -268,7 +272,8 @@ define(
     "rule's radius; distance (mm, default 10), direction one_side | symmetric | two_sides "
     "(distance2), flip. Base and contour: operation new_body (default) | new_component (a "
     "Sheet Metal component) | join (into the active sheet metal body), rule (a new body's "
-    "rule; default the active one). kind edge: a wall bent up from each sheet edge of the "
+    "rule; default the active one). kind edge (operation join, default, or new_body: one "
+    "edge, a body of its own): a wall bent up from each sheet edge of the "
     "active sheet metal body (edges); height (mm, default 10), angle (degrees, default 90), "
     "flip (bend the other way), datum inner | outer | tangent (what height measures to), "
     "position inside | outside | adjacent | tangent (where the bend sits against the edge), "

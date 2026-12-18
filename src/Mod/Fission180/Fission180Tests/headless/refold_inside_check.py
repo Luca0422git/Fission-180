@@ -39,7 +39,9 @@ def _part():
             "id": "f2",
             "kind": "edge",
             "edges": [[50, 15, 1], [25, 30, 1]],
-            "options": {"height": 10},
+            # Tear: the mitred corner as the Flange makes it, no relief cut (the rule's Round
+            # relief is cut into folded corners since 2026-12-18)
+            "options": {"height": 10, "override_corner_relief": True, "corner_shape": "tear"},
         },
     ]:
         b.run(step)

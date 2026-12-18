@@ -333,11 +333,11 @@ def default_for(body, field):
 
 # The existing SOLID tools' fields that take a plastic rule's value (plastic-1; research
 # fusion-plastic.md 1.3): tool -> {option: (rule field, factor)}. Rib / Web 0.6 x the wall
-# (generic plastics guidance, G).
+# (generic plastics guidance, G) and the rule's draft on their sides.
 TOOL_DEFAULTS = {
     "shell": {"inside": ("thickness", 1.0), "outside": ("thickness", 1.0)},
     "draft": {"angle": ("draft_angle", 1.0), "angle2": ("draft_angle", 1.0)},
-    "rib": {"thickness": ("thickness", 0.6)},
+    "rib": {"thickness": ("thickness", 0.6), "draft_angle": ("draft_angle", 1.0)},
     "extrude": {"wall_thickness": ("thickness", 1.0), "wall_thickness2": ("thickness", 1.0)},
     "fillet": {"radius": ("nominal_radius", 1.0)},
 }
@@ -388,7 +388,7 @@ LINKABLE = {
         ("OutsideThickness", "thickness", 1.0),
     ],
     "draft": [("Angle", "draft_angle", 1.0), ("Angle2", "draft_angle", 1.0)],
-    "rib": [("Thickness", "thickness", 0.6)],
+    "rib": [("Thickness", "thickness", 0.6), ("DraftAngle", "draft_angle", 1.0)],
     "extrude": [("WallThickness", "thickness", 1.0), ("WallThickness2", "thickness", 1.0)],
 }
 
