@@ -100,8 +100,11 @@ reserved.
   `Pad.Length`. Fusion's `d12` style is not built.
 - (Closed by sketch-c, wave 7.) Every drawing box takes a bare parameter name or a
   formula: Fission 180's own boxes, and FreeCAD's Line / Circle / Rectangle boxes through
-  a text box over them (`sketch_field_names.py`). A letter that starts no parameter's
-  name is still the letter's shortcut.
+  a text box over them (`sketch_field_names.py`). (Closed 2026-12-18.) Any letter typed
+  into an empty box starts a name, so `Width=5mm` makes the parameter there too (before, in
+  FreeCAD's boxes, a letter that started no parameter ran as the tool key); a parameter
+  made from a formula (`Hgt=Wid/2`) has its value at once (it read 0 until the next
+  recompute, and a box refused it). Scenario `sketch_value_new_params`.
 - Units Fusion also offers for a parameter (mass, time, area...) are not offered: mm, cm, m,
   in, ft, deg, rad and No Units are.
 - A starred sketch dimension is remembered by its place in the sketch's list: delete a
@@ -109,8 +112,10 @@ reserved.
   parameter stays).
 - A pattern of bodies takes a plain number as its quantity (FreeCAD cannot add bodies while
   it rebuilds; the modify builder's item).
-- The Move dialog, Joint offsets and other fields without a stored formula take a
-  parameter's value when it is typed and do not follow it afterwards.
+- Joint offsets and other fields without a stored formula take a parameter's value when it
+  is typed and do not follow it afterwards. (The Move dialog's values follow it since the
+  known-issues pass of 2026-12-17, for bodies, copies and captured moves of components; a
+  Move of faces still takes the value once.)
 - A length under 0.1 mm is written in µm by FreeCAD's value boxes (the "Standard" unit
   schema; the only schema that always writes mm would write pressure as kg/(mm*s^2)).
 - `log` is the natural logarithm (FreeCAD's); `ln` is accepted too. Fusion's `log` is base 10

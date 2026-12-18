@@ -82,6 +82,14 @@ def _element_of(info):
         obj = obj.Tip
     if obj is None or not element.startswith(("Face", "Edge", "Vertex")):
         return None
+    if element.startswith("Edge"):
+        # a seam (a round face meeting itself, two faces of one surface): no edge in Fusion,
+        # the click is on the face (seam_view does not draw it; this holds whatever drew it)
+        from . import seam_edges
+
+        if seam_edges.is_hidden(obj, element):
+            face = seam_edges.face_of(obj, element)
+            return (obj, face) if face else None
     return obj, element
 
 

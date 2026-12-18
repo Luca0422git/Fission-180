@@ -269,11 +269,22 @@ class Operations(unittest.TestCase):
         plan = core.engine_plan("contour2d", options, self.env(parts))
         self.assertEqual([p["props"]["Side"] for p in plan], ["Outside", "Inside"])
         self.assertEqual([p["props"]["Direction"] for p in plan], ["CW", "CCW"])
-        # with tabs the lead-ins are left out (FreeCAD cannot make both); the tabs come first
+        # with tabs and a ramp the lead-ins are left out (FreeCAD cannot make both); the tabs
+        # come first
         self.assertEqual([d["module"] for d in plan[0]["dressups"]], ["Tags", "RampEntry"])
+        self.assertNotIn("leads", plan[0])
         self.assertEqual(plan[0]["dressups"][0]["tabs"]["count"], 3)
+        # going straight down Fission 180 makes the leads itself (manufacture_leads), tabs or
+        # not: no FreeCAD lead dress-up, the leads' sizes on the part
         plain = core.engine_plan("contour2d", self.options("contour2d"), self.env(parts[:1]))
-        self.assertEqual([d["module"] for d in plain[0]["dressups"]], ["LeadInOut"])
+        self.assertEqual([d["module"] for d in plain[0]["dressups"]], [])
+        self.assertEqual(plain[0]["leads"]["radius"], 3.0)  # (half the 6 mm tool)
+        self.assertEqual(plain[0]["leads"]["comp"], "computer")
+        tabbed = core.engine_plan(
+            "contour2d", self.options("contour2d", geometry=tabs), self.env(parts[:1])
+        )
+        self.assertEqual([d["module"] for d in tabbed[0]["dressups"]], ["Tags"])
+        self.assertTrue(tabbed[0]["leads"]["lead_in"] and tabbed[0]["leads"]["lead_out"])
         self.assertEqual(plan[0]["props"]["StepDown"], 6.0)
         flipped = self.options(
             "contour2d", geometry={"flip_side": True}, passes={"direction": "conventional"}
@@ -375,7 +386,11 @@ class FieldsThatReachTheToolpath(unittest.TestCase):
         ramped = self.options("contour2d", linking={"ramp": "profile"})
         self.assertEqual(core.unused_fields("contour2d", ramped), {})
         tabs = self.options("contour2d", geometry={"tabs": {"on": True}})
-        self.assertIn("with tabs", core.unused_fields("contour2d", tabs)["leadin_feed"])
+        self.assertNotIn("leadin_feed", core.unused_fields("contour2d", tabs))  # (leads too)
+        tabs_ramp = self.options(
+            "contour2d", geometry={"tabs": {"on": True}}, linking={"ramp": "profile"}
+        )
+        self.assertIn("with tabs", core.unused_fields("contour2d", tabs_ramp)["leadin_feed"])
         off = self.options("contour2d", linking={"lead_in": False})
         self.assertIn("Lead-In is off", core.unused_fields("contour2d", off)["leadin_feed"])
         adaptive = self.options("adaptive2d")
@@ -465,13 +480,18 @@ class FieldsThatReachTheToolpath(unittest.TestCase):
         self.assertEqual(ramp["props"]["RampFeedRate"], "Custom")
         self.assertEqual(ramp["props"]["CustomFeedRate"], "90.000000 mm/min")
         contour = core.engine_plan("contour2d", self.options("contour2d"), self.env())[0]
-        leads = [d for d in contour["dressups"] if d["module"] == "LeadInOut"][0]
-        self.assertEqual(leads["lead_feed"], 150.0)
+        self.assertEqual(contour["leads"]["lead_feed"], 150.0)
         self.assertNotIn("ramp_feed", contour)
         typed = self.options("contour2d", feeds={"leadin_feed": 240})
-        leads = core.engine_plan("contour2d", typed, self.env())[0]["dressups"][-1]
+        leads = core.engine_plan("contour2d", typed, self.env())[0]["leads"]
         self.assertEqual(leads["lead_feed"], 240.0)
-        out_only = self.options("contour2d", linking={"lead_in": False, "lead_out": True})
+        # with a ramp FreeCAD's lead dress-up makes them, and the feed is written after
+        ramped = self.options("contour2d", linking={"ramp": "profile"})
+        leads = core.engine_plan("contour2d", ramped, self.env())[0]["dressups"][-1]
+        self.assertEqual((leads["module"], leads["lead_feed"]), ("LeadInOut", 150.0))
+        out_only = self.options(
+            "contour2d", linking={"lead_in": False, "lead_out": True, "ramp": "profile"}
+        )
         leads = core.engine_plan("contour2d", out_only, self.env())[0]["dressups"][-1]
         self.assertNotIn("lead_feed", leads)
         adaptive = core.engine_plan("adaptive2d", self.options("adaptive2d"), self.env())[0]

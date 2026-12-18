@@ -607,7 +607,7 @@ def build(path, options, feature=None, name="Pipe", body=None):
     options = with_defaults(options)
     check(options)
     path = check_path(path)
-    src = source_body(path) or body
+    src = primitives.work_body(source_body(path) or body, options, path[0][0].Document)
     if src is None:
         raise PrimitiveError("The path must belong to a body. Use Create Sketch first.")
     if feature is not None and any(obj is feature for obj, _ in path):

@@ -403,11 +403,13 @@ def d_edge_y():
         (ref and ref[1], s["dir1"]),
     )
     # Fusion's one Axes field takes the second edge with the next click (Autodesk help
-    # "Create a rectangular pattern"); Fission 180's dialog has a box per direction: the
-    # second one is clicked first (NOT FIXED here: see the session log, replay-c)
-    from Fission180Tests.gui import pattern_steps as ps
-
-    ps.click_box("direction2")
+    # "Create a rectangular pattern"); Fission 180's dialog has a box per direction and,
+    # like Fusion, the Direction 2 box takes the next edge by itself (no box clicked)
+    h.check(
+        "D the Direction 2 box takes the next edge",
+        q.active == "direction2" and q.fields["direction2"].button.isChecked(),
+        q.active,
+    )
 
 
 def d_edge_y2():

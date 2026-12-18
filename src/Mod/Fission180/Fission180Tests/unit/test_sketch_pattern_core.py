@@ -383,5 +383,136 @@ class Ties(unittest.TestCase):
         self.assertIsNone(core.nearest_copy((15, 5), copies, 1.0))
 
 
+
+class SplinesAndConicsAreTied(unittest.TestCase):
+    """The known issue (up to 0.1.0-beta.4.5.0): "Copies of splines and ellipses are placed but not
+    tied". They are tied through their helper curves now; their own points only where
+    they can still move."""
+
+    S, E, AE, L = core.BSPLINE, core.ELLIPSE, "Part::GeomArcOfEllipse", core.LINE
+
+    def test_splines_and_conics_can_be_tied(self):
+        conics = ("Part::GeomArcOfHyperbola", "Part::GeomArcOfParabola")
+        for kind in (self.S, self.E, self.AE) + conics:
+            self.assertIn(kind, core.TIED_TYPES)
+            self.assertTrue(core.HELPER_ROLES[kind])
+            for role in core.HELPER_ROLES[kind]:
+                self.assertIn(role, core.HELPER_TIES)
+
+    def test_helper_ties(self):
+        self.assertEqual(core.HELPER_TIES["BSplineControlPoint"], ((3,), True))
+        self.assertEqual(core.HELPER_TIES["EllipseMajorDiameter"], ((1, 2), False))
+        self.assertEqual(core.HELPER_TIES["EllipseMinorDiameter"], ((), True))
+
+    def test_a_spline_alone_has_no_point_of_its_own_tied(self):
+        points, singles, equals, joins = core.tie_groups({3: self.S}, [])
+        self.assertEqual((points, singles, equals, joins), ([], [], [], []))
+
+    def test_an_arc_of_an_ellipse_is_tied_by_one_distance_per_end(self):
+        points, singles, equals, joins = core.tie_groups({3: self.AE}, [])
+        self.assertEqual(points, [])
+        self.assertEqual(singles, [(3, 1), (3, 2)])
+
+    def test_a_line_ending_on_a_spline_follows_it(self):
+        # the spline's end is set by its control points: the line's end needs no tie of its own
+        types = {0: self.S, 1: self.L}
+        points, singles, equals, joins = core.tie_groups(types, [(0, 2, 1, 1)])
+        self.assertEqual(points, [(1, 2)])
+        self.assertEqual(singles, [])
+        self.assertEqual(joins, [(0, 2, 1, 1)])
+
+    def test_a_line_ending_on_an_arc_of_an_ellipse_takes_one_distance(self):
+        # line end (2) + the arc's end (1, on its ellipse) - the Coincident (2) = 1
+        types = {0: self.AE, 1: self.L}
+        points, singles, equals, joins = core.tie_groups(types, [(0, 2, 1, 1)])
+        self.assertEqual(singles, [(0, 1), (0, 2)])
+        self.assertEqual(points, [(1, 2)])
+
+    def test_a_line_on_an_arcs_centre_needs_no_tie_there(self):
+        points, singles, equals, joins = core.tie_groups({0: core.ARC, 1: self.L}, [(0, 3, 1, 1)])
+        self.assertEqual(points, [(0, 1), (0, 2), (1, 2)])
+        self.assertEqual(equals, [0])
+
+    def test_tie_plan_is_tie_groups_without_singles(self):
+        types = {0: core.LINE, 1: core.LINE}
+        joined = [(0, 2, 1, 1)]
+        points, singles, equals, joins = core.tie_groups(types, joined)
+        self.assertEqual(core.tie_plan(types, joined), (points, equals, joins))
+
+    def test_point_freedom(self):
+        self.assertEqual(core.point_freedom(core.LINE, 1), 2)
+        self.assertEqual(core.point_freedom(core.CIRCLE, 3), 2)
+        self.assertEqual(core.point_freedom(core.ARC, 3), 0)
+        self.assertEqual(core.point_freedom(self.AE, 2), 1)
+        self.assertEqual(core.point_freedom(self.AE, 3), 0)
+        self.assertEqual(core.point_freedom(self.S, 1), 0)
+        self.assertEqual(core.point_freedom(self.E, 3), 0)
+
+    def test_single_tie_takes_the_coordinate_the_point_slides_in(self):
+        self.assertEqual(core.single_tie((1.0, 0.2)), "x")
+        self.assertEqual(core.single_tie((0.1, -1.0)), "y")
+        # turned: round the centre -> the angle; straight away from it -> the length
+        self.assertEqual(core.single_tie((0.0, 1.0), spoke=(5.0, 0.0)), "angle")
+        self.assertEqual(core.single_tie((1.0, 0.1), spoke=(5.0, 0.0)), "length")
+
+    def test_nearest_index(self):
+        poles = [(0, 0), (5, 8), (12, -3)]
+        self.assertEqual(core.nearest_index((5.1, 7.9), poles), 1)
+        self.assertEqual(core.nearest_index((11, -3), poles), 2)
+        self.assertIsNone(core.nearest_index((0, 0), []))
+
+
+class EditAfterOK(unittest.TestCase):
+    """The known issue (up to 0.1.0-beta.4.5.0): "A sketch pattern cannot be edited after OK".
+    edit_plan: what an edited pattern does with the copies it made."""
+
+    def test_more_copies_keep_the_old_ones_and_add(self):
+        old = {0: [10, 11], 1: [12, 13], 2: [14, 15]}
+        keep, drop, add = core.edit_plan(old, [0, 1, 2, 3, 4])
+        self.assertEqual(keep, old)
+        self.assertEqual(drop, [])
+        self.assertEqual(add, [3, 4])
+
+    def test_fewer_copies_drop_the_last(self):
+        old = {0: [10], 1: [11], 2: [12], 3: [13], 4: [14]}
+        keep, drop, add = core.edit_plan(old, [0, 1, 2])
+        self.assertEqual(sorted(keep), [0, 1, 2])
+        self.assertEqual(drop, [13, 14])
+        self.assertEqual(add, [])
+
+    def test_a_copy_left_out_goes_and_comes_back_new(self):
+        old = {0: [10], 1: [11], 2: [12]}
+        keep, drop, add = core.edit_plan(old, [0, 2])
+        self.assertEqual(drop, [11])
+        self.assertEqual(sorted(keep), [0, 2])
+        keep, drop, add = core.edit_plan(keep, [0, 1, 2])
+        self.assertEqual(add, [1])
+
+    def test_an_instance_with_a_deleted_curve_is_made_again(self):
+        old = {0: [10, None], 1: [12, 13]}
+        keep, drop, add = core.edit_plan(old, [0, 1])
+        self.assertEqual(sorted(keep), [1])
+        self.assertEqual(drop, [10])
+        self.assertEqual(add, [0])
+
+    def test_other_objects_make_every_copy_again(self):
+        old = {0: [10], 1: [11]}
+        keep, drop, add = core.edit_plan(old, [0, 1], same_objects=False)
+        self.assertEqual(keep, {})
+        self.assertEqual(drop, [10, 11])
+        self.assertEqual(add, [0, 1])
+
+    def test_instance_places_after_an_edit(self):
+        # quantity 4 -> 6 over the same 60 mm extent: the kept copies move to 12, 24, 36
+        before = core.rect_moves((1, 0), 4, 60.0, (0, 1), 1, 20.0)
+        after = core.rect_moves((1, 0), 6, 60.0, (0, 1), 1, 20.0)
+        self.assertEqual([round(m[1][0], 9) for m in before], [20.0, 40.0, 60.0])
+        self.assertEqual([round(m[1][0], 9) for m in after], [12.0, 24.0, 36.0, 48.0, 60.0])
+        old = {k: [k] for k in range(len(before))}
+        keep, drop, add = core.edit_plan(old, list(range(len(after))))
+        self.assertEqual(sorted(keep), [0, 1, 2])
+        self.assertEqual(add, [3, 4])
+
+
 if __name__ == "__main__":
     unittest.main()

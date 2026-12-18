@@ -227,6 +227,16 @@ class Placement(unittest.TestCase):
         _x, y = tips.place((100, 1100, 220, 24), (340, 400), self.SCREEN, beside=True)
         self.assertEqual(y, 1200 - 400)
 
+    def test_beside_a_button_when_no_room_under_or_above(self):
+        # 1920 x 1200 at 200 % display scaling: 960 x 600 points; the expanded card is 507 tall
+        short = (0, 0, 960, 600)
+        x, y = tips.place((339, 76, 48, 48), (340, 507), short)
+        self.assertEqual((x, y), (339 + 48 + 4, 76))  # right of it, level with it
+        self.assertFalse(x < 339 + 48 and x + 340 > 339, "the card covers the button")
+        # a button at the screen's right edge: left of it
+        x, _y = tips.place((900, 76, 48, 48), (340, 507), short)
+        self.assertEqual(x, 900 - 4 - 340)
+
     def test_a_second_screen(self):
         screen = (1920, 0, 1280, 1024)
         x, y = tips.place((3150, 80, 48, 48), (340, 400), screen)
@@ -236,6 +246,26 @@ class Placement(unittest.TestCase):
         self.assertEqual(tips.numbered(["Pick.", "Drag."]), "1. Pick.\n2. Drag.")
         self.assertEqual(tips.numbered([]), "")
         self.assertEqual(tips.bulleted(["Hold Ctrl."]), "• Hold Ctrl.")
+
+
+class ScreenPixels(unittest.TestCase):
+    """A tooltip picture is drawn in the screen's own pixels (it looked soft above 100 %
+    display scaling: drawn at 320 x 200 and enlarged by Qt as it painted)."""
+
+    def test_the_picture_in_the_screens_pixels(self):
+        self.assertEqual(tips.picture_pixels(1), (320, 200))
+        self.assertEqual(tips.picture_pixels(1.25), (400, 250))
+        self.assertEqual(tips.picture_pixels(1.5), (480, 300))
+        self.assertEqual(tips.picture_pixels(2), (640, 400))
+
+    def test_a_ratio_that_cannot_be_read_counts_as_100_percent(self):
+        for bad in (None, "", "x", 0, -2, float("nan"), float("inf")):
+            self.assertEqual(tips.screen_ratio(bad), 1.0, bad)
+            self.assertEqual(tips.picture_pixels(bad), (320, 200), bad)
+
+    def test_ratios_are_rounded_to_a_hundredth(self):
+        self.assertEqual(tips.screen_ratio(1.2500001), 1.25)
+        self.assertEqual(tips.screen_ratio("1.75"), 1.75)
 
 
 class Coverage(unittest.TestCase):

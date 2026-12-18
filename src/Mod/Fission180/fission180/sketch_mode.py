@@ -1301,6 +1301,12 @@ class SketchSession:
             self.frames.update()
         except Exception as exc:
             warn("sketch display: %s" % exc)
+        try:  # 3D lines drawn from a sketch point follow it while the sketch is open
+            from . import sketch3d
+
+            sketch3d.follow_sketch(self.sketch)
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
         if self.right_angles is not None:
             self.right_angles.update()
 
@@ -2805,11 +2811,49 @@ def _run(command):
                 return
         if command in LABELS:
             recent.record(command, LABELS[command])
-        if command == "Std_Delete" and _delete_projected():
-            return  # (only projected curves were selected: done)
+        if command == "Std_Delete":
+            delete_in_sketch()
+            return
         Gui.runCommand(command)
     except Exception as exc:
         warn("%s: %s" % (command, exc))
+
+
+def delete_in_sketch():
+    """Delete in an open sketch (Del, the sketch's marking menu, the ribbon's Delete):
+    projected curves one by one (_delete_projected), a point held at an arc's middle as one
+    constraint (_whole_arc_middles), the rest FreeCAD's own sketch Delete, one undo step.
+    Never raises."""
+    try:
+        if _delete_projected():
+            return  # (only projected curves were selected: done)
+        _whole_arc_middles()
+        Gui.runCommand("Std_Delete")
+    except Exception as exc:
+        warn("Delete: %s" % exc)
+
+
+def _whole_arc_middles():
+    """A point held at an arc's middle is one constraint for Delete (sketch_arc_middle):
+    its other constraints and its hidden helper line are added to the selection when one
+    of them, its arc or its point is selected, so FreeCAD's Delete takes all of it."""
+    from . import sketch_arc_middle
+
+    sketch = editing_sketch()
+    if sketch is None:
+        return
+    names = []
+    for sel in Gui.Selection.getSelectionEx():
+        if sel.Object is sketch:
+            names += [n.rsplit(".", 1)[-1] for n in sel.SubElementNames]
+    extra = sketch_arc_middle.delete_also(sketch, names)
+    if not extra:
+        return
+    doc = sketch.Document
+    Gui.Selection.clearSelection()
+    for name in list(dict.fromkeys(names)) + extra:
+        Gui.Selection.addSelection(doc.Name, sketch.Name, name)
+    log("sketch: Delete takes the whole arc middle (%s)" % ", ".join(extra))
 
 
 def _delete_projected():
@@ -2817,10 +2861,14 @@ def _delete_projected():
     removing the reference it came from, and a face's reference carries all its edges:
     with the four Auto-projected edges of a face selected, the first delete took all four
     and the other three failed with "Not able to delete an external geometry with the
-    given index" in the Report view. Here each reference is removed once, in one undo
-    step, and the projected curves are taken out of the selection before FreeCAD's own
-    Delete does the rest. True when nothing else was selected."""
+    given index" in the Report view; with one of them selected, all four went. Here only
+    the selected curves go (sketch_auto_project.delete_projected: a face's link is split
+    into one link per edge first), in one undo step, and the projected curves are taken
+    out of the selection before FreeCAD's own Delete does the rest. True when nothing
+    else was selected."""
     import Sketcher
+
+    from . import sketch_auto_project
 
     sketch = editing_sketch()
     if sketch is None:
@@ -2847,12 +2895,7 @@ def _delete_projected():
     doc = sketch.Document
     doc.openTransaction("Delete Projected Curves")
     try:
-        for _ in range(len(wanted) + 1):
-            now = ids_now()
-            left = [i for i, ident in enumerate(now) if ident in wanted]
-            if not left:
-                break
-            sketch.delExternal(left[-1])
+        sketch_auto_project.delete_projected(sketch, wanted)
         sketch.solve()
     except Exception:
         doc.abortTransaction()

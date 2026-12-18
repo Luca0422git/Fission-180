@@ -285,7 +285,9 @@ def measure(obj):
     start = time.time()
     for body in owners:
         rule = plastic.rule_for_body(body)
-        data = measure_shape(bodies.global_shape(body), rule, pull_for(obj, body, pull), checks)
+        data = measure_cached(
+            body, bodies.global_shape(body), rule, pull_for(obj, body, pull), checks
+        )
         data.update({"name": body.Name, "label": body_title(body), "rule": rule["name"]})
         out["bodies"].append(data)
     log(
@@ -293,6 +295,67 @@ def measure(obj):
         % (obj.Label, len(owners), "y" if len(owners) == 1 else "ies", time.time() - start)
     )
     return out
+
+
+# -- checking only what changed ------------------------------------------------------------------
+# The last results of each body, with what they were worked out from: an analysis of several
+# bodies re-checks only the one that changed, and a recompute that changed nothing in a body
+# (an edit undone, a rule saved with the same values) costs nothing for it.
+_LAST = {}
+
+
+def shape_key(shape):
+    """A short description of a solid's geometry that changes with any edit of it: counts,
+    volume, area, box and every vertex (rounded)."""
+    try:
+        bb = shape.BoundBox
+        points = tuple(
+            (round(v.X, 6), round(v.Y, 6), round(v.Z, 6)) for v in shape.Vertexes
+        )
+        return (
+            len(shape.Faces),
+            len(shape.Edges),
+            round(shape.Volume, 6),
+            round(shape.Area, 6),
+            tuple(round(x, 6) for x in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
+            hash(points),
+        )
+    except Exception:
+        return None
+
+
+def measure_cached(body, shape, rule, pull, checks):
+    """measure_shape, or the body's last results when nothing they depend on changed."""
+    geometry = shape_key(shape)
+    key = None
+    if geometry is not None:
+        key = (
+            geometry,
+            json.dumps(rule, sort_keys=True, default=str),
+            (round(pull.x, 9), round(pull.y, 9), round(pull.z, 9)),
+            tuple(sorted(checks)),
+        )
+    try:
+        where = (body.Document.Name, body.Name)
+    except Exception:
+        where = None
+    if key is not None and where is not None:
+        last = _LAST.get(where)
+        if last is not None and last[0] == key:
+            return json.loads(last[1])
+    data = measure_shape(shape, rule, pull, checks)
+    if key is not None and where is not None:
+        _LAST[where] = (key, json.dumps(data))
+    return data
+
+
+def forget(doc=None):
+    """Drop the kept results (of one document, or all)."""
+    if doc is None:
+        _LAST.clear()
+        return
+    for where in [w for w in _LAST if w[0] == doc.Name]:
+        _LAST.pop(where, None)
 
 
 # -- measuring one body ---------------------------------------------------------------------------
@@ -306,6 +369,59 @@ def _normal(face, point, surface=None):
         return V(n.x, n.y, n.z), surface.value(u, v)
     except Exception:
         return None, point
+
+
+def projector(face):
+    """A function point -> (outward normal, the point moved onto the face's surface), as
+    _normal gives them: worked out directly for a flat or cylindrical face (most of a moulded
+    part's faces; surface.parameter and normalAt cost about 0.2 ms a point, a plate with 400
+    holes made 8000 such calls), through _normal for the others."""
+    import Part
+
+    try:
+        surface = face.Surface
+    except Exception:
+        return lambda point: _normal(face, point)
+    try:
+        if isinstance(surface, Part.Plane):
+            u0, u1, v0, v1 = face.ParameterRange
+            n = face.normalAt(0.5 * (u0 + u1), 0.5 * (v0 + v1))
+            if n.Length < 1e-12:
+                raise ValueError("no normal")
+            n = V(n.x, n.y, n.z)
+            n.normalize()
+            origin = V(surface.Position)
+
+            def plane(point):
+                return V(n), point - n * (point - origin).dot(n)
+
+            return plane
+        if isinstance(surface, Part.Cylinder):
+            axis = V(surface.Axis)
+            axis.normalize()
+            centre = V(surface.Center)
+            radius = float(surface.Radius)
+            u0, u1, v0, v1 = face.ParameterRange
+            u, v = 0.5 * (u0 + u1), 0.5 * (v0 + v1)
+            q = surface.value(u, v)
+            true = face.normalAt(u, v)
+            radial = q - centre
+            radial = radial - axis * radial.dot(axis)
+            sign = 1.0 if V(true.x, true.y, true.z).dot(radial) >= 0 else -1.0
+
+            def cylinder(point):
+                rel = point - centre
+                along = axis * rel.dot(axis)
+                out = rel - along
+                if out.Length < 1e-9:
+                    return _normal(face, point, surface)
+                out.normalize()
+                return out * sign, centre + along + out * radius
+
+            return cylinder
+    except Exception:
+        pass
+    return lambda point: _normal(face, point, surface)
 
 
 def face_samples(face, tolerance, count=SAMPLES, spacing=0.0, most=MAX_SAMPLES):
@@ -331,17 +447,14 @@ def face_samples(face, tolerance, count=SAMPLES, spacing=0.0, most=MAX_SAMPLES):
 
             points, tris = analysis_core.subdivide(points, tris, spacing)
     step = max(1, int(math.ceil(len(tris) / float(want))))
-    try:
-        surface = face.Surface
-    except Exception:
-        return []
+    project = projector(face)
     found = []
     for k in range(0, len(tris), step):
         a, b, c = (points[i] for i in tris[k])
         centre = V(
             (a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0, (a[2] + b[2] + c[2]) / 3.0
         )
-        n, on = _normal(face, centre, surface)
+        n, on = project(centre)
         if n is None or n.Length < 1e-12:
             continue
         n.normalize()
@@ -397,6 +510,7 @@ class Rays:
     def __init__(self, shape, tolerance):
         self.faces = shape.Faces
         self.surfaces = {}
+        self.projectors = {}
         self.tolerance = tolerance
         triangles, self.owners = _triangles(shape, tolerance)
         self.grid = core.RayGrid.of(triangles)
@@ -443,6 +557,18 @@ class Rays:
             if not todo:
                 break
         return out
+
+    def project(self, i, point):
+        """projector(face i)(point), the projectors made once a face."""
+        if i not in self.projectors:
+            self.projectors[i] = projector(self.faces[i])
+        return self.projectors[i](point)
+
+    def nearest_many(self, points, radii):
+        """nearest() of many points at once."""
+        if self.grid is not None:
+            return self.grid.nearest_many([tuple(p) for p in points], radii)
+        return [self.nearest(p, r) for p, r in zip(points, radii)]
 
     def nearest(self, point, radius):
         """(distance, triangle index) of the nearest display triangle within radius, or None."""
@@ -574,16 +700,17 @@ def inscribed(shape, rays, samples, thick, rule):
     inside a wall again (a point beside the edge where two walls meet), no reading."""
     out = list(thick)
     across = []  # (sample, distance to the nearest face, middle, away)
+    long_ones = []  # (sample, middle, radius)
     for k, ((_i, point, normal), t) in enumerate(zip(samples, thick)):
-        if not _long(t, rule):
-            continue
-        middle = point - normal * (0.5 * t)
+        if _long(t, rule):
+            long_ones.append((k, point - normal * (0.5 * t), 0.25 * t))
+    nearest = rays.nearest_many([m for _k, m, _r in long_ones], [r for _k, _m, r in long_ones])
+    for (k, middle, _r), found in zip(long_ones, nearest):
+        t = thick[k]
         try:
-            found = rays.nearest(middle, 0.25 * t)
             if found is None:
                 continue
-            face = rays.faces[rays.owners[found[1]]]
-            _n, foot = _normal(face, middle)
+            _n, foot = rays.project(rays.owners[found[1]], middle)
             away = middle - foot
             d = away.Length
             if not (1e-9 < 2.0 * d < 0.5 * t):
@@ -613,11 +740,21 @@ def knife_edges(shape, eps):
     import Part
 
     found = {}
+    # the faces on each edge, found once (shape.ancestorsOfType for each edge took 0.6 s on a
+    # plate with 400 holes)
+    faces_of = {}
+    for face in shape.Faces:
+        for e in face.Edges:
+            entry = faces_of.setdefault(e.hashCode(), [])
+            if not any(face.isSame(f) for f in entry):
+                entry.append(face)
     for i, edge in enumerate(shape.Edges):
         try:
             if edge.Length < eps * 10:
                 continue
-            owners = shape.ancestorsOfType(edge, Part.Face)
+            owners = faces_of.get(edge.hashCode())
+            if owners is None:
+                owners = shape.ancestorsOfType(edge, Part.Face)
             if len(owners) != 2 or owners[0].isSame(owners[1]):
                 continue
             t = 0.5 * (edge.FirstParameter + edge.LastParameter)

@@ -13,7 +13,8 @@ so it is saved with the file and every change is undone with Ctrl+Z like any oth
 
 A look: {"key", "label", "group", "color": [r, g, b] (0..1), "shininess" (0..1),
 "transparency" (0..1)} and, when it has them, "texture" (a pattern of
-appearance_textures.py), "scale" (per cent), "rotation" (degrees), "emissive" (0..1).
+appearance_textures.py), "scale" (per cent), "rotation" (degrees), "emissive" (0..1),
+"pattern_color" ([r, g, b]: the colour of the pattern's dark parts; none: a shade of "color").
 A look is known in a design by its key: editing it (the look editor) changes every body and
 face that has it; a library look brought in beside an edited one of the same key gets a key
 and a name of its own (adopt()).
@@ -46,7 +47,16 @@ DEFAULT_KEY = "default"  # the key of the design's default look
 FAVORITES = "AppearanceFavorites"  # in the preferences: keys, ';' between them
 MY_LOOKS = "MyAppearances"  # in the preferences: a JSON list of the user's own looks
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
-LOOK_FIELDS = ("color", "shininess", "transparency", "texture", "scale", "rotation", "emissive")
+LOOK_FIELDS = (
+    "color",
+    "shininess",
+    "transparency",
+    "texture",
+    "scale",
+    "rotation",
+    "emissive",
+    "pattern_color",
+)
 _COLORED = {}  # document name -> {names of bodies given a look on screen}
 _FACES = {}  # (document, step) -> (what it was worked out from, the look of each face)
 _STATE = {"writing": 0, "applied": 0}
@@ -95,6 +105,8 @@ def _field(look, name):
         return [round(float(c), 4) for c in (value or (0.5, 0.5, 0.5))]
     if name == "texture":
         return value or ""
+    if name == "pattern_color":
+        return [round(float(c), 4) for c in value] if value else ""
     if name == "scale":
         return round(float(100.0 if value is None else value), 3)
     return round(float(value or 0.0), 4)
@@ -882,6 +894,18 @@ def _per_face(body, step, shape, data, frame, faces_text):
     return per_face if any(per_face) else None
 
 
+def _pattern_key(look):
+    """What a pattern is drawn from: one group of faces per different key."""
+    ink = _field(look, "pattern_color")
+    return (
+        look["texture"],
+        _field(look, "scale"),
+        _field(look, "rotation"),
+        tuple(_field(look, "color")),
+        tuple(ink) if ink else (),
+    )
+
+
 def _patterns(whole, per_face, mapped, see_through):
     """The patterns to draw on a step (appearance_draw.update's groups) and their stamp."""
     groups = {}
@@ -889,13 +913,11 @@ def _patterns(whole, per_face, mapped, see_through):
         for index, look in enumerate(per_face):
             look = look or whole
             if look and look.get("texture"):
-                key = (look["texture"], _field(look, "scale"), _field(look, "rotation"))
-                groups.setdefault(key, [look, set()])[1].add(index)
+                groups.setdefault(_pattern_key(look), [look, set()])[1].add(index)
     elif whole and whole.get("texture"):
-        key = (whole["texture"], _field(whole, "scale"), _field(whole, "rotation"))
-        groups[key] = [whole, None]
+        groups[_pattern_key(whole)] = [whole, None]
     out = []
-    for (texture, scale, rotation), (look, faces) in sorted(groups.items()):
+    for (texture, scale, rotation, color, ink), (look, faces) in sorted(groups.items()):
         clear = see_through if see_through is not None else _field(look, "transparency")
         out.append(
             {
@@ -905,11 +927,21 @@ def _patterns(whole, per_face, mapped, see_through):
                 "faces": faces,
                 "map": mapped,
                 "transparency": clear,
+                "color": list(color),
+                "pattern_color": list(ink) if ink else None,
             }
         )
     stamp = json.dumps(
         [
-            [g["texture"], g["scale"], g["rotation"], sorted(g["faces"] or []), g["transparency"]]
+            [
+                g["texture"],
+                g["scale"],
+                g["rotation"],
+                sorted(g["faces"] or []),
+                g["transparency"],
+                g["color"],
+                g["pattern_color"],
+            ]
             for g in out
         ]
         + [mapped or {}],

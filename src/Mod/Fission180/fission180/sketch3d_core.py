@@ -159,6 +159,46 @@ def join_index(points, point, tol=1e-9):
     return None
 
 
+def without_curves(count, lines, splines, drop_lines=(), drop_splines=(), drop_point=None):
+    """The stored curves after some are deleted (Fusion: a picked 3D line or spline goes with
+    Delete; a picked 3D point goes with every curve through it).
+
+    count: how many points are stored; lines: the flat stored list [a0, b0, a1, b1, ...];
+    splines: the stored texts ("0,3,4"); drop_lines / drop_splines: the numbers of the lines
+    (0 = the first pair) and splines to delete; drop_point: a point whose curves all go.
+    Returns (kept, lines, splines): kept[i] is the new number of old point i (None: dropped,
+    no curve uses it any more), the lines and splines renumbered."""
+    gone_lines = set(drop_lines)
+    gone_splines = set(drop_splines)
+    old_lines = pairs(list(lines))
+    old_splines = [parse_spline(t) for t in splines]
+    if drop_point is not None:
+        gone_lines |= {k for k, (a, b) in enumerate(old_lines) if drop_point in (a, b)}
+        gone_splines |= {k for k, idx in enumerate(old_splines) if drop_point in idx}
+    left_lines = [ab for k, ab in enumerate(old_lines) if k not in gone_lines]
+    left_splines = [idx for k, idx in enumerate(old_splines) if k not in gone_splines]
+    used = set()
+    for a, b in left_lines:
+        used.update((a, b))
+    for idx in left_splines:
+        used.update(idx)
+    kept, n = [], 0
+    for i in range(count):
+        if i in used:
+            kept.append(n)
+            n += 1
+        else:
+            kept.append(None)
+    new_lines = []
+    for a, b in left_lines:
+        if a < count and b < count:
+            new_lines += [kept[a], kept[b]]
+    new_splines = [
+        ",".join(str(kept[i]) for i in idx if i < count) for idx in left_splines
+    ]
+    return kept, new_lines, new_splines
+
+
 # -- Include 3D Geometry (sketch_include3d.py) -----------------------------------------------
 PLANE_TOL = 1e-6  # mm: model geometry this close to the sketch plane lies in it
 SPOTS = ("s", "e", "m", "c")  # an included edge's start, end, middle, centre

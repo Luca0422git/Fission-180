@@ -435,7 +435,7 @@ edges are covered by the selection fall-through (`parity/selection.md`).
 | Window (drag-box) selection of edges inside the dialog | Not handled specially yet |
 | A formula shown *inside* the value box | FreeCAD's number box can only show the number: the formula is listed under the boxes (as in Extrude) |
 | Edges of several bodies in one fillet | One step belongs to one body: edges of another body are not picked (they do not light up) |
-| Fusion draws no seam line on a cylinder | FreeCAD draws the seam of a round boss as a line; it cannot be picked (it is not an edge to round) |
+| Fusion draws no seam line on a cylinder | Same since 2026-12-18 (`seam_view.py`): the seam of a round boss is not drawn, so a click there picks the round face; the boss's end circles are edges as before (a fillet on the top circle works: `seam_edges_check` C) |
 
 ## Tests
 

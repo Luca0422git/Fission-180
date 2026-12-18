@@ -13,6 +13,12 @@ through it to the body behind. Here: while such a dialog is open, the visible pl
 unpickable in the 3D view (the pick style nodes FreeCAD draws them under) and get their
 pick style back when the dialog closes. The browser still selects them.
 
+The same goes for construction and origin axes (a line drawn across the part), and for
+Joint and Joint Origin, whose snaps are faces, edges and corners of the parts (known issue
+"Construction geometry can be in the way": J took a construction plane in front of the part
+as the joint origin). A joint origin's own planes and axes stay clickable: they are the
+joint origin, a snap of its own.
+
     held = planes_aside.hold(doc)      # when the dialog (or its body box) starts to pick
     planes_aside.release(doc, held)    # when it ends; safe to call twice
 """
@@ -22,10 +28,32 @@ import FreeCAD as App
 from . import warn
 
 
+PLANES = ("PartDesign::Plane", "Part::DatumPlane", "App::Plane")
+AXES = ("PartDesign::Line", "Part::DatumLine", "App::Line")
+
+
 def is_plane(obj):
     """A construction plane or an origin plane (not a body, not a sketch)."""
     try:
         return obj.isDerivedFrom("PartDesign::Plane") or obj.isDerivedFrom("App::Plane")
+    except Exception:
+        return False
+
+
+def in_the_way(obj):
+    """A construction or origin plane or axis: drawn over the parts, never a part itself.
+    A plane or axis of a joint origin (a coordinate system that is not an Origin) is not:
+    picking it picks the joint origin."""
+    try:
+        kind = obj.TypeId
+    except Exception:
+        return False
+    if kind not in PLANES and kind not in AXES:
+        return False
+    if not kind.startswith("App::"):
+        return True  # a construction plane or axis (CONSTRUCT)
+    try:
+        return any(parent.TypeId == "App::Origin" for parent in obj.InList)
     except Exception:
         return False
 
@@ -45,9 +73,10 @@ def _pick_styles(vobj):
 
 
 def hold(doc):
-    """Make every plane of the design unpickable in the 3D view; returns what to give back
-    to release(): [(node, the style it had), ...]. (A plane's Selectable switch is not
-    enough: FreeCAD 1.1.4 still gives the click to a plane switched off, checked.)"""
+    """Make every construction and origin plane and axis of the design (in_the_way)
+    unpickable in the 3D view; returns what to give back to release(): [(node, the style it
+    had), ...]. (A plane's Selectable switch is not enough: FreeCAD 1.1.4 still gives the
+    click to a plane switched off, checked.)"""
     held = []
     if not App.GuiUp or doc is None:
         return held
@@ -56,7 +85,7 @@ def hold(doc):
     except Exception:
         return held
     for obj in doc.Objects:
-        if not is_plane(obj):
+        if not in_the_way(obj):
             continue
         try:
             vobj = obj.ViewObject
@@ -65,6 +94,10 @@ def hold(doc):
             for node in _pick_styles(vobj):
                 style = node.style.getValue()
                 if style != coin.SoPickStyle.UNPICKABLE:
+                    # a Coin reference keeps the node alive until release(): a plane deleted
+                    # meanwhile takes its view with it, and writing to a deleted node crashes
+                    # FreeCAD (pickpanel.Looks does the same)
+                    node.ref()
                     node.style.setValue(coin.SoPickStyle.UNPICKABLE)
                     held.append((node, style))
         except Exception as exc:
@@ -83,3 +116,7 @@ def release(doc, held):
             node.style.setValue(style)
         except Exception as exc:
             warn("planes aside: %s" % exc)
+        try:
+            node.unref()
+        except Exception:
+            pass

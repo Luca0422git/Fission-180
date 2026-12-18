@@ -206,6 +206,47 @@ class SketchRectangularPattern(_SketchPatternCommand):
     tool = "SketchRectangularPattern"
 
 
+class SketchEditPattern:
+    """Fusion's Edit Pattern (the right-click menu on a pattern's copy; a double-click on a
+    copy does the same): the Rectangular / Circular Pattern dialog again with the pattern's
+    Objects and values; OK updates the copies (sketch_pattern_tool.edit)."""
+
+    title = "Edit Pattern"
+
+    def GetResources(self):
+        return {
+            "MenuText": self.title,
+            "ToolTip": "Change the sketch pattern a selected copy belongs to: its quantity, "
+            "distances or angle, and the copies left out",
+            "Pixmap": ui_icon_path("sk_pattern_rect"),
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        try:
+            from . import sketch_pattern_tool
+            from .sketch_tools_ui import selected_curves
+
+            sketch = sketch_mode.editing_sketch()
+            if sketch is None:
+                commands.tell("Edit Pattern works inside a sketch: open the sketch first.")
+                return
+            geo = sketch_pattern_tool.at_hand(sketch)
+            sketch_pattern_tool.forget_at_hand()
+            if geo is None:
+                picked = selected_curves(sketch) or []
+                geo = next((g for g in picked if sketch_pattern_tool.editable(sketch, g)), None)
+            if geo is None or not sketch_pattern_tool.edit(sketch, geo):
+                commands.tell(
+                    "Edit Pattern: select a copy made by a sketch Rectangular or Circular "
+                    "Pattern first (patterns made before this version cannot be edited)."
+                )
+        except Exception as exc:
+            warn("%s failed: %s" % (self.title, exc))
+
+
 def settle_box():
     """The sketch closed (E, another command): nothing waits for curves any more. (The
     Rectangular Pattern box this kept is gone: the pattern tools are sketch_draw tools now,
@@ -224,6 +265,7 @@ def close_box(accept=False):
 COMMANDS = {
     "Fission180_SketchCircularPattern": SketchCircularPattern,
     "Fission180_SketchRectangularPattern": SketchRectangularPattern,
+    "Fission180_SketchEditPattern": SketchEditPattern,
 }
 # Sketch Scale and Move/Copy are Fission 180 tools with Fusion's panels since 2026-11-09
 # (they waited here for curves, then handed them to FreeCAD's Scale / Translate):

@@ -94,6 +94,7 @@ save / reopen, BSPT, Esc); goldens `hole_taper_npt`, `hole_taper_bspt_through`,
 | Thread Type, Size, Designation, Class, Direction | Same lists as the Hole (ISO metric coarse and fine, UNC / UNF / UNEF) |
 | Edit from the timeline, undo, Esc / Cancel | Same; Enter over the 3D view is OK, Ctrl+Z cancels, Ctrl+S finishes first, as for the Hole |
 | An earlier step changes the part | The thread stays on its cylinder; when FreeCAD loses the face's name it is found again by where the cylinder is (same axis and radius) |
+| A construction plane or axis drawn in front of the part is not picked by Hole (but its To box) or Thread | The face behind it lights up under the pointer and a click takes it; Hole drills where the click met the face (`selection_ui._behind_hover`, `_behind_glyphs`; scenario `construction_click_through_hole_thread`). Before, nothing lit and the click picked nothing |
 
 ## Known gaps (never faked)
 

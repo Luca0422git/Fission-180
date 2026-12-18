@@ -395,6 +395,36 @@ def _plane_of(target):
     return place.Base, place.Rotation.multVec(App.Vector(0, 0, 1))
 
 
+def _weld_corners(result, base, names, rule, opts, options):
+    """The edge flange with its Linear / Laser Weld corners cut (sheetmetal_weld): a mitred
+    corner whose 2-bend relief (the flange's Corner Relief override, else the rule's) is a
+    weld shape is a closed corner; the mitre already makes the Arc Weld's seam. Raises
+    FormError with the reason when the seam cannot be cut."""
+    from . import sheetmetal_weld as weld
+    from . import sheetmetal_weld_core as weld_core
+
+    shape = options["corner_shape"] if options["override_corner_relief"] else (
+        rule["corner_relief_2bend_shape"]
+    )
+    if shape not in weld_core.CUT_WELDS:
+        return result
+    corners = form.mitred_corners(base, names, rule, opts)
+    if not corners:
+        return result
+    eff = form.effective_rule(rule, opts)
+    todo = [
+        {"point": c["point"], "normal": c["up"], "shape": shape, "gap": eff["miter_gap"]}
+        for c in corners
+    ]
+    try:
+        return weld.weld_corners(result, todo, rule["thickness"], rule["k_factor"])
+    except weld.WeldError as exc:
+        raise FormError(
+            "%s corner relief: %s. Try Arc Weld, or another corner relief."
+            % (weld_core.LABELS[shape], exc)
+        )
+
+
 def compute(obj):
     """The step's solid in its body's own coordinates."""
     body = owner_body(obj)
@@ -421,6 +451,7 @@ def compute(obj):
             if all(planes):
                 opts["offset_planes"] = planes
         result = form.edge_flange(base, names, rule, opts)
+        result = _weld_corners(result, base, names, rule, opts, options)
     else:
         refs = _links(obj.Profiles)
         if not refs:
