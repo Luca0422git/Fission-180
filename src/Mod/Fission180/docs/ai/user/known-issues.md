@@ -117,11 +117,10 @@ time you start it, but treat that as a safety net, not a plan.
   place" is the folder your own cloud app keeps in sync. *Workaround:* install the cloud app and
   pick its folder under Home > Connect a cloud or NAS.
 - **Components.** External components (a component in a file of its own) and Create Selection
-  Set are not built. A part inside a copy of a subassembly can be moved on its own (Move), but
-  not jointed on its own; a part inside a pattern's copy cannot be moved on its own; a
-  mirrored component cannot be edited on its own (in Fusion it is a component of its own).
-  *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
-  change the original, and every copy and mirror follows. Details:
+  Set are not built. A part inside a copy pasted before 0.1.0-beta.4.5.1 cannot be jointed on
+  its own (the copy stays one part, so its joints move what they moved); a mirrored component
+  cannot be patterned or copied on its own. *Workaround:* paste the copy again; for a
+  mirrored component, mirror again after the change. Details:
   [parity/components.md](parity/components.md).
 - **A sketch pattern cannot be edited after OK.** Its copies stay tied to the original, but
   there is no pattern to double-click and change. Copies of splines and ellipses are placed but

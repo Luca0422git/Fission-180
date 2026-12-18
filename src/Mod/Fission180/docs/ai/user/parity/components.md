@@ -471,7 +471,7 @@ itself). A holder is a browser row and nothing more.
 | Where components are listed or counted | Sees | How |
 |---|---|---|
 | A drawing's parts list and balloons (`drawing.components_of`) | parts: a body in a holder counts as the component the holder stands for, once per occurrence (a motor inserted twice: Case 2, Cartridge 2, Cap 2) | `_nested_source` |
-| Joints, Component Drag, Duplicate With Joints (`joints.is_part` / `part_of`) | the copy as ONE part, as when it held its bodies flat; a holder is no part | `is_part` |
+| Joints, Component Drag, Duplicate With Joints (`joints.is_part` / `part_of`) | the copy as ONE part, as when it held its bodies flat; a holder is no part, except in a copy pasted since 0.1.0-beta.4.5.1 (Part 6) | `is_part`, `instances.jointable_inside` |
 | Move/Copy of components | the row clicked; a holder of a pasted copy moves on its own (Part 5); one of a pattern's or a Mirror's copy is refused with the reason | `component_move.refusal`, `instances.moves_on_its_own` |
 | Patterns and Mirror of components | a holder is refused ("... is part of a copy: pattern the original's Bolt") | `component_pattern.check` |
 | New Component's Parent list | no holders (a row inside a copy is no place of its own) | `components_ui` |
@@ -513,12 +513,43 @@ itself). A holder is a browser row and nothing more.
 | Fusion | Fission 180 before | Fission 180 now |
 |---|---|---|
 | Move/Copy (Components), a click on a part inside one copy: that part moves, the original and the other copies stay | refused: "... is part of the copy Stator:2: move Bolt in the original" | the same as Fusion for a pasted copy (Copy / Paste, Move's Create Copy): the part's holder takes the move in its own Placement inside the copy (`instances.moves_on_its_own`); `InstanceCopy` builds the copy in the source component's frame, so the holder's Placement is an offset on top of where the original's part stands, and a later move of the original's part still shows in the copy (Guess, 41). Undo, save and reopen keep it. Parts inside a pattern's or a Mirror's copy are still refused (their step places them) |
-| A joint on a part inside one copy | the copy is one part for joints | the same (a gap): making the parts inside a copy parts of their own would change what the joints already made on copies move |
+| A joint on a part inside one copy | the copy is one part for joints | built in the second pass (Part 6), for copies pasted from now on |
 
 Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_move` (20),
 `book_components2_cross` (each command's step is in A's timeline, B's would not show it),
 `book_components2_structure` (a pattern copy's part is still refused); unit test
 `test_step_owner_freecad.py` (headless `step_owner_check.py`, 28 checks).
+
+## Part 6: the rest of the copy and mirror gaps (0.1.0-beta.4.5.1, second pass)
+
+### Sources
+
+42. **Forum**, *Editing Mirrored Components - No Timeline Copied*, *How to properly create a
+    mirrored component?* (search excerpts): "Mirror Component is a timeline feature like any
+    other. Operations which happen before the Mirror will be reflected in the mirrored
+    copy"; after the Mirror "the components are independent"; a feature request: "just a
+    mirrored set of bodies that have been promoted into a new and independent component
+    shell".
+43. **Forum**, *Changing position of the 3D component after a rectangular pattern is created
+    does not move the rest of the objects* (search excerpt): a pattern's copies stay where
+    the pattern puts them. No source says a part inside a pattern's copy can be moved on its
+    own.
+44. Deleting a component deletes its features (sources 13, 40: a component's timeline is its
+    features). No source names a feature made with the component active on another
+    component's body: **Guess** that it goes with the component, as its other features do.
+
+| Fusion | Fission 180 before | Fission 180 now |
+|---|---|---|
+| A joint on a part inside a pasted copy moves that part (41) | the copy was one part for joints | a copy pasted from now on (Copy / Paste, Move's Create Copy) carries `Fission180Flexible`: its parts (holders) are parts of their own for joints (`instances.jointable_inside`, `joints.is_part`; Component Drag and Duplicate With Joints ask the same function, not checked separately). A copy in an older file stays ONE part, so its joints move what they moved (`copy_joint_v1.FCStd`, made by `fixtures/make_old_copy_joint.py` at 1d2b2360; headless `copy_joint_check.py`). The joints' references store their part (`Reference1[0]`), and `_rerooted` leaves a path into a part inside the part alone, so an old joint is never moved onto the part inside |
+| A mirrored component is its own component, edited on its own after the Mirror (42) | edited through its original: its ring activated the original, new work went there | its ring activates it; new work goes into its own body, after the step that repeats the original's solid mirrored (`instances.edited_on_its_own`, `components.editable`, `components.activate_body`); a change to the original still shows (Fusion: a change before the Mirror in the timeline; here any change of the original, a gap). Every mirror, also one saved before: nothing it shows changes, only where new work goes |
+| Delete a component: its features go (44) | a step it made on another component's body stayed (back in that body's component's timeline) | the step goes too, in the same undo step (`components.owned_elsewhere`, `_owned_steps_go`, `timeline_ops.delete(transaction=False)`); when an occurrence takes the component over (`instances.hand_over`), the steps stay, listed under that occurrence |
+| A part inside a pattern's copy (43) | refused | the same: "Bolt is part of Stator:2, which a pattern places: move Bolt in the original (every copy follows)" |
+
+Tests: scenario `component_mirror_edit` (24 checks); headless `copy_joint_check.py` (13,
+unit test `test_copy_joint_freecad.py`) and `step_owner_check.py` part 7 (deleting).
+Left: a mirrored component cannot be patterned, copied or mirrored again on its own (it is
+still a copy of its original underneath: the dialogs refuse it with the reason); a drawing's
+parts list still counts it as its original's part number (known-issues.md).
 
 ## Known gaps (honest list)
 
@@ -535,9 +566,8 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 - Fixed in 0.1.0-beta.4.5.1 (was a wave 7 gap): a step made on a body outside the active
   component is now listed in the active component's timeline (Part 5). Left: a step made
   before 0.1.0-beta.4.5.1 stays in its body's component's timeline (which component was
-  active then was not saved); deleting the component whose timeline lists such a step
-  keeps the step (it goes back to its body's component's timeline), where Fusion would
-  delete it with the component's features.
+  active then was not saved). Deleting the component whose timeline lists such a step
+  deletes it too (Part 6).
 - Wave 7 (components-2): one Fillet / Chamfer step rounds edges of one body (Fusion's takes
   edges of several bodies); a click on a second body says so.
 - Wave 7 (components-2): "First component Ground to Parent" grounds the first component
@@ -564,20 +594,19 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
   the instance's copy body only, Fusion would edit the component); a part inside a copy of
   a subassembly cannot be moved or jointed on its own (it stands where the original's part
   stands; refused with the reason; a part of a PASTED copy can be moved on its own since
-  0.1.0-beta.4.5.1, Part 5), and the copies have no joints of their own (they show the
-  pose the original's joints give it; a joint cannot pick a part inside a copy: the copy
-  is one part for joints); instances saved before wave 7 stay flat (no rows for the parts
-  inside);
+  0.1.0-beta.4.5.1, Part 5, and jointed on its own in a copy pasted since then, Part 6),
+  and the copies have no joints of their own (they show the pose the original's joints
+  give it); instances saved before wave 7 stay flat (no rows for the parts inside);
   deleting the original hands over to an occurrence, but the original's features (its
   timeline steps) and decals go with the original: the occurrence that takes over keeps
   the solids as frozen bases (Fusion keeps the features in the component; Undo brings
   them back), and a pattern's copies of the original stay frozen; a body deleted from an
   instance comes back at the next sync.
 - A pattern's copies, and the parts inside them, cannot be moved on their own (refused with
-  the reason: the pattern places them). A mirrored
-  component (wave 7) is named "Name (Mirror)" but is still a copy whose solids are
-  mirrored and that is edited through its original, not a new component with features of
-  its own as in Fusion; joints are not mirrored (Fusion neither).
+  the reason: the pattern places them, as in Fusion). A mirrored
+  component (wave 7) is named "Name (Mirror)" and, since 0.1.0-beta.4.5.1, edited on its
+  own (Part 6); it cannot be patterned or copied on its own yet; joints are not mirrored
+  (Fusion neither).
 - A component move that is not captured, in a design without joints, cannot be reverted
   (joints' Capture Position / Revert need the joints' assembly); Fusion asks to capture or
   revert before the next feature (not built: the pending position simply stays). Rolling the

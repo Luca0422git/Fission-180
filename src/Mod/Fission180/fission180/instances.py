@@ -268,6 +268,29 @@ def moves_on_its_own(part):
     return around is not None and pattern_of(around) is None
 
 
+def edited_on_its_own(part):
+    """True for a mirrored component, or a component inside one: Fusion's Mirror of a
+    component makes a new component holding the mirrored bodies, edited on its own after
+    the Mirror (a fillet added there is not on the original); what the original had when
+    mirrored, and its changes, still show (here: the copy's first step repeats the
+    original's solid, mirrored; the mirrored component's own steps come after it). Every
+    mirror, also one saved before 0.1.0-beta.4.5.1: nothing it shows changes, only where
+    new work goes when it is activated."""
+    try:
+        current = part
+        for _ in range(50):
+            if current is None or not components.is_component(current):
+                return False
+            if is_instance(current):
+                return is_mirrored(current)
+            if not is_nested_holder(current):
+                return False
+            current = components.container_of(current)
+    except Exception:
+        return False
+    return False
+
+
 def jointable_inside(part):
     """True for a part inside a pasted copy made since 0.1.0-beta.4.5.1 (FLEXIBLE): a joint
     picks it on its own, as in Fusion (every occurrence of a subassembly is flexible). In

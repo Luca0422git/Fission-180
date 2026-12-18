@@ -1307,6 +1307,10 @@ def editable(component):
     try:
         from . import instances
 
+        if instances.edited_on_its_own(component):
+            # (0.1.0-beta.4.5.1) a mirrored component is a component of its own (Fusion:
+            # its mirrored bodies in a new component, edited on their own after the Mirror)
+            return component
         if instances.is_instance(component):
             source = instances.source_of(component)
             if source is not None:
@@ -1324,15 +1328,15 @@ def editable(component):
 def activate_body(body):
     """Make a body the active one; its component becomes the active component with it
     (the active body always lies in the active component). A copy body of an instance
-    activates the body it repeats."""
+    activates the body it repeats; a mirrored component's body is its own."""
     if not is_body(body):
         return
     try:
         from . import instances
 
         source = instances.source_body(body)
-        if source is not None:
-            body = source
+        if source is not None and not instances.edited_on_its_own(container_of(body)):
+            body = source  # (a mirrored component's body is its own: new work goes there)
     except Exception:
         pass
     doc = body.Document
