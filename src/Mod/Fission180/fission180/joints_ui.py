@@ -2705,7 +2705,8 @@ class DrivePanel(_JointsPanel):
                 % (hit[0].Label, hit[1].Label)
             )
         else:
-            self.note.setText("")
+            # (a value past a limit stops at it: the box shows the limit, this says why)
+            self.note.setText(joints.past_limits(self.joint, angle, slide))
 
     def _fit_slider(self, slider, value, scale):
         """The slider shows `value`, its range widened when the value goes past it (a joint

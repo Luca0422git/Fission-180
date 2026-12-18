@@ -216,6 +216,10 @@ Pick a joint (browser row, timeline step or a jointed component); a value box (R
 degrees, Distance in mm; Cylindrical has both) with a slider over the joint's range; the
 components follow live; Animate plays through the range and back; OK keeps the position (the
 POSITION panel then offers Capture Position / Revert), Cancel puts everything back.
+**(Fission 180)** A value typed past a limit stops at it, and the dialog says which limit
+stopped it ("120 degrees is past the joint's Maximum limit (45 degrees)"); the AI's drive_joint
+answers the same sentence (`joints.past_limits`). With no limits a joint turns on and keeps its
+whole turns (720 degrees is two turns on: a gear linked to it follows), in the dialog and the AI.
 
 ### Capture Position / Revert
 

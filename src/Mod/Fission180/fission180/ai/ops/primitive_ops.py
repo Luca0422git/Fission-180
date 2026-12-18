@@ -123,9 +123,15 @@ def op_sf_primitive(self, step):
             tool = primitives.tool_shape(kind, ref, dict(options, operation="join"))
             if step_rules.auto_into(step):  # (rules 2: every shown body; step_rules.py)
                 found = step_rules.choose(self.doc, tool)
-                step_rules.choose_one_body(found, primitives.owner_body(ref[0]), options)
+                step_rules.choose_one_body(
+                    found, primitives.owner_body(ref[0]), options, self.notes
+                )
             else:
                 options["operation"] = primitives.auto_operation(_base(ref), tool)
+        elif step_rules.picked_into(step):  # (rules 3: the body it goes into; step_rules.py)
+            tool = primitives.tool_shape(kind, ref, dict(options, operation="join"))
+            found = step_rules.choose(self.doc, tool)
+            step_rules.picked_body(found, primitives.owner_body(ref[0]), options)
         feature = primitives.make(kind, ref, options, name=step["id"])
     except primitives.PrimitiveError as exc:
         raise BuildError("sf_primitive %r: %s" % (step["id"], exc))
@@ -143,9 +149,15 @@ def op_sf_coil(self, step):
             full = coil.with_defaults(dict(options, operation="join"))
             if step_rules.auto_into(step):  # (rules 2: every shown body; step_rules.py)
                 found = coil.auto_into(self.doc, ref, full)
-                step_rules.choose_one_body(found, primitives.owner_body(ref[0]), options)
+                step_rules.choose_one_body(
+                    found, primitives.owner_body(ref[0]), options, self.notes
+                )
             else:
                 options["operation"] = coil.auto_operation(_base(ref), ref, full)
+        elif step_rules.picked_into(step):  # (rules 3: the body it goes into; step_rules.py)
+            full = coil.with_defaults(dict(options, operation="join"))
+            found = coil.auto_into(self.doc, ref, full)
+            step_rules.picked_body(found, primitives.owner_body(ref[0]), options)
         feature = coil.make(ref, options, name=step["id"])
     except primitives.PrimitiveError as exc:
         raise BuildError("sf_coil %r: %s" % (step["id"], exc))
@@ -202,9 +214,15 @@ def op_sf_pipe(self, step):
             src = pipe.source_body(path) or self.body
             tool = pipe.tool_shape(path, dict(options, operation="join"))
             if step_rules.auto_into(step):  # (rules 2: every shown body; step_rules.py)
-                step_rules.choose_one_body(step_rules.choose(self.doc, tool), src, options)
+                step_rules.choose_one_body(
+                    step_rules.choose(self.doc, tool), src, options, self.notes
+                )
             else:
                 options["operation"] = primitives.auto_operation(primitives.base_shape(src), tool)
+        elif step_rules.picked_into(step):  # (rules 3: the body it goes into; step_rules.py)
+            src = pipe.source_body(path) or self.body
+            tool = pipe.tool_shape(path, dict(options, operation="join"))
+            step_rules.picked_body(step_rules.choose(self.doc, tool), src, options)
         feature = pipe.make(path, options, name=step["id"])
     except primitives.PrimitiveError as exc:
         raise BuildError("sf_pipe %r: %s" % (step["id"], exc))

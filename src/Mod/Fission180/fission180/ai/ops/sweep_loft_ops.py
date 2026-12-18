@@ -199,7 +199,7 @@ def op_sf_sweep(self, step):
             tool = sweep.tool_shape(profiles, path, rail, dict(options, operation="join"))
         except (sweep.SweepError, curves.CurveError) as exc:
             raise BuildError("%s: %s" % (where, exc))
-        step_rules.choose_bodies(self.doc, tool, options)
+        step_rules.choose_bodies(self.doc, tool, options, self.notes)
     elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
@@ -287,7 +287,7 @@ def op_sf_loft(self, step):
             tool = loft.tool_shape(profiles, rails, line, dict(options, operation="join"))
         except (loft.LoftError, curves.CurveError) as exc:
             raise BuildError("%s: %s" % (where, exc))
-        step_rules.choose_bodies(self.doc, tool, options)
+        step_rules.choose_bodies(self.doc, tool, options, self.notes)
     elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
