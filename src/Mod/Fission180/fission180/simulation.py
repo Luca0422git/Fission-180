@@ -4800,10 +4800,11 @@ def result_object(study, case=None):
     return found[0]
 
 
-def results(study):
-    """The Results of the study's last solve, or None when it has not been solved (or its
-    results were not kept in the file: results_dropped())."""
-    obj = result_object(study)
+def results(study, case=None):
+    """The Results of the study's last solve (of load case `case`, the active one by
+    default), or None when it has not been solved (or its results were not kept in the file:
+    results_dropped())."""
+    obj = result_object(study, case)
     return Results(obj) if obj is not None and _has_data(obj) else None
 
 
