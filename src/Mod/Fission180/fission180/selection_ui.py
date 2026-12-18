@@ -1275,7 +1275,12 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
                 el.faces, el.samples = [face], None  # (its samples when asked: sample_points)
                 found.append(el)
         if "edges" in kinds:
+            from . import seam_edges
+
+            seams = seam_edges.hidden_of(feature, shape)  # no edge in Fusion, not drawn
             for i, edge in enumerate(shape.Edges, start=1):
+                if i in seams:
+                    continue
                 short = "Edge%d" % i
                 el = _Element(doc_name, obj.Name, prefix + short, feature, short, "edges")
                 el.points = [to_screen(p) for p in _edge_points(edge)]

@@ -65,8 +65,6 @@ time you start it, but treat that as a safety net, not a plan.
   20 to 50 seconds to build when you press OK, up to a few minutes on a busy computer, with a
   progress window and Cancel; dragging a modeled thread before its chamfer takes 10 to 25
   seconds, with no progress note.
-- **Seam lines** show on round faces and where the halves of the Saturn V's thruster cones meet;
-  a click on such a line while sketching projects it. *Workaround:* click a little beside it.
 - **Convert Mesh (Prismatic) merges flat faces only**: round areas (holes, bosses, domes) stay
   made of many small flat faces; Fusion fits cylinders there. The result is a correct solid,
   just heavier. *Workaround:* for an editable part, rebuild the main shapes with sketches and
