@@ -1470,6 +1470,9 @@ def add_dimension(view, refs, dim_type, position):
     page.addView(dim)
     place_dimension(dim, position)
     _mark(dim, "Dimension")
+    from . import drawing_track  # what it measures, so it follows the part
+
+    drawing_track.record_dimension(dim)
     return dim
 
 

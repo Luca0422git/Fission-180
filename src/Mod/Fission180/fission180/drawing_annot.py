@@ -540,7 +540,13 @@ def follow(page, geometry=False):
                     elems = cache[view.Name] = elements(view)
                 for key in ("anchor", "origin"):
                     if data.get(key):
-                        new, _moved = resolve_anchor(data[key], elems)
+                        # on the part's edge it was put on, also when the part moved
+                        # (drawing_track); else the most alike element
+                        from . import drawing_track
+
+                        new = drawing_track.follow_anchor(view, data[key], elems)
+                        if new is None:
+                            new, _moved = resolve_anchor(data[key], elems)
                         if new != data[key]:
                             data[key] = new
                             dirty = True
