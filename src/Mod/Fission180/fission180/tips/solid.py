@@ -11,7 +11,7 @@ Fission180Tests/unit/test_tips.py:
   what     what it does and when to use it, 1 to 3 sentences, at most 400 characters
   steps    2 to 6 short steps, each at most 120 characters
   tips     0 to 3 short hints
-  picture  the file in fission180/icons/tips/ (320 x 200 PNG), made by
+  picture  the file in fission180/icons/tips/ (640 x 400 PNG: see tips/__init__.py), made by
            tools/fission180/tip_pictures_solid.py
 
 Pure data: no FreeCAD, no Qt.

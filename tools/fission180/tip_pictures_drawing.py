@@ -791,7 +791,7 @@ PICTURES = {
 
 # ---------------------------------------------------------------------------------- the sheet
 SELECT_BLUE = (59, 91, 219)  # Fission 180's selection colour (sketch_mode.SELECT)
-RES = 8.0  # pixels per millimetre of the whole-sheet grabs (cropped and scaled down later)
+RES = 8.0 * tp.K  # pixels per millimetre of the whole-sheet grabs (cropped and scaled down later)
 MARGIN = 6.0  # millimetres of paper round what a picture shows
 
 
@@ -969,23 +969,24 @@ def draw_marks(image, to_px, marks):
     painter = QtGui.QPainter(image)
     painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
     font = QtGui.QFont("DejaVu Sans")
-    font.setPixelSize(10)
+    font.setPixelSize(tp.px(10))
     font.setBold(True)
     painter.setFont(font)
+    r = 7.0 * tp.K
     for point, label in marks:
         x, y = to_px(point)
-        painter.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255), 1.5))
+        painter.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255), 1.5 * tp.K))
         painter.setBrush(QtGui.QColor(*SELECT_BLUE))
-        painter.drawEllipse(QtCore.QPointF(x, y), 7.0, 7.0)
+        painter.drawEllipse(QtCore.QPointF(x, y), r, r)
         painter.setPen(QtGui.QColor(255, 255, 255))
-        painter.drawText(QtCore.QRectF(x - 7, y - 7, 14, 14), QtCore.Qt.AlignCenter, label)
+        painter.drawText(QtCore.QRectF(x - r, y - r, 2 * r, 2 * r), QtCore.Qt.AlignCenter, label)
     painter.end()
     return image
 
 
 # ---------------------------------------------------------------------------------- the runner
 LABELS = ("Before", "After")
-LABEL_ROOM = 16  # pixels under the paper for the "Before" / "After" captions
+LABEL_ROOM = tp.px(16)  # pixels under the paper for the "Before" / "After" captions
 
 
 def paper_before_after(before, after):
@@ -999,13 +1000,13 @@ def paper_before_after(before, after):
     top = (tp.SIZE[1] - LABEL_ROOM - PAPER[1]) // 2
     out.paste(left, (0, top))
     out.paste(right, (tp.SIZE[0] - PAPER[0], top))
-    tp.arrow(out, PAPER[0] + 6, tp.SIZE[0] - PAPER[0] - 6, top + PAPER[1] // 2)
+    tp.arrow(out, PAPER[0] + tp.px(6), tp.SIZE[0] - PAPER[0] - tp.px(6), top + PAPER[1] // 2)
     for x, words in ((PAPER[0] // 2, LABELS[0]), (tp.SIZE[0] - PAPER[0] // 2, LABELS[1])):
-        tp.text(out, (x, tp.SIZE[1] - 5), words, px=11, anchor="mb")
+        tp.text(out, (x, tp.SIZE[1] - tp.px(5)), words, px=11, anchor="mb")
     return out
 
 
-PAPER = ((tp.SIZE[0] - tp.GAP) // 2, tp.SIZE[1] - LABEL_ROOM - 4)  # (145, 180)
+PAPER = ((tp.SIZE[0] - tp.GAP) // 2, tp.SIZE[1] - LABEL_ROOM - tp.px(4))  # (145, 180) points
 
 
 def paper_alone(image):
@@ -1054,7 +1055,7 @@ def make(design_name, picture):
 def _finish(c, empty, before):
     after = grab_page(c.page)
     if c.single:
-        size = (tp.SIZE[0] - 8, tp.SIZE[1] - 8)
+        size = (tp.SIZE[0] - tp.px(8), tp.SIZE[1] - tp.px(8))
         box = c.region or content_box(c.page, empty, [after])
         last, _to_px = crop(after, c.page, fit_region(box, size), size)
         return paper_alone(tint_new(last, crop(before, c.page, fit_region(box, size), size)[0]))

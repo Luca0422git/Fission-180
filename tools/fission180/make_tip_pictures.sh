@@ -4,6 +4,7 @@
 # a virtual screen (wave 8, tips-ui; docs/fission180/dev/tip-pictures.md):
 #
 #   tools/fission180/make_tip_pictures.sh <module> [picture ...] [--freecad DIR] [--out DIR]
+#                                         [--scale K]
 #
 # <module>   solid, surface, sketch, drawing, utilities, mesh, sheet_metal, plastic, simulation,
 #            manufacture, animation: runs tools/fission180/tip_pictures_<module>.py. A path to
@@ -12,6 +13,12 @@
 # --freecad  as for run_tests.sh (default .fission180-cache/freecad of this checkout, else of
 #            the main checkout this worktree belongs to)
 # --out      where the PNGs go (default src/Mod/Fission180/fission180/icons/tips)
+# --scale    pixels of the file per point of the 320 x 200 tooltip picture (default 2: 640 x 400
+#            files, sharp at 200 % display scaling; the files in icons/tips are made at 2)
+#
+# The PNGs are then made smaller without changing a pixel by oxipng, when it is there: the
+# `oxipng` program, or Python's oxipng module (pip install pyoxipng) for the python3 first on
+# PATH.
 #
 # The report (which pictures were made, their sizes, the errors) goes to
 # .fission180-cache/tip-pictures/<module>-report.json and FreeCAD's log beside it. Look at every
@@ -29,12 +36,14 @@ if [ ! -d "${FREECAD_DIR}" ]; then
     fi
 fi
 OUT=""
+SCALE_K=2
 MODULE_NAME=""
 ONLY=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --freecad) FREECAD_DIR="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
+        --scale) SCALE_K="$2"; shift 2 ;;
         -h|--help) sed -n '3,20p' "$0"; exit 0 ;;
         *)
             if [ -z "${MODULE_NAME}" ]; then MODULE_NAME="$1"; else ONLY+=("$1"); fi
@@ -42,7 +51,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 if [ -z "${MODULE_NAME}" ]; then
-    echo "usage: $0 <module> [picture ...] [--freecad DIR] [--out DIR]" >&2
+    echo "usage: $0 <module> [picture ...] [--freecad DIR] [--out DIR] [--scale K]" >&2
     exit 2
 fi
 if [[ "${MODULE_NAME}" == *.py ]]; then
@@ -90,8 +99,8 @@ export FISSION180_AI_NAMES=off
 
 IFS=, ; ONLY_LIST="${ONLY[*]:-}" ; unset IFS
 FREECAD_USER_HOME="${PROFILE}" FISSION180_TIP_SCRIPT="${SCRIPT}" FISSION180_TIP_ONLY="${ONLY_LIST}" \
-    FISSION180_TIP_OUT="${OUT}" FISSION180_TIP_REPORT="${REPORT}" \
-    timeout 1800 xvfb-run -a -s "${FISSION180_XVFB_ARGS}" \
+    FISSION180_TIP_OUT="${OUT}" FISSION180_TIP_REPORT="${REPORT}" FISSION180_TIP_SCALE="${SCALE_K}" \
+    timeout 3600 xvfb-run -a -s "${FISSION180_XVFB_ARGS}" \
     "${FC_GUI[@]}" "${REPO}/tools/fission180/tip_pictures.py" > "${LOGS}/${LABEL}.log" 2>&1
 grep -aoE "\[Fission 180\] tip pictures: .*" "${LOGS}/${LABEL}.log" | grep -v "^\s*$"
 python3 - "${REPORT}" "${LOGS}/${LABEL}.log" <<'EOF'
@@ -106,3 +115,28 @@ for row in report["pictures"]:
         print("FAILED %s:\n%s" % (row["name"], row.get("error", "")))
 sys.exit(0 if report.get("passed") else 1)
 EOF
+RESULT=$?
+# the PNGs made, smaller without changing a pixel (oxipng), when it is there
+python3 - "${REPORT}" <<'EOF'
+import json, os, shutil, subprocess, sys
+try:
+    rows = [r for r in json.load(open(sys.argv[1]))["pictures"] if r.get("ok") and r.get("path")]
+except Exception:
+    sys.exit(0)
+paths = [r["path"] for r in rows]
+before = sum(os.path.getsize(p) for p in paths)
+try:
+    import oxipng
+
+    for path in paths:
+        oxipng.optimize(path, level=3)
+except ImportError:
+    if shutil.which("oxipng"):
+        subprocess.run(["oxipng", "-q", "-o", "3"] + paths, check=False)
+    else:
+        print("[Fission 180] tip pictures: oxipng not found (pip install pyoxipng): files not shrunk")
+        sys.exit(0)
+after = sum(os.path.getsize(p) for p in paths)
+print("[Fission 180] tip pictures: oxipng %d -> %d bytes" % (before, after))
+EOF
+exit "${RESULT}"
