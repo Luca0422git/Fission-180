@@ -145,6 +145,8 @@ def settle(doc):
                 doc.recompute()
             if _follow_faces(doc):
                 doc.recompute()
+            if mend_drafts(doc):
+                doc.recompute()
             _pass_through_failures(doc)
             _clear_empty_bodies(doc)
             remember_references(doc)
@@ -185,6 +187,17 @@ def _follow_faces(doc):
         from . import sketch_auto_project
 
         return bool(sketch_auto_project.follow_all(doc))
+    except Exception:
+        return False
+
+
+def mend_drafts(doc):
+    """A Draft step that FreeCAD's Draft made and that an earlier change broke becomes
+    Fission 180's own draft where that builds it (drafting.mend). True when a step changed."""
+    try:
+        from . import drafting
+
+        return bool(drafting.mend(doc))
     except Exception:
         return False
 

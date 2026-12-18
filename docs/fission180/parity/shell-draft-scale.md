@@ -139,6 +139,10 @@ later steps move over to the new one.
 | Angle field and an angle handle; positive angles make the part narrower toward the pull direction | Same; the curved blue handle sits on the drafted face's continuation beyond the plane, outside the part, so it can always be grabbed |
 | Any plane is the fixed plane: a face of the part, an origin plane, a construction plane; the faces turn about the line where they meet it, extended when the plane does not reach them | Same (2026-12-17, Luca: the XY plane "refuses to draft" a prism standing on a base, the base's top face worked): an origin or construction plane gives the same solid as a flat face in the same plane (the XY plane under a base = the base's bottom face with the pull flipped). Where a corner of the drafted faces sits on another face's edge (the prism's corner on the base's rim), turning about a line away from it moves the corner off the rim: OpenCASCADE's draft cannot add the edge that needs, so Fission 180 drafts the part slab by slab (cut across the pull at the faces' corners, each slab drafted, joined again) and the step is its `DraftFeature` |
 | An impossible draft is explained in the dialog | Same ("cannot be tilted this far"); FreeCAD's Draft often fails without any text, or skips a face silently (both caught) |
+| A round face drafted in so far that it would close to a point before its far end (a boss's side, a hole drawn closed) does not fit | Same (2026-12-17): refused like any angle that is too steep ("a round face would narrow to a point before its far end and open out again past it"), so a dragged or typed angle is held just short of the point, where the live picture stops too. OpenCASCADE went on through the point and made an hourglass (two cones meeting at a point) that it calls a valid solid; every way the draft is built (FreeCAD's Draft in the document, the throw-away trials of the limit search, the slab-by-slab draft, Two Side / Symmetric / Parting Line) is checked for a face running through its cone's point (`drafting.past_point`). Flat walls past where they meet were already refused by OpenCASCADE |
+| A fixed plane the faces do not cross (XZ or YZ for upright walls) | Refused with why: the faces lie far off the pull direction (60 degrees for a hexagonal prism's slanted sides about YZ) and a draft sets each face's angle to the pull, so they would have to turn that far; pick a plane the faces cross. Not a limit (no smaller angle helps); before, "cannot be tilted this far: try a smaller angle" even at 1 degree. **Guess**: Fusion's own words for it are not known |
+| A prism's foot drafted out past the rim of the face it stands on (the walls turning about a plane below the foot) | Builds, the foot overhanging the rim (2026-12-17). FreeCAD's Draft refuses it (or gives a broken solid without a word); wherever it does, Fission 180's own draft is tried (`drafting.trial`, the preview, the step: the same choice) and the step becomes its `DraftFeature` when that builds. A part FreeCAD's Draft builds costs no extra build |
+| A draft step stays right when an earlier step changes | Same (2026-12-17): a step made by FreeCAD's Draft that an earlier change breaks (it fails, or gives a broken solid: the base made thicker so the prism's foot now passes the rim) becomes Fission 180's own draft after the recompute where that builds it (`drafting.mend`, from `timeline_ops.settle`, a dialog's undo step, the AI's edits), keeping its name, label, place in the timeline, the steps on it and expressions naming it; in the edit's own undo step when there is one, else in an undo step "Draft" of its own |
 | Works on any body | Same: the first click on another body moves the dialog there |
 | Edit from the timeline, Cancel, Esc, Ctrl+Z | Same |
 
@@ -157,7 +161,12 @@ with it, so a tangent chain stays tangent. A draft with such a wall is Fission 1
 Fission 180's `DraftFeature` (`PartDesign::FeaturePython`, `drafting.py`): the picked faces are
 split at the parting line (`generalFuse` with the plane or the parting curves swept along the
 pull direction), and every group of pieces that turns about the same line is drafted by
-FreeCAD's own Draft in a hidden throw-away document. Changing the Type or Draft Sides in an
+FreeCAD's own Draft in a hidden throw-away document. Two Side and Symmetric (and a Parting Line
+that is a plane) cut the part in two at the plane instead and draft each half on its own, the
+halves joined again (`drafting._by_halves`): drafted one after the other on the whole part, the
+second side's surface had to meet the first side's, and for a round face (two cones mirrored
+about the plane) OpenCASCADE's intersection never came back (a cylinder drafted Symmetric about
+its middle froze at 2.5, 13, 27, 40 degrees and more, 2026-12-17). Changing the Type or Draft Sides in an
 edit switches between the two features; later steps and the hidden steps in other bodies
 move over.
 
@@ -169,8 +178,13 @@ OpenCASCADE's draft of the whole part once; if that fails or gives a broken soli
 the pull direction at the height of every corner of the drafted faces, each slab holding pieces
 of them is drafted by OpenCASCADE about the same line (inside a slab no corner is left between
 its two cuts), and the slabs are joined and refined; the join makes the edges the corners need
-(the sliver of the base's top the prism no longer covers). The same second try serves Two Side,
-Symmetric and Parting Line. The dialog's steepest-angle search builds each angle the way the
+(the sliver of the base's top the prism no longer covers). It is used only where the slabs meet
+as the whole part would: an edge of a drafted face at a cut must border a flat face across the
+pull there (the base's top under the prism's foot) or another drafted face; a hole's wall under
+its chamfered rim, drafted past the chamfer, got a lip undercutting the wall before (2026-12-17),
+and is refused like FreeCAD's Draft refuses it. The same second try serves Two Side,
+Symmetric and Parting Line, and every draft FreeCAD's Draft refuses or breaks (a prism's foot
+past the rim of its base). The dialog's steepest-angle search builds each angle the way the
 step will (`drafting.trial`).
 
 ## Scale (MODIFY > Scale)

@@ -1,0 +1,58 @@
+{
+  "id": "modify2_draft_symmetric_cylinder",
+  "title": "Cylinder r5 around the XY plane (z -5..5), its round face drafted Symmetric 2.5 degrees about XY (2026-12-17: froze, OpenCASCADE never returned)",
+  "tags": [
+    "draft",
+    "symmetric",
+    "round",
+    "fusion-dialog"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10,
+      "direction": "symmetric"
+    },
+    {
+      "op": "sf_draft2",
+      "id": "d1",
+      "faces": {
+        "type": "cylinder",
+        "count": 1
+      },
+      "plane": "XY",
+      "sides": "symmetric",
+      "angle": 2.5
+    }
+  ],
+  "expect": {
+    "volume": 751.6060014214331,
+    "faces": 4,
+    "bbox": [
+      -5,
+      -5,
+      -5,
+      5,
+      5,
+      5
+    ],
+    "source": "analytic",
+    "note": "Both halves narrow by 2.5 deg away from z = 0: V = 2 pi h/3 (R^2 + R r + r^2), R = 5, h = 5, r = 5 - 5 tan 2.5. Faces: top, bottom, two cones. Drafted side after side on the whole part, the second cone met the first (two cones mirrored about XY) and OpenCASCADE's intersection never came back; the halves are drafted on their own now."
+  }
+}
