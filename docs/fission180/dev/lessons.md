@@ -487,6 +487,11 @@ test there only checks that the border is asked for.
   `ribbon_luca_linux` caught it. Give each entry's values names of their own (or bind them as
   default arguments, `lambda on=on: ...`).
 
+- **`Document.Meta` is not undone.** (2026-12-18) Where the timeline's marker stands before a
+  sketch or a component was a Meta note: Ctrl+Z put the bodies' Tips back but not the note,
+  and the marker came back somewhere else. State that must follow Undo / Redo is a property of
+  an object (the design's settings object, `direct.settings`), changed inside the undo step.
+
 ## Helpers (subagents)
 
 - Start them with `isolation: worktree` and tell them to use only basic tools (they got stuck on
