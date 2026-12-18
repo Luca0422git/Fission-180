@@ -2491,6 +2491,7 @@ class SketchSession:
         parts.append(self.pattern_glyphs)
         if self.sketch3d is not None:
             parts.append(self.sketch3d)
+        parts.append(getattr(self, "_tangent_handles", None))  # (sketch_spline_handle_ui)
         for part in parts:
             try:
                 if part is not None:

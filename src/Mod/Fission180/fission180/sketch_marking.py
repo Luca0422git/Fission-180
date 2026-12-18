@@ -108,6 +108,17 @@ def _pattern_entries(center=None):
     return []
 
 
+def _handle_entries(center=None):
+    """Tangent Handle while a fit point of a spline is selected or under the pointer."""
+    try:
+        from . import sketch_spline_handle_ui
+
+        return sketch_spline_handle_ui.marking_entries(center)
+    except Exception as exc:
+        warn("sketch marking menu: %s" % exc)
+    return []
+
+
 def _placing_entries():
     """Aligned / Horizontal / Vertical while Sketch Dimension has a length following the
     pointer (Fusion's right-click menu while a dimension is being placed)."""
@@ -178,6 +189,7 @@ def _menu_class():
                 _placing_entries()
                 + _dimension_entries()
                 + _pattern_entries(center)
+                + _handle_entries(center)
                 + _text_entries()
                 + LIST
             )
