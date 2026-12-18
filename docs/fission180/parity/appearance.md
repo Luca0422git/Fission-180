@@ -109,16 +109,37 @@ default):
   wood: no seam at any edge, on any face, flat, round or free-form. (Fusion's solid woods are a
   "3D Texture"; Fission 180 has no such texture, so its woods are a 2D grain swept through the
   body, which is what a plank cut from a straight-grained board looks like.)
-- **Any other pattern** is mapped face by face: a flat face on its plane, a round face round its
-  axis, a free-form face on **one** plane for the whole face (the way it faces on average), or,
-  when it faces every way round (a lofted tube), wrapped round its own axis like a cylinder.
-  Until 0.1.0-beta.4.5.x each triangle of a free-form face was mapped on its own plane: a seam
-  along every triangle (half a repeat apart on a test bump; none now). Two faces that meet at
-  an edge can still show a seam (Fusion's Automatic and Box: the same).
-- Every projection is measured from the body's middle (until 0.1.0-beta.4.5.x from the design's
-  origin), so the pattern turns and grows about the body. A typed Offset now moves the pattern
-  the way its arrow points (before: the other way); a design saved with an offset shows its
-  pattern moved accordingly (a pattern has no mark to tell where it was).
+- **Any other pattern** (leather, carbon weave, brushed, mesh...) is drawn with three flat
+  projections along the body's axes, measured from its middle (`axis_weights`): each point takes
+  the one its face looks along most, and where a face looks along two about equally (near 45
+  degrees: a fillet, a rounded corner, a free-form face) the two are blended, the weight going
+  as the sixth power of how much the face looks along each, so a face up to about 20 degrees
+  off an axis shows that projection alone (no blur). The same point gets the same pattern from
+  the same projection whichever face it is on, so a pattern runs from a flat face over a fillet
+  onto the next face without a jump (a filleted box in carbon weave: none; the first arithmetic:
+  half a repeat). Drawn as one layer per projection, each corner's share as its alpha (Coin
+  per-vertex transparency). A **whole round** (three quarters of a turn or more: a shaft, a
+  ball, a ring) is still wrapped round its own axis, the grain along it (a turned handle); a
+  part of one (a fillet) blends with its neighbours instead. A sharp edge between two faces
+  that look along different axes still shows a seam (Fusion's Box and Automatic: the same).
+  **Guess**: Fusion's Automatic blends like this on rounds (it shows no seam over a fillet).
+- Every projection is measured from the body's middle, so the pattern turns and grows about the
+  body (and the handles), and a typed Offset moves the pattern the way its arrow points.
+
+### Designs made before this arithmetic
+
+A body's stored looks carry `"mapping": 2` (`appearance_mapping.VERSION`). A body saved without
+it (0.1.0-beta.4.5.0 and before) is drawn with the first arithmetic, exactly
+(`triangle_uvs_v1`: measured from the design's origin, an Offset moving the pattern against its
+arrow, each face on its own plane, under Automatic each triangle of a face that is not round on
+its own plane), so an old design looks as it did (`appearance_texture_old_designs`: the texture
+coordinates of a design saved by 1d2b2360 with typed offsets and rotations, identical after
+opening). A body takes today's arithmetic when it is given a look, a face look, a physical
+material or a map (Texture Map Controls); a new body has it from its first look. Editing a
+look's colour or name in the look editor, removing a look, a copy of the body: the body keeps
+what it had. Texture Map Controls on an old body: its first change moves it to today's
+arithmetic (its pattern may move once then; its handles stand where today's arithmetic puts
+the pattern).
 
 ## Physical materials
 
