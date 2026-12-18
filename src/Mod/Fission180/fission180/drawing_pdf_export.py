@@ -321,8 +321,13 @@ def outline_texts(page):
                 drawing_annot.to_dxf(rec, obj, spoken=True)  # symbols as text too
                 for x, y, size, text, anchor, rot in rec.texts:
                     add(x, y, size, text, anchor, rot, "annotations")
-            elif drawing.kind(obj) == "PartsList":
-                layout, corner = drawing.table_layout_of(obj)
+            elif drawing.kind(obj) in ("PartsList", "RevisionTable"):
+                if drawing.kind(obj) == "PartsList":
+                    layout, corner = drawing.table_layout_of(obj)
+                else:
+                    from . import drawing_revisions
+
+                    layout, corner = drawing_revisions.layout_of(obj)
                 for x, y, size, text, anchor in layout["texts"]:
                     add(
                         corner[0] + x,

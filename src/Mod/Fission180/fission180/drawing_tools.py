@@ -54,6 +54,10 @@ def table_rect(table):
     """(x0, y0, x1, y1) of a table on the page (a parts list, a bend table)."""
     if drawing.kind(table) == "PartsList":
         return drawing.view_rect_of_symbol(table)
+    if drawing.kind(table) == "RevisionTable":
+        from . import drawing_revisions
+
+        return drawing_revisions.rect_of(table)
     x, y = drawing._value(table.X), drawing._value(table.Y)
     try:
         from . import flatpattern_drawing
@@ -115,7 +119,7 @@ def places_of(objects):
         if not drawing.alive(obj):
             continue
         entry = {"X": drawing._value(obj.X), "Y": drawing._value(obj.Y)}
-        if drawing.kind(obj) == "PartsList":
+        if drawing.kind(obj) in ("PartsList", "RevisionTable"):
             entry["corner"] = list(obj.Fission180Corner)
         out[obj.Name] = entry
     return out

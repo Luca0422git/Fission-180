@@ -2463,6 +2463,11 @@ def add_row_balloons(view, rows):
     blocked = [view_rect(v) for v in all_views(page) if not same(v, view)]
     try:
         blocked += [view_rect_of_symbol(o) for o in annotations(page) if kind(o) == "PartsList"]
+        from . import drawing_revisions
+
+        blocked += [
+            drawing_revisions.rect_of(o) for o in annotations(page) if kind(o) == "RevisionTable"
+        ]
     except Exception:
         pass
     if _get(page, "Fission180TitleBlock", False):
@@ -3127,9 +3132,13 @@ def export_dxf(page, path):
                 from . import drawing_annot
 
                 drawing_annot.to_dxf(dxf, obj)
-            elif kind(obj) in ("PartsList", "BendTable"):
+            elif kind(obj) in ("PartsList", "BendTable", "RevisionTable"):
                 if kind(obj) == "PartsList":
                     layout, corner = table_layout_of(obj)
+                elif kind(obj) == "RevisionTable":
+                    from . import drawing_revisions
+
+                    layout, corner = drawing_revisions.layout_of(obj)
                 else:  # a flat pattern's bend table (flatpattern_drawing.py; wave 8: it was
                     # left out of the DXF, so of the AI's picture of the sheet too)
                     from . import flatpattern_drawing

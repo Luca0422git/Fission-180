@@ -1429,6 +1429,12 @@ DRAWING_TABLES = group(
             note="The bends of a flat pattern view, with their identifiers.",
         ),  # owner: sm-flat
         item(
+            "Revision Table",
+            "Fission180_DrawingRevisionTable",
+            "dw_table",
+            note="The sheet's revisions in its top right corner: type what changed, when, by whom.",
+        ),
+        item(
             "Balloon",
             "Fission180_DrawingBalloon",
             "dw_balloon",

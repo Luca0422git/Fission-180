@@ -396,6 +396,22 @@ TIPS = {
         ],
         "picture": "drawing_text.png",
     },
+    "Fission180_DrawingRevisionTable": {
+        "summary": "Keep a list of the changes made to the drawing.",
+        "what": "Puts a revision table in the sheet's top right corner: one row per change, "
+        "with its letter, what changed, the date and who made it. The newest letter also goes "
+        "into the title block's REV field.",
+        "steps": [
+            "Click Revision Table: the table appears with its first row.",
+            "Type into the rows, or click Add Revision for the next change.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Double-click the table on the sheet to add or change a row later.",
+            "Move takes the table elsewhere on the sheet.",
+        ],
+        "picture": "drawing_revision_table.png",
+    },
     "Fission180_DrawingHoleNote": {
         "summary": "Add a note that says what a hole or thread is.",
         "what": "Points at the edge of a hole and writes its size, how deep it goes (or THRU), "
