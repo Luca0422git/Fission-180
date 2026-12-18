@@ -147,6 +147,7 @@ three planes with the same keys).
 | Box, Cylinder (Height) | plus goes along the plane's normal, +Y, like an extrude and an offset from the same plane (a Box is one "Box Primitive" step in Fusion's timeline, not a sketch and an extrude: Forum) | Guess for the sign (no page found that states it; the plane's normal is the one direction Fusion's other commands count along) | a new primitive notes `"front": true` in its options and is built in Fusion's frame of the Front plane (`primitives.front_turned`, `FRONT_TURN`: x = X, y = -Z, z = +Y) |
 | Coil (Height) | as Cylinder | Guess (same construction) | the same note |
 | Sphere, Torus | lie in the plane's middle: no side | - | the note, no visible change |
+| Gear (Thickness) | as Cylinder (Fusion's gear sample extrudes a sketch on the plane) | Guess (same construction) | a new gear notes `"front_side": true` and turns only its thickness round (`gear.thickness_sign`, 2026-12-17): the gear lies where it was clicked, teeth as before |
 | Hole from a sketch point | drills into the part | Guess (what `hole.py` was built to in wave 3: "Fusion drills into the part"); checked in the scenario on the three planes | already so (`hole.py` turns the hole into the material); nothing changed |
 | Rib, Web (One Side) | plus is +Y | as Extrude | the sketch's mark (first builder) |
 | Revolve (angle), Sweep (distance along the path), Loft, Emboss (depth from the face), the Move triad (world axes) | do not count from a plane's normal | - | nothing to turn |
@@ -164,8 +165,9 @@ models, saved scripts, an AI's earlier calls), and their documentation states th
 every plane. Two things were done so that this stays true next to the dialogs: the extrude
 op turns its options round on a sketch that a person's Extrude marked Fusion's way
 (`_along_plane_normal`: the step still goes to -Y), and the tools' help text says that a
-number typed in a dialog for a step on XZ has the other sign. Gear (`gear*.py`, modify's)
-still counts its thickness FreeCAD's way on the Front plane.
+number typed in a dialog for a step on XZ has the other sign. The Gear dialog counts its
+thickness Fusion's way since 2026-12-17 (the table above); a gear the AI tools make still
+counts FreeCAD's way.
 
 The report's two other sign cases: "Cylinder Height -8 came out going +8 into the first
 body" was the typed -8 landing in the box of another arrow (the one the mouse rested on);

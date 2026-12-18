@@ -167,10 +167,14 @@ time you start it, but treat that as a safety net, not a plan.
   screws in with Hardware too ("All holes like it"), or joint the screw by hand (J) first.
 - **A mirrored component is listed as the same part number** as its original in a drawing's
   parts list (Fusion makes the mirrored part a new part number).
-- **Revolve, Sweep, Loft, Coil and the primitives** look only at their own body to choose Cut,
-  so pushed into another body they stay New Body or Join. A Gear on the Front plane still grows
-  towards the front, and so do the AI tools' steps there. *Workaround:* pick Cut in the
-  Operation list; type a negative thickness for the Gear.
+- **A Box, Cylinder, Sphere, Torus, Coil, Pipe or Gear that goes into two bodies cuts only the
+  one it goes into most** (Revolve, Sweep, Loft and Extrude cut every body in their way).
+  *Workaround:* make a second one for the other body, or use Extrude.
+- **The AI tools' steps on the Front plane grow towards the front** (their help says so: a
+  positive distance goes along -Y there), and their automatic operation looks only at the body
+  they work in. The dialogs go away from you and look at every shown body. *Workaround:* ask
+  the AI for the side you want ("towards the back", or a negative distance), or name the
+  operation (Cut).
 - **A step made on a body of another component** is listed in that component's timeline, not
   the active one's as in Fusion (a note says so on OK). *Workaround:* activate that component,
   or the design's top row, to see the step.

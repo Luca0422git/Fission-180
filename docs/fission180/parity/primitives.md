@@ -35,7 +35,9 @@ away from the front viewer, the same way a positive Extrude distance and a posit
 Plane distance go (wave 7 follow-up, `sf/book-extrude-2`: `primitives.front_turned`, the
 note `"front": true` in the step's options; `parity/extrude-presspull.md`, "One rule on the
 Front plane for every command"). A step made before, or by the AI tools, keeps its side.
-Gear (modify's) still counts FreeCAD's way there.
+A new Gear counts its Thickness the same way since 2026-12-17 (`gear.thickness_sign`, the
+note `"front_side": true`): only the side it grows to turns, the gear lies where it was
+clicked with its teeth as before (`parity/gear.md`).
 
 Tests: scenario `book_extrude_primitives` (48 checks): the book's play brick typed on the
 canvas, two cylinders (the second with Height -8), one on a face (Join, then Cut by itself),
@@ -92,7 +94,7 @@ the dialogs' own pure checks (`primitives_core`). Scenarios `limits_primitives`,
 | Place with the mouse: the cursor moves on the plane (a blue outline follows it) | Same: the mouse ray meets the plane. Within 10 px the mouse snaps onto the plane's origin and onto the corners, line ends, sketch points and circle centres that lie on the plane; elsewhere it rounds to steps that suit the zoom (1, 2.5 or 5 x 10^n, about 6 pixels) |
 | Blue arrows to drag sizes after placing | Same, drawn on top of the part; they show the value while dragging |
 | Typed values in the dialog (and parameters / formulas: `w`, `d / 4`) | Same; a formula keeps driving the shape (an expression), listed under the fields, and follows the parameter in Change Parameters, after undo/redo and after reopening the file |
-| Operation Join / Cut / Intersect / New Body / New Component; dragging into the part switches to Cut | Same. Until you pick one yourself: mostly inside the part -> Cut, touching or overlapping -> Join, away from it or no part yet -> New Body. A Join picked by hand that touches nothing also makes a new body (never a second piece inside the part's body). New Component: a new component (Component N, under the active component) with a body holding the shape; OK activates it; Cancel, Esc or a failed preview remove it again; switching to New Body moves the shape out of it (the component goes) |
+| Operation Join / Cut / Intersect / New Body / New Component; dragging into the part switches to Cut | Same. Until you pick one yourself: mostly inside the part -> Cut, touching or overlapping -> Join, away from it or no part yet -> New Body. **The part is every shown body, of any component** (2026-12-17; only the plane's body counted, so a box pushed into the block beside it stayed a New Body or a Join): more than half inside shown bodies together -> Cut; overlapping or touching a body of the active component -> Join. The step goes into the body it acts on: a Cut (also one picked by hand) into the body it goes into most, a Join into the plane's body when it touches it, else the first body of the active component it touches (the step notes `"into"`; one made before has none and stays where it was made). Hidden bodies never count. Box, Cylinder, Sphere, Torus, Coil, Pipe and Gear make one step in one body: a shape that goes into two bodies cuts only the one it goes into most (Fusion's Objects To Cut would list both; **Guess**: no page found that says whether the primitives have that row). Scenario `auto_operation_into`, headless `auto_operation_check`. A Join picked by hand that touches nothing also makes a new body (never a second piece inside the part's body). New Component: a new component (Component N, under the active component) with a body holding the shape; OK activates it; Cancel, Esc or a failed preview remove it again; switching to New Body moves the shape out of it (the component goes) |
 | Live preview; problems said in the dialog (OK waits) | Same; nothing goes to the Report view |
 | OK = one undo step; Cancel / Esc leave nothing behind; Enter = OK; Ctrl+Z while the dialog is open = Cancel | Same |
 | Double-click the step in the timeline to edit it; the step can change operation | Same: the step keeps its place and name (e.g. a Box turned to Cut swaps `AdditiveBox` for `SubtractiveBox` in place; later steps move over) |
@@ -129,7 +131,7 @@ ones). Intersect for any of them is Fission 180's `PrimitiveFeature` (a
 | Diameter, Revolutions, Height, Pitch, Angle (taper) | Same; all take parameters (Revolutions too, e.g. a unitless `n`). The fields the type does not use are hidden, and a formula in a field that gets hidden is dropped. A positive Angle widens the coil as it rises, a negative one narrows it (FreeCAD's helix only widens away from its section, so a narrowing coil is swept from its narrow end back to the plane) |
 | Rotation Clockwise / Counterclockwise | Same |
 | Section Circular / Square / Triangular (External) / Triangular (Internal); Section Position Inside / On Center / Outside; Section Size | Same |
-| Operation (Cut when it is inside the part) | Same; Join / Cut / Intersect / New Body / New Component as for Box |
+| Operation (Cut when it is inside the part) | Same; Join / Cut / Intersect / New Body / New Component as for Box, every shown body counting (points along the coil's middle stand for its volume) |
 | Impossible coils (turns touching each other, section reaching the axis, an angle that closes the coil) explained | Same, in the dialog, saying what to change (e.g. the pitch must be larger than the section, 2 mm) |
 
 Built on FreeCAD's `PartDesign::AdditiveHelix` / `SubtractiveHelix` with a small section
@@ -144,7 +146,7 @@ uses FreeCAD's "height-turns-growth" mode with height 0.
 | Distance (0..1 of the path), with a blue handle at the pipe's end | Same |
 | Section Circular / Square / Triangular, Section Size | Same, with a size arrow |
 | Hollow + Section Thickness | Same; a wall too thick is explained |
-| Operation (Join / Cut / Intersect / New Body / New Component), auto from where the pipe goes | Same (a Join that touches nothing is a new body; New Component as for Box) |
+| Operation (Join / Cut / Intersect / New Body / New Component), auto from where the pipe goes | Same, every shown body counting as for Box (a Join that touches nothing is a new body; New Component as for Box) |
 | The path sketch is hidden after OK | Same; shown again while the pipe is edited |
 
 Built on FreeCAD's `PartDesign::AdditivePipe` / `SubtractivePipe` with two Fission 180 helper
