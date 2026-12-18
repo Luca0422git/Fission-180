@@ -546,7 +546,18 @@ def rest_stock(setup):
         shape = shape.removeSplitter()
     except Exception:
         pass
-    shape = shape.transformed(frame(setup).placement.toMatrix(), True)
+    fr = frame(setup)
+    if fr.stock_solid is not None:
+        # seen from above the simulation cannot know what was already gone underneath: the
+        # setup's own stock (what a setup before it left, cut from another side, or a stock
+        # solid) takes that away
+        try:
+            common = shape.common(fr.stock_solid)
+            if common.isValid() and common.Volume > 1e-6:
+                shape = common
+        except Exception as exc:
+            warn("manufacture: the material %s leaves: %s" % (setup.Label, exc))
+    shape = shape.transformed(fr.placement.toMatrix(), True)
     if len(_REST) > 16:
         _REST.clear()
     _REST[key] = shape
@@ -1177,17 +1188,6 @@ def plan(op, fr=None):
             "The Bottom Height is %s mm below the stock: the tool would cut into what the stock "
             "lies on." % core.fmt(fr.stock_box[2] - heights["bottom"])
         )
-    linking = options["linking"]
-    if (
-        kind == "contour2d"
-        and options["geometry"]["tabs"].get("on")
-        and (linking.get("lead_in") or linking.get("lead_out"))
-        and not core.own_leads(kind, options)
-    ):
-        warnings.append(
-            "With tabs and a ramp the lead-in and lead-out are left out: Ramp Type Plunge "
-            "(Linking tab) gives both."
-        )
     env = {
         "heights": heights,
         "parts": resolved["parts"],
@@ -1199,12 +1199,18 @@ def plan(op, fr=None):
         inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
         env["tab_points"] = [list(inverse.multVec(V(*p)))[:2] for p in tabs.get("points") or []]
         _check_tab_points(fr, resolved["parts"], env["tab_points"])
+    entries = options["linking"].get("entry_points") or []
+    if kind == "contour2d" and entries:
+        inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
+        env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
+        _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
     return {"parts": core.engine_plan(kind, options, env), "heights": heights, "warnings": warnings}
 
 
-def _check_tab_points(fr, parts, points, reach=1.0):
-    """Tabs "At points": every point must lie on a picked contour, seen from above (within
-    `reach` mm), or CamError naming the one that does not and how far off it is."""
+def _check_tab_points(fr, parts, points, reach=1.0, what="Tab position"):
+    """Tabs "At points" (and Entry positions): every point must lie on a picked contour,
+    seen from above (within `reach` mm), or CamError naming the one that does not and how
+    far off it is."""
     import Part
 
     outline = []
@@ -1225,9 +1231,9 @@ def _check_tab_points(fr, parts, points, reach=1.0):
         )
         if away > reach:
             raise CamError(
-                "Tab position %d is not on the picked contour (it is %s mm away): click on "
-                "the contour's edge, or take the positions away with the X of Tab Positions."
-                % (number, core.fmt(away, 1))
+                "%s %d is not on the picked contour (it is %s mm away): click on the "
+                "contour's edge, or take the positions away with the X of %ss."
+                % (what, number, core.fmt(away, 1), what.title())
             )
 
 
@@ -1731,6 +1737,8 @@ def _with_feeds(found, planned_parts):
         if leads is not None:
             spec = dict(leads)
             spec["lead_feed"] = float(spec["lead_feed"]) / 60.0  # (mm/s, as the path)
+            if spec.get("ramp"):
+                spec["ramp"] = dict(spec["ramp"], feed=float(spec["ramp"]["feed"]) / 60.0)
             text, program, said = manufacture_leads.add_leads(text, spec)
             for sentence in said:
                 if sentence not in warnings:

@@ -47,9 +47,9 @@ time you start it, but treat that as a safety net, not a plan.
   a FreeCAD feature FreeCAD itself calls experimental (its dialog says so). Compensation "In
   control", "Wear" and "Inverse wear" (G41 / G42) are written by the LinuxCNC, Mach3 / Mach4
   and Fanuc post processors only (Grbl, Marlin, Smoothieware and RepRapFirmware have no cutter
-  compensation; FreeCAD's Centroid and Masso G3 posts leave out its D register), and need
-  Ramp Type Plunge and no finishing passes. Stock From preceding setup is what that setup's
-  simulation leaves, a little rounded up (never less material than there is). *Workaround:*
+  compensation; FreeCAD's Centroid and Masso G3 posts leave out its D register). Stock From
+  preceding setup is what that setup's simulation leaves, a little rounded up (never less
+  material than there is). *Workaround:*
   simulate 3D Adaptive before running it; for the other posts use compensation In computer.
 - **Auto Timeline needs an AI** (Fission 180's chat with your own key, or an AI app connected to
   Fission 180), and it reads blocks, plates, turned parts, holes, pockets, bosses, fillets and
