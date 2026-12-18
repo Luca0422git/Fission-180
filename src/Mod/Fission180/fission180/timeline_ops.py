@@ -1240,6 +1240,7 @@ def _follow_root_steps(doc, tl=None):
         _remember("info", "timeline: component positions: %s" % exc)
     if not App.GuiUp:
         return
+    _copies_follow(doc)
     try:
         tl = tl or timeline(doc, deps=False)
     except Exception:
@@ -1265,6 +1266,16 @@ def _follow_root_steps(doc, tl=None):
                     hide_by_marker(body, hide)
         except Exception:
             pass
+
+
+def _copies_follow(doc):
+    """An occurrence's copy of a body suppressed away is hidden with it (instances)."""
+    try:
+        from . import instances
+
+        instances.follow_suppressed(doc)
+    except Exception:
+        pass
 
 
 def _stepless_occurrences(part, stepped):
@@ -1652,6 +1663,33 @@ def can_suppress(obj):
     return obj is not None and obj.TypeId not in NOT_STEPS and not is_component(obj)
 
 
+def why_not_suppress(obj, tl=None):
+    """Why Suppress Features is greyed for the step ``obj`` ("" when it is not): its menu
+    entry says so (greyed with no word, the reason was left to guess). ``tl``: the timeline,
+    to name a Hardware part's own step. Never raises."""
+    try:
+        if obj is None or can_suppress(obj):
+            return ""
+        if is_component(obj):
+            part = ""
+            for item in getattr(tl, "items", ()) or ():
+                if item.kind == "hardware" and item.component_name == obj.Name:
+                    part = item.display
+                    break
+            if part:
+                return (
+                    "%s holds a Hardware part: suppress its step %s to take the part out."
+                    % (obj.Label, part)
+                )
+            return (
+                "A component's own step cannot be suppressed: suppress the steps inside it, "
+                "or hide %s with its eye in the browser." % obj.Label
+            )
+        return "This step cannot be suppressed."
+    except Exception:
+        return ""
+
+
 def _set_suppressed(obj, on):
     if "Suppressed" in obj.PropertiesList:
         if bool(obj.Suppressed) != on:
@@ -1730,6 +1768,7 @@ def suppress(doc, names):
         if any(rolls_back(doc.getObject(n)) for n in group if doc.getObject(n) is not None):
             _follow_root_steps(doc)  # a suppressed move of a component puts it back
             recompute(doc)
+        _copies_follow(doc)  # the screws Hardware put in the other holes go too
         info = json.dumps({"with": sorted(group - set(names)), "links": links})
         for n in names:
             obj = doc.getObject(n)
@@ -1780,6 +1819,7 @@ def unsuppress(doc, names):
         if any(rolls_back(obj) for obj in objs):
             _follow_root_steps(doc)  # a move of a component counts again
             recompute(doc)
+        _copies_follow(doc)
         for n in names:
             obj = doc.getObject(n)
             if SUPPRESS_INFO in obj.PropertiesList:
@@ -1987,6 +2027,9 @@ def delete_bodies(doc, names, transaction=True):
                     doc.removeObject(obj.Name)
             doc.removeObject(body.Name)
         if transaction:
+            from . import components
+
+            components.keep_root_origin(doc)  # (the root's last body was deleted)
             recompute(doc)
     except Exception:
         if transaction:

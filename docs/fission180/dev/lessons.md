@@ -612,6 +612,11 @@ test there only checks that the border is asked for.
   sketch or a component was a Meta note: Ctrl+Z put the bodies' Tips back but not the note,
   and the marker came back somewhere else. State that must follow Undo / Redo is a property of
   an object (the design's settings object, `direct.settings`), changed inside the undo step.
+- **A body whose only step is suppressed is broken for FreeCAD.** (2026-12-18) Its recompute
+  fails with "Tip shape is empty" (Fission 180 keeps it quiet) and FreeCAD then recomputes
+  nothing that uses it, even when touched: the copies a pasted occurrence or a Hardware part's
+  other places make of it kept their last solid. What must follow such a body is done after
+  the recompute, from its state (`instances.follow_suppressed`), not in a feature's `execute`.
 
 ## Helpers (subagents)
 

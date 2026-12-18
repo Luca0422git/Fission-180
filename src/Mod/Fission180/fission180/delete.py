@@ -488,6 +488,9 @@ def _run(doc, found, title, heal):
             delete_steps(doc, found["steps"])
         if found["bodies"]:
             delete_bodies(doc, found["bodies"])
+            from . import components
+
+            components.keep_root_origin(doc)  # (the root's last body was deleted)
         timeline_ops.recompute(doc)
         for step in made:
             if bodies.alive(step) and "Invalid" in list(step.State):

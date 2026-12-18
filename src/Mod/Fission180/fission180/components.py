@@ -381,6 +381,78 @@ def new_body_in(doc, container, label=None):
     return body
 
 
+def has_root_body(doc):
+    """True when a body stands at the design's root (outside every component)."""
+    return any(container_of(b) is None for b in of_type(doc, BODY))
+
+
+def keep_root_origin(doc):
+    """Fusion's design always shows its Origin at the top of the browser. FreeCAD gives every
+    body its own origin and the root has none of its own, so the root's Origin is a root
+    body's (browser_core: the active one, else the first). When the root has no body left
+    (its last one moved into a component, made into a component, deleted), an empty body is
+    put at the root to hold it: not listed (bodies.is_empty, like a new design's first body),
+    its origin the design's Origin, saved with the design, where new work at the root goes.
+    Before, the root's Origin folder went away with that body. Call it inside the step that
+    took the body away (one undo step); returns the body made, else None. Only with the
+    window up (the browser is where it shows): a design built without one (the golden
+    models, the AI's tests) is left as it was, and gets it when it is opened. Never raises."""
+    try:
+        if doc is None or not App.GuiUp or has_root_body(doc):
+            return None
+        body = new_body_in(doc, None)
+        log("the design's Origin: an empty body at the root holds it (%s)" % body.Label)
+        return body
+    except Exception as exc:
+        warn("the design's Origin: %s" % exc)
+        return None
+
+
+def keep_root_origin_opened(doc):
+    """A design read from its file (saved before 2026-12-18) whose bodies are all in
+    components gets its root Origin back; the design is not marked as changed by that (what
+    it is made of does not change). Not a new design (doc_opened calls back for those too):
+    its first body is still to come."""
+    try:
+        if doc is None or not getattr(doc, "FileName", "") or has_root_body(doc):
+            return None
+        if not of_type(doc, "App::Part"):
+            return None  # (only a design of components: a drawing's file has none)
+        gdoc = None
+        try:
+            import FreeCADGui as Gui
+
+            gdoc = Gui.getDocument(doc.Name)
+        except Exception:
+            pass
+        was = gdoc.Modified if gdoc is not None else True
+        body = keep_root_origin(doc)
+        if body is not None:
+            # built now, not left touched: a touched body made the next Ctrl+Z rebuild the
+            # whole design (undo_fast)
+            try:
+                doc.recompute([body] + list(body.OutListRecursive))
+            except Exception:
+                body.recompute()
+        if gdoc is not None and not was and gdoc.Modified:
+            gdoc.Modified = False
+        return body
+    except Exception as exc:
+        warn("the design's Origin: %s" % exc)
+        return None
+
+
+def install_root_origin():
+    """keep_root_origin_opened for every design opened or reverted (once). Never raises."""
+    try:
+        if App.GuiUp:
+            from . import doc_opened
+
+            doc_opened.on_opened(keep_root_origin_opened)  # (adds it once)
+    except Exception as exc:
+        warn("the design's Origin: %s" % exc)
+
+
 def body_beside(body):
     """An empty body in ``body``'s component, standing where ``body`` stands, for new work
     that must not go into ``body`` (wave 7, fix-9: a sketch or a construction on an origin
