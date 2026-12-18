@@ -298,11 +298,15 @@ def measure(obj):
 # -- measuring one body ---------------------------------------------------------------------------
 def _normal(face, point, surface=None):
     """(outward normal, the point moved onto the face's surface) at a point near the face;
-    surface: face.Surface when the caller has it (it is made anew at each call)."""
+    surface: face.Surface when the caller has it (it is made anew at each call). The
+    surface's own normal, turned for a reversed face, is face.normalAt's: face.normalAt goes
+    over every edge of the face on each call (9,000 calls, 2.6 s on a part of 1,700 faces)."""
     try:
         surface = surface if surface is not None else face.Surface
         u, v = surface.parameter(point)
-        n = face.normalAt(u, v)
+        n = surface.normal(u, v)
+        if face.Orientation == "Reversed":
+            n = n * -1.0
         return V(n.x, n.y, n.z), surface.value(u, v)
     except Exception:
         return None, point
@@ -574,6 +578,7 @@ def inscribed(shape, rays, samples, thick, rule):
     inside a wall again (a point beside the edge where two walls meet), no reading."""
     out = list(thick)
     across = []  # (sample, distance to the nearest face, middle, away)
+    surfaces = {}  # face index -> its surface, read once (face.Surface: 3 ms on a big face)
     for k, ((_i, point, normal), t) in enumerate(zip(samples, thick)):
         if not _long(t, rule):
             continue
@@ -582,8 +587,11 @@ def inscribed(shape, rays, samples, thick, rule):
             found = rays.nearest(middle, 0.25 * t)
             if found is None:
                 continue
-            face = rays.faces[rays.owners[found[1]]]
-            _n, foot = _normal(face, middle)
+            index = rays.owners[found[1]]
+            face = rays.faces[index]
+            if index not in surfaces:
+                surfaces[index] = face.Surface
+            _n, foot = _normal(face, middle, surfaces[index])
             away = middle - foot
             d = away.Length
             if not (1e-9 < 2.0 * d < 0.5 * t):
@@ -610,20 +618,45 @@ def inscribed(shape, rays, samples, thick, rule):
 def knife_edges(shape, eps):
     """{"EdgeN": angle in the material (degrees)} of the convex edges sharper than
     core.KNIFE_ANGLE."""
-    import Part
+    from . import edge_faces
 
     found = {}
+    # the faces of each edge, and each face's surface, read once (ancestorsOfType builds the
+    # map of the whole shape on every call: 24 s of 46 on a part of 1,700 faces; face.Surface
+    # and face.normalAt go over all the face's edges on each call)
+    owners_of = edge_faces.EdgeFaces(shape).faces
+    normals = {}
+
+    def normal_at(face, point):
+        key = face.hashCode()
+        known = [fn for f, fn in normals.get(key, ()) if f.isSame(face)]
+        if known:
+            fn = known[0]
+        else:
+            try:
+                fn = edge_faces.normal_function(face)
+            except Exception:
+                fn = None
+            normals.setdefault(key, []).append((face, fn))
+        if fn is None:
+            return None
+        try:
+            n = fn(point)
+            return V(n.x, n.y, n.z)
+        except Exception:
+            return None
+
     for i, edge in enumerate(shape.Edges):
         try:
             if edge.Length < eps * 10:
                 continue
-            owners = shape.ancestorsOfType(edge, Part.Face)
+            owners = owners_of(edge)
             if len(owners) != 2 or owners[0].isSame(owners[1]):
                 continue
             t = 0.5 * (edge.FirstParameter + edge.LastParameter)
             mid = edge.valueAt(t)
-            n1, _ = _normal(owners[0], mid)
-            n2, _ = _normal(owners[1], mid)
+            n1 = normal_at(owners[0], mid)
+            n2 = normal_at(owners[1], mid)
             if n1 is None or n2 is None:
                 continue
             n1.normalize()
