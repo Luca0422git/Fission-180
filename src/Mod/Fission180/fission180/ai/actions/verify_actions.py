@@ -58,7 +58,7 @@ def _chosen(ctx, args, doc):
 
     if args.get("bodies"):
         return [ctx.body_of(ident) for ident in args["bodies"]]
-    return bodies.list_bodies(doc)
+    return bodies.present_bodies(doc)  # (a Combine's used-up tool bodies are not in the design)
 
 
 def _global(body):
@@ -352,7 +352,8 @@ def record(doc, numbers=None):
         "steps": {},
         "order": [],
     }
-    for body in bodies.list_bodies(doc):
+    # a body a Combine uses up leaves the record: the diff says it was removed, as in Fusion
+    for body in bodies.present_bodies(doc):
         # the numbers are worked out when a diff needs them (measured): the executor takes
         # a record before every change, and measuring a part of 800 faces took 0.4 s
         row = {"id": body.Name, "label": body.Label}

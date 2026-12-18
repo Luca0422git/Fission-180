@@ -2851,10 +2851,17 @@ class ExtrudePanel(
         # leave it out) until OK.
         self._pause_body_sync(merging or bool(extrude_bodies.used_up_by(self.target)))
 
+    def _own_steps(self):
+        """The extrude and the hidden steps it drives in other bodies (its Join's merges, a
+        cut that takes all of a body): the bodies they use up stay listed while it is open."""
+        if self.target is None:
+            return []
+        return [self.target] + extrude_bodies.followers_of(self.target)
+
     def _pause_body_sync(self, on):
         try:
             if on and not self._sync_paused:
-                bodies.pause(self.doc)
+                bodies.pause(self.doc, own=self._own_steps)
                 self._sync_paused = True
             elif not on and self._sync_paused:
                 bodies.resume(self.doc)

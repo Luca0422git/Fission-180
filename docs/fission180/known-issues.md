@@ -157,7 +157,6 @@ time you start it, but treat that as a safety net, not a plan.
   Grid does), and the grid that adapts to the zoom can draw its lines up to 75 pixels apart, so
   a click can move by up to half that. Fusion's grid may be finer on the screen (not confirmed).
   *Workaround:* zoom in (the grid gets finer) or untick Snap.
-- **Combine leaves the bodies it used up in the browser, hidden** (Fusion removes them).
 - **Revolve, Sweep, Loft, Coil and the primitives** look only at their own body to choose Cut,
   so pushed into another body they stay New Body or Join. A Gear on the Front plane still grows
   towards the front, and so do the AI tools' steps there. *Workaround:* pick Cut in the

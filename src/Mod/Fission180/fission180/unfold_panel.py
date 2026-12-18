@@ -58,7 +58,7 @@ def start_body(sheet_metal=True):
             candidates.append(found)
     except Exception:
         pass
-    candidates += bodies.list_bodies(doc)
+    candidates += bodies.present_bodies(doc)  # (not a body a Combine used up)
     for body in candidates:
         if not bodies.alive(body) or not bodies.has_solid(body):
             continue
