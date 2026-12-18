@@ -118,9 +118,10 @@ time you start it, but treat that as a safety net, not a plan.
   *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
   change the original, and every copy and mirror follows. Details:
   [parity/components.md](parity/components.md).
-- **A sketch pattern cannot be edited after OK.** Its copies stay tied to the original, but
-  there is no pattern to double-click and change. Copies of splines and ellipses are placed but
-  not tied. *Workaround:* undo the pattern, or delete the copies and pattern again.
+- **A sketch pattern made before 0.1.0-beta.4.5.1 cannot be edited.** Patterns made since are
+  edited by a double-click on a copy (or right-click > Edit Pattern); the glyph Fusion shows next
+  to the original is not drawn. *Workaround:* for an old pattern, delete its copies and pattern
+  again.
 - **Drawings.** Templates cannot be edited; Hole and Thread notes, weld symbols and revision
   tables are missing. (An exploded view shows the end of its storyboard, as Fusion's does: for
   another stage, make a storyboard that ends at that stage.)
@@ -151,8 +152,6 @@ time you start it, but treat that as a safety net, not a plan.
   Grid does), and the grid that adapts to the zoom can draw its lines up to 75 pixels apart, so
   a click can move by up to half that. Fusion's grid may be finer on the screen (not confirmed).
   *Workaround:* zoom in (the grid gets finer) or untick Snap.
-- **Rectangular Pattern takes its second direction from the Direction 2 box only** (Fusion takes
-  two edges in a row). *Workaround:* click the Direction 2 box, then the second edge.
 - **Combine leaves the bodies it used up in the browser, hidden** (Fusion removes them).
 - **Revolve, Sweep, Loft, Coil and the primitives** look only at their own body to choose Cut,
   so pushed into another body they stay New Body or Join. A Gear on the Front plane still grows
@@ -161,8 +160,6 @@ time you start it, but treat that as a safety net, not a plan.
 - **A step made on a body of another component before 0.1.0-beta.4.5.1** stays in that
   component's timeline (new ones go to the active component's, as in Fusion). *Workaround:*
   activate that component, or the design's top row, to see the step.
-- **The Move dialog and a pattern of components take a parameter's value once** and do not
-  follow it later. *Workaround:* type the parameter again after changing it.
 - **Appearances are drawn, not rendered**: patterns show light and dark only, wood grain can
   show seams on a free-form face, and Texture Map Controls has no handles in the 3D view.
   *Workaround:* type the offset, rotation and scale (try Cylindrical or Planar against seams).

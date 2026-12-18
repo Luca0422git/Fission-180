@@ -21,9 +21,12 @@ constraints kept out of sight (FreeCAD's "virtual space"):
   points by themselves; points the originals share are tied once
   (sketch_pattern_core.tie_plan, unit tested).
 
-Splines, ellipses and conic curves cannot be tied this way (the solver has no handle on
-their shape): their copies keep the old behaviour (shape constraints, free position), and
-the tool says so.
+Splines, ellipses and conic arcs are tied through the helper curves FreeCAD keeps for
+them (its internal geometry): a spline's control-point circles (centre and Equal: the pole
+and its weight), an ellipse's or hyperbola's major axis (both ends) and minor axis (Equal),
+a parabola's focal axis; a conic arc's ends by one distance each (they slide along their
+curve). A curve without those helpers gets them first (hidden: the sketch looks the same).
+Until 0.1.0-beta.4.5.0 these copies were placed but not tied.
 """
 
 import math
@@ -71,23 +74,167 @@ def supported(sketch, geo):
 
 
 def plan(sketch, picked):
-    """sketch_pattern_core.tie_plan for the picked curves that can be tied."""
+    """sketch_pattern_core.tie_groups for the picked curves that can be tied:
+    (types, (points, singles, equals, joins))."""
     types = {g: sketch.Geometry[g].TypeId for g in picked if supported(sketch, g)}
     coincidents = []
     for c in sketch.Constraints:
         if c.Type == "Coincident" and c.First in types and c.Second in types:
             coincidents.append((c.First, c.FirstPos, c.Second, c.SecondPos))
-    return types, core.tie_plan(types, coincidents)
+    return types, core.tie_groups(types, coincidents)
 
 
-def moved_ties(sketch, original, copy, offset):
-    """The constraints that keep point `copy` (geo, pos) at `offset` (dx, dy) from point
-    `original`."""
+# -- the helper curves of splines and conics --------------------------------------------------
+def helpers_of(sketch, geo, constraints=None, facades=None, geometry=None):
+    """{(role, index): helper geo} of the helper curves of curve `geo` that carry its ties
+    (sketch_pattern_core.HELPER_TIES; index: a control point's pole, else 0)."""
+    constraints = sketch.Constraints if constraints is None else constraints
+    facades = sketch.GeometryFacadeList if facades is None else facades
+    geometry = sketch.Geometry if geometry is None else geometry
+    out = {}
+    poles = None
+    for c in constraints:
+        if c.Type != "InternalAlignment" or c.Second != geo or not 0 <= c.First < len(facades):
+            continue
+        role = str(facades[c.First].InternalType)
+        if role not in core.HELPER_TIES:
+            continue
+        index = 0
+        if role == "BSplineControlPoint":
+            if poles is None:
+                poles = [(p.x, p.y) for p in geometry[geo].getPoles()]
+            centre = geometry[c.First].Center
+            index = core.nearest_index((centre.x, centre.y), poles)
+        out[(role, index)] = c.First
+    return out
+
+
+def all_helpers(sketch, geo, constraints=None):
+    """Every helper curve of `geo` (InternalAlignment), the ones without ties too."""
+    constraints = sketch.Constraints if constraints is None else constraints
+    return [
+        c.First
+        for c in constraints
+        if c.Type == "InternalAlignment" and c.Second == geo and c.First >= 0
+    ]
+
+
+def helpers_by_owner(constraints):
+    """{curve: [its helper curves]} of every curve with helpers (one pass)."""
+    out = {}
+    for c in constraints:
+        if c.Type == "InternalAlignment" and c.First >= 0 and c.Second >= 0:
+            out.setdefault(c.Second, []).append(c.First)
+    return out
+
+
+def ensure_helpers(sketch, geos):
+    """The splines and conics of `geos` that lack the helper curves their ties need get
+    them (FreeCAD's exposeInternalGeometry), hidden (sketch_helpers: the sketch looks as
+    before). Returns the helper curves added."""
+    from . import sketch_helpers
+
+    added = []
+    kinds = {}
+    geometry = sketch.Geometry
+    for geo in geos:
+        if 0 <= geo < len(geometry):
+            kinds[geo] = geometry[geo].TypeId
+    for geo in geos:
+        try:
+            roles = core.HELPER_ROLES.get(kinds.get(geo))
+            if not roles:
+                continue
+            have = {role for role, _ in helpers_of(sketch, geo)}
+            if all(role in have for role in roles):
+                continue
+            before = len(sketch.Geometry)
+            sketch.exposeInternalGeometry(geo)
+            new = list(range(before, len(sketch.Geometry)))
+            sketch_helpers.hide(sketch, new)
+            added += new
+        except Exception as exc:
+            log("pattern ties: helper curves of curve %d: %s" % (geo, exc))
+    if added:
+        log("pattern ties: %d hidden helper curve(s) added to splines / conics" % len(added))
+    return added
+
+
+def expose_copy(sketch, original, copy):
+    """Give the copy of a spline or conic its helper curves, as the original's: hidden
+    where the original's are; the size constraints FreeCAD puts on new control points
+    (Weight, Equal) are taken off again: the copy's weights are tied to the original's.
+    (Call it for the copies of splines and conics only: it reads the whole sketch.)"""
+    from . import sketch_helpers
+
+    first_con = len(sketch.Constraints)
+    before = len(sketch.Geometry)
+    sketch.exposeInternalGeometry(copy)
+    if len(sketch.Geometry) == before:
+        return
+    constraints = sketch.Constraints
+    extra = [
+        i
+        for i in range(first_con, len(constraints))
+        if constraints[i].Type != "InternalAlignment"
+    ]
+    if extra:
+        sketch.delConstraints(extra, False, True)
+    hidden = sketch_helpers.hidden(sketch)
+    constraints = sketch.Constraints
+    facades = sketch.GeometryFacadeList
+    geometry = sketch.Geometry
+    theirs = helpers_of(sketch, original, constraints, facades, geometry)
+    mine = helpers_of(sketch, copy, constraints, facades, geometry)
+    to_hide = [mine[key] for key in mine if key in theirs and theirs[key] in hidden]
+    others = set(all_helpers(sketch, copy, constraints)) - set(mine.values())
+    if any(h in hidden for h in all_helpers(sketch, original, constraints)):
+        to_hide += [g for g in others]
+    if to_hide:
+        sketch_helpers.hide(sketch, to_hide)
+
+
+def helper_pairs(sketch, picked, mapping, constraints=None, facades=None, geometry=None):
+    """[(original helper, copy helper, role)] of the picked splines and conics in one copy
+    (`mapping` {original: copy})."""
     out = []
-    for value, level, distance in (
-        (offset[0], "Vertical", "DistanceX"),
-        (offset[1], "Horizontal", "DistanceY"),
+    for g in picked:
+        try:
+            kind = (geometry if geometry is not None else sketch.Geometry)[g].TypeId
+            if core.HELPER_ROLES.get(kind) is None:
+                continue
+            theirs = helpers_of(sketch, g, constraints, facades, geometry)
+            mine = helpers_of(sketch, mapping[g], constraints, facades, geometry)
+        except Exception as exc:
+            log("pattern ties: curve %d: %s" % (g, exc))
+            continue
+        for key, h in sorted(theirs.items()):
+            if key in mine:
+                out.append((h, mine[key], key[0]))
+    return out
+
+
+def _tangent(sketch, item):
+    """The direction a conic arc runs at its end `item` (geo, pos)."""
+    from .sketch_build import geometry
+
+    g = geometry(sketch, item[0])
+    t = g.tangent(g.FirstParameter if item[1] == 1 else g.LastParameter)
+    t = t[0] if isinstance(t, (list, tuple)) else t
+    return (t.x, t.y)
+
+
+def moved_ties(sketch, original, copy, offset, only=None):
+    """The constraints that keep point `copy` (geo, pos) at `offset` (dx, dy) from point
+    `original` (only "x" or "y": that coordinate alone, for a point that slides along its
+    curve)."""
+    out = []
+    for axis, value, level, distance in (
+        ("x", offset[0], "Vertical", "DistanceX"),
+        ("y", offset[1], "Horizontal", "DistanceY"),
     ):
+        if only is not None and axis != only:
+            continue
         # (same x: FreeCAD's "Vertical" between two points; same y: "Horizontal")
         if abs(value) < ZERO:
             out.append(_con(level, original[0], original[1], copy[0], copy[1]))
@@ -161,8 +308,9 @@ class Spokes:
         p = self._point(item)
         return math.hypot(p[0] - self.centre[0], p[1] - self.centre[1]) <= AT_CENTRE
 
-    def ties(self, original, copy, degrees):
-        """The constraints that keep point `copy` at `original` turned by `degrees`."""
+    def ties(self, original, copy, degrees, only=None):
+        """The constraints that keep point `copy` at `original` turned by `degrees` (only
+        "angle" or "length": that one, for a point that slides along its curve)."""
         if self.at_centre(original):
             return [_con("Coincident", copy[0], copy[1], original[0], original[1])]
         out = []
@@ -172,38 +320,80 @@ class Spokes:
             out += self._ends(base, original)
         spoke = self._line(copy)
         out += self._ends(spoke, copy)
-        out.append(_con("Equal", base, spoke))
-        out.append(_con("Angle", base, 1, spoke, 1, core.wrap_turn(degrees)))
+        if only in (None, "length"):
+            out.append(_con("Equal", base, spoke))
+        if only in (None, "angle"):
+            out.append(_con("Angle", base, 1, spoke, 1, core.wrap_turn(degrees)))
         return out
 
+    def spoke_of(self, item):
+        p = self._point(item)
+        return (p[0] - self.centre[0], p[1] - self.centre[1])
 
-def build(sketch, picked, moves, mappings, centre_item=None):
+
+def build(sketch, picked, moves, mappings, centre_item=None, joined=None):
     """The tie constraints of the copies: (constraints, helper lines, tied, untied).
     moves: the copies' moves (sketch_pattern_core); mappings: per move {original: copy} of
-    the picked curves; centre_item: the circular pattern's centre (geo, pos). Adds the
-    spokes to the sketch (the caller hides them and adds the constraints)."""
-    types, (points, equals, joins) = plan(sketch, picked)
+    the picked curves; centre_item: the circular pattern's centre (geo, pos); joined: per
+    move, whether the copy still needs the Coincidents its curves share (False for a copy
+    an edit keeps: it has them). Adds the spokes to the sketch (the caller hides them and
+    adds the constraints). A spline's or conic's copies must have their helper curves
+    (expose_copy) before this."""
+    types, (points, singles, equals, joins) = plan(sketch, picked)
     constraints = []
     spokes = None
-    for move, mapping in zip(moves, mappings):
-        for g1, p1, g2, p2 in joins:
-            constraints.append(_con("Coincident", mapping[g1], p1, mapping[g2], p2))
+    constraints_now = sketch.Constraints
+    facades = sketch.GeometryFacadeList
+    geometry = sketch.Geometry
+    tangents = {}
+    for item in singles:
+        try:
+            tangents[item] = _tangent(sketch, item)
+        except Exception as exc:
+            log("pattern ties: end %s: %s" % (item, exc))
+    if joined is None:
+        joined = [True] * len(moves)
+    for move, mapping, join in zip(moves, mappings, joined):
+        turn = move[0] != "move"
+        if turn and spokes is None:
+            spokes = Spokes(sketch, centre_item, move[1])
+
+        def tie(original, copy, only=None):
+            if not turn:
+                return moved_ties(sketch, original, copy, move[1], only)
+            return spokes.ties(original, copy, move[2], only)
+
+        if join:
+            for g1, p1, g2, p2 in joins:
+                constraints.append(_con("Coincident", mapping[g1], p1, mapping[g2], p2))
+        pairs = helper_pairs(sketch, picked, mapping, constraints_now, facades, geometry)
+        for h, hc, role in pairs:
+            positions, equal = core.HELPER_TIES[role]
+            for pos in positions:
+                constraints += tie((h, pos), (hc, pos))
+            if equal:
+                constraints.append(_con("Equal", h, hc))
         for geo in equals:
             constraints.append(_con("Equal", geo, mapping[geo]))
         for geo, pos in points:
-            original, copy = (geo, pos), (mapping[geo], pos)
-            if move[0] == "move":
-                constraints += moved_ties(sketch, original, copy, move[1])
-            else:
-                if spokes is None:
-                    spokes = Spokes(sketch, centre_item, move[1])
-                constraints += spokes.ties(original, copy, move[2])
+            constraints += tie((geo, pos), (mapping[geo], pos))
+        for geo, pos in singles:
+            tangent = tangents.get((geo, pos))
+            if tangent is None:
+                continue
+            spoke = spokes.spoke_of((geo, pos)) if turn else None
+            try:
+                only = core.single_tie(tangent, spoke)
+            except Exception:
+                only = "length"  # (a point on the centre: the Coincident ties it)
+            constraints += tie((geo, pos), (mapping[geo], pos), only)
     tied = sorted(types)
     untied = [g for g in picked if g not in types]
     lines = spokes.add() if spokes is not None else []
     if tied:
         log(
-            "pattern ties: %d curve(s) per copy tied by %d point(s), %d constraint(s), "
-            "%d hidden line(s)" % (len(tied), len(points), len(constraints), len(lines))
+            "pattern ties: %d curve(s) per copy tied by %d point(s) (%d sliding), %d "
+            "constraint(s), %d hidden line(s)"
+            % (len(tied), len(points), len(singles), len(constraints), len(lines))
         )
     return constraints, lines, tied, untied

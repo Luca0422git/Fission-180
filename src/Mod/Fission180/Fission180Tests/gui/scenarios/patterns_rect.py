@@ -5,7 +5,8 @@
 2. Rectangular Pattern from the ribbon with nothing selected: the dialog waits, nothing
    changes. Click the hole's step in the timeline (Objects), click the Direction box, click
    the origin X axis drawn over the view: a live preview with a copy, Direction 2 offered
-   at right angles (the Y axis).
+   at right angles (the Y axis); the Direction 2 box takes the next edge (Fusion's
+   Directions box takes two in a row).
 3. Quantity 3, Distance 24 (Extent): holes at x = 8, 20, 32. Direction 2: Quantity 2,
    Distance 14: a 3 x 2 grid. Drag the blue arrow of direction 1 by +4 mm: x = 8, 22, 36.
 4. OK: one Rectangular Pattern step (FreeCAD's LinearPattern, both spacing lists written so
@@ -105,8 +106,9 @@ def direction_picked():
         p.fields["direction"].button.text() == "X Axis",
         p.fields["direction"].button.text(),
     )
-    h.check("origin axes hidden again", p.axis_picker is None)
-    h.check("Objects box active again", p.fields["objects"].button.isChecked())
+    h.check("origin axes still drawn for Direction 2", p.axis_picker is not None)
+    # Fusion's Directions box takes two edges in a row: Direction 2 takes the next click
+    h.check("Direction 2 box takes the next click", p.fields["direction2"].button.isChecked())
     h.check("preview made", p.target is not None)
     v = h.solid_volume()
     h.check("preview: 2 holes", ps.close(v, ps.BOX - 2 * HOLE), v)
