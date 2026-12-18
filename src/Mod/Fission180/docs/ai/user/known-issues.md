@@ -168,9 +168,6 @@ time you start it, but treat that as a safety net, not a plan.
 - **A Box, Cylinder, Sphere, Torus, Coil, Pipe or Gear that goes into two bodies cuts only the
   one it goes into most** (Revolve, Sweep, Loft and Extrude cut every body in their way).
   *Workaround:* make a second one for the other body, or use Extrude.
-- **The AI tools' steps on the Front plane grow towards the front** (their help says so: a
-  positive distance goes along -Y there); the dialogs go away from you. *Workaround:* ask the
-  AI for the side you want ("towards the back", or a negative distance).
 - **A step made on a body of another component before 0.1.0-beta.4.5.1** stays in that
   component's timeline (new ones go to the active component's, as in Fusion). *Workaround:*
   activate that component, or the design's top row, to see the step.

@@ -42,7 +42,7 @@ Starting from this design (made by these calls):
 [
   {"tool": "new_design", "args": {"name": "Example"}},
   {"tool": "primitive", "args": {"kind": "cylinder", "plane": "XY", "diameter": 10, "height": 30}},
-  {"tool": "create_sketch", "args": {"plane": "XZ", "offset": -5, "geometry": [{"center_rect": [0, 15, 6, 4]}]}}
+  {"tool": "create_sketch", "args": {"plane": "XZ", "offset": 5, "geometry": [{"center_rect": [0, 15, 6, 4]}]}}
 ]
 ```
 

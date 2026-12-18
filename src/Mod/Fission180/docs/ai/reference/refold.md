@@ -38,7 +38,7 @@ Starting from this design (made by these calls):
   {"tool": "fillet", "args": {"edges": {"type": "line", "parallel": [0, 1, 0], "at": {"axis": "z", "value": 1}, "count": 2}, "radius": 1}},
   {"tool": "convert_to_sheet_metal", "args": {"face": {"type": "plane", "normal": [0, 0, 1], "at": {"axis": "z", "value": "min"}, "count": 1}}},
   {"tool": "unfold", "args": {"face": {"type": "plane", "normal": [0, 0, 1], "at": {"axis": "z", "value": "min"}, "count": 1}, "all": true}},
-  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [56, -15, 61, -5]}]}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [56, 5, 61, 15]}]}},
   {"tool": "extrude", "args": {"profile": "Sketch2", "distance": 5, "operation": "cut", "direction": "symmetric"}}
 ]
 ```

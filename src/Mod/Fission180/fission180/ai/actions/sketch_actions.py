@@ -99,14 +99,20 @@ def get_sketch(ctx, args):
     doc = sketch.Document
     doc.recompute()
     place = sketch.getGlobalPlacement()
+    normal = place.Rotation.multVec(App.Vector(0, 0, 1))
+    # (the sketch's own normal is FreeCAD's, as saved: -Y on the Front plane, where x / y are
+    # X / Z. A new extrude of it goes the way Fusion's Front plane counts, +Y, as the dialog
+    # and the AI tools' extrude do: extrude.new_extrude_side)
+    toward = normal * extrude.new_extrude_side(sketch)
     info = {
         "id": sketch.Name,
         "label": sketch.Label,
         "placement": {
             "origin": [round(v, 6) for v in place.Base],
-            "normal": [round(v, 6) for v in place.Rotation.multVec(App.Vector(0, 0, 1))],
+            "normal": [round(v, 6) for v in normal],
             "x_axis": [round(v, 6) for v in place.Rotation.multVec(App.Vector(1, 0, 0))],
         },
+        "extrudes_toward": [round(v, 6) + 0.0 for v in toward],
         "geometry": [_geometry_row(sketch, i, g) for i, g in enumerate(sketch.Geometry)],
         "constraints": [],
     }

@@ -120,6 +120,7 @@ def op_sf_primitive(self, step):
     ref = _plane(self, step)
     options = {k: step[k] for k in PRIMITIVE_KEYS if k in step}
     options["expressions"] = dict(step.get("expressions", {}))
+    step_rules.front_shape(step, ref, options, box=kind == "box")  # (rules 6: +Y on XZ)
     try:
         if options.get("operation", "auto") == "auto":
             tool = primitives.tool_shape(kind, ref, dict(options, operation="join"))
@@ -146,6 +147,7 @@ def op_sf_coil(self, step):
     ref = _plane(self, step)
     options = {k: step[k] for k in COIL_KEYS if k in step}
     options["expressions"] = dict(step.get("expressions", {}))
+    step_rules.front_shape(step, ref, options)  # (rules 6: its height goes +Y on XZ)
     try:
         if options.get("operation", "auto") == "auto":
             full = coil.with_defaults(dict(options, operation="join"))
@@ -241,8 +243,21 @@ def op_sf_primitive_edit(self, step):
         raise BuildError(
             "sf_primitive_edit: %r is not a primitive, coil or pipe step" % step["target"]
         )
+    changes = dict(step["set"])
+    if module is not pipe and step_rules.front(step) and ("y" in changes or "sy" in changes):
+        # (rules 6: y is the plane's Z on the Front plane too, also for a shape noted "front")
+        try:
+            if module is primitives:
+                shape_kind, ref, saved = primitives.read(target)
+            else:
+                shape_kind, (ref, saved) = "coil", coil.read(target)
+            if saved.get("front") and primitives.front_turned(ref, saved):
+                turned = step_rules.turn_y(dict(changes), box=shape_kind == "box")
+                changes.update({k: turned[k] for k in ("y", "sy") if k in changes})
+        except Exception as exc:
+            raise BuildError("sf_primitive_edit %r: %s" % (step["target"], exc))
     try:
-        feature = module.update(target, options=dict(step["set"]))
+        feature = module.update(target, options=changes)
     except primitives.PrimitiveError as exc:
         raise BuildError("sf_primitive_edit %r: %s" % (step["target"], exc))
     self.objects[step["target"]] = feature

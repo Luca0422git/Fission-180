@@ -36,7 +36,7 @@ RULE_HELP = (
     "2 mm walls, 1 degree draft, 0.1 mm clearance) and keep following it when it changes."
 )
 _PLANE = enum(["XY", "XZ", "YZ"], "the sketch plane (an origin plane)", default="XY")
-_OFFSET = length("the plane moved along its normal", default=0)
+_OFFSET = length("the plane moved along its normal (XZ: +Y, as in Fusion)", default=0)
 
 
 def _copy(args, keys, into):
@@ -203,7 +203,8 @@ define(
     "Fusion's Boss: screw bosses joining two halves of a plastic part (an enclosure and its "
     "lid). points: [[x, y], ...] the boss centres in a sketch on plane (XY | XZ | YZ) moved "
     "offset mm along its normal: put it on the parting plane between the halves. Side 1 (the "
-    "head side, the screw head's counterbored hole, through) grows along the plane's normal, "
+    "head side, the screw head's counterbored hole, through) grows along the sketch's own "
+    "normal (get_sketch; -Y on XZ, as in the dialog), "
     "Side 2 (the thread side, a pilot hole) against it; flip swaps them; each side finds the "
     "body behind it. screw: the screw's size in mm (3 = M3, default) sizes both sides; "
     "position: moves the parting plane (mm). side1 / side2: any of the dialog's settings for "

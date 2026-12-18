@@ -32,14 +32,24 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
          became the active component (2026-12-18, CI scenario ai_plan_approach).
      A Cut by itself still goes into another component's part the new solid lies mostly
      inside (parity/extrude-presspull.md, row 1b): the answer names that part's component.
+  5  (reserved: keeps areas, on a branch not merged yet)
+  6  the Front plane (XZ) counts Fusion's way, as the dialogs do: plus is +Y, away from
+     someone looking at the front (parity/extrude-presspull.md, "One rule on the Front plane
+     for every command"). A sketch's or a plane's offset from XZ, an extrude of a sketch on
+     it (the sketch is marked as the dialog marks it: extrude.adopt_fusion_side), a Box,
+     Cylinder or Coil height (their "front" note), a Gear thickness (gear.FRONT_KEY) and a
+     Rib's One Side. A point in the XZ plane stays where it was: sketch and shape x / y are
+     X / Z on every rules. Rules 1 to 5 count along FreeCAD's normal of XZ, -Y.
 
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 4  # what the AI tools' calls are built with
+RULES = 6  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
+# 5 is reserved for keeps areas (KEEPS_AREAS, on a branch not merged yet)
+FRONT_AWAY = 6  # the first rules that count the Front plane Fusion's way (+Y)
 
 
 def of(step):
@@ -164,6 +174,46 @@ def picked_body(found, home, options, step=None):
         options["into"] = body.Name
     else:
         options.pop("into", None)
+
+
+def front(step):
+    """True when the step counts the Front plane Fusion's way (rules >= 6)."""
+    return of(step) >= FRONT_AWAY
+
+
+def offset_along(step, plane, offset):
+    """A sketch's or a plane's offset from the origin plane `plane` ("XY", "XZ", "YZ") as
+    FreeCAD's attachment takes it (along the plane's own normal): on XZ with rules 6 a plus
+    goes to +Y, against FreeCAD's normal."""
+    offset = float(offset or 0.0)
+    if plane == "XZ" and front(step) and offset:
+        return -offset
+    return offset
+
+
+def front_shape(step, ref, options, box=False):
+    """Rules 6 for a Box, Cylinder, Sphere, Torus or Coil (`options` changed in place): the
+    "front" note the dialog gives a new one (its height counts +Y on the Front plane:
+    primitives.front_turned). That note also turns the plane's frame round (its y is -Z
+    there), so on the Front plane the step's y (and a box's side sy) turn round too: the
+    step's x / y stay the plane's X / Z, as on every rules. Returns `options`."""
+    if not front(step):
+        return options
+    from fission180 import primitives
+
+    options["front"] = True
+    if primitives.front_turned(ref, options):
+        turn_y(options, box)
+    return options
+
+
+def turn_y(options, box=False):
+    """The y (and a box's side sy) of a shape in the Front plane's turned frame."""
+    if "y" in options:
+        options["y"] = -float(options["y"])
+    if box:
+        options["sy"] = -float(options.get("sy", 1.0))
+    return options
 
 
 def choose(doc, tool):

@@ -19,6 +19,7 @@ Fission180Tests/golden/gear_schema.py.
       double-click the gear in the timeline and change these options
 """
 
+from . import step_rules
 from .core import Builder, BuildError
 from .primitive_ops import _plane, _settle
 
@@ -50,6 +51,8 @@ def op_sf_gear(self, step):
     ref = _plane(self, step)
     options = {k: step[k] for k in GEAR_KEYS if k in step}
     options["expressions"] = dict(step.get("expressions", {}))
+    if step_rules.front(step):  # (rules 6: its thickness goes +Y on the Front plane)
+        options[gear.FRONT_KEY] = True
     try:
         feature = gear.make(ref, options, name=step["id"])
     except primitives.PrimitiveError as exc:

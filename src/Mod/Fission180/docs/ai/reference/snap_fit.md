@@ -15,7 +15,7 @@ Fusion's Snap Fit: a cantilever hook at each point between two bodies (a lid and
 |---|---|---|---|---|---|
 | `points` (required) | array of arrays |  |  | at least 1 item(s) | the hooks' points |
 | `plane` | `XY` \| `XZ` \| `YZ` |  | `"XY"` |  | the sketch plane (an origin plane) |
-| `offset` | number | mm | `0` |  | the plane moved along its normal (mm) |
+| `offset` | number | mm | `0` |  | the plane moved along its normal (XZ: +Y, as in Fusion) (mm) |
 | `type` | `parallel` \| `perpendicular` \| `loop` |  | `"parallel"` |  |  |
 | `rotation` | `uniform` \| `independent` \| `aligned` |  | `"uniform"` |  |  |
 | `angle` | number | deg |  |  | rotation uniform: the catch direction from the sketch's x axis (degrees) |

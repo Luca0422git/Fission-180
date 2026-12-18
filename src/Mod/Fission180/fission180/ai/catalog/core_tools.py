@@ -901,7 +901,9 @@ define(
     schema(
         {
             "plane": {"type": "string", "enum": ["XY", "XZ", "YZ"]},
-            "offset": dict(_NUMBER, default=0, description="mm along the plane's normal"),
+            "offset": dict(
+                _NUMBER, default=0, description="mm along the plane's normal (XZ: +Y, as in Fusion)"
+            ),
             "face": full_selector(
                 "Instead of plane: the flat face to sketch on (one face). With plane and "
                 "offset too: the sketch lies on that face (the face at that offset) in the "

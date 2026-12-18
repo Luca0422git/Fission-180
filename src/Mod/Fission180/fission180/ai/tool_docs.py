@@ -581,7 +581,11 @@ def golden_index(models=None):
         "AI tools build), not tool calls: the table at the end gives the tools that build "
         "each op. Read one with docs_read `golden/<id>` (or the resource "
         "fission180://examples/golden/<id>); examples_search finds them by words, op, tool or "
-        "tag. Models marked (known gap) document something Fission 180 does not do yet." % len(models),
+        "tag. Models marked (known gap) document something Fission 180 does not do yet. A "
+        "model without \"rules\" builds with the step language's first rules, as it was "
+        "written: on XZ its plus goes to -Y, its automatic operation looks at the current "
+        "body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's "
+        "Front plane; every shown body counts for the automatic operation)." % len(models),
         "",
         "## By feature",
         "",
