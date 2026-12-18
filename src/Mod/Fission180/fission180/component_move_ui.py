@@ -298,6 +298,7 @@ class ComponentMovePanel(MovePanel):
             if not step.Movement.isSame(movement, 1e-12):
                 step.Movement = movement
             bodies.save_meta(step, component_move.META, meta)
+            move._bind_formulas(step, self.options)  # a parameter typed: it follows it
             if step.Component is not None:
                 names.append(step.Component.Name)
         component_move.apply_history(self.doc, only=set(names))
