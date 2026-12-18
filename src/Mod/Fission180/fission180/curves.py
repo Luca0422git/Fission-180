@@ -134,19 +134,27 @@ def _element(sub):
     return short if short.startswith(("Face", "Edge", "Vertex")) else ""
 
 
-def relink_users(old, new):
+def relink_users(old, new, sure=False, users=None):
     """Point every link of the objects using `old` (but not the body's own history chain) at
     `new`, which must be computed. Returns the objects changed (a sketch's projected
-    edges are projected again: sketch_external)."""
+    edges are projected again: sketch_external). `users`: only these (default: all).
+
+    `sure` (a step rebuilt as another kind whose faces moved: an extrude given a taper): a
+    face, edge or corner is only taken where it is the same one, in the same place and of
+    the same size, or found again by refind.py's rule (described on `old` as it is now,
+    looked for on `new`: refused when there is any doubt). One not found for sure is marked
+    lost ("?Face6"): its step turns red and says to pick it again, rather than standing on
+    another face. Without `sure` the nearest alike element is taken (follow.find)."""
     from . import follow, sketch_external
 
     if old is None or new is None or old is new:
         return []
-    users = [
-        o
-        for o in old.InList
-        if o is not new and o.TypeId not in ("PartDesign::Body", "App::Part", "App::Origin")
-    ]
+    if users is None:
+        users = [
+            o
+            for o in old.InList
+            if o is not new and o.TypeId not in ("PartDesign::Body", "App::Part", "App::Origin")
+        ]
     if not users:
         return []
     try:
@@ -155,17 +163,47 @@ def relink_users(old, new):
     except Exception:
         old_shape = new_shape = None
     cache = {}
+    found_again = {}  # short -> refind.Found (sure: said in the Report view per user)
+    asked = []  # (user, short) looked for (sure)
+    current = [None]
+
+    def surely(short):
+        """The element of `new` that is `old`'s `short` for sure, or None."""
+        from . import refind as finder
+
+        try:
+            exact = follow.find(new_shape, old_shape.getElement(short), fuzzy=False)
+        except Exception:
+            exact = None
+        if exact:
+            return exact
+        try:
+            rec = finder.describe(finder.pool_of(old_shape), short)
+            result = finder.find_again(finder.pool_of(new_shape), rec) if rec else None
+        except Exception:
+            result = None
+        if result is not None:
+            found_again[short] = result
+            return result.name
+        return None
 
     def mapped(sub):
         short = _element(sub)
         if not short or old_shape is None or new_shape is None:
             return sub
+        if sure and (current[0], short) not in asked:
+            asked.append((current[0], short))
         if short not in cache:
-            try:
-                found = follow.find(new_shape, old_shape.getElement(short))
-            except Exception:
-                found = None
-            cache[short] = found or short
+            if sure:
+                found = surely(short)
+                head = sub[: len(sub) - len(sub.split(".")[-1])]
+                cache[short] = found or (head + "?" + short)
+            else:
+                try:
+                    found = follow.find(new_shape, old_shape.getElement(short))
+                except Exception:
+                    found = None
+                cache[short] = found or short
         return cache[short]
 
     def swapped(value):
@@ -190,6 +228,11 @@ def relink_users(old, new):
         return value, False
 
     def projected(name):  # a sketch's projected edge on `new` (None: not there)
+        if sure:
+            if old_shape is None or new_shape is None:
+                return None
+            found = mapped(name)
+            return None if found.startswith("?") else found
         try:
             return follow.find(new.Shape, old.Shape.getElement(name))
         except Exception:
@@ -197,6 +240,7 @@ def relink_users(old, new):
 
     changed = []
     for user in users:
+        current[0] = user
         for prop in user.PropertiesList:
             if prop in _CHAIN:
                 continue
@@ -221,6 +265,12 @@ def relink_users(old, new):
                 continue  # that step then reports the lost link itself, like any other
             if user not in changed:
                 changed.append(user)
+    if sure:  # the Report view's line for each element refind.py looked for
+        from . import refind as finder
+
+        for user, short in asked:
+            if short in found_again:
+                finder.tell(user, old, short, found_again[short])
     return changed
 
 
