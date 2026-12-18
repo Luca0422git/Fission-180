@@ -172,6 +172,7 @@ class CenterOfMassAnalysis:
     def __init__(self, obj):
         obj.Proxy = self
         self.ensure_properties(obj)
+        watch_components()
 
     @staticmethod
     def ensure_properties(obj):
@@ -205,6 +206,7 @@ class CenterOfMassAnalysis:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        watch_components()
 
     def execute(self, obj):
         """Measure again. Nothing to measure (the picked bodies were deleted, every body is
@@ -326,6 +328,96 @@ def follow(doc):
     return moved
 
 
+# -- components that move ------------------------------------------------------------------------
+# An analysis links the bodies it measures, not the components holding them: a component moved
+# (Move, a joint driven or solved, Undo of either) changes no body, so FreeCAD never computed
+# the analysis again and Interference kept showing an overlap that was gone ("Up-to-date").
+# This watch marks the analyses measuring a body inside the moved component as touched, so
+# the recompute that follows the move measures them again.
+_MOVES = ("Placement", "LinkPlacement")
+
+
+def _holders(obj):
+    """The components (and other groups) that place `obj`, innermost first."""
+    found = []
+    try:
+        parent = obj.getParentGeoFeatureGroup()
+    except Exception:
+        return found
+    while parent is not None and len(found) < 64:
+        found.append(parent)
+        try:
+            parent = parent.getParentGeoFeatureGroup()
+        except Exception:
+            break
+    return found
+
+
+def placed_by(analysis_obj, moved):
+    """True when `moved` places one of the bodies the analysis measures."""
+    try:
+        targets = _targets(analysis_obj)
+    except Exception:
+        return False
+    for target in targets:
+        if target is None:
+            continue
+        if target is moved and moved.TypeId != "PartDesign::Body":
+            return True  # a loose solid or a copy (App::Link) moved itself
+        if any(h is moved for h in _holders(target)):
+            return True
+    return False
+
+
+def touch_placed_by(moved):
+    """Mark the analyses of `moved`'s document that measure a body it places. Returns them."""
+    touched = []
+    doc = getattr(moved, "Document", None)
+    if doc is None:
+        return touched
+    for kind in (INTERFERENCE_KIND, COM_KIND):
+        for obj in of_kind(doc, kind):
+            if obj is moved or "Touched" in obj.State:
+                continue
+            if placed_by(obj, moved):
+                obj.touch()
+                touched.append(obj)
+    return touched
+
+
+class _MoveWatch:
+    def slotChangedObject(self, obj, prop):
+        try:
+            if prop not in _MOVES or obj.TypeId == "PartDesign::Body":
+                return  # a body's own Placement changes its Shape: FreeCAD follows that
+            doc = obj.Document
+            if getattr(doc, "Restoring", False):
+                return
+            if not (of_kind(doc, INTERFERENCE_KIND) or of_kind(doc, COM_KIND)):
+                return
+            touch_placed_by(obj)
+        except Exception:
+            pass  # never out of FreeCAD's callback
+
+
+_WATCH = {"observer": None}
+
+
+def watch_components():
+    """Start the watch (once; an analysis made or opened starts it)."""
+    if _WATCH["observer"] is not None or App is None:
+        return
+    try:
+        observer = _MoveWatch()
+        App.addDocumentObserver(observer)
+        _WATCH["observer"] = observer
+    except Exception as exc:
+        try:
+            App.Console.PrintWarning("[Fission 180] analyses cannot follow components: %s\n" % exc)
+        except Exception:
+            pass
+
+
 # -- Interference --------------------------------------------------------------------------------
 def _touching(a, b):
     """Faces two solids share (they touch without overlapping), or None."""
@@ -377,6 +469,7 @@ class InterferenceAnalysis:
     def __init__(self, obj):
         obj.Proxy = self
         self.ensure_properties(obj)
+        watch_components()
 
     @staticmethod
     def ensure_properties(obj):
@@ -405,6 +498,7 @@ class InterferenceAnalysis:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        watch_components()
 
     def execute(self, obj):
         """Compare the bodies again. Fewer than two left (one was deleted) or one without a
