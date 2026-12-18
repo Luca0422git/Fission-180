@@ -109,6 +109,16 @@ reserved.
   back. Before, `Len` stayed and a second try said it already exists. Fusion's behaviour is
   not documented (**Guess**: Fusion makes nothing for a value it refuses). Headless
   `parameters_check.name_equals_refused_value`, scenario `sketch_value_new_params` R.
+- (Closed 2026-12-18.) In a dialog (Fillet, Chamfer, Extrude, Shell, Move, Hole, the
+  patterns... every box that takes `Name = value`), the parameter is made in the dialog's own
+  undo step and follows its box: typed again after a refused value (a radius too big, a preview
+  that cannot be built), `Name = other` gives it the new value (it said "already exists" and
+  the box was stuck); OK keeps the ones a box still names or something uses and removes one a
+  box made and then replaced (unused); Cancel removes every one the dialog made
+  (`parameters.read_in_dialog` / `dialog_ended`, hooked in `taskui.Panel` and both
+  end-of-step functions). Fusion's behaviour is not documented (**Guess**: Cancel makes
+  nothing; a parameter made and then replaced in the same box stays out). Headless
+  `parameters_check.name_equals_in_a_dialog`, scenario `params_dialog_made` (Fillet, Shell).
 - Units Fusion also offers for a parameter (mass, time, area...) are not offered: mm, cm, m,
   in, ft, deg, rad and No Units are.
 - A starred sketch dimension is remembered by its place in the sketch's list: delete a
