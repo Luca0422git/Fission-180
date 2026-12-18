@@ -1672,6 +1672,26 @@ def has_breakout(view):
     return bool(_get(view, "Fission180Breakout", ""))
 
 
+def views_inside(doc, holders):
+    """The views of the design's drawings that show a body inside one of `holders`
+    (components that moved: Drive Joints, a joint, a drag, Move). A view links its bodies,
+    not their components, so FreeCAD does not redraw it when only a component moves."""
+    names = {h.Name for h in holders if alive(h)}
+    if not names:
+        return []
+    found = []
+    for page in all_pages(doc):
+        for view in all_views(page):
+            try:
+                for src in _view_sources(view):
+                    if src.Name in names or names & {o.Name for o in src.InListRecursive}:
+                        found.append(view)
+                        break
+            except Exception:
+                continue
+    return found
+
+
 def _view_sources(view):
     """The parts a view shows (a breakout's trimmed copy stands for its parts)."""
     cut = [s for s in (_get(view, "Fission180CutSources", []) or []) if alive(s)]
