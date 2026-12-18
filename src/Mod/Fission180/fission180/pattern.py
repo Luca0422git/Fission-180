@@ -232,6 +232,11 @@ def _line_of_datum(obj):
     if obj.TypeId == "App::Line":
         base, x, _z = _datum_frame(obj)
         return base, x
+    if obj.TypeId == "Part::DatumLine":
+        # the line through its placement along its Z: exact (its shape is a line 1e100
+        # long, whose start lost the point's place: z 7 came back as -4e84)
+        base, _x, z = _datum_frame(obj)
+        return base, z
     edges = obj.Shape.Edges if not obj.Shape.isNull() else []
     if edges:
         edge = edges[0]
@@ -241,8 +246,8 @@ def _line_of_datum(obj):
 
 
 def _plane_of_datum(obj):
-    if obj.TypeId == "App::Plane":
-        base, _x, z = _datum_frame(obj)
+    if obj.TypeId in ("App::Plane", "Part::DatumPlane"):
+        base, _x, z = _datum_frame(obj)  # (a Part datum plane's shape is 1e100 wide)
         return base, z
     faces = obj.Shape.Faces if not obj.Shape.isNull() else []
     if faces:
@@ -2124,16 +2129,17 @@ def path_placements(options, tools, center=None):
     return moves
 
 
-def auto_start_point(options, base=None):
+def auto_start_point(options, base=None, center=None):
     """Where a Pattern on Path starts by itself, as a share of the path (0 its start, 1 its
-    end): the point of the path nearest the objects. None until objects and path are
-    picked. ``base``: see objects_center."""
+    end): the point of the path nearest the objects (`center`: given by the caller, else
+    theirs). None until objects and path are picked. ``base``: see objects_center."""
     if not options.get("path") or not options.get("objects"):
         return None
     path = _Path(path_edges(options["path"]))
     if path.total <= 0:
         return None
-    center = objects_center(options, base)[0]
+    if center is None:
+        center = objects_center(options, base)[0]
     return max(0.0, min(1.0, path.locate(center) / path.total))
 
 

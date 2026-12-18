@@ -1563,6 +1563,36 @@ class PatternPanel(Panel):
                 return
             self._toggle(ref)
 
+    def _objects_center(self):
+        """pattern.objects_center, for a pattern of components whose original was deleted
+        (handover: it repeats another occurrence, placed as the original stood) at that
+        place: the arrows, the dots and the path's start match what the step builds."""
+        center, box = pattern.objects_center(self.options, self.base)
+        shift = self._seed_shift()
+        if shift is None:
+            return center, box
+        moved = None
+        if box is not None:
+            moved = App.BoundBox()
+            for x in (box.XMin, box.XMax):
+                for y in (box.YMin, box.YMax):
+                    for z in (box.ZMin, box.ZMax):
+                        moved.add(shift.multVec(App.Vector(x, y, z)))
+        return shift.multVec(center), moved
+
+    def _seed_shift(self):
+        try:
+            if self.options.get("pattern_type") != "components" or self.target is None:
+                return None
+            from . import component_pattern, components
+
+            if not component_pattern.is_component_pattern(self.target):
+                return None
+            found = [o for o, _s in self.options.get("objects") or [] if components.is_component(o)]
+            return component_pattern.seed_shift(self.target, found[0]) if found else None
+        except Exception:
+            return None
+
     # -- Pattern Type Components (components-2: component_pattern.py) ----------------------------
     def _components_only(self):
         """True when the design has components but no body to pattern features of."""
@@ -1870,7 +1900,7 @@ class PatternPanel(Panel):
     def _size_along(self, ref):
         try:
             _p, d = pattern.direction_of(ref)
-            _c, box = pattern.objects_center(self.options, self.base)
+            _c, box = self._objects_center()
             if box is None:
                 return 10.0
             corners = [
@@ -1930,7 +1960,7 @@ class PatternPanel(Panel):
 
     def _instance_points(self):
         """Global position of every copy (suppressed ones too), at the objects' centre."""
-        center, box = pattern.objects_center(self.options, self.base)
+        center, box = self._objects_center()
         moves = pattern.all_placements(self.kind, self.options, center=center)
         if box is not None:  # on top of what is patterned, like the arrows
             center = App.Vector(center.x, center.y, box.ZMax)
@@ -1951,7 +1981,7 @@ class PatternPanel(Panel):
             kept = [i for i in self.options.get("suppressed") or [] if i < count]
             if kept != list(self.options.get("suppressed") or []):
                 self.options["suppressed"] = kept  # fewer copies now
-            _center, objects_box = pattern.objects_center(self.options, self.base)
+            _center, objects_box = self._objects_center()
             radius = max(0.6, self._arrow_size(objects_box) * 0.12)
             self.dots = InstanceDots(self.view, points, set(kept), self._dot_clicked, radius)
         except PatternError:
@@ -1975,7 +2005,9 @@ class PatternPanel(Panel):
         value = self.options.get("start_point")
         if value is None:
             try:
-                value = pattern.auto_start_point(self.options, self.base)
+                value = pattern.auto_start_point(
+                    self.options, self.base, center=self._objects_center()[0]
+                )
             except Exception:
                 value = None
         if value is None:
@@ -2364,7 +2396,7 @@ class PatternPanel(Panel):
                         continue
                     point, d = pattern.axis_of(ref) if name == "axis" else pattern.direction_of(ref)
                     if name != "axis":
-                        center, _box = pattern.objects_center(self.options, self.base)
+                        center, _box = self._objects_center()
                         if self.options["objects"]:
                             point = center
                     lines.append(
@@ -2456,7 +2488,7 @@ class PatternPanel(Panel):
         if not wanted or self.body is None:
             return
         try:
-            center, box = pattern.objects_center(self.options, self.base)
+            center, box = self._objects_center()
             size = self._arrow_size(box)
             # The arrows start on top of what is patterned (a hole's centre would be inside
             # the part, where it can be neither seen nor grabbed), a little above it.

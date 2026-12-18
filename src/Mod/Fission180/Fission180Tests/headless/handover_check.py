@@ -701,6 +701,114 @@ def check_a_pattern_and_a_pasted_occurrence():
         _close(doc)
 
 
+def _own_pattern(doc, kind, part, **refs):
+    """A pattern of `part` (circular about refs["axis"], or a mirror across refs["plane"])."""
+    from fission180 import pattern
+
+    options = {"pattern_type": "components", "objects": [(part, "")]}
+    if kind == "circular":
+        options.update(axis=(refs["axis"], ""), quantity=4, angle=360.0)
+    else:
+        options.update(plane=(refs["plane"], ""))
+    doc.openTransaction("Pattern")
+    step = pattern.build(kind, options)
+    doc.commitTransaction()
+    _settle(doc)
+    return step
+
+
+def _origin(part, role):
+    for feature in part.Origin.OriginFeatures:
+        if feature.Role == role:
+            return feature
+    return None
+
+
+def _centres(parts):
+    return [tuple(round(v, 4) for v in _gbox(p).Center) for p in parts]
+
+
+def check_a_pattern_about_the_originals_own_axis_or_plane_stays():
+    """A Wheel at x 50 with a pasted occurrence at y 80, patterned circularly about the
+    Wheel's own Z axis (and, in a second design, mirrored across its own YZ plane); no other
+    origin stands there. The Wheel deleted: a hidden stand-in axis (plane) is made exactly
+    where the Wheel's was, owned by the pattern and just before it in the timeline, and the
+    pattern's copies do not move; one undo takes the stand-in away again; the pattern deleted
+    in the timeline takes its stand-in with it."""
+    from fission180 import component_pattern, components, instances, pattern, timeline_ops
+
+    for kind, role in (("circular", "Z_Axis"), ("mirror", "YZ_Plane")):
+        doc = _new("HoAxis")
+        try:
+            wheel, _body = _bracket(doc, "Wheel", at=V(50, 0, 0))
+            (pasted,) = _copies(doc, wheel, (V(0, 80, 0),))
+            if kind == "circular":
+                step = _own_pattern(doc, kind, wheel, axis=_origin(wheel, role))
+            else:
+                step = _own_pattern(doc, kind, wheel, plane=_origin(wheel, role))
+            made = component_pattern.copies(step)
+            before = _centres(made)
+            ref = step.Axis if kind == "circular" else step.MirrorPlane
+            if kind == "circular":
+                wanted = component_pattern.global_axis(ref)
+            else:
+                wanted = component_pattern.global_plane(ref)
+            doc.openTransaction("Delete")
+            components.remove(doc, wheel, _top=False, _leaving=wheel)
+            doc.commitTransaction()
+            _settle(doc)
+            ref = step.Axis if kind == "circular" else step.MirrorPlane
+            datum = ref[0] if ref else None
+            owned = component_pattern.stand_ins(step)
+            if kind == "circular":
+                now = component_pattern.global_axis(ref) if datum is not None else None
+            else:
+                now = component_pattern.global_plane(ref) if datum is not None else None
+            names = timeline_ops.timeline(doc).names()
+            ok = (
+                datum is not None
+                and datum.TypeId in ("Part::DatumLine", "Part::DatumPlane")
+                and owned == [datum]
+                and now is not None
+                and (now[0] - wanted[0]).cross(wanted[1]).Length < 1e-9
+                and abs(abs(now[1].dot(wanted[1])) - 1) < 1e-12
+                and datum.Name in names
+                and step.Name in names
+                and names.index(datum.Name) == names.index(step.Name) - 1
+                and component_pattern.source_of(step) is pasted
+                and _centres(made) == before
+                and all(instances.source_of(m) is pasted for m in made)
+                and not _broken(doc)
+            )
+            _out(
+                "%s about the deleted original's own %s: a stand-in there, the copies stay"
+                % (kind, pattern.ORIGIN_NAMES.get(role, role)),
+                ok,
+                (datum and datum.Label, now, wanted, _centres(made), before, names, _broken(doc)),
+            )
+            name = datum.Name if datum is not None else ""
+            doc.undo()
+            _settle(doc)
+            _out(
+                "%s: one undo, the original back and no stand-in" % kind,
+                doc.getObject(name) is None
+                and component_pattern.source_of(step) is doc.getObject(wheel.Name)
+                and _centres(made) == before,
+                (doc.getObject(name), _centres(made)),
+            )
+            doc.redo()
+            _settle(doc)
+            timeline_ops.delete(doc, [step.Name])
+            doc.recompute()
+            _out(
+                "%s: the pattern deleted takes its stand-in with it" % kind,
+                doc.getObject(name) is None,
+                doc.getObject(name),
+            )
+        finally:
+            _close(doc)
+
+
 def _png(path, w=4, h=4):
     import struct
     import zlib
