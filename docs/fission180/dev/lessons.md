@@ -402,6 +402,26 @@ test there only checks that the border is asked for.
   (1 ms on a letter's spline wall). Test boxes first, remember sample points, and count the
   costly calls (`extrude_bodies.WORK`): a test that checks the count is the same on every
   machine, a time limit is not. A check that can still run long gets a budget and a safe answer.
+- **More OpenCASCADE costs that hide in loops** (2026-12-18, fix/ki-slow-steps). On a face with
+  hundreds of holes `face.Surface` and `face.normalAt` go over all its edges on **every call**
+  (3 ms each with 400 holes: a decal asked them for each of 54,000 mesh corners, five minutes);
+  read the surface once and use `surface.normal(u, v)`, turned for a reversed face
+  (`edge_faces.normal_function`). `shape.ancestorsOfType(edge, Part.Face)` builds the map of the
+  whole shape on every call (6.5 ms on 1,700 faces: Design Advice spent 24 s on it); use
+  `edge_faces.EdgeFaces(shape).faces`. `face.tessellate()` uses an angle of 0.1 rad (63 points
+  round a 4 mm hole, 9 s for a face with 400 holes, and a second meshing after the 3D view's);
+  `MeshPart.meshFromShape(..., AngularDeflection=0.5)` is the view's own (1 s).
+- **A slow boolean of many copies: profile inside the kernel before trying tricks.** (2026-12-18,
+  the 25-groove knurl.) py-spy `record --native` (not `--nonblocking`) showed the time in the
+  pave filler's edge/face and face/face tests of copies whose boxes overlap; tried and dropped
+  (no gain or a different solid): fuzzy values, fusing the copies first, cutting in two groups
+  (an invalid solid), splitting the copies' faces, pushing coincident faces apart, mirrored
+  tool solids. What helped: OpenCASCADE's oriented boxes (`SetUseOBB`, through pythonocc, which
+  every FreeCAD build ships: 11.0 -> 8.4 s, the same solid; `pattern_worker.boolean`), not
+  repeating the whole-part booleans of a FreeCAD Mirror (`pattern._differences`).
+- **Neither FreeCAD's Part nor pythonocc lets other Python threads run during a kernel call**:
+  a worker thread does not keep the window alive through one `isValid()`. A command-line
+  FreeCAD does (`kernel_outside.py`, as pattern builds and toolpaths).
 - Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
   test design that has the same trouble (`extrude_beside_check._platter`).
 - **A workspace that only shows the design must switch off Fission's own selection too**, not
