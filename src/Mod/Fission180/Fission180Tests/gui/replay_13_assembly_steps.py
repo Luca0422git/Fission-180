@@ -462,11 +462,24 @@ def duplicate_hover():
         ([m.Label for m in p.members], p.chosen()),
     )
     # the report's way: hover the face next to the hole, move into the hole (its centre
-    # stays lit), click
+    # lights up: from there the face's nearest dot was its edge's middle), click. Through
+    # the hole the gasket is under the pointer; the hole is the wall's, the nearest along
+    # the view (until fix/known-bugs-1 the gasket's centre was lit and taken: the copy
+    # stood on the turbine's axis, jointed to the gasket)
     bj.hover_point(STEAM_SCREW_HOLE + V(0.3 * IN, 0, 0.2 * IN))
     bj.hover_point(STEAM_SCREW_HOLE + V(0.05 * IN, 0, 0.02 * IN))
     hov = getattr(dup_panel(), "hover", None)
-    h.check("the hole's centre is lit", hov is not None and hov.hot is not None, hov and hov.hot)
+    hot = hov.hot if hov is not None else None
+    lit = hot is not None and hov.pick is not None
+    h.check(
+        "the Steam Side Wall's hole is lit",
+        lit
+        and hov.pick.part.Label == STEAM
+        and bool(hot.get("radius"))
+        and abs(hot["point"].x - STEAM_SCREW_HOLE.x) < 0.01
+        and abs(hot["point"].z - STEAM_SCREW_HOLE.z) < 0.01,
+        (hov.pick.part.Label, hot) if lit else hot,
+    )
 
 
 def duplicate_click():
@@ -480,6 +493,8 @@ def duplicate_made():
     # (until 0.1.0-beta.4.5: known open, a Hardware screw's joint was not made on its own
     # geometry and Duplicate With Joints refused it; fix/ki-hardware made it take one)
     h.check("one copy made", made == 1, (made, said))
+    joined = [jm().part1(x).Label + " / " + jm().part2(x).Label for x in (p.made_joints if p else [])[:1]]
+    h.check("the copy is jointed to the Steam Side Wall", any(STEAM in x for x in joined), joined)
     S["duplicated"] = made
     # OK keeps the copy (Esc is Cancel: it takes the copies back, as in Fusion)
     h.task_button("OK")
@@ -493,9 +508,10 @@ def duplicated():
     found = screws()
     want = 4 + S.get("duplicated", 0)
     h.check("%d screws" % want, len(found) == want, [x.Label for x in found])
-    on_steam = [spot for spot in screw_spots() if spot[2] < 0]
+    # in the hole clicked, 4.5 in out on X (not on the turbine's axis)
+    on_steam = [spot for spot in screw_spots() if spot[2] < 0 and spot[:2] == (4.5, 0.0)]
     h.check(
-        "one in the Steam Side Wall when a copy was made",
+        "one in the Steam Side Wall's hole when a copy was made",
         len(on_steam) == S.get("duplicated", 0),
         screw_spots(),
     )
