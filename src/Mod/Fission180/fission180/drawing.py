@@ -1410,6 +1410,17 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     apply_caption(section)  # written under the view, also in the PDF
     if depth is not None and depth[0] != "Full":
         set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
+    if complex_cut:
+        # TechDraw draws a complex section's arrows on the parent with the part's size it
+        # works out when the section computes, 0 until then: a repaint of the parent before
+        # that (the recompute's progress lets the window paint between the parent and the
+        # section) failed: "Complex section failed to create circular arc to close profile"
+        # (drawing2_reopen failed 2 runs of 3 on develop, 2026-12-18). It computes now.
+        try:
+            profile.recompute()
+            section.recompute()
+        except Exception as exc:
+            warn("section %s: %s" % (section.Label, exc))
     return section
 
 
