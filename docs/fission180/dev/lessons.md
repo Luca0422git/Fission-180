@@ -533,6 +533,17 @@ test there only checks that the border is asked for.
   put the curves back from a snapshot taken at the first click (`sketch_infer._spurious_ties`,
   `_restore_moves`). It shows only with a solid arc and a view fitted round a large sketch:
   a test with one small arc fitted to the window did not reproduce it.
+
+- **A new reader of the inference's click record must check which clicks belong to the shape.**
+  (2026-12-18) `_spurious_ties` read a line's ends as the record's first two clicks. After a
+  press-and-drag tangent arc the record still began with the click on the joint (the arc's
+  step commits while `_applying`, so `commit_signal` never closed it): the line from the arc's
+  end was read as clicked from the joint, FreeCAD's Coincident with the arc was left out and
+  the line moved (replay_05_carabiner 2 DoF and 227 mm, vr_pointer unjoined; the older readers
+  matched each click to a vertex and never noticed). A click on the line's own start (FreeCAD
+  makes nothing) is a third click in the middle. Fix: `TangentArc._go_on` starts a new record
+  (`Inference.line_restarted`) and the line's end is the LAST click. Whenever Fission 180
+  restarts FreeCAD's tool itself, close the record too.
 - **A background thread does not unfreeze the window if it calls FreeCAD's C++.** (2026-12-18,
   Simulation's 3 s hand-over of a big study) FreeCAD's C++ calls (`Fem.read`, `writeABAQUS`,
   setting a 160 000-value property) hold Python's lock the whole time, and the window's Python
