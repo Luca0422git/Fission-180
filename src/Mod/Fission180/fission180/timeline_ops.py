@@ -1737,10 +1737,13 @@ def _attached_to(obj, gone):
 
 
 @_picks_paused
-def delete(doc, names):
+def delete(doc, names, transaction=True):
     """Delete steps, one undo step. Later steps keep working where possible: the
     body's history is re-linked around the gap, a sketch that sat on a deleted face
-    stays where it was (with a warning), the sketch of a deleted extrude shows again."""
+    stays where it was (with a warning), the sketch of a deleted extrude shows again.
+    ``transaction=False``: inside the caller's own undo step (deleting a component takes
+    the steps listed in its timeline on other components' bodies; steps only, no
+    component or Hardware step)."""
     names = [n for n in names if doc.getObject(n) is not None]
     if not names:
         return False
@@ -1775,7 +1778,8 @@ def delete(doc, names):
     at_end = tl.at_end
     rolling = [doc.getObject(n) for n in names if rolls_back(doc.getObject(n))]
     remember_references(doc)  # the steps after the gap keep their edges (settle)
-    _transaction(doc, "Delete %s" % title)
+    if transaction:
+        _transaction(doc, "Delete %s" % title)
     try:
         if rolling:
             from . import component_move, components as parts_of_design
@@ -1831,10 +1835,12 @@ def delete(doc, names):
             _follow_root_steps(doc)
         recompute(doc)
     except Exception:
-        doc.abortTransaction()
-        recompute(doc)
+        if transaction:
+            doc.abortTransaction()
+            recompute(doc)
         raise
-    doc.commitTransaction()
+    if transaction:
+        doc.commitTransaction()
     return True
 
 

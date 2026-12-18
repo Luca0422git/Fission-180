@@ -188,10 +188,16 @@ def is_part(obj):
             return False
         if obj.TypeId == "App::Part":
             # (wave 7, components-2) a row inside a copy of a subassembly is no part of
-            # its own: the copy moves as one, as it did when it held its bodies flat
+            # its own: the copy moves as one, as it did when it held its bodies flat.
+            # (0.1.0-beta.4.5.1) except in a pasted copy made since: Fusion's copies are
+            # flexible, a joint moves the part inside it (instances.jointable_inside)
             from . import components
 
-            return not components.is_holder(obj)
+            if not components.is_holder(obj):
+                return True
+            from . import instances
+
+            return instances.jointable_inside(obj)
         if obj.getParentGeoFeatureGroup() is not None:
             return False
         if obj.TypeId == "PartDesign::Body":

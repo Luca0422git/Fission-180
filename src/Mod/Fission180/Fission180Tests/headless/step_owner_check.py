@@ -19,6 +19,8 @@ step_home, timeline_ops.hidden_for):
 5 Saved and opened again: the owner is kept, the timeline lists it the same way.
 6 A step saved before (no owner) stays its body's component's; a deleted owner gives the
   step back to its body's component.
+7 Deleting the component whose timeline lists a step on another component's body deletes
+  that step too (Fusion deletes a component's features), in the same undo step.
 """
 
 import os
@@ -199,7 +201,47 @@ def main():
         setattr(f_b, components.OWNER, "NoSuchComponent")
         _print(_home_label(f_b) == "B", "6 an owner that is gone: its body's component",
                _home_label(f_b))
+    # 7 -- deleting the component that lists a step on another component's body
+    _deleting(doc)
     print("step owner check done %d" % _count[0], flush=True)
+
+
+def _deleting(doc):
+    """7: E (a component of its own) makes a fillet on B's block; deleting E takes the
+    fillet with it (one undo step: Undo brings both back, the fillet still E's)."""
+    doc.UndoMode = 1
+    b_body = doc.getObject("BPad").getParentGeoFeatureGroup()
+    e = components.new_component(doc, "E")
+    _block(doc, "E", e, 200)
+    doc.recompute()
+    before = b_body.Shape.Volume
+    since = components.last_id(doc)
+    doc.openTransaction("Fillet by E")
+    tip = b_body.Tip
+    f = _fillet(b_body, tip, "FilletByE")
+    f.Base = (tip, ["Edge3"])
+    doc.recompute()
+    components.claim_steps(doc, since, e)
+    doc.commitTransaction()
+    name = f.Name
+    rounded = b_body.Shape.Volume
+    _print(rounded < before - 0.01, "7 E's fillet rounds B's block", (before, rounded))
+    _print([o.Name for o in components.owned_elsewhere(doc, e)] == [name],
+           "7 E lists the fillet as its step on another body")
+    components.remove(doc, e)
+    _print(doc.getObject(name) is None, "7 deleting E takes its fillet on B's body")
+    _print(abs(b_body.Shape.Volume - before) < 1e-6, "7 B's block as before E's fillet",
+           (b_body.Shape.Volume, before))
+    _print(b_body.Tip is tip, "7 B's body ends where it did", b_body.Tip and b_body.Tip.Name)
+    doc.undo()
+    doc.recompute()
+    back = doc.getObject(name)
+    _print(back is not None and doc.getObjectsByLabel("E") != [],
+           "7 one Undo brings E and its fillet back")
+    if back is not None:
+        _print(_home_label(back) == "E", "7 still E's step", _home_label(back))
+        _print(abs(b_body.Shape.Volume - rounded) < 1e-6, "7 B's block rounded again",
+               b_body.Shape.Volume)
 
 
 if __name__ == "__main__":

@@ -43,6 +43,7 @@ INSTANCE_OF = "Fission180InstanceOf"  # on an instance part: the component it re
 PATTERN = "Fission180Pattern"  # on a pattern's instance part: the pattern step
 INDEX = "Fission180Index"  # which copy of the pattern (0 = the first copy)
 NESTED = "Fission180Nested"  # on an instance part: it keeps the source's nested components
+FLEXIBLE = "Fission180Flexible"  # on a pasted copy: joints take the parts inside it
 NESTED_OF = "Fission180NestedOf"  # on a component inside an instance: the one it stands for
 COPY_TYPE = "InstanceCopy"
 COPY_OBJECT = "Part::FeaturePython"
@@ -267,6 +268,16 @@ def moves_on_its_own(part):
     return around is not None and pattern_of(around) is None
 
 
+def jointable_inside(part):
+    """True for a part inside a pasted copy made since 0.1.0-beta.4.5.1 (FLEXIBLE): a joint
+    picks it on its own, as in Fusion (every occurrence of a subassembly is flexible). In
+    a copy made before, the copy stays ONE part for joints (what the joints already made
+    on it move must not change)."""
+    if not moves_on_its_own(part):
+        return False
+    return bool(getattr(instance_around(part), FLEXIBLE, False))
+
+
 def keeps_structure(part):
     return bool(getattr(part, NESTED, False)) if is_instance(part) else False
 
@@ -487,6 +498,12 @@ def make_instance(source, parent=components.KEEP, placement=None, pattern=None, 
     bodies.add_prop(part, "App::PropertyBool", NESTED, "Fission180")
     setattr(part, NESTED, True)
     if pattern is None:
+        # (0.1.0-beta.4.5.1) a pasted copy is flexible: joints take a part inside it on its
+        # own. Only copies made from now on: in an older file, joints made on a copy keep
+        # moving the copy as one part, as when they were made.
+        bodies.add_prop(part, "App::PropertyBool", FLEXIBLE, "Fission180")
+        setattr(part, FLEXIBLE, True)
+    if pattern is None:
         wanted = placement if placement is not None else global_placement(source)
         outer = components._container_placement(where)
         part.Placement = outer.inverse().multiply(wanted)
@@ -664,7 +681,7 @@ def hand_over(source, leaving=None):
             comp = _link(holder, NESTED_OF)
             if comp is not None and comp.Name in stand_ins:
                 setattr(holder, NESTED_OF, stand_ins[comp.Name])
-    for prop in (INSTANCE_OF, PATTERN, INDEX, NESTED):
+    for prop in (INSTANCE_OF, PATTERN, INDEX, NESTED, FLEXIBLE):
         if prop in heir.PropertiesList:
             heir.removeProperty(prop)
     if getattr(heir, "Fission180Timeline", True) is False:

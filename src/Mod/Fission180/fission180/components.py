@@ -858,6 +858,8 @@ def remove(doc, component, _top=True, _leaving=None):
     leaving = component if _top else _leaving
     try:
         handed = _hand_over(component, leaving) if leaving is not None else None
+        if _top:
+            _owned_steps_go(doc, component, handed)
         for child in components_in(doc, component):
             remove(doc, child, _top=False, _leaving=leaving)
         try:  # its captured moves (timeline Move steps) go with it
@@ -889,6 +891,51 @@ def remove(doc, component, _top=True, _leaving=None):
         ops.recompute(doc)
         doc.commitTransaction()
     return True
+
+
+def owned_elsewhere(doc, component):
+    """The steps listed in the timeline of ``component`` (or of a component inside it)
+    whose body is in no component inside it: the assembly-context steps it made on other
+    components' bodies (claim_steps)."""
+    from . import timeline_ops
+
+    found = []
+    for obj, body in timeline_ops.steps(doc):
+        if not is_claimed(obj) or is_component(obj):
+            continue
+        home = step_home(obj, body)
+        if home is None or not is_inside(home, component):
+            continue
+        where = container_of(body if body is not None else obj)
+        if where is not None and is_inside(where, component):
+            continue  # it goes with its body
+        found.append(obj)
+    return found
+
+
+def _owned_steps_go(doc, component, handed):
+    """Deleting a component: the steps of its timeline go with it, also those it made on
+    other components' bodies (Fusion deletes a component's features; Guess for these,
+    parity/components.md Part 6). When an occurrence takes over the component
+    (instances.hand_over), the component lives on there: its steps stay, listed under the
+    occurrence."""
+    try:
+        owned = owned_elsewhere(doc, component)
+        if not owned:
+            return
+        if handed is not None:
+            for obj in owned:
+                if step_home(obj) is component:
+                    claim(obj, handed)
+            return
+        from . import timeline_ops
+
+        labels = ", ".join(o.Label for o in owned)
+        timeline_ops.delete(doc, [o.Name for o in owned], transaction=False)
+        log("the steps of %s on other components' bodies went with it: %s"
+            % (component.Label, labels))
+    except Exception as exc:
+        warn("the steps of %s on other components stay: %s" % (component.Label, exc))
 
 
 def _hand_over(component, leaving):
