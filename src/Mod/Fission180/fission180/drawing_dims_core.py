@@ -290,4 +290,11 @@ def validate(data, value=None, kind="Distance"):
         return "The upper tolerance must be above the lower one."
     if s["tolerance"] == "Symmetric" and abs(s["upper"]) < 1e-12:
         return "Type the tolerance (the value after ±)."
+    if s["tolerance"] == "Symmetric" and s["upper"] < 0:
+        # (it was written as ± its size: a minus typed there said nothing it would show)
+        return (
+            "A symmetric tolerance is the same size both ways (±): give it as a positive "
+            "number (%s gives ±%s), or use Deviation for a lower tolerance of its own."
+            % (number(-s["upper"]), number(-s["upper"]))
+        )
     return ""

@@ -86,8 +86,9 @@ STOCK_MODES = (
     ("relative", "Relative size box", True, ""),
     ("fixed", "Fixed size box", True, ""),
     ("solid", "From solid", True, ""),
-    ("rel_cylinder", "Relative size cylinder", False, "Round stock is for turning."),
-    ("fix_cylinder", "Fixed size cylinder", False, "Round stock is for turning."),
+    ("rel_cylinder", "Relative size cylinder", True, ""),
+    ("fix_cylinder", "Fixed size cylinder", True, ""),
+    ("fix_tube", "Fixed size tube", True, ""),
     ("preceding", "From preceding setup", True, ""),
 )
 OFFSET_MODES = (
@@ -138,6 +139,9 @@ SETUP_DEFAULTS = {
         "y_offset": 0.0,
         "z_position": "max",  # the model sits `z_offset` under the stock's top
         "z_offset": 1.0,
+        "diameter": 100.0,  # fixed size cylinder / tube: across
+        "inner_diameter": 50.0,  # fixed size tube: its bore
+        "axis": "z",  # round stock: along the setup's Z, X or Y
     },
     "post": {"program": "1001", "comment": "", "wcs_offset": 1},
 }
@@ -163,10 +167,21 @@ def setup_options(given=None):
         raise CamError("That stock mode is not in Fission 180. %s" % why)
     for key in ("side", "top", "bottom", "round_up", "x_offset", "y_offset", "z_offset"):
         stock[key] = _number(stock[key], key)
-    for key in ("width", "depth", "height"):
+    for key in ("width", "depth", "height", "diameter"):
         stock[key] = _number(stock[key], key)
-        if stock["mode"] == "fixed" and stock[key] <= 0:
+        if stock["mode"] == "fixed" and key != "diameter" and stock[key] <= 0:
             raise CamError("The stock's %s must be more than 0." % key)
+        if (
+            stock["mode"] in ("fix_cylinder", "fix_tube")
+            and key in ("height", "diameter")
+            and stock[key] <= 0
+        ):
+            raise CamError("The stock's %s must be more than 0." % key)
+    stock["inner_diameter"] = _number(stock["inner_diameter"], "inner_diameter")
+    if stock["mode"] == "fix_tube" and not 0 < stock["inner_diameter"] < stock["diameter"]:
+        raise CamError("A tube's inner diameter is more than 0 and less than its diameter.")
+    if stock.get("axis") not in ("x", "y", "z"):
+        raise CamError("Round stock lies along X, Y or Z.")
     for key in list(stock["all"]):
         stock["all"][key] = _number(stock["all"][key], key)
     if opts["operation_type"] != "milling":
@@ -214,11 +229,96 @@ def box_point(b, index):
     return out
 
 
+CYLINDER_MODES = ("rel_cylinder", "fix_cylinder", "fix_tube")
+AXES = {"x": 0, "y": 1, "z": 2}
+
+
+def round_stock(model_box, stock, reach=None):
+    """A round stock (Relative / Fixed size cylinder, Fixed size tube) along the setup's
+    `stock["axis"]` (Z, X or Y), through the middle of the model's box: {"axis": 0 / 1 / 2,
+    "centre": [x, y, z] (the middle, on the axis), "radius", "inner" (a tube's bore radius,
+    else 0), "lo", "hi" (where it starts and ends along the axis)}. `reach`: how far the model
+    reaches from that axis (default: half its box's diagonal across it). Relative: that plus
+    the Side Offset, the Top Offset past the model's + end and the Bottom Offset past its -
+    end; Fixed: the Diameter and the Height (its length), placed along the axis as a fixed
+    box is (that axis's Model Position and Offset)."""
+    m = box(model_box)
+    a = AXES[stock.get("axis") or "z"]
+    others = [i for i in range(3) if i != a]
+    centre = [(m[i] + m[i + 3]) / 2.0 for i in range(3)]
+    if reach is None:
+        reach = math.hypot(*[m[i + 3] - m[i] for i in others]) / 2.0
+    out = {"axis": a, "centre": centre, "inner": 0.0}
+    if stock.get("mode") in ("fix_cylinder", "fix_tube"):
+        out["radius"] = float(stock["diameter"]) / 2.0
+        if stock.get("mode") == "fix_tube":
+            out["inner"] = float(stock["inner_diameter"]) / 2.0
+        length = float(stock["height"])
+        name = "xyz"[a]
+        position = stock.get(name + "_position", "max" if a == 2 else "center")
+        offset = float(stock.get(name + "_offset", 0.0))
+        if position == "min":
+            lo = m[a] - offset
+        elif position == "max":
+            lo = m[a + 3] + offset - length
+        else:
+            lo = centre[a] - length / 2.0
+        out["lo"], out["hi"] = lo, lo + length
+        return out
+    out["radius"] = float(reach) + float(stock.get("side", 0.0))
+    out["lo"] = m[a] - float(stock.get("bottom", 0.0))
+    out["hi"] = m[a + 3] + float(stock.get("top", 0.0))
+    if out["radius"] <= EPS or out["hi"] - out["lo"] <= EPS:
+        raise CamError("The stock offsets leave no stock: make them less negative.")
+    return out
+
+
+def round_box(r):
+    """The box round a round_stock()."""
+    lo = [c - r["radius"] for c in r["centre"]]
+    hi = [c + r["radius"] for c in r["centre"]]
+    lo[r["axis"]], hi[r["axis"]] = r["lo"], r["hi"]
+    return lo + hi
+
+
+def stock_cylinder(model_box, stock, reach=None):
+    """A round stock (Relative / Fixed size cylinder; its axis the setup's Z, through the
+    middle of the model's box): (x, y of the axis, radius, z bottom, z top). `reach`: how
+    far the model reaches from that axis (default: half its box's diagonal). Relative: that
+    plus the Stock Side Offset, the Top and Bottom Offsets above and under the model;
+    Fixed: the Diameter and Height, placed in Z as a fixed box is."""
+    m = box(model_box)
+    cx, cy = (m[0] + m[3]) / 2.0, (m[1] + m[4]) / 2.0
+    if reach is None:
+        reach = math.hypot(m[3] - m[0], m[4] - m[1]) / 2.0
+    if stock.get("mode") == "fix_cylinder":
+        r = float(stock["diameter"]) / 2.0
+        height = float(stock["height"])
+        position = stock.get("z_position", "max")
+        offset = float(stock.get("z_offset", 0.0))
+        if position == "min":
+            z0 = m[2] - offset
+        elif position == "max":
+            z0 = m[5] + offset - height
+        else:
+            z0 = (m[2] + m[5]) / 2.0 - height / 2.0
+        return cx, cy, r, z0, z0 + height
+    r = float(reach) + float(stock.get("side", 0.0))
+    z0 = m[2] - float(stock.get("bottom", 0.0))
+    z1 = m[5] + float(stock.get("top", 0.0))
+    if r <= EPS or z1 - z0 <= EPS:
+        raise CamError("The stock offsets leave no stock: make them less negative.")
+    return cx, cy, r, z0, z1
+
+
 def stock_box(model_box, stock):
     """The stock's box around `model_box` (both in the setup's orientation) for the Stock
-    tab's options (relative size box, fixed size box). "From solid" has its own box."""
+    tab's options (relative size box, fixed size box, the box round a cylinder). "From
+    solid" has its own box."""
     m = box(model_box)
     mode = stock.get("mode", "relative")
+    if mode in CYLINDER_MODES:
+        return round_box(round_stock(model_box, stock))
     if mode == "relative":
         offset_mode = stock.get("offset_mode", "sides_top_bottom")
         if offset_mode == "none":
@@ -449,7 +549,7 @@ TOOL_TYPES = {
     "chamfer": ("Chamfer mill", "chamfer.fcstd", "Chamfer"),
     "drill": ("Drill", "drill.fcstd", "Drill"),
     "spot": ("Spot drill", "drill.fcstd", "Drill"),
-    "tap": ("Tap (right hand)", "tap.fcstd", "Tap"),
+    "tap": ("Tap", "tap.fcstd", "Tap"),
 }
 MILLS = ("flat", "ball", "bull", "face")
 TOOL_MATERIALS = ("Carbide", "HSS")
@@ -474,6 +574,7 @@ TOOL_DEFAULTS = {
     "tip_diameter": 0.0,
     "pitch": 0.0,  # tap: mm a turn (the thread's pitch)
     "thread": "",  # tap: the thread's name ("M6 x 1", "1/4-20 UNC")
+    "hand": "right",  # tap: right hand (G84, spindle M3) or left hand (G74, M4)
     "material": "Carbide",
     "holder": {"name": "", "diameter": 0.0, "length": 0.0},
     "vendor": "",
@@ -546,6 +647,8 @@ def tool_problems(t):
         out.append("The taper angle is between 5 and 85 degrees.")
     if t["type"] == "chamfer" and t["tip_diameter"] >= t["diameter"]:
         out.append("The tip diameter must be smaller than the diameter.")
+    if t["type"] == "tap" and t.get("hand", "right") not in ("right", "left"):
+        out.append("A tap is right hand or left hand.")
     if t["type"] == "tap" and not (0.0 < t["pitch"] <= t["diameter"] / 2.0):
         out.append("A tap needs its pitch (mm a turn), more than 0 and at most half its diameter.")
     c = t["cutting"]
@@ -572,7 +675,7 @@ def tool_title(t):
     return "#%d - %s" % (int(t.get("number", 0)), t.get("name") or tool_size_name(t))
 
 
-def cutting_data(tool_type, diameter, flutes=2, material="Carbide"):
+def cutting_data(tool_type, diameter, flutes=2, material="Carbide", pitch=0.0):
     """Starting speeds and feeds for aluminium and hard woods from the usual formulas:
     spindle speed = 1000 x surface speed / (pi x diameter), feed = speed x flutes x feed per
     tooth. Surface speeds and chip loads are middle-of-the-road handbook values (carbide end
@@ -607,12 +710,14 @@ def cutting_data(tool_type, diameter, flutes=2, material="Carbide"):
         plunge = feed / 3.0
     rpm = round(rpm / 10.0) * 10.0
     if tool_type == "tap":
+        # (a tap goes one pitch a turn: Tapping writes the spindle speed x the pitch)
+        tap = round(rpm * float(pitch), 3) if pitch and float(pitch) > 0 else 10.0
         return {
             "spindle_speed": rpm,
-            "cutting_feed": 10.0,
-            "leadin_feed": 10.0,
-            "plunge_feed": 10.0,
-            "ramp_feed": 10.0,
+            "cutting_feed": tap,
+            "leadin_feed": tap,
+            "plunge_feed": tap,
+            "ramp_feed": tap,
             "stepdown": round(d, 3),
             "stepover": round(d * 0.4, 3),
             "coolant": "flood",
@@ -820,7 +925,8 @@ def to_fctb(t):
         params["ShankDiameter"] = mm(t["shaft_diameter"])
         params["Flutes"] = int(t["flutes"])
         params["Pitch"] = mm(t["pitch"])
-        params["SpindleDirection"] = "Forward"  # (right hand)
+        # (right hand: G84 with the spindle forward; left hand: G74, the spindle reversed)
+        params["SpindleDirection"] = "Reverse" if t.get("hand") == "left" else "Forward"
     elif t["type"] in ("drill", "spot"):
         params["TipAngle"] = "%.4f °" % t["tip_angle"]
     else:
@@ -1835,6 +1941,15 @@ def engine_plan(kind, options, env):
                 },
                 source,
             )
+            # FreeCAD's Helix goes down to the hole's top and across to the helix's start at
+            # rapid speed: with stock above the hole's top (or the top of a blind hole's
+            # material) that was a rapid move into material. Below the Feed Height they are
+            # fed (feeds_below, after the engine), as Fusion feeds down from there
+            parts[-1]["feed_below"] = {
+                "z": h["feed"],
+                "plunge": float(speeds["plunge_feed"]),  # mm/min
+                "cut": float(speeds["cutting_feed"]),
+            }
     elif kind == "drill":
         cycle = passes["cycle"]
         peck = passes.get("peck_depth")
@@ -2307,8 +2422,13 @@ TAP_REFUSED = {
     "marlin": "Marlin cannot tap (no spindle-synchronised feed)",
     "smoothie": "Smoothieware cannot tap (no spindle-synchronised feed)",
     "rrf": "RepRapFirmware cannot tap (no spindle-synchronised feed)",
-    "mach3_mach4": "Mach3 / Mach4's G84 depends on how the machine is set up and was not checked",
-    "refactored_masso_g3": "Masso G3's tapping was not checked",
+    # (FreeCAD 1.1.4's posts for these have no tapping of their own: they write G84 / G74 as
+    # they get them, with nothing for the spindle's synchronisation, M29 or a floating
+    # holder; their controllers' tapping could not be confirmed from that, 2026-12-18)
+    "mach3_mach4": "FreeCAD's Mach3 / Mach4 post has no tapping of its own and Mach3 / "
+    "Mach4's G84 depends on how the machine is set up",
+    "refactored_masso_g3": "FreeCAD's Masso G3 post has no tapping of its own and Masso's "
+    "G84 could not be confirmed",
 }
 
 
@@ -2331,6 +2451,37 @@ def tap_feeds(gcode, feed):
         cmds = [c for c, _p, _n in iter_gcode(raw)]
         if any(c in ("G84", "G74") for c in cmds):
             raw = _F_WORD.sub("", raw).rstrip() + " F%.6f" % float(feed)
+        out.append(raw)
+    return "\n".join(out)
+
+
+def feeds_below(gcode, z, plunge, cut):
+    """A toolpath (FreeCAD's G-code) with no rapid move below the height `z`: a G0 that goes
+    down below it, or moves there, is fed instead: straight down at `plunge`, otherwise at
+    `cut` (the toolpath's own feed unit)."""
+    out = []
+    pos = [None, None, None]
+    mode = None
+    for raw in str(gcode).splitlines():
+        cmd = None
+        params = {}
+        for c, prm, _n in iter_gcode(raw):
+            params = prm
+            if c in MOTION or c in CYCLES:
+                cmd = c
+            elif c == "" and mode is not None:
+                cmd = mode
+        if cmd is not None:
+            mode = cmd
+        start = list(pos)
+        for i, letter in enumerate("XYZ"):
+            if letter in params and cmd in MOTION:
+                pos[i] = params[letter]
+        if cmd == "G0" and pos[2] is not None and pos[2] < z - 1e-9 and None not in start:
+            sideways = any(abs(pos[i] - start[i]) > 1e-9 for i in range(2))
+            feed = cut if sideways else plunge
+            raw = "G1 F%.6f X%.6f Y%.6f Z%.6f" % (feed, pos[0], pos[1], pos[2])
+            mode = "G1"
         out.append(raw)
     return "\n".join(out)
 
@@ -2578,6 +2729,7 @@ def check_gcode(text, expect=None):
     tools = []
     ended = False
     stopped = True
+    turning = None  # "forward" (M3), "reverse" (M4), None: not known (rigid tapping, M29)
     cycle_r = None
     flagged = set()
 
@@ -2615,6 +2767,7 @@ def check_gcode(text, expect=None):
         if "G91" in codes:
             absolute = False
         if "M3" in codes or "M4" in codes:
+            turning = "forward" if "M3" in codes else "reverse"
             spindle = spindle_speed > 0
             stopped = False
             if spindle and spindle_line is None:
@@ -2622,7 +2775,9 @@ def check_gcode(text, expect=None):
             if not spindle:
                 say("s0", "Line %d turns the spindle on without a speed (S)." % line)
         if "M29" in codes and spindle_speed > 0:
-            # (Fanuc's rigid tapping: the spindle turns with the tap's feed from here)
+            # (Fanuc's rigid tapping: the spindle turns with the tap's feed from here, the
+            # way the cycle says: G84 forward, G74 reversed)
+            turning = None
             spindle = True
             stopped = False
             if spindle_line is None:
@@ -2654,6 +2809,21 @@ def check_gcode(text, expect=None):
                 command = code
         if command is None and codes == [""]:
             command = mode
+        if command in ("G84", "G74") and turning is not None:
+            want = "forward" if command == "G84" else "reverse"
+            if turning != want:
+                say(
+                    "taphand",
+                    "Line %d taps %s (%s) with the spindle turning %s (%s): the tap would be "
+                    "driven the wrong way."
+                    % (
+                        line,
+                        "right hand" if command == "G84" else "left hand",
+                        command,
+                        turning,
+                        "M3" if turning == "forward" else "M4",
+                    ),
+                )
         if command in ("G84", "G74") and spindle_speed > 0 and feed:
             # a tap goes one pitch a turn: the feed over the spindle speed is the pitch
             turn = feed / spindle_speed

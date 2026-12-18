@@ -325,6 +325,8 @@ class FlangePanel(Panel):
                 keys.add("bend_radius")
         if self.kind == "edge":
             keys |= {"extent", "position", "angle", "flip", "width_type"}
+            if not self.editing:
+                keys.add("operation")  # Join / New Body (one edge)
             if o["extent"] == "to_object":
                 keys |= {"object", "target_offset"}
             else:
@@ -371,7 +373,10 @@ class FlangePanel(Panel):
                 label.setText(("Offset %d" if offsets else "Distance %d") % word)
         join = self.operation_box.model().item(2)
         if join is not None:
-            join.setEnabled(self._join_body() is not None)
+            join.setEnabled(self.kind == "edge" or self._join_body() is not None)
+        component = self.operation_box.model().item(1)
+        if component is not None:
+            component.setEnabled(self.kind != "edge")  # Fusion: Join or New Body
 
     def _collect(self):
         o = self.options
@@ -503,8 +508,17 @@ class FlangePanel(Panel):
             return False
         self._discard()
         self.refs = []
+        was = self.kind
         self.kind = kind
         self.options.update({"kind": kind})
+        if kind == "edge" or was == "edge":
+            # an edge flange joins its body by default (Fusion), a base flange makes one
+            self._quiet = True
+            try:
+                curve_pick.set_combo(self.operation_box, "join" if kind == "edge" else "new_body")
+                self.operation = self.operation_box.currentData()
+            finally:
+                self._quiet = False
         return True
 
     @safe
@@ -834,6 +848,7 @@ class FlangePanel(Panel):
                     target=self.to_object,
                     hide=False,  # the sketch stays in view while picking; OK hides it
                     offset_refs=self.offset_refs,
+                    edge_operation=self.operation if self.kind == "edge" else "join",
                 )
                 self.made_with = made_with
             else:
@@ -920,7 +935,7 @@ class FlangePanel(Panel):
 
         from . import bodies
 
-        base_obj = self.target.BaseFeature
+        base_obj = flange.source_feature(self.target) or self.target.BaseFeature
         shape = bodies.baked(curves.to_global(base_obj.Shape, base_obj))
         rule = form.effective_rule(
             sheetmetal.rule_for_body(self.body), flange.form_options(self.options)

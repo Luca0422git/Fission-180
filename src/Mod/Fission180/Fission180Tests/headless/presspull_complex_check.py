@@ -249,8 +249,9 @@ def check_wavy():
                 0.97 * area * abs(d) < abs(change) < 1.03 * area * abs(d) and change * d > 0,
                 "%s: %+.1f mm^3, about %+.1f" % (what, change, area * d),
             )
-            if d < 0:
-                _print(len(result.Faces) == 6, "%s: 6 faces (%d)" % (what, len(result.Faces)))
+            # pushed or pulled: 6 faces. A pull continues the side walls upward on a copy of
+            # their surface: face_merge.py makes each wall one face again (it had a seam)
+            _print(len(result.Faces) == 6, "%s: 6 faces (%d)" % (what, len(result.Faces)))
 
 
 def check_rounds():
@@ -293,7 +294,7 @@ def check_rounds():
     _print(time.time() - start < 1.0, "corner balls alone: refused at once")
 
 
-def check_many(limit_first=4.5, limit_again=3.0):
+def check_many(limit_first=4.5, limit_again=1.5):
     holes = plate()
     walls = [f for f in holes.Faces if _kind(f) == "Cylinder"]
     _print(len(walls) == 100, "plate: 100 holes")
@@ -394,6 +395,124 @@ def check_tangent():
         _print("Tangent Chain" in str(exc), "slot end -1: refused with why")
 
 
+def _tool(what, make, want=None, nfaces=None, rel=1e-6):
+    """A face tool's result: valid, the volume worked out by hand, the faces, no step note."""
+    try:
+        notes = []
+        result = make(notes)
+    except Exception as exc:
+        _print(False, "%s: %s" % (what, exc))
+        return None
+    _print(result.isValid(), "%s: a valid solid" % what)
+    if want is not None:
+        _print(
+            _close(result.Volume, want, rel),
+            "%s: volume %.4f, by hand %.4f" % (what, result.Volume, want),
+        )
+    if nfaces is not None:
+        _print(len(result.Faces) == nfaces, "%s: %d faces (%d)" % (what, len(result.Faces), nfaces))
+    _print(not notes, "%s: no step left (%s)" % (what, " ".join(notes)))
+    return result
+
+
+def check_face_tools():
+    """Replace Face and Move Face on the same tricky shapes (bug hunt after the Press Pull
+    work). Before: a flat face replaced or moved onto a parallel plane next to rounds left a
+    lip of the old rounds (30 faces, 1.4 to 2.4 cm^3 off); a dome replaced by a plane above
+    its middle kept a piece of the ball (its sweep went sideways: the normal at the middle of
+    its parameters is on its side); a freeform top replaced by a plane above it kept a step."""
+    from fission180 import move_face, replace_face as rf
+
+    def plane(point, normal):
+        return Part.Plane(point, normal).toShape(-200, 200, -200, 200)
+
+    box = Part.makeBox(40, 30, 20)
+    rounded = box.makeFillet(4, box.Edges)
+    top = [f for f in rounded.Faces if _kind(f) == "Plane" and f.CenterOfMass.z > 19.0]
+    side = [f for f in rounded.Faces if _kind(f) == "Plane" and f.CenterOfMass.x > 39.0]
+    for z in (25.0, 16.0):
+        _tool(
+            "replace the rounded box's top by z = %g" % z,
+            lambda n, z=z: rf.replace(rounded, top, plane(V(0, 0, z), V(0, 0, 1)), report=n),
+            rounded_box(40, 30, z, 4),
+            26,
+        )
+    for d in (3.0, -3.0):
+        _tool(
+            "move the rounded box's top %+g" % d,
+            lambda n, d=d: move_face.move_faces(
+                rounded, top, App.Placement(V(0, 0, d), App.Rotation())
+            ),
+            rounded_box(40, 30, 20 + d, 4),
+            26,
+        )
+    _tool(
+        "move the rounded box's side +2 along x",
+        lambda n: move_face.move_faces(rounded, side, App.Placement(V(2, 0, 0), App.Rotation())),
+        rounded_box(42, 30, 20, 4),
+        26,
+    )
+    wire = Part.Wire(
+        [
+            Part.makeLine(V(0, 0, 0), V(10, 0, 0)),
+            Part.makeLine(V(10, 0, 0), V(10, 0, 10)),
+            Part.Arc(
+                V(10, 0, 10),
+                V(10 * math.cos(math.pi / 4), 0, 10 + 10 * math.sin(math.pi / 4)),
+                V(0, 0, 20),
+            ).toShape(),
+            Part.makeLine(V(0, 0, 20), V(0, 0, 0)),
+        ]
+    )
+    dome = Part.Face(wire).revolve(V(0, 0, 0), V(0, 0, 1), 360)
+    ball = [f for f in dome.Faces if _kind(f) == "Sphere"]
+    _tool(
+        "replace the dome's ball by z = 15",
+        lambda n: rf.replace(dome, ball, plane(V(0, 0, 15), V(0, 0, 1)), report=n),
+        math.pi * 100 * 15,
+        3,
+    )
+    wavy = wavy_block()
+    wavy_top = [f for f in wavy.Faces if _kind(f) == "BSplineSurface" and f.CenterOfMass.z > 0]
+    high = _tool(
+        "replace the wavy top by z = 30",
+        lambda n: rf.replace(wavy, wavy_top, plane(V(0, 0, 30), V(0, 0, 1)), report=n),
+        None,
+        6,
+    )
+    low = _tool(
+        "replace the wavy top by z = 10",
+        lambda n: rf.replace(wavy, wavy_top, plane(V(0, 0, 10), V(0, 0, 1)), report=n),
+        None,
+        6,
+    )
+    if high is not None and low is not None:
+        # the same wavy bottom under both: they differ by the 40 x 40 x 20 between the planes
+        _print(
+            _close(high.Volume - low.Volume, 32000.0, 1e-6),
+            "wavy top by z = 30 and by z = 10 differ by %.4f mm^3 (40 x 40 x 20 = 32000)"
+            % (high.Volume - low.Volume),
+        )
+    end = Part.Face(
+        Part.Wire(
+            [
+                Part.makeLine(V(0, -5, 0), V(20, -5, 0)),
+                Part.Arc(V(20, -5, 0), V(25, 0, 0), V(20, 5, 0)).toShape(),
+                Part.makeLine(V(20, 5, 0), V(0, 5, 0)),
+                Part.Arc(V(0, 5, 0), V(-5, 0, 0), V(0, -5, 0)).toShape(),
+            ]
+        )
+    ).extrude(V(0, 0, 10))
+    right = [f for f in end.Faces if _kind(f) == "Cylinder" and f.CenterOfMass.x > 10.0]
+    for x in (27.0, 22.0):
+        _tool(
+            "replace the slot's round end by x = %g" % x,
+            lambda n, x=x: rf.replace(end, right, plane(V(x, 0, 0), V(1, 0, 0)), report=n),
+            (math.pi * 25 / 2 + 10 * x) * 10,
+            6,
+        )
+
+
 def main():
     for check in (
         check_cone,
@@ -402,6 +521,7 @@ def main():
         check_wavy,
         check_rounds,
         check_tangent,
+        check_face_tools,
         check_many,
     ):
         try:

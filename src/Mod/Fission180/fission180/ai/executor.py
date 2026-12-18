@@ -416,8 +416,22 @@ def _run(tool, args, host):
     except UserError as exc:
         return bridge_core.error_result(str(exc))
     except Exception as exc:  # never let a tool call end Fission 180
-        warn("AI tool %s: %s" % (tool, exc))
+        if not _refusal(exc):  # (a selector or a step that cannot be built is a refusal)
+            warn("AI tool %s: %s" % (tool, exc))
         return bridge_core.error_result("Not done (%s): %s" % (tool, _plain(exc)))
+
+
+def _refusal(exc):
+    """True for an error that is an answer to the AI (its arguments cannot be done here: a
+    selector that picks another number of elements, a step that cannot be built), not a fault
+    of Fission 180's: it is said to the AI, not logged as a warning."""
+    from .. import parameters_core
+    from .ops.core import BuildError
+    from .ops.selectors import SelectionError
+
+    return isinstance(
+        exc, (BuildError, SelectionError, UserError, _NoChange, parameters_core.ParameterError)
+    )
 
 
 def _close_left_transaction(title, failed):
@@ -653,6 +667,7 @@ class Context:
         from .ops.core import BuildError
 
         self._missing = None
+        body = builder.body  # (a failed step that made a new body takes it with it)
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
@@ -677,6 +692,8 @@ class Context:
             except Exception:
                 pass
             builder.objects.pop(step_id, None)
+            if _alive(body):
+                builder.body = body
             text = _plain(exc)
             if isinstance(exc, KeyError):  # an id the design does not have
                 self._missing = exc.args[0] if exc.args else None
@@ -684,8 +701,10 @@ class Context:
                     "there is no step, sketch or body called %s here (get_design and "
                     "get_timeline list the ids)" % text
                 )
-            elif not isinstance(exc, (BuildError, UserError, _NoChange)):
+            elif not _refusal(exc):
                 warn("AI %s: %s" % (self.tool, text))
+            if text.startswith("There is no parameter named"):
+                text = text.rstrip(".") + " (list_parameters lists the parameters there are)."
             return _clean(text), isinstance(exc, _NoChange)
 
     def _changed_nothing(self, doc, before, shapes_before):
@@ -706,6 +725,7 @@ class Context:
         """Build this call with other arguments in a transaction that is taken back: True
         when it builds, breaks no step and (for a tool that changes solids) changes one."""
         ok = False
+        body = builder.body
         doc.openTransaction("AI: trying a value")
         try:
             steps = catalog.to_steps(self.tool, args, step_id)
@@ -722,6 +742,12 @@ class Context:
             doc.abortTransaction()
             _close_left_transaction("AI: trying a value", True)
             builder.objects.pop(step_id, None)
+            # a try that made a new body (a gear, a primitive, a new-body extrude) took it with
+            # it: the next try starts from the body the call started from (else every later
+            # try failed on the deleted body, and "the largest value that fits" was the
+            # search's first, smallest try)
+            if _alive(body):
+                builder.body = body
         return ok
 
     def _largest(self, doc, builder, step_id, before, shapes_before, per_try=0.0, found=None):
@@ -991,9 +1017,19 @@ def resolve(doc, ident, what="step, body or component"):
                 return doc.getObject(item.name)
     except Exception:
         pass
+    lister = _lister(what)
     if len(found) > 1:
-        raise UserError("Several things are called %r: use the id get_design lists." % ident)
-    raise UserError("There is no %s called %r (get_design lists them)." % (what, ident))
+        raise UserError("Several things are called %r: use the id %s lists." % (ident, lister))
+    raise UserError("There is no %s called %r (%s lists them)." % (what, ident, lister))
+
+
+def _lister(what):
+    """The tool that lists the things of a kind: get_drawing for a drawing's views,
+    dimensions and tables (get_design does not list them), else get_design."""
+    words = what.split()
+    if "drawing" in words or words[-1] in ("dimension", "table", "dimensions", "tables"):
+        return "get_drawing"
+    return "get_design"
 
 
 def _in_design(obj):

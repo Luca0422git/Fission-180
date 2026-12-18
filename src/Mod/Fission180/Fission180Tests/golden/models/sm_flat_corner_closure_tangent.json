@@ -124,11 +124,11 @@
       79.26195,
       0
     ],
-    "volume": 9007.12521,
+    "volume": 9001.32661,
     "solids": 1,
     "rel_tol": 1e-06,
     "abs_tol": 0.001,
     "source": "baseline-freecad-1.1.4",
-    "note": "bbox by hand as sm_flat_corner_closure (100 - 2 + BA + 19 by 60 - 2 + BA + 19); the volume is measured: the Corner Closure's own Round relief, cut when it was made, leaves sliver edges and a slit on the bends that the unfolder must ride over (it once stopped on 'Wire is not closed')"
+    "note": "the flat of sm_flat_corner_closure's part (9007.93213, the closed corner with Tear) less the Round relief at the Tangent placement: the 4 mm circle (0.01 mm past both bend zones' far side) takes 6.60565 mm2 of that flat (FreeCAD's common of the two): 9001.32648; measured 9001.32661. Re-measured 2026-12-18: before, the folded-back relief was mostly not cut (9007.12521)"
   }
 }

@@ -1,0 +1,76 @@
+{
+  "id": "sf_rib_draft_pull_flipped",
+  "title": "Rib, 2 degree draft pulled down (the XY plane, Flip Pull), thickness at the top: narrows towards the plate",
+  "tags": [
+    "rib",
+    "fusion-rib",
+    "plastic"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s0",
+      "plane": "XY",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              -10
+            ],
+            [
+              40,
+              -10
+            ],
+            [
+              40,
+              10
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s0",
+      "distance": 5
+    },
+    {
+      "op": "sf_curves",
+      "id": "r",
+      "plane": "XZ",
+      "curves": [
+        {
+          "line": [
+            0,
+            15,
+            40,
+            15
+          ]
+        }
+      ],
+      "offset": 0
+    },
+    {
+      "op": "sf_rib",
+      "id": "rib",
+      "curves": "r",
+      "thickness": 2,
+      "draft_angle": 2,
+      "pull": "XY",
+      "flip_pull": true,
+      "thickness_at": "top"
+    }
+  ],
+  "expect": {
+    "volume": 4660.316922033009,
+    "note": "A plate 40 x 20 x 5 (z 0..5) = 4000. A rib along the line z = 15 across the whole plate (x 0..40) on the XZ plane through the plate's middle, To Next: down to the plate's top, 10 high, 2 thick (40 x 10 x 2 = 800 undrafted). Pulled down, 2 thick at the curve (the top) and narrower towards the plate: the mirror of sf_rib_draft, the same volume 800 - 4000 tan 2deg = 660.3169220.",
+    "solids": 1,
+    "source": "analytic"
+  }
+}

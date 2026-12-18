@@ -1873,6 +1873,9 @@ class Panel:
     # (a value of 0) says nothing of one during the drag (review finding DRAFT-2-F2: the
     # first move of a drag froze the handle for 0.5-1.3 s)
     HEAVY_FACES = 120
+    # The dialog's texts write lengths as "<number> mm" (the PLASTIC tools' messages): its
+    # labels show them in the design's units (design_units.follow_in_labels)
+    DESIGN_UNIT_TEXTS = False
 
     def __init__(self, doc, transaction):
         from . import ui_icon
@@ -1927,6 +1930,13 @@ class Panel:
 
     def finish_layout(self):
         self.layout.addRow(self.message)
+        if self.DESIGN_UNIT_TEXTS:
+            try:  # the dialog's messages say lengths in the design's units
+                from . import design_units
+
+                design_units.follow_in_labels(self.form, self.doc)
+            except Exception as exc:
+                warn("dialog texts in the design's units: %s" % exc)
 
     # -- a number typed over the 3D view --------------------------------------------------
     def typing_box(self):

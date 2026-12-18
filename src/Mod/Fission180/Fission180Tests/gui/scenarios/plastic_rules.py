@@ -369,6 +369,11 @@ def rib_follows_rule():
         p is not None and abs(p.thickness.value() - 1.5) < 1e-9,
         p and p.thickness.value(),
     )
+    h.check(
+        "and the rule's draft on its sides (1.5 deg)",
+        p is not None and abs(p.draft.value() - 1.5) < 1e-9,
+        p and p.draft.value(),
+    )
     ps.esc()
 
 

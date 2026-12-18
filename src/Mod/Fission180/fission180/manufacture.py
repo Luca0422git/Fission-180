@@ -26,6 +26,7 @@ bodies; nothing of FreeCAD's own CAM workbench is stored in the design):
 """
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -425,6 +426,41 @@ class Frame:
                     "Stock From preceding setup: the setups take their stock in a circle."
                 )
             stock_box = _box_of([self.stock_solid])
+        elif stock["mode"] in core.CYLINDER_MODES:
+            import Part
+
+            # round stock along the setup's Z, X or Y: as far round as the model reaches from
+            # that axis through the middle of its box (every corner of the model's edges)
+            axis = core.AXES[stock.get("axis") or "z"]
+            others = [i for i in range(3) if i != axis]
+            mid = [(model_box[i] + model_box[i + 3]) / 2.0 for i in range(3)]
+            reach = 0.0
+            for shape in oriented:
+                points = [v.Point for v in shape.Vertexes]
+                for edge in shape.Edges:
+                    points += edge.discretize(24)
+                for q in points:
+                    reach = max(reach, math.hypot(*[q[i] - mid[i] for i in others]))
+            rs = core.round_stock(model_box, stock, reach)
+            direction = V(*[1.0 if i == axis else 0.0 for i in range(3)])
+            base = V(*[rs["lo"] if i == axis else rs["centre"][i] for i in range(3)])
+            length = rs["hi"] - rs["lo"]
+            self.stock_solid = Part.makeCylinder(rs["radius"], length, base, direction)
+            if rs["inner"] > 0:
+                bore = Part.makeCylinder(
+                    rs["inner"], length + 2.0, base - direction * 1.0, direction
+                )
+                self.stock_solid = self.stock_solid.cut(bore)
+                try:
+                    into = sum(s.common(bore).Volume for s in oriented)
+                except Exception:
+                    into = 0.0
+                if into > 1e-3:
+                    self.bore_note = (
+                        "The model reaches into the tube's bore (%s mm3 of it): make the "
+                        "Inner Diameter smaller." % core.fmt(into, 1)
+                    )
+            stock_box = core.round_box(rs)
         elif stock["mode"] == "solid":
             solid = getattr(setup, "CamStockSolid", None)
             if solid is None or not bodies.alive(solid) or not bodies.has_solid(solid):
@@ -462,6 +498,8 @@ class Frame:
         self.warnings = core.stock_warnings(self.model_box, self.stock_box)
         if self.rest_note:
             self.warnings.append("Stock From preceding setup: " + self.rest_note)
+        if getattr(self, "bore_note", None):
+            self.warnings.append(self.bore_note)
 
     def stock_shape(self, design=True):
         """The stock as a solid, in design coordinates (or the setup's)."""
@@ -1349,7 +1387,9 @@ ENGINE_VERSION = 2
 # 0.1.0-beta.4.0.3, the scan round the part, a finer grid and every depth (manufacture_core
 # waterline_margin / waterline_sample; before: none on a tight stock, the whole wall at once).
 # contour2d 2: the patch after 0.1.0-beta.4.5.0, Fission 180's own leads (with tabs too; G41 / G42).
-KIND_VERSIONS = {"contour3d": 2, "contour2d": 2}
+# bore / circular 2: no rapid move below the Feed Height (FreeCAD's Helix rapids down to the
+# hole's top and across: into the stock above it).
+KIND_VERSIONS = {"contour3d": 2, "contour2d": 2, "bore": 2, "circular": 2}
 
 
 def result(op):
@@ -1416,6 +1456,10 @@ def _engine_tool(options):
         "fctb": core.to_fctb(tool),
         "number": tool["number"],
         "spindle": f["spindle_speed"],
+        # (a left-hand tap turns the spindle backwards: M4, FreeCAD's G74)
+        "spindle_dir": (
+            "Reverse" if tool["type"] == "tap" and tool.get("hand") == "left" else "Forward"
+        ),
         "hfeed": f["cutting_feed"],
         "vfeed": f["plunge_feed"],
         "rapid": RAPID_RATE,
@@ -1742,6 +1786,10 @@ def _with_feeds(found, planned_parts):
             leadin=lead,
             before_leads=item.get("before_leads"),
         )
+        if planned.get("feed_below"):
+            # (bore, circular: no rapid move below the Feed Height)
+            below = planned["feed_below"]
+            text = core.feeds_below(text, below["z"], below["plunge"] / 60.0, below["cut"] / 60.0)
         if planned.get("tap"):
             # (FreeCAD puts the tool controller's feed on the tapping cycle: one pitch a turn)
             text = core.tap_feeds(text, float(planned["tap"]["feed"]) / 60.0)
@@ -2009,8 +2057,10 @@ def playback(setup, ops=None, max_cells=None):
             }
         )
     kwargs = {"max_cells": max_cells} if max_cells else {}
-    if fr.rest and fr.stock_solid is not None:
-        # (Stock From preceding setup: the simulation starts from what that setup left)
+    round_stock = fr.options["stock"]["mode"] in core.CYLINDER_MODES
+    if (fr.rest or round_stock) and fr.stock_solid is not None:
+        # (Stock From preceding setup: the simulation starts from what that setup left;
+        # a round stock: from the cylinder, not its box)
         points, tris = fr.stock_solid.tessellate(0.1)
         kwargs["surface"] = ([(p.x, p.y, p.z) for p in points], tris)
     return manufacture_sim.Playback(fr.stock_box, items, RAPID_RATE, **kwargs)
