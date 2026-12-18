@@ -173,13 +173,14 @@ through another value." (FreeCAD said "Constraints[5] reference creates a cyclic
   in, ft, deg, rad and No Units are.
 - (Closed 2026-12-18, 2b.) A starred sketch dimension was remembered by its place in the
   sketch's list: a dimension deleted before it moved the star onto the next one.
-- A pattern of bodies takes a plain number as its quantity (FreeCAD cannot add bodies while
-  it rebuilds; the modify builder's item).
-- Joint offsets and other fields without a stored formula take a parameter's value when it
-  is typed and do not follow it afterwards. (The Move dialog's values follow it since the
-  known-issues pass of 2026-12-17, for bodies, copies, faces and captured moves of
-  components. A move of components without Capture Position is no timeline step, in Fusion
-  either: it takes the value once and its dialog lists no formula.)
+- Fields without a stored formula (joint limits, Drive Joints' value, a Motion Study's
+  points) take a parameter's value when it is typed and do not follow it afterwards. The
+  quantity of a pattern of bodies or components follows it (wave 7; components
+  2026-12-17); so do the Move dialog's values (2026-12-17: bodies, copies, faces and captured
+  moves of components; a move of components without Capture Position is no timeline step,
+  in Fusion either: it takes the value once and its dialog lists no formula) and a joint's
+  or joint origin's Offset X / Y / Z and Angle (2026-12-18: the dialog lists them; after a
+  change the part is put where the offsets now take it, as an edit of the offset does).
 - A length under 0.1 mm is written in µm by FreeCAD's value boxes (the "Standard" unit
   schema; the only schema that always writes mm would write pressure as kg/(mm*s^2)).
 - `log` is the natural logarithm (FreeCAD's); `ln` is accepted too. Fusion's `log` is base 10
