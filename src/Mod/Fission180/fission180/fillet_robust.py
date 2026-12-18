@@ -76,7 +76,7 @@ import contextlib
 import math
 import time
 
-from . import blend, fillet_section
+from . import blend, edge_kind, fillet_section
 from . import merge_faces
 
 TOL = 1e-6
@@ -1745,6 +1745,12 @@ def first(kind, shape, items, tag, once):
 
 
 def _first(kind, shape, items, tag, once):
+    # Both edges of a flat band at half its width: a full round, which the kernel's one run
+    # never builds (and the band's split edges look like tangent ends): built at once.
+    result = _full_round_bands(kind, shape, items, tag, once)
+    if result is not None:
+        _STATE["used"] = "fullround"
+        return result
     threaded = _thread_source(shape) is not None  # (its bevel lands on the part under it)
     shape_key = _shape_key(shape)
     # No size will do where the two faces run into each other at an end of the edge: said
@@ -1909,6 +1915,10 @@ def _retry(kind, shape, items, tag, once, error, ran=True):
     if result is not None:
         _STATE["used"] = "tolerance"
         return result
+    result = _full_round_bands(kind, shape, items, tag, once)
+    if result is not None:
+        _STATE["used"] = "fullround"
+        return result
     _STATE["sections"] = _STATE["turns"] = _STATE["overhang"] = _STATE["runout"] = 0
     _STATE["why"] = ""
     result, blocked = _by_groups(kind, shape, items, tag, once, ran)
@@ -1937,6 +1947,175 @@ def _retry(kind, shape, items, tag, once, error, ran=True):
     if why == "corner" and not blocked:
         raise Refused(str(error) or "command not done", [], "corner")
     raise Refused(str(error) or "command not done", blocked, why if blocked else "")
+
+
+# -- a flat band rounded at half its width along both its edges (a full round) -------------------
+# Rounds of half a face's width on both its edges meet in its middle and take the face away: a
+# full round. OpenCASCADE cannot build two rounds that leave nothing between them (the book's
+# Carabiner: an 8 mm square swept round a loop, its top's two edges rounded 4 mm: "command not
+# done"; Fusion builds it). Fission 180's Full Round handles a band between flat, parallel
+# walls (fillet_sets.full_round); here a band of any shape that keeps its width (a ring round a
+# loop): the part minus what lies over the round, i.e. the band's layer of half its width
+# under it, less a tube of that radius along the band's middle line, sunk by the radius.
+BAND_TOL = 1e-6  # mm: the band's width, and the walls' squareness (as a cosine)
+
+
+def _band_faces(shape, picked):
+    """[(faces, plane normal)]: each group of flat faces in one plane, joined along edges,
+    whose every outside edge is picked (`picked`: edge hashes -> edges)."""
+    import FreeCAD as App
+
+    flats = []
+    for face in shape.Faces:
+        try:
+            if face.Surface.__class__.__name__ != "Plane":
+                continue
+            if not any(
+                any(e.isSame(x) for x in picked.get(e.hashCode(), ())) for e in face.Edges
+            ):
+                continue  # (only faces a picked edge bounds: cheap on a big part)
+            u0, u1, v0, v1 = face.ParameterRange
+            n = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+            flats.append((face, App.Vector(n), App.Vector(face.Surface.Position)))
+        except Exception:
+            continue
+    used = [False] * len(flats)
+    bands = []
+    for i, (face, n, origin) in enumerate(flats):
+        if used[i]:
+            continue
+        group, normal = [face], n
+        used[i] = True
+        grown = True
+        while grown:
+            grown = False
+            for j, (other, m, o) in enumerate(flats):
+                if used[j] or m.getAngle(normal) > 1e-9 or abs((o - origin).dot(normal)) > 1e-7:
+                    continue
+                if any(e.isSame(f) for g in group for e in g.Edges for f in other.Edges):
+                    group.append(other)
+                    used[j] = True
+                    grown = True
+        counted = {}
+        for g in group:
+            for e in g.Edges:
+                if edge_kind.is_degenerate(e):
+                    continue
+                key = e.hashCode()
+                found = counted.setdefault(key, [])
+                if not any(e.isSame(x) for x in found):
+                    found.append(e)
+                else:
+                    found.append(e)  # (an edge between two faces of the group: inside)
+        outside = []
+        for key, found in counted.items():
+            if len(found) == 1:
+                outside.append(found[0])
+        if outside and all(
+            any(e.isSame(x) for x in picked.get(e.hashCode(), ())) for e in outside
+        ):
+            bands.append((group, normal))
+    return bands
+
+
+def _full_round(shape, faces, normal, radius):
+    """`shape` with the band `faces` (plane normal `normal`) fully rounded at `radius` (half
+    its width), or None where that is not exact here: the band is one face with one hole
+    (a ring) of that width everywhere, its edges meet walls square to it, deep enough."""
+    import Part
+
+    try:
+        band = Part.makeShell(faces).removeSplitter().Faces
+        if len(band) != 1 or len(band[0].Wires) != 2:
+            return None
+        band = band[0]
+        outer = band.OuterWire
+        inner = [w for w in band.Wires if not w.isSame(outer)][0]
+        for edge in outer.Edges:  # the same width everywhere: twice the radius
+            t0, t1 = edge.FirstParameter, edge.LastParameter
+            for k in (0.0, 0.25, 0.5, 0.75, 1.0):
+                point = edge.valueAt(t0 + (t1 - t0) * k)
+                if abs(inner.distToShape(Part.Vertex(point))[0] - 2.0 * radius) > BAND_TOL:
+                    return None
+        for face in shape.Faces:  # the walls beside its edges stand square to it
+            if any(face.isSame(f) for f in faces):
+                continue
+            touching = [e for e in face.Edges if any(e.isSame(b) for b in band.Edges)]
+            for edge in touching:
+                mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+                u, v = face.Surface.parameter(mid)
+                if abs(face.normalAt(u, v).dot(normal)) > BAND_TOL:
+                    return None
+        middle = outer.makeOffset2D(-radius, 0, False, False, False)
+        if middle is None or middle.isNull() or not middle.Edges:
+            return None
+        axis = middle.translated(normal * -radius)
+        start = axis.Edges[0]
+        circle = Part.Wire(
+            Part.makeCircle(
+                radius, start.valueAt(start.FirstParameter), start.tangentAt(start.FirstParameter)
+            )
+        )
+        tube = Part.Wire(axis.Edges).makePipeShell([circle], True, False)
+        if tube is None or tube.isNull() or not tube.isValid():
+            return None
+        layer = band.extrude(normal * -radius)
+        if layer.cut(shape).Volume > 1e-6 * max(1.0, layer.Volume):
+            return None  # (the walls are not that deep everywhere)
+        rounded = shape.cut(layer.cut(tube))
+        if rounded is None or rounded.isNull() or len(rounded.Solids) != len(shape.Solids):
+            return None
+        return rounded
+    except Exception:
+        return None
+
+
+def _full_round_bands(kind, shape, items, tag, once):
+    """The pick where it takes both edges of a flat band at half its width (a full round):
+    those bands rounded (_full_round), the rest of the pick blended on that in one run. None
+    when no band is picked so, or a step of it does not build."""
+    if kind != "fillet" or not items:
+        return None
+    sizes = {(round(a, 9), round(b, 9)) for _i, a, b in items}
+    if len(sizes) != 1:
+        return None
+    (radius, other), = sizes
+    if radius != other or radius <= 0:
+        return None
+    picked = {}
+    for index, _a, _b in items:
+        edge = _edge(shape, index)
+        picked.setdefault(edge.hashCode(), []).append(edge)
+    bands = _band_faces(shape, picked)
+    if not bands:
+        return None
+    work = shape
+    on_band = set()
+    for faces, normal in bands:
+        rounded = _full_round(work, faces, normal, radius)
+        if rounded is None:
+            return None
+        for f in faces:
+            for e in f.Edges:
+                on_band.add(e.hashCode())
+        work = rounded
+    rest = []
+    for item in items:
+        edge = _edge(shape, item[0])
+        if edge.hashCode() in on_band and any(
+            edge.isSame(e) for faces, _n in bands for f in faces for e in f.Edges
+        ):
+            continue
+        carried = _carry_item(shape, item, work)
+        if carried is None:
+            return None
+        rest.append(carried)
+    if rest:
+        try:
+            work = once(kind, work, _merge(rest), tag)
+        except Exception:
+            return None
+    return work if sound(work, shape) else None
 
 
 def _alone(kind, shape, items, tag, once):

@@ -676,6 +676,58 @@ def trimmed_copy():
     App.closeDocument(doc.Name)
 
 
+def _slot(sk):
+    """A Center to Center Slot (the tool's own build) from (20, 0) to (24, -19), 2 wide: its
+    centres and width dimensioned, fully constrained. Returns its four visible curves."""
+    from fission180 import sketch_build
+    from fission180 import sketch_draw_core as draw_core
+
+    shape = sketch_build.add_linear_slot(sk, draw_core.CENTER_TO_CENTER, (20.0, 0.0),
+                                         (24.0, -19.0), 2.0)
+    a1, a2 = shape["arcs"]
+    sk.addConstraint([
+        Sketcher.Constraint("DistanceX", -1, 1, a1, 3, 20.0),
+        Sketcher.Constraint("DistanceY", -1, 1, a1, 3, 0.0),
+        Sketcher.Constraint("DistanceX", -1, 1, a2, 3, 24.0),
+        Sketcher.Constraint("DistanceY", -1, 1, a2, 3, -19.0),
+        Sketcher.Constraint("Radius", a1, 1.0),
+    ])
+    return [g for g in shape["ids"] if g != shape["line"]]
+
+
+def slot_patterns():
+    """The Carabiner's slots (book replay 05): a fully constrained Center to Center Slot,
+    its four curves patterned round its own first centre (8, five left out: Suppression)
+    and along X: the sketch stays fully constrained. A slot's ends are half circles: tied by
+    their two ends and Equal, a copy's half circle kept a degree of freedom each (the
+    centre slides across the chord: at a half circle Equal says nothing the ends do not),
+    4 to 6 left after the book's pattern (2026-12-18)."""
+    doc, sk = _new("PatternSlot")
+    slot = _slot(sk)
+    _print(_dof(sk) == 0, "slot: the slot is fully constrained (%d)" % _dof(sk))
+    values = dict(_defaults(_Circular).values, quantity=8)
+    _make(_Circular, sk, objects=list(slot), values=values, center=(slot[0], 3),
+          suppressed={1, 2, 3, 4, 5})
+    _print(len(_copies(sk)) == 2, "slot: two copies kept (%s)" % sorted(_copies(sk)))
+    _print(_dof(sk) == 0, "slot circular: still fully constrained (DoF %d)" % _dof(sk))
+    _clean(sk, "slot circular")
+    radius = [i for i, c in enumerate(sk.Constraints) if c.Type == "Radius"][0]
+    sk.setDatum(radius, App.Units.Quantity("1.5 mm"))
+    _clean(sk, "slot circular: the slot made 3 wide")
+    ends = [sk.Geometry[g].Radius for geos in _copies(sk).values() for g in geos
+            if sk.Geometry[g].TypeId == "Part::GeomArcOfCircle"]
+    _print(len(ends) == 4 and all(abs(r - 1.5) < TOL for r in ends),
+           "slot circular: the copies' ends follow (%s)" % ends)
+    App.closeDocument(doc.Name)
+    doc, sk = _new("PatternSlotRect")
+    slot = _slot(sk)
+    values = dict(_defaults(tools.SketchRectangularPattern).values, quantity=3, distance=20.0)
+    _make(tools.SketchRectangularPattern, sk, objects=list(slot), values=values)
+    _print(_dof(sk) == 0, "slot rectangular: still fully constrained (DoF %d)" % _dof(sk))
+    _clean(sk, "slot rectangular")
+    App.closeDocument(doc.Name)
+
+
 def main():
     for case in (
         rectangular_quantity,
@@ -688,6 +740,7 @@ def main():
         direction_line_turns,
         objects_change,
         trimmed_copy,
+        slot_patterns,
     ):
         try:
             case()
