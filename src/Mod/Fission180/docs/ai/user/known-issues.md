@@ -172,8 +172,9 @@ time you start it, but treat that as a safety net, not a plan.
 ## Things to watch out for
 
 - **Check every CNC program before it runs on a machine**: simulate it, read the G-code, and make
-  the first run in the air above the part. Fission 180 cannot know your machine, clamps or tool
-  lengths, and Simulate checks rapid moves of the cutter only, not the holder or the shaft.
+  the first run in the air above the part. Fission 180 cannot know your machine or clamps, and
+  Simulate checks the holder only when the tool has a holder diameter and the right Length
+  Below Holder (Tool Library > Edit), and not against clamps or the machine.
 - **Hardware sizes come from the published standards**, and a few families were not checked
   against a second source (ISO 7040 lock nuts, ISO 2338 pins, set screw points, inch low and
   flat head socket screws, jam nuts): check a size on the supplier's sheet before ordering.

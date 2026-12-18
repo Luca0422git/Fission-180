@@ -1497,7 +1497,11 @@ class Run:
                 data = op_data(op)
                 key = "p%d" % len(job["tools"])
                 job["tools"][key] = _engine_tool(data["options"])
-                items.append({"label": op.Label, "tool": key, "gcode": program(op)})
+                text = program(op)
+                if self.post_spec["post"] in core.EXPAND_CYCLES_POSTS:
+                    # (a controller without G73 / G85: the cycles as plain moves)
+                    text = core.expand_cycles(text)
+                items.append({"label": op.Label, "tool": key, "gcode": text})
             job["post"] = {
                 "post": self.post_spec["post"],
                 "args": self.post_spec.get("args") or "--no-show-editor",

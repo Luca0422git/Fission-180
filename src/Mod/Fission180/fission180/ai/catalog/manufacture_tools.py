@@ -84,7 +84,7 @@ OPTIONS_HELP = (
     "inverse_wear: 2D Contour, G41 / G42 for LinuxCNC, Mach3 / Mach4 or Fanuc), stepover, optimal_load, multiple_depths, stepdown, "
     "finishing_passes, finishing_stepover, stock_to_leave, radial_stock, axial_stock, "
     "pass_angle, pass_extension, both_ways, chamfer_width, chamfer_tip_offset, cycle "
-    "drilling | counterboring | chip_breaking | deep_drilling, peck_depth, dwell, "
+    "drilling | counterboring | chip_breaking | deep_drilling | reaming, peck_depth, dwell, "
     "tip_through, break_through, pitch}; linking {lead_in, lead_out, lead_radius, "
     "lead_sweep (degrees), lead_linear (mm), entry_points [[x, y, z], ...] (2D Contour: where "
     "it starts), ramp "
@@ -376,11 +376,13 @@ define(
     "without the pictures): machining time (s), cutting and rapid distances (mm), the stock's "
     "volume and the volume removed (mm3, within a few percent: a grid of columns), "
     "collisions (rapid moves into material: operation, G-code line, place in setup "
-    "coordinates, depth mm), and the stock compared with the model: gouges (the tool cut into "
+    "coordinates, depth mm), holder_collisions (the shoulder above the flutes, the shaft or "
+    "the holder in material during any move: part, operation, G-code line, place, depth; the "
+    "holder only when the tool has a holder diameter), and the stock compared with the model: gouges (the tool cut into "
     "the part: area, deepest, where, the operation) and stock_left_on_model (most and mean "
-    "left above the part: a finishing pass needed?). Empty collisions and no gouge is what a "
-    "safe program has. operations: only these; each needs an up-to-date toolpath "
-    "(cam_generate). Only the cutter is checked, not the holder or clamps. 1 to 10 s (a 3D "
+    "left above the part: a finishing pass needed?). Empty collisions and holder_collisions "
+    "and no gouge is what a safe program has. operations: only these; each needs an up-to-date toolpath "
+    "(cam_generate). Clamps and the machine are not checked. 1 to 10 s (a 3D "
     "finishing toolpath of 100,000 moves: a minute). Changes nothing. " + SETUP_HELP,
     schema(
         {
