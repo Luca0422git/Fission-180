@@ -17,7 +17,9 @@ B  Hardware..., Washer, the pointer over the screw's head: the washer shows unde
    in. OK: jointed to the screw.
 C  Hardware..., Nut, a click on the head: the nut goes against the washer (z -5.9..-3.5). OK.
    One Undo takes the nut away, Redo brings it back. Hardware..., Washer, a click on the head:
-   a second washer under the head, the screw out again, the nut where it was. OK.
+   a second washer under the head, the screw out again, the nut where it was. OK. Its
+   component deleted in the browser (Delete key): the screw back in; one Undo brings both
+   back, Redo takes both away, Undo again.
 D  Hardware..., Screw, a click on the sketch point: the screw stands on it with its hole
    made, jointed to the point. OK.
 E  The screw, its two washers and the nut picked in the browser, ASSEMBLE > Duplicate With
@@ -36,6 +38,7 @@ from PySide import QtCore, QtWidgets
 from Fission180Tests.gui import bodies_steps as bs
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import timeline_input as tl
 from Fission180Tests.gui import vex_steps as vx
 
 V = App.Vector
@@ -403,6 +406,52 @@ def c_under_head():
     vx.ok()
 
 
+def c_select_top():
+    from fission180 import hardware
+
+    top = [w for w in steps_of("washer") if zrange(w)[2] >= 5.0]
+    S["top_washer"] = hardware.component_of(top[0]).Label if top else ""
+    h.check("the washer under the head is in the browser", tl.click_row(S["top_washer"]))
+
+
+def c_delete_top():
+    from Fission180Tests.gui import widget_input as w
+
+    w.key(tl.tree(), QtCore.Qt.Key_Delete)
+
+
+def c_deleted_top():
+    washers = steps_of("washer")
+    h.check(
+        "browser Delete: the washer under the head is gone, the screw back in",
+        len(washers) == 1 and screw_top() == 8.0,
+        ([zrange(x) for x in washers], screw_top()),
+    )
+    vx.undo()
+
+
+def c_undone_top():
+    h.check(
+        "one Undo: the washer back under the head, the screw out again",
+        len(steps_of("washer")) == 2 and screw_top() == 8.5,
+        (len(steps_of("washer")), screw_top()),
+    )
+    vx.redo()
+
+
+def c_redone_top():
+    h.check(
+        "Redo: gone again, the screw back in",
+        len(steps_of("washer")) == 1 and screw_top() == 8.0,
+        (len(steps_of("washer")), screw_top()),
+    )
+    vx.undo()
+
+
+def c_kept_top():
+    h.check("Undo again: the washer under the head for what follows", screw_top() == 8.5)
+
+
 # -- D: a sketch point ----------------------------------------------------------------------------
 def d_screw():
     p = panel()
@@ -608,6 +657,12 @@ h.run(
         c_washer_again,
         c_head_click,
         c_under_head,
+        c_select_top,
+        c_delete_top,
+        c_deleted_top,
+        c_undone_top,
+        c_redone_top,
+        c_kept_top,
         open_hardware,
         d_screw,
         d_hover,
