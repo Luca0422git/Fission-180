@@ -3363,6 +3363,7 @@ class Job:
 
     def _build_model(self):
         self._slices = self._model_slices()
+        self._run_slices()
 
     def _model_slices(self):
         """(turns on the caller's thread) the model, the run's objects, Gmsh started."""

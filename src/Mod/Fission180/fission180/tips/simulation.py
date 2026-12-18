@@ -112,12 +112,11 @@ TIPS = {
     "Fission180_SimAutoContacts": {
         "summary": "Find the bodies that touch and choose how they act on each other.",
         "what": (
-            "When a study has several bodies, the solver must know which ones touch. Automatic "
-            "Contacts finds faces within the tolerance of each other and gives each pair the "
-            "contact type chosen here: Bonded (glued, the usual choice), Separation (they may "
-            "open and slide), Sliding (they slide but never open), Rough (they may open but "
-            "never slide) or No Contact. The study does this by itself at solve time; this "
-            "dialog shows the pairs first."
+            "The solver must know which bodies touch. Automatic Contacts finds faces within "
+            "the tolerance of each other and gives each pair the type chosen here: Bonded "
+            "(glued, the usual choice), Separation (may open and slide), Sliding (slides, never "
+            "opens), Rough (may open, never slides) or No Contact. The study does this by "
+            "itself at solve time; this dialog shows the pairs first."
         ),
         "steps": [
             "Click Automatic Contacts.",

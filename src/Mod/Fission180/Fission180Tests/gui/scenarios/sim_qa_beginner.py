@@ -261,7 +261,9 @@ def c_check():
     d1 = s.sim().summary(first).get("stats", {}).get("displacement", {}).get("max", 0.0)
     d2 = s.sim().summary(clone).get("stats", {}).get("displacement", {}).get("max", 0.0)
     h.check("C the first study unchanged", abs(d1 - state["d1"]) < 1e-9 * max(d1, 1), (d1, state))
-    h.check("C the clone moves twice as far", abs(d2 / d1 - 2.0) < 1e-6 if d1 else False, (d1, d2))
+    # (twice within 1e-4: CalculiX's equation solver is exact to a few parts per million, 5e-6
+    # on this beam's mesh since the default mesh fits its walls, 1e-7 on the coarser one)
+    h.check("C the clone moves twice as far", abs(d2 / d1 - 2.0) < 1e-4 if d1 else False, (d1, d2))
     h.check("C both up to date", not s.sim().out_of_date(first) and not s.sim().out_of_date(clone))
     state["undo"] = list(doc.UndoNames)
     h.check("C no solve among the undo steps", not any("olve" in n for n in doc.UndoNames))
