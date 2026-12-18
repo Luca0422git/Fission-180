@@ -165,9 +165,6 @@ time you start it, but treat that as a safety net, not a plan.
   Grid does), and the grid that adapts to the zoom can draw its lines up to 75 pixels apart, so
   a click can move by up to half that. Fusion's grid may be finer on the screen (not confirmed).
   *Workaround:* zoom in (the grid gets finer) or untick Snap.
-- **A Box, Cylinder, Sphere, Torus, Coil, Pipe or Gear that goes into two bodies cuts only the
-  one it goes into most** (Revolve, Sweep, Loft and Extrude cut every body in their way).
-  *Workaround:* make a second one for the other body, or use Extrude.
 - **The AI tools' steps on the Front plane grow towards the front** (their help says so: a
   positive distance goes along -Y there); the dialogs go away from you. *Workaround:* ask the
   AI for the side you want ("towards the back", or a negative distance).
