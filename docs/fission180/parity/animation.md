@@ -110,6 +110,10 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   (move: that fraction of the distance; turn: that fraction of the angle about its axis
   through its pivot, which is the slerp between the two orientations). Offsets are in the
   frame of the component's parent, like `Placement`.
+- **The manipulator** of Transform Components: three arrows, three turn handles and, as in
+  Fusion, three plane squares between the arrows (in the colour of the axis each faces):
+  dragging a square moves in that plane, both distances at once (`move_ui.Triad(...,
+  planes=True)`; Design's Move keeps its manipulator as it was).
 - **Selecting and moving several actions** (ki-animation): Ctrl+click picks bars, a box
   dragged over empty rows selects the bars it touches (Ctrl adds); dragging one selected bar
   moves them all, their spacing kept, the earliest stopping at 0 (one undo step, "Move
@@ -260,6 +264,4 @@ moving selected bars together, single trail lines).
   Fusion's users ask for it too (Forum: "Publish a video with rendering quality").
 - **Joints do not drive the animation** ("Animate Joints" is a Design command): a
   storyboard moves components freely, as in Fusion.
-- **The manipulator has arrows and turn handles**, not Fusion's plane squares (move in a
-  plane: drag two arrows, or type two distances).
 - **Playback speed** is real time only; no audio.
