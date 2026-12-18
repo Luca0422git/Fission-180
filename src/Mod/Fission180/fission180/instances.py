@@ -272,6 +272,13 @@ def _copy_inputs(obj):
     if pattern is not None:
         moves = list(getattr(pattern, "Moves", []) or [])
         found.append((pattern.Name, obj.Index, len(moves)))
+        try:
+            from . import component_pattern
+
+            shift = component_pattern.seed_shift(pattern, obj.Root)
+        except Exception:
+            shift = None
+        found.append(_matrix(shift) if shift is not None else None)
         if obj.Index < len(moves):
             found.append(_matrix(moves[obj.Index]))
             try:  # a Mirror of components: the plane it mirrors across
@@ -467,6 +474,14 @@ class InstanceCopy:
         shape = bodies.global_shape(source)
         pattern = obj.Pattern
         if pattern is not None:
+            try:  # the definition moved to another occurrence: as it stood for the pattern
+                from . import component_pattern
+
+                shift = component_pattern.seed_shift(pattern, obj.Root)
+                if shift is not None:
+                    shape.transformShape(shift.toMatrix(), True)
+            except Exception as exc:
+                warn("copy %s: %s" % (obj.Label, exc))
             moves = list(getattr(pattern, "Moves", []) or [])
             if obj.Index >= len(moves):
                 return  # about to be removed (the pattern has fewer copies now)
@@ -693,16 +708,19 @@ def _sync_one(part):
 def hand_over(source, leaving=None):
     """Fusion keeps a component while one of its occurrences remains, whole. Before `source`,
     an original with occurrences, is deleted (`leaving`: what the user deletes, `source` or a
-    component around it), its first occurrence that stays (outside `leaving`, not a
-    pattern's; a Hardware part's further places first) takes over the definition: the
-    original's bodies with every step, sketch and Hardware step, its nested components and
-    the joints made inside it move into it, where its copies stood; what was tied to its
-    copies is tied to them; the joints of the occurrence being deleted go
-    (handover.take_over). The other occurrences repeat it, and it takes the original's
-    properties and file (Insert STEP of the same file is another occurrence of it). A
-    pattern's copies stay as they are. The caller holds the undo step, deletes `source`
+    component around it), an occurrence that stays (outside `leaving`; a Hardware part's
+    further places first, a pattern's copy when no other is left; never a mirrored copy)
+    takes over the definition: the original's bodies with every step, sketch, decal and
+    Hardware step, its nested components and the joints made inside it move into it, where
+    its copies stood; what was tied to its copies (joints, drawing views) is tied to them;
+    the joints of the occurrence being deleted go (handover.take_over). The other
+    occurrences repeat it, a pattern that repeated the original repeats it, placed as the
+    original stood (component_pattern.reseed: its copies stay where they are and follow the
+    component), and it takes the original's properties and file (Insert STEP of the same
+    file is another occurrence of it). The caller holds the undo step, deletes `source`
     (empty but for its origin), then calls crown(). Returns (heir, the original's name) or
-    None. (Until 0.1.0-beta.4.5.x the heir kept only the solids it showed: a frozen base.)"""
+    None. (Until 0.1.0-beta.4.5.x the heir kept only the solids it showed, and a pattern's
+    copies froze.)"""
     if not components.is_component(source) or is_instance(source):
         return None
     leaving = source if leaving is None else leaving
@@ -710,18 +728,33 @@ def hand_over(source, leaving=None):
     def staying(part):
         return part is not leaving and not components.is_inside(part, leaving)
 
-    from . import handover
+    from . import component_pattern, handover
 
-    others = [p for p in instances_of(source) if pattern_of(p) is None and staying(p)]
-    if not others:
+    everyone = [p for p in instances_of(source) if staying(p)]
+    plain = [p for p in everyone if pattern_of(p) is None]
+    patterned = [p for p in everyone if pattern_of(p) is not None and not is_mirrored(p)]
+    if plain:
+        heir = handover.preferred(source, plain)[0]
+    elif patterned:
+        heir = patterned[0]
+    else:
         return None
-    others = handover.preferred(source, others)
-    heir, rest = others[0], others[1:]
-    handover.take_over(source, heir)
-    for part in rest:
+    seed = global_placement(source)
+    place = _out_of_pattern(heir, source) if pattern_of(heir) is not None else None
+    steps = [
+        o
+        for o in source.Document.Objects
+        if component_pattern.is_component_pattern(o) and component_pattern.source_of(o) is source
+    ]
+    handover.take_over(source, heir, place=place)
+    for part in everyone:
+        if part is heir:
+            continue
         setattr(part, INSTANCE_OF, heir)
         for feature, _body in copy_features(part):
             feature.Root = heir
+    for step in steps:
+        component_pattern.reseed(step, seed, heir)
     for prop in (INSTANCE_OF, PATTERN, INDEX, NESTED):
         if prop in heir.PropertiesList:
             heir.removeProperty(prop)
@@ -731,6 +764,43 @@ def hand_over(source, leaving=None):
     _step_before_its_features(heir)
     log("%s takes over from %s (deleted)" % (heir.Label, source.Label))
     return heir, source.Label
+
+
+def _out_of_pattern(heir, source):
+    """A pattern's copy that takes the component over leaves its pattern: the pattern leaves
+    its place out (as Suppress does) and the copies after it are numbered down. Returns the
+    placement (in its container) that stands it where its copy stood."""
+    from . import component_pattern
+
+    pattern = pattern_of(heir)
+    pairs = copy_features(heir)
+    index = int(pairs[0][0].Index) if pairs else int(getattr(heir, INDEX, 0) or 0)
+    moves = list(getattr(pattern, "Moves", []) or [])
+    base = global_placement(source)
+    shift = component_pattern.seed_shift(pattern, source)
+    if shift is not None:
+        base = shift.multiply(base)
+    frame = moves[index].multiply(base) if index < len(moves) else base
+    skipped = sorted(int(i) for i in (getattr(pattern, "SuppressedCopies", []) or []))
+    raw, seen, i = None, -1, 0
+    while raw is None and i < 100000:
+        if i not in skipped:
+            seen += 1
+            if seen == index:
+                raw = i
+        i += 1
+    if raw is not None:
+        pattern.SuppressedCopies = sorted(skipped + [raw])
+    for part in instances_of(source):
+        if part is heir or pattern_of(part) is not pattern:
+            continue
+        if int(getattr(part, INDEX, 0) or 0) > index:
+            setattr(part, INDEX, int(getattr(part, INDEX)) - 1)
+        for feature, _body in copy_features(part):
+            if int(feature.Index) > index:
+                feature.Index = int(feature.Index) - 1
+    outer = components._container_placement(components.container_of(heir))
+    return outer.inverse().multiply(frame)
 
 
 def _take_file(source, heir):

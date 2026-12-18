@@ -16,6 +16,11 @@ B  Undo: the original back where it was, the copies linked to it again. Redo: ta
 C  The first screw's row, Delete: the second screw takes over the Hardware step (in the
    timeline), the two screws left stay out for their washers.
 D  Saved, closed and opened again: all of it as it was.
+E  Another design (code): a Bracket made from a body with a Rectangular Pattern of two
+   copies (x 30, 60), a decal on its top, a drawing with a view of it and one of a copy.
+   The Bracket row, Delete: the first copy takes the component over and leaves the pattern,
+   the pattern keeps repeating it (its other copy where it was, nothing red), the decal is
+   on the moved-in body, both views show what is left (none blank). Undo: all as before.
 """
 
 import os
@@ -284,6 +289,137 @@ def d_reopened():
     h.check("opened again: nothing in error", not broken(), broken())
 
 
+# -- E --------------------------------------------------------------------------------------------
+PATTERN = [
+    {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 20, 10]}]},
+    {"op": "extrude", "id": "e1", "profile": "s1", "distance": 5},
+    {"op": "components_from_bodies", "id": "k1", "bodies": ["e1"], "label": "Bracket"},
+    {
+        "op": "component_pattern",
+        "id": "p1",
+        "component": "k1",
+        "kind": "rectangular",
+        "direction": "X",
+        "quantity": 3,
+        "distance": 30,
+        "distribution": "spacing",
+    },
+]
+
+
+def _png(path):
+    import struct
+    import zlib
+
+    raw = b"".join(b"\x00" + b"\xff\x00\x00\xff" * 4 for _ in range(4))
+
+    def chunk(tag, data):
+        body = tag + data
+        return (
+            struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+        )
+
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n")
+        f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 6, 0, 0, 0)))
+        f.write(chunk(b"IDAT", zlib.compress(raw)))
+        f.write(chunk(b"IEND", b""))
+    return path
+
+
+def e_setup():
+    from fission180 import component_pattern, components, decal, drawing
+    from Fission180Tests.golden.builder import Builder
+
+    d = App.newDocument("HandOverPattern")
+    builder = Builder(d)
+    for step in PATTERN:
+        builder.run(step)
+        d.recompute()
+    bracket, pattern = builder.objects["k1"], builder.objects["p1"]
+    body = components.bodies_in(d, bracket)[0]
+    top = None
+    for i, face in enumerate(body.Shape.Faces):
+        if face.BoundBox.ZLength < 1e-9 and abs(face.BoundBox.ZMin - 5) < 1e-9:
+            top = "Face%d" % (i + 1)
+    image = _png(os.path.join(tempfile.mkdtemp(prefix="fission180-handover-"), "logo.png"))
+    sticker = decal.make(body, top, V(10, 5, 5), image, (4, 4))
+    made = component_pattern.copies(pattern)
+    page = drawing.create_drawing(d, [body], label="Brackets")
+    mine = drawing.add_base_view(page, [body], 100.0, 150.0, scale=1.0)
+    theirs = drawing.add_base_view(page, [components.bodies_in(d, made[0])[0]], 200.0, 150.0)
+    d.recompute()
+    d.clearUndos()
+    S.update(
+        e_bracket=bracket.Name,
+        e_pattern=pattern.Name,
+        e_copies=[m.Name for m in made],
+        e_boxes=[gbox(m) for m in made],
+        e_want=features(bracket),
+        e_decal=sticker.Name,
+        e_views=[mine.Name, theirs.Name],
+    )
+    Gui.activeDocument().activeView().viewIsometric()
+    vx.fit()
+
+
+def e_delete():
+    delete_row("Bracket")
+
+
+def e_taken_over():
+    from fission180 import component_pattern, components, instances
+
+    heir, other = obj(S["e_copies"][0]), obj(S["e_copies"][1])
+    pattern = obj(S["e_pattern"])
+    h.check(
+        "the first pattern copy takes the component over",
+        heir is not None and not instances.is_instance(heir) and features(heir) == S["e_want"],
+        heir and features(heir),
+    )
+    h.check(
+        "the pattern keeps repeating it: its other copy where it was",
+        pattern is not None
+        and component_pattern.source_of(pattern) is heir
+        and component_pattern.copies(pattern) == [other]
+        and gbox(other) == S["e_boxes"][1]
+        and gbox(heir) == S["e_boxes"][0],
+        (gbox(heir), gbox(other), S["e_boxes"]),
+    )
+    h.check("nothing red", not broken(), broken())
+    sticker = obj(S["e_decal"])
+    moved = components.bodies_in(doc(), heir)
+    h.check(
+        "the decal is on the moved-in body",
+        sticker is not None and moved and sticker.Body is moved[0],
+        sticker and sticker.Body,
+    )
+    shown = [[x.Name for x in obj(n).Source if x is not None] for n in S["e_views"]]
+    h.check(
+        "both views show the body that took over (none blank)",
+        bool(moved) and shown == [[moved[0].Name], [moved[0].Name]],
+        shown,
+    )
+    h.shot("E-pattern")
+    vx.undo()
+
+
+def e_undone():
+    from fission180 import component_pattern
+
+    first = obj(S["e_bracket"])
+    pattern = obj(S["e_pattern"])
+    h.check(
+        "Undo: the original back, the pattern repeating it with both copies",
+        first is not None
+        and component_pattern.source_of(pattern) is first
+        and [p.Name for p in component_pattern.copies(pattern)] == S["e_copies"]
+        and [gbox(obj(n)) for n in S["e_copies"]] == S["e_boxes"]
+        and not broken(),
+        (first, broken()),
+    )
+
+
 h.run(
     "components_handover",
     [
@@ -297,6 +433,10 @@ h.run(
         d_save,
         d_reopen,
         d_reopened,
+        e_setup,
+        e_delete,
+        e_taken_over,
+        e_undone,
     ],
     paced_by="state",
 )

@@ -397,6 +397,177 @@ def repoint_hardware(doc, mapping, source, heir):
             hardware._save_meta(step, meta)
 
 
+LINK_LISTS = (
+    "App::PropertyLinkList",
+    "App::PropertyLinkListGlobal",
+    "App::PropertyLinkListChild",
+    "App::PropertyLinkListHidden",
+)
+LINKS = ("App::PropertyLink", "App::PropertyLinkGlobal", "App::PropertyLinkChild")
+
+
+def _same_place(a, b, tol=1e-9):
+    return (a.Base - b.Base).Length <= tol and a.Rotation.isSame(b.Rotation, tol)
+
+
+def _same_turn(a, b, tol=1e-9):
+    return a.Rotation.isSame(b.Rotation, tol)
+
+
+def origin_twins(doc, source, heir):
+    """{name of an origin plane or axis of `source`: the one that stands for it once it is
+    gone}: one of another origin at the very same place in the design (the design's own, a
+    root body's, a component's at the origin), else one turned the same way (the heir's
+    first: a direction is all a pattern's Direction needs), else the heir's of the same role.
+    (A pattern of components made along the component's own axis linked the original's.)"""
+    _origin, planes = _origin_features(source)
+    if not planes:
+        return {}
+    _heir_origin, heir_planes = _origin_features(heir)
+    from . import instances
+
+    others = []
+    for origin in doc.Objects:
+        if origin.TypeId != "App::Origin" or origin is _origin:
+            continue
+        owner = next((o for o in origin.InList if getattr(o, "Origin", None) is origin), None)
+        if owner is not None and owner is not heir and instances.is_instance(owner):
+            continue  # an occurrence's origin is placed by what it repeats: no stand-in
+        mine = origin is _heir_origin
+        for feature in getattr(origin, "OriginFeatures", []) or []:
+            others.append((0 if mine else 1, feature))
+    twins = {}
+    for name, feature in planes.items():
+        try:
+            here = feature.getGlobalPlacement()
+        except Exception:
+            continue
+        same = [(k, f) for k, f in others if _role(f) == _role(feature)]
+        exact = [
+            f
+            for k, f in sorted(same, key=lambda e: -e[0])
+            if _same_place(f.getGlobalPlacement(), here)
+        ]
+        turned = [
+            f
+            for k, f in sorted(same, key=lambda e: e[0])
+            if _same_turn(f.getGlobalPlacement(), here)
+        ]
+        mine = [f for f in heir_planes.values() if _role(f) == _role(feature)]
+        pick = (exact or turned or mine or [None])[0]
+        if pick is not None:
+            twins[name] = pick
+    return twins
+
+
+LINK_TYPES = (
+    "App::PropertyLink",
+    "App::PropertyLinkGlobal",
+    "App::PropertyLinkChild",
+    "App::PropertyLinkHidden",
+)
+SUB_TYPES = (
+    "App::PropertyLinkSub",
+    "App::PropertyLinkSubGlobal",
+    "App::PropertyLinkSubChild",
+    "App::PropertyLinkSubHidden",
+)
+SUB_LIST_TYPES = (
+    "App::PropertyLinkSubList",
+    "App::PropertyLinkSubListGlobal",
+    "App::PropertyLinkSubListChild",
+    "App::PropertyLinkSubListHidden",
+)
+
+
+def _within(doc, part):
+    """Names of the objects inside `part` (its components, bodies and their steps)."""
+    found = set()
+    for obj in doc.Objects:
+        try:
+            home = components.component_of(obj)
+            if home is not None and (home is part or components.is_inside(home, part)):
+                found.add(obj.Name)
+        except Exception:
+            continue
+    return found
+
+
+def relink_origin(doc, source, heir, skip=()):
+    """Every link to an origin plane or axis of `source` (a pattern's Direction, a datum
+    attached to it) goes to its twin (origin_twins): the source's origin goes with it.
+    Objects in `skip` (names: what moved into the heir, already re-attached) are left."""
+    twins = origin_twins(doc, source, heir)
+    if not twins:
+        return 0
+    leaving = _within(doc, source)
+    count = 0
+    for obj in doc.Objects:
+        if obj.Name in skip or obj.Name in twins or obj.TypeId == "App::Origin":
+            continue  # (an origin's own list of planes is never re-linked)
+        if obj.Name in leaving:
+            continue
+        for name in obj.PropertiesList:
+            try:
+                kind = obj.getTypeIdOfProperty(name)
+                value = getattr(obj, name)
+                new = None
+                if kind in LINK_TYPES and value is not None and value.Name in twins:
+                    new = twins[value.Name]
+                elif kind in SUB_TYPES and value and value[0] is not None:
+                    if value[0].Name in twins:
+                        new = (twins[value[0].Name], value[1])
+                elif kind in LINK_LISTS and value:
+                    if any(v is not None and v.Name in twins for v in value):
+                        new = [twins.get(v.Name, v) if v is not None else v for v in value]
+                elif kind in SUB_LIST_TYPES and value:
+                    if any(v[0] is not None and v[0].Name in twins for v in value):
+                        new = [(twins.get(v[0].Name, v[0]), v[1]) for v in value]
+                if new is not None:
+                    setattr(obj, name, new)
+                    count += 1
+            except Exception as exc:
+                warn("hand-over: %s %s keeps its link (%s)" % (obj.Label, name, exc))
+    if count:
+        log("hand-over: %d links to %s's origin moved to stand-ins" % (count, source.Label))
+    return count
+
+
+def relink_drawings(doc, mapping):
+    """Drawing views (and pages) that show the deleted occurrence or the heir's copies show
+    the heir and the moved-in bodies instead (a view of what goes would come out blank)."""
+    count = 0
+    for obj in doc.Objects:
+        if not obj.TypeId.startswith("TechDraw::"):
+            continue
+        for name in obj.PropertiesList:
+            try:
+                kind = obj.getTypeIdOfProperty(name)
+                if kind in LINK_LISTS:
+                    values = list(getattr(obj, name) or [])
+                    new = []
+                    for v in values:
+                        target = mapping.get(v.Name) if v is not None else None
+                        target = target if target is not None else v
+                        if target not in new:
+                            new.append(target)
+                    if [getattr(v, "Name", None) for v in new] != [
+                        getattr(v, "Name", None) for v in values
+                    ]:
+                        setattr(obj, name, new)
+                        count += 1
+                elif kind in LINKS:
+                    value = getattr(obj, name)
+                    if value is not None and value.Name in mapping:
+                        setattr(obj, name, mapping[value.Name])
+                        count += 1
+            except Exception as exc:
+                warn("hand-over: %s %s (%s)" % (obj.Label, name, exc))
+    if count:
+        log("hand-over: %d drawing links follow the component" % count)
+    return count
+
+
 def preferred(source, others):
     """The occurrences in the order they take over: a Hardware part's further places first
     (its record names them), then the others."""
@@ -414,7 +585,7 @@ def preferred(source, others):
         return list(others)
 
 
-def take_over(source, heir):
+def take_over(source, heir, place=None):
     """Hand `source`'s definition over to `heir` (see the module text). The caller holds the
     undo step and deletes `source` (empty but for its origin) afterwards."""
     from . import instances
@@ -431,10 +602,14 @@ def take_over(source, heir):
             pass
     todo = plan_ties(doc, mapping, heir_tree)
     dropped = drop_ties(doc, inside)
+    if place is not None:
+        heir.Placement = place  # (a pattern's copy: where its copy stood)
     moved = move_definition(source, heir)
     retied = retie(doc, todo, mapping)
     retie_members(doc, mapping)
     repoint_hardware(doc, mapping, source, heir)
+    relink_drawings(doc, dict(mapping, **{source.Name: heir}))
+    relink_origin(doc, source, heir, skip=_within(doc, heir))
     drop_copies(heir)
     keep_definition_props(source, heir)
     log(

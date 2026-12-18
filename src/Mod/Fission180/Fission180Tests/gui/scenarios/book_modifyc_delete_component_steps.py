@@ -14,8 +14,9 @@ B  Create Components from Bodies, Paste (a second occurrence; it has no step of 
    and a Rectangular Pattern of the component. Delete on the pattern step takes its two
    copies. Delete on the component's step: the pasted occurrence keeps the component alive,
    whole (Fusion keeps a component while an occurrence remains: the steps that built it
-   move into it, 0.1.0-beta.4.5.x; before, they went) and the pattern that repeated it is
-   marked. Each undone with one Ctrl+Z.
+   move into it, 0.1.0-beta.4.5.x; before, they went) and the pattern that repeated it keeps
+   repeating it, its copies where they were (before, it was marked). Each undone with one
+   Ctrl+Z.
 """
 
 import FreeCAD as App
@@ -178,8 +179,7 @@ def b_component_deleted():
     now = snapshot()
     # Fusion keeps a component while one of its occurrences remains, whole: the pasted
     # occurrence takes the name and the steps that built it over (handover.py), and the
-    # pattern that repeated the deleted original says so in the timeline (Fusion marks the
-    # steps that depended on what was deleted).
+    # pattern that repeated the deleted original repeats it, from where the original stood.
     h.check(
         "the steps that built the component stay, in the occurrence that took over",
         "Extrude 1" in now["timeline"] and "Sketch 1" in now["timeline"],
@@ -190,10 +190,9 @@ def b_component_deleted():
         len(now["components"]) == len(S["b"]["components"]) - 1,
         now["components"],
     )
-    flagged = sorted(red())
     h.check(
-        "the pattern that repeated it is marked in the timeline",
-        len(flagged) == 1 and flagged[0].startswith("Rectangular Pattern"),
+        "the pattern that repeated it keeps repeating the component (nothing red)",
+        not red(),
         red(),
     )
     h.check("one undo step", len(doc().UndoNames) == 1, list(doc().UndoNames))
