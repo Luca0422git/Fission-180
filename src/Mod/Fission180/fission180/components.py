@@ -260,13 +260,19 @@ def bodies_in(doc, component, recursive=False):
 
 
 def present_bodies_in(doc, component, recursive=False):
-    """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off): what
-    the component has now, as the browser lists it (bodies.present_bodies)."""
-    found = bodies_in(doc, component, recursive)
-    if not found:
-        return found
+    """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off) and
+    those that are no body to a person (bodies.is_placeholder): what the component has now,
+    as the browser lists it (bodies.present_bodies)."""
     from . import bodies
 
+    off = bodies.suppressed_components(doc)
+    found = [
+        b
+        for b in bodies_in(doc, component, recursive)
+        if not bodies.is_placeholder(b) and not bodies.in_suppressed_component(b, off)
+    ]
+    if not found:
+        return found
     gone = bodies.unlisted(doc)
     return [b for b in found if b.Name not in gone] if gone else found
 

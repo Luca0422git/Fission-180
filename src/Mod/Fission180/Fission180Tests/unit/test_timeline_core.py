@@ -550,6 +550,38 @@ class HardwarePartTests(unittest.TestCase):
         self.assertEqual(tips["ScrewBody"], "Hardware")
         self.assertEqual(before, "Rigid")
 
+    def test_a_step_dropped_between_goes_after_the_part(self):
+        rows = self.rows() + [feat("Plane", PLANE, 9, deps=["Pad"])]
+        tl = core.build(rows, self.tips())
+        plan = core.plan_move(tl, "Plane", tl.names().index("Hardware"))
+        self.assertTrue(plan.ok, plan.reason)
+        order = list(plan.order)
+        self.assertEqual(order.index("Hardware"), order.index("Screw") + 1)
+        self.assertEqual(order.index("Plane"), order.index("Hardware") + 1)
+
+    def test_the_component_step_takes_its_hardware_step_along(self):
+        tl = core.build(self.rows(), self.tips())
+        plan = core.plan_move(tl, "Screw", 0)
+        self.assertTrue(plan.ok, plan.reason)
+        self.assertEqual(list(plan.order[:2]), ["Screw", "Hardware"])
+        self.assertEqual(set(plan.keys), {"Screw", "Hardware"})
+
+    def test_the_hardware_step_takes_its_component_step_along(self):
+        tl = core.build(self.rows(), self.tips())
+        plan = core.plan_move(tl, "Hardware", tl.names().index("Pad001"))
+        self.assertTrue(plan.ok, plan.reason)
+        order = list(plan.order)
+        self.assertEqual(order.index("Hardware"), order.index("Screw") + 1)
+        self.assertLess(order.index("Hardware"), order.index("Pad001"))
+
+    def test_the_part_moved_before_what_it_uses_is_refused(self):
+        rows = self.rows()
+        rows[-2] = dict(rows[-2], deps=["Pad"])  # (its hole's edge on the box)
+        tl = core.build(rows, self.tips())
+        plan = core.plan_move(tl, "Screw", 0)
+        self.assertFalse(plan.ok)
+        self.assertIn("uses", plan.reason)
+
     def test_other_components_keep_their_place(self):
         # a component then a step of its own body: the marker can stand between (Fusion)
         rows = one_body() + [
