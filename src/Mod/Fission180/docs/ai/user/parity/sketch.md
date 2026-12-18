@@ -25,9 +25,23 @@ sketch plane by snapping to body vertices"). **Guess** where marked.
 | Included geometry follows the model | FreeCAD's naming loses some elements when a part changes, for its own projections too (an upright edge or a top corner of a pad made taller: "?Edge5", see Known gaps) | An element whose name FreeCAD lost is found again by its old number when the element there is of the same kind and gives as many edges of the same kinds (a change of size keeps the numbers); otherwise its curves stay where they were (as FreeCAD keeps a lost projection), with a line in the Report view; picked again, it is linked again in its place (ties kept) |
 | The AI tool (`sketch_project`, kind `include_3d`) | Flattened | The same rule: what leaves the sketch plane comes in at its place (the answer says how many, "in its Included Curves") |
 
-Not built: Break Link and deleting one included curve (delete the Included Curves row to drop
-them all); work geometry (construction planes, axes, points are looked through, as by
-Project); dimensions and constraints to included curves (FreeCAD's solver is flat).
+### Second round (Luca's rule of 2026-12-17: every gap found gets fixed)
+
+| Fusion | Fission 180 before | Fission 180 now |
+|---|---|---|
+| A sketch edited from the timeline: the timeline rolls back to it, so only what was made before the sketch exists, and anything shown can be projected or included | The GUI already showed the sketch's body as it is at the sketch (`sketch_ui.show_design_at`), so a click took the step before the sketch. But Include 3D Geometry refused an element of a step built on the sketch ("built on this sketch") even when that element was older; and the AI tool took its selectors on the body's newest step: on Sketch2 of Extrude1 > Sketch2 > Extrude2 it saw the boss's seam line as a fifth upright edge, include_3d refused the front face ("Extrude2 is built on this sketch") and project failed (a cycle through Extrude2) | `sketch_external.at_sketch`: an element of a step of the sketch's own body made after the sketch's place (one that uses the sketch, or comes later in the timeline), or of the body itself, is taken from the step shown at the sketch (`sketch_external.design_step`, moved there from `sketch_ui` so the AI tools use it) when it is there unchanged; otherwise refused with a sentence ("... is made or changed after this sketch in the timeline, so it does not exist yet where the sketch is"). The AI's `_model_picks` take the sketch's own body as it is at the sketch: include_3d links Extrude1, project works |
+| A click on one sketch curve selects it; Delete deletes that curve only | Included curves could only go all together (their row in the browser): FreeCAD's open sketch selects nothing but its own curves, a click on an included curve cleared the selection; and FreeCAD's Delete, given one, would delete the whole object | `sketch_curve_picks.py`: while no tool runs, a click on an included curve or corner (or on a 3D curve, or a 3D point that stands alone), when nothing of the sketch itself is under the pointer, is taken before FreeCAD sees it and selects it (plain click replaces, Ctrl toggles, Shift adds; worked out on the screen, as the part's own edge lies under an included curve). Delete (the key, Modify > Delete, the marking menu: `sketch_mode.delete_in_sketch`) deletes the selected ones only, one undo step "Delete Sketch Curves": a face loses one edge, its other edges stay, each linked on its own; a 3D point tied to the deleted curve keeps its place, free; the other ties follow the new numbers. 3D curves too (`sketch3d.remove_curves`, the one rule `sketch3d_core.without` that the 3D Sketch's own Delete of a picked 3D line or point also uses: points no other curve uses go with them; with 3D Sketch on, 3D lines, splines and points are picked by the 3D Sketch layer itself) |
+| Right-click > Break Link on projected or included geometry: the curves stay where they are and no longer follow the model | Not built | The sketch's right-click menu offers **Break Link** while included curves are selected (a right-click on one selects it first): one undo step; each becomes the sketch's own 3D curve where it is (`sketch_include3d.break_links`): a line, an exact arc or circle (3D Curves' new `Arcs`, through three points), any other curve a spline through points along it (closed and smooth for a closed curve; within 0.002 mm), a corner a 3D point that stands alone (`LonePoints`). A 3D point tied to it keeps its place and is shared with the new curve (Fusion keeps them joined) |
+| Include 3D Geometry takes work points and work axes | Clicks went through construction points and axes to what is behind | A construction or origin point or axis under the pointer is included whole (linked: it follows when the construction moves): a point; an axis as a line across the solid of its body as FreeCAD draws it, a tenth past each end (50 mm each way with no solid). In the sketch plane: the sketch's own reference curve (FreeCAD's). A plane: still looked through (**Guess**: Fusion's Include 3D Geometry brings nothing in for a plane). The AI: include_3d `work` (ids) |
+| Project's flat (purple) curves: Break Link | No Break Link (deleting one edge of a projected face alone came on `develop` the same day: `sketch_auto_project.delete_projected`) | Break Link (the same right-click menu; a right-click on a projected curve selects it): `sketch_external.take_curves` splits a face's link into one link per edge (`sketch_auto_project.split_link`), then each taken curve becomes the sketch's own curve where it is, with the constraints on it (a construction curve when it made no profile: Include 3D Geometry's reference curves in the plane), and no longer follows; the face's other edges stay projected. One undo step |
+| (Show Projected Geometries off while including) | A new Included Curves object showed anyway until the next sketch change | Hidden at once |
+
+Not built: single curves of Project to Surface's and Isoparametric Curve's objects deleted one
+by one; the AI tools for deleting one included curve or Break Link; dimensions and constraints
+to included curves (FreeCAD's solver is flat); 2D sketch tools snapping to included points off
+the plane (**Guess**: Fusion's 2D tools stay on the sketch plane). Other bodies made later in
+the timeline still show while an earlier sketch is open and can be included (Fusion rolls the
+whole design back).
 
 Tests (real FreeCAD 1.1.4): headless `sketch_include3d_check` (unit
 `test_sketch_include3d_freecad`, 59 checks: in or out of the plane, every curve exactly where its
@@ -38,7 +52,16 @@ follow, lost names found again or kept, the AI tool, an older design opens as it
 bodies at 10 and 25 mm, 3D Sketch off; an edge in the plane still the sketch's reference
 curve; 3D Line from a corner of one to a corner of the other, tied; browser, eye, the purple
 showing over the part's edges; the part made taller and Ctrl+Z) and `sketch_options` (the
-upright edge, Show Projected Geometries).
+upright edge, Show Projected Geometries). Second round: headless `sketch_include3d_edit_check`
+(unit `test_sketch_include3d_edit_freecad`, 66 checks: the timeline, the AI on an earlier
+sketch, one curve deleted with ties kept or freed and undo / redo, a 3D line tied to an included point following it while the sketch is open (`sketch3d.follow_sketch`), Break Link of a line, a
+circle, an ellipse and a corner, work points and axes (and the AI's `work`), 3D curves
+deleted, save / reopen, Project's flat curves: one deleted and one broken with their
+constraints); unit `test_sketch3d_core.ClosedCurves`; scenario `sketch3d_include_edit` (real
+clicks: a construction point and axis included, a click selects one included curve and
+Delete deletes it, Ctrl+Z / Ctrl+Y, a right-click > Break Link, the parts changed, an earlier
+sketch edited from the browser includes its body's face, save / reopen, P then one projected
+edge deleted and one broken from its link).
 
 ## Wave 7, sketch-c: the merged sketch area and what was left open (branch `sf/book-sketch-c`, 2026-11-11)
 
@@ -763,7 +786,7 @@ Fission 180's Trim and P Fission 180's Project (`config.PREFERRED`).
 | A typed line angle measured from the previous line, if a newer Fusion does that (the forum threads found are from 2016 to 2020 and say: from the X axis) | Fission 180 measures it from the X axis, as those threads describe |
 | Chamfer and Fillet: a drag arrow on the corner | The pointer gives the size as it moves (no arrow to drag); a line and an arc work since sketch-2 |
 | Project to Surface: the projected curves inside the sketch itself | FreeCAD sketches are flat: the curves are a "Projected Curves" object that belongs to the sketch (sketch-2: listed under it, shown, hidden and deleted with it, part of its step); they cannot be dimensioned or constrained from the sketch, and Break Link is not built |
-| Include 3D Geometry off the sketch plane: the curves inside the sketch itself, Break Link, one included curve deleted, work geometry | An "Included Curves" object of the sketch (section "Include 3D Geometry keeps its place in space"); not dimensioned or constrained from the sketch; Break Link and deleting one curve are not built; construction planes, axes and points are looked through |
+| Include 3D Geometry off the sketch plane: the curves inside the sketch itself, dimensions to them | An "Included Curves" object of the sketch (section "Include 3D Geometry keeps its place in space"): one curve can be selected, deleted or broken from the link, work points and axes are included; not dimensioned or constrained from the sketch (FreeCAD's solver is flat) |
 | Conic: dragging the rho handle of a finished conic, rho shown as rho | After the click the curve keeps FreeCAD's Weight constraint (w = rho / (1 - rho)) on the apex pole; its pole circles show while the sketch is open |
 | Curvature (G2) between a spline and an arc, circle or other spline | FreeCAD's solver has no curvature constraint: those get Tangent (G1) and a note; G2 only with a line |
 | 2-Tangent / 3-Tangent Circle tangent to arcs and circles | Lines only (Fusion's 3-Tangent Circle is lines only too: Forum) |

@@ -1313,6 +1313,14 @@ class SketchSession:
                 sketch3d_ui.layer(self).set_on(True, quiet=True)
         except Exception as exc:
             warn("3D Sketch: %s" % exc)
+        self.picks = None
+        try:
+            from .sketch_curve_picks import CurvePicks
+
+            # a click on one included or 3D curve selects it (Delete, Break Link)
+            self.picks = CurvePicks(self)
+        except Exception as exc:
+            warn("sketch curves: %s" % exc)
         QtCore.QTimer.singleShot(0, self._add_palette)
         self._refreshed()
 
@@ -2587,6 +2595,8 @@ class SketchSession:
         parts.append(self.pattern_glyphs)
         if self.sketch3d is not None:
             parts.append(self.sketch3d)
+        if getattr(self, "picks", None) is not None:
+            parts.append(self.picks)
         for part in parts:
             try:
                 if part is not None:
@@ -2967,11 +2977,22 @@ def _run(command):
 
 
 def delete_in_sketch():
-    """Delete in an open sketch (Del, the sketch's marking menu, the ribbon's Delete):
-    projected curves one by one (_delete_projected), a point held at an arc's middle as one
-    constraint (_whole_arc_middles), the rest FreeCAD's own sketch Delete, one undo step.
-    Never raises."""
+    """Delete in an open sketch (Del, the sketch's marking menu, the ribbon's Delete): the
+    picked included and 3D curves one by one (sketch_curve_picks; with 3D Sketch on, a 3D
+    line or point picked by sketch3d_ui.Layer takes the key itself), projected curves one by
+    one (_delete_projected), a point held at an arc's middle as one constraint
+    (_whole_arc_middles), the rest FreeCAD's own sketch Delete, one undo step. Never
+    raises."""
     try:
+        sketch = editing_sketch()
+        if sketch is not None:
+            from . import sketch_curve_picks
+
+            # the included and 3D curves picked one by one (FreeCAD's Delete would take
+            # all of them at once: it never sees them)
+            gone, others = sketch_curve_picks.delete_selected(sketch)
+            if gone and not others:
+                return
         if _delete_projected():
             return  # (only projected curves were selected: done)
         _whole_arc_middles()

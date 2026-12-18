@@ -185,5 +185,42 @@ class Include3D(unittest.TestCase):
             self.assertFalse(core.is_include_tie(tie), tie)
 
 
+class ClosedCurves(unittest.TestCase):
+    """Splines and arcs stored as point numbers; CLOSED_MARK for ones that close on
+    themselves (Break Link of an included circle or closed spline)."""
+
+    def test_open_and_closed_texts(self):
+        self.assertEqual(core.curve_text([0, 3, 4]), "0,3,4")
+        self.assertEqual(core.curve_text([5, 6, 7], closed=True), "o:5,6,7")
+        self.assertEqual(core.parse_spline("o:5,6,7"), [5, 6, 7])
+        self.assertTrue(core.is_closed("o:5,6,7"))
+        self.assertFalse(core.is_closed("5,6,7"))
+
+    def test_older_texts_read_the_same(self):
+        # a spline drawn back to its first point before (no mark) stays an open curve
+        self.assertEqual(core.parse_spline("0,1,2,0"), [0, 1, 2, 0])
+        self.assertFalse(core.is_closed("0,1,2,0"))
+
+    def test_without_keeps_arcs_points_alone_and_marks(self):
+        # points 0..7: a line 0-1, a closed spline o:1,2,3, an arc 4,5,6, point 7 alone
+        kept, lines, splines, arcs, lone = core.without(
+            8, [0, 1], ["o:1,2,3"], ["4,5,6"], [7], drop=[("line", 0)]
+        )
+        self.assertEqual(kept, [None, 0, 1, 2, 3, 4, 5, 6])
+        self.assertEqual((lines, splines, arcs, lone), ([], ["o:0,1,2"], ["3,4,5"], [6]))
+        # the arc and the point that stands alone deleted: their points go
+        kept, lines, splines, arcs, lone = core.without(
+            8, [0, 1], ["o:1,2,3"], ["4,5,6"], [7], drop=[("arc", 0), ("point", 0)]
+        )
+        self.assertEqual(kept[4:], [None, None, None, None])
+        self.assertEqual((lines, splines, arcs, lone), ([0, 1], ["o:1,2,3"], [], []))
+
+    def test_renumber_keeps_the_mark(self):
+        self.assertEqual(core.renumber("o:4,6,7", {4: 0, 6: 1, 7: 2}), "o:0,1,2")
+        self.assertEqual(core.renumber("2,3", {2: 0, 3: 1}), "0,1")
+        with self.assertRaises(KeyError):
+            core.renumber("2,9", {2: 0})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1555,7 +1555,8 @@ def sketch_pattern(ctx, args):
 # -- Project / Include ----------------------------------------------------------------------------
 def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_body=False):
     """[(object, sub-element)] of the model the selectors pick (on body `of`, default the
-    sketch's own body: its last step's shape)."""
+    sketch's own body: its last step's shape; for the sketch's own body the step at the
+    sketch's place in the timeline, sketch_external.design_step)."""
     from ... import bodies
     from ..ops import selectors
 
@@ -1565,7 +1566,20 @@ def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_
         body = bodies.body_of(sketch) or ctx.host.find_body(sketch.Document)
     if body is None:
         raise UserError("There is no body to take geometry from: give of.")
-    source = body.Tip if getattr(body, "Tip", None) is not None else body
+    from ... import sketch_external
+
+    at_body, at_step = sketch_external.design_step(sketch)
+    if at_body is body and at_body is not None:
+        # Fusion rolls the timeline back to a sketch edited from it: the sketch's own body
+        # as it is at the sketch's place (an extrude of the sketch, a later fillet: not yet)
+        if at_step is None:
+            raise UserError(
+                "Nothing solid exists yet where %s is in the timeline: there is no geometry "
+                "of %s to take." % (sketch.Name, body.Label)
+            )
+        source = at_step
+    else:
+        source = body.Tip if getattr(body, "Tip", None) is not None else body
     if source is sketch or source.Shape.isNull() or not source.Shape.Faces:
         # (the sketch is the tip: the solid before it)
         source = body
@@ -1623,15 +1637,27 @@ def sketch_project(ctx, args):
         if kind in ("project", "include_3d", "intersect"):
             from ... import sketch_include3d
 
-            picks, _body = _model_picks(ctx, sketch, args, faces_for_body=kind == "intersect")
+            picks = []
+            if {"edges", "faces", "body"} & set(args):
+                picks, _body = _model_picks(ctx, sketch, args, faces_for_body=kind == "intersect")
+            for ident in args.get("work") or []:
+                # include_3d: construction points and axes, whole (Fusion's work points and
+                # axes; in the sketch plane they are the sketch's reference curves)
+                obj = ctx.resolve(ident, "construction point or axis")
+                if not sketch_include3d.is_work_geometry(obj):
+                    raise UserError(
+                        "include_3d: %r is no construction point or axis (planes are not "
+                        "included)." % ident
+                    )
+                picks.append((obj, ""))
             defining = kind != "include_3d"
             failed = []
             in_space = 0  # include_3d: edges / corners kept at their place in space
             for obj, sub in picks:
                 try:
-                    if (
-                        kind == "include_3d"
-                        and sketch_include3d.leaves_plane(sketch, obj, sub) is True
+                    if kind == "include_3d" and (
+                        sketch_include3d.leaves_plane(sketch, obj, sub) is True
+                        or (sub == "" and sketch_external.needs_reference(sketch, obj))
                     ):
                         # (Fusion: off the sketch plane it stays where it is, not flattened;
                         # the sketch's Included Curves, sketch_include3d.py)
