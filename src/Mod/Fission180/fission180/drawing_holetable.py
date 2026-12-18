@@ -94,10 +94,16 @@ def holes_of(view, elems=None):
 
 
 def _origin_point(view, anchor, elems):
-    from . import drawing_annot
+    """The origin's anchor and point now: on the part's corner it was put on, also when the
+    part moved (drawing_track, as the dimensions); else the most alike element."""
+    from . import drawing_annot, drawing_track
 
     if anchor.get("ref"):
-        anchor, _moved = drawing_annot.resolve_anchor(anchor, elems)
+        followed = drawing_track.follow_anchor(view, anchor, elems)
+        if followed is not None:
+            anchor = followed
+        else:
+            anchor, _moved = drawing_annot.resolve_anchor(anchor, elems)
     point = drawing_annot.anchor_point(anchor) if anchor else None
     return anchor, (point if point is not None else (0.0, 0.0))
 

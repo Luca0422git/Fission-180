@@ -8,7 +8,8 @@ A  SYMBOLS > Revision Marker: its Revision list is the table's (A, B), B chosen;
 B  SYMBOLS > Revision Cloud: two corners round hole 2: a scalloped cloud round them with B at
    its corner; A chosen in the list: the cloud says A; OK. Ctrl+Z takes the cloud away,
    Ctrl+Y brings it back.
-C  Double-click the marker: its dialog, B; Cancel.
+C  Double-click the marker: its dialog, B; Cancel. The view moved 10 mm: the cloud (drawn round
+   part of it) goes along, the marker (on the paper beside it) stays.
 """
 
 import FreeCAD as App
@@ -131,11 +132,42 @@ def c_dialog():
         w.cancel()
 
 
+def c_move_view():
+    from fission180 import drawing, drawing_annot
+
+    cloud = marks("revcloud")[0]
+    state["cloud"] = drawing_annot.ac.bbox(drawing_annot.prims_of(cloud))
+    state["marker"] = drawing_annot.ac.bbox(drawing_annot.prims_of(marks("revmark")[0]))
+    view = w.base()
+    x, y = drawing.view_position(view)
+    drawing.set_place(view, x + 10.0, y)
+    App.ActiveDocument.recompute()
+
+
+def c_moved():
+    from fission180 import drawing_annot
+
+    def moved_by(obj, before):
+        after = drawing_annot.ac.bbox(drawing_annot.prims_of(obj))
+        return round(after[0] - before[0], 6)
+
+    h.wait_for(
+        lambda: moved_by(marks("revcloud")[0], state["cloud"]) == 10.0, "the cloud to follow"
+    )
+    h.check("the cloud drawn round part of the view moves with it", True)
+    h.check(
+        "the marker on the paper stays",
+        moved_by(marks("revmark")[0], state["marker"]) == 0.0,
+        moved_by(marks("revmark")[0], state["marker"]),
+    )
+
+
 h.run(
     "drawing_revision_marks",
     [w.new_design("RevMarks")]
     + w.sheet_steps()
     + [d.wait_geometry(1500), revisions, a_command, a_list, a_made]
-    + [b_command, b_first, b_second, b_made, b_letter, b_undo, b_undone, b_redone, c_dialog],
+    + [b_command, b_first, b_second, b_made, b_letter, b_undo, b_undone, b_redone, c_dialog]
+    + [c_move_view, c_moved],
     paced_by="state",
 )

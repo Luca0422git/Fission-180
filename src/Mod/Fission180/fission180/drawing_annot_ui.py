@@ -16,7 +16,7 @@ from . import drawing_annot_core as ac
 from . import drawing_dims_core as dc
 from . import drawing_fits as fits
 from .compat import QtCore, QtWidgets
-from .drawing_ui import DrawingPanel, _combo, _later, pick_at
+from .drawing_ui import DrawingPanel, _combo, _later, pick_at, view_at
 
 LINEAR = ("DistanceX", "DistanceY", "Distance")
 STACK_SPACING = 8.0  # mm between stacked baseline dimensions (on the paper)
@@ -1259,7 +1259,8 @@ class RevisionMarkerPanel(AnnotationPanel):
     def on_press(self, point, event):
         if self.obj is not None:
             return True
-        return self._create(None, None, point)
+        # (on a view: it moves with the view; elsewhere it stays on the paper)
+        return self._create(view_at(self.page, point), None, point)
 
 
 class RevisionCloudPanel(AnnotationPanel):
@@ -1295,9 +1296,13 @@ class RevisionCloudPanel(AnnotationPanel):
         if w < 2.0 or h < 2.0:
             self.message.setText("Click the opposite corner a little further away.")
             return True
-        data = {"kind": self.kind, "anchor": None, "off": [x0, y0], "size": [w, h]}
+        # (round part of a view: it moves with the view; elsewhere it stays on the paper)
+        view = view_at(self.page, self.first) or view_at(self.page, point)
+        base = drawing.view_position(view) if view is not None else (0.0, 0.0)
+        data = {"kind": self.kind, "anchor": None, "off": [x0 - base[0], y0 - base[1]]}
+        data["size"] = [w, h]
         data.update(self.fields())
-        self.obj = drawing_annot.add_annotation(self.page, data, None)
+        self.obj = drawing_annot.add_annotation(self.page, data, view)
         self.clear_overlay()
         self.say("Choose the revision, then OK.")
         self.schedule()
