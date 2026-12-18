@@ -133,7 +133,7 @@ time you start it, but treat that as a safety net, not a plan.
 - **One of the book's rounds cannot be built**: a small round on a face that ends at modeled
   threads (the Pizza Cutter's Wheel Bracket), on the edges the threads run out through.
   *Workaround:* leave the edges next to the threads out, or make the round before the threads.
-  (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.x.)
+  (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.1.)
 - **A modeled thread has one face per turn** on each flank (Fusion has one face for the whole
   flank), so picking "the thread" face by face takes many clicks. *Workaround:* Offset Face and
   Press Pull take the whole thread with one click.
