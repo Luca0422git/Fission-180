@@ -218,6 +218,43 @@ def plain_value(number, unit="mm"):
         return float(number)
 
 
+class _FractionEnter(QtCore.QObject):
+    """Enter after a fraction ("3/4 in", "1 1/2") finishes the command at once, as in
+    Fusion: the fraction is settled first, so FreeCAD's box (which spends the first Enter
+    after an expression rewriting it) passes the Enter on to the dialog."""
+
+    def __init__(self, field):
+        super().__init__()
+        self.field = field
+
+    def eventFilter(self, obj, event):
+        try:
+            if event.type() == QtCore.QEvent.KeyPress and event.key() in (
+                QtCore.Qt.Key_Return,
+                QtCore.Qt.Key_Enter,
+            ):
+                if self.field._settle_fraction():
+                    # this Enter would only make FreeCAD's box rewrite the text: the same
+                    # Enter again, now that the box holds a plain value, goes to the dialog
+                    key, mods = event.key(), event.modifiers()
+                    QtCore.QTimer.singleShot(0, lambda: _press_again(obj, key, mods))
+                    return True
+        except Exception as exc:
+            warn("value box: %s" % exc)
+        return False  # (the Enter goes on)
+
+
+def _press_again(widget, key, modifiers):
+    try:
+        if widget.isVisible():
+            for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+                QtWidgets.QApplication.sendEvent(widget, QtGui.QKeyEvent(kind, key, modifiers))
+    except RuntimeError:
+        pass  # (the box went with its dialog)
+    except Exception as exc:
+        warn("value box: %s" % exc)
+
+
 class DistanceField:
     """A plain number typed in the box is in the design's units (mm, inches...; degrees for
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
@@ -258,6 +295,8 @@ class DistanceField:
             edit.textEdited.connect(self._edited)
         connect_box(self.widget, "editingFinished", "editingFinished()", self._settle)
         connect_box(self.widget, "valueChanged", "valueChanged(Base::Quantity)", self._changed)
+        self._enter = _FractionEnter(self)
+        self.widget.installEventFilter(self._enter)
 
     def bind(self, obj, prop):
         """Bind to obj.prop so typed expressions (=Parameters.width) are stored on it."""
@@ -393,8 +432,10 @@ class DistanceField:
             if not self.widget.isVisible():
                 return True
             value = self._read(typed).value
-            if abs(float(self.widget.property("rawValue")) - value) > 1e-12:
-                self.set_value(value)
+            # (the box shows the value as a plain number again, even when FreeCAD had worked
+            # out the same value: its text "3/4 in" would make it spend the next Enter)
+            self.set_value(value + 1e-6)
+            self.set_value(value)
             owner = getattr(self._on_change, "__self__", None)
             if self._on_change is not None and not getattr(owner, "_closed", False):
                 self._on_change(value)

@@ -6,8 +6,11 @@
      number: FreeCAD's box read it as 1, Fission 180's reader refused it): 1.5 in high. The
      click moves the focus to OK first, so the box finishes as it does for a person (the
      harness's click left the focus in the box, and FreeCAD's part reading was taken).
-  C  E on the top face, Distance typed "3/4 in" and Enter (the unit belongs to the whole
-     fraction: it was read as 3 / (4 in), "a value with another unit"): 0.75 in more.
+  C  E on the top face, Distance typed "3/4 in" and one Enter (the unit belongs to the whole
+     fraction: it was read as 3 / (4 in), "a value with another unit"; and FreeCAD's box spent
+     the first Enter rewriting it, so the dialog stayed open): 0.75 in more, dialog closed.
+  P  Right-click the body > Properties: volume, bounding box and centre of mass in inches
+     (a mass in pounds).
   D  UTILITIES > Export: Unit Type starts at Inch, the design's unit (it always started at
      Millimeter). STL written: its numbers are inches (2.25 in high). 3MF: unit="inch" and
      the same numbers. STEP: read back, the part is 57.15 mm high (STEP keeps real sizes).
@@ -20,7 +23,7 @@ import zipfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtWidgets
+from PySide import QtCore, QtWidgets
 
 from Fission180Tests.gui import blend_steps as b
 from Fission180Tests.gui import dialog_input as di
@@ -107,13 +110,7 @@ def _distance(text):
 
 def _enter():
     """Enter in the box: what a person presses after typing (Fusion finishes with it)."""
-    from PySide import QtCore
-    from PySide6 import QtTest
-
-    field = s.get("field")
-    edit = field.findChild(QtWidgets.QLineEdit) if field is not None else None
-    QtTest.QTest.keyClick(edit or field, QtCore.Qt.Key_Return)
-    QtWidgets.QApplication.processEvents()
+    b.press_enter(s["field"])
 
 
 def b_distance():
@@ -124,8 +121,8 @@ def b_ok():
     h.task_button("OK")  # (a real click: the box finishes first, as for a person)
 
 
-b_ok.done = lambda: h.solid_volume() > 1.0
-b_ok.done_what = "the extrude is made"
+b_ok.done = lambda: h.solid_volume() > 1.0 and b.active_panel() is None
+b_ok.done_what = "the extrude is made and its dialog closed"
 
 
 def b_made():
@@ -149,8 +146,8 @@ def c_ok():
     _enter()
 
 
-c_ok.done = lambda: h.solid_volume() > 40 * 30 * 2.0 * IN
-c_ok.done_what = "the second extrude is made"
+c_ok.done = lambda: h.solid_volume() > 40 * 30 * 2.0 * IN and b.active_panel() is None
+c_ok.done_what = "the second extrude is made and its dialog closed (one Enter, as in Fusion)"
 
 
 def c_made():
@@ -158,6 +155,44 @@ def c_made():
     h.check("C '3/4 in' adds 0.75 in (2.25 in high)", b.close(v, 40 * 30 * 2.25 * IN), v)
     s["volume"] = v
     h.fit()
+    body = [o for o in design().Objects if o.TypeId == "PartDesign::Body"][0]
+    h.press(QtCore.Qt.Key_Escape)  # (the top face clicked for the extrude is let go)
+    Gui.Selection.clearSelection()
+    ti.row_menu(body.Label, "Properties")
+
+
+def props():
+    from fission180 import properties_ui
+
+    return properties_ui.dialog()
+
+
+c_made.done = lambda: props() is not None
+c_made.done_what = "the Properties dialog"
+
+
+def p_check():
+    """Properties in an inch design: the numbers in inches (and pounds)."""
+    d = props()
+    want = {
+        ("Physical", "Volume"): ("in^3", 40 * 30 * 2.25 * IN / IN**3),
+        ("Bounding Box", "Length"): (" in", 40 / IN),
+        ("Bounding Box", "Width"): (" in", 30 / IN),
+        ("Bounding Box", "Height"): (" in", 2.25),
+    }
+    for (section, name), (unit, number) in want.items():
+        text = str(d.value(section, name) or "").replace("³", "^3").replace("²", "^2")
+        value = float(text.split()[0]) if text else None
+        h.check(
+            "P %s %s is %.4g%s" % (section, name, number, unit),
+            unit.strip() in text and value is not None and abs(value - number) < 2e-3 * max(1, number),
+            text,
+        )
+    centre = str(d.value("Center of Mass", "X, Y, Z") or "")
+    h.check("P the centre of mass is in inches", centre.endswith(" in") and centre.startswith("0.7874"), centre)
+    mass = str(d.value("Physical", "Mass") or "")
+    h.check("P a mass, when known, is in pounds", mass == "-" or mass.endswith(" lb"), mass)
+    d.close()
     i.ribbon_tab("UTILITIES")
     h.ribbon("Export")
 
@@ -169,8 +204,8 @@ def dialog():
     return d if d is not None and d.isVisible() else None
 
 
-c_made.done = lambda: dialog() is not None
-c_made.done_what = "the Export dialog"
+p_check.done = lambda: dialog() is not None
+p_check.done_what = "the Export dialog"
 
 
 def _export(name, kind):
@@ -282,7 +317,7 @@ h.run(
     [
         a_new, a_units, a_inch,
         b_sketch, b_plane, b_draw, b_finish, b_extrude, b_distance, b_ok, b_made,
-        c_distance, c_ok, c_made,
+        c_distance, c_ok, c_made, p_check,
         d_stl, d_stl_check, d_3mf, d_3mf_check, d_step, d_step_check,
         e_mm, e_same, e_inch, e_back,
     ],
