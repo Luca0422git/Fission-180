@@ -142,9 +142,12 @@ def kept():
     shape = h.body().Shape
     h.check("a valid solid", shape.isValid() and len(shape.Solids) == 1)
     S["v1"] = vol()
-    # the crest is 0.25 nearer the axis (a cylinder face of the thread)
-    crests = [f for f in shape.Faces if f.Surface.__class__.__name__ == "Cylinder"]
-    radius = crests[0].Surface.Radius if crests else 0.0
+    # the crest is 0.25 nearer the axis: the farthest the thread's edges reach from the axis
+    # (the crest is one B-spline face lying on that cylinder since 2026-12-18, not a
+    # cylinder face)
+    radius = max(
+        (p.x**2 + p.y**2) ** 0.5 for e in shape.Edges for p in e.discretize(60)
+    )
     S["crest"] = radius
     h.check("the crest came in", 16.0 < radius < 16.3, radius)
     h.press("z", CTRL)

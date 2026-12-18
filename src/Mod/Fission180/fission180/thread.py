@@ -503,6 +503,13 @@ def _join(shape):
     return unify.shape()
 
 
+def bop_check(shape):
+    """shape.check(True), safe on a one-face thread: see bop_check.py."""
+    from . import bop_check as checker
+
+    return checker.bop_check(shape)
+
+
 # True: the groove swept along FreeCAD's long helix, one face per turn (how threads were built
 # before 0.1.0-beta.4.5.1). Kept for the tests that compare the two.
 PER_TURN_FACES = False
@@ -1163,8 +1170,7 @@ def grooves(obj, base_shape=None):
     for c, (z0, z1) in zip(cylinders, spans):
         wanted = thread_class_for(designation.standard, obj.ThreadClass, c.internal)
         # the Thread step's own tool: parts() keeps it, so a drag of the thread before its
-        # chamfer builds it once (a compound, cut piece by piece: fillet_robust._cut_grooves;
-        # fused with the ring, the fillet_robust checks ran for over 20 minutes, 2026-12-18)
+        # chamfer builds it once (a compound, cut piece by piece: fillet_robust._cut_grooves)
         _add, tool = parts(
             c,
             designation,
@@ -1177,6 +1183,12 @@ def grooves(obj, base_shape=None):
             face_offset(obj),
             one_face=one_face_of(obj),
         )
+        if tool is not None and one_face_of(obj):
+            # a copy, each face on its own surface: what the grooves are cut into keeps one
+            # face per turn as it always did. On the shared surfaces, a Refine after the blend
+            # (removeSplitter) joined their edges too (volumes 6e-4 off, 13 % on an M3 40 mm
+            # long), and a joined face made OpenCASCADE's check run for minutes (bop_check).
+            tool = tool.copy()
         if tool is not None:
             tools.append(tool)
     return tools

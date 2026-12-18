@@ -235,6 +235,17 @@ def case_feature():
            "the Thread step's flanks, root and crest are 4 faces (%s)" % kinds)
     _print(s_new.isValid() and len(s_new.Solids) == 1,
            "chamfer 1 at the top and fillet 0.5 at the bottom build on it")
+    # OpenCASCADE's check of booleans ran for minutes on a one-face thread (the Pizza
+    # Cutter's bracket hung); Fission 180 checks it through thread.bop_check
+    began = time.perf_counter()
+    try:
+        thread.bop_check(step.Shape)
+        checked = True
+    except Exception as exc:
+        checked = str(exc)[:80]
+    took = time.perf_counter() - began
+    _print(checked is True and took < 10.0,
+           "thread.bop_check of the Thread step: nothing wrong, in %.2f s (%s)" % (took, checked))
     _print(abs(v_new - v_old) <= 2e-5 * v_old,
            "with the one-face-per-turn thread's volume (%.4f, old %.4f)" % (v_new, v_old))
     # Offset Face on the thread: the book's Geocache screw

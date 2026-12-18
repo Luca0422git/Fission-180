@@ -1595,7 +1595,9 @@ def _clean(shape):
                 continue
         if verdict is None:
             try:
-                shape.check(True)
+                from .bop_check import bop_check
+
+                bop_check(shape)  # (minutes on a one-face thread's faces)
                 verdict = True
             except Exception:
                 verdict = False
