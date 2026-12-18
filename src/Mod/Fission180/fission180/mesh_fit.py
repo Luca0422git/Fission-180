@@ -540,7 +540,9 @@ def _assemble(found, points, m, tol, mesh):
                 if found["faces"][r]["model"].kind != "plane" and not f.isValid()
             }
         return None, bad, "the fitted solid is not valid"
-    volume = abs(float(mesh.Volume))
+    from . import mesh as mesh_steps
+
+    volume = mesh_steps.volume(mesh)  # (right far from the origin too)
     allowed = fc.volume_allowance(m, found, tol, volume)
     found["stats"].update(volume=out.Volume, mesh_volume=volume, allowed=allowed)
     if abs(out.Volume - volume) > allowed:

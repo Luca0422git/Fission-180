@@ -316,10 +316,15 @@ def l6_open():
 
 def l6_opened():
     d = App.ActiveDocument
+    open_now = {}
+    for name, doc in App.listDocuments().items():
+        gdoc = Gui.getDocument(name)
+        views = gdoc.mdiViewsOfType("Gui::View3DInventor") if gdoc is not None else None
+        open_now[name] = (doc.Label, None if views is None else len(views))
     h.check(
         "L6 Wheel's own design is open and active",
         d is not None and os.path.normcase(d.FileName) == os.path.normcase(s["wheel"]),
-        d and d.FileName,
+        (d and d.FileName, open_now),  # (which designs are open, and their 3D views)
     )
     gd = Gui.getDocument(d.Name) if d is not None else None
     h.check("L6 in a view of its own", gd is not None and gd.ActiveView is not None)

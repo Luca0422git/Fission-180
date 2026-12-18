@@ -310,7 +310,7 @@ components), `book_components_menus` (menus, Isolate, drag, the empty body),
 | Paste stands on what was copied (27, guess) | Same for Paste and Paste New (a copy of Bolt:5 starts on Bolt:5) |
 | A click picks the part clicked, also inside a subassembly (29, guess) | `components_core.component_to_pick`: the nearest component (Move's Components, patterns of components); a browser row picks a whole subassembly |
 | A nested component's browser row is that component | `components.whole_pick`: the joint dialogs read the selection through its containers and took the top-level subassembly (bug 15) |
-| Mirror, Pattern Type Components: a mirrored component (28) | One Mirror step with one copy whose solids are mirrored across the plane; it follows the original, is edited, rolled back and deleted like a pattern of components; joints are not mirrored (Fusion neither) |
+| Mirror, Pattern Type Components: a mirrored component (28) | One Mirror step with one copy whose solids are mirrored across the plane; it follows the original, is rolled back and deleted like a pattern of components; it is a component of its own (Fusion: a Mirror of components always makes a new component, and the original and the mirror can be modified on their own: Autodesk forum, read 2026-12-18): activating it activates it, not the original, and features made in it (a round, a hole) go on top of the mirrored shape in its own body, which still follows the original (`components.editable` / `activate_body`, bug hunt round 6; scenario `component_mirror_edit`); joints are not mirrored (Fusion neither) |
 | Mirror / patterns start with any component active | They open when the active component has no solid but the design has components, with Pattern Type Components |
 | Isolate another component while one is isolated | Its menu offers Isolate (it only offered Exit Isolate) |
 | The design's row of an assembly: stacked blocks | The `assembly` icon when the design holds components |
@@ -562,11 +562,18 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 - Instances: editing happens through the original (activating an instance, or a part
   inside it, activates the original; a sketch put directly on an instance's face goes into
   the instance's copy body only, Fusion would edit the component); a part inside a copy of
-  a subassembly cannot be moved or jointed on its own (it stands where the original's part
-  stands; refused with the reason; a part of a PASTED copy can be moved on its own since
-  0.1.0-beta.4.5.1, Part 5), and the copies have no joints of their own (they show the
-  pose the original's joints give it; a joint cannot pick a part inside a copy: the copy
-  is one part for joints); instances saved before wave 7 stay flat (no rows for the parts
+  (Fusion: a component pattern's copies are always instances, there is no Break Link to make
+  one independent; Paste New is the way to a copy of its own: Autodesk forum, "How do I make
+  components in pattern individuals?", an Autodesk consultant, and "Remove Patterned Component
+  Associativity", read 2026-12-18)
+  a pattern's or a Mirror's copy of a subassembly cannot be moved or jointed on its own (it
+  stands where the original's part stands; refused with the reason); a part of a PASTED
+  copy can be moved on its own since 0.1.0-beta.4.5.1 (Part 5) and jointed on its own since
+  the bug hunt's round 6 (2026-12-18: `joints.is_part` takes a holder that
+  `instances.moves_on_its_own`; scenario `component_copy_part_joint`: the copy's part lands
+  on another part, the copy's other parts and the original stay, undo / redo, save and
+  reopen); the copies have no joints copied from the original's (they show the pose the
+  original's joints give it); instances saved before wave 7 stay flat (no rows for the parts
   inside);
   deleting the original hands over the whole component to an occurrence (0.1.0-beta.4.5.1:
   until then its features went with the original; a pattern of it keeps repeating it); a

@@ -23,7 +23,8 @@ worked out here (not read from what Fission 180 found):
   not sure         that hole replaced by two holes either side of where it was: red too
   old memory       a step remembered the way Fission 180 did before 2026-12-18 (no count of
                    the alike elements): still found
-  joints           joints.find_alike takes a face only when it is clearly the most alike
+  joints           joints.find_alike takes a face only when it is clearly the most alike; a
+                   moved hole's rim (its own counterbore floor is no rival)
 
     freecadcmd -c "from Fission180Tests.headless import lost_references_check as c; c.main()"
 
@@ -479,6 +480,38 @@ def joints_alike():
     first = min(tops, key=lambda n: shape.getElement(n).CenterOfMass.x)
     _say("joints: as near to two alike faces: none", between is None, between)
     _say("joints: clearly nearer to one: that one", near_a == first, (near_a, first))
+    joints_moved_hole()
+
+
+def _counterbored(plate, x, y):
+    """`plate` (60 x 40 x 10) with an M3 counterbored hole at (x, y): 3.4 through, 6.5 x 3.3."""
+    through = Part.makeCylinder(1.7, 10.0, V(x, y, 0))
+    bore = Part.makeCylinder(3.25, 3.3, V(x, y, 6.7))
+    return plate.cut(through).cut(bore)
+
+
+def joints_moved_hole():
+    """joints.find_alike: a screw's joint on a counterbore's top rim, the hole moved (6, 3):
+    the rim where the hole is now (its own counterbore floor, 7.5 mm from where the rim was,
+    is the same hole, no rival); a rim as near to two holes: none (book_library2_joint_follows,
+    2026-12-18: the joint was said lost and the screw stayed behind)."""
+    from fission180 import joints
+
+    plate = Part.makeBox(60, 40, 10)
+    sig = {"type": "Edge", "curve": "Part::GeomCircle", "axis": [0.0, 0.0, 1.0], "radius": 3.25}
+    sig["centre"] = [30.0, 8.0, 10.0]
+    sig["point"] = [26.75, 8.0, 10.0]
+    moved = _counterbored(plate, 36.0, 11.0)
+    found = joints.find_alike(moved, sig)
+    rim = None
+    if found:
+        centre = moved.getElement(found).Curve.Center
+        rim = (round(centre.x, 6), round(centre.y, 6), round(centre.z, 6))
+    ok = rim == (36.0, 11.0, 10.0)
+    _say("joints: a moved hole's rim: the rim where it is now", ok, (found, rim))
+    two = _counterbored(_counterbored(plate, 20.0, 8.0), 40.0, 8.0)
+    between = joints.find_alike(two, sig)
+    _say("joints: a rim as near to two holes: none", between is None, between)
 
 
 def main():

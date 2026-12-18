@@ -119,5 +119,17 @@ class EverythingTests(unittest.TestCase):
         self.assertTrue(export.estimate_time_note(5000000))
 
 
+
+class DesignUnitTests(unittest.TestCase):
+    def test_a_mesh_export_starts_at_the_design_unit(self):
+        self.assertEqual(export.unit_name_for("in"), "Inch")
+        self.assertEqual(export.unit_name_for("mm"), "Millimeter")
+        self.assertEqual(export.unit_name_for("ft"), "Foot")
+        self.assertEqual(export.unit_name_for("cm"), "Centimeter")
+        self.assertEqual(export.unit_name_for(None), "Millimeter")
+        for unit in ("mm", "cm", "m", "in", "ft"):
+            self.assertIn(export.unit_name_for(unit), export.UNIT_NAMES)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -484,7 +484,9 @@ def _same_size(solid, mesh):
         ):
             if abs(x - y) > tol:
                 return False
-        volume = abs(float(mesh.Volume))
+        from . import mesh as mesh_steps
+
+        volume = mesh_steps.volume(mesh)
         return volume <= 0 or abs(solid.Volume - volume) <= 0.01 * volume
     except Exception:
         return True

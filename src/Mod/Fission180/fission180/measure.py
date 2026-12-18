@@ -16,7 +16,7 @@ Picks:
 """
 import math
 
-from . import edge_kind
+from . import edge_kind, flat_faces
 
 try:
     import FreeCAD as App
@@ -366,11 +366,11 @@ def _direction(e):
         return ("line", e.direction)
     if e.kind == "plane":
         return ("plane", e.direction)
-    if e.kind == "edge" and edge_kind.is_line(e.shape):
+    if e.kind == "edge" and edge_kind.is_straight(e.shape):  # (B-spline lines too)
         a = e.shape.valueAt(e.shape.FirstParameter)
         b = e.shape.valueAt(e.shape.LastParameter)
         return ("line", b - a)
-    if e.kind == "face" and type(e.shape.Surface).__name__ == "Plane":
+    if e.kind == "face" and flat_faces.flat(e.shape):  # (B-spline walls too)
         u0, u1, v0, v1 = e.shape.ParameterRange
         return ("plane", e.shape.normalAt((u0 + u1) / 2, (v0 + v1) / 2))
     if e.kind == "face" and type(e.shape.Surface).__name__ in ("Cylinder", "Cone"):
@@ -518,7 +518,7 @@ def snap_points(e):
     elif e.kind == "face":
         face = e.shape
         try:
-            if type(face.Surface).__name__ == "Plane":
+            if flat_faces.flat(face):
                 found.append(("Centre", face.CenterOfMass))
         except Exception:  # ("undefined surface type")
             pass

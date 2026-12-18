@@ -138,9 +138,15 @@ a radius of 0 gives a sharp inside corner (the inner cylinder collapses to a lin
   a closure's 146) changed each time the part was computed again, so a sketch drawn on a
   closed wall lost its projected edges after a rule edit (journey_sheetmetal). Those steps
   now give no element names (FreeCAD keeps to the faces' numbers, as Fission 180's fillets
-  already do); headless `sheet_names_check`. The other flange steps' names still change
-  between recomputes (26 of a plain mitred flange's 90; FreeCAD's naming of Python steps),
-  which is why a reference to them can still be lost after an edit upstream.
+  already do); headless `sheet_names_check`. The other steps' names still change between
+  recomputes (26 of a plain mitred flange's 90; FreeCAD's naming of Python steps), but
+  FreeCAD finds them again: a sketch on every flat face of a base, contour and edge flange,
+  bend, hem, join by bend, lofted flange, corner closure and fillet keeps all its projected
+  edges after the rule's thickness is edited (headless `sheet_sketch_check`, 10 kinds, 362
+  edges), on the code before this fix too. So they keep their names (taking them away would
+  lose FreeCAD's history matching for no measured gain). (G) A contour flange drawn from a
+  sheet edge whose sketch starts at a fixed point on the edge is refused after a thickness
+  change that moves the edge off that point, as an unconstrained Fusion sketch would be.
 - (fixed, 2026-12-18) **Edge flange Operation New Body** (Fusion: single edge only): the
   Operation row is shown for an edge flange, Join by default, New Body for one edge (New
   Component is greyed). The flange becomes a sheet metal body of its own with the edge's
@@ -149,8 +155,13 @@ a radius of 0 gives a sharp inside corner (the inner cylinder collapses to a lin
   Outside / Tangent (which would take a little sheet away under the bend) it is what the
   flange adds, the part keeps its sheet. Golden `sheetmetal_edge_flange_new_body`, scenario
   `sheetmetal_edge_new_body`.
-- **Contour flange attached to an edge** runs the whole edge: its width types and bend position
-  (Fusion, G) are not offered.
+- (width built 2026-12-18, round 3) **Contour flange attached to an edge**: the Width row
+  (Full Edge, Symmetric, Two Sides, and Two Offsets as distances in from the edge's ends) is
+  offered as for an edge flange, with the rule's bend relief (or the Bend Relief override)
+  where it stops inside the edge (goldens `sheetmetal_contour_flange_on_edge_symmetric` /
+  `_two_sides`, hand-worked; scenario `sheetmetal_contour`). (G) Fusion's contour flange
+  options on an edge were not confirmed. Its bend position is not offered: the sketch fixes
+  where the first corner is (the plate is cut back by the bend's setback under it).
 - **Splines in a contour flange** are refused (only lines and arcs can be bent with the rule's
   radius here); Fusion accepts them.
 - **No flip arrow** on a base flange (the Orientation box only).

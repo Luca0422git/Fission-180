@@ -1,0 +1,72 @@
+{
+  "id": "sheetmetal_contour_flange_on_edge_two_sides",
+  "title": "Contour flange from a sheet edge, Width Two Sides 5 / 10 from the edge's middle",
+  "tags": [
+    "sheetmetal",
+    "flange"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            50,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f1",
+      "kind": "base",
+      "profile": "s1"
+    },
+    {
+      "op": "sf_curves",
+      "id": "s2",
+      "plane": "XZ",
+      "curves": [
+        {
+          "polyline": [
+            [
+              50,
+              1
+            ],
+            [
+              50,
+              11
+            ],
+            [
+              60,
+              11
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f2",
+      "kind": "contour",
+      "profile": "s2",
+      "operation": "join",
+      "options": {
+        "width_type": "two_sides",
+        "distance1": 5,
+        "distance2": 10
+      }
+    }
+  ],
+  "expect": {
+    "volume": 1777.9004365423727,
+    "solids": 1,
+    "source": "analytic",
+    "note": "Steel (mm): T 1, R 1, bend relief Round 1 wide, 0.5 deep, remnant 2. The full-edge flange's section is 3 pi/2 + 15 = 19.712389 mm2 (sheetmetal_contour_flange_on_edge: two quarter arcs of radius 1.5 + 7 up + 8 out, x 1) and the plate is cut back 1 under it. Over a width w: 1500 - 1 w (cut back) + 19.712389 w, less a Round relief at each end, from the cut-back line 0.5 deeper, 1 wide: (1 + 0.5 - 0.5) x 1 + pi 0.5^2 / 2 = 1.392699 each. w = 15: 1777.900437"
+  }
+}

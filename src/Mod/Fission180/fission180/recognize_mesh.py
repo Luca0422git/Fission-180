@@ -104,7 +104,7 @@ def _describe_mesh(mesh, options, faceted):
         out = recognize.describe(clean, opts)
         _add_measured(out, measured)
     out["notes"] = notes + out["notes"]
-    out["summary"]["mesh"] = {"triangles": mesh.CountFacets, "volume": round(mesh.Volume, 6)}
+    out["summary"]["mesh"] = {"triangles": mesh.CountFacets, "volume": round(_mesh_volume(mesh), 6)}
     log("recognize_mesh: %d triangles -> %s" % (mesh.CountFacets, out["base"].get("kind")))
     return out
 
@@ -153,17 +153,29 @@ def _facets_only(mesh, faceted, notes):
     )
     if shapes is not None:
         out["notes"].append("What it is made of: " + shapes["words"])
-    out["summary"]["mesh"] = {"triangles": mesh.CountFacets, "volume": round(mesh.Volume, 6)}
+    out["summary"]["mesh"] = {"triangles": mesh.CountFacets, "volume": round(_mesh_volume(mesh), 6)}
     log("recognize_mesh: %d triangles -> facets only (%d faces)" % (mesh.CountFacets, small))
     return out
+
+
+def _mesh_volume(mesh):
+    from . import mesh as mesh_steps
+
+    return mesh_steps.volume(mesh)
+
+
+def _mesh_area(mesh):
+    from . import mesh as mesh_steps
+
+    return mesh_steps.area(mesh)
 
 
 def _empty(mesh, why):
     box = mesh.BoundBox
     return {
         "summary": {
-            "volume": round(mesh.Volume, 6),
-            "area": round(mesh.Area, 6),
+            "volume": round(_mesh_volume(mesh), 6),
+            "area": round(_mesh_area(mesh), 6),
             "bbox": [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax],
             "size": [box.XLength, box.YLength, box.ZLength],
             "solids": 0,

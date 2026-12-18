@@ -541,6 +541,17 @@ test there only checks that the border is asked for.
   put the curves back from a snapshot taken at the first click (`sketch_infer._spurious_ties`,
   `_restore_moves`). It shows only with a solid arc and a view fitted round a large sketch:
   a test with one small arc fitted to the window did not reproduce it.
+
+- **A new reader of the inference's click record must check which clicks belong to the shape.**
+  (2026-12-18) `_spurious_ties` read a line's ends as the record's first two clicks. After a
+  press-and-drag tangent arc the record still began with the click on the joint (the arc's
+  step commits while `_applying`, so `commit_signal` never closed it): the line from the arc's
+  end was read as clicked from the joint, FreeCAD's Coincident with the arc was left out and
+  the line moved (replay_05_carabiner 2 DoF and 227 mm, vr_pointer unjoined; the older readers
+  matched each click to a vertex and never noticed). A click on the line's own start (FreeCAD
+  makes nothing) is a third click in the middle. Fix: `TangentArc._go_on` starts a new record
+  (`Inference.line_restarted`) and the line's end is the LAST click. Whenever Fission 180
+  restarts FreeCAD's tool itself, close the record too.
 - **A background thread does not unfreeze the window if it calls FreeCAD's C++.** (2026-12-18,
   Simulation's 3 s hand-over of a big study) FreeCAD's C++ calls (`Fem.read`, `writeABAQUS`,
   setting a 160 000-value property) hold Python's lock the whole time, and the window's Python
@@ -673,6 +684,9 @@ test there only checks that the border is asked for.
   nothing that uses it, even when touched: the copies a pasted occurrence or a Hardware part's
   other places make of it kept their last solid. What must follow such a body is done after
   the recompute, from its state (`instances.follow_suppressed`), not in a feature's `execute`.
+  Hiding such a copy is not enough: a hidden solid is still in drawings, the mass and the
+  AI's lists. Emptying a shape by hand makes FreeCAD check every link to its elements at once
+  ("missing element reference" for a joint on it): do it inside `timeline_ops.quiet()`.
 
 ## Helpers (subagents)
 
@@ -685,6 +699,21 @@ test there only checks that the border is asked for.
 - **Pushing every few minutes cancels every CI run** (2026-12-14: none finished for hours): run
   the unit suite locally (`tools/fission180/run_tests.sh --only unit`) while many agents commit,
   and let CI finish on a quieter branch (develop).
+- **A swarm has no natural end, but Luca's usage does** (2026-12-18). 30 helpers handed a new round each
+  time one finished used half of Luca's weekly allowance in 3.5 hours. Luca had hoped for 80% of the
+  work done by then. Each batch of merges also brought new CI failures (fixes from different helpers
+  interact), so the release kept moving away. So:
+  - Agree a stop point with Luca at the start (a time, or "the release is green").
+  - Hand out new rounds only while the release blockers are clear.
+  - Say how much usage is going.
+- Cloud sessions pushing to helper branches start CI runs that clog the queue: tell them to put
+  `[skip ci]` on its own line in every commit from the start. Messages between sessions can arrive
+  30+ minutes late.
+- Generated files (AI docs, parity-checklist.md) conflict at almost every merge: take develop's side,
+  then run `make_ai_docs.py` / `parity.py`.
+- In tests, measure a part's box with `shape.optimalBoundingBox(False, False)`, never
+  `shape.BoundBox`: the quick box surrounds the control points of curved (B-spline) faces, so a cut
+  made by a loft can "grow" it by a tenth of a millimetre (sheet-metal reliefs, 2026-12-18).
 
 ## Merging two sessions' work on one feature (2026-12-15, VR round 4 into experimental-vr)
 

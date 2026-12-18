@@ -69,7 +69,7 @@
     }
   ],
   "expect": {
-    "volume": 9055.59096,
+    "volume": 9055.62605,
     "bbox": [
       -0.0,
       -0.0,
@@ -79,9 +79,9 @@
       21.0
     ],
     "solids": 1,
-    "faces": 29,
+    "faces": 22,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4: the Square relief at the Vertex placement, folded back. Checked through the flat: the square takes 15.90166 mm2 from the closed corner's flat and the result laid flat has lost 15.90168. Re-measured 2026-12-18 (twice: the closure now also puts back the Flange's own corner relief before closing the corner, as Fusion's Corner Closure replaces it; 9055.59114, 28 faces with the flange's relief left in): before, the cut left the body in three pieces (specks dropped, 30 faces) and could not be laid flat",
+    "note": "Re-measured 2026-12-18 (round 3): cut straight into the folded corner; the same flat as before (the square takes 15.90166 mm2 from the closed corner's flat and the result laid flat has lost 15.90168), fewer faces (22: the refolded cut left split faces) and 0.035 mm3 more than the refolded 9055.59096. Earlier: measured with FreeCAD 1.1.4: the Square relief at the Vertex placement, folded back. Checked through the flat: the square takes 15.90166 mm2 from the closed corner's flat and the result laid flat has lost 15.90168. Re-measured 2026-12-18 (twice: the closure now also puts back the Flange's own corner relief before closing the corner, as Fusion's Corner Closure replaces it; 9055.59114, 28 faces with the flange's relief left in): before, the cut left the body in three pieces (specks dropped, 30 faces) and could not be laid flat",
     "rel_tol": 1e-05,
     "abs_tol": 0.001
   }

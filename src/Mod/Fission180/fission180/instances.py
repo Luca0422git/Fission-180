@@ -248,7 +248,7 @@ def follow(doc):
     return touched
 
 
-SUPPRESSED_HIDDEN = "Fission180HiddenBySuppress"
+SUPPRESSED_HIDDEN = "Fission180HiddenBySuppress"  # (hidden, 2026-12-18: read to undo it)
 SUPPRESSED_SHOWN = "Fission180ShownBeforeSuppress"
 
 
@@ -263,40 +263,91 @@ def suppressed_away(body):
         return False
 
 
-def follow_suppressed(doc):
-    """Every occurrence shows what its original shows (Fusion: one component): the copy of a
-    body that is suppressed away is hidden, and shown again once it is back. FreeCAD does not
-    recompute a copy of such a body (it is broken), so it kept the last solid: Suppress
-    Features on a Hardware step took one of its three screws away, the other two stayed in
-    their holes. GUI only; never raises."""
-    if not App.GuiUp:
-        return
+def emptied(body):
+    """True for an occurrence's copy body whose original is suppressed away: it holds nothing
+    (follow_suppressed), and no list, export, measure or drawing takes it."""
     try:
-        for part in [o for o in components.of_type(doc, "App::Part") if is_instance(o)]:
-            for feature, body in copy_features(part):
-                if body is not None:
-                    _hide_suppressed(body, suppressed_away(_link(feature, "Source")))
+        base = getattr(body, "BaseFeature", None)
+        if base is None or bodies.kind(base) != COPY_TYPE:
+            return False
+        return suppressed_away(_link(base, "Source"))
+    except Exception:
+        return False
+
+
+def follow_suppressed(doc):
+    """Every occurrence holds what its original holds (Fusion: one component): the copy of a
+    body that is suppressed away is emptied, and built again from its original once that is
+    back (Unsuppress, Undo, Redo). FreeCAD does not recompute a copy of such a body (the
+    body is broken), so the copy kept its last solid: Suppress Features on a Hardware step
+    took one of its three screws away, the other two stayed in their holes, in a drawing, an
+    export, the mass. Never raises."""
+    try:
+        from .timeline_ops import quiet
+
+        # (a joint on an emptied copy's vertex: FreeCAD's "missing element reference" while
+        # it is empty; the joint finds it again once the copy is back)
+        with quiet():
+            _follow_suppressed(doc)
     except Exception as exc:
         warn("instances: %s" % exc)
 
 
-def _hide_suppressed(body, hide):
-    vobj = getattr(body, "ViewObject", None)
-    if vobj is None:
-        return
-    if hide:
-        if getattr(body, SUPPRESSED_HIDDEN, False):
+def _follow_suppressed(doc):
+    refill = []
+    for part in [o for o in components.of_type(doc, "App::Part") if is_instance(o)]:
+        for feature, body in copy_features(part):
+            if body is None:
+                continue
+            _unhide(body)  # (the first answer hid such a copy: shown as it was)
+            source = _link(feature, "Source")
+            if source is None:
+                continue
+            if suppressed_away(source):
+                _empty(feature, body)
+            elif getattr(feature, EMPTIED, False) and bodies.has_solid(source):
+                _set_emptied(feature, False)
+                feature.touch()  # its original is back: built from it again
+                refill.append(feature)
+    if refill:
+        doc.recompute()
+
+
+EMPTIED = "Fission180EmptiedBySuppress"
+
+
+def _set_emptied(feature, on):
+    if EMPTIED not in feature.PropertiesList:
+        if not on:
             return
-        bodies.add_prop(body, "App::PropertyBool", SUPPRESSED_HIDDEN, "Fission180")
-        bodies.add_prop(body, "App::PropertyBool", SUPPRESSED_SHOWN, "Fission180")
-        setattr(body, SUPPRESSED_SHOWN, bool(vobj.Visibility))
-        setattr(body, SUPPRESSED_HIDDEN, True)
-        if vobj.Visibility:
-            vobj.Visibility = False
-    elif getattr(body, SUPPRESSED_HIDDEN, False):
-        setattr(body, SUPPRESSED_HIDDEN, False)
-        if getattr(body, SUPPRESSED_SHOWN, True) and not vobj.Visibility:
-            vobj.Visibility = True
+        # Prop_Hidden | Prop_Output: not in the property view, changing it touches nothing
+        feature.addProperty("App::PropertyBool", EMPTIED, "Fission180", "", 4 | 8)
+    if bool(getattr(feature, EMPTIED)) != on:
+        setattr(feature, EMPTIED, on)
+
+
+def _empty(feature, body):
+    """The copy holds no solid (its feature, its base, the body), left as computed."""
+    import Part
+
+    _set_emptied(feature, True)
+    holders = [feature] + [o for o in body.Group if o.TypeId == "PartDesign::FeatureBase"]
+    for obj in holders + [body]:
+        try:
+            if not obj.Shape.isNull():
+                obj.Shape = Part.Shape()
+            obj.purgeTouched()
+        except Exception as exc:
+            warn("instances: %s: %s" % (obj.Label, exc))
+
+
+def _unhide(body):
+    if not getattr(body, SUPPRESSED_HIDDEN, False):
+        return
+    setattr(body, SUPPRESSED_HIDDEN, False)
+    vobj = getattr(body, "ViewObject", None)
+    if vobj is not None and getattr(body, SUPPRESSED_SHOWN, True) and not vobj.Visibility:
+        vobj.Visibility = True
 
 
 def _matrix(place):

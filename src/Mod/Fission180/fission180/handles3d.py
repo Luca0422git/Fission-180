@@ -80,13 +80,15 @@ def dragging():
         return False
 
 
-def just_used(seconds=JUST_USED_S):
-    """True while a handle is in use and just after. FreeCAD's selection also takes the
+def just_used(seconds=JUST_USED_S, now=None):
+    """True while a handle is in use and just after (at `now`: when a click was made, as a
+    dialog's selection observer noted it; default: now). FreeCAD's selection also takes the
     press and the release of a handle's drag as a click on what is under the mouse (the
     face behind the handle, or the face under the mouse where the drag ends): that is not
     a pick. A dialog often makes new handles when a drag ends (the old one's own memory of
     the drag is gone then), so this is remembered here, for every handle."""
-    return time.time() - USED["time"] < seconds
+    now = time.time() if now is None else now
+    return now - USED["time"] < seconds
 
 
 def _mouse_ray(view, position):
