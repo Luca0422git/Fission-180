@@ -15294,6 +15294,86 @@
    "is_error": false
   }
  },
+ "sketch_break_link#1": {
+  "setup": "plate_projected",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 20,
+     "curves": [
+      {
+       "point": [
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "sketch_project",
+    "args": {
+     "sketch": "Sketch2",
+     "kind": "project",
+     "faces": {
+      "normal": [
+       0,
+       0,
+       1
+      ],
+      "at": {
+       "axis": "z",
+       "value": "max"
+      },
+      "count": 1
+     }
+    }
+   }
+  ],
+  "args": {
+   "sketch": "Sketch2",
+   "projected": [
+    0
+   ]
+  },
+  "note": "one projected edge of the plate's outline becomes the sketch's own line",
+  "answer": {
+   "text": "Done: Break Link in Sketch2: 1 projected curve(s) became its own curves (curve 1); they no longer follow the model. Indexes have moved: call get_sketch again. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "is_error": false
+  }
+ },
  "inspect_mesh#1": {
   "setup": "mesh_plate",
   "setup_calls": [

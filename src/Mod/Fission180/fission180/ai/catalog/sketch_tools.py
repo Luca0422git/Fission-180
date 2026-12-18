@@ -136,7 +136,11 @@ define(
     "closed areas (with a point inside each, for regions). Use the indexes in "
     "sketch_constraint, sketch_dimension, set_sketch_dimension and sketch_delete. Indexes "
     "count from 0; a sketch's message in get_timeline / get_design names its bad constraints "
-    "by these same indexes, e.g. \"(constraints 58 and 59)\".",
+    'by these same indexes, e.g. "(constraints 58 and 59)". A sketch with projected '
+    "(purple) curves lists them under projected (index, type, what they come from, whether "
+    "they make profiles); one with 3D curves that follow the model (Include 3D Geometry's, "
+    "Project to Surface's, Isoparametric) lists them under kept_curves by name "
+    '("IncludedCurves.Edge2"). sketch_delete and sketch_break_link take both.',
     schema({"sketch": kit.step_id("the sketch to read")}, ["sketch"]),
     changes=False,
     examples=[example({"sketch": "Sketch1"}, "curves, constraints and areas of Sketch1")],
@@ -345,9 +349,25 @@ define(
 
 
 def _extra_sketch_delete(args, problems):
-    if not args.get("curves") and not args.get("constraints"):
-        problems.append("give curves and / or constraints (indexes from get_sketch)")
+    if not any(args.get(k) for k in ("curves", "constraints", "projected", "kept")):
+        problems.append(
+            "give curves, constraints, projected and / or kept (indexes and names from "
+            "get_sketch)"
+        )
 
+
+_PROJECTED = array(
+    integer(minimum=0),
+    "projected (purple) curves by their index in get_sketch's projected list; the other "
+    "curves of the same face stay projected",
+    1,
+)
+_KEPT = array(
+    string("a kept 3D curve as get_sketch's kept_curves names it, e.g. IncludedCurves.Edge2"),
+    "3D curves that follow the model (Include 3D Geometry's, Project to Surface's, "
+    "Isoparametric), one by one",
+    1,
+)
 
 define(
     "sketch_delete",
@@ -355,13 +375,16 @@ define(
     "sketch",
     "SKETCH > select > Delete",
     "Delete curves and / or constraints of a sketch by their indexes (get_sketch). Deleting "
-    "a curve deletes the constraints on it too. Indexes after the deleted ones move down: "
-    "call get_sketch again before the next edit.",
+    "a curve deletes the constraints on it too. projected and kept delete projected curves "
+    "and kept 3D curves one at a time, as Delete does in the window (the others stay linked). "
+    "Indexes after the deleted ones move down: call get_sketch again before the next edit.",
     schema(
         {
             "sketch": kit.step_id("the sketch"),
             "curves": array(integer(minimum=0), "curve indexes", 1),
             "constraints": array(integer(minimum=0), "constraint indexes", 1),
+            "projected": _PROJECTED,
+            "kept": _KEPT,
         },
         ["sketch"],
     ),
@@ -369,6 +392,36 @@ define(
     own_id=False,
     destructive=True,
     examples=[example({"sketch": "Sketch1", "curves": [3]}, "delete curve 3")],
+)
+
+
+def _extra_break_link(args, problems):
+    if not args.get("projected") and not args.get("kept"):
+        problems.append("give projected and / or kept (indexes and names from get_sketch)")
+
+
+define(
+    "sketch_break_link",
+    "Break Link",
+    "sketch",
+    "SKETCH > select projected curves > right-click > Break Link",
+    "Fusion's Break Link: projected (purple) curves become the sketch's own curves where they "
+    "are (with the constraints on them; a curve that made no profile becomes a construction "
+    "curve), kept 3D curves (Include 3D Geometry's, Project to Surface's, Isoparametric) "
+    "the sketch's own 3D curves. They no longer follow the model; the others stay linked. "
+    "Indexes move: call get_sketch again before the next edit.",
+    schema(
+        {"sketch": kit.step_id("the sketch"), "projected": _PROJECTED, "kept": _KEPT},
+        ["sketch"],
+    ),
+    extra=_extra_break_link,
+    own_id=False,
+    examples=[
+        example(
+            {"sketch": "Sketch2", "projected": [0]},
+            "the first projected curve becomes the sketch's own line",
+        )
+    ],
 )
 
 define(

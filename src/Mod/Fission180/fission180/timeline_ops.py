@@ -148,6 +148,8 @@ def settle(doc):
                 doc.recompute()
             if _follow_faces(doc):
                 doc.recompute()
+            if _follow_axis_sizes(doc):
+                doc.recompute()
             if mend_drafts(doc):
                 doc.recompute()
             _pass_through_failures(doc)
@@ -190,6 +192,18 @@ def _follow_faces(doc):
         from . import sketch_auto_project
 
         return bool(sketch_auto_project.follow_all(doc))
+    except Exception:
+        return False
+
+
+def _follow_axis_sizes(doc):
+    """An axis included in a sketch (Include 3D Geometry) is drawn across its body as it is
+    at the sketch: when that step is another one now, the link follows
+    (sketch_include3d.follow_sizes). True when one changed."""
+    try:
+        from . import sketch_include3d
+
+        return bool(sketch_include3d.follow_sizes(doc))
     except Exception:
         return False
 

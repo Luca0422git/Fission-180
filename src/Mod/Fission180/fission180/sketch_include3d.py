@@ -72,10 +72,11 @@ def is_work_geometry(obj):
     return is_point(obj) or is_axis(obj)
 
 
-def element(obj, sub):
+def element(obj, sub, size_by=None):
     """Element `sub` ("EdgeN", "VertexN", "FaceN") of `obj` in global coordinates (a copy),
     or None. An origin or construction point: its point (a vertex); an axis: a line through
-    the solid it is shown with (_axis_edge)."""
+    the solid it is shown with (_axis_edge; `size_by`: that solid's step, else its body's
+    Tip)."""
     try:
         if is_point(obj):
             import Part
@@ -84,7 +85,7 @@ def element(obj, sub):
 
             return Part.Vertex(construct.point_of((obj, "")))
         if is_axis(obj):
-            return _axis_edge(obj)
+            return _axis_edge(obj, size_by)
         from . import hole_common
 
         return hole_common.global_shape(obj, sub)
@@ -92,10 +93,11 @@ def element(obj, sub):
         return None
 
 
-def _axis_edge(obj):
+def _axis_edge(obj, size_by=None):
     """An axis as a line of a sensible length: FreeCAD draws a construction or origin axis
     across the solid of its body (its bounding box seen along the axis, a little past each
-    end); the included line is that stretch. With no solid there: AXIS_DEFAULT each way
+    end); the included line is that stretch (`size_by`: the step whose solid it is, the
+    body as it is at the sketch: size_step). With no solid there: AXIS_DEFAULT each way
     from the axis's own point."""
     import Part
 
@@ -103,7 +105,7 @@ def _axis_edge(obj):
 
     base, direction, _length = construct.line_of((obj, ""))
     low = high = None
-    box = _shown_with(obj)
+    box = _shown_with(obj, size_by)
     if box is not None:
         ts = [
             (App.Vector(x, y, z) - base).dot(direction)
@@ -122,13 +124,18 @@ def _axis_edge(obj):
     return Part.LineSegment(base + direction * low, base + direction * high).toShape()
 
 
-def _shown_with(obj):
-    """The global bounding box of the solid the axis is drawn with (its body's), or None."""
+def _shown_with(obj, size_by=None):
+    """The global bounding box of the solid the axis is drawn with (step `size_by`, else its
+    body's Tip; False: nothing solid there), or None."""
+    if size_by is False:
+        return None
     try:
         from . import construct
 
         body = construct.owner_body(obj)
         tip = getattr(body, "Tip", None) if body is not None else None
+        if size_by is not None and body is not None:
+            tip = size_by if size_by in body.Group else None
         if tip is None or tip.Shape.isNull() or not tip.Shape.Solids:
             return None
         shape = tip.Shape.copy()
@@ -137,6 +144,132 @@ def _shown_with(obj):
         return box if box.isValid() else None
     except Exception:
         return None
+
+
+# -- an included axis follows its body (2026-12-18) -------------------------------------------
+SIZED_BY = "SizedBy"  # the solid steps the included axes are sized by (one per body)
+
+
+def size_step(sketch, axis):
+    """The step whose solid an included `axis` of `sketch` is drawn across: its body as it is
+    at the sketch's place in the timeline (sketch_external.design_step: Fusion rolls the
+    timeline back to a sketch edited from it); False when its body has nothing solid there
+    yet (the axis gets its default length); None when it is in no body."""
+    try:
+        from . import construct, sketch_external
+
+        body = construct.owner_body(axis)
+        if body is None:
+            return None
+        found, step = sketch_external.design_step(sketch, body)
+        if found is None:
+            step = getattr(body, "Tip", None)
+        if step is None or "BaseFeature" not in step.PropertiesList:
+            return False
+        return _before_failures(step)
+    except Exception:
+        return None
+
+
+def _failed(obj):
+    state = list(getattr(obj, "State", []) or [])
+    return "Invalid" in state or "Error" in state
+
+
+def _before_failures(step):
+    """`step`, or the newest step before it (BaseFeature) that a recompute does not skip;
+    False when there is none. FreeCAD skips everything that depends on a step in error (a
+    Chamfer whose edge is gone): an Included Curves object linked to such a step (SizedBy)
+    was never computed again, so an included point or axis no longer followed when moved,
+    nor did the included edges (Fusion: a step in error adds nothing, and the body is as
+    it was before it; timeline_ops._pass_through_failures)."""
+    doc = step.Document
+    skipped = set()
+    for obj in doc.Objects:
+        if _failed(obj):
+            skipped.add(obj.Name)
+            skipped.update(o.Name for o in obj.InListRecursive)
+    seen = set()
+    while step is not None and step.Name in skipped and step.Name not in seen:
+        seen.add(step.Name)
+        step = getattr(step, "BaseFeature", None)
+    return step if step is not None and step.Name not in skipped else False
+
+
+def _size_of(obj, axis):
+    """The step an included axis of Included Curves `obj` is sized by: the one in SizedBy of
+    its body (follow_sizes keeps it), else worked out now."""
+    from . import construct, sketch_companions
+
+    body = construct.owner_body(axis)
+    if body is None:
+        return None
+    for step in getattr(obj, SIZED_BY, None) or []:
+        if step is not None and step in body.Group:
+            return step
+    sketch = sketch_companions.owner(obj)
+    return size_step(sketch, axis) if sketch is not None else None
+
+
+def _wanted_sizes(obj):
+    """[step] an Included Curves object's axes are sized by (none that would make a loop)."""
+    from . import sketch_companions
+
+    axes = [linked for _k, linked, _sub in links(obj) if is_axis(linked)]
+    sketch = sketch_companions.owner(obj) if axes else None
+    if sketch is None:
+        return []
+    try:
+        users = {o.Name for o in obj.InListRecursive}
+    except Exception:
+        users = set()
+    out = []
+    for linked in axes:
+        step = size_step(sketch, linked)
+        if not step or step is obj or step.Name in users or step in out:
+            continue
+        out.append(step)
+    return out
+
+
+def follow_sizes(doc):
+    """Included axes follow the solid they are drawn across: each Included Curves object links
+    (SizedBy, hidden) the step of each body its axes are sized by, so a change of that step
+    recomputes them; when the step itself changes (the timeline moved, the axis deleted) the
+    link follows. True when a link changed (recompute then). Never raises."""
+    changed = False
+    try:
+        for obj in doc.Objects:
+            if not is_included(obj):
+                continue
+            if _set_sizes(obj):
+                obj.touch()
+                changed = True
+    except Exception as exc:
+        warn("Include 3D Geometry: included axes: %s" % exc)
+    return changed
+
+
+def _set_sizes(obj):
+    """SizedBy as the axes of `obj` want it now. True when it changed."""
+    wanted = _wanted_sizes(obj)
+    now = list(getattr(obj, SIZED_BY, None) or [])
+    if [o.Name for o in now if o is not None] == [o.Name for o in wanted]:
+        return False
+    _setup_sizes(obj)
+    setattr(obj, SIZED_BY, wanted)
+    return True
+
+
+def _setup_sizes(obj):
+    if SIZED_BY not in obj.PropertiesList:
+        obj.addProperty(
+            "App::PropertyLinkListGlobal",
+            SIZED_BY,
+            "Include 3D Geometry",
+            "The solid each included axis is drawn across (its body at the sketch)",
+        )
+        obj.setEditorMode(SIZED_BY, 2)
 
 
 def pieces(shape):
@@ -172,7 +305,7 @@ def leaves_plane(sketch, obj, sub):
     """True when element `sub` of `obj` leaves the sketch's plane (Include 3D Geometry keeps
     it at its place in space), False when it lies in it (it comes in as the sketch's own
     reference curves, as Project's), None when it cannot be read."""
-    shape = element(obj, sub)
+    shape = element(obj, sub, size_step(sketch, obj) if is_axis(obj) else None)
     if shape is None:
         return None
     try:
@@ -248,7 +381,7 @@ class IncludedCurves:
         to_local = _to_container(obj)
         before = parts(obj) or {}
         for k, linked, sub in links(obj):
-            found = _pieces_of(linked, sub, to_local)
+            found = _pieces_of(linked, sub, to_local, obj)
             if found is None:
                 found = list(before.get(k, []))
                 lost.append("%s.%s" % (getattr(linked, "Label", "?"), sub.lstrip("?")))
@@ -266,12 +399,14 @@ class IncludedCurves:
             curves.remember(obj, ("Elements",))  # where each one is, for the next edit
 
 
-def _pieces_of(linked, sub, to_local):
+def _pieces_of(linked, sub, to_local, owner=None):
     """The pieces of element `sub` of `linked` in the coordinates of the companion's
-    component, or None when FreeCAD has no such element."""
+    component, or None when FreeCAD has no such element. `owner`: the Included Curves object
+    (an axis is drawn across its body as it is at the sketch: _size_of)."""
     if linked is None or sub.startswith("?") or (not sub and not is_work_geometry(linked)):
         return None
-    shape = element(linked, sub)
+    size_by = _size_of(owner, linked) if owner is not None and is_axis(linked) else None
+    shape = element(linked, sub, size_by)
     if shape is None:
         return None
     if to_local is not None:
@@ -451,10 +586,10 @@ def include(sketch, obj, sub):
         raise ValueError("it takes edges, corners, faces, points and axes, not planes.")
     if is_work_geometry(obj):
         sub = ""  # (a point or an axis is linked whole)
-        if sketch_external.built_on(obj, sketch):
-            raise ValueError(
-                "%s is made after this sketch in the timeline (it uses the sketch), so it "
-                "does not exist yet where the sketch is." % obj.Label
+        if sketch_external.later(sketch, obj):
+            raise sketch_external.NotYet(
+                "%s is made after this sketch in the timeline, so it does not exist yet "
+                "where the sketch is." % obj.Label
             )
     else:
         kind = "".join(c for c in (sub or "") if c.isalpha())
@@ -463,7 +598,7 @@ def include(sketch, obj, sub):
         # Fusion rolls the timeline back to a sketch edited from it: the element as it is
         # at the sketch's place (sketch_external.NotYet, a ValueError, when it is not there)
         obj, sub = sketch_external.at_sketch(sketch, obj, sub)
-    shape = element(obj, sub)
+    shape = element(obj, sub, size_step(sketch, obj) if is_axis(obj) else None)
     if shape is None:
         raise ValueError("%s has no %s any more." % (obj.Label, sub or "shape"))
     brought = pieces(shape)
@@ -476,7 +611,7 @@ def include(sketch, obj, sub):
     before = list(found.Elements)
     flat = links(found)
     built = parts(found) or {}
-    local = _pieces_of(obj, sub, _to_container(found)) or []
+    local = _pieces_of(obj, sub, _to_container(found), found) or []
     again = [
         k
         for k, o, s in flat
@@ -492,6 +627,8 @@ def include(sketch, obj, sub):
         found.Elements = [(o, sub if k == again[0] else s) for k, o, s in flat]
     else:
         found.Elements = before + [(obj, sub)]
+    if is_axis(obj):
+        _set_sizes(found)  # (the axis follows its body's solid at the sketch)
     found.recompute()
     if found.Shape.isNull() or "Invalid" in found.State:
         found.Elements = before  # (the caller's undo step goes too)
@@ -570,7 +707,8 @@ def _built_pieces(obj):
     if found is None:
         out = {}
         for k, linked, sub in links(obj):
-            shape = element(linked, sub) if linked is not None else None
+            size_by = _size_of(obj, linked) if is_axis(linked) else None
+            shape = element(linked, sub, size_by) if linked is not None else None
             out[k] = pieces(shape) if shape is not None else []
         return out
     if holder is None:
@@ -799,6 +937,7 @@ def remove_pieces(sketch, obj, picks):
         setattr(obj, PIECES, [len(items) for items in kept])
         obj.Shape = Part.makeCompound(shapes) if shapes else Part.Shape()
         obj.Elements = new_links
+        _set_sizes(obj)  # (an axis gone: its body no longer sizes anything here)
         obj.recompute()
     curves = sketch3d.curves_of(sketch)
     if curves is not None:

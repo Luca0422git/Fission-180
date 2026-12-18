@@ -115,6 +115,14 @@ class Design:
         self.e1.Profile = base
         self.e1.Length = 10
         d.recompute()
+        # (the work point and axis before the sketches that include them: what is made
+        # after a sketch does not exist where it is)
+        self.point = body.newObject("PartDesign::Point", "WorkPoint")
+        self.point.MapMode = "Deactivated"
+        self.point.Placement = App.Placement(V(10, 40, 12), App.Rotation())
+        self.axis = body.newObject("PartDesign::Line", "WorkAxis")
+        self.axis.MapMode = "Deactivated"
+        self.axis.Placement = App.Placement(V(45, 15, 5), App.Rotation(V(0, 1, 0), 90))
         top = _find(self.e1.Shape.Faces, "Face", lambda f: all(abs(z - 10) < 1e-6 for z in _zs(f)))
         self.sk2 = _sketch(body, "Sketch2", [(self.e1, top)])
         d.recompute()
@@ -136,19 +144,14 @@ class Design:
         self.chamfer.Base = (self.e2, [upright])
         self.chamfer.Size = 2
         body.Tip = self.chamfer
-        self.low = _sketch(body, "Low", [(_plane(body, "XY_Plane"), "")])
         self.cyl = d.addObject("Part::Cylinder", "Cyl")
         self.cyl.Radius = 4
         self.cyl.Height = 6
         self.cyl.Placement = App.Placement(V(70, 10, 2), App.Rotation())
         self.ell = d.addObject("Part::Feature", "Ell")
         self.ell.Shape = Part.Ellipse(V(70, 40, 5), 6, 3).toShape()
-        self.point = body.newObject("PartDesign::Point", "WorkPoint")
-        self.point.MapMode = "Deactivated"
-        self.point.Placement = App.Placement(V(10, 40, 12), App.Rotation())
-        self.axis = body.newObject("PartDesign::Line", "WorkAxis")
-        self.axis.MapMode = "Deactivated"
-        self.axis.Placement = App.Placement(V(45, 15, 5), App.Rotation(V(0, 1, 0), 90))
+        # (Low last: what is made after a sketch does not exist where it is)
+        self.low = _sketch(body, "Low", [(_plane(body, "XY_Plane"), "")])
         body.Tip = self.chamfer
         d.recompute()
 

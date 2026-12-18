@@ -341,35 +341,210 @@ def source_of_reference(obj):
 
 
 # -- the design at a sketch's place in the timeline (2026-12-17) ------------------------------
-def design_step(sketch):
-    """(body, step): the sketch's body and the step whose solid it shows while the sketch is
-    open: the design as it is at the sketch's place in the timeline (timeline_core.
-    shown_while_sketching; Fusion rolls the timeline back to a sketch edited from it). step
-    None: nothing solid there yet. body None: not in a body, or its Tip is no solid step
-    (FreeCAD's own "Set tip" on a sketch): left as it is drawn. No Qt (the AI tools use it)."""
-    from . import timeline_core, timeline_ops
+class Place:
+    """Where a sketch stands in the timeline, read once: `index` {step name: place},
+    `at` the sketch's own place (None: not in the timeline), `users` the names of what uses
+    the sketch (an extrude of it, anything built on that)."""
 
-    body = sketch.getParentGeoFeatureGroup()
+    def __init__(self, sketch):
+        from . import timeline_ops
+
+        self.sketch = sketch
+        self.users = {o.Name for o in sketch.InListRecursive}
+        try:
+            tl = timeline_ops.timeline(sketch.Document, deps=False)
+            self.items = list(tl.items)
+        except Exception:
+            self.items = []
+        self.index = {item.name: item.index for item in self.items}
+        self.at = self.index.get(sketch.Name)
+
+    def where(self, obj):
+        """The timeline place of step `obj` (a multi-body extrude's hidden step in another
+        body: its extrude's), or None."""
+        name = getattr(obj, "Name", "")
+        if name in self.index:
+            return self.index[name]
+        lead = getattr(obj, "Source", None)
+        if getattr(obj, "Fission180Role", "") in ("ExtrudeFollower", "ModifyFollower"):
+            return self.index.get(getattr(lead, "Name", ""))
+        return None
+
+    def after(self, obj):
+        """True when `obj` comes after the sketch in the timeline, or uses it."""
+        if getattr(obj, "Name", "") in self.users:
+            return True
+        where = self.where(obj)
+        return self.at is not None and where is not None and where > self.at
+
+
+def design_step(sketch, body=None, place=None):
+    """(body, step): a body (the sketch's own when `body` is None) and the step whose solid
+    it shows while the sketch is open: the design as it is at the sketch's place in the
+    timeline (timeline_core.shown_while_sketching; Fusion rolls the whole timeline back to a
+    sketch edited from it). step None: nothing solid there yet. body None: not in a body, or
+    its Tip is no solid step (FreeCAD's own "Set tip" on a sketch): left as it is drawn.
+    No Qt (the AI tools use it)."""
+    from . import timeline_core
+
+    if body is None:
+        body = sketch.getParentGeoFeatureGroup()
     if body is None or body.TypeId != "PartDesign::Body":
         return None, None
     if body.Tip is not None and "BaseFeature" not in body.Tip.PropertiesList:
         return None, None
-    users = {o.Name for o in sketch.InListRecursive}
-    try:
-        tl = timeline_ops.timeline(sketch.Document, deps=False)
-        index = {item.name: item.index for item in tl.items}
-    except Exception:
-        index = {}
+    place = place or Place(sketch)
     chain, seen = [], set()
     step = body.Tip
     while step is not None and step.Name not in seen and "BaseFeature" in step.PropertiesList:
         if step.getParentGeoFeatureGroup() is not body:
             break  # a copied body starts from a step outside it
         seen.add(step.Name)
-        chain.append((step.Name, index.get(step.Name), step.Name in users))
+        chain.append((step.Name, place.where(step), step.Name in place.users))
         step = step.BaseFeature
-    name = timeline_core.shown_while_sketching(chain, index.get(sketch.Name))
+    name = timeline_core.shown_while_sketching(chain, place.at)
     return body, (sketch.Document.getObject(name) if name else None)
+
+
+def later(sketch, obj, place=None):
+    """True when `obj` (a step, a construction point or axis, a component) is made after
+    the sketch's place in the timeline or uses the sketch: it does not exist yet where the
+    sketch is (Fusion rolls the timeline back to a sketch edited from it)."""
+    try:
+        return built_on(obj, sketch) or (place or Place(sketch)).after(obj)
+    except Exception:
+        return False
+
+
+def freed(sketch, body, place=None):
+    """True when `body` is hidden only because a step after the sketch's place uses it up
+    (a later Combine took it as a tool): at the sketch it is still there."""
+    try:
+        from . import bodies
+
+        user = bodies.consumers(sketch.Document).get(body.Name)
+        return user is not None and (place or Place(sketch)).after(user)
+    except Exception:
+        return False
+
+
+def _drawn(obj):
+    try:
+        return bool(obj.ViewObject is not None and obj.ViewObject.Visibility)
+    except Exception:
+        return False
+
+
+def _solids(body):
+    try:
+        return [o for o in body.Group if o.isDerivedFrom("PartDesign::Feature")]
+    except Exception:
+        return []
+
+
+def rolled_away(sketch, skip=None, place=None):
+    """What changes on the screen while `sketch` is open, Fusion's timeline rolled back to
+    it: (show, hide), the objects to show and to hide (only those shown now are hidden).
+    Every body but `skip` (the sketch's own: sketch_ui.show_design_at does it) shows the step
+    it had at the sketch's place, nothing when it had none yet; a body a later step uses up
+    shows again. Components, sketches, construction geometry and other steps made after the
+    sketch are hidden; the sketch, its own curve objects and what holds it stay.
+    sketch_ui.show_design_at puts these through the sketch's TempoVis, so Finish Sketch puts
+    every one back as it was. `place`: Place(sketch) when the caller has it. No Qt."""
+    from . import sketch_companions, timeline_ops
+
+    place = place or Place(sketch)
+    doc = sketch.Document
+    keep = {sketch.Name} | {o.Name for o in sketch_companions.companions(sketch)}
+    try:
+        from . import components
+
+        keep |= {o.Name for o in components.ancestors(sketch)}
+    except Exception:
+        pass
+    show, hide = [], []
+
+    def hidden(obj):
+        if obj is not None and obj not in hide and obj.Name not in keep and _drawn(obj):
+            hide.append(obj)
+
+    for body in timeline_ops.bodies(doc):
+        if body is skip:
+            continue
+        on = _body_shown(body)
+        if not on and not freed(sketch, body, place):
+            continue  # hidden by the person (or its component): left alone
+        _body, step = design_step(sketch, body, place)
+        if _body is None:
+            continue
+        if not on and step is not None:
+            if not _drawn(body):
+                show.append(body)
+        for obj in _solids(body):
+            if obj is step:
+                if not _drawn(obj):
+                    show.append(obj)
+            else:
+                hidden(obj)
+    if place.at is None:
+        return show, hide
+    early = {item.body for item in place.items if item.body and item.index <= place.at}
+    for item in place.items:
+        if item.index <= place.at or item.name in keep:
+            continue
+        obj = doc.getObject(item.name)
+        if obj is None:
+            continue
+        try:
+            if item.body is not None and obj.isDerivedFrom("PartDesign::Feature"):
+                continue  # a body's solid steps: above (the sketch's own body: show_design_at)
+            if timeline_ops.is_component(obj):
+                if not _holds(doc, obj, early):
+                    hidden(obj)  # (one made from a body that was there before stays)
+                continue
+            hidden(obj)
+            for part in _rolling_parts(doc, obj):
+                hidden(part)
+        except Exception:
+            continue
+    return show, hide
+
+
+def _holds(doc, component, names):
+    """True when a body named in `names` lies in `component`."""
+    from . import components
+
+    for name in names:
+        body = doc.getObject(name)
+        holder = components.container_of(body) if body is not None else None
+        if holder is not None and components.is_inside(holder, component):
+            return True
+    return False
+
+
+def _rolling_parts(doc, obj):
+    """What a step outside the bodies brings with it: a pattern's copies (components and
+    bodies), a mesh step's pieces."""
+    from . import timeline_ops
+
+    found = []
+    try:
+        if timeline_ops.is_mesh_step(obj):
+            found += timeline_ops._mesh_pieces(obj)
+        elif getattr(obj, timeline_ops.ROLLS, False):
+            found += timeline_ops._pattern_parts(doc, obj) + timeline_ops._pattern_bodies(obj)
+    except Exception:
+        pass
+    return found
+
+
+def _body_shown(body):
+    try:
+        from . import bodies
+
+        return bool(bodies.is_shown(body)) and not bodies.solid_hidden(body)
+    except Exception:
+        return True
 
 
 def built_on(obj, sketch):
@@ -426,27 +601,39 @@ def _later_steps(body, step):
 def at_sketch(sketch, obj, sub):
     """(object, sub-element) of element `sub` of `obj` as it is at the sketch's place in the
     timeline. Fusion rolls the timeline back to a sketch edited from it, so only what was
-    made before the sketch exists and can be projected or included. A step of the sketch's
-    own body made after that place (one that uses the sketch, or comes later in the
-    timeline), or the body itself: the same element of the step shown at the sketch
-    (design_step), when it is there unchanged. Anything else built on the sketch (another
-    body's extrude of it): refused. Raises NotYet with a sentence for the person."""
-    is_body = getattr(obj, "TypeId", "") == "PartDesign::Body"
-    body, step = design_step(sketch)
-    if is_body and obj is not body:
-        return (obj.Tip if obj.Tip is not None else obj), sub
+    made before the sketch exists and can be projected or included. A step of any body made
+    after that place (one that uses the sketch, or comes later in the timeline), or a body
+    itself: the same element of the step that body shows at the sketch (design_step), when
+    it is there unchanged. Anything else made after the sketch (a component, a step outside
+    the bodies, a step built on the sketch): refused. Raises NotYet with a sentence for the
+    person."""
+    place = Place(sketch)
     label = getattr(obj, "Label", "?")
-    later = _later_steps(body, step) if body is not None else set()
-    if is_body:
-        source = obj.Tip
-        if source is None or (source.Name not in later and not built_on(source, sketch)):
-            return (source if source is not None else obj), sub
-    else:
-        source = obj
-        if obj.Name not in later:
-            if built_on(obj, sketch):
-                raise NotYet(made_after(obj))
-            return obj, sub
+    is_body = getattr(obj, "TypeId", "") == "PartDesign::Body"
+    body = obj if is_body else None
+    if body is None:
+        try:
+            parent = obj.getParentGeoFeatureGroup()
+        except Exception:
+            parent = None
+        if parent is not None and parent.TypeId == "PartDesign::Body":
+            body = parent
+    solid_step = "BaseFeature" in getattr(obj, "PropertiesList", [])
+    if body is None or not (is_body or solid_step):
+        # a step outside the bodies (or no solid step): there or not
+        if built_on(obj, sketch):
+            raise NotYet(made_after(obj))
+        if place.after(obj):
+            raise NotYet(
+                "%s is made after this sketch in the timeline, so it does not exist yet where "
+                "the sketch is." % label
+            )
+        return obj, sub
+    _body, step = design_step(sketch, body, place)
+    source = (obj.Tip if obj.Tip is not None else obj) if is_body else obj
+    later = _later_steps(body, step)
+    if source.Name not in later and not built_on(source, sketch):
+        return source, sub
     if step is None:
         raise NotYet("Nothing of %s exists yet where this sketch is in the timeline." % label)
     kind = "".join(c for c in (sub or "") if c.isalpha())

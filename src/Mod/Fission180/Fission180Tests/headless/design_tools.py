@@ -946,6 +946,26 @@ def _external(name, low):
     return fn
 
 
+def _kept_names(name):
+    """get_sketch's kept_curves of sketch `name`: the first included and the first Project
+    to Surface curve saved as <name>_inc / <name>_surf for the calls after it."""
+
+    def fn(answer, run):
+        text = answer["text"]
+        data = json.loads(text[text.find("{") :])
+        rows = data.get("kept_curves", [])
+        for kind, key in (("included", "_inc"), ("project_to_surface", "_surf")):
+            found = [r["curve"] for r in rows if r.get("kind") == kind]
+            if not found:
+                return "no %s curve listed: %s" % (kind, rows)
+            run.ids[name + key] = found[0]
+        if len(data.get("projected", [])) < 4:
+            return "projected curves not listed: %s" % data.get("projected")
+        return None
+
+    return fn
+
+
 def _g2(name):
     def fn(answer, run):
         sketch = _sketch_obj(run, name)
@@ -1338,6 +1358,30 @@ SKETCH = [
         },
         "contains": ["3D curve"],
     },
+    # projected and kept curves one at a time (2026-12-18)
+    {
+        "tool": "get_sketch",
+        "args": {"sketch": "$k5"},
+        "contains": ["kept_curves", "projected"],
+        "check": _kept_names("k5"),
+    },
+    {
+        "tool": "sketch_delete",
+        "args": {"sketch": "$k5", "projected": [0], "kept": ["$k5_inc"]},
+        "contains": ["1 projected curve(s) and 1 kept curve(s)"],
+        "check": _external("k5", 3),
+    },
+    {
+        "tool": "sketch_break_link",
+        "args": {"sketch": "$k5", "projected": [0], "kept": ["$k5_surf"]},
+        "contains": ["Break Link", "own curves", "own 3D curves"],
+    },
+    {
+        "tool": "sketch_break_link",
+        "args": {"sketch": "$k5", "kept": ["Nope.Edge1"]},
+        "expect": "error",
+        "contains": ["no kept curve"],
+    },
     {
         "tool": "create_curve_sketch",
         "save": "k6",
@@ -1360,9 +1404,29 @@ SKETCH = [
         },
     },
     {
+        # (Fusion rolls the timeline back to a sketch edited from it: the cylinder, made
+        # after k6, does not exist there yet)
         "tool": "sketch_project",
         "args": {
             "sketch": "$k6",
+            "kind": "isoparametric",
+            "of": "$cyl",
+            "faces": {"type": "cylinder", "count": 1},
+            "direction": "V",
+            "count": 3,
+        },
+        "expect": "error",
+        "contains": ["exists yet", "a sketch made after it"],
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "k7",
+        "args": {"plane": "XY", "offset": 40, "curves": [{"point": [0, 0]}]},
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$k7",
             "kind": "isoparametric",
             "of": "$cyl",
             "faces": {"type": "cylinder", "count": 1},

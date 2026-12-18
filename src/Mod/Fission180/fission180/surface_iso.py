@@ -89,6 +89,12 @@ def fractions(face, direction, mode, distance=0.0, count=1):
 
 def iso_edges(face, direction, values):
     """The curves of `face` at parameter fractions `values`, each cut to the face."""
+    return [e for items in iso_pieces(face, direction, values) for e in items]
+
+
+def iso_pieces(face, direction, values):
+    """[[curves] per fraction of `values`] of `face`, each cut to the face (a trimmed face
+    can cut one into pieces). Raises SurfaceError when no curve lands at all."""
     (a, b), (c, d) = ranges(face, direction)
     surface = face.Surface
     edges = []
@@ -109,8 +115,8 @@ def iso_edges(face, direction, values):
                 edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter)), 1e-6, True
             ):
                 pieces = [edge]
-        edges.extend(p for p in pieces if p.Length > 1e-7)
-    if not edges:
+        edges.append([p for p in pieces if p.Length > 1e-7])
+    if not any(edges):
         raise core.SurfaceError("No curve lands on the face there. Pick another place or face.")
     return edges
 
@@ -141,9 +147,21 @@ class IsoparametricCurves:
             obj.setEditorMode("Placement", 2)
         except Exception:
             pass
+        from . import sketch_surface_curves
+
+        sketch_surface_curves.setup(obj, "Isoparametric Curve")
 
     def onDocumentRestored(self, obj):
         self.setup(obj)
+
+    def signature(self, obj):
+        """The settings its curves were taken out with (sketch_surface_curves): other
+        settings make other curves."""
+        from . import sketch_surface_curves
+
+        return sketch_surface_curves.signature_text(
+            obj.Direction, obj.Mode, float(obj.Distance.Value), int(obj.Count)
+        )
 
     def dumps(self):
         return None
@@ -157,9 +175,14 @@ class IsoparametricCurves:
         link = obj.Face
         if not link or link[0] is None or not link[1]:
             raise core.SurfaceError("Pick the face of the isoparametric curves.")
+        from . import sketch_surface_curves
+
         face = _face_of(link[0], link[1][0])
         values = fractions(face, obj.Direction, obj.Mode, obj.Distance.Value, obj.Count)
-        obj.Shape = Part.makeCompound(iso_edges(face, obj.Direction, values))
+        per_place = iso_pieces(face, obj.Direction, values)
+        # (curves deleted one by one stay out: sketch_surface_curves)
+        shapes = sketch_surface_curves.assemble(obj, per_place, self.signature(obj))
+        obj.Shape = Part.makeCompound(shapes) if shapes else Part.Shape()
 
 
 class ViewIsoparametricCurves:

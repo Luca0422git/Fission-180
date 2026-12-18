@@ -1845,6 +1845,8 @@ SETUPS.update(
         "master_saved": MASTER_SAVED,
         "sketch_circle": SKETCH_CIRCLE,
         "plate_sketch_above": PLATE_SKETCH_ABOVE,
+        "plate_projected": PLATE_SKETCH_ABOVE
+        + [call("sketch_project", sketch="Sketch2", kind="project", faces=TOP)],
     }
 )
 EXAMPLES += [
@@ -2003,6 +2005,12 @@ EXAMPLES += [
         "setup": "plate_sketch_above",
         "args": {"sketch": "Sketch2", "kind": "project", "faces": TOP},
         "note": "the plate's top outline into the sketch above it",
+    },
+    {
+        "tool": "sketch_break_link",
+        "setup": "plate_projected",
+        "args": {"sketch": "Sketch2", "projected": [0]},
+        "note": "one projected edge of the plate's outline becomes the sketch's own line",
     },
 ]
 
