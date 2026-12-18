@@ -145,7 +145,7 @@ def get_sketch(ctx, args):
                 if path.lstrip(".") in ("Constraints[%d]" % i, "Constraints.%s" % c.Name):
                     from ... import parameters_core
 
-                    row["expression"] = parameters_core.from_freecad(expr)
+                    row["expression"] = parameters_core.from_freecad(expr, sketch.Name)
         info["constraints"].append(row)
     try:
         dof = sketch.solve()
@@ -806,6 +806,17 @@ def sketch_delete(ctx, args):
 
     # the dimensions' names kept first: the ones after a deleted one keep theirs
     sketch_dimension_names.keep(sketch)
+    from ... import parameters
+
+    gone_dims = [
+        i
+        for i, c in enumerate(sketch.Constraints)
+        if c.Type in sketch_dimension_names.DIMENSION_TYPES
+        and (i in constraints or {c.First, c.Second, c.Third} & set(curves))
+    ]
+    refused = parameters.refuse_dimension_delete(sketch, gone_dims) if gone_dims else ""
+    if refused:
+        raise UserError("Not deleted: %s" % refused)
 
     names = ["Edge%d" % (i + 1) for i in curves] + ["Constraint%d" % (i + 1) for i in constraints]
     extra = sketch_arc_middle.delete_also(sketch, names)
