@@ -549,6 +549,19 @@ def _more_checks(cam, core, leads):
             "tapping / %s %s: one pitch a turn (%s)" % (post, units, want),
             lines,
         )
+    # a left-hand tap: G74 with the spindle reversed (M4), in every post that taps
+    b.run({"op": "cam_edit", "target": "tap", "tool": dict(m6, hand="left"), "generate": True})
+    _print("G74" in cam.toolpath(tap), "left-hand tap: FreeCAD's G74")
+    for post, want in (("fanuc", "G74"), ("centroid", "G74"), ("linuxcnc", "G33.1")):
+        out = cam.post_process(setup, post)
+        words = [core.strip_comment(ln).split() for ln in out["gcode"].splitlines()]
+        flat = [w for ln in words for w in ln]
+        _print(
+            out["check"]["problems"] == [] and want in flat and "M4" in flat and "M3" not in flat,
+            "left-hand tap / %s: %s with the spindle reversed, read clean" % (post, want),
+            out["check"]["problems"],
+        )
+    b.run({"op": "cam_edit", "target": "tap", "tool": m6, "generate": True})
     for post in ("grbl", "marlin", "smoothie", "rrf", "mach3_mach4", "refactored_masso_g3"):
         try:
             cam.post_process(setup, post)

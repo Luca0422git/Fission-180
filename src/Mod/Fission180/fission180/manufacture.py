@@ -1416,6 +1416,10 @@ def _engine_tool(options):
         "fctb": core.to_fctb(tool),
         "number": tool["number"],
         "spindle": f["spindle_speed"],
+        # (a left-hand tap turns the spindle backwards: M4, FreeCAD's G74)
+        "spindle_dir": (
+            "Reverse" if tool["type"] == "tap" and tool.get("hand") == "left" else "Forward"
+        ),
         "hfeed": f["cutting_feed"],
         "vfeed": f["plunge_feed"],
         "rapid": RAPID_RATE,
