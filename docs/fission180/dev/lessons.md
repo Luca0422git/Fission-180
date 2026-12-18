@@ -735,6 +735,10 @@ test there only checks that the border is asked for.
   30+ minutes late.
 - Generated files (AI docs, parity-checklist.md) conflict at almost every merge: take develop's side,
   then run `make_ai_docs.py` / `parity.py`.
+- **Undo steps: always close them through `fission180/transactions.py`** (`step()`, `undo_step()`,
+  `close()`). In FreeCAD 1.1.4 `commitTransaction()` leaves a step open when nothing changed in it
+  (a refused command, an OK with no change), and the person's next action then joins it, so one
+  Ctrl+Z undoes too much (NC Program, Selection Sets, Remove...; 2026-12-18).
 - In tests, measure a part's box with `shape.optimalBoundingBox(False, False)`, never
   `shape.BoundBox`: the quick box surrounds the control points of curved (B-spline) faces, so a cut
   made by a loft can "grow" it by a tenth of a millimetre (sheet-metal reliefs, 2026-12-18).
