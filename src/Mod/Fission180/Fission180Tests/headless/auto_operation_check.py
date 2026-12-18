@@ -27,7 +27,15 @@ in Block. A step without "into" (made before) stays in its plane's body.
 The Gear on the Front plane: a new gear (gear.FRONT_KEY noted, as the dialog does) grows to
 +Y, away from the front viewer, like a Box there; one without the note (made before, the AI
 tools, scripts) grows to -Y as it always did, also read back and edited.
+
+Components (ai_components, step rules 4): through the AI tools without a window, a shape
+made while a new, empty component is active beside (or on) another component's part is a
+New Body there, not a Join to that part; one inside that part still cuts it by itself
+(Extrude's row 1b), and the AI goes on working in its own component after a step that cut
+another component's part. A rules 3 step (a step list written before) builds as it did.
 """
+
+import os
 
 import FreeCAD as App
 import Part
@@ -484,8 +492,185 @@ def ai_steps():
         App.closeDocument(doc.Name)
 
 
+_HOST = []
+
+
+def _call(tool, args):
+    """One AI tool call as an AI app's arrives (fission180/ai/headless.py): (text, error)."""
+    from fission180.ai import headless
+
+    if not _HOST:
+        _HOST.append(headless.HeadlessHost())
+    answer = headless.call(tool, args, _HOST[0])
+    return answer["text"], bool(answer["is_error"])
+
+
+def _component_volume(doc, label):
+    from fission180 import components
+
+    part = [p for p in components.list_components(doc) if p.Label == label][0]
+    return sum(_volume(b) for b in components.bodies_in(doc, part))
+
+
+def _working_in(doc):
+    """The component the AI works in now (the label of its body's component)."""
+    from fission180 import components
+
+    body = _HOST[0].find_body(doc)
+    part = components.container_of(body) if body is not None else None
+    return part.Label if part is not None else "(the design)"
+
+
+def ai_components():
+    """A step made while a component is active stays in it (step rules 4; CI scenario
+    ai_plan_approach, 2026-12-18), through the AI tools without a window, as an AI app's
+    calls arrive. Base holds a plate x -20..20, y -20..20, z 0..5 (8000 mm3); each new
+    component is the active one, empty, when its first shape is made:
+
+      Wheel    a box beside the plate (x 20..40, touching its side): a New Body in Wheel
+               (rules 3 joined it to Base's plate without the window)
+      Spinner  a revolve sitting on the plate (r 10, z 5..8): a New Body in Spinner
+      Disc     a cylinder d 30 x 4 inside the plate: Cut from Base's plate by itself (Extrude's
+               row 1b, more than half inside another component's part), the answer naming
+               Base; the next box goes into Disc (rules 3 went on in Base's body)
+      Pin      an extrude given Cut, Bodies auto, into the plate: the next box goes into Pin
+
+    Then the same beside-box as a rules 3 step (a step list written before): joined to the
+    plate, as it always was."""
+    import math
+
+    from fission180 import components
+    from fission180.ai.ops import core as ai_core
+
+    os.environ.setdefault("FISSION180_AI_NAMES", "off")
+    _call("new_design", {"name": "AutoComponents"})
+    doc = App.ActiveDocument
+    _call("new_component", {"label": "Base"})
+    _call(
+        "primitive",
+        {"kind": "box", "plane": "XY", "x": -20, "y": -20, "length": 40, "width": 40, "height": 5},
+    )
+    _print(abs(_component_volume(doc, "Base") - 8000.0) < 1e-6, "components: Base's plate")
+
+    _call("new_component", {"label": "Wheel"})
+    text, error = _call(
+        "primitive",
+        {"kind": "box", "plane": "XY", "x": 20, "y": -20, "length": 20, "width": 40, "height": 5},
+    )
+    _print(
+        not error
+        and abs(_component_volume(doc, "Wheel") - 4000.0) < 1e-6
+        and abs(_component_volume(doc, "Base") - 8000.0) < 1e-6,
+        "components: a box beside another component's plate is a New Body in the active, empty "
+        "component (Wheel %.1f, Base %.1f): %s"
+        % (_component_volume(doc, "Wheel"), _component_volume(doc, "Base"), text[-160:]),
+    )
+    _print("New Body" in text, "components: ... and the answer says New Body: %s" % text[-160:])
+    _print(
+        _working_in(doc) == "Wheel", "components: ... the AI works in Wheel (%s)" % _working_in(doc)
+    )
+
+    _call("new_component", {"label": "Spinner"})
+    _call("create_sketch", {"plane": "XZ", "geometry": [{"rect": [0, 5, 10, 8]}]})
+    sketch = [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"][-1]
+    text, error = _call("revolve", {"profile": sketch.Name, "axis": "Z"})
+    want = math.pi * 100.0 * 3.0
+    _print(
+        not error
+        and abs(_component_volume(doc, "Spinner") - want) < 1e-3
+        and abs(_component_volume(doc, "Base") - 8000.0) < 1e-6,
+        "components: a revolve sitting on another component's plate is a New Body in the active "
+        "component (Spinner %.1f of %.1f, Base %.1f): %s"
+        % (_component_volume(doc, "Spinner"), want, _component_volume(doc, "Base"), text[-160:]),
+    )
+
+    _call("new_component", {"label": "Disc"})
+    text, error = _call(
+        "primitive",
+        {"kind": "cylinder", "plane": "XY", "x": 0, "y": 0, "diameter": 30, "height": 4},
+    )
+    hole = math.pi * 225.0 * 4.0
+    _print(
+        not error and abs(_component_volume(doc, "Base") - (8000.0 - hole)) < 1e-3,
+        "components: a cylinder inside another component's plate cuts it by itself (row 1b; "
+        "Base %.1f): %s" % (_component_volume(doc, "Base"), text[-200:]),
+    )
+    _print(
+        "of component Base" in text,
+        "components: ... and the answer names the plate's component: %s" % text[-200:],
+    )
+    _print(
+        _working_in(doc) == "Disc",
+        "components: ... the AI still works in Disc (%s)" % _working_in(doc),
+    )
+    text, error = _call(
+        "primitive", {"kind": "box", "plane": "XY", "x": 100, "length": 5, "width": 5, "height": 5}
+    )
+    _print(
+        not error and abs(_component_volume(doc, "Disc") - 125.0) < 1e-6,
+        "components: ... so the next box goes into Disc (Disc %.1f, Base %.1f)"
+        % (_component_volume(doc, "Disc"), _component_volume(doc, "Base")),
+    )
+
+    _call("new_component", {"label": "Pin"})
+    _call("create_sketch", {"plane": "XY", "geometry": [{"circle": [17, 17, 2]}]})
+    sketch = [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"][-1]
+    before = _component_volume(doc, "Base")
+    text, error = _call(
+        "extrude", {"profile": sketch.Name, "distance": 3, "operation": "cut", "bodies": "auto"}
+    )
+    _print(
+        not error and abs(before - _component_volume(doc, "Base") - math.pi * 12.0) < 1e-3,
+        "components: an extrude given Cut cuts the plate (Base %.2f less): %s"
+        % (before - _component_volume(doc, "Base"), text[-160:]),
+    )
+    _print(
+        _working_in(doc) == "Pin",
+        "components: ... the AI still works in Pin (%s)" % _working_in(doc),
+    )
+    text, error = _call(
+        "primitive", {"kind": "box", "plane": "XY", "x": 120, "length": 5, "width": 5, "height": 5}
+    )
+    _print(
+        not error and abs(_component_volume(doc, "Pin") - 125.0) < 1e-6,
+        "components: ... so the next box goes into Pin (Pin %.1f)" % _component_volume(doc, "Pin"),
+    )
+    bad = [o.Name for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+    _print(not bad, "components: no step in error (%s)" % bad)
+
+    # A step list written before (rules 3) builds what it built: without the window the box
+    # beside the plate is joined to it, and the plate's body is the one worked in after it.
+    base = [p for p in components.list_components(doc) if p.Label == "Base"][0]
+    plate = components.bodies_in(doc, base)[0]
+    old = components.new_component(doc, "Old")
+    old_body = components.new_body_in(doc, old)
+    builder = ai_core.Builder.attach(doc, old_body)
+    before = _volume(plate)
+    builder.run(
+        {
+            "op": "sf_primitive",
+            "id": "old_box",
+            "kind": "box",
+            "plane": "XY",
+            "x": -20,
+            "y": 20,
+            "length": 40,
+            "width": 10,
+            "height": 5,
+            "rules": 3,
+        }
+    )
+    doc.recompute()
+    _print(
+        abs(_volume(plate) - before - 2000.0) < 1e-6 and builder.body is plate,
+        "components: rules 3 still joins the plate (+%.1f) and works on in it (%s)"
+        % (_volume(plate) - before, builder.body.Label),
+    )
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for check in (shapes, coil_gear_pipe, revolve_sweep_loft, gear_front, ai_steps):
+    for check in (shapes, coil_gear_pipe, revolve_sweep_loft, gear_front, ai_steps, ai_components):
         try:
             check()
         except Exception as exc:

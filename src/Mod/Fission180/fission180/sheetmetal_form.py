@@ -24,6 +24,7 @@ import FreeCAD as App
 import Part
 
 from . import sheetmetal_core as core
+from . import merge_faces
 
 V = App.Vector
 TOL = 1e-6
@@ -383,11 +384,18 @@ def contour_attachment(shape, edges, plane, thickness):
     return None
 
 
-def contour_on_edge(shape, edges, plane, thickness, radius, edge_name, start):
+def contour_on_edge(
+    shape, edges, plane, thickness, radius, edge_name, start, width=None, relief=None
+):
     """Fusion's contour flange on a sheet edge: the sketched chain (in a plane square to the
     edge, starting at the edge's end) carries on from the sheet, the corner between the sheet
-    and its first line bent with the rule's radius, run along the whole edge and joined. The
-    thickness side is the one that continues the sheet. Returns the new solid."""
+    and its first line bent with the rule's radius, run along the edge and joined. The
+    thickness side is the one that continues the sheet. `width`: (width_type, width,
+    distance1, distance2) as for an edge flange (default Full Edge: the whole edge; Symmetric
+    about the edge's middle, Two Sides from it, Two Offsets in from its ends; G: Fusion's
+    contour flange takes the edge flange's width types); where the flange stops inside the
+    edge the sheet gets the bend relief of `relief` (an effective rule: bend_relief_shape /
+    width / depth / remnant). Returns the new solid."""
     frame = edge_frame(shape, edge_name, thickness)
     segs = chain_segments(edges, plane)
     p0 = plane.q(start)
@@ -406,13 +414,27 @@ def contour_on_edge(shape, edges, plane, thickness, radius, edge_name, start):
     if not bent:
         raise FormError("The contour runs back along the sheet: draw it out from the edge.")
     face = section_face(bent, s0, s1, plane)
-    edge = shape.getElement(edge_name)
-    a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
-    other = b if (a - start).Length < 1e-5 else a
-    solid = _clean(face.extrude(other - start))
+    wtype, wsize, d1, d2 = width or ("full", 0.0, 0.0, 0.0)
+    try:
+        t0, t1 = core.width_range(wtype, frame.length, wsize, d1, d2)
+    except ValueError as exc:
+        raise FormError("Width: %s." % exc)
+    if t0 < -TOL or t1 > frame.length + TOL:
+        raise FormError("Width: the flange runs past the ends of the edge; make it narrower.")
+    t_start = (start - frame.origin).dot(frame.axis)  # 0 or the edge's length
+    face.translate(frame.axis * (t0 - t_start))
+    solid = _clean(face.extrude(frame.axis * (t1 - t0)))
     base = shape
+    cuts = []
     if cut_back > TOL:
-        base = shape.cut(frame.box(-cut_back, 0.0, 0.0, thickness, 0.0, frame.length))
+        cuts.append(frame.box(-cut_back, 0.0, 0.0, thickness, t0, t1))
+    if relief is not None:
+        for a, b in core.relief_ends(
+            t0, t1, frame.length, relief["bend_relief_width"], relief["bend_relief_remnant"]
+        ):
+            cuts.append(_relief(frame, a, b, -cut_back, relief, relief["bend_relief_shape"]))
+    if cuts:
+        base = shape.cut(cuts)
     if solid.common(base).Volume > 1e-3:
         raise FormError(
             "The contour flange would run into the part: draw it away from the sheet, or flip "
@@ -916,7 +938,7 @@ def mitred_corners(shape, edge_names, rule, options=None):
 
 def _clean(shape):
     try:
-        shape = shape.removeSplitter()
+        shape = merge_faces.refined(shape)
     except Exception:
         pass
     if len(shape.Solids) == 1:

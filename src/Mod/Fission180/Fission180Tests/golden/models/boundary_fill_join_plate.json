@@ -1,0 +1,100 @@
+{
+  "id": "boundary_fill_join_plate",
+  "title": "Boundary Fill joined to another body: a box (its own body) on a 40 x 30 x 5 plate, one quarter of the box kept and joined to the plate; Remove Tools uses the box up",
+  "tags": [
+    "surface",
+    "boundary_fill"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": -5,
+      "geometry": [
+        {
+          "center_rect": [
+            0,
+            0,
+            40,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 5,
+      "operation": "new_body"
+    },
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "center_rect": [
+            0,
+            0,
+            40,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10,
+      "operation": "new_body"
+    },
+    {
+      "op": "sf_surface",
+      "id": "bf",
+      "kind": "boundary_fill",
+      "refs": [
+        {
+          "step": "e1"
+        },
+        {
+          "plane": "YZ"
+        },
+        {
+          "plane": "XZ"
+        }
+      ],
+      "cells": [
+        [
+          5,
+          5,
+          5
+        ]
+      ],
+      "options": {
+        "operation": "join",
+        "remove_tools": true
+      },
+      "target": "e2"
+    },
+    {
+      "op": "expect_bodies",
+      "bodies": {
+        "e2": {
+          "volume": 9000,
+          "solids": 1
+        }
+      },
+      "used_up": [
+        "e1"
+      ]
+    }
+  ],
+  "expect": {
+    "source": "analytic",
+    "note": "plate 40 x 30 x 5 = 6000 + the cell 20 x 15 x 10 = 3000 (it stands on the plate: one solid)",
+    "solids": 1
+  }
+}

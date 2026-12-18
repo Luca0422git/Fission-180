@@ -20,6 +20,7 @@ import Part
 
 from . import bodies, sheetmetal
 from . import sheetmetal_unfold as unfolder
+from . import merge_faces
 
 RIP_TYPE = "Rip"
 FP_TYPE = "PartDesign::FeaturePython"
@@ -260,7 +261,7 @@ def build(shape, spec):
     cutter = tool(shape, spec)
     out = shape.cut(cutter)
     try:
-        out = out.removeSplitter()
+        out = merge_faces.refined(out)
     except Exception:
         pass
     solids = out.Solids

@@ -1681,10 +1681,20 @@ def contact_key(name_a, name_b):
     return "%s|%s" % (a, b)
 
 
+PENETRATION_TYPES = (
+    # Fusion's Penetration Type of a contact that can open (research 3.6): symmetric checks
+    # each body's nodes against the other's faces (the default), unsymmetric only the second
+    # body's against the first's (faster)
+    ("symmetric", "Symmetric"),
+    ("unsymmetric", "Unsymmetric"),
+)
+
+
 def contact_options(raw, default="bonded"):
-    """{"type", "friction"} of a pair's contact from what was saved (`raw`: a dict, or None
-    for the study's automatic type `default`): an unknown or unbuilt type falls back to the
-    default (Bonded when that is not built either); friction 0..10 (Separation only)."""
+    """{"type", "friction", "penetration"} of a pair's contact from what was saved (`raw`: a
+    dict, or None for the study's automatic type `default`): an unknown or unbuilt type falls
+    back to the default (Bonded when that is not built either); friction 0..10 (Separation
+    only); penetration symmetric / unsymmetric (Separation and Rough only)."""
     raw = raw if isinstance(raw, dict) else {}
     kind = raw.get("type", default)
     if not contact_type_available(kind):
@@ -1696,7 +1706,14 @@ def contact_options(raw, default="bonded"):
     if friction != friction:
         friction = 0.0
     friction = min(max(friction, 0.0), 10.0)
-    return {"type": kind, "friction": friction if kind == "separation" else 0.0}
+    penetration = raw.get("penetration", "symmetric")
+    if penetration not in [k for k, _t in PENETRATION_TYPES]:
+        penetration = "symmetric"
+    return {
+        "type": kind,
+        "friction": friction if kind == "separation" else 0.0,
+        "penetration": penetration if kind in CONTACT_NONLINEAR else "symmetric",
+    }
 
 
 def contact_penalty(youngs_mpa, element_size):

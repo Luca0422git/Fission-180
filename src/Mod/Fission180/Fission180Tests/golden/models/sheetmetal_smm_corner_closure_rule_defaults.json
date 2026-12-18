@@ -97,7 +97,7 @@
     }
   ],
   "expect": {
-    "volume": 9039.36918,
+    "volume": 9036.91962,
     "bbox": [
       0.0,
       -0.0,
@@ -107,9 +107,9 @@
       21.0
     ],
     "solids": 1,
-    "faces": 26,
+    "faces": 24,
     "source": "baseline-freecad-1.1.4",
-    "note": "the same part and result as sheetmetal_smm_corner_closure_round (Relief Round, the rule's size, Intersection): Use Rule Defaults takes the shape, size and placement from the rule (Steel (mm): Round, 4 x Thickness = 4 mm, Intersection)",
+    "note": "Use Rule Defaults: the rule's Round 4 mm at Intersection, the same as sheetmetal_smm_corner_closure_round (re-measured 2026-12-18, round 3: hand check on the flat 8.29587, see that model). Earlier: the same part and result as sheetmetal_smm_corner_closure_round (Relief Round, the rule's size, Intersection): Use Rule Defaults takes the shape, size and placement from the rule (Steel (mm): Round, 4 x Thickness = 4 mm, Intersection)",
     "rel_tol": 1e-05,
     "abs_tol": 0.001
   }

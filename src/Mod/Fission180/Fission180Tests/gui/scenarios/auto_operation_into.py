@@ -14,7 +14,10 @@ Revolve 1: Ring1 and the X axis selected, Revolve. Turned a full turn about the 
 the parts above z 2, 226.2 - 88.4 of 226.2 mm2): Cut, Block under Bodies to Cut (the old
 rule looked at Home only: New Body). The angle handle dragged to 40: the ring stays above
 Block's top (z 3 cos 40 = 2.3 > 2), touches nothing: New Body. Dragged to 200: Cut again.
-OK: Block lost the ring's piece, Home is 1000 as before, the revolve is in Block.
+FreeCAD's selection takes that drag's release as a click on the revolve's own new face; the
+dialog's clock is moved 5 s ahead before it looks at it (a slow preview rebuild, as on CI):
+no warning, the click was the handle's. OK: Block lost the ring's piece, Home is 1000 as
+before, the revolve is in Block.
 
 Revolve 2: Ring2, the X axis, Revolve: Cut; New Body picked in the list by hand; the
 handle dragged to 40 and to 250: New Body stays. OK: a body of its own, Block unchanged.
@@ -26,6 +29,8 @@ height handle dragged to -8 (z -8..0, all in Block): Cut by itself. Join picked 
 the handle dragged to -6: Join stays; Cut picked again, OK: Block lost 8 x 8 x 8 = 512,
 the box is in Block.
 """
+
+import time as _time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -160,6 +165,71 @@ def r1_out():
     handle = p.handles.get("angle")
     if handle is not None:
         ri.drag_handle(handle, 200.0 * s["sign"], steps=40)
+        _late_pick(p)
+
+
+class _Later:
+    """The time as the dialog sees it, `ahead` seconds later than it is: a preview rebuild
+    that kept the event loop busy that long (a clock the test drives: no wait)."""
+
+    def __init__(self, ahead):
+        self.ahead = ahead
+
+    def time(self):
+        return _time.time() + self.ahead
+
+    def __getattr__(self, name):
+        return getattr(_time, name)
+
+
+def _late_pick(p):
+    """FreeCAD's selection takes the release of a drag as a click on the face under the
+    mouse, here the revolve's own new face; the dialog gets to that click only after the
+    preview rebuild (CI: once more than 0.6 s later, "That face belongs to this revolve
+    itself" at r1_in). The click is made now, right at the release, and the dialog's clock
+    then jumps 5 s ahead before the dialog looks at it: a click is judged by when it was
+    made."""
+    from fission180 import handles3d, revolve_ui
+
+    own = None
+    try:
+        target = p.target
+        for i in range(1, len(target.Shape.Faces) + 1):
+            if p._base_face(target, "Face%d" % i) is None:
+                own = "Face%d" % i
+                break
+    except Exception:
+        own = None
+    h.check("the revolve has a face of its own to click", own is not None)
+    if own is None:
+        return
+    # (the release is through: a handle still held would make any click the handle's)
+    h.wait_for(lambda: not any(x.dragging() for x in p.handles.values()), "the drag to end")
+    # FreeCAD's selection of that face, told to the dialog as FreeCAD tells it (the dialog's
+    # observer by hand, the selection made without it: selecting runs other observers,
+    # which may let Qt's timers run, and the dialog then looked at the click at once); then
+    # the dialog looks at it with its clock 5 s ahead, here, not in its timer: nothing else
+    # can run in between (with the timer, the old code passed 2 runs in 3)
+    Gui.Selection.removeObserver(p.observer)
+    try:
+        Gui.Selection.addSelection(doc().Name, p.target.Name, own)
+    finally:
+        Gui.Selection.addObserver(p.observer)
+    p.observer.addSelection(doc().Name, p.target.Name, own, (0, 0, 0))
+    profiles = list(p.profiles)
+    clocks = (revolve_ui.time, handles3d.time)
+    revolve_ui.time = handles3d.time = _Later(5.0)
+    try:
+        p._selection_changed()
+    finally:
+        revolve_ui.time, handles3d.time = clocks
+    # (checked at once: a warning said here is gone after the next preview rebuild)
+    h.check(
+        "the drag's release, looked at late, is no pick: no warning",
+        "⚠" not in p.message.text(),
+        p.message.text(),
+    )
+    h.check("... and the profiles stay", list(p.profiles) == profiles, (p.profiles, profiles))
 
 
 def r1_in():

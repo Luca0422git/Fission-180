@@ -10,7 +10,9 @@ start <case>", "mesh hunt ok|BAD <what>" and "mesh hunt done <n>".
    parts pushed into each other): an invalid solid; of an open body: an invalid solid instead
    of the plain "not watertight" refusal.
 3. Shell of a body with an inside crease (two spheres joined): every wall refused ("its inside
-   wall would cross itself", even 0.2 mm), where Fusion shells it."""
+   wall would cross itself", even 0.2 mm), where Fusion shells it.
+4. (second round) A body far from the origin: volumes read in single precision; Smooth shrank
+   the body; Reduce's search when FreeCAD's decimation strays took 8 decimations."""
 
 import math
 import time
@@ -58,6 +60,8 @@ def check_reduce():
             "centres %.4f mm off" % (tol, r.CountFacets, corners, centres),
         )
         _print(took < 120.0, "  in %.1f s (limit 120)" % took)
+        tries = getattr(mesh, "REDUCE_STATE", {}).get("tries", 99)
+        _print(tries <= 6, "  in %d decimations (at most 6; a plain halving took 8)" % tries)
 
 
 def check_convert():
@@ -106,8 +110,89 @@ def check_shell():
         _print(ok, "Shell %.1f mm of two joined spheres (an inside crease): %r" % (t, got))
 
 
+def check_far_from_origin():
+    """A body 3 m from the origin: FreeCAD's Mesh.Volume (single precision about the origin)
+    read 4,778 mm3 for a 4,165 mm3 sphere, so Convert Mesh's volume check refused its own
+    right solid (and fell back to slow sewing)."""
+    print("mesh hunt start far", flush=True)
+    near = Mesh.createSphere(10, 40)
+    far = near.copy()
+    far.translate(1500, -2500, 800)
+    want = mesh.volume(near) if hasattr(mesh, "volume") else near.Volume
+    got = mesh.volume(far) if hasattr(mesh, "volume") else far.Volume
+    _print(abs(got - want) <= 1e-6 * want, "the volume 3 m away: %.4f (near the origin %.4f)"
+           % (got, want))
+    try:
+        solid = insert._solid_from_regions(far, False, 1e-4)
+        _print(solid.isValid() and abs(solid.Volume - want) <= 1e-3 * want,
+               "Convert Mesh's own faces 3 m away: %.2f mm3" % solid.Volume)
+    except Exception as exc:
+        _print(False, "Convert Mesh's own faces 3 m away (refused: %s)" % exc)
+
+
+def check_smooth():
+    """Smooth at 0.5 shrank a sphere by 13 % (FreeCAD's smoothing); a new Smooth keeps the
+    volume. A Smooth step saved before keeps its old result (SmoothVersion 1)."""
+    import os
+    import tempfile
+
+    import FreeCAD as App
+
+    print("mesh hunt start smooth", flush=True)
+    sphere = Mesh.createSphere(10, 40)
+    want = abs(sphere.Volume)
+    for amount in (0.5, 1.0):
+        r = mesh.smooth_mesh(sphere, amount)
+        _print(r.isSolid() and abs(r.Volume - want) <= 1e-3 * want,
+               "Smooth %.1f keeps the volume: %.2f (was %.2f)" % (amount, r.Volume, want))
+    doc = App.newDocument("SmoothHunt")
+    try:
+        body = doc.addObject("Mesh::Feature", "Ball")
+        body.Mesh = sphere
+        step = mesh.new_step(doc, "MeshSmooth", body)
+        step.Smoothness = 0.5
+        doc.recompute()
+        _print(getattr(step, "SmoothVersion", None) == 2
+               and abs(step.Mesh.Volume - want) <= 1e-3 * want,
+               "a new Smooth step keeps the volume (%.2f)" % step.Mesh.Volume)
+        step.SmoothVersion = 1  # as a step saved before it comes back
+        step.touch()
+        doc.recompute()
+        old = step.Mesh.Volume
+        _print(old < 0.9 * want, "a step saved before keeps its old result (%.2f)" % old)
+        path = os.path.join(tempfile.mkdtemp(), "smooth.FCStd")
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        again = [o for o in doc.Objects if getattr(o, "SmoothVersion", None) is not None]
+        if again:
+            again[0].touch()
+            doc.recompute()
+        _print(bool(again) and again[0].SmoothVersion == 1 and abs(again[0].Mesh.Volume - old) < 1e-6,
+               "saved and opened again: still the old result")
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def check_plane_cut_through_points():
+    """Plane Cut where the plane runs exactly through a ring of the mesh's own points (a
+    44,700-face ball cut at its equator): FreeCAD's trim leaves the cut's edge a little off the
+    plane and the fill skipped it: the body stayed open, with no word."""
+    print("mesh hunt start plane cut", flush=True)
+    ball = Mesh.createSphere(20, 150)
+    for fill in ("Uniform", "Minimal"):
+        kept, _other, _groups = mesh.plane_cut_mesh(ball, (0, 0, 0), (0, 0, 1), "Trim", fill)
+        half = 0.5 * abs(ball.Volume)
+        _print(kept.isSolid() and abs(abs(kept.Volume) - half) <= 0.01 * half,
+               "Plane Cut through a ring of points, %s fill: closed %s, %.1f mm3"
+               % (fill, kept.isSolid(), abs(kept.Volume)))
+
+
 def main():
     check_reduce()
     check_convert()
     check_shell()
+    check_far_from_origin()
+    check_smooth()
+    check_plane_cut_through_points()
     print("mesh hunt done %d" % _count[0], flush=True)

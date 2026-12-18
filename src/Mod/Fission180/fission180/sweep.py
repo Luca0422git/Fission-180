@@ -46,6 +46,7 @@ import math
 import FreeCAD as App
 
 from . import curves, extrude
+from . import merge_faces
 
 TYPES = ("single", "rail", "surface")
 ORIENTATIONS = ("perpendicular", "parallel")
@@ -561,7 +562,7 @@ def _fuse(solids):
         return solids[0]
     result = solids[0].multiFuse(solids[1:])
     try:
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception:
         pass
     return result
@@ -817,7 +818,7 @@ class SweepFeature:
             result = base.Shape.fuse(tool)
         if obj.Refine:
             try:
-                result = result.removeSplitter()
+                result = merge_faces.refined(result)
             except Exception:
                 pass
         if result.isNull() or not result.Solids or result.Volume < TOL:

@@ -175,14 +175,21 @@ through another value." (FreeCAD said "Constraints[5] reference creates a cyclic
   in, ft, deg, rad and No Units are.
 - (Closed 2026-12-18, 2b.) A starred sketch dimension was remembered by its place in the
   sketch's list: a dimension deleted before it moved the star onto the next one.
-- Fields without a stored formula (joint limits, Drive Joints' value, a Motion Study's
-  points) take a parameter's value when it is typed and do not follow it afterwards. The
-  quantity of a pattern of bodies or components follows it (wave 7; components
-  2026-12-17); so do the Move dialog's values (2026-12-17: bodies, copies, faces and captured
-  moves of components; a move of components without Capture Position is no timeline step,
-  in Fusion either: it takes the value once and its dialog lists no formula) and a joint's
-  or joint origin's Offset X / Y / Z and Angle (2026-12-18: the dialog lists them; after a
-  change the part is put where the offsets now take it, as an edit of the offset does).
+- Values that follow a parameter after OK: the quantity of a pattern of bodies or components
+  (wave 7; components 2026-12-17); the Move dialog's values (2026-12-17: bodies, copies, faces
+  and captured moves of components); a joint's or joint origin's Offset X / Y / Z and Angle
+  (2026-12-18: after a change the part is put where the offsets now take it, as an edit of
+  the offset does); a joint's limits, Minimum, Maximum and Rest (2026-12-18; Autodesk help,
+  "Joint Motion Limits": each change to joint limits has a parameter; Minimum and Maximum are
+  expressions on FreeCAD's own limit properties, which the solver reads; a joint standing
+  outside limits a parameter moved goes to the nearest one, **Guess**: Fusion keeps a joint
+  inside its limits). The dialogs list the formulas.
+- Values that take a parameter's value once, as in Fusion: Drive Joints (a move of the
+  components, no timeline step: Autodesk forum, "Component moves (whether by dragging, Align,
+  Drive Joint, Animate Model, etc) do not generate timeline entries"; Capture Position keeps
+  the place); a move of components without Capture Position (no timeline step either: its
+  dialog lists no formula); a Motion Study's points (**Guess**: a motion study is no timeline
+  feature and nothing says its values follow a parameter; for Luca to check in Fusion).
 - A length under 0.1 mm is written in µm by FreeCAD's value boxes (the "Standard" unit
   schema; the only schema that always writes mm would write pressure as kg/(mm*s^2)).
 - `log` is the natural logarithm (FreeCAD's); `ln` is accepted too. Fusion's `log` is base 10

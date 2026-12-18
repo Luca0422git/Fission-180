@@ -64,7 +64,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body001: 36000 mm3, 60 x 60 x 10 mm; Body002: 3534.29 mm3, 30 x 30 x 5 mm; Body003: 3534.29 mm3, 30 x 30 x 5 mm; Body004: 3534.29 mm3, 30 x 30 x 5 mm.
+Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.
 ```
 
 ## More argument examples

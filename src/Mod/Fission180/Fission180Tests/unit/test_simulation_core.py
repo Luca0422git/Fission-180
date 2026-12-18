@@ -728,10 +728,20 @@ class ProgramText(unittest.TestCase):
 
     def test_contact_options(self):
         self.assertEqual(core.contact_key("Body001", "Body"), core.contact_key("Body", "Body001"))
-        self.assertEqual(core.contact_options(None), {"type": "bonded", "friction": 0.0})
+        self.assertEqual(
+            core.contact_options(None),
+            {"type": "bonded", "friction": 0.0, "penetration": "symmetric"},
+        )
+        # Fusion's Penetration Type: symmetric by default, for the contacts that can open
+        got = core.contact_options({"type": "rough", "penetration": "unsymmetric"})
+        self.assertEqual(got["penetration"], "unsymmetric")
+        got = core.contact_options({"type": "sliding", "penetration": "unsymmetric"})
+        self.assertEqual(got["penetration"], "symmetric")
+        got = core.contact_options({"type": "rough", "penetration": "sideways"})
+        self.assertEqual(got["penetration"], "symmetric")
         self.assertEqual(core.contact_options(None, "sliding")["type"], "sliding")
         got = core.contact_options({"type": "separation", "friction": 0.4})
-        self.assertEqual(got, {"type": "separation", "friction": 0.4})
+        self.assertEqual(got["friction"], 0.4)
         # friction only for separation, and kept between 0 and 10
         self.assertEqual(core.contact_options({"type": "rough", "friction": 0.4})["friction"], 0)
         self.assertEqual(core.contact_options({"type": "separation", "friction": -1})["friction"], 0)

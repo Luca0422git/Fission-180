@@ -54,10 +54,10 @@ The call:
 The answer:
 
 ```text
-Body001, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in the active body 'Body001 (rebuilt)', compare_to_reference after each feature.
+Body1, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in the active body 'Body1 (rebuilt)', compare_to_reference after each feature.
 {
  "reference": "RebuildReference",
- "original": "Body001",
+ "original": "Body1",
  "original_kind": "body",
  "rebuilt": "Body002",
  "coordinates": "design",

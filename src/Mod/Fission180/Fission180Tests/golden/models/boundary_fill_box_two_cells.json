@@ -1,0 +1,120 @@
+{
+  "id": "boundary_fill_box_two_cells",
+  "title": "Boundary Fill: two of the box's four cells kept, then all four (edited)",
+  "tags": [
+    "surface",
+    "boundary_fill"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "center_rect": [
+            0,
+            0,
+            40,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "sf_surface",
+      "id": "bf",
+      "kind": "boundary_fill",
+      "refs": [
+        {
+          "step": "e1"
+        },
+        {
+          "plane": "YZ"
+        },
+        {
+          "plane": "XZ"
+        }
+      ],
+      "cells": [
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          -5,
+          5,
+          5
+        ]
+      ]
+    },
+    {
+      "op": "expect_bodies",
+      "bodies": {
+        "bf": {
+          "volume": 6000,
+          "solids": 1
+        }
+      }
+    },
+    {
+      "op": "sf_surface_edit",
+      "target": "bf",
+      "set": {
+        "cells": [
+          [
+            5,
+            5,
+            5
+          ],
+          [
+            -5,
+            5,
+            5
+          ],
+          [
+            5,
+            -5,
+            5
+          ],
+          [
+            -5,
+            -5,
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "op": "expect_bodies",
+      "bodies": {
+        "bf": {
+          "volume": 12000
+        }
+      }
+    },
+    {
+      "op": "reopen"
+    },
+    {
+      "op": "expect_bodies",
+      "bodies": {
+        "bf": {
+          "volume": 12000
+        }
+      }
+    }
+  ],
+  "expect": {
+    "source": "analytic",
+    "note": "Two cells side by side (one solid): 2 x 3000; all four: the whole box, 12000",
+    "solids": 1
+  }
+}
