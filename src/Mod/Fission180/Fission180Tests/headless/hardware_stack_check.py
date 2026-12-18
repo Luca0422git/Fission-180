@@ -406,6 +406,77 @@ def check_washer_under_the_head_moves_the_screw_out():
     App.closeDocument(doc.Name)
 
 
+def _gone(doc, washer, how):
+    """Take the washer away one way: as the timeline's Delete, the browser's Delete of its
+    component, Remove, the AI's delete_step, FreeCAD's own delete of its objects (Cut / a
+    script), or the undo of its insert."""
+    from fission180 import hardware, timeline_ops
+
+    part = hardware.component_of(washer)
+    if how == "timeline Delete":
+        timeline_ops.delete(doc, [washer.Name])
+    elif how == "browser Delete":
+        timeline_ops.delete(doc, [part.Name])
+    elif how == "Remove":
+        hardware.remove(washer)  # (its own undo step)
+    elif how == "the AI's delete_step":
+        answer = _ai("delete_step", {"steps": [washer.Name]})
+        if answer["is_error"]:
+            raise AssertionError(answer["text"])
+    elif how == "FreeCAD's own delete (Cut)":
+        body = hardware.body_of(washer)
+        doc.openTransaction("Cut")
+        for name in (washer.Name, body.Name, part.Name):
+            if doc.getObject(name) is not None:
+                doc.removeObject(name)
+        doc.commitTransaction()
+    elif how == "undo of its insert":
+        doc.undo()
+    doc.recompute()
+
+
+def check_washer_gone_any_way_puts_the_screw_back():
+    """However the washer under the head goes, the screw goes back in, in the same undo
+    step: one undo brings both back, redo takes both away again."""
+    for how in (
+        "timeline Delete",
+        "browser Delete",
+        "Remove",
+        "the AI's delete_step",
+        "FreeCAD's own delete (Cut)",
+        "undo of its insert",
+    ):
+        doc, _top, _tb, _bottom, screw = _design("HwGone")
+        doc.UndoMode = 1
+        before = _zrange(screw)
+        doc.openTransaction("Hardware")
+        washer, _ = _onto(doc, screw, "iso7089", stack="head")
+        doc.commitTransaction()
+        doc.recompute()
+        out = _zrange(screw)
+        name = washer.Name
+        _gone(doc, washer, how)
+        back = _zrange(screw)
+        doc.undo() if how != "undo of its insert" else doc.redo()
+        doc.recompute()
+        again = _zrange(screw)
+        there = doc.getObject(name) is not None
+        doc.redo() if how != "undo of its insert" else doc.undo()
+        doc.recompute()
+        last = _zrange(screw)
+        _out(
+            "%s: the screw goes back in; undo (redo) both back, redo (undo) both away" % how,
+            out[1] == round(before[1] + 0.5, 4)
+            and back == before
+            and again == out
+            and there
+            and last == before
+            and doc.getObject(name) is None,
+            (before, out, back, again, there, last),
+        )
+        App.closeDocument(doc.Name)
+
+
 def check_washer_under_every_head_of_an_insert():
     from fission180 import hardware, hardware_place, instances
 

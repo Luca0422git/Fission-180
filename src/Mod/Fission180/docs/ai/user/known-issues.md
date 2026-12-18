@@ -29,28 +29,30 @@ time you start it, but treat that as a safety net, not a plan.
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
 - **Simulation has Fusion's Static Stress study only**, one set of loads per study (make a
-  second study for another load case), and bodies that touch are glued together (no sliding or
-  separating contacts). Its numbers are checked against hand calculations, but they are only as
-  good as the setup and the mesh: thin walls at the default mesh come out a little too stiff,
-  and Fission 180 then says so in a note (a finer mesh in Study Settings fixes it). A very fine
-  mesh (over about 150,000 nodes) takes minutes and a lot of memory; the solve's message warns
-  first. While a big study is handed to the solver and its results are read back, the window
-  can stop answering for about 3 seconds; the solve itself runs in the background.
+  second study for another load case). Bodies that touch are glued (Bonded) unless you pick
+  another contact type: Separation, Sliding, Rough and No Contact work (Automatic Contacts for
+  every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet.
+  Separation and Rough take longer to solve (the solver works in steps), and a body held only
+  through such a contact needs a constraint that stops it sliding off. Its numbers are checked
+  against hand calculations, but they are only as good as the setup and the mesh: the default
+  mesh now makes a thin-walled body's elements about twice as big as its walls are thick (a
+  thin plate is about 2 % off plate theory), but a big thin part stops at about 120,000 nodes and
+  can then still come out a little too stiff (Fission 180 says so in a note; a finer mesh or a
+  Local Mesh Control on the wall fixes it). A very fine mesh (over about 150,000 nodes) takes
+  minutes and a lot of memory; the solve's message warns first.
   *Workaround:* start coarse, then refine where the colours change most (Local Mesh Control)
   and compare.
-- **The ANIMATION workspace is new in this beta.** It moves components only (a design of plain
-  bodies has nothing to animate), and a component hidden in Design stays hidden in every
-  storyboard. Publish Video writes AVI (plays in VLC and Windows' players): MP4 stays greyed
-  until the free ffmpeg program is installed (the entry's tip says where to get it).
-  *Workaround:* in Design, right-click the bodies > Create Components from Bodies, and show
-  what should be seen; use AVI or PNG pictures, or install ffmpeg.
+- **The ANIMATION workspace is new in this beta.** As in Fusion it moves components (a design
+  of plain bodies is offered Create Components from Bodies in one click). Publish Video's MP4
+  is at most 4096 x 2304 pixels (what Windows' players play). *Workaround:* for a larger
+  video choose AVI or PNG pictures.
 - **The MANUFACTURE workspace is new in this beta** and mills only. 3D Adaptive Clearing uses
   a FreeCAD feature FreeCAD itself calls experimental (its dialog says so). Compensation "In
   control", "Wear" and "Inverse wear" (G41 / G42) are written by the LinuxCNC, Mach3 / Mach4
   and Fanuc post processors only (Grbl, Marlin, Smoothieware and RepRapFirmware have no cutter
-  compensation; FreeCAD's Centroid and Masso G3 posts leave out its D register), and need
-  Ramp Type Plunge and no finishing passes. Stock From preceding setup is what that setup's
-  simulation leaves, a little rounded up (never less material than there is). *Workaround:*
+  compensation; FreeCAD's Centroid and Masso G3 posts leave out its D register). Stock From
+  preceding setup is what that setup's simulation leaves, a little rounded up (never less
+  material than there is). *Workaround:*
   simulate 3D Adaptive before running it; for the other posts use compensation In computer.
 - **Auto Timeline needs an AI** (Fission 180's chat with your own key, or an AI app connected to
   Fission 180), and it reads blocks, plates, turned parts, holes, pockets, bosses, fillets and
@@ -64,26 +66,25 @@ time you start it, but treat that as a safety net, not a plan.
   robot the browser can take a second or so to catch up after Ctrl+Z.
   *Workaround:* none needed; once open, hovering, joints and Drive Joints are quick.
 - **Some steps of the book still take a while** (Fusion: seconds). The 25-groove knurl takes
-  20 to 50 seconds to build when you press OK, up to a few minutes on a busy computer, with a
-  progress window and Cancel; dragging a modeled thread before its chamfer takes 10 to 25
-  seconds, with no progress note.
-- **Convert Mesh (Prismatic) merges flat faces only**: round areas (holes, bosses, domes) stay
-  made of many small flat faces; Fusion fits cylinders there. The result is a correct solid,
-  just heavier. *Workaround:* for an editable part, rebuild the main shapes with sketches and
-  features (an AI can do it: ask it to "rebuild this with a timeline").
-- **Some AI checks on very big designs still take 5 to 20 seconds** (checking a 1,700-face
-  part, comparing a Relic-sized rebuild). The window keeps drawing and shows the AI's working
-  line with Stop, but during one single geometry calculation inside it Windows may briefly
-  call the window "Not responding". It comes back on its own.
+  about 11 seconds on the test machine when you press OK (it took 18.5 there before; about
+  12 to 30 seconds on a home computer, where it took 20 to 50), with a progress window and
+  Cancel: almost all of it is one calculation of the geometry kernel, the 50 crossing grooves;
+  dragging a modeled thread before its chamfer takes 10 to 25 seconds, with no progress note.
+- **Convert Mesh (Prismatic) fits planes, cylinders, cones, spheres and tori only**: free-form
+  areas, and round areas too small or too rough (a very noisy scan) to fit well, stay many
+  small flat faces. Designs converted before 0.1.0-beta.4.5.1 keep their flat faces (so the
+  steps after them still find their faces): convert the mesh again to get round faces.
+  *Workaround:* for an editable part, rebuild the main shapes with sketches and features (an
+  AI can do it: ask it to "rebuild this with a timeline").
+- **Some AI checks on very big designs still take 5 to 25 seconds the first time** (checking a
+  1,700-face part: about 7 s on the test machine; comparing a Relic-sized rebuild: about 25 s,
+  4.5 to 4.9 s when the AI compares again and nothing changed; Design Advice on 1,700 faces:
+  about 17 s, was 46). The window keeps drawing and shows the AI's working line with Stop: the long
+  single geometry calculations of a big part (its validity check, the compare's split) now run
+  in a separate program while the window keeps answering.
 - **Claude Desktop may give up on a call after about a minute** (reported by other users of
   Claude Desktop; not something Fission 180 controls). Fission 180 then tells the AI honestly
   what was done or not done; ask the AI to carry on.
-- **A decal on a face with hundreds of holes takes minutes** (the face is meshed twice), by
-  hand and for an AI.
-- **Tooltip pictures have only 320 x 200 pixels of detail.** Above 100 % display scaling they
-  are now enlarged once, smoothly, to the screen's own pixels, but they cannot show more
-  detail than they have: crisp ones at 150 % and 200 % need the pictures made again at twice
-  the size.
 - **VR is a beta** (UTILITIES > UTILITY > **VR (beta)**, new in 0.1.0-beta.4.5.0). It has been
   tested with a Meta Quest 3 through Virtual Desktop on Windows only. SteamVR, Quest Link and
   Windows Mixed Reality headsets are not tested yet (they may work: please tell us). On Linux it
@@ -119,13 +120,17 @@ time you start it, but treat that as a safety net, not a plan.
   *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
   change the original, and every copy and mirror follows. Details:
   [parity/components.md](parity/components.md).
-- **A sketch pattern made before 0.1.0-beta.4.5.1 cannot be edited.** Patterns made since are
-  edited by a double-click on a copy (or right-click > Edit Pattern); the glyph Fusion shows next
-  to the original is not drawn. *Workaround:* for an old pattern, delete its copies and pattern
-  again.
-- **Drawings.** Templates cannot be edited; Hole and Thread notes, weld symbols and revision
-  tables are missing. (An exploded view shows the end of its storyboard, as Fusion's does: for
-  another stage, make a storyboard that ends at that stage.)
+- **Some sketch patterns made before 0.1.0-beta.4.5.1 cannot be edited**, and no older sketch
+  Mirror can. An older pattern gets its glyph (double-click it to edit) when Fission 180 can tell
+  exactly what it was; one with a spline or ellipse, along a slanted line or with copies to both
+  sides of the original stays as it is. *Workaround:* delete its copies and pattern again.
+- **Drawings.** An exploded view shows the end of its storyboard, as Fusion's does: for another
+  stage, make a storyboard that ends at that stage. A title block layout is edited as a list of
+  fields (MODIFY > Title Block Layout), not drawn freehand on the sheet.
+- **Redo of Drive Joints with a drawing**: the Report view can show a TechDraw message once
+  ("2d reference is a Line", "Invalid selection"): FreeCAD recomputes the drawing's dimensions
+  a moment before TechDraw has drawn the view again. The dimensions are right as soon as the
+  view is drawn. *Workaround:* none needed.
 - **Export DWG needs a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
   on the computer; with one, each sheet is its own DWG. *Workaround:* without one, take the DXF
   the dialog offers: AutoCAD and other DWG programs open it.
@@ -134,11 +139,10 @@ time you start it, but treat that as a safety net, not a plan.
 
 ## Where Fission 180 still works differently from Fusion
 
-- **A few of the book's rounds cannot be built**: where a tube leaves a round housing almost
-  tangent (the Tesla Turbine's inlet; it sometimes builds after the design is reopened), and a
-  small round on a face that ends at modeled threads (the Pizza Cutter's Wheel Bracket), on the
-  edges the threads run out through. *Workaround:* move the tube a little or try a smaller
-  round; leave the edges next to the threads out, or make the round before the threads.
+- **One of the book's rounds cannot be built**: a small round on a face that ends at modeled
+  threads (the Pizza Cutter's Wheel Bracket), on the edges the threads run out through.
+  *Workaround:* leave the edges next to the threads out, or make the round before the threads.
+  (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.1.)
 - **A modeled thread has one face per turn** on each flank (Fusion has one face for the whole
   flank), so picking "the thread" face by face takes many clicks. *Workaround:* Offset Face and
   Press Pull take the whole thread with one click.
@@ -157,25 +161,25 @@ time you start it, but treat that as a safety net, not a plan.
   one it goes into most** (Revolve, Sweep, Loft and Extrude cut every body in their way).
   *Workaround:* make a second one for the other body, or use Extrude.
 - **The AI tools' steps on the Front plane grow towards the front** (their help says so: a
-  positive distance goes along -Y there), and their automatic operation looks only at the body
-  they work in. The dialogs go away from you and look at every shown body. *Workaround:* ask
-  the AI for the side you want ("towards the back", or a negative distance), or name the
-  operation (Cut).
+  positive distance goes along -Y there); the dialogs go away from you. *Workaround:* ask the
+  AI for the side you want ("towards the back", or a negative distance).
 - **A step made on a body of another component before 0.1.0-beta.4.5.1** stays in that
   component's timeline (new ones go to the active component's, as in Fusion). *Workaround:*
   activate that component, or the design's top row, to see the step.
 - **Appearances are drawn, not rendered**: the 3D view shows a look's colour, shine and pattern
   (in its colours), but no relief, reflections or open holes in a mesh; a pattern other than
-  wood can still show a seam where two faces meet at an edge (Fusion's Box and Automatic do
-  too). *Workaround:* Texture Map Controls: drag its handles, or try Cylindrical or Planar.
+  wood can still show a seam at a sharp edge between two faces (over rounded edges it runs
+  on; Fusion's Box and Automatic seam at sharp edges too). *Workaround:* Texture Map Controls:
+  drag its handles, or try Cylindrical or Planar.
 - **Joint limits' Flip** puts the limits on the other side of the joint's zero; Autodesk's help
   only says it "swaps" them. If Fusion does something else with two limits on, tell us.
 
 ## Things to watch out for
 
 - **Check every CNC program before it runs on a machine**: simulate it, read the G-code, and make
-  the first run in the air above the part. Fission 180 cannot know your machine, clamps or tool
-  lengths, and Simulate checks rapid moves of the cutter only, not the holder or the shaft.
+  the first run in the air above the part. Fission 180 cannot know your machine or clamps, and
+  Simulate checks the holder only when the tool has a holder diameter and the right Length
+  Below Holder (Tool Library > Edit), and not against clamps or the machine.
 - **Hardware sizes come from the published standards**, and a few families were not checked
   against a second source (ISO 7040 lock nuts, ISO 2338 pins, set screw points, inch low and
   flat head socket screws, jam nuts): check a size on the supplier's sheet before ordering.
@@ -197,8 +201,6 @@ time you start it, but treat that as a safety net, not a plan.
   Fission 180 works around it by saving directly in those folders. If a save ever seems to do
   nothing, check the folder for a file ending in `.FCStd.` and a long code (a half-finished
   save) and tell us which backup program you use.
-- **Fusion's "Pin to Shortcuts" is not built** (a command's "..." menu has Pin to Toolbar
-  only). *Workaround:* pin it to the toolbar, or find it with S.
 - **Updating by "Update now"** is the part least tested on other people's computers. If an
   update fails, Fission 180 keeps a backup of your previous version
   (see [quick-update.md](quick-update.md)) and the manual way (download the new installer)

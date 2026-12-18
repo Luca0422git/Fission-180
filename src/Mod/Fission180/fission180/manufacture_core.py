@@ -449,6 +449,7 @@ TOOL_TYPES = {
     "chamfer": ("Chamfer mill", "chamfer.fcstd", "Chamfer"),
     "drill": ("Drill", "drill.fcstd", "Drill"),
     "spot": ("Spot drill", "drill.fcstd", "Drill"),
+    "tap": ("Tap (right hand)", "tap.fcstd", "Tap"),
 }
 MILLS = ("flat", "ball", "bull", "face")
 TOOL_MATERIALS = ("Carbide", "HSS")
@@ -471,6 +472,8 @@ TOOL_DEFAULTS = {
     "taper_angle": 45.0,  # chamfer mill: the angle of one side from the axis
     "tip_angle": 118.0,  # drill
     "tip_diameter": 0.0,
+    "pitch": 0.0,  # tap: mm a turn (the thread's pitch)
+    "thread": "",  # tap: the thread's name ("M6 x 1", "1/4-20 UNC")
     "material": "Carbide",
     "holder": {"name": "", "diameter": 0.0, "length": 0.0},
     "vendor": "",
@@ -505,6 +508,7 @@ def tool(given=None):
         "taper_angle",
         "tip_angle",
         "tip_diameter",
+        "pitch",
     ):
         out[key] = _number(out[key], key)
     for key in list(out["cutting"]):
@@ -542,6 +546,8 @@ def tool_problems(t):
         out.append("The taper angle is between 5 and 85 degrees.")
     if t["type"] == "chamfer" and t["tip_diameter"] >= t["diameter"]:
         out.append("The tip diameter must be smaller than the diameter.")
+    if t["type"] == "tap" and not (0.0 < t["pitch"] <= t["diameter"] / 2.0):
+        out.append("A tap needs its pitch (mm a turn), more than 0 and at most half its diameter.")
     c = t["cutting"]
     if c["spindle_speed"] <= 0:
         out.append("The spindle speed must be more than 0.")
@@ -574,7 +580,13 @@ def cutting_data(tool_type, diameter, flutes=2, material="Carbide"):
     drills 60 m/min and 2 % of the diameter per turn); the spindle is capped at 24 000 rpm.
     Always check a tool maker's own table."""
     d = max(float(diameter), 0.1)
-    if tool_type in ("drill", "spot"):
+    if tool_type == "tap":
+        # HSS taps in aluminium about 12 m/min, at most 1000 rpm; the feed is the pitch a
+        # turn (make_tool and tap_feed: speed x pitch)
+        rpm = min(1000.0, 1000.0 * 12.0 / (math.pi * d))
+        feed = plunge = 0.0
+        teeth = max(1, int(flutes))
+    elif tool_type in ("drill", "spot"):
         surface = 60.0 if material == "HSS" else 90.0
         rpm = min(MAX_SPINDLE, 1000.0 * surface / (math.pi * d))
         feed = rpm * 0.02 * d
@@ -594,6 +606,17 @@ def cutting_data(tool_type, diameter, flutes=2, material="Carbide"):
         feed = rpm * teeth * per_tooth
         plunge = feed / 3.0
     rpm = round(rpm / 10.0) * 10.0
+    if tool_type == "tap":
+        return {
+            "spindle_speed": rpm,
+            "cutting_feed": 10.0,
+            "leadin_feed": 10.0,
+            "plunge_feed": 10.0,
+            "ramp_feed": 10.0,
+            "stepdown": round(d, 3),
+            "stepover": round(d * 0.4, 3),
+            "coolant": "flood",
+        }
     feed = max(10.0, round(feed / 10.0) * 10.0)
     plunge = max(10.0, round(plunge / 10.0) * 10.0)
     return {
@@ -642,8 +665,65 @@ def make_tool(tool_type, diameter, unit="mm", number=1, **more):
         base.update(tip_angle=90.0, flute_length=round(1.0 * d, 3))
     if tool_type == "chamfer":
         base.update(taper_angle=45.0, tip_diameter=0.0, flute_length=round(d / 2.0, 3))
+    if tool_type == "tap":
+        base.update(
+            material="HSS",
+            flutes=3,
+            tip_angle=90.0,
+            flute_length=round(2.0 * d, 3),
+            shoulder_length=round(2.5 * d, 3),
+            body_length=round(3.5 * d, 3),
+            overall_length=round(max(40.0, 7.0 * d), 3),
+            shaft_diameter=round(0.8 * d, 3),  # (a tap's shank is narrower than its thread)
+        )
     base.update(more)
-    return tool(base)
+    made = tool(base)
+    if tool_type == "tap" and made["pitch"] > 0:
+        feed = round(made["cutting"]["spindle_speed"] * made["pitch"], 3)
+        for key in ("cutting_feed", "leadin_feed", "plunge_feed", "ramp_feed"):
+            made["cutting"][key] = feed
+    return made
+
+
+def tap_feed(spindle_speed, pitch):
+    """A tap's feed (mm/min): one pitch a turn of the spindle."""
+    return float(spindle_speed) * float(pitch)
+
+
+# The sample tools' holders: ER collet chucks (DIN 6499 collets, the commonest on hobby and
+# small industrial mills), the size by the tool's shank. The figures are assumed typical
+# values, not one maker's: (largest shank mm, name, nut diameter mm (a standard round nut,
+# not a slim one), collet length mm). A tool is gripped over 80 % of the collet's length,
+# so its Length Below Holder is its overall length less that (never shorter than its
+# shoulder + 2 mm); the holder is taken as 45 mm long above that.
+ER_HOLDERS = (
+    (7.0, "ER11", 19.0, 18.0),
+    (10.0, "ER16", 28.0, 27.5),
+    (13.0, "ER20", 34.0, 31.5),
+    (16.0, "ER25", 42.0, 34.0),
+    (20.0, "ER32", 50.0, 40.0),
+    (26.0, "ER40", 63.0, 46.0),
+)
+HOLDER_LENGTH = 45.0
+
+
+def er_holder(t):
+    """The sample tool `t` in the ER collet chuck its shank needs: its holder and its Length
+    Below Holder (the holder's face above the tip) filled in. Returns the tool."""
+    if t["type"] == "face":
+        return t  # (a face mill sits on a shell-mill arbor of its own size: not assumed)
+    shank = float(t.get("shaft_diameter") or t["diameter"])
+    found = [h for h in ER_HOLDERS if shank <= h[0] + EPS]
+    if not found:
+        return t
+    _shank, name, nut, collet = found[0]
+    t["holder"] = {"name": "%s collet chuck" % name, "diameter": nut, "length": HOLDER_LENGTH}
+    grip = 0.8 * collet
+    t["body_length"] = round(
+        max(float(t["overall_length"]) - grip, float(t["shoulder_length"]) + 2.0), 3
+    )
+    t["overall_length"] = round(max(float(t["overall_length"]), t["body_length"]), 3)
+    return t
 
 
 def _sample(unit):
@@ -658,6 +738,17 @@ def _sample(unit):
             "chamfer": [1 / 4.0, 1 / 2.0],
             "face": [1.0, 2.0],
         }
+        # (inch, threads an inch, name): UNC
+        taps = [
+            (0.138, 32, "#6-32 UNC"),
+            (0.164, 32, "#8-32 UNC"),
+            (0.190, 24, "#10-24 UNC"),
+            (0.250, 20, "1/4-20 UNC"),
+            (0.3125, 18, "5/16-18 UNC"),
+            (0.375, 16, "3/8-16 UNC"),
+            (0.500, 13, "1/2-13 UNC"),
+        ]
+        taps = [(dia, 1.0 / tpi, name) for dia, tpi, name in taps]
     else:
         sizes = {
             "flat": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0],
@@ -668,15 +759,39 @@ def _sample(unit):
             "chamfer": [6.0, 10.0, 12.0],
             "face": [25.0, 40.0, 50.0, 63.0],
         }
+        # ISO metric coarse (ISO 261): (diameter, pitch, name)
+        taps = [
+            (3.0, 0.5, "M3"),
+            (4.0, 0.7, "M4"),
+            (5.0, 0.8, "M5"),
+            (6.0, 1.0, "M6"),
+            (8.0, 1.25, "M8"),
+            (10.0, 1.5, "M10"),
+            (12.0, 1.75, "M12"),
+        ]
     out = []
     number = 1
     for tool_type in ("flat", "ball", "bull", "face", "chamfer", "spot", "drill"):
         for size in sizes[tool_type]:
-            t = make_tool(tool_type, size * scale, unit=unit, number=number)
+            t = er_holder(make_tool(tool_type, size * scale, unit=unit, number=number))
             t["id"] = "sample-%s-%s-%s" % (unit, tool_type, fmt(size, 4).replace(".", "_"))
             t["vendor"] = "Fission 180 samples"
             out.append(t)
             number += 1
+    for size, pitch, name in taps:
+        t = er_holder(
+            make_tool(
+                "tap", size * scale, unit=unit, number=number, pitch=pitch * scale, thread=name
+            )
+        )
+        t["name"] = "%s tap" % name
+        t["id"] = "sample-%s-tap-%s" % (
+            unit,
+            name.replace("/", "_").replace("#", "").replace(" ", "_"),
+        )
+        t["vendor"] = "Fission 180 samples"
+        out.append(t)
+        number += 1
     return out
 
 
@@ -699,7 +814,14 @@ def to_fctb(t):
         "Diameter": mm(t["diameter"]),
         "Length": mm(t["overall_length"]),
     }
-    if t["type"] in ("drill", "spot"):
+    if t["type"] == "tap":
+        params["TipAngle"] = "%.4f °" % t["tip_angle"]
+        params["CuttingEdgeLength"] = mm(t["flute_length"])
+        params["ShankDiameter"] = mm(t["shaft_diameter"])
+        params["Flutes"] = int(t["flutes"])
+        params["Pitch"] = mm(t["pitch"])
+        params["SpindleDirection"] = "Forward"  # (right hand)
+    elif t["type"] in ("drill", "spot"):
         params["TipAngle"] = "%.4f °" % t["tip_angle"]
     else:
         params["CuttingEdgeHeight"] = mm(t["flute_length"])
@@ -906,7 +1028,7 @@ OPERATIONS = {
         "engine": "Drilling",
         "geometry": ("holes",),
         "needs": True,
-        "tools": ("drill", "spot"),
+        "tools": ("drill", "spot", "tap"),
         "bottom": "hole_bottom",
         "what": "Hole Faces",
     },
@@ -970,10 +1092,14 @@ DRILL_CYCLES = (
     ("counterboring", "Counterboring - dwell and rapid out", True),
     ("chip_breaking", "Chip breaking - partial retract", True),
     ("deep_drilling", "Deep drilling - full retract", True),
-    ("tapping", "Tapping", False),
-    ("reaming", "Reaming - feed out", False),
+    ("tapping", "Tapping", True),
+    ("reaming", "Reaming - feed out", True),
     ("boring", "Boring - dwell and feed out", False),
 )
+# why the cycles that are not built are not (FreeCAD 1.1.4's drilling: G81, G82, G83, G73, G85)
+DRILL_CYCLE_WHY = {
+    "boring": "FreeCAD's drilling has no dwell before feeding out (G89).",
+}
 DIRECTIONS = (("climb", "Left (climb milling)"), ("conventional", "Right (conventional milling)"))
 RAMPS = (("plunge", "Plunge"), ("helix", "Helix"), ("profile", "Profile"), ("zigzag", "Zig-zag"))
 TAB_SHAPES = (("rectangular", "Rectangular"), ("triangular", "Triangular"))
@@ -1042,6 +1168,7 @@ OP_DEFAULTS = {
         "lead_radius": None,  # None: half the tool's diameter (In control: the diameter)
         "lead_sweep": 90.0,  # degrees of the lead arcs
         "lead_linear": None,  # None: 0 (with G41 / G42: the tool's diameter)
+        "entry_points": [],  # [x, y, z] in design coordinates, clicked on the contour
         "ramp": "plunge",
         "ramp_angle": 2.0,
         "helix_diameter": None,  # None: 0.95 x the tool's diameter
@@ -1134,18 +1261,23 @@ def tolerance(kind, options):
 
 
 def own_leads(kind, options):
-    """Does Fission 180 make this operation's leads itself (manufacture_leads: 2D Contour
-    going straight down, tabs or not), rather than FreeCAD's lead dress-up (2D Contour with
-    a ramp: no leads with tabs there)?"""
-    return kind == "contour2d" and options["linking"].get("ramp", "plunge") == "plunge"
+    """Does Fission 180 make this 2D Contour's way in and out itself (manufacture_leads:
+    leads, the ramp at the lead's start, G41 / G42; tabs or not)? Everything but a contour
+    with no lead and no compensation in the control and a ramp (FreeCAD's ramp dress-up
+    along the contour, as before)."""
+    if kind != "contour2d":
+        return False
+    linking = options["linking"]
+    return bool(
+        linking.get("ramp", "plunge") == "plunge"
+        or linking.get("lead_in")
+        or linking.get("lead_out")
+        or options["passes"].get("compensation") in MACHINE_COMP
+    )
 
 
 def has_lead_in(kind, options):
-    return bool(
-        kind == "contour2d"
-        and options["linking"].get("lead_in")
-        and (own_leads(kind, options) or not options["geometry"]["tabs"].get("on"))
-    )
+    return bool(kind == "contour2d" and options["linking"].get("lead_in"))
 
 
 def lead_values(options, diameter):
@@ -1179,11 +1311,6 @@ def unused_fields(kind, options):
     if not has_lead_in(kind, options):
         if kind != "contour2d":
             why = "Not used here: this operation has no lead-in."
-        elif options["geometry"]["tabs"].get("on"):
-            why = (
-                "Not used: with tabs and a ramp the lead-in is left out (Ramp Type Plunge "
-                "on the Linking tab gives both)."
-            )
         else:
             why = "Not used: Lead-In is off (Linking tab)."
         out["leadin_feed"] = why
@@ -1238,6 +1365,7 @@ def op_options(kind, given=None):
     out = merge(merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind)), given)
     tabs = out["geometry"]["tabs"]
     tabs["points"] = tab_points(tabs.get("points"))
+    out["linking"]["entry_points"] = tab_points(out["linking"].get("entry_points"))
     if tabs.get("positioning") not in [k for k, _t in TAB_POSITIONING]:
         raise CamError("Unknown tab positioning %r." % (tabs.get("positioning"),))
     if out.get("tool"):
@@ -1363,8 +1491,21 @@ def op_problems(kind, options, picks=None):
             cycle = [c for c in DRILL_CYCLES if c[0] == passes["cycle"]][0]
             if not cycle[2]:
                 out.append(
-                    "%s is not in Fission 180 yet: FreeCAD's drilling has no such cycle." % cycle[1]
+                    "%s is not in Fission 180 yet: %s"
+                    % (
+                        cycle[1],
+                        DRILL_CYCLE_WHY.get(cycle[0], "FreeCAD's drilling has no such cycle."),
+                    )
                 )
+            tapping = passes["cycle"] == "tapping"
+            if tapping and t["type"] != "tap":
+                out.append("Tapping needs a tap: pick one in the Tool tab (a Tool Library tap).")
+            if not tapping and t["type"] == "tap":
+                out.append("A tap only taps: set the Cycle Type to Tapping (Passes tab).")
+            if tapping and t["type"] == "tap" and t["pitch"] <= 0:
+                out.append("The tap has no pitch: give it one in the Tool Library (Cutter tab).")
+            if tapping and t["type"] == "tap" and passes.get("tip_through"):
+                out.append("A tap does not go through the bottom: untick Drill Tip Through Bottom.")
         out += lead_problems(kind, options)
         out += comp_problems(kind, options)
     return out
@@ -1390,13 +1531,6 @@ def comp_problems(kind, options):
         out.append(
             "Compensation %s needs Lead-In and Lead-Out on (Linking tab): the machine turns "
             "its compensation on along the lead-in and off along the lead-out." % title
-        )
-    if linking.get("ramp", "plunge") != "plunge":
-        out.append("Compensation %s needs Ramp Type Plunge (Linking tab)." % title)
-    if int(passes.get("finishing_passes") or 0) > 0:
-        out.append(
-            "Compensation %s works with one pass round the contour: set the Number of "
-            "Finishing Passes to 0." % title
         )
     if linear < d / 2.0 - EPS:
         out.append(
@@ -1465,8 +1599,6 @@ def engine_plan(kind, options, env):
             feeds(options).get("coolant"), "None"
         ),
     }
-    lead = linking.get("lead_radius")
-    lead = float(lead) if lead is not None else d / 2.0
     parts = []
     given = env.get("parts") or [{}]
     speeds = feeds(options)
@@ -1582,10 +1714,10 @@ def engine_plan(kind, options, env):
                 inside = not inside
             # holding tabs and FreeCAD's lead dress-up do not go together (tabs find no contour
             # in a path with lead-ins; lead-ins put on a path with tabs retract at every tab):
-            # going straight down (Ramp Type Plunge) Fission 180 adds the leads itself on the
-            # finished path (manufacture_leads, after the engine), with tabs or without, and
-            # the G41 / G42 of compensation in the control; with a ramp FreeCAD's dress-up
-            # makes them, and with tabs and a ramp there are none (manufacture.plan says so)
+            # Fission 180 adds the leads itself on the finished path (manufacture_leads, after
+            # the engine), with tabs or without, the ramp down at the lead's start, and the
+            # G41 / G42 of compensation in the control. FreeCAD's ramp dress-up is left for a
+            # contour without leads or compensation.
             dressups = []
             if tabs.get("on"):
                 dressups.append(
@@ -1607,36 +1739,16 @@ def engine_plan(kind, options, env):
                         },
                     }
                 )
-            dressups += ramp_dressup()
             ours = own_leads(kind, options)
-            if (
-                (linking.get("lead_in") or linking.get("lead_out"))
-                and not tabs.get("on")
-                and not ours
-            ):
-                leads = {
-                    "module": "LeadInOut",
-                    "props": {
-                        "LeadIn": bool(linking.get("lead_in")),
-                        "LeadOut": bool(linking.get("lead_out")),
-                        "StyleIn": "Arc",
-                        "StyleOut": "Arc",
-                        "RadiusIn": lead,
-                        "RadiusOut": lead,
-                    },
-                }
-                if linking.get("lead_in"):
-                    # FreeCAD's lead-in is cut at the cutting feed and has no property for
-                    # it: the Lead-In Feedrate is written onto its moves after (with_feeds)
-                    leads["lead_feed"] = float(speeds["leadin_feed"])
-                dressups.append(leads)
+            if not ours:
+                dressups += ramp_dressup()
             finishing = max(0, int(passes.get("finishing_passes") or 0))
             # outside, climb milling goes clockwise around the part (spindle turning
             # clockwise); inside a pocket or hole it goes anticlockwise
             clockwise = climb != inside
             comp = passes.get("compensation") or "computer"
             leads = None
-            if ours and (linking.get("lead_in") or linking.get("lead_out") or comp in MACHINE_COMP):
+            if ours:
                 radius, sweep, linear = lead_values(options, d)
                 leads = {
                     "inside": inside,
@@ -1650,7 +1762,26 @@ def engine_plan(kind, options, env):
                     "tool_radius": d / 2.0,
                     "lead_feed": float(speeds["leadin_feed"]),  # mm/min
                     "register": int(t.get("number") or 1),  # D: the tool's own number
+                    "top": h["top"],  # (where the material starts: a ramp begins there)
+                    # Fusion's Entry positions: the clicked points (setup coordinates); each
+                    # contour starts at the place nearest one within reach of it
+                    "entries": [list(xy) for xy in env.get("entry_points") or []],
+                    "entry_reach": d / 2.0 + abs(radial) + 2.0,
                 }
+                ramp_kind = linking.get("ramp", "plunge")
+                if ramp_kind != "plunge":
+                    helix = linking.get("helix_diameter")
+                    leads["ramp"] = {
+                        "kind": ramp_kind,
+                        "angle": max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0))),
+                        # helix: its radius; zig-zag / profile: how far it goes back and forth
+                        "size": (
+                            (float(helix) / 2.0 if helix is not None else 0.475 * d)
+                            if ramp_kind == "helix"
+                            else d
+                        ),
+                        "feed": float(speeds["ramp_feed"]),  # mm/min
+                    }
             part(
                 {
                     "Side": "Inside" if inside else "Outside",
@@ -1708,12 +1839,36 @@ def engine_plan(kind, options, env):
         cycle = passes["cycle"]
         peck = passes.get("peck_depth")
         peck = float(peck) if peck is not None else d
+        if cycle == "tapping":
+            # FreeCAD's Tapping (G84; G98: back to where it began). The feed is one pitch a
+            # turn: Fission 180 writes it onto the cycle after the engine (tap_feeds), as FreeCAD
+            # puts the tool controller's own feed there
+            speed = float(speeds["spindle_speed"])
+            for source in given:
+                part(
+                    {
+                        "RetractHeight": h["feed"],
+                        "ReturnLevel": "G98",
+                        "DwellEnabled": False,
+                        "ExtraOffset": "None",
+                    },
+                    source,
+                    module="Tapping",
+                )
+                parts[-1]["tap"] = {
+                    "pitch": float(t["pitch"]),
+                    "feed": tap_feed(speed, t["pitch"]),  # mm/min
+                    "spindle": speed,
+                }
+            return parts
         for source in given:
             props = {
                 "PeckEnabled": cycle in ("chip_breaking", "deep_drilling"),
                 "chipBreakEnabled": cycle == "chip_breaking",
                 "PeckDepth": max(0.05, peck),
                 "DwellEnabled": cycle == "counterboring",
+                # reaming: G85, the tool fed back out (FreeCAD's feedRetractEnabled)
+                "feedRetractEnabled": cycle == "reaming",
                 "DwellTime": float(passes.get("dwell") or 0.0),
                 "RetractHeight": h["feed"],
                 "RetractMode": "G98",
@@ -1851,7 +2006,8 @@ def iter_gcode(text):
 
 
 MOTION = ("G0", "G1", "G2", "G3")
-CYCLES = ("G73", "G81", "G82", "G83")
+CYCLES = ("G73", "G81", "G82", "G83", "G85", "G84", "G74")
+FEED_OUT = ("G85", "G84", "G74")  # cycles that feed back out (ream; tap: the spindle reverses)
 
 
 def _arc_points(p0, p1, centre, clockwise, tol=0.02):
@@ -1987,10 +2143,16 @@ def moves(commands, feed_scale=1.0, start=None):
                     at = nxt
                 add("plunge", [[x, y, at], [x, y, z]], feed, line)
             else:
-                dwell = params.get("P", 0.0) if command == "G82" else 0.0
+                dwell = params.get("P", 0.0) if command in ("G82", "G84", "G74") else 0.0
                 add("plunge", [[x, y, r], [x, y, z]], feed, line, dwell)
+            if command in FEED_OUT:  # (reaming, tapping: fed back out to the R plane)
+                add("lead", [[x, y, z], [x, y, r]], feed, line)
+                bottom = r
+            else:
+                bottom = z
             up = cycle_z if retract_initial else r
-            add("rapid", [[x, y, z], [x, y, up]], None, line)
+            if up != bottom:
+                add("rapid", [[x, y, bottom], [x, y, up]], None, line)
             pos = [x, y, up]
     return out
 
@@ -2127,6 +2289,205 @@ def time_text(seconds):
     return "%d:%02d" % (minutes, secs)
 
 
+# Posts for controllers without the canned cycles G73 and G85 (Grbl, Marlin: FreeCAD's posts
+# turn G81 - G83 into moves themselves, not these; Smoothieware knows G81 - G83 only;
+# RepRapFirmware none): Fission 180 writes those as plain moves first (expand_cycles)
+EXPAND_CYCLES_POSTS = ("grbl", "marlin", "smoothie", "rrf")
+EXPANDED_CYCLES = ("G73", "G85")
+CHIP_BREAK_RETRACT = 0.5  # mm a chip-breaking peck backs off (as moves() reads G73)
+
+
+# Tapping: the posts that write it for their controller (G84, the feed a pitch a turn), and
+# LinuxCNC, which has no G84: Fission 180 writes its rigid tapping (G33.1 Z K) instead
+# (tap_to_g331). The others are refused: a tap needs the spindle and the feed kept together,
+# which plain moves on a controller without it cannot do
+TAP_POSTS = ("fanuc", "centroid", "linuxcnc")
+TAP_REFUSED = {
+    "grbl": "Grbl cannot tap (no spindle-synchronised feed)",
+    "marlin": "Marlin cannot tap (no spindle-synchronised feed)",
+    "smoothie": "Smoothieware cannot tap (no spindle-synchronised feed)",
+    "rrf": "RepRapFirmware cannot tap (no spindle-synchronised feed)",
+    "mach3_mach4": "Mach3 / Mach4's G84 depends on how the machine is set up and was not checked",
+    "refactored_masso_g3": "Masso G3's tapping was not checked",
+}
+
+
+def tap_refusal(post):
+    """Why the post `post` is not given a tapping cycle (None when it is)."""
+    if post in TAP_POSTS:
+        return None
+    return TAP_REFUSED.get(post, "this post processor was not checked with tapping")
+
+
+def has_tapping(gcode):
+    return any(c in ("G84", "G74") for c, _p, _n in iter_gcode(gcode))
+
+
+def tap_feeds(gcode, feed):
+    """A tapping toolpath with the feed of its G84 / G74 cycles one pitch a turn (`feed`,
+    the toolpath's own unit: FreeCAD's mm/s): FreeCAD puts the tool controller's feed there."""
+    out = []
+    for raw in str(gcode).splitlines():
+        cmds = [c for c, _p, _n in iter_gcode(raw)]
+        if any(c in ("G84", "G74") for c in cmds):
+            raw = _F_WORD.sub("", raw).rstrip() + " F%.6f" % float(feed)
+        out.append(raw)
+    return "\n".join(out)
+
+
+def tap_pitch_feeds(gcode, pitch):
+    """A tapping toolpath for FreeCAD's Fanuc post, which multiplies the F of a G84 by the
+    spindle speed itself (it takes F as the pitch): F is the pitch (mm) there."""
+    return tap_feeds(gcode, pitch)
+
+
+def fix_g331(text, pitches):
+    """A posted LinuxCNC program's G33.1 lines with their pitch (K): FreeCAD's post leaves
+    the K word out. `pitches`: the pitch of each G33.1 line in order, in the program's units."""
+    out = []
+    i = 0
+    for line in str(text).splitlines():
+        words = strip_comment(line).split()
+        if "G33.1" in words:
+            if i < len(pitches) and not any(w.startswith("K") for w in words):
+                line = line.rstrip() + " K%.4f" % float(pitches[i])
+            i += 1
+        out.append(line)
+    return "\n".join(out) + ("\n" if str(text).endswith("\n") else "")
+
+
+def tap_to_g331(gcode, pitch):
+    """A tapping toolpath for LinuxCNC (no G84): each hole as G0 to it at the height the tool
+    is at, G0 down to the R plane, G33.1 Z<bottom> K<pitch> (LinuxCNC's rigid tapping: in and
+    back out with the spindle, to where it began), and G0 up to the height before the cycle
+    (G98) or R (G99)."""
+    out = []
+    pos = [None, None, None]
+    initial = None
+    retract_initial = True
+    mode = None
+    for raw in str(gcode).splitlines():
+        cmd = None
+        params = {}
+        for c, prm, _n in iter_gcode(raw):
+            params = prm
+            if c in MOTION or c in CYCLES or c in ("G80", "G98", "G99"):
+                cmd = c
+            elif c == "" and mode is not None:
+                cmd = mode
+        if cmd == "G98":
+            retract_initial = True
+        elif cmd == "G99":
+            retract_initial = False
+        if cmd in ("G84", "G74"):
+            mode = cmd
+            x, y = params.get("X", pos[0]), params.get("Y", pos[1])
+            if initial is None:
+                initial = pos[2]
+            r = params.get("R", initial)
+            zb = params.get("Z", r)
+            at = pos[2] if pos[2] is not None else r
+            out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, at))
+            if abs(at - r) > 1e-9:
+                out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, r))
+            out.append("G33.1 Z%.6f K%.6f" % (zb, float(pitch)))
+            up = initial if retract_initial and initial is not None else r
+            if abs(up - r) > 1e-9:
+                out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, up))
+            pos = [x, y, up]
+            continue
+        if cmd == "G80":
+            initial = None
+            if mode in ("G84", "G74"):
+                mode = None
+                continue
+            mode = None
+        elif cmd is not None and cmd not in ("G98", "G99"):
+            mode = cmd
+        for i, letter in enumerate("XYZ"):
+            if letter in params and cmd not in CYCLES:
+                pos[i] = params[letter]
+        out.append(raw)
+    return "\n".join(out)
+
+
+def expand_cycles(gcode, which=EXPANDED_CYCLES):
+    """A toolpath (FreeCAD's G-code, one command a line) with the drilling cycles `which`
+    written as the G0 / G1 moves the machine would make: to the hole at the height the tool
+    is at, down to the R plane at rapid speed, then G85 (reaming) fed to the bottom and fed
+    back out to R, G73 (chip breaking) fed down a peck (Q) at a time backing off
+    CHIP_BREAK_RETRACT between; then up to the height before the cycle (G98) or R (G99)."""
+    out = []
+    pos = [None, None, None]
+    initial = None
+    retract_initial = True
+    mode = None
+    feed = None
+    for raw in str(gcode).splitlines():
+        found = list(iter_gcode(raw))
+        cmd = None
+        params = {}
+        for c, prm, _n in found:
+            params = prm
+            if c in MOTION or c in CYCLES or c in ("G80", "G98", "G99"):
+                cmd = c
+            elif c == "" and mode is not None:
+                cmd = mode
+        if "F" in params and params["F"] > 0:
+            feed = params["F"]
+        if cmd == "G98":
+            retract_initial = True
+        elif cmd == "G99":
+            retract_initial = False
+        if cmd in which:
+            mode = cmd
+            x, y = params.get("X", pos[0]), params.get("Y", pos[1])
+            if initial is None:
+                initial = pos[2]
+            r = params.get("R", initial)
+            zb = params.get("Z", r)
+            f = feed or 1.0
+            at = pos[2] if pos[2] is not None else r
+            out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, at))
+            if abs(at - r) > 1e-9:
+                out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, r))
+            if cmd == "G85":
+                out.append("G1 F%.6f X%.6f Y%.6f Z%.6f" % (f, x, y, zb))
+                out.append("G1 F%.6f X%.6f Y%.6f Z%.6f" % (f, x, y, r))
+            else:
+                q = float(params.get("Q") or 0.0)
+                z = r
+                while True:
+                    nxt = zb if q <= EPS else max(z - q, zb)
+                    out.append("G1 F%.6f X%.6f Y%.6f Z%.6f" % (f, x, y, nxt))
+                    if nxt <= zb + 1e-9:
+                        break
+                    back = min(r, nxt + CHIP_BREAK_RETRACT)
+                    out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, back))
+                    z = nxt
+                out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, r))
+            up = initial if retract_initial and initial is not None else r
+            if abs(up - r) > 1e-9:
+                out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, up))
+            pos = [x, y, up]
+            continue
+        if cmd == "G80":
+            initial = None
+            if mode in which:
+                mode = None
+                continue
+            mode = None
+        elif cmd is not None and cmd not in ("G98", "G99"):
+            mode = cmd
+            if cmd in CYCLES:
+                initial = pos[2] if initial is None else initial
+        for i, letter in enumerate("XYZ"):
+            if letter in params and cmd not in CYCLES:
+                pos[i] = params[letter]
+        out.append(raw)
+    return "\n".join(out)
+
+
 def with_clearance(gcode, clearance, retract):
     """An operation's toolpath (FreeCAD's own G-code) starting and ending at the Clearance
     Height (FreeCAD only knows one travel height: Fusion's Retract Height)."""
@@ -2260,6 +2621,12 @@ def check_gcode(text, expect=None):
                 spindle_line = line
             if not spindle:
                 say("s0", "Line %d turns the spindle on without a speed (S)." % line)
+        if "M29" in codes and spindle_speed > 0:
+            # (Fanuc's rigid tapping: the spindle turns with the tap's feed from here)
+            spindle = True
+            stopped = False
+            if spindle_line is None:
+                spindle_line = line
         if "M5" in codes:
             spindle = False
             stopped = True
@@ -2270,12 +2637,34 @@ def check_gcode(text, expect=None):
         if "G80" in codes:
             mode = None
             cycle_r = None
+        if "G33.1" in codes:  # (LinuxCNC's rigid tapping: in and back out where it began)
+            if not spindle:
+                say(
+                    "spindle",
+                    "Line %d taps before the spindle is turned on (M3 with a speed)." % line,
+                )
+            if "K" not in params or params["K"] <= 0:
+                say("g331k", "Line %d taps (G33.1) without the thread's pitch (K)." % line)
+            if "Z" in params:
+                reach("Z", params["Z"])
+            continue
         command = None
         for code in codes:
             if code in MOTION or code in CYCLES:
                 command = code
         if command is None and codes == [""]:
             command = mode
+        if command in ("G84", "G74") and spindle_speed > 0 and feed:
+            # a tap goes one pitch a turn: the feed over the spindle speed is the pitch
+            turn = feed / spindle_speed
+            least, most = (0.1, 7.0) if units != "in" else (0.004, 0.28)
+            if not least <= turn <= most:
+                say(
+                    "tapfeed",
+                    "Line %d taps at F%s with the spindle at %s rpm: %s a turn is no tap's "
+                    "pitch (the feed must be the pitch times the spindle speed)."
+                    % (line, fmt(feed), fmt(spindle_speed, 0), fmt(turn, 4)),
+                )
         if command is None:
             continue
         mode = command

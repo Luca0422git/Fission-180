@@ -114,9 +114,9 @@ def manage_rules():
     # the rule's fields (the editor under the lists) are what the picture is about
     from fission180.compat import QtCore
 
-    top = dialog.editor.mapTo(panel, QtCore.QPoint(0, 0)).y()
-    height = min(dialog.editor.height() + 8, image.height - top)
-    return tp.dialog_picture(image, area=(0, max(0, top - 4), image.width, height))
+    top = tp.widget_px(dialog.editor.mapTo(panel, QtCore.QPoint(0, 0)).y())
+    height = min(tp.widget_px(dialog.editor.height() + 8), image.height - top)
+    return tp.dialog_picture(image, area=(0, max(0, top - tp.px(4)), image.width, height))
 
 
 # -- CREATE ------------------------------------------------------------------------------------

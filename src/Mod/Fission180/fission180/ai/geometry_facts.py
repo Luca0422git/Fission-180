@@ -294,11 +294,17 @@ def counts(shape):
 
 
 def is_valid(shape):
-    """shape.isValid() (OpenCASCADE's full check: 5 s on a plate of 1,700 faces), kept."""
+    """shape.isValid() (OpenCASCADE's full check: 5 s on a plate of 1,700 faces), kept. In the
+    window a big shape is checked by a command-line FreeCAD while the window keeps answering
+    (kernel_outside)."""
 
     def work():
+        from .. import kernel_outside
+
         try:
-            return bool(shape.isValid())
+            return kernel_outside.is_valid(shape)
+        except progress.Stopped:
+            raise
         except Exception:
             return False
 

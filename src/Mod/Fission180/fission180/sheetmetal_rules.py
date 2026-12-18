@@ -87,7 +87,9 @@ def delete_library_rule(name):
 def in_use(doc, name):
     """Labels of the bodies following the rule."""
     return [
-        b.Label for b in sheetmetal.sheet_metal_bodies(doc) if sheetmetal.body_rule_name(b) == name
+        b.Label
+        for b in sheetmetal.sheet_metal_bodies(doc, used_up=True)  # (they come back: keep the rule)
+        if sheetmetal.body_rule_name(b) == name
     ]
 
 
@@ -104,7 +106,7 @@ def save_design_rule(doc, rule, old_name=None):
         raise ValueError(problem)
     sheetmetal.save_rule(doc, rule)
     if old_name and old_name != rule["name"]:
-        for body in sheetmetal.sheet_metal_bodies(doc):
+        for body in sheetmetal.sheet_metal_bodies(doc, used_up=True):
             if sheetmetal.body_rule_name(body) == old_name:
                 setattr(body, sheetmetal.RULE_PROP, rule["name"])
                 for feature in body.Group:

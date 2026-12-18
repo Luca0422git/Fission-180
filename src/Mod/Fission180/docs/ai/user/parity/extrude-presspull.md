@@ -579,11 +579,40 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
     1e-6 of the volume) and the slab with the sliver is taken away.
   - A result with less material after a pull (or more after a push) is refused with the reason
     instead of shown.
-  Still open: a face whose neighbour is tangent to it (a dome on a cylinder, pulled or pushed)
-  has two places where the neighbour can meet it; Fission 180 takes OpenCASCADE's (the ball
-  grows down over the cylinder) and, pushed in, keeps a ledge where the cylinder cannot reach
-  the smaller ball; what Fusion does there is not known (Tangent Chain moves both). Whether
-  Fusion's Offset Face (not Press Pull) on a fillet face also changes the radius is a guess.
+  Second pass (same branch, 2026-12-18, the coordinator's list):
+  - **A face with a tangent neighbour** (a dome on a cylinder, the round end of a slot).
+    Fusion assumption (Guess: no source found): a face that stays is extended along its own
+    surface, the way it goes on smoothly, until it meets the moved face; when it cannot reach
+    it, the move fails. Fission 180: pulled out, the material added next to such a neighbour is
+    kept on the neighbour's side of its surface (the cylinder goes on up to meet the larger
+    ball; before, OpenCASCADE took the other meeting point, the ball bulging down over the
+    cylinder: 7372 instead of 6149 mm^3; golden `pp_tangent_dome_pull`, `pp_slot_end_pull`).
+    Pushed in (the neighbour would have to grow back into the part) it is refused with the
+    reason and the hint to use Tangent Chain, instead of a ledge and a note.
+  - Found on the way: the ring slab of a cylinder whose axis points down (a slot's round end)
+    was turned the wrong way round, inside the part: nothing was added. It is checked now.
+    And a part whose own placement is turned (a revolve of a Front-plane sketch) could not
+    be offset ("BRepOffsetAPI_MakeOffsetShape not done"): the placement goes into the geometry
+    first.
+  - **Freeform push, exact:** the moved surface continued past the edges is now the exact
+    offset of the face's surface continued exactly (`surface_extend.py`: a B-spline's end
+    span continued as the same polynomial, in homogeneous coordinates for rational ones; a
+    spline extruded or turned through its curve), not an interpolated sheet (1e-9 of the
+    volume instead of 1e-7). The interpolation stays as the last fallback. A pull that needs
+    the moved face to grow past its edge uses the same continued face for its slab and cuts
+    what sticks out past the neighbours' surfaces. A boolean that came back with almost nothing
+    added or taken (a wavy B-spline top pushed in: +0.003 mm^3, and that passed) is not taken
+    for a result. Left: on such a pull the side walls keep a seam where the added piece meets
+    them (FreeCAD hands out copies of a surface, so OpenCASCADE does not merge the two faces).
+  - **Speed** (100 rounded holes, real FreeCAD here): first exact preview 8 s -> 3 s, the next
+    drag steps 2.5 s -> 1.8 s. Rounds are taken off once per distinct shape of piece and the
+    result moved to the others; many faces in separate places with rounds next to them are
+    done on small pieces cut out around them, once per distinct piece, and only the material
+    that changed is put back (`presspull_local.py`; a piece whose change reaches its cut sends
+    the whole part the plain way). What is left is one boolean of the plate with the 100
+    changed bits (about 1.6 s): OpenCASCADE's own time.
+  Still open: whether Fusion's Offset Face (not Press Pull) on a fillet face also changes the
+  radius is a guess.
 
 - **Click a face to end the extrude** (2026-10-16): Press Pull on a *face* (an offset, not an
   extrude) does not snap its arrow to a clicked face yet (Fusion does once the drag started,

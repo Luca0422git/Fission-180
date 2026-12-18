@@ -18,6 +18,12 @@ C  2-Point Rectangle, then CONSTRAINTS > Perpendicular: two clicks on the lines 
    perpendicular (no rectangle).
 D  Line (L), a first click, then MODIFY > Fillet: Fission 180's Fillet runs and the next click
    (the corner) is its; Esc.
+E  Tool keys typed as a real keyboard sends them (to the widget with the keyboard focus,
+   h.keyboard; h.press aims at the 3D view and so never reached a drawing tool's value box).
+   Before the first click: R starts FreeCAD's Rectangle, L then replaces it with the Line.
+   After the Line's first click its value box has the keyboard: R goes into it (the text box
+   for a parameter's name opens, "r"; the Line still runs: Fusion's value boxes take letters,
+   `L1=20`); Esc closes that box, Esc stops the Line, R starts the Rectangle.
 """
 
 import FreeCAD as App
@@ -91,7 +97,9 @@ def a_check():
     h.check("A the click drew no rectangle", count() == s["n"], count() - s["n"])
     last = recent.last()
     h.check(
-        "A Offset is the command now", last is not None and last[0] == "Fission180_SketchOffset", last
+        "A Offset is the command now",
+        last is not None and last[0] == "Fission180_SketchOffset",
+        last,
     )
     t = st.tool()
     h.check("A Fission 180's Offset runs", st.tool_title() == "Offset", st.tool_title())
@@ -148,7 +156,7 @@ def c_check():
 # == D ==================================================================================
 def d_line():
     st.hover(V(-50, 30, 0))
-    h.press("l")
+    h.keyboard("l")
 
 
 def d_first():
@@ -173,6 +181,90 @@ def d_check():
         t and getattr(t, "corners", None),
     )
     h.check("D no line was drawn", count() == s["n"], count() - s["n"])
+    stop()
+
+
+# == E ==================================================================================
+def session_names():
+    sess = st.session()
+    return sess.names if sess is not None else None
+
+
+def last_command():
+    from fission180 import recent
+
+    last = recent.last()
+    return last[0] if last else None
+
+
+def e_rectangle_key():
+    st.hover(V(-50, 30, 0))
+    s["e_focus"] = si.focus_class()
+    h.keyboard("r")
+
+
+def e_line_key():
+    h.check(
+        "E before any click, R starts FreeCAD's Rectangle",
+        last_command() == "Sketcher_CreateRectangle" and freecad_tool(),
+        (last_command(), s.get("e_focus")),
+    )
+    h.keyboard("l")
+
+
+def e_line_runs():
+    sess = st.session()
+    h.check(
+        "E before its first click, L replaces it with the Line",
+        last_command() == "Fission180_SketchLine" and sess is not None and sess.line.active,
+        last_command(),
+    )
+    st.click(V(-50, 30, 0))
+
+
+def e_first_click():
+    st.move(V(-30, 30.3, 0))
+    h.settle()
+    h.check(
+        "E after the first click the Line's value box has the keyboard",
+        si.focus_class() == "Gui::QuantitySpinBox",
+        si.focus_class(),
+    )
+    h.keyboard("r")
+
+
+def e_into_the_box():
+    names = session_names()
+    box = names.box if names is not None else None
+    h.check(
+        "E ...so R goes into it: the text box for a parameter's name opens",
+        box is not None and box.isVisible() and box.text() == "r",
+        box and box.text(),
+    )
+    h.check(
+        "E ...and the Line still runs", last_command() == "Fission180_SketchLine", last_command()
+    )
+    h.keyboard(QtCore.Qt.Key_Escape)
+
+
+def e_box_closed():
+    names = session_names()
+    h.check("E Esc closes that text box", names is not None and names.box is None)
+    h.check("E ...the Line still runs", si.drawing())
+    h.keyboard(QtCore.Qt.Key_Escape)
+
+
+def e_line_stopped():
+    h.check("E a second Esc stops the Line", not si.drawing())
+    h.keyboard("r")
+
+
+def e_rectangle_again():
+    h.check(
+        "E then R starts the Rectangle",
+        last_command() == "Sketcher_CreateRectangle" and freecad_tool(),
+        last_command(),
+    )
     stop()
 
 
@@ -203,6 +295,14 @@ h.run(
         d_fillet,
         d_corner,
         d_check,
+        e_rectangle_key,
+        e_line_key,
+        e_line_runs,
+        e_first_click,
+        e_into_the_box,
+        e_box_closed,
+        e_line_stopped,
+        e_rectangle_again,
     ],
     paced_by="state",
 )

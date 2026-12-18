@@ -49,7 +49,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import selectors
+from . import selectors, step_rules
 from .core import _PLANE_ROLE, Builder, BuildError
 
 SWEEP_KEYS = (
@@ -193,7 +193,14 @@ def op_sf_sweep(self, step):
         worked_out = sweep.evaluate_formulas(self.doc, filled)
         for key in options["expressions"]:
             options[key] = worked_out[key]  # the values the formulas give now
-    if options.get("operation", "auto") == "auto":
+    if options.get("operation", "auto") == "auto" and step_rules.auto_into(step):
+        # (rules 2: every shown body counts, as in the dialog; step_rules.py)
+        try:
+            tool = sweep.tool_shape(profiles, path, rail, dict(options, operation="join"))
+        except (sweep.SweepError, curves.CurveError) as exc:
+            raise BuildError("%s: %s" % (where, exc))
+        step_rules.choose_bodies(self.doc, tool, options)
+    elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
         if tip is not None and not tip.Shape.isNull():
@@ -274,7 +281,14 @@ def op_sf_loft(self, step):
         options["bodies"] = self._extrude_bodies(step)
     if "centerline" in step:
         options.setdefault("guide", "centerline")
-    if options.get("operation", "auto") == "auto":
+    if options.get("operation", "auto") == "auto" and step_rules.auto_into(step):
+        # (rules 2: every shown body counts, as in the dialog; step_rules.py)
+        try:
+            tool = loft.tool_shape(profiles, rails, line, dict(options, operation="join"))
+        except (loft.LoftError, curves.CurveError) as exc:
+            raise BuildError("%s: %s" % (where, exc))
+        step_rules.choose_bodies(self.doc, tool, options)
+    elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
         if tip is not None and not tip.Shape.isNull():

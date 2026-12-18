@@ -658,10 +658,32 @@ def p6_a_real_long_tool():
         "P6 set-up",
         timeout=300,
     )  # fmt: skip
+    from fission180 import kernel_outside
+    from fission180.ai import progress
     from fission180.ai.actions import verify_actions
 
     verify_actions.forget_caches()
-    answer = s["mcp"].request("tools/call", {"name": "check_design", "arguments": {}}, timeout=300)
+    # The plate's validity check is one OpenCASCADE call (isValid: 1 s here, 5 s for a part
+    # of 1,700 faces on Luca's computer): it runs in a command-line FreeCAD while the window
+    # keeps answering (kernel_outside; from 1,000 faces, here from 100 so this plate does).
+    pumps = []
+    pump = progress._state["pump"]
+
+    def timed(call):
+        pumps.append(time.monotonic())
+        return pump(call)
+
+    runs = kernel_outside.STATE["runs"]
+    saved = kernel_outside.BIG_FACES
+    kernel_outside.BIG_FACES = 100
+    progress.set_pump(timed)
+    try:
+        answer = s["mcp"].request(
+            "tools/call", {"name": "check_design", "arguments": {}}, timeout=300
+        )
+    finally:
+        progress.set_pump(pump)
+        kernel_outside.BIG_FACES = saved
     stats = alive.stats()
     h.check(
         "P6 check_design answers as before",
@@ -669,6 +691,17 @@ def p6_a_real_long_tool():
         text_of(answer)[:300],
     )
     h.check("P6 ... and let the window live while it worked", stats["pumps"] >= 1, stats)
+    h.check(
+        "P6 its validity check ran in a command-line FreeCAD",
+        kernel_outside.STATE["runs"] == runs + 1,
+        kernel_outside.STATE,
+    )
+    gaps = [b - a for a, b in zip(pumps, pumps[1:])]
+    h.speed_check(
+        "P6 the window was let live at least every 2 s",
+        bool(gaps) and max(gaps) < 2.0 * h.SLOWDOWN,
+        (max(gaps) if gaps else None, len(pumps)),
+    )
 
 
 def stop():

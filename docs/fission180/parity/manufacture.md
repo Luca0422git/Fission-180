@@ -71,16 +71,16 @@ the toolpath (in the background) and draws it.
 | O4 | Tabs (2D Contour): rectangular or triangular, width, height, positioning by distance or by number, or at points | Shape, width, height, By distance / Number of tabs. Tabs at clicked points: not built | A6 F2 |
 | O5 | Heights: Clearance, Retract, Feed, Top, Bottom, each From a reference (Retract height, Feed height, Top height, Model top, Stock top, Model bottom, Stock bottom, Selected contour(s), Origin (absolute)) plus an offset; drawn as coloured planes | Same references plus Hole top / Hole bottom for hole operations; five coloured planes over the stock and the Z of each beside its row. Defaults: Clearance = Retract + 10, Retract = Stock top + 5, Feed = Top + 5, Top = Stock top, Bottom = Selected contour(s) (Face: Model top; 3D: Model bottom; holes: Hole top / Hole bottom). Out of order (e.g. Retract below Feed) is refused with which and what to do. Dragging a plane in the canvas: not built | A5 F3 |
 | O6 | Passes: tolerance, sideways compensation (left = climb / right = conventional), compensation type (in computer / in control / wear / inverse wear / off), stepover or optimal load, Multiple Depths with maximum roughing stepdown, finishing passes, Stock to Leave (radial, axial) | Same fields per strategy. 2D Contour: all five compensation types; In control, Wear and Inverse wear write G41 / G42 with the D register (the tool's number) on the linear lead-in and G40 on the linear lead-out (below). Tolerance is kept but FreeCAD's engine has its own fixed accuracy | A6 A7 G |
-| O7 | Linking: lead-in / lead-out with radius, sweep and linear distance, ramp type (plunge, helix, profile, zig-zag...), ramping angle, helical ramp diameter, stay-down | Lead-In, Lead-Out, Lead Radius, Lead Sweep, Linear Lead-In Distance (2D Contour; the lead-out mirrors the lead-in), Ramp Type (Plunge, Helix, Profile, Zig-zag), Ramping Angle, Helical Ramp Diameter, Keep Tool Down | A6 A7 G |
-| O8 | Drill: cycle types (drilling - rapid out, counterboring - dwell and rapid out, chip breaking - partial retract, deep drilling - full retract, tapping, reaming, boring...), pecking depth, dwell, Drill Tip Through Bottom with Break-Through Depth, Select Same Diameter | The first four cycles (G81, G82, G73, G83); tapping / reaming / boring greyed with why. Select Same Diameter adds every hole of that size. Holes of different depths are drilled each to its own bottom | A8 |
+| O7 | Linking: lead-in / lead-out with radius, sweep and linear distance, entry positions, ramp type (plunge, helix, profile, zig-zag...), ramping angle, helical ramp diameter, stay-down | Lead-In, Lead-Out, Lead Radius, Lead Sweep, Linear Lead-In Distance, Entry Positions (2D Contour; the lead-out mirrors the lead-in), Ramp Type (Plunge, Helix, Profile, Zig-zag), Ramping Angle, Helical Ramp Diameter, Keep Tool Down | A6 A7 G |
+| O8 | Drill: cycle types (drilling - rapid out, counterboring - dwell and rapid out, chip breaking - partial retract, deep drilling - full retract, tapping, reaming, boring...), pecking depth, dwell, Drill Tip Through Bottom with Break-Through Depth, Select Same Diameter | The first four cycles (G81, G82, G73, G83) and Reaming (G85, FreeCAD's feedRetractEnabled: fed back out to R); Tapping with a tap (the Tool Library's new Tap type: Pitch, Thread; right hand only) through FreeCAD's Tapping (G84), its feed one pitch a turn (Fission 180 writes speed x pitch onto the cycle after the engine: FreeCAD puts the tool controller's feed there; FreeCAD's Fanuc post multiplies a G84's F by S itself, so it gets the pitch; it writes Fanuc's rigid tapping, M29 S, before the cycle). Tapping is posted for Fanuc, Centroid and LinuxCNC only: LinuxCNC has no G84, so Fission 180 writes its rigid tapping G33.1 Z K (`tap_to_g331`; FreeCAD's post leaves out K, which is put back after it, `fix_g331`); Grbl, Marlin, Smoothieware and RepRapFirmware cannot keep the feed with the spindle (no plain-move version is safe) and Mach3 / Mach4 and Masso G3 were not checked: refused with the reason. The checker reads G84 / G74 (fed in and back out; the feed over the spindle speed must be a tap's pitch, 0.1 to 7 mm), M29 (the spindle on for rigid tapping) and G33.1 (a pitch K). Boring (no G89, dwell then feed out, in FreeCAD's drilling) greyed with why. For Grbl, Marlin, Smoothieware and RepRapFirmware, which have no G73 / G85 (FreeCAD's Grbl and Marlin posts turn only G81 - G83 into moves), Fission 180 writes those two as plain G0 / G1 moves before the post (`manufacture_core.expand_cycles`: before, a chip-breaking G73 reached Grbl as is). Select Same Diameter adds every hole of that size. Holes of different depths are drilled each to its own bottom | A8 |
 
 ### Tool Library, Simulate, Post Process, Setup Sheet
 
 | # | Fusion behaviour | Fission 180 | Src |
 |---|---|---|---|
-| T1 | Tool Library: Documents, Local, Fusion Library (vendor tools), Cloud; a table of tools with filters; New Tool, Edit, Copy, Delete | Document (the tools the design's operations use), Local (the person's own, more can be made), Fission 180 Samples Metric / Inch (43 + 26 tools, read only). No Autodesk or vendor data: the samples are generated from standard sizes with formula cutting data | G |
+| T1 | Tool Library: Documents, Local, Fusion Library (vendor tools), Cloud; a table of tools with filters; New Tool, Edit, Copy, Delete | Document (the tools the design's operations use), Local (the person's own, more can be made), Fission 180 Samples Metric / Inch (50 + 33 tools, read only: end mills, drills, chamfer and face mills, and taps: ISO metric coarse M3 to M12, UNC #6-32 to 1/2-13). No Autodesk or vendor data: the samples are generated from standard sizes with formula cutting data. Each sample but the face mills sits in an ER collet chuck by its shank (ER11 up to 7 mm, ER16 10, ER20 13, ER25 16, ER32 20, ER40 26; nut 19 / 28 / 34 / 42 / 50 / 63 mm; gripped over 80 % of the collet's length: `manufacture_core.ER_HOLDERS`, assumed typical values, not one maker's), so Simulate checks its holder | G |
 | T2 | Tool editor tabs: General, Cutter, Shaft, Holder, Cutting Data, Post Processor | General, Cutter (with the shaft), Holder, Cutting Data (with Suggest), Post Processor (the number) | G |
-| T3 | Simulate: play, step, speed, stock shown, tool shown, statistics (machining time, distance), collisions | Player with Play / Pause, Next Move, To End, Restart, a speed and a position slider; the stock is cut as a height field; machining time, cutting and rapid distance, volume removed; every rapid move into material is listed. The holder and shaft are not checked | G |
+| T3 | Simulate: play, step, speed, stock shown, tool shown, statistics (machining time, distance), collisions | Player with Play / Pause, Next Move, To End, Restart, a speed and a position slider; the stock is cut as a height field; machining time, cutting and rapid distance, volume removed; every rapid move into material is listed, and every move during which the shoulder above the flutes, the shaft or the holder is in material (`manufacture_sim.tool_parts`: the cutter's diameter up to the Shoulder Length, the Shaft Diameter up to the Length Below Holder, the holder's diameter above it; a holder without a diameter is not checked; a part only touching a wall beside it, within half a grid cell, is not counted). Clamps and the machine are not checked | G |
 | T4 | Post Process: post, output folder, program name / number, comment, unit, Open NC file in editor | Same fields; nine posts (below). The written file is read back by a checker and the result shown | G |
 | T5 | Setup Sheet: HTML with tools, operations, times, stock | Same | G |
 
@@ -131,6 +131,10 @@ fingerprint of the model, the setup and the options.
 Posts (FreeCAD's, by machine dialect): Grbl, LinuxCNC (EMC2), Mach3 / Mach4 Mill, Fanuc,
 Marlin, Centroid, Smoothieware, RepRapFirmware (Duet), Masso G3. Each was run on a contour
 and a drilling operation and read back by `manufacture_core.check_gcode` (2026-11-11).
+FreeCAD 1.1.4's post processing keeps the job of every post in one list (its fixtures'
+`_TempObject.InList`, a list of the class): a second program posted in the same FreeCAD
+made the Fanuc post fail ("Cannot access attribute 'Proxy' of deleted object"); the engine
+gives it a fresh list before each post (`manufacture_engine._fresh_fixtures`).
 Left out, with what happened: heidenhain (fails inside FreeCAD 1.1.4: it looks for
 `Path.Op.ProfileEdges`, which is gone), dynapath and generic (write an empty program),
 snapmaker (ends FreeCAD without a program), opensbp (refuses a second tool), uccnc and
@@ -162,15 +166,27 @@ not followed.
   every tab. So with Ramp Type Plunge (2D Contour's default) Fission 180 adds the leads itself
   on FreeCAD's finished path (`manufacture_leads.add_leads`), tabs or not: every depth pass
   (one closed loop, its tabs climbed over as FreeCAD made them) starts in the middle of its
-  longest straight move (G: Fusion lets the person pick entry positions; not built), comes
+  longest straight move, or where the person clicked (Entry Positions on the Linking tab:
+  a click on the contour, kept as `linking.entry_points` in design coordinates; the pass
+  starts at the place of the loop at its depth nearest the click, within the tool's radius
+  + radial stock + 2 mm; a click more than 1 mm off the picked contour is refused, as tab
+  points are; on a tab the pass starts at the tab's end), comes
   in along the Linear Lead-In Distance and the lead arc (Lead Radius over the Lead Sweep,
   tangent to the contour, on the side away from the part) at the Lead-In Feedrate, and leaves
   the same way mirrored at the cutting feed; between passes the tool lifts to the Feed Height
-  and comes down again at the lead's start (where the last pass already cut). Fusion goes over
+  and comes down again at the lead's start: at rapid speed to 0.5 mm above the depth the
+  pass before cut at that very place (`RAPID_GAP`; only where a pass before started at the
+  same place: a finishing pass, which starts elsewhere, feeds down), then at the Plunge
+  Feedrate (or by the ramp). Fusion goes over
   a tab without leaving the contour, as here. A lead that does not fit (a hole smaller than
-  it) is halved until it fits, or left out with a warning. With a ramp (Helix, Profile,
-  Zig-zag) FreeCAD's dress-up still makes the leads, and with tabs there are none (warned).
-  Saved 2D Contour toolpaths need regenerating (`KIND_VERSIONS`).
+  it) is halved until it fits, or left out with a warning. A ramp (Helix, Profile,
+  Zig-zag) goes down at the lead's start, before the lead (`manufacture_leads.ramp_moves`):
+  a helix of the Helical Ramp Diameter beside the lead, or back and forth over the tool's
+  diameter along the straight lead (Profile and Zig-zag alike: G, there is no contour there
+  to follow), from the Top Height (or just above the cut before) at the Ramping Angle and
+  the Ramp Feedrate; made smaller to fit, or straight down with a warning. With tabs too.
+  Only a contour with no lead and no compensation in the control keeps FreeCAD's ramp
+  dress-up along the contour. Saved 2D Contour toolpaths need regenerating (`KIND_VERSIONS`).
 - **Compensation In control / Wear / Inverse wear** (G41 / G42, same patch): Fusion's
   meanings (A, Compensation type: "In control" outputs the part's contour and the controller
   offsets by the tool's radius; "Wear" outputs the compensated path and the controller
@@ -182,7 +198,10 @@ not followed.
   straight move and off along one, so they need Lead-In and Lead-Out, a Linear Lead-In
   Distance of at least the tool's radius (default: the diameter) and, In control, a Lead
   Radius larger than the tool's radius (default: the diameter; the machine's own arc is
-  the radius smaller); Ramp Type Plunge; no finishing passes. In control is checked when it
+  the radius smaller). Each finishing pass (FreeCAD makes each its own loop) gets its own
+  lead-in with G41 / G42 and lead-out with G40; In control its program is that pass's
+  contour, the finishing stepover off the part. A ramp is done before the lead-in, while
+  compensation is still off (the machine never ramps with it on). In control is checked when it
   is made: every point of the centre path must be the tool's radius from the program's
   contour and no point of the contour nearer (else an error, "use In computer"); a sharp
   corner beside a curve is refused the same way. Posts: FreeCAD's posts write the G41 / G42
@@ -240,7 +259,12 @@ not followed.
   counts as material: three-axis from above cannot see it). While the preceding setup has no
   operation or a toolpath is missing or out of date, its whole block is used and the setup's
   warnings say so. Any change of the first setup's toolpaths or stock makes the second
-  setup's toolpaths "need regenerating".
+  setup's toolpaths "need regenerating". The grid is up to 160 cells a side (it was 48 at
+  first: 16 % more material than was left on a test block, 5 % now, 0.6 s), each run of cells
+  of one height a box, so flat places stay a few big boxes and only the edges of the cuts
+  are fine. Seen from above, the simulation cannot know what was already gone underneath:
+  the result is cut by the setup's own stock (what the setup before it left, or a stock
+  solid), so a third setup sees both the first setup's cuts and the second's.
 - **Engrave** as Fusion's V-carve (variable depth in closed shapes),
   **Thread milling**, **rest machining** (rest material), **dragging
   the height planes**, **NC Programs** as browser objects (Post Process posts a setup or the
@@ -251,8 +275,9 @@ not followed.
   two: `CAMSimulator` (OpenGL, needs a window of its own, gives no numbers) and the older
   `PathSimulator` (a voxel mesh, can be driven from Python, gives no volume and no collision
   report). The height field gives the removed volume and finds every rapid move into
-  material; it cannot show undercuts (three-axis milling from above has none) and does not
-  check the holder or shaft.
+  material, and every move during which the shoulder, the shaft or the holder is in material
+  (checked before the cutter takes it away at each step); it cannot show undercuts
+  (three-axis milling from above has none) and does not know clamps or the machine.
 - **AI tools** (workspaces-2): `cam_setup`, `cam_operation` (all fifteen kinds, a tool of a
   library or described by its sizes), `cam_edit`, `cam_delete`, `cam_generate`,
   `cam_simulate` (time, distances, volume removed, every rapid move into the stock),

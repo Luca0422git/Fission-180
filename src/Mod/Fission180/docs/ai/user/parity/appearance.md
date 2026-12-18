@@ -44,7 +44,7 @@ Code (all in `src/Mod/Fission180/fission180/`):
 | 9 | The libraries are read-only; an edited appearance lives in the design; favourites and "My Appearances" are the user's | **Autodesk** "Manage materials in a design" (search excerpt) | Library looks are never changed. A library look dropped into a design that holds an edited look of the same origin comes in beside it as "Name (1)". Add to Favorites of an edited look keeps it under My Appearances. |
 | 10 | A search box over the library | **Book** ("Search Anodized") | A search box (every word typed must be in the name or the category) and a category list: All, Favorites, My Appearances and the 12 categories. The list shows the names. |
 | 11 | Categories such as Metal, Paint, Wood, Fabric, Glass, Plastic... | **Autodesk** blog / tutorials (Metal, Paint, Wood, Fabric, Glass confirmed) | Metal, Plastic, Wood, Paint, Glass, Leather and Cloth, Rubber, Ceramic, Carbon Fibre, Stone, Emissive, Other. Generic material names; none of Autodesk's own wording where it is distinctive. |
-| 12 | Textured appearances (wood, leather, brushed metal, carbon fibre, mesh with cut-outs) | **Book** | 18 patterns: wood grain (4), leather (2), cloth, brushed (2), carbon weave (2), mesh (2), knurled, foam beads, mottled, speckled, metallic flake. The 3D view draws a pattern in its colours over the look's colour (since 0.1.0-beta.4.5.x; before: light and dark only): a wood's grain a deeper, warmer brown of the look's colour, a leather's creases likewise, the others the look's colour as dark and as light as the pattern makes it, or the look's own Pattern colour (row 7). Lit like the faces (a grain in shadow is in shadow). It shows no relief, no roughness map, no reflection of surroundings, and a mesh's holes are drawn dark, not open: those belong to rendering (out of scope). |
+| 12 | Textured appearances (wood, leather, brushed metal, carbon fibre, mesh with cut-outs) | **Book** | 18 patterns: wood grain (4), leather (2), cloth, brushed (2), carbon weave (2), mesh (2), knurled, foam beads, mottled, speckled, metallic flake. The 3D view draws a pattern in its colours over the look's colour (since 0.1.0-beta.4.5.1; before: light and dark only): a wood's grain a deeper, warmer brown of the look's colour, a leather's creases likewise, the others the look's colour as dark and as light as the pattern makes it, or the look's own Pattern colour (row 7). Lit like the faces (a grain in shadow is in shadow). It shows no relief, no roughness map, no reflection of surroundings, and a mesh's holes are drawn dark, not open: those belong to rendering (out of scope). |
 | 13 | Texture Map Controls: pick a body, a projection (Automatic, Box, Cylindrical, Planar, Spherical; 3D Texture for solid woods), an Axis (not for Automatic and Box), and drag handles that move, turn and size the map | **Autodesk** "Adjust texture mapping" | MODIFY > Texture Map Controls: Body, Projection (the five; no "3D Texture" entry: under Automatic a wood grain is a solid block already, see "Seams" below), Axis, Offset U / V, Rotation, Scale, Reset; and **handles in the 3D view** where the pattern is: an arrow along U and one along V (slide it), a ring with a disc (turn it), a diagonal arrow (size it), each with a value box (type over the view). The pattern and the dialog's fields follow while a handle is dragged; the handles go to the pattern's new place when it is let go. The pattern turns and grows about the handles (the body's middle moved by the offset), and moves the way the arrows point. Planar's handles stand on the side its Axis looks out of, Automatic's and Box's on the top, a wood's on the side its rings are seen across, Cylindrical's and Spherical's on the wrapped surface. The look of the handles is **Guess** (Fusion's own: arrows, a ring; not confirmed in detail). The map belongs to the body (all its textured looks). |
 | 14 | Physical Material: drag a material onto a body or component (canvas or browser); libraries read-only; a material is edited as a copy (Favorites) | **Autodesk** "Manage materials in a design" (search excerpt), **Forum** "Autodesk Physical Materials Locked?" | Click a material then bodies, or drag it onto a body in the 3D view or onto a body's / component's row of the browser. Double-click (or right-click > Edit a Copy) a material: a copy with its own name and density under My Materials. Only the density of the copy can be set; its other values are those of the material it copies. |
 | 15 | A physical material brings its appearance unless the body has one of its own | **Guess** (everyday use), **Book** | The same: `material.assign` stores the material's look under the body's Appearance. |
@@ -89,7 +89,7 @@ FreeCAD's face drawing (`SoBrepFaceSet`) sends no texture coordinates: a texture
 shows as one flat tint. So a pattern is a second, plain face set on the very same triangles
 (read from the step's own display), a hair in front, never picked: the pattern in its two
 colours (`appearance_textures.inks`: dark and light, row 12) with its strength as alpha, lit by
-the faces' own normals (FreeCAD's `SoNormal` in the step's display; until 0.1.0-beta.4.5.x it was
+the faces' own normals (FreeCAD's `SoNormal` in the step's display; until 0.1.0-beta.4.5.0 it was
 unlit black or white, which only darkened or lightened, and a coloured unlit grain would have
 glowed on a face in shadow). The face below keeps its colour, its shine and the highlight of a
 hovered or selected face, which show through. The node sits inside the step's display, so
@@ -111,16 +111,37 @@ default):
   wood: no seam at any edge, on any face, flat, round or free-form. (Fusion's solid woods are a
   "3D Texture"; Fission 180 has no such texture, so its woods are a 2D grain swept through the
   body, which is what a plank cut from a straight-grained board looks like.)
-- **Any other pattern** is mapped face by face: a flat face on its plane, a round face round its
-  axis, a free-form face on **one** plane for the whole face (the way it faces on average), or,
-  when it faces every way round (a lofted tube), wrapped round its own axis like a cylinder.
-  Until 0.1.0-beta.4.5.x each triangle of a free-form face was mapped on its own plane: a seam
-  along every triangle (half a repeat apart on a test bump; none now). Two faces that meet at
-  an edge can still show a seam (Fusion's Automatic and Box: the same).
-- Every projection is measured from the body's middle (until 0.1.0-beta.4.5.x from the design's
-  origin), so the pattern turns and grows about the body. A typed Offset now moves the pattern
-  the way its arrow points (before: the other way); a design saved with an offset shows its
-  pattern moved accordingly (a pattern has no mark to tell where it was).
+- **Any other pattern** (leather, carbon weave, brushed, mesh...) is drawn with three flat
+  projections along the body's axes, measured from its middle (`axis_weights`): each point takes
+  the one its face looks along most, and where a face looks along two about equally (near 45
+  degrees: a fillet, a rounded corner, a free-form face) the two are blended, the weight going
+  as the sixth power of how much the face looks along each, so a face up to about 20 degrees
+  off an axis shows that projection alone (no blur). The same point gets the same pattern from
+  the same projection whichever face it is on, so a pattern runs from a flat face over a fillet
+  onto the next face without a jump (a filleted box in carbon weave: none; the first arithmetic:
+  half a repeat). Drawn as one layer per projection, each corner's share as its alpha (Coin
+  per-vertex transparency). A **whole round** (three quarters of a turn or more: a shaft, a
+  ball, a ring) is still wrapped round its own axis, the grain along it (a turned handle); a
+  part of one (a fillet) blends with its neighbours instead. A sharp edge between two faces
+  that look along different axes still shows a seam (Fusion's Box and Automatic: the same).
+  **Guess**: Fusion's Automatic blends like this on rounds (it shows no seam over a fillet).
+- Every projection is measured from the body's middle, so the pattern turns and grows about the
+  body (and the handles), and a typed Offset moves the pattern the way its arrow points.
+
+### Designs made before this arithmetic
+
+A body's stored looks carry `"mapping": 2` (`appearance_mapping.VERSION`). A body saved without
+it (0.1.0-beta.4.5.0 and before) is drawn with the first arithmetic, exactly
+(`triangle_uvs_v1`: measured from the design's origin, an Offset moving the pattern against its
+arrow, each face on its own plane, under Automatic each triangle of a face that is not round on
+its own plane), so an old design looks as it did (`appearance_texture_old_designs`: the texture
+coordinates of a design saved by 1d2b2360 with typed offsets and rotations, identical after
+opening). A body takes today's arithmetic when it is given a look, a face look, a physical
+material or a map (Texture Map Controls); a new body has it from its first look. Editing a
+look's colour or name in the look editor, removing a look, a copy of the body: the body keeps
+what it had. Texture Map Controls on an old body: its first change moves it to today's
+arithmetic (its pattern may move once then; its handles stand where today's arithmetic puts
+the pattern).
 
 ## Physical materials
 

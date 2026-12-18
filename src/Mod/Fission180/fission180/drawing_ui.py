@@ -358,6 +358,7 @@ class _Observer:
 
     def __init__(self):
         self.pending = set()
+        self.moved = {}  # doc name -> names of components moved since the last redraw
 
     def slotRecomputedDocument(self, doc):
         try:
@@ -390,6 +391,12 @@ class _Observer:
 
     def slotChangedObject(self, obj, prop):
         try:
+            if prop == "Placement" and obj.TypeId == "App::Part":
+                # a component moved (Drive Joints, a joint, a drag, Move): the views that
+                # show its bodies are drawn again (bug hunt 2026-12-18: the drawing kept
+                # the old pose, also in the exported PDF / DXF)
+                self._component_moved(obj)
+                return
             if prop == "Label" and drawing.is_page(obj) and drawing.kind(obj) == drawing.TYPE:
                 # a renamed drawing: its further sheets' tab titles follow
                 _later(_relabel_sheets, obj.Document.Name, obj.Name, ms=0)
@@ -405,6 +412,34 @@ class _Observer:
             _later(self._align, name, ms=20)
         except Exception:
             pass
+
+    def _component_moved(self, part):
+        doc = part.Document
+        if not drawing.all_pages(doc):
+            return
+        self.moved.setdefault(doc.Name, set()).add(part.Name)
+        if len(self.moved[doc.Name]) == 1:
+            _later(self._redraw_moved, doc.Name, ms=50)
+
+    def _redraw_moved(self, doc_name):
+        names = self.moved.pop(doc_name, set())
+        doc = App.listDocuments().get(doc_name)
+        if doc is None or not names:
+            return
+        if getattr(doc, "Transacting", False) or getattr(doc, "Recomputing", False):
+            self.moved[doc_name] = names
+            _later(self._redraw_moved, doc_name, ms=50)
+            return
+        holders = [doc.getObject(n) for n in names]
+        views = drawing.views_inside(doc, [o for o in holders if o is not None])
+        if not views:
+            return
+        from . import drawing_track  # the dimensions on them land on the moved edges
+
+        drawing_track.prepare_views(views)
+        drawing_exploded.STALE.update((doc_name, v.Name) for v in views)
+        recompute_stale(doc_name)
+        _later(refresh_drawings, doc_name, ms=30)  # centre marks, dimensions, breakouts
 
     def _align(self, doc_name):
         from . import drawing_annot
@@ -455,6 +490,13 @@ def refresh_drawings(doc_name, again=True, gen=None):
     else:
         _later(_watch_depth, doc_name, 0, gen, ms=DEPTH_WATCH_MS[0])
     for page in drawing.all_pages(doc):
+        if not again:  # (the looks once TechDraw has drawn the views, not the first one)
+            try:
+                from . import drawing_track  # dimensions back on the edges they measure
+
+                drawing_track.follow_page(page)
+            except Exception as exc:
+                warn("drawing %s: %s" % (getattr(page, "Label", page), exc))
         try:
             drawing.refresh(page)
             drawing.keep_aligned(page)
@@ -883,6 +925,13 @@ def default_double_click(page, point):
     except Exception as exc:
         warn("edit: %s" % exc)
     try:
+        from . import drawing_revisions_ui
+
+        if drawing_revisions_ui.edit_at(page, point):
+            return True
+    except Exception as exc:
+        warn("revision table: %s" % exc)
+    try:
         from . import drawing_breakout_ui
 
         if drawing_breakout_ui.edit_at(page, point):
@@ -915,7 +964,9 @@ def default_key(page, key):
 def in_title_block(page, point):
     if not getattr(page, "Fission180TitleBlock", False):
         return False
-    x0, y0, x1, y1 = core.title_block_rect(drawing.standard_of(page), drawing.sheet_of(page))
+    x0, y0, x1, y1 = core.title_block_rect(
+        drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+    )
     return x0 <= point[0] <= x1 and y0 <= point[1] <= y1
 
 
@@ -1497,7 +1548,9 @@ class CreateDrawingPanel(taskui.Panel):
             self.bodies.addItem(item)
         self.layout.addRow(self.bodies)
         self.bodies.setVisible(False)
-        self.template = _combo(["Fission 180 title block", "Blank sheet (frame only)"])
+        from . import drawing_templates
+
+        self.template = _combo(drawing_templates.choices())
         self.layout.addRow("Template", self.template)
         self.standard = _combo(core.STANDARDS, standard)
         self.layout.addRow("Standard", self.standard)
@@ -1544,14 +1597,18 @@ class CreateDrawingPanel(taskui.Panel):
             sources = drawing.sources_for(
                 self.doc, self.contents.currentText(), self.chosen_bodies()
             )
+            from . import drawing_templates
+
+            title_block, layout = drawing_templates.chosen(self.template.currentText())
             self.page = drawing.create_drawing(
                 self.doc,
                 sources,
                 standard=self.standard.currentText(),
                 units=self.units.currentText(),
                 sheet=self.sheet.currentText(),
-                title_block=self.template.currentIndex() == 0,
+                title_block=title_block,
                 contents=self.contents.currentText(),
+                layout=layout,
             )
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
@@ -1668,7 +1725,9 @@ class BaseViewPanel(DrawingPanel):
             raise drawing.DrawingError("The design has no solid bodies to draw.")
         self.placed = self.editing
         if view is None:
-            x0, y0, x1, y1 = core.drawing_area(drawing.standard_of(page), drawing.sheet_of(page))
+            x0, y0, x1, y1 = core.drawing_area(
+                drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
+            )
             view = drawing.add_base_view(page, sources, (x0 + x1) / 2.0, (y0 + y1) / 2.0)
         self.view = view
         self.orientation = _combo(core.ORIENTATION_NAMES, drawing.orientation_of(view))

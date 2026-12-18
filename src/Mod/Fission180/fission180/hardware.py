@@ -75,20 +75,21 @@ def _lifted(meta):
 
 
 # -- the solids ------------------------------------------------------------------------------------
-def local_placement(options):
-    """The part's placement in its component: lifted to its seat and by Offset, turned round
-    by Flip."""
+def local_placement(options, lift=0.0):
+    """The part's placement in its component: lifted to its seat and by Offset (and `lift`:
+    the washers under its head, lift_of), turned round by Flip."""
     o = core.with_defaults(options)
-    place = App.Placement(App.Vector(0, 0, core.seat(o) + o["offset"]), App.Rotation())
+    z = core.seat(o) + o["offset"] + float(lift or 0.0)
+    place = App.Placement(App.Vector(0, 0, z), App.Rotation())
     if o["flip"]:
         place = App.Placement(App.Vector(), App.Rotation(App.Vector(1, 0, 0), 180)).multiply(place)
     return place
 
 
-def solid(options):
+def solid(options, lift=0.0):
     """The part in its component's coordinates (the frame on the hole)."""
     shape = hardware_shapes.solid(options).copy()
-    place = local_placement(options)
+    place = local_placement(options, lift)
     if not place.isIdentity():
         # baked into the geometry: a PartDesign feature puts its own Placement on its Shape
         # (a copy of the geometry moved, so circles stay circles)
@@ -105,7 +106,7 @@ def solid(options):
 COSMETIC = "Fission180CosmeticThreads"
 
 
-def cosmetic_threads(options):
+def cosmetic_threads(options, lift=0.0):
     """[{"base", "axis", "radius", "pitch", "z0", "z1", "internal", "left"}] of a part's
     thread while it is not modeled, in its component's coordinates; [] for a part without a
     thread or with a modeled one."""
@@ -131,7 +132,7 @@ def cosmetic_threads(options):
             z1 = z0 + long
         else:
             z0 = z1 - long
-    place = local_placement(o)
+    place = local_placement(o, lift)
     base = place.multVec(cylinder.base)
     axis = place.Rotation.multVec(cylinder.axis)
     return [
@@ -161,7 +162,7 @@ def mark_threads(feature):
     """Keep what the part's steps say about its cosmetic thread in line with its options:
     the Hardware step and the base step of each occurrence's body."""
     try:
-        rows = cosmetic_threads(load_meta(feature).get("options", {}))
+        rows = cosmetic_threads(load_meta(feature).get("options", {}), lift_of(feature))
     except Exception as exc:
         log("hardware: no cosmetic thread (%s)" % exc)
         rows = []
@@ -198,10 +199,16 @@ class HardwareFeature:
 
     def execute(self, obj):
         try:
-            obj.Shape = solid(load_meta(obj).get("options", {}))
+            lift = lift_of(obj)
+            obj.Shape = solid(load_meta(obj).get("options", {}), lift)
         except Exception:
             bodies.pass_through(obj)
             raise
+        try:
+            if lift or getattr(obj, LIFTS, None) is not None:
+                mark_threads(obj)  # (its dashed thread goes out with it)
+        except Exception as exc:
+            log("hardware: cosmetic thread of %s (%s)" % (obj.Label, exc))
 
     def dumps(self):
         return None
@@ -454,10 +461,14 @@ def fit_to_place(options, place, given=()):
 
 # -- a washer under a screw's head (Fusion's top stack) ------------------------------------------
 # The washer goes where the underside of the head was and the screw moves out along its axis
-# by the washer's thickness (its Offset: every occurrence of the screw is the same part, so
-# each one moves out and the washer goes under each head: "All holes like it" puts it on all
-# of them). The washer remembers it ("lift": the screw's step and how far), so a change of
-# its place or size, Cancel (the dialog's undo step) or deleting it puts the screw back.
+# by the washer's thickness (every occurrence of the screw is the same part, so each one moves
+# out and the washer goes under each head: "All holes like it" puts it on all of them). The
+# washer says how far ("lift": the screw's step and mm) and the screw links the washers under
+# its head (LIFTS, lift_of): the screw's own Offset never changes, so however the washer goes
+# the screw goes back in, and an undo or redo brings back both together.
+LIFTS = "Fission180Lifts"
+
+
 def _lift_wanted(place, options):
     """(the screw's step name, mm) a part at `place` moves a screw out by, or (None, 0)."""
     o = core.with_defaults(options)
@@ -468,39 +479,70 @@ def _lift_wanted(place, options):
     return place["screw"], float(core.extent(o)[1])
 
 
-def _lift(doc, name, by):
+def lift_of(step):
+    """How far a screw's Hardware step is moved out by the washers under its head: the sum of
+    their thicknesses, of those its link list (LIFTS) still holds. The washers are linked,
+    not counted into its Offset: however a washer goes (its timeline step deleted, its
+    component deleted or cut in the browser, the AI deleting it, the undo of its insert),
+    FreeCAD drops it from the list and the screw is worked out again, back in; an undo puts
+    the link back and the screw out again."""
+    total = 0.0
+    for washer in getattr(step, LIFTS, None) or []:
+        try:
+            if washer is None or not is_hardware(washer):
+                continue
+            lift = load_meta(washer).get("lift") or {}
+            if lift.get("screw") == step.Name:
+                total += float(lift.get("by", 0.0) or 0.0)
+        except Exception:
+            continue
+    return total
+
+
+def _link_lift(doc, name, washer, on):
+    """Add `washer` to (or take it from) the list of washers under screw `name`'s head."""
     screw = doc.getObject(name or "")
-    if screw is None or not is_hardware(screw) or abs(by) < 1e-12:
+    if screw is None or not is_hardware(screw):
         return
-    meta = load_meta(screw)
-    options = dict(meta.get("options", {}))
-    options["offset"] = round(float(options.get("offset", 0.0) or 0.0) + by, 9)
-    meta["options"] = options
-    _save_meta(screw, meta)
+    if LIFTS not in screw.PropertiesList:
+        if not on:
+            return
+        # Global: the washer is in another component's body (a local link is refused there)
+        screw.addProperty(
+            "App::PropertyLinkListGlobal", LIFTS, "Fission180", "Washers under the head", 4
+        )
+    have = [w for w in getattr(screw, LIFTS) or [] if w is not None and w is not washer]
+    if on:
+        have.append(washer)
+    setattr(screw, LIFTS, have)
     screw.touch()
-    mark_threads(screw)
     part = component_of(screw)
     log(
-        "hardware: %s moved %s by %g mm (a washer under its head)"
-        % (part.Label if part is not None else screw.Label, "out" if by > 0 else "back", abs(by))
+        "hardware: %s %s (a washer under its head)"
+        % (part.Label if part is not None else screw.Label, "moved out" if on else "back in")
     )
 
 
 def _set_lift(feature, meta, place, options):
     """Move the screw a washer goes under the head of out by its thickness (and a screw it
-    left back in). Changes meta["lift"]."""
+    left back in): the washer's meta["lift"] says how far, the screw's link list (LIFTS)
+    that it is there. Changes meta["lift"]; the screw is worked out at the next recompute."""
     doc = feature.Document
     screw, by = _lift_wanted(place, options)
     old = meta.get("lift") or {}
     was = float(old.get("by", 0.0) or 0.0)
     if old.get("screw") == screw and abs(was - by) < 1e-9:
         return
-    if old.get("screw"):
-        _lift(doc, old["screw"], -was)
-    meta["lift"] = None
+    if old.get("screw") and old["screw"] != screw:
+        _link_lift(doc, old["screw"], feature, False)
+    meta["lift"] = {"screw": screw, "by": by} if screw else None
+    _save_meta(feature, meta)  # (lift_of reads it from the washer)
     if screw:
-        _lift(doc, screw, by)
-        meta["lift"] = {"screw": screw, "by": by}
+        _link_lift(doc, screw, feature, True)
+    for name in {old.get("screw"), screw} - {None}:
+        found = doc.getObject(name)
+        if found is not None and is_hardware(found):
+            mark_threads(found)
 
 
 # -- the hole --------------------------------------------------------------------------------------
@@ -812,24 +854,45 @@ def _rename_occurrences(feature, component):
 
 
 def remove(feature, own_step=True):
-    """Delete a part's component (with its body), its occurrences, holes and joints.
-    ``own_step=False``: inside the caller's undo step (the timeline's Delete of the Hardware
-    step, timeline_ops.delete: wave 7, modify-c)."""
+    """Delete a part's component (with its body), its occurrences, holes and joints, and put
+    a screw it moved out back in. ``own_step=False``: inside the caller's undo step (the
+    timeline's Delete of the Hardware step, timeline_ops.delete: wave 7, modify-c). Its own
+    step opens before anything changes, so one undo brings all of it back (the joints, the
+    holes and a screw's place went into the step before until 0.1.0-beta.4.5.0); with a step
+    already open (a dialog's) the part goes inside that one."""
     doc = feature.Document
-    meta = load_meta(feature)
-    _drop_joints(feature, meta, keep=())
+    from . import timeline_ops as ops
+
+    opened = False
+    if own_step and not getattr(doc, "HasPendingTransaction", False):
+        part = component_of(feature)
+        ops._transaction(doc, "Delete %s" % (part.Label if part is not None else feature.Label))
+        opened = True
     try:
-        _set_lift(feature, meta, None, meta.get("options", {}))  # its screw back in
-    except Exception as exc:
-        warn("hardware: %s" % exc)
-    for record in meta.get("more", []):
-        _drop_occurrence(doc, record)
-    made = hole_of(feature)
-    component = component_of(feature)
-    if made is not None:
-        hole.remove(made)
-    if component is not None:
-        components.remove(doc, component, _top=bool(own_step))
+        meta = load_meta(feature)
+        _drop_joints(feature, meta, keep=())
+        try:
+            _set_lift(feature, meta, None, meta.get("options", {}))  # its screw back in
+        except Exception as exc:
+            warn("hardware: %s" % exc)
+        for record in meta.get("more", []):
+            _drop_occurrence(doc, record)
+        made = hole_of(feature)
+        component = component_of(feature)
+        if made is not None:
+            hole.remove(made)
+        if component is not None:
+            # (an original handed over to an occurrence that stays, as a browser Delete)
+            leaving = component if own_step else None
+            components.remove(doc, component, _top=False, _leaving=leaving)
+    except Exception:
+        if opened:
+            doc.abortTransaction()
+            ops.recompute(doc)
+        raise
+    if opened:
+        ops.recompute(doc)
+        doc.commitTransaction()
 
 
 # -- joints ----------------------------------------------------------------------------------------

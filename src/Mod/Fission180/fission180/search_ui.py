@@ -1,4 +1,9 @@
-"""Command search popup (press S). Type a few letters, Enter to run."""
+"""Command search popup (press S). Type a few letters, Enter to run.
+
+Fusion's shortcuts box: the commands pinned to it (Pin to Shortcuts, in a command's options on
+the ribbon or a right-click on a row here) are icons in the box's top row, those of the
+workspace shown (shortcut_pins): a click runs one (greyed with why when it cannot run now), its
+tooltip names it, a right-click unpins it."""
 
 import FreeCADGui as Gui
 
@@ -60,6 +65,7 @@ def _ribbon_entries(available):
                         "ribbon": True,
                         "note": item.get("note") or "",
                         "workspaces": {workspace} if workspace else set(),
+                        "icon": item.get("icon") or "",
                     }
                     seen[key] = entry
                     out.append(entry)
@@ -92,12 +98,20 @@ def _also_called(available, entries):
     out = []
     for text, name in ALSO_CALLED:
         if name in available and text.lower() not in listed:
-            spaces = set()
+            spaces, icon = set(), ""
             for entry in entries:
                 if entry["name"] == name:
                     spaces |= entry.get("workspaces") or set()
+                    icon = icon or entry.get("icon") or ""
             out.append(
-                {"name": name, "text": text, "shortcut": "", "ribbon": True, "workspaces": spaces}
+                {
+                    "name": name,
+                    "text": text,
+                    "shortcut": "",
+                    "ribbon": True,
+                    "workspaces": spaces,
+                    "icon": icon,
+                }
             )
     return out
 
@@ -164,6 +178,23 @@ def _facts():
 
 
 REASON = QtCore.Qt.UserRole + 1  # a greyed row's reason (why it cannot run now)
+SHORTCUT_ICON = 24  # pixels: the pinned commands' icons in the box's top row
+
+
+def icon_of(entry):
+    """The icon of a search entry: its ribbon picture, else FreeCAD's command's own."""
+    from . import ui_icon
+
+    if entry.get("icon"):
+        return ui_icon(entry["icon"])
+    try:
+        actions = Gui.Command.get(entry["name"]).getAction()
+        for action in actions or []:
+            if not action.icon().isNull():
+                return action.icon()
+    except Exception:
+        pass
+    return ui_icon("not_available")
 
 
 class CommandSearchDialog(QtWidgets.QDialog):
@@ -178,6 +209,15 @@ class CommandSearchDialog(QtWidgets.QDialog):
 
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
+        # Fusion's shortcuts: the pinned commands' icons, in the box's top row
+        self._pins = QtWidgets.QWidget()
+        self._pins.setObjectName("Fission180SearchShortcuts")
+        row = QtWidgets.QHBoxLayout(self._pins)
+        row.setContentsMargins(0, 0, 0, 4)
+        row.setSpacing(2)
+        row.addStretch(1)
+        self._pin_row = row
+        layout.addWidget(self._pins)
         self._edit = QtWidgets.QLineEdit()
         self._edit.setPlaceholderText("Search commands...")
         self._list = QtWidgets.QListWidget()
@@ -195,6 +235,11 @@ class CommandSearchDialog(QtWidgets.QDialog):
         self._edit.installEventFilter(self)
         self._list.itemActivated.connect(self._run_item)
         self._list.itemClicked.connect(self._run_item)
+        # a right-click on a row: Pin to Shortcuts / Unpin from Shortcuts (shortcut_pins)
+        self._list.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self._list.customContextMenuRequested.connect(self._row_menu)
+        self._options = None
+        self._fill_pins()
         self._refresh("")
 
     def why_not(self, entry):
@@ -224,28 +269,149 @@ class CommandSearchDialog(QtWidgets.QDialog):
         except Exception as exc:
             warn("search: %s" % exc)
 
+    def shortcuts(self):
+        """The entries pinned to this workspace's box (shortcut_pins), in pin order."""
+        from . import shortcut_pins
+
+        return shortcut_pins.entries(shortcut_pins.load(), self.workspace, self._entries)
+
+    def shortcut_buttons(self):
+        """The icons of the top row, left to right (for the tests)."""
+        found = self._pins.findChildren(QtWidgets.QToolButton)
+        return sorted([b for b in found if not b.isHidden()], key=lambda b: b.x())
+
+    def _fill_pins(self):
+        """One icon per command pinned to this workspace's box; none: the row is hidden."""
+        for old in self._pins.findChildren(QtWidgets.QToolButton):
+            old.hide()
+            old.setParent(None)
+            old.deleteLater()
+        pinned = self.shortcuts()
+        for k, entry in enumerate(pinned):
+            reason = self.why_not(entry)
+            button = QtWidgets.QToolButton(self._pins)
+            button.setObjectName("Fission180SearchShortcut_%s" % entry["name"])
+            button.setAutoRaise(True)
+            icon = icon_of(entry)
+            if reason:  # greyed, as Fusion greys what cannot run; a click says why
+                size = QtCore.QSize(SHORTCUT_ICON, SHORTCUT_ICON)
+                icon = QtGui.QIcon(icon.pixmap(size, QtGui.QIcon.Disabled))
+            button.setIcon(icon)
+            button.setIconSize(QtCore.QSize(SHORTCUT_ICON, SHORTCUT_ICON))
+            words = entry["text"] + ("    [%s]" % entry["shortcut"] if entry["shortcut"] else "")
+            button.setToolTip(words + ("\n" + reason if reason else ""))
+            button.setProperty("command", entry["name"])
+            button.setProperty("reason", reason or "")
+            button.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+            button.clicked.connect(lambda _c=False, e=entry, r=reason: self._run_pin(e, r))
+            button.customContextMenuRequested.connect(
+                lambda pos, b=button, e=entry: self._pin_menu(b, e, pos)
+            )
+            self._pin_row.insertWidget(k, button)
+        self._pins.setVisible(bool(pinned))
+
+    def _run_pin(self, entry, reason):
+        try:
+            if reason:
+                self.refuse(entry["text"], reason)
+                return
+            self.close()
+            name, label = entry["name"], entry["text"]
+            QtCore.QTimer.singleShot(0, lambda: _run(name, label))
+        except Exception as exc:
+            warn("search: %s" % exc)
+
+    def _pin_menu(self, button, entry, pos):
+        """A right-click on a pinned icon: Unpin from Shortcuts."""
+        try:
+            from . import shortcut_pins
+
+            menu = QtWidgets.QMenu(self)
+            menu.setObjectName("Fission180SearchOptions")
+            name, label = entry["name"], entry["text"]
+            menu.addAction(shortcut_pins.UNPIN).triggered.connect(
+                lambda: self.set_pinned(name, False, label)
+            )
+            self._options = menu  # (kept while it shows)
+            menu.popup(button.mapToGlobal(pos))
+        except Exception as exc:
+            warn("search: %s" % exc)
+
     def _fill(self, query):
         self._list.clear()
         self._note.hide()
-        dim = None
+        self._dim = None
         for entry in search_core.rank(query, self._entries):
-            label = entry["text"]
-            if entry["shortcut"]:
-                label += "    [%s]" % entry["shortcut"]
-            reason = self.why_not(entry)
-            if reason:
-                label += "\n      " + reason  # greyed, with why (Fusion greys what cannot run)
-            item = QtWidgets.QListWidgetItem(label)
-            item.setData(QtCore.Qt.UserRole, entry["name"])
-            item.setData(REASON, reason or "")
-            item.setToolTip(reason or entry["name"])
-            if reason:
-                if dim is None:
-                    dim = QtGui.QBrush(QtGui.QColor(_disabled_color()))
-                item.setForeground(dim)
-            self._list.addItem(item)
-        if self._list.count():
-            self._list.setCurrentRow(0)
+            self._add_row(entry)
+        self._step(1, -1)
+
+    def _add_row(self, entry):
+        label = entry["text"]
+        if entry["shortcut"]:
+            label += "    [%s]" % entry["shortcut"]
+        reason = self.why_not(entry)
+        if reason:
+            label += "\n      " + reason  # greyed, with why (Fusion greys what cannot run)
+        item = QtWidgets.QListWidgetItem(label)
+        item.setData(QtCore.Qt.UserRole, entry["name"])
+        item.setData(REASON, reason or "")
+        item.setToolTip(reason or entry["name"])
+        if reason:
+            if self._dim is None:
+                self._dim = QtGui.QBrush(QtGui.QColor(_disabled_color()))
+            item.setForeground(self._dim)
+        self._list.addItem(item)
+
+    def _step(self, delta, row=None):
+        """Make the next row that runs a command the current one, `delta` rows on from `row`
+        (the current row when None)."""
+        row = self._list.currentRow() if row is None else row
+        k = row + delta
+        while 0 <= k < self._list.count():
+            if self._list.item(k).data(QtCore.Qt.UserRole):
+                self._list.setCurrentRow(k)
+                return
+            k += delta
+
+    # -- Pin to Shortcuts ----------------------------------------------------------------------
+    def _row_menu(self, pos):
+        """A right-click on a row: Pin to Shortcuts, or Unpin from Shortcuts when pinned."""
+        try:
+            from . import shortcut_pins
+
+            item = self._list.itemAt(pos)
+            name = item.data(QtCore.Qt.UserRole) if item is not None else None
+            if not name:
+                return
+            label = item.text().split("\n")[0].split("    [")[0]
+            text, on = shortcut_pins.option(shortcut_pins.load(), self.workspace, name)
+            menu = QtWidgets.QMenu(self)
+            menu.setObjectName("Fission180SearchOptions")
+            menu.addAction(text).triggered.connect(lambda: self.set_pinned(name, on, label))
+            self._options = menu  # (kept while it shows)
+            menu.popup(self._list.viewport().mapToGlobal(pos))
+        except Exception as exc:
+            warn("search: %s" % exc)
+
+    def set_pinned(self, name, on, label=""):
+        """Pin `name` to this workspace's box (on) or unpin it; the list shows it at once."""
+        try:
+            from . import shortcut_pins
+
+            store = shortcut_pins.load()
+            if on:
+                store = shortcut_pins.pin(store, self.workspace, name)
+            else:
+                store = shortcut_pins.unpin(store, self.workspace, name)
+            shortcut_pins.save(store)
+            log(
+                "search: %s %s %s shortcuts"
+                % (label or name, "pinned to" if on else "unpinned from", self.workspace)
+            )
+            self._fill_pins()
+            self._edit.setFocus()
+        except Exception as exc:
+            warn("search: %s" % exc)
 
     def eventFilter(self, obj, event):
         try:
@@ -253,10 +419,10 @@ class CommandSearchDialog(QtWidgets.QDialog):
                 key = event.key()
                 row = self._list.currentRow()
                 if key == QtCore.Qt.Key_Down:
-                    self._list.setCurrentRow(min(row + 1, self._list.count() - 1))
+                    self._step(1, row)
                     return True
                 if key == QtCore.Qt.Key_Up:
-                    self._list.setCurrentRow(max(row - 1, 0))
+                    self._step(-1, row)
                     return True
                 if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
                     item = self._list.currentItem()
@@ -270,6 +436,8 @@ class CommandSearchDialog(QtWidgets.QDialog):
     def _run_item(self, item):
         try:
             name = item.data(QtCore.Qt.UserRole)
+            if not name:
+                return
             label = item.text().split("\n")[0]  # (read now: the row goes with the closed popup)
             reason = item.data(REASON)
             if reason:

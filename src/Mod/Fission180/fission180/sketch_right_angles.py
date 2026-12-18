@@ -24,6 +24,11 @@ the look), and hides with Show Constraints in the SKETCH PALETTE.
 The constraints themselves are unchanged (Horizontal / Vertical stay, so the corner is as
 fixed as before); only what is shown is new. Pure geometry in corners() (unit-tested);
 the scene part in RightAngleMarks.
+
+The same marks draw Fusion's midpoint glyph for a point held at the middle of an arc
+(sketch_arc_middle: FreeCAD draws none of its constraints): a small triangle beside the
+point, away from the arc's centre, in the selection colour while it is selected (a click
+on it selects it: sketch_select).
 """
 
 import math
@@ -243,6 +248,15 @@ class RightAngleMarks:
         self.lines = coin.SoLineSet()
         self.root.addChild(self.coords)
         self.root.addChild(self.lines)
+        # the arc middles' triangles that are selected (their own colour)
+        self.middles = []  # sketch_arc_middle.glyphs() of the sketch as it is
+        self.selected_drawn = []
+        self.sel_color = coin.SoBaseColor()
+        self.sel_coords = coin.SoCoordinate3()
+        self.sel_lines = coin.SoLineSet()
+        for node in (self.sel_color, self.sel_coords, self.sel_lines):
+            self.root.addChild(node)
+        self._watching = False
         self._timer = QtCore.QTimer()
         self._timer.setInterval(POLL_MS)
         self._timer.timeout.connect(self._poll)
@@ -260,8 +274,47 @@ class RightAngleMarks:
         except Exception as exc:
             warn("right-angle marks: %s" % exc)
             self.found = []
+        try:
+            from . import sketch_arc_middle
+
+            self.middles = sketch_arc_middle.glyphs(self.session.sketch)
+        except Exception as exc:
+            warn("midpoint marks: %s" % exc)
+            self.middles = []
+        if self.middles:
+            self._watch_selection()
         self._camera = None
         self._draw()
+
+    # a selected triangle is drawn in the selection colour: redrawn when the selection changes
+    def _watch_selection(self):
+        if self._watching:
+            return
+        try:
+            import FreeCADGui as Gui
+
+            Gui.Selection.addObserver(self)
+            self._watching = True
+        except Exception as exc:
+            warn("midpoint marks: %s" % exc)
+
+    def _selection_changed(self, *_args):
+        try:
+            from .compat import QtCore
+
+            QtCore.QTimer.singleShot(0, self._draw)
+        except Exception:
+            pass
+
+    addSelection = removeSelection = setSelection = clearSelection = _selection_changed
+
+    def _selected_names(self):
+        try:
+            from . import sketch_select
+
+            return set(sketch_select.selected_names(self.session.sketch))
+        except Exception:
+            return set()
 
     def _colour(self):
         try:
@@ -331,17 +384,29 @@ class RightAngleMarks:
 
     def _draw(self):
         try:
-            show = self.visible and bool(self.found)
-            polylines = []
+            if getattr(self.session, "closed", False):
+                return
+            show = self.visible and bool(self.found or self.middles)
+            polylines, selected = [], []
             if show:
                 px = self._px()
                 for corner, u1, u2, reach in self.found:
                     size = mark_size(px, reach)
                     if size > 0:
                         polylines.append(mark(corner, u1, u2, size))
+                if self.middles:
+                    from . import sketch_arc_middle as am
+                    from . import sketch_infer_core as icore
+
+                    chosen = self._selected_names()
+                    for point, outward, name in self.middles:
+                        centre = am.glyph_centre(point, outward, px)
+                        glyph = icore.mid_mark(centre, am.GLYPH_PX * px)
+                        (selected if name in chosen else polylines).extend(glyph)
             self._camera = self._camera_key()
             self._set(polylines)
-            if polylines:
+            self._set_selected(selected)
+            if polylines or selected:
                 place = self.session.sketch.getGlobalPlacement()
                 self.transform.translation.setValue(*place.Base)
                 self.transform.rotation.setValue(*place.Rotation.Q)
@@ -367,6 +432,34 @@ class RightAngleMarks:
             self.lines.numVertices.setValues(0, len(counts), counts)
         self.drawn = polylines
 
+    def _set_selected(self, polylines):
+        points, counts = [], []
+        for poly in polylines:
+            points += [(p[0], p[1], 0.0) for p in poly]
+            counts.append(len(poly))
+        self.sel_coords.point.setNum(0)
+        self.sel_lines.numVertices.setNum(0)
+        if points:
+            self.sel_coords.point.setValues(0, len(points), points)
+            self.sel_lines.numVertices.setValues(0, len(counts), counts)
+            self.sel_color.rgb.setValue(*self._selection_colour())
+        self.selected_drawn = polylines
+
+    def _selection_colour(self):
+        try:
+            import FreeCAD as App
+
+            value = App.ParamGet("User parameter:BaseApp/Preferences/View").GetUnsigned(
+                "SelectionColor", 0x1CAD1CFF
+            )
+            return (
+                ((value >> 24) & 0xFF) / 255.0,
+                ((value >> 16) & 0xFF) / 255.0,
+                ((value >> 8) & 0xFF) / 255.0,
+            )
+        except Exception:
+            return (0.11, 0.68, 0.11)
+
     def _attach(self, on):
         try:
             graph = self.session.view.getSceneGraph()
@@ -391,5 +484,14 @@ class RightAngleMarks:
             self._timer.stop()
         except Exception:
             pass
+        if self._watching:
+            try:
+                import FreeCADGui as Gui
+
+                Gui.Selection.removeObserver(self)
+            except Exception:
+                pass
+            self._watching = False
         self.drawn = []
+        self.selected_drawn = []
         self._attach(False)

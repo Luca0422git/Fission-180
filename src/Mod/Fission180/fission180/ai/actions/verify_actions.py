@@ -107,6 +107,12 @@ def forget_caches():
     """Empty what the read-only tools keep for an unchanged design (the speed benchmark's
     "cold" calls: the first call after a change)."""
     geometry_facts.forget()
+    try:
+        from ... import rebuild
+
+        del rebuild._PIECES[:]  # (compare_to_reference's split of an unchanged pair)
+    except Exception:
+        pass
 
 
 def _valid(shape):
@@ -298,7 +304,7 @@ def _assembly(doc, info):
                 {
                     "id": c.Name,
                     "label": c.Label,
-                    "bodies": [b.Name for b in components.bodies_in(doc, c)],
+                    "bodies": [b.Name for b in components.present_bodies_in(doc, c)],
                 }
                 for c in comps
             ]

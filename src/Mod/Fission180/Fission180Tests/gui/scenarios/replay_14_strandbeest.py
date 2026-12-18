@@ -257,8 +257,8 @@ key_options.done_what = "the Change Keyboard Shortcut dialog is open"
 
 def key_shift_s():
     h.check(
-        "3 the three dots offer Pin to Toolbar and Change Keyboard Shortcut",
-        S["options"] == ["Pin to Toolbar", "Change Keyboard Shortcut..."],
+        "3 the three dots offer Pin to Toolbar, Pin to Shortcuts and Change Keyboard Shortcut",
+        S["options"] == ["Pin to Toolbar", "Pin to Shortcuts", "Change Keyboard Shortcut..."],
         S["options"],
     )
     d = r.key_dialog()

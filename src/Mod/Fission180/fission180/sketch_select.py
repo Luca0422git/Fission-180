@@ -168,15 +168,6 @@ class SketchSelect:
         except Exception as exc:
             warn("sketch chain selection: %s" % exc)
         try:
-            # a copy made by a sketch pattern: the pattern's dialog opens again (Fusion's
-            # Edit Pattern), with its Objects and values
-            from . import sketch_pattern_tool
-
-            if sketch_pattern_tool.edit(session.sketch, geo):
-                return
-        except Exception as exc:
-            warn("sketch pattern edit: %s" % exc)
-        try:
             sketch = session.sketch
             keys = core.chain(curves_of(sketch), geo)
             doc = sketch.Document.Name
@@ -257,18 +248,50 @@ class SketchSelect:
         )
         self._events = []
         self._watching = True
-        QtCore.QTimer.singleShot(0, lambda: self._settle(plan, click["before"]))
+        pos = click["pos"]
+        QtCore.QTimer.singleShot(0, lambda: self._settle(plan, click["before"], pos))
 
-    def _settle(self, plan, before):
+    def glyph_at(self, pos):
+        """The selection name of the midpoint triangle (sketch_arc_middle) under widget pixel
+        `pos`, or None."""
+        from . import sketch_arc_middle
+        from .sketch_infer import _ViewMap
+
+        session = self.session
+        if session.gl is None:
+            return None
+        view = _ViewMap(session, session.gl, pos)
+        if not view.ok:
+            return None
+        return sketch_arc_middle.glyph_at(session.sketch, view.raw, view.px)
+
+    def _settle(self, plan, before, pos=None):
         events, self._events = self._events, []
         self._watching = False
         session = self.session
         if session.closed:
             return
         try:
+            clicked = [name for _kind, name in events if name]
+            glyph = None
+            if pos is not None:
+                try:
+                    glyph = self.glyph_at(pos)
+                except Exception as exc:
+                    warn("sketch selection: %s" % exc)
+            if glyph is not None:
+                # Fusion's midpoint triangle, drawn on top of the curves: the click selects
+                # the midpoint (sketch_arc_middle), whatever FreeCAD found under it (its
+                # constraints are unseen: FreeCAD knows nothing there)
+                wanted = core.after_click(before, [glyph], plan)
+                doc = session.sketch.Document.Name
+                Gui.Selection.clearSelection()
+                for name in wanted:
+                    Gui.Selection.addSelection(doc, session.sketch.Name, name)
+                self.last_click = (plan, [glyph], list(wanted))
+                return
             if any(kind == "clear" for kind, _name in events):
                 return  # a click on empty space: FreeCAD cleared the selection (Fusion too)
-            clicked = [name for _kind, name in events if name]
             if not clicked:
                 return  # the click was on nothing FreeCAD selects
             wanted = core.after_click(before, clicked, plan)

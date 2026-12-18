@@ -15,7 +15,11 @@ the others are where they were put (Fusion's 3D points keep their place unless
 constrained).
 
 The shape: one edge per line (in the order drawn), then one per spline (a curve through
-its points): edges of a sketch can be a path (Sweep picks "EdgeN" of it).
+its points), then one per arc or circle (through three of its points: what Break Link makes
+of an included circle; Arcs, made when first needed): edges of a sketch can be a path
+(Sweep picks "EdgeN" of it). A spline or arc stored with core.CLOSED_MARK closes on itself.
+A curve can be deleted on its own (remove_curves: its points go when nothing else uses
+them).
 """
 
 import FreeCAD as App
@@ -26,6 +30,8 @@ from . import sketch3d_core as core
 KIND = "Sketch3DCurves"
 LABEL = "3D Curves"
 TIED = "TiedTo"  # the Included Curves its points are tied to (made when first needed)
+ARCS = "Arcs"  # arcs and circles through three points (made when first needed)
+LONE = "LonePoints"  # points that stand alone, no curve through them (made when first needed)
 BLUE = (0.36, 0.70, 1.0)  # the sketch's blue for curves that can still move
 
 
@@ -142,20 +148,9 @@ class Curves3D:
             return
         points = resolved_points(obj, sketch)
         self.built = list(points)  # (follow_sketch: rebuilt when a tied point moves)
-        place = sketch_companions.sketch_placement(sketch, obj)
-        world = [place.multVec(_vec(p)) for p in points]
-        edges = []
-        for a, b in core.pairs(list(obj.Lines)):
-            if a < len(world) and b < len(world) and (world[a] - world[b]).Length > 1e-9:
-                edges.append(Part.LineSegment(world[a], world[b]).toShape())
-        for text in obj.Splines:
-            idx = [i for i in core.parse_spline(text) if i < len(world)]
-            pts = [world[i] for i in idx]
-            if len(pts) >= 2:
-                curve = Part.BSplineCurve()
-                curve.interpolate(pts)
-                edges.append(curve.toShape())
-        obj.Shape = Part.makeCompound(edges) if edges else Part.Shape()
+        shapes = [edge for edge, _owner in built(obj, sketch, points=points)]
+        shapes += [vertex for vertex, _owner in lone_points(obj, sketch, points=points)]
+        obj.Shape = Part.makeCompound(shapes) if shapes else Part.Shape()
 
 
 class ViewCurves3D:
@@ -175,6 +170,73 @@ class ViewCurves3D:
 
     def loads(self, state):
         return None
+
+
+def built(obj, sketch, place=None, points=None):
+    """[(edge, (kind, number))] of the 3D curves in the order of their shape: kind "line",
+    "spline" or "arc", number its place in Lines (a pair), Splines or Arcs. A curve that
+    cannot be made (two points in one place) is left out, as the shape leaves it out.
+    place: sketch coordinates to the shape's (default: the companion's component); points:
+    resolved_points() when the caller has them."""
+    import Part
+
+    from . import sketch_companions
+
+    if points is None:
+        points = resolved_points(obj, sketch)
+    if place is None:
+        place = sketch_companions.sketch_placement(sketch, obj)
+    world = [place.multVec(_vec(p)) for p in points]
+    out = []
+    for n, (a, b) in enumerate(core.pairs(list(obj.Lines))):
+        if a < len(world) and b < len(world) and (world[a] - world[b]).Length > 1e-9:
+            out.append((Part.LineSegment(world[a], world[b]).toShape(), ("line", n)))
+    for n, text in enumerate(obj.Splines):
+        idx = [i for i in core.parse_spline(text) if i < len(world)]
+        pts = [world[i] for i in idx]
+        closed = core.is_closed(text) and len(pts) >= 3
+        if len(pts) >= 2:
+            try:
+                curve = Part.BSplineCurve()
+                curve.interpolate(pts, PeriodicFlag=closed)
+                out.append((curve.toShape(), ("spline", n)))
+            except Exception as exc:
+                warn("3D Sketch: spline %d: %s" % (n + 1, exc))
+    for n, text in enumerate(getattr(obj, ARCS, []) or []):
+        idx = [i for i in core.parse_spline(text) if i < len(world)]
+        if len(idx) != 3:
+            continue
+        a, b, c = (world[i] for i in idx)
+        try:
+            if core.is_closed(text):
+                edge = Part.Circle(a, b, c).toShape()
+            else:
+                edge = Part.Arc(a, b, c).toShape()
+            out.append((edge, ("arc", n)))
+        except Exception as exc:
+            warn("3D Sketch: arc %d: %s" % (n + 1, exc))
+    return out
+
+
+def lone_points(obj, sketch, place=None, points=None):
+    """[(vertex, ("point", number))] of the points that stand alone (what Break Link makes of
+    an included corner), after the curves in the shape."""
+    import Part
+
+    from . import sketch_companions
+
+    lone = list(getattr(obj, LONE, []) or [])
+    if not lone:
+        return []
+    if points is None:
+        points = resolved_points(obj, sketch)
+    if place is None:
+        place = sketch_companions.sketch_placement(sketch, obj)
+    return [
+        (Part.Vertex(place.multVec(_vec(points[i]))), ("point", n))
+        for n, i in enumerate(lone)
+        if 0 <= i < len(points)
+    ]
 
 
 def resolved_points(obj, sketch):
@@ -301,6 +363,138 @@ def add_spline(sketch, points, ties=None):
     return obj, len(obj.Lines) // 2 + len(splines)
 
 
+def add_arc(sketch, a, b, c, closed=False, ties=None):
+    """A 3D arc from a through b to c (sketch coordinates), or with `closed` the whole
+    circle through the three; returns (object, its edge number)."""
+    obj = ensure(sketch)
+    ties = list(ties or ["", "", ""])
+    idx = [_store_point(obj, p, tie) for p, tie in zip((a, b, c), ties)]
+    if ARCS not in obj.PropertiesList:
+        obj.addProperty(
+            "App::PropertyStringList",
+            ARCS,
+            "3D Sketch",
+            "The arcs and circles: three point numbers",
+        )
+    arcs = list(getattr(obj, ARCS)) + [core.curve_text(idx, closed)]
+    setattr(obj, ARCS, arcs)
+    obj.recompute()
+    log("3D Sketch: %s through 3 points" % ("circle" if closed else "arc"))
+    return obj, len(obj.Lines) // 2 + len(obj.Splines) + len(arcs)
+
+
+def add_closed_spline(sketch, points, ties=None):
+    """A 3D spline through the points that closes on itself, smooth all round; returns
+    (object, its edge number)."""
+    obj = ensure(sketch)
+    ties = list(ties or [""] * len(points))
+    idx = [_store_point(obj, p, t) for p, t in zip(points, ties)]
+    splines = list(obj.Splines) + [core.curve_text(idx, closed=True)]
+    obj.Splines = splines
+    obj.recompute()
+    log("3D Sketch: closed spline through %d points" % len(points))
+    return obj, len(obj.Lines) // 2 + len(splines)
+
+
+def add_point(sketch, point, tie=""):
+    """A 3D point on its own (no curve through it); returns its point number."""
+    obj = ensure(sketch)
+    index = _store_point(obj, point, tie)
+    if LONE not in obj.PropertiesList:
+        obj.addProperty(
+            "App::PropertyIntegerList", LONE, "3D Sketch", "Points with no curve through them"
+        )
+    lone = list(getattr(obj, LONE))
+    if index not in lone:
+        setattr(obj, LONE, lone + [index])
+    obj.recompute()
+    log("3D Sketch: a point (%.4g, %.4g, %.4g)" % tuple(point))
+    return index
+
+
+def owner_of_edge(obj, sketch, number):
+    """(kind, number) of the curve that is edge `number` (1-based, "Edge3" -> 3) of the 3D
+    curves' shape, or None."""
+    found = built(obj, sketch)
+    if 1 <= number <= len(found):
+        return found[number - 1][1]
+    return None
+
+
+def remove_curves(obj, owners, keep_empty=False):
+    """Take the curves `owners` [(kind, number)] out of the 3D curves; points no other curve
+    uses go too (their ties with them; core.without). The object is removed when nothing is
+    left (kept, empty, with `keep_empty`). Returns how many curves went. No undo step of its
+    own."""
+    owners = set(owners)
+    arcs = list(getattr(obj, ARCS, []) or [])
+    lone = list(getattr(obj, LONE, []) or [])
+    before = len(obj.Lines) // 2 + len(obj.Splines) + len(arcs) + len(lone)
+    count = len(obj.Points)
+    kept, lines, splines, new_arcs, new_lone = core.without(
+        count, list(obj.Lines), list(obj.Splines), arcs, lone, owners
+    )
+    gone = before - (len(lines) // 2 + len(splines) + len(new_arcs) + len(new_lone))
+    if not gone:
+        return 0
+    if not lines and not splines and not new_arcs and not new_lone and not keep_empty:
+        obj.Document.removeObject(obj.Name)
+        log("3D Sketch: the last 3D curve deleted")
+        return gone
+    points = list(obj.Points)
+    ties = list(obj.PointTies) + [""] * (count - len(obj.PointTies))
+    obj.Points = [points[i] for i in range(count) if kept[i] is not None]
+    obj.PointTies = [ties[i] for i in range(count) if kept[i] is not None]
+    obj.Lines = lines
+    obj.Splines = splines
+    if ARCS in obj.PropertiesList:
+        setattr(obj, ARCS, new_arcs)
+    if LONE in obj.PropertiesList:
+        setattr(obj, LONE, new_lone)
+    _untie_unused(obj)
+    obj.recompute()
+    log("3D Sketch: %d 3D curve(s) deleted" % gone)
+    return gone
+
+
+def _untie_unused(obj):
+    """Drop the links to Included Curves no point is tied to any more."""
+    if TIED not in obj.PropertiesList:
+        return
+    names = set()
+    for tie in obj.PointTies:
+        parsed = core.parse_include_tie(tie)
+        if parsed is not None:
+            names.add(parsed[0])
+    linked = [o for o in getattr(obj, TIED) if o is not None and o.Name in names]
+    if linked != list(getattr(obj, TIED)):
+        setattr(obj, TIED, linked)
+
+
+def retie(obj, sketch, change):
+    """Ties of the 3D curves' points to included geometry after the Included Curves changed:
+    change(tie) -> the new tie, or "" (the point keeps the place it has now and is free).
+    `obj` may be None. No undo step of its own."""
+    if obj is None:
+        return
+    points = resolved_points(obj, sketch)  # (where every point is now, before the change)
+    ties = list(obj.PointTies) + [""] * (len(points) - len(obj.PointTies))
+    new_points, new_ties, changed = list(points), list(ties), False
+    for i, tie in enumerate(ties[: len(points)]):
+        if not core.is_include_tie(tie):
+            continue
+        after = change(tie)
+        if after == tie:
+            continue
+        new_ties[i] = after or ""
+        changed = True
+    if not changed:
+        return
+    obj.Points = [_vec(p) for p in new_points]
+    obj.PointTies = new_ties
+    _untie_unused(obj)
+
+
 def tie_point(sketch, point, tie):
     """A 3D point stored at `point` that is tied to nothing gets tied to sketch point `tie`
     (a sketch line now starts where a 3D line ended: the 3D line follows it)."""
@@ -336,35 +530,64 @@ def move_point(obj, index, point):
 
 def delete_curves(obj, lines=(), splines=(), point=None):
     """Delete 3D lines and splines (their numbers: lines first pair 0, splines 0...) or, with
-    `point`, every curve through that point; points no curve uses any more go too (their
-    ties with them). No transaction here. Returns how many curves went."""
-    count = len(obj.Points)
-    before = len(obj.Lines) // 2 + len(obj.Splines)
-    kept, new_lines, new_splines = core.without_curves(
-        count, list(obj.Lines), list(obj.Splines), lines, splines, point
-    )
+    `point`, every curve through that point (lines, splines, arcs; the point itself when it
+    stands alone); points no curve uses any more go too (their ties with them). No
+    transaction here. Returns how many curves went (remove_curves does the work)."""
+    owners = [("line", n) for n in lines] + [("spline", n) for n in splines]
+    if point is not None:
+        for n, (a, b) in enumerate(core.pairs(list(obj.Lines))):
+            if point in (a, b):
+                owners.append(("line", n))
+        for n, text in enumerate(obj.Splines):
+            if point in core.parse_spline(text):
+                owners.append(("spline", n))
+        for n, text in enumerate(getattr(obj, ARCS, []) or []):
+            if point in core.parse_spline(text):
+                owners.append(("arc", n))
+        for n, i in enumerate(getattr(obj, LONE, []) or []):
+            if i == point:
+                owners.append(("point", n))
+    return remove_curves(obj, owners, keep_empty=True)
+
+
+def sync_ties(sketch):
+    """Write each tied point's stored place where its sketch point is now, so a point whose
+    sketch point is deleted later stays where it was last (not where it was first drawn).
+    Called while the sketch's own change is still in its undo step (sketch_mode), so Undo
+    and Redo bring the stored points back with the sketch; never while FreeCAD is undoing.
+    Returns True when a point was written."""
+    obj = curves_of(sketch)
+    if obj is None or getattr(sketch.Document, "Transacting", False):
+        return False
+    ties = list(obj.PointTies)
+    if not any(t.startswith("v:") for t in ties):
+        return False
     points = [_tuple(p) for p in obj.Points]
-    ties = list(obj.PointTies) + [""] * (count - len(obj.PointTies))
-    obj.Points = [_vec(points[i]) for i in range(count) if kept[i] is not None]
-    obj.PointTies = [ties[i] for i in range(count) if kept[i] is not None]
-    obj.Lines = new_lines
-    obj.Splines = new_splines
-    obj.recompute()
-    gone = before - (len(new_lines) // 2 + len(new_splines))
-    log("3D Sketch: %d curve%s deleted" % (gone, "" if gone == 1 else "s"))
-    return gone
+    indexes = geo_indexes(sketch)
+    changed = False
+    for i, ref in enumerate(ties[: len(points)]):
+        if not ref.startswith("v:"):
+            continue
+        found = resolve(sketch, ref, indexes)
+        if found is not None and core.length(core.sub(found, points[i])) > 1e-9:
+            points[i] = found
+            changed = True
+    if changed:
+        obj.Points = [_vec(p) for p in points]
+    return changed
 
 
 def follow_sketch(sketch):
-    """The open sketch changed (a dimension, a drag): 3D curves tied to its points are
-    rebuilt where those points are now. FreeCAD rebuilds the 3D curves object only when the
+    """The open sketch changed (a dimension, a drag): 3D curves tied to its points (or to
+    its included geometry, sketch_include3d) are rebuilt where those points are now. FreeCAD rebuilds the 3D curves object only when the
     whole design recomputes, which it does not while a sketch is open: a 3D line drawn from a
     sketch corner stayed where the corner had been until Finish Sketch (bug hunt 2026-12-17).
     Only when the points differ from those the shape was built from. Returns True when the
     curves were rebuilt."""
     obj = curves_of(sketch)
-    if obj is None or not any(t.startswith("v:") for t in obj.PointTies):
+    if obj is None or not any(t.startswith("v:") or core.is_include_tie(t) for t in obj.PointTies):
         return False
+    sync_ties(sketch)
     now = resolved_points(obj, sketch)
     built = getattr(getattr(obj, "Proxy", None), "built", None)
     if built is not None and len(built) == len(now):

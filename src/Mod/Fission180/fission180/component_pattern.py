@@ -111,8 +111,69 @@ def source_center(source):
     return box.Center
 
 
-def all_moves(kind, options, source):
-    """Every copy's movement in design coordinates, suppressed copies included."""
+SEED = "Fission180Seed"  # where the repeated component stood when the pattern was made from it
+SEEDED = "Fission180Seeded"
+STAND_INS = "Fission180StandIns"  # datums standing in for a deleted original's origin planes
+
+
+def own_stand_in(feature, datum):
+    """`datum` (made for a deleted original's axis or plane the pattern used) belongs to the
+    pattern: it goes when the pattern goes, and stands right before it in the timeline."""
+    if STAND_INS not in feature.PropertiesList:
+        feature.addProperty("App::PropertyLinkListGlobal", STAND_INS, "Pattern", "", 4)
+    have = list(getattr(feature, STAND_INS) or [])
+    if datum not in have:
+        setattr(feature, STAND_INS, have + [datum])
+
+
+def stand_ins(feature):
+    return [d for d in (getattr(feature, STAND_INS, None) or []) if d is not None]
+
+
+def stand_ins_of(doc, names):
+    """Names of the stand-in datums of the patterns among `names` (they go with them)."""
+    found = []
+    for name in names:
+        obj = doc.getObject(name)
+        if obj is not None and is_component_pattern(obj):
+            found += [d.Name for d in stand_ins(obj) if d.Name not in found]
+    return found
+
+
+def seed_shift(feature, source=None):
+    """The move from where the repeated component (`source`) stands now to where it stood
+    when its original was deleted and another occurrence took the component over
+    (handover.reseed): the copies stay where the pattern put them. None while the pattern
+    still repeats the occurrence it was made from."""
+    try:
+        if feature is None or not getattr(feature, SEEDED, False):
+            return None
+        source = source if source is not None else source_of(feature)
+        if source is None:
+            return None
+        return App.Placement(getattr(feature, SEED)).multiply(source.getGlobalPlacement().inverse())
+    except Exception:
+        return None
+
+
+def reseed(feature, seed, heir):
+    """The occurrence the pattern repeated is deleted and `heir` holds the component now:
+    the pattern repeats `heir`, placed as the deleted one stood (`seed`, its global
+    placement; kept from the first such hand-over on)."""
+    if SEED not in feature.PropertiesList:
+        feature.addProperty("App::PropertyPlacement", SEED, "Pattern", "", 4)
+    if SEEDED not in feature.PropertiesList:
+        feature.addProperty("App::PropertyBool", SEEDED, "Pattern", "", 4)
+    if not getattr(feature, SEEDED):
+        setattr(feature, SEED, seed)
+        setattr(feature, SEEDED, True)
+    if feature.Source is not heir:
+        feature.Source = heir
+
+
+def all_moves(kind, options, source, shift=None):
+    """Every copy's movement in design coordinates, suppressed copies included. `shift`:
+    seed_shift (the pattern's place for a component that moved to another occurrence)."""
     if kind == "mirror":
         # one copy, standing on the original: its solids are then mirrored across the plane
         # (ComponentPatternFeature.execute keeps the plane, instances.InstanceCopy mirrors)
@@ -149,15 +210,18 @@ def all_moves(kind, options, source):
         return [App.Placement(App.Vector(), App.Rotation(axis, a), point) for a in angles[1:]]
     if kind == "path":
         frame = frame_of(options["path"][0])
-        center = frame.inverse().multVec(source_center(source))
+        middle = source_center(source)
+        if shift is not None:
+            middle = shift.multVec(middle)
+        center = frame.inverse().multVec(middle)
         local = pattern.path_placements(options, None, center)
         return [frame.multiply(m).multiply(frame.inverse()) for m in local]
     raise PatternError("A pattern of components can be rectangular, circular or on a path.")
 
 
-def moves(kind, options, source):
+def moves(kind, options, source, shift=None):
     skip = set(options.get("suppressed") or [])
-    return [m for i, m in enumerate(all_moves(kind, options, source)) if i not in skip]
+    return [m for i, m in enumerate(all_moves(kind, options, source, shift)) if i not in skip]
 
 
 # -- the step -------------------------------------------------------------------------------
@@ -215,7 +279,7 @@ class ComponentPatternFeature:
             )
         kind = pattern.kind_of(obj)
         options = read(obj)
-        found = moves(kind, options, source)
+        found = moves(kind, options, source, seed_shift(obj, source))
         if kind == "mirror":
             point, normal = global_plane(options["plane"])
             if (obj.MirrorBase - point).Length > 1e-12:
@@ -416,7 +480,7 @@ def follow_counts(doc):
             source = source_of(obj)
             if source is None or kind == "mirror":
                 continue
-            count = len(moves(kind, read(obj), source))
+            count = len(moves(kind, read(obj), source, seed_shift(obj, source)))
             made = copies(obj)
             if len(made) == count:
                 continue
@@ -440,7 +504,14 @@ def remove(feature):
     doc = feature.Document
     for part in copies(feature):
         components.remove(doc, part, _top=False)
+    owned = [d.Name for d in stand_ins(feature)]
     try:
         doc.removeObject(feature.Name)
     except Exception:
         pass
+    for name in owned:
+        try:
+            if doc.getObject(name) is not None:
+                doc.removeObject(name)
+        except Exception:
+            pass

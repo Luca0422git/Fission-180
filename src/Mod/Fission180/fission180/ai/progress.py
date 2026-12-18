@@ -268,6 +268,19 @@ def working():
     return _state["call"] is not None
 
 
+def can_pump():
+    """True while an AI call runs in the window (step() lets the window live) and now is a
+    safe point (not inside a recompute): a long OpenCASCADE call can then run in another
+    program while step() keeps the window answering (kernel_outside.py)."""
+    if _state["call"] is None or _state["pump"] is None:
+        return False
+    guard = _state["guard"]
+    try:
+        return not (guard is not None and guard())
+    except Exception:
+        return False
+
+
 def current():
     """The call running now as plain data, or None: {tool, call_id, seconds, what, done,
     total, read_only, stopping}. Thread-safe (a copy)."""

@@ -546,7 +546,18 @@ def rest_stock(setup):
         shape = shape.removeSplitter()
     except Exception:
         pass
-    shape = shape.transformed(frame(setup).placement.toMatrix(), True)
+    fr = frame(setup)
+    if fr.stock_solid is not None:
+        # seen from above the simulation cannot know what was already gone underneath: the
+        # setup's own stock (what a setup before it left, cut from another side, or a stock
+        # solid) takes that away
+        try:
+            common = shape.common(fr.stock_solid)
+            if common.isValid() and common.Volume > 1e-6:
+                shape = common
+        except Exception as exc:
+            warn("manufacture: the material %s leaves: %s" % (setup.Label, exc))
+    shape = shape.transformed(fr.placement.toMatrix(), True)
     if len(_REST) > 16:
         _REST.clear()
     _REST[key] = shape
@@ -1177,17 +1188,6 @@ def plan(op, fr=None):
             "The Bottom Height is %s mm below the stock: the tool would cut into what the stock "
             "lies on." % core.fmt(fr.stock_box[2] - heights["bottom"])
         )
-    linking = options["linking"]
-    if (
-        kind == "contour2d"
-        and options["geometry"]["tabs"].get("on")
-        and (linking.get("lead_in") or linking.get("lead_out"))
-        and not core.own_leads(kind, options)
-    ):
-        warnings.append(
-            "With tabs and a ramp the lead-in and lead-out are left out: Ramp Type Plunge "
-            "(Linking tab) gives both."
-        )
     env = {
         "heights": heights,
         "parts": resolved["parts"],
@@ -1199,12 +1199,18 @@ def plan(op, fr=None):
         inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
         env["tab_points"] = [list(inverse.multVec(V(*p)))[:2] for p in tabs.get("points") or []]
         _check_tab_points(fr, resolved["parts"], env["tab_points"])
+    entries = options["linking"].get("entry_points") or []
+    if kind == "contour2d" and entries:
+        inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
+        env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
+        _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
     return {"parts": core.engine_plan(kind, options, env), "heights": heights, "warnings": warnings}
 
 
-def _check_tab_points(fr, parts, points, reach=1.0):
-    """Tabs "At points": every point must lie on a picked contour, seen from above (within
-    `reach` mm), or CamError naming the one that does not and how far off it is."""
+def _check_tab_points(fr, parts, points, reach=1.0, what="Tab position"):
+    """Tabs "At points" (and Entry positions): every point must lie on a picked contour,
+    seen from above (within `reach` mm), or CamError naming the one that does not and how
+    far off it is."""
     import Part
 
     outline = []
@@ -1225,9 +1231,9 @@ def _check_tab_points(fr, parts, points, reach=1.0):
         )
         if away > reach:
             raise CamError(
-                "Tab position %d is not on the picked contour (it is %s mm away): click on "
-                "the contour's edge, or take the positions away with the X of Tab Positions."
-                % (number, core.fmt(away, 1))
+                "%s %d is not on the picked contour (it is %s mm away): click on the "
+                "contour's edge, or take the positions away with the X of %ss."
+                % (what, number, core.fmt(away, 1), what.title())
             )
 
 
@@ -1491,7 +1497,17 @@ class Run:
                 data = op_data(op)
                 key = "p%d" % len(job["tools"])
                 job["tools"][key] = _engine_tool(data["options"])
-                items.append({"label": op.Label, "tool": key, "gcode": program(op)})
+                text = program(op)
+                if self.post_spec["post"] == "linuxcnc" and core.has_tapping(text):
+                    # (LinuxCNC has no G84: its rigid tapping, G33.1, with the tap's pitch)
+                    text = core.tap_to_g331(text, data["options"]["tool"]["pitch"])
+                if self.post_spec["post"] == "fanuc" and core.has_tapping(text):
+                    # (FreeCAD's Fanuc post multiplies a G84's F by the spindle speed)
+                    text = core.tap_pitch_feeds(text, data["options"]["tool"]["pitch"])
+                if self.post_spec["post"] in core.EXPAND_CYCLES_POSTS:
+                    # (a controller without G73 / G85: the cycles as plain moves)
+                    text = core.expand_cycles(text)
+                items.append({"label": op.Label, "tool": key, "gcode": text})
             job["post"] = {
                 "post": self.post_spec["post"],
                 "args": self.post_spec.get("args") or "--no-show-editor",
@@ -1726,11 +1742,16 @@ def _with_feeds(found, planned_parts):
             leadin=lead,
             before_leads=item.get("before_leads"),
         )
+        if planned.get("tap"):
+            # (FreeCAD puts the tool controller's feed on the tapping cycle: one pitch a turn)
+            text = core.tap_feeds(text, float(planned["tap"]["feed"]) / 60.0)
         program = None
         leads = planned.get("leads")
         if leads is not None:
             spec = dict(leads)
             spec["lead_feed"] = float(spec["lead_feed"]) / 60.0  # (mm/s, as the path)
+            if spec.get("ramp"):
+                spec["ramp"] = dict(spec["ramp"], feed=float(spec["ramp"]["feed"]) / 60.0)
             text, program, said = manufacture_leads.add_leads(text, spec)
             for sentence in said:
                 if sentence not in warnings:
@@ -1880,6 +1901,13 @@ def post_process(
         if errors:
             first = [o for o in todo if o.Name in errors][0]
             raise CamError("%s has no toolpath: %s" % (first.Label, errors[first.Name]))
+    taps = [o.Label for o in chosen if core.has_tapping(toolpath(o))]
+    refused = core.tap_refusal(post) if taps else None
+    if refused:
+        raise CamError(
+            "%s %s, but %s. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+            % (", ".join(taps), "taps" if len(taps) == 1 else "tap", refused)
+        )
     comp = [o.Label for o in chosen if machine_comp(o)]
     refused = manufacture_leads.post_refusal(post) if comp else None
     if refused:
@@ -1910,6 +1938,16 @@ def post_process(
     gcode = run.posted["gcode"]
     if comp:
         gcode = manufacture_leads.fix_posted(gcode)  # (G1 and the D register on G41 / G42)
+    if taps and post == "linuxcnc":
+        # (FreeCAD's LinuxCNC post leaves out G33.1's K: each tapped hole's pitch, in order)
+        scale = 1.0 / core.MM_PER_IN if units == "in" else 1.0
+        pitches = []
+        for o in chosen:
+            p = float(op_data(o)["options"]["tool"].get("pitch") or 0.0)
+            for c, _prm, _n in core.iter_gcode(toolpath(o)):
+                if c in ("G84", "G74"):
+                    pitches.append(p * scale)
+        gcode = core.fix_g331(gcode, pitches)
     header = _header(setup, post, program, comment)
     if gcode.lstrip().startswith("%"):  # (a tape start: the comments go after it)
         first, _nl, rest = gcode.lstrip().partition("\n")

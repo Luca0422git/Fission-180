@@ -29,7 +29,7 @@ def solid_bodies_in(doc, component, shown_only=True):
     """The bodies directly in a component (None: the root) that have a solid (and are
     shown, as Fusion's export takes the visible bodies)."""
     found = []
-    for body in components.bodies_in(doc, component):
+    for body in components.present_bodies_in(doc, component):  # (not a Combine's used-up tools)
         if not bodies.has_solid(body):
             continue
         if shown_only and not bodies.is_shown(body):
@@ -295,7 +295,7 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
 
 def _bodies_of_scope(doc, scope, target):
     if scope == "component":
-        found = components.bodies_in(doc, target, recursive=True)
+        found = components.present_bodies_in(doc, target, recursive=True)
     else:
         found = bodies.present_bodies(doc)  # (a Combine's used-up tools are not exported)
     return [b for b in found if bodies.has_solid(b) and bodies.is_shown(b)]
@@ -449,5 +449,5 @@ def component_frame(component):
 def mesh_bodies_of(doc, component):
     """The bodies a mesh export of a component takes (its bodies and its components',
     shown ones)."""
-    found = components.bodies_in(doc, component, recursive=True)
+    found = components.present_bodies_in(doc, component, recursive=True)
     return [b for b in found if bodies.is_shown(b) and export.can_export(b)]

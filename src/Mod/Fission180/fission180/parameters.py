@@ -161,6 +161,9 @@ def design_unit(doc):
 UNITS_PROP = "Fission180Units"  # {parameter: the unit it is shown in ("in", "rad")}
 FAVORITES_PROP = "Fission180Favorites"  # user parameter names and model "Object:path" keys
 ORDER_PROP = "Fission180Order"  # the user parameters in the order they were made
+# {"Sketch:.Constraints[n]": what that dimension is (_constraint_print)}: a starred sketch
+# dimension keeps its star when an earlier constraint goes and it is renumbered
+PRINTS_PROP = "Fission180FavoritePrints"
 
 
 def _list(obj, prop):
@@ -200,8 +203,74 @@ def unit_of_parameter(doc, name):
 
 
 def favorites(doc):
-    """The favourites: user parameter names and model parameter keys ("Pad:Length")."""
-    return _list(container(doc), FAVORITES_PROP)
+    """The favourites: user parameter names and model parameter keys ("Pad:Length"). A
+    starred sketch dimension is found again by what it is when the constraints before it
+    changed (2026-12-18: the star stayed on its old number: a dimension deleted before it
+    took the star away, and the next dimension made at that number had it)."""
+    return _resolved(doc)[0]
+
+
+def _resolved(doc):
+    """(the favourites as they are now, {key: print}) (favorites)."""
+    obj = container(doc)
+    keys = _list(obj, FAVORITES_PROP)
+    prints = {}
+    try:
+        if obj is not None and PRINTS_PROP in obj.PropertiesList:
+            prints = dict(getattr(obj, PRINTS_PROP))
+    except Exception:
+        prints = {}
+    out, now_prints = [], {}
+    for key in keys:
+        place = _constraint_key(key)
+        if place is None or key not in prints:
+            out.append(key)
+            continue
+        found = _find_print(doc, place, prints[key])
+        if found is None:
+            continue  # the dimension is gone: so is its star
+        if found not in out:
+            out.append(found)
+            now_prints[found] = prints[key]
+    return out, now_prints
+
+
+def _constraint_key(key):
+    """(sketch name, constraint index) of a starred sketch dimension's key, else None."""
+    import re
+
+    match = re.match(r"^([^:]+):\.?Constraints\[(\d+)\]$", key or "")
+    return (match.group(1), int(match.group(2))) if match else None
+
+
+def _constraint_print(sketch, index):
+    """What a sketch constraint is: its type and the curves it holds (by the curves' own
+    ids, which stay when curves before them go), or None."""
+    try:
+        c = sketch.Constraints[index]
+        ids = [f.Id for f in sketch.GeometryFacadeList]
+        parts = [c.Type]
+        for geo, pos in ((c.First, c.FirstPos), (c.Second, c.SecondPos), (c.Third, c.ThirdPos)):
+            parts.append("g%d" % ids[geo] if 0 <= geo < len(ids) else "x%d" % geo)
+            parts.append(str(int(pos)))
+        return "|".join(parts)
+    except Exception:
+        return None
+
+
+def _find_print(doc, place, wanted):
+    """The key of the sketch constraint whose print is `wanted`: at its old index when it is
+    still there, else the nearest index that has it; None when none has."""
+    name, index = place
+    sketch = doc.getObject(name)
+    if sketch is None:
+        return None
+    count = len(sketch.Constraints)
+    order = sorted(range(count), key=lambda i: abs(i - index))
+    for i in order:
+        if _constraint_print(sketch, i) == wanted:
+            return "%s:.Constraints[%d]" % (name, i)
+    return None
 
 
 def model_key(row):
@@ -210,11 +279,21 @@ def model_key(row):
 
 def set_favorite(doc, key, on=True):
     """Star or unstar a user parameter (its name) or a model parameter (model_key(row))."""
-    now = favorites(doc)
+    now, prints = _resolved(doc)
     if on and key not in now:
-        _remember(doc, FAVORITES_PROP, "App::PropertyStringList", now + [key])
+        now = now + [key]
+        place = _constraint_key(key)
+        sketch = doc.getObject(place[0]) if place is not None else None
+        made = _constraint_print(sketch, place[1]) if sketch is not None else None
+        if made is not None:
+            prints[key] = made
     elif not on and key in now:
-        _remember(doc, FAVORITES_PROP, "App::PropertyStringList", [k for k in now if k != key])
+        now = [k for k in now if k != key]
+        prints.pop(key, None)
+    else:
+        return
+    _remember(doc, FAVORITES_PROP, "App::PropertyStringList", now)
+    _remember(doc, PRINTS_PROP, "App::PropertyMap", prints)
 
 
 def number_text(value, digits=6):
@@ -384,6 +463,15 @@ def set_unit(doc, name, unit):
         units[name] = unit
         _remember(doc, UNITS_PROP, "App::PropertyMap", units)
         return
+    users = _users_of(doc, name)
+    if users:
+        # (2026-12-18) A length used by an Extrude made an angle: the dialog took it, the
+        # Extrude broke without a word (red in the timeline, its depth left as it was)
+        raise core.ParameterError(
+            "'%s' is used by: %s. It cannot become %s while they use it as %s: change "
+            "those first."
+            % (name, ", ".join(users), core.KIND_WORDS[new_kind], core.KIND_WORDS[old_kind])
+        )
     row = [r for r in user_rows(doc) if r["name"] == name][0]
     order = own_names(doc)
     favorite = row["favorite"]
@@ -429,9 +517,28 @@ def _users_of(doc, name):
                 found.append("the parameter %s" % core.display_name(path))
                 continue
             if obj is not holder and needle in expr and whole.search(expr):
-                found.append(labels.get(obj.Name) or obj.Label)
+                # a construction's formula lives on its hidden helper ("Plane1 frame"): the
+                # person knows the construction (2026-12-18: "used by: Plane1 frame")
+                target = _construction_of(obj)
+                name = labels.get(target.Name) or target.Label
+                if name not in found:
+                    found.append(name)
                 break
     return found
+
+
+def _construction_of(obj):
+    """The construction plane, axis or point whose hidden helper `obj` is, else `obj`."""
+    try:
+        from . import construct
+
+        if construct.is_helper(obj):
+            datums = construct.users_of(obj)
+            if datums:
+                return datums[0]
+    except Exception:
+        pass
+    return obj
 
 
 def users_of(doc, name):
@@ -749,15 +856,100 @@ def _work_out(doc, name):
         obj.recompute()
 
 
-def read_typed(doc, text, expect=None):
+# -- the parameters an open dialog's value boxes made ---------------------------------------------
+# A dialog (taskui.Panel) holds one undo step open while it is open; `Name = value` typed in one
+# of its boxes makes the parameter inside that step (Cancel takes it back with the step, OK keeps
+# it). Two things were left over: a value refused after its parameter was made (a preview that
+# cannot be built: "too big", "must not be 0") kept the parameter, so typing `Name = other` in
+# the box said "already exists" and the box was stuck; and a parameter a box made, then replaced
+# by another value in that box, stayed behind unused after OK. So the dialog remembers what its
+# boxes made and what each box holds now (read_in_dialog), and its end (dialog_ended) removes a
+# parameter it made that no box names any more and nothing uses (OK), or every one it made
+# that is still there (Cancel: one made outside the dialog's undo step too).
+_DIALOG = {}  # document name -> {"made": {name: box}, "texts": {box: text}}
+
+
+def dialog_started(doc):
+    """A dialog opened its undo step: nothing made by its boxes yet."""
+    try:
+        _DIALOG[doc.Name] = {"made": {}, "texts": {}}
+    except Exception:
+        pass
+
+
+def read_in_dialog(doc, text, expect=None, box=None):
+    """read(create=True) for a value box of an open dialog (`box`: the box, any object).
+    `Name = value` makes the parameter inside the dialog's undo step, remembered as this
+    dialog's; typed again in this dialog for a name it made, the parameter takes the new value
+    (its first one was refused, or changed) instead of "already exists"."""
+    state = _DIALOG.setdefault(doc.Name, {"made": {}, "texts": {}})
+    name, rest = core.split_assignment(text)
+    if name is not None and name in state["made"] and name in user_names(doc):
+        read(doc, rest, expect)  # (the new value is checked first: refused, nothing changes)
+        set_user(doc, name, rest)
+        _work_out(doc, name)
+        out = read(doc, name, expect)
+        out.created = name
+    else:
+        out = read(doc, text, expect, create=True)
+        if out.created:
+            state["made"][out.created] = box
+    state["texts"][box] = text
+    return out
+
+
+def dialog_ended(doc, ok):
+    """The dialog closes its undo step (OK: call it before the step is committed, so what it
+    removes is in that step; Cancel: after the step was taken back). OK: a parameter its boxes
+    made that no box names now and nothing uses is removed; the others stay. Cancel: every one
+    it made that is still there is removed. Returns the names removed."""
+    try:
+        state = _DIALOG.pop(doc.Name, None)
+    except Exception:
+        return []
+    if not state or not state["made"]:
+        return []
+    named = set()
+    for text in state["texts"].values():
+        named |= _names_in(text)
+    gone = []
+    for name in state["made"]:
+        try:
+            if name not in user_names(doc):
+                continue  # (taken back with the dialog's undo step)
+            if ok and (name in named or _users_of(doc, name)):
+                continue
+            remove_user(doc, name)
+            gone.append(name)
+        except Exception:
+            continue  # (used after all: it stays)
+    if gone:
+        from . import log
+
+        log(
+            "parameters: %s made in the dialog and %s: removed"
+            % (", ".join(gone), "no longer used" if ok else "the dialog was cancelled")
+        )
+    return gone
+
+
+def read_typed(doc, text, expect=None, check=None):
     """read() for a value box that has no undo step of its own open (a box of a sketch
-    drawing tool): `Name = value` makes the parameter in an undo step of its own."""
+    drawing tool): `Name = value` makes the parameter in an undo step of its own.
+    `check(got)`: the box's own limits (raises with the reason: "more than 0"), tried inside
+    that step, so a value the box refuses makes no parameter (`Len=0mm` left Len behind,
+    known issue): the parameter and its value are one step, as in the dimension box."""
     name, _rest = core.split_assignment(text)
     if name is None:
-        return read(doc, text, expect)
+        got = read(doc, text, expect)
+        if check is not None:
+            check(got)
+        return got
     doc.openTransaction("Add Parameter")
     try:
         got = read(doc, text, expect, create=True)
+        if check is not None:
+            check(got)
     except Exception:
         doc.abortTransaction()
         raise
@@ -843,13 +1035,17 @@ def model_parameters(doc):
         expressions = expressions_of(obj)
         found = []
         if obj.TypeId == "Sketcher::SketchObject":
+            from . import sketch_dimension_names
+
+            # (each dimension's name kept with the sketch: d6 stays d6 when d5 is deleted)
+            dimension_names = sketch_dimension_names.names(obj)
             for i, constraint in enumerate(obj.Constraints):
                 if constraint.Type not in DIMENSION_TYPES or not constraint.Driving:
                     continue
                 if constraint.InVirtualSpace:
                     continue  # the unseen ties of a sketch pattern or offset: not parameters
                 path = ".Constraints[%d]" % i
-                label = constraint.Name or "d%d" % (i + 1)
+                label = constraint.Name or dimension_names.get(i) or "d%d" % (i + 1)
                 quantity = obj.getDatum(i)
                 expr = expressions.get(path, "")
                 if not expr and constraint.Name:

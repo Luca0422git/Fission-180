@@ -68,6 +68,7 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         ("flute_length", "Flute Length"),
         ("corner_radius", "Corner Radius"),
         ("tip_diameter", "Tip Diameter"),
+        ("pitch", "Pitch"),  # (a tap: one turn's feed)
     )
     CUTTING = (
         ("spindle_speed", "Spindle Speed", " rpm", False),
@@ -187,6 +188,14 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
                 form, "tip_angle", "Tip Angle", tool["tip_angle"], 30, 180, 2, " deg"
             ),
         }
+        # a tap's thread, by name ("M6 x 1", "1/4-20 UNC"): shown in its title
+        label = QtWidgets.QLabel("Thread")
+        box = QtWidgets.QLineEdit(str(tool.get("thread") or ""))
+        box.setObjectName("Fission180CamTool_thread")
+        box.setToolTip("The thread the tap cuts, by name; its Pitch is what the machine follows")
+        form.addRow(label, box)
+        self.fields["thread"] = box
+        self.thread_row = (label, box)
 
     def _holder(self):
         form = self._page("Holder")
@@ -199,7 +208,11 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         self._spin(
             form, "holder_length", "Holder Length", float(holder.get("length") or 0.0) / scale
         )
-        note = QtWidgets.QLabel("The holder is kept with the tool; Simulate does not check it yet.")
+        note = QtWidgets.QLabel(
+            "Simulate checks that the holder (and the shoulder and shaft above the flutes) never "
+            "goes into the stock: its diameter and the Length Below Holder (Cutter tab) say "
+            "where it is. Without a diameter the holder is not checked."
+        )
         note.setWordWrap(True)
         form.addRow(note)
 
@@ -235,6 +248,7 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
             "corner_radius": kind == "bull",
             "tip_diameter": kind == "chamfer",
             "shoulder_length": kind in core.MILLS,
+            "pitch": kind == "tap",
         }
         for key, (label, box) in self.length_rows.items():
             on = show.get(key, True)
@@ -242,10 +256,13 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
             box.setVisible(on)
         for key, (label, box) in self.angle_rows.items():
             on = (key == "taper_angle" and kind == "chamfer") or (
-                key == "tip_angle" and kind in ("drill", "spot")
+                key == "tip_angle" and kind in ("drill", "spot", "tap")
             )
             label.setVisible(on)
             box.setVisible(on)
+        if hasattr(self, "thread_row"):
+            for widget in self.thread_row:
+                widget.setVisible(kind == "tap")
 
     def _unit_changed(self, *_a):
         """The sizes shown are converted so the tool stays the same size."""
@@ -279,6 +296,7 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         tool["taper_angle"] = self.fields["taper_angle"].value()
         tool["tip_angle"] = self.fields["tip_angle"].value()
         tool["number"] = int(self.fields["number"].value())
+        tool["thread"] = self.fields["thread"].text().strip()
         tool["holder"] = {
             "name": self.fields["holder_name"].text().strip(),
             "diameter": self.fields["holder_diameter"].value() * scale,

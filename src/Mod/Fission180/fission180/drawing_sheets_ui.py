@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fusion's Sheet Bar: the sheets of a drawing as tabs along the bottom of its tab, a +
-for a new sheet, right-click for New Sheet, Rename Sheet, Delete Sheet, Move Left / Right;
+for a new sheet, right-click for New Sheet, Rename Sheet, Sheet Settings (the sheet's
+standard and size), Delete Sheet, Move Left / Right;
 drag a tab to move the sheet, double-click it to rename it in place. A drawing shows one
 sheet at a time in one tab, like Fusion's (the logic is in drawing_sheets.py)."""
 
@@ -156,6 +157,7 @@ class SheetBar(QtWidgets.QToolBar):
                     True,
                 ),
                 ("Rename Sheet", lambda: _later(self.rename_inline, index), index >= 0),
+                ("Sheet Settings...", lambda: _later(sheet_settings, sheet), True),
                 ("Delete Sheet", lambda: _later(delete, sheet), count > 1),
                 ("Move Left", lambda: _later(move, sheet, index - 1), index > 0),
                 ("Move Right", lambda: _later(move, sheet, index + 1), 0 <= index < count - 1),
@@ -355,6 +357,102 @@ def delete(sheet):
     if shown is not None:
         _later(_refresh_bars, shown, ms=60)
     return shown
+
+
+# ------------------------------------------------------------------ Sheet Settings
+SETTINGS_NAME = "Fission180SheetSettings"
+_SETTINGS = {"dialog": None}
+
+
+class SheetSettingsDialog(QtWidgets.QDialog):
+    """A sheet's Standard and Size (drawing_sheets.set_sheet_settings), one undo step."""
+
+    def __init__(self, page):
+        from . import dialog_enter, main_window
+
+        super().__init__(main_window())
+        self.page = page
+        self.setObjectName(SETTINGS_NAME)
+        self.setWindowTitle("Sheet Settings")
+        form = QtWidgets.QFormLayout(self)
+        self.standard = QtWidgets.QComboBox()
+        self.standard.setObjectName("Fission180SheetStandard")
+        self.standard.addItems(list(drawing.core.STANDARDS))
+        self.standard.setCurrentText(drawing.standard_of(page))
+        self.size = QtWidgets.QComboBox()
+        self.size.setObjectName("Fission180SheetSize")
+        form.addRow("Standard", self.standard)
+        form.addRow("Size", self.size)
+        self.message = QtWidgets.QLabel("")
+        self.message.setWordWrap(True)
+        form.addRow(self.message)
+        buttons = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+        )
+        form.addRow(buttons)
+        dialog_enter.enter_button(buttons.button(QtWidgets.QDialogButtonBox.Ok))
+        buttons.accepted.connect(self.apply)
+        buttons.rejected.connect(self.reject)
+        self._fill(drawing.sheet_of(page))
+        self.standard.currentTextChanged.connect(self._standard_changed)
+
+    def _fill(self, wanted):
+        names = drawing.core.sheet_names(self.standard.currentText())
+        self.size.blockSignals(True)
+        self.size.clear()
+        for name in names:
+            w, h = drawing.core.sheet_size(self.standard.currentText(), name)
+            self.size.addItem("%s (%g x %g mm)" % (name, w, h), name)
+        index = names.index(wanted) if wanted in names else 0
+        self.size.setCurrentIndex(index)
+        self.size.blockSignals(False)
+
+    def _standard_changed(self, standard):
+        try:
+            old = drawing.standard_of(self.page)
+            self._fill(drawing.core.same_size_in(old, drawing.sheet_of(self.page), standard))
+        except Exception as exc:
+            warn("sheet settings: %s" % exc)
+
+    def apply(self):
+        try:
+            standard = self.standard.currentText()
+            sheet = self.size.currentData()
+            doc = self.page.Document
+            off = _transaction(
+                doc,
+                "Sheet Settings",
+                lambda: drawing_sheets.set_sheet_settings(self.page, standard, sheet),
+            )
+            if off:
+                commands.tell(
+                    "The sheet is smaller now: move %s onto it (MODIFY > Move)." % ", ".join(off)
+                )
+            _later(_fit, ms=60)
+            self.accept()
+        except Exception as exc:
+            warn("sheet settings: %s" % exc)
+            self.reject()
+
+
+def sheet_settings(page):
+    """The Sheet Settings dialog of a sheet (the sheet bar's right-click menu)."""
+    try:
+        if not drawing.alive(page) or not commands.finish_open_dialog():
+            return None
+        old = _SETTINGS.get("dialog")
+        if old is not None:
+            try:
+                old.close()
+            except RuntimeError:
+                pass
+        dialog = SheetSettingsDialog(page)
+        _SETTINGS["dialog"] = dialog
+        dialog.show()
+        return dialog
+    except Exception as exc:
+        warn("sheet settings: %s" % exc)
+        return None
 
 
 def _refresh_bars(page):

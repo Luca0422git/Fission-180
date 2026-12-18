@@ -58,27 +58,29 @@ def tree(doc):
         boards.append(row)
     board = ui.board(doc)
     at = ui.playhead(doc)
-    opacity = core.opacity_at(board, at) if board is not None else {}
+    eyes = animation.design_eyes(doc)
+    opacity = core.opacity_at(board, at, eyes) if board is not None else dict(
+        (n, 1.0 if on else 0.0) for n, on in eyes.items()
+    )
 
     def rows(parent):
         out = []
         for comp in components.components_in(doc, parent):
             if not components.alive(comp):
                 continue
-            value = opacity.get(comp.Name)
-            hidden = animation.design_hidden_by(comp)
-            visible = hidden is None and (value is None or value > 0.0)
-            tip = "Click to select; the eye shows or hides it at the playhead"
-            if hidden is comp:
-                tip = (
-                    "Hidden in the design: a storyboard cannot show it. Show it in the "
-                    "Design workspace first (its eye in the browser there)."
-                )
-            elif hidden is not None:
-                tip = (
-                    "Hidden in the design: it is inside %s, which is hidden there. Show %s "
-                    "in the Design workspace first." % (hidden.Label, hidden.Label)
-                )
+            value = opacity.get(comp.Name, 1.0)
+            visible = value > 0.0
+            tip = (
+                "Click to select; the eye shows or hides it at the playhead, in this "
+                "storyboard only (the design keeps its own eye)"
+            )
+            if not eyes.get(comp.Name, True):
+                tip += ". Hidden in the design: this storyboard starts with it hidden"
+            covered = [
+                p for p in components.ancestors(comp) if opacity.get(p.Name, 1.0) <= 0.0
+            ]
+            if covered:
+                tip += ". Not drawn now: it is inside %s, hidden at the playhead" % covered[0].Label
             out.append(
                 node(
                     "%s:%s" % (COMPONENT, comp.Name),
