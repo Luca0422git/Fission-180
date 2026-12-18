@@ -16,10 +16,15 @@ seen by hand tracking instead of a controller, with pinch True / False) and hold
 number of frames; what a step does not change stays as it was, also after the script ends. A
 hand with no `at` yet is not there (inactive). Grip and aim point straight ahead (-Z), level.
 Frames are counted as the VR app reads them, so a step of 60 frames is 60 / 72 s of the pretend
-headset's time (fake_xr), whatever the machine's speed.
+headset's time, whatever the machine's speed: the frames the script drives carry that time
+(HZ a second), also from a real OpenXR runtime (Monado in tools/fission180/xr_check.sh), whose
+frames otherwise carry the real clock's. There, at 7 pictures a second, s5_double's two trigger
+presses 4 frames apart were 0.57 s apart: slower than Qt's double-click time, two clicks.
 """
 
 from fission180 import vr_input
+
+HZ = 72.0  # the pretend headset's frames a second (fake_xr's)
 
 KEYS = ("at", "turn", "trigger", "squeeze", "primary", "secondary", "menu", "stick", "stick_click", "active",
         "tracked", "pinch")
@@ -51,6 +56,7 @@ class Hands:
         # where the hands are measured from: the head's first position, then kept (Monado's
         # simulated head sways by several cm; hands that followed it would move on their own)
         self.anchor = None
+        self.time = None  # the pretend headset's time of the last frame (s)
 
     def then(self, frames, left=None, right=None):
         for changes in (left, right):
@@ -98,5 +104,8 @@ class Hands:
             if step[0] <= 0:
                 self.script.pop(0)
         out = dict(frame_dict)
+        # (the first frame keeps the runtime's time; then 1 / HZ a frame)
+        self.time = float(frame_dict.get("time") or 0.0) if self.time is None else self.time + 1.0 / HZ
+        out["time"] = self.time
         out["hands"] = [self._hand(self.state[0], self.anchor), self._hand(self.state[1], self.anchor)]
         return out

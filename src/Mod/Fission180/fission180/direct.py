@@ -772,6 +772,9 @@ def _roll_to_end(doc):
         if "Fission180.MarkerBefore" in meta:
             meta.pop("Fission180.MarkerBefore")
             doc.Meta = meta
+        holder = settings(doc)
+        if holder is not None and getattr(holder, "MarkerBefore", ""):
+            holder.MarkerBefore = ""
     except Exception:
         pass
 

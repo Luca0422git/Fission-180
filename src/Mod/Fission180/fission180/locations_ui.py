@@ -554,12 +554,14 @@ class ChangedDialog(QtWidgets.QDialog):
     def __init__(self, path, when):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180ChangedDialog")
-        self.setWindowTitle("Changed on another computer")
+        self.setWindowTitle("Changed since you opened it")
         self.choice = None
         column = QtWidgets.QVBoxLayout(self)
+        # (another computer, another Fission 180 window, a sync program or another program:
+        # the file says only that it changed)
         text = QtWidgets.QLabel(
-            "%s was changed on another computer at %s, after you opened it here. Saving now "
-            "would overwrite that work.\n\nKeep both: your design is saved beside it as a "
+            "%s was changed at %s, after you opened it here (on another computer, in another "
+            "Fission 180 window or by another program). Saving now would overwrite that work.\n\nKeep both: your design is saved beside it as a "
             "copy. Replace theirs: your design overwrites it. Open theirs: their design "
             "opens read-only next to yours."
             % (versions.design_name(path), time.strftime("%H:%M", time.localtime(when)))
@@ -674,18 +676,25 @@ class OpenElsewhereDialog(QtWidgets.QDialog):
     def __init__(self, path, note):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180OpenElsewhereDialog")
-        self.setWindowTitle("Open on another computer")
+        here = str(note.get("computer", "")).lower() == computer().lower()
+        self.setWindowTitle(
+            "Open in another Fission 180 window" if here else "Open on another computer"
+        )
         self.choice = None
         column = QtWidgets.QVBoxLayout(self)
         who = (" (%s)" % note["user"]) if note.get("user") else ""
+        where = (
+            "in another Fission 180 window on this computer"
+            if here
+            else "on %s%s" % (note["computer"], who)
+        )
         text = QtWidgets.QLabel(
-            "%s is open on %s%s since %s. If you change it here too, one of the two "
-            "computers' work is overwritten (Fission 180 asks before saving).\n\nOpen read-only "
+            "%s is open %s since %s. If you change it here too, one of the two "
+            "windows' work is overwritten (Fission 180 asks before saving).\n\nOpen read-only "
             "to look at it, or Open anyway to work on it here."
             % (
                 versions.design_name(path),
-                note["computer"],
-                who,
+                where,
                 time.strftime("%H:%M", time.localtime(note["since"])),
             )
         )
@@ -708,6 +717,12 @@ class OpenElsewhereDialog(QtWidgets.QDialog):
         self.accept()
 
 
+def _alive(pid):
+    from . import crashlog_core
+
+    return crashlog_core.pid_alive(pid)
+
+
 def _note_for(path):
     place = core.place_of(path, all_places())
     return core.note_file(place["root"], path) if place is not None else None
@@ -718,10 +733,23 @@ def write_note(name, path):
     if note is None:
         return
     try:
+        with open(note, "r", encoding="utf-8") as handle:
+            there = core.read_note(handle.read())
+    except OSError:
+        there = None
+    if (
+        there is not None
+        and str(there.get("computer", "")).lower() == computer().lower()
+        and core.same_computer_window(there, os.getpid(), _alive)
+    ):
+        return  # another Fission 180 window here has it open (Open anyway): its note stays
+    try:
         os.makedirs(os.path.dirname(note), exist_ok=True)
         import json
 
-        versions.atomic_write_text(note, json.dumps(core.make_note(computer(), user())))
+        versions.atomic_write_text(
+            note, json.dumps(core.make_note(computer(), user(), pid=os.getpid()))
+        )
         _notes[name] = note
     except OSError as exc:
         warn("places: could not write %s: %s" % (note, exc))
@@ -734,8 +762,12 @@ def drop_note(name):
     try:
         with open(note, "r", encoding="utf-8") as handle:
             mine = core.read_note(handle.read())
-        if mine is None or mine.get("computer", "").lower() == computer().lower():
+        if mine is None:
             os.remove(note)
+        elif mine.get("computer", "").lower() == computer().lower():
+            # (another window of this computer that opened it since keeps its note)
+            if not core.same_computer_window(mine, os.getpid(), _alive):
+                os.remove(note)
     except OSError:
         pass
 
@@ -756,7 +788,7 @@ def _opened(name):
                 note = core.read_note(handle.read())
         except OSError:
             note = None
-        if not core.note_blocks(note, computer()):
+        if not core.note_blocks(note, computer(), my_pid=os.getpid(), alive=_alive):
             write_note(name, path)
             return
         dialog = OpenElsewhereDialog(path, note)

@@ -1042,6 +1042,13 @@ class Legend(QtWidgets.QFrame):
         self.study_label = QtWidgets.QLabel("")
         self.study_label.setProperty("role", "dim")
         box.addWidget(self.study_label)
+        # Fusion's Load Case selector (a study with several load cases)
+        self.case_box = QtWidgets.QComboBox()
+        self.case_box.setObjectName("Fission180SimResultCase")
+        self.case_box.setToolTip("The load case whose results are shown")
+        self.case_box.currentIndexChanged.connect(self._case_chosen)
+        self.case_box.hide()
+        box.addWidget(self.case_box)
         row = QtWidgets.QHBoxLayout()
         self.group_box = QtWidgets.QComboBox()
         self.group_box.setObjectName("Fission180SimResultGroup")
@@ -1140,6 +1147,24 @@ class Legend(QtWidgets.QFrame):
         gl.installEventFilter(self)
         self.show()
         self.place()
+
+    def set_cases(self, cases, active):
+        """The Load Case selector: [(id, label)] of the solved load cases, `active` chosen;
+        hidden with one case."""
+        self._filling = True
+        try:
+            self.case_box.clear()
+            for case, label in cases:
+                self.case_box.addItem(label, case)
+            self.case_box.setCurrentIndex(max(self.case_box.findData(active), 0))
+            self.case_box.setVisible(len(cases) > 1)
+        finally:
+            self._filling = False
+
+    def _case_chosen(self, _index):
+        if self._filling:
+            return
+        self._call("case", self.case_box.currentData())
 
     def _call(self, name, *args):
         try:
@@ -1398,6 +1423,24 @@ class AnimationBar(QtWidgets.QFrame):
         gl.installEventFilter(self)
         self.show()
         self.place()
+
+    def set_cases(self, cases, active):
+        """The Load Case selector: [(id, label)] of the solved load cases, `active` chosen;
+        hidden with one case."""
+        self._filling = True
+        try:
+            self.case_box.clear()
+            for case, label in cases:
+                self.case_box.addItem(label, case)
+            self.case_box.setCurrentIndex(max(self.case_box.findData(active), 0))
+            self.case_box.setVisible(len(cases) > 1)
+        finally:
+            self._filling = False
+
+    def _case_chosen(self, _index):
+        if self._filling:
+            return
+        self._call("case", self.case_box.currentData())
 
     def _call(self, name, *args):
         try:

@@ -1,0 +1,118 @@
+{
+  "id": "sheetmetal_smm_corner_closure_rule_square",
+  "title": "Corner Closure with Use Rule Defaults in a rule whose 2-bend relief is a 3 mm Square",
+  "tags": [
+    "sheetmetal",
+    "sm-more"
+  ],
+  "steps": [
+    {
+      "op": "sf_sheet_rule",
+      "name": "Square (mm)",
+      "from": "Steel (mm)",
+      "set": {
+        "corner_relief_2bend_shape": "square",
+        "corner_relief_2bend_size": "3"
+      }
+    },
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              0
+            ],
+            [
+              100,
+              0
+            ],
+            [
+              100,
+              55
+            ],
+            [
+              95,
+              55
+            ],
+            [
+              95,
+              60
+            ],
+            [
+              0,
+              60
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f1",
+      "kind": "base",
+      "profile": "s1",
+      "rule": "Square (mm)"
+    },
+    {
+      "op": "sf_flange",
+      "id": "f2",
+      "kind": "edge",
+      "edges": [
+        [
+          100,
+          20,
+          1
+        ]
+      ],
+      "options": {
+        "height": 20
+      }
+    },
+    {
+      "op": "sf_flange",
+      "id": "f3",
+      "kind": "edge",
+      "edges": [
+        [
+          50,
+          60,
+          1
+        ]
+      ],
+      "options": {
+        "height": 20
+      }
+    },
+    {
+      "op": "sf_sm_corner_closure",
+      "id": "c1",
+      "dominant": [
+        100,
+        55,
+        12
+      ],
+      "submissive": [
+        95,
+        60,
+        12
+      ],
+      "options": {
+        "alignment": "symmetric",
+        "rule_defaults": true
+      }
+    }
+  ],
+  "expect": {
+    "volume": 9039.24223,
+    "solids": 1,
+    "faces": 26,
+    "rel_tol": 1e-06,
+    "abs_tol": 0.001,
+    "source": "baseline-freecad-1.1.4",
+    "note": "Re-measured 2026-12-18 (round 3): cut straight into the folded corner. Checked by hand on the flat: a 3 mm square along the bends, centred where the bend centre lines cross (98 + BA/2, 58 + BA/2), takes 5.53987 mm2 x 1 mm from the closed corner's flat; the result laid flat has lost 5.53986. Earlier: measured with FreeCAD 1.1.4: a rule whose 2-bend corner relief is a 3 mm Square (Intersection); Use Rule Defaults gives exactly the closure with Relief Square, Relief Size 3, Intersection named on the step (checked: the same volume and faces)"
+  }
+}

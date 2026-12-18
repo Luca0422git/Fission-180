@@ -254,7 +254,9 @@ def _rib_tool(kind):
         "Fusion's %s: a thin wall from %s, always joined to the part. curves: %s "
         "thickness (mm), thickness_side symmetric | one_side (flip_side: the other side), "
         "depth_type to_next (up to the part) | depth (with depth), flip (the other "
-        "direction), extend (the ends reach the part). %s"
+        "direction), extend (the ends reach the part), draft_angle (deg, the sides tilt "
+        "along the pull: pull XY | XZ | YZ, by default from the part to the curve; "
+        "flip_pull; thickness_at bottom | top), fillet (radius where it meets the part). %s"
         % (kind.capitalize(), what, kit.CURVES_HELP, UNITS),
         schema(
             {
@@ -266,6 +268,11 @@ def _rib_tool(kind):
                 "depth": positive("depth (mm), depth_type depth"),
                 "flip": boolean(default=False),
                 "extend": boolean(default=True),
+                "draft_angle": number("draft of the sides (deg)", default=0, minimum=0, maximum=30),
+                "pull": enum(["XY", "XZ", "YZ"], "pull direction: an origin plane"),
+                "flip_pull": boolean(default=False),
+                "thickness_at": enum(["bottom", "top"], default="bottom"),
+                "fillet": number("fillet radius where it meets the part (mm)", default=0, minimum=0),
             },
             ["curves"],
         ),

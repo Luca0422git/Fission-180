@@ -19,8 +19,12 @@ Then real input:
 4. The history marker dragged before the pattern: only the bolt shows; dragged back to the
    end: four bodies again.
 5. Edit Feature on the pattern: the dialog shows "Quantity" as the formula. Cancel changes
-   nothing.
-6. Ctrl+Z back to before the pattern: one body, no copy left; Ctrl+Y twice: 6, then 8.
+   nothing (no undo step).
+6. Ctrl+Z: each marker drag is an undo step, as any action (the drags before the pattern, a
+   step outside the bodies, had none until 2026-12-18, timeline_hunt_fixes): the marker
+   before the pattern again (the bolt alone, its copies kept), then at the end (4 bolts).
+   Ctrl+Z on back to before the pattern: 8, 6, then one body, no copy left; Ctrl+Y twice:
+   6, then 8.
 """
 
 import math
@@ -279,6 +283,26 @@ def after_cancel():
     h.check("dialog closed", ps.panel() is None)
     h.check("Cancel: still 4 bolts", angles() == every(4), angles())
     h.check("3 copies", len(copies()) == 3, len(copies()))
+    names = list(doc().UndoNames)
+    h.check(
+        "the two marker drags are undo steps, the Cancel none",
+        names[:3] == ["Move History Marker", "Move History Marker", "Change Parameters"],
+        names,
+    )
+    t.ctrl("z")  # the marker dragged to the end
+
+
+def marker_back():
+    h.check("Ctrl+Z: the marker before the pattern again, the bolt alone", count() == 1, count())
+    state = t.states().get(S["title"], ("",))[0]
+    h.check("the pattern is rolled back", state == "rolled_back", t.states())
+    h.check("its 3 copies kept", len(copies()) == 3, len(copies()))
+    t.ctrl("z")  # the marker dragged before the pattern
+
+
+def marker_end():
+    h.check("Ctrl+Z: the marker at the end, 4 bolts", angles() == every(4), angles())
+    h.check("3 copies", len(copies()) == 3, len(copies()))
     t.ctrl("z")  # the change to 4
 
 
@@ -318,7 +342,7 @@ h.run(
     + change_to(8, "8")
     + [eight, undone, redone]
     + change_to(4, "4")
-    + [four, rolled_back, rolled_forward, edit_cancel, after_cancel]
+    + [four, rolled_back, rolled_forward, edit_cancel, after_cancel, marker_back, marker_end]
     + [back_one, back_two, back_three, forward_one, forward_two],
     paced_by="state",
 )

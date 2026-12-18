@@ -18,7 +18,8 @@ x 40..60.
      again (Fusion: Cancel cancels the Paste); Ctrl+V and OK keep it there.
   C  Undo takes the paste. Undo again: the turn of Motor:2. Redo twice.
   D  The root block's browser row, right-click > Move to Component > Frame: the body is in
-     Frame, where it stood; no body is left at the root, none is invalid. Undo, Redo.
+     Frame, where it stood; no body is left at the root (only an empty one, not listed, that
+     holds the design's Origin), none is invalid. Undo, Redo.
   E  Save, close, reopen: Motor:2 turned, the block in Frame.
 """
 
@@ -193,6 +194,12 @@ def c_redone():
 
 
 # -- D ---------------------------------------------------------------------------------------------
+def _empty(body):
+    from fission180 import bodies
+
+    return bodies.is_empty(body)
+
+
 def block():
     return k.doc().getObject(state["block"])
 
@@ -215,9 +222,10 @@ def d_moved():
         "the block is in Frame", k.container_label(block()) == "Frame", k.container_label(block())
     )
     k.box_is("where it stood", block(), [40, 0, 0, 60, 20, 5])
+    # (an empty body stays at the root to hold the design's Origin, not listed: 2026-12-18)
     h.check(
         "no body is left at the root",
-        not k.all_bodies_of(""),
+        not k.bodies_of("") and not [b for b in k.all_bodies_of("") if not _empty(b)],
         [b.Label for b in k.all_bodies_of("")],
     )
     k.no_empty_invalid_bodies()

@@ -121,6 +121,14 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   moves them all, their spacing kept, the earliest stopping at 0 (one undo step, "Move
   Actions"; `animation_core.move_actions`, `selected_in`). A click on an empty row moves the
   playhead; a click on one of several selected bars leaves it alone selected.
+- **Playback speed**: the timeline's speed box (0.25x, 0.5x, 1x, 2x) plays slower or faster;
+  changed while playing it goes on from the playhead. A published video is always real time.
+- **Callouts** are drawn like Fusion's: the pin (green on a component, red in space), a leader
+  line up and right on the screen (a fixed length in pixels, whatever the zoom) and the text
+  at its end, in the view and in the video.
+- **Fades** keep each solid's own look: every solid of a fading component gets its own
+  see-through amount, 1 - (1 - its own) x the opacity (`animation_core.faded_amount`), so a
+  glass part stays glassier than a solid one all through the fade.
 - **Trail lines**: per component (the dialogs' Trail Line Visibility, or right-click the
   row's name), and per action: right-click a move's bar > Trail Line shows or hides that
   line alone (`animation_core.set_trail_line`).
@@ -255,17 +263,23 @@ Scenarios (real input): `book_animation_workspace`, `_transform`, `_storyboards`
 `_publish`, `_playback`, `_switching`, `_bodies_visibility` (plain bodies, storyboard
 visibility, an MP4 checked frame by frame), `_eye_reopen` (the Design eye's memory after a
 reopen, a click on a component only the storyboard shows), `_timeline_select` (a box,
-moving selected bars together, single trail lines).
+moving selected bars together, single trail lines), `_plane_handle`, `_speed`,
+`_timeline_edits` (a callout's bar dragged, a group drag with it, Del and Undo, leaving while
+playing, a reopen).
 
 ## Gaps
 
 - **File > New Drawing > From Animation / Base View of a storyboard** is the drawings
   builder's (the contract above is what it needs).
-- **Fades** are one see-through amount for the whole component (a material in front of
-  it), not per body appearance.
-- **Callouts** are a pin and a text; no leader styles, no font choice.
+- **Callouts**: a pin, a leader line and the text; no font choice, no leader styles (Fusion
+  offers none either, as far as its help shows).
 - **Render-quality video** (materials, lights): the video shows the 3D view as it is.
-  Fusion's users ask for it too (Forum: "Publish a video with rendering quality").
+  Fusion's users ask for it too (Forum: "Publish a video with rendering quality"). Rendering
+  is out of scope (feature outline, section 0 rule 5 and section 8) and Fission 180 has no
+  renderer: it would take a renderer behind Publish Video (FreeCAD's Render / Raytracing
+  add-ons drive external programs such as POV-Ray, LuxCore or Cycles), materials and lights
+  per design, and minutes per frame. Not planned: Luca decided on 2026-12-18 that the 3D view
+  is enough for videos.
 - **Joints do not drive the animation** ("Animate Joints" is a Design command): a
   storyboard moves components freely, as in Fusion.
-- **Playback speed** is real time only; no audio.
+- **No audio** in a video.

@@ -113,6 +113,62 @@ STYLE = """
 """
 
 
+# A move that builds the steps after it again can take a while (a modeled thread dragged
+# before its chamfer: 10 to 25 s, the book's Pizza Cutter). Fusion shows that it is working;
+# so does Fission 180: a wait cursor and a line in the status bar while it runs, and how long
+# it took when it was slow. Tests read the notes shown (moving_notes()).
+SLOW_MOVE_S = 2.0
+_MOVING = {"notes": []}
+
+
+def moving_notes():
+    """The status-bar notes the last moves showed (newest last; tests)."""
+    return list(_MOVING["notes"])
+
+
+def _note(text, timeout_ms=0):
+    _MOVING["notes"] = (_MOVING["notes"] + [text])[-8:]
+    try:
+        bar = Gui.getMainWindow().statusBar()
+        bar.showMessage(text, timeout_ms)
+    except Exception:
+        pass
+
+
+def _moving(what, work):
+    """work() (a timeline move of `what`: the step's name as the timeline shows it), with a
+    wait cursor and a status-bar note while it runs."""
+    import time
+
+    what = what or "the steps"
+    _note("Moving %s: building the steps after it again..." % what)
+    cursor = False
+    try:
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        cursor = True
+        QtWidgets.QApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+    except Exception:
+        pass
+    began = time.perf_counter()
+    try:
+        return work()
+    finally:
+        took = time.perf_counter() - began
+        if cursor:
+            try:
+                QtWidgets.QApplication.restoreOverrideCursor()
+            except Exception:
+                pass
+        if took >= SLOW_MOVE_S:
+            _note("Moved %s (%.0f s)" % (what, took), 8000)
+            log("timeline: moved %s in %.1f s" % (what, took))
+        else:
+            try:
+                Gui.getMainWindow().statusBar().clearMessage()
+            except Exception:
+                pass
+
+
 def _doc():
     return App.ActiveDocument
 
@@ -799,6 +855,7 @@ class TimelineWidget(QtWidgets.QWidget):
         plane_size.install()  # a construction plane on a face is drawn at the face's size
         plane_resize.install()  # and a selected one can be resized by dragging its edges
         opened_look.install()  # a design saved without a window opens showing its parts
+        components.install_root_origin()  # a design of components only: its root Origin
         try:
             ops.install_guard(_defer)
             if self._undo_watch is None:
@@ -957,6 +1014,13 @@ class TimelineWidget(QtWidgets.QWidget):
     def _body(self):
         """The document of the timeline (kept for older callers)."""
         return _doc()
+
+    def _shown_name(self, name):
+        """The step `name` as the timeline shows it ("Thread 1"), or "" (a group)."""
+        for item in getattr(self, "_items", []):
+            if item.name == name:
+                return item.display
+        return ""
 
     def titles(self):
         """Step names in timeline order ("Sketch 1", "Extrude 1", ...) as shown: with a
@@ -1301,6 +1365,13 @@ class TimelineWidget(QtWidgets.QWidget):
                     ops.roll(doc, first, "Play")
                 self._play_timer.start()
                 return
+            if where == "end":
+                # (also when only sketches, planes or joints after the last solid step
+                # are after the marker: the Tips are the end's already, and Go to End
+                # did nothing)
+                if ops.roll_to_end(doc):
+                    self.refresh(force=True)
+                return
             tips = core.tips_for_step(self._timeline, where)
             if tips:
                 ops.roll(doc, tips, "Step %s" % where)
@@ -1445,9 +1516,9 @@ class TimelineWidget(QtWidgets.QWidget):
             return
         try:
             if group:
-                ops.move_group(doc, group, slot)
+                _moving(self._shown_name(None), lambda: ops.move_group(doc, group, slot))
             else:
-                ops.move(doc, name, slot)
+                _moving(self._shown_name(name), lambda: ops.move(doc, name, slot))
         except ops.TimelineError as exc:
             self._refuse(slot, str(exc), global_pos)
             return
@@ -1504,7 +1575,7 @@ class TimelineWidget(QtWidgets.QWidget):
         """Programmatic move (same rules as dragging). Returns the refusal or ''."""
         doc = _doc()
         try:
-            ops.move(doc, name, slot)
+            _moving(self._shown_name(name), lambda: ops.move(doc, name, slot))
         except ops.TimelineError as exc:
             return str(exc)
         self.refresh(force=True)
@@ -1746,9 +1817,14 @@ class TimelineWidget(QtWidgets.QWidget):
             _later(actions[chosen])
 
     def find_in_browser(self, name):
-        from . import browser_ui
+        from . import browser_ui, commands
 
-        browser_ui.find(name)
+        if browser_ui.find(name):
+            return
+        # (a step with no row of its own, a Remove of a body: the click did nothing, silent)
+        item = self._timeline.find(name) if self._timeline is not None else None
+        title = item.display if item is not None else name
+        commands.tell("%s has no row in the browser: only the timeline lists it." % title)
 
     def find_in_window(self, name):
         obj = self._object(name)
@@ -1850,17 +1926,22 @@ class TimelineWidget(QtWidgets.QWidget):
         menu.addSeparator()
         many = len(self._selected) > 1
         if many:  # Fusion: Suppress Features works on the whole selection
-            add(
+            suppress = add(
                 "Unsuppress Features" if item.suppressed else "Suppress Features",
                 lambda: self.suppress_selected(not item.suppressed),
                 ops.can_suppress(obj),
             )
         else:
-            add(
+            suppress = add(
                 "Unsuppress Features" if item.suppressed else "Suppress Features",
                 lambda: self.toggle_suppress(item.name),
                 ops.can_suppress(obj),
             )
+        why = ops.why_not_suppress(obj, self._timeline)
+        if why:  # a greyed entry says why
+            suppress.setToolTip(why)
+            suppress.setStatusTip(why)
+            menu.setToolTipsVisible(True)
         add("Roll History Marker Here", lambda: self.roll_here(item.name), not many)
         menu.addSeparator()
         add("Rename", lambda: self.rename(item.name), not many)

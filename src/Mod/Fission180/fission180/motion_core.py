@@ -317,6 +317,16 @@ def study_step(seconds, steps=STUDY_STEPS, speed=1.0, mode="once"):
     return travelled, False
 
 
+def video_steps(fps, speed=1.0, steps=STUDY_STEPS):
+    """The study's step at each frame of a video of one Play Once at `speed` (Fusion renders
+    a motion study into a video): frame i at i / fps seconds, the last frame on the end."""
+    fps = max(1, int(fps))
+    steps = max(1, int(steps))
+    rate = STEPS_PER_SECOND * max(0.05, float(speed))
+    count = int(math.ceil(steps / rate * fps)) + 1
+    return [min(float(steps), i * rate / fps) for i in range(count)]
+
+
 def set_key(keys, step, value):
     """Key points with the one at `step` set to `value` (added or replaced), sorted."""
     out = [(float(s), float(v)) for s, v in keys or [] if abs(float(s) - float(step)) > 1e-9]

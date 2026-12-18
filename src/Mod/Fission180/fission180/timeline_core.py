@@ -20,6 +20,11 @@ also stand before a sketch or plane that comes after the last active solid step:
 name of the step right after the marker (``marker_before``) says so; it is ignored when
 it does not fit the Tips (after an undo, say). Before the first solid step every body
 has no Tip (an empty design, like Fusion's timeline rolled to the beginning).
+
+A Hardware part (INSERT > Hardware...) is two steps here, its component's and its Hardware
+step right after it; Fusion's inserted part is one. The marker never stands between them:
+by the Tips alone (its Hardware step rolled back) it goes before both, and a marker put
+right after the component step (dropped there, Roll History Marker Here) goes after both.
 """
 
 import re
@@ -440,6 +445,21 @@ def _status(f):
     return "ok", ""
 
 
+def _part_pair(first, second):
+    """True for a Hardware part's component step (``first``) followed by its own Hardware
+    step: one inserted part. Rows (dicts) or Items."""
+
+    def get(row, key):
+        return row.get(key) if isinstance(row, dict) else getattr(row, key, None)
+
+    if get(first, "type_id") != "App::Part":
+        return False
+    second_type = get(second, "type_id") or ""
+    if classify(second_type) != "hardware":
+        return False
+    return bool(get(first, "name")) and get(second, "component_name") == get(first, "name")
+
+
 def build(features, tips, marker_before=None):
     """The whole timeline. ``tips``: {body name: tip name or None}; ``marker_before``:
     the step right after the marker when it stands before a sketch/plane (see above)."""
@@ -465,6 +485,8 @@ def build(features, tips, marker_before=None):
             active[i] = seq.index(f["name"]) <= seq.index(tip)
     inactive = [i for i in active if not active[i]]
     marker = min(inactive) if inactive else len(rows)
+    if 0 < marker < len(rows) and _part_pair(rows[marker - 1], rows[marker]):
+        marker -= 1  # the part is not there yet: its component goes back with it
     before = ""
     if marker_before:
         names = [f["name"] for f in rows]
@@ -710,6 +732,9 @@ def marker_for_slot(timeline, slot):
     stands before a sketch/plane that follows the last of those. tips is None when the
     Tips stay as they are (only marker_before may change). A design without solid steps
     (mesh bodies only) has no Tips to set: the note alone places the marker there."""
+    items = timeline.items
+    if 0 < slot < len(items) and _part_pair(items[slot - 1], items[slot]):
+        slot += 1  # right after a Hardware part's component step: after the part
     solids = _solid_indexes(timeline)
     if not solids:
         if 0 <= slot < len(timeline.items):
@@ -829,11 +854,15 @@ def plan_move(timeline, name, slot):
     moving = timeline.find(name)
     if moving is None:
         return MovePlan(False, "Unknown step.")
+    pair = part_pair_of(timeline, name)
+    if pair:  # a Hardware part's two steps move as one, like Fusion's one step
+        return _plan_pair_move(timeline, pair, slot)
     old = moving.index
     others = [i for i in items if i.name != name]
     # Slot in the list without the moving step.
     target = slot if slot <= old else slot - 1
     target = max(0, min(target, len(others)))
+    target = _past_pair(others, target)
     new_items = others[:target] + [moving] + others[target:]
     order = tuple(i.name for i in new_items)
     if order == tuple(i.name for i in items):
@@ -921,6 +950,7 @@ def plan_group_move(timeline, gid, slot):
     others = items[:start] + items[end:]
     target = slot if slot <= start else slot - len(block)
     target = max(0, min(target, len(others)))
+    target = _past_pair(others, target)
     if 0 < target < len(others):
         left, right = others[target - 1], others[target]
         if left.group and left.group == right.group:
@@ -930,6 +960,41 @@ def plan_group_move(timeline, gid, slot):
                 % (title, left.group_name or "another group"),
                 name=block[0].name,
             )
+    return _plan_block(timeline, block, others, target, title)
+
+
+def part_pair_of(timeline, name):
+    """[component step, Hardware step] when ``name`` is either step of a Hardware part (one
+    inserted part: Fusion's one step), else []."""
+    items = timeline.items
+    for i in range(len(items) - 1):
+        if _part_pair(items[i], items[i + 1]) and name in (items[i].name, items[i + 1].name):
+            return [items[i], items[i + 1]]
+    return []
+
+
+def _past_pair(others, target):
+    """A drop between a Hardware part's two steps goes after the part (they stay together)."""
+    if 0 < target < len(others) and _part_pair(others[target - 1], others[target]):
+        return target + 1
+    return target
+
+
+def _plan_pair_move(timeline, block, slot):
+    items = list(timeline.items)
+    start, end = block[0].index, block[-1].index + 1
+    if start <= slot <= end:
+        return MovePlan(False, "", tuple(i.name for i in items), name=block[0].name)
+    others = items[:start] + items[end:]
+    target = slot if slot <= start else slot - len(block)
+    target = _past_pair(others, max(0, min(target, len(others))))
+    return _plan_block(timeline, block, others, target, block[0].display)
+
+
+def _plan_block(timeline, block, others, target, title):
+    """The MovePlan for a run of steps (``block``) put at ``target`` of the row without them
+    (``others``): refused when a step would come before something it uses."""
+    items = list(timeline.items)
     new_items = others[:target] + block + others[target:]
     order = tuple(i.name for i in new_items)
     pos = {n: k for k, n in enumerate(order)}

@@ -344,10 +344,20 @@ def _values(name, size=SIZE):
     return values
 
 
+_RANGES = {}
+
+
 def value_range(name):
-    """(lowest, highest) value of the pattern (lowest <= 0 <= highest)."""
+    """(lowest, highest) value of the pattern (lowest <= 0 <= highest). Cached: a swatch asks
+    for it at every pixel (twice), and scanning the whole grid each time made the Appearance
+    dialog take about 25 s to open in a fresh session."""
+    if name in _RANGES:
+        return _RANGES[name]
     values = _values(name) or [0.0]
-    return min(0.0, min(values)), max(0.0, max(values))
+    found = (min(0.0, min(values)), max(0.0, max(values)))
+    if _values(name) is not None:  # (a pattern that cannot be made is not remembered)
+        _RANGES[name] = found
+    return found
 
 
 def _clamp(color):

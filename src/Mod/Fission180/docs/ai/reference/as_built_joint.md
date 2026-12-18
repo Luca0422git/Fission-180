@@ -63,7 +63,7 @@ The call:
 The answer:
 
 ```text
-Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. It holds. Next: drive_joint Joint to move it. Bodies now: Body001: 111749 mm3, 140 x 80 x 10 mm; Body002: 2608.63 mm3, 55 x 10 x 5 mm; Body003: 500 mm3, 10 x 10 x 5 mm.
+Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. It holds. Next: drive_joint Joint to move it. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.
 ```
 
 ## More argument examples

@@ -697,6 +697,32 @@ class RoundStock(unittest.TestCase):
         self.assertTrue(modes["rel_cylinder"] and modes["fix_cylinder"])
 
 
+class RoundStockAlongXAndTubes(unittest.TestCase):
+    """Before: round stock stood along the setup's Z only, and Fixed size tube was not there."""
+
+    def test_along_x(self):
+        stock = core.setup_options(
+            {"stock": {"mode": "rel_cylinder", "axis": "x", "side": 2, "top": 3, "bottom": 1}}
+        )["stock"]
+        r = core.round_stock([0, 0, -10, 40, 30, 0], stock, reach=12.0)
+        self.assertEqual(r["axis"], 0)
+        self.assertEqual((r["lo"], r["hi"], r["radius"]), (-1.0, 43.0, 14.0))
+        self.assertEqual(core.round_box(r), [-1.0, 1.0, -19.0, 43.0, 29.0, 9.0])
+
+    def test_tube(self):
+        stock = core.setup_options(
+            {"stock": {"mode": "fix_tube", "diameter": 66, "inner_diameter": 26, "height": 12}}
+        )["stock"]
+        r = core.round_stock([-30, -30, -11, 30, 30, -1], stock)
+        self.assertEqual((r["radius"], r["inner"], r["lo"], r["hi"]), (33.0, 13.0, -12.0, 0.0))
+        with self.assertRaises(core.CamError):
+            core.setup_options(
+                {"stock": {"mode": "fix_tube", "diameter": 20, "inner_diameter": 30}}
+            )
+        with self.assertRaises(core.CamError):
+            core.setup_options({"stock": {"mode": "rel_cylinder", "axis": "w"}})
+
+
 class Paths(unittest.TestCase):
     def test_parse_keeps_commands_parameters_and_lines(self):
         got = core.parse_gcode("(a comment)\nN10 G0 X1 Y-2.5 ; go\nG1 Z-1 F100\nX5\n%\nM3 S1000\n")

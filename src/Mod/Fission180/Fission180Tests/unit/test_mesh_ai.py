@@ -166,6 +166,14 @@ class Advice(unittest.TestCase):
             ai.estimate_seconds(10000, "prismatic"), ai.estimate_seconds(10000, "faceted")
         )
         self.assertGreaterEqual(ai.estimate_seconds(1), 0.2)
+        # a noisy scan takes longer to fit than a CAD export (patch 4.5.x)
+        self.assertGreater(
+            ai.estimate_seconds(20000, "prismatic", 1.0), 5 * ai.estimate_seconds(20000)
+        )
+        self.assertGreater(
+            ai.estimate_seconds(20000, "organic"), ai.estimate_seconds(20000, "prismatic")
+        )
+        self.assertLess(ai.triangles_for(15.0, "prismatic", 1.0), ai.triangles_for(15.0))
         self.assertEqual(ai.seconds_words(0.4), "under a second")
         self.assertEqual(ai.seconds_words(12.2), "about 12 s")
         self.assertEqual(ai.seconds_words(300), "about 5 minutes")
@@ -442,8 +450,11 @@ class Catalogue(unittest.TestCase):
             "combine_face_groups needs at least two groups",
             v("mesh_prepare", {"kind": "combine_face_groups", "groups": [1]}),
         )
+        # (Organic exists since patch 4.5.x: free-form areas become smooth surfaces)
+        self.assertEqual(v("convert_mesh", {"method": "organic"}), [])
         self.assertIn(
-            "method must be one of: prismatic, faceted", v("convert_mesh", {"method": "organic"})
+            "method must be one of: prismatic, organic, faceted",
+            v("convert_mesh", {"method": "smooth"}),
         )
         self.assertIn(
             "surface_deviation and normal_deviation need refinement custom",

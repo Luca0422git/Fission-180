@@ -78,6 +78,18 @@ def _():
     )
 
 
+@icon("fp_export_step")
+def _():
+    # the flat sheet and a solid slab (a STEP body) in the export badge
+    return (
+        _flat_sheet(dash=False)
+        + rect(24, 28, 20, 12, DBLUE[1], 2)
+        + poly([(28, 37), (36, 37), (40, 33), (32, 33)], WHITE)
+        + poly([(36, 37), (40, 33), (40, 35), (36, 39)], GREY[1])
+        + poly([(28, 37), (36, 37), (36, 39), (28, 39)], GREY[0])
+    )
+
+
 @icon("fp_finish")
 def _():
     return circle(24, 24, 16, GREEN) + path("M15 24 L22 31 L34 17", WHITE, 4)

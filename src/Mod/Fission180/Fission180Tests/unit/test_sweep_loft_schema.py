@@ -146,7 +146,7 @@ class SweepLoftSchemaTests(unittest.TestCase):
         # wave 4: sweep joining two bodies, two sweeps driven by parameters, a loft cutting
         # two bodies; AI tools: a rib far from its sketch's origin (sf_rib_far_from_origin)
         self.assertEqual(
-            counts, {"sf_sweep_": 18, "sf_loft_": 22, "sf_rib_": 7, "sf_web_": 7}, counts
+            counts, {"sf_sweep_": 18, "sf_loft_": 22, "sf_rib_": 12, "sf_web_": 9}, counts
         )
 
 

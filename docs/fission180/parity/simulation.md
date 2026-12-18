@@ -71,12 +71,26 @@ again) runs in the docs runner.
   meshes across a gap; not built.
 - **Contacts other than Bonded need the Gmsh mesh**: when Gmsh fails and Netgen meshes the
   model, the mesh has no groups telling the bodies' elements apart, so every contact is solved
-  as Bonded, with a note. Where three bodies meet along one edge and only one pair is not
-  Bonded, the third body stays joined to the first body's side there.
+  as Bonded, with a note. The cut goes between a contact's first body (with the bodies glued
+  to it) and its second (with the bodies glued to that one), so where three bodies meet along
+  an edge the third stays with its own side (engine check "three bodies along one edge").
+- **Penetration Type** (Separation, Rough): Symmetric (default, two CalculiX node-to-face
+  pairs) or Unsymmetric (one), per pair in the Contact Manager; pressed blocks 39 989 N and
+  39 979 N against 40 000 N.
+- **Held through a contact**: Bonded, Rough and Separation with friction make one piece of
+  the two bodies; Sliding and Separation without friction hold a neighbour only along the
+  contact's normal (from a piece held completely), so the pre-check names a body that could
+  still slide off and DOF View shows how (engine check "held only through a frictionless
+  contact").
 - **Contact pressure results** are not shown (CalculiX's contact output is not requested).
-- **Several load cases in one study**: not built (one load case per study; clone the study for
-  another set of loads, as Fusion users often do). CalculiX can solve several `*STEP`s; the
-  study items have no load case yet.
+- **Load cases** (0.1.0-beta.4.5.1): a study holds several; each its own constraints, loads
+  and gravity (a New Load Case starts without gravity, Clone copies it; a study saved before
+  keeps its gravity in its first case), sharing the bodies, materials, contacts and mesh;
+  solved one after the other on the same mesh, a result object and a summary per case; the
+  pre-check checks every case and names the one at fault; the Report has a part per case.
+  Adaptive refinement judges the active case. Engine checks: a cantilever's two cases
+  against beam theory (0.3 % each), gravity per case (rho g L in one case, only the pull in
+  the other), a report with both cases' loads and reactions.
 - **Hydrostatic pressure, Remote Moment, Linear / Angular Global Load, Point Mass, Remote
   constraint, bolt connectors**: not built (research 9.1 "Later"). A remote moment is the same
   as a Moment on the faces for a deformable link.
@@ -179,14 +193,15 @@ G = guess (the Fission 180 choice when the sources are silent).
 | `sim_setup_odd` | odd actions: Delete on the study with Structural Loads open (the dialog ends first, no New Study dialog, Undo), leaving for DESIGN with Study Materials open, deleting a meshed study (Show Mesh off, Undo brings it back unshown), an empty name refused, Delete refused while it solves (told why), a new load dialog not starting on the faces a row lit up, Ctrl+Z in a pick dialog, DOF View on / off, Edit Gravity + Esc, designs closed with Structural Loads or Settings open (no undo step left open, no error, the next design's Generate Mesh runs), two rows Ctrl-picked and deleted in one undo step, the only constraint suppressed: Repair says so, the Solve dialog and Load Case Attributes closing with their design |
 | `sim_setup_units` | Document Settings > Units: Inch from the SIMULATION browser; a force typed as 50 (lbf) kept as 222.4 N, the browser and Load Case Attributes in lbf, Edit + OK changes nothing, psi, inches for Local Mesh Control, the mesh size and the contact tolerance (0.1 mm kept exactly); back to Millimeter |
 | `sim_contacts` | Contact Manager: Automatic (Bonded), Separation with friction 0.2, OK (one undo step: Undo / Redo), Sliding then Esc (nothing changed); Automatic Contacts: Rough as the study's type, Generate keeps the pair's own type; the pair back to Automatic (Rough); a Fixed and a 500 N force: solved, a result per body, the reactions take the 500 N |
+| `sim_load_cases` | Right-click Load Case 1 > New Load Case (active; Undo / Redo), a Fixed and a 300 N load into it, Rename to Lifted in the row, Solve: the legend's Load Case selector lists both, Load Case 1 chosen there shows its results (Lifted / 1.125, beam theory) without making the study out of date, a double-click on Lifted in the browser brings its results back, Delete Load Case takes its items |
 
 ### Known gaps
 
 - **Simplify** (simulation models, Remove Features, Replace with Primitives) is greyed: a study
   uses the design as it is; a body is left out with Study Materials' In Study or the browser's
   Exclude from Study.
-- **Several load cases** per study are not built: each study has one "Load Case 1" (clone the
-  study instead). Load case clone / activate are absent.
+- **Load cases**: New / Clone / Rename / Delete / Activate from the Load Case row's right-click
+  menu (double-click activates); the SETUP commands add to the active case; gravity is shared.
 - **Safety factor basis per body**: Fusion chooses it per row of Study Materials; the engine
   keeps one basis per study, so the dialog has one Safety Factor choice under the table.
 - **Manual contacts** (contacts between faces that do not touch), Offset Bonded, Bolt and
@@ -267,7 +282,7 @@ and 3rd principal stress; where the plot opens was not found).
 | Safety factor capped at 15; no legend min / max for it | Scale 0 .. 15, red low, blue high | F[89] F[90] T[107] |
 | Legend options: colour transitions (bands) | "..." > Smooth Colours / Colour Bands (9 bands) | Autodesk legend help |
 | Legend Min/Max (legacy viewer: RESULT TOOLS > Legend Min/Max; not for the safety factor); the colour bar's sliders: drag the top or the bottom of the legend to narrow the range, hiding what is beyond | RESULT TOOLS > Legend Min/Max and the legend's "..." menu: Min and Max in the legend's unit, Reset; **the colour bar's two ends have handles**: drag one and let go to narrow the range, double-click the bar for the result's own range; values beyond take the end colours, or are **drawn grey** with "..." > Grey Outside the Range (Fission 180's grey for Fusion's hiding); the legend shows the result's own min / max and says the colours' range; none of it for the safety factor | A[53] F[90], web excerpts (Fusion blog, AU handout) |
-| Results Details button next to the Load Case selector | The "i" button in the legend (one load case per study: no selector) | A[61] |
+| Results Details button next to the Load Case selector | The "i" button in the legend; the Load Case selector above it with several load cases (0.1.0-beta.4.5.1) | A[61] |
 
 ### RESULTS tab commands
 
@@ -310,8 +325,9 @@ and 3rd principal stress; where the plot opens was not found).
 - **Shear strain components**: CalculiX's shear strains are tensor values (half the engineering
   shear strain); left out rather than shown with an uncertain meaning. Normal and principal
   strains are shown.
-- **Load case selector**: one load case per study.
-- **Report**: one load case per study (no load case choice), no result steps (Static Stress has
+- **Load case selector**: the legend's drop-down (shown with several load cases) switches the
+  results and the active load case.
+- **Report**: the active load case only (choose it in the legend first), no result steps (Static Stress has
   one); the pictures use the camera as it is when Save is pressed.
 - **Point Probes' grips**: three separate arrows (X, Y, Z), not Fusion's one triad
   manipulator.

@@ -28,7 +28,7 @@ and delete.py), as in Fusion.
 import FreeCAD as App
 import Part
 
-from . import bodies, split_core
+from . import bodies, flat_faces, split_core
 
 TYPE = "PartDesign::FeaturePython"
 PIECE_TYPE = "Part::FeaturePython"
@@ -110,7 +110,7 @@ def tool_shape(tool, extend, around, fit=False):
     if fit:
         around = _with(around, face)  # the extension still holds the face itself
     if extend:
-        if surface.TypeId == "Part::GeomPlane":
+        if flat_faces.flat(face):  # (a tapered extrude's B-spline wall too)
             normal = face.normalAt(*_mid_uv(face))
             return _plane_face(face.CenterOfMass, normal, around, size, fit)
         if surface.TypeId == "Part::GeomCylinder":

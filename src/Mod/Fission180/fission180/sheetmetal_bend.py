@@ -27,6 +27,7 @@ Also here: the helpers the other forming tools share (frames, strips of sheet, e
 import FreeCAD as App
 
 from . import bodies, log, sheetmetal, sheetmetal_bend_core as core
+from . import merge_faces
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -124,7 +125,7 @@ def fuse_all(base, others, refine=True):
         out = base.fuse(shapes, 1e-5)
     if refine:
         try:
-            out = out.removeSplitter()
+            out = merge_faces.refined(out)
         except Exception:
             pass
     return out
@@ -962,7 +963,7 @@ def build(obj):
     )
     if obj.Refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     return result

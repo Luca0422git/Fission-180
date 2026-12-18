@@ -1170,7 +1170,7 @@ SHEET_METAL = [
     {
         "tool": "add_drawing_view",
         "args": {"kind": "base", "bodies": ["Flange1"], "orientation": "Home", "scale": 1},
-        "contains": ["base view: BaseView 'Base View001'"],
+        "contains": ["base view: BaseView 'Base View' (id 'BaseView001')"],
         "check": step("AI: Base view"),
     },
     {

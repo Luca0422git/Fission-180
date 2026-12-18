@@ -62,7 +62,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Generate Face Groups (208 -> 208 triangles). The body now: plate001 (id 'FaceGroups'): 208 triangles, 60 x 40 x 10 mm, closed (watertight), 23498.8 mm3. plate001 has 7 face groups (inspect_mesh detail groups lists them). plate001 is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.
+Done: AI: Generate Face Groups (208 -> 208 triangles). The body now: plate (id 'FaceGroups'): 208 triangles, 60 x 40 x 10 mm, closed (watertight), 23498.8 mm3. plate has 7 face groups (inspect_mesh detail groups lists them). plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second. No solid body yet.
 Took under a second.
 ```
 

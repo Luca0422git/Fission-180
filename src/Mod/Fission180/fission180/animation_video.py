@@ -18,6 +18,12 @@ FFmpeg library and no Qt Multimedia.)
 The frames are rendered off screen (the view's saveImage) at the size asked, one per timer
 tick, so the window stays alive, shows the progress and Cancel stops it. Nothing of the
 design changes; when it ends the view shows the playhead's moment again.
+
+A video file is written under a name of its own beside the one asked (PART_SUFFIX) and takes
+that name only once it is complete: a video stopped half way (Cancel, an error, the design or
+the program closed meanwhile) never leaves a half-written file under the name asked, nor takes
+away a file of that name that was there before. A design closed while its video is written
+ends the video at once (its 3D view is going: touching it would crash).
 """
 
 import os
@@ -36,6 +42,41 @@ MAX_MP4_WIDTH, MAX_MP4_HEIGHT = 4096, 2304  # (mp4_h264_core: what Windows plays
 EXTENSIONS = {"avi": "avi", "mp4": "mp4", "png": "png"}
 JPEG_QUALITY = 92
 _JOB = [None]
+PART_SUFFIX = ".part"  # the file being written: "Video.mp4.part" until it is complete
+CLOSED = "the design was closed"
+_LIVE = []  # the jobs not finished yet (Publish Video's, Motion Study's Save Video, the AI's)
+_WATCH = [None]
+
+
+def part_path(path):
+    """Where the video asked at `path` is written until it is complete."""
+    return path + PART_SUFFIX
+
+
+class _Watch:
+    """A design closed (also by quitting the program) ends its videos at once."""
+
+    def slotDeletedDocument(self, doc):
+        try:
+            name = doc.Name
+        except Exception:
+            return
+        for job in list(_LIVE):
+            try:
+                if not job.finished and job.doc_name == name:
+                    job.design_closed()
+            except Exception as exc:
+                warn("publish video: %s" % exc)
+
+
+def _watch():
+    if _WATCH[0] is None:
+        try:
+            _WATCH[0] = _Watch()
+            App.addDocumentObserver(_WATCH[0])
+        except Exception as exc:
+            _WATCH[0] = None
+            warn("publish video: closed designs not watched (%s)" % exc)
 
 
 def mp4_problem():
@@ -172,6 +213,8 @@ class Job:
 
     def __init__(self, doc, settings, on_progress=None, on_finished=None):
         self.doc = doc
+        self.doc_name = doc.Name
+        self.gone = False  # its design was closed
         self.settings = settings
         self.on_progress = on_progress
         self.on_finished = on_finished
@@ -187,16 +230,19 @@ class Job:
         self.folder = tempfile.mkdtemp(prefix="fission180-video-")
         self.writer = None
         self.out_folder = None
+        self.part = None  # the file being written (it takes settings["path"] when complete)
         kind = settings["format"]
         if kind == "avi":
+            self.part = part_path(settings["path"])
             self.writer = video.AviWriter(
-                settings["path"], settings["width"], settings["height"], settings["fps"]
+                self.part, settings["width"], settings["height"], settings["fps"]
             )
         elif kind == "mp4":
             from . import mp4_h264_core
 
+            self.part = part_path(settings["path"])
             self.writer = mp4_h264_core.Mp4Writer(
-                settings["path"], settings["width"], settings["height"], settings["fps"]
+                self.part, settings["width"], settings["height"], settings["fps"]
             )
         elif kind == "png":
             self.out_folder = os.path.splitext(settings["path"])[0]
@@ -204,6 +250,24 @@ class Job:
         self.timer = QtCore.QTimer()
         self.timer.setInterval(0)
         self.timer.timeout.connect(self._tick)
+        _LIVE.append(self)
+        _watch()
+
+    def _alive(self):
+        """The design and its 3D view are still there (a design closed while its video is
+        written: its view is gone, touching it would crash)."""
+        if self.gone:
+            return False
+        try:
+            return self.doc_name in App.listDocuments() and animation_view.view_of(self.doc) is not None
+        except Exception:
+            return False
+
+    def design_closed(self):
+        """Its design is being closed: the video ends now, nothing of it kept, the view not
+        touched."""
+        self.gone = True
+        self._end(error=CLOSED)
 
     def start(self):
         if self.view is None:
@@ -225,6 +289,10 @@ class Job:
         try:
             if self.finished:
                 return
+            if not self._alive():
+                self.gone = True
+                self._end(error=CLOSED)
+                return
             if self.done >= len(self.frames):
                 self._encode()
                 return
@@ -236,8 +304,26 @@ class Job:
         except Exception as exc:
             self._end(error=str(exc))
 
-    def _render(self, board, t, index):
+    def _show_frame(self, board, t):
+        """Put the design as it is at this frame (subclasses: another source of frames)."""
         animation_view.show(self.doc, board, t, camera=True)
+
+    def _restore_view(self):
+        """The view as it was: the playhead's moment and the person's camera."""
+        if not self._alive():
+            return
+        if self.camera is not None and self.view is not None:
+            animation_view.set_camera(self.view, self.camera)
+        from . import animation_ui
+
+        if animation_ui.active() and App.ActiveDocument is self.doc:
+            animation_ui.refresh_view(force=True)
+            animation_ui._remember_camera()
+        else:  # (its design is not the one in front any more: drawn as the design has it)
+            animation_view.restore(self.doc)
+
+    def _render(self, board, t, index):
+        self._show_frame(board, t)
         s = self.settings
         shot = os.path.join(self.folder, "shot.png")
         if os.path.isfile(shot):
@@ -272,6 +358,7 @@ class Job:
         s = self.settings
         if s["format"] in ("avi", "mp4"):
             self.writer.close()
+            os.replace(self.part, s["path"])  # complete: it takes its name
             self._end(path=s["path"])
         else:
             self._end(path=self.out_folder)
@@ -290,29 +377,23 @@ class Job:
         self.error, self.result = error, path
         if self.writer is not None and not self.writer.closed:
             self.writer.abort()
-        if error:
-            for leftover in (self.settings["path"],):
-                try:
-                    if self.settings["format"] != "png" and os.path.isfile(leftover):
-                        os.remove(leftover)
-                except Exception:
-                    pass
+        if self.part is not None and os.path.isfile(self.part):
+            try:  # (stopped half way: only the file being written goes)
+                os.remove(self.part)
+            except Exception as exc:
+                warn("publish video: %s not removed (%s)" % (self.part, exc))
         shutil.rmtree(self.folder, ignore_errors=True)
         if _JOB[0] is self:
             _JOB[0] = None
-        try:  # the view as it was: the playhead's moment and the person's camera
-            if self.camera is not None and self.view is not None:
-                animation_view.set_camera(self.view, self.camera)
-            from . import animation_ui
-
-            if animation_ui.active() and App.ActiveDocument is self.doc:
-                animation_ui.refresh_view(force=True)
-                animation_ui._remember_camera()
-            else:  # (its design is not the one in front any more: drawn as the design has it)
-                animation_view.restore(self.doc)
+        if self in _LIVE:
+            _LIVE.remove(self)
+        try:
+            self._restore_view()
         except Exception as exc:
             warn("publish video: %s" % exc)
-        if error and not quiet:
+        if error == CLOSED:
+            log("publish video stopped: %s" % error)
+        elif error and not quiet:
             log("publish video failed: %s" % error)  # (the dialog shows it to the person)
         if self.on_finished is not None and not (quiet and self.cancelled):
             try:

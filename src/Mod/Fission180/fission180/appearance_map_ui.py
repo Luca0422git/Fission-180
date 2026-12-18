@@ -178,7 +178,12 @@ class TextureMapPanel(BodyPanel):
         from . import material
 
         self.body_label.setText(material.body_name(body))
-        self._load(mapping.with_defaults(appearance.get_map(body)))
+        options = appearance.get_map(body)
+        if appearance.legacy(appearance.get(body)):
+            # an old design's body: shown in today's arithmetic, placed where its pattern
+            # is drawn now, so the first change moves nothing else
+            options = appearance.converted_map(body) or options
+        self._load(mapping.with_defaults(options))
         if has_pattern(body):
             self.info.setText("")
             self.message.setText("")

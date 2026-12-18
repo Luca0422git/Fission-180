@@ -252,3 +252,37 @@ class LeftHandTaps(unittest.TestCase):
     def test_mach3_and_masso_stay_refused_with_why(self):
         self.assertIn("no tapping of its own", core.tap_refusal("mach3_mach4"))
         self.assertIn("no tapping of its own", core.tap_refusal("refactored_masso_g3"))
+
+
+class HelixRapids(unittest.TestCase):
+    """Before: Bore and Circular kept FreeCAD's Helix rapid moves down to the hole's top and
+    across to the helix's start: with stock above the hole (1 mm by default), a rapid move
+    into material."""
+
+    HELIX = """G0 Z15.000000
+G0 F0.000000 Z5.000000
+G0 F0.000000 X-30.000000 Y-15.000000 Z5.000000
+G0 F0.000000 X-30.000000 Y-15.000000 Z-1.000000
+G0 F0.000000 X-27.000000 Y-15.000000
+G1 F5.666667 Z-1.000000
+G3 F17.000000 I-3.000000 J0.000000 X-33.000000 Y-15.000000 Z-2.500000
+G0 Z15.000000"""
+
+    def test_no_rapid_below_the_feed_height(self):
+        text = core.feeds_below(self.HELIX, 4.0, 2.0, 10.0)
+        lines = text.splitlines()
+        self.assertEqual(lines[3], "G1 F2.000000 X-30.000000 Y-15.000000 Z-1.000000")
+        self.assertEqual(lines[4], "G1 F10.000000 X-27.000000 Y-15.000000 Z-1.000000")
+        self.assertEqual(lines[-1], "G0 Z15.000000")  # (up and away stays rapid)
+        for s in segs(text):  # (a rapid may only end at or above the Feed Height: up is fine)
+            if s["kind"] == "rapid":
+                self.assertGreaterEqual(s["points"][-1][2], 4.0 - 1e-9, s)
+
+    def test_planned_for_bore_and_circular(self):
+        heights = {"clearance": 15.0, "retract": 5.0, "feed": 4.0, "top": -1.0, "bottom": -16.0}
+        for kind in ("bore", "circular"):
+            options = core.op_options(kind, {"tool": core.tool({"diameter": 6.0})})
+            plan = core.engine_plan(
+                kind, options, {"heights": heights, "parts": [{"base": [], "diameter": 12.0}]}
+            )
+            self.assertEqual(plan[0]["feed_below"]["z"], 4.0)

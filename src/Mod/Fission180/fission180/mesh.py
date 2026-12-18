@@ -157,9 +157,38 @@ def topology(mesh):
 def signed_volume(mesh):
     """The volume the faces enclose, negative when they point inward. (FreeCAD's
     Mesh.Volume is always positive: it cannot tell an inside-out body.)"""
-    if mesh.CountFacets == 0:
-        return 0.0
-    return core.signed_volume(*topology(mesh))
+    return volume_and_area(mesh)[0]
+
+
+def volume(mesh):
+    """The volume a mesh encloses (positive), right wherever it stands: FreeCAD's
+    Mesh.Volume adds up tetrahedra from the origin in single precision, so far away it is off
+    (a 4,165 mm3 sphere 3 m from the origin read 4,778)."""
+    return abs(volume_and_area(mesh)[0])
+
+
+def area(mesh):
+    """The area of a mesh's faces, in double precision about its middle (see volume)."""
+    return volume_and_area(mesh)[1]
+
+
+def volume_and_area(mesh):
+    """(signed volume, area) of a FreeCAD mesh, in double precision about the middle of its
+    box (numpy)."""
+    import numpy as np
+
+    if mesh is None or mesh.CountFacets == 0:
+        return 0.0, 0.0
+    if not hasattr(mesh, "Topology"):  # (a stand-in that only knows its numbers)
+        return float(mesh.Volume), float(getattr(mesh, "Area", 0.0))
+    points, facets = mesh.Topology
+    p = np.array([(v.x, v.y, v.z) for v in points], dtype=float).reshape(-1, 3)
+    f = np.array(facets, dtype=np.int64).reshape(-1, 3)
+    p = p - 0.5 * (p.min(axis=0) + p.max(axis=0))
+    a, b, c = p[f[:, 0]], p[f[:, 1]], p[f[:, 2]]
+    cross = np.cross(b - a, c - a)
+    signed = float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6.0)
+    return signed, float(0.5 * np.linalg.norm(cross, axis=1).sum())
 
 
 def from_topology(points, facets):
@@ -462,7 +491,7 @@ def _drop_inner_shells(mesh):
         inner = False
         if probe is not None:
             for other in closed:
-                if other is part or other.Volume < part.Volume:
+                if other is part or volume(other) < volume(part):
                     continue
                 if _inside(other, probe):
                     inner = True
@@ -564,7 +593,7 @@ def reduce_mesh(
     work = mesh.copy()
     wanted = core.reduce_target_count(count, target, proportion, face_count)
     if wanted is None:
-        work.decimate(core.quadric_tolerance(tolerance), 1.0)
+        work = _reduce_within(mesh, float(tolerance))
     elif reduce_type == "Uniform" and mesh.isSolid():
         edge = math.sqrt(work.Area / (0.4330127018922193 * wanted))
         work = _uniform_surface(work, edge, sharp=True)
@@ -574,6 +603,89 @@ def reduce_mesh(
         work.decimate(int(wanted))
     _orient_outward(work)
     return work
+
+
+REDUCE_STEPS = 8  # tries at most when FreeCAD's decimation strays too far (_reduce_within)
+REDUCE_STATE = {"tries": 0}  # the last Reduce's decimations (for the tests: fewer is quicker)
+
+
+def _reduce_within(mesh, tolerance):
+    """Reduce to a deviation of `tolerance` mm. FreeCAD's decimation takes the tolerance but
+    on big meshes stops on its reduction factor alone (a 179,400-face sphere "within 0.01
+    mm" came back 2.1 mm off, a fifth of its volume gone), so the result is measured
+    (mesh_distance_core: each mesh's points within the tolerance of the other's surface)
+    and, when it strays, fewer faces are taken off (a search over the faces kept)."""
+    quadric = core.quadric_tolerance(tolerance)
+    check = _Deviation(mesh, tolerance)
+    work = mesh.copy()
+    work.decimate(quadric, 1.0)
+    REDUCE_STATE["tries"] = 1
+    if not check.strays(work):
+        return work
+    count = mesh.CountFacets
+    good, bad = mesh.copy(), work.CountFacets
+    for _ in range(REDUCE_STEPS):
+        # (the faces to keep: twice the most that strayed until a try holds (the answer is
+        # mostly just above it), then halfway on a log scale between the two; done once they
+        # are within 10 %. The original's grid is kept between tries.)
+        if good.CountFacets <= 1.1 * bad:
+            break
+        if good.CountFacets < count:
+            keep = math.sqrt(float(bad) * good.CountFacets)
+        else:
+            keep = min(2.0 * bad, 0.5 * (bad + count))
+        trial = mesh.copy()
+        trial.decimate(quadric, max(0.0, min(1.0, 1.0 - keep / count)))
+        REDUCE_STATE["tries"] += 1
+        if trial.CountFacets >= good.CountFacets or trial.CountFacets <= bad:
+            break  # (FreeCAD's decimation will not land between them)
+        if check.strays(trial):
+            bad = trial.CountFacets
+        else:
+            good = trial
+    log(
+        "mesh Reduce: FreeCAD's decimation went past %.4g mm; %d -> %d faces within it"
+        % (tolerance, count, good.CountFacets)
+    )
+    return good
+
+
+class _Deviation:
+    """Whether a reduced mesh lies farther than the tolerance from the original somewhere:
+    its corners and face centres from the original's faces, and the original's corners (at
+    most `most`, evenly picked) from its faces."""
+
+    def __init__(self, original, tolerance, most=20000):
+        from . import mesh_distance_core as distance
+
+        self.tolerance = tolerance
+        points, facets = _arrays(original)
+        self.surface = distance.Surface(points[facets], tolerance)
+        self.points = points[:: max(1, len(points) // most)]
+
+    def strays(self, reduced):
+        from . import mesh_distance_core as distance
+
+        points, facets = _arrays(reduced)
+        if not len(facets):
+            return True
+        tris = points[facets]
+        # (cheapest first: the result's corners, then its face centres, then the original's
+        # corners, each stopping at the first point too far)
+        if self.surface.strays(points) or self.surface.strays(tris.mean(axis=1)):
+            return True
+        return distance.Surface(tris, self.tolerance).strays(self.points)
+
+
+def _arrays(mesh):
+    """(points (n, 3), facets (m, 3)) of a FreeCAD mesh as numpy arrays."""
+    import numpy as np
+
+    points, facets = mesh.Topology
+    return (
+        np.array([(p.x, p.y, p.z) for p in points], dtype=float).reshape(-1, 3),
+        np.array(facets, dtype=np.int64).reshape(-1, 3),
+    )
 
 
 def _uniform_surface(mesh, edge, sharp=False):
@@ -627,12 +739,25 @@ def remesh_mesh(
     return work
 
 
-def smooth_mesh(mesh, smoothness=core.DEFAULT_SMOOTHNESS):
+SMOOTH_VERSION = 2  # what a new Smooth step computes (smooth_mesh)
+
+
+def smooth_mesh(mesh, smoothness=core.DEFAULT_SMOOTHNESS, version=SMOOTH_VERSION):
+    """Smooth the whole body. Version 2 (from 2026-12-18): Taubin's two steps (lambda 0.5,
+    mu -0.53) on the mesh's own neighbours, then the volume the rounds took put back by
+    moving every point along its normal (mesh_core.taubin_keep_volume): a sphere at 0.5
+    keeps its volume, where FreeCAD's smoothing (version 1, still used by steps saved
+    before) shrank it 13 %."""
     work = mesh.copy()
     rounds = core.smooth_iterations(smoothness)
-    if rounds:
+    if not rounds:
+        return work
+    if version < 2:
         work.smooth(Method="Taubin", Iteration=rounds)
-    return work
+        return work
+    points, facets = topology(work)
+    smoothed = core.taubin_keep_volume(points, facets, rounds)
+    return from_topology(smoothed, facets)
 
 
 def reverse_mesh(mesh, groups=None, selected=None):
@@ -665,19 +790,64 @@ def shell_mesh(mesh, thickness):
     _orient_outward(work)
     points, facets = topology(work)
     inner_points = core.offset_points(points, facets, -thickness)
+    inner_facets = facets
     inner = from_topology(inner_points, facets)
     if inner.hasSelfIntersections():
-        raise MeshError(
-            "A %.2f mm wall is too thick for this body: its inside wall would cross itself. "
-            "Try a thinner wall." % thickness
-        )
-    inside = core.signed_volume(inner_points, facets)
+        # where the body has an inside crease (two round parts joined) the moved-in wall
+        # folds over itself: what it encloses is the inside wall (the exact mesh booleans
+        # untangle it), as in Fusion
+        untangled = _untangle(inner_points, facets)
+        if untangled is None:
+            raise MeshError(
+                "A %.2f mm wall is too thick for this body: its inside wall would cross "
+                "itself. Try a thinner wall." % thickness
+            )
+        inner = _without_empty_parts(from_topology(*untangled))
+        inner_points, inner_facets = topology(inner)
+        if not inner.isSolid() or not inner.CountFacets:
+            raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
+    inside = core.signed_volume(inner_points, inner_facets)
     if inside <= 0 or inside >= core.signed_volume(points, facets):
         raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
     inner.flipNormals()
     result = work.copy()
     result.addMesh(inner)
     return result
+
+
+def _without_empty_parts(mesh):
+    """The mesh without its closed parts that enclose (next to) nothing: a millionth of its
+    box (folds of the moved-in wall lying flat on themselves)."""
+    import Mesh
+
+    parts = list(mesh.getSeparateComponents())
+    if len(parts) < 2:
+        return mesh
+    box = mesh.BoundBox
+    least = 1e-6 * max(box.XLength * box.YLength * box.ZLength, 1e-12)
+    kept = [p for p in parts if volume(p) > least]
+    if len(kept) == len(parts) or not kept:
+        return mesh
+    result = Mesh.Mesh()
+    for part in kept:
+        result.addMesh(part)
+    return result
+
+
+def _untangle(points, facets):
+    """A closed surface that crosses itself as the one it encloses (mesh_boolean_core
+    .untangle): (points, facets), the same when it does not cross itself after all (FreeCAD's
+    check also counts faces that only nearly touch), None when that cannot be worked out."""
+    from . import mesh_boolean_core
+
+    try:
+        found = mesh_boolean_core.untangle(points, facets)
+    except Exception as exc:
+        log("mesh: a surface that crosses itself could not be untangled (%s)" % exc)
+        return None
+    if found is None:
+        return [tuple(p) for p in points], [tuple(f) for f in facets]
+    return [tuple(p) for p in found[0].tolist()], [tuple(f) for f in found[1].tolist()]
 
 
 def _plane_side_counts(points, origin, normal):
@@ -721,12 +891,28 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
         merged, groups = _join_halves(kept, other, size_of(mesh))
         return merged, None, groups
     if fill != "No Fill":
-        _cap(kept, origin, normal, fill)
+        closed = mesh.isSolid()
+        kept = _capped(kept, origin, normal, fill, closed)
         if cut_type == "Split Body":
-            _cap(other, origin, core.scale(normal, -1.0), fill)
+            other = _capped(other, origin, core.scale(normal, -1.0), fill, closed)
     if kept.CountFacets == 0:
         raise MeshError("Nothing is left on this side: use Flip to keep the other side.")
     return kept, (other if cut_type == "Split Body" else None), None
+
+
+def _capped(half, origin, normal, fill, closed):
+    """The half with its cut filled. A Uniform fill that leaves a closed body open (seen where
+    the plane runs exactly through a ring of the mesh's own points) is done again the
+    Minimal way, which closes it (said in the log)."""
+    work = half.copy()
+    _cap(work, origin, normal, fill)
+    if fill == "Uniform" and closed and not work.isSolid():
+        again = half.copy()
+        _cap(again, origin, normal, "Minimal")
+        if again.isSolid():
+            log("Plane Cut: the Uniform fill left the cut open; filled the Minimal way")
+            return again
+    return work
 
 
 def _join_halves(kept, other, size):
@@ -762,11 +948,22 @@ def _cap(mesh, origin, normal, fill):
         return
     size = max(core.diagonal(points), 1e-9)
     tol = 1e-5 * size
-    on_plane = [
-        loop
-        for loop in loops
-        if all(abs(core.dot(core.sub(points[i], origin), normal)) <= tol * 10 for i in loop)
-    ]
+    on_plane = []
+    for loop in loops:
+        # FreeCAD's trimByPlane leaves points a little off the plane where it runs through a
+        # ring of the mesh's own points (0.0175 mm on a 44,700-face ball cut at its equator:
+        # the loop was taken as not on the plane and the cut stayed open). A loop within a
+        # twentieth of its edges' length of the plane is the cut: its points go onto it.
+        lengths = sorted(
+            core.length(core.sub(points[a], points[b])) for a, b in zip(loop, loop[1:] + loop[:1])
+        )
+        reach = max(tol * 10, 0.05 * lengths[len(lengths) // 2]) if lengths else tol * 10
+        off = [core.dot(core.sub(points[i], origin), normal) for i in loop]
+        if all(abs(d) <= reach for d in off):
+            for i, d in zip(loop, off):
+                if d:
+                    points[i] = core.sub(points[i], core.scale(normal, d))
+            on_plane.append(loop)
     if not on_plane:
         return
     u, v = core.plane_basis(normal)
@@ -1256,12 +1453,12 @@ def _did_nothing(result, target, tool, operation):
             return result.CountFacets == 0
         if result.CountFacets == 0:
             return False
-        vol_a, vol_b = target.Volume, tool.Volume
+        vol_a, vol_b, vol_r = volume(target), volume(tool), volume(result)
         tol = 1e-9 * max(1.0, abs(vol_a) + abs(vol_b))
         if operation == "Cut":
-            return abs(result.Volume - vol_a) <= tol
+            return abs(vol_r - vol_a) <= tol
         if operation == "Join":
-            return abs(result.Volume - (vol_a + vol_b)) <= tol
+            return abs(vol_r - (vol_a + vol_b)) <= tol
     except Exception:
         pass
     return False
@@ -1618,6 +1815,10 @@ def ensure_properties(obj, step_kind):
     elif step_kind == "MeshSmooth":
         _add(obj, "App::PropertyFloat", "Smoothness", group, "0 .. 1", core.DEFAULT_SMOOTHNESS)
         _add(obj, "App::PropertyIntegerList", "Groups", group, "Face groups (none: every face)")
+        # (a step saved before 2026-12-18 has none: it comes back as 1, FreeCAD's smoothing,
+        # which shrinks the body, so the design looks as it did; new steps are 2)
+        _add(obj, "App::PropertyInteger", "SmoothVersion", group,
+             "1: FreeCAD's smoothing (shrinks), 2: keeps the volume", 1, hidden=True)
     elif step_kind == "MeshDirectEdit":
         _add(obj, "App::PropertyStringList", "Edits", group, "The edits, in order (one per line)")
     elif step_kind == "MeshCreateFaceGroup":
@@ -1890,7 +2091,8 @@ def compute(obj, step_kind):
         chosen = list(getattr(obj, "Groups", []) or [])
         if chosen and groups:
             return smooth_groups(source, groups, chosen, obj.Smoothness)
-        return smooth_mesh(source, obj.Smoothness), groups, "%d faces" % before
+        version = int(getattr(obj, "SmoothVersion", 1) or 1)
+        return smooth_mesh(source, obj.Smoothness, version), groups, "%d faces" % before
     if step_kind == "MeshDirectEdit":
         return _direct_edit(obj, source)
     if step_kind == "MeshCreateFaceGroup":
@@ -2369,6 +2571,8 @@ def new_step(doc, step_kind, source, label=None):
     name = KINDS[step_kind][0] if step_kind in KINDS else "MeshPiece"
     obj = doc.addObject(STEP_TYPE, name)
     MeshStep(obj, step_kind)
+    if step_kind == "MeshSmooth":
+        obj.SmoothVersion = SMOOTH_VERSION
     obj.Source = source
     obj.Label = label or (source.Label if source is not None else name)
     attach_view(obj)

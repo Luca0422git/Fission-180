@@ -13,6 +13,9 @@ back and converted; the answer is checked against the part itself:
   domes    a plate with 12 half-sphere domes: 12 spheres
   scan     the plate meshed finely and evenly (as a scanner gives it), every point moved by
            noise (0.01 mm): still 12 cylinders of the right radius, a valid solid
+  partial  one region whose face cannot be made becomes triangles alone; the rest stays fitted
+  organic  Organic: a free-form top becomes one smooth B-spline face; a scanned ellipsoid
+           smooth patches
   cancel   the fitting stopped (Cancel): the flat faces, as before
   flat     fit=False (the reading of a mesh for a rebuild): the flat faces, as before
   feature  Convert Mesh as a timeline step (ConvertMeshFeature) gives the fitted solid; one
@@ -107,6 +110,32 @@ def bracket():
     return shape.removeSplitter()
 
 
+def bump():
+    """A plate whose top is a free-form surface (a smooth hill), with a round hole."""
+    import FreeCAD as App
+    import Part
+
+    V = App.Vector
+    xs = [-2 + 44.0 * i / 20 for i in range(21)]
+    grid = [
+        [V(x, y, 7 + 2.5 * math.exp(-((x - 24) ** 2 + (y - 22) ** 2) / 80.0)) for y in xs]
+        for x in xs
+    ]
+    top = Part.BSplineSurface()
+    top.interpolate(grid)
+    shape = Part.makeBox(40, 40, 15).cut(Part.Face(top).extrude(V(0, 0, 20)))
+    return shape.cut(Part.makeCylinder(3, 30, V(8, 8, -5))).removeSplitter()
+
+
+def ellipsoid():
+    import FreeCAD as App
+    import Part
+
+    m = App.Matrix()
+    m.scale(1.0, 0.7, 0.5)
+    return Part.makeSphere(10).transformGeometry(m)
+
+
 def _stl(shape, linear=0.02, angular=0.3, max_length=None, noise=0.0):
     """The part as an STL file read back (single precision), optionally with noise."""
     import Mesh
@@ -164,11 +193,11 @@ def _solid_ok(what, solid, part, rel=1e-3):
     return True
 
 
-def _convert(mesh, **kw):
+def _convert(mesh, method="Prismatic", **kw):
     from fission180 import insert, mesh_fit
 
     began = time.time()
-    solid = insert.solid_from_mesh(mesh, "Prismatic", **kw)
+    solid = insert.solid_from_mesh(mesh, method, **kw)
     took = time.time() - began
     return solid, took, dict(mesh_fit.STATE.get("last") or {})
 
@@ -280,6 +309,71 @@ def a_noisy_scan():
     if took > 60:
         _bad("scan: %d triangles took %.1f s" % (mesh.CountFacets, took))
     _say("scan %d triangles -> %d faces in %.2f s (tolerance %.4f)" % (mesh.CountFacets, len(solid.Faces), took, stats.get("tolerance", 0)))
+
+
+@case
+def one_bad_region_goes_back_alone():
+    """A region whose face cannot be made (here the bore's, made to fail) becomes triangles
+    alone: the other round faces stay fitted and the solid is still one valid solid (before:
+    the whole part fell back to flat faces)."""
+    from fission180 import mesh_fit
+
+    part = turned()
+    mesh = _stl(part)
+    kept = mesh_fit._face
+
+    def failing(f, wires, areas):
+        m = f["model"]
+        if m.kind == "cylinder" and abs(m.radius - 2.0) < 0.01:
+            raise ValueError("made to fail")
+        return kept(f, wires, areas)
+
+    mesh_fit._face = failing
+    try:
+        solid, _took, stats = _convert(mesh)
+    finally:
+        mesh_fit._face = kept
+    if not _solid_ok("one bad region", solid, part, 1e-3):
+        return
+    kinds = _kinds(solid)
+    if kinds.get("cylinder") != 2 or kinds.get("cone") != 2 or kinds.get("toroid") != 1:
+        _bad("one bad region: the other round faces were not kept: %s" % kinds)
+    if stats.get("demoted") != 1:
+        _bad("one bad region: %s regions left as triangles, want 1" % stats.get("demoted"))
+    if kinds.get("plane", 0) < 20:
+        _bad("one bad region: the bore is not triangles: %s" % kinds)
+
+
+@case
+def organic_free_form_top():
+    """Organic: the hill becomes one smooth B-spline face; the flat faces and the hole stay
+    planes and a cylinder: the part's own 7 faces."""
+    part = bump()
+    mesh = _stl(part)
+    solid, took, stats = _convert(mesh, method="Organic")
+    if not _solid_ok("organic bump", solid, part, 1e-3):
+        return
+    kinds = _kinds(solid)
+    if kinds != {"plane": 5, "cylinder": 1, "bsplinesurface": 1}:
+        _bad("organic bump: faces %s, want 5 planes, the hole and one smooth top (%s)" % (kinds, stats.get("why")))
+    _say("organic bump %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+    flat, _took, _stats = _convert(mesh)  # Prismatic: the hill stays triangles
+    if any(f.Surface.TypeId == "Part::GeomBSplineSurface" for f in flat.Faces):
+        _bad("prismatic bump: a B-spline face (that is Organic's)")
+
+
+@case
+def organic_scan_of_an_ellipsoid():
+    """Organic on a closed free-form scan: smooth patches cover it, one valid solid."""
+    part = ellipsoid()
+    mesh = _stl(part, max_length=0.8)
+    solid, took, stats = _convert(mesh, method="Organic")
+    if not _solid_ok("organic ellipsoid", solid, part, 2e-3):
+        return
+    kinds = _kinds(solid)
+    if kinds.get("bsplinesurface", 0) < 10 or len(solid.Faces) > 400:
+        _bad("organic ellipsoid: faces %s (%s)" % (kinds, stats.get("why")))
+    _say("organic ellipsoid %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
 
 
 @case
