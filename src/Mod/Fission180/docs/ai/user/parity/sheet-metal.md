@@ -127,7 +127,11 @@ a radius of 0 gives a sharp inside corner (the inner cylinder collapses to a lin
   shape, placement and size (rule or override) are kept on the flange step for the flat
   pattern to cut: `sheetmetal_flange.corner_reliefs(step)` lists every mitred corner (the
   corner of the two bends' tangent lines, the two flange directions) with its relief. The
-  same goes for the 3-bend corner relief.
+  same goes for the 3-bend corner relief. **The weld shapes are built in the folded part**
+  (fix/ki-sheetmetal-plastic, 2026-12-18; `sheetmetal_weld.py`): the mitred corner already
+  carries both bends to the mitre, which is the Arc Weld; Linear Weld and Laser Weld are cut
+  on the flat (unfolded once, from both faces) and folded back onto the bends, so the
+  folded part and its flat pattern agree (see sheet-metal-more.md, Corner Closure).
 - **Edge flange Operation New Body** (Fusion: single edge only) is not offered: an edge
   flange always joins its body.
 - **Contour flange attached to an edge** runs the whole edge: its width types and bend position

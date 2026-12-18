@@ -2,13 +2,13 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 659 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
+Fission 180's golden models are 669 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
 
 ## By feature
 
 Each model is listed under its first tag; its other tags follow it.
 
-### sheetmetal (81)
+### sheetmetal (91)
 
 - `sheetmetal_base_flange_join`: A second base flange joined to the first plate (Operation Join) [flange]
 - `sheetmetal_base_flange_new_component`: Base flange as New Component: a Sheet Metal component with its own body [flange]
@@ -71,16 +71,22 @@ Each model is listed under its first tag; its other tags follow it.
 - `sheetmetal_smm_lofted_join`: Lofted Flange joined to a plate: a 40 mm square on the plate to a 30 mm circle above it [sm-more]
 - `sheetmetal_smm_lofted_lines`: Lofted Flange between two parallel lines on separate planes: a flat, slanted plate (once refused as 'in one plane') [sm-more]
 - `sheetmetal_smm_reopen_all`: Save and reopen: a plate with a hem, a filleted corner and a bend rebuilds, then the hem is edited [sm-more]
+- `sheetmetal_weld_linear_folded`: Linear Weld corner relief in the folded part: the seam cut back onto the bends [flange, weld]
 - `sm_flat_bend_box`: Flat pattern of a box folded by Bend lines from a plus-shaped blank: the blank again [flat-pattern, bend]
 - `sm_flat_bend_roundtrip`: A plate bent 90 degrees on a line (Bend) lays flat to the plate it was [flat-pattern, bend]
 - `sm_flat_contour_flange`: Flat pattern of an L contour flange (sm-forming's Flange) [flat-pattern, flange]
 - `sm_flat_corner_closure`: Flat pattern of a corner closed by Corner Closure (Tear): no rule corner relief there [flat-pattern, corner-closure]
+- `sm_flat_corner_closure_linear_weld`: Corner Closure with a Linear Weld relief: the closed corner's seams straight on the flat [flat-pattern, corner-closure, weld]
 - `sm_flat_corner_closure_tangent`: Flat pattern of a corner closed by Corner Closure with a Round Tangent relief [flat-pattern, corner-closure]
 - `sm_flat_edge_flange`: Flat pattern of a base flange with an edge flange (sm-forming's Flange) [flat-pattern, flange]
 - `sm_flat_hem_flat`: Flat pattern of a plate with a flat hem (a 180 degree bend with almost no radius) [flat-pattern, hem]
 - `sm_flat_hem_open`: Flat pattern of a plate with an open hem (Hem) [flat-pattern, hem]
 - `sm_flat_k_factor`: Flat pattern follows the rule's K-factor (0.33 instead of 0.44) [flat-pattern, rules]
 - `sm_flat_l_bracket`: Flat pattern of an L bracket (T 1, R 1, K 0.44, 50 x 50 x 20) [flat-pattern]
+- `sm_flat_lofted_brake_angle`: Flat pattern of a Brake Form lofted flange: an L-angle's sharp fold unfolds as a bend of the rule's radius [flat-pattern, sm-more, lofted]
+- `sm_flat_lofted_brake_angle_outside`: The same L-angle laid out from its outside face: the same flat [flat-pattern, sm-more, lofted]
+- `sm_flat_lofted_brake_arc`: Brake Form lofted flange on a quarter arc's three chords: two 30 degree folds unfold with the rule's radius and K-factor [flat-pattern, sm-more, lofted]
+- `sm_flat_lofted_brake_k_factor`: A Brake Form lofted flange's flat follows the rule's K-factor (0.3) [flat-pattern, sm-more, lofted, rules]
 - `sm_flat_partial_relief`: Flat pattern of a narrow edge flange with straight bend reliefs [flat-pattern, flange, relief]
 - `sm_flat_rip_points`: Rip a converted tube between two points, flat pattern from another wall [rip, convert, flat-pattern]
 - `sm_flat_rip_tube`: Convert a shelled tube, rip one bend away, flat pattern [rip, convert, flat-pattern]
@@ -91,6 +97,10 @@ Each model is listed under its first tag; its other tags follow it.
 - `sm_flat_u_channel_hole`: Flat pattern of a U channel with a hole in a side wall [flat-pattern]
 - `sm_flat_unfold_cut_refold`: Unfold an L bracket, cut a slot across the bend, refold [unfold, refold]
 - `sm_flat_unfold_one_bend`: Unfold one bend of a U channel (the other stays folded) [unfold]
+- `sm_flat_weld_arc`: Arc Weld corner relief: the bends meet on the mitre, no hole cut in the flat [flat-pattern, flange, weld]
+- `sm_flat_weld_laser`: Flat pattern with the Flange's Laser Weld corner relief: straight seams ending in a round of the gap [flat-pattern, flange, weld]
+- `sm_flat_weld_linear`: Flat pattern of a corner with the Flange's Linear Weld corner relief: straight seams [flat-pattern, flange, weld]
+- `sm_flat_weld_rule`: A rule whose 2-bend corner relief is Linear Weld: the flange's mitred corner gets straight seams [flat-pattern, rules, weld]
 
 ### extrude (55)
 
@@ -833,7 +843,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `cam_post` | `cam_post` | 1 | `cam_plate_face_contour_drill` |
 | `cam_setup` | `cam_setup` | 3 | `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill` |
 | `chamfer` | (a test helper) | 2 | `chamfer_one_edge`, `chamfer_top_edges` |
-| `check` | (a test helper) | 89 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
+| `check` | (a test helper) | 91 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
 | `circular_pattern` | `circular_pattern` | 4 | `pattern_circ_after_primitive_off_origin`, `pattern_circ_faces_bolt_circle`, `pattern_circ_suppressed_bodies`, `pattern_circ_symmetric_holes` |
 | `com_expect` | (a test helper) | 2 | `inspect_com_interference`, `inspect_com_materials` |
 | `combine` | `combine` | 10 | `bodies_combine_cut`, `bodies_combine_cut_cylinder`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool`, `bodies_combine_intersect` |
@@ -900,9 +910,9 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_draft` | `draft` | 17 | `sf_draft_base_top_face`, `sf_draft_bottom_face_flipped`, `sf_draft_cylinder`, `sf_draft_edit_angle`, `sf_draft_ellipse_wall` |
 | `sf_draft2` | `draft` | 5 | `modify2_draft_fixed_symmetric`, `modify2_draft_fixed_two_side`, `modify2_draft_parting_plane_two_side`, `modify2_draft_parting_sketch_one_side`, `modify2_draft_two_bodies` |
 | `sf_draft_edit` | `edit_step` | 2 | `sf_draft_edit_angle`, `sf_draft_ellipse_wall_edit` |
-| `sf_flange` | `flange` | 72 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
-| `sf_flange_edit` | `edit_step` | 5 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_two_sides`, `sheetmetal_edge_flange_angle_edit`, `sheetmetal_edge_flange_bend_positions`, `sheetmetal_extrude_cut_then_edit` |
-| `sf_flat_pattern` | `flat_pattern` | 19 | `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_tangent` |
+| `sf_flange` | `flange` | 78 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
+| `sf_flange_edit` | `edit_step` | 6 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_two_sides`, `sheetmetal_edge_flange_angle_edit`, `sheetmetal_edge_flange_bend_positions`, `sheetmetal_extrude_cut_then_edit` |
+| `sf_flat_pattern` | `flat_pattern` | 28 | `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld` |
 | `sf_gear` | `gear` | 7 | `sf_gear_cut_block`, `sf_gear_edit_teeth`, `sf_gear_english`, `sf_gear_internal`, `sf_gear_join_block` |
 | `sf_gear_edit` | `edit_step` | 1 | `sf_gear_edit_teeth` |
 | `sf_hardware` | `insert_hardware` | 22 | `hardware_auto_wall_similar`, `hardware_bearing_608_bore`, `hardware_button_head_m4`, `hardware_countersunk_m4_on_rim`, `hardware_dowel_3x10` |
@@ -928,18 +938,18 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_scale_edit` | `edit_step` | 2 | `sf_scale_edit_factor`, `sf_scale_non_uniform_keeps_faces` |
 | `sf_scale_sketch` | `scale` | 1 | `modify2_scale_sketch` |
 | `sf_scale_sketch_edit` | `edit_step` | 1 | `modify2_scale_sketch` |
-| `sf_sheet_rule` | `sheet_metal_rule` | 6 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_rule_edit_recomputes`, `sm_flat_k_factor`, `sm_flat_moved_body`, `sm_flat_thickness_change` |
+| `sf_sheet_rule` | `sheet_metal_rule` | 8 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_rule_edit_recomputes`, `sm_flat_k_factor`, `sm_flat_lofted_brake_k_factor`, `sm_flat_moved_body` |
 | `sf_shell` | `shell` | 13 | `picks_shell_kept_on_taper`, `sf_draft_then_shell`, `sf_shell_both`, `sf_shell_both_edit_presspull`, `sf_shell_both_follows_extrude_edit` |
 | `sf_shell_bodies` | `shell` | 1 | `modify2_shell_two_bodies` |
 | `sf_shell_edit` | `edit_step` | 3 | `sf_shell_both_edit_presspull`, `sf_shell_edit_to_both`, `sf_shell_swap_presspull_follows` |
 | `sf_sm_bend` | `bend` | 14 | `sheetmetal_smm_bend_after_flange`, `sheetmetal_smm_bend_box`, `sheetmetal_smm_bend_center`, `sheetmetal_smm_bend_diagonal`, `sheetmetal_smm_bend_flip_start_45` |
 | `sf_sm_chamfer` | `sheet_metal_chamfer` | 1 | `sheetmetal_smm_fillet_chamfer` |
 | `sf_sm_convert` | `convert_to_sheet_metal` | 7 | `sm_flat_l_bracket`, `sm_flat_moved_body`, `sm_flat_rip_points`, `sm_flat_rip_tube`, `sm_flat_u_channel_hole` |
-| `sf_sm_corner_closure` | `corner_closure` | 12 | `sheetmetal_smm_corner_closure`, `sheetmetal_smm_corner_closure_60`, `sheetmetal_smm_corner_closure_mitred`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_corner_closure_not_aligned` |
+| `sf_sm_corner_closure` | `corner_closure` | 13 | `sheetmetal_smm_corner_closure`, `sheetmetal_smm_corner_closure_60`, `sheetmetal_smm_corner_closure_mitred`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_corner_closure_not_aligned` |
 | `sf_sm_fillet` | `sheet_metal_fillet` | 2 | `sheetmetal_smm_fillet_chamfer`, `sheetmetal_smm_reopen_all` |
 | `sf_sm_hem` | `hem` | 14 | `sheetmetal_smm_hem_after_bend`, `sheetmetal_smm_hem_beside_flange`, `sheetmetal_smm_hem_double`, `sheetmetal_smm_hem_edit_type`, `sheetmetal_smm_hem_flat` |
 | `sf_sm_join_bend` | `join_by_bend` | 3 | `sheetmetal_smm_join_bend`, `sheetmetal_smm_join_bend_below`, `sheetmetal_smm_join_bend_overlap` |
-| `sf_sm_lofted_flange` | `lofted_flange` | 4 | `sheetmetal_smm_lofted_brake`, `sheetmetal_smm_lofted_die`, `sheetmetal_smm_lofted_join`, `sheetmetal_smm_lofted_lines` |
+| `sf_sm_lofted_flange` | `lofted_flange` | 8 | `sheetmetal_smm_lofted_brake`, `sheetmetal_smm_lofted_die`, `sheetmetal_smm_lofted_join`, `sheetmetal_smm_lofted_lines`, `sm_flat_lofted_brake_angle` |
 | `sf_sm_more_edit` | `edit_step` | 6 | `sheetmetal_smm_bend_diagonal`, `sheetmetal_smm_bend_flip_start_45`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_hem_edit_type`, `sheetmetal_smm_lofted_die` |
 | `sf_snap_fit` | `snap_fit` | 9 | `plastic2_snap_distance`, `plastic2_snap_edit_taper`, `plastic2_snap_loop`, `plastic2_snap_parallel`, `plastic2_snap_perpendicular` |
 | `sf_snap_fit_edit` | `edit_step` | 1 | `plastic2_snap_edit_taper` |
@@ -952,7 +962,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_unfold` | `unfold` | 2 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 28 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 560 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 570 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |
