@@ -108,6 +108,12 @@ test there only checks that the border is asked for.
 - VR: some checks run only in `tools/fission180/xr_check.sh` stage 3b
   (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
+- **TechDraw without a window works a detail view out twice** (2026-12-18, drawings hunt 2): its
+  no-GUI branch in `DrawViewDetail::detailExec` has no `return`, so a second cut starts in a
+  thread nobody waits for. Deleting the detail (or closing its document) while that thread runs
+  ends FreeCAD ("terminate ... QUnhandledException"). `drawing.delete_objects` waits for it
+  (`drawing.wait_for_detail_cuts`); a headless check that removes a detail some other way must
+  call that first. With a window the cut runs once.
 - `run_tests.sh` runs FreeCAD on a **link to the live source** (not a copy): do not edit the code
   while a run is going, or it tests a mix of old and new. The run that clears a release is one
   started after the last edit, with nothing changed until it ends.

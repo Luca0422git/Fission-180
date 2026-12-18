@@ -14,6 +14,9 @@ D  A double-click on the title block: its dialog; Description and Revision typed
    the Title follows, the typed Description stays.
 E  The title block again, Description typed, Cancel: the old text is back.
 F  A click on the note selects it; Del deletes it.
+G  The centre line reaches 3 mm past the edges, like the centre marks (drawings bug hunt 2,
+   2026-12-18: it stopped at their ends). The design changes (the block 70 long, its hole
+   moved 10 mm right; by script): it stays midway between the left and the right edge.
 """
 
 import FreeCAD as App
@@ -254,6 +257,69 @@ def f_gone():
     h.check("the view stays", len(d.bases()) == 1)
 
 
+# -- G ------------------------------------------------------------------------------------------
+def centre_lines():
+    """[(x1, y1, x2, y2)] of the base view's centre lines (view coordinates, unscaled)."""
+    view = base()
+    found = []
+    i = 0
+    while i < 500:
+        name = "Edge%d" % i
+        try:
+            edge = view.getEdgeBySelection(name)
+        except Exception:
+            break
+        if edge is None:
+            break
+        i += 1
+        try:
+            if view.getCenterLineBySelection(name) is None:
+                continue
+        except Exception:
+            continue
+        p, q = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+        found.append(tuple(round(c, 3) for c in (p.x, min(p.y, q.y), q.x, max(p.y, q.y))))
+    return found
+
+
+def g_reach():
+    h.check(
+        "the centre line runs 3 mm past the edges (y -18 .. 18)",
+        centre_lines() == [(0.0, -18.0, 0.0, 18.0)],
+        centre_lines(),
+    )
+
+
+def g_change():
+    doc = App.ActiveDocument
+    doc.getObject("Box").Length = 70.0
+    doc.getObject("Hole").Placement.Base = App.Vector(45.0, 20.0, 0)
+    doc.recompute()
+
+
+def g_followed():
+    lines = centre_lines()
+    h.check(
+        "the design changed: still midway between the left and right edges",
+        lines == [(0.0, -18.0, 0.0, 18.0)],
+        lines,
+    )
+    h.shot("g-followed")
+
+
+def _redrawn():
+    from fission180 import drawing_annot
+
+    return any(
+        info["kind"] == "line" and abs(info["p1"][0] + 35.0) < 1e-6 and abs(info["p2"][0] + 35.0) < 1e-6
+        for _name, info in drawing_annot.elements(base())
+    )
+
+
+g_followed.ready = _redrawn
+g_followed.ready_what = "the view drawn again, 70 long"
+
+
 h.run(
     "drawing_annotations",
     [new_design]
@@ -288,6 +354,9 @@ h.run(
         f_select,
         f_delete,
         f_gone,
+        g_reach,
+        g_change,
+        g_followed,
     ],
     paced_by="state",
 )

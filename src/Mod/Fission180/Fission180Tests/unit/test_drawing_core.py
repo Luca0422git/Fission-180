@@ -540,7 +540,8 @@ class DxfTests(unittest.TestCase):
         dxf.text(1, 2, 3.5, "60", "DIMENSIONS", align="center")
         dxf.solid([(0, 0), (1, 0), (0, 1)], "DIMENSIONS")
         text = dxf.to_text()
-        self.assertTrue(text.startswith("  0\nSECTION\n"))
+        self.assertTrue(text.startswith("999\n"))  # (the units comment, then the sections)
+        self.assertIn("  0\nSECTION\n  2\nHEADER\n", text)
         self.assertTrue(text.rstrip().endswith("EOF"))
         entities = core.read_dxf_entities(text)
         kinds = [e[0] for e in entities]
@@ -548,6 +549,55 @@ class DxfTests(unittest.TestCase):
         self.assertEqual(entities[3][1][1], ["60"])
         self.assertEqual(entities[0][1][8], ["OUTLINE"])
         self.assertIn("HIDDEN", text)
+
+    @staticmethod
+    def _header(text):
+        """{name: [values]} of a DXF's HEADER section."""
+        lines = [line.strip() for line in text.splitlines()]
+        pairs = [(int(lines[i]), lines[i + 1]) for i in range(0, len(lines) - 1, 2)]
+        found, name, inside = {}, None, False
+        for code, value in pairs:
+            if (code, value) == (2, "HEADER"):
+                inside = True
+            elif inside and (code, value) == (0, "ENDSEC"):
+                break
+            elif inside and code == 9:
+                name = value
+                found[name] = []
+            elif inside and name:
+                found[name].append(float(value) if code in (10, 20, 30) else value)
+        return found
+
+    def test_header_extents_limits_and_units(self):
+        """The header gives the drawing's extents and the sheet (R12 allows $EXTMIN /
+        $EXTMAX / $LIMMIN / $LIMMAX); the units, which R12 has no variable for, are in a
+        comment (drawings bug hunt 2, 2026-12-18: the header had $ACADVER only)."""
+        dxf = core.DxfWriter(limits=(420.0, 297.0))
+        dxf.line(10, 20, 110, 20)
+        dxf.circle(50, 60, 5)
+        dxf.arc(200, 100, 10, 0, 90)  # (its extents: a quarter, up to (210, 110))
+        dxf.text(5, 7, 3.5, "A")
+        text = dxf.to_text()
+        header = self._header(text)
+        self.assertEqual(header["$ACADVER"], ["AC1009"])
+        self.assertEqual(header["$EXTMIN"], [5.0, 7.0, 0.0])
+        self.assertEqual(header["$EXTMAX"], [210.0, 110.0, 0.0])
+        self.assertEqual(header["$LIMMIN"], [0.0, 0.0])
+        self.assertEqual(header["$LIMMAX"], [420.0, 297.0])
+        # ($MEASUREMENT and $INSUNITS came with AC1015: not in an R12 file)
+        self.assertNotIn("$MEASUREMENT", header)
+        self.assertNotIn("$INSUNITS", header)
+        self.assertTrue(text.startswith("999\n%s\n" % core.DxfWriter.UNITS_COMMENT))
+        self.assertIn("millimetres", core.DxfWriter.UNITS_COMMENT)
+
+    def test_arc_extents_across_zero_degrees(self):
+        dxf = core.DxfWriter()
+        dxf.arc(0, 0, 10, 300, 60)  # (through 0 degrees: reaches x = 10)
+        box = dxf.extents()
+        self.assertAlmostEqual(box[2], 10.0)
+        self.assertAlmostEqual(box[0], 5.0)
+        self.assertAlmostEqual(box[1], -10 * math.sin(math.radians(60)))
+        self.assertIsNone(core.DxfWriter().extents())
 
 
 class SectionKindTests(unittest.TestCase):

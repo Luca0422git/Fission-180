@@ -284,6 +284,31 @@ def p_projected_view(c):
     yield
 
 
+def p_auxiliary_view(c):
+    view = c.base("Top", at=(95, 200), scale=1.0)
+    # (the wedge's chamfer: from (35, 0) to (15, 20) in the Top view)
+    c.marks = [(c.at(view, 25, 10), "1"), (c.at(view, 45, 30), "2")]
+    yield
+    from fission180 import drawing
+
+    aux = drawing.add_auxiliary(view, (35.0, 0.0), (15.0, 20.0), c.at(view, 45, 30))
+    c.doc.recompute()
+    yield "wait"
+    # (framed on the lines both views draw: a slanted view's box is bigger than it)
+    points = []
+    for v in (view, aux):
+        x, y = drawing.view_position(v)
+        for edge in v.getVisibleEdges(True):
+            points += [(x + p.Point.x, y + p.Point.y) for p in edge.Vertexes]
+    c.region = (
+        min(p[0] for p in points) - 8,
+        min(p[1] for p in points) - 8,
+        max(p[0] for p in points) + 8,
+        max(p[1] for p in points) + 8,
+    )
+    yield
+
+
 def p_section_view(c):
     view = c.base()
     c.marks = [
@@ -820,6 +845,7 @@ p_bend_table = _flat("table")
 PICTURES = {
     "Fission180_DrawingBaseView": ("plate", p_base_view),
     "Fission180_DrawingProjectedView": ("block", p_projected_view),
+    "Fission180_DrawingAuxiliaryView": ("wedge", p_auxiliary_view),
     "Fission180_DrawingSectionView": ("plate", p_section_view),
     "Fission180_DrawingDetailView": ("plate", p_detail_view),
     "Fission180_DrawingBreakView": ("bar", p_break_view),
