@@ -16,14 +16,23 @@
                   the angle was held at -11.3. Now: not held, no red text, OK builds it, the
                   volume by hand (at height z the prism is 10 + z tan(a) wide)
   turned far      Luca's triangular prism on its D-shaped base, the YZ square as the fixed plane
-                  (the pull along X, 63 deg off the prism's slanted sides), its 3 sides:
-                  refused with why (it says how far the sides would have to turn and to
+                  (the pull along X, 63 deg off the prism's slanted sides), its front and right
+                  sides (OpenCASCADE builds a wedge many times the part there): refused with why (it says how far the sides would have to turn and to
                   pick a plane they cross), not "try a smaller angle", the angle not held
   mended          a prism in a 3 mm base drafted out 12 deg about XY by FreeCAD's Draft; the
                   base's Extrude edited from the timeline to 5 mm (the prism's foot now past
                   the rim: FreeCAD's Draft gives a broken solid there): after OK the Draft step
                   is Fission 180's own draft, with its name and label, a valid solid of the
                   volume by hand; Undo: the base 3 mm, FreeCAD's Draft again, valid
+  mended alone    the base made 5 mm again in an undo step closed before the recompute (as the
+                  property editor or a script does): the mend is an undo step of its own after
+                  it; Ctrl+Z gives the broken step back and it stays so after a recompute (it was
+                  mended again at once: the edit could not be undone); Ctrl+Z again: the base 3
+                  mm; Ctrl+Y twice: the edit and the mend
+  shown           a boss drafted 25 deg by FreeCAD's Draft, made 14 tall from the timeline: its
+                  side now closes to a point (10.7) before its top; FreeCAD's Draft made the
+                  hourglass and said nothing. Now the step is red in the timeline with the
+                  reason, the boss passed on undrafted; Ctrl+Z: FreeCAD's Draft again, fine
 
 Run alone: tools/fission180/run_tests.sh --scenario draft_past_point
 """
@@ -32,6 +41,7 @@ import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore
 
 from Fission180Tests.gui import arrow_input as a
 from Fission180Tests.gui import bodies_steps as bs
@@ -377,21 +387,18 @@ def turn_right():
     h.click(V(1.5, 17, 33))  # its right side: 63 deg off X
 
 
-def turn_left():
-    h.view().viewRear()
-    h.fit(iso=False)
-    h.click(V(-1.5, 17, 33))  # its left side (seen from the rear): 63 deg off X too
-
-
-turn_left.done = previewed
-turn_left.done_what = "the Draft preview is built"
+turn_right.done = previewed
+turn_right.done_what = "the Draft preview is built"
 
 
 def turn_refused():
+    """The front and right sides: OpenCASCADE builds this one, the right side turned 62 deg
+    about where its plane meets YZ and its neighbours stretched to meet it, a wedge many times
+    the part (before: shown as the preview, and OK kept it). No draft: refused with why."""
     p = panel()
     if not h.check("the Draft dialog", p is not None):
         return
-    h.check("the 3 sides picked", len(p.names()) == 3, p.names())
+    h.check("the front and right sides picked", len(p.names()) == 2, p.names())
     text = r.red(p) or p.error or ""
     h.check("refused with why", "would have to turn about" in text, text)
     h.check("how far the side lies off the pull", "63 degrees off the pull" in text, text)
@@ -399,11 +406,22 @@ def turn_refused():
     h.check("the angle is not held", abs(float(p.options["angle"]) - 1.0) < 1e-9, p.options)
     h.check("no note of a limit", not p.limits.note.startswith("Largest"), p.limits.note)
     h.shot("3-turned-far")
+    h.task_button("OK")
+
+
+def turn_ok_waits():
+    p = panel()
+    h.check("OK keeps nothing: the dialog stays open", p is not None and Gui.Control.activeDialog())
+    h.check(
+        "with the reason still in sight",
+        p is not None and "would have to turn about" in (r.red(p) or p.error or ""),
+        p and (r.red(p), p.error),
+    )
     h.task_button("Cancel")
 
 
-turn_refused.done = lambda: not Gui.Control.activeDialog()
-turn_refused.done_what = "the Draft dialog is closed"
+turn_ok_waits.done = lambda: not Gui.Control.activeDialog()
+turn_ok_waits.done_what = "the Draft dialog is closed"
 
 
 # -- mended -------------------------------------------------------------------------------------
@@ -497,6 +515,185 @@ def mend_undone():
     h.check("the part as before", sd.close(v, want, 1e-6), (v, want))
 
 
+# -- mended outside an undo step: Ctrl+Z ---------------------------------------------------------
+def alone_edit():
+    """The base made thicker in an undo step closed before the recompute (the property editor,
+    a script): the recompute breaks the step, the mend is an undo step of its own after it."""
+    doc = S["doc"]
+    doc.openTransaction("Edit Length")
+    doc.getObject("e1").Length = 5.0
+    doc.commitTransaction()
+    doc.recompute()
+
+
+def _own_now():
+    from fission180 import drafting
+
+    draft = S["doc"].getObject("d1")
+    return draft is not None and drafting.is_own(draft)
+
+
+alone_edit.done = _own_now
+alone_edit.done_what = "the Draft step is mended after the recompute"
+
+
+def alone_mended():
+    names = list(S["doc"].UndoNames)
+    h.check(
+        "the mend is an undo step of its own after the edit",
+        names[:2] == ["Draft", "Edit Length"],
+        names[:3],
+    )
+    h.press(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+
+
+def _native_now():
+    from fission180 import drafting
+
+    draft = S["doc"].getObject("d1")
+    return draft is not None and draft.TypeId == drafting.NATIVE
+
+
+alone_mended.done = _native_now
+alone_mended.done_what = "Ctrl+Z gave FreeCAD's Draft back"
+
+
+def alone_undone():
+    doc = S["doc"]
+    h.check(
+        "Ctrl+Z: the base still 5 thick (only the mend undone)",
+        doc.getObject("e1").Length.Value == 5.0,
+    )
+    doc.recompute()  # (a recompute while Ctrl+Z has stepped back: nothing is mended)
+
+
+def alone_stays():
+    h.check(
+        "it stays FreeCAD's Draft after a recompute (nothing mended while undone)", _native_now()
+    )
+    h.press(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+
+
+alone_stays.done = lambda: S["doc"].getObject("e1").Length.Value == 3.0
+alone_stays.done_what = "the second Ctrl+Z took the edit back"
+
+
+def alone_back():
+    draft = S["doc"].getObject("d1")
+    h.check(
+        "Ctrl+Z again: the base 3 thick, FreeCAD's Draft builds it",
+        _native_now() and draft.Shape.isValid(),
+    )
+    v = h.solid_volume()
+    want = prism_out(-12.0, 3.0, 40 * 40 * 3.0)
+    h.check("the part as before the edit", sd.close(v, want, 1e-6), (v, want))
+    h.press(QtCore.Qt.Key_Y, QtCore.Qt.ControlModifier)
+
+
+alone_back.done = lambda: S["doc"].getObject("e1").Length.Value == 5.0
+alone_back.done_what = "Ctrl+Y gave the edit back"
+
+
+def alone_redo():
+    h.press(QtCore.Qt.Key_Y, QtCore.Qt.ControlModifier)
+
+
+alone_redo.done = _own_now
+alone_redo.done_what = "Ctrl+Y gave the mend back"
+
+
+def alone_redone():
+    draft = S["doc"].getObject("d1")
+    h.check("Ctrl+Y twice: mended on the thicker base", _own_now() and draft.Shape.isValid())
+    v = h.solid_volume()
+    want = prism_out(-12.0, 5.0, 40 * 40 * 5.0)
+    h.check("the part with the foot past the rim", sd.close(v, want, 1e-6), (v, want))
+
+
+# -- shown: broken without a word, and Fission 180's own draft cannot build it either -----------
+SHOWN = BOSS + [
+    {
+        "op": "sf_draft",
+        "id": "d1",
+        "plane": "XY",
+        "faces": {"type": "cylinder", "count": 1},
+        "angle": 25,
+    }
+]
+
+
+def shown_build():
+    fresh("DraftShown", SHOWN)
+
+
+def shown_edit():
+    from fission180 import drafting
+
+    draft = S["doc"].getObject("d1")
+    h.check("the boss's draft is FreeCAD's", draft is not None and draft.TypeId == drafting.NATIVE)
+    bs.timeline_double_click(S["doc"].getObject("e1"))
+
+
+shown_edit.done = mend_edit.done
+shown_edit.done_what = mend_edit.done_what
+
+
+def shown_taller():
+    bs.type_value(extrude_panel().distance.widget, "14")  # its side now closes at 10.7
+
+
+shown_taller.done = mend_thicker.done
+shown_taller.done_what = mend_thicker.done_what
+
+
+def shown_ok():
+    h.task_button("OK")
+
+
+shown_ok.done = mend_ok.done
+shown_ok.done_what = mend_ok.done_what
+
+
+def shown_red():
+    """Before: FreeCAD's Draft made the hourglass and said "Up-to-date"; the timeline showed
+    the step as fine."""
+    from fission180 import drafting, timeline_ops
+
+    doc = S["doc"]
+    draft = doc.getObject("d1")
+    h.check("the boss is 14 tall", doc.getObject("e1").Length.Value == 14.0)
+    if not h.check("the Draft step is there, with its name", draft is not None):
+        return
+    kind, reason = timeline_ops.problem(draft)
+    h.check("it shows its error in the timeline", kind == "error", (kind, reason))
+    h.check("with the reason", "narrow to a point" in reason, reason)
+    h.check("no hourglass in the part", drafting.past_point(h.body().Shape) is None)
+    v = h.solid_volume()
+    want = math.pi * 25.0 * 14.0
+    h.check(
+        "the boss passed on undrafted, as a failed step does", sd.close(v, want, 1e-6), (v, want)
+    )
+    h.shot("4-shown-red")
+    h.press(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+
+
+shown_red.done = lambda: S["doc"].getObject("e1").Length.Value == 10.0
+shown_red.done_what = "Ctrl+Z took the edit back"
+
+
+def shown_undone():
+    from fission180 import drafting, timeline_ops
+
+    draft = S["doc"].getObject("d1")
+    h.check(
+        "Ctrl+Z: FreeCAD's Draft again, fine",
+        draft is not None
+        and draft.TypeId == drafting.NATIVE
+        and timeline_ops.problem(draft)[0] == ""
+        and draft.Shape.isValid(),
+    )
+
+
 def closed():
     h.check("nothing left open", not Gui.Control.activeDialog())
 
@@ -525,8 +722,8 @@ h.run(
         turn_yz,
         turn_front,
         turn_right,
-        turn_left,
         turn_refused,
+        turn_ok_waits,
         mend_build,
         mend_built,
         mend_edit,
@@ -535,6 +732,19 @@ h.run(
         mend_mended,
         mend_undo,
         mend_undone,
+        alone_edit,
+        alone_mended,
+        alone_undone,
+        alone_stays,
+        alone_back,
+        alone_redo,
+        alone_redone,
+        shown_build,
+        shown_edit,
+        shown_taller,
+        shown_ok,
+        shown_red,
+        shown_undone,
         closed,
     ],
     paced_by="state",
