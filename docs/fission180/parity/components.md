@@ -570,7 +570,7 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
   stands where the original's part stands; refused with the reason); a part of a PASTED
   copy can be moved on its own since 0.1.0-beta.4.5.1 (Part 5) and jointed on its own since
   the bug hunt's round 6 (2026-12-18: `joints.is_part` takes a holder that
-  `instances.moves_on_its_own`; scenario `component_copy_part_joint`: the copy's part lands
+  `instances.moves_on_its_own`; a copy made with Move/Copy > Create Copy or Duplicate With Joints is the same kind of occurrence (`instances.make_instance` with no pattern), so its parts move and are jointed on their own too: scenario `component_create_copy_part`; scenario `component_copy_part_joint`: the copy's part lands
   on another part, the copy's other parts and the original stay, undo / redo, save and
   reopen); the copies have no joints copied from the original's (they show the pose the
   original's joints give it); instances saved before wave 7 stay flat (no rows for the parts
