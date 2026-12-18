@@ -275,6 +275,7 @@ says nothing, and the Fusion API reference for defaults:
 |---|---|
 | File > Export: Name, Type, Location, Export | the Export dialog: Export (Whole design / Selected bodies with a ticked list / A component), Type (STEP, IGES, STL Binary, STL ASCII, 3MF, OBJ, DXF, DWG), Sketch or face (DXF / DWG, with Use Selection), Name, Location (…), "Open the folder afterwards", Export (Part 2) |
 | Mesh types from Save As Mesh: Unit Type, Structure One File / One File Per Body, Refinement Low / Medium / High / Custom, Surface Deviation, Normal Deviation, Number of Triangles | same rows (shown for mesh types; greyed for STEP); the count follows the refinement |
+| Unit Type's first choice in Export / Save As Mesh: **to check in real Fusion** (no source found: the design's unit, or always the same one?) | Millimeter, whatever the design's unit (files bug hunt 2026-12-18: kept until Luca checks Fusion; Insert Mesh starts at the design's unit, 3D Print always sends millimetres) |
 | Formats Fission 180 does not write | SAT, SMT, F3D, FBX, USD, SketchUp, Inventor (FreeCAD has no writers for them); DWG only through a free converter (Part 2) |
 | A body with no solid | left out of the list; "Whole design" exports the shown bodies **(hidden bodies left out: assumed)**; mesh bodies are listed and written with their own triangles (STEP refuses them: `parity/mesh.md`) |
 
