@@ -1172,6 +1172,11 @@ def _draw_own(sketch, args, construction):
     spline = Part.BSplineCurve()
     if kind == "control_point_spline":
         spline.buildFromPoles(vectors, False, min(3, len(vectors) - 1))
+    elif len(vectors) >= 4 and (vectors[-1] - vectors[0]).Length <= 1e-7:
+        # the last point on the first: a closed spline, smooth all round (Fusion: a click on
+        # the start point closes a fit point spline, and a closed spline is periodic; it was
+        # open there, a kink at a joint Trim took for an end: the sketch bug hunt, 2026-12-18)
+        spline.interpolate(vectors[:-1], PeriodicFlag=True)
     else:
         spline.interpolate(vectors)
     index = sketch.addGeometry(spline, construction)
@@ -1261,12 +1266,17 @@ def _curves_at(sketch, point, kinds=("Part::GeomLineSegment", "Part::GeomArcOfCi
     return found
 
 
-def _corner(sketch, point, what):
-    found = _curves_at(sketch, point)
+def _corner(sketch, point, what, splines=False):
+    kinds = ("Part::GeomLineSegment", "Part::GeomArcOfCircle")
+    if splines:  # (a fillet takes a spline too since 2026-12-18; a chamfer does not)
+        kinds += ("Part::GeomBSplineCurve",)
+    found = _curves_at(sketch, point, kinds)
     if len(found) != 2:
         raise UserError(
-            "%s: %d lines or arcs end at [%g, %g] (a corner is where exactly two meet; "
-            "get_sketch gives their ends)." % (what, len(found), point[0], point[1])
+            "%s: %d %s end at [%g, %g] (a corner is where exactly two meet; "
+            "get_sketch gives their ends)."
+            % (what, len(found), "lines, arcs or splines" if splines else "lines or arcs",
+               point[0], point[1])
         )
     return found
 
@@ -1292,7 +1302,7 @@ def _fillet(sketch, args, construction):
 
     corners = []
     for p in args["points"]:
-        picks = _corner(sketch, p, "fillet")
+        picks = _corner(sketch, p, "fillet", splines=True)
         # the curves' middles for two lines (FreeCAD's corner fillet); points next to the
         # corner for a line and an arc: the middles took the line's other crossing with the
         # arc's circle when it was nearer (2026-12-15: sized there and refused)
@@ -1374,9 +1384,15 @@ def _extend(sketch, args, construction):
         if plan is None:
             raise UserError(
                 "extend: curve %d does not meet another curve beyond its end near [%g, %g] "
-                "(only lines and arcs grow)." % (geo, p[0], p[1])
+                "(lines, arcs and open splines grow)." % (geo, p[0], p[1])
             )
-        if not build.extend_curve(sketch, geo, plan):
+        from ... import sketch_spline_edit
+
+        try:
+            grew = build.extend_curve(sketch, geo, plan)
+        except sketch_spline_edit.SplineEditError as exc:
+            raise UserError("extend: curve %d: %s." % (geo, exc))
+        if not grew:
             raise UserError("extend: FreeCAD could not extend curve %d." % geo)
         done.append("curve %d to [%.6g, %.6g]" % (geo, plan[1][0], plan[1][1]))
     return "extended %s" % "; ".join(done)

@@ -1358,6 +1358,9 @@ class SketchSession:
             self.axes.apply()
             self.signs.apply()
             self.frames.update()
+            combs = getattr(self, "_curvature_combs", None)  # (sketch_curvature_ui)
+            if combs is not None:
+                combs.update()
         except Exception as exc:
             warn("sketch display: %s" % exc)
         try:  # 3D lines drawn from a sketch point follow it while the sketch is open
@@ -1482,6 +1485,15 @@ class SketchSession:
             doc.openTransaction(INFER_STEP)
             try:
                 for spline in splines:
+                    if fit:
+                        # closed by a click on its first point: smooth all round, as Fusion's
+                        # (FreeCAD's tool leaves it open there, with a kink); its helpers come
+                        # anew after it, so it is renumbered
+                        from . import sketch_spline_edit
+
+                        now = sketch_spline_edit.close_smooth(sketch, spline)
+                        if now is not None:
+                            spline = now
                     helpers.tidy_spline(sketch, spline, fit)
                 for ellipse in reversed(ellipses):
                     major, _minor = helpers.tidy_ellipse(sketch, ellipse)
@@ -2615,6 +2627,7 @@ class SketchSession:
         if getattr(self, "picks", None) is not None:
             parts.append(self.picks)
         parts.append(getattr(self, "_tangent_handles", None))  # (sketch_spline_handle_ui)
+        parts.append(getattr(self, "_curvature_combs", None))  # (sketch_curvature_ui)
         for part in parts:
             try:
                 if part is not None:
@@ -2826,6 +2839,9 @@ class _ViewFilter(QtCore.QObject):
                     session.areas.moved(event.position().toPoint())
                 elif event.buttons() & QtCore.Qt.LeftButton:
                     session.select.moved(event)  # a box drag (Fusion's modifiers)
+                    combs = getattr(session, "_curvature_combs", None)
+                    if combs is not None:
+                        combs.dragged()  # (a spline's point dragged: its comb follows)
                 return False
             if kind == QtCore.QEvent.Leave:
                 session.areas.left()

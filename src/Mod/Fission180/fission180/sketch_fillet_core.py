@@ -17,8 +17,11 @@ is picked with points next to it (refs_at), not the curves' middles: a middle ca
 nearer the line's other crossing with the arc's circle (2026-12-15).
 
 Curves: ("line", a, b), ("arc", centre, radius, start angle, end angle) (anticlockwise
-from start to end, FreeCAD's arcs), ("circle", centre, radius). Points (x, y), angles in
-radians.
+from start to end, FreeCAD's arcs), ("circle", centre, radius), ("spline", degree, poles,
+knots, multiplicities, weights) (a sketch spline, open; 2026-12-18: Fusion fillets a spline
+and a line or arc). Points (x, y), angles in radians. Lines, arcs and circles need no FreeCAD;
+a spline is worked on as FreeCAD's B-spline (its offset by the radius crossed with the other
+curve's: the centres; its foot found by FreeCAD's projection). Two splines: not built.
 """
 
 import math
@@ -65,6 +68,113 @@ def _unit(a):
 
 def is_round(curve):
     return curve[0] in ("arc", "circle")
+
+
+# -- a spline (FreeCAD's B-spline: only where a spline is filleted) -----------------------------
+_SPLINES = {}
+
+
+def spline_curve(curve):
+    """FreeCAD's B-spline of a ("spline", ...) curve tuple (made once per tuple)."""
+    found = _SPLINES.get(curve)
+    if found is None:
+        import FreeCAD as App
+        import Part
+
+        _kind, degree, poles, knots, mults, weights = curve
+        found = Part.BSplineCurve()
+        found.buildFromPolesMultsKnots(
+            [App.Vector(x, y, 0) for x, y in poles], list(mults), list(knots), False,
+            int(degree), list(weights)
+        )
+        if len(_SPLINES) > 64:
+            _SPLINES.clear()
+        _SPLINES[curve] = found
+    return found
+
+
+def _xy(v):
+    return (v.x, v.y)
+
+
+def _spline_at(curve, u):
+    return _xy(spline_curve(curve).value(u))
+
+
+def _spline_normal(curve, u):
+    t = spline_curve(curve).tangent(u)[0]
+    return _unit((-t.y, t.x))
+
+
+def _spline_param(curve, point):
+    import FreeCAD as App
+
+    return spline_curve(curve).parameter(App.Vector(point[0], point[1], 0))
+
+
+def _offset_gap(other, r, toward):
+    """f(point): how far `point` is from the other curve's offset by r towards `toward`
+    (signed, 0 on it): where a centre of radius r on the other curve's side lies."""
+    if is_round(other):
+        c, rc = _circle_offset(other, r, toward)
+        return lambda q: _len(_sub(q, c)) - rc
+    p, d = _line_offset(other, r, toward)
+    return lambda q: _cross(d, _sub(q, p))
+
+
+def _spline_centres(spline, other, r, ref_spline, ref_other):
+    """The centres of radius r touching the spline and the line / arc / circle `other`: the
+    spline's offset by r towards the other curve's pick point crossed with the other's
+    offset towards the spline's pick point (sampled along the spline, refined by halving)."""
+    bs = spline_curve(spline)
+    u0, u1 = bs.FirstParameter, bs.LastParameter
+    near = _spline_param(spline, ref_other)
+    side = 1.0 if _dot(_sub(ref_other, _spline_at(spline, near)), _spline_normal(spline, near)) >= 0 else -1.0
+    gap = _offset_gap(other, r, ref_spline)
+
+    def centre(u):
+        return _add(_spline_at(spline, u), _mul(_spline_normal(spline, u), side * r))
+
+    def f(u):
+        return gap(centre(u))
+
+    n = 400
+    us = [u0 + (u1 - u0) * k / float(n) for k in range(n + 1)]
+    values = [f(u) for u in us]
+    out = []
+    for k in range(n):
+        a, b = us[k], us[k + 1]
+        fa, fb = values[k], values[k + 1]
+        if fa == 0.0:
+            out.append(centre(a))
+            continue
+        if fa * fb > 0:
+            continue
+        for _ in range(100):
+            m = (a + b) / 2.0
+            fm = f(m)
+            if fa * fm <= 0:
+                b, fb = m, fm
+            else:
+                a, fa = m, fm
+            if b - a <= 1e-14 * max(1.0, abs(u1 - u0)):
+                break
+        out.append(centre((a + b) / 2.0))
+    if values[-1] == 0.0:
+        out.append(centre(us[-1]))
+    # (a centre is r from the spline itself, not only from its offset: the offset of a tight
+    # bend crosses itself)
+    good = []
+    for q in out:
+        foot_q = _spline_at(spline, _spline_param(spline, q))
+        if abs(_len(_sub(q, foot_q)) - r) <= 1e-6 * max(1.0, r):
+            good.append(q)
+    return good
+
+
+def _spline_ends(curve):
+    bs = spline_curve(curve)
+    return [_xy(bs.StartPoint), _xy(bs.EndPoint)]
 
 
 # -- the offsets --------------------------------------------------------------------------
@@ -121,6 +231,12 @@ def _circle_circle(c1, r1, c2, r2):
 def centres(c1, c2, r, ref1, ref2):
     """The candidate fillet centres of radius r (each curve offset towards the other's
     pick point)."""
+    if c1[0] == "spline" or c2[0] == "spline":
+        if c1[0] == "spline" and c2[0] == "spline":
+            raise FilletError("A fillet between two splines is not built: only a spline and a line or arc.")
+        if c1[0] == "spline":
+            return _spline_centres(c1, c2, r, ref1, ref2)
+        return _spline_centres(c2, c1, r, ref2, ref1)
     if not is_round(c1) and not is_round(c2):
         p1, d1 = _line_offset(c1, r, ref2)
         p2, d2 = _line_offset(c2, r, ref1)
@@ -146,6 +262,8 @@ def centres(c1, c2, r, ref1, ref2):
 
 def foot(curve, point):
     """The point of the (extended) curve nearest to `point`."""
+    if curve[0] == "spline":
+        return _spline_at(curve, _spline_param(curve, point))
     if is_round(curve):
         c, radius = curve[1], curve[2]
         v = _sub(point, c)
@@ -195,6 +313,9 @@ def _far_end(curve, corner):
         start = _add(c, (radius * math.cos(s), radius * math.sin(s)))
         end = _add(c, (radius * math.cos(e), radius * math.sin(e)))
         return start if _len(_sub(start, corner)) >= _len(_sub(end, corner)) else end
+    if curve[0] == "spline":
+        start, end = _spline_ends(curve)
+        return start if _len(_sub(start, corner)) >= _len(_sub(end, corner)) else end
     return None
 
 
@@ -209,6 +330,12 @@ def leftover(curve, touch, corner):
     if curve[0] == "circle":
         return None
     far = _far_end(curve, corner)
+    if curve[0] == "spline":
+        bs = spline_curve(curve)
+        a, b = _spline_param(curve, far), _spline_param(curve, touch)
+        if abs(a - b) <= 1e-15:
+            return 0.0
+        return bs.length(min(a, b), max(a, b))
     if curve[0] == "line":
         to_corner = _sub(corner, far)
         if _len(to_corner) <= EPS:
@@ -321,8 +448,26 @@ def exact_limit(found, fits):
     return found
 
 
+def _part_of(curve):
+    """FreeCAD's curve of a curve tuple, a line run on past its ends, an arc round its circle."""
+    import FreeCAD as App
+    import Part
+
+    if curve[0] == "spline":
+        return spline_curve(curve)
+    if curve[0] == "line":
+        a, b = curve[1], curve[2]
+        return Part.Line(App.Vector(a[0], a[1], 0), App.Vector(b[0], b[1], 0))
+    return Part.Circle(App.Vector(curve[1][0], curve[1][1], 0), App.Vector(0, 0, 1), curve[2])
+
+
 def crossings(c1, c2):
     """Where the two curves cross (a line runs on past its ends, an arc round its circle)."""
+    if c1[0] == "spline" or c2[0] == "spline":
+        try:
+            return [(p.X, p.Y) for p in _part_of(c1).intersectCC(_part_of(c2))]
+        except Exception:
+            return []
     if not is_round(c1) and not is_round(c2):
         return _line_line(c1[1], _unit(_sub(c1[2], c1[1])), c2[1], _unit(_sub(c2[2], c2[1])))
     if is_round(c1) and is_round(c2):
@@ -362,6 +507,8 @@ def ends_of(curve):
             _add(c, (radius * math.cos(s), radius * math.sin(s))),
             _add(c, (radius * math.cos(e), radius * math.sin(e))),
         ]
+    if curve[0] == "spline":
+        return _spline_ends(curve)
     return []
 
 
@@ -394,6 +541,12 @@ def _toward_far_end(curve, corner, d):
         a, b = curve[1], curve[2]
         far = a if _len(_sub(a, corner)) >= _len(_sub(b, corner)) else b
         return _add(corner, _mul(_unit(_sub(far, corner)), d))
+    if curve[0] == "spline":
+        bs = spline_curve(curve)
+        start, end = _spline_ends(curve)
+        if _len(_sub(start, corner)) <= _len(_sub(end, corner)):
+            return _xy(bs.value(bs.parameterAtDistance(d, bs.FirstParameter)))
+        return _xy(bs.value(bs.parameterAtDistance(-d, bs.LastParameter)))
     c, radius, s, e = curve[1], curve[2], curve[3], curve[4]
     start, end = ends_of(curve)
     turn = d / radius
@@ -405,6 +558,8 @@ def _toward_far_end(curve, corner, d):
 def _length_of(curve):
     if curve[0] == "line":
         return _len(_sub(curve[2], curve[1]))
+    if curve[0] == "spline":
+        return spline_curve(curve).length()
     return curve[2] * ((curve[4] - curve[3]) % (2 * math.pi) or 2 * math.pi)
 
 
@@ -564,6 +719,8 @@ def suggested(c1, c2):
         elif curve[0] == "arc":
             span = (curve[4] - curve[3]) % (2 * math.pi)
             sizes.append(curve[2] * span)
+        elif curve[0] == "spline":
+            sizes.append(_length_of(curve))
         else:
             sizes.append(curve[2] * 2 * math.pi)
     return max(min(sizes) * 0.2, 1e-3)

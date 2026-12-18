@@ -340,9 +340,33 @@ that disagrees with another names it and offers to change it; one already true n
 constraint that makes it so); a conic's middle piece trims to two conics with their points;
 construction toggle of a spline (its points go with it), Fix and Unfix of a spline; Explode
 Text (the extrude of the text follows the letters, same volume; one undo brings the text back).
-Not changed: a fit point spline whose first and last points are the same is open at that
-point (not periodic), so Trim treats the point as an end; Extend and Fillet take lines and
-arcs only (refused with the reason for a spline: **Guess**, Fusion's own rule not found).
+Not changed then (done in round 3, below): a closed fit point spline open at its first point;
+Extend and Fillet of a spline.
+
+### Round 3 of the sketch bug hunt (2026-12-18): Extend and Fillet of splines, the curvature comb, closed splines
+
+Source: Autodesk help "Sketch modification tools" (Extend lengthens geometry to the nearest
+extended intersection), the Fusion API (every spline has an extend method; a closed fitted
+spline is also periodic; Open/Close Spline Curve on a fit point spline), Autodesk help
+"Analyze curvature of edges" (right-click a sketch curve > Toggle Curvature Display, a Setup
+Curvature Display dialog with Density, the teeth, and Scale, their length; the same command
+hides it), Autodesk forum (a sketch fillet between a spline and a line works in the UI; a Break
+of a spline "left two connected splines"). Headless `sketch_spline_check` (unit
+`test_sketch_spline_freecad`), scenario `sketch_spline_tools`.
+
+| Fusion | Fission 180 before | Fission 180 now |
+|---|---|---|
+| Extend lengthens a spline to the next curve | Refused: "only lines and arcs grow" | `sketch_spline_edit.extend`: the spline goes on as its last piece goes on (that span's polynomial continued: the old part does not move, the curvature runs on smoothly; **Guess** how Fusion's own continuation bends), to the nearest curve ahead, and stays on it (PointOnObject). The same spline: geometry id, control points, fit points, tangent handles and every constraint on them kept (moved with it). An end held by a constraint is refused with the reason |
+| Sketch Fillet rounds the corner of a spline and a line or arc | Refused: "only lines, arcs and circles can be filleted" | `sketch_spline_edit.fillet`, from the FILLET tool and the AI: the arc's centre where the curves' offsets by the radius cross, tangent to both exactly (FreeCAD's own fillet of a spline is approximate: its arc missed the spline and the solver moved the line); the spline cut back as the same curve with its points and handles; what tied the corner is kept on the old corner point. Two splines: refused with the reason (**Guess**, not built) |
+| A spline's tangent handles stay through Trim, Extend, Break and Fillet | (the handles are new, 2026-12-18) Trim and Break left the handle line loose: FreeCAD's trim and split remake the spline's poles | `_helpers_before` / `_helpers_after` and `sketch_spline_edit.attach_handles` put each handle back on the two poles beside its fit point on the piece that has it (the raised knot is kept); one whose fit point was cut away goes |
+| Right-click a spline > Toggle Curvature Display: its curvature comb, Density and Scale set in a dialog; the same command hides it | Not built (INSPECT's Curvature Comb works on a body's edges only) | `sketch_curvature_ui`: the right-click entry, the comb (INSPECT's comb math), the CURVATURE DISPLAY box with Density and Scale (the comb changes at once). It follows the spline while one of its points is dragged (read from FreeCAD's own drawing of the spline during the drag). It lasts while the sketch is open: **Guess**, Fusion may keep it with the curve |
+| A fit point spline closed by a click on its first point is closed and smooth all round (the API: a closed spline is periodic) | FreeCAD's tool left it open at that point with a kink (a Coincident between its last and first fit points); the AI's ended there too | `sketch_spline_edit.close_smooth` (the tool, right after it makes the spline) and the AI's `sketch_draw`: periodic, through the same fit points; what tied the first fit point to other curves stays |
+
+Not changed, for Luca: a Break of a spline or an ellipse gives pieces that are separate curves
+joined where they were cut (a spline's pieces each with their own points, about double the
+degrees of freedom). The one source found (Autodesk forum: a Break of a spline "left two
+connected splines") says Fusion's pieces are separate too; nothing says Fusion keeps them one
+curve, so they are not tied further. Fusion's Open/Close Spline Curve (right-click) is not built.
 
 ## Luca's fourth round (patch 0.1.0-beta.3.3.4, `develop`, 2026-11-06)
 

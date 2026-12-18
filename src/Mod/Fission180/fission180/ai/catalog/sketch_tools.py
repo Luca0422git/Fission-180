@@ -567,7 +567,8 @@ define(
     "width; arc_slot [end, on the centre arc, end] / arc_slot_center_point [centre, start, end "
     "direction] + width; conic [start, end, apex] + rho "
     "(0..1; 0.5 a parabola); ellipse [centre, major end, minor end]; control_point_spline / "
-    "fit_point_spline: the points. length, angle (degrees), width, diameter, radius become "
+    "fit_point_spline: the points (a fit point spline whose last point is its first is closed, "
+    "smooth all round). length, angle (degrees), width, diameter, radius become "
     "dimensions, as typed in the tool. Answers the new curve indexes. A Midpoint Line, "
     "3-Point Rectangle or Edge Polygon side along a line already there gives up the stretch "
     "they share, as in add_to_sketch.",

@@ -136,6 +136,17 @@ def _handle_entries(center=None):
     return []
 
 
+def _curvature_entries(center=None):
+    """Toggle Curvature Display while a spline is selected or under the pointer."""
+    try:
+        from . import sketch_curvature_ui
+
+        return sketch_curvature_ui.marking_entries(center)
+    except Exception as exc:
+        warn("sketch marking menu: %s" % exc)
+    return []
+
+
 def _placing_entries():
     """Aligned / Horizontal / Vertical while Sketch Dimension has a length following the
     pointer (Fusion's right-click menu while a dimension is being placed)."""
@@ -207,6 +218,7 @@ def _menu_class():
                 + _dimension_entries()
                 + _pattern_entries(center)
                 + _handle_entries(center)
+                + _curvature_entries(center)
                 + _text_entries()
                 + _link_entries()
                 + LIST
