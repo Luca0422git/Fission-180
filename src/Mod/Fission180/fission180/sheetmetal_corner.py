@@ -823,7 +823,12 @@ def build(obj):
             result = result.removeSplitter()
         except Exception:
             pass
-    return result
+    from .sheetmetal_relief import unnamed
+
+    # its cuts and fills are made with throw-away tools whose element names change at every
+    # recompute (a sketch on a closed wall lost its edges after a rule edit): no names, the
+    # faces' numbers instead
+    return unnamed(result)
 
 
 def apply(obj, base, dominant, submissive, options):

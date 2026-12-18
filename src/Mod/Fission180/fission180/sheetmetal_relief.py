@@ -282,4 +282,19 @@ def cut_corners(solid, corners, thickness, k_factor):
     except Exception:
         pass
     log("corner reliefs: %d cut, %.4f mm3" % (len(corners), solid.Volume - out.Volume))
-    return out
+    return unnamed(out)
+
+
+def unnamed(shape):
+    """The shape without element names. A cut with throw-away tools names the faces after
+    those tools, and the names change at every recompute: a sketch on a wall next to the
+    relief then lost its projected edges after a rule edit. Without names FreeCAD keeps to
+    the faces' numbers, which stay put while the part keeps its shape (fillet_sets.renamed
+    does the same: no names rather than names that change every time)."""
+    try:
+        out = shape.copy()
+        out.ElementMap = {}
+        out.Tag = 0
+        return out
+    except Exception:
+        return shape

@@ -157,7 +157,12 @@ override's) inner bend radius, so sm-flat's unfolder can lay it flat; the except
    (Round) placements with Symmetric Gap, Extend Aligned on and off; a Round or Square relief
    with Overlap is refused with the reason. Use Rule Defaults takes the rule's shape,
    placement and size (since 2026-12-18; Fusion's API default placement is Tangent, the
-   shipped rules' is Intersection).
+   shipped rules' is Intersection). A Corner Closure's Round / Square relief is still cut by
+   laying the closed part flat and folding the hole back: where the part cannot be laid
+   flat (a corner between two hemmed flanges, whose hems overlap when laid out) it is
+   refused with the reason, so with Use Rule Defaults on such a corner untick it and use Trim
+   To Bend or Tear (journey_sheetmetal does). The Flange's own corner reliefs are built
+   directly in the folded part and have no such limit.
    Some placements cannot be cut on some corners (on the notched test corner the Vertex cut
    fails): the dialog says so and suggests another placement or size.
 8. **Lofted Flange is its own command**, not yet a Type of the Flange dialog (sm-forming owns

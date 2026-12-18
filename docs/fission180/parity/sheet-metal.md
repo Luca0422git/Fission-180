@@ -132,6 +132,15 @@ a radius of 0 gives a sharp inside corner (the inner cylinder collapses to a lin
   exact where the refolded one was off by a sliver. The 3-bend corner relief is kept on the
   step for the flat pattern only (gap below).
 - **3-bend corner relief** is cut in the flat pattern only, not in the folded part.
+- (fixed 2026-12-18) **Element names after a corner cut changed at every recompute.** The
+  Round / Square relief, the weld seams and Corner Closure are cut with throw-away tools,
+  and FreeCAD named the new faces after those tools: 43 of a mitred flange's 132 names (128 of
+  a closure's 146) changed each time the part was computed again, so a sketch drawn on a
+  closed wall lost its projected edges after a rule edit (journey_sheetmetal). Those steps
+  now give no element names (FreeCAD keeps to the faces' numbers, as Fission 180's fillets
+  already do); headless `sheet_names_check`. The other flange steps' names still change
+  between recomputes (26 of a plain mitred flange's 90; FreeCAD's naming of Python steps),
+  which is why a reference to them can still be lost after an edit upstream.
 - (fixed, 2026-12-18) **Edge flange Operation New Body** (Fusion: single edge only): the
   Operation row is shown for an edge flange, Join by default, New Body for one edge (New
   Component is greyed). The flange becomes a sheet metal body of its own with the edge's

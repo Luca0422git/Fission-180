@@ -401,32 +401,17 @@ def _plane_of(target):
     return place.Base, place.Rotation.multVec(App.Vector(0, 0, 1))
 
 
-def _closed_later(obj, body, point, reach):
-    """True when a Corner Closure step after this flange in its body closes the corner at
-    point (both its picked flange ends within reach): that corner keeps the closure's relief
-    (flatpattern.corner_settings reads the closures the same way)."""
-    try:
-        from . import flatpattern
-
-        steps = list(body.Group)
-        later = steps[steps.index(obj) + 1 :] if obj in steps else []
-        if not any(bodies.kind(o) == flatpattern.CLOSURE_KIND for o in later):
-            return False
-        closures, _flanges = flatpattern.corner_settings(body)
-        return flatpattern._closed(closures, (point.x, point.y, point.z), reach)
-    except Exception as exc:
-        warn("flange: the Corner Closures after %s not read: %s" % (obj.Label, exc))
-        return False
-
-
 def _corner_reliefs(obj, body, result, base, names, rule, opts, options):
     """The edge flange with its mitred corners' 2-bend relief cut into the folded part: the
     flange's Corner Relief override, else the rule's. Round / Square: the hole on the flat at
     its Relief Placement, mapped onto the plate, both bends and both walls
     (sheetmetal_relief). Linear / Laser Weld: the closed corner's seam made straight
     (sheetmetal_weld; Arc Weld is the mitred corner as it is). Tear and Trim To Bend leave the
-    corner as the flange makes it. A corner a later Corner Closure closes keeps the closure's
-    relief. Raises FormError with the reason."""
+    corner as the flange makes it. Every corner gets its relief, also one a later Corner
+    Closure closes: the closure puts it back first (sheetmetal_corner), so the part is built
+    the same way at every recompute and the faces keep their names (a flange that skipped
+    the relief once a closure existed broke a sketch on the closed wall after a rule edit).
+    Raises FormError with the reason."""
     from . import sheetmetal_relief as relief
     from . import sheetmetal_weld as weld
     from . import sheetmetal_weld_core as weld_core
@@ -440,14 +425,9 @@ def _corner_reliefs(obj, body, result, base, names, rule, opts, options):
         return result
     eff = form.effective_rule(rule, opts)
     T = rule["thickness"]
-    reach = 3.0 * (eff["bend_radius"] + T) + 2.0
     # an L-shaped plate's inside corner: its two flanges cross, no flat sheet makes it (the
     # flat pattern refuses it) and Fusion's relief there is not documented: left as it is
-    corners = [
-        c
-        for c in corners
-        if c.get("convex", True) and not _closed_later(obj, body, c["point"], reach)
-    ]
+    corners = [c for c in corners if c.get("convex", True)]
     if not corners:
         return result
     if shape in weld_core.CUT_WELDS:

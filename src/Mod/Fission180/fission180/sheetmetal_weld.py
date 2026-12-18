@@ -223,4 +223,6 @@ def weld_corners(solid, corners, thickness, k_factor=None):
     except Exception:
         pass
     log("weld corners: %d cut, %.4f mm3 taken from the bends" % (len(todo), taken))
-    return out
+    from .sheetmetal_relief import unnamed
+
+    return unnamed(out)  # names after throw-away tools change at every recompute
