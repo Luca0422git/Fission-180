@@ -1226,6 +1226,14 @@ class SketchSession:
             self.right_angles.visible = option("constraints")
         except Exception as exc:
             warn("right-angle marks: %s" % exc)
+        self.pattern_glyphs = None  # the sketch patterns' glyphs (sketch_pattern_glyphs.py)
+        try:
+            from .sketch_pattern_glyphs import PatternGlyphs
+
+            self.pattern_glyphs = PatternGlyphs(self)
+            self.pattern_glyphs.visible = option("constraints")
+        except Exception as exc:
+            warn("pattern glyphs: %s" % exc)
         self.polygon = PolygonPreview(self)
         self.frames = ControlFrames(self)  # control point splines' control frames
         from .sketch_line import LineChain
@@ -1320,6 +1328,8 @@ class SketchSession:
             warn("3D Sketch: %s" % exc)
         if self.right_angles is not None:
             self.right_angles.update()
+        if self.pattern_glyphs is not None:
+            self.pattern_glyphs.update()
 
     def settled(self, kind, count):
         """A sketch operation was committed, aborted or undone (called by FreeCAD's
@@ -1638,6 +1648,8 @@ class SketchSession:
                 self.display.apply()
                 if name == "constraints" and self.right_angles is not None:
                     self.right_angles.set_visible(value)
+                if name == "constraints" and self.pattern_glyphs is not None:
+                    self.pattern_glyphs.set_visible(value)
         except Exception as exc:
             warn("sketch palette %s: %s" % (name, exc))
 
@@ -2410,6 +2422,29 @@ class SketchSession:
             warn("dimension box: %s" % exc)
         return False
 
+    def glyph_clicked(self, pos):
+        """A double-click on a sketch pattern's glyph with no tool running: the pattern's
+        dialog opens again (Fusion's way to edit a pattern; sketch_pattern_glyphs)."""
+        if self.editor is not None or self.tool_running() or self.pattern_glyphs is None:
+            return False
+        found = self.pattern_glyphs.at(pos)
+        if found is None:
+            return False
+        self.select.swallow_release = True
+
+        def later():
+            try:
+                if self.closed:
+                    return
+                from . import sketch_pattern_tool
+
+                sketch_pattern_tool.edit_record(self.sketch, found)
+            except Exception as exc:
+                warn("Edit Pattern: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, later)
+        return True
+
     def chain_clicked(self, pos):
         """A double-click on a curve with no tool running selects its chain (Fusion)."""
         if self.editor is not None or self.tool_running():
@@ -2453,6 +2488,7 @@ class SketchSession:
         parts.append(self.frames)
         parts.append(self.select)
         parts.append(self.right_angles)
+        parts.append(self.pattern_glyphs)
         if self.sketch3d is not None:
             parts.append(self.sketch3d)
         for part in parts:
@@ -2707,7 +2743,11 @@ class _ViewFilter(QtCore.QObject):
             elif kind == QtCore.QEvent.MouseButtonDblClick:
                 if event.button() == QtCore.Qt.LeftButton:
                     pos = event.position().toPoint()
-                    return session.double_clicked(pos) or session.chain_clicked(pos)
+                    return (
+                        session.double_clicked(pos)
+                        or session.glyph_clicked(pos)
+                        or session.chain_clicked(pos)
+                    )
         except Exception as exc:
             warn("sketch view: %s" % exc)
         return False

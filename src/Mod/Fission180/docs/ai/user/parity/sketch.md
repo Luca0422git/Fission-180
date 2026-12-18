@@ -75,7 +75,7 @@ Sources: **Autodesk** (help, blog, API reference, a community manager on the for
 
 | Fusion | Why not |
 |---|---|
-| A sketch pattern's glyph next to the original instance; double-click it to edit (Autodesk help "Create a rectangular sketch pattern": "double-click the Rectangular Pattern glyph next to the original instance") | The glyph is not drawn. The pattern can be edited since 0.1.0-beta.4.5.1 by a double-click on a copy or Edit Pattern in the right-click menu (section "A sketch pattern stays a pattern" below). What the glyph needs: a Coin node beside the original, picked by its screen place, calling `sketch_pattern_tool.edit` |
+| A sketch pattern's glyph next to the original instance; double-click it to edit (Autodesk help "Create a rectangular sketch pattern": "double-click the Rectangular Pattern glyph next to the original instance") | Built (2026-12-18): section "A sketch pattern stays a pattern" below, its second table |
 | A slot's end onto an arc's middle; the origin when a later point passes over it | Not reproduced or changed in this session (the midpoint snap itself is narrow now: a middle is taken within about 5 pixels, and FreeCAD's own "within a twentieth of the line's length" rule no longer applies; Guess for the pixel number) |
 | World axis colours in a sketch on the Front / Right plane | Not looked at |
 | A sketch made before wave 7 keeps FreeCAD's helper circles and labels | Not built: only new shapes are tidied |
@@ -267,16 +267,33 @@ placed but not tied." Headless `sketch_pattern_edit_check` (unit
 Ctrl+Z / Ctrl+Y, the original's dimension, Suppression, a circular pattern 4 -> 6 -> 3, a spline's
 pole and an ellipse's size followed, save and reopen, a sketch saved before), unit
 `test_sketch_pattern_core.EditAfterOK` / `SplinesAndConicsAreTied`, scenario
-`sketch_pattern_edit` (real double-click on a copy, Quantity 6, OK, Ctrl+Z, Edit Pattern, Cancel).
+`sketch_pattern_edit` (real double-click on a copy, Quantity 6, OK, Ctrl+Z, Edit Pattern, Cancel;
+since 2026-12-18 on the glyph, below).
 
 | Fusion | Fission 180 before | Fission 180 now |
 |---|---|---|
 | A sketch Rectangular / Circular Pattern stays a pattern: its dialog opens again with the same objects, quantity, distances or angle and suppressed instances, and OK updates the copies (Autodesk help "Create a rectangular sketch pattern": edit from the pattern's glyph). Opening it by a **double-click on a copy** and by **right-click > Edit Pattern** on a copy are **Guesses** (the help names only the glyph; Autodesk's sites are blocked from here) | After OK the pattern was gone: ordinary curves and hidden ties; to change the quantity the copies had to be deleted and the pattern made again (or undone) | `sketch_pattern_record.py`: OK keeps the pattern in a hidden property of the sketch (`Fission180SketchPatterns`, one JSON record per pattern: kind, the dialog's values, the left-out copies, the directions or the centre, and the originals, each instance's copies and the hidden spokes by geometry id, so deleting other curves does not lose them; saved in the file, undone with its step). A double-click on a copy (`sketch_select.select_chain` asks first) or **Edit Pattern** in the right-click menu (`Fission180_SketchEditPattern`) starts the same tool on the record (`sketch_pattern_tool.edit`): the same panel, filled in, with the copies OK will delete shown struck out. OK (`_rebuild`, one undo step): the copies of instances still made stay the same curves, put exactly where their instance is now (so a line drawn from a copy's corner follows it), the ties of all are made again, instances no longer made (or left out) are deleted, new ones are added. Patterns the AI makes are kept the same way. A sketch saved before has no records: its copies stay as they are, nothing to edit |
 | Copies of splines and ellipses follow the original (**Guess**: Fusion's pattern keeps every instance a copy of the original) | Placed but not tied: free to move, a later change of the original left them behind | Tied through FreeCAD's helper curves of the spline or conic (`sketch_pattern_ties`): a spline's control points (centre tied, Equal for the weight; the copy's own weight constraints taken off), an ellipse's or hyperbola's major axis (both ends) and minor axis (Equal), a parabola's focal axis, a conic arc's ends by one distance each (an end can only slide along its curve: `sketch_pattern_core.single_tie`). A spline or conic without those helpers gets them, hidden. Joined points are tied once by their freedom (`tie_groups`: a line ending on a spline's end follows the spline, no tie twice). DoF unchanged by the pattern, nothing redundant |
 
-Not built: the pattern's glyph (above, "Not built, or still different (sketch-c)"); a pattern of a
-pattern's copies is a pattern of its own; a rectangular pattern's direction line turned later does
-not turn its copies (their ties are distances along X and Y, as before).
+Not built here: a pattern of a pattern's copies is a pattern of its own (it is not taken in).
+
+#### The glyph, Mirror, direction lines, trims, other Objects, older patterns (2026-12-18)
+
+Source: the main session's follow-up list on the first round (every gap found gets fixed).
+Headless `sketch_pattern_edit_check` (106 checks: the cases above and `direction_line_turns`,
+`objects_change`, `trimmed_copy`, `old_design_recognised`, `mirror_edit`), unit
+`test_sketch_pattern_core.EditCopyByCopy` / `OlderPatternsRecognised`,
+`test_sketch_pattern_glyphs`, scenario `sketch_pattern_edit` (real double-clicks on the glyph, on a
+copy, on the mirror's glyph; the right-click menu on the glyph).
+
+| Fusion | Fission 180 before (the first round) | Fission 180 now |
+|---|---|---|
+| A pattern shows a glyph next to the original (Rectangular) or at its centre (Circular); double-click it to edit (Autodesk help, above). A double-click on a curve selects its chain (Course; the book) | No glyph; a double-click on a copy opened the pattern (a **Guess**) instead of selecting its chain | `sketch_pattern_glyphs.py`: Fission 180's own glyph (a frame with four squares; with six dots; with two triangles for a Mirror), its size kept on the screen, in the constraint glyphs' colour, hidden with Show Constraints and while a tool runs: beside the originals' lower left corner, beside the centre point, on the mirror line. A double-click on it opens the pattern (`SketchSession.glyph_clicked`), the right-click menu on it has Edit Pattern (`sketch_marking`); a double-click on a copy selects its chain again |
+| Sketch Mirror (**Guess**: the help names no edit of a sketch mirror; kept as the patterns are, as the main session asked) | Not kept: curves and Symmetric constraints | `sketch_mirror_tool`: OK keeps it (record kind "mirror": Objects, Mirror Line, each copy or the curve its image landed on). Its glyph (or Edit Pattern) opens the MIRROR panel filled in; OK (`_rebuild`): the copies of Objects that stay keep their curves when the line is the same, an Object taken out loses its copy (or its ties to the curve there), one put in is mirrored; another Mirror Line mirrors them all again (new curves) |
+| A rectangular pattern along a line follows the line (**Guess**: Fusion's pattern constraint is relative to its directions) | Tied by X and Y distances: turning the line left the copies | Along the sketch's axes still X and Y distances; along a line: hidden "legs" from each original point (one per direction) at a fixed angle to the direction line and of the pattern's length (`sketch_pattern_ties.Legs`): turn the line and the copies turn with it; DoF unchanged |
+| (A trimmed copy: not documented; **Guess**) | The edit put the copy back whole over the trimmed one, the trim's piece stayed | A copy that is no longer its original moved (trimmed, extended) stays as it is while its instance keeps its place; when the instance moves it is made again whole, and the pieces the trim split off it go (`_changed_copies`) |
+| (Other Objects in an edit: not documented; **Guess**) | Every copy made again: new curves, what was tied to them lost | Copy by copy (`sketch_pattern_core.object_plan`): copies of Objects that stay keep their curves and ties; an Object taken out loses its copies; one put in gets a copy in every instance |
+| (Older patterns) | Patterns made before 4.5.1 could not be edited | Recognised from their hidden ties (`sketch_pattern_record.legacy`: X and Y distances between the same point of two curves of one kind, or the circular pattern's spokes and angles; a side tied only through its corners joined in) when every copy is exactly its original moved or turned and the dialog's values give exactly those places (Spacing; Full or Angle; gaps as Suppression); nothing is written until an edit's OK. One with a spline or ellipse (their copies were not tied then), along a slanted line or with copies to both sides is not offered: it stays as it is. Older mirrors are not recognised (their Symmetric constraints look like anyone's) |
 
 ## Luca's fourth round (patch 0.1.0-beta.3.3.4, `develop`, 2026-11-06)
 
