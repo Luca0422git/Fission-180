@@ -125,10 +125,6 @@ time you start it, but treat that as a safety net, not a plan.
 - **Drawings.** An exploded view shows the end of its storyboard, as Fusion's does: for another
   stage, make a storyboard that ends at that stage. A title block layout is edited as a list of
   fields (MODIFY > Title Block Layout), not drawn freehand on the sheet.
-- **Redo of Drive Joints with a drawing**: the Report view can show a TechDraw message once
-  ("2d reference is a Line", "Invalid selection"): FreeCAD recomputes the drawing's dimensions
-  a moment before TechDraw has drawn the view again. The dimensions are right as soon as the
-  view is drawn. *Workaround:* none needed.
 - **Export DWG needs a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
   on the computer; with one, each sheet is its own DWG. *Workaround:* without one, take the DXF
   the dialog offers: AutoCAD and other DWG programs open it.
