@@ -1275,6 +1275,14 @@ class SketchSession:
                 sketch3d_ui.layer(self).set_on(True, quiet=True)
         except Exception as exc:
             warn("3D Sketch: %s" % exc)
+        self.picks = None
+        try:
+            from .sketch_curve_picks import CurvePicks
+
+            # a click on one included or 3D curve selects it (Delete, Break Link)
+            self.picks = CurvePicks(self)
+        except Exception as exc:
+            warn("sketch curves: %s" % exc)
         QtCore.QTimer.singleShot(0, self._add_palette)
         self._refreshed()
 
@@ -2438,6 +2446,8 @@ class SketchSession:
         parts.append(self.right_angles)
         if self.sketch3d is not None:
             parts.append(self.sketch3d)
+        if getattr(self, "picks", None) is not None:
+            parts.append(self.picks)
         for part in parts:
             try:
                 if part is not None:
@@ -2805,22 +2815,46 @@ def _run(command):
                 return
         if command in LABELS:
             recent.record(command, LABELS[command])
-        if command == "Std_Delete" and _delete_projected():
-            return  # (only projected curves were selected: done)
+        if command == "Std_Delete":
+            delete_selected()
+            return
         Gui.runCommand(command)
     except Exception as exc:
         warn("%s: %s" % (command, exc))
 
 
+def delete_selected():
+    """Del in an open sketch (the key, Modify > Delete, the marking menu): the selected
+    included or 3D curves one by one (sketch_curve_picks), the selected projected curves
+    only (_delete_projected), then FreeCAD's own sketch Delete for the rest. FreeCAD's
+    Delete never sees an included or 3D curve: it would delete all of them at once."""
+    sketch = editing_sketch()
+    if sketch is not None:
+        try:
+            from . import sketch_curve_picks
+
+            gone, others = sketch_curve_picks.delete_selected(sketch)
+            if gone and not others:
+                return
+        except Exception as exc:
+            warn("sketch curves: %s" % exc)
+            return
+    if _delete_projected():
+        return  # (only projected curves were selected: done)
+    Gui.runCommand("Std_Delete")
+
+
 def _delete_projected():
     """Del with projected (purple) curves selected. FreeCAD removes a projected curve by
-    removing the reference it came from, and a face's reference carries all its edges:
-    with the four Auto-projected edges of a face selected, the first delete took all four
-    and the other three failed with "Not able to delete an external geometry with the
-    given index" in the Report view. Here each reference is removed once, in one undo
-    step, and the projected curves are taken out of the selection before FreeCAD's own
-    Delete does the rest. True when nothing else was selected."""
-    import Sketcher
+    removing the reference it came from, and a face's reference carries all its edges: one
+    selected edge of a projected face took all four (Fusion deletes that one), and with the
+    four Auto-projected edges selected, the first delete took all four and the other three
+    failed with "Not able to delete an external geometry with the given index" in the
+    Report view. Here only the selected curves go, the face's other edges staying projected
+    (sketch_external.take_curves), in one undo step, and the projected curves are taken out
+    of the selection before FreeCAD's own Delete does the rest. True when nothing else was
+    selected."""
+    from . import sketch_external
 
     sketch = editing_sketch()
     if sketch is None:
@@ -2833,27 +2867,11 @@ def _delete_projected():
     if not projected:
         return False
     others = [n for n in names if not n.startswith("ExternalEdge")]
-
-    def ids_now():
-        return [Sketcher.ExternalGeometryFacade(g).Id for g in list(sketch.ExternalGeo)[2:]]
-
-    now = ids_now()
-    wanted = set()
-    for name in projected:
-        try:
-            wanted.add(now[int(name[len("ExternalEdge") :]) - 1])
-        except (ValueError, IndexError):
-            continue
+    wanted = [sketch_external.external_index(n) for n in projected]
     doc = sketch.Document
     doc.openTransaction("Delete Projected Curves")
     try:
-        for _ in range(len(wanted) + 1):
-            now = ids_now()
-            left = [i for i, ident in enumerate(now) if ident in wanted]
-            if not left:
-                break
-            sketch.delExternal(left[-1])
-        sketch.solve()
+        gone, _made = sketch_external.take_curves(sketch, [i for i in wanted if i is not None])
     except Exception:
         doc.abortTransaction()
         raise
@@ -2861,7 +2879,7 @@ def _delete_projected():
     Gui.Selection.clearSelection()
     for name in others:
         Gui.Selection.addSelection(doc.Name, sketch.Name, name)
-    log("sketch: %d projected curve(s) deleted" % len(wanted))
+    log("sketch: %d projected curve(s) deleted" % gone)
     return not others
 
 

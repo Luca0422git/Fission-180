@@ -145,9 +145,30 @@ def pairs(flat):
     return [(flat[i], flat[i + 1]) for i in range(0, len(flat) - 1, 2)]
 
 
+CLOSED_MARK = "o:"  # a stored spline or arc that closes on itself (smooth all round)
+
+
 def parse_spline(text):
-    """[indices] of a stored spline ("0,3,4")."""
+    """[indices] of a stored spline ("0,3,4"; "o:0,3,4,5" for one that closes on itself) or
+    arc ("0,1,2": from 0 through 1 to 2; "o:0,1,2": the whole circle through the three)."""
+    if text.startswith(CLOSED_MARK):
+        text = text[len(CLOSED_MARK) :]
     return [int(p) for p in text.split(",") if p.strip() != ""]
+
+
+def is_closed(text):
+    """True for a stored spline or arc that closes on itself (CLOSED_MARK)."""
+    return text.startswith(CLOSED_MARK)
+
+
+def curve_text(indices, closed=False):
+    """The stored text of a spline or an arc through point numbers `indices`."""
+    return (CLOSED_MARK if closed else "") + ",".join(str(int(i)) for i in indices)
+
+
+def renumber(text, old_to_new):
+    """A stored spline or arc with its point numbers changed (old_to_new: {old: new})."""
+    return curve_text([old_to_new[i] for i in parse_spline(text)], is_closed(text))
 
 
 def join_index(points, point, tol=1e-9):

@@ -121,7 +121,12 @@ def set_on(session, on):
 def starts_on(sketch):
     """A sketch that already has 3D curves opens with 3D Sketch checked (Guess)."""
     obj = sketch3d.curves_of(sketch)
-    return obj is not None and bool(obj.Lines or obj.Splines)
+    return obj is not None and bool(
+        obj.Lines
+        or obj.Splines
+        or getattr(obj, sketch3d.ARCS, None)
+        or getattr(obj, sketch3d.LONE, None)
+    )
 
 
 class Layer(QtCore.QObject):
