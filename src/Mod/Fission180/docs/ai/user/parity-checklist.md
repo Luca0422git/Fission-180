@@ -339,7 +339,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
 - `tab:sketch`: Isoparametric Curve, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table
-- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Properties
+- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Properties, Export STEP
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
 - `tab:cam_milling`: Environmental Map Analysis, Component Color Swatch, Properties

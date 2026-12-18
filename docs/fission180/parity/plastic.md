@@ -160,8 +160,11 @@ follows a rule once its component gets one (QA pass).
 - **Thicken and Emboss defaults**: Thicken lives in the SURFACE builders' files (surface-3
   owns them); Emboss has no draft in Fusion either (critic C4) and its depth mapping is a
   guess. Not wired.
-- **Rib / Web draft and base fillet** (Fusion's Design Extension step): Fission 180's Rib has no
-  draft yet, so the rule's draft has nowhere to go.
+- (built 2026-12-18, fix/ki-sheetmetal-plastic) **Rib / Web draft and base fillet**: the Rib
+  and Web dialogs have Draft Angle (the rule's draft by default, linked to the rule like the
+  thickness), Pull Direction (a plane or flat face; empty: from the part to the curve), Flip
+  Pull, Thickness At Bottom / Top and Fillet Radius (where it meets the part; 0 by default,
+  Fusion's API default). See sweep-loft-rib.md.
 - **Configurations' plastic rule table**: not built (Fission 180 has no configurations).
 - **Rules of nested components** (QA pass): a rule assigned to a component gives its
   material, and its rule links, to the bodies of its sub-components that have no rule of

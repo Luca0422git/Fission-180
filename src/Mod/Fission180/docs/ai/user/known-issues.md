@@ -21,9 +21,9 @@ time you start it, but treat that as a safety net, not a plan.
 - **English only.** Fission 180's own screens, menus and messages are in English; there are no
   translations yet.
 - **The SHEET METAL and PLASTIC tabs** are still the least used so far. A few of Fusion's options
-  are not there yet (for example a Round or Square corner relief at a Flange's mitred corner is
-  cut into the flat pattern but not shown in the folded part, and a closed Brake Form lofted
-  flange needs a Rip before it lays flat). Design Advice takes a few seconds on a big part
+  are not there yet (for example Corner Closure's Smooth and Straight Line bend transitions
+  and 3-bend corners, and a closed Brake Form lofted flange needs a Rip before it lays flat; a
+  Lofted Flange is its own command, not a Type of the Flange dialog). Design Advice takes a few seconds on a big part
   (about 5 s for a plate with 400 holes) and runs again after each change to a checked body.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and

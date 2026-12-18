@@ -115,26 +115,40 @@ a radius of 0 gives a sharp inside corner (the inner cylinder collapses to a lin
 
 ## Known gaps
 
-- **Corner relief shapes are not cut into the folded part.** Two flanges meeting at a corner
-  are mitred and the plate's corner under both bends is removed (what Trim To Bend gives), but
-  a Round / Square / weld relief is a hole Fusion places on the flat pattern (at the crossing
-  of the two bend centre lines) and folds back with the part. Cutting it in the folded solid
-  means cutting across the bends, which needs the unfolder (sm-flat): a hole wrapped round a
-  bend has faces that are neither planes nor cylinders, which a planar + cylindrical unfolder
-  cannot lay flat, and the default rule (Round) would put one in every mitred corner. The
-  shape, placement and size (rule or override) are kept on the flange step for the flat
-  pattern to cut: `sheetmetal_flange.corner_reliefs(step)` lists every mitred corner (the
-  corner of the two bends' tangent lines, the two flange directions) with its relief. The
-  same goes for the 3-bend corner relief. **The weld shapes are built in the folded part**
-  (fix/ki-sheetmetal-plastic, 2026-12-18; `sheetmetal_weld.py`): the mitred corner already
-  carries both bends to the mitre, which is the Arc Weld; Linear Weld and Laser Weld are cut
-  on the flat (unfolded once, from both faces) and folded back onto the bends, so the
-  folded part and its flat pattern agree (see sheet-metal-more.md, Corner Closure). That
-  costs the Flange about a second a corner each time it is worked out (a four-corner tray:
-  about 5 s instead of 0.3 s, measured here; most of it is sm-flat's refold booleans); Arc
-  Weld costs nothing.
-- **Edge flange Operation New Body** (Fusion: single edge only) is not offered: an edge
-  flange always joins its body.
+- (fixed, fix/ki-sheetmetal-plastic 2026-12-18) **Corner relief shapes are cut into the
+  folded part.** A Round or Square 2-bend relief (the rule's, or the Flange's override) is built
+  directly in the folded corner (`sheetmetal_relief.py`): the same hole the flat pattern cuts
+  at the crossing of the two bend centre lines, as a plate prism, a smooth loft along each
+  bend (each side's part of the hole wrapped on its own bend) and a wall prism. Checked through
+  the flat: laid flat, each corner has exactly the hole's area x T less (the miter goldens'
+  notes). Inside corners get none (the bends do not meet there), nor do corners a Corner
+  Closure later closes (it cuts its own). The weld shapes are built in the folded part too
+  (`sheetmetal_weld.py`): Arc Weld is the mitred corner itself; Linear and Laser Weld are now
+  cut directly in the folded part (smooth lofts around each bend, no unfold / refold): a
+  four-corner tray takes 0.84 s instead of 5 s (0.3 s without reliefs). The goldens
+  `sheetmetal_edge_flange_miter` (2222.67736 -> 2216.15779), `_miter_outside` (-> 2315.87018)
+  and `_tray` (-> 2867.64005) changed because their corners now carry the rule's Round 4 mm
+  relief; `sheetmetal_weld_linear_folded` (2220.66596 -> 2220.36688) because the direct cut is
+  exact where the refolded one was off by a sliver. The 3-bend corner relief is kept on the
+  step for the flat pattern only (gap below).
+- **3-bend corner relief** is cut in the flat pattern only, not in the folded part.
+- (fixed 2026-12-18) **Element names after a corner cut changed at every recompute.** The
+  Round / Square relief, the weld seams and Corner Closure are cut with throw-away tools,
+  and FreeCAD named the new faces after those tools: 43 of a mitred flange's 132 names (128 of
+  a closure's 146) changed each time the part was computed again, so a sketch drawn on a
+  closed wall lost its projected edges after a rule edit (journey_sheetmetal). Those steps
+  now give no element names (FreeCAD keeps to the faces' numbers, as Fission 180's fillets
+  already do); headless `sheet_names_check`. The other flange steps' names still change
+  between recomputes (26 of a plain mitred flange's 90; FreeCAD's naming of Python steps),
+  which is why a reference to them can still be lost after an edit upstream.
+- (fixed, 2026-12-18) **Edge flange Operation New Body** (Fusion: single edge only): the
+  Operation row is shown for an edge flange, Join by default, New Body for one edge (New
+  Component is greyed). The flange becomes a sheet metal body of its own with the edge's
+  body's rule, starting from that body's edge (`SourceEdges`), and the edge's body is left as
+  it is: with Bend Position Adjacent the new body is the bend and the wall; with Inside /
+  Outside / Tangent (which would take a little sheet away under the bend) it is what the
+  flange adds, the part keeps its sheet. Golden `sheetmetal_edge_flange_new_body`, scenario
+  `sheetmetal_edge_new_body`.
 - **Contour flange attached to an edge** runs the whole edge: its width types and bend position
   (Fusion, G) are not offered.
 - **Splines in a contour flange** are refused (only lines and arcs can be bent with the rule's
