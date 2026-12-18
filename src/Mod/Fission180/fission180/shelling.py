@@ -76,6 +76,10 @@ class Unshelled(ShellError):
     join does this on a half pipe; a too-thick inside wall does it with either join)."""
 
 
+class KernelGaveUp(ShellError):
+    """OpenCASCADE's thick solid raised an error for this wall (no result at all)."""
+
+
 SHARP_UNSHELLED = (
     "Sharp corners cannot be built here: FreeCAD's geometry kernel gives the part back "
     "unshelled. Choose Shell Type Rounded."
@@ -365,7 +369,7 @@ def _thick(solid, faces, offset, join, what):
         if rimmed is not None:
             return rimmed
     if result is None:
-        raise ShellError(
+        raise KernelGaveUp(
             "The shell cannot be made with a %g mm %s wall here. Try a thinner wall or "
             "take away other faces." % (abs(offset), what)
         )
@@ -426,21 +430,41 @@ def _plane_normal(face):
         return None
 
 
-def _concave(solid, face, other, point):
+def _concave(solid, face, other, point, edge=None):
     """True when the part's material wraps round the edge between `face` and `other` at
-    `point` (an inside corner); False for an outside corner."""
+    `point` (an inside corner); False for an outside corner. From `point`, the direction
+    into `face` (across the edge) leans out of `other` at an outside corner and into the air
+    beside `other` at an inside one: the sign of its dot product with `other`'s normal."""
     import FreeCAD as App
 
-    a, b = _normal_at(face, point), _normal_at(other, point)
-    out = a + b
-    if out.Length < 1e-9:
-        return False
-    out.normalize()
-    step = max(1e-3, 10.0 * TOL)
     try:
-        return solid.isInside(App.Vector(point) + out * step, TOL, True)
+        if edge is None:
+            return True  # (not known: not exact)
+        a, b = _normal_at(face, point), _normal_at(other, point)
+        into = a.cross(edge.tangentAt(_param(edge, point)))
+        if into.Length < 1e-12:
+            return True
+        into.normalize()
+        step = max(1e-3, 10.0 * TOL)
+        probe = App.Vector(point) + into * step
+        if face.distToShape(_vertex(probe))[0] > step * 0.5:
+            into = into * -1.0
+        return into.dot(b) > 1e-9
     except Exception:
         return True  # (not known: not exact)
+
+
+def _vertex(point):
+    import Part
+
+    return Part.Vertex(point)
+
+
+def _param(edge, point):
+    try:
+        return edge.Curve.parameter(point)
+    except Exception:
+        return (edge.FirstParameter + edge.LastParameter) / 2.0
 
 
 def _sharp_edges(solid, concave):
@@ -458,7 +482,7 @@ def _sharp_edges(solid, concave):
                 if edge_kind.is_degenerate(edge) or smooth_edge(face, other, edge):
                     continue
                 mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
-                if _concave(solid, face, other, mid) == concave:
+                if _concave(solid, face, other, mid, edge) == concave:
                     return True
     return False
 
@@ -496,7 +520,7 @@ def _rim_exact(solid, faces):
                     continue  # a round meets the opening smoothly
                 if abs(side.dot(normal)) > RIM_PARALLEL:
                     return None  # a slanted face at the opening
-                if _concave(solid, face, other, point):
+                if _concave(solid, face, other, point, edge):
                     return None  # an inside corner at the opening
     return normals
 
@@ -849,6 +873,12 @@ def build(shape, names, options, tags=None):
     except Unshelled:
         if join == 2 and _rounded_works(shape, names, opts):
             raise ShellError(SHARP_UNSHELLED)
+        raise
+    except KernelGaveUp:
+        # "Try a thinner wall" is wrong when no thinner sharp wall is built either but the
+        # rounded one is (an outside wall on a box with rounded top edges, open at the
+        # bottom): say what works.
+        _sharp_gives_up(shape, names, opts, join)
         raise
 
 
