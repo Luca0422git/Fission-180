@@ -586,9 +586,10 @@ def check_lost():
 
     doc = App.newDocument("Include3DLost")
     body = doc.addObject("PartDesign::Body", "Body")
-    sk = _sketch(body, "Sketch", [(_plane(body, "XY_Plane"), "")])
+    # (the cylinder first: what is made after a sketch does not exist where it is)
     cyl = doc.addObject("Part::Cylinder", "Cyl")
     cyl.Radius, cyl.Height = 4, 9
+    sk = _sketch(body, "Sketch", [(_plane(body, "XY_Plane"), "")])
     doc.recompute()
     side = _find_face(cyl.Shape, lambda f: f.Surface.__class__.__name__ == "Cylinder")
     top = _find_face(
