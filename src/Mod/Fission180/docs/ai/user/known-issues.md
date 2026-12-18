@@ -29,13 +29,17 @@ time you start it, but treat that as a safety net, not a plan.
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
 - **Simulation has Fusion's Static Stress study only**, one set of loads per study (make a
-  second study for another load case), and bodies that touch are glued together (no sliding or
-  separating contacts). Its numbers are checked against hand calculations, but they are only as
-  good as the setup and the mesh: thin walls at the default mesh come out a little too stiff,
-  and Fission 180 then says so in a note (a finer mesh in Study Settings fixes it). A very fine
-  mesh (over about 150,000 nodes) takes minutes and a lot of memory; the solve's message warns
-  first. While a big study is handed to the solver and its results are read back, the window
-  can stop answering for about 3 seconds; the solve itself runs in the background.
+  second study for another load case). Bodies that touch are glued (Bonded) unless you pick
+  another contact type: Separation, Sliding, Rough and No Contact work (Automatic Contacts for
+  every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet.
+  Separation and Rough take longer to solve (the solver works in steps), and a body held only
+  through such a contact needs a constraint that stops it sliding off. Its numbers are checked
+  against hand calculations, but they are only as good as the setup and the mesh: the default
+  mesh now makes a thin-walled body's elements about twice as big as its walls are thick (a
+  thin plate is about 2 % off plate theory), but a big thin part stops at about 120,000 nodes and
+  can then still come out a little too stiff (Fission 180 says so in a note; a finer mesh or a
+  Local Mesh Control on the wall fixes it). A very fine mesh (over about 150,000 nodes) takes
+  minutes and a lot of memory; the solve's message warns first.
   *Workaround:* start coarse, then refine where the colours change most (Local Mesh Control)
   and compare.
 - **The ANIMATION workspace is new in this beta.** As in Fusion it moves components (a design

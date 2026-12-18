@@ -425,6 +425,21 @@ test there only checks that the border is asked for.
   put the curves back from a snapshot taken at the first click (`sketch_infer._spurious_ties`,
   `_restore_moves`). It shows only with a solid arc and a view fitted round a large sketch:
   a test with one small arc fitted to the window did not reproduce it.
+- **A background thread does not unfreeze the window if it calls FreeCAD's C++.** (2026-12-18,
+  Simulation's 3 s hand-over of a big study) FreeCAD's C++ calls (`Fem.read`, `writeABAQUS`,
+  setting a 160 000-value property) hold Python's lock the whole time, and the window's Python
+  (every event filter, timer and command) waits for it. What helped: the slow parts done in
+  plain Python / numpy on plain data in the thread (`simulation_io.py` reads Gmsh's UNV and
+  writes CalculiX's input itself; the frd numbers are worked out there), and only the steps
+  that must touch the document cut into ~0.04 s turns (a generator `Job._slices` resumed by
+  `poll()`). Check such work with a test that times every `poll()` with its own clock on a big
+  study (`sim_benchmarks` "a big study is handed over without freezing the window": 2.2 s on
+  the old code, 0.23 s after), and compare the numbers with the old code's (the same here).
+- **CalculiX's face-to-face contact with 10-node tetrahedra gives forces that do not balance**
+  (2026-12-18: two pressed blocks, 62 kN at one end and 18 kN at the other, converged without a
+  warning). Node-to-face contact on the same input gave the hand calculation within the penalty
+  (0.5 % at 50 x E / h, 0.05 % at 500 x E / h). Try every contact formulation on a case with a
+  hand answer and read both reactions before trusting one.
 
 ## Changing files
 

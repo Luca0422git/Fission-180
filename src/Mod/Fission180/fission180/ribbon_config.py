@@ -1583,7 +1583,8 @@ SIM_CONTACTS = group(
             "Manual Contacts",
             None,
             "sim_manual_contacts",
-            note=_SIM_LATER + ": bodies that touch are bonded, found automatically",
+            note=_SIM_LATER + ": bodies that touch are found automatically; Contact Manager "
+            "gives a pair its type (Bonded, Separation, Sliding, Rough, No Contact)",
         ),
         item(
             "Contact Manager", "Fission180_SimContactManager", "sim_contact_manager"

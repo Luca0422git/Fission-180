@@ -125,8 +125,11 @@ def _study_row(study, units=None):
         "solved": solved,
         "out_of_date": solved and sim.out_of_date(study),
         "results_text": results_text,
-        "contacts_text": "Bodies closer than %s are bonded (glued) when it solves"
-        % score.format_quantity(settings["contact_tolerance"], "length", 4, units["length"]),
+        "contacts_text": "Bodies closer than %s touch: %s (Contact Manager: a type per pair)"
+        % (
+            score.format_quantity(settings["contact_tolerance"], "length", 4, units["length"]),
+            core.contact_title(settings.get("contacts", "bonded")),
+        ),
     }
 
 
