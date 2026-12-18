@@ -222,7 +222,8 @@ says nothing, and the Fusion API reference for defaults:
 |---|---|
 | Body: a mesh body (click it) | same; the dialog waits with its box blue; a mesh body picked before the command, or the browser's right-click entry, fills it |
 | Operation: Parametric / Base Feature | same (Parametric follows the mesh body: move the mesh, the solid follows, also after save and reopen) |
-| Method: Faceted / Prismatic / Organic | Faceted (one flat face per triangle) and Prismatic (flat faces merged: a box becomes 6 faces, a cylinder's sides stay faceted: FreeCAD fits no curved surfaces); Organic not offered (Fusion: extension only) |
+| Method: Faceted / Prismatic / Organic | Faceted (one flat face per triangle) and Prismatic (flat faces merged, round areas fitted with one true face each: a hole or boss a cylinder, a chamfer or countersink a cone, a dome a sphere, a round fillet on a turned edge a torus, with exact circles and lines where they meet; free-form and badly fitting areas stay small flat faces; `mesh_fit_core.py` / `mesh_fit.py`, patch 4.5.x) **(which surfaces Fusion's Prismatic fits beyond planes and cylinders is assumed from its help's "prismatic features"; not checked in Fusion)**; Organic not offered (Fusion: extension only) |
+| (big meshes) | the fitting of a mesh over 8,000 triangles shows a progress window with Cancel; Cancel keeps the flat faces **(Fission 180's)**; a ConvertMesh step saved before patch 4.5.x keeps its flat faces (`FitRound` off) |
 | Live preview; the converted body in the Bodies folder, "Convert Mesh" in the timeline | same; the new body is named "<mesh> (solid)" and becomes the active body |
 | A warning for big meshes | above 10 000 triangles the dialog says the conversion can take a while **(the limit is Fusion's; what it says is Fission 180's)** |
 | Not watertight: cannot convert | the dialog says so and points at MESH > Repair; OK waits |
@@ -304,7 +305,7 @@ export. Fusion has no such command (its nearest is File > Export, one format at 
 |---|---|
 | Insert McMaster-Carr | needs McMaster's online catalogue in the program (Fission 180 is offline): a downloaded STEP goes in with Insert STEP; standard hardware: INSERT > Hardware... (parity/hardware.md). Derive, Decal, Insert Component: their own docs (parity/misc.md, Part 2) |
 | STEP body names inside components after a round trip; an inserted design's own components; a linked copy locked against edits; the out-of-date icon | Part 2, Known gaps |
-| Convert Mesh "Organic", surface fitting of round faces (Prismatic keeps them faceted) | FreeCAD has no mesh-to-surface fitting |
+| Convert Mesh "Organic" (free-form surface fitting) | FreeCAD has no free-form mesh-to-surface fitting; Prismatic fits planes, cylinders, cones, spheres and tori (Fission 180's own) |
 | Export: SAT, SMT, F3D, FBX, USD; DWG without a converter | no FreeCAD writers; DWG needs LibreDWG / ODA / QCAD installed (untested here) |
 | 3D Print: Maximum Edge Length, Aspect Ratio, Preview Mesh overlay, Manufacturing preparation | FreeCAD's mesher has no edge length / aspect settings; no CAM |
 | 3D Print: utilities Fusion lists that Fission 180 does not look for (PreForm, Meshmixer, Print Studio...) and slicers beyond the four (Creality Print, Elegoo, SuperSlicer...) | pick them with Other...; more can be added to `slicer_core.SLICERS` (one entry each) |
