@@ -20,7 +20,10 @@ token usage" (memory feedback_swarm_size). At most 3-4 helpers, none at the end.
   fission180/gc_main_thread.py (automatic GC off, collected on the window's thread every second). Caught
   with gdb on a local --repeat run (lessons.md). The harness watchdog now really prints stacks.
 - [x] CI 50413446619 on e9b9da0b6b: all green. Then VERSION 0.1.0-beta.4.5.2 + CHANGELOG + this entry.
-- [ ] **Luca:** say "release 4.5.2" (patch release from develop once CI is green on the version commit).
+- [x] **0.1.0-beta.4.5.2 released 2026-12-19 ~02:50 UTC** (Luca: "Release 4.5.2"; CI 50420760487 green on
+  43e5112450; patch run 50427474390: android-base first failed on a GitHub SSL timeout at checkout, its failed
+  jobs re-run, then all green). The page has the Windows installer and 7z, the Linux AppImage, the quick update
+  and the Android APK with the Quest line. `Release` moved to 43e5112450.
 - [ ] Still open: Wheel Bracket (Pizza Cutter) round at the thread run-out (hard); core patch 29 (Sketch
   Project of a straight B-spline edge as a line) waits for a full build on branch fix/straight-bspline-edges
   (6247528a2b), kept off develop so patch releases stay possible.
