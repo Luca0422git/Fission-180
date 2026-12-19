@@ -8,6 +8,66 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.5.2
+
+**A patch with the rest of the bug hunt: the fixes that were not ready for 4.5.1, two problems
+Luca found in it, and a freeze while saving.** All in Fission 180's own files.
+
+### Fixed (reported in 4.5.1)
+
+- **Fillet's Asymmetric round goes as far as the part allows** on a tapered extrude's top edges
+  (it stopped at the first millimetre: the tapered walls were not seen as flat).
+- **3D sketches snap again on another plane.** Drawing a 3D line on a plane other than the
+  sketch's own, the cursor finds the sketch's points and curves (the middle of a projected circle).
+
+### Fixed
+
+- **A rare freeze:** FreeCAD could stop answering for good right after a save, when a background
+  look at your design files and a new window part met at the wrong moment. It cannot happen now.
+- **Undo is fast again** after every command (Ctrl+Z and Ctrl+Y rebuilt the whole design, because
+  the kept dimension names counted as a change); no undo step is left open by a command that
+  changed nothing, and holding a tool's key opens the tool once.
+- **Delete Face** on a pocket's floor opens the pocket through, as in Fusion; on a box's top face it
+  is refused as before instead of cutting through the part.
+- **Tapered and lofted walls** count as flat (or straight) in every tool that needs a flat face or a
+  straight edge.
+- **Extrude** keeps its profile when more is drawn in its sketch; an edit that needs another kind
+  of extrude is made and the later steps follow; whole sketches that touch build their areas.
+- **Edited Box, Cylinder, Pipe...:** Bodies to Cut lists every body it was saved with.
+- **Joints:** a click inside a hole takes that hole, not the part seen through it.
+- **Sketch:** splines can be extended and filleted, keep their handles, show a curvature comb and
+  close smoothly; copies of a slot in a pattern stay fully constrained; included work points and
+  axes follow when moved; Include 3D Geometry keeps running after a pick in the sketch plane; a
+  sketch edited from the timeline shows the design as it was there.
+- **Timeline:** suppressed parts' copies are emptied; a Hardware part's two steps stay together.
+- **Exports** are written whole or not at all; hidden bodies stay out; STL, OBJ and 3MF open as
+  designs. **Publish Video** survives a closed design, a tab switch, a full disk and Cancel.
+- **Lip, Boss and Snap Fit:** a value past what fits stops at the largest that fits.
+- **Drawings:** a complex section computes as soon as it is made; centre lines follow their edges;
+  exact detail circles and layers in DXF; the AI can add an auxiliary view.
+- **Manufacture:** Face covers the whole stock top; no straight cut down through a wall's edge in
+  Parallel; round stock is sized from the exact surface; two cutters with one tool number are
+  refused at Post Process; NC Program's OK leaves no undo step open.
+- **Mesh:** Remesh keeps shape and volume; Make Closed closes scans; Convert Mesh keeps the
+  cylinders and cones of a noisy turned scan.
+- **Assemblies:** Interference and Center of Mass follow a moved component; Align works in a moved
+  subassembly; a copy shows its original's colour.
+- **Inch designs:** every decimal is kept, one Enter after a fraction finishes the command.
+- The AI's steps on the Front plane grow away from the viewer, as the dialogs do; the AI names
+  bodies as the window does.
+
+### Added
+
+- **Dimension names that stay:** every step size has a d-name of its own, model parameters can be
+  renamed in Change Parameters, and Trim and Break keep formulas safe.
+- **Manufacture:** NC Programs (the operations of several setups in one program); Tool Library
+  rename, delete, import and export.
+- **Simulation:** Contact Pressure results and Offset Bonded across a gap; report pictures for
+  every load case.
+- **Fillet:** a full round (a band rounded at half its width along both edges).
+- **Materials:** thermal values, and your own material edited in place.
+- **Press Pull:** the first exact preview of a part with 100 rounded holes in 1.4 s (was 2.2 s).
+
 ## 0.1.0-beta.4.5.1
 
 **A big patch: about 130 fixes and additions, all in Fission 180's own files.** It started from

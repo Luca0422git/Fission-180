@@ -4,6 +4,27 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-18/19: after 4.5.1, patch 0.1.0-beta.4.5.2 prepared (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca:
+"continue to work through all the bugs, but only use like half of the swarm... slower and more efficient in
+token usage" (memory feedback_swarm_size). At most 3-4 helpers, none at the end.
+- [x] Every branch listed "not merged" under 4.5.1 below is merged (integrate/after-4.5.1, 10 salvaged local
+  branches, primitives on many bodies, Include 3D 3, Simulate player close, NC Program undo, open undo steps:
+  176 call sites through fission180/transactions.py).
+- [x] Luca's reports in 4.5.1: Fillet Asymmetric stopped at 1 mm on a tapered prism (tapered walls are flat
+  B-spline surfaces: flat_faces.flat), 3D line snapping on another plane (fix/sketch3d-snap-plane).
+- [x] CI after the merges found 8 failures; all fixed (eb909895a6, e9b9da0b6b): undo_fast counted the kept
+  d-names (Fission180DimensionNames) as outside changes; delete_heal._through took a box's top face for a
+  pocket floor (walls must rise out of the face); AI sketch_project reason; 3 stale tests; list_parameters
+  docs; and a **deadlock**: the Home worker thread ran Python's GC, which disconnected a PySide connection
+  (Qt lock held, waiting for the GIL) while the window's thread waited for that lock. Fix:
+  fission180/gc_main_thread.py (automatic GC off, collected on the window's thread every second). Caught
+  with gdb on a local --repeat run (lessons.md). The harness watchdog now really prints stacks.
+- [x] CI 50413446619 on e9b9da0b6b: all green. Then VERSION 0.1.0-beta.4.5.2 + CHANGELOG + this entry.
+- [ ] **Luca:** say "release 4.5.2" (patch release from develop once CI is green on the version commit).
+- [ ] Still open: Wheel Bracket (Pizza Cutter) round at the thread run-out (hard); core patch 29 (Sketch
+  Project of a straight B-spline edge as a line) waits for a full build on branch fix/straight-bspline-edges
+  (6247528a2b), kept off develop so patch releases stay possible.
+
 **2026-12-17/18: the swarm night, patch 0.1.0-beta.4.5.1 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca reported 4
 bugs: the Extrude taper preview leaning the wrong way (holes must shrink with a positive taper, as in Fusion),
 Draft refusing the XY plane, live previews overshooting past their limit, and 3D sketches with no Include 3D
