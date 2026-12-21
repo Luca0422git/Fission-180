@@ -502,12 +502,18 @@ def fillet_face():
     r.xclick(ON_FLAT)
 
 
+fillet_face.timeout_s = 180  # (the two threads' grooves are cut again: 5 s a size, more on CI)
+
+
 def fillet_size():
     p = r.blend()
     if not h.check("Fillet has the flat face", p is not None and len(p.refs) >= 1, p and p.refs):
         return
     r.type_field(p.fields["radius"].widget, "0.02")
     h.caught_up(p)
+
+
+fillet_size.timeout_s = 180
 
 
 def fillet_ready():
@@ -519,7 +525,7 @@ def fillet_ready():
         h.check("no refusal: the flat's outline is rounded", p.message.text() == "", p.message.text())
 
 
-fillet_ready.timeout_s = 120
+fillet_ready.timeout_s = 180
 
 
 def fillet_close():
@@ -528,7 +534,7 @@ def fillet_close():
 
 fillet_close.done = lambda: not Gui.Control.activeDialog()
 fillet_close.done_what = "the Fillet dialog closed"
-fillet_close.timeout_s = 120
+fillet_close.timeout_s = 180
 
 
 def filleted():

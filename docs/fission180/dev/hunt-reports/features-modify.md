@@ -28,11 +28,13 @@ Branch `hunt/features-modify`. Fillet, Chamfer, Draft, Shell, Scale, Thicken.
    took that for a wall sticking out of the part. Check: `case_tapered` (volumes by hand).
 5. **No rounded outside wall with the foot open** on an L, a T, a shaft with a keyway, a tapered box:
    cut flush from the closed part's wall now (`shelling._outside_trimmed`). Check: `case_shapes`.
-6. **The rim of a modeled tapped hole could not be rounded or bevelled at any size.** One M8 hole,
-   Modeled ticked, Chamfer 0.5 on its rim: "does not fit". The same for a pattern of tapped
+6. **The rim of a modeled tapped hole could not be rounded or bevelled at any useful size.** One M8
+   hole, Modeled ticked, Chamfer 0.5 on its rim: "does not fit" (up to about 0.1 mm the kernel
+   bevels the one short edge picked). The same for a pattern of tapped
    holes. Cause: the kernel cannot blend an edge the thread runs out through. The blend is made on
    the part without the grooves and they are cut again (`fillet_robust._under_threads`).
-   Check: `fillet_thread_cuts_check.py`, H and P.
+   A click on any part of the rim counts, also on a short edge the groove made. Check:
+   `fillet_thread_cuts_check.py`, H and P; scenario `fillet_tapped_rim` (real mouse).
 7. **The Pizza Cutter's Wheel Bracket round builds** (known item 2; open since November): the same
    cause and cure, with the cut and the hole made after the thread built again without it.
    Check: W; the replay scenario's step now expects the round.
@@ -45,7 +47,18 @@ Branch `hunt/features-modify`. Fillet, Chamfer, Draft, Shell, Scale, Thicken.
 10. A closed part whose sharp walls cannot be built is told to choose Shell Type Rounded when that
     works (crossing cylinders), not that no thickness works.
 
+11. **After one size too big was refused, every smaller size was refused too** on an edge where a thread
+    runs out ("No smaller radius fits either"): the refused edge was remembered as in the way and
+    the thread's own route not asked again. Found by the new scenario (40 mm typed). Check:
+    `_after_refusal` in `fillet_thread_cuts_check.py`.
+
 ## Found, not fixed
+
+- **A part scaled by different factors reports a wrong volume** when it has round faces: a cylinder
+  scaled 0.5 x 2 x 1 (its volume does not change) reads 6337 mm3 instead of 6283, 0.9 % too much. The shape is
+  right (measured on a fine mesh); OpenCASCADE turns every face into a spline and adds the volume
+  up roughly. Properties, mass and the AI read that number.
+- A round or bevel where threads run out takes 2 to 5 s a size (the grooves are cut again).
 
 - **FreeCAD's own Thickness step computes in C++ without our checks.** A design whose shell was made
   as FreeCAD's step and whose earlier step is then changed into a half-round shape with a wall
