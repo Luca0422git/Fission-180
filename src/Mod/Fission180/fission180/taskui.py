@@ -2329,6 +2329,8 @@ class Panel:
             return
         if callable(getattr(self, "escape", None)):
             return  # a drawing's dialog: its sheet hands it the keys (drawing_ui)
+        if getattr(self, "enter_key", None) is not None:
+            return  # Fillet and Chamfer listen themselves: with both, Enter was OK twice at once
         try:
             from . import preview
 
