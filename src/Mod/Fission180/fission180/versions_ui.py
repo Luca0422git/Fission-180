@@ -2565,15 +2565,20 @@ def _keep_in_front(name):
         state = {"hidden": None, "left": 1}
 
         class _Hidden(QtCore.QObject):
+            # (its state is an attribute, never a name of this function: a Qt class whose
+            # methods use them is a reference loop PySide never frees, E8-01)
+            state = None
+
             def eventFilter(self, obj, event):
                 try:
-                    if event.type() == QtCore.QEvent.Hide:
-                        state["hidden"] = time.monotonic()
+                    if event.type() == QtCore.QEvent.Hide and self.state is not None:
+                        self.state["hidden"] = time.monotonic()
                 except Exception:
                     pass
                 return False
 
         watcher = _Hidden()
+        watcher.state = state
         menu.installEventFilter(watcher)
 
         def activated(sub):

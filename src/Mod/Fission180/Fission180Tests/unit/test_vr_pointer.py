@@ -915,16 +915,17 @@ class DeskFreePointer(vp.Pointer):
         return camera
 
 
-LASER_WEIGHT = 0.09  # (Strong's)
+LASER_WEIGHT = 0.3  # (Strong's, at rest: vr_settings_core.SMOOTHING_WEIGHTS)
 
 
 class WeightedDriver(Driver):
     """Driver with the real Pointer (DeskFreePointer) and the laser as VR draws it: its origin on
-    the controller, its direction following the hand's aim with weight (vr_view.Laser)."""
+    the controller, its direction following the hand's aim with weight (vr_view.Laser:
+    vr_math.SteadyDirection)."""
 
     def __init__(self):
         Driver.__init__(self)
-        self.swing = m.WeightedDirection()
+        self.swing = m.SteadyDirection()
 
     def _make(self, view):
         pointer = DeskFreePointer(view)
@@ -1005,14 +1006,14 @@ class ClickOrDrag(unittest.TestCase):
     def test_the_hand_stops_dead_and_presses_while_the_drawn_laser_catches_up_a_click(self):
         drv = WeightedDriver()
         aim = self.sweep_and_stop(drv)
-        self.assertGreater(drv.drawn_behind(aim), 2.0, "the drawn laser is well behind the hand")
+        self.assertGreater(drv.drawn_behind(aim), 1.5, "the drawn laser is well behind the hand")
         drv.frame(aim=aim, trigger=1.0)
         for _ in range(10):  # (0.14 s held: a click's length)
             drv.frame(aim=aim, trigger=1.0)
         moved = drv.drawn_behind(aim)
         drv.frame(aim=aim)
         pressed, after = after_the_press(drv.pointer.events)
-        self.assertLess(moved, 1.5, "the drawn laser kept moving after the press, over 2 degrees")
+        self.assertLess(moved, 1.5, "the drawn laser kept moving after the press")
         self.assertTrue(after and all(px == pressed for px in after), "a click: let go where it was pressed")
         self.assertEqual(drv.pointer.events[-1][0], "release")
 

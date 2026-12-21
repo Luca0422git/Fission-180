@@ -4,6 +4,7 @@
 
 import math
 import os
+import random
 import sys
 import unittest
 
@@ -273,6 +274,113 @@ class WeightedLaser(unittest.TestCase):
         laser.update((0.0, 0.0, -1.0), 0.0, WEIGHT)
         self.assertIsNone(laser.update(None, 1 / 90.0, WEIGHT))
         self.assertEqual(laser.update((1.0, 0.0, 0.0), 1 / 90.0, WEIGHT), (1.0, 0.0, 0.0), "no sweep from before")
+
+
+STRONG = 0.3  # the laser's rest weight at Strong (vr_settings_core.SMOOTHING_WEIGHTS)
+AHEAD = (0.0, 0.0, -1.0)
+
+
+def shaky(rng, amp_deg, aim=AHEAD):
+    """The aim turned by a random amount within +-amp_deg about X and about Y (a hand's tremor)."""
+    q = m.qmul(m.axis_angle((0.0, 1.0, 0.0), math.radians(rng.uniform(-amp_deg, amp_deg))),
+               m.axis_angle((1.0, 0.0, 0.0), math.radians(rng.uniform(-amp_deg, amp_deg))))
+    return m.qrot(q, aim)
+
+
+def rms(values):
+    return math.sqrt(sum(v * v for v in values) / len(values))
+
+
+class SteadyLaser(unittest.TestCase):
+    """The drawn laser follows the aim with the One Euro filter (vr_math.SteadyDirection: Luca on
+    the Quest, 2026-12-21: "sketching is a bit twitchy ... any slight movement of the pointer makes
+    it twitch around"): heavy while the hand is still, light while it turns fast."""
+
+    def still_hand(self, hz, weight=STRONG, amp_deg=0.3, seconds=8.0):
+        """(the aim's, the laser's) RMS wobble (radians) about where a still, shaky hand points."""
+        rng = random.Random(7)
+        laser = m.SteadyDirection()
+        laser.update(AHEAD, 0.0, weight)
+        aims, drawn = [], []
+        for i in range(int(seconds * hz)):
+            aim = shaky(rng, amp_deg)
+            out = laser.update(aim, 1.0 / hz, weight)
+            if i >= hz:  # (the first second: settling into the shake)
+                aims.append(angle(aim, AHEAD))
+                drawn.append(angle(out, AHEAD))
+        return rms(aims), rms(drawn)
+
+    def test_a_still_hands_tremor_is_cut_more_than_five_times(self):
+        for hz in RATES:
+            shake, wobble = self.still_hand(hz)
+            self.assertGreater(shake / wobble, 5.0, (hz, math.degrees(shake), math.degrees(wobble)))
+
+    def test_it_is_steadier_than_the_fixed_weight_it_replaced(self):
+        rng = random.Random(7)
+        old = m.WeightedDirection()
+        old.update(AHEAD, 0.0, 0.09)  # (Strong's laser before 2026-12-21)
+        wobble = []
+        for i in range(int(8 * 72)):
+            out = old.update(shaky(rng, 0.3), 1.0 / 72.0, 0.09)
+            if i >= 72:
+                wobble.append(angle(out, AHEAD))
+        self.assertLess(self.still_hand(72.0)[1], 0.7 * rms(wobble))
+
+    def test_a_fast_sweep_is_followed_within_a_few_frames(self):
+        """A 90 degree flick in a quarter of a second: the laser is within a couple of degrees of
+        the aim as the hand stops, and on it (a tenth of a degree) a few frames later."""
+        for hz in RATES:
+            laser = m.SteadyDirection()
+            laser.update(AHEAD, 0.0, STRONG)
+            frames = int(0.25 * hz)
+            for i in range(1, frames + 1):
+                aim = m.qrot(m.axis_angle((0.0, 1.0, 0.0), math.radians(90.0) * i / frames), AHEAD)
+                out = laser.update(aim, 1.0 / hz, STRONG)
+            self.assertLess(math.degrees(angle(out, aim)), 2.0, hz)
+            after = 0
+            while angle(out, aim) > math.radians(0.1):
+                out = laser.update(aim, 1.0 / hz, STRONG)
+                after += 1
+            self.assertLessEqual(after, 5, hz)
+            self.assertGreater(laser.speed, 1.0, "the filter saw the hand turn fast")
+
+    def test_off_is_the_aim_exactly(self):
+        rng = random.Random(3)
+        laser = m.SteadyDirection()
+        for _ in range(50):
+            aim = shaky(rng, 20.0)
+            self.assertEqual(laser.update(aim, 1 / 90.0, 0.0), m.normalized(aim))
+
+    def test_no_time_changes_nothing(self):
+        laser = m.SteadyDirection()
+        laser.update(AHEAD, 0.0, STRONG)
+        turned = m.qrot(m.axis_angle((0.0, 1.0, 0.0), 0.5), AHEAD)
+        self.assertEqual(laser.update(turned, 0.0, STRONG), m.normalized(AHEAD))
+        self.assertEqual(laser.update(turned, -1.0, STRONG), m.normalized(AHEAD))
+        self.assertEqual(laser.speed, 0.0)
+        out = laser.update(turned, 1 / 90.0, STRONG)
+        self.assertTrue(0.0 < angle(out, AHEAD) < 0.5, "then on its way")
+
+    def test_it_settles_exactly_on_a_held_aim(self):
+        laser = m.SteadyDirection()
+        laser.update(AHEAD, 0.0, STRONG)
+        aim = m.qrot(m.axis_angle((0.0, 1.0, 0.0), math.radians(10.0)), AHEAD)
+        for _ in range(int(5 * 72)):
+            out = laser.update(aim, 1 / 72.0, STRONG)
+        self.assertEqual(out, m.normalized(aim))
+
+    def test_no_aim_and_back_starts_afresh(self):
+        laser = m.SteadyDirection()
+        laser.update(AHEAD, 0.0, STRONG)
+        self.assertIsNone(laser.update(None, 1 / 90.0, STRONG))
+        self.assertEqual(laser.update((1.0, 0.0, 0.0), 1 / 90.0, STRONG), (1.0, 0.0, 0.0), "no sweep from before")
+
+    def test_the_weight_falls_with_speed(self):
+        self.assertEqual(m.steady_weight(0.0, 5.0), 0.0)
+        self.assertTrue(near(m.steady_weight(STRONG, 0.0), STRONG))
+        weights = [m.steady_weight(STRONG, s) for s in (0.0, 0.1, 1.0, 10.0)]
+        self.assertEqual(weights, sorted(weights, reverse=True))
+        self.assertLess(weights[-1], 0.01, "a flick: almost no weight")
 
 
 def weighted(weight=WEIGHT):

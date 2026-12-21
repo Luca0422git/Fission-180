@@ -193,11 +193,12 @@ class Smoothing(unittest.TestCase):
             self.assertEqual(core.clean_smoothing(junk), "strong", junk)
 
     def test_the_weights(self):
-        """A level is the weight (seconds) of the workspace and of the laser: Off none, Strong
-        clearly heavy, Normal half of it, the laser a little lighter than the workspace."""
+        """A level is the weight (seconds) of the workspace and of the laser at rest: Off none,
+        Strong clearly heavy, Normal half of it. The laser's weight falls as the hand turns
+        faster (vr_math.SteadyDirection), so at rest it is heavier than the workspace's."""
         self.assertEqual(core.smoothing_weights("off"), (0.0, 0.0))
         world, laser = core.smoothing_weights("strong")
-        self.assertEqual((world, laser), (0.14, 0.09))
+        self.assertEqual((world, laser), (0.14, 0.3))
         self.assertEqual(core.smoothing_weights("normal"), (world / 2.0, laser / 2.0))
         self.assertEqual(core.smoothing_weights("nonsense"), core.smoothing_weights(core.DEFAULT_SMOOTHING))
 

@@ -606,6 +606,107 @@ def _own(snap):
     return geo is not None and geo >= 0
 
 
+# -- hysteresis: a snap holds against a small wobble -------------------------------------
+# Luca on the Quest (2026-12-21): "The shapes snap, but any slight movement of the pointer
+# makes it twitch around". A pointer near the edge of a snap's reach crossed it back and forth
+# with every wobble of the hand, and the point flipped between snapped and free several times
+# a second. Once caught, a snap now holds until the pointer is RELEASE times its reach away
+# (a quick move leaves that at once); another point takes over inside that only when the
+# pointer has left the held one's own reach or is much nearer the other one (SWITCH); a pointer
+# moving on quickly (moving_on: more than FAST of the reach an event) holds nothing. Only for
+# the VR laser (sketch_infer, sketch_draw: pointer.in_event): a mouse does not shake, and on
+# the PC a click 7 pixels beside a line's middle lands there (book_sketch_c_grid B2).
+RELEASE = 1.8
+SWITCH = 0.5
+FAST = 0.5  # a pointer that moved more than this share of the snap reach since the event before
+
+
+def moving_on(raw, previous, reach):
+    """True when the pointer at `raw` moved more than FAST times `reach` (mm) since the event
+    before (`previous`; None: True): a laser swept across a snap or a grid line, not a hand
+    shaking on it, so nothing it touched on the way holds it (the Quest journey's QT: a laser
+    that crossed a grid line on its way to the click kept the point on that line)."""
+    if previous is None:
+        return True
+    return dist(raw, previous) > FAST * max(float(reach), 0.0)
+
+
+def same_snap(a, b, eps=1e-7):
+    """True when the snap points a and b are the same point of the same curves."""
+    if a is None or b is None:
+        return False
+    return (
+        a.kind == b.kind
+        and a.key == b.key
+        and a.geo == b.geo
+        and a.other == b.other
+        and dist(a.point, b.point) <= eps * max(1.0, abs(a.point[0]), abs(a.point[1]))
+    )
+
+
+def sticky_snap(raw, held, found, points, tol, release=None):
+    """The snap point for the pointer at `raw`, with hysteresis. found: nearest_snap(raw,
+    points, tol) (the one it would take afresh); held: the one it sat on at the event before
+    (or None). The held point stays while it is still one of `points` and raw is within
+    `release` times its reach (tol; a middle's: MIDDLE_REACH of it), unless `found` is another
+    point and raw has left the held one's own reach or is SWITCH times nearer `found`."""
+    if held is None:
+        return found
+    current = None
+    for p in points:
+        if same_snap(p, held):
+            current = p
+            break
+    if current is None:
+        return found
+    release = RELEASE if release is None else release
+    reach = tol * MIDDLE_REACH if current.kind == MIDDLE else tol
+    d = dist(raw, current.point)
+    if d > release * reach:
+        return found
+    if found is None or same_snap(found, current):
+        return current
+    if d > reach or dist(raw, found.point) < SWITCH * d:
+        return found
+    return current
+
+
+def grid_held(raw, held, grid, reach, margin):
+    """Where the free point at `raw` goes when it sat on the grid lines `held` ([(axis,
+    value)], a Result's `grid`) at the event before: each of those coordinates stays on its
+    line while raw is within the line's own reach (grid_snap's: half the spacing with FULL)
+    plus `margin` (mm) of it; the other coordinate snaps as always. A Result (its `grid` as
+    grid_capped's) when a held line kept a coordinate that would have gone elsewhere, else
+    None (no line held, or none made a difference)."""
+    if not held or not grid or grid <= 0 or reach is None:
+        return None
+    catch = grid / 2.0 if reach == FULL else min(grid / 5.0, reach)
+    point = [grid_snap(raw[0], grid, reach), grid_snap(raw[1], grid, reach)]
+    kept = False
+    for axis, value in held:
+        if abs(value - grid_line(value, grid)) > 1e-9 * max(1.0, abs(value)):
+            continue  # (no line of this grid: the spacing changed meanwhile, the zoom)
+        if point[axis] != value and abs(raw[axis] - value) <= catch + max(float(margin), 0.0):
+            point[axis] = value
+            kept = True
+    if not kept:
+        return None
+    result = Result(tuple(point))
+    result.grid = [(axis, point[axis]) for axis in (0, 1) if point[axis] != raw[axis]]
+    return result
+
+
+def grid_hold_margin(grid, reach, snap_reach):
+    """How far (mm) past a grid line's own reach a point on it stays there (grid_held): the
+    RELEASE of the reach, measured against the snap points' reach on the screen (`snap_reach`,
+    mm) so a full grid snap (reach: half the spacing) does not hold a point most of the way to
+    the next line."""
+    if not grid or grid <= 0 or reach is None:
+        return 0.0
+    catch = grid / 2.0 if reach == FULL else min(grid / 5.0, reach)
+    return (RELEASE - 1.0) * min(catch, max(float(snap_reach), 0.0))
+
+
 def crossings(raw, items, tol):
     """Where two curves near `raw` (within tol) cross, as CROSSING snap points (lines,
     circles, arcs; the ends of curves are END points already and are left out)."""

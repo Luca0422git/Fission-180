@@ -19,7 +19,8 @@ How the person's hands are played (nothing calls a FreeCAD command directly):
 The session (QJ = Quest journey):
 QJ1  ≡ New: a new design in front, VR shows it.
 QJ2  Y > Create Sketch, the laser on the XY square: a sketch open on XY.
-QJ3  Y > 2-Point Rectangle, two laser clicks: four lines.
+QJ3  Y > 2-Point Rectangle, two laser clicks: four lines. QJ3s before them: a still hand shaking a
+     little at the edge of the origin point's snap reach (Strong smoothing) stays snapped.
 QJ4  Y > Sketch Dimension, the laser on the bottom line and beside it: the dimension box
      (Fission180DimensionValue) has the keyboard; 6 0 typed on the number pad, Enter: 60 mm (a
      value box is the pad's since the merge with the VR round 4, merge/vr-round4: words are the
@@ -442,6 +443,86 @@ def lines():
 
 
 RECT = ((10.0, 10.0), (50.0, 40.0))
+STEADY_HZ = 72.0  # the Quest's frame rate (the shaky laser's frames)
+SHAKE_DEG = 0.3  # a hand held still shakes this much each frame (+-, about two axes)
+
+
+def _shaky_hold(target_xy, frames, seed, catch_frames=15):
+    """The hand held still near the sketch point (0, 0) for `frames` VR frames, aiming at
+    `target_xy` (sketch mm) with SHAKE_DEG of random shake each frame, the laser drawn with
+    Strong smoothing (vr_math.SteadyDirection, as vr_view.Laser does); before that it comes from
+    afar and rests on the point itself for `catch_frames`. For each held frame: True when the
+    rectangle tool's point (what the preview shows) is snapped exactly on (0, 0)."""
+    import random
+
+    from fission180 import sketch_mode, vr_math, vr_settings_core
+
+    rng = random.Random(seed)
+    weight = vr_settings_core.smoothing_weights("strong")[1]
+    laser = vr_math.SteadyDirection()
+    infer = sketch_mode.current().infer
+    shown = []
+    plan = [(40.0, 30.0)] * 3 + [(0.0, 0.0)] * catch_frames + [target_xy] * frames
+    for i, (x, y) in enumerate(plan):
+        d = V(g(x, y)) - EYE
+        d.normalize()
+        aim = (d.x, d.y, d.z)
+        side = vr_math.normalized(vr_math.cross(aim, (0.0, 0.0, 1.0)))
+        up = vr_math.cross(side, aim)
+        turn = vr_math.qmul(vr_math.axis_angle(side, math.radians(rng.uniform(-SHAKE_DEG, SHAKE_DEG))),
+                            vr_math.axis_angle(up, math.radians(rng.uniform(-SHAKE_DEG, SHAKE_DEG))))
+        J["t"] += 1.0 / STEADY_HZ
+        drawn = laser.update(vr_math.qrot(turn, aim), 1.0 / STEADY_HZ if i else 0.0, weight)
+        pointer().move((EYE.x, EYE.y, EYE.z), drawn, PICK)
+        if i >= len(plan) - frames:
+            last = infer.last
+            shown.append(last is not None and last.snap is not None
+                         and math.hypot(last.point[0], last.point[1]) < 1e-6)
+    return shown
+
+
+def qj3_steady():
+    """Luca on the Quest (2026-12-21: "The shapes snap, but any slight movement of the pointer
+    makes it twitch around"): the hand held still near the sketch's origin point with the
+    rectangle tool running, the laser shaking a little each frame (Strong smoothing), aimed right
+    at the edge of the point's snap reach: the point the tool shows stays snapped on it every
+    frame (the steady laser and the snap's hold: sketch_infer_core.sticky_snap). The same hand
+    without the hold (RELEASE 1: a snap lets go at its reach) flips on and off: the check bites.
+    The grid snap is off meanwhile (a grid crossing on the origin would hold it anyway)."""
+    from fission180 import sketch_infer, sketch_infer_core, sketch_mode
+
+    was = sketch_mode.option("snap")
+    sketch_mode.set_option("snap", False)
+    try:
+        infer = sketch_mode.current().infer
+        _shaky_hold((0.0, 0.0), 5, seed=1)  # (the pointer camera's mm a pixel: infer.last_px)
+        ratio = h.gl_widget().devicePixelRatioF() or 1.0
+        reach = sketch_infer.snap_pixels(ratio) * infer.last_px
+        edge = (0.8 * reach, 0.6 * reach)  # right at the edge of the snap's reach
+        held = _shaky_hold(edge, int(2 * STEADY_HZ), seed=2)
+        release = sketch_infer_core.RELEASE
+        sketch_infer_core.RELEASE = 1.0
+        try:
+            loose = _shaky_hold(edge, int(2 * STEADY_HZ), seed=2)
+        finally:
+            sketch_infer_core.RELEASE = release
+        flips = sum(1 for a, b in zip(loose, loose[1:]) if a != b)
+        J["steady"] = (held, flips, reach)
+        _shaky_hold((40.0, 30.0), 3, seed=3, catch_frames=0)  # (away again)
+    finally:
+        sketch_mode.set_option("snap", was)
+
+
+qj3_steady.ready = lambda: sk() is not None and _tool_running()
+qj3_steady.ready_what = "the rectangle tool running"
+
+
+def qj3_steady_check():
+    held, flips, reach = J.get("steady") or ([], 0, 0.0)
+    h.check("QJ3s a still, shaky hand at the edge of a sketch point's snap stays snapped every frame",
+            bool(held) and all(held), "%d of %d frames snapped (reach %.3f mm)" % (sum(held), len(held), reach))
+    h.check("QJ3s without the snap's hold the same hand flips on and off (the check bites)",
+            flips >= 2, "%d flips" % flips)
 
 
 def qj3_rectangle():
@@ -1827,7 +1908,7 @@ STEPS = (
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qj2_plane]
     + palette_tool("2-Point Rectangle", "sketch", _tool_running, "the rectangle tool running")
-    + [qj3_rectangle, qj3_check]
+    + [qj3_steady, qj3_steady_check, qj3_rectangle, qj3_check]
     + palette_tool("Sketch Dimension", "sketch", _tool_running, "Sketch Dimension running")
     + [qj4_pick, qj4_type, qj4_check, qj4_esc, qj4_edit, qj4_edit_type, qj4_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
