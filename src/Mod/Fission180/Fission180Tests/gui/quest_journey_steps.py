@@ -1418,6 +1418,137 @@ qm_plane.done = lambda: hands().done() and h.in_sketch() is not None
 qm_plane.done_what = "a sketch open after the trigger on the XY square (VR's pointer layer), right after the menu"
 
 
+# -- QS: Luca's Quest case (2026-12-21): a big circle on XY round the origin, extruded, then
+# Create Sketch: "I could not select sketch planes. I could select faces on the body I
+# extruded, but I could not put down any sketches on that body". The cylinder hides the origin
+# squares; the trigger goes through VR's own pointer layer, as in the headset -----------------
+BIG_R = 100.0
+BIG_H = 30.0
+
+
+def qs_plane():
+    p = picker()
+    right_press(_right_on_design(tuple(p.spot("XY_Plane", 0.6, 0.6))), "trigger")
+
+
+qs_plane.ready = lambda: picker() is not None
+qs_plane.ready_what = "Create Sketch's plane squares"
+qs_plane.done = lambda: hands().done() and h.in_sketch() is not None
+qs_plane.done_what = "a sketch open on XY for the big circle"
+
+
+def _circles():
+    return [geo for geo in sk().Geometry if geo.TypeId == "Part::GeomCircle"] if sk() is not None else []
+
+
+def qs_circle():
+    J["t"] += 1.0
+    for x, y in ((0.0, 0.0), (BIG_R, 0.0)):
+        laser_click(g(x, y))
+        h.settle()
+
+
+qs_circle.ready = lambda: sk() is not None and _tool_running()
+qs_circle.ready_what = "the circle tool running"
+qs_circle.done = lambda: len(_circles()) == 1
+qs_circle.done_what = "a circle after two laser clicks"
+
+
+def qs_circle_check():
+    c = _circles()
+    h.check("QS a circle of 200 mm round the origin", len(c) == 1 and abs(c[0].Radius - BIG_R) < 1.0,
+            [(geo.Center, geo.Radius) for geo in c])
+
+
+def qs_distance():
+    from fission180 import vr_keypad_core as core
+
+    pad = keypad()
+    press_keys(pad, ["3", "0"])
+    press_keys(pad, [core.ENTER])
+
+
+qs_distance.ready = lambda: _pad_on_view_box() and bool(task_panel().profiles)
+qs_distance.ready_what = "the circle's area taken, Extrude's value box and the number pad"
+qs_distance.done = lambda: task_panel() is None or (
+    _extrude_distance() is not None and abs(_extrude_distance() - BIG_H) < 1e-9)
+qs_distance.done_what = "30 typed on the number pad, Enter"
+
+
+def qs_ok():
+    qj_ok()
+
+
+qs_ok.ready, qs_ok.ready_what = qj_ok.ready, qj_ok.ready_what
+qs_ok.done, qs_ok.done_what = qj_ok.done, qj_ok.done_what
+
+
+def _big_solid():
+    tops = []
+    for o in doc().Objects:
+        shape = getattr(o, "Shape", None)
+        if o.TypeId == "PartDesign::Body" and shape is not None and not shape.isNull() and shape.Solids:
+            tops.append(o)
+    return max(tops, key=lambda o: o.Shape.Volume) if tops else None
+
+
+def qs_extruded():
+    body = _big_solid()
+    box = body.Shape.BoundBox if body is not None else None
+    h.check("QS the big circle extruded: a cylinder round the origin",
+            box is not None and box.XLength > 199.0 and box.ZMax > BIG_H - 1e-6, box)
+    J["big_top"] = box.ZMax if box is not None else None
+
+
+def qs_square_again():
+    """Create Sketch again: the trigger where the XY square is on the screen (inside the
+    cylinder now): the frontmost face, the cylinder's top, takes it (Fusion: a square a part
+    hides is picked in the browser)."""
+    p = picker()
+    J["qs_spot"] = tuple(p.spot("XY_Plane", 0.6, 0.6))
+    h.note("journey", "QS before the click: %s, task %s" % (_laser_state(), task_name()))
+    right_press(_right_on_design(J["qs_spot"]), "trigger")
+
+
+qs_square_again.ready = lambda: picker() is not None
+qs_square_again.ready_what = "Create Sketch's plane squares (the big cylinder made)"
+qs_square_again.done = lambda: hands().done() and (h.in_sketch() is not None or frames_since(30)())
+qs_square_again.done_what = "the trigger on the XY square's spot: a sketch, or 30 frames"
+
+
+def _laser_state():
+    sel = [(o.ObjectName, list(o.SubElementNames)) for o in Gui.Selection.getSelectionEx("", 0)]
+    return "selection %s, in a sketch: %s" % (sel, h.in_sketch() is not None)
+
+
+def qs_square_check():
+    plane = _sketch_plane()
+    h.note("journey", "QS after the click on the XY square's spot: %s, task %s, sketch plane %s" % (
+        _laser_state(), task_name(), plane))
+    h.check("QS after a big extrude round the origin, the trigger on the XY square's spot gives a sketch "
+            "(on the cylinder's top face, the face in front)",
+            plane is not None and abs(plane[0].z - J["big_top"]) < 1e-6, (plane, _laser_state(), task_name()))
+
+
+def qs_top():
+    J["t"] += 1.0
+    mark()
+    right_press(_right_on_design((-60.0, -40.0, J["big_top"])), "trigger")
+
+
+qs_top.ready = lambda: picker() is not None
+qs_top.ready_what = "Create Sketch's plane squares (again)"
+qs_top.done = lambda: hands().done() and (h.in_sketch() is not None or frames_since(30)())
+qs_top.done_what = "the trigger on the cylinder's top face: a sketch, or 30 frames"
+
+
+def qs_top_check():
+    plane = _sketch_plane()
+    h.note("journey", "QS after the click on the top face: %s, task %s, sketch plane %s" % (
+        _laser_state(), task_name(), plane))
+    h.check("QS the trigger on the big cylinder's top face gives a sketch on it",
+            plane is not None and abs(plane[0].z - J["big_top"]) < 1e-6, (plane, _laser_state(), task_name()))
+
 def qm_end():
     from fission180 import vr_settings
 
@@ -1540,6 +1671,19 @@ STEPS = (
     + [qm_setup] + [_a_press(k) for k in range(1, 6)] + [qm_after_five, qm_one_menu, qm_closed_on_panel, qm_corner, qm_corner_closed, qm_toggled]
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qm_plane]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qs_plane]
+    + palette_tool("Circle", "sketch", _tool_running, "the circle tool running")
+    + [qs_circle, qs_circle_check]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + palette_tool("Extrude", "solid", _task("ExtrudePanel"), "Extrude's dialog open")
+    + [qs_distance, qs_ok, qs_extruded]
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qs_square_again, qs_square_check]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qs_top, qs_top_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + [qm_end, qj_end]
 )
