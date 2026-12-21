@@ -32,6 +32,7 @@ and "sketch modify hunt done <n>" at the end.
 11. A spline's or conic's own lines were left behind: Delete left a conic's two guide lines and a
    spline's tangent handles lying there, Move/Copy and Scale did not take them along, and the AI's
    move_copy left all of a spline's fit and control points where they were.
+12. Trim of a circle lost its diameter dimension (it stayed on the half that went).
 """
 
 import FreeCAD as App
@@ -624,6 +625,33 @@ def case_what_belongs_to_a_spline_goes_with_it():
                 )
             _print(_flagged(sk) == [[], [], []], "%s of a %s: nothing flagged" % (what, name))
             _close()
+
+
+# -- 12: a trimmed circle keeps its size ----------------------------------------------------------
+def case_trimmed_circle_keeps_its_diameter():
+    for name, point in (("upper", [30, 28]), ("lower", [30, 12])):
+        host = _host()
+        _new_design(host, "HuntCircleSize")
+        more = [{"circle": [30, 20, 8]}, {"line": [10, 20, 55, 20]}]
+        _call(host, "add_to_sketch", {"sketch": "Sketch1", "geometry": more})
+        sk = _sketch()
+        sk.solve()
+        dof = sk.DoF
+        r = _call(host, "sketch_trim", {"sketch": "Sketch1", "points": [point]})
+        _print(not r["is_error"], "Trim of a circle's %s half is done: %s" % (name, r["text"][:200]))
+        sk = _sketch()
+        sizes = [c.Value for c in sk.Constraints if c.Type == "Diameter"]
+        _print(sizes == [16.0], "the arc left keeps the diameter 16: %s" % sizes)
+        sk.solve()
+        _print(sk.DoF == dof, "it is held as the circle was: %d -> %d" % (dof, sk.DoF))
+        arcs = [g for g in sk.Geometry if g.TypeId == "Part::GeomArcOfCircle"]
+        middle = arcs[0].value((arcs[0].FirstParameter + arcs[0].LastParameter) / 2)
+        _print(
+            len(arcs) == 1 and (middle - V(30, 12 if name == "upper" else 28, 0)).Length < 1e-6,
+            "the other half is left: its middle is at %s" % middle,
+        )
+        _print(_flagged(sk) == [[], [], []], "nothing flagged")
+        _close()
 
 
 def main():

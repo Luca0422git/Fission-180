@@ -970,6 +970,36 @@ def extend_end(sketch, geo, pos, point, other, increment):
     return True
 
 
+def _open_circle(sketch, geo, g, t0, t1):
+    """Circle `geo` (`g`) becomes the arc left when its piece from t0 to t1 goes: the same
+    curve, so its diameter, its centre's place, Equal, Tangent... stay on it. Two splits left
+    them on the piece that goes: a trimmed circle had no diameter any more (the bug hunt of
+    2026-12-21). A point held on the stretch that goes is let go, as _cut_back does."""
+    import math
+
+    import Part
+
+    from . import sketch_geometry
+
+    turn = 2.0 * math.pi
+    span = t1 - t0
+
+    def on_removed(_index, ref):
+        try:
+            at = g.parameter(sketch.getPoint(ref[0], ref[1]))
+        except Exception:
+            return False
+        eps = EXACT / g.Radius
+        return eps < (at - t0) % turn < span - eps
+
+    specs = [_tuple(c) for c in sketch.Constraints]
+    plan = tcore.cut_back_plan(specs, geo, END, "arc", None, on_removed)
+    gone = sorted(i for i, spec in plan.items() if spec is None)
+    if gone:
+        sketch.delConstraints(gone, False, True)
+    sketch_geometry.set_geometry(sketch, {geo: Part.ArcOfCircle(g, t1, t0 + turn)})
+
+
 def _index_of(sketch, tag):
     for i, g in enumerate(sketch.Geometry):
         if g.Tag == tag:
@@ -996,15 +1026,8 @@ def _trim_exact(sketch, geo, g, found):
 
     head = tail = None  # (index, pos) of the ends left at p0 / p1
     if closed:
-        # a full circle: split at p0 makes one arc from p0 round to p0; split at p1 then
-        # gives [p0, p1] (the piece, at `geo`) and [p1, p0] (kept)
-        build.open_at(sketch, geo, p0)
-        sketch.split(geo, p1)
-        rest = sketch.Geometry[sketch.GeometryCount - 1].Tag
-        sketch.delGeometries([geo])
-        at = _index_of(sketch, rest)
-        if at is not None:
-            head, tail = (at, END), (at, START)
+        _open_circle(sketch, geo, g, t0, t1)  # (from p1 round to p0)
+        head, tail = (geo, END), (geo, START)
     else:
         first, last = g.FirstParameter, g.LastParameter
         c0 = t0 > first + 1e-9
