@@ -300,6 +300,11 @@ def make_way_for(name):
         cmd = None
     if cmd is None:
         return True
+    if name == "Std_AddonMgr":
+        from . import scripts_ui
+
+        if not scripts_ui.addon_manager_allowed():  # (Fission 180's own question, once)
+            return False
     if name in NOTHING_TO:
         # (wave 7, modify-c) Undo / Redo with a command's dialog open: the dialog takes it
         # (Undo cancels the command, as the Ctrl+Z key does); FreeCAD's Undo must not run

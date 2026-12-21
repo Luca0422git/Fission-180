@@ -2029,6 +2029,8 @@ class Panel:
 
     def finish_layout(self):
         self.layout.addRow(self.message)
+        # once the dialog is built: its own guards (most make them after this) come first
+        QtCore.QTimer.singleShot(0, self._guard_keys)
         if self.DESIGN_UNIT_TEXTS:
             try:  # the dialog's messages say lengths in the design's units
                 from . import design_units
@@ -2036,6 +2038,34 @@ class Panel:
                 design_units.follow_in_labels(self.form, self.doc)
             except Exception as exc:
                 warn("dialog texts in the design's units: %s" % exc)
+
+    def _guard_keys(self):
+        """Esc cancels, Enter is OK and Ctrl+Z cancels, wherever the keyboard focus is, also in
+        a dialog that has no guards of its own (New Component, Move to Component, Create
+        Drawing, Refold, the flat pattern's exports: with the focus in the 3D view neither Esc
+        nor Enter did anything there)."""
+        if self._closed or getattr(self, "_escape_guard", None) is not None:
+            return
+        if callable(getattr(self, "escape", None)):
+            return  # a drawing's dialog: its sheet hands it the keys (drawing_ui)
+        try:
+            from . import preview
+
+            self._key_guards = [
+                preview.EscapeCancels(self),
+                preview.UndoCancels(self),
+                preview.EnterFinishes(self),
+            ]
+        except Exception as exc:
+            warn("the dialog's keys: %s" % exc)
+
+    def _drop_key_guards(self):
+        guards, self._key_guards = getattr(self, "_key_guards", None) or [], None
+        for guard in guards:
+            try:
+                guard.remove()
+            except Exception as exc:
+                warn("the dialog's keys: %s" % exc)
 
     # -- a number typed over the 3D view --------------------------------------------------
     def typing_box(self):
@@ -2312,6 +2342,7 @@ class Panel:
             lambda: self._timer.stop(),
             self.cleanup,
             self._remove_typing,
+            self._drop_key_guards,
         ):
             try:
                 step()
@@ -2361,6 +2392,7 @@ class Panel:
         except Exception as exc:
             warn("could not rebuild the later steps: %s" % exc)
         self._remove_typing()
+        self._drop_key_guards()
         Gui.Control.closeDialog()
         # Fusion clears the selection when a command ends. A selection left behind
         # was picked up by the next command (a second Extrude re-used the first
@@ -2383,3 +2415,4 @@ class Panel:
         if allow is not None:
             allow(True)
         self._remove_typing()
+        self._drop_key_guards()

@@ -260,6 +260,10 @@ class EscapeCancels:
         from .compat import QtCore, QtGui
 
         self.panel = panel
+        try:
+            panel._escape_guard = self  # (taskui.Panel gives a panel without one its own)
+        except Exception:
+            pass
         self.shortcut = QtGui.QShortcut(
             QtGui.QKeySequence(QtCore.Qt.Key_Escape), Gui.getMainWindow()
         )
