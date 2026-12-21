@@ -835,12 +835,16 @@ def expand_whole(profiles):
 
 
 def profile_label(profiles):
+    """What is picked, by the names the browser and the timeline show ("Sketch 2", not
+    FreeCAD's "Sketch001")."""
+    from .timeline_ops import shown_label
+
     profiles = normalize(profiles)
     if not profiles:
         return "Nothing selected"
     curves = [p for p in profiles if is_curve(p)]
     if curves:
-        names = sorted({obj.Label for obj, _ in profiles})
+        names = sorted({shown_label(obj) for obj, _ in profiles})
         areas = len(profiles) - len(curves)
         text = "%d curve%s" % (len(curves), "" if len(curves) == 1 else "s")
         if areas:
@@ -849,11 +853,11 @@ def profile_label(profiles):
     if len(profiles) == 1:
         obj, sub = profiles[0]
         if is_sketch(obj):
-            return "%s (whole sketch)" % obj.Label if not sub else "1 profile of %s" % obj.Label
+            return "%s (whole sketch)" % shown_label(obj) if not sub else "1 profile of %s" % shown_label(obj)
         if is_text(obj):
-            return "%s (text)" % obj.Label
-        return "1 face of %s" % obj.Label
-    names = sorted({obj.Label for obj, _ in profiles})
+            return "%s (text)" % shown_label(obj)
+        return "1 face of %s" % shown_label(obj)
+    names = sorted({shown_label(obj) for obj, _ in profiles})
     return "%d profiles (%s)" % (len(profiles), ", ".join(names))
 
 

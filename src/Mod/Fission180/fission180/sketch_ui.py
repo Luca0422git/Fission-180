@@ -106,6 +106,10 @@ class PlanePicker:
     their squares)."""
 
     LIVE = []
+    # True (Create Sketch): a square drawn over a curved face takes the click. No sketch goes
+    # on a curved face, so the click can only mean the square: on a mug, whose squares are all
+    # inside it, every click on one was answered "click a plane" (2026-12-21).
+    through_curved = False
 
     def __init__(self, view, body, on_pick, on_face=None):
         from pivy import coin
@@ -333,6 +337,8 @@ class PlanePicker:
             return False
         component = str(info.get("Component", ""))
         if component.startswith("Face"):
+            if self.through_curved and self.flat_face_at(position) is None:
+                return self._square_at(position) is None
             return True
         if component.startswith(("Edge", "Vertex")):
             # An edge or corner of the part hides the squares, as a face does: a click on
@@ -1187,6 +1193,7 @@ class SketchPicker:
                 lambda plane: QtCore.QTimer.singleShot(0, lambda: self._picked((plane, ""))),
                 on_face=lambda face: QtCore.QTimer.singleShot(0, lambda: self._picked(face)),
             )
+            self.planes.through_curved = True
         except Exception as exc:
             warn("origin planes unavailable: %s" % exc)
         self.observer = None

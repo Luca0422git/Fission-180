@@ -44,6 +44,17 @@ PARKED_ALWAYS = (
     "Std_DockOverlayToggleRight",
     "Std_DockOverlayToggleTop",
     "Std_DockOverlayToggleBottom",
+    # 0-6 turn FreeCAD's view (3: from the right). In Fusion a digit is only ever part of a
+    # number: a size typed with no tool open (it was refused, or closed) threw the part a
+    # beginner was looking at off the screen (2026-12-21). The ViewCube turns the view.
+    "Std_ViewIsometric",
+    "Std_ViewFront",
+    "Std_ViewTop",
+    "Std_ViewGroup",
+    "Std_ViewRight",
+    "Std_ViewRear",
+    "Std_ViewBottom",
+    "Std_ViewLeft",
 )
 
 

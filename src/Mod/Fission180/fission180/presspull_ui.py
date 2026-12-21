@@ -255,7 +255,11 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 "Click a face of a surface body to push or pull it, or an edge to round it."
             )
         else:
-            self.message.setText("Make a solid first (Create Sketch, then Extrude).")
+            from . import open_outline
+
+            self.message.setText(
+                open_outline.hint(self.doc) or "Make a solid first (Create Sketch, then Extrude)."
+            )
 
     def _surface_shown(self):
         try:

@@ -1398,6 +1398,10 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
             self._recompute()
         elif self.profiles:
             self._check_picks()
+        elif not self.editing:
+            from . import open_outline
+
+            self.message.setText(open_outline.hint(self.doc))
 
     def _next_field(self):
         """Fusion moves on to the box that still needs a pick."""
@@ -2490,7 +2494,11 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
             return False
         if self.target is None:
             if not self.profiles:
-                text = "Pick a profile first: click inside a sketch area or on a flat face."
+                from . import open_outline
+
+                text = open_outline.hint(self.doc) or (
+                    "Pick a profile first: click inside a sketch area or on a flat face."
+                )
             elif self.axis is None:
                 text = "Pick the axis: click a line, an edge or an origin axis."
             else:

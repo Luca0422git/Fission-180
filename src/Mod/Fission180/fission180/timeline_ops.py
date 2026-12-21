@@ -804,7 +804,10 @@ def problem(obj, broken_before=None):
         lost = [s for s in subs if s.startswith("?")]
         if lost:
             return "warning", "Lost a reference to %s." % ", ".join(s[1:] for s in lost)
-    return "", ""
+    from . import idle_steps
+
+    idle = idle_steps.problem(obj)
+    return ("warning", idle) if idle else ("", "")
 
 
 def _named(sketch, indices):

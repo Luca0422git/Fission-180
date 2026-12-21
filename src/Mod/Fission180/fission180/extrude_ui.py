@@ -1246,6 +1246,7 @@ class ExtrudePanel(
             self._recompute()
         else:
             self._refresh_profiles()
+            self.message.setText(self._no_area_hint())
 
     def _tell_lost_areas(self, picked):
         """Say so when FreeCAD could not make an area the sketch shows (extrude.lost_area):
@@ -1999,7 +2000,9 @@ class ExtrudePanel(
                 # The arrows (and their value boxes) go with the last profile, also before
                 # any distance was given (no preview yet at 0).
                 self._remove_draggers()
-            self.message.setText("" if not self.editing else "Pick at least one profile.")
+            self.message.setText(
+                self._no_area_hint() if not self.editing else "Pick at least one profile."
+            )
             self.error = "Pick at least one profile." if self.editing else ""
             self.waiting = ""
             self.info.setText("")
@@ -2011,6 +2014,12 @@ class ExtrudePanel(
             self.message.setText("⚠ " + self.error)
             return
         self._changed(new_geometry=True)
+
+    def _no_area_hint(self):
+        """Why there is nothing to click: the sketch's outline is open (open_outline)."""
+        from . import open_outline
+
+        return open_outline.hint(self.doc)
 
     # -- changes ----------------------------------------------------------------------------
     def _typed(self, *_):
@@ -2585,6 +2594,8 @@ class ExtrudePanel(
             return
         text = _plain(preview.failure(self.target)) or self._followers_failure()
         text = text or self._bodies_problem
+        if not text and not self.profiles and not self.editing:
+            text = self._no_area_hint()  # (a distance typed first does not close the gap)
         self.message.setText("⚠ " + text if text else "")
 
     # -- several bodies: the "Bodies to Cut" row (R8) ------------------------------------------
@@ -3401,7 +3412,7 @@ class ExtrudePanel(
     # -- OK / Cancel ----------------------------------------------------------------------------
     def accept(self):
         if not self.profiles:
-            return self.refuse(NO_PROFILE)
+            return self.refuse(self._no_area_hint() or NO_PROFILE)
         if self.formula_error:  # Enter right after a typo: Fusion keeps the dialog open
             return self.refuse(self.formula_error)
         self._timer.stop()

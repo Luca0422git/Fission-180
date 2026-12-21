@@ -1346,10 +1346,11 @@ class TypeOverView:
     dialog's current value box (`panel.typing_box()`: the box of the handle last dragged
     or hovered, else the main one), which takes the keyboard with its text selected, so the
     person types straight on; Enter there is OK, as always in the box. A dialog without a
-    box (or none shown yet) can name a field instead (`panel.typing_field()`: the Box
-    dialog while it is placed). An event filter on the 3D view's widgets (where the keys
-    arrive), active only while the dialog is open; it never acts inside an open sketch,
+    box (or none shown yet) names a field instead (`panel.typing_field()`: by default the
+    main value's). With neither, the number does nothing: no view key either. An event
+    filter on the 3D view's widgets (where the keys arrive), active only while the dialog is open; it never acts inside an open sketch,
     while a field or box has the keyboard, or on one of Fission 180's own key shortcuts.
+    The window itself is watched too, for the keys nothing in it took.
     remove() when the dialog closes (taskui.Panel does both)."""
 
     BURST = 1.5  # seconds: keys this close follow each other into the same field
@@ -1359,6 +1360,7 @@ class TypeOverView:
         self.panel = panel
         self.last = (None, 0.0)
         self.targets = []
+        self.window = None
         self.filter = _GuardFilter(self)  # a class made once (E8-01, see _MoveFilter)
         try:
             gl = view_widget()
@@ -1367,6 +1369,12 @@ class TypeOverView:
                 parent = gl.parentWidget()
                 if parent is not None and parent.metaObject().className() == self.VIEWER:
                     self.targets.append(parent)  # a real keyboard sends the keys here
+            # ...or, after a dialog was closed, to the Tasks panel (nothing gives the 3D view
+            # the keyboard back until it is clicked): a key nobody there wants comes up to
+            # the window, where FreeCAD's view key took it
+            if gl is not None:
+                self.window = Gui.getMainWindow()
+                self.targets.append(self.window)
             for widget in self.targets:
                 widget.installEventFilter(self.filter)
         except Exception as exc:
@@ -1398,10 +1406,16 @@ class TypeOverView:
             target = panel.typing_box() if hasattr(panel, "typing_box") else None
             if target is None and hasattr(panel, "typing_field"):
                 target = panel.typing_field()
-            if target is None:
-                return False
             event.accept()  # ShortcutOverride accepted: FreeCAD's view key does not fire
-            if kind == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
+            if kind == QtCore.QEvent.ShortcutOverride and obj is self.window:
+                # the keyboard is on something that takes no number (the Tasks panel, a
+                # drop-down, the browser, whose list would search for it): the view gets it,
+                # and with it the key press that follows
+                self.targets[0].setFocus(QtCore.Qt.OtherFocusReason)
+                return True
+            # (without a field for it too: a "3" typed before anything was picked turned the
+            # view to FreeCAD's right view, and the sketch was gone from the screen)
+            if target is not None and kind == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
                 now = time.time()
                 fresh = self.last[0] is not target or now - self.last[1] > self.BURST
                 self.last = (target, now)
@@ -2047,7 +2061,28 @@ class Panel:
         return None
 
     def typing_field(self):
-        """The dialog field such a number goes to when no box is shown (override), or None."""
+        """The dialog field such a number goes to when no box is shown (nothing picked yet, or
+        its arrow is off the screen), or None: by default the field of the main value box,
+        else the first of the dialog's own `fields`. A beginner types the size first and
+        picks second (2026-12-21): the number must not be lost."""
+        try:
+            key = getattr(getattr(self, "value_boxes", None), "default", None)
+            fields = getattr(self, "fields", None)
+            fields = fields if isinstance(fields, dict) else {}
+            key = (key or "").split("#")[0]  # (Shell's "inside#0")
+            names = (key, key + "_field", "field") if key else ("distance", "angle")
+            found = [getattr(self, name, None) for name in names] + [fields.get(key)]
+            for field in found + list(fields.values()):
+                widget = getattr(field, "widget", None)
+                if (
+                    isinstance(widget, QtWidgets.QWidget)
+                    and widget.isVisible()
+                    and widget.isEnabled()
+                    and widget.findChild(QtWidgets.QLineEdit) is not None
+                ):
+                    return field
+        except Exception as exc:
+            warn("typing over the view: %s" % exc)
         return None
 
     def _remove_typing(self):
