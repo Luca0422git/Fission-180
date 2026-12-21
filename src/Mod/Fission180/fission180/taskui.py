@@ -388,6 +388,19 @@ class DistanceField:
         finally:
             self._quiet = False
 
+    def hold(self, value):
+        """The typing is finished and means `value`: held exactly, and the dialog is told when
+        the box had made another number of it."""
+        try:
+            if not self.widget.isVisible():
+                return
+            shown = float(self.widget.property("rawValue"))
+        except RuntimeError:
+            return  # the box went with its dialog
+        if abs(shown - value) <= 1e-9 * max(1.0, abs(value)):
+            return
+        self.take(value)
+
     def _put(self, value):
         """The box holds exactly `value`. FreeCAD's box writes a new value as text ("8.47 mm")
         and reads that text back, so it held 8.47 for 8.4667 (a hole a third of an inch from the

@@ -359,6 +359,13 @@ class FormulaInput:
             warn("value %r: %s" % (text, exc))
             return False
 
+    def _hold(self, value):
+        """The box keeps a value typed in another unit than it shows exactly: "10 mm" in a
+        design in inches is shown "0.39 in", and FreeCAD's box read that back as 9.906 mm."""
+        hold = getattr(self.field, "hold", None)
+        if hold is not None:
+            hold(value)
+
     def _taken(self):
         from . import taskui
 
@@ -403,6 +410,7 @@ class FormulaInput:
                     put_back()
                 return
             if got.plain:
+                self._hold(got.value)
                 panel.formula_cleared(self.key)
             else:
                 self.field.set_value(got.value)

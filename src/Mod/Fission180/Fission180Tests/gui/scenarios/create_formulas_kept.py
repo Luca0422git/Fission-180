@@ -9,7 +9,9 @@ F2 Hole on a block, X 7.1235 typed, OK. Edited, only Y typed (15): X stays 7.123
    7.12: FreeCAD's box reads back the two decimals it shows).
 F4 A new hole, X `rib_t` and Y `rib_t + 5`: it stands there and moves with the parameter; dragged
    or clicked elsewhere it follows it no more. (X and Y took the number and forgot the name.)
-F3 Extrude, Start Offset `rib_t`: the start follows the parameter."""
+F3 Extrude, Start Offset `rib_t`: the start follows the parameter.
+F5 A design in inches, Extrude `10 mm`, then a taper typed and taken back: still 10 mm (it became
+   9.906: the box shows "0.39 in" and read that back)."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -247,6 +249,31 @@ def f3_follows():
     h.check("F3 rib_t = 7: 7 to 17", st.near(box.ZMin, 7) and st.near(box.ZMax, 17), (box.ZMin, box.ZMax))
 
 
+def f5_inches():
+    from fission180 import browser_ui
+
+    App.newDocument("InchDigits")
+    browser_ui.set_units(App.ActiveDocument, 3)  # Imperial decimal: inches
+    start("Extrude", new_sketch([(0, 0), (40, 0), (40, 30), (0, 30)]))
+
+
+def f5_type():
+    ui.type_into(dialog().distance.widget, "10 mm")
+
+
+def f5_taper():
+    ui.type_into(dialog().taper.widget, "1")
+
+
+def f5_straight():
+    ui.type_into(dialog().taper.widget, "0")
+
+
+def f5_stays():
+    h.check("F5 still 10 mm", st.near(st.volume(), 12000.0), st.volume())
+    h.task_button("OK")
+
+
 h.run(
     "create_formulas_kept",
     [
@@ -278,6 +305,11 @@ h.run(
         f3_offset,
         f3_ok,
         f3_follows,
+        f5_inches,
+        f5_type,
+        f5_taper,
+        f5_straight,
+        f5_stays,
     ],
     paced_by="state",
 )

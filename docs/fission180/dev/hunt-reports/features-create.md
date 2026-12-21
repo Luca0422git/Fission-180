@@ -71,6 +71,10 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 17. **Sweep's Distance box swallowed keys**: `5 mm` came out as `mm`, `-1` as `-`, and the dialog
     complained about those. Now: "type a number from 0 to 1".
 
+18. **A size typed in another unit changed by the rounding of what the box shows.** Design in inches,
+    Extrude `10 mm`, then any other box: 9.906 mm (0.39 in). Rib `5 mm`: 5.08 mm thick. The box now holds
+    what was typed (`taskui.DistanceField.hold`). Check: `create_formulas_kept` F5.
+
     Checks for 11, 15 and 16: `headless/hole_values_check.py` (20 checks), run by the unit tests.
 
 ## Found, not fixed
@@ -100,6 +104,9 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
   book_modifyc_hole_sketch, drawing_hole_note, create_formulas_kept, sweep_loft_sweep_cut,
   modeling2_sweep_formula, sweep_loft_rib.
 
+- After 18, all PASS: create_formulas_kept, units_inch_commands/decimals/hunt, value_box_units,
+  vex_qa_inch, value_box_dialogs, book_params_units, limits_presspull.
+
 ## Change list
 
 - Typing a division by zero (`10/0`) in a size box no longer freezes Fission.
@@ -114,3 +121,4 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - Rib, Web, a Hole's place and Extrude's Start Offset follow a parameter typed in them.
 - Value boxes keep every digit: editing a hole no longer moves it by the rounding of the shown number.
 - Hole: Taper Tapped through the part works for every size, and sizes that do not go together say why.
+- A size typed in another unit than the design's (`10 mm` in an inch design) is kept exactly.
