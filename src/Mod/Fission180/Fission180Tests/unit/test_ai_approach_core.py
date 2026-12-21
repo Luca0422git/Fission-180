@@ -8,12 +8,12 @@ question form for AI apps that can show one. Pure Python: no FreeCAD."""
 
 import os
 import sys
-import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
+from Fission180Tests.headless import work_clock  # noqa: E402
 from fission180.ai import approach_core as A  # noqa: E402
 from fission180.ai import catalog  # noqa: E402
 
@@ -162,10 +162,10 @@ class Relic(unittest.TestCase):
         self.assertEqual(r["route"][0]["args"], {"body": "Mesh"})
 
     def test_the_answer_is_fast(self):
-        start = time.time()
+        start = work_clock.start()
         for _ in range(50):
             plan("make this mesh a solid and then make it editable", RELIC_FACTS, RELIC)
-        self.assertLess((time.time() - start) / 50, 0.05)
+        self.assertLess(work_clock.since(start) / 50, 0.05)
 
     def test_a_big_mesh_says_how_long_first(self):
         r = plan("make this a solid", dict(RELIC_FACTS, meshes=[BIG_MESH]), BIG_MESH)

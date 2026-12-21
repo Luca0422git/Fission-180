@@ -258,7 +258,7 @@ def check_convert():
 def check_groups():
     """Generate Face Groups, Accurate: FreeCAD's cylinder search never found a ball or a whole
     hole and froze the window for minutes on a 100,000-face ball."""
-    import time
+    from Fission180Tests.headless import work_clock
 
     import FreeCAD as App
     import MeshPart
@@ -272,9 +272,9 @@ def check_groups():
     m = MeshPart.meshFromShape(Shape=plate, LinearDeflection=0.02, AngularDeflection=0.2)
     count = mesh.core.group_count(mesh.face_groups_of(m, "Accurate"))
     _print(count == 10, "a plate with 4 holes: %d face groups, want 10" % count)
-    start = time.monotonic()
+    start = work_clock.start()
     count = mesh.core.group_count(mesh.face_groups_of(Mesh.createSphere(10, 224), "Accurate"))
-    took = time.monotonic() - start
+    took = work_clock.since(start)
     _print(count == 1 and took < 40, "a 99,904-face ball: %d face group(s) in %.1f s"
            % (count, took))
     doc = App.newDocument("GroupsHunt")

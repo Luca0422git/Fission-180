@@ -7,7 +7,6 @@ smooth patches that cover it, with no cylinder or sphere taken for it."""
 import math
 import os
 import sys
-import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -15,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+from Fission180Tests.headless import work_clock  # noqa: E402
 from fission180 import mesh_fit_core as fc  # noqa: E402
 from fission180 import mesh_organic_core as oc  # noqa: E402
 from test_mesh_fit_core import _revolved  # noqa: E402
@@ -65,7 +65,7 @@ class Patches(unittest.TestCase):
 
     def test_an_ellipsoid_becomes_smooth_patches(self):
         pts, facets = ellipsoid_mesh()
-        began = time.time()
+        began = work_clock.start()
         region, models, tol, mesh = fc.segment(pts, facets, organic=True)
         region, models = oc.patches(mesh, region, models, tol)
         patched = np.array([models[r] is not None and models[r]["kind"] == "bspline" for r in region])
@@ -76,7 +76,7 @@ class Patches(unittest.TestCase):
                 facets_of = np.nonzero(region == models.index(m))[0]
                 X = mesh.P[np.unique(mesh.F[facets_of].ravel())]
                 self.assertLess(np.abs(m["model"].distance(X)).max(), max(1.5 * tol, 1e-4 * mesh.diag) + 1e-9)
-        self.assertLess(time.time() - began, 120)
+        self.assertLess(work_clock.since(began), 120)
 
 
 if __name__ == "__main__":

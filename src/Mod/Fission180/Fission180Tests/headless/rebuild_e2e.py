@@ -39,6 +39,8 @@ import tempfile
 import time
 import traceback
 
+from Fission180Tests.headless import work_clock
+
 # A test driver, not an AI: the rule that an AI names what it makes is off here
 # (fission180/ai/naming.py; run_tests.sh sets it too, windows_sim.sh does not).
 os.environ.setdefault("FISSION180_AI_NAMES", "off")
@@ -844,9 +846,9 @@ def fallback_checks(agent):
     for x, y in ((10, 10), (50, 10), (10, 30), (50, 30)):
         plate = plate.cut(Part.makeCylinder(3, 10, V(x, y, 0)))
     box = Part.makeBox(60, 40, 12)
-    began = time.time()
+    began = work_clock.start()
     got = rebuild._sampled(plate, box)
-    took = time.time() - began
+    took = work_clock.since(began)
     want = (plate.common(box).Volume, plate.cut(box).Volume, box.cut(plate).Volume)
     off = max(abs(g - w) for g, w in zip(got, want)) / box.Volume
     agent.check(

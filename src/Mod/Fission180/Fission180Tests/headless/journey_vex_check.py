@@ -219,7 +219,7 @@ def check_balloons_on_moved_components():
     inserted parts (every component moved: the VEX robot) no line ever hit, so each row walked
     every visible edge of the view (TABLES > Table took over 10 minutes on the 22-part VEX
     piece, the window frozen) and the balloons pointed at the wrong part or nowhere."""
-    import time
+    from Fission180Tests.headless import work_clock
 
     from fission180 import drawing
 
@@ -256,9 +256,9 @@ def check_balloons_on_moved_components():
             found is ba,
             found and found.Label,
         )
-        t0 = time.time()
+        t0 = work_clock.start()
         table, made = drawing.add_parts_list(page, view, (300.0, 120.0))
-        seconds = time.time() - t0
+        seconds = work_clock.since(t0)
         _out("balloons: a balloon per row", len(made) == 2, len(made))
         _out("balloons: the parts list and its balloons in under 5 s", seconds < 5.0, seconds)
         owners = []
@@ -281,7 +281,7 @@ def check_balloons_quick_on_a_big_part():
     """Before: every edge tried for a balloon measured every part of the view again (the
     view's centre), so the parts list of the VEX piece took 140 s headless (more in the
     window, frozen): now the centre is measured once per parts list (8 s)."""
-    import time
+    from Fission180Tests.headless import work_clock
 
     from fission180 import drawing
 
@@ -310,9 +310,9 @@ def check_balloons_quick_on_a_big_part():
 
         drawing.centre_of = counted
         try:
-            t0 = time.time()
+            t0 = work_clock.start()
             _table, made = drawing.add_parts_list(page, view, (300.0, 250.0))
-            seconds = time.time() - t0
+            seconds = work_clock.since(t0)
         finally:
             drawing.centre_of = measure
         _out("balloons big: a balloon per part", len(made) == 4, len(made))
