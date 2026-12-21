@@ -7,7 +7,8 @@
 #   tools/fission180/windows_golden.sh --built DIR OUT
 #       a Fission 180 build unpacked in DIR (Fission 180 built in, bin/Fission180Cmd.exe)
 #
-# Writes OUT/golden-report.json and .md; exit 1 when a model fails.
+# Writes OUT/golden-report.json and .md; exit 1 when a model fails. With --stock also the unit
+# tests on Windows (windows_unit.py: OUT/unit-windows.log); exit 1 when one fails.
 #
 # Why: the Linux tests cannot see what only Windows does. On 2026-10-12 a number too big
 # for Windows' 32-bit C "long" failed every Shell Both, and it showed only at the end of a
@@ -61,6 +62,13 @@ export FREECAD_USER_HOME="$(cygpath -w "${profile}")"
 export FISSION180_GOLDEN_OUT="$(cygpath -w "$(cd "${OUT}" && pwd)")"
 rm -f "${OUT}/golden-report.json"
 
+# The unit tests, with FreeCAD's own Python (only from the repository: --stock).
+unit=0
+if [ "${MODE}" = "--stock" ]; then
+    "$(dirname "${exe}")/python.exe" "$(cygpath -w "${REPO}/tools/fission180/windows_unit.py")" \
+        "${FISSION180_GOLDEN_OUT}" || unit=1
+fi
+
 # FreeCAD's whole output goes to golden.log; the job log gets the Fission 180 lines, and the
 # end of golden.log when no report came out (a start-up error has no [Fission 180] in it).
 "${exe}" -c "from Fission180Tests.golden import runner; runner.main()" 2>&1 | tr -d '\r' \
@@ -71,7 +79,8 @@ if [ ! -f "${OUT}/golden-report.json" ]; then
     tail -n 60 "${OUT}/golden.log"
 fi
 
-python - "${OUT}/golden-report.json" "${MODE}" <<'EOF'
+golden=0
+python - "${OUT}/golden-report.json" "${MODE}" <<'EOF' || golden=1
 import json
 import sys
 
@@ -95,3 +104,7 @@ if not built and report["fission180_build"]:
     sys.exit(1)
 sys.exit(0 if report["passed"] else 1)
 EOF
+if [ "${unit}" -ne 0 ]; then
+    echo "[Fission 180] the unit tests failed on Windows (see above, and unit-windows.log)"
+fi
+exit $((unit || golden))
