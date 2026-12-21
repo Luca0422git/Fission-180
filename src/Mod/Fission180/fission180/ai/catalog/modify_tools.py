@@ -492,7 +492,7 @@ def _check_split_tool(spec, path, problems):
     if not isinstance(spec, dict) or len({"face", "body", "sketch"} & set(spec)) != 1:
         problems.append(
             '%s must be a plane name, {"face": selector, "of": id}, {"body": id} '
-            'or {"sketch": id, "edge": n}' % path
+            'or {"sketch": id, "curve": i}' % path
         )
         return
     if "face" in spec:
@@ -515,7 +515,8 @@ define(
     "SOLID > MODIFY > Split Body",
     "Fusion's Split Body: cut a body into pieces (new bodies). body: the body (a step id); "
     'tool: XY | XZ | YZ, {"face": selector, "of": step id} (a face, of another body with of), '
-    '{"body": step id} or {"sketch": id, "edge": n} (a sketch curve, cut straight through); '
+    '{"body": step id} or {"sketch": id, "curve": i} (a sketch curve by get_sketch\'s index, '
+    'from 0, cut straight through; "edge": n, the sketch\'s n-th edge from 1, is taken too); '
     "tools: several at once. extend (default true): the splitting face is extended.",
     schema(
         {

@@ -40,7 +40,7 @@ Bodies are named by a step that made them (its body): "e1" is the body of extrud
 import Part
 
 from . import selectors
-from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError
+from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, sketch_edge
 
 MOVE_KEYS = ("move_type", "dx", "dy", "dz", "rx", "ry", "rz", "angle", "px", "py", "pz", "copy")
 
@@ -150,7 +150,7 @@ def _split_tool(self, step, body):
         sketch = self.objects.get(spec["sketch"])
         if sketch is None:
             raise BuildError("split_body %r: unknown sketch %r" % (step["id"], spec["sketch"]))
-        return (sketch, "Edge%d" % int(spec.get("edge", 1)))
+        return (sketch, sketch_edge(sketch, spec, "split_body %r" % step["id"], "Edge1"))
     if "face" in spec:
         owner = _body(self, spec["of"]) if "of" in spec else body
         tip = owner.Tip
