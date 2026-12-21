@@ -713,6 +713,64 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class LinksFollowOrNothingMoves(Scratch):
+    """Moving, renaming or copying a design when a file with a link cannot be rewritten: it said
+    "moved", and the link was broken without a word (2026-12-21)."""
+
+    LINK = '<Object name="L"><XLink file="%s" name="B"/></Object>'
+
+    def setUp(self):
+        super().setUp()
+        self.wheel = make_design(os.path.join(self.root, "Wheel.FCStd"))
+        self.users = []
+        for name in ("Cart", "Truck"):
+            path = os.path.join(self.root, name + ".FCStd")
+            make_design(path)
+            v.write_design_xml(path, self.LINK % "Wheel.FCStd")
+            self.users.append(path)
+        self.sub = os.path.join(self.root, "sub")
+        os.makedirs(self.sub)
+        self.before = {p: v.read_design_xml(p) for p in self.users}
+
+    def held(self, name):
+        """The file `name` cannot be replaced (another program holds it)."""
+        real = os.replace
+
+        def replace(a, b):
+            if os.path.basename(b) == name:
+                raise PermissionError(13, "held by another program")
+            return real(a, b)
+
+        return mock.patch.object(v.os, "replace", replace)
+
+    def untouched(self):
+        self.assertTrue(os.path.isfile(self.wheel))
+        self.assertEqual({p: v.read_design_xml(p) for p in self.users}, self.before)
+        self.assertEqual(os.listdir(self.sub), [])
+
+    def test_move(self):
+        with self.held("Truck.FCStd"), self.assertRaises(v.StoreError) as caught:
+            v.move_design(self.wheel, self.sub, self.root, False)
+        self.assertIn("Truck", str(caught.exception))
+        self.untouched()
+        new, updated = v.move_design(self.wheel, self.sub, self.root, False)
+        self.assertEqual(sorted(updated), sorted(self.users))
+        self.assertIn('file="sub/Wheel.FCStd"', v.read_design_xml(self.users[0]))
+
+    def test_rename(self):
+        with self.held("Truck.FCStd"), self.assertRaises(v.StoreError):
+            v.rename_design(self.wheel, "Rim", self.root, False)
+        self.untouched()
+
+    def test_its_own_links(self):
+        with mock.patch.object(v, "write_design_xml", side_effect=OSError(28, "full")):
+            with self.assertRaises(v.StoreError):
+                v.move_design(self.users[0], self.sub, self.root, False)
+            with self.assertRaises(v.StoreError):
+                v.copy_design(self.users[0], self.sub)
+        self.untouched()
+
+
 class UnfinishedSaveTests(Scratch):
     """FreeCAD's save left as "<design>.FCStd.<uuid>" when its last rename was refused
     (Google Drive backing up Luca's Documents folder)."""

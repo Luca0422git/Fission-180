@@ -1262,15 +1262,42 @@ def rename_design(path, new_name, project_folder=None, use_git=True):
         raise StoreError("A design called %s is already in this folder." % new_name)
     users = referrers(path, project_folder) if project_folder else []
     _relocate(path, target, project_folder, use_git, None)
-    for other in users:  # the designs that insert or derive it follow the new name
-        try:
-            here = os.path.dirname(other)
-            xml, n = retarget_xml(read_design_xml(other), here, here, path, target)
-            if n:
-                write_design_xml(other, xml)
-        except Exception:
-            continue
+    try:
+        _follow(users, path, target)  # the designs that insert or derive it: the new name
+    except StoreError as exc:
+        _relocate(target, path, project_folder, use_git, None)
+        raise StoreError("%s Nothing was renamed." % exc)
     return target
+
+
+def _follow(users, old, new):
+    """The designs `users` point at `new` where they pointed at `old`: all of them, or (one that
+    cannot be written: read-only, held by another program, a full disk) none, and StoreError
+    says which. It was passed over in silence, and that design's part was "not found" the next
+    time it was opened (files bug hunt, 2026-12-21). Returns those changed."""
+    changed = []
+    for other in users:
+        here = os.path.dirname(other)
+        try:
+            xml, n = retarget_xml(read_design_xml(other), here, here, old, new)
+            if n:
+                if not os.access(other, os.W_OK):
+                    raise PermissionError("it is read-only")
+                write_design_xml(other, xml)
+                changed.append(other)
+        except Exception as exc:
+            for done in changed:
+                try:
+                    folder = os.path.dirname(done)
+                    xml, _n = retarget_xml(read_design_xml(done), folder, folder, new, old)
+                    write_design_xml(done, xml)
+                except Exception:
+                    pass
+            raise StoreError(
+                "%s uses it and could not be changed to find it again (%s)."
+                % (design_name(other), getattr(exc, "strerror", None) or exc)
+            )
+    return changed
 
 
 # -- Move and Copy of designs (the Data Panel) -----------------------------------------
@@ -1504,23 +1531,35 @@ def move_design(path, dest_folder, project_folder=None, use_git=True, fallback_r
         )
     users = referrers(path, project_folder) if project_folder else []
     _relocate(path, target, project_folder, use_git, fallback_root)
+    here = os.path.dirname(path)
     try:
-        xml, n = retarget_xml(read_design_xml(target), os.path.dirname(path), dest_folder)
-        if n:
-            write_design_xml(target, xml)
-    except Exception:
-        pass  # a file FreeCAD did not write: it moves as it is
-    updated = []
-    for other in users:
+        _keep_links(target, here, dest_folder)
         try:
-            folder = os.path.dirname(other)
-            xml, n = retarget_xml(read_design_xml(other), folder, folder, path, target)
-            if n:
-                write_design_xml(other, xml)
-                updated.append(other)
-        except Exception:
-            continue
+            updated = _follow(users, path, target)
+        except StoreError:
+            _keep_links(target, dest_folder, here)
+            raise
+    except StoreError as exc:
+        _relocate(target, path, project_folder, use_git, fallback_root)
+        raise StoreError("%s Nothing was moved." % exc)
     return target, updated
+
+
+def _keep_links(design, old, new):
+    """The links of a design file that came from folder `old` to `new` point at the same designs
+    as before. StoreError when it cannot be written."""
+    try:
+        xml, n = retarget_xml(read_design_xml(design), old, new)
+    except Exception:
+        return  # a file FreeCAD did not write: it moves as it is
+    if n:
+        try:
+            write_design_xml(design, xml)
+        except Exception as exc:
+            raise StoreError(
+                "The links of %s to other designs could not be kept (%s)."
+                % (design_name(design), getattr(exc, "strerror", None) or exc)
+            )
 
 
 def copy_design(path, dest_folder):
@@ -1535,11 +1574,10 @@ def copy_design(path, dest_folder):
     target = os.path.join(dest_folder, name + DESIGN_SUFFIX)
     atomic_copy(path, target)
     try:
-        xml, n = retarget_xml(read_design_xml(target), os.path.dirname(path), dest_folder)
-        if n:
-            write_design_xml(target, xml)
-    except Exception:
-        pass
+        _keep_links(target, os.path.dirname(path), dest_folder)
+    except StoreError:
+        os.remove(target)
+        raise
     return target
 
 
