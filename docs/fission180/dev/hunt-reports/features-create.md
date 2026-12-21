@@ -49,9 +49,10 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
     Check for 7 to 10: `headless/sweep_loft_sound_check.py` (27 checks), run by the unit tests. Limits
     are checked only when a dialog, script or AI builds the step: a saved design still opens as it was.
 
-11. **Rib, Web and Extrude's Start Offset forgot a parameter typed in them**: `wall` became its number
+11. **Rib, Web, a Hole's place and Extrude's Start Offset forgot a parameter typed in them**: `wall` became its number
     of that moment and stayed there when `wall` changed. They keep the formula now, list it, and show it
-    again when edited. (Extrude: the hidden `ExtrudeStart` helper carries it.)
+    again when edited. (Extrude: the hidden `ExtrudeStart` helper carries it. Hole:
+    its sketch's constraints, for Distance 1 and 2 or X and Y; a click or a drag drops them.)
 12. **Every value box could lose digits.** FreeCAD's box rounds a value set by code to the two decimals
     it shows (8.4667 became 8.47). Seen in Hole: a hole 1/3 in from the edge, edited, only Y typed: X
     moved to 8.47. Fixed in the one place all boxes use (`taskui.DistanceField._put`).
@@ -61,10 +62,18 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 
     Checks for 11 to 13: scenario `create_formulas_kept`, `extrude_formulas_sides_check` (now 44).
 
-## Found, not fixed
+15. **Hole, Taper Tapped with the extent All failed for the small sizes** ("Hole error: Could not revolve
+    sketch"; the first sizes offered, 1/16 and 1/8 NPT, on a 60 mm part): FreeCAD's through-all is twice
+    the part's size, and the taper closes before that. Now as deep as the size allows; a part that is
+    really too thick says so.
+16. **Hole: raw or missing words.** A counterbore as wide or as deep as the hole: "BRep_API: command not
+    done". One -1 mm deep, or a countersink of 180 degrees: left out without a word. All say why now.
+17. **Sweep's Distance box swallowed keys**: `5 mm` came out as `mm`, `-1` as `-`, and the dialog
+    complained about those. Now: "type a number from 0 to 1".
 
-- Hole's X and Y take a parameter but keep only its value of that moment (the sketch point has no place
-  for the formula in this dialog). Needs its own expression on the hole's helper sketch.
+    Checks for 11, 15 and 16: `headless/hole_values_check.py` (20 checks), run by the unit tests.
+
+## Found, not fixed
 
 ## Not reproduced
 
@@ -86,6 +95,11 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
   modeling2_sweep_formula, primitives_pipe, primitives_qa_pipe, primitives_qa_paths, replay_03, 05, 11, 17,
   book_extrude_loft, surface2_solid_loft, construction_coil_reopen, limits_primitives.
 
+- `hole_values_check`: 20 of 20. Scenarios, all PASS: hole, hole_edges, hole_qa, hole_qa_more, hole_qa_part,
+  hole_qa_thread, hole_sketch, hole_tapped, book_hardware_holes, book_modifyc_hole_drag,
+  book_modifyc_hole_sketch, drawing_hole_note, create_formulas_kept, sweep_loft_sweep_cut,
+  modeling2_sweep_formula, sweep_loft_rib.
+
 ## Change list
 
 - Typing a division by zero (`10/0`) in a size box no longer freezes Fission.
@@ -97,5 +111,6 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - Sweep: a taper round a sharp corner is right; what cannot be swept says why instead of making a broken
   part. Pipe stops at the largest size its bends take.
 - Loft: profiles picked out of order, or a Closed loft that would run through itself, say so.
-- Rib, Web and Extrude's Start Offset follow a parameter typed in them.
+- Rib, Web, a Hole's place and Extrude's Start Offset follow a parameter typed in them.
 - Value boxes keep every digit: editing a hole no longer moves it by the rounding of the shown number.
+- Hole: Taper Tapped through the part works for every size, and sizes that do not go together say why.

@@ -561,6 +561,8 @@ def _rebuild_sketch(sketch, xy, references):
     import Part
     import Sketcher
 
+    for path, _text in list(sketch.ExpressionEngine):
+        sketch.setExpression(path, None)  # (set_position_formulas puts them on again)
     sketch.deleteAllGeometry()
     while len(sketch.ExternalGeometry) > 0:
         sketch.delExternal(len(sketch.ExternalGeometry) - 1)
@@ -730,6 +732,79 @@ def set_reference_distance(hole, index, distance):
             sketch.solve()
             sketch.recompute()
             return
+
+
+# A box of the hole's place in the dialog -> the constraint of its sketch the formula drives
+POSITION_FORMULAS = {
+    "ref0": "Reference1",
+    "ref1": "Reference2",
+    "pos_x": "PositionX",
+    "pos_y": "PositionY",
+}
+
+
+def _constraint_path(sketch, name):
+    for path, _text in sketch.ExpressionEngine:
+        if path.lstrip(".") == "Constraints.%s" % name:
+            return path
+    return None
+
+
+def position_formulas(hole):
+    """{box: formula} of a Single Hole's place that follows a parameter."""
+    from . import parameters_core
+
+    sketch = helper_sketch(hole)
+    if sketch is None:
+        return {}
+    engine = dict(sketch.ExpressionEngine)
+    found = {}
+    for key, name in POSITION_FORMULAS.items():
+        path = _constraint_path(sketch, name)
+        if path is not None:
+            found[key] = parameters_core.from_freecad(engine[path])
+    return found
+
+
+def set_position_formulas(hole, formulas):
+    """Formulas for a Single Hole's place, {box: text} (POSITION_FORMULAS; a box left out has
+    none): its reference distances, or its X and Y (a distance from the sketch's origin, made
+    for it). The hole then moves with the parameter."""
+    import Sketcher
+
+    from . import parameters, parameters_core
+
+    sketch = helper_sketch(hole)
+    if sketch is None:
+        return
+    names = parameters.user_names(sketch.Document)
+    for key, name in POSITION_FORMULAS.items():
+        text = (formulas.get(key) or "").strip()
+        path = _constraint_path(sketch, name)
+        index = next((i for i, c in enumerate(sketch.Constraints) if c.Name == name), None)
+        if not text:
+            if path is not None:
+                sketch.setExpression(path, None)
+            if index is not None and key.startswith("pos"):
+                sketch.delConstraint(index)
+            continue
+        if index is None:
+            if not key.startswith("pos"):
+                continue  # (that reference is gone)
+            point = sketch.getPoint(0, 1)
+            kind, value = ("DistanceX", point.x) if key == "pos_x" else ("DistanceY", point.y)
+            index = sketch.addConstraint(Sketcher.Constraint(kind, -1, 1, 0, 1, value))
+            sketch.renameConstraint(index, name)
+            if sketch.solve() != 0:
+                sketch.delConstraint(index)
+                sketch.solve()
+                raise HoleError(
+                    "The hole's place is set by its distances from the edges: put the formula "
+                    "in one of those boxes."
+                )
+        sketch.setExpression("Constraints.%s" % name, parameters_core.to_freecad(text, names))
+    sketch.solve()
+    sketch.recompute()
 
 
 def drop_orphans(body):
@@ -1500,9 +1575,14 @@ def apply(hole, options):
             _set(hole, "ThreadDirection", "Left" if o["direction"] == "left" else "Right")
             _set(hole, "ModelThread", bool(o["modeled"]))
         _set_class_clearance(hole, d, o)
+    _check_cut(o, hole.Diameter.Value)
     _set_taper(hole, taper)
     _set(hole, "Reversed", bool(o["flip"]) and placement_of(hole) == "sketch")
-    if o["extent"] == "all":
+    if o["extent"] == "all" and taper is not None:
+        _drop_to(hole)
+        _set(hole, "DepthType", "Dimension")
+        _set(hole, "Depth", _through_taper(hole, taper))
+    elif o["extent"] == "all":
         _drop_to(hole)
         _set(hole, "DepthType", "ThroughAll")
     else:
@@ -1578,6 +1658,51 @@ def apply(hole, options):
     )
     _save_meta(hole, meta)
     sync_label(hole)
+
+
+def goes_through(hole):
+    """True for a hole with the extent All (a taper pipe hole has a depth: _through_taper)."""
+    if hole.DepthType == "ThroughAll":
+        return True
+    meta = load_meta(hole)
+    return meta.get("extent") == "all" and meta.get("tap_type") == "taper"
+
+
+def _through_taper(hole, taper):
+    """The depth of a taper pipe hole through the part. It narrows as it goes, and FreeCAD's
+    through-all (twice the part's size) went past the point where nothing is left of it: 1/8
+    NPT, the first size, failed in a 60 mm part. As deep as the size allows instead, so the
+    hole still goes through when the part gets a little thicker."""
+    most = 0.95 * taper.minor / 2.0 / math.tan(math.radians(hole_tables.TAPER_HALF_ANGLE))
+    if through_length(hole) > most:
+        raise HoleError(
+            "This part is too thick here: a %s hole narrows to nothing before it is through. "
+            "Pick a bigger size, or give it a depth." % taper.size
+        )
+    return most
+
+
+def _check_cut(options, diameter):
+    """Raise HoleError for a counterbore or countersink FreeCAD answers with "command not
+    done", or leaves out without a word."""
+    kind = options["hole_type"]
+    if kind == "simple":
+        return
+    wide = float(options["cbore_diameter" if kind == "counterbore" else "csink_diameter"])
+    if abs(wide - diameter) < 1e-6:
+        raise HoleError("The %s must be wider than the hole." % kind)
+    if kind == "countersink":
+        if not 0 < float(options["csink_angle"]) < 180:
+            raise HoleError("The countersink angle must be between 0 and 180 degrees.")
+        return
+    deep = float(options["cbore_depth"])
+    if deep <= 0:
+        raise HoleError("The counterbore depth must be more than 0.")
+    if options["extent"] == "distance" and abs(deep - float(options["depth"])) < 1e-6:
+        raise HoleError(
+            "The counterbore is as deep as the hole. Make the hole deeper or the counterbore "
+            "shallower."
+        )
 
 
 def active_formulas(options):
@@ -1667,7 +1792,7 @@ def read(hole):
     o["placement"] = placement_of(hole)
     o["flip"] = bool(hole.Reversed)
     o["user_flip"] = bool(meta.get("user_flip", False))
-    if hole.DepthType == "ThroughAll":
+    if goes_through(hole):
         o["extent"] = "all"
     else:
         o["extent"] = "to" if meta.get("extent") == "to" else "distance"
@@ -1759,10 +1884,10 @@ def cosmetic_threads(hole):
             return []
         major, pitch = d.diameter / 2.0, d.pitch
     if taper is not None:
-        length = through_length(hole) if hole.DepthType == "ThroughAll" else hole.Depth.Value
+        length = through_length(hole) if goes_through(hole) else hole.Depth.Value
     elif hole.ThreadDepthType == "Dimension":
         length = hole.ThreadDepth.Value
-    elif hole.DepthType == "ThroughAll":
+    elif goes_through(hole):
         length = through_length(hole)
     else:
         length = hole.Depth.Value

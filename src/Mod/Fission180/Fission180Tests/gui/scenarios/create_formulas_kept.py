@@ -7,6 +7,8 @@ F1 Rib, Thickness `rib_t` (3 mm): the dialog lists the formula; after OK rib_t =
    dialog shows the formula again; 4 typed over it: rib_t moves it no more.
 F2 Hole on a block, X 7.1235 typed, OK. Edited, only Y typed (15): X stays 7.1235 (it became
    7.12: FreeCAD's box reads back the two decimals it shows).
+F4 A new hole, X `rib_t` and Y `rib_t + 5`: it stands there and moves with the parameter; dragged
+   or clicked elsewhere it follows it no more. (X and Y took the number and forgot the name.)
 F3 Extrude, Start Offset `rib_t`: the start follows the parameter."""
 
 import FreeCAD as App
@@ -18,6 +20,7 @@ from Fission180Tests.gui import sweep_loft_steps as st
 
 V = App.Vector
 FRONT = App.Rotation(V(1, 0, 0), 90)
+s = {}
 CORNER = 9500.0  # the L-shaped part
 RIB = 0.5 * 35 * 25  # the triangle under the rib's line
 
@@ -163,6 +166,58 @@ def f2_stays():
     h.task_button("OK")
 
 
+def f4_hole():
+    App.newDocument("HoleFormula")
+    solid([(0, 0), (60, 0), (60, 40), (0, 40)], distance=20)
+    parameter("12", new=True)
+    h.fit()
+    start("Hole")
+
+
+def f4_x():
+    ui.type_into(dialog().pos_x.widget, "rib_t")
+
+
+def f4_y():
+    ui.type_into(dialog().pos_y.widget, "rib_t + 5")
+
+
+def f4_ok():
+    c, listed = centre(), dialog().formulas.text()
+    h.check("F4 at 12, 17", c is not None and (c - V(12, 17, c.z)).Length < 1e-6, c)
+    h.check("F4 both listed", "X = rib_t" in listed and "Y = rib_t" in listed, listed)
+    h.task_button("OK")
+
+
+def f4_follows():
+    parameter("20")
+    c = centre()
+    h.check("F4 rib_t = 20: at 20, 25", c is not None and (c - V(20, 25, c.z)).Length < 1e-6, c)
+    st.edit_in_timeline("Hole 1")
+
+
+def f4_edit():
+    p = dialog()
+    if not h.check("F4 the hole opens", p is not None):
+        return
+    h.check("F4 its formulas again", "X = rib_t" in p.formulas.text(), p.formulas.text())
+    h.fit()
+    s["to"] = V(45, 10, 20)
+    h.click(s["to"])
+
+
+def f4_clicked():
+    h.check("F4 clicked elsewhere: no formulas", dialog().formulas.text() == "")
+    h.task_button("OK")
+
+
+def f4_free():
+    c = centre()
+    parameter("30")
+    h.check("F4 it stays where it was clicked", (centre() - c).Length < 1e-6, (c, centre()))
+    h.check("F4 ...near 45, 10", (c - V(45, 10, c.z)).Length < 1.0, c)
+
+
 def f3_extrude():
     App.newDocument("StartFormula")
     parameter("3", new=True)
@@ -209,6 +264,15 @@ h.run(
         f2_edit,
         f2_y,
         f2_stays,
+        f4_hole,
+        f2_place,
+        f4_x,
+        f4_y,
+        f4_ok,
+        f4_follows,
+        f4_edit,
+        f4_clicked,
+        f4_free,
         f3_extrude,
         f3_type,
         f3_offset,

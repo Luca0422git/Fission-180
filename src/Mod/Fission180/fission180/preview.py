@@ -374,7 +374,12 @@ class FormulaInput:
         panel = self.panel
         try:
             # (the dialog remembers what its boxes made: parameters.dialog_ended)
-            return parameters.read_in_dialog(panel.doc, text, self.unit, box=self)
+            got = parameters.read_in_dialog(panel.doc, text, self.unit, box=self)
+            refuses = getattr(self.field, "refuses", None)  # (a box with a range of its own)
+            why = refuses(got.value) if refuses is not None else ""
+            if why:
+                raise parameters_core.ParameterError(why)
+            return got
         except parameters_core.ParameterError as exc:
             panel.formula_failed(self.key, str(exc))
             taskui.value_refused(self.field, str(exc))

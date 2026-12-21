@@ -3560,6 +3560,10 @@ PLAIN = (
     ),
     ("not a solid", "Nothing is left: the extrusion does not touch the body here."),
     (
+        "No face selected",
+        "The face, plane or body the extrusion ends on is gone. Pick another one, or use Distance.",
+    ),
+    (
         "No faces found in this direction",
         "The part does not go on past the profile this way, so All reaches nothing. Flip the "
         "direction or use Distance.",
