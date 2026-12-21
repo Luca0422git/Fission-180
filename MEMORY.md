@@ -22,7 +22,14 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   plate (36 holes, 25 bosses) each refused Shell build takes ~4 s, as in 4.5.1, and the background search
   for the thickest wall takes ~30 s. The step now allows 120 s. Open (small): that search could stop
   sooner on heavy parts (only the first search is unbounded by refusals; value_limits.GAP_REFUSALS).
-- [ ] **Luca:** say "release 4.5.3".
+- [x] Luca's description (2026-12-21): big circle extruded, sketch on its top face, the first click of the
+  circle tool: the snap cursor went, no circle, then the laser went "straight through" every face and the
+  plane squares. Pretend Quest journey QT does exactly that and passes. Added: vr_pointer Layer._watch_blind
+  (laser on the design's box finding nothing for 2 s: one WARNING with why: pointer busy = a click still
+  being handled, with what waits and the stack; no view = pointer made again; or the pick finds nothing).
+  WARNINGs show on VR's message line and ≡ > Messages: ask Luca for a photo of it.
+- [x] **Luca, 2026-12-21: "once everything is done, release it"** (he tests tonight on the Quest): release
+  4.5.3 when CI is green on the commit with this entry.
 
 **2026-12-18/19: after 4.5.1, patch 0.1.0-beta.4.5.2 prepared (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca:
 "continue to work through all the bugs, but only use like half of the swarm... slower and more efficient in

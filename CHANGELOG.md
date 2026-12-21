@@ -22,6 +22,14 @@ install the new `.apk` from this page (the Quest app does not update itself yet)
   the computer.
 - **The menu's Repeat button** says "Repeat Measure", not "Repeat Repeat Measure".
 
+### Being looked into
+
+- **On the Quest, a click in a sketch on a big extruded circle's top face could leave the laser
+  going straight through everything** (no circle drawn, no plane or face clickable after it). It
+  does not happen in our tests yet, so VR now watches for it: when the laser points at the design
+  but finds nothing for 2 seconds, a message says why (on the line under the right controller and
+  on the ≡ menu's Messages page). If you see it, a photo of that message shows us the cause.
+
 ## 0.1.0-beta.4.5.2
 
 **A patch with the rest of the bug hunt: the fixes that were not ready for 4.5.1, two problems
