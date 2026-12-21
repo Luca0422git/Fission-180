@@ -381,7 +381,8 @@ define(
     "document",
     "File > Close",
     "Close a design (default: the active one). Unsaved changes are refused unless "
-    "discard_changes is true (the person in Fission 180 is asked first). A design text that "
+    "discard_changes is true (the person in Fission 180 is asked first; no answer within 5 "
+    "minutes counts as no). A design text that "
     "fits several open designs (one's id is another's name) is refused with their ids. "
     "Another open design becomes the active one.",
     schema(

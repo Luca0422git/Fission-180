@@ -104,6 +104,18 @@ def define(
         ops = [op] if op else []
     if needs is None:
         needs = ("design",)
+    if confirm_overwrite and "overwrite" not in input_schema.get("properties", {}):
+        # (the 2026-12-20 report: an export over a file that was there waited all night for
+        # the person to answer a question; now such a file is refused unless the call says
+        # overwrite: document_actions._check_overwrite)
+        input_schema = dict(input_schema)
+        input_schema["properties"] = dict(input_schema.get("properties", {}))
+        input_schema["properties"]["overwrite"] = {
+            "type": "boolean",
+            "default": False,
+            "description": "replace a file that is already there (left out: such a file is "
+            "refused, naming it; nobody is asked)",
+        }
     entry = {
         "name": name,
         "title": title,
