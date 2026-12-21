@@ -48,6 +48,8 @@ FACE_GROUP_METHODS = ["Fast", "Accurate"]
 ANGLE_THRESHOLD = math.degrees(0.436)  # Fusion's API default 0.436 rad = 25 degrees
 MIN_GROUP_SIZE = 0.02  # fraction of the body's area
 BOUNDARY_TOLERANCE = 0.001  # fraction of the body's largest size
+SCALE_TYPES = ["Uniform", "Non Uniform"]
+SCALE_ABOUT = ["Middle of the body", "Middle of its bottom", "Origin"]  # what stays in place
 DEFAULT_SHELL = 2.0  # mm (a guess)
 
 # Tessellate: Fusion's refinement presets (the same as its Save As Mesh / 3D Print ones).
@@ -1417,6 +1419,25 @@ def facet_neighbours(facets):
 
 
 # ----------------------------------------------------------------------------- refinement
+def _split_facet(facet, edge, mid):
+    """The two halves of a facet split at the point `mid` of its edge."""
+    a, b, c = facet
+    for _ in range(3):
+        if {a, b} == set(edge):
+            break
+        a, b, c = b, c, a
+    return [(a, mid, c), (mid, b, c)]
+
+
+def _edges_round(facets, marks):
+    """edge_facets of the facets on the marked ones' edges only (a patch on a big body)."""
+    points = {p for f, m in zip(facets, marks) if m for p in f}
+    near = [i for i, (a, b, c) in enumerate(facets)
+            if (a in points) + (b in points) + (c in points) > 1]
+    found = edge_facets([facets[i] for i in near])
+    return {edge: [near[k] for k in on] for edge, on in found.items()}
+
+
 def split_long_edges(
     points, facets, max_length, max_facets=4000000, passes=24, tags=None, only=None
 ):
@@ -1438,7 +1459,7 @@ def split_long_edges(
         raise MeshError("The edge length must be more than 0.")
     done = False
     for _round in range(passes):
-        owners = edge_facets(facets)
+        owners = edge_facets(facets) if marks is None else _edges_round(facets, marks)
         long_edges = []
         for (u, v), on in owners.items():
             if marks is not None and not any(marks[f] for f in on):
@@ -1465,6 +1486,14 @@ def split_long_edges(
             points.append(((pu[0] + pv[0]) / 2.0, (pu[1] + pv[1]) / 2.0, (pu[2] + pv[2]) / 2.0))
             for f in on:
                 busy[f] = (key, mid)
+        if marks is not None and 20 * len(busy) < len(facets):
+            # (a patch on a big body: only the split facets are replaced, from the last one on)
+            for index in sorted(busy, reverse=True):
+                facets[index : index + 1] = _split_facet(facets[index], *busy[index])
+                marks.insert(index, marks[index])
+                if tags is not None:
+                    tags.insert(index, tags[index])
+            continue
         out = []
         out_tags = [] if tags is not None else None
         out_marks = [] if marks is not None else None
@@ -1474,14 +1503,7 @@ def split_long_edges(
                 out.append(facet)
                 count = 1
             else:
-                (u, v), mid = entry
-                a, b, c = facet
-                for _ in range(3):
-                    if {a, b} == {u, v}:
-                        break
-                    a, b, c = b, c, a
-                out.append((a, mid, c))
-                out.append((mid, b, c))
+                out += _split_facet(facet, *entry)
                 count = 2
             if out_tags is not None:
                 out_tags.extend([tags[index]] * count)

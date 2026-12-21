@@ -13,6 +13,11 @@ E  Plane Cut > Split Body, OK; the step suppressed in the timeline: the browser 
    once (no empty halves); unsuppressed: both halves again.
 F  Insert Mesh edited after that to Unit Type Centimeter: the plane now lies off the small
    body, the browser lists it once and whole; Ctrl+Z: both halves again.
+G  Ctrl+Z back to the whole body; MESH > MODIFY > Scale Mesh, the body clicked, Scale Factor 2:
+   twice as long, 24000 mm3; Non Uniform with X Scale 0.5: 1500 mm3. OK; "Scale 1" in the
+   timeline.
+H  SOLID > Move/Copy, the mesh body clicked: it says how a mesh body is moved; Esc. The body
+   selected, then SOLID > MODIFY > Scale: the Scale Mesh dialog, with the body in it; Esc.
 """
 
 import os
@@ -111,6 +116,7 @@ def top():
 
 
 MENUS = {"Make Closed Mesh": "MODIFY", "Smooth": "MODIFY", "Shell": "MODIFY",
+         "Scale Mesh": "MODIFY",
          "Reverse Normal": "MODIFY", "Separate": "MODIFY"}
 
 
@@ -255,10 +261,94 @@ def f_check():
 def f_undone():
     h.check("Ctrl+Z: the halves again", shown_volumes() == [1200, 1800], shown_volumes())
     h.check("both rows", len(rows()) == 2, rows())
+    i.undo()  # (the suppressing and unsuppressing: two undo steps, then the cut)
+
+
+def g_undo_again():
+    i.undo()
+
+
+def g_undo_cut():
+    if m.steps("MeshPlaneCut"):
+        i.undo()
+
+
+def g_open():
+    h.check("the whole body again", shown_volumes() == [3000], shown_volumes())
+    s.menu("MODIFY", "Scale Mesh")
+
+
+def g_click():
+    m.click_body(body(), top())
+
+
+def g_factor():
+    p = m.panel()
+    m.set_spin(p.factor, 2.0)
+
+
+def g_check():
+    h.check("twice as big: 24000 mm3", shown_volumes() == [24000], shown_volumes())
+    p = m.panel()
+    m.choose(p.scale_type, "Non Uniform")
+    m.set_spin(p.each[0], 0.5)
+
+
+def g_check_x():
+    h.check("half as long: 1500 mm3", shown_volumes() == [1500], shown_volumes())
+    h.shot("scale")
+    h.task_button("OK")
+
+
+def g_done():
+    step = m.steps("MeshScale")
+    h.check("a step of its own", step and m.timeline_title(step[0]) == "Scale 1",
+            step and m.timeline_title(step[0]))
     h.shot("end")
 
 
-TOOLS = ["Repair", "Make Closed Mesh", "Remesh", "Reduce", "Smooth", "Shell", "Reverse Normal",
+# -- H ----------------------------------------------------------------------------------------
+def told():
+    from fission180 import commands
+
+    return commands._TOLD.get("msg") or ""
+
+
+def h_move():
+    i.ribbon_tab("SOLID")
+    s.menu("MODIFY", "Move/Copy")
+
+
+def h_click():
+    m.click_body(body(), m.V(12, 5, 10))
+
+
+def h_said():
+    h.check("Move/Copy says how a mesh body is moved", "Insert Mesh dialog" in told(), told())
+    h.press(QtCore.Qt.Key_Escape)
+
+
+def h_select():
+    m.click_body(body(), m.V(12, 5, 10))
+
+
+def h_scale():
+    s.menu("MODIFY", "Scale")
+
+
+def h_scaled():
+    p = m.panel()
+    ok = p is not None and p.title == "Scale Mesh" and p.body is not None
+    h.check("Scale with a mesh body selected: Scale Mesh", ok, p and p.title)
+    h.press(QtCore.Qt.Key_Escape)
+
+
+def h_end():
+    h.check("closed", m.panel() is None, m.panel())
+    h.check("one Scale step still", len(m.steps("MeshScale")) == 1, m.steps("MeshScale"))
+
+
+TOOLS = ["Repair", "Make Closed Mesh", "Remesh", "Reduce", "Smooth", "Scale Mesh", "Shell", "Reverse Normal",
          "Separate", "Generate Face Groups", "Plane Cut"]
 
 h.run(
@@ -267,6 +357,7 @@ h.run(
     + [fn for t in TOOLS for fn in careless(t, "Repair" if t == "Make Closed Mesh" else None)]
     + [d_open, d_click, d_check, d_ok, d_undone, e_open, e_body, e_plane, e_values, e_ok, e_check,
        e_suppress, e_suppressed, e_unsuppress, e_unsuppressed, f_edit, f_unit, f_ok, f_check,
-       f_undone],
+       f_undone, g_undo_again, g_undo_cut, g_open, g_click, g_factor, g_check, g_check_x, g_done,
+       h_move, h_click, h_said, h_select, h_scale, h_scaled, h_end],
     paced_by="state",
 )

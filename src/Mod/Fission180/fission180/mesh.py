@@ -51,6 +51,7 @@ KINDS = {
     "MeshRemesh": ("Remesh", "Remesh"),
     "MeshReduce": ("Reduce", "Reduce"),
     "MeshSmooth": ("Smooth", "Smooth"),
+    "MeshScale": ("MeshScale", "Scale"),
     "MeshPlaneCut": ("PlaneCut", "Plane Cut"),
     "MeshSeparate": ("Separate", "Separate"),
     "MeshCombine": ("MeshCombine", "Combine"),
@@ -322,16 +323,22 @@ def _analyze_big(mesh, info):
     return info
 
 
+def size_text(box):
+    """"20 x 10 x 5 mm" of a bounding box, in the design's units."""
+    sides = (box.XLength, box.YLength, box.ZLength)
+    try:
+        from . import design_units
+
+        return " x ".join(design_units.length_text(side) for side in sides)
+    except Exception:
+        return "%.4g x %.4g x %.4g mm" % sides
+
+
 def describe(mesh):
     """One line for a dialog: faces, size, closed or what is wrong."""
     info = analyze(mesh)
     box = mesh.BoundBox
-    text = "%d faces, %.1f x %.1f x %.1f mm" % (
-        info["facets"],
-        box.XLength,
-        box.YLength,
-        box.ZLength,
-    )
+    text = "%d faces, %s" % (info["facets"], size_text(box))
     problems = core.analysis_lines(info)
     if info["closed"] and not problems:
         return text + ", closed"
@@ -1026,6 +1033,34 @@ def smooth_mesh(mesh, smoothness=core.DEFAULT_SMOOTHNESS, version=SMOOTH_VERSION
     points, facets = topology(work)
     smoothed = core.taubin_keep_volume(points, facets, rounds)
     return from_topology(smoothed, facets)
+
+
+def scale_mesh(mesh, factors, about=core.SCALE_ABOUT[0], component=None):
+    """Scale: the body made bigger or smaller by a factor along X, Y and Z (of its component,
+    which stands at the placement `component`); `about` says which point stays in place."""
+    import FreeCAD as App
+
+    factors = [float(f) for f in factors]
+    if not all(math.isfinite(f) and f > 0 for f in factors):
+        raise MeshError("The scale factor must be more than 0 (0.5 is half the size, 2 is double).")
+    if mesh.CountFacets == 0:
+        raise MeshError("The body has no faces to scale.")
+    work = mesh.copy()
+    if component is not None and not component.isIdentity():
+        work.transform(component.inverse().toMatrix())
+    box = work.BoundBox
+    fixed = App.Vector()
+    if about != "Origin":
+        low = about == "Middle of its bottom"
+        fixed = App.Vector(box.Center.x, box.Center.y, box.ZMin if low else box.Center.z)
+    grow = App.Matrix()
+    grow.move(-fixed)
+    grow.scale(*factors)
+    grow.move(fixed)
+    work.transform(grow)
+    if component is not None and not component.isIdentity():
+        work.transform(component.toMatrix())
+    return work
 
 
 def reverse_mesh(mesh, groups=None, selected=None):
@@ -2209,6 +2244,14 @@ def ensure_properties(obj, step_kind):
         _add(obj, "App::PropertyVectorList", "Picks", group, "Centres of the faces of the group")
     elif step_kind == "MeshCombineFaceGroups":
         _add(obj, "App::PropertyVectorList", "Picks", group, "A face of each group joined")
+    elif step_kind == "MeshScale":
+        _enum(obj, "ScaleType", group, "The same in all directions, or not",
+              core.SCALE_TYPES, "Uniform")
+        _enum(obj, "About", group, "What stays in place", core.SCALE_ABOUT, core.SCALE_ABOUT[0])
+        _add(obj, "App::PropertyFloat", "Factor", group, "Uniform: 2 is double the size", 1.0)
+        for axis in "XYZ":
+            _add(obj, "App::PropertyFloat", "Factor" + axis, group,
+                 "Non Uniform: along " + axis, 1.0)
     elif step_kind == "MeshPlaneCut":
         _enum(obj, "CutType", group, "Trim, Split Body or Split Faces", core.CUT_TYPES, "Trim")
         _enum(obj, "FillType", group, "How the cut is closed", core.FILL_TYPES, core.DEFAULT_FILL)
@@ -2523,6 +2566,11 @@ def compute(obj, step_kind):
             return smooth_groups(source, groups, chosen, obj.Smoothness)
         version = int(getattr(obj, "SmoothVersion", 1) or 1)
         return smooth_mesh(source, obj.Smoothness, version), groups, "%d faces" % before
+    if step_kind == "MeshScale":
+        one = obj.ScaleType == "Uniform"
+        factors = [obj.Factor] * 3 if one else [obj.FactorX, obj.FactorY, obj.FactorZ]
+        result = scale_mesh(source, factors, obj.About, container_placement(obj))
+        return result, _source_groups(obj), size_text(result.BoundBox)
     if step_kind == "MeshDirectEdit":
         return _direct_edit(obj, source)
     if step_kind == "MeshCreateFaceGroup":
@@ -2928,6 +2976,7 @@ ICONS = {
     "MeshRemesh": "mesh_remesh",
     "MeshReduce": "mesh_reduce",
     "MeshSmooth": "mesh_smooth",
+    "MeshScale": "scale",
     "MeshPlaneCut": "mesh_plane_cut",
     "MeshSeparate": "mesh_separate",
     "MeshCombine": "mesh_combine",

@@ -420,9 +420,57 @@ def check_components():
         App.closeDocument(doc.Name)
 
 
+def check_scale():
+    """Scale Mesh (there was no way to make a mesh body bigger but its file's Unit Type)."""
+    import FreeCAD as App
+
+    print("mesh hunt start scale", flush=True)
+    doc = App.newDocument("ScaleHunt")
+    try:
+        part = doc.addObject("App::Part", "Holder")
+        part.Placement = App.Placement(App.Vector(0, 0, 50), App.Rotation())
+        body = doc.addObject("Mesh::Feature", "Box")
+        body.Mesh = _moved(Mesh.createBox(10, 10, 10), 20, 0, 5)  # x 15..25, z 0..10
+        part.addObject(body)
+        step = mesh.new_step(doc, "MeshScale", body)
+
+        def got():
+            step.touch()
+            doc.recompute()
+            b = mesh.global_mesh(step).BoundBox
+            return tuple(round(v, 3) for v in (b.XMin, b.XMax, b.YMin, b.YMax, b.ZMin, b.ZMax))
+
+        step.Factor = 2
+        _print(got() == (10, 30, -10, 10, 45, 65), "twice as big about its middle: %s" % (got(),))
+        step.About = "Middle of its bottom"
+        _print(got() == (10, 30, -10, 10, 50, 70), "standing where it stood: %s" % (got(),))
+        step.About = "Origin"
+        _print(got() == (30, 50, -10, 10, 50, 70), "about the origin of its component: %s" % (got(),))
+        step.ScaleType = "Non Uniform"
+        step.FactorZ = 0.5
+        step.About = "Middle of the body"
+        _print(got() == (15, 25, -5, 5, 52.5, 57.5) and abs(mesh.volume(step.Mesh) - 500) < 1e-3,
+               "half as high: %s" % (got(),))
+        step.FactorX = 0
+        got()
+        _print("more than 0" in mesh.problem(step) and step.Mesh.CountFacets == 12,
+               "a factor of 0 is refused: %s" % mesh.problem(step))
+        path = os.path.join(tempfile.mkdtemp(), "scale.FCStd")
+        step.FactorX = 3
+        before = got()
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        step = [o for o in doc.Objects if mesh.kind(o) == "MeshScale"][0]
+        _print(got() == before, "saved and opened again: %s" % (before,))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 CASES = {"read": check_read, "files": check_files, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
          "remesh": check_remesh, "convert": check_convert, "groups": check_groups,
-         "pieces": check_pieces, "components": check_components}
+         "pieces": check_pieces, "components": check_components,
+         "scale": check_scale}
 
 
 def main(names=None):
