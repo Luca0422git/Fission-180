@@ -126,6 +126,8 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
 - **Callouts** are drawn like Fusion's: the pin (green on a component, red in space), a leader
   line up and right on the screen (a fixed length in pixels, whatever the zoom) and the text
   at its end, in the view and in the video.
+  Pin and leader keep their size on the screen as the view is zoomed or turned, and in VR as
+  the headset sees them (`animation_view.follow_view`, on the workspace's tick).
 - **Fades** keep each solid's own look: every solid of a fading component gets its own
   see-through amount, 1 - (1 - its own) x the opacity (`animation_core.faded_amount`), so a
   glass part stays glassier than a solid one all through the fade.
