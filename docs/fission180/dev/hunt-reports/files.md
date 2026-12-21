@@ -153,7 +153,14 @@ Unit suite before the merges (4be62c0a): `Ran 2268 tests ... OK (skipped=7)`, `R
 
 Headless on 7c52a0c5: `headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing`.
 
-The unit suite and the rest of the headless suite on 7c52a0c5 were still running at this push.
+The rest of the headless suite: `docs summary: 259 items, 6 failed, 1964 calls`, `agent summary: 81
+checks, 0 failed`, `rebuild summary: 6 parts, 178 checks, 0 failed`, `rebuild-mcp summary: 15 checks,
+0 failed`, `recognize summary: 71 parts, 0 failed`. The same 6 documentation examples fail on the
+`develop` commit merged there, without this branch (get_sketch, sketch_constraint, sketch_dimension,
+set_parameter, cam_post, sketches.md line 112): their reference pages want recording again
+(FISSION180_DOCS_RECORD=1, then make_ai_docs.py).
+
+The unit suite on 7c52a0c5 was still running at this push.
 
 ## Change list
 
