@@ -38,8 +38,8 @@ _STATE = {
     "buttons": None,  # Qt mouse buttons the VR pointer holds down, or None
     "recent": None,  # (view, seen()) of the VR pointer's last event while it is in a view, or None
     "pixel": None,  # VR: function(view, point) -> mm one handle pixel covers there as VR draws it
-    "grid": None,  # VR: the spacing (mm) of the open sketch's adaptive grid as VR draws it (vr_grid)
     "flat": None,  # VR: function(view, point, pixels, lo_m, hi_m) -> mm (set_flat_side)
+    "grid": None,  # VR: the spacing (mm) of the open sketch's adaptive grid as VR draws it (vr_grid)
     "shift": False,  # VR: the left trigger held as Shift (vr_view, vr_app_core.shift_held)
 }
 
@@ -159,34 +159,6 @@ def pixel_mm(view, point):
     return value if value else None
 
 
-def open_popup():
-    """The pop-up window open now (a menu, the marking menu, a drop-down list), or None: Qt's
-    activePopupWidget(), which on the Quest never says (vr_pointer.open_popup)."""
-    from .compat import QtWidgets
-
-    popup = QtWidgets.QApplication.activePopupWidget()
-    if popup is not None:
-        return popup
-    from . import quest_mode
-
-    if not quest_mode.active():
-        return None
-    from . import vr_pointer
-
-    return vr_pointer.open_popup()
-
-
-def set_grid_step(step):
-    """vr_grid: the spacing (mm) of the open sketch's adaptive grid as VR draws it, or None."""
-    _STATE["grid"] = step
-
-
-def grid_step():
-    """The spacing (mm) of the open sketch's adaptive grid while VR draws it, else None (FreeCAD's
-    own, worked out from the 3D view's camera)."""
-    return _STATE["grid"]
-
-
 def drawn_pixel_mm(view, point):
     """The millimetres one handle pixel covers at `point` while the headset shows `view`, in a
     pointer event or not: for what is drawn at a size worked out in millimetres (the hidden
@@ -213,6 +185,34 @@ def _asked(name, *args):
         return fn(*args) or None
     except Exception:
         return None
+
+
+def open_popup():
+    """The pop-up window open now (a menu, the marking menu, a drop-down list), or None: Qt's
+    activePopupWidget(), which on the Quest never says (vr_pointer.open_popup)."""
+    from .compat import QtWidgets
+
+    popup = QtWidgets.QApplication.activePopupWidget()
+    if popup is not None:
+        return popup
+    from . import quest_mode
+
+    if not quest_mode.active():
+        return None
+    from . import vr_pointer
+
+    return vr_pointer.open_popup()
+
+
+def set_grid_step(step):
+    """vr_grid: the spacing (mm) of the open sketch's adaptive grid as VR draws it, or None."""
+    _STATE["grid"] = step
+
+
+def grid_step():
+    """The spacing (mm) of the open sketch's adaptive grid while VR draws it, else None (FreeCAD's
+    own, worked out from the 3D view's camera)."""
+    return _STATE["grid"]
 
 
 def buttons():
