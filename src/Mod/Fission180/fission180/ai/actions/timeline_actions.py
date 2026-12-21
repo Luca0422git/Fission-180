@@ -711,6 +711,9 @@ def _largest_edit(ctx, doc, kind, changes, work, per_try=0.0):
             return False
         finally:
             doc.abortTransaction()
+            # (FreeCAD leaves a step open that recorded nothing: the next change, a person's
+            # click, was filed under "AI: trying a value", a step of its own in the Undo list)
+            executor._close_left_transaction("AI: trying a value", True)
 
     try:
         items = []
