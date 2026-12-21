@@ -19,7 +19,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
-from fission180 import export, export_usd, os_files, slicer_core, update_core  # noqa: E402
+from fission180 import data_panel_core, export, export_usd, os_files, slicer_core, update_core  # noqa: E402
 from fission180 import versions as v  # noqa: E402
 
 REAL_REPLACE = os.replace
@@ -176,6 +176,27 @@ class HeldFiles(Scratch):
         self.assertEqual((status, text), ("ok", dest))
 
 
+    def test_a_folder_shown_in_explorer_is_not_renamed(self):
+        os.makedirs(self.path("Robots"))
+        with mock.patch("os.replace", refused):
+            with self.assertRaises(OSError) as caught:
+                os_files.rename_folder(self.path("Robots"), self.path("Arms"))
+        self.assertIn("File Explorer window", str(caught.exception))
+        self.assertEqual(os.listdir(self.dir), ["Robots"])
+
+    def test_a_name_too_long_for_the_system(self):
+        self.assertEqual(os_files.too_long(self.dir, "Bracket", ".FCStd"), "")
+        self.assertIn("too long", os_files.too_long(self.dir, "a" * 230, ".FCStd"))
+        deep = os.path.join(self.dir, "x" * 100, "y" * 100)
+        self.assertIn("nearer the drive", os_files.too_long(deep, "Bracket", ".FCStd"))
+        with mock.patch.object(os_files, "WINDOWS", False):
+            self.assertEqual(os_files.too_long(deep, "Bracket", ".FCStd"), "")
+            self.assertIn("too long", os_files.too_long("/a", "é" * 120, ".FCStd"))
+        design = self.write("Part.FCStd", "design")
+        with self.assertRaises(v.StoreError):
+            v.rename_design(design, "a" * 240)
+
+
 class ReservedNames(unittest.TestCase):
     """CON, AUX, NUL, COM1...: devices on Windows, also with an extension (aux.stl)."""
 
@@ -188,6 +209,8 @@ class ReservedNames(unittest.TestCase):
     def test_a_design_called_so_gets_a_usable_name(self):
         self.assertEqual(v.clean_name("CON"), "CON_")
         self.assertEqual(v.clean_name("aux.v2"), "aux_.v2")
+        # (it said that a name cannot hold < > : ...)
+        self.assertIn("Windows keeps", data_panel_core.name_refusal("/nowhere", "aux"))
 
     def test_an_exported_or_printed_body_too(self):
         self.assertEqual(export.safe_name("Aux"), "Aux_")

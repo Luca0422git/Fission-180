@@ -1200,6 +1200,9 @@ def rename_design(path, new_name, project_folder=None, use_git=True):
     if not new_name:
         raise StoreError("Give the design a name.")
     folder = os.path.dirname(path)
+    long = os_files.too_long(folder, new_name, DESIGN_SUFFIX)
+    if long:
+        raise StoreError(long)
     target = design_path(folder, new_name)
     if os.path.exists(target) and not same_path(target, path):
         raise StoreError("A design called %s is already in this folder." % new_name)

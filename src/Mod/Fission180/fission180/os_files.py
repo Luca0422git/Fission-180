@@ -112,6 +112,20 @@ def free_name(path):
     return "%s %d%s" % (stem, n, ext)
 
 
+def rename_folder(src, dst):
+    """Rename a folder in place. Raises OSError with words for a person when Windows does not
+    allow it: a file in it is open, or an Explorer window looks into it."""
+    try:
+        _rename(src, dst)
+    except PermissionError as exc:
+        if not WINDOWS:
+            raise
+        raise OSError(
+            "Windows does not allow it now: something in %s is open in a program or shown in a "
+            "File Explorer window. Close it and try again." % os.path.basename(src)
+        ) from exc
+
+
 def held_text(path):
     """What to tell a person when `path` is there and cannot be written over."""
     return (
@@ -144,6 +158,27 @@ def usable(name):
         return name
     stem, dot, rest = name.partition(".")
     return stem.rstrip() + "_" + dot + rest
+
+
+MAX_PATH = 259  # Windows: characters of a whole path most programs (FreeCAD too) can open
+MAX_NAME = 255  # one name, in bytes (Linux) or characters (Windows)
+_WHILE_SAVING = 37  # FreeCAD writes "<name>.FCStd.<36 characters>" first
+
+
+def too_long(folder, name, suffix=""):
+    """What to tell a person whose design name (with this folder) is longer than the system
+    takes, or "" when it fits."""
+    left = MAX_NAME - _WHILE_SAVING - len(suffix)
+    if WINDOWS:
+        left = min(left, MAX_PATH - _WHILE_SAVING - len(suffix) - len(os.path.abspath(folder)) - 1)
+        length = len(name)
+    else:
+        length = len(name.encode("utf-8"))
+    if length <= left:
+        return ""
+    if left < 8:
+        return "This folder's path is too long for Windows. Choose a folder nearer the drive."
+    return "This name is too long: use at most %d characters here." % left
 
 
 # -- other programs --------------------------------------------------------------------------
