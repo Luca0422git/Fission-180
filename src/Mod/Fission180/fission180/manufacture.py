@@ -971,6 +971,7 @@ def resolve(op, fr=None):
         "selection": None,
         "counts": {"faces": 0, "edges": 0, "holes": 0},
         "warnings": [],
+        "lost": lost,
     }
     if lost:
         out["warnings"].append(
@@ -981,7 +982,9 @@ def resolve(op, fr=None):
     out["counts"]["edges"] = sum(1 for _i, s, _e in chosen if s.startswith("Edge"))
     heights = [e.BoundBox.ZMin for _i, _s, e in chosen]
     if "holes" in info["geometry"]:
+        said = list(out["warnings"])  # (the gone picks: kept, the holes' own added)
         out.update(_resolve_holes(kind, options, fr, chosen))
+        out["warnings"] = said + out["warnings"]
         return out
     if heights:
         out["selection"] = round(min(heights), 6)
@@ -1279,6 +1282,11 @@ def _resolve_holes(kind, options, fr, chosen):
     return out
 
 
+def chosen_count(resolved):
+    """How many picks of an operation are still there (faces, edges, holes)."""
+    return sum(int(resolved["counts"].get(k, 0)) for k in ("faces", "edges", "holes"))
+
+
 def height_refs(fr, resolved):
     return {
         "model_top": fr.model_box[5],
@@ -1310,6 +1318,13 @@ def plan(op, fr=None):
     if not ok:
         raise CamError(why)
     resolved = resolve(op, fr)
+    if resolved.get("lost") and not chosen_count(resolved):
+        # (before: "Nothing is selected: click a face" when the person had picked and a design
+        # change took the picks away)
+        raise CamError(
+            "What was picked for this operation is gone (the design changed): pick again on "
+            "the Geometry tab."
+        )
     problems = core.op_problems(kind, options, resolved["counts"])
     if problems:
         raise CamError(" ".join(problems))

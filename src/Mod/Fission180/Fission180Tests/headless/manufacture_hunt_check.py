@@ -257,6 +257,34 @@ def _checks():
     _preceding_after_quick_change(cam, core)
     _tool_library(core)
     _parallel_rim(cam, core)
+    _picks_gone(cam, core)
+
+
+def _picks_gone(cam, core):
+    """A design change takes the picked faces away: Generate says so (before: "Nothing is
+    selected: click a face", though the person had picked one)."""
+    import Part
+
+    doc, body = make_doc(part_shape(), "HuntGone")
+    shape = body.Shape
+    floor = faces(shape, lambda f: abs(f.BoundBox.ZMin - 12) < 1e-6 and f.BoundBox.ZLength < 1e-6)
+    holes = faces(shape, lambda f: f.Surface.__class__.__name__ == "Cylinder" and f.BoundBox.XMin > 55)
+    setup = cam.create_setup(doc, {"stock": {"side": 3, "top": 1}})
+    pocket = _made(
+        cam, setup, "pocket2d", [(body, floor[0])], {"tool": core.make_tool("flat", 6)}, "pocket"
+    )
+    drill = _made(
+        cam, setup, "drill", [(body, h) for h in holes], {"tool": core.make_tool("drill", 5)}, "drill"
+    )
+    doc.getObject("Base").Shape = Part.makeBox(80, 60, 20)
+    doc.recompute()
+    errors = cam.generate([pocket, drill])
+    _print(
+        all("is gone (the design changed)" in (errors.get(o.Name) or "") for o in (pocket, drill)),
+        "picks a design change took away: said so",
+        errors,
+    )
+    App.closeDocument(doc.Name)
 
 
 def _parallel_rim(cam, core):
