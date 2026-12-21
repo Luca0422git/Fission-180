@@ -66,7 +66,9 @@ New modules and checks: `fission180/sketch_open_ends.py`, headless `sketch_profi
   makes no area (under 1e-7 mm2): left so.
 - Islands in islands, construction lines, points, doubled lines and circles, shapes meeting in one
   point, six curves in one point, a 10 x 10 grid: right before and after.
-- Text and projected edges: only the existing scenarios were run (green), nothing new was tried.
+- Projected edges: a line a hair short of both of a face's projected edges splits the face, one
+  half joined 5 mm stays right with a line drawn across it and with the base made wider.
+- Text: only the existing scenarios were run, nothing new was tried.
 
 ## Tests run
 
