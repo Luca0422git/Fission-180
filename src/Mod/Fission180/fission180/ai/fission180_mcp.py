@@ -66,6 +66,12 @@ STATUS_TIMEOUT = 3.0  # seconds for /status and /stop (answered on the bridge's 
 # looks whether Fission 180 answers again (one /status) before it is sent.
 WATCH_EVERY = 1.0
 SILENT_AFTER = 10.0
+# (the 2026-12-20 report: saving a 66 MB design took over 2 minutes, and the AI app was told
+# the answer was lost although the save finished) A call with no answer after TIMEOUT is not
+# given up while Fission 180 says (/status) that it is still working on that very call: its
+# answer is waited for, up to PATIENCE seconds in all, looking every STILL_EVERY seconds.
+PATIENCE = 1800.0
+STILL_EVERY = 10.0
 ENV_BRIDGE_FILE = "FISSION180_BRIDGE_FILE"
 RETRIES = 2  # a read-only tool whose reply was lost is asked again this many times
 RETRY_WAIT = 0.5  # seconds before asking again
@@ -171,6 +177,8 @@ class BridgeClient:
         self.watch_every = WATCH_EVERY
         self.silent_after = SILENT_AFTER
         self.status_timeout = STATUS_TIMEOUT
+        self.patience = PATIENCE
+        self.still_every = STILL_EVERY
         self.silent_since = None  # time.monotonic() since when Fission 180 answers nothing
         # 127.0.0.1 must never go through a proxy set in the environment (HTTP_PROXY ...)
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -327,7 +335,47 @@ class BridgeClient:
             self.silent_since = time.monotonic() - self.timeout
 
     def _send(self, info, name, args, call_id=None):
-        """The call itself: POST /call, then its answer (_LostReply when it is lost)."""
+        """The call itself: POST /call, then its answer (_LostReply when it is lost). With no
+        answer after `timeout` seconds it is waited for while Fission 180 says it is still
+        working on this very call (PATIENCE above); otherwise it is lost as before."""
+        if not call_id or self.patience <= self.timeout:
+            return self._send_once(info, name, args, call_id, self.timeout)
+        box = {}
+        done = threading.Event()
+
+        def send():
+            try:
+                box["answer"] = self._send_once(info, name, args, call_id, self.patience)
+            except BaseException as exc:  # (handed to the waiting thread, raised there)
+                box["error"] = exc
+            finally:
+                done.set()
+
+        threading.Thread(target=send, name="fission180-mcp-call", daemon=True).start()
+        began = time.monotonic()
+        wait = self.timeout
+        while not done.wait(wait):
+            waited = time.monotonic() - began
+            status = self.status()
+            still = bool(status and status.get("working") and status.get("call_id") == call_id)
+            if still and waited < self.patience:
+                if wait == self.timeout:
+                    log(
+                        "[Fission 180] MCP: %s: no answer after %d s, Fission 180 is still "
+                        "working on it: waiting for its answer" % (name, waited)
+                    )
+                wait = min(self.timeout, self.still_every)
+                continue
+            if done.wait(min(2.0, self.timeout)):  # (it may have just finished)
+                break
+            self._note_silence(info)
+            raise _LostReply("no answer within %d seconds; it may still be working" % waited, True)
+        if "error" in box:
+            raise box["error"]
+        return box["answer"]
+
+    def _send_once(self, info, name, args, call_id, timeout):
+        """POST /call and its answer, waiting `timeout` seconds at most."""
         request = urllib.request.Request(
             "http://127.0.0.1:%d%s" % (info["port"], bridge_core.CALL_PATH),
             data=bridge_core.encode_request(name, args, call_id),
@@ -335,7 +383,7 @@ class BridgeClient:
             method="POST",
         )
         try:
-            with self.opener.open(request, timeout=self.timeout) as response:
+            with self.opener.open(request, timeout=timeout) as response:
                 body = response.read()
         except urllib.error.HTTPError as exc:
             body = b""
@@ -354,14 +402,12 @@ class BridgeClient:
             return answer
         except (socket.timeout, TimeoutError):
             self._note_silence(info)
-            raise _LostReply(
-                "no answer within %d seconds; it may still be working" % self.timeout, True
-            )
+            raise _LostReply("no answer within %d seconds; it may still be working" % timeout, True)
         except urllib.error.URLError as exc:
             reason = exc.reason
             if isinstance(reason, (socket.timeout, TimeoutError)):
                 self._note_silence(info)
-                raise _LostReply("no answer within %d seconds" % self.timeout, True)
+                raise _LostReply("no answer within %d seconds" % timeout, True)
             if isinstance(reason, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
                 raise _LostReply("the connection broke")
             return bridge_core.error_result(bridge_core.NOT_RUNNING)  # refused: never sent
