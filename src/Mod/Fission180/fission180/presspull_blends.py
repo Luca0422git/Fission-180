@@ -476,7 +476,9 @@ def _comes_back(base, sharp, records):
     """True if the rounds made again on the sharp part, nothing moved, give the part back.
     Rounds made one after the other can meet in a corner in a way that all of them made at
     once do not: a side of such a box pushed 0.01 mm in took 9 to 34 mm3 off its corners."""
-    shape = _rounded(sharp, records, [], 0.0, True)
+    # (merging faces changes no volume: only needed between two radii)
+    several = len({round(record[0], 9) for record in records}) > 1
+    shape = _rounded(sharp, records, [], 0.0, several)
     if shape is None:
         return False
     return abs(shape.Volume - base.Volume) < 1e-5 * max(1.0, abs(base.Volume))
