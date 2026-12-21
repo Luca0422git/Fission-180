@@ -14,6 +14,7 @@ hand, never with the code under test.
    history marker stands before; roll_timeline to the end shows them again.
 6  The straight edge a round part gets where it is cut in half is an edge like any other: drawn,
    measured, joined to, closed by Delete Face. A round face's own seam still is none.
+7  check_design warns of a closed space inside a body, with its place and the step that made it.
 
 Prints "left geometry OK|BAD <what>" per check and "left geometry done <n>".
 """
@@ -429,6 +430,51 @@ def half_round_edges():
     App.closeDocument(doc.Name)
 
 
+# -- 7 --------------------------------------------------------------------------------------------
+def closed_spaces():
+    import json
+
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def warned():
+        text = headless.call("check_design", {"interference": False}, host)["text"]
+        found = json.loads(text[text.index("{") :])["warnings"]
+        return " ".join(w for w in found if "closed space" in w)
+
+    headless.call("new_design", {"name": "Hollow"}, host)
+    doc = App.ActiveDocument
+    body = doc.getObject("Body")
+
+    def step(kind, label, at, **sizes):
+        made = body.newObject("PartDesign::" + kind, label)
+        for name, value in sizes.items():
+            setattr(made, name, value)
+        made.Placement = App.Placement(V(*at), App.Rotation())
+        doc.recompute()
+
+    step("AdditiveBox", "Block", (0, 0, 0), Length=40, Width=40, Height=20)
+    said = warned()
+    _print(not said, "a plain block has no closed space: %s" % said)
+    step("SubtractiveCylinder", "Pocket", (20, 20, 5), Radius=5, Height=10)
+    said = warned()
+    _print(
+        "a closed space" in said and "785.4 mm3 at (20, 20, 10) mm" in said and "(Pocket)" in said,
+        "a cut that does not come out: %s" % said,
+    )
+    step("SubtractiveSphere", "Ball", (5, 5, 10), Radius=2)
+    said = warned()
+    _print("2 closed spaces" in said and "(Ball)" in said, "a second one: %s" % said)
+    step("SubtractiveCylinder", "Vent", (20, 20, -1), Radius=1, Height=10)
+    said = warned()
+    _print(
+        "a closed space" in said and "(Ball)" in said and "(Pocket)" not in said,
+        "the first one opened: %s" % said,
+    )
+    App.closeDocument(doc.Name)
+
+
 CASES = [
     tighter_paths,
     copies_that_go,
@@ -436,6 +482,7 @@ CASES = [
     sizes_of_zero,
     bodies_at_the_marker,
     half_round_edges,
+    closed_spaces,
 ]
 
 
