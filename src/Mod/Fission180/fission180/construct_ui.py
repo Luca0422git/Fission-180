@@ -638,7 +638,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 continue
             refs.append((pick[0], pick[1]))
             points.append(pick[2])
-        return refs, points
+        return construct.on_original(self.work_body, refs, points)
 
     # -- selection boxes (hole_common.SelectionField calls these) --------------------------
     @_safe
@@ -1075,12 +1075,14 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         plane (Plane at Angle) or just outside the round face (Tangent Plane)."""
         if self.key == "PlaneAtAngle":
             p, d, length = construct.angle_line(refs[0])
+            d = construct.turned_axis(self.datum, d)
             n0 = construct.zero_normal(refs[0], d)
             zero = n0.cross(d)
             radius = max(self._handle_size() * 2.0, (length or 0.0) * 0.35)
             return p, d, zero, radius
         face = construct.face_of(refs[0])
         centre, axis, kind = construct.revolution_of(refs[0])
+        axis = construct.turned_axis(self.datum, axis)
         u, v = construct._face_point(face, points[0] if points else None)
         p0 = face.valueAt(u, v)
         foot = centre + axis * (p0 - centre).dot(axis)

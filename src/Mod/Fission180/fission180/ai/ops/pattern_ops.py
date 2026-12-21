@@ -32,7 +32,7 @@ What is patterned (exactly one):
 """
 
 from . import selectors
-from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError
+from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, sketch_edge
 
 COMMON = ("features", "faces", "body", "bodies", "comment", "expressions")
 VALUE_KEYS = (
@@ -165,7 +165,7 @@ def op_path_pattern(self, step):
     sketch = self.objects.get(spec["sketch"])
     if sketch is None or self.ops.get(spec["sketch"]) != "sketch":
         raise BuildError("path_pattern %r: 'path' must name a sketch step" % step["id"])
-    options["path"] = (sketch, "Edge%d" % spec["edge"] if "edge" in spec else "")
+    options["path"] = (sketch, sketch_edge(sketch, spec, "path_pattern %r" % step["id"]))
     return _build(self, step, "path", options)
 
 
@@ -185,6 +185,10 @@ def op_pattern_edit(self, step):
     kind, options = pattern.read(target)
     for key, value in step.get("set", {}).items():
         options["circular_type" if key == "type" else key] = value
+    given = step.get("set", {})
+    for key in ("quantity", "quantity2", "distance", "distance2", "angle"):
+        if key in given and key not in (given.get("expressions") or {}):
+            options["expressions"].pop(key, None)  # a plain number replaces the formula
     try:
         feature = pattern.build(kind, options, feature=target)
     except pattern.PatternError as exc:

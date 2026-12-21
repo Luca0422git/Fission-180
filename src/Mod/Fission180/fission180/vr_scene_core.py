@@ -87,6 +87,15 @@ def mm_per_px(depth_m, world_scale, deg_per_px=DEG_PER_PX):
     return target_tan(deg_per_px) * depth * 1000.0 / scale
 
 
+def flat_side(depth_m, world_scale, pixels, lo_m, hi_m):
+    """The design's mm of something flat `pixels` handle pixels across at depth_m, at least lo_m
+    and at most hi_m metres of the room (Create Sketch's plane squares: as big seen from near as
+    from far, never a speck in the hand nor a wall)."""
+    per_px = mm_per_px(depth_m, world_scale)
+    room_mm = 1000.0 / max(float(world_scale), 1e-9)  # (the design's mm in a metre of the room)
+    return min(max(per_px * float(pixels), lo_m * room_mm), hi_m * room_mm)
+
+
 def depth_ahead(point_room, head_position, head_forward):
     """How far the room point is in front of the head, along where it looks (metres)."""
     return sum((p - h) * f for p, h, f in zip(point_room, head_position, head_forward))

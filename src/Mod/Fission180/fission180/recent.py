@@ -2,6 +2,8 @@
 """Remembers the last command run through Fission 180 (ribbon, keys, marking menu),
 for Fusion's "Repeat <command>"."""
 
+import sys
+
 _last = {"name": None, "index": None, "label": None}
 _history = []  # the names of the last few commands run, newest last (also unrepeatable ones)
 HISTORY = 4
@@ -39,6 +41,7 @@ NOT_REPEATABLE = {
 
 
 def record(name, label, index=None):
+    _end_look_at(name)
     if name:
         _history.append(name)
         del _history[:-HISTORY]
@@ -46,12 +49,26 @@ def record(name, label, index=None):
         _last.update(name=name, index=index, label=label)
 
 
-def running_tool():
+def _end_look_at(name):
+    """Look At waiting for its click gives up when another command starts: it took the click
+    meant for that one (Look At, then Create Sketch, then a face: the view turned and no
+    sketch came)."""
+    look_at = sys.modules.get("%s.look_at_ui" % __package__)
+    if look_at is None or name in look_at.COMMANDS:
+        return
+    try:
+        look_at.stop()
+    except Exception:
+        pass
+
+
+def running_tool(past=()):
     """The name of the command whose tool may still be running: the last one run (as
     last()), past the PASSING ones (Finish Sketch, clicked while a spline is drawn, is
-    recorded before it runs), or None."""
+    recorded before it runs) and past those of `past` (commands that leave the tool
+    running: X, construction), or None."""
     for name in reversed(_history):
-        if name not in PASSING and name not in NOT_REPEATABLE:
+        if name not in PASSING and name not in NOT_REPEATABLE and name not in past:
             return name
     return None
 

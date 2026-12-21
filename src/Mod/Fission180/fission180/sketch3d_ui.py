@@ -220,6 +220,25 @@ class Layer(QtCore.QObject):
                 best = (d, i, p)
         return (best[1], best[2]) if best else None
 
+    def undone(self):
+        """Undo or Redo: the triad goes with its point (the arrows and the distance stayed
+        where the undone move had put them, also when the point itself was gone); it stays
+        only on a point that is still there. From a Qt timer: nothing gets out."""
+        try:
+            triad = self.triad
+            if triad is None:
+                return
+            obj = self.curves()
+            points = sketch3d.resolved_points(obj, self.session.sketch) if obj is not None else []
+            if len(points) != triad.count:
+                self.drop_triad()
+                return
+            triad.drag = triad.typing = None
+            triad.draw()
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
+            self.drop_triad()
+
     def drop_triad(self):
         triad, self.triad = self.triad, None
         if triad is not None:
@@ -430,7 +449,8 @@ class Triad:
         self.drag = None  # {"axis", "t0", "moved"}
         self.typing = None
         obj = layer_.curves()
-        self.start = sketch3d.resolved_points(obj, self.session.sketch)[index]
+        points = sketch3d.resolved_points(obj, self.session.sketch)
+        self.start, self.count = points[index], len(points)
         # Drawn like every Fission 180 handle (handle_look: Fusion's arrows, over the part,
         # TRIAD_PX long on the screen whatever the zoom), in the axis colours.
         self.root = handle_look.top_root(coin)
@@ -630,6 +650,14 @@ class Triad:
         log("3D Sketch: point %d set %s mm along %s" % (self.index, _num(value), self.axis))
 
     def remove(self):
+        drag, self.drag = self.drag, None
+        if drag is not None and drag["moved"]:
+            # Esc (or the sketch closing) in the middle of a drag takes the drag back; its
+            # undo step stayed open, and the next change of the design went into it
+            try:
+                transactions.close(self.session.doc, abort=True)
+            except Exception as exc:
+                warn("3D Sketch: %s" % exc)
         try:
             self.session.view.getSceneGraph().removeChild(self.root)
         except Exception:
@@ -646,6 +674,11 @@ def _signed(field, text):
     """A typed distance that may be negative (the other way along the arrow)."""
     text = (text or "").strip()
     negative = text.startswith("-")
+    try:
+        if float(text.replace(",", ".")) == 0.0:
+            return 0.0  # back to where it was (a field's own rule: a length is above 0)
+    except ValueError:
+        pass
     value = field.parse(text[1:] if negative else text)
     return -value if negative else value
 
@@ -732,15 +765,21 @@ class Manipulator:
                 faces.numVertices.setValues(0, 1, [4])
 
     def plane_at(self, pos):
-        """The manipulator plane under widget pixel `pos`, or None."""
+        """The manipulator plane under widget pixel `pos`, or None. Seen from some sides the
+        squares overlap on the screen: the one whose middle is nearest is meant (always
+        taking the first, a click right in the middle of ZX drew on XY)."""
         if not self.corners:
             return None
         v = View3D(self.session)
+        best = None
         for plane in core.PLANES:
             poly = [v.screen(p) for p in self.corners[plane]]
             if core.point_in_polygon(pos.x(), pos.y(), poly):
-                return plane
-        return None
+                x, y = (sum(c[i] for c in poly) / len(poly) for i in (0, 1))
+                d = math.hypot(x - pos.x(), y - pos.y())
+                if best is None or d < best[0]:
+                    best = (d, plane)
+        return best[1] if best else None
 
     def remove(self):
         try:

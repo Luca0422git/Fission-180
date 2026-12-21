@@ -400,7 +400,10 @@ def set_shown(obj, shown):
 
 # -- shapes ----------------------------------------------------------------------------------
 def baked(shape):
-    """A copy of `shape` with its Placement built into the geometry."""
+    """A copy of `shape` with its Placement built into the geometry. What a step that changes
+    nothing gives as its own shape: FreeCAD drops the placement of a shape set while a step
+    is computed, and a part that starts with a box or cylinder placed off the origin
+    jumped to the origin (hunt of 2026-12-21)."""
     out = shape.copy()
     place = shape.Placement
     if not place.isIdentity():
@@ -433,6 +436,33 @@ def global_shape(obj, copy=True):
     if place is not None and not place.isIdentity():
         out.transformShape(place.toMatrix(), True)
     return out
+
+
+_BOXES = {}  # (document, object) -> (its shape, its parent's placement, its box)
+
+
+def global_box(obj):
+    """global_shape(obj).BoundBox (None without a shape), remembered while the object and its
+    place stay the same: Create Sketch, Box, Text... ask for every body when they open, and
+    the copy took 0.2 s for a body of 1700 faces. The box is shared: callers only read it."""
+    shape = obj.Shape
+    if shape.isNull():
+        return None
+    parent = obj.getParentGeoFeatureGroup()
+    place = parent.getGlobalPlacement().toMatrix().A if parent is not None else None
+    key = (obj.Document.Name, obj.Name)
+    kept = _BOXES.get(key)
+    if kept is not None and kept[0].isSame(shape) and kept[1] == place:
+        return kept[2]
+    box = global_shape(obj).BoundBox
+    _BOXES.pop(key, None)
+    while len(_BOXES) >= BOXES_KEPT:
+        _BOXES.pop(next(iter(_BOXES)))  # (the oldest)
+    _BOXES[key] = (shape, place, box)
+    return box
+
+
+BOXES_KEPT = 64
 
 
 def to_local(shape, body):
@@ -543,7 +573,7 @@ def pass_through(obj):
 
         base = getattr(obj, "BaseFeature", None)
         if base is not None and not base.Shape.isNull():
-            obj.Shape = base.Shape.copy()
+            obj.Shape = baked(base.Shape)
         else:
             obj.Shape = Part.Shape()
     except Exception:

@@ -11,7 +11,7 @@ import time
 
 import FreeCAD as App
 
-from ... import log, warn
+from ... import log, transactions, warn
 from .. import bridge_core
 from ..executor import UserError, json_result
 from . import action
@@ -615,7 +615,7 @@ def derive_tool(ctx, args):
             master = derive.derive(target, data, keys, origin)
             target.recompute()
         except Exception as exc:
-            target.abortTransaction()
+            transactions.close(target, abort=True)
             if made_new:  # (the design made for it goes again: nothing is left behind)
                 App.closeDocument(target.Name)
             if isinstance(exc, derive_core.DeriveError):

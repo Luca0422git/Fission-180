@@ -92,6 +92,7 @@ _STATE = {
     "used": None,
     "blockers": [],
     "twins": [],
+    "ungrooved": [],  # the part without its threads' grooves (_without_threads)
     "between": [],  # the part under a thread with the blends since it (_blank_with_blends)
     "refined": [],
     "fails": {},  # (part token, kind, sizes) -> True: groups that failed on their own
@@ -1066,7 +1067,312 @@ def _cut_grooves(result, grooves):
     return result.cut(grooves)
 
 
+# -- threads with cuts and holes made after them ----------------------------------------------
+# A modeled thread's grooves only take material away, and so do the cuts, holes, bevels and
+# rounds after it: the grooves can be cut last just as well. So the part is built again from
+# before its first modeled thread without the grooves (a tapped hole drilled plain), the blend
+# made on that, and everything the threads took is cut again. Checked before it is used: that
+# part with its grooves cut is the part being blended (its volume). A step that adds
+# material only counts when it adds none where a groove was cut (it would be cut again).
+HISTORY = 40  # steps looked through
+SEAM_TURN = 17.0  # degrees
+
+
+def _history(shape):
+    """The steps of `shape`'s body up to the one whose solid `shape` is, from the first one
+    with a modeled thread on; [] when there is none."""
+    from . import thread
+
+    step = _STATE["source"]
+    try:
+        if step is None:
+            import FreeCAD as App
+
+            doc = App.ActiveDocument
+            for obj in doc.Objects if doc is not None else []:
+                if hasattr(obj, "BaseFeature") and obj.Shape.isSame(shape):
+                    step = obj
+                    break
+        if step is None or not step.Shape.isSame(shape):
+            return []
+        steps, first = [], None
+        while step is not None and len(steps) < HISTORY:
+            steps.append(step)
+            if getattr(step, "BaseFeature", None) is None:
+                break
+            if thread.is_thread(step):
+                modeled = bool(step.Modeled)
+            else:
+                modeled = step.TypeId == "PartDesign::Hole" and _hole_threaded(step)
+            if modeled and not getattr(step, "Suppressed", False):
+                first = len(steps)
+            step = step.BaseFeature
+        return list(reversed(steps[:first])) if first else []
+    except Exception:
+        return []
+
+
+def _hole_threaded(step):
+    return bool(step.Threaded and step.ModelThread and not step.Tapered)
+
+
+def _drilled(step):
+    """What a modeled tapped Hole step drills without its thread (body coordinates): the
+    tap drill's cylinder and the countersink or counterbore at each centre. The drill's
+    point is left out: the step's whole tool is cut again after the blend."""
+    import Part
+
+    from . import hole
+
+    body = hole.owner_body(step)
+    radius, depth = step.Diameter.Value / 2.0, step.Depth.Value
+    solids = []
+    for centre, direction in hole.centres(step):
+        start = hole.to_local(body, centre)
+        along = _unit_vector(hole.to_local(body, centre + direction) - start)
+        drill = Part.makeCylinder(radius, depth, start, along)
+        cut, wide = str(step.HoleCutType), step.HoleCutDiameter.Value / 2.0
+        if cut == "Counterbore" and wide > radius:
+            head = Part.makeCylinder(wide, step.HoleCutDepth.Value, start, along)
+        elif cut == "Countersink" and wide > radius:
+            half = math.radians(step.HoleCutCountersinkAngle.Value / 2.0)
+            head = Part.makeCone(wide, radius, (wide - radius) / math.tan(half), start, along)
+        elif cut == "None":
+            head = None
+        else:
+            return []
+        whole = drill if head is None else drill.fuse(head)
+        # (turned about its axis: with its seam where Part puts it, the drill cut nothing out of
+        # the Pizza Cutter's revolved Wheel Bracket, and no error; turned by any angle, right)
+        whole.rotate(start, along, SEAM_TURN)
+        solids.append(whole)
+    return solids
+
+
+def _unit_vector(vector):
+    return vector * (1.0 / vector.Length)
+
+
+def _boxes_meet(a, b, gap):
+    return not (
+        a.XMin > b.XMax + gap
+        or b.XMin > a.XMax + gap
+        or a.YMin > b.YMax + gap
+        or b.YMin > a.YMax + gap
+        or a.ZMin > b.ZMax + gap
+        or b.ZMin > a.ZMax + gap
+    )
+
+
+def _repeated(step):
+    """[(original step, transform)] for the copies a pattern or mirror of features makes, or
+    None when it is of another kind (faces, bodies, built again where they land)."""
+    from . import pattern
+
+    kind, options = pattern.read(step)
+    if options.get("pattern_type") != "features" or options.get("compute") == "adjust":
+        return None
+    originals = [obj for obj, _sub in options.get("objects") or []]
+    if not originals or not all(pattern.is_add_sub(o) for o in originals):
+        return None
+    moves = pattern.placements(kind, options)
+    return [(original, move) for move in moves for original in originals]
+
+
+def _cut_by(step, move=None):
+    """(what a step takes from the part without its threads, what is cut again after the
+    blend), or None when it cannot be told. Both lists of solids; `move`: where a pattern
+    puts a copy of the step."""
+    from . import pattern
+
+    tool = pattern.add_sub_shape(step).Solids
+    again = []
+    if step.TypeId == "PartDesign::Hole" and _hole_threaded(step):
+        tool, again = _drilled(step), tool
+    if not tool:
+        return None
+    if move is not None:
+        tool = [pattern._moved(one, move) for one in tool]
+        again = [pattern._moved(one, move) for one in again]
+    return tool, again
+
+
+def _reaches_thread(steps, shape, items):
+    """True when a picked edge, or the blend on it, comes near a modeled thread of `steps`
+    (their boxes): elsewhere the threads are not in the blend's way."""
+    from . import pattern, thread
+
+    boxes = []
+    for step in steps:
+        if thread.is_thread(step):
+            if step.Modeled:
+                boxes.extend(tool.BoundBox for tool in thread.grooves(step))
+        elif step.TypeId == "PartDesign::Hole" and _hole_threaded(step):
+            boxes.extend(solid.BoundBox for solid in pattern.add_sub_shape(step).Solids)
+        elif pattern.is_pattern(step):
+            for original, move in _repeated(step) or []:
+                if original.TypeId == "PartDesign::Hole" and _hole_threaded(original):
+                    boxes.extend(solid.BoundBox for solid in _cut_by(original, move)[1])
+    for index, a, b in items:
+        edge = _edge(shape, index).BoundBox
+        if any(_boxes_meet(edge, box, max(a, b) + ON_TOL) for box in boxes):
+            return True
+    return False
+
+
+def _apply(step, move, work, tools):
+    """`work` with what `step` adds or takes (at `move`: a pattern's copy), without its thread,
+    which goes to `tools`. None when it cannot be done, or when it adds material where a
+    groove was cut (it would be cut again)."""
+    from . import pattern
+
+    found = _cut_by(step, move)
+    if found is None:
+        return None
+    solids, again = found
+    if pattern.is_subtractive(step):
+        tools.extend(again)
+        left = work.cut(solids)
+        return left if left.Volume < work.Volume - 1e-9 else None
+    for solid in solids:
+        for one in tools:
+            if _boxes_meet(solid.BoundBox, one.BoundBox, TOL) and solid.common(one).Volume > 1e-6:
+                return None
+    return work.fuse(solids)
+
+
+def _without_threads(steps, shape):
+    """(the part of `steps` without the grooves of its modeled threads, what to cut again as a
+    list of solids), or None when a step between cannot be built again. Kept for the last
+    parts (a groove cut takes a second)."""
+    from . import pattern, thread
+
+    key = _shape_key(shape)
+    for known, source_shape, found in _STATE["ungrooved"]:
+        try:
+            if known == key and source_shape.isSame(shape):
+                return found
+        except Exception:
+            continue
+    found = None
+    try:
+        work, tools = steps[0].BaseFeature.Shape, []
+        for step in steps:
+            if getattr(step, "Suppressed", False):
+                continue
+            if thread.is_thread(step):
+                if step.Modeled:
+                    tools.extend(thread.grooves(step, work))
+                    work = thread.blank(step, work)
+                continue
+            if _blend_step(step):
+                work = _rebuilt(step, work)
+            elif pattern.is_pattern(step):
+                copies = _repeated(step)
+                if copies is None:
+                    work = None
+                for original, move in copies or []:
+                    work = _apply(original, move, work, tools)
+                    if work is None:
+                        break
+            elif pattern.is_add_sub(step):
+                work = _apply(step, None, work, tools)
+            else:
+                work = None
+            if work is None or work.isNull() or len(work.Solids) != 1:
+                work = None
+                break
+        if work is not None and tools and work.isValid():
+            work = work.Solids[0]
+            again = _cut_grooves(work, _compound(tools))
+            change = abs(work.Volume - shape.Volume)
+            if abs(again.Volume - shape.Volume) <= 1e-5 * shape.Volume + 0.02 * change:
+                found = (work, tools)
+    except Exception:
+        found = None
+    _STATE["ungrooved"].insert(0, (key, shape, found))
+    del _STATE["ungrooved"][_KEEP_TWINS:]
+    return found
+
+
+def _compound(solids):
+    import Part
+
+    return Part.makeCompound(solids)
+
+
+def _rim_of(shape, item, blank):
+    """The item of `blank` for a picked edge a groove made on the rim of a hole or a shaft's
+    end: the one edge of `blank` that every other edge of that rim lies on (the same loop of the
+    face round it), or None when there is no such single edge."""
+    edge, found = _edge(shape, item[0]), set()
+    every = _table(shape)["edges"]
+    for face in blend.faces_of(shape, edge):
+        for wire in face.Wires:
+            loop = wire.Edges
+            if not any(edge.isSame(one) for one in loop):
+                continue
+            for one in loop:
+                index = next((i for i, e in enumerate(every, 1) if e.isSame(one)), 0)
+                carried = _carry_item(shape, (index, item[1], item[2]), blank) if index else None
+                if carried is not None and _edge(blank, carried[0]).isClosed():
+                    found.add(carried)
+    return found.pop() if len(found) == 1 else None
+
+
+def _under_threads(kind, shape, items, tag, once):
+    """The blend of `items` on a part with modeled threads and other steps after them (or a
+    modeled tapped hole), built on the part without the grooves, which are cut again. None
+    when no thread is near the picked edges or it cannot be built so."""
+    import Part
+
+    steps = _history(shape)
+    if not steps:
+        return None
+    try:
+        if not _reaches_thread(steps, shape, items):
+            return None
+    except Exception:
+        return None
+    found = _without_threads(steps, shape)
+    if found is None:
+        return None
+    blank, tools = found
+    carried, lost = [], []
+    for item in items:
+        one = _carry_item(shape, item, blank)
+        if one is not None:
+            carried.append(one)
+            continue
+        # an edge a groove made longer (it cut away the shank that stood on it): the piece of
+        # it the part has without the groove
+        inner = pieces(blank, _edge(shape, item[0]))
+        if inner and abs(item[1] - item[2]) <= 1e-12:
+            carried.extend((index, item[1], item[2]) for index in inner)
+            continue
+        # an edge a groove made (a turn of the thread running out): the blend of the edge it
+        # runs through passes over it. Any other edge that is lost: not built this way.
+        edge = _edge(shape, item[0])
+        middle = Part.Vertex(edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0))
+        near = [t for t in tools if _boxes_meet(t.BoundBox, middle.BoundBox, ON_TOL * 10)]
+        if not any(tool.distToShape(middle)[0] <= ON_TOL * 10 for tool in near):
+            return None
+        lost.append(item)
+    if not carried:
+        # (a click on the rim of a tapped hole can land on a groove's edge alone: a person sees
+        # one rim)
+        carried = [one for one in (_rim_of(shape, item, blank) for item in lost) if one]
+    return _blend_then_groove(kind, shape, blank, _compound(tools), _merge(carried), tag, once, True)
+
+
 def _through_thread(kind, shape, items, tag, once):
+    result = _on_thread(kind, shape, items, tag, once)
+    if result is None:
+        result = _under_threads(kind, shape, items, tag, once)
+    return result
+
+
+def _on_thread(kind, shape, items, tag, once):
     feature = _thread_source(shape)
     if feature is None:
         return None
@@ -1086,12 +1392,37 @@ def _through_thread(kind, shape, items, tag, once):
             return None
     carried = [_carry_item(shape, item, blank) for item in items]
     carried = _merge([c for c in carried if c is not None])
+    return _blend_then_groove(kind, shape, blank, grooves, carried, tag, once)
+
+
+def _by_other_routes(kind, blank, items, tag, once):
+    """The blend of `items` on `blank` group by group, as on any part without threads (the
+    Wheel Bracket's flat: outside corners and the inside one at its shank), or None. What the
+    routes note of a refusal is about `blank`: the caller's notes are put back."""
+    kept = {key: _STATE[key] for key in ("why", "blockers", "used", "plain", "pick")}
+    try:
+        with source(None):
+            _STATE["pick"] = (kind, blank, list(items))
+            return _by_groups(kind, blank, items, tag, once)[0]
+    finally:
+        _STATE.update(kept)
+
+
+def _blend_then_groove(kind, shape, blank, grooves, carried, tag, once, routes=False):
+    """The blend of `carried` on `blank` (the part `shape` without its threads' grooves), the
+    grooves cut again; None when it does not build or is not sound. `routes`: where the
+    kernel's one run fails on `blank`, group by group is tried too."""
     if not carried:
         return None  # only edges the thread itself made
     if kind == "fillet" and any(abs(a - b) > 1e-12 for _i, a, b in carried):
         return None  # a radius that changes along the edge: its ends are not the blank's
     try:
-        result = once(kind, blank, carried, tag)
+        try:
+            result = once(kind, blank, carried, tag)
+        except Exception:
+            result = _by_other_routes(kind, blank, carried, tag, once) if routes else None
+            if result is None:
+                return None
         # (the blend is judged where it is built, on the part under the thread: cut again,
         # the grooves' faces in the strip the bevel lands on lose area though no picked edge
         # touches them, the turns of a thread's flank 1 to 5 mm up a 3 mm chamfer's shaft)
@@ -1179,10 +1510,11 @@ def _rebuilt(step, work):
                 return None  # (a face: not carried)
             found = carrier(work, _edge(on, int(name[4:])))
             if not found:
-                return None
+                continue  # (a groove's own edge, as a whole end face picked has: the
+                # caller checks that the grooves cut again give the part back)
             if "Edge%d" % found not in out:
                 out.append("Edge%d" % found)
-        return out
+        return out or None
 
     with source(None):
         if fillet_sets.is_sets(step):
@@ -1273,7 +1605,7 @@ def _inside_outside(shape, items):
 
 def _edges_at(shape, vertex):
     """Indexes (1-based) of the edges of `shape` that end at `vertex`."""
-    import Part
+    from . import edge_faces
 
     table = _table(shape)
     by_hash = table["by_hash"]
@@ -1281,7 +1613,7 @@ def _edges_at(shape, vertex):
         for i, candidate in enumerate(table["edges"], start=1):
             by_hash.setdefault(candidate.hashCode(), []).append((i, candidate))
     try:
-        around = shape.ancestorsOfType(vertex, Part.Edge)
+        around = edge_faces.around(shape, vertex, "Edge")
     except Exception:
         around = []
     found = []
@@ -1683,6 +2015,8 @@ def _tangent_ends(shape, items):
     smoothly (no corner left) although they meet at a corner along the edge: a tube that
     leaves a round housing at a tangent. A blend of one size cannot end there, and
     OpenCASCADE builds none on such an edge at any size."""
+    from . import edge_faces
+
     found = []
     for item in items:
         try:
@@ -1695,6 +2029,10 @@ def _tangent_ends(shape, items):
                 point = edge.valueAt(parameter)
                 normals = []
                 for face in faces:
+                    known = edge_faces.big(face)
+                    if known is not None:
+                        normals.append(known.normal(point))
+                        continue
                     u, v = face.Surface.parameter(point)
                     normals.append(face.normalAt(u, v))
                 if min(n.Length for n in normals) < 1e-9:
@@ -1798,6 +2136,10 @@ def _first(kind, shape, items, tag, once):
     # a search for the largest size that fits would ask it a dozen times)
     tangent = _tangent_ends(shape, items)
     if tangent:
+        result = _under_threads(kind, shape, items, tag, once)
+        if result is not None:
+            _STATE["used"] = "thread"
+            return result
         _STATE["blockers"] = tangent
         raise Refused("command not done", tangent, "tangent")
     if not threaded:
@@ -1808,6 +2150,11 @@ def _first(kind, shape, items, tag, once):
         if missed:
             # (the kernel builds none of them: their inside corners' rounds cut flush by the
             # face they run into, or refused at once)
+            result = _under_threads(kind, shape, items, tag, once)
+            if result is not None:
+                # (a groove that runs out through the edge is not a face in the way)
+                _STATE["used"] = "thread"
+                return result
             result = _past_faces(kind, shape, items, tag, once, missed)
             if result is not None:
                 _STATE["used"] = "overhang"
@@ -1831,6 +2178,12 @@ def _first(kind, shape, items, tag, once):
         # (group by group, the groups that were in the way a moment ago first)
         return _retry(kind, shape, items, tag, once, "command not done", ran=False)
     if any(key[0] == shape_key and key[1] == kind for key in _STATE["suspects"]):
+        # (a size too big for a thread's end was refused a moment ago: through the thread first
+        # all the same, or every smaller size was refused too, "No smaller radius fits either")
+        result = _through_thread(kind, shape, items, tag, once)
+        if result is not None:
+            _STATE["used"] = "thread"
+            return result
         for part in groups(shape, items):
             if not _suspect(shape_key, kind, part):
                 continue

@@ -448,15 +448,27 @@ def pixels(name, size=SIZE):
 def shade(name, color, u, v, pattern_color=None):
     """The look's colour (r, g, b 0..1) with the pattern laid on it at (u, v) in its colours
     (inks): what the 3D view shows there before the light (swatches, tests)."""
+    return shader(name, color, pattern_color)(u, v)
+
+
+def shader(name, color, pattern_color=None):
+    """shade() of one look for many points: (u, v) -> colour. What does not depend on the
+    point is worked out once."""
     at = function(name)
     if at is None:
-        return tuple(color)
-    value = at(u, v)
+        plain = tuple(color)
+        return lambda _u, _v: plain
     low, high = value_range(name)
     dark, light = inks(name, color, pattern_color)
-    ink = dark if value < 0.0 else light
-    a = _strength(value, low, high)
-    return tuple(c * (1.0 - a) + i * a for c, i in zip(_clamp(color), ink))
+    base = _clamp(color)
+
+    def at_point(u, v):
+        value = at(u, v)
+        ink = dark if value < 0.0 else light
+        a = _strength(value, low, high)
+        return tuple(c * (1.0 - a) + i * a for c, i in zip(base, ink))
+
+    return at_point
 
 
 def blend(color, value):

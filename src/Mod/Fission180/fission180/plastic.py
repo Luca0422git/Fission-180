@@ -298,7 +298,9 @@ def assign_rule(doc, name, component=None):
     if name and find_rule(doc, name) is None:
         rule = library_rule(name)
         if rule is None:
-            raise ValueError("no plastic rule named '%s'" % name)
+            names = [r["name"] for r in design_rules(doc)]
+            names += [r["name"] for r in library_rules() if r["name"] not in names]
+            raise ValueError("no plastic rule named '%s' (there are: %s)" % (name, ", ".join(names)))
         save_rule(doc, rule)
     if component is None:
         rules_object(doc, create=True).RootRule = name

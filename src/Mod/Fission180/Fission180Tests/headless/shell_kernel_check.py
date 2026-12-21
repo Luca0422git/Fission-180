@@ -11,7 +11,12 @@ thickness, closed or opened, inside or outside, and the AI was told "Fission 180
 whatever the thickness (measured: a cylinder whose end a slanted plane cuts part way, so two
 flat faces meet the round side at one corner, gives "Null shape" at 0.01 mm). The refusal now
 says that, and it is no "too thick" refusal (no thinner value is looked for). A wall really
-too thick for a box is still refused as too thick."""
+too thick for a box is still refused as too thick.
+
+Since the bug hunt of 2026-12-21 the cut cylinder's inside walls are built (its round side split
+in two: shelling._by_splitting, shell_corners_check.py); a post with two flats that meet in an
+edge still gets no outside wall at any thickness, and stands here for the parts the kernel
+cannot offset."""
 
 import FreeCAD as App
 import Part
@@ -35,6 +40,13 @@ def _cut_cylinder():
     return cylinder.cut(half).Solids[0]
 
 
+def _two_flats():
+    """A post (r 10, 40 high) whose upper half has two flats, square to each other."""
+    post = Part.makeCylinder(10, 40)
+    post = post.cut(Part.makeBox(40, 40, 30, V(6, -20, 20)))
+    return post.cut(Part.makeBox(40, 40, 30, V(-20, 6, 20))).Solids[0]
+
+
 def _refusal(shape, names, options):
     from fission180 import shelling
 
@@ -50,30 +62,41 @@ def main():
 
     part = _cut_cylinder()
     _print(part.isValid() and len(part.Faces) == 4, "the cut cylinder: a valid part of 4 faces")
-    cap = [i for i, f in enumerate(part.Faces) if f.Surface.TypeId == "Part::GeomPlane"
-           and abs(f.CenterOfMass.y - 40) < 1e-6]
+    post = _two_flats()
+    _print(post.isValid() and len(post.Faces) == 8, "the post with two flats: a valid part of 8 faces")
+    foot = [i for i, f in enumerate(post.Faces) if f.Surface.TypeId == "Part::GeomPlane"
+            and abs(f.CenterOfMass.z) < 1e-6]
     for what, names, options in (
-        ("closed, 1 mm inside", [], {"inside": 1.0, "direction": "inside"}),
+        ("closed, 1 mm outside", [], {"outside": 1.0, "direction": "outside"}),
         ("closed, 0.2 mm outside", [], {"outside": 0.2, "direction": "outside"}),
-        ("its far end open, 1 mm inside", ["Face%d" % (cap[0] + 1)], {"inside": 1.0, "direction": "inside"}),
-        ("closed, 0.5 mm inside, rounded", [], {"inside": 0.5, "direction": "inside", "shell_type": "rounded"}),
+        ("its foot open, 1 mm outside", ["Face%d" % (foot[0] + 1)], {"outside": 1.0, "direction": "outside"}),
+        ("closed, 0.5 mm outside, rounded", [], {"outside": 0.5, "direction": "outside", "shell_type": "rounded"}),
     ):
-        why = _refusal(part, names, options) or ""
+        why = _refusal(post, names, options) or ""
         _print("kernel cannot offset" in why and "run into each other" not in why,
                "%s: refused in words that say the kernel gives up at any thickness: %s" % (what, why))
         _print(why and not value_limits.is_limit_error(why),
                "%s: no too-thick refusal (no thinner wall is looked for)" % what)
+    why = _refusal(part, [], {"inside": 1.0, "direction": "inside"})
+    _print(why is None, "the cut cylinder, 1 mm inside: hollowed (%s)" % why)
     box = Part.makeBox(10, 10, 10)
     why = _refusal(box, [], {"inside": 6.0, "direction": "inside"}) or ""
     _print("run into each other" in why and value_limits.is_limit_error(why),
            "a box, 6 mm inside: still too thick (%s)" % why)
     shelled = shelling.build(box, [], {"inside": 2.0, "direction": "inside"})
     _print(abs(shelled.Volume - (1000 - 216)) < 1e-6, "a box, 2 mm inside: hollowed (%.3f)" % shelled.Volume)
+    moved = surface_geom.offset_faces(list(part.Faces), -0.5)
+    inner = Part.Solid(Part.Shell(moved.Faces))
+    walls = shelling.build(part, [], {"inside": 0.5, "direction": "inside"}).Volume
+    _print(
+        abs(part.Volume - abs(inner.Volume) - walls) < 1e-3 * walls,
+        "Offset surface of every face of the cut cylinder, 0.5 mm in: what Shell leaves inside",
+    )
     try:
-        surface_geom.offset_faces(list(part.Faces), -0.5)
+        surface_geom.offset_faces(list(post.Faces), 0.5)
         why = ""
     except Exception as exc:
         why = str(exc)
     _print("kernel cannot offset these faces" in why,
-           "Offset surface of every face of the cut cylinder: says the kernel gives up (%s)" % why)
+           "Offset surface of every face of the post with two flats: says the kernel gives up (%s)" % why)
     print("shell kernel done %d checks, %d bad" % (len(CHECKS), CHECKS.count(False)), flush=True)

@@ -297,6 +297,33 @@ def _install():
 
 # -- deleting -------------------------------------------------------------------------------------
 def delete_also(sketch, names):
+    """The selection names to delete with the selected `names`: _middles_also, and the lines
+    that belong to a deleted spline (_frames_also). [] when nothing is to add."""
+    extra = _middles_also(sketch, names)
+    return extra + [n for n in _frames_also(sketch, list(names) + extra) if n not in extra]
+
+
+def _frames_also(sketch, names):
+    """A conic's two guide lines and a spline's tangent handles, deleted with it: FreeCAD's
+    Delete takes the control points they are joined to and left the lines lying there (the
+    bug hunt of 2026-12-21)."""
+    try:
+        from . import sketch_build, sketch_spline_edit
+
+        lines = set()
+        for name in names:
+            if name.startswith("Edge"):
+                geo = int(name[len("Edge") :]) - 1
+                if 0 <= geo < len(sketch.Geometry):
+                    lines |= set(sketch_build.conic_guides(sketch, geo))
+                    lines |= set(sketch_spline_edit.handle_lines(sketch, geo))
+        return [n for n in ("Edge%d" % (i + 1) for i in sorted(lines)) if n not in names]
+    except Exception as exc:
+        warn("sketch: a spline's own lines not looked at for Delete: %s" % exc)
+        return []
+
+
+def _middles_also(sketch, names):
     """The selection names ("Constraint5", "Edge9") to delete with the selected `names`
     (short names: "Edge3", "Vertex7", "Constraint2"), so that a point held at an arc's middle
     goes as one constraint: when its shown constraint (or any of its constraints), its arc,

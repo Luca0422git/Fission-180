@@ -21,7 +21,8 @@ Otherwise the Esc goes, just after the VR frame, where a real keyboard's Esc wou
 - to the open pop-up menu, when one is open (it closes);
 - to the field VR is typing into (the VR keyboard's or the number pad's: a dimension's box, a
   value or a name in a dialog): the field leaves, or its dialog's Esc does what it does;
-- to the dialog waiting for an answer (a modal one: Esc is its Cancel);
+- to the dialog waiting for an answer (a modal one: Esc is its Cancel), or the window in front
+  when it is not the main one (Properties, the Material Browser);
 - else to the 3D view: it ends a constraint tool, cancels a half-drawn line, and Fusion's "Esc
   cancels the command" (preview.EscapeCancels) cancels the open command. Not in the View
   workspace on a PC: Esc there ends VR (view_ui._escape), and a tap of B must never throw you out
@@ -89,9 +90,9 @@ def escape_target(ctx):
     """Where B's Esc goes (see the module's text; the order: vr_app_core.escape_route), or None
     (nothing to send it to)."""
     _QtCore, _QtGui, QtWidgets = _qt()
-    popup = QtWidgets.QApplication.activePopupWidget()
+    popup = _popup()
     field = typed_field(ctx) if popup is None else None
-    modal = QtWidgets.QApplication.activeModalWidget() if popup is None and field is None else None
+    modal = _dialog() if popup is None and field is None else None
     route = vr_app_core.escape_route(popup is not None, field is not None, modal is not None,
                                      _in_view_workspace(), _on_the_quest())
     if route == "popup":
@@ -105,19 +106,50 @@ def escape_target(ctx):
     if route != "view" or view is None:
         return None
     try:
-        return view.graphicsView()  # (where a real keyboard sends its keys in the 3D view)
+        viewer = view.graphicsView()  # (where a real keyboard sends its keys in the 3D view)
+    except Exception:
+        return None
+    return _command_panel(viewer) or viewer
+
+
+def _dialog():
+    """The dialog a real Esc would go to: the modal one, or the window in front when it is not the
+    main one (Properties, the Material Browser: B did nothing there), or None."""
+    _QtCore, _QtGui, QtWidgets = _qt()
+    modal = QtWidgets.QApplication.activeModalWidget()
+    if modal is not None:
+        return modal
+    from . import main_window
+
+    front = QtWidgets.QApplication.activeWindow()
+    return front if front is not None and front is not main_window() else None
+
+
+def _command_panel(viewer):
+    """The task panel of an open command whose Esc only works there: no Esc shortcut of its own
+    takes the key in the 3D view (New Component), and no sketch is open (its Esc is the tool's).
+    FreeCAD's panel then presses its Cancel. None: the 3D view gets the Esc."""
+    try:
+        from . import sketch_mode, vr_windows
+
+        if escape_shortcut(viewer) or sketch_mode.current() is not None:
+            return None
+        return vr_windows.task_view(0.0)
     except Exception:
         return None
 
 
+def _popup():
+    """The pop-up open now (a menu, the marking menu, Select Other, a drop-down list), or None: on
+    the Quest too, where Qt does not say (vr_pointer.open_popup). Never raises."""
+    from . import vr_pointer
+
+    return vr_pointer.open_popup()
+
+
 def _popup_open():
-    """True while a Qt pop-up is open (a menu, the marking menu, Select Other, a drop-down list).
-    Never raises."""
-    try:
-        _QtCore, _QtGui, QtWidgets = _qt()
-        return QtWidgets.QApplication.activePopupWidget() is not None
-    except Exception:
-        return False
+    """True while a pop-up is open."""
+    return _popup() is not None
 
 
 def _in_view_workspace():
@@ -181,11 +213,16 @@ def escape_shortcut(target):
 
 def send_escape(target):
     """Esc on `target` as a real keyboard's arrives (see the module's text). Answers how it went:
-    "kept" (the target took the key), "shortcut" (an Esc shortcut took it), "key" (the target got
+    "closed" (a menu, on the Quest), "kept" (the target took the key), "shortcut" (an Esc shortcut took it), "key" (the target got
     the key press), or "gone" (the target went meanwhile)."""
     QtCore, QtGui, QtWidgets = _qt()
     if not _alive(target):
         return "gone"
+    if target is _popup() and QtWidgets.QApplication.activePopupWidget() is None:
+        # (the Quest: Qt does not know this menu is open, so the key went on to the main window's Esc
+        # shortcut: Measure was cancelled and the menu stayed. As A does it:)
+        target.close()
+        return "closed"
     override = QtGui.QKeyEvent(QtCore.QEvent.ShortcutOverride, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier, ESC_TEXT)
     override.ignore()  # (as Qt sends it: accepted only by a widget that wants the key)
     QtWidgets.QApplication.sendEvent(target, override)

@@ -887,12 +887,12 @@ def remove(feature, own_step=True):
             components.remove(doc, component, _top=False, _leaving=leaving)
     except Exception:
         if opened:
-            doc.abortTransaction()
+            ops.end_transaction(doc, abort=True)
             ops.recompute(doc)
         raise
     if opened:
         ops.recompute(doc)
-        doc.commitTransaction()
+        ops.end_transaction(doc)
 
 
 # -- joints ----------------------------------------------------------------------------------------

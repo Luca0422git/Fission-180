@@ -46,28 +46,12 @@ def _short(sub):
 def tangent_faces(shape_obj, sub):
     """Names of the faces of `shape_obj` joined smoothly (tangent) to face `sub`: Fusion's
     Chain Selection for faces."""
-    import Part
+    from . import edge_faces
 
     try:
-        shape = shape_obj.Shape
-        faces = list(shape.Faces)
-        start = int(sub[4:]) - 1
+        return edge_faces.connected(shape_obj.Shape, sub, _smooth)
     except Exception:
         return [sub]
-    taken = {start}
-    todo = [start]
-    while todo:
-        i = todo.pop()
-        face = faces[i]
-        for edge in face.Edges:
-            for other in shape.ancestorsOfType(edge, Part.Face):
-                j = next((k for k, f in enumerate(faces) if f.isSame(other)), None)
-                if j is None or j in taken:
-                    continue
-                if _smooth(face, other, edge):
-                    taken.add(j)
-                    todo.append(j)
-    return ["Face%d" % (i + 1) for i in sorted(taken)]
 
 
 def _smooth(a, b, edge):
@@ -2822,6 +2806,30 @@ class UnstitchPanel(SurfacePanel):
     kind = "unstitch"
     boxes = (("faces", "Faces/Bodies", "refs", ("face",), "Select faces"),)
     chain_boxes = ("faces",)
+    # more faces than this are not shown before OK: each becomes a body of its own, and one
+    # click with Chain Selection on takes every face of the part (1,700 of a plate with
+    # holes: many minutes without an answer, only for opening the dialog)
+    MANY = 150
+    _finishing = False
+
+    def apply(self):
+        count = len(self.picks.get("faces") or [])
+        if count > self.MANY and not self._finishing and not self.missing():
+            self.drop_preview()
+            raise core.NeedsPick(
+                "%d faces are selected, and each becomes a body of its own. They are made when "
+                "you click OK; this many can take minutes. To take only the faces you click, "
+                "turn Chain Selection off and select again." % count
+            )
+        super().apply()
+
+    def accept(self):
+        self._finishing = True
+        self.dirty = self.dirty or self.step is None
+        try:
+            return super().accept()
+        finally:
+            self._finishing = False
 
     def build_rows(self):
         self.box("faces")
@@ -2832,23 +2840,9 @@ class UnstitchPanel(SurfacePanel):
         if sub.startswith("Face") and self.chain_on():
             # Fusion's chain takes every face joined to the clicked one (the whole surface)
             try:
-                shape = obj.Shape
-                names = []
-                import Part
+                from . import edge_faces
 
-                faces = list(shape.Faces)
-                start = int(sub[4:]) - 1
-                taken = {start}
-                todo = [start]
-                while todo:
-                    i = todo.pop()
-                    for edge in faces[i].Edges:
-                        for other in shape.ancestorsOfType(edge, Part.Face):
-                            j = next((k for k, f in enumerate(faces) if f.isSame(other)), None)
-                            if j is not None and j not in taken:
-                                taken.add(j)
-                                todo.append(j)
-                names = ["Face%d" % (i + 1) for i in sorted(taken)]
+                names = edge_faces.connected(obj.Shape, sub)
                 return [(obj, n) for n in names]
             except Exception:
                 return [ref]
@@ -2989,8 +2983,8 @@ class TrimPanel(SurfacePanel):
         if not tool:
             return None
         obj, sub = tool[0]
-        if sub.startswith("Edge") or obj.TypeId in surface.PLANE_TYPES:
-            return None
+        if sub.startswith("Edge") or obj.TypeId in surface.PLANE_TYPES or curves.is_sketch(obj):
+            return None  # (a whole sketch, as an AI tool picks one, is no body either)
         return bodies.body_of(obj)
 
     def _base_of(self, body):

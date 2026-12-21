@@ -15,6 +15,7 @@ sheet metal tool. Add to it; never rename or remove.
 import ast
 import math
 import operator
+import re
 
 # Bend relief at the ends of a bend that does not run the whole edge (Fusion's
 # BendReliefShapes: Straight, Tear, Round).
@@ -154,6 +155,22 @@ def parse_length(text, units):
     return text
 
 
+def rule_text(value, units, read):
+    """A rule's length given by an AI tool, as the rule stores it: an expression in Thickness
+    as written; any other text ("1/8 in", "3 mm", "1 1/2"; no unit: the rule's own) read by
+    `read(text)` -> mm and put in the rule's units. Raises ValueError with a reason."""
+    text = str(value).strip()
+    if "thickness" in text.lower():
+        return parse_length(text, units)
+    try:
+        return repr(float(text))
+    except ValueError:
+        pass
+    if not re.search(r"[a-zA-Z\"']", text):
+        text = "%s %s" % (text, units)
+    return repr(round(float(read(text)) / MM_PER_UNIT[units], 9))
+
+
 # -- expressions -------------------------------------------------------------------------------
 _OPS = {
     ast.Add: operator.add,
@@ -247,6 +264,18 @@ def evaluated(rule):
         out[key] = evaluate_expression(rule[key], thickness) * scale
     out["k_factor"] = float(rule["k_factor"])
     return out
+
+
+# -- gaps between two walls at a corner --------------------------------------------------------
+HAIRLINE = 0.001  # mm
+
+
+def seam_gap(gap):
+    """The gap left between two walls that meet at a corner: at least a hairline. Walls with
+    no gap at all (0 is a value a rule and Corner Closure take) grow together into one: the
+    flat pattern then came out a sheet thickness too long at that corner, and a tray's corner
+    reliefs found no bend end to cut at."""
+    return max(float(gap), HAIRLINE)
 
 
 # -- bend maths --------------------------------------------------------------------------------

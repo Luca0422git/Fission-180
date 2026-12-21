@@ -64,12 +64,10 @@ def swatch_pixmap(look, size=SWATCH):
     if name and appearance_textures.exists(name):
         # (half a repeat across the swatch, so the pattern can be told at this size), in
         # its colours as the 3D view draws it
-        ink = look.get("pattern_color")
+        shade_at = appearance_textures.shader(name, look["color"], look.get("pattern_color"))
         for y in range(size):
             for x in range(size):
-                shade = appearance_textures.shade(
-                    name, look["color"], (x + 0.5) / size * 0.5, (y + 0.5) / size * 0.5, ink
-                )
+                shade = shade_at((x + 0.5) / size * 0.5, (y + 0.5) / size * 0.5)
                 image.setPixelColor(
                     x, y, QtGui.QColor(*[max(0, min(255, int(round(c * 255)))) for c in shade])
                 )
@@ -97,6 +95,22 @@ def swatch_pixmap(look, size=SWATCH):
 
 def swatch_icon(look):
     return QtGui.QIcon(swatch_pixmap(look))
+
+
+class _LookItem(QtWidgets.QListWidgetItem):
+    """A look in a list, its picture made when it is first seen: the library's 200 pictures
+    made the Appearance dialog open after 3 s, and eight of them show."""
+
+    def data(self, role):
+        if role == QtCore.Qt.DecorationRole:
+            try:
+                look = super().data(QtCore.Qt.UserRole)
+                if look:
+                    return swatch_icon(look)
+            except Exception as exc:
+                warn("appearance picture: %s" % exc)
+                return None
+        return super().data(role)
 
 
 class _EnterTakes(QtCore.QObject):
@@ -442,7 +456,7 @@ class AppearancePanel(BodyPanel):
         return view
 
     def _add(self, view, look, named=False):
-        item = QtWidgets.QListWidgetItem(swatch_icon(look), look["label"] if named else "")
+        item = _LookItem(look["label"] if named else "")
         item.setToolTip(look["label"])
         item.setData(QtCore.Qt.UserRole, look)
         view.addItem(item)
@@ -1224,7 +1238,7 @@ def _has_look(body):
         return False
 
 
-def _opened(name, tries=0):
+def _opened(name):
     """A design just opened: its looks (and their patterns, which are not in the file) are
     put on once it has loaded."""
     try:
@@ -1232,8 +1246,8 @@ def _opened(name, tries=0):
             return
         doc = App.getDocument(name)
         if getattr(doc, "Restoring", False) or getattr(doc, "Recomputing", False):
-            if tries < 100:
-                QtCore.QTimer.singleShot(100, lambda: _opened(name, tries + 1))
+            # (however long it takes: a limit of a few seconds left big designs half set up)
+            QtCore.QTimer.singleShot(100, lambda: _opened(name))
             return
         gdoc = Gui.getDocument(name)
         was = bool(gdoc.Modified) if gdoc is not None else False

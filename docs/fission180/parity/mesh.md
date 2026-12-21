@@ -150,7 +150,7 @@ values; a step that cannot be done says why in the dialog and OK waits.
 
 | Fusion | Fission 180 | Source |
 |---|---|---|
-| Repair Type Close Holes / Stitch and Remove / Wrap / Rebuild, least to most invasive | same four; Close Holes: flipped faces turned and holes filled; Stitch and Remove: + doubled points and faces removed, cracks welded (within 1e-4 of the size), faces of no area and edges with more than two faces removed, tiny shells removed; Wrap: + inner shells and inside faces removed, self-crossings fixed; Rebuild: a new closed surface from a voxel model | Autodesk |
+| Repair Type Close Holes / Stitch and Remove / Wrap / Rebuild, least to most invasive | same four; Close Holes: flipped faces turned and holes filled; Stitch and Remove: + doubled points and faces removed, cracks welded (within 1e-4 of the size), faces of no area and edges with more than two faces removed, tiny shells removed (few faces and under a hundredth of the body's size: a small part stays; how many went is said); each separate part turned to face out by itself; Wrap: + inner shells and inside faces removed, self-crossings fixed; Rebuild: a new closed surface from a voxel model | Autodesk |
 | Default Stitch and Remove | same | Autodesk (API) |
 | Rebuild Type Fast / Preserve Sharp Edges / Accurate / Blocky, Density 8..256 (128), Offset (Accurate only) | same rows and defaults; Density = cells along the body's longest side; Fast is smoothed, Preserve Sharp Edges puts each corner on the crease, Accurate puts the corners on the original surface (and moves it out by Offset), Blocky leaves the cubes | Autodesk (API); the methods are Fission 180's |
 | The analysis before and after | "Before:" with the faces, size and problems; "After:" with the result and one plain sentence: closed (watertight), or "Not closed yet: try Wrap or Rebuild", or "This mesh cannot be repaired into a closed body (it may be a surface with no inside): try a higher Density, or Plane Cut away the broken part" | Autodesk (what); wording Fission 180's |
@@ -175,6 +175,8 @@ values; a step that cannot be done says why in the dialog and OK waits.
 | Shell of a body with an inside crease (two round parts joined) | same (2026-12-18): where the moved-in wall folds over itself, what it encloses is the inside wall (`mesh_boolean_core.untangle`), parts of it that enclose nothing are dropped; before, every wall was refused ("its inside wall would cross itself", even 0.2 mm) | Guess (Fusion shells it) |
 | Smooth: Smoothness 0..1 (0.02), Preview | same; rounds of Taubin smoothing (keeps the volume, unlike plain averaging): 0.02 = 2 rounds, 1 = 60 | Autodesk (rows); Guess (the mapping) |
 | Smooth / Remesh / Reduce on face groups only | Smooth: a Face Groups box (wave 5); Remesh and Reduce: the whole body only | Autodesk; gap (Remesh, Reduce) |
+| Scale Mesh: a mesh body scaled by a factor | MODIFY > Scale Mesh (2026-12-21): Scale Type Uniform (one factor) / Non Uniform (X, Y, Z), Stays in Place: the middle of the body, of its bottom, or its component's origin; factors above 0 only; face groups kept; one timeline step. SOLID > Scale with a mesh body selected opens it | Guess (the rows) |
+| Move/Copy of a mesh body | not in Move/Copy yet (it says so): the arrows and turn handles are in its Insert Mesh dialog | gap |
 | Shell: Thickness, Preview | same; Thickness starts at 2 mm; the inside wall is the surface moved in by exactly the thickness (corners too), facing in; a wall that does not fit is refused with the most that fits ("under 2.50 mm"), one whose inside would cross itself too | Autodesk (rows); Guess (2 mm) |
 
 ### Plane Cut (MODIFY)
@@ -206,7 +208,7 @@ values; a step that cannot be done says why in the dialog and OK waits.
 |---|---|---|
 | Reverse Normal of the whole body or of face groups | same: without face groups every face turns at once; with face groups the Face Groups box waits for clicks ("All faces" when none picked) | Autodesk |
 | Single faces (Direct Edit) | Direct Edit > Reverse Normal of the picked faces (wave 5) | Autodesk |
-| Generate Face Groups: Fast (Angle Threshold 25 deg, Minimum Face Group Size 0.02) / Accurate (Boundary Tolerance 0.001), Preview | same rows and defaults; Fast grows groups across edges that bend less than the angle and folds groups smaller than the minimum into a neighbour; Accurate takes FreeCAD's plane / cylinder / sphere fitting first; each group drawn in its own colour; the dialog counts them | Autodesk |
+| Generate Face Groups: Fast (Angle Threshold 25 deg, Minimum Face Group Size 0.02) / Accurate (Boundary Tolerance 0.001), Preview | same rows and defaults; Fast grows groups across edges that bend less than the angle and folds groups smaller than the minimum into a neighbour; Accurate (from 2026-12-21) finds planes, cylinders, cones, spheres and tori with Convert Mesh's own fitting (a hole or a ball is one group), a mesh too rough for it by flat areas and angles; steps saved before keep FreeCAD's; each group drawn in its own colour; the dialog counts them | Autodesk |
 | Create Face Group, Combine Face Groups | built (wave 5, see the spec at the top) | Autodesk |
 
 ### Erase and Fill, Delete Faces (Fusion: Direct Edit)

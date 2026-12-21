@@ -9,8 +9,9 @@ repeatable one).
 1. **Everything disappeared after Undo.** Open a sketch (right-click > Edit Sketch), Finish Sketch
    without changing anything, Ctrl+Z: every body made after that sketch was hidden, an empty window.
    Cause: the later steps are hidden while a sketch is open, and FreeCAD shows them again inside its
-   own "Sketch recompute" undo step, so undoing it hid them. `sketch_mode._keep_shown`. Commit
-   f753d535. Check: `sketch_finish_undo` (failed: both bodies hidden after the Undo).
+   own "Sketch recompute" undo step, so undoing it hid them. Commit f753d535; the first-hours
+   hunter fixed the same bug in `sketch_eyes.py`, the parent kept that one, and so does this
+   branch. Check: `sketch_finish_undo` (failed: both bodies hidden after the Undo).
 2. **New Component could not be ended with the keyboard** while the focus was in the 3D view: neither
    Esc nor Enter did anything (lead 1). The same held for every Fission dialog without key guards of
    its own: Move to Component, Create Drawing, Refold, the flat pattern's exports, Change Active
@@ -35,15 +36,14 @@ repeatable one).
    `sweep_menu_browser`.
 7. **Remove took the whole body away when only a sketch (or a timeline step) was selected.** It opens
    its dialog and asks now. A face, an edge or the body itself still means the body.
-   `remove_ui._target`. f753d535. Check: `sweep_solid_modify` reports it (Remove is one of the
-   commands allowed to act at once, so the sweep does not fail on it); `modify_remove` still passes.
+   `remove_ui._target`. f753d535. Check: `wrong_selection_remove` (failed); `modify_remove` still passes.
 8. **FreeCAD's own "Addon Manager Warning" window** (lead 3). Fission 180 asks the same in its own
    words now, with Cancel as the default; the answer is kept, once. `scripts_ui.addon_manager_allowed`.
    f753d535. Check: `ribbon_sweep` with the UTILITIES tab (failed).
 9. **Neon Lights: number boxes showed only the down arrow.** `neon_frames`, `neon_qss_chrome`.
-   be85a4ab. Seen in pictures; no check of its own.
-10. **Mirror asked for "the bodies to pattern"**: it says mirror. `pattern.check`. be85a4ab. No check of
-    its own.
+   be85a4ab. Check: `test_neon_style`.
+10. **Mirror asked for "the bodies to pattern"**: it says mirror. `pattern.check`. be85a4ab. Check:
+    `wrong_selection_remove` (failed).
 11. **ribbon_sweep (test, lead 4)**: it closes the FreeCAD Tools menu (that stalled it for 30 s),
     knows the windows that are meant to open, and sweeps the UTILITIES tab too.
 

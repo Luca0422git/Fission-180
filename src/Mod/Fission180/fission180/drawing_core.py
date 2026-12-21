@@ -192,6 +192,77 @@ def parse_scale(text):
     return value
 
 
+def turned(point, degrees):
+    """A point turned counter-clockwise about the view's middle."""
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return point[0] * c - point[1] * s, point[0] * s + point[1] * c
+
+
+def turned_info(info, degrees):
+    """An element's description (drawing.edge_info) as it lies on the sheet in a view turned
+    by `degrees`: a horizontal dimension is horizontal on the paper."""
+    out = dict(info)
+    for key in ("p1", "p2", "center", "point"):
+        if key in out:
+            out[key] = turned(out[key], degrees)
+    return out
+
+
+def at_new_scale(place, half, ratio):
+    """Where a dimension's text at `place` (mm on the paper from its view's centre) goes when
+    the view, `half` (width, height) / 2 on the paper, is drawn `ratio` times as big: as far
+    outside the view as it was; inside it, on the same spot of the part."""
+    out = []
+    for v, h in zip(place, half):
+        inside = min(abs(v), h)
+        out.append(math.copysign(inside * ratio + abs(v) - inside, v))
+    return tuple(out)
+
+
+def angle_drawing(vertex, first, second, text_at):
+    """How an angle dimension is drawn between the rays from `vertex` through `first` and
+    `second`, its text at `text_at` (all page points): {"radius", "start", "end" (degrees, the
+    arc runs counter-clockwise), "lines" [(a, b)] out to the arc where an edge ends before it,
+    "arrows" [(tip, direction)]}, or None (no angle). A text on the other side of the corner
+    takes the opposite angle; one beside the angle gets the arc drawn on to it."""
+    vx, vy = vertex
+    radius = math.hypot(text_at[0] - vx, text_at[1] - vy)
+    rays = []
+    for x, y in (first, second):
+        far = math.hypot(x - vx, y - vy)
+        if far < 1e-9:
+            return None
+        rays.append((math.degrees(math.atan2(y - vy, x - vx)) % 360.0, far))
+    if radius < 1e-6:
+        return None
+    (a0, far0), (a1, far1) = rays
+    if (a1 - a0) % 360.0 > 180.0:
+        (a0, far0), (a1, far1) = (a1, far1), (a0, far0)
+    sweep = (a1 - a0) % 360.0
+    if sweep < 1e-6:
+        return None
+    at = math.degrees(math.atan2(text_at[1] - vy, text_at[0] - vx)) % 360.0
+    if (at - a0 - 180.0) % 360.0 <= sweep:
+        a0, a1, far0, far1 = (a0 + 180.0) % 360.0, (a1 + 180.0) % 360.0, 0.0, 0.0
+
+    def on(angle, r):
+        return (vx + r * math.cos(math.radians(angle)), vy + r * math.sin(math.radians(angle)))
+
+    lines = [(on(a, far), on(a, radius)) for a, far in ((a0, far0), (a1, far1)) if far < radius]
+    start, end = a0, a1
+    beside = (at - a0) % 360.0
+    if beside > sweep:
+        if beside - sweep <= 360.0 - beside:
+            end = at
+        else:
+            start = at
+    arrows = []
+    for angle, turn in ((a0, -1.0), (a1, 1.0)):
+        r = math.radians(angle)
+        arrows.append((on(angle, radius), (-math.sin(r) * turn, math.cos(r) * turn)))
+    return {"radius": radius, "start": start, "end": end, "lines": lines, "arrows": arrows}
+
+
 def scale_choices():
     return [format_scale(float(a) / b) for a, b in SCALES]
 
@@ -1426,6 +1497,40 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
 
 
 # ------------------------------------------------------------------ DXF (R12) writer
+# The signs every CAD program knows by a code of its own in a DXF's texts.
+DXF_SIGNS = (("\u2300", "%%c"), ("\u00b0", "%%d"), ("\u00b1", "%%p"))
+
+
+def dxf_string(text):
+    """A text as an R12 DXF holds it: plain ASCII, on one line. (The file says no code page and
+    each program assumes its own: UTF-8 letters came out as strange signs, "\u230010" too.)"""
+    out = "".join(c if c.isprintable() else " " for c in str(text))
+    for sign, code in DXF_SIGNS:
+        out = out.replace(sign, code)
+    return "".join(
+        c if ord(c) < 128 else "".join("\\U+%04X" % unit for unit in _utf16(c)) for c in out
+    )
+
+
+def _utf16(char):
+    data = char.encode("utf-16-be")
+    return [data[i] * 256 + data[i + 1] for i in range(0, len(data), 2)]
+
+
+def dxf_words(text):
+    """What a DXF's text says (dxf_string() read back)."""
+
+    def letters(match):
+        units = [int(u, 16) for u in re.findall(r"\\U\+([0-9A-Fa-f]{4})", match.group(0))]
+        data = b"".join(bytes((u >> 8, u & 255)) for u in units)
+        return data.decode("utf-16-be", "replace")
+
+    out = re.sub(r"(?:\\U\+[0-9A-Fa-f]{4})+", letters, text)
+    for sign, code in DXF_SIGNS:
+        out = out.replace(code, sign)
+    return out
+
+
 class DxfWriter:
     """A small DXF writer (AutoCAD R12 / AC1009: no handles, read by every CAD program).
     Units are millimetres."""
@@ -1479,7 +1584,7 @@ class DxfWriter:
 
     def text(self, x, y, height, value, layer="0", align="left", rotation=0.0):
         self.layer(layer)
-        value = str(value).replace("\n", " ")
+        value = dxf_string(value)
         codes = [(8, layer), (10, x), (20, y), (30, 0.0), (40, height), (1, value)]
         if rotation:
             codes.append((50, rotation))
@@ -1623,7 +1728,7 @@ def read_dxf_entities(text):
                 continue
             current = (value, {})
         elif current is not None:
-            current[1].setdefault(code, []).append(value)
+            current[1].setdefault(code, []).append(dxf_words(value) if code == 1 else value)
     if current is not None:
         entities.append(current)
     return entities

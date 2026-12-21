@@ -25,8 +25,10 @@ than half the part, a taper wider than the profile): the picture stops at the fu
 it can still show (Mesh.trouble, live_stop.py) while the value goes on to the exact limit.
 """
 
+import bisect
 import math
 
+from . import edge_faces
 from . import live_core as core
 from . import live_stop, log, warn
 from .neon_scene_core import Live as LiveColour
@@ -226,6 +228,32 @@ class Mesh:
 
 
 # -- faces of a solid: normals, edges, what each point lies on -----------------------------------
+class _Bounds(list):
+    """Faces.boundary's list, which knows the edges whose boxes reach a given x: on a face with
+    hundreds of holes each of its thousands of points looked at every edge (a quarter of a
+    minute for Shell's picture of a plate with 280 holes)."""
+
+    MANY = 32
+
+    def near(self, x):
+        """The entries whose box holds `x` (and maybe others), in the list's order."""
+        if len(self) < self.MANY:
+            return self
+        index = getattr(self, "_index", None)
+        if index is None:
+            if any(entry[2] is None for entry in self):
+                return self  # (on() says so)
+            order = sorted(range(len(self)), key=lambda i: self[i][2][0])
+            starts = [self[i][2][0] for i in order]
+            widest = max(entry[2][3] - entry[2][0] for entry in self)
+            index = self._index = (order, starts, widest)
+        order, starts, widest = index
+        slack = 1e-9 * (1.0 + abs(x) + widest)
+        first = bisect.bisect_left(starts, x - widest - slack)
+        found = sorted(order[first : bisect.bisect_right(starts, x)])
+        return [self[i] for i in found if self[i][2][3] >= x]
+
+
 class Faces:
     """Questions about the faces of one shape, answered once per face / edge / vertex."""
 
@@ -240,6 +268,9 @@ class Faces:
         self._edge_faces = {}
         self._vertex_faces = {}
         self._polylines = {}
+        self._known = {}  # id(face) -> (face, its number): _number(), once per face object
+        self._same = {}  # hash -> [(face, its number)]
+        self._count = 0
         self._keys = {}  # id(shape) -> (shape, key): key() of each face object, once
 
     def key(self, shape):
@@ -248,6 +279,19 @@ class Faces:
         kept = self._keys.get(id(shape))
         if kept is None or kept[0] is not shape:
             kept = self._keys[id(shape)] = (shape, (shape.hashCode(), str(shape.Orientation)))
+        return kept[1]
+
+    def _number(self, face):
+        """A number of its own for each face of the shape, the same for every Python object
+        FreeCAD hands out for it (isSame), asked for every point of a build."""
+        kept = self._known.get(id(face))
+        if kept is None:
+            same = self._same.setdefault(face.hashCode(), [])
+            number = next((n for f, n in same if f.isSame(face)), None)
+            if number is None:
+                number = self._count = self._count + 1
+                same.append((face, number))
+            kept = self._known[id(face)] = (face, number)
         return kept[1]
 
     def index(self, face):
@@ -287,7 +331,7 @@ class Faces:
         k = edge.hashCode()
         if k not in self._edge_faces:
             try:
-                self._edge_faces[k] = list(self.shape.ancestorsOfType(edge, self._Face))
+                self._edge_faces[k] = edge_faces.around(self.shape, edge, "Face")
             except Exception:
                 self._edge_faces[k] = []
         return self._edge_faces[k]
@@ -296,7 +340,7 @@ class Faces:
         k = vertex.hashCode()
         if k not in self._vertex_faces:
             try:
-                self._vertex_faces[k] = list(self.shape.ancestorsOfType(vertex, self._Face))
+                self._vertex_faces[k] = edge_faces.around(self.shape, vertex, "Face")
             except Exception:
                 self._vertex_faces[k] = []
         return self._vertex_faces[k]
@@ -318,7 +362,7 @@ class Faces:
         (grown) bounding box as (xmin, ymin, zmin, xmax, ymax, zmax), tested in Python by
         on() for every point (a call into FreeCAD per point and edge took most of a Shell's
         time); None for a box that is not valid (on() then fails as BoundBox.isInside did)."""
-        out = []
+        out = _Bounds()
         for edge in face.Edges:
             pts, box = self.polyline(edge)
             if box.isValid():
@@ -333,15 +377,18 @@ class Faces:
         """The faces point p (on `face`) lies on: itself, the faces across the edges it lies
         on, and every face of a vertex it sits at."""
         found = [face]
+        seen = {self._number(face)}
         reach = self.deflection * 1.5 + self.tol * 10.0
         x, y, z = p
 
         def take(faces):
             for f in faces:
-                if not any(f.isSame(g) for g in found):
+                number = self._number(f)
+                if number not in seen:
+                    seen.add(number)
                     found.append(f)
 
-        for edge, pts, box, ends in bounds:
+        for edge, pts, box, ends in bounds.near(x) if isinstance(bounds, _Bounds) else bounds:
             if box is None:
                 raise FloatingPointError("Invalid bounding box")  # (BoundBox.isInside's)
             # inside the box, its sides included (BoundBox.isInside)

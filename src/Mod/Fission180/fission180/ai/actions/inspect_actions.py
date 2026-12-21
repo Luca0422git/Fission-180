@@ -16,6 +16,35 @@ def _round(value, digits=6):
         return value
 
 
+def _made_by(body):
+    """What a body made by a step of another body starts from (its first step is hidden, its
+    Tip reads "BaseFeature": the AI took a split-off piece for a static solid, AI report
+    2026-12-20 issue 7). None for a body of its own."""
+    try:
+        from ... import bodies, move, split
+
+        base = body.BaseFeature
+        if base is None:
+            return None
+        if split.is_piece(base) and base.Split is not None:
+            source = bodies.body_of(base.Split)
+            return "%s (a piece of %s: it follows edits to %s's steps before the split)" % (
+                base.Split.Name,
+                source.Label if source is not None else "a body",
+                source.Label if source is not None else "that body",
+            )
+        if move.is_copy(base) and base.Source is not None:
+            source = bodies.body_of(base.Source)
+            name = source.Label if source is not None else "a body"
+            return (
+                "%s (a copy of %s as it stands at the Move: it follows edits to %s's steps "
+                "before the Move, not steps added after it)" % (base.Name, name, name)
+            )
+    except Exception:
+        return None
+    return None
+
+
 def _bbox(box):
     return [_round(v) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)]
 
@@ -66,6 +95,9 @@ def get_design(ctx, args):
             "faces": counts["faces"],
             "tip": body.Tip.Name if body.Tip is not None else None,
         }
+        made = _made_by(body)
+        if made:
+            row["made_by"] = made
         try:
             from ... import material
 
@@ -416,7 +448,17 @@ def list_materials(ctx, args):
 
 @action("get_help")
 def get_help(ctx, args):
-    return bridge_core.result(catalog.help_text(args.get("topic", "overview")))
+    topic = args.get("tool") or args.get("topic") or "overview"
+    if topic != "tools" and topic not in catalog.HELP and catalog.tool(topic) is None:
+        from ..catalog import history_tools, kit
+
+        names = {n: None for n in list(history_tools.HELP_TOPICS) + list(catalog.TOOL_NAMES)}
+        raise UserError(
+            "There is no help topic or tool called %r%s. Topics: %s; or the name of a tool "
+            "(list_tools)."
+            % (topic, kit.close_name(topic, names, ()), ", ".join(history_tools.HELP_TOPICS))
+        )
+    return bridge_core.result(catalog.help_text(topic))
 
 
 @action("list_tools")

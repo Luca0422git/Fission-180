@@ -7,7 +7,7 @@ It builds the design step(s) `combine` (the golden models' step language).
 
 ## What it does
 
-Fusion's Combine: join, cut or intersect bodies. target: the body kept (a step id of it); tools: the bodies used (step ids). keep_tools keeps them; new_body / new_component puts the result in a new body / component.
+Fusion's Combine: join, cut or intersect bodies. target: the body kept (a step id of it); tools: the bodies used (step ids). keep_tools keeps them; new_body / new_component puts the result in a new body / component. As in Fusion, it uses each tool body as it stands at the Combine's place in the timeline: an edit to a tool body's earlier steps, or a step added or moved before the Combine, flows into it; a step added to a tool body after it does not (roll_timeline before the Combine first, or move_step it there). A deleted tool body is kept as its shape (get_step: frozen); naming that body again in edit_step replaces the kept shape, and set {"frozen": 0} drops the kept shapes. The result is checked (a cut never adds material, a join keeps every body): a wrong one is tried again, else refused with the reason.
 
 ## Arguments
 

@@ -536,6 +536,11 @@ class TextLayer(QtCore.QObject):
         return best[1:] if best is not None else None
 
     def _pressed(self, event):
+        if event.button() != QtCore.Qt.LeftButton and (
+            self._drag is not None or self._resize is not None
+        ):
+            return True  # (another button in the middle of a drag: the drag goes on)
+        self._end_lost_drag()  # (a drag whose release never came)
         self._press = None
         self._drag = None
         self._resize = None
@@ -563,11 +568,11 @@ class TextLayer(QtCore.QObject):
         if self._press is None:
             return False
         if not event.buttons() & QtCore.Qt.LeftButton:
-            if self._resize is not None:
+            if self._resize is not None or self._drag is not None:
                 if pointer.buttons() & QtCore.Qt.LeftButton:
                     return True  # (xvfb now and then sends a move without the held button)
-                resize, self._resize, self._press = self._resize, None, None
-                return self._released_resize(resize)  # the release never came: keep it
+                self._end_lost_drag()  # the release never came: keep it
+                return True
             self._press = None
             return False
         pos = event.position().toPoint()
@@ -655,7 +660,24 @@ class TextLayer(QtCore.QObject):
         self.refresh()
         return True
 
+    def _end_lost_drag(self):
+        """A drag that ended without its release (a dialog took the mouse, the sketch closes):
+        kept as it stands, its undo step closed (it stayed open)."""
+        resize, self._resize = self._resize, None
+        drag, self._drag = self._drag, None
+        if resize is None and drag is None:
+            return
+        self._press = None
+        if resize is not None:
+            self._released_resize(resize)
+        if drag is not None:
+            self._released_move(drag)
+
     def _released(self, event):
+        if event.button() != QtCore.Qt.LeftButton and (
+            self._drag is not None or self._resize is not None
+        ):
+            return True  # (another button in the middle of a drag)
         press, self._press = self._press, None
         drag, self._drag = self._drag, None
         resize, self._resize = self._resize, None
@@ -663,26 +685,29 @@ class TextLayer(QtCore.QObject):
             return False
         if resize is not None:
             return self._released_resize(resize)
-        doc = self.sketch.Document
         if drag is not None:
-            obj = doc.getObject(drag["name"])
-            try:
-                if obj is not None:
-                    _keep_frame_values(obj)
-                    obj.recompute()
-                transactions.close(doc)
-            except Exception as exc:
-                transactions.close(doc, abort=True)
-                warn("move text: %s" % exc)
-            if drag["moved"]:
-                log("text moved")
-            self.refresh()
-            return True
+            return self._released_move(drag)
         # a click: the sketch's area picking takes it (the whole text is one profile)
         pos, modifiers, _name = press
         areas = self.session.areas
         areas.pressed(pos, modifiers)
         areas.released(event.position().toPoint())
+        return True
+
+    def _released_move(self, drag):
+        doc = self.sketch.Document
+        obj = doc.getObject(drag["name"])
+        try:
+            if obj is not None:
+                _keep_frame_values(obj)
+                obj.recompute()
+            transactions.close(doc)
+        except Exception as exc:
+            transactions.close(doc, abort=True)
+            warn("move text: %s" % exc)
+        if drag["moved"]:
+            log("text moved")
+        self.refresh()
         return True
 
     def _double_clicked(self, event):
@@ -756,6 +781,10 @@ class TextLayer(QtCore.QObject):
     def remove(self):
         if self.closed:
             return
+        try:
+            self._end_lost_drag()  # (the sketch closed in the middle of a drag)
+        except Exception as exc:
+            warn("text: %s" % exc)
         dialog = self.dialog
         if dialog is not None:
             try:
@@ -833,6 +862,18 @@ def current_layer():
     if layer is not None and (layer.closed or layer.session.closed):
         return None
     return layer
+
+
+def give_way(session):
+    """Another sketch tool starts with the Text panel open: a text that is ready is made (as
+    when the sketch closes), anything less goes. The panel stayed and took the new tool's
+    clicks: Line was picked, and its two clicks drew the text's frame."""
+    layer = current_layer()
+    dialog = getattr(layer, "dialog", None)
+    if dialog is None or dialog.closed or dialog.session is not session:
+        return
+    dialog.settle()
+    layer.refresh(now=True)
 
 
 def area_entries(session):
@@ -1167,7 +1208,9 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         try:
             self.type_box.setCurrentIndex(0 if spec["type"] == "text" else 1)
             self.text_box.setPlainText(spec["text"])
-            self.height.setText(self.formula or _number(spec["height"]))
+            shown = self.formula or _height_text(self.doc, spec["height"])
+            self.height_shown = (shown, spec["height"], self.formula)
+            self.height.setText(shown)
             self.angle.setText(_number(spec["angle"]))
             self.font_box.setEditText(spec["font"])
             index = self.font_box.findText(spec["font"])
@@ -1243,7 +1286,10 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         errors = []
         height_text = self.height.text().strip()
         try:
-            value, formula = _read_value(self.doc, height_text, "mm")
+            if height_text == self.height_shown[0]:  # (not typed over: not its rounded text)
+                _shown, value, formula = self.height_shown
+            else:
+                value, formula = _read_value(self.doc, height_text, "mm")
             core.check_height(value)
             spec["height"] = value
             self.formula = formula
@@ -1445,14 +1491,13 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         that point exactly."""
         point = _sketch_point(self.session, pos)
         try:
-            pre = Gui.Selection.getPreselection()
-            if getattr(pre, "ObjectName", "") == self.sketch.Name:
-                for name in pre.SubElementNames:
-                    short = name.rsplit(".", 1)[-1]
-                    if short.startswith("Vertex"):
-                        geo, where = self.sketch.getGeoVertexIndex(int(short[6:]) - 1)
-                        p = self.sketch.getPoint(geo, where)
-                        return (p.x, p.y)
+            from . import sketch_select
+
+            for short in sketch_select.lit_names(self.sketch):
+                if short.startswith("Vertex"):
+                    geo, where = self.sketch.getGeoVertexIndex(int(short[6:]) - 1)
+                    p = self.sketch.getPoint(geo, where)
+                    return (p.x, p.y)
         except Exception:
             pass
         return point
@@ -1723,35 +1768,37 @@ def _number(value):
     return "0" if text_value in ("-0", "") else text_value
 
 
+def _height_text(doc, height):
+    """The Height as its box shows it: a plain number in a millimetre design, else in the
+    design's units (0.5 typed in an inch design was half a millimetre, 2026-12-21 hunt)."""
+    from . import parameters
+
+    unit = parameters.design_unit(doc)
+    return _number(height) if unit == "mm" else parameters.value_text(height, unit)
+
+
 def _read_value(doc, typed, unit):
     """(value, formula) of a field: a number ("5", "5 mm", "0.2 in") or a formula of
-    parameters ("h * 2", "=h+1"): then formula is the text to keep on the property."""
+    parameters ("h * 2", "=h+1"): then formula is the text to keep on the property. Read the
+    way every value box is (parameters.read): a length without a unit is in the design's."""
     typed = (typed or "").strip()
     if not typed:
         raise core.TextError("type a value")
-    try:
-        quantity = App.Units.Quantity(typed)
-        if quantity.Unit == App.Units.Quantity(1.0).Unit:
-            return float(quantity.Value), ""
-        return float(quantity.getValueAs(unit).Value), ""
-    except Exception:
-        pass
-    from . import extrude
+    from . import parameters
 
     try:
-        return extrude.evaluate(doc, typed), typed.lstrip("=").strip()
+        got = parameters.read(doc, typed, unit)
     except Exception as exc:
         raise core.TextError(str(exc))
+    return got.value, "" if got.plain else got.formula
 
 
 def _curve_under_mouse(sketch):
     """Index of the sketch curve FreeCAD lights up under the mouse, or None."""
     try:
-        pre = Gui.Selection.getPreselection()
-        if getattr(pre, "ObjectName", "") != sketch.Name:
-            return None
-        for name in pre.SubElementNames:
-            short = name.rsplit(".", 1)[-1]
+        from . import sketch_select
+
+        for short in sketch_select.lit_names(sketch):
             if short.startswith("Edge"):
                 return int(short[4:]) - 1
     except Exception:

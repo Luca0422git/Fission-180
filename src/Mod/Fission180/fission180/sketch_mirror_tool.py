@@ -538,12 +538,21 @@ class SketchMirror(draw.DrawTool):
         count = len(sketch.Geometry)
         before = len(sketch.Constraints)
         pairs = []
+        own = []  # what the copies say among themselves (mirror_link.choose)
+        sketch.solve()
+        target = int(sketch.DoF)
         if ids:
             sketch.addSymmetric(ids, line)
             new_ids = list(range(count, len(sketch.Geometry)))
             pairs = self._pairs(ids, new_ids, a, b)
             after = [(c.Type, c.First, c.Second) for c in sketch.Constraints]
-            for index in reversed(core.copied_constraints(before, after, new_ids)):
+            copied = core.copied_constraints(before, after, new_ids)
+            own = [
+                sketch.Constraints[i]
+                for i in copied
+                if core.says_itself(self._refs_of(sketch.Constraints[i]), after[i][0], new_ids)
+            ]
+            for index in reversed(copied):
                 sketch.delConstraint(index)
         ties = []
         joined = 0
@@ -599,6 +608,19 @@ class SketchMirror(draw.DrawTool):
                         (g.StartPoint.x, g.StartPoint.y), (g.EndPoint.x, g.EndPoint.y), a, b
                     )
                 alternatives += core.alternatives(g.TypeId, orig, new, orig in aligned, slanted)
+        if pairs and len(pairs) <= mirror_link.MOST_CURVES:
+            axes = self._axes_of(pairs)
+            turned = set()
+            for orig, new in pairs:
+                if orig in axes and new in axes:
+                    g, n = (sketch.Geometry[axes[k][0]] for k in (orig, new))
+                    ends = [(p.x, p.y) for p in (g.StartPoint, n.StartPoint, n.EndPoint)]
+                    if core.inverted(ends[0], ends[1], ends[2], a, b):
+                        turned.add(orig)
+            joined = {g for c in own for g in self._refs_of(c)}
+            kinds = [(sketch.Geometry[o].TypeId, o, n) for o, n in pairs]
+            more = [mirror_link._con(s, line) for s in core.full_ties(kinds, axes, turned, joined)]
+            ties = mirror_link.choose(sketch, ties, own, more, target)
         self.made = [n for _o, n in pairs]
         self.pairs = list(pairs)
         self.landed = dict(landed)
@@ -621,6 +643,24 @@ class SketchMirror(draw.DrawTool):
                 )
             )
         return ties
+
+    @staticmethod
+    def _refs_of(c):
+        return [g for g in (c.First, c.Second, c.Third) if g != -2000]
+
+    def _axes_of(self, pairs):
+        """{an ellipse's index: (its long axis line, its short one)} of the ellipses in
+        `pairs` and their copies that show both."""
+        from . import sketch_draw_helpers as dh
+
+        out = {}
+        for geo in {g for pair in pairs for g in pair}:
+            if self.sketch.Geometry[geo].TypeId in core.ELLIPSES:
+                roles = dh.aligned_to(self.sketch, geo)
+                axes = [roles.get(r) for r in ("EllipseMajorDiameter", "EllipseMinorDiameter")]
+                if all(axes):
+                    out[geo] = (axes[0][0], axes[1][0])
+        return out
 
     def landed_note(self, numbers=False):
         """What became of the curves whose mirror image was there already, in words

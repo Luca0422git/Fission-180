@@ -476,25 +476,32 @@ def follow_counts(doc):
                 continue  # plain numbers: the dialog made the copies
             if set(obj.State) & {"Invalid", "Error"} or pattern._suppressed(obj):
                 continue
-            kind = pattern.kind_of(obj)
-            source = source_of(obj)
-            if source is None or kind == "mirror":
-                continue
-            count = len(moves(kind, read(obj), source, seed_shift(obj, source)))
-            made = copies(obj)
-            if len(made) == count:
-                continue
-            for part in made[count:]:
-                components.remove(doc, part, _top=False)
-            for index in range(len(made), count):
-                instances.make_instance(source, pattern=obj, index=index)
-            log("%s of %s follows its quantity: %d copies" % (obj.Label, source.Label, count))
-            changed = True
+            changed = match_copies(obj) or changed
         except PatternError:
             continue  # too many copies, a missing reference: the step says so itself
         except Exception as exc:
             App.Console.PrintLog("[Fission 180] pattern of components not matched: %s\n" % exc)
     return changed
+
+
+def match_copies(obj):
+    """As many copies (instances) as the pattern of components `obj` has now. True when any
+    were added or removed."""
+    kind = pattern.kind_of(obj)
+    source = source_of(obj)
+    if source is None or kind == "mirror":
+        return False
+    doc = obj.Document
+    count = len(moves(kind, read(obj), source, seed_shift(obj, source)))
+    made = copies(obj)
+    if len(made) == count:
+        return False
+    for part in made[count:]:
+        components.remove(doc, part, _top=False)
+    for index in range(len(made), count):
+        instances.make_instance(source, pattern=obj, index=index)
+    log("%s of %s follows its quantity: %d copies" % (obj.Label, source.Label, count))
+    return True
 
 
 def remove(feature):

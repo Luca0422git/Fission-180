@@ -169,15 +169,9 @@ class AreaPicker:
 
     def _sketch_item_under_mouse(self):
         """True if FreeCAD lights up a curve, point, dimension or axis of this sketch."""
-        try:
-            pre = Gui.Selection.getPreselection()
-            if getattr(pre, "ObjectName", "") != self.session.name:
-                return False
-            if getattr(pre, "DocumentName", self.session.doc_name) != self.session.doc_name:
-                return False
-            return any(name for name in pre.SubElementNames)
-        except Exception:
-            return False
+        from . import sketch_select
+
+        return bool(sketch_select.lit_names(self.session.sketch))
 
     def _sketch_point(self, pos):
         """Sketch (x, y) under widget pixel `pos`, or None."""

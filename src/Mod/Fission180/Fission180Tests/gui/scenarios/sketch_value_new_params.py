@@ -349,6 +349,10 @@ def d_drawn():
     h.check("D Dia was made: 12 mm", params().get("Dia") == (12.0, "mm", ""), params())
     bound = bound_since()
     h.check("D its dimension follows Dia", len(bound) == 1 and "Dia" in bound[0], bound)
+    from fission180 import sketch_mode
+
+    # (a new box can be made at the deleted one's address: kept, it counted as typed into)
+    h.check("D the drawn circle's value box is forgotten", sketch_mode.current()._typed is None)
     mark()  # (the circle tool goes on: the next circle)
 
 
@@ -362,7 +366,21 @@ def d_move2():
 
 
 def d_formula():
-    type_chars("=Dia + 3\n")
+    from fission180 import sketch_mode
+
+    # What happened by chance (1 run in 5 passed, the hunt of 2026-12-21): this circle's value
+    # box stands at the address of the first one's, deleted since, and Fission 180 took it for
+    # the box "Dia=12" was typed into: the formula was dropped. Here it always does.
+    session = sketch_mode.current()
+    if session._typed is None:
+        session._typed = QtWidgets.QApplication.focusWidget()
+    # the mouse is nudged in the middle of the formula, and just before Enter: FreeCAD gives the
+    # keyboard to its own box at every move, and the formula was thrown away
+    type_chars("=Di")
+    st.move(V(71, 25, 0))
+    type_chars("a + 3")
+    st.move(V(70, 24, 0))
+    type_chars("\n")
 
 
 def d_drawn2():

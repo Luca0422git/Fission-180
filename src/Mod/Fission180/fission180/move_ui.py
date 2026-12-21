@@ -33,6 +33,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, drag_guard, handle_look, handles3d, increments, move, move_face
+from . import modify_common as mc
 from . import move_live, profile_pick
 from . import protractor, taskui, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
@@ -1265,6 +1266,8 @@ class MovePanel(BodyPanel):
             return
         if self.active == "objects":
             body = bodies.body_of(obj)
+            if body is None:
+                _tell_mesh(obj)
             if body is None or self._is_copy_body(body):
                 return
             first = not self.options["bodies"]
@@ -1363,9 +1366,13 @@ class MovePanel(BodyPanel):
         if not short.startswith("Face"):
             self.message.setText("Move Object is Faces: click faces of a body.")
             return
-        body = bodies.body_of(obj)
+        plain = bodies.body_of(obj) is None
+        body = mc.body_of_pick(self, obj)  # (a plain solid, a STEP part, becomes a body)
         if body is None:
+            self.message.setText("Move Object is Faces: click faces of a body.")
             return
+        if plain:
+            obj = body.Tip  # its base feature has the same faces
         faces = self.options.get("faces")
         if faces and bodies.body_of(faces[0]) is not body:
             self.message.setText(
@@ -1968,9 +1975,20 @@ class MovePanel(BodyPanel):
             body = move.copy_body(step) if move.is_copy(step) else bodies.body_of(step)
             if body is not None:
                 bodies.show_tip(body)
+        if self._faces_mode():  # a step left beside a moved face is said (move_face.py)
+            proxies = [getattr(s, "Proxy", None) for s in self.steps if bodies.alive(s)]
+            self.note.setText(" ".join(getattr(p, "note", "") or "" for p in proxies).strip())
         self._note_built()
         self.live.reset()  # the steps show the real result now
         self._place_handles()
+
+    def before_close(self, ok):
+        self._ok = ok
+        super().before_close(ok)
+
+    def restore_view(self):
+        super().restore_view()
+        mc.restore_adopted(self, getattr(self, "_ok", False))
 
     def _note_built(self):
         """Remember the movement each step's shape has now (a failed step shows its body
@@ -2107,6 +2125,20 @@ def _ref_text(obj, sub):
     body = bodies.body_of(obj)
     where = body.Label if body is not None else obj.Label
     return "%s of %s" % (sub.rstrip("0123456789"), where)
+
+
+def _tell_mesh(obj):
+    """A click on a mesh body did nothing, without a word: say how a mesh body is moved."""
+    try:
+        from . import commands, mesh
+
+        if mesh.is_mesh(obj):
+            commands.tell(
+                "Move/Copy moves solid bodies. A mesh body moves in its Insert Mesh dialog: "
+                "double-click its Insert Mesh in the timeline and drag the arrows."
+            )
+    except Exception as exc:
+        warn("Move/Copy: %s" % exc)
 
 
 class MoveCommand:

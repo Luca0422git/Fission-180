@@ -145,35 +145,84 @@ def fan(polygon):
     return [(0, i, i + 1) for i in range(1, len(polygon) - 1)]
 
 
-def cover(points, triangles, uv_of, normal_of=None):
+def _beside(uvs):
+    """The picture lies wholly beside these corners."""
+    return (
+        all(u < 0 for u, v in uvs)
+        or all(u > 1 for u, v in uvs)
+        or all(v < 0 for u, v in uvs)
+        or all(v > 1 for u, v in uvs)
+    )
+
+
+def round_uvs(corners, coords_of, around, options):
+    """The picture coordinates of a triangle on a cylinder: a list of them, one for each way
+    round the axis the picture may reach it. coords_of(point) -> (u, v) mm on the unrolled
+    cylinder, u in half a turn either side of the decal's frame; around: the circumference.
+
+    The unrolled cylinder is cut opposite the frame. A triangle across that cut has corners at
+    both ends of it: taken as they are, the whole picture was squeezed into that one triangle
+    (a thin stripe of it on the far side), and a decal moved round past the cut lost what was
+    beyond it."""
+    raw = [coords_of(p) for p in corners]
+    us = [u for u, _v in raw]
+    if max(us) - min(us) > 0.5 * around:
+        us = [u + around if u < 0 else u for u in us]
+    nearest = round((options.get("dx", 0.0) - sum(us) / len(us)) / around)
+    wide = options["width"] * options.get("scale_x", 1.0) > around * (1 + 1e-9)
+    # (a picture longer than the way round is drawn once round, not over itself)
+    turns = (nearest,) if wide else (nearest - 1, nearest, nearest + 1)
+    return [[placed(u + k * around, v, options) for u, (_u, v) in zip(us, raw)] for k in turns]
+
+
+def cover(points, triangles, uv_of, normal_of=None, uvs_of=None, faces_picture=None):
     """The decal's mesh: (vertices [(x, y, z)], uv [(u, v)], normals [(x, y, z)], triangles
     [(a, b, c)]) of the face triangles cut to the picture. uv_of(point) -> (u, v);
-    normal_of(point) -> outward normal (None: the triangle's own)."""
+    normal_of(point) -> outward normal (None: the triangle's own). uvs_of(corners) -> a list
+    of the corners' (u, v)s, instead of uv_of (round_uvs). faces_picture(corners, normals):
+    False for a triangle that looks away from the picture (it is laid on what faces it, not
+    on the far side of the part as well)."""
     out_points, out_uv, out_normals, out_tris = [], [], [], []
     for tri in triangles:
         corners = [points[i] for i in tri]
-        uvs = [uv_of(p) for p in corners]
-        if all(u < 0 for u, v in uvs) or all(u > 1 for u, v in uvs):
-            continue
-        if all(v < 0 for u, v in uvs) or all(v > 1 for u, v in uvs):
+        every = uvs_of(corners) if uvs_of is not None else [[uv_of(p) for p in corners]]
+        every = [uvs for uvs in every if not _beside(uvs)]
+        if not every:
             continue
         if normal_of is not None:
             normals = [normal_of(p) for p in corners]
         else:
             n = _norm(_cross(_sub(corners[1], corners[0]), _sub(corners[2], corners[0])))
             normals = [n, n, n]
-        poly = [uv + p + n for uv, p, n in zip(uvs, corners, normals)]
-        cut = clip(poly)
-        if len(cut) < 3:
+        if faces_picture is not None and not faces_picture(corners, normals):
             continue
-        base = len(out_points)
-        for vertex in cut:
-            out_uv.append((vertex[0], vertex[1]))
-            out_points.append((vertex[2], vertex[3], vertex[4]))
-            out_normals.append(_norm((vertex[5], vertex[6], vertex[7])))
-        for a, b, c in fan(cut):
-            out_tris.append((base + a, base + b, base + c))
+        for uvs in every:
+            _cut_to_picture(uvs, corners, normals, out_points, out_uv, out_normals, out_tris)
     return out_points, out_uv, out_normals, out_tris
+
+
+def _cut_to_picture(uvs, corners, normals, out_points, out_uv, out_normals, out_tris):
+    """Add the part of one triangle the picture covers to cover()'s lists."""
+    poly = [uv + p + n for uv, p, n in zip(uvs, corners, normals)]
+    cut = clip(poly)
+    if len(cut) < 3:
+        return
+    base = len(out_points)
+    for vertex in cut:
+        out_uv.append((vertex[0], vertex[1]))
+        out_points.append((vertex[2], vertex[3], vertex[4]))
+        out_normals.append(_norm((vertex[5], vertex[6], vertex[7])))
+    for a, b, c in fan(cut):
+        out_tris.append((base + a, base + b, base + c))
+
+
+TURNED_AWAY = 0.02  # the least a triangle must look the picture's way (cosine)
+
+
+def looks_along(normals, direction):
+    """The corners' normals together look along `direction` (at least a little)."""
+    total = _norm(_add(_add(normals[0], normals[1]), normals[2]))
+    return _dot(total, direction) > TURNED_AWAY
 
 
 def lifted(points, normals, distance):

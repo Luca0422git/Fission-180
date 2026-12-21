@@ -30,6 +30,8 @@ Here:
 Never lets an exception out of an event handler (warn() and carry on).
 """
 
+import re
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -70,6 +72,23 @@ def set_chain_selection(on):
         warn("Offset: %s" % exc)
 
 
+class SideField(Field):
+    """The Distance box. As in Fusion a minus sign puts the offset on the other side of the
+    curves (a beginner who wants it inside types -2, and was told "more than 0")."""
+
+    def __init__(self, tool, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.tool = tool
+
+    def parse(self, text):
+        minus = re.match(r"\s*-\s*([^-+\s][^-+]*)$", text or "")
+        if minus is None:
+            return super().parse(text)
+        value = super().parse(minus.group(1))
+        self.tool.other_side()
+        return value
+
+
 class SketchOffset(draw.DrawTool):
     title = "Offset"
     command = "Fission180_SketchOffset"
@@ -84,6 +103,7 @@ class SketchOffset(draw.DrawTool):
         self.hover = []  # what a click at the pointer would pick or drop
         self.hover_drops = False
         self.panel = None
+        self.panel_minus = False  # the panel's Distance holds a minus being typed
         self.made = {}
         self.note = ""  # a limit reached, said under the boxes and by the pointer
         self.chain = chain_selection()
@@ -140,7 +160,7 @@ class SketchOffset(draw.DrawTool):
         return 1
 
     def fields(self):
-        return [Field("distance", LENGTH)] if self.curves else []
+        return [SideField(self, "distance", LENGTH)] if self.curves else []
 
     def prompt(self):
         if not self.curves:
@@ -362,10 +382,14 @@ class SketchOffset(draw.DrawTool):
         f = self.boxes.field("distance")
         if f is not None and f.typed is None:
             f.typed = self.wanted()[0]  # the distance shown now stays
-        self.side = -self.side
-        self._largest = {}
+        self.other_side()
         self._show()
         self._tell()
+
+    def other_side(self):
+        if SketchOffset.direction == ONE_SIDE:
+            self.side = -self.side
+            self._largest = {}
 
     def set_direction(self, direction):
         if direction in DIRECTIONS:
@@ -384,10 +408,13 @@ class SketchOffset(draw.DrawTool):
         f = self.boxes.field("distance")
         if f is None or value is None:
             return
-        if value <= TINY:
+        if abs(value) <= TINY:
             self.say("The value must be more than 0.")
             return
-        f.typed = float(value)
+        if (value < 0) != self.panel_minus:  # (as in the box by the arrow: the other side)
+            self.panel_minus = value < 0
+            self.other_side()
+        f.typed = abs(float(value))
         self.boxes.typing = None
         self._show()
         self._tell()
@@ -821,6 +848,7 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
                 d = tool.distance()
                 if d is not None:
                     self.distance.set_value(d)
+                    tool.panel_minus = False
             self.message.setText(tool.note)
             self.message.setVisible(bool(tool.note))
         except RuntimeError:

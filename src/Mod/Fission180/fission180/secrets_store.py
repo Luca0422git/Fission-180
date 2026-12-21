@@ -28,6 +28,8 @@ import shutil
 import subprocess
 import sys
 
+from . import os_files
+
 SERVICE = "Fission180"
 # The program was called SciForge until 0.1.0-beta.3.2.1 and kept keys under that name.
 # Reading falls back to it, so a key saved before the rename keeps working; storing always
@@ -86,7 +88,7 @@ def _write_json(path, kind, secrets, log):
             json.dump({"version": 1, "kind": kind, "secrets": secrets}, handle, indent=1)
         if os.name != "nt":
             os.chmod(temp, 0o600)
-        os.replace(temp, path)
+        os_files.replace_file(temp, path)
         if os.name != "nt":
             os.chmod(path, 0o600)
         return True

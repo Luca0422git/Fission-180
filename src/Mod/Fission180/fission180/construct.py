@@ -468,6 +468,17 @@ def _live_parent_placement(obj):
         return App.Placement()
 
 
+def _placement_of(obj):
+    """Where a datum, an origin plane or axis, or a sketch stands in the design; while a
+    construction works its frame out (_FROZEN), where it stood in that frozen world. A plane
+    read where it stands now beside a face read where it stood gave a frame that was
+    neither (2026-12-21)."""
+    now = obj.getGlobalPlacement()
+    if obj.Name not in _FROZEN:
+        return now
+    return _FROZEN[obj.Name].multiply(_live_parent_placement(obj).inverse().multiply(now))
+
+
 def element(obj, sub):
     """Element `sub` of `obj` in global coordinates (a copy)."""
     try:
@@ -512,7 +523,7 @@ def plane_of(ref):
     the part (FreeCAD's normalAt already takes the face's orientation into account)."""
     obj, sub = ref[0], ref[1]
     if obj.TypeId in PLANE_TYPES:
-        gp = obj.getGlobalPlacement()
+        gp = _placement_of(obj)
         return gp.Base, _unit(gp.Rotation.multVec(V(0, 0, 1)))
     if not sub.startswith("Face"):
         raise ConstructError("%s is not flat: pick a flat face or a plane." % describe(obj, sub))
@@ -531,7 +542,7 @@ def plane_frame(ref):
     face), local X the plane's own X (an origin or construction plane) or the face's."""
     obj, sub = ref[0], ref[1]
     if obj.TypeId in PLANE_TYPES:
-        gp = obj.getGlobalPlacement()
+        gp = _placement_of(obj)
         return App.Placement(gp.Base, gp.Rotation)
     origin, normal = plane_of(ref)
     x = None
@@ -547,7 +558,7 @@ def line_of(ref):
     """(point, direction, length or None) of a straight edge, sketch line or axis."""
     obj, sub = ref[0], ref[1]
     if obj.TypeId in LINE_TYPES:
-        gp = obj.getGlobalPlacement()
+        gp = _placement_of(obj)
         local = V(1, 0, 0) if obj.TypeId == "App::Line" else V(0, 0, 1)
         return gp.Base, _unit(gp.Rotation.multVec(local)), None
     if not sub.startswith("Edge"):
@@ -565,7 +576,7 @@ def line_of(ref):
 def point_of(ref):
     obj, sub = ref[0], ref[1]
     if obj.TypeId in POINT_TYPES:
-        return obj.getGlobalPlacement().Base
+        return _placement_of(obj).Base
     if not sub.startswith("Vertex"):
         raise ConstructError("%s is not a point: pick a corner or a point." % describe(*ref))
     return element(obj, sub).Point
@@ -643,11 +654,11 @@ def zero_normal(ref, direction):
     obj, sub = ref[0], ref[1]
     n0 = None
     if obj.TypeId in SKETCH_TYPES:
-        n0 = obj.getGlobalPlacement().Rotation.multVec(V(0, 0, 1))
+        n0 = _placement_of(obj).Rotation.multVec(V(0, 0, 1))
     elif obj.TypeId == "App::Line":
-        n0 = obj.getGlobalPlacement().Rotation.multVec(V(0, 0, 1))
+        n0 = _placement_of(obj).Rotation.multVec(V(0, 0, 1))
     elif obj.TypeId in LINE_TYPES:
-        n0 = obj.getGlobalPlacement().Rotation.multVec(V(1, 0, 0))
+        n0 = _placement_of(obj).Rotation.multVec(V(1, 0, 0))
     elif sub.startswith("Edge"):
         try:
             edge = obj.Shape.getElement(sub)
@@ -1015,6 +1026,8 @@ def _c_PointEdgePlane(refs, points, values, spec):
             raise ConstructError("The line runs along the plane: they never cross.")
         t = (o - p).dot(n) / denom
         return App.Placement(p + d * t, App.Rotation())
+    if all(abs((q - o).dot(n)) < TOL for q in edge.discretize(9)):
+        raise ConstructError("The curve lies in the plane: they meet everywhere, not in a point.")
     import Part
 
     box = edge.BoundBox
@@ -1051,7 +1064,7 @@ class ConstructionFrame:
         add = [
             ("App::PropertyString", "Kind", "The CONSTRUCT entry"),
             ("App::PropertyLinkSubListGlobal", "Refs", "What it is built on"),
-            ("App::PropertyVectorList", "Points", "Where each pick was clicked (global)"),
+            ("App::PropertyVectorList", "Points", "Where each pick was clicked (as Home stood)"),
             ("App::PropertyBoolList", "HasPoint", "Which picks have a clicked point"),
             ("App::PropertyDistance", "Distance", "Offset or distance along the path"),
             ("App::PropertyAngle", "Angle", "Angle"),
@@ -1177,9 +1190,13 @@ def _freeze(helper, refs):
 
 def _frozen_world(helper, refs, body):
     """Fill _FROZEN for a construction with picks on another component and return the
-    placement its body has in that world (None: no such pick, the frame is worked out
-    where everything stands now, as before). A helper saved before this (no frames yet)
-    freezes now."""
+    placement its body has in that world (None: it is in no body). A helper saved before
+    this (no frames yet) freezes now.
+
+    Since 2026-12-21 also when every pick is of its own component: the clicked points and
+    the way an angle turns ("up", see upward) are in the world of the day it was made. Read
+    where the part stands now, an axis at a clicked point left its part, and a plane at an
+    angle leaned the other way, at the first recompute after the part was moved or turned."""
     _FROZEN.clear()
     if body is None:
         return None
@@ -1187,8 +1204,6 @@ def _frozen_world(helper, refs, body):
     if len(flags) != len(refs):
         _freeze(helper, refs)
         flags = list(helper.HasFrame)
-    if not any(flags):
-        return None
     frames = list(helper.Frames)
     home = App.Placement(helper.Home)
     now = body.getGlobalPlacement()
@@ -1231,6 +1246,26 @@ def users_of(helper):
     except Exception:
         pass
     return found
+
+
+def _since_made(helper):
+    """The movement of the construction's body since its frame was frozen (Home): from the
+    world its clicked points are kept in to where the part stands now."""
+    body = owner_body(helper)
+    if body is None or not list(getattr(helper, "HasFrame", []) or []):
+        return App.Placement()
+    return body.getGlobalPlacement().multiply(App.Placement(helper.Home).inverse())
+
+
+def turned_axis(datum, axis):
+    """`axis` (an upright axis worked out where the part stands now, see upward) pointing
+    the way the construction `datum` turns its angle about it: the part may have been
+    turned over since. For the dialog's handle."""
+    helper = helper_of(datum) if alive(datum) else None
+    if helper is None:
+        return axis
+    then = _since_made(helper).inverse().Rotation.multVec(V(axis))
+    return axis if upward(then).dot(then) > 0 else V(axis) * -1.0
 
 
 def report_problem(helper, text):
@@ -1372,6 +1407,7 @@ def make(body, key, refs, values=None, points=None, offset=None):
     if offset is not None:
         values["distance"] = float(offset)
     refs = [normalize_pick(r[0], r[1]) for r in refs if r is not None]
+    refs, points = on_original(body, refs, points)
     compute(key, refs, points, values)  # refuse what cannot be built before adding objects
     body = target_body(refs, body) or body
     if body is None:
@@ -1387,6 +1423,18 @@ def make(body, key, refs, values=None, points=None, offset=None):
 
 
 ORIGIN_ROLES = ("X_Axis", "Y_Axis", "Z_Axis", "XY_Plane", "XZ_Plane", "YZ_Plane", "Origin")
+
+
+def on_original(body, refs, points):
+    """(refs, points) with the picks on a linked copy of the component `body` is in moved to
+    the original (instances.original): built on the copy it was a loop."""
+    from . import components, instances
+
+    home = components.component_of(body) if body is not None else None
+    found = [instances.original(obj, sub, home) for obj, sub in refs]
+    if all(new[0] is old[0] for new, old in zip(found, refs)):
+        return refs, points
+    return found, None  # (the clicked points are the copy's)
 
 
 def _off_hidden_body(body, refs):
@@ -1572,10 +1620,12 @@ def _fill_helper(helper, key, refs, points, values, formulas):
         _FROZEN.clear()
         _freeze(helper, refs)  # (wave 7, components-2) picks on another component
     flags = [p is not None for p in points]
-    vectors = [V(p) if p is not None else V() for p in points]
+    back = _since_made(helper).inverse()  # clicked where the part stands now
+    vectors = [back.multVec(V(p)) if p is not None else V() for p in points]
     if list(helper.HasPoint) != flags:
         helper.HasPoint = flags
-    if [V(p) for p in helper.Points] != vectors:
+    old = [V(p) for p in helper.Points]
+    if len(old) != len(vectors) or any((a - b).Length > 1e-9 for a, b in zip(old, vectors)):
         helper.Points = vectors
     for prop, name in (("Distance", "distance"), ("Angle", "angle"), ("Fraction", "fraction")):
         _set_expression(helper, prop, formulas.get(name))
@@ -1603,7 +1653,8 @@ def read(datum):
     helper = helper_of(datum)
     if helper is not None:
         refs = helper_refs(helper)
-        points = helper_points(helper)
+        moved = _since_made(helper)
+        points = [None if p is None else moved.multVec(p) for p in helper_points(helper)]
         values.update(helper_values(helper))
         for prop, name in (("Distance", "distance"), ("Angle", "angle"), ("Fraction", "fraction")):
             text = formula_of(helper, prop)
