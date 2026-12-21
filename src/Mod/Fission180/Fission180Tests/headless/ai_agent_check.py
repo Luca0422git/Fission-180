@@ -81,6 +81,7 @@ def main():
         case_angles_and_counts,
         case_edits,
         case_outlines,
+        case_paths,
         case_names,
         case_units,
         case_answers,
@@ -252,6 +253,22 @@ def case_edits():
     near("Post", 2400, "... and to a formula")
 
 
+    # a number over a formula in the steps with a hidden section (their dialogs' code too: the
+    # old formula put the old size back)
+    do("set_parameter", {"name": "s", "value": 2})
+    do("coil", {"diameter": 30, "height": 20, "pitch": 5, "section_size": "s", "x": 200,
+                "operation": "new_body", "name": "Spring"})  # fmt: skip
+    thin = volume("Spring")
+    do("edit_step", {"step": "Coil1", "set": {"section_size": 3}})
+    grown = volume("Spring") / thin
+    _print(2.1 < grown < 2.35, "a coil's section 2 -> 3: %.2f times the wire" % grown)
+    do("gear", {"module": 2, "teeth": 12, "thickness": 5, "hole": "s * 4", "x": 300,
+                "operation": "new_body", "name": "Pinion"})  # fmt: skip
+    before = volume("Pinion")
+    do("edit_step", {"step": "Gear1", "set": {"hole": 5}})
+    near("Pinion", before + math.pi * (16 - 6.25) * 5, "a gear's bore 8 -> 5", 0.1)
+
+
 def case_outlines():
     do("set_parameter", {"name": "t", "value": 5})
     corners = [[0, 0], [60, 0], [60, 5], [5, 5], [5, 50], [0, 50]]
@@ -296,6 +313,36 @@ def case_outlines():
     _print(free == 0, "a slot is fully dimensioned: %s left" % free)
 
 
+def case_paths():
+    """A path of open curves: joined, and a pipe that cannot be built says so."""
+    do("set_parameter", {"name": "od", "value": 12})
+    path = [{"line": [0, 0, 0, 40]}, {"arc": [20, 40, 20, 90, 180]}, {"line": [20, 60, 60, 60]}]
+    do("create_curve_sketch", {"plane": "XZ", "curves": path, "name": "Path"})
+    pipe = {"path": {"sketch": "Path"}, "section_size": "od", "hollow": True, "name": "Tube"}
+    text = do("pipe", dict(pipe, thickness="od / 6"))
+    _print("NOT following" not in text, "a pipe follows, and is not said not to: %s" % text[-150:])
+    # (a ring of 12 / 8 mm along 40 + a quarter of 2 pi 20 + 40)
+    tube = lambda od, long: math.pi * (od**2 - (od * 2 / 3.0) ** 2) / 4 * long  # noqa: E731
+    near("Tube", tube(12, 80 + math.pi * 10), "the pipe", 1.0)
+    do("sketch_dimension", {"sketch": "Path", "kind": "distance", "items": [{"curve": 0}], "value": 50})
+    sketch = App.ActiveDocument.getObject("Sketch1")
+    long = sum(e.Length for e in sketch.Shape.Edges)
+    first = sketch.Geometry[0]
+    _print(abs(first.length() - 50) < 1e-6, "the path's first line is 50: %s" % first)
+    _print(first.StartPoint.Length < 1e-6, "... and starts on the origin still")
+    near("Tube", tube(12, long), "the pipe along the longer path", 1.0)
+    kind = data("get_step", {"step": "Pipe1"}).get("kind")
+    _print(kind == "sf_pipe", "a pipe is a pipe, no sweep: %s" % kind)
+    do("edit_step", {"step": "Pipe1", "set": {"section_size": 15, "thickness": 2.5}})
+    near("Tube", tube(15, long), "edited as a pipe", 1.0)
+    # the path cut open: the pipe's hidden path fails, the pipe itself stays "valid"
+    text = do("sketch_delete", {"sketch": "Path", "curves": [1]})
+    _print("now fail" in text and "Pipe1" in text, "the pipe that broke is named: %s" % text)
+    found = data("check_design")
+    _print(found.get("failed_steps"), "check_design has it: %s" % found.get("problems"))
+    _print("PipeSection" not in str(found.get("problems")), "... without its hidden helpers")
+
+
 def case_names():
     do("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 9, 9]}], "name": "Tile outline"})
     labels = [s["label"] for s in data("get_design").get("sketches", [])]
@@ -336,6 +383,9 @@ def case_units():
     do("set_parameter", {"name": "lean", "value": 5})
     do("set_parameter", {"name": "lean", "value": "20 deg"})
     _print(unit("lean") == (20.0, "deg"), "20 deg is an angle: %s" % (unit("lean"),))
+    do("set_parameter", {"name": "wide", "value": 2, "unit": "in"})
+    text = do("set_parameter", {"name": "wide", "value": "25.4 mm"})
+    _print("wide is in inches" in text, "a value in mm leaves it in inches: %s" % text)
     do("set_parameter", {"name": "gap", "value": 1})
     text = do("set_parameter", {"name": "gap", "value": 2})
     _print("Nothing uses gap yet" in text, "a parameter nothing uses: %s" % text)

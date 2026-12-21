@@ -662,6 +662,12 @@ class Builder:
         unit = step.get("unit")
         if unit is None:
             unit = _unit_typed(text)
+            if name in parameters.user_names(self.doc):
+                # ("100 mm" typed for a parameter in inches: it stays in inches)
+                now = parameters.unit_of_parameter(self.doc, name)
+                lengths = parameters.core.LENGTH_UNITS
+                if unit in lengths and now in lengths:
+                    unit = None
         if unit is not None and unit not in core_units():
             raise BuildError(
                 "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad or "
@@ -686,7 +692,9 @@ class Builder:
             )
         now = parameters.unit_of_parameter(self.doc, name)
         words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
-        self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
+        words.update({"in": "in inches", "ft": "in feet", "m": "in metres"})
+        if not old or now != "mm" or step.get("unit") is not None:
+            self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
         if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
             self.notes.append(
                 "Its name says an angle but it is %s: give unit \"deg\" for an angle."
@@ -940,7 +948,7 @@ def draw(sketch, geometry, first_index=0, notes=None):
             start = len(sketch.Geometry)
             for segment in item["segments"]:
                 sketch.addGeometry(_segment(segment, notes))
-            _join_chain(sketch, start)
+            join_curves(sketch, start)
     _add_named(sketch, pending)
 
 
@@ -1196,30 +1204,60 @@ def _ends(geo):
 CHAIN_LIMIT = 80
 
 
-def _join_chain(sketch, first):
-    """The chain of `segments` just drawn (from curve `first`): each curve joined to the next
-    where their ends meet, level and upright lines kept so. Without it the first dimension on
-    a side pulled the outline open and the extrude of it failed (hunt of 2026-12-21)."""
+def join_curves(sketch, first):
+    """The curves just drawn (from curve `first`: an outline of `segments`, a path): the ends
+    that meet joined, smoothly where they run on smoothly, level and upright lines kept so, an
+    end drawn on the origin held there. Without it the first dimension on a side pulled the
+    outline or path open, and the extrude or pipe of it failed (hunt of 2026-12-21)."""
     count = len(sketch.Geometry) - first
-    if count < 2 or count > CHAIN_LIMIT:
+    if count > CHAIN_LIMIT:
         return
-    ties = []
-    for i in range(count):
-        a, b = first + i, first + (i + 1) % count
-        try:
-            end, start = sketch.getPoint(a, 2), sketch.getPoint(b, 1)
-        except Exception:
-            continue
-        if (end - start).Length < 1e-6:
-            ties.append(Sketcher.Constraint("Coincident", a, 2, b, 1))
+    lines, plain, smooth = [], [], []
+    held = []  # (point, curve, which end) of the ends so far
+    origin = False
+    for a in range(first, first + count):
         geo = sketch.Geometry[a]
+        if not hasattr(geo, "StartPoint"):
+            continue  # (a circle, a point)
+        for pos in (1, 2):
+            try:
+                point = sketch.getPoint(a, pos)
+            except Exception:
+                continue
+            twin = next((h for h in held if (h[0] - point).Length < 1e-6), None)
+            if twin is None:
+                held.append((point, a, pos))
+                if not origin and point.Length < 1e-7:
+                    lines.append(Sketcher.Constraint("Coincident", a, pos, -1, 1))
+                    origin = True
+            elif twin[1] != a:
+                ends = (twin[1], twin[2], a, pos)
+                plain.append(Sketcher.Constraint("Coincident", *ends))
+                runs_on = _runs_on(sketch, *ends)
+                smooth.append(Sketcher.Constraint("Tangent", *ends) if runs_on else plain[-1])
         if isinstance(geo, Part.LineSegment):
             step = geo.EndPoint - geo.StartPoint
             if abs(step.y) < 1e-7:
-                ties.append(Sketcher.Constraint("Horizontal", a))
+                lines.append(Sketcher.Constraint("Horizontal", a))
             elif abs(step.x) < 1e-7:
-                ties.append(Sketcher.Constraint("Vertical", a))
-    _tie(sketch, ties)
+                lines.append(Sketcher.Constraint("Vertical", a))
+    if not _tie(sketch, lines + smooth) and not _tie(sketch, lines + plain):
+        _tie(sketch, plain)
+
+
+def _runs_on(sketch, a, pos_a, b, pos_b):
+    """Two curves meet without a corner, one of them an arc (two lines in a row are not tied:
+    FreeCAD's tangent of two lines makes them one line for good)."""
+    geos = (sketch.Geometry[a], sketch.Geometry[b])
+    if not any(isinstance(g, Part.ArcOfCircle) for g in geos):
+        return False
+    if not all(isinstance(g, (Part.ArcOfCircle, Part.LineSegment)) for g in geos):
+        return False
+    ways = []
+    for geo, pos in zip(geos, (pos_a, pos_b)):
+        way = geo.tangent(geo.FirstParameter if pos == 1 else geo.LastParameter)[0]
+        ways.append(way.normalize() * (1.0 if pos == 2 else -1.0))  # (out of the curve's end)
+    return (ways[0] + ways[1]).Length < 1e-6
 
 
 def _slot(sketch, name, x1, y1, x2, y2, width):

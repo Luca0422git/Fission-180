@@ -141,6 +141,7 @@ def step_kind(obj):
         ("text", text.is_text),
         ("fusion_pattern", pattern.is_pattern),
         ("sf_revolve", revolve.is_revolve),
+        ("sf_pipe", pipe.is_ours),  # (before the sweep: a Pipe is FreeCAD's pipe feature too)
         ("sf_sweep", sweep.is_sweep),
         ("sf_loft", loft.is_loft),
         ("sf_rib", rib.is_rib),
@@ -149,7 +150,6 @@ def step_kind(obj):
         ("sf_scale_sketch", scale.is_sketch_scale),
         ("sf_scale", scale.is_scale),
         ("sf_coil", coil.is_ours),
-        ("sf_pipe", pipe.is_ours),
         ("sf_gear", gear.is_ours),
         ("sf_primitive", primitives.is_ours),
         ("sf_hardware", hardware.is_hardware),
