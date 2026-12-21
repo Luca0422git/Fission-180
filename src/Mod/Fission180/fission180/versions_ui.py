@@ -33,7 +33,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, dialog_enter, log, theme, ui_icon, versions as core, warn
+from . import commands, dialog_enter, log, os_files, theme, ui_icon, versions as core, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 
@@ -544,7 +544,7 @@ class SaveDialog(QtWidgets.QDialog):
                     self.message.setText(refusal)
                     return
                 target = os.path.join(os.path.dirname(path), new)
-                os.replace(path, target)
+                os_files.rename_folder(path, target)
                 item.setText(0, new)
                 item.setData(0, QtCore.Qt.UserRole, target)
                 log("renamed the folder %s to %s" % (path, target))
@@ -630,6 +630,10 @@ class SaveDialog(QtWidgets.QDialog):
                 self.message.setText(
                     "The folder %s cannot be written. Choose another one." % folder
                 )
+                return
+            long = os_files.too_long(folder, name, core.DESIGN_SUFFIX)
+            if long:
+                self.message.setText(long)
                 return
             path = core.design_path(folder, name)
             doc = App.getDocument(self.doc_name) if self.doc_name in App.listDocuments() else None
@@ -1767,7 +1771,7 @@ class Recovery:
                 self._own_moves += doc_epoch.value() - before
             if not os.path.isfile(tmp):
                 raise RuntimeError("FreeCAD wrote no copy")
-            os.replace(tmp, copy)
+            os_files.replace_file(tmp, copy)
             core.write_recovery_sidecar(self.folder, key, doc.Label, doc.FileName, self.session)
             self.written += 1
             try:
@@ -2316,7 +2320,7 @@ def move_folder(folder, target_parent):
             _new, changed = core.move_design(design, there, project_folder(), use_git(), fallback)
             updated += [c for c in changed if c not in updated]
         for source, target in plan["files"]:
-            os.replace(source, target)
+            os_files.move_path(source, target)
         _remove_empty_tree(folder)
         log("moved the folder %s to %s" % (folder, plan["root"]))
         where = os.path.basename(os.path.normpath(target_parent)) or target_parent
@@ -2446,7 +2450,7 @@ def delete_folder(folder, root=None, parent=None):
             trash_root = root if core.inside(root, folder) else os.path.dirname(folder)
             trash = os.path.join(trash_root, core.TRASH_FOLDER)
             os.makedirs(trash, exist_ok=True)
-            os.replace(folder, os.path.join(trash, core.unique_name(trash, name)))
+            os_files.move_path(folder, os.path.join(trash, core.unique_name(trash, name)))
             where = "the trash folder (%s)" % trash
         log("deleted the folder %s: moved to %s" % (folder, where))
         try:
@@ -2491,7 +2495,7 @@ def keep_conflict_copy(copy, original, root=None):
                 raise core.StoreError("Close %s first." % core.design_name(path))
         if os.path.exists(original):
             core.trash_design(original, root or project_folder())
-        os.replace(copy, original)
+        os_files.replace_file(copy, original)
         log("kept %s as %s (the other one is in the trash folder)" % (copy, original))
         commands.tell(
             "%s is the design now; the other one is in the %s folder."

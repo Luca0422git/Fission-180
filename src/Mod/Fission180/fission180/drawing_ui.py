@@ -16,7 +16,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, drawing, drawing_exploded, log, taskui, ui_icon_path, warn
+from . import commands, drawing, drawing_exploded, log, os_files, taskui, ui_icon_path, warn
 from . import drawing_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -3542,7 +3542,7 @@ class ExportDialog(QtWidgets.QDialog):
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))  # (a refusal that says what to do: no error)
         except Exception as exc:
-            self.message.setText("Could not export: %s" % exc)
+            self.message.setText("Could not export: %s" % os_files.problem(exc))
             warn("export %s: %s" % (self.kind, exc))
 
 
@@ -3552,7 +3552,8 @@ def _default_folder(doc):
             return os.path.dirname(doc.FileName)
     except Exception:
         pass
-    docs = os.path.join(os.path.expanduser("~"), "Documents")
+    # (as the system names it: on Windows OneDrive often holds Documents, not the home folder)
+    docs = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DocumentsLocation)
     return docs if os.path.isdir(docs) else os.path.expanduser("~")
 
 
