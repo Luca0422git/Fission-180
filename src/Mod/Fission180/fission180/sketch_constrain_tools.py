@@ -182,6 +182,76 @@ def _squeezed(sketch, geos, sizes):
     return out
 
 
+NOTHING = 1e-4  # mm: a curve this small is gone
+
+
+def vanished(sketch, sizes, but=()):
+    """The curves that had a size (`sizes`: _sizes() before) and have none now, `but` left
+    out: a rectangle's sides when its top is put on its bottom. The solver calls that a
+    solution; the shape is gone. Hidden helper curves are not looked at."""
+    but = set(but)
+    helpers = None
+    out = []
+    for i, g in enumerate(sketch.Geometry):
+        if i >= len(sizes) or i in but or sizes[i] is None or sizes[i] <= NOTHING:
+            continue
+        now = _size(g)
+        if now is None or now >= NOTHING:
+            continue
+        if helpers is None:
+            helpers = set(build.internal_geometry(sketch))
+        if i not in helpers:
+            out.append(i)
+    return out
+
+
+def shrink_words(sketch, geos):
+    """ "Line 2 and Line 4 would shrink to nothing"."""
+    names, _kinds = explain.names(sketch)
+    said = [explain_core.curve_name(g, names) for g in geos[:3]]
+    if len(geos) > 3:
+        said.append("%d more" % (len(geos) - 3))
+    text = said[0] if len(said) == 1 else "%s and %s" % (", ".join(said[:-1]), said[-1])
+    return "%s would shrink to nothing" % text
+
+
+def fixes(sketch):
+    """{curve: its Fix (Block constraint)} of the sketch's fixed curves."""
+    return {
+        c.First: i
+        for i, c in enumerate(sketch.Constraints)
+        if c.Type == "Block" and getattr(c, "IsActive", True)
+    }
+
+
+def fixes_moved(sketch, geometry, but=()):
+    """The Fix constraints (Block) whose curve is not where it was in the snapshot
+    `geometry`. FreeCAD's Block gives way when nothing else can (a Horizontal turned a fixed
+    line, a length stretched it); in Fusion a fixed curve never moves."""
+    held = {g: i for g, i in fixes(sketch).items() if i not in but}
+    if not held:
+        return []
+    now, then = sketch.Geometry, sketch_geometry.curves(geometry)
+    return sorted(
+        i
+        for g, i in held.items()
+        if 0 <= g < min(len(now), len(then))
+        and not sketch_geometry.same_curve(now[g], then[g], TOUCH)
+    )
+
+
+def _all_fixed(sketch, form, but=()):
+    """The Fix constraints that already settle everything `form` speaks of (its curves are
+    all fixed, or an axis, the origin or projected), or []."""
+    held = {g: i for g, i in fixes(sketch).items() if i not in but}
+    if not held or any(c.Type == "Block" for c in form):
+        return []
+    own = set(explain._curves_of(form))
+    if not own or not all(g in held for g in own):
+        return []
+    return sorted(held[g] for g in own)
+
+
 PROBE_TRIES = 12  # constraints switched off at most to find what a new one fights
 
 
@@ -258,9 +328,10 @@ def _refusal(sketch, title, verdict, which, new, after, sizes=(), geometry=None)
     )
 
 
-def _without(sketch, which, before, holds):
+def _without(sketch, which, before, holds, spoilt):
     """True when the sketch is clean with the constraints `which` switched off (tried
-    without deleting anything: they are switched on again)."""
+    without deleting anything: they are switched on again) and not `spoilt()`: no curve
+    shrunk to nothing, no fixed one moved."""
     try:
         for i in which:
             sketch.setActive(i, False)
@@ -270,7 +341,7 @@ def _without(sketch, which, before, holds):
             and len(after.redundant) <= len(before.redundant)
             and (after.code == core.SOLVED or after.code == before.code)
         )
-        return fine and (holds is None or holds())
+        return fine and (holds is None or holds()) and not spoilt()
     except Exception as exc:
         warn("constraint: %s" % exc)
         return False
@@ -335,13 +406,42 @@ def _add_forms(sketch, title, forms, holds, replace_first):
         touched = explain._curves_of(form)
         if verdict == core.OK and _squeezed(sketch, touched, sizes):
             verdict, which = core.CONFLICT, []  # only a curve of no size can meet it
+        gone, stay = [], []
+        if verdict == core.OK:
+            # solved once is not enough: two points mirrored onto one spot solve, and the
+            # next solve (any change of the sketch) calls the sketch conflicting
+            after = read_state(sketch)
+            verdict, which = core.judge(before, after, new, removable)
+        if verdict in (core.OK, core.IMPLIED):
+            stay = fixes_moved(sketch, geometry, new)
+            gone = [] if stay else vanished(sketch, sizes, touched)
+            if stay or gone:
+                verdict, which = core.CONFLICT, stay
+            elif verdict == core.OK:
+                stay = _all_fixed(sketch, form, new)
+                if stay:
+                    verdict, which = core.SAME, stay
         if verdict == core.OK:
             if n == 0 or holds is None or holds():
                 return Outcome(True)
             # (it fits but does not say it all: the next form)
+        elif gone:  # (the plainest reason: over what another form was refused for)
+            words = shrink_words(sketch, gone)
+            refusal = Outcome(False, "%s: not added, %s." % (title, words), kind="conflict")
+        elif refusal is None and stay:
+            text, count = explain.words(sketch, stay)
+            kind = "conflict" if verdict == core.CONFLICT else "redundant"
+            said = explain_core.refused_constraint(title, kind, text, count)
+            refusal = Outcome(False, said, stay, kind=kind)
         elif refusal is None:
             refusal = _refusal(sketch, title, verdict, which, new, after, sizes, geometry)
-        usable = verdict == core.IMPLIED and _without(sketch, which, before, holds)
+        usable = verdict == core.IMPLIED and _without(
+            sketch,
+            which,
+            before,
+            holds,
+            lambda: vanished(sketch, sizes, touched) or fixes_moved(sketch, geometry, new),
+        )
         _rollback(sketch, new, geometry)
         if usable and replace_first:
             return replace(form, which)
@@ -739,7 +839,7 @@ class PickConstraint(draw.DrawTool):
         try:
             forms = self.forms(picks)
         except ValueError as exc:
-            return Outcome(False, "%s: %s" % (self.title, exc))
+            return Outcome(False, "%s: %s" % (self.title, _sentence(exc)))
         if forms is None:
             return self._constrain_own(picks)
         outcome = add_forms(
@@ -753,8 +853,14 @@ class PickConstraint(draw.DrawTool):
         """A tool that adds geometry with its constraint (Midpoint on an arc, Curvature):
         constrain() adds everything; what does not fit takes the whole step back."""
         sketch = self.sketch
+        from . import preview
+
         first = len(sketch.Constraints)
-        note = self.constrain(picks)
+        try:
+            with preview.quiet():  # (what a failed try means is said here)
+                note = self.constrain(picks)
+        except ValueError as exc:
+            raise TakeBack(Outcome(False, "%s: not added, %s" % (self.title, _sentence(exc))))
         new = list(range(first, len(sketch.Constraints)))
         finding = explain.check_new(sketch, new, probe=False)
         if finding.kind == "conflict":
@@ -800,6 +906,11 @@ class PickConstraint(draw.DrawTool):
     def _fixed(self, item):
         """The axes, the origin and projected geometry never move."""
         return item[0] < 0
+
+
+def _sentence(exc):
+    text = str(exc).strip()
+    return text if text.endswith((".", "?", "!")) else text + "."
 
 
 def _plain(exc):
@@ -1383,6 +1494,14 @@ class Symmetry(PickConstraint):
         if cls == POINT:
             if mirror[1] != 0:
                 return [[_con("Symmetric", a[0], a[1], b[0], b[1], m, mirror[1])]]
+            for item in (a, b):
+                # a point that is always on the mirror line is its own mirror image: the
+                # other one could only come to lie on it
+                if item[0] == m or (item == (-1, 1) and m in (-1, -2)):
+                    raise ValueError(
+                        "%s lies on the line to mirror about, so it is its own mirror image. To "
+                        "make two points meet use Coincident." % _name(sketch, item)
+                    )
             return [[_con("Symmetric", a[0], a[1], b[0], b[1], m)]]
         if m in (a[0], b[0]):
             raise ValueError("the line to mirror about cannot be one of the two mirrored.")
@@ -1408,6 +1527,54 @@ class Symmetry(PickConstraint):
             return [[centres, _con("Equal", ga, gb)], [centres]]
         ends = [_con("Symmetric", ga, 1, gb, 2, m), _con("Symmetric", ga, 2, gb, 1, m)]
         return [ends + [_con("Equal", ga, gb)], ends, [centres, _con("Equal", ga, gb)]]
+
+    def _centre_first(self, picks):
+        """The two ends of one arc about a line: the arc is first moved and turned, whole, to
+        where they do mirror each other (its centre and its middle on that line). From
+        elsewhere the solver finds the other answer: both ends on one spot."""
+        a, b, mirror = picks
+        if a[0] != b[0] or a[0] < 0 or mirror[1] != 0 or {a[1], b[1]} != {1, 2}:
+            return
+        g = self.sketch.Geometry[a[0]]
+        if g.TypeId != "Part::GeomArcOfCircle" or a[0] in fixes(self.sketch):
+            return
+        import FreeCAD as App
+
+        origin, d = _line_frame(self.sketch, mirror[0])
+        n2 = d[0] * d[0] + d[1] * d[1]
+        if n2 < 1e-18:
+            return
+        c = g.Center
+        k = ((c.x - origin[0]) * d[0] + (c.y - origin[1]) * d[1]) / n2
+        middle = (g.FirstParameter + g.LastParameter) / 2.0
+        half = (g.LastParameter - g.FirstParameter) / 2.0
+        along = math.atan2(d[1], d[0])
+        along += math.pi * round((middle - along) / math.pi)  # the way of the line nearest it
+        import Part
+
+        centre = App.Vector(origin[0] + k * d[0], origin[1] + k * d[1], 0)
+        circle = Part.Circle(centre, App.Vector(0, 0, 1), g.Radius)
+        arc = Part.ArcOfCircle(circle, along - half, along + half)
+        sketch_geometry.set_geometry(self.sketch, {a[0]: arc})
+
+    def constrain_one(self, picks):
+        before = sketch_geometry.snapshot(self.sketch)
+        self._centre_first(picks)
+        outcome = PickConstraint.constrain_one(self, picks)
+        if not outcome.ok and sketch_geometry.moved(self.sketch, before):
+            sketch_geometry.restore(self.sketch, before)
+        a, b, mirror = picks
+        if outcome.ok and a[1] != 0 and mirror[1] == 0:
+            p, q = point_of(self.sketch, a), point_of(self.sketch, b)
+            if p and q and math.hypot(p[0] - q[0], p[1] - q[1]) <= TOUCH:
+                # one of them cannot leave the mirror line (fixed there, say): both on one
+                # spot, which the solver calls conflicting at the next solve
+                text = (
+                    "%s: not added, both points would come to lie on one spot of the line to "
+                    "mirror about. To make two points meet use Coincident." % self.title
+                )
+                raise TakeBack(Outcome(False, text, kind="conflict"))
+        return outcome
 
     def holds(self, picks):
         sketch = self.sketch
@@ -1508,16 +1675,11 @@ class Fix(PickConstraint):
         if item[1] == 0:
             return add_forms(sketch, "Fix", [[_con("Block", item[0])]])
         p = point_of(sketch, item)
-        return add_forms(
-            sketch,
-            "Fix",
-            [
-                [
-                    _con("DistanceX", -1, 1, item[0], item[1], p[0]),
-                    _con("DistanceY", -1, 1, item[0], item[1], p[1]),
-                ]
-            ],
-        )
+        across = _con("DistanceX", -1, 1, item[0], item[1], p[0])
+        up = _con("DistanceY", -1, 1, item[0], item[1], p[1])
+        # one way may be held already (the next corner of a rectangle, level with a fixed
+        # one): the other way alone fixes the point
+        return add_forms(sketch, "Fix", [[across, up], [across], [up]])
 
     def _unfix(self, item):
         sketch = self.sketch
@@ -1625,7 +1787,9 @@ def _pole_circle(sketch, spline, index):
     g = sketch.Geometry[spline]
     if len(poles) != g.NbPoles:
         try:
-            sketch.exposeInternalGeometry(spline)
+            from . import sketch_spline_edit
+
+            sketch_spline_edit.expose(sketch, spline)
         except Exception as exc:
             warn("Curvature: %s" % exc)
         poles = build.conic_poles(sketch, spline)

@@ -83,7 +83,7 @@ def _safe_point(what):
 
 def _outside(op, shapes, what, fuzzy=0.0):
     """Run `op` in a command-line FreeCAD: (answer dict, folder) or None when it could not
-    be done there. The caller removes the folder. Raises progress.Stopped."""
+    be done there. The caller removes the folder of an answer. Raises progress.Stopped."""
     command = _command()
     if command is None:
         return None
@@ -91,6 +91,7 @@ def _outside(op, shapes, what, fuzzy=0.0):
     process = None
     out = None
     started = time.time()
+    answered = False
     try:
         for name, shape in zip(("a.brep", "b.brep"), shapes):
             shape.exportBrep(os.path.join(folder, name))
@@ -124,6 +125,7 @@ def _outside(op, shapes, what, fuzzy=0.0):
         with open(os.path.join(folder, "answer.json"), "r", encoding="utf-8") as handle:
             answer = json.load(handle)
         STATE["last_s"] = time.time() - started
+        answered = True
         return answer, folder
     except BaseException as exc:
         from .ai import progress
@@ -147,6 +149,8 @@ def _outside(op, shapes, what, fuzzy=0.0):
                 out.close()
             except Exception:
                 pass
+        if not answered:  # (nobody else knows of it, and it holds the parts)
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def is_valid(shape, what="checking that the solid is valid (OpenCASCADE)"):

@@ -34,7 +34,7 @@ Never lets an exception out of an event handler (warn() and carry on).
 
 import math
 
-from . import log, warn
+from . import log, sketch_at_hand, warn
 from . import sketch_build as build
 from . import sketch_constrain_core as ccore
 from . import sketch_constrain_tools as ctools
@@ -42,6 +42,7 @@ from . import sketch_dimension_core as core
 from . import sketch_draw as draw
 from . import sketch_explain as explain
 from . import sketch_explain_core as explain_core
+from . import sketch_geometry
 from . import sketch_infer_core as icore
 
 LINE = "Part::GeomLineSegment"
@@ -645,10 +646,15 @@ class Dimension(draw.DrawTool):
             if not outcome.ok:
                 # Fusion: "adding this dimension will over-constrain the sketch": a driven
                 # dimension (it shows the size, in brackets), in the same undo step
+                geometry = sketch_geometry.snapshot(sketch)
                 with preview.quiet():
                     index = sketch.addConstraint(spec.build())
                     sketch.setDriving(index, False)
-                    sketch.solve()
+                    if sketch_geometry.moved(sketch, geometry):
+                        # (the moment it was driving moved a very tight sketch)
+                        sketch_geometry.restore(sketch, geometry)
+                    if sketch.solve() != 0:
+                        raise ValueError("the sketch does not solve with it")
                 driven = outcome.culprits
             if spec.label is not None:
                 try:
@@ -661,6 +667,7 @@ class Dimension(draw.DrawTool):
             ctools.end_step(doc, abort=True)
             warn("%s: could not add the dimension: %s" % (self.title, exc))
             self._reset()
+            self.say("not added: %s. The sketch is as it was." % exc)
             return
         ctools.end_step(doc)
         self.last_index = index
@@ -754,6 +761,11 @@ def toggle_driven(sketch, indices):
                 sketch.solve()
                 changed += 1
                 continue
+            held = ctools._all_fixed(sketch, [c])
+            if held:
+                text, _count = explain.words(sketch, held)
+                said.append("It stays driven: that size is already set by %s." % text)
+                continue
             with preview.quiet():
                 before = ctools.read_state(sketch)
                 sketch.setDriving(index, True)
@@ -788,24 +800,19 @@ def toggle_driven(sketch, indices):
     return " ".join(said)
 
 
-_AT_HAND = {"sketch": None, "indices": [], "when": 0.0}
-AT_HAND_S = 60.0  # how long the dimension a menu opened on stays "the one meant"
+_AT_HAND = {"sketch": None, "indices": []}  # "sketch": its sketch_at_hand.mark
 
 
 def remember_at_hand(sketch):
     """The right-click menu opens: the dimensions selected or under the pointer now are the
     ones its Toggle Driven means (the pointer is over the menu by the time it is clicked)."""
-    import time
-
     found = dimensions_at_hand(sketch)
-    _AT_HAND.update(sketch=sketch.Name if found else None, indices=found, when=time.time())
+    _AT_HAND.update(sketch=sketch_at_hand.mark(sketch) if found else None, indices=found)
     return found
 
 
 def remembered(sketch):
-    import time
-
-    if _AT_HAND["sketch"] != sketch.Name or time.time() - _AT_HAND["when"] > AT_HAND_S:
+    if not sketch_at_hand.holds(_AT_HAND["sketch"], sketch):
         return []
     count = len(sketch.Constraints)
     return [i for i in _AT_HAND["indices"] if 0 <= i < count]

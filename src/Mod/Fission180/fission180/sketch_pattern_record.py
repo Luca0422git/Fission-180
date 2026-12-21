@@ -467,7 +467,12 @@ def legacy(sketch):
     ties: [record] (not stored: an edit's OK stores it). Kept while the sketch is as it
     was."""
     try:
-        key = (sketch.Document.Name, sketch.Name, len(sketch.Geometry), len(sketch.Constraints),
+        # (the ties with their values, not only how many: a distance changed keeps the numbers)
+        ties = tuple(
+            (c.Type, c.First, c.FirstPos, c.Second, c.SecondPos, c.Third, round(c.Value, 9))
+            for c in sketch.Constraints
+        )
+        key = (sketch.Document.Name, sketch.Name, len(sketch.Geometry), ties,
                tuple(getattr(sketch, PROPERTY, None) or ()))
     except Exception:
         return []

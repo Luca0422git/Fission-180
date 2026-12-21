@@ -166,11 +166,15 @@ def rotations_of(views):
 
 def rotate_to(doc, start, angle):
     """Turn the views of `start` (rotations_of) by `angle` degrees from where they were
-    (counter-clockwise, about each view's middle)."""
+    (counter-clockwise, about each view's middle), their dimensions with them. Returns how
+    many dimensions cannot be shown at that angle (drawing.turn_dimensions)."""
+    hidden = 0
     for name, was in start.items():
         view = doc.getObject(name)
         if drawing.alive(view) and abs(drawing._value(view.Rotation) - (was + angle)) > 1e-9:
+            hidden += drawing.turn_dimensions(view, was + angle - drawing._value(view.Rotation))
             view.Rotation = was + angle
+    return hidden
 
 
 # ------------------------------------------------------------------ Center Mark Pattern
@@ -274,53 +278,96 @@ def add_mark_pattern(view, edge_names):
     for cx, cy, r in points:
         if all(math.hypot(cx - hx, cy - hy) > 1e-6 for hx, hy in have):
             drawing._make_mark(view, (cx, cy), r)
+    srcs = [drawing._mark_source(view, (p[0], p[1]), p[2]) for p in points]
     tags, shape = _draw_pattern(view, points)
     patterns = mark_patterns(view)
-    patterns.append({"tags": tags, "pts": [list(p) for p in points], "kind": shape[0]})
+    patterns.append(
+        {"tags": tags, "pts": [list(p) for p in points], "kind": shape[0], "srcs": srcs}
+        | {"scale": drawing.scale_of(view) or 1.0}
+    )
     _save_patterns(view, patterns)
     return shape
 
 
+LOST_PATTERNS = "Fission180LostPatterns"  # what is left out of the patterns, for Undo
+
+
 def follow_mark_patterns(view):
-    """After the design changed: a pattern whose holes moved is drawn through where they
-    are now (each hole followed to the nearest circle of its size, like its centre mark);
-    one that is no pattern any more (a hole gone, the rest neither on a line nor on a
-    circle) is removed. True when anything changed."""
+    """After the design changed: a pattern is drawn through where its own holes are now
+    (drawing_track; never through another hole). A hole that is gone is left out of it, and
+    what is no pattern any more (one hole left, or neither on a line nor on a circle) is not
+    drawn; both are as before when the holes are back (Undo). A pattern from before 2026-12-21
+    follows the nearest circles of its holes' sizes once, then those. True when it changed."""
+    try:
+        lost = [json.loads(t) for t in drawing._get(view, LOST_PATTERNS, []) or []]
+    except ValueError:
+        lost = []
     patterns = mark_patterns(view)
-    if not patterns:
+    if not (patterns or lost) or not drawing.has_geometry(view):
         return False
+    from . import drawing_annot, drawing_track
+
     circles = drawing.circles_of(view)
-    if not circles and not drawing.has_geometry(view):
-        return False
-    changed = False
-    keep = []
-    for pattern in patterns:
-        now = []
-        moved = False
-        for cx, cy, r in pattern["pts"]:
-            same = [c for c in circles if abs(c[1] - r) < 1e-4]
-            if any(math.hypot(c[0][0] - cx, c[0][1] - cy) < 1e-4 for c in same):
-                now.append([cx, cy, r])
-                continue
-            moved = True
-            pool = same or [c for c in circles if abs(c[1] - r) < max(1.0, 0.5 * r)]
-            if pool:
-                best = min(pool, key=lambda c: math.hypot(c[0][0] - cx, c[0][1] - cy))
-                now.append([best[0][0], best[0][1], best[1]])
-        if not moved:
+    elems = drawing_annot.elements(view)
+    changed = noted = False
+    keep, gone = [], []
+    for pattern in patterns + lost:
+        whole = pattern.get("whole") or {
+            "pts": pattern["pts"],
+            "srcs": pattern.get("srcs") or [""] * len(pattern["pts"]),
+        }
+        pts, srcs, now, wait = [], [], [], False
+        for (cx, cy, r), src in zip(whole["pts"], whole["srcs"]):
+            if src:
+                info, text = drawing_track.now(view, src, elems)
+                wait |= text == drawing_track.LATER
+                if info is not None:
+                    (cx, cy), r, src = info["center"], info["radius"], text
+                    now.append([cx, cy, r])
+            else:
+                same = [c for c in circles if abs(c[1] - r) < 1e-4]
+                pool = same or [c for c in circles if abs(c[1] - r) < max(1.0, 0.5 * r)]
+                if pool:
+                    best = min(pool, key=lambda c: math.hypot(c[0][0] - cx, c[0][1] - cy))
+                    (cx, cy), r = best
+                    now.append([cx, cy, r])
+                    src = drawing._mark_source(view, (cx, cy), r, elems)
+            pts.append([cx, cy, r])
+            srcs.append(src)
+        if wait and pattern["tags"]:
             keep.append(pattern)
             continue
-        changed = True
-        for tag in pattern["tags"]:
-            try:
-                view.removeCosmeticEdge(tag)
-            except Exception:
-                pass
+        scale = drawing.scale_of(view) or 1.0  # (its lines reach past the holes on the paper)
+        new = {"whole": {"pts": pts, "srcs": srcs}, "kind": pattern.get("kind"), "scale": scale}
+        stays = (
+            pattern["tags"]
+            and abs(pattern.get("scale", scale) - scale) < 1e-9
+            and len(now) == len(pattern["pts"])
+            and all(
+                max(abs(a - b) for a, b in zip(p, q)) < 1e-4 for p, q in zip(now, pattern["pts"])
+            )
+        )
+        if stays:
+            if srcs != list(whole["srcs"]) or "scale" not in pattern:
+                noted = True
+                pattern = dict(pattern, **new)
+            keep.append(pattern)
+            continue
+        if pattern["tags"]:
+            drawing._erase(view, pattern["tags"])
+            changed = True
         tags, shape = _draw_pattern(view, now) if len(now) >= 2 else (None, None)
         if tags:
-            keep.append({"tags": tags, "pts": now, "kind": shape[0]})
-    if changed:
+            keep.append(dict(new, tags=tags, pts=now, kind=shape[0]))
+            changed = True
+        else:
+            gone.append(dict(new, tags=[], pts=now))
+    if changed or noted:
         _save_patterns(view, keep)
+        drawing._add(
+            view, "App::PropertyStringList", LOST_PATTERNS, [json.dumps(p) for p in gone]
+        )
+    if changed:
         try:
             view.recompute()  # (cosmetic lines are drawn from the view's last recompute)
         except Exception as exc:

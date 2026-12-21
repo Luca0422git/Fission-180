@@ -9,6 +9,7 @@ every failed check and "beside check done <n>" at the end."""
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from fission180 import extrude_bodies as eb
 
 V = App.Vector
@@ -104,8 +105,7 @@ def platter():
     test of a letter's wall 1 ms). The answers stay right, the costly tests are few (counted in
     eb.WORK: the same on every machine), and a check that would need more stops at its budget
     with the answer it gives most designs."""
-    import time
-
+    
     plate, top = _platter()
     prism = top.extrude(V(0, 0, 5))
     edges = list(top.Edges)
@@ -117,9 +117,9 @@ def platter():
         ("beside", lambda: eb.beside(plate, prism, edges), False, 12, 300),
     ):
         before = dict(eb.WORK)
-        start = time.monotonic()
+        start = work_clock.start()
         got = run()
-        took = time.monotonic() - start
+        took = work_clock.since(start)
         spent = {k: eb.WORK[k] - before.get(k, 0) for k in eb.WORK}
         _print(got == want, "platter, %s: %s" % (name, want))
         _print(spent["inside"] <= inside and spent["domain"] <= domain,

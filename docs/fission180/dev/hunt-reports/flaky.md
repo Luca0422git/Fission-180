@@ -51,6 +51,25 @@ host), so everything here comes from the job logs and from runs in the sandbox.
 - **Fix (test):** the cut's picture, live or still, must show at every move, and the live one at more
   than half of them. The colour is read at the first move from the 20th on that shows the live picture.
 
+### 5. A formula typed for a shape being drawn could vanish (sketch_value_new_params [d_drawn2])
+
+"D the next circle was drawn", about 1 run in 6 on a busy machine. Two bugs in the app, each of which gives
+exactly that failure. Which of the two hit in a given run cannot be told afterwards; both are fixed.
+
+- **A nudge of the mouse threw the formula away.** At every pointer move FreeCAD gives the keyboard to its own
+  value box. Fission's text box on top took that for a click elsewhere and closed. Shown: "=Di", a small
+  move, "a + 3", Enter: no circle, every time. Another window in front for a moment did the same.
+  Now only a click in the view drops the text; the text box takes the keyboard back, and a key that
+  arrives in between is passed on to it.
+- **The new circle's box could be taken for the last one's.** Fission remembered the box last typed into, and
+  compares boxes by their address in memory. FreeCAD makes new boxes for every shape, at the same few
+  addresses again and again (one address served 7 of 15 circles). When two in a row matched, the new
+  box counted as already typed into, and "=Dia + 3" went into FreeCAD's number box (seen: "=Dia mm").
+  A box is now forgotten when FreeCAD deletes it.
+- **Checks:** the scenario now nudges the mouse in the formula and before Enter, and looks that the last box is
+  forgotten. With the old code 3 of its 79 checks fail, "the next circle was drawn []" among them.
+- 52 undisturbed tries under load never failed: only forcing the order showed it.
+
 ## Found, not fixed
 
 ### exchange_get_latest [l6_opened]: GitHub's failure is not explained yet
@@ -62,7 +81,7 @@ host), so everything here comes from the job logs and from runs in the sandbox.
 - **Not the cause** (each forced on purpose, Wheel stayed in front): the window losing the keyboard
   before, during or after Open and getting it back, in seven orders, with the keyboard in the browser
   or in the 3D view; Wheel's tab having another title at that moment; the file opened once more while
-  loaded. Also 120 Opens from the menu with varied pauses (0 wrong), and 16 runs of the scenario.
+  loaded. Also 120 Opens from the menu with varied pauses (0 wrong), and about 20 runs of the scenario.
 - **What is there now:** L6 notes every design and tab that comes to the front, when, and from which
   line. The next failure on GitHub prints that list in its message: start there.
 
@@ -73,3 +92,22 @@ host), so everything here comes from the job logs and from runs in the sandbox.
 - **auto_operation_into [r1_in]** (run 50201012653): the scenario forces that order with its own clock
   since. 3 of 3 under --stress here.
 - **cam_setup, 11 mm for 10** (headless): left to hunt/manufacture as asked. 0 failures in 2 runs here.
+
+## Tests run
+
+- Golden twice: `{'pass': 720, 'xfail': 2}`, all passed. Headless twice: 1099 calls, 0 failed, all passed.
+- Unit: 6740 tests OK (before fixes 3 to 5); the `test_s*` files again after fix 5: 1330 OK.
+- Scenarios, 3 times each under --stress: 24, all 3 of 3 but extrude_cut_drag_live (2 of 3, fix 4).
+- Scenarios once under --stress: 61 passed, 0 failed. Once at normal speed: 31 passed, 0 failed.
+  **The sweep of all of about 1,010 scenarios is not finished** (stopped to keep the session small): one
+  pass under --stress takes 10 to 12 hours in the sandbox.
+- After fix 5: 15 sketch and key scenarios once each, all passed (sketch_value_new_params, book_sketch_c_names,
+  book_sketch_c_scale, book_sketch_b_dimension, sketch_qa, sketch_qa_keys, sketch_tools_circles, _draw, _slots,
+  _audit, sketch_options, sketch_everyday_part, sketch_glyphs, sketch_infer_undo, keys).
+
+## Change list
+
+- Linux: holding a tool's key down no longer opens the tool twice (Extrude lost the face picked for it).
+- Opening a design brings that design to the front, also when another one's name begins the same.
+- Sketch: moving the mouse while typing a formula or a name for a line, rectangle or circle no longer throws
+  it away, and the next shape's formula is no longer lost now and then.
