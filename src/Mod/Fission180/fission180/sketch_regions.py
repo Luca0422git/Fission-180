@@ -175,11 +175,118 @@ def gap_limit(edges):
     return min(GAP_MAX, max(GAP_MIN, GAP_SHARE * size))
 
 
-def _box_near(box, point, reach):
-    return (
-        box.XMin - reach <= point.x <= box.XMax + reach
-        and box.YMin - reach <= point.y <= box.YMax + reach
-    )
+def _ends(edges):
+    """[(point, edge index)] of both ends of every curve that has ends."""
+    found = []
+    for index, edge in enumerate(edges):
+        try:
+            if edge.isClosed() or len(edge.Vertexes) < 2:
+                continue
+            found.append((edge.Vertexes[0].Point, index))
+            found.append((edge.Vertexes[-1].Point, index))
+        except Exception:
+            continue
+    return found
+
+
+class _Ends:
+    """The curves' ends, and what lies near a point (for bridges and open_ends)."""
+
+    def __init__(self, edges, reach, tolerance):
+        self.edges = edges
+        self.tolerance = tolerance
+        self.ends = _ends(edges)
+        self.boxes = []  # (index, xmin, ymin, xmax, ymax), grown by the reach
+        if self.ends:
+            for index, edge in enumerate(edges):
+                try:
+                    box = edge.BoundBox
+                    self.boxes.append((index, box.XMin - reach, box.YMin - reach,
+                                       box.XMax + reach, box.YMax + reach))  # fmt: skip
+                except Exception:
+                    continue
+        self.cell = max(reach, tolerance) * 2.0
+        self.grid = {}
+        for k, (point, _i) in enumerate(self.ends):
+            self.grid.setdefault(self._cell(point), []).append(k)
+        self.free = [k for k in range(len(self.ends)) if self._is_free(k)]
+
+    def _cell(self, point):
+        return int(point.x // self.cell), int(point.y // self.cell)
+
+    def near(self, k, reach):
+        """The numbers of the other ends within reach of end k."""
+        point = self.ends[k][0]
+        gx, gy = self._cell(point)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for other in self.grid.get((gx + dx, gy + dy), ()):
+                    if other != k and (self.ends[other][0] - point).Length <= reach:
+                        yield other
+
+    def on_curves(self, k, reach):
+        """[(distance, nearest point, curve)] of the other curves within reach of end k."""
+        import Part
+
+        point, index = self.ends[k]
+        x, y = point.x, point.y
+        close = [j for j, x0, y0, x1, y1 in self.boxes if x0 <= x <= x1 and y0 <= y <= y1]
+        found, vertex = [], None
+        for j in close:
+            if j == index:
+                continue
+            try:
+                if vertex is None:
+                    vertex = Part.Vertex(point)
+                distance, pairs, _info = self.edges[j].distToShape(vertex)
+                if distance <= reach:
+                    found.append((distance, pairs[0][0], j))
+            except Exception:
+                continue
+        return found
+
+    def _is_free(self, k):
+        """True when end k touches no other curve."""
+        if any(True for _o in self.near(k, self.tolerance)):
+            return False
+        return not self.on_curves(k, self.tolerance)
+
+    def _crossed(self, k, other, distance):
+        """True when end k's curve already crosses `other` right beside the end (it was
+        drawn a hair too long, not too short): there is no gap."""
+        point, index = self.ends[k]
+        if other == index:
+            return False  # (its own other end: an arc that is almost a full circle)
+        try:
+            apart, pairs, _info = self.edges[index].distToShape(self.edges[other])
+            return apart <= self.tolerance and any(
+                (pair[0] - point).Length <= 10.0 * distance for pair in pairs
+            )
+        except Exception:
+            return False
+
+    def gap(self, k, limit):
+        """(distance, the point the free end k misses, that end's number or None for the
+        middle of a curve) when it is within limit and much nearer than the curves' own
+        lengths; else None."""
+        point, index = self.ends[k]
+        own = self.edges[index].Length
+        free = set(self.free)
+        found = []
+        for other in self.near(k, limit):
+            if other in free:
+                j = self.ends[other][1]
+                distance = (self.ends[other][0] - point).Length
+                if distance <= GAP_OF_EDGE * min(own, self.edges[j].Length):
+                    found.append((distance, self.ends[other][0], other, j))
+        if not found:
+            for distance, target, j in self.on_curves(k, limit):
+                if distance <= GAP_OF_EDGE * own:
+                    found.append((distance, target, None, j))
+        for distance, target, other, j in sorted(found, key=lambda f: f[0]):
+            if not self._crossed(k, j, distance):
+                return distance, target, other
+        return None
 
 
 def bridges(edges, tolerance=TOLERANCE, limit=None):
@@ -192,111 +299,48 @@ def bridges(edges, tolerance=TOLERANCE, limit=None):
 
     if limit is None:
         limit = gap_limit(edges)
-    ends = []  # (point, edge index)
-    for index, edge in enumerate(edges):
-        try:
-            if edge.isClosed() or len(edge.Vertexes) < 2:
-                continue
-            ends.append((edge.Vertexes[0].Point, index))
-            ends.append((edge.Vertexes[-1].Point, index))
-        except Exception:
-            continue
-    if not ends:
-        return []
-    boxes = []
-    for edge in edges:
-        try:
-            boxes.append(edge.BoundBox)
-        except Exception:
-            boxes.append(None)
-    cell = max(limit, tolerance) * 2.0
-    grid = {}
-    for k, (point, _i) in enumerate(ends):
-        grid.setdefault((int(point.x // cell), int(point.y // cell)), []).append(k)
-
-    def near_ends(k, reach):
-        point = ends[k][0]
-        gx, gy = int(point.x // cell), int(point.y // cell)
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                for other in grid.get((gx + dx, gy + dy), ()):
-                    if other != k and (ends[other][0] - point).Length <= reach:
-                        yield other
-
-    def on_curve(point, index, reach):
-        """[(distance, nearest point, curve)] of the other curves within reach of point."""
-        found = []
-        vertex = None
-        for j, edge in enumerate(edges):
-            if j == index or boxes[j] is None or not _box_near(boxes[j], point, reach):
-                continue
-            try:
-                if vertex is None:
-                    vertex = Part.Vertex(point)
-                distance, pairs, _info = edge.distToShape(vertex)
-                if distance <= reach:
-                    found.append((distance, pairs[0][0], j))
-            except Exception:
-                continue
-        return found
-
-    def crossed(point, index, other, distance):
-        """True when the curve already crosses `other` right beside its end (it was drawn a
-        hair too long, not too short): there is no gap."""
-        if other == index:
-            return False  # (its own other end: an arc that is almost a full circle)
-        try:
-            _d, pairs, _info = edges[index].distToShape(edges[other])
-            return _d <= tolerance and any(
-                (pair[0] - point).Length <= 10.0 * distance for pair in pairs
-            )
-        except Exception:
-            return False
-
-    free = []
-    for k, (point, index) in enumerate(ends):
-        if any(True for _o in near_ends(k, tolerance)):
-            continue
-        if on_curve(point, index, tolerance):
-            continue
-        free.append(k)
-    if not free:
-        return []
-    free_set = set(free)
+    ends = _Ends(edges, limit, tolerance)
     made, done = [], set()
-    for k in free:
-        point, index = ends[k]
-        own = edges[index].Length
-        best = None
-        for other in near_ends(k, limit):
-            if other not in free_set:
-                continue
-            distance = (ends[other][0] - point).Length
-            if distance > GAP_OF_EDGE * min(own, edges[ends[other][1]].Length):
-                continue
-            if (best is None or distance < best[0]) and not crossed(
-                point, index, ends[other][1], distance
-            ):
-                best = (distance, ends[other][0], other)
-        if best is None:
-            for distance, target, j in on_curve(point, index, limit):
-                if distance > GAP_OF_EDGE * own:
-                    continue
-                if (best is None or distance < best[0]) and not crossed(
-                    point, index, j, distance
-                ):
-                    best = (distance, target, None)
-        if best is None or best[0] <= tolerance:
+    for k in ends.free:
+        gap = ends.gap(k, limit)
+        if gap is None or gap[0] <= tolerance:
             continue
-        pair = (min(k, best[2]), max(k, best[2])) if best[2] is not None else (k, None)
+        pair = (k, None) if gap[2] is None else (min(k, gap[2]), max(k, gap[2]))
         if pair in done:
             continue
         done.add(pair)
         try:
-            made.append(Part.LineSegment(point, best[1]).toShape())
+            made.append(Part.LineSegment(ends.ends[k][0], gap[1]).toShape())
         except Exception:
             continue
     return made
+
+
+NEAR_MISS_SHARE = 0.02  # of the sketch's size: a gap this narrow may be taken for closed
+
+
+def open_ends(edges, near_only=False, tolerance=TOLERANCE):
+    """The points where the curves are open: ends that touch nothing and are not closed as a
+    hair wide (bridges). near_only: only those that miss another curve by a little, a gap
+    that is easily taken for closed on the screen."""
+    import Part
+
+    edges = [e for e in edges if e is not None and not e.isNull() and e.Length > tolerance]
+    if not edges:
+        return []
+    closed = gap_limit(edges)
+    reach = max(closed, NEAR_MISS_SHARE * Part.Compound(edges).BoundBox.DiagonalLength)
+    ends = _Ends(edges, reach, tolerance)
+    found = []
+    joined = set()  # (an end that another one was joined to is closed too)
+    for k in ends.free:
+        gap = ends.gap(k, closed)
+        if gap is not None:
+            joined.update((k, gap[2]))
+    for k in ends.free:
+        if k not in joined and not (near_only and ends.gap(k, reach) is None):
+            found.append(ends.ends[k][0])
+    return found
 
 
 def self_crossings(points):
