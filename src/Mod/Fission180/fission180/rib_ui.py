@@ -368,7 +368,7 @@ class RibPanel(Panel):
 
     # -- start --------------------------------------------------------------------------------------------
     def _start(self):
-        if self.body is None:
+        if commands.nothing_to_use():
             self.message.setText("Create a sketch first (Create Sketch).")
             return
         self.refs = selected()
@@ -783,7 +783,7 @@ def _start(kind):
     try:
         if not commands.finish_open_dialog():
             return
-        if commands.find_body() is None:
+        if commands.nothing_to_use():
             commands.tell(
                 "%s needs a part and a sketch curve: make the part first."
                 % ("Web" if kind == "web" else "Rib")

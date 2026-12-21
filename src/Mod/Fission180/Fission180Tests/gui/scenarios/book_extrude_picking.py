@@ -515,6 +515,62 @@ def k11_revolve():
     h.check("K11 and the Axis box waits", p.active == "axis", p.active)
 
 
+def k11_empty():
+    from fission180 import commands
+
+    h.check("K11 the body made for the cancelled command is gone: the active component is empty",
+            commands.find_body() is None)
+
+
+def open_other(name, panel_class):
+    """CREATE > `name` with the empty component active: its dialog opens and waits for picks."""
+
+    def step():
+        h.click_empty()
+        sketch_input.menu_item("CREATE", name)
+
+    def there():
+        p = panel_class().last
+        return p is not None and not p._closed
+
+    step.__name__ = "k11_%s" % name.lower()
+    step.done = there
+    step.done_what = "the %s dialog is open" % name
+
+    def waits():
+        text = panel_class().last.message.text()
+        h.check("K11 %s takes picks with an empty component active" % name,
+                "Create a sketch first" not in text, text)
+
+    waits.__name__ = step.__name__ + "_waits"
+
+    def shut():
+        h.task_button("Cancel")
+
+    shut.__name__ = step.__name__ + "_cancel"
+    shut.done = lambda: not there()
+    shut.done_what = "the %s dialog is closed" % name
+    return [step, waits, shut]
+
+
+def _sweep():
+    from fission180 import sweep_ui
+
+    return sweep_ui.SweepPanel
+
+
+def _loft():
+    from fission180 import loft_ui
+
+    return loft_ui.LoftPanel
+
+
+def _pipe():
+    from fission180 import pipe_ui
+
+    return pipe_ui.PipePanel
+
+
 steps = [
     k1_setup, press_e, k1_open, k1_area, k1_face, cancel,
     k2_at_once, k2_taken, cancel,
@@ -526,7 +582,9 @@ steps = [
     k8_setup, press_e, k8_edge, k8_face, cancel,
     k9_plane, press_e, k9_click_through, k9_face, cancel,
     k10_setup, press_e, k10_first, k10_second, k10_both, cancel,
-    k11_setup, press_e, k11_extrude, cancel, open_revolve, k11_revolve, cancel,
+    k11_setup, press_e, k11_extrude, cancel, k11_empty, press_e, k11_extrude, cancel,
+    open_revolve, k11_revolve, cancel,
+    *open_other("Sweep", _sweep), *open_other("Loft", _loft), *open_other("Pipe", _pipe),
 ]
 
 h.run("book_extrude_picking", steps, paced_by="state")

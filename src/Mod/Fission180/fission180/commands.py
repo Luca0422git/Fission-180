@@ -83,6 +83,21 @@ def find_body():
     return candidates[0]
 
 
+def nothing_to_use():
+    """True when the design has nothing a feature tool could take: no body in the active
+    component, and no sketch or body anywhere else. An empty component that is active is no
+    reason to refuse: a profile of any component in view is taken (Fusion). Revolve, Sweep, Loft
+    and Pipe asked for a sketch there, with one in full view, and Extrude's dialog picked
+    nothing (2026-12-21)."""
+    if find_body() is not None:
+        return False
+    doc = App.ActiveDocument
+    return doc is None or not any(
+        obj.TypeId == "PartDesign::Body" or obj.isDerivedFrom("Sketcher::SketchObject")
+        for obj in doc.Objects
+    )
+
+
 def not_made_yet(body):
     """True for a body that has solid steps but whose Tip is none of them: the history
     marker stands before its first step (timeline_ops.roll), so at the marker it does not
