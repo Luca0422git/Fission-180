@@ -230,16 +230,20 @@ def per_body_overwrite():
                 stream.write("kept")
         a = call("export", args)
         kept = all(_read(p) == b"kept" for p in files)
+        # (the 2026-12-20 report: the question waited all night for a person; nobody is
+        # asked now, the call says overwrite)
         h.check(
-            "replacing them asks the person once, naming both files",
-            len(asked) == 1 and all(os.path.basename(p) in asked[0] for p in files),
-            asked,
+            "without overwrite: refused naming both files, nobody asked, nothing written",
+            a["is_error"]
+            and not asked
+            and kept
+            and all(os.path.basename(p) in a["text"] for p in files)
+            and "overwrite true" in a["text"],
+            (asked, a["text"][:300]),
         )
-        h.check("denied: refused and nothing written", a["is_error"] and kept, a["text"][:300])
-        s["allow"] = True
-        a = call("export", args)
+        a = call("export", dict(args, overwrite=True))
         replaced = all(_read(p) != b"kept" for p in files)
-        ok("allowed: both files replaced", a, len(asked) == 2 and replaced)
+        ok("overwrite true: both files replaced, nobody asked", a, not asked and replaced)
     finally:
         bridge.ASK = None
 
