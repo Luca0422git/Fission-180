@@ -944,6 +944,8 @@ def extend_end(sketch, geo, pos, point, other, increment):
     specs = [_tuple(c) for c in sketch.Constraints]
     partner = _partner_of(specs, geo, pos)
     plan = tcore.cut_back_plan(specs, geo, pos, kind, partner, lambda _i, _e: False)
+    # a reference dimension holds nothing: it stays and shows the new length
+    plan = {i: new_spec for i, new_spec in plan.items() if sketch.Constraints[i].Driving}
     _change_end(sketch, geo, pos, new, plan, partner)
     if partner is not None:
         spec = Sketcher.Constraint("PointOnObject", partner[0], partner[1], geo)
