@@ -133,7 +133,9 @@ class UnknownName(ParameterError):
 
 def check_name(name, existing=()):
     """Raise ParameterError unless `name` can be a parameter name."""
-    if not name or not _IDENT.fullmatch(name):
+    if not name:
+        raise ParameterError("Give the parameter a name.")
+    if not _IDENT.fullmatch(name):
         raise ParameterError(
             "'%s' is not a valid name: use letters, digits and _, starting with a letter." % name
         )

@@ -349,12 +349,22 @@ class ParametersDialog(QtWidgets.QDialog):
             button.setAutoDefault(False)  # Enter in a cell ends the cell, not the dialog
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        # OK clicked with a cell still open ends the cell first: when that value is refused the
+        # same click must not close the dialog with the reason (2026-12-21 hunt)
+        self._just_refused = False  # a refusal the lists were not filled again after yet
+        self._stay = False  # this click on OK refused a value
+        self._changed_any = False  # a change stands (else OK leaves no undo step)
+        buttons.button(QtWidgets.QDialogButtonBox.Ok).pressed.connect(self._ok_pressed)
         layout.addWidget(buttons)
         self.reload()
 
     # -- filling -------------------------------------------------------------------------------
+    def _ok_pressed(self):
+        self._stay = self._just_refused
+
     def reload(self):
         self._loading = True
+        self._just_refused = False
         try:
             user_rows = self._fill_user()
             model_rows = self._fill_model()
@@ -492,6 +502,8 @@ class ParametersDialog(QtWidgets.QDialog):
             refused = str(exc) or exc.__class__.__name__
             self.say(refused)
             log("parameters: not changed: %s" % refused)
+        self._just_refused = bool(refused)
+        self._changed_any = self._changed_any or not refused
         QtCore.QTimer.singleShot(0, self.reload)
         return refused
 
@@ -645,9 +657,13 @@ class ParametersDialog(QtWidgets.QDialog):
                 pass
 
     def accept(self):
+        if self._stay:
+            self._stay = False
+            return
         try:
             self.doc.recompute()
-            self._close_step(False)
+            # (only refused changes, each put back: nothing for Undo to take back)
+            self._close_step(not self._changed_any)
             log("parameters changed")
         except Exception as exc:
             warn("Change Parameters: %s" % exc)
