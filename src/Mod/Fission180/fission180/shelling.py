@@ -1324,13 +1324,67 @@ def build(shape, names, options, tags=None):
     except Unshelled:
         if join == 2 and _rounded_works(shape, names, opts):
             raise ShellError(SHARP_UNSHELLED)
+        _no_thickness_works(shape, solid, faces, names, opts, join)
         raise
     except KernelGaveUp:
         # "Try a thinner wall" is wrong when no thinner sharp wall is built either but the
         # rounded one is (an outside wall on a box with rounded top edges, open at the
         # bottom): say what works.
         _sharp_gives_up(shape, names, opts, join)
+        _no_thickness_works(shape, solid, faces, names, opts, join)
         raise
+    except ShellError as exc:
+        if "run into each other" in str(exc):
+            _no_thickness_works(shape, solid, faces, names, opts, join)
+        raise
+
+
+# The thinnest wall asked of OpenCASCADE to tell "too thick" from "cannot offset this part".
+PROBE = 0.01  # mm
+KERNEL_CANNOT = (
+    "FreeCAD's geometry kernel cannot offset the faces of this part: it gives up even for a "
+    "%g mm wall, so no wall thickness works here: the thickness is not the problem. It "
+    "happens where flat faces meet a curved face at a corner, as an Intersect or a cut across "
+    "a curved side leaves them. Shell the part before that step, or shell its pieces and "
+    "join them."
+)
+_PROBED = {}  # (part, faces, join, walls) -> True when OpenCASCADE gave up at PROBE as well
+PROBED_KEPT = 16
+
+
+def _no_thickness_works(shape, solid, faces, names, opts, join):
+    """A wall refused as too thick (or OpenCASCADE's error) when no wall at all can be made
+    on this part, not even a PROBE mm one: raises ShellError saying that. A display-stack
+    envelope (spline sides cut by flat faces) was refused as "too thick: the walls run into
+    each other" at every thickness, the AI told "tried down to 0.01 mm" (2026-12-20, issue
+    4): OpenCASCADE's offset gives up on such a part whatever the thickness."""
+    inside, outside = thicknesses(opts)
+    probe = dict(opts)
+    if inside > 0:
+        probe["inside"] = min(PROBE, inside / 2.0)
+    if outside > 0:
+        probe["outside"] = min(PROBE, outside / 2.0)
+    thinnest = min(t for t in thicknesses(probe) if t > 0) if inside > 0 or outside > 0 else 0
+    if not thinnest:
+        return
+    try:
+        key = (shape.hashCode(), tuple(names), join, thicknesses(probe))
+    except Exception:
+        return
+    cannot = _PROBED.get(key)
+    if cannot is None:
+        try:
+            _walls(shape, solid, faces, names, probe, join, None)
+            cannot = False
+        except ShellError:
+            cannot = True
+        except Exception:
+            cannot = False  # (not known: the refusal stays as it was)
+        while len(_PROBED) >= PROBED_KEPT:
+            _PROBED.pop(next(iter(_PROBED)))
+        _PROBED[key] = cannot
+    if cannot:
+        raise ShellError(KERNEL_CANNOT % thinnest)
 
 
 def _walls(shape, solid, faces, names, opts, join, tags):
