@@ -669,7 +669,8 @@ def handle_size_at(view, point, pixels=None, lo=None, hi=None):
 
     pixels = arrow_box_core.ARROW_PIXELS if pixels is None else pixels
     lo = arrow_box_core.MIN_SIZE if lo is None else lo
-    return arrow_box_core.handle_size(mm_per_pixel(view, point), pixels, lo, hi)
+    scale = pointer.drawn_pixel_mm(view, point) or mm_per_pixel(view, point)  # (VR's own size there)
+    return arrow_box_core.handle_size(scale, pixels, lo, hi)
 
 
 def on_top_root(coin, place):
