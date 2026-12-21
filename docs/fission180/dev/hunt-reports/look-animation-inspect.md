@@ -22,6 +22,23 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
    or face is). Check: scenario `hunt_inspect_components` C, D.
 7. **Measure forgot a measured component when a step was undone while it was open** (the AI's undo; a
    person's Ctrl+Z ends Measure). Check: `hunt_inspect_components` E.
+8. **Publish Video as PNG images deleted a folder.** Save As "Pictures" with PNG chosen, where a folder
+   "Pictures" is there already: the whole folder went, with everything in it. Now only pictures of an
+   earlier video (`frame_00001.png`...) are replaced. Check: scenario `book_animation_publish` (a
+   person's file in the folder) and `test_animation_core` SaveAs; both failed before.
+9. **A video named "Arm v1.2" got no .mp4 ending** (".2" was taken for a file type), so Windows would not
+   open it; choosing another File Type turned it into "Arm v1". Check: SaveAs.
+10. **The last moment was missing from a video** when the storyboard's length is no whole number of
+    frames (2.3 s at 24 a second ended at 2.292 s). Check: `test_animation_core` Frames.
+11. **Animation: a part moved in the middle of a turn jumped somewhere else on OK, and Restore Home there
+    did not bring it home.** The new action was put before the running one. Check: `test_animation_core`
+    "recorded during a turn" (153 of 500 random storyboards wrong before).
+12. **Reverse Storyboard showed a part that was hidden** when Hide had been recorded twice. Check: "a
+    second hide".
+13. **A turn's trail line stayed the old arc when only its axis or centre changed.** Check:
+    `look_inspect_hunt_check` E.
+14. **Test runner:** two `run_tests.sh` started together lost each other's font set-up, and `neon_switch`
+    then failed for its fonts only (`run_tests.sh`, a file name per run).
 
 ## Found, not fixed
 
@@ -43,3 +60,7 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 - Measure: click a picked body or component again to drop it.
 - Interference finds overlaps of bodies whose name contains "|", and its volumes match Measure's.
 - Draft Analysis: walls drafted exactly the asked angle are no longer red.
+- Publish Video: PNG pictures no longer delete a folder of the same name with your own files in it.
+- Publish Video: names with a dot ("Arm v1.2") get their .mp4 ending; the video shows the very last moment.
+- Animation: moving a part while it is turning leaves it where you put it; Restore Home always brings it home.
+- Animation: Reverse keeps hidden parts hidden; trail lines follow a changed axis.

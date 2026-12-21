@@ -13,6 +13,8 @@ C  Interference: a body named "Left|Right" keeps its row (the "|" lost it: "the 
    overlap"); the volume a spline wall shares is the one Measure gives for the same solid.
 D  Draft Analysis with the range N .. N on a block drafted exactly N degrees, turned round the
    pull: every wall has enough draft (half of them were red); a wall 0.01 degree short is red.
+E  The trail line of a turn is drawn again when only its axis, its centre or its order changes
+   (what the view compares left them out: the old arc stayed on the screen).
 Prints "hunt check OK|BAD <what>" per check and "hunt check done <n>".
 """
 
@@ -191,8 +193,23 @@ def _d_draft():
         _print(short == {"vertical"}, "D asked 0.01 more than %g: %s" % (degrees, sorted(short)))
 
 
+def _e_trails():
+    from fission180 import animation_core as core
+    from fission180 import animation_view
+
+    board = core.new_storyboard("S")
+    act = core.record_transform(board, "A", (0, 0, 0), (0, 0, 1), 90.0, (0, 0, 0), 2.0)
+    board["trails"] = ["A"]
+    for name, value in (("axis", [1.0, 0.0, 0.0]), ("pivot", [30.0, 0.0, 0.0]), ("order", "mr")):
+        before = animation_view._trail_key(None, board)
+        act[name] = value
+        after = animation_view._trail_key(None, board)
+        _print(before != after, "E the trail follows a changed %s" % name)
+        _print(after == animation_view._trail_key(None, board), "E ...and is kept otherwise")
+
+
 def main():
-    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft):
+    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails):
         try:
             part()
         except Exception as exc:
