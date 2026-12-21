@@ -603,6 +603,18 @@ def loose_result(study):
         from .simulation_panels import doc_units
 
         length = doc_units(study.Document)["length"]
+        strain = (data["stats"].get("strain") or {}).get("max")
+        if core.bends_that_far(float(moved), float(strain or 0.0), size):
+            return (
+                "Solved, but the model bends by %s, more than half its own size (%s): the load is "
+                "far too big for it. Check the size of the loads and their units and the study "
+                "material; these results are not meaningful (a static stress study is for small "
+                "movements)."
+                % (
+                    score.format_quantity(moved, "length", 3, length),
+                    score.format_quantity(size, "length", 3, length),
+                )
+            )
         return (
             "Solved, but the model moved %s, more than half its own size (%s): it is not "
             "held enough (a part can still turn or slide about what holds it). Check the "

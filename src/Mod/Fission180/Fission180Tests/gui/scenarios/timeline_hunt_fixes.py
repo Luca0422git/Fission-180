@@ -224,16 +224,25 @@ def n_made():
     made = [o for o in doc().Objects if o.TypeId == "App::Part" and o.Name not in S["parts"]]
     h.check("N the dialog was finished", closed())
     h.check("N ...the component made", len(made) == 1, [o.Label for o in made])
+    # (the marker now stands before the new component: at the marker it does not exist yet, so
+    # the design itself takes new work, timeline_undo_hunt C; until 2026-12-21 the hidden
+    # component stayed the active one)
+    active = components.active_component(doc())
+    h.check("N ...it is after the marker: the root takes new work", active is None, active)
+    S["made"] = made[0].Name if made else "?"
+    t.drag_marker(to_end=True)
+
+
+def n_active():
+    from fission180 import components
+
     active = components.active_component(doc())
     h.check(
-        "N ...and active (Activate was ticked)",
-        bool(made) and active is made[0],
+        "N the marker at the end: it is active (Activate was ticked)",
+        active is not None and active.Name == S["made"],
         active and active.Label,
     )
-    # (the drop itself lands in the new component's own timeline, which is all the timeline
-    # shows once it is active, as in Fusion)
     components.set_active(None, doc())
-    t.drag_marker(to_end=True)
 
 
 # == D ========================================================================================
@@ -386,7 +395,7 @@ h.run(
     + [f_start, f_edge, f_radius, f_ok, component]
     + [p_back, p_rolled, p_end]
     + [u_to_end, u_undo, u_undone, u_redone, u_before_sketch, u_sketch_side, u_sketch_undone]
-    + [n_menu, n_drag, n_made]
+    + [n_menu, n_drag, n_made, n_active]
     + [d_delete, d_red, d_undone]
     + [e_plane, e_eye, e_eye_refused, e_back, e_rolled, e_rolled_eye, e_end]
     + [f_remove, f_find, f_said, f_undone],

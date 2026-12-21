@@ -259,8 +259,8 @@ def _resume_later(name, tries=0):
             if doc is None:
                 return
             if getattr(doc, "Restoring", False) or getattr(doc, "Recomputing", False):
-                if tries < 50:
-                    _resume_later(name, tries + 1)
+                # (however long it takes: a limit of a few seconds left big designs half set up)
+                _resume_later(name, max(1, tries))
                 return
             import FreeCADGui as Gui
 

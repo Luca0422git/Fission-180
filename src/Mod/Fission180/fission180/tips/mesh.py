@@ -196,6 +196,24 @@ TIPS = {
         ],
         "picture": "mesh_shell.png",
     },
+    "Fission180_MeshScale": {
+        "summary": "Make a mesh body bigger or smaller by a factor.",
+        "what": (
+            "Uniform scales the whole body by one factor: 2 is double the size, 0.5 is half. "
+            "Non Uniform has a factor of its own along X, Y and Z. Stays in Place says which "
+            "point does not move."
+        ),
+        "steps": [
+            "Click the mesh body.",
+            "Type the Scale Factor (or pick Non Uniform and type X, Y and Z Scale).",
+            "Pick what Stays in Place, then click OK.",
+        ],
+        "tips": [
+            "A file that came in much too big or too small has the wrong unit: double-click "
+            "Insert Mesh in the timeline and choose another Unit Type.",
+        ],
+        "picture": "solid_scale.png",
+    },
     "Fission180_MeshSmooth": {
         "summary": "Smooth rough, bumpy or creased areas of a mesh body.",
         "what": (

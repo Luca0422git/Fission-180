@@ -12,8 +12,9 @@ refined(shape) is removeSplitter's result when its merge is one (_kept), else Un
 under the same check, else the shape as it was (split faces, but the right solid). Where
 removeSplitter was right (nearly always) nothing changes. A merge is one when it has the same
 number of solids and shells, no more faces than before, makes no new edge shorter than
-MICRO (a sliver like the one above), and keeps every crease (an edge between two faces on
-different surfaces: a merge only takes away edges between faces on one surface), each found
+MICRO (a sliver like the one above) and no seam that lies off its wall (_bad_seam: such faces
+stay apart), and keeps every crease (an edge between two faces on different surfaces: a merge
+only takes away edges between faces on one surface), each found
 by its middle point among the merged edges (a merge can join a crease with the next piece of
 the same line into one edge), their boxes first. Only the edges whose middle is gone from the
 merged shape are looked at, and each face's surface key is made once: about 13 ms a merge on
@@ -178,7 +179,7 @@ def _inside(point, box):
     )
 
 
-def _kept(before, after):
+def _kept(before, after, why=None):
     """True when `after` (a merge of `before`) took away nothing but edges between two faces
     on one surface."""
     import Part
@@ -198,6 +199,7 @@ def _kept(before, after):
                 continue
         edges = after.Edges
         middles = {}
+        seen = {}
         for edge in edges:
             try:
                 key = _point_key(_middle(edge))
@@ -213,6 +215,10 @@ def _kept(before, after):
                 pole = _degenerated(edge) and 0.0 <= length < 1e-9
                 if length < MICRO and not pole:
                     return False  # (a new sliver of an edge)
+                if key is not None and _bad_seam(edge, before, edges, seen):
+                    if why is not None:
+                        why.append("seam")
+                    return False
             if key is not None:
                 middles.setdefault(key, []).append(edge)
         # only an edge whose middle is not a middle of the merged edges can be a crease that
@@ -248,6 +254,35 @@ def _kept(before, after):
         return False
 
 
+def _bad_seam(edge, before, edges, seen):
+    """True when `edge`, new in a merge of `before`, is a B-spline made of two straight seams of
+    a round wall that ends slanted (a rod made longer, its end tilted): removeSplitter's comes
+    out off the wall there, and OpenCASCADE's check of booleans fails on it. The faces
+    then stay apart: UnifySameDomain made a straight line of the seams on some such parts and
+    never came back on others (an endless loop in IntUnifyFaces, 2026-12-21). Between two
+    circles removeSplitter's seam is right."""
+    if type(edge.Curve).__name__ != "BSplineCurve":
+        return False
+    if not seen:  # read once for the whole merge
+        seen["splines"] = [
+            e.BoundBox for e in before.Edges
+            if not _degenerated(e) and type(e.Curve).__name__ == "BSplineCurve"
+        ]
+        seen["slanted"] = [
+            v.Point for e in edges
+            if not _degenerated(e)
+            and type(e.Curve).__name__ not in ("Line", "Circle", "BSplineCurve")
+            for v in e.Vertexes
+        ]
+    if not seen["slanted"]:
+        return False
+    box = edge.BoundBox
+    box.enlarge(1e-3)
+    if any(box.isInside(b) for b in seen["splines"]):
+        return False  # (a curve that was there)
+    return any((v.Point - p).Length < 1e-6 for v in edge.Vertexes for p in seen["slanted"])
+
+
 def splitter(shape):
     """FreeCAD's removeSplitter of a copy of `shape`: removeSplitter changes the edges its
     input shares with its result (on the Tesla housing's round the part itself failed
@@ -278,12 +313,15 @@ def refined(shape, order=("splitter", "unify"), what=""):
             return shape
     except Exception:
         return shape
+    why = []
     for how in order:
+        if why and how == "unify":
+            break  # (_bad_seam: UnifySameDomain can hang on such a part)
         try:
             merged = splitter(shape) if how == "splitter" else _unify(shape)
         except Exception:
             continue
-        if _kept(shape, merged):
+        if _kept(shape, merged, why):
             _COUNTS["first" if how == order[0] else "second"] += 1
             if how != order[0]:
                 _log("refine%s: %s merged faces wrongly, %s used" % (_what(what), order[0], how))

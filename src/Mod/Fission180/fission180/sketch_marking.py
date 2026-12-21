@@ -40,6 +40,9 @@ RING = [
     item("2-Point Rectangle", "Sketcher_CreateRectangle", "sk_rect_2pt", "R"),
 ]
 
+# QUEST HOOK (fission180/quest_shell.py sets it; None on a PC): what the list leaves out (what only moves
+# the 3D view's camera: nobody in the headset sees it)
+LEAVE_OUT = None
 LIST = [
     item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
     item("Trim", ("Fission180_SketchTrim", "Sketcher_Trimming"), "sk_trim", "T"),
@@ -223,6 +226,8 @@ def _menu_class():
                 + _link_entries()
                 + LIST
             )
+            if LEAVE_OUT is not None:
+                entries = LEAVE_OUT.keep_items(entries, cfg.SEP)
             listing = build_menu(self, entries, available)
             self.list = QtWidgets.QListWidget(self)
             self.list.setObjectName("Fission180MarkingList")

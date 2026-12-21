@@ -91,9 +91,10 @@ SKETCH_HELP = (
     "the sketch that way, and a positive extrude distance, box / cylinder / coil height, gear "
     "thickness, rib One Side or plane offset goes that way too (on a sketch an older step "
     "already extruded the other way, the extrude keeps that way, as in the dialog; "
-    "get_sketch's extrudes_toward tells). A sketch's own normal (get_sketch placement) is "
-    "FreeCAD's: -Y on XZ; holes drill into the part, and the tools that cut or split with a "
-    "plane, or grow a boss's sides from it, use that normal, as their dialogs do. Instead "
+    "get_sketch's extrudes_toward tells). get_sketch's placement normal is that plus side "
+    "(+Y on XZ); own_normal, given when it differs, is the normal the sketch is saved with "
+    "(FreeCAD's, -Y on XZ): holes drill into the part, and the tools that cut or split with a "
+    "plane, or grow a boss's sides from it, use that saved normal, as their dialogs do. Instead "
     "of a plane you can give face, a selector that picks exactly one flat "
     "face of the part; the sketch's x/y axes are then the ones Fission 180 gives that face. "
     "Sketch on the face when the sketch must follow it (holes in a top face whose height may "
@@ -110,7 +111,10 @@ GEOMETRY_HELP = (
     "<name>.x, <name>.y (rectangles) or <name>.diameter, <name>.x, <name>.y (circles). Shapes "
     "inside each other make separate areas (a circle inside a rectangle makes a ring area and "
     "a disc area); extrude and revolve without regions use the outer areas with the shapes "
-    "inside them as holes (that rectangle with its circle extrudes as a plate with a hole)."
+    "inside them as holes (that rectangle with its circle extrudes as a plate with a hole). "
+    "A number may be a parameter or formula as a text (center_rect [0, 0, \"box_l\", \"box_w\"]): "
+    "the dimensions of rect, center_rect, circle and slot (<name>.width, .x, .y, .x2, .y2) then "
+    "follow it."
 )
 
 MORE_GEOMETRY_HELP = (
@@ -150,6 +154,8 @@ STEP_HELP = (
 )
 
 EXPRESSION_HELP = (
+    "A length, angle or count given as a parameter's name or a formula follows it (\"distance\": "
+    "\"width / 2\"). "
     "Value fields can follow a parameter: expressions {field: formula} (for example "
     '{"distance": "width / 2"}) keeps the field driven by that formula.'
 )
@@ -241,6 +247,11 @@ def array(items, description="", min_items=None, max_items=None):
 
 def numbers(n, description=""):
     return array(dict(_NUMBER), description, n, n)
+
+
+def lengths(n, description=""):
+    """n lengths, each a number of mm or a text (a parameter's name: ai/formulas.py)."""
+    return array({"type": ["number", "string"], "description": "mm"}, description, n, n)
 
 
 def point2(description="[x, y] in sketch coordinates (mm)"):
@@ -481,9 +492,16 @@ def check(schema_obj, value, path, problems):
                 check(props[key], item, prefix + key, problems)
             elif schema_obj.get("additionalProperties") is False:
                 where = (" in %s" % path) if path else ""
-                problems.append(
-                    "%s is not a known argument%s%s" % (key, where, close_name(key, props, value))
-                )
+                meant = close_name(key, props, value) or _only_missing(schema_obj, value)
+                problems.append("%s is not a known argument%s%s" % (key, where, meant))
+
+
+def _only_missing(schema_obj, given):
+    """" (did you mean request?)" for an unknown argument when the one argument the tool needs
+    is missing: {"goal": ...} for plan_approach's request."""
+    missing = [k for k in schema_obj.get("required", []) if k not in given]
+    unknown = [k for k in given if k not in schema_obj.get("properties", {})]
+    return " (did you mean %s?)" % missing[0] if len(missing) == len(unknown) == 1 else ""
 
 
 def close_name(key, props, given):
@@ -699,6 +717,86 @@ def check_axis_or_pick(spec, path, problems, keys=("edge", "face")):
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
+# -- shapes that are none (the sketch tools; the AI sketch hunt, 2026-12-21) -------------------
+TINY = 1e-6  # mm: a length or a radius below this is none
+MOST_SIDES = 360  # (a polygon of 5000 sides kept the solver busy for more than ten minutes)
+
+
+def are_numbers(value, n):
+    return isinstance(value, list) and len(value) == n and all(is_type(v, "number") for v in value)
+
+
+def are_points(value):
+    return isinstance(value, list) and all(are_numbers(p, 2) for p in value)
+
+
+def apart(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) > TINY
+
+
+def check_repeats(points, path, problems, closed=False):
+    """Points that follow each other must differ (`closed`: the first one may be given again at
+    the end)."""
+    if not are_points(points):
+        return
+    for i in range(len(points) - 1):
+        if not apart(points[i], points[i + 1]):
+            problems.append(
+                "%s: points %d and %d are the same place ([%g, %g]): give each point once"
+                % (path, i + 1, i + 2, points[i][0], points[i][1])
+            )
+            return
+
+
+def in_line(points):
+    """All the points on one straight line (or in one place)."""
+    a = points[0]
+    b = max(points, key=lambda p: math.hypot(p[0] - a[0], p[1] - a[1]))
+    length = math.hypot(b[0] - a[0], b[1] - a[1])
+    if length <= TINY:
+        return True
+    return all(
+        abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / length <= TINY
+        for p in points
+    )
+
+
+def check_line(value, path, problems):
+    if are_numbers(value, 4) and not apart(value[:2], value[2:]):
+        problems.append("%s has no length: its two ends are the same place" % path)
+
+
+def check_arc(value, path, problems):
+    """[cx, cy, r, a0, a1]"""
+    if not are_numbers(value, 5):
+        return
+    if value[2] <= TINY:
+        problems.append("%s radius must be above 0" % path)
+    turn = abs(value[4] - value[3])
+    if turn <= 1e-9:
+        problems.append("%s has no length: a0 and a1 are the same angle" % path)
+    elif abs(turn - 360.0) <= 1e-9:
+        problems.append("%s goes all the way round: draw a circle [cx, cy, r] instead" % path)
+    elif turn > 360.0:
+        problems.append(
+            "%s: a0 and a1 are %g degrees apart, more than one turn (at most 360)" % (path, turn)
+        )
+
+
+def unused(args, uses, what, problems, common=("sketch", "kind", "name"), defaults=None):
+    """A problem for every argument given that this kind of the tool does not use: it was
+    taken without a word and did nothing. `defaults`: {argument: the value that says nothing}."""
+    defaults = defaults or {}
+    for key, value in args.items():
+        if key in uses or key in common:
+            continue
+        if key in defaults and value == defaults[key]:
+            continue
+        problems.append(
+            "%s does not use %s (it takes %s)" % (what, key, ", ".join(uses) or "nothing more")
+        )
+
+
 def exactly_one(args, keys, problems, what=None):
     found = [k for k in keys if k in args]
     if len(found) != 1:
@@ -725,9 +823,15 @@ LENGTH_NAMES = frozenset(
 )
 
 
+RULE_VALUE_WORDS = "expression in Thickness"
+
+
 def is_length(schema_obj, name=None):
     """A number the catalogue counts in millimetres (its description says mm, or it is one
-    of LENGTH_NAMES)."""
+    of LENGTH_NAMES). A field of a sheet metal or plastic rule is not: it is in the rule's own
+    units or an expression in Thickness (sheetmetal_core.rule_text reads it)."""
+    if RULE_VALUE_WORDS in (schema_obj.get("description") or ""):
+        return False
     kinds = schema_obj.get("type")
     kinds = kinds if isinstance(kinds, list) else [kinds]
     if "number" not in kinds:
@@ -751,15 +855,54 @@ def lengths_take_text(schema_obj, name=None):
         lengths_take_text(schema_obj["items"])
 
 
-def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None):
+_ANGLE_WORD = re.compile(r"\bdegrees?\b")
+
+
+def other_kind(schema_obj, name=None):
+    """"angle" or "count" for a number that is one of those (a parameter's name is taken for it
+    too: ai/formulas.py), else None."""
+    kinds = schema_obj.get("type")
+    kinds = kinds if isinstance(kinds, list) else [kinds]
+    if "string" in kinds or "enum" in schema_obj:
+        return None
+    if "integer" in kinds:
+        return "count"
+    if "number" in kinds:
+        words = schema_obj.get("description") or ""
+        if name in ("angle", "angle2", "taper", "taper2", "twist") or _ANGLE_WORD.search(words):
+            return "angle"
+    return None
+
+
+def lengths_from_text(
+    schema_obj, value, read, path="", problems=None, name=None, given=None, other=None
+):
     """`value` with every length given as a text ("1 1/2 in") made a number of mm by
-    `read(text)` (which raises ValueError with the reason). Returns (value, problems)."""
+    `read(text)` (which raises ValueError with the reason). Returns (value, problems).
+    given (a dict): gets {path: (text, kind)} of the texts read (ai/formulas.py).
+    other(text, kind): reads an angle or a count given as a text (without it they are left)."""
     problems = [] if problems is None else problems
     if isinstance(value, str) and isinstance(schema_obj, dict) and is_length(schema_obj, name):
         try:
-            return float(read(value)), problems
+            number_read = float(read(value))
+            if given is not None:
+                given[path] = (value, "length")
+            return number_read, problems
         except Exception as exc:
             problems.append("%s: '%s' is not a length (%s)" % (path or "the value", value, exc))
+            return value, problems
+    if isinstance(value, str) and other is not None and isinstance(schema_obj, dict):
+        kind = other_kind(schema_obj, name)
+        if kind is None:
+            return value, problems
+        try:
+            got = other(value, kind)
+            if given is not None:
+                given[path] = (value, kind)
+            return got, problems
+        except Exception as exc:
+            what = "an angle" if kind == "angle" else "a whole number"
+            problems.append("%s: '%s' is not %s (%s)" % (path or "the value", value, what, exc))
             return value, problems
     if isinstance(value, dict) and isinstance(schema_obj, dict):
         props = schema_obj.get("properties") or {}
@@ -768,7 +911,8 @@ def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None
             sub = props.get(key)
             out[key], _ = (
                 lengths_from_text(
-                    sub, item, read, (path + "." if path else "") + key, problems, key
+                    sub, item, read, (path + "." if path else "") + key, problems, key, given,
+                    other,
                 )
                 if sub is not None
                 else (item, problems)
@@ -778,7 +922,9 @@ def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None
         schema_obj.get("items"), dict
     ):
         return [
-            lengths_from_text(schema_obj["items"], item, read, "%s[%d]" % (path, i), problems)[0]
+            lengths_from_text(
+                schema_obj["items"], item, read, "%s[%d]" % (path, i), problems, None, given, other
+            )[0]
             for i, item in enumerate(value)
         ], problems
     return value, problems

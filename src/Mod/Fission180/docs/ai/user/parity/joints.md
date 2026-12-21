@@ -155,6 +155,14 @@ themselves were not reachable from the sandbox):
 8. A joint origin made with Joint Origin can be picked in the 3D view or on its browser row
    (the snap is the joint origin itself).
 
+### A part under a joint changes size
+
+The joint keeps its value: the free component goes along with the joint origin, at the same angle
+and slide (`joints.follow_geometry`, run after every rebuild before the solver; closed loops are the
+solver's). Each side also keeps the X direction, and a round edge's Z, it was made with
+(`joints._keep_stand`): a plate made longer than it is wide does not turn its jointed part. Since
+2026-12-21; `Fission180Tests/headless/assembly_hunt_check.py`.
+
 ### As-Built Joint (ASSEMBLE > As-built Joint)
 
 Pick two components (click anywhere on each, or in the browser), choose the Type; for any type

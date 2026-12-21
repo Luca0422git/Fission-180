@@ -181,6 +181,17 @@ class LeaveOut:
 QUEST = LeaveOut(ON_THE_PC, LEFT_OUT_WORKSPACES, LEFT_OUT_TABS, LEFT_OUT_COMMANDS,
                  export_types=LEFT_OUT_EXPORT_TYPES, browser=LEFT_OUT_BROWSER)
 
+# What only moves the 3D view's own camera, or splits that view: in VR nobody sees either (the grips
+# turn, move and zoom the design). Orbit, Pan and Zoom even left a mode on in which the laser picked
+# nothing. Fit stays: it works in VR (view_fit.IN_VR). Left out of the ≡ menu's navigation bar page
+# and of the marking menus' lists.
+CAMERA_COMMANDS = (
+    "Fission180_OrbitConstrained", "Fission180_OrbitFree", "Fission180_LookAt", "Std_AlignToSelection",
+    "Fission180_Pan", "Fission180_Zoom", "Fission180_ZoomWindow", "Fission180_SetOrbitCenter",
+    "Fission180_ResetOrbitCenter", "Sketcher_ViewSketch", "Fission180_ViewportSingle",
+    "Fission180_ViewportTwoHorizontal", "Fission180_ViewportTwoVertical", "Fission180_ViewportMultiple")
+CAMERA = LeaveOut("", commands=CAMERA_COMMANDS)
+
 # the Quest's, as this module's own functions (vr_menus.LEAVE_OUT is this module; browser_core and
 # export_ui call them)
 left_out_command = QUEST.left_out_command

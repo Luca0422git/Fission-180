@@ -1558,15 +1558,21 @@ class ExtrudeFollower:
         lead = lead_of(obj)
         if lead is None or _off(lead) or _failed(lead) or getattr(obj, "Suppressed", False):
             # No lead any more (deleted), or it is off: the body stays as it was.
-            obj.Shape = base.Shape.copy()
+            obj.Shape = bodies.baked(base.Shape)
             _set_note(obj, "")
             return
         before = bodies.global_shape(base)
         tool = follower_tool(lead, before)
-        if obj.Operation == "Intersect":
-            result = before.common(tool)
-        else:
-            result = before.cut(tool)
+        from . import boolean_guard
+
+        operation = "intersect" if obj.Operation == "Intersect" else "cut"
+        try:  # checked: a cut never adds material... (tried again, else refused)
+            half = boolean_guard.BUDGET // 2  # (recomputed often: fewer points looked at)
+            result = boolean_guard.run(
+                before, [tool], operation, what="Extrude", pieces=False, budget=half
+            )
+        except boolean_guard.BooleanRefused as exc:
+            raise ExtrudeError(str(exc))
         solids = bodies.solids_of(result)
         if not solids:
             if obj.Operation == "Intersect":
@@ -1578,7 +1584,7 @@ class ExtrudeFollower:
             # (hidden, out of the browser, back when the extrude is undone, suppressed or
             # rolled back). Its solid stays as it was, so nothing later fails on an empty
             # body. Fusion removes a body a cut swallows instead of refusing (guess).
-            obj.Shape = base.Shape.copy()
+            obj.Shape = bodies.baked(base.Shape)
             _set_note(obj, "")
             _set_used_up(obj, True)
             return

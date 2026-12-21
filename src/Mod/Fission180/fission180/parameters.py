@@ -8,6 +8,7 @@ Model parameters are the dimensions already in the design: feature values
 (extrude length, fillet radius, ...) and sketch dimensions.
 """
 
+import math
 import re
 
 import FreeCAD as App
@@ -74,6 +75,21 @@ FISSION180_PROPS["ChamferSets"] = [
     )
 ]
 FISSION180_PROPS["Thread"] = [("Length", "Length"), ("Offset", "Offset")]
+# Move/Copy (move.py): the values its move type uses, by the dialog's names (the properties
+# are there only for the values its type uses)
+FISSION180_PROPS["MoveCopy"] = [
+    ("FormulaDx", "X Distance"),
+    ("FormulaDy", "Y Distance"),
+    ("FormulaDz", "Z Distance"),
+    ("FormulaDistance", "Distance"),
+    ("FormulaRx", "X Angle"),
+    ("FormulaRy", "Y Angle"),
+    ("FormulaRz", "Z Angle"),
+    ("FormulaAngle", "Angle"),
+    ("FormulaPx", "X Position"),
+    ("FormulaPy", "Y Position"),
+    ("FormulaPz", "Z Position"),
+]
 DIMENSION_TYPES = {"Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle"}
 # A coil's sizes as its dialog shows them (coil.py keeps each in more than one property and
 # works some out from the others: they are read and written through coil.read / coil.update)
@@ -180,6 +196,10 @@ ORDER_PROP = "Fission180Order"  # the user parameters in the order they were mad
 # {"Sketch:.Constraints[n]": what that dimension is (_constraint_print)}: a starred sketch
 # dimension keeps its star when an earlier constraint goes and it is renumbered
 PRINTS_PROP = "Fission180FavoritePrints"
+# {parameter: its comment} of the comments changed since the parameter was made. FreeCAD keeps the
+# comment a parameter is made with as the property's documentation, which no undo step holds
+# (2026-12-21 hunt: Cancel kept a changed comment, Undo took back the step before it).
+COMMENTS_PROP = "Fission180Comments"
 
 
 def _list(obj, prop):
@@ -195,6 +215,28 @@ def _remember(doc, prop, kind, value):
         obj.addProperty(kind, prop, "Fission180", "Fission 180", 4)  # hidden
     if getattr(obj, prop) != value:
         setattr(obj, prop, value)
+
+
+def comment_of(obj, prop):
+    """The comment of the parameter whose property is `prop` on the container `obj`."""
+    try:
+        if COMMENTS_PROP in obj.PropertiesList:
+            changed = dict(getattr(obj, COMMENTS_PROP))
+            if core.display_name(prop) in changed:
+                return changed[core.display_name(prop)]
+    except Exception:
+        pass
+    return obj.getDocumentationOfProperty(prop)
+
+
+def set_comment(doc, name, text):
+    """Change a user parameter's comment (part of the undo step it is done in)."""
+    if name not in own_names(doc):
+        raise core.ParameterError("There is no parameter named '%s'." % name)
+    obj = container(doc)
+    comments = dict(getattr(obj, COMMENTS_PROP)) if COMMENTS_PROP in obj.PropertiesList else {}
+    comments[name] = text or ""
+    _remember(doc, COMMENTS_PROP, "App::PropertyMap", comments)
 
 
 def unit_of_parameter(doc, name):
@@ -342,7 +384,7 @@ def _row_of(doc, obj, name, expressions, derived=False):
         "shown": formula or value_text(base, unit),
         "value": base,  # in mm / degrees
         "display": number_text(base / core.per_unit(unit)),  # in the parameter's unit
-        "comment": obj.getDocumentationOfProperty(prop),
+        "comment": comment_of(obj, prop),
         "favorite": name in _list(obj, FAVORITES_PROP),
     }
 
@@ -440,6 +482,13 @@ def _forget(doc, name, new=None):
         if new is not None and unit is not None:
             units[new] = unit
         _remember(doc, UNITS_PROP, "App::PropertyMap", units)
+    if COMMENTS_PROP in obj.PropertiesList:
+        comments = dict(getattr(obj, COMMENTS_PROP))
+        if name in comments:
+            comment = comments.pop(name)
+            if new is not None:
+                comments[new] = comment
+            _remember(doc, COMMENTS_PROP, "App::PropertyMap", comments)
     for prop_list in (FAVORITES_PROP, ORDER_PROP):
         now = _list(obj, prop_list)
         if name in now:
@@ -477,6 +526,9 @@ def rename_user(doc, name, new):
     obj.renameProperty(core.prop_name(name), core.prop_name(new))
     _remember(doc, ORDER_PROP, "App::PropertyStringList", [new if n == name else n for n in order])
     _forget(doc, name, new)
+    from . import sketch_named_dimensions
+
+    sketch_named_dimensions.renamed(doc, name, new)
 
 
 def set_unit(doc, name, unit):
@@ -576,6 +628,42 @@ def _construction_of(obj):
     return obj
 
 
+def keep_values_of(doc, gone):
+    """The objects named `gone` are about to be deleted: every formula elsewhere that names a
+    size of theirs goes, and what it drove keeps the value it has, as a plain number
+    (2026-12-21 hunt: it went on naming a step that was gone and never worked again). Returns
+    how many. Never raises."""
+    count = 0
+    try:
+        words = []
+        for name in gone:
+            obj = doc.getObject(name)
+            if obj is not None:
+                words += [re.escape(name), re.escape("<<%s>>" % obj.Label)]
+        if not words:
+            return 0
+        named = re.compile(r"(?<![\w.])(?:%s)\." % "|".join(words))
+        for obj in doc.Objects:
+            if obj.Name in gone:
+                continue
+            for path, expr in obj.ExpressionEngine:
+                if not named.search(expr):
+                    continue
+                set_expression(obj, path, None)
+                count += 1
+                from . import log
+
+                log(
+                    "parameters: %s of %s was %s, whose step is deleted: it keeps its value"
+                    % (core.display_name(path.lstrip(".")), obj.Label, expr)
+                )
+    except Exception as exc:
+        from . import warn
+
+        warn("parameters: the formulas of a deleted step: %s" % exc)
+    return count
+
+
 def users_of(doc, name):
     """What uses the user parameter `name` (other parameters, steps), as the timeline and
     the Parameters dialog name them."""
@@ -589,9 +677,44 @@ def set_user(doc, name, text):
             "'%s' comes from another design (Derive): change it there and update the Derive." % name
         )
     obj = container(doc)
-    if obj is None or core.prop_name(name) not in obj.PropertiesList:
+    prop = core.prop_name(name)
+    if obj is None or prop not in obj.PropertiesList:
         raise core.ParameterError("There is no parameter named '%s'." % name)
-    _set(obj, core.prop_name(name), text, user_names(doc), unit=unit_of_parameter(doc, name))
+    before = _snapshot(obj, prop)
+    _set(obj, prop, text, user_names(doc), unit=unit_of_parameter(doc, name))
+    _refuse_endless(doc, obj, name, prop, before)
+
+
+def _refuse_endless(doc, obj, name, prop, before):
+    """(2026-12-21 hunt) A parameter that another one divides by set to 0 (`h = 100 mm / k`,
+    k = 0) made h infinite: every step using h then failed with no word on why. The
+    parameters are worked out again at once; one that is no finite number any more puts the
+    change back and is named."""
+    if not any(path.lstrip(".") != prop for path, _expr in obj.ExpressionEngine):
+        return
+    try:
+        obj.recompute()
+    except Exception:
+        return
+    bad = []
+    for other in user_names(doc):
+        try:
+            value = getattr(obj, core.prop_name(other))
+            if not math.isfinite(float(getattr(value, "Value", value))):
+                bad.append(other)
+        except Exception:
+            continue
+    if not bad:
+        return
+    _put_back(obj, prop, before)
+    try:
+        obj.recompute()
+    except Exception:
+        pass
+    raise core.ParameterError(
+        "With that value %s would have no finite value (a division by 0?): %s keeps its "
+        "value." % (", ".join(bad), name)
+    )
 
 
 # -- a sketch dimension's formula ----------------------------------------------------------------
@@ -617,13 +740,32 @@ def _is_constraint_path(path):
     return path.lstrip(".").startswith("Constraints")
 
 
+def _index_path(obj, path):
+    """A sketch dimension's path by its place ("Constraints[4]", no leading dot), also when the
+    design holds it by the dimension's name ("Constraints.base.width": FreeCAD writes the
+    formula of a named one so, however it was bound); the path itself when it is no name."""
+    bare = path.lstrip(".")
+    if not bare.startswith("Constraints."):
+        return bare
+    name = bare[len("Constraints.") :]
+    try:
+        for index, c in enumerate(obj.Constraints):
+            if c.Name == name:
+                return "Constraints[%d]" % index
+    except Exception:
+        pass
+    return bare
+
+
 def expressions_of(obj):
     """{path: formula} of an object's formulas, a sketch dimension's path always spelled
-    `.Constraints[n]` (or `.Constraints.name`), however the design holds it."""
+    `.Constraints[n]`, however the design holds it (a named dimension's by its name: a number
+    typed over its formula left the formula there, and the next recompute put the old value
+    back: 2026-12-21)."""
     out = {}
     for path, expr in obj.ExpressionEngine:
-        if path.startswith("Constraints"):
-            path = "." + path
+        if _is_constraint_path(path):
+            path = "." + _index_path(obj, path)
         out[path] = expr
     return out
 
@@ -636,11 +778,13 @@ def set_expression(obj, path, expr):
     if not _is_constraint_path(path):
         _bind(obj, path, expr)
         return
-    bare = path.lstrip(".")
+    bare = _index_path(obj, path)
     held = dict(obj.ExpressionEngine)
     if "." + bare in held:
         obj.setExpression("." + bare, None)
-    if expr is None and bare not in held:
+    if expr is None and not any(
+        _is_constraint_path(p) and _index_path(obj, p) == bare for p in held
+    ):
         return
     try:
         _bind(obj, bare, expr)
@@ -648,6 +792,7 @@ def set_expression(obj, path, expr):
         if "." + bare in held:  # (refused: the formula it had stays)
             obj.setExpression("." + bare, held["." + bare])
         raise
+    keep_dotted_formulas(obj)
 
 
 def _bind(obj, path, expr):
@@ -675,7 +820,9 @@ def fix_constraint_paths(sketch):
         held = list(sketch.ExpressionEngine)
     except Exception:
         return 0
-    held = [(path, expr) for path, expr in held if path.startswith(".Constraints")]
+    # (".Constraints[n]" only: by its name, ".Constraints.width", is how FreeCAD writes a
+    # named one itself; a name with a dot in it could not even be bound again so)
+    held = [(path, expr) for path, expr in held if path.startswith(".Constraints[")]
     if not held:
         return 0  # nothing to re-bind (most sketches)
     touched = "Touched" in sketch.State  # (read before the first formula is re-bound)
@@ -691,8 +838,94 @@ def fix_constraint_paths(sketch):
     return moved
 
 
+# -- the formula of a dimension called with a dot (base.width) -------------------------------------
+# FreeCAD writes the formula of a named dimension into the file under its name,
+# ".Constraints.base.width", and reads that back as "width" of "base", finds none and drops the
+# formula without a word: the width the AI tools' rectangles have (create_sketch names them so)
+# followed its parameter until the design was saved and opened, and never after (the AI sketch
+# hunt, 2026-12-21). So such formulas are also kept in a hidden property of the sketch, and
+# bound again when the design is opened.
+FORMULAS_PROP = "Fission180Formulas"
+_kept = set()  # the designs whose formulas are the live ones (made, saved or opened here)
+
+
+def _dotted(sketch):
+    """{dimension name: formula} of the sketch's formulas FreeCAD cannot read back."""
+    out = {}
+    for path, expr in sketch.ExpressionEngine:
+        bare = path.lstrip(".")
+        if bare.startswith("Constraints.") and "." in bare[len("Constraints.") :]:
+            out[bare[len("Constraints.") :]] = expr
+    return out
+
+
+def keep_dotted_formulas(sketch):
+    """Write the sketch's formulas on dimensions with a dot in their name into its hidden
+    property. Never raises; the design is not marked as changed by it."""
+    try:
+        wanted = _dotted(sketch)
+        there = FORMULAS_PROP in sketch.PropertiesList
+        if there or wanted:
+            _kept.add(sketch.Document.Name)
+        if dict(getattr(sketch, FORMULAS_PROP)) == wanted if there else not wanted:
+            return
+        gui_doc = _gui_document(sketch.Document)
+        was = bool(gui_doc.Modified) if gui_doc is not None else True
+        if not there:
+            # (hidden 4, an output 8: keeping a formula never makes the sketch recompute)
+            sketch.addProperty(
+                "App::PropertyMap", FORMULAS_PROP, "Fission180", "Formulas of dimensions", 12
+            )
+        setattr(sketch, FORMULAS_PROP, wanted)
+        if gui_doc is not None and not was and gui_doc.Modified:
+            gui_doc.Modified = False
+    except Exception as exc:
+        from . import warn
+
+        warn("parameters: formulas not kept for %s: %s" % (sketch.Name, exc))
+
+
+def _gui_document(doc):
+    if not App.GuiUp:
+        return None
+    import FreeCADGui as Gui
+
+    return Gui.getDocument(doc.Name)
+
+
+def _bind_dotted(sketch):
+    """Bind the kept formulas again that FreeCAD dropped as the design was opened. Returns how
+    many."""
+    if FORMULAS_PROP not in sketch.PropertiesList:
+        return 0
+    kept = dict(getattr(sketch, FORMULAS_PROP))
+    missing = {name: expr for name, expr in kept.items() if name not in _dotted(sketch)}
+    if not missing:
+        return 0
+    touched = "Touched" in sketch.State
+    places = {c.Name: index for index, c in enumerate(sketch.Constraints) if c.Name}
+    bound = 0
+    for name, expr in missing.items():
+        if name not in places:
+            continue
+        try:
+            sketch.setExpression("Constraints[%d]" % places[name], expr)
+            bound += 1
+        except Exception as exc:
+            from . import warn
+
+            warn("parameters: %s of %s no longer follows %s: %s" % (name, sketch.Label, expr, exc))
+    if bound and not touched:
+        try:
+            sketch.purgeTouched()  # (the values are the saved ones: nothing to rebuild)
+        except Exception:
+            pass
+    return bound
+
+
 def fix_document(doc):
-    """fix_constraint_paths for every sketch of a design (when it is opened)."""
+    """fix_constraint_paths and _bind_dotted for every sketch of a design (when it is
+    opened; the kept formulas only then: later the sketch's own are the true ones)."""
     moved = 0
     try:
         # only the sketches are asked, not every object of the design (each activation)
@@ -702,9 +935,13 @@ def fix_document(doc):
     for obj in found:
         if obj.TypeId == "Sketcher::SketchObject":
             try:
+                if doc.Name not in _kept:
+                    moved += _bind_dotted(obj)
                 moved += fix_constraint_paths(obj)
             except Exception:
                 pass
+    if any(FORMULAS_PROP in obj.PropertiesList for obj in found):
+        _kept.add(doc.Name)
     return moved
 
 
@@ -743,14 +980,28 @@ class _Opened:
         """A design made or opened (a closed one's name can come back): not seen yet."""
         try:
             self.seen.discard(doc.Name)
+            _kept.discard(doc.Name)
         except Exception:
             pass
 
     def slotDeletedDocument(self, doc):
         try:
             self.seen.discard(doc.Name)
+            _kept.discard(doc.Name)
         except Exception:
             pass
+
+    def slotStartSaveDocument(self, doc, _filename):
+        """The formulas FreeCAD would not read back go into the file in the sketch's own
+        property (keep_dotted_formulas), as they are now: a dimension may have been renamed or
+        deleted since they were bound."""
+        try:
+            for sketch in doc.findObjects("Sketcher::SketchObject"):
+                keep_dotted_formulas(sketch)
+        except Exception as exc:
+            from . import warn
+
+            warn("parameters: formulas not kept: %s" % exc)
 
     def _rebind(self, doc):
         try:
@@ -886,10 +1137,16 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
             rest, params, length_unit, expect, True, _resolver(doc), angle_unit, spelled=spelled
         )
     except core.ParameterError as mine:
-        if skip is not None and skip in every and skip in _names_in(rest):
+        # (only when that is what is wrong: "w +" typed for w ends too early)
+        if skip is not None and skip in every and getattr(mine, "name", None) == skip:
             raise core.ParameterError("'%s' cannot be worked out from itself." % skip)
-        # something FreeCAD's formulas can do that Fission 180's reader does not know
+        # something FreeCAD's formulas can do that Fission 180's reader does not know. (Not a
+        # bare word: FreeCAD would take it for a property of whatever object works the formula
+        # out: "Visibility" was 1 mm, "Label" a raw error, 2026-12-21 hunt.)
         try:
+            # Nor a sign no formula has: FreeCAD's reader leaves it out ("w!" was w).
+            if isinstance(mine, (core.UnknownName, core.UnknownSign)):
+                raise mine
             names = user_names(doc)
             if skip is not None and skip in names:
                 names.remove(skip)
@@ -906,10 +1163,14 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out.freecad, out.formula = expr, core.from_freecad(expr)
     out.created = None
     if out.plain:
+        core.refuse_endless(typed, out.value, out.kind)
         return out
     try:
         value = compute(doc, out.freecad)
     except Exception as exc:
+        dotted = _dotted_dimension(doc, typed)
+        if dotted:
+            raise core.ParameterError(dotted)
         raise core.ParameterError("'%s' is not a value here: %s" % (typed, _reason(exc)))
     found = _kind_of_value(value)
     if expect is not None and found != expect:
@@ -920,7 +1181,11 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
                 length_unit if expect == "length" else "deg",
             )
             out.formula = core.from_freecad(out.freecad)
-            value = compute(doc, out.freecad)
+            try:
+                value = compute(doc, out.freecad)
+            except Exception:  # (a text, a list, a shape: "None", "str(5)")
+                raise core.ParameterError("'%s' is not a number." % typed)
+            found = expect  # (it is one now: 1e300 was no length, and passed a length's limit)
         else:
             raise core.ParameterError(
                 "'%s' is %s, not %s. Type %s, for example %s."
@@ -937,7 +1202,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out.value = float(getattr(value, "Value", value))
     except Exception:
         raise core.ParameterError("'%s' is not a number." % typed)
-    core.usable(out.value, typed, out.kind)
+    core.refuse_endless(typed, out.value, out.kind)
     return out
 
 
@@ -1103,6 +1368,30 @@ def _names_in(text):
     return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text or ""))
 
 
+def _dotted_dimension(doc, text):
+    """Why a formula cannot use a sketch dimension called with a dot (base.width, as the AI
+    tools name a shape's), when `text` names one; else "". FreeCAD spells a reference to it
+    Sketch.Constraints.base.width once a constraint is deleted, cannot read that back, and the
+    formula stops following and is gone when the design is opened again (2026-12-21)."""
+    names = re.findall(r"(?<![\w.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+", text or "")
+    if not names:
+        return ""
+    try:
+        for sketch in doc.findObjects("Sketcher::SketchObject"):
+            held = {c.Name for c in sketch.Constraints if c.Name}
+            for name in names:
+                if name in held:
+                    return (
+                        "'%s' is a dimension of %s, and a formula cannot use a name with a dot "
+                        "in it. Make a parameter for that size (MODIFY > Change Parameters), give "
+                        "'%s' the parameter as its value, and use the parameter here."
+                        % (name, sketch.Label, name)
+                    )
+    except Exception:
+        pass
+    return ""
+
+
 def _reason(exc):
     """FreeCAD's words for a formula it cannot compute, in plain language."""
     text = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
@@ -1111,7 +1400,12 @@ def _reason(exc):
         return "its values do not have the same kind of unit (a length with an angle or a number)."
     if "failed to parse" in low or "syntax error" in low:
         return "it is not a formula Fission 180 can read."
-    if "division by zero" in low or "divide by zero" in low:
+    missing = re.search(r"property '([^']*)' not found in '([^']*)'", text, re.I)
+    if missing:
+        return "there is no parameter, dimension or step called '%s'." % missing.group(2)
+    if "out of bound" in low:
+        return "there is no constraint with that number (get_sketch lists them)."
+    if "division by zero" in low or "divide by zero" in low or "modulo" in low:
         return "it divides by zero."
     return text
 
@@ -1575,10 +1869,36 @@ def _object_rows(obj, expressions, raw=False):
         return _construction_rows(obj, raw)
     if getattr(obj, "Fission180Type", "") == "Coil":
         return _coil_rows(obj)
+    sizes = _pattern_sizes(obj)
+    if sizes is not None:
+        return [
+            _row(
+                obj,
+                prop,
+                label,
+                sizes.value(obj, prop),
+                sizes.unwrapped(expressions.get(prop, "")),
+                raw,
+            )
+            for prop, label in sizes.rows(obj)
+        ]
     return [
         _row(obj, prop, label, getattr(obj, prop), expressions.get(prop, ""), raw)
         for prop, label in _props_of(obj)
     ]
+
+
+def _pattern_sizes(obj):
+    """pattern_sizes when `obj` is a pattern whose sizes go through it, else None."""
+    if not getattr(obj, "Fission180Type", ""):
+        return None
+    from . import pattern
+
+    if pattern.kind_of(obj) is None:
+        return None
+    from . import pattern_sizes
+
+    return pattern_sizes if pattern_sizes.rows(obj) is not None else None
 
 
 def feature_rows(doc):
@@ -1623,6 +1943,10 @@ def _spelled(doc, row):
             return None
     if not _IDENTIFIER.match(path):
         return None
+    obj = doc.getObject(row["object"])
+    sizes = _pattern_sizes(obj) if obj is not None else None
+    if sizes is not None and not sizes.plain(obj, path):
+        return None  # (FreeCAD's property is not the number shown: no formula may name it)
     return "%s.%s" % (row["object"], path)
 
 
@@ -1653,6 +1977,9 @@ def _words(prop):
     """'InsideThickness' -> 'Inside Thickness'."""
     import re
 
+    moved = re.fullmatch(r"Formula([DR])([xyz])", prop)  # (a Move's formulas: move.NUMBERS)
+    if moved:
+        return "%s %s" % (moved.group(2).upper(), {"D": "Distance", "R": "Angle"}[moved.group(1)])
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", prop)
 
 
@@ -1797,6 +2124,9 @@ def _value_at(obj, path):
         return obj.getDatum(int(path[len(".Constraints[") : -1]))
     if path == OFFSET_PATH:
         return App.Units.Quantity("%r mm" % float(obj.AttachmentOffset.Base.z))
+    sizes = _pattern_sizes(obj)
+    if sizes is not None and sizes.managed(obj):
+        return sizes.State(obj)
     return getattr(obj, path)
 
 
@@ -1811,8 +2141,11 @@ def _put_value(obj, path, value):
         obj.AttachmentOffset = App.Placement(
             App.Vector(offset.Base.x, offset.Base.y, number), offset.Rotation
         )
+    elif hasattr(value, "restore"):
+        value.restore(obj)
     else:
         setattr(obj, path, value)
+        _count_copies(obj, path)
 
 
 def _row(obj, path, label, value, expr, raw=False):
@@ -1836,7 +2169,31 @@ def set_model(doc, row, text, unit="mm"):
     tools work in millimetres (the default); the Parameters dialog passes the design's
     unit, like every value box a person types in."""
     obj = doc.getObject(row["object"])
-    _set(obj, row["path"], text, user_names(doc), unit=unit)
+    names = user_names(doc)
+    if getattr(obj, "Fission180Type", "") == "MoveCopy":
+        from . import move
+
+        move.keep_values_on_properties(obj)  # (an older Move: a number set must move it too)
+    _set(obj, row["path"], text, names, unit=unit)
+    for other in _move_siblings(obj, row["path"]):
+        _set(other, row["path"], text, names, unit=unit)
+
+
+def _move_siblings(obj, path):
+    """The other steps of a Move of several bodies (one Fusion feature: a value set on one
+    of them is set on all)."""
+    try:
+        if getattr(obj, "Fission180Type", "") != "MoveCopy" or not getattr(obj, "MoveId", ""):
+            return []
+        from . import move
+
+        return [
+            o
+            for o in move.steps_of(obj.MoveId, obj.Document)
+            if o is not obj and path in o.PropertiesList
+        ]
+    except Exception:
+        return []
 
 
 def is_plain_number(text):
@@ -1862,6 +2219,15 @@ def kind_of_path(obj, path):
     return core.kind_of_type(type_id)
 
 
+def _count_copies(obj, path):
+    """A pattern of bodies or components whose quantity was changed here gets that many
+    copies (pattern_sizes.quantity_changed)."""
+    if path in ("Quantity", "Quantity2"):
+        sizes = _pattern_sizes(obj)
+        if sizes is not None:
+            sizes.quantity_changed(obj, path)
+
+
 def _set(obj, path, text, names=None, unit="mm"):
     """Plain numbers set the value; anything else becomes an expression. A number without a
     unit is in `unit` (millimetres for scripts and the AI tools, whatever the design's
@@ -1879,6 +2245,12 @@ def _set(obj, path, text, names=None, unit="mm"):
     if path.startswith(COIL_PATH):
         _coil_set(obj, path[len(COIL_PATH) :], got)
         return
+    sizes = _pattern_sizes(obj)
+    if sizes is not None and sizes.managed(obj) and sizes.field_of(obj, path):
+        sizes.put(obj, path, got.value, "" if got.plain else got.formula)
+        return
+    if sizes is not None and got.plain:
+        sizes.refuse_quantity(obj, path, got.value)
     if not got.plain:
         set_expression(obj, path, got.freecad)
         return
@@ -1898,7 +2270,8 @@ def _set(obj, path, text, names=None, unit="mm"):
         return
     type_id = obj.getTypeIdOfProperty(path)
     if "Integer" in type_id:
-        setattr(obj, path, int(round(got.value)))
+        _set_whole(obj, path, text, got.value)
+        _count_copies(obj, path)
         return
     setattr(obj, path, got.value)
     held = getattr(obj, path)
@@ -1908,6 +2281,24 @@ def _set(obj, path, text, names=None, unit="mm"):
         # older design at 0 or more, an angle within one turn): a formula is not held back
         suffix = {"length": " mm", "angle": " deg"}.get(kind, "")
         set_expression(obj, path, "%r%s" % (got.value, suffix))
+
+
+def _set_whole(obj, path, text, value):
+    """A quantity (a pattern's copies): a whole number the step can take. FreeCAD made 0 and -2
+    copies 1, and 2.6 became 3, without a word (2026-12-21 hunt)."""
+    whole = int(round(value))
+    before = getattr(obj, path)
+    if abs(whole - value) <= 1e-9:
+        setattr(obj, path, whole)
+        if getattr(obj, path) == whole:
+            return
+        setattr(obj, path, before)
+        reason = "is out of range: type a whole number this step can take, for example %s." % (
+            before
+        )
+    else:
+        reason = "is not a whole number: type one, for example %d." % whole
+    raise core.ParameterError("'%s' %s" % (text, reason))
 
 
 # -- Change Parameters checked on a trial ------------------------------------------------------
@@ -2245,15 +2636,20 @@ def _solver_refusal(obj, path, exc, what):
     return NO_FIT
 
 
-def _typed_number(what):
-    """The plain number typed in a change named "width = -5" (None for a formula)."""
+def _typed_number(what, unit=""):
+    """The plain number typed in a change named "width = -5", in mm / degrees (None for a
+    formula). `unit`: what a number without a unit is in ("" when only its sign matters)."""
     if " = " not in what:
         return None
-    text = what.split(" = ", 1)[1]
-    if not is_plain_number(text):
-        return None
     try:
-        return App.Units.Quantity(text).Value
+        got = core.read(
+            what.split(" = ", 1)[1],
+            unit=unit if unit in core.LENGTH_UNITS else "mm",
+            expect=core.PARAMETER_UNITS.get(unit) if unit else None,
+            strict=False,
+            angle_unit=unit if unit in core.ANGLE_UNITS else "deg",
+        )
+        return got.value if got.plain else None
     except Exception:
         return None
 
@@ -2264,7 +2660,9 @@ def _held_back(obj, path, what):
     try:
         if obj.TypeId != "App::VarSet" or path in dict(obj.ExpressionEngine):
             return {}
-        number = _typed_number(what)
+        # (in the parameter's own unit: 2 typed for a parameter in inches is 50.8 mm. Read as
+        # 2 mm, it refused good values in every inch design, 2026-12-21 hunt)
+        number = _typed_number(what, unit_of_parameter(obj.Document, core.display_name(path)))
         held = getattr(obj, path)
         held = held.Value if hasattr(held, "Value") else float(held)
         if number is not None and abs(number - held) > 1e-9:
@@ -2280,7 +2678,7 @@ def change_checked(doc, obj, path, apply, what):
     Parameters container and its name; a model parameter: the object and its path); `what`
     names the change in the message ("width = 5 mm"). Returns "" when the change stands, else
     the message (and the design is as it was)."""
-    from . import log
+    from . import design_units, log
     from . import sketch_explain_core as explain_core
 
     # the empty-solid test is done once, after the change, and only where it can matter
@@ -2305,6 +2703,7 @@ def change_checked(doc, obj, path, apply, what):
             raise
         doc.recompute()
         labels = _step_names(doc)
+        reason = design_units.in_design_units(reason, doc)
         problem = (labels.get(obj.Name) or obj.Label, reason)
         log("parameters: refused %s: %s: %s" % (what, problem[0], reason))
         return explain_core.parameter_refusal(what, [problem])
@@ -2321,6 +2720,7 @@ def change_checked(doc, obj, path, apply, what):
     problems = []
     for name, reason in new:
         found = doc.getObject(name)
+        reason = design_units.in_design_units(reason, doc)
         problems.append((labels.get(name) or (found.Label if found else name), reason))
     message = explain_core.parameter_refusal(what, problems)
     log("parameters: refused %s: %s" % (what, "; ".join("%s: %s" % p for p in problems)))

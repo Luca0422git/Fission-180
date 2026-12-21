@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Reading 3MF and OBJ files for INSERT > Insert Mesh (no FreeCAD, no Qt: numpy; unit tested,
+test_mesh_files_core.py).
+
+FreeCAD's 3MF reader keeps one copy of an object that stands on the plate several times, loses
+the copies and the places inside an object made of components, brings in objects the file only
+keeps, and turns a mirrored one inside out; its OBJ reader takes the first triangle of a face
+with more than four corners (every cylinder's end out of Blender) and nothing at all of a file
+that writes a fourth number after each point. So a 3MF is always read here, an OBJ when it has
+something FreeCAD's reader does not take (obj_needs_care)."""
+
+import os
+import re
+import zipfile
+from xml.etree import ElementTree
+
+import numpy as np
+
+from . import mesh_core as core
+
+MAX_FACETS = 30000000  # a plate of more than this is refused (memory), not tried
+DEEPEST = 32  # objects made of objects made of objects...
+
+
+class FileError(ValueError):
+    """The file does not hold what its ending promises."""
+
+
+# ------------------------------------------------------------------------------------- 3MF
+_MESH = re.compile(rb"<((?:[\w.-]+:)?)mesh\b[^>/]*>(.*?)</\1mesh\s*>", re.S)
+_VERTEX = re.compile(
+    rb"<(?:[\w.-]+:)?vertex\s+x\s*=\s*\"([^\"]*)\"\s+y\s*=\s*\"([^\"]*)\"\s+z\s*=\s*\"([^\"]*)\""
+)
+_TRIANGLE = re.compile(
+    rb"<(?:[\w.-]+:)?triangle\s+v1\s*=\s*\"([^\"]*)\"\s+v2\s*=\s*\"([^\"]*)\"\s+v3\s*=\s*\"([^\"]*)\""
+)
+_VERTICES = re.compile(rb"<(?:[\w.-]+:)?vertex\s[^>]*>")
+_TRIANGLES = re.compile(rb"<(?:[\w.-]+:)?triangle\s[^>]*>")
+_COLOURS = ("basematerials", "colorgroup", "texture2dgroup", "color")
+
+
+def _local(tag):
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def _attribute(element, name):
+    """An attribute, whatever namespace it is in (p:path)."""
+    for key, value in element.attrib.items():
+        if _local(key) == name:
+            return value
+    return None
+
+
+def _numbers(block, quick, tags, names):
+    """The numbers of every vertex or triangle of a mesh block as text, (n, 3)."""
+    count = len(tags.findall(block))
+    rows = quick.findall(block)
+    if len(rows) != count:  # the attributes in another order, or in single quotes
+        rows = []
+        wanted = [re.compile(rb"\s" + n + rb"\s*=\s*[\"']([^\"']*)[\"']") for n in names]
+        for tag in tags.findall(block):
+            found = [w.search(tag) for w in wanted]
+            if not all(found):
+                raise FileError("a point or triangle of the file is not complete")
+            rows.append(tuple(f.group(1) for f in found))
+    return np.array(rows, dtype="S").reshape(-1, 3)
+
+
+def _mesh_arrays(block):
+    points = _numbers(block, _VERTEX, _VERTICES, (b"x", b"y", b"z")).astype(float)
+    facets = _numbers(block, _TRIANGLE, _TRIANGLES, (b"v1", b"v2", b"v3")).astype(np.int64)
+    if len(facets) and (facets.min() < 0 or facets.max() >= len(points)):
+        raise FileError("its triangles name points that are not in it")
+    return points, facets
+
+
+class _Part:
+    """One .model file of the 3MF: its objects, its build and its unit. The meshes are cut out
+    before the XML is parsed (a million triangles are slow as XML)."""
+
+    def __init__(self, data):
+        if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            data = re.sub(rb"^\s*<\?xml[^>]*\?>", b"", data.decode("utf-16").encode("utf-8"))
+        self.blocks = []
+
+        def cut(match):
+            self.blocks.append(match.group(2))
+            return b"<fission180mesh/>"
+
+        root = ElementTree.fromstring(_MESH.sub(cut, data))
+        self.unit = root.attrib.get("unit", "millimeter")
+        self.objects = {}
+        self.items = []
+        self.colours = False
+        self.arrays = {}
+        block = 0
+        for element in root.iter():
+            tag = _local(element.tag)
+            if tag in _COLOURS:
+                self.colours = True
+            elif tag == "object":
+                meshes, parts = [], []
+                for child in element.iter():
+                    name = _local(child.tag)
+                    if name == "fission180mesh":
+                        meshes.append(block)
+                        block += 1
+                    elif name == "component":
+                        parts.append(_placed(child))
+                self.objects[element.attrib.get("id")] = (meshes, parts)
+            elif tag == "item":
+                self.items.append(_placed(element))
+
+    def mesh(self, block):
+        found = self.arrays.get(block)
+        if found is None:
+            found = self.arrays[block] = _welded(*_mesh_arrays(self.blocks[block]))
+        return found
+
+
+def _placed(element):
+    """(object id, the file it is in or None, its 4 x 3 transform) of an item or component."""
+    matrix = None
+    text = _attribute(element, "transform")
+    if text:
+        numbers = [float(x) for x in text.split()]
+        if len(numbers) == 12:
+            matrix = np.array(numbers).reshape(4, 3)
+    path = _attribute(element, "path")
+    return element.attrib.get("objectid"), path.lstrip("/") if path else None, matrix
+
+
+def _welded(points, facets):
+    """Points written once per triangle made one again (only when the mesh is open as it is)."""
+    if len(facets) and _open_edges(facets):
+        _same, first, back = np.unique(points, axis=0, return_index=True, return_inverse=True)
+        joined = back.reshape(-1)[facets]
+        if _open_edges(joined) < _open_edges(facets):
+            return points[first], joined
+    return points, facets
+
+
+def _open_edges(facets):
+    u, v = facets.reshape(-1), np.roll(facets, -1, axis=1).reshape(-1)
+    key = np.minimum(u, v) * (int(facets.max()) + 1) + np.maximum(u, v)
+    return int(np.count_nonzero(np.unique(key, return_counts=True)[1] == 1))
+
+
+def _main_model(archive):
+    """The name of the .model file the 3MF starts from."""
+    names = archive.namelist()
+    try:
+        for element in ElementTree.fromstring(archive.read("_rels/.rels")).iter():
+            if (element.attrib.get("Type") or "").endswith("/3dmodel"):
+                target = element.attrib.get("Target", "").lstrip("/")
+                if target in names:
+                    return target
+    except Exception:
+        pass
+    models = [n for n in names if n.lower().endswith(".model")]
+    if not models:
+        raise FileError("it holds no 3D model")
+    return "3D/3dmodel.model" if "3D/3dmodel.model" in models else models[0]
+
+
+def read_3mf(path):
+    """(points, facets, facts) of a 3MF: everything on its plate, each copy where it stands,
+    in the file's own numbers. facts: objects (how many stand there), colours, unit (the
+    file's word for it)."""
+    with zipfile.ZipFile(path) as archive:
+        parts = {}
+
+        def part(name):
+            if name not in parts:
+                parts[name] = _Part(archive.read(name))
+            return parts[name]
+
+        main = _main_model(archive)
+        root = part(main)
+        out_points, out_facets = [], []
+        size = [0, 0]
+
+        def place(where, number, matrices, depth):
+            if depth > DEEPEST:
+                raise FileError("its objects are made of each other without an end")
+            if number not in part(where).objects:
+                return
+            meshes, components = part(where).objects[number]
+            for block in meshes:
+                points, facets = part(where).mesh(block)
+                turned = 1.0
+                for m in matrices:  # (the innermost first)
+                    points = points @ m[:3] + m[3]
+                    turned *= np.linalg.det(m[:3])
+                if turned < 0:  # a mirrored copy: its faces keep facing out
+                    facets = facets[:, ::-1]
+                out_points.append(points)
+                out_facets.append(facets + size[0])
+                size[0] += len(points)
+                size[1] += len(facets)
+                if size[1] > MAX_FACETS:
+                    raise FileError("it holds more than %d triangles" % MAX_FACETS)
+            for child, file_, matrix in components:
+                inner = matrices if matrix is None else [matrix] + matrices
+                place(file_ or where, child, inner, depth + 1)
+
+        items = root.items
+        if not items:  # (nothing on the plate: every object no other is made of)
+            used = {c[0] for _m, cs in root.objects.values() for c in cs if c[1] is None}
+            items = [(n, None, None) for n in root.objects if n not in used]
+        for number, file_, matrix in items:
+            place(file_ or main, number, [] if matrix is None else [matrix], 0)
+        facts = {
+            "objects": len(out_facets),
+            "colours": any(p.colours for p in parts.values()),
+            "unit": root.unit,
+        }
+    if not out_facets:
+        return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64), facts
+    points = np.concatenate(out_points)
+    if facts["unit"] == "micron":  # (no Unit Type of Fusion's: turned into millimetres here)
+        points, facts["unit"] = points * 1e-3, "millimeter"
+    return points, np.concatenate(out_facets), facts
+
+
+# ------------------------------------------------------------------------------------- OBJ
+_MANY_CORNERS = re.compile(rb"^[ \t]*f(?:[ \t]+[^\s#]+){5}", re.M)
+_FOUR_NUMBERS = re.compile(rb"^[ \t]*v(?:[ \t]+[^\s#]+){4}[ \t]*\r?$", re.M)
+_CONTINUED = re.compile(rb"\\\r?\n")
+
+
+def obj_needs_care(data):
+    """Whether an OBJ (bytes) has something FreeCAD's reader does not take: a face of more
+    than four corners, points with a fourth number, a line continued on the next."""
+    return bool(
+        _MANY_CORNERS.search(data) or _FOUR_NUMBERS.search(data) or _CONTINUED.search(data)
+    )
+
+
+def read_obj(path):
+    """(points, facets) of an OBJ, faces of any number of corners cut into triangles."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    points, facets = [], []
+    for line in _CONTINUED.sub(b" ", data).splitlines():
+        words = line.split(b"#", 1)[0].split()
+        if not words:
+            continue
+        if words[0] == b"v" and len(words) >= 4:
+            points.append(tuple(float(w) for w in words[1:4]))
+        elif words[0] == b"f" and len(words) >= 4:
+            corners = []
+            for word in words[1:]:
+                n = int(word.split(b"/", 1)[0])
+                n = n - 1 if n > 0 else len(points) + n
+                if not 0 <= n < len(points):
+                    raise FileError("its faces name points that are not in it")
+                if not corners or corners[-1] != n:
+                    corners.append(n)
+            facets += cut_face(points, corners)
+    if not facets:
+        return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
+    p = np.array(points, dtype=float)
+    f = np.array(facets, dtype=np.int64)
+    return _welded(p, f)
+
+
+def cut_face(points, corners):
+    """The triangles of one flat face (its corners' numbers, in order), wound like it."""
+    if len(corners) > 1 and corners[0] == corners[-1]:
+        corners = corners[:-1]
+    count = len(corners)
+    if count < 3:
+        return []
+    if count == 3:
+        return [tuple(corners)]
+    around = [points[i] for i in corners]
+    normal = core.newell_normal(around)
+    size = core.length(normal)
+    if size <= 0:
+        return [(corners[0], corners[k], corners[k + 1]) for k in range(1, count - 1)]
+    u, v = core.plane_basis(normal)
+    scale = size**-0.5  # (the cutting compares areas with a fixed small number)
+    flat = [
+        (x * scale, y * scale) for x, y in (core.to_2d(p, around[0], u, v) for p in around)
+    ]
+    turns = [core._turn(flat, k - 1, k, (k + 1) % count) for k in range(count)]
+    if count == 4 and min(turns) > 0 or min(turns) > 1e-12:  # no corner points in: a fan
+        return [(corners[0], corners[k], corners[k + 1]) for k in range(1, count - 1)]
+    return [tuple(corners[k] for k in t) for t in core.triangulate_polygon_2d(flat)]
+
+
+def is_3mf(path):
+    return os.path.splitext(path or "")[1].lower() == ".3mf"

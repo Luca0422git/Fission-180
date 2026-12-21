@@ -34,11 +34,15 @@ not picked, not projected. Only real input (the pointer, clicks, keys).
      point clicked) is swapped for its face; one selected by a script stays.
   J  Mirror and Pattern of round bodies (a design of their own, built by the steps the AI
      tools use): the copies are new objects, and their seams are not drawn either.
+  K  A design of two steps (a cylinder, a wider one on it) saved and opened again: the first
+     step is hidden, nothing of it is worked out (opening a design of 210 steps was held 8 s
+     by the seams of steps nobody saw); shown by its eye, its seam is not drawn.
   I  The YZ sketch open again; P (Project), a click on one of B2's half cones: the outline of
      the whole cone comes in (its circles), not the line where the halves meet (FreeCAD
      projects each half on its own, with the join as a line down its middle).
 """
 
+import os
 import math
 
 import FreeCAD as App
@@ -670,6 +674,67 @@ j_check.done = lambda: App.ActiveDocument is not None and App.ActiveDocument.Nam
 j_check.done_what = "the first design to be in front again"
 
 
+def k_open():
+    import tempfile
+
+    from fission180 import seam_edges, versions_ui
+
+    doc = App.newDocument("Steps")
+    part = doc.addObject("PartDesign::Body", "Body")
+    for name, radius, z in (("First", 5, 0), ("Second", 8, 10)):
+        step = doc.addObject("PartDesign::AdditiveCylinder", name)
+        part.addObject(step)
+        step.Radius, step.Height = radius, 10
+        step.Placement.Base.z = z
+        doc.recompute()
+    doc.getObject("First").Visibility = False
+    st["k_file"] = os.path.join(tempfile.mkdtemp(prefix="fission180-seams-"), "Steps.FCStd")
+    versions_ui._first_save(doc.Name, st["k_file"])
+    App.closeDocument(doc.Name)
+    st["k_real"], st["k_asked"] = seam_edges.hidden_of, []
+
+    def asked(obj, shape):
+        st["k_asked"].append(obj.Name)
+        return st["k_real"](obj, shape)
+
+    seam_edges.hidden_of = asked
+    st["k_doc"] = versions_ui.open_design(st["k_file"]).Name
+
+
+k_open.done = lambda: "Second" in st["k_asked"] or "Body" in st["k_asked"]
+k_open.done_what = "the seams of the part shown to be found"
+
+
+def k_show():
+    from fission180 import seam_edges, seam_view
+
+    first = App.getDocument(st["k_doc"]).getObject("First")
+    h.check("K the hidden step is not worked out", "First" not in st["k_asked"], st["k_asked"])
+    seam_edges.hidden_of = st["k_real"]
+    first.Visibility = True
+    st["k_want"] = {int(n[4:]) if str(n).startswith("Edge") else n for n in seam_edges.hidden_of(first, first.Shape)}
+
+
+k_show.done = lambda: _k_drawn() >= st["k_want"]
+k_show.done_what = "the seam of the step shown again to be hidden"
+
+
+def _k_drawn():
+    from fission180 import seam_view
+
+    return seam_view.hidden_lines(App.getDocument(st["k_doc"]).getObject("First"))
+
+
+def k_check():
+    h.check("K it has a seam", len(st["k_want"]) == 1, st["k_want"])
+    h.check("K shown, its seam is not drawn", _k_drawn() == st["k_want"], _k_drawn())
+    App.closeDocument(st["k_doc"])
+
+
+k_check.done = lambda: App.ActiveDocument is not None and App.ActiveDocument.Name == st["main_doc"]
+k_check.done_what = "the first design to be in front again"
+
+
 h.run(
     "seam_lines",
     [
@@ -697,6 +762,6 @@ h.run(
     + f_click(2)
     + [g_hold, g_list, g_closed, h_pick, h_swapped, h_script]
     + [i_open, i_project, i_click, i_done, i_check]
-    + [j_build, j_check],
+    + [j_build, j_check, k_open, k_show, k_check],
     paced_by="state",
 )

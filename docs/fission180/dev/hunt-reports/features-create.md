@@ -82,7 +82,7 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
     Revolve made minus one square; Sweep made nothing. Two holes that cross came out wrong too. Now all
     the areas are taken, together (Fusion lets you pick each area; the whole sketch means all of them).
 20. **Extrude, Two Sides: the second arrow stopped at the sketch**, though its box takes a negative
-    distance (item 8 and on). It can be dragged past it now.
+    distance (item 6). It can be dragged past it now.
 21. "No face selected" (Extrude, To Object) is said in plain words.
 
     Check for 19: `extrude_formulas_sides_check` (now 60).

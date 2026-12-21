@@ -87,6 +87,8 @@ def build(spec, make_point):
     degree = int(spec.get("degree", 3))
     if degree < 1:
         raise SplineError("control_spline: the degree must be 1 or more")
+    if all((p - poles[0]).Length <= 1e-7 for p in poles):
+        raise SplineError("control_spline: the control points are all in the same place")
     knots = spec.get("knots")
     mults = spec.get("multiplicities")
     weights = spec.get("weights")
@@ -114,5 +116,13 @@ def build(spec, make_point):
             [float(w) for w in weights] if weights is not None else None,
         )
     except Exception as exc:
-        raise SplineError("control_spline: these do not make a spline (%s)" % exc)
+        from .. import log
+
+        log("control_spline: %s" % exc)
+        raise SplineError(
+            "control_spline: these do not make a spline. The knots must rise, the weights be "
+            "above 0, no multiplicity be more than the degree (degree + 1 at the ends), and the "
+            "multiplicities add up to control points + degree + 1 (periodic: the first or last "
+            "left out, to the control points)"
+        )
     return curve

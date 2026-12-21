@@ -4,6 +4,9 @@ sketch, constraints and dimensions (with Fusion's names: Collinear, Concentric, 
 Polygon, Trim, Text. Pure Python (the work is in fission180/ai/actions/sketch_actions.py and
 the design steps of fission180/ai/ops/sketch_ops.py)."""
 
+import re
+import unicodedata
+
 from . import kit
 from .core_tools import GEOMETRY_ITEM, check_geometry
 from .kit import UNITS, array, boolean, enum, integer, number, obj, point2, positive, schema
@@ -30,9 +33,15 @@ def _check_curves(items, problems, path="curves"):
                 "%s[%d] must have exactly one of %s" % (path, i, ", ".join(CURVE_KINDS))
             )
         elif isinstance(item, dict) and "arc" in item:
-            arc = item["arc"]
-            if kit.is_type(arc[2], "number") and arc[2] <= 0:
-                problems.append("%s[%d].arc radius must be above 0" % (path, i))
+            kit.check_arc(item["arc"], "%s[%d].arc" % (path, i), problems)
+        elif isinstance(item, dict) and "line" in item:
+            kit.check_line(item["line"], "%s[%d].line" % (path, i), problems)
+        elif isinstance(item, dict) and "circle" in item:
+            circle = item["circle"]
+            if kit.are_numbers(circle, 3) and circle[2] <= kit.TINY:
+                problems.append("%s[%d].circle radius must be above 0" % (path, i))
+        elif isinstance(item, dict) and "polyline" in item:
+            kit.check_repeats(item["polyline"], "%s[%d].polyline" % (path, i), problems)
 
 
 def _extra_curve_sketch(args, problems):
@@ -127,12 +136,15 @@ define(
     "Get sketch",
     "sketch",
     "BROWSER > Sketches (and the Sketch Palette)",
-    "Read a sketch: its plane and placement (its own normal; extrudes_toward: where a new "
-    "extrude's positive distance goes, +Y for a sketch on XZ), every curve by index (type, "
-    "points, radius, "
-    "construction or not), every constraint by index (type, name, the curves it ties, its "
-    "value for dimensions, driving or not), how many degrees of freedom are left (0: fully "
-    "constrained, Fusion's padlock), the constraints that conflict or are redundant, and its "
+    "Read a sketch: its plane and placement (origin, x_axis, y_axis and normal: the side its "
+    "offset counts, +Y for a sketch on XZ, as in Fusion; own_normal when the normal it is "
+    "saved with differs, -Y on XZ; extrudes_toward: where a new extrude's positive distance "
+    "goes, the normal unless an older extrude of it went the other way), every curve by "
+    "index (type, points, radius, construction or not), every constraint by index (type, "
+    "name, the curves it ties, its value for dimensions, driving or not, and for an unnamed "
+    "dimension its parameter: the name Change Parameters and formulas use, d7), how many "
+    "degrees of freedom are left (0: fully constrained, Fusion's padlock), the constraints "
+    "that conflict or are redundant, and its "
     "closed areas (with a point inside each, for regions). Use the indexes in "
     "sketch_constraint, sketch_dimension, set_sketch_dimension and sketch_delete. Indexes "
     "count from 0; a sketch's message in get_timeline / get_design names its bad constraints "
@@ -212,7 +224,9 @@ define(
     "mirror about, third), fix / unfix (lock or free a curve or point), point_on (a point "
     "on a curve), curvature (Fusion's Curvature: a spline and a line join with matching "
     "curvature, G2; with an arc or spline G1 and the answer says so; smooth: plain tangent). "
-    "items are curves by index (get_sketch) with the point that matters. A constraint that "
+    "items are curves by index (get_sketch) with the point that matters (whole curves for "
+    "parallel, equal, collinear, concentric, tangent; tangent and perpendicular also take the "
+    "ends where two curves meet). A constraint that "
     "conflicts with the sketch is not added: the answer names the constraints it fights with.",
     schema(
         {
@@ -224,7 +238,7 @@ define(
     ),
     extra=_extra_constraint,
     own_id=False,
-    title_fn=lambda a: "AI: %s constraint" % str(a.get("kind", "")).capitalize(),
+    title_fn=lambda a: "AI: %s constraint" % str(a.get("kind", "")).replace("_", " ").capitalize(),
     examples=[
         example(
             {"sketch": "Sketch1", "kind": "horizontal", "items": [{"curve": 0}]},
@@ -241,6 +255,7 @@ define(
     ],
 )
 
+DIMENSION_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
 DIMENSIONS = ("distance", "distance_x", "distance_y", "radius", "diameter", "angle")
 
 
@@ -254,8 +269,13 @@ def _extra_dimension(args, problems):
     if ("value" in args) == ("expression" in args):
         problems.append("give value (a number) or expression (a formula), one of them")
     name = args.get("name")
-    if isinstance(name, str) and not kit.NAME.match(name.replace(".", "_")):
-        problems.append("name may only use letters, digits, _ and .")
+    if isinstance(name, str) and not DIMENSION_NAME.match(name):
+        problems.append(
+            "name must start with a letter and use only letters, digits, _ and dots between them "
+            "(slot_width, slot.width)"
+        )
+    if "expression" in args and not str(args["expression"]).strip():
+        problems.append("expression is empty: give a formula, or value")
 
 
 define(
@@ -267,8 +287,10 @@ define(
     "two points, a point and a line, or one line's length), distance_x / distance_y "
     "(horizontal / vertical), radius, diameter, angle (between two lines, or of one line to "
     "the x axis). value in mm or degrees, or expression: a formula with parameters "
-    '("width / 2"). name names it for set_sketch_dimension and expressions. A dimension '
-    "that over-constrains the sketch is refused with the constraints it conflicts with.",
+    '("width / 2"). name names it for set_sketch_dimension; a name without a dot '
+    '(slot_width) can be used in other formulas too, one with a dot (slot.width) cannot: '
+    "drive both from a parameter (set_parameter). An arc's angle is how far it goes round. "
+    "A dimension that over-constrains the sketch is refused with the constraints it conflicts with.",
     schema(
         {
             "sketch": kit.step_id("the sketch"),
@@ -276,7 +298,7 @@ define(
             "items": array(_POINT_REF, "the curves / points measured", 1, 2),
             "value": number("mm (lengths) or degrees (angles)"),
             "expression": string("a formula instead of value, e.g. width / 2"),
-            "name": string("a name, e.g. slot.width"),
+            "name": string("a name, e.g. slot_width (formulas cannot use one with a dot)"),
         },
         ["sketch", "kind", "items"],
     ),
@@ -321,13 +343,14 @@ define(
     "SKETCH > double-click a dimension (or MODIFY > Change Parameters, Model Parameters)",
     "Change a sketch dimension: by its name (rectangles made by create_sketch with a name "
     "have <name>.width, <name>.height, <name>.x, <name>.y; circles <name>.diameter, "
-    "<name>.x, <name>.y) or by its index (get_sketch). value in mm / degrees, or expression "
+    "<name>.x, <name>.y; any dimension also by the name Change Parameters gives it, d7, "
+    "get_sketch's parameter) or by its index (get_sketch). value in mm / degrees, or expression "
     "(a formula with parameters; an empty expression removes the formula). Everything built "
     "from the sketch updates; steps that break are named in the answer.",
     schema(
         {
             "sketch": kit.step_id("the sketch"),
-            "constraint": string("the dimension's name, e.g. base.width"),
+            "constraint": string("the dimension's name, e.g. base.width or d7"),
             "index": integer("the constraint's index (get_sketch)", minimum=0),
             "value": number("mm or degrees"),
             "expression": string("a formula, e.g. width * 2"),
@@ -424,6 +447,17 @@ define(
     ],
 )
 
+def _extra_polygon(args, problems):
+    center, point = args.get("center"), args.get("point")
+    if kit.are_numbers(center, 2) and kit.are_numbers(point, 2) and not kit.apart(center, point):
+        problems.append("center and point are the same place: the polygon would have no size")
+    if isinstance(args.get("name"), str):
+        if not kit.NAME.match(args["name"]):
+            problems.append("name may only use letters, digits and _")
+        if "diameter" not in args:
+            problems.append("name names the diameter's dimension: give diameter too")
+
+
 define(
     "sketch_polygon",
     "Polygon",
@@ -438,7 +472,7 @@ define(
             "sketch": kit.step_id("the sketch"),
             "center": point2(),
             "point": point2("the middle of an edge (circumscribed) or a corner (inscribed)"),
-            "sides": integer("number of sides", minimum=3),
+            "sides": integer("number of sides", minimum=3, maximum=kit.MOST_SIDES),
             "circumscribed": boolean("point is the middle of an edge", default=True),
             "diameter": positive("across flats / corners, mm"),
             "name": string("names its dimension <name>.diameter"),
@@ -446,6 +480,7 @@ define(
         ["sketch", "center", "point", "sides"],
     ),
     op="sketch_polygon",
+    extra=_extra_polygon,
     own_id=False,
     title_fn=lambda a: "AI: Polygon",
     examples=[
@@ -493,8 +528,9 @@ define(
 
 
 def _extra_text(args, problems):
-    if not str(args.get("text", "")).strip():
-        problems.append("text must not be empty")
+    # (characters that show nothing count as empty too: a zero-width space)
+    if not any(unicodedata.category(c)[0] not in "ZC" for c in str(args.get("text", ""))):
+        problems.append("text must not be empty (it has no letter that shows)")
 
 
 define(
@@ -582,6 +618,24 @@ DRAW_TITLES = {  # the SKETCH tab's names (the undo / timeline titles)
 }
 
 
+DRAW_USES = {  # kind -> what it takes beside points (anything else did nothing, unsaid)
+    "midpoint_line": ("length", "angle"),
+    "rectangle_3point": ("length", "angle", "width"),
+    "circle_2point": ("diameter",),
+    "circle_2tangent": ("lines", "radius"),
+    "circle_3tangent": ("lines",),
+    "arc_3point": ("radius",),
+    "tangent_arc": ("from", "radius"),
+    "edge_polygon": ("sides", "length", "angle"),
+    "slot_center_to_center": ("width", "length", "angle"),
+    "slot_overall": ("width", "length", "angle"),
+    "slot_center_point": ("width", "length", "angle"),
+    "arc_slot": ("width",),
+    "arc_slot_center_point": ("width",),
+    "conic": ("rho",),
+}
+
+
 def _extra_draw(args, problems):
     kind = args.get("kind")
     if kind not in DRAW_POINTS:
@@ -604,6 +658,49 @@ def _extra_draw(args, problems):
         problems.append("edge_polygon needs sides")
     if (kind.startswith("slot_") or kind.startswith("arc_slot")) and "width" not in args:
         problems.append("%s needs width (mm)" % kind)
+    kit.unused(
+        args, ("points",) + DRAW_USES.get(kind, ()), kind, problems, defaults={"construction": False},
+        common=("sketch", "kind", "name", "construction", "lines"),
+    )
+    for key in ("length", "width", "diameter", "radius"):
+        if kit.is_type(args.get(key), "number") and 0 < args[key] <= kit.TINY:
+            problems.append("%s is too small to be a size (mm)" % key)
+    if isinstance(lines, list) and len(set(map(str, lines))) != len(lines):
+        problems.append("lines must be different lines")
+    if not low <= count <= high:
+        return
+    _check_draw_points(kind, args["points"], args, problems)
+
+
+def _check_draw_points(kind, points, args, problems):
+    """Clicks that make no shape (they reached the AI as "Both points are equal", "cannot
+    unpack non-iterable NoneType object"; a flat conic and a spline in one spot were drawn)."""
+    if not kit.are_points(points):
+        return
+    words = DRAW_POINTS[kind][2]
+    if kind in ("midpoint_line", "circle_2point", "edge_polygon") or kind.startswith("slot_") or (
+        kind == "rectangle_3point"
+    ):
+        if not kit.apart(points[0], points[1]):
+            problems.append("%s: the first two points are the same place (%s)" % (kind, words))
+            return
+    if kind == "rectangle_3point" and "width" not in args and kit.in_line(points):
+        problems.append(
+            "rectangle_3point: the third point lies on the line through the first two, so the "
+            "rectangle has no width: put it to one side, or give width"
+        )
+    if kind == "conic":
+        if not kit.apart(points[0], points[1]):
+            problems.append("conic: start and end are the same place (%s)" % words)
+        elif kit.in_line(points):
+            problems.append(
+                "conic: the apex lies on the line from start to end, so the curve would be flat: "
+                "put it to one side"
+            )
+    if kind == "fit_point_spline":
+        kit.check_repeats(points, "points", problems)
+    if kind == "control_point_spline" and not any(kit.apart(points[0], p) for p in points[1:]):
+        problems.append("control_point_spline: the points are all the same place")
 
 
 define(
@@ -703,8 +800,20 @@ def _kind_title(a):
     return "AI: %s" % KIND_TITLES.get(a.get("kind"), "Sketch")
 
 
+MODIFY_USES = {
+    "fillet": ("points", "radius"),
+    "chamfer": ("points", "distance", "distance2", "angle"),
+    "extend": ("points",),
+    "break": ("points",),
+    "offset": ("curves", "distance", "both_sides"),
+    "toggle_construction": ("curves",),
+}
+
+
 def _extra_modify(args, problems):
     kind = args.get("kind")
+    if kind in MODIFY_USES:
+        kit.unused(args, MODIFY_USES[kind], kind, problems, defaults={"both_sides": False})
     if kind in ("fillet", "chamfer", "extend", "break") and not args.get("points"):
         problems.append("%s needs points" % kind)
     if kind in ("offset", "toggle_construction") and not args.get("curves"):
@@ -728,8 +837,11 @@ define(
     "(degrees) for unequal sides), each a dimension; extend: points on curves near the end "
     "to grow until it meets another curve; break: points on the pieces to split at their "
     "nearest crossings (trim removes a piece: sketch_trim); offset: curves (a chain of "
-    "indexes), distance (mm; + on the side the chain turns to, - the other side), "
-    "both_sides; toggle_construction: curves become construction (or back). Indexes after "
+    "indexes), distance (mm; + outside a closed chain, whichever way it was drawn; on an "
+    "open chain + is on the right going along the first picked curve from its start to its "
+    "end; - the other side), both_sides; the answer names the offset's dimension (its index "
+    "and its name, d7); its value stays above 0: for the other side, offset again with the "
+    "other sign; toggle_construction: curves become construction (or back). Indexes after "
     "the change can move: get_sketch again.",
     schema(
         {
@@ -765,8 +877,42 @@ define(
 PATTERN_KINDS = ("mirror", "rectangular", "circular", "move_copy")
 
 
+PATTERN_USES = {
+    "mirror": ("curves", "line"),
+    "rectangular": ("curves", "quantity", "distance", "direction", "quantity2", "distance2",
+                    "direction2", "distribution"),
+    "circular": ("curves", "center", "quantity", "angle", "circular_type"),
+    "move_copy": ("curves", "dx", "dy", "rotate", "about", "copy"),
+}
+PATTERN_DEFAULTS = {
+    "quantity2": 1, "distance2": 20, "distribution": "extent", "angle": 360,
+    "circular_type": "full", "dx": 0, "dy": 0, "rotate": 0, "copy": False,
+}
+
+
 def _extra_pattern(args, problems):
     kind = args.get("kind")
+    if kind in PATTERN_USES:
+        kit.unused(args, PATTERN_USES[kind], kind, problems, defaults=PATTERN_DEFAULTS)
+    if kind == "circular" and args.get("circular_type", "full") == "full":
+        if kit.is_type(args.get("angle"), "number") and args["angle"] != 360:
+            problems.append(
+                "angle needs circular_type angle (from the original on) or symmetric (to both "
+                "sides): full goes all the way round"
+            )
+    if kind == "rectangular" and args.get("quantity2", 1) == 1:
+        for key in ("distance2", "direction2"):
+            if key in args and args[key] != PATTERN_DEFAULTS.get(key, -2):
+                problems.append("%s needs quantity2 of 2 or more" % key)
+    if kind == "move_copy" and all(
+        kit.is_type(args.get(k, 0), "number") for k in ("dx", "dy", "rotate")
+    ):
+        if not args.get("dx") and not args.get("dy") and args.get("rotate", 0) % 360 == 0:
+            problems.append(
+                "give dx, dy (mm) or rotate (degrees): %s"
+                % ("the copy would lie on the original" if args.get("copy") else
+                   "nothing would move")
+            )
     if kind == "mirror" and "line" not in args:
         problems.append("mirror needs line (an index; -1 the x axis, -2 the y axis)")
     if kind == "circular" and "center" not in args:
@@ -848,8 +994,26 @@ define(
 PROJECT_KINDS = ("project", "include_3d", "intersect", "project_to_surface", "isoparametric")
 
 
+PROJECT_USES = {
+    "project": ("edges", "faces", "body", "of", "linked"),
+    "include_3d": ("edges", "faces", "body", "of", "work"),
+    "intersect": ("faces", "edges", "body", "of"),
+    "project_to_surface": ("faces", "curves", "of", "along"),
+    "isoparametric": ("faces", "of", "direction", "fraction", "count"),
+}
+
+
 def _extra_project(args, problems):
     kind = args.get("kind")
+    if kind in PROJECT_USES:
+        kit.unused(
+            args, PROJECT_USES[kind], kind, problems,
+            common=("sketch", "kind", "name", "work"),
+            defaults={"body": False, "linked": True, "along": "closest", "direction": "U"},
+        )
+    if kind == "isoparametric" and "count" in args and "fraction" in args:
+        problems.append("give fraction (one curve) or count (curves spread evenly), not both")
+    args = {k: v for k, v in args.items() if not (k == "body" and v is False)}
     if kind == "project" and not ({"edges", "faces", "body"} & set(args)):
         problems.append("project needs edges, faces or body")
     if kind == "include_3d" and not ({"edges", "faces", "body", "work"} & set(args)):

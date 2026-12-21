@@ -123,6 +123,8 @@ def extend_plan(sketch, geo, point, others):
     meets, (factor, parameter) for extend) for the end nearest `point`, or None (a closed
     spline, nothing ahead). `others`: [(index, Part curve)] of the curves that can be met
     (sketch_build.curves)."""
+    from . import sketch_build
+
     g = sketch.Geometry[geo]
     if not open_spline(g):
         return None
@@ -146,12 +148,7 @@ def extend_plan(sketch, geo, point, others):
         for other, curve in others:
             if other == geo:
                 continue
-            try:
-                hits = piece.intersectCC(curve)
-            except Exception:
-                continue
-            for h in hits:
-                q = V(h.X, h.Y, 0)
+            for q in sketch_build.meetings(piece, curve):
                 if (q - tip).Length <= 1e-7:
                     continue
                 u = n.parameter(q)
@@ -288,6 +285,19 @@ def attach_handles(sketch, handles, splines):
         if indices:
             sketch.delGeometries(indices)
             log("%d tangent handle(s) went with the part of the spline they were on" % len(indices))
+
+
+def expose(sketch, geo):
+    """FreeCAD's exposeInternalGeometry (the helper curves of a spline or ellipse), a spline
+    staying exactly as it is: FreeCAD shows its control points with another radius than their
+    weight, and the solver, putting that right, moved a few new control point splines in
+    every few hundred, by up to 0.35 mm, off the points given (the bug hunt of 2026-12-21)."""
+    from . import sketch_modify_tools as mt
+
+    shape = sketch.Geometry[geo].copy()
+    sketch.exposeInternalGeometry(geo)
+    if is_spline(shape):
+        mt._exact_again(sketch, geo, shape)
 
 
 def reshape(sketch, geo, new):

@@ -17,8 +17,10 @@ code, as the AI apps call it). Prints "sketch hunt check BAD <what>" for every f
 3. FreeCAD's trim stops at an ellipse's own axis ends: a click on an ellipse's half left three
    quarters of it, and an ellipse nothing crosses lost a quarter instead of going whole.
 4. Offset of a chain with a spline in it (sketch_modify offset) left the spline out without a
-   word and made an open loop; the Offset tool refuses a spline with the reason, and so does
-   this now, changing nothing.
+   word and made an open loop; then it was refused (the Offset tool refuses a spline), and
+   since the 2026-12-20 report ("splines cannot be offset at all") it is made, fixed in place
+   (sketch_actions._offset_fixed). With it: the side of + (outside a closed chain), the
+   offset's dimension named in the answer, a negative formula on it refused.
 """
 
 import os
@@ -495,7 +497,15 @@ def case_ellipse_break():
 
 
 # -- 4: Offset of a chain with a spline ---------------------------------------------------------
-def case_offset_spline_refused():
+def _inside(sk, geos, point):
+    """True when `point` lies inside the closed chain of curves `geos`."""
+    import Part
+
+    wire = Part.Wire(Part.sortEdges([sk.Geometry[g].toShape() for g in geos])[0])
+    return Part.Face(wire).isInside(App.Vector(point[0], point[1], 0), 1e-7, True)
+
+
+def case_offset_spline():
     host = _host()
     _call(host, "new_design", {"name": "HuntOffsetSpline"})
     _call(
@@ -513,26 +523,112 @@ def case_offset_spline_refused():
     )
     sk = _sketch()
     spline = _main_curves(sk, "BSplineCurve")
+    loop = [0, 1, 2] + spline
     count = len(sk.Geometry)
+    # (the 2026-12-20 report: "splines cannot be offset at all"; until then refused)
     r = _call(
         host,
         "sketch_modify",
-        {"sketch": "Sketch1", "kind": "offset", "curves": [0, 1, 2] + spline, "distance": -2},
+        {"sketch": "Sketch1", "kind": "offset", "curves": loop, "distance": -2},
     )
-    _print(r["is_error"], "Offset of a loop with a spline side is refused: %s" % r["text"][:300])
+    _print(not r["is_error"], "Offset of a loop with a spline side is made: %s" % r["text"][:300])
+    _print("fixed in place" in r["text"], "the answer says it is fixed: %s" % r["text"][:300])
+    sk = _sketch()
+    new = list(range(count, len(sk.Geometry)))
+    ends = [p for g in new for p in (sk.Geometry[g].StartPoint, sk.Geometry[g].EndPoint)]
     _print(
-        "lines, arcs and circles" in r["text"] and str(spline[0]) in r["text"],
-        "the refusal says what Offset takes and which curve is not: %s" % r["text"][:300],
+        len(new) >= 4 and all(_inside(sk, loop, (p.x, p.y)) for p in ends),
+        "-2 puts the offset inside the loop: %d curves" % len(new),
     )
-    _print(len(_sketch().Geometry) == count, "nothing was added: %d -> %d" % (count, len(_sketch().Geometry)))
-    # the lines alone still offset
+    near = [min(abs(p.y), abs(p.x), abs(40 - p.x)) for p in ends if p.y < 19]
+    _print(all(abs(v - 2.0) < 1e-6 for v in near), "2 mm from the straight sides: %s" % near)
+    blocked = {c.First for c in sk.Constraints if c.Type == "Block"}
+    _print(set(new) <= blocked and sk.solve() == 0, "every new curve is fixed, the sketch solves")
+    # an open spline: + on the right going along it
+    _call(
+        host,
+        "create_curve_sketch",
+        {"plane": "XY", "offset": 10, "curves": [{"line": [0, 50, 5, 50]}]},
+    )
+    _call(
+        host,
+        "sketch_draw",
+        {"sketch": "Sketch2", "kind": "fit_point_spline", "points": [[0, 0], [10, 5], [20, 0]]},
+    )
+    sk2 = _sketch("Sketch2")
+    spline = _main_curves(sk2, "BSplineCurve")
+    count = len(sk2.Geometry)
     r = _call(
         host,
         "sketch_modify",
-        {"sketch": "Sketch1", "kind": "offset", "curves": [0, 1, 2], "distance": 2},
+        {"sketch": "Sketch2", "kind": "offset", "curves": spline, "distance": 1},
     )
-    _print(not r["is_error"], "Offset of the loop's lines alone works: %s" % r["text"][:200])
-    App.closeDocument(App.ActiveDocument.Name)
+    sk2 = _sketch("Sketch2")
+    new = list(range(count, len(sk2.Geometry)))
+    mids = [
+        sk2.Geometry[g].value((sk2.Geometry[g].FirstParameter + sk2.Geometry[g].LastParameter) / 2)
+        for g in new
+    ]
+    _print(
+        not r["is_error"] and new and all(m.y < 5 - 0.5 for m in mids),
+        "+1 on an open spline drawn left to right goes to its right (below): %s / %s"
+        % (r["text"][:200], [round(m.y, 3) for m in mids]),
+    )
+
+
+def case_offset_sign_and_dimension():
+    """The 2026-12-20 report: "+2.2 on a counter-clockwise closed polyline went outward, the
+    docs said inside"; "a negative expression on the offset's dimension makes the sketch fail
+    to solve"; "the offset step does not say what its driving dimension is called"."""
+    host = _host()
+    _call(host, "new_design", {"name": "HuntOffsetSign"})
+    for name, corners in (
+        ("ccw", [[0, 0], [10, 0], [10, 10], [0, 10]]),
+        ("cw", [[0, 0], [0, 10], [10, 10], [10, 0]]),
+    ):
+        made = _call(
+            host,
+            "create_sketch",
+            {"plane": "XY", "geometry": [{"polyline": corners}], "name": name},
+        )
+        ident = made["text"].split("Its id is '")[1].split("'")[0]
+        r = _call(
+            host,
+            "sketch_modify",
+            {"sketch": ident, "kind": "offset", "curves": [0, 1, 2, 3], "distance": 2.2},
+        )
+        sk = _sketch(ident)
+        box = sk.Shape.BoundBox
+        _print(
+            abs(box.XMin + 2.2) < 1e-6 and abs(box.XMax - 12.2) < 1e-6,
+            "+2.2 on a %s square goes outward: x %g..%g" % (name, box.XMin, box.XMax),
+        )
+    dims = [i for i, c in enumerate(sk.Constraints) if c.Type == "Distance"]
+    named = "dimension %d, d" % dims[-1] in r["text"]
+    _print(named, "the answer names the offset's dimension (index and d-name): %s" % r["text"])
+    dname = r["text"].split("dimension %d, " % dims[-1])[1].split(" ")[0] if named else "d0"
+    r = _call(
+        host, "set_sketch_dimension", {"sketch": ident, "index": dims[-1], "expression": "-2.2"}
+    )
+    _print(
+        r["is_error"] and "other sign" in r["text"] and sk.solve() == 0,
+        "a negative formula on the offset's dimension is refused, saying how to flip: %s"
+        % r["text"],
+    )
+    r = _call(host, "set_sketch_dimension", {"sketch": ident, "constraint": dname, "value": 3})
+    import Part
+
+    sk = _sketch(ident)
+    # (the square has no dimensions of its own: the solver may move it rather than the offset)
+    outer = Part.Compound([sk.Geometry[g].toShape() for g in (4, 5, 6, 7)])
+    gaps = [round(sk.Geometry[g].toShape().distToShape(outer)[0], 6) for g in (0, 1, 2, 3)]
+    _print(
+        not r["is_error"] and all(abs(v - 3) < 1e-6 for v in gaps),
+        "set_sketch_dimension takes the d-name %s: %s, the offset 3 mm away (%s)"
+        % (dname, r["text"], gaps),
+    )
+    rows = _call(host, "get_sketch", {"sketch": ident})["text"]
+    _print('"parameter": "%s"' % dname in rows, "get_sketch lists the d-name %s" % dname)
 
 
 def main():
@@ -558,7 +654,8 @@ def main():
             case_spline_middle_trim,
             case_spline_break,
             case_ellipse_break,
-            case_offset_spline_refused,
+            case_offset_spline,
+            case_offset_sign_and_dimension,
         ):
             try:
                 case()

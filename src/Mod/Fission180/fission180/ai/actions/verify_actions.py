@@ -822,6 +822,8 @@ def check_design(ctx, args):
         except Exception:
             continue
         if "Invalid" in state and obj.Name not in {s["id"] for s in steps}:
+            if any(user.Name in {s["id"] for s in steps} for user in obj.InList):
+                continue  # (a pipe's hidden path: said as the pipe's own problem)
             others.append(obj.Name)
     if others:
         problems.append("These objects are in error: %s." % ", ".join(others))

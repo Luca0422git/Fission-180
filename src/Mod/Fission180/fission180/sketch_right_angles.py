@@ -31,9 +31,10 @@ point, away from the arc's centre, in the selection colour while it is selected 
 on it selects it: sketch_select).
 """
 
+import bisect
 import math
 
-from . import warn
+from . import pointer, warn
 
 TOUCH = 1e-5  # mm: two ends this close are one corner (a solved Coincident is ~1e-10)
 SQUARE = 1e-6  # |cos| of the angle below this: 90 degrees
@@ -77,6 +78,16 @@ def held_pairs(constraints):
     """{(g1, g2)} (g1 < g2) of lines whose right angle a constraint holds. constraints:
     [(type, first, second)] with second None for a one-line constraint (Horizontal /
     Vertical of the whole line; FreeCAD's two-point forms are left out)."""
+    pairs, level, upright = _held(constraints)
+    for h in level:
+        for v in upright:
+            if h != v:
+                pairs.add((min(h, v), max(h, v)))
+    return pairs
+
+
+def _held(constraints):
+    """(pairs held perpendicular, level lines, upright lines) of held_pairs' constraints."""
     pairs = set()
     level, upright = set(), set()
     for kind, first, second in constraints:
@@ -86,9 +97,30 @@ def held_pairs(constraints):
             level.add(first)
         elif kind == "Vertical" and second is None:
             upright.add(first)
+    return pairs, level, upright
+
+
+def _near_pairs(lines, constraints, tol):
+    """held_pairs(constraints) without the level and upright lines whose boxes lie apart (they
+    meet nowhere): in a sketch of hundreds of lines nearly all of them, and looking at each
+    pair took 0.3 s after every change of 256 lines."""
+    pairs, level, upright = _held(constraints)
+
+    def box(g):
+        (ax, ay), (bx, by) = lines[g]
+        return min(ax, bx), max(ax, bx), min(ay, by), max(ay, by)
+
+    boxes = sorted((box(v), v) for v in upright if v in lines)
+    starts = [b[0] for b, _v in boxes]
+    widest = max((b[1] - b[0] for b, _v in boxes), default=0.0)
+    reach = 2.0 * tol
     for h in level:
-        for v in upright:
-            if h != v:
+        if h not in lines:
+            continue
+        x0, x1, y0, y1 = box(h)
+        first = bisect.bisect_left(starts, x0 - widest - reach)
+        for (vx0, vx1, vy0, vy1), v in boxes[first : bisect.bisect_right(starts, x1 + reach)]:
+            if h != v and vx1 >= x0 - reach and vy0 <= y1 + reach and vy1 >= y0 - reach:
                 pairs.add((min(h, v), max(h, v)))
     return pairs
 
@@ -100,7 +132,7 @@ def corners(lines, constraints, tol=TOUCH):
     shorter of those two pieces (the mark stays inside it)."""
     out = []
     seen = set()
-    for g1, g2 in sorted(held_pairs(constraints)):
+    for g1, g2 in sorted(_near_pairs(lines, constraints, tol)):
         if g1 not in lines or g2 not in lines:
             continue
         for found in _touch(lines[g1], lines[g2], tol) or _touch(lines[g2], lines[g1], tol, swap=True):
@@ -333,6 +365,9 @@ class RightAngleMarks:
 
         session = self.session
         place = session.sketch.getGlobalPlacement()
+        drawn = pointer.drawn_pixel_mm(session.view, place.Base)
+        if drawn:
+            return drawn  # (in the headset; the hidden desktop camera's zoom says nothing there)
         a = session.view.getPointOnViewport(place.multVec(App.Vector(0, 0, 0)))
         b = session.view.getPointOnViewport(place.multVec(App.Vector(10, 0, 0)))
         ratio = (session.gl.devicePixelRatioF() if session.gl is not None else 1.0) or 1.0
@@ -341,6 +376,9 @@ class RightAngleMarks:
 
     def _camera_key(self):
         try:
+            drawn = pointer.drawn_pixel_mm(self.session.view, self.session.sketch.getGlobalPlacement().Base)
+            if drawn:
+                return ("vr", round(math.log(drawn) * 4.0))  # (drawn again when a quarter bigger or smaller)
             camera = self.session.view.getCameraNode()
             key = [tuple(camera.position.getValue().getValue())]
             key.append(tuple(camera.orientation.getValue().getValue()))

@@ -340,15 +340,15 @@ def overlay_lines(body, sketches, half_length):
 # -- profiles ----------------------------------------------------------------------------------
 def check_profiles(profiles):
     """Raise RevolveError unless every profile is a flat closed area."""
-    profiles = normalize(profiles)
+    profiles = extrude.settle_whole(normalize(profiles))
     if not profiles:
         raise RevolveError("Select a profile: click inside a sketch area or on a flat face.")
     for obj, sub in profiles:
         faces = local_faces(obj, sub)
         if not faces:
-            raise RevolveError(
-                "%s has no closed area to revolve. Close the sketch's outline." % obj.Label
-            )
+            from .sketch_open_ends import no_area
+
+            raise RevolveError(no_area(obj, "revolve"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
                 raise RevolveError("Only flat faces can be revolved. Pick a flat face or a sketch.")
@@ -1690,6 +1690,7 @@ def _update(feature, body, profiles, axis, options, hide=True):
             feature.AllowMultiFace = True
     feature.ReferenceAxis = (axis_link[0], [axis_link[1]])
     _apply(feature, options, to_helper)
+    before_profiles = meta.get("profiles")
     meta.update(
         {
             "v": 1,
@@ -1705,6 +1706,9 @@ def _update(feature, body, profiles, axis, options, hide=True):
         }
     )
     _save_meta(feature, meta)
+    from . import sketch_area_id
+
+    sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
     if hide:
         hide_sketches(profiles)
 

@@ -6,7 +6,7 @@ Fusion: SKETCH > MODIFY (Fillet, Chamfer, Offset, Extend, Break) and FINISH SKET
 
 ## What it does
 
-The SKETCH tab's MODIFY tools by their own code: fillet / chamfer: points at corners (where two curves meet), radius (fillet) or distance (chamfer; distance2 or angle (degrees) for unequal sides), each a dimension; extend: points on curves near the end to grow until it meets another curve; break: points on the pieces to split at their nearest crossings (trim removes a piece: sketch_trim); offset: curves (a chain of indexes), distance (mm; + on the side the chain turns to, - the other side), both_sides; toggle_construction: curves become construction (or back). Indexes after the change can move: get_sketch again.
+The SKETCH tab's MODIFY tools by their own code: fillet / chamfer: points at corners (where two curves meet), radius (fillet) or distance (chamfer; distance2 or angle (degrees) for unequal sides), each a dimension; extend: points on curves near the end to grow until it meets another curve; break: points on the pieces to split at their nearest crossings (trim removes a piece: sketch_trim); offset: curves (a chain of indexes), distance (mm; + outside a closed chain, whichever way it was drawn; on an open chain + is on the right going along the first picked curve from its start to its end; - the other side), both_sides; the answer names the offset's dimension (its index and its name, d7); its value stays above 0: for the other side, offset again with the other sign; toggle_construction: curves become construction (or back). Indexes after the change can move: get_sketch again.
 
 ## Arguments
 

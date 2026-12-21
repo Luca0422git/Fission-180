@@ -402,7 +402,16 @@ def posted():
         units < spindle < first_cut and " S" in lines[spindle],
         lines[spindle],
     )
-    h.check("three tools are called", text.count("M6 T") == 3, text.count("M6 T"))
+    # (Grbl has no tool changer: the first tool goes in before the start, the program stops
+    # for each of the other two: M5, what to put in, M0; manufacture_core.tool_change_stops)
+    stops = [i for i, ln in enumerate(lines) if ln.strip() == "M0"]
+    h.check(
+        "three tools: the first named, a stop to change to each of the other two",
+        text.count("M6 T") == 1
+        and len(stops) == 2
+        and all(lines[i - 2] == "M5" and "(Tool change: put in T" in lines[i - 1] for i in stops),
+        [lines[i - 1] for i in stops],
+    )
     h.check(
         "it would be opened in the editor",
         manufacture_post_ui.LAST["opened"][-1:] == [path],

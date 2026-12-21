@@ -331,6 +331,12 @@ class FormulaInput:
     def _edited(self, text):
         self.raw = text
 
+    def stepped(self):
+        """The arrow keys or the wheel changed the box's number: a plain number again (the box
+        showed 21 while the step stayed at the formula's 20, 2026-12-21 hunt)."""
+        if not getattr(self.panel, "_closed", True):
+            self.panel.formula_cleared(self.key)
+
     def take(self, text):
         """`text` typed for this field somewhere else (the value box next to the arrow in the
         3D view): taken exactly as if typed in the field and Enter pressed. A plain number
@@ -371,7 +377,7 @@ class FormulaInput:
 
         taskui.value_taken(self.field)
 
-    def _read(self, text):
+    def _read(self, text, typed_here=False):
         """What was typed, understood the one way every value box does (parameters.read: a
         number in the design's units, a parameter, a formula with Fusion's unit rules, or
         `Name = value`, which makes the user parameter inside the dialog's undo step). None
@@ -388,6 +394,11 @@ class FormulaInput:
                 raise parameters_core.ParameterError(why)
             return got
         except parameters_core.ParameterError as exc:
+            put_back = getattr(self.field, "put_back", None)
+            if put_back is not None and typed_here:
+                # (first: the dialog takes the old value again, then it is told why. "45 deg"
+                # typed for a distance was refused and yet made it 45 mm, 2026-12-21 hunt)
+                put_back()
             panel.formula_failed(self.key, str(exc))
             taskui.value_refused(self.field, str(exc))
             return None
@@ -403,11 +414,8 @@ class FormulaInput:
                 panel.formula_cleared(self.key)
                 self._taken()
                 return
-            got = self._read(text)
+            got = self._read(text, typed_here=True)
             if got is None:
-                put_back = getattr(self.field, "put_back", None)
-                if put_back is not None:
-                    put_back()
                 return
             if got.plain:
                 self._hold(got.value)

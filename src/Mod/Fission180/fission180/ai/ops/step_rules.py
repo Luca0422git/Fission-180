@@ -50,16 +50,24 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
      Cylinder or Coil height (their "front" note), a Gear thickness (gear.FRONT_KEY) and a
      Rib's One Side. A point in the XZ plane stays where it was: sketch and shape x / y are
      X / Z on every rules. Rules 1 to 5 count along FreeCAD's normal of XZ, -Y.
+  7  extrude's join, cut or intersect with no bodies given acts on the shown bodies the
+     extrusion passes through (a Join: also those it touches), as the Extrude dialog's
+     Bodies to Cut / Join row starts and as Fusion's Extrude does; a Join keeps to the
+     bodies of the component it works in (rule 4) and makes a new body when it reaches none
+     of them (said in the answer); the first solid of an empty body (new_body, a rebuild)
+     still goes into that body. Rules 6 and before acted on the profile's own body only:
+     with body A active, a Join drawn into body B made a new body (the 2026-12-20 report).
 
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 6  # what the AI tools' calls are built with
+RULES = 7  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
 KEEPS_AREAS = 5  # the first rules whose whole-sketch profile is the sketch's areas
 FRONT_AWAY = 6  # the first rules that count the Front plane Fusion's way (+Y)
+TOUCHED = 7  # the first rules whose extrude acts on the bodies it reaches
 
 
 def of(step):
@@ -377,3 +385,60 @@ def choose_one_body(found, home, options, notes=None, step=None):
         home,
     )
     return operation
+
+
+def touched(step):
+    """True when an extrude acts on the bodies it reaches (rules >= 7)."""
+    return of(step) >= TOUCHED
+
+
+def extrude_bodies(builder, step, profile, options):
+    """Rules 7: options["bodies"] (changed in place) for an extrude's join, cut or intersect
+    that names no bodies: the shown bodies the extrusion passes through (a Join: or touches),
+    as the Extrude dialog starts its Bodies row; a Join only those of the component it works
+    in (rule 4). Left unset when it cannot be told (an extrude up to a whole body): the
+    profile's own body then, as before. Adds a note to the answer when a Join reaches none."""
+    if not touched(step) or "bodies" in options:
+        return
+    operation = options.get("operation")
+    if operation not in ("join", "cut", "intersect"):
+        return
+    from fission180 import extrude
+    from fission180 import extrude_bodies as bodies_of
+
+    home = getattr(builder, "body", None)
+    try:
+        profiles = extrude.normalize(profile)
+        own = extrude.owner_body(profiles[0][0]) or home
+    except Exception:
+        profiles, own = None, home
+    if operation == "join" and not _has_solid(own):
+        return  # the first solid of an empty body (new_body, a rebuild) goes into it
+    try:
+        found = bodies_of.touched_bodies(profiles, extrude.options_with_defaults(options))
+    except Exception:
+        found = None
+    if found is None:
+        return
+    if operation == "join" and home is not None and own_component(step):
+        found = [b for b in found if same_component(b, home)]
+    if operation == "join" and not found:
+        # the profile's own body, as before: it touches none of it, so a new body
+        # (extrude.build), said in the answer
+        try:
+            builder.notes.append(
+                "The Join reached no shown body of this component, so it made a new body "
+                "(as Fusion's Join does); to add it to a body, give bodies or draw the profile "
+                "where it touches that body."
+            )
+        except Exception:
+            pass
+        return
+    options["bodies"] = list(found)
+
+
+def _has_solid(body):
+    try:
+        return body is not None and not body.Shape.isNull() and bool(body.Shape.Solids)
+    except Exception:
+        return False

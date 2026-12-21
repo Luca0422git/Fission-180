@@ -669,8 +669,83 @@ def ai_components():
     App.closeDocument(doc.Name)
 
 
+def ai_extrude_bodies():
+    """The 2026-12-20 report: "with body A active, extrude(operation="join") from a new
+    sketch whose solid overlaps a different body B made a new body ('Body8') instead of
+    joining". Step rules 7: the AI's extrude acts on the shown bodies it reaches, as the
+    Extrude dialog's Bodies row starts. A (x 0..10) and B (x 30..40), 10 x 10 x 5 each."""
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost(allow_overwrite=False)
+
+    def call(tool, args):
+        return headless.call(tool, args, host)
+
+    call("new_design", {"name": "AutoExtrudeBodies"})
+    for name, x in (("A", 0), ("B", 30)):
+        call("create_sketch", {"plane": "XY", "geometry": [{"rect": [x, 0, x + 10, 10]}]})
+        sketch = App.ActiveDocument.Objects[-1].Name
+        call("extrude", {"profile": sketch, "distance": 5, "operation": "new_body", "name": name})
+    doc = App.ActiveDocument
+    a, b = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][:2]
+    call("activate", {"target": a.Name})
+    # a 10 x 6 x 5 block at z 2 overlapping B by 5 x 6 x 3: B grows by 300 - 90 = 210
+    call("create_sketch", {"plane": "XY", "offset": 2, "geometry": [{"rect": [35, 2, 45, 8]}]})
+    got = call("extrude", {"profile": doc.Objects[-1].Name, "distance": 5, "operation": "join"})
+    count = len([o for o in doc.Objects if o.TypeId == "PartDesign::Body"])
+    _print(
+        not got["is_error"] and count == 2 and abs(b.Shape.Volume - 710.0) < 1e-6,
+        "join with A active into B: B %.1f mm3 (710), %d bodies (2): %s"
+        % (b.Shape.Volume, count, got["text"][:200]),
+    )
+    _print(abs(a.Shape.Volume - 500.0) < 1e-6, "join into B: A keeps 500 (%.1f)" % a.Shape.Volume)
+    # a cut through B with A active: B loses 2 x 2 x 5 = 20
+    call("activate", {"target": a.Name})
+    call("create_sketch", {"plane": "XY", "offset": 5, "geometry": [{"rect": [31, 1, 33, 3]}]})
+    got = call(
+        "extrude",
+        {"profile": doc.Objects[-1].Name, "distance": 5, "flip": True, "operation": "cut"},
+    )
+    _print(
+        not got["is_error"] and abs(b.Shape.Volume - 690.0) < 1e-6,
+        "cut with A active through B: B %.1f mm3 (690): %s" % (b.Shape.Volume, got["text"][:200]),
+    )
+    # a join in the air: a new body, and the answer says why
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [60, 0, 65, 5]}]})
+    got = call(
+        "extrude",
+        {"profile": doc.Objects[-1].Name, "distance": 5, "operation": "join", "name": "Loose"},
+    )
+    count = len([o for o in doc.Objects if o.TypeId == "PartDesign::Body"])
+    _print(
+        not got["is_error"] and count == 3 and "reached no shown body" in got["text"],
+        "join in the air: a new body, said (%d bodies): %s" % (count, got["text"][:300]),
+    )
+    # the first solid of an empty body (new_body) goes into it, even touching B
+    call("new_body", {})
+    empty = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][-1]
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [40, 0, 45, 10]}]})
+    got = call("extrude", {"profile": doc.Objects[-1].Name, "distance": 5})
+    _print(
+        not got["is_error"]
+        and abs(empty.Shape.Volume - 250.0) < 1e-6
+        and abs(b.Shape.Volume - 690.0) < 1e-6,
+        "an empty body's first extrude touching B fills it: %.1f mm3 (250), B %.1f (690)"
+        % (empty.Shape.Volume, b.Shape.Volume),
+    )
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for check in (shapes, coil_gear_pipe, revolve_sweep_loft, gear_front, ai_steps, ai_components):
+    for check in (
+        shapes,
+        coil_gear_pipe,
+        revolve_sweep_loft,
+        gear_front,
+        ai_steps,
+        ai_components,
+        ai_extrude_bodies,
+    ):
         try:
             check()
         except Exception as exc:

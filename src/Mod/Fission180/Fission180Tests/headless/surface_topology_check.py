@@ -8,11 +8,11 @@ open shells cut by planes and by a cylinder. Prints "topology check BAD <what>" 
 difference, "topology check done <n>" at the end, and "topology check time ..." for the record."""
 
 import random
-import time
 
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from fission180 import surface_geom as g
 
 V = App.Vector
@@ -174,9 +174,9 @@ def _same_cells(a, b):
 def _ms(fn, runs=3):
     best = None
     for _ in range(runs):
-        start = time.perf_counter()
+        start = work_clock.start()
         fn()
-        took = (time.perf_counter() - start) * 1000.0
+        took = work_clock.since(start) * 1000.0
         best = took if best is None else min(best, took)
     return best
 

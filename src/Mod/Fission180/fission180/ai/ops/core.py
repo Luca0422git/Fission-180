@@ -23,6 +23,7 @@ Conventions (documented for model authors in Fission180Tests/golden/README.md):
 """
 
 import math
+import re
 
 import FreeCAD as App
 import Part
@@ -31,8 +32,99 @@ import Sketcher
 from . import selectors, step_rules
 
 
+
+def _red_before(obj):
+    """True when a solid step before obj in its body is red (Invalid / Error)."""
+    try:
+        from ... import timeline_ops
+
+        body = timeline_ops.body_of(obj)
+        group = list(getattr(body, "Group", []) or [])
+        for other in group[: group.index(obj)] if obj in group else group:
+            if not timeline_ops._is_solid_step(other) or timeline_ops.is_suppressed(other):
+                continue
+            state = list(other.State)
+            if "Invalid" in state or "Error" in state:
+                return True
+    except Exception:
+        return False
+    return False
+
+
 class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
+
+
+def sketch_edge(sketch, spec, what, default=""):
+    """The edge of `sketch` a tool names -> its element name ("Edge3"), or `default` when the
+    spec names none: {"curve": i} is get_sketch's curve index (from 0, as get_sketch lists
+    them); {"edge": n} the sketch's n-th edge (from 1). A number out of range, or a curve that
+    is no edge of the sketch (a construction curve, a point), is refused with why (it was
+    "the splitting tool no longer exists", AI report 2026-12-20 issue 7)."""
+    label = getattr(sketch, "Label", "the sketch")
+    edges = list(sketch.Shape.Edges) if not sketch.Shape.isNull() else []
+    if "curve" in spec:
+        try:
+            index = int(spec["curve"])
+        except (TypeError, ValueError):
+            raise BuildError("%s: curve must be a number (get_sketch's index)" % what)
+        count = sketch.GeometryCount
+        if not 0 <= index < count:
+            raise BuildError(
+                "%s: curve %d is out of range: %s has curves 0 to %d (get_sketch's indexes, "
+                "from 0)" % (what, index, label, count - 1)
+            )
+        if sketch.getConstruction(index):
+            raise BuildError(
+                "%s: curve %d of %s is a construction curve: it is no edge of the sketch's "
+                "shape" % (what, index, label)
+            )
+        geo = sketch.Geometry[index]
+        if isinstance(geo, Part.Point):
+            raise BuildError("%s: curve %d of %s is a point, not a curve" % (what, index, label))
+        name = _matching_edge(sketch, geo, edges)
+        if name is None:
+            raise BuildError(
+                "%s: curve %d of %s is not in the sketch's shape (is the sketch solved?)"
+                % (what, index, label)
+            )
+        return name
+    if "edge" in spec:
+        try:
+            number = int(spec["edge"])
+        except (TypeError, ValueError):
+            raise BuildError("%s: edge must be a number (from 1)" % what)
+        if not 1 <= number <= len(edges):
+            raise BuildError(
+                "%s: edge %d is out of range: %s has edges 1 to %d (edge counts from 1; to name "
+                "a curve by get_sketch's index, which starts at 0, give curve: n instead)"
+                % (what, number, label, len(edges))
+            )
+        return "Edge%d" % number
+    return default
+
+
+def _matching_edge(sketch, geo, edges):
+    """The name of the edge of the sketch's shape that is curve `geo` (the shape's edges are
+    sorted into wires, not in the curves' order): the one whose middle and length match."""
+    try:
+        own = geo.toShape()
+        own.Placement = sketch.Placement.multiply(own.Placement)
+        mid = own.valueAt((own.FirstParameter + own.LastParameter) / 2.0)
+        length = own.Length
+    except Exception:
+        return None
+    best, gap = None, None
+    for i, edge in enumerate(edges, start=1):
+        try:
+            if abs(edge.Length - length) > 1e-6 * max(1.0, length):
+                continue
+            far = edge.distToShape(Part.Vertex(mid))[0]
+        except Exception:
+            continue
+        if far < 1e-6 and (gap is None or far < gap):
+            best, gap = "Edge%d" % i, far
+    return best
 
 
 _PLANE_ROLE = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
@@ -116,6 +208,13 @@ class Builder:
     def _recompute(self, step, obj):
         self.doc.recompute()
         state = list(getattr(obj, "State", []))
+        if "Touched" in state and _red_before(obj):
+            # FreeCAD skipped it: a red step earlier in the body stops its recompute. Fusion:
+            # the red step adds nothing and the steps after it build (as the window shows)
+            from ... import timeline_ops
+
+            timeline_ops.recompute(self.doc)
+            state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state or obj.Shape.isNull():
             # the step's own words (a Press Pull that goes through the part says so), not
             # FreeCAD's state list ("['Touched', 'Invalid']")
@@ -305,6 +404,7 @@ class Builder:
                 sketch = self.objects[step["profile"]]
                 curves += [self._region(step, [sketch], p) for p in step["regions"]]
             options = self._plane_side(step, curves, options)
+            step_rules.extrude_bodies(self, step, curves, options)
             try:
                 feature = extrude.make(self.body, curves, options, step["id"])
             except extrude.ExtrudeError as exc:
@@ -326,6 +426,7 @@ class Builder:
             else:
                 profile = sketches[0]
             options = self._plane_side(step, sketches, options)
+        step_rules.extrude_bodies(self, step, profile, options)  # (rules 7: what it reaches)
         try:
             feature = extrude.make(self.body, profile, options, step["id"])
         except extrude.ExtrudeError as exc:
@@ -650,18 +751,53 @@ class Builder:
         """A user parameter (Change Parameters > +): value may be an expression."""
         from fission180 import parameters
 
-        if step["name"] in parameters.user_names(self.doc):
-            parameters.set_user(self.doc, step["name"], str(step["value"]))
+        name, text = step["name"], str(step["value"])
+        # (hunt 2026-12-21) the unit: the one given, else the one the value is typed in
+        # ("70 deg"), else mm for a new parameter. An existing parameter given another unit
+        # is changed to it first (Fusion's Unit column), as before it was silently kept, so
+        # {"name": "angle", "value": 70, "unit": "deg"} left a 70 mm "angle" and "70 deg"
+        # was refused as "an angle, not a length".
+        unit = step.get("unit")
+        if unit is None:
+            unit = _unit_typed(text)
+            if name in parameters.user_names(self.doc):
+                # ("100 mm" typed for a parameter in inches: it stays in inches)
+                now = parameters.unit_of_parameter(self.doc, name)
+                lengths = parameters.core.LENGTH_UNITS
+                if unit in lengths and now in lengths:
+                    unit = None
+        if unit is not None and unit not in core_units():
+            raise BuildError(
+                "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad or "
+                '"" (a plain number)' % unit
+            )
+        old = name in parameters.user_names(self.doc)
+        if old:
+            if unit is not None and unit != parameters.unit_of_parameter(self.doc, name):
+                parameters.set_unit(self.doc, name, unit)
+            parameters.set_user(self.doc, name, text)
         else:
             parameters.add_user(
-                self.doc,
-                step["name"],
-                step.get("unit", "mm"),
-                str(step["value"]),
-                step.get("comment", ""),
+                self.doc, name, "mm" if unit is None else unit, text, step.get("comment", "")
             )
-        self.ops[step["name"]] = "parameter"
+        self.ops[name] = "parameter"
         self.doc.recompute()
+        if old and not parameters.users_of(self.doc, name):
+            self.notes.append(
+                "Nothing uses %s yet, so no size changed: give its name as a value (\"distance\": "
+                "\"%s\"), or tie a size to it with set_model_parameter or set_sketch_dimension "
+                "(expression)." % (name, name)
+            )
+        now = parameters.unit_of_parameter(self.doc, name)
+        words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
+        words.update({"in": "in inches", "ft": "in feet", "m": "in metres"})
+        if not old or now != "mm" or step.get("unit") is not None:
+            self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
+        if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
+            self.notes.append(
+                "Its name says an angle but it is %s: give unit \"deg\" for an angle."
+                % words.get(now, "in " + now)
+            )
 
     def _edit_shell(self, step, target):
         """A shell's thickness, changed the way the Shell dialog does it (shelling.update): the
@@ -891,9 +1027,11 @@ def draw(sketch, geometry, first_index=0, notes=None):
                 ]
                 for k in range(n)
             ]
-            _polyline(sketch, pts)
+            # (its corners joined only: two of a hexagon's six sides held level stay behind as
+            # construction lines when a Fillet uses them up)
+            _lines_closed(sketch, pts)
         elif "slot" in item:
-            _slot(sketch, *item["slot"])
+            _slot(sketch, name, *item["slot"])
         elif "line" in item:  # one open line (a line across a face to find its middle)
             x0, y0, x1, y1 = item["line"]
             sketch.addGeometry(Part.LineSegment(_v(x0, y0), _v(x1, y1)))
@@ -902,14 +1040,53 @@ def draw(sketch, geometry, first_index=0, notes=None):
             sketch.addGeometry(Part.Ellipse(_v(cx, cy), major, minor))
         elif "spline_loop" in item:  # a closed smooth B-spline through the points
             curve = Part.BSplineCurve()
-            curve.interpolate([_v(x, y) for x, y in item["spline_loop"]], PeriodicFlag=True)
+            pts = item["spline_loop"]
+            if len(pts) > 3 and _same_place(pts[0], pts[-1]):
+                pts = pts[:-1]  # (it closes by itself)
+            curve.interpolate([_v(x, y) for x, y in pts], PeriodicFlag=True)
             sketch.addGeometry(curve)
         elif "control_spline" in item:  # a spline by its control points (spline_def)
             sketch.addGeometry(_control_spline(item["control_spline"]))
         elif "segments" in item:  # a closed chain of lines, arcs and open splines
-            for segment in item["segments"]:
-                sketch.addGeometry(_segment(segment, notes))
+            start = len(sketch.Geometry)
+            pieces = [_segment(segment, notes) for segment in item["segments"]]
+            for piece in pieces:
+                sketch.addGeometry(piece)
+            if notes is not None:
+                loose = _loose_ends(pieces)
+                if loose:
+                    notes.append(loose)
+            join_curves(sketch, start)
     _add_named(sketch, pending)
+
+
+def _same_place(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) <= 1e-7
+
+
+def _loose_ends(pieces):
+    """A sentence when the pieces of a "segments" chain, meant to be closed, leave ends that
+    meet nothing (no area is made there), else None."""
+    try:
+        ends = []
+        for piece in pieces:
+            a, b = piece.StartPoint, piece.EndPoint
+            if (a - b).Length > 1e-4:
+                ends += [a, b]
+        loose = [
+            p for i, p in enumerate(ends)
+            if not any(i != j and (p - q).Length <= 1e-4 for j, q in enumerate(ends))
+        ]
+        if not loose:
+            return None
+        return "Careful: the segments do not close: %s." % (
+            "the end at [%g, %g] meets nothing" % (loose[0].x, loose[0].y)
+            if len(loose) == 1
+            else "the ends at %s meet nothing"
+            % ", ".join("[%g, %g]" % (p.x, p.y) for p in loose[:4])
+        )
+    except Exception:
+        return None
 
 
 def _add_named(sketch, pending):
@@ -1111,11 +1288,121 @@ def _swings_out(curve, points, tangents):
 
 
 def _polyline(sketch, pts):
-    _lines_closed(sketch, [tuple(p) for p in pts])
+    """A closed outline whose level and upright sides stay so, with a corner drawn on the origin
+    held there, as the Line tool ties them while drawing. (Hunt of 2026-12-21: an L outline's
+    thickness changed from 5 to 8 tilted every side of the bracket: only its corners were
+    joined.)"""
+    if len(pts) > 3 and _same_place(pts[0], pts[-1]):
+        pts = pts[:-1]  # (the outline closes by itself: its first corner given again at the end)
+    pts = [tuple(p) for p in pts]
+    first = _lines_closed(sketch, pts)
+    count = len(pts)
+    level = [abs(pts[i][1] - pts[(i + 1) % count][1]) < 1e-7 for i in range(count)]
+    upright = [abs(pts[i][0] - pts[(i + 1) % count][0]) < 1e-7 for i in range(count)]
+    ties = [Sketcher.Constraint("Horizontal", first + i) for i in range(count) if level[i]]
+    ties += [Sketcher.Constraint("Vertical", first + i) for i in range(count) if upright[i]]
+    for i, (x, y) in enumerate(pts):
+        if math.hypot(x, y) < 1e-7:
+            ties.append(Sketcher.Constraint("Coincident", first + i, 1, -1, 1))
+            break
+    if all(level) or all(upright):  # (no outline at all: nothing to hold)
+        return
+    _tie(sketch, ties)
 
 
-def _slot(sketch, x1, y1, x2, y2, width):
-    """Straight slot between two centre points, as Fusion's centre-to-centre slot."""
+def _tie(sketch, ties):
+    """Add constraints to curves just drawn that already fit them. When the solver finds one
+    too many, or would move the drawing, they are left out: it stays exactly as given."""
+    if not ties:
+        return False
+    first = len(sketch.Constraints)
+    before = [_ends(g) for g in sketch.Geometry]
+    sketch.addConstraint(ties)
+    good = sketch.solve() == 0 and not list(getattr(sketch, "RedundantConstraints", []))
+    if good:
+        for old, geo in zip(before, sketch.Geometry):
+            if any((a - b).Length > 1e-5 for a, b in zip(old, _ends(geo))):
+                good = False
+                break
+    if not good:
+        for index in range(len(sketch.Constraints) - 1, first - 1, -1):
+            sketch.delConstraint(index)
+        sketch.solve()
+    return good
+
+
+def _ends(geo):
+    """The end points of a curve (a circle's centre)."""
+    if hasattr(geo, "StartPoint"):
+        return [geo.StartPoint, geo.EndPoint]
+    return [geo.Center] if hasattr(geo, "Center") else []
+
+
+# More curves than this in one chain (a traced picture, a gear's teeth) are not tied: the
+# solver works on all of them at every change
+CHAIN_LIMIT = 80
+
+
+def join_curves(sketch, first):
+    """The curves just drawn (from curve `first`: an outline of `segments`, a path): the ends
+    that meet joined, smoothly where they run on smoothly, level and upright lines kept so, an
+    end drawn on the origin held there. Without it the first dimension on a side pulled the
+    outline or path open, and the extrude or pipe of it failed (hunt of 2026-12-21)."""
+    count = len(sketch.Geometry) - first
+    if count > CHAIN_LIMIT:
+        return
+    lines, plain, smooth = [], [], []
+    held = []  # (point, curve, which end) of the ends so far
+    origin = False
+    for a in range(first, first + count):
+        geo = sketch.Geometry[a]
+        if not hasattr(geo, "StartPoint"):
+            continue  # (a circle, a point)
+        for pos in (1, 2):
+            try:
+                point = sketch.getPoint(a, pos)
+            except Exception:
+                continue
+            twin = next((h for h in held if (h[0] - point).Length < 1e-6), None)
+            if twin is None:
+                held.append((point, a, pos))
+                if not origin and point.Length < 1e-7:
+                    lines.append(Sketcher.Constraint("Coincident", a, pos, -1, 1))
+                    origin = True
+            elif twin[1] != a:
+                ends = (twin[1], twin[2], a, pos)
+                plain.append(Sketcher.Constraint("Coincident", *ends))
+                runs_on = _runs_on(sketch, *ends)
+                smooth.append(Sketcher.Constraint("Tangent", *ends) if runs_on else plain[-1])
+        if isinstance(geo, Part.LineSegment):
+            step = geo.EndPoint - geo.StartPoint
+            if abs(step.y) < 1e-7:
+                lines.append(Sketcher.Constraint("Horizontal", a))
+            elif abs(step.x) < 1e-7:
+                lines.append(Sketcher.Constraint("Vertical", a))
+    if not _tie(sketch, lines + smooth) and not _tie(sketch, lines + plain):
+        _tie(sketch, plain)
+
+
+def _runs_on(sketch, a, pos_a, b, pos_b):
+    """Two curves meet without a corner, one of them an arc (two lines in a row are not tied:
+    FreeCAD's tangent of two lines makes them one line for good)."""
+    geos = (sketch.Geometry[a], sketch.Geometry[b])
+    if not any(isinstance(g, Part.ArcOfCircle) for g in geos):
+        return False
+    if not all(isinstance(g, (Part.ArcOfCircle, Part.LineSegment)) for g in geos):
+        return False
+    ways = []
+    for geo, pos in zip(geos, (pos_a, pos_b)):
+        way = geo.tangent(geo.FirstParameter if pos == 1 else geo.LastParameter)[0]
+        ways.append(way.normalize() * (1.0 if pos == 2 else -1.0))  # (out of the curve's end)
+    return (ways[0] + ways[1]).Length < 1e-6
+
+
+def _slot(sketch, name, x1, y1, x2, y2, width):
+    """Straight slot between two centre points, as Fusion's centre-to-centre slot: the sides
+    tangent to the ends, with the dimensions <name>.width, <name>.x / .y (the first centre)
+    and <name>.x2 / .y2 (the second)."""
     dx, dy = x2 - x1, y2 - y1
     length = math.hypot(dx, dy)
     if length < 1e-9:
@@ -1125,6 +1412,7 @@ def _slot(sketch, x1, y1, x2, y2, width):
     r = width / 2.0
     theta = math.atan2(uy, ux)
     z = App.Vector(0, 0, 1)
+    first = len(sketch.Geometry)
     sketch.addGeometry(Part.LineSegment(_v(x1 + nx * r, y1 + ny * r), _v(x2 + nx * r, y2 + ny * r)))
     sketch.addGeometry(
         Part.ArcOfCircle(Part.Circle(_v(x2, y2), z, r), theta - math.pi / 2, theta + math.pi / 2)
@@ -1135,6 +1423,27 @@ def _slot(sketch, x1, y1, x2, y2, width):
             Part.Circle(_v(x1, y1), z, r), theta + math.pi / 2, theta + 3 * math.pi / 2
         )
     )
+    # (side 1 from end 1 to end 2, the arc round centre 2, side 2 back, the arc round centre 1)
+    top, far, low, near = first, first + 1, first + 2, first + 3
+    tied = _tie(
+        sketch,
+        [
+            Sketcher.Constraint("Tangent", top, 2, far, 2),
+            Sketcher.Constraint("Tangent", low, 1, far, 1),
+            Sketcher.Constraint("Tangent", low, 2, near, 2),
+            Sketcher.Constraint("Tangent", top, 1, near, 1),
+            Sketcher.Constraint("Equal", far, near),
+        ],
+    )
+    if tied:
+        dimensions = [
+            (Sketcher.Constraint("Diameter", near, width), name + ".width"),
+            (Sketcher.Constraint("DistanceX", -1, 1, near, 3, x1), name + ".x"),
+            (Sketcher.Constraint("DistanceY", -1, 1, near, 3, y1), name + ".y"),
+            (Sketcher.Constraint("DistanceX", -1, 1, far, 3, x2), name + ".x2"),
+            (Sketcher.Constraint("DistanceY", -1, 1, far, 3, y2), name + ".y2"),
+        ]
+        _add_named(sketch, dimensions)
 
 
 from . import sketch_ops  # noqa: E402,F401  (registers Builder.op_sketch_* steps)
@@ -1184,3 +1493,22 @@ def _rescue_shells(builder):
                 builder.objects[key].Name
             except Exception:  # (the old step was removed: the id now names the new one)
                 builder.objects[key] = new
+
+
+_ANGLE_NAME = re.compile(r"(?i)(angle|tilt|taper|draft|slope|lean|incline|deg)")
+_UNIT_TYPED = re.compile(r"^\s*[-+]?[\d.]+(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°)\s*$")
+
+
+def core_units():
+    from fission180 import parameters_core
+
+    return parameters_core.PARAMETER_UNITS
+
+
+def _unit_typed(text):
+    """The unit a plain value is typed in ("70 deg" -> "deg", "10 mm" -> "mm"), else None (a
+    bare number or a formula of other parameters)."""
+    found = _UNIT_TYPED.match(str(text))
+    if not found:
+        return None
+    return "deg" if found.group(1) == "°" else found.group(1)

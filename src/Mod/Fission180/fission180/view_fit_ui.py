@@ -24,6 +24,8 @@ class FitCommand:
                 Gui.SendMsgToActiveView("ViewFit")
                 return
             if view_fit.fit():
+                if view_fit.IN_VR is not None:
+                    view_fit.show_in_vr(view_fit.shown_box())
                 log("fit")
             else:
                 commands.tell("There is no 3D view to fit.")

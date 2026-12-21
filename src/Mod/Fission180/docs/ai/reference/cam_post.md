@@ -20,6 +20,7 @@ Write a setup's toolpaths as a G-code program for a controller (Fusion's Post Pr
 | `program` | string |  |  |  | the program's name or number (default: the setup's) |
 | `comment` | string |  |  |  | the program's comment (default: the setup's) |
 | `operations` | array of strings |  |  | at least 1 item(s) | only these operations (ids or names) |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 
@@ -57,7 +58,7 @@ The call:
 The answer:
 
 ```text
-Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 106 lines, 2 operations): the checker found no problem. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.
+Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 108 lines, 2 operations): the checker found no problem. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.
 {
  "file": "/home/me/fission180/plate.nc",
  "post": "Grbl",
@@ -72,7 +73,7 @@ Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 106 lines, 2 operations): t
   "max_z": 15.0,
   "bounds_xy": [-1.0, -1.0, 105.0, 65.0],
   "tools": [],
-  "lines": 106
+  "lines": 108
  }
 }
 ```

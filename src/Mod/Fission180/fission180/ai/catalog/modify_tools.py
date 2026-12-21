@@ -453,7 +453,14 @@ define(
     "SOLID > MODIFY > Combine",
     "Fusion's Combine: join, cut or intersect bodies. target: the body kept (a step id of "
     "it); tools: the bodies used (step ids). keep_tools keeps them; new_body / new_component "
-    "puts the result in a new body / component.",
+    "puts the result in a new body / component. As in Fusion, it uses each tool body as it "
+    "stands at the Combine's place in the timeline: an edit to a tool body's earlier steps, "
+    "or a step added or moved before the Combine, flows into it; a step added to a tool body "
+    "after it does not (roll_timeline before the Combine first, or move_step it there). A "
+    "deleted tool body is kept as its shape (get_step: frozen); naming that body again in "
+    'edit_step replaces the kept shape, and set {"frozen": 0} drops the kept shapes. The '
+    "result is checked (a cut never adds material, a join keeps every body): a wrong one is "
+    "tried again, else refused with the reason.",
     schema(
         {
             "target": step_id("the target body (a step in it)"),
@@ -480,12 +487,15 @@ define(
 def _check_split_tool(spec, path, problems):
     if isinstance(spec, str):
         if spec not in kit.PLANES:
-            problems.append("%s must be XY, XZ, YZ or a tool object" % path)
+            problems.append(
+                '%s must be XY, XZ, YZ or a tool object (a construction plane: {"construct": '
+                '"%s"})' % (path, spec)
+            )
         return
-    if not isinstance(spec, dict) or len({"face", "body", "sketch"} & set(spec)) != 1:
+    if not isinstance(spec, dict) or len({"face", "body", "sketch", "construct"} & set(spec)) != 1:
         problems.append(
-            '%s must be a plane name, {"face": selector, "of": id}, {"body": id} '
-            'or {"sketch": id, "edge": n}' % path
+            '%s must be a plane name (XY, XZ, YZ), {"construct": id} (a construction plane), '
+            '{"face": selector, "of": id}, {"body": id} or {"sketch": id, "curve": i}' % path
         )
         return
     if "face" in spec:
@@ -507,8 +517,10 @@ define(
     "modify",
     "SOLID > MODIFY > Split Body",
     "Fusion's Split Body: cut a body into pieces (new bodies). body: the body (a step id); "
-    'tool: XY | XZ | YZ, {"face": selector, "of": step id} (a face, of another body with of), '
-    '{"body": step id} or {"sketch": id, "edge": n} (a sketch curve, cut straight through); '
+    'tool: XY | XZ | YZ, {"construct": id} (a construction plane), '
+    '{"face": selector, "of": step id} (a face, of another body with of), '
+    '{"body": step id} or {"sketch": id, "curve": i} (a sketch curve by get_sketch\'s index, '
+    'from 0, cut straight through; "edge": n, the sketch\'s n-th edge from 1, is taken too); '
     "tools: several at once. extend (default true): the splitting face is extended.",
     schema(
         {
@@ -749,7 +761,11 @@ define(
     "rx ry rz about pivot), translate (dx, dy, dz), rotate (angle about axis X / Y / Z through "
     "pivot), point_to_point (from_point to to_point), point_to_position (from_point goes to "
     "px, py, pz). copy: move a copy (bodies). capture (components): record the move as a "
-    "timeline step (Capture Position). " + UNITS,
+    "timeline step (Capture Position). A Move of bodies is a step at its place in the "
+    "timeline, as in Fusion: steps added to a body after it are not moved or copied with it. "
+    "Its values are model parameters (X Distance, Y Distance, Z Distance, X/Y/Z Angle, Angle, "
+    "Distance...): set_model_parameter gives them a formula, and edit_step takes a formula "
+    'as a text (set {"dx": "gap * 2"}) or other bodies (set {"bodies": [...]}). ' + UNITS,
     schema(
         {
             "bodies": step_ids("the bodies"),

@@ -23,16 +23,17 @@ SKETCH tab uses (registered on core.Builder when the package is imported).
 import FreeCAD as App
 import Sketcher
 
+from ... import log
 from .core import Builder, BuildError
 
 
 def _sketch(builder, step):
     name = step["sketch"]
     sketch = builder.objects.get(name)
-    if sketch is None or builder.ops.get(name) != "sketch":
-        raise BuildError(
-            "%s: 'sketch' must name an earlier sketch step, got %r" % (step["op"], name)
-        )
+    if sketch is None:
+        raise KeyError(name)  # (the AI tools say so, and look a timeline name up)
+    if builder.ops.get(name) not in ("sketch", "sf_curves"):
+        raise BuildError("%s: %r is not a sketch (get_design lists them)" % (step["op"], name))
     return sketch
 
 
@@ -43,7 +44,17 @@ def op_sketch_polygon(self, step):
     circumscribed = bool(step.get("circumscribed", True))
     center = App.Vector(step["center"][0], step["center"][1], 0)
     point = App.Vector(step["point"][0], step["point"][1], 0)
+    label = step["name"] + ".diameter" if "diameter" in step and step.get("name") else ""
+    if label and any(c.Name == label for c in sketch.Constraints):
+        raise BuildError(
+            "sketch_polygon: %s has a dimension called %r already: give another name"
+            % (step["sketch"], label)
+        )
+    first = len(sketch.Geometry)
     ids = sketch_polygon.add_polygon(sketch, step["sides"], center, point, circumscribed)
+    said = "New curves %d to %d in %s (its %d sides and the circles that hold them)." % (
+        first, len(sketch.Geometry) - 1, sketch.Name, step["sides"]
+    )
     if "diameter" in step:
         # the circle to dimension: the one touching the edges (circumscribed) or the
         # one through the corners (inscribed)
@@ -52,8 +63,12 @@ def op_sketch_polygon(self, step):
         index = sketch.addConstraint(
             Sketcher.Constraint("Diameter", circle, float(step["diameter"]))
         )
-        if step.get("name"):
-            sketch.renameConstraint(index, step["name"] + ".diameter")
+        if label:
+            sketch.renameConstraint(index, label)
+        said += " Its diameter is constraint %d%s." % (index, (", %s" % label) if label else "")
+    notes = getattr(self, "notes", None)
+    if notes is not None:
+        notes.append(said)
     self.doc.recompute()
     if "Invalid" in list(sketch.State):
         raise BuildError("sketch_polygon made %r invalid" % step["sketch"])
@@ -74,7 +89,12 @@ def op_sketch_trim(self, step):
         except trim.TrimRefused as exc:
             raise BuildError("sketch_trim at [%g, %g]: %s" % (x, y, exc))
         except Exception as exc:
-            raise BuildError("sketch_trim: could not trim at [%g, %g]: %s" % (x, y, exc))
+            log("sketch_trim at [%g, %g]: %s" % (x, y, exc))
+            raise BuildError(
+                "sketch_trim: the piece at [%g, %g] cannot be cut there: what would be left of "
+                "the curve has no length. Take the whole curve out with sketch_delete, or trim "
+                "at another point" % (x, y)
+            )
         sketch_fix.repair(sketch)
         sketch.solve()
         notes = getattr(self, "notes", None)

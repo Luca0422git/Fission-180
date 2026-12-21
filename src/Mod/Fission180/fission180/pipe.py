@@ -60,6 +60,10 @@ DEFAULTS = {
 }
 
 
+class FoldError(PrimitiveError):
+    """The path bends tighter than the pipe is thick."""
+
+
 def with_defaults(options):
     out = dict(DEFAULTS)
     out.update({k: v for k, v in (options or {}).items() if v is not None})
@@ -647,6 +651,12 @@ def build(path, options, feature=None, name="Pipe", body=None):
         raise PrimitiveError("The path must belong to a body. Use Create Sketch first.")
     if feature is not None and any(obj is feature for obj, _ in path):
         raise PrimitiveError("The pipe cannot follow its own edges. Pick other edges.")
+    try:
+        tool_shape(path, options)
+    except FoldError:
+        raise  # (before anything is made)
+    except Exception:
+        pass  # (the step itself says what is wrong)
     src, found, options = primitives.bodies_for(
         feature, src, options, lambda: tool_shape(path, options), META, "pipe"
     )
@@ -716,6 +726,7 @@ def _update(feature, body, path, options):
         section.Edges = links
     if section.Section != options["section"]:
         section.Section = options["section"]
+    primitives.let_go(meta, options, section, ("SectionSize", "Thickness"))
     for prop, value in (
         ("SectionSize", float(options["section_size"])),
         ("Thickness", float(options["thickness"])),
@@ -837,6 +848,22 @@ def remove(feature):
     primitives.show_tip(body)
 
 
+def _check_folds(edges, start, section):
+    """Refuse a path that bends tighter than the pipe is thick: its inside would run back
+    through itself (sweep.check_folds)."""
+    from . import curves, sweep as sweep_core
+
+    try:
+        spine = curves.Path(edges, start_near=start)
+        wires = section.Wires[:1]
+    except Exception:
+        return  # (the pipe's own checks speak)
+    try:
+        sweep_core.check_folds(spine, wires)
+    except sweep_core.SweepError as exc:
+        raise FoldError(str(exc).replace("profile", "pipe").replace("sweep", "pipe"))
+
+
 def tool_shape(path, options):
     """The pipe's solid in global coordinates (for picking the operation)."""
     options = with_defaults(options)
@@ -849,6 +876,7 @@ def tool_shape(path, options):
 
     section = Part.Compound(section_wires(options))
     section.Placement = section_frame(start, tangent, up)
+    _check_folds(list(run.Edges), start, section)
     return sweep(run, section)
 
 
