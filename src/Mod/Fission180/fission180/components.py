@@ -981,12 +981,12 @@ def remove(doc, component, _top=True, _leaving=None):
             instances.crown(handed)
     except Exception:
         if _top:
-            doc.abortTransaction()
+            ops.end_transaction(doc, abort=True)
             ops.recompute(doc)
         raise
     if _top:
         ops.recompute(doc)
-        doc.commitTransaction()
+        ops.end_transaction(doc)
     return True
 
 

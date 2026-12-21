@@ -234,14 +234,21 @@ def create_from_bodies(doc, bodies, parent=components.KEEP, label=None, activate
 
 
 def delete_components(doc, parts):
-    """Delete components with everything inside them (one undo step each)."""
-    for part in parts:
-        if not components.is_component(part):
-            continue
-        for names in ISOLATED.values():
-            if part.Name in names:
-                names.remove(part.Name)
-        components.remove(doc, part)
+    """Delete components with everything inside them, one undo step for all of them."""
+    from . import timeline_ops
+
+    names = [p.Name for p in parts if components.is_component(p)]
+    if names:
+        title = "Delete %s" % ", ".join(doc.getObject(n).Label for n in names[:3])
+        with timeline_ops.joined(doc, title):
+            for name in names:
+                part = doc.getObject(name)  # (None: it was in one deleted before it)
+                if part is None:
+                    continue
+                for isolated in ISOLATED.values():
+                    if name in isolated:
+                        isolated.remove(name)
+                components.remove(doc, part)
     refresh_panels()
 
 

@@ -2496,15 +2496,20 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         ]
         drawings = [n["object"] for n in nodes if n["kind"] == "drawing"]
         Gui.Selection.clearSelection()
-        if steps:
-            ops.delete(doc, [s for s in steps if doc.getObject(s) is not None])
-        if body_names:
-            ops.delete_bodies(doc, [b for b in body_names if doc.getObject(b) is not None])
-        if part_names:
-            from . import components_ui
+        if steps or body_names or part_names:
+            whole = steps + body_names + part_names
+            labels = [doc.getObject(n).Label for n in whole if doc.getObject(n) is not None]
+            with ops.joined(doc, "Delete %s" % ", ".join(labels[:3])):  # (one undo step)
+                if steps:
+                    ops.delete(doc, [s for s in steps if doc.getObject(s) is not None])
+                if body_names:
+                    left = [b for b in body_names if doc.getObject(b) is not None]
+                    ops.delete_bodies(doc, left)
+                if part_names:
+                    from . import components_ui
 
-            parts = [doc.getObject(n) for n in part_names]
-            components_ui.delete_components(doc, [p for p in parts if p is not None])
+                    parts = [doc.getObject(n) for n in part_names]
+                    components_ui.delete_components(doc, [p for p in parts if p is not None])
         if plain:
             self._delete_plain(doc, plain)
         for name in views:

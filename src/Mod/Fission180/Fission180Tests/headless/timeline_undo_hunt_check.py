@@ -36,7 +36,12 @@ def main():
     import os
 
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    cases = [case_refused_edit_closes_its_tries, case_after_a_broken_step]
+    cases = [
+        case_refused_edit_closes_its_tries,
+        case_after_a_broken_step,
+        case_shell_keeps_its_face_when_a_move_is_undone,
+        case_delete_body_pattern_is_one_undo,
+    ]
     for case in cases:
         try:
             case()
@@ -144,3 +149,71 @@ def case_after_a_broken_step():
         "... is in the body right away (%s, expected %.2f)" % (shown, 2 * boss + pin),
     )
     _print(_rebuilt_volume(doc) == shown, "... as a full rebuild gives")
+
+
+TOP = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}
+
+
+def _open_face(shell):
+    """Where the face the Shell takes away lies on its base: (z, normal z)."""
+    base, subs = shell.Base
+    face = base.Shape.getElement(subs[0].lstrip("?"))
+    return round(face.CenterOfMass.z, 3), round(face.normalAt(0, 0).z, 3)
+
+
+def case_shell_keeps_its_face_when_a_move_is_undone():
+    """A plate shelled open at the top; a pin joined to it before the Shell, then dragged
+    further up the timeline, and that undone. While a step moves, FreeCAD builds the Shell
+    once on a wrong face (its old name on its new base): that face was remembered as the
+    picked one, and the Undo's "same face as before" opened the box at the bottom."""
+    from fission180 import timeline_core as core, timeline_ops as ops
+
+    call("new_design", {"name": "Box"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 10})
+    call(
+        "primitive",
+        {"kind": "box", "plane": "XY", "x": 40, "y": 10, "length": 40, "width": 20, "height": 20}
+        | {"operation": "cut"},
+    )
+    call("create_sketch", {"plane": "XY", "geometry": [{"circle": [30, 20, 5]}]})
+    call("extrude", {"profile": "Sketch2", "distance": 30, "operation": "cut"})
+    text, error = call("shell", {"faces": TOP, "thickness": 2})
+    doc = App.ActiveDocument
+    shell = doc.getObject("Shell1")
+    _print(not error and _open_face(shell) == (10, 1), "a box open at the top: %s" % text[:120])
+    tl = ops.timeline(doc)
+    tips, before = core.marker_for_slot(tl, tl.find("Extrude2").index + 1)
+    ops.roll(doc, tips, before=before)
+    pin = {"kind": "cylinder", "plane": "XY", "x": 11, "y": 6, "diameter": 6, "height": 30}
+    text, error = call("primitive", pin | {"operation": "join"})
+    _print(not error, "a pin joined before the Shell: %s" % text[:120])
+    _print(_open_face(shell) == (10, 1), "... the Shell is on the top face: %s" % (_open_face(shell),))
+    name = [i.name for i in ops.timeline(doc).items if i.name.startswith("Primitive")][-1]
+    was = (shell.Base[0].Name, list(shell.Base[1]), round(shell.Shape.Volume, 3))
+    ops.move(doc, name, 2)
+    _print(_open_face(shell)[1] == 1, "the pin moved up: still the top face: %s" % (_open_face(shell),))
+    call("undo")
+    now = (shell.Base[0].Name, list(shell.Base[1]), round(shell.Shape.Volume, 3))
+    _print(now == was, "... and back with Undo, exactly as it was: %s, was %s" % (now, was))
+
+
+def case_delete_body_pattern_is_one_undo():
+    """Delete on a Mirror (or pattern) of a body takes its copy along, as one undo step. (In
+    the window the copy went a moment later, as an undo step of its own; without a window it
+    stayed behind, a body nothing updates.)"""
+    from fission180 import timeline_ops as ops
+
+    call("new_design", {"name": "Twins"})
+    call("primitive", {"kind": "box", "plane": "XY", "x": 20, "y": 0} | dict.fromkeys(
+        ("length", "width", "height"), 10))
+    text, error = call("mirror", {"bodies": ["Primitive1"], "plane": "YZ"})
+    doc = App.ActiveDocument
+    count = len(ops.bodies(doc))
+    _print(not error and count == 2, "a box and its mirror image: %s" % text[:120])
+    undo = len(doc.UndoNames)
+    ops.delete(doc, ["Mirror1"])
+    _print(len(ops.bodies(doc)) == 1, "Mirror deleted: its copy went too")
+    _print(len(doc.UndoNames) == undo + 1, "... as one undo step: %s" % doc.UndoNames[:2])
+    doc.undo()
+    _print(len(ops.bodies(doc)) == 2, "... one Undo brings both back")

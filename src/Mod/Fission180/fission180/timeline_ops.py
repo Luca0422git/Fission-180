@@ -10,6 +10,7 @@ Report view: the recomputes started here run with the Report view's error output
 muted, and the timeline reads every step's state afterwards.
 """
 
+import contextlib
 import json
 
 import FreeCAD as App
@@ -1229,7 +1230,39 @@ def transaction_title(title):
     return undo_title.titles[-1] if undo_title.titles else title
 
 
+_JOINED = []  # names of the designs inside a `joined` block
+
+
+@contextlib.contextmanager
+def joined(doc, title):
+    """Several of this module's operations (delete, delete_bodies, components.remove) as one
+    undo step `title`: inside, theirs are not opened or closed on their own. All is taken
+    back when one of them raises."""
+    if doc.Name in _JOINED:
+        yield
+        return
+    _transaction(doc, title)
+    _JOINED.append(doc.Name)
+    try:
+        yield
+    except BaseException:
+        _JOINED.remove(doc.Name)
+        transactions.close(doc, abort=True)
+        recompute(doc)
+        raise
+    _JOINED.remove(doc.Name)
+    transactions.close(doc)
+
+
+def end_transaction(doc, abort=False):
+    """Close the undo step _transaction opened (inside `joined`: left to the whole)."""
+    if doc.Name not in _JOINED:
+        transactions.close(doc, abort=abort)
+
+
 def _transaction(doc, title):
+    if doc.Name in _JOINED:
+        return
     if not doc.UndoMode:
         doc.UndoMode = 1  # headless documents: a refused move must be able to roll back
     doc.openTransaction(transaction_title(title))
@@ -1618,15 +1651,27 @@ def set_marker_untracked(doc, tips, before=None):
 
 def _picks_paused(fn):
     """The operation decides which steps break and keeps their references itself:
-    picks.Keeper must not point a step at another edge meanwhile."""
+    picks.Keeper must not point a step at another edge meanwhile, and what a step rests on
+    half way through is not remembered as what the person picked (remember_references)."""
     import functools
 
     @functools.wraps(fn)
-    def run(*args, **kwargs):
+    def run(doc, *args, **kwargs):
         from . import picks
 
-        with picks.paused():
-            return fn(*args, **kwargs)
+        name = doc.Name
+        remember_references(doc)  # as they are before it: the steps after a gap keep them
+        _REFS_HELD.append(name)
+        try:
+            with picks.paused():
+                result = fn(doc, *args, **kwargs)
+        finally:
+            _REFS_HELD.remove(name)
+        try:
+            remember_references(doc)  # as the operation left the design
+        except Exception:
+            pass
+        return result
 
     return run
 
@@ -1933,13 +1978,15 @@ def delete(doc, names):
     if parts:
         from . import components
 
+        title = "Delete %s" % ", ".join(_label(doc, n) for n in names[:3])
         names = [n for n in names if n not in parts]
-        if names:
-            delete(doc, names)
-        for n in parts:
-            obj = doc.getObject(n)
-            if obj is not None:
-                components.remove(doc, obj)
+        with joined(doc, title):  # (one Delete, one undo step)
+            if names:
+                delete(doc, names)
+            for n in parts:
+                obj = doc.getObject(n)
+                if obj is not None:
+                    components.remove(doc, obj)
         return True
     # A Hardware step is the part it inserted: Delete takes the part's component, its other
     # occurrences, the holes made for it and its joints (Fusion: the component goes with the
@@ -1948,9 +1995,10 @@ def delete(doc, names):
     made_parts = [n for n in names if _is_hardware(doc.getObject(n))]
     if made_parts:
         rest = [n for n in names if n not in made_parts]
-        if rest:
-            delete(doc, rest)
-        return _delete_hardware(doc, made_parts)
+        with joined(doc, "Delete %s" % ", ".join(_label(doc, n) for n in names[:3])):
+            if rest:
+                delete(doc, rest)
+            return _delete_hardware(doc, made_parts)
     title = ", ".join(_label(doc, n) for n in names[:3])
     # A multi-body extrude's hidden steps in the other bodies go with it.
     names = names + [n for n in followers(doc, names) if n not in names]
@@ -1964,7 +2012,6 @@ def delete(doc, names):
     tl = timeline(doc)
     at_end = tl.at_end
     rolling = [doc.getObject(n) for n in names if rolls_back(doc.getObject(n))]
-    remember_references(doc)  # the steps after the gap keep their edges (settle)
     _transaction(doc, "Delete %s" % title)
     try:
         if rolling:
@@ -1999,6 +2046,7 @@ def delete(doc, names):
             if body is not None and obj in body.Group:
                 body.removeObject(obj)
             doc.removeObject(n)
+        _remove_pattern_copies(doc)
         for obj in helpers:  # nothing uses them any more (they were never steps)
             if doc.getObject(obj.Name) is None:
                 continue
@@ -2021,11 +2069,20 @@ def delete(doc, names):
             _follow_root_steps(doc)
         recompute(doc)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
+
+
+def _remove_pattern_copies(doc):
+    """The bodies a deleted pattern or mirror of bodies made go with it, in the same undo step
+    (pattern_ui's watch took them away a moment later as a step of their own; without a
+    window they stayed)."""
+    from . import pattern
+
+    pattern.remove_orphans(doc)
 
 
 def _is_hardware(obj):
@@ -2051,10 +2108,10 @@ def _delete_hardware(doc, names):
         _follow_root_steps(doc)
         recompute(doc)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -2106,11 +2163,11 @@ def delete_bodies(doc, names, transaction=True):
             recompute(doc)
     except Exception:
         if transaction:
-            transactions.close(doc, abort=True)
+            end_transaction(doc, abort=True)
             recompute(doc)
         raise
     if transaction:
-        transactions.close(doc)
+        end_transaction(doc)
     return True
 
 
@@ -2639,6 +2696,11 @@ def _same_place(c, element, box, prefix, tol, b=None):
 # ("Invalid edge link"). Fusion keeps the same edges; so does repair_references().
 _REFS = {}
 _TRIED = {}  # {document name: {step name: the last repair tried}}
+# Names of the designs a step is being moved, deleted or suppressed in: the recomputes on the
+# way compute steps on faces nobody picked (while a step moves, a Shell keeps "Face4", another
+# face of its new base, until _rebase finds the right one). Remembered, that face was "the same
+# face as before" for the next Undo or refused move: the box opened at the bottom (2026-12-21).
+_REFS_HELD = []
 
 
 def forget(doc_name):
@@ -2666,7 +2728,10 @@ def _ref_value(obj):
 
 
 def remember_references(doc):
-    """Record the edges/faces of every working step that picks them on its base."""
+    """Record the edges/faces of every working step that picks them on its base (not in the
+    middle of a timeline operation, _REFS_HELD)."""
+    if doc.Name in _REFS_HELD:
+        return
     memo = _REFS.setdefault(doc.Name, {})
     alive = set()
     for body in bodies(doc):
