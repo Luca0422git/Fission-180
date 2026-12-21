@@ -796,6 +796,16 @@ def find_reference(body, obj, subs):
     return None
 
 
+def follows(obj, body):
+    """True when ``obj`` is made from ``body`` as a whole (the bodies of a linked copy of its
+    component are): a reference to it inside ``body`` would be a loop FreeCAD never gets
+    out of (the design stayed to be recomputed for good, "the graph must be a DAG")."""
+    try:
+        return body in obj.OutListRecursive
+    except Exception:
+        return True  # (a loop is there already)
+
+
 def reference_binder(body, obj, subs, before=None):
     """A hidden copy inside ``body`` of the elements ``subs`` ("Face6", "Edge3", "Vertex1")
     of ``obj``, a step of another body or component: what a sketch of the active component
@@ -823,6 +833,11 @@ def reference_binder(body, obj, subs, before=None):
     existing = find_reference(body, obj, subs)
     if existing is not None:
         return existing
+    if follows(obj, body):
+        raise RuntimeError(
+            "it is a copy that follows %s itself, so %s cannot follow it back; use the original"
+            % (body.Label, body.Label)
+        )
     doc = body.Document
     ref = doc.addObject(REF_OBJECT, "Reference")
     ReferenceCopy(ref)
