@@ -77,7 +77,11 @@ class DoubleClickDimension(unittest.TestCase):
         sys.modules["fission180.sketch_dimension_tool"] = tool
         fission180.sketch_dimension_tool = tool
         self.edited = []
-        self.sketch = types.SimpleNamespace(Constraints=[Constraint(), Constraint("Distance")])
+        self.sketch = types.SimpleNamespace(
+            Constraints=[Constraint(), Constraint("Distance")],
+            Name="Sketch",
+            Document=types.SimpleNamespace(Name="Design"),
+        )
         self.session = types.SimpleNamespace(
             sketch=self.sketch, edit_dimension=lambda index, pos: self.edited.append((index, pos))
         )
@@ -148,10 +152,27 @@ class DoubleClickDimension(unittest.TestCase):
 
     def test_lit_dimension_edited_as_before(self):
         # (the desktop's way: the dimension's text lit under the mouse)
-        self.lit = types.SimpleNamespace(Object=self.sketch, SubElementNames=["Sketch.Constraint2"])
+        self.lit = types.SimpleNamespace(
+            DocumentName="Design", ObjectName="Body", SubElementNames=["Sketch.Constraint2"]
+        )
         self.assertTrue(self.double_click(laser=False))
         self.assertEqual(self.asked, [])
         self.assertEqual(self.edited, [(1, "pos")])
+
+    def test_lit_in_a_moved_component(self):
+        # (FreeCAD names what it lit through the component the sketch is edited in)
+        self.lit = types.SimpleNamespace(
+            DocumentName="Design", ObjectName="Lid", SubElementNames=["Body.Sketch.Constraint1"]
+        )
+        self.assertTrue(self.double_click(laser=False))
+        self.assertEqual(self.edited, [(0, "pos")])
+
+    def test_another_sketchs_dimension_is_not_edited(self):
+        self.lit = types.SimpleNamespace(
+            DocumentName="Design", ObjectName="Lid", SubElementNames=["Body.Sketch2.Constraint1"]
+        )
+        self.assertFalse(self.double_click(laser=False))
+        self.assertEqual(self.edited, [])
 
     def test_labels_unlit_never_raises(self):
         self.quest_mode("fake")

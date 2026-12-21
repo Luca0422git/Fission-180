@@ -41,3 +41,80 @@ Branch `hunt/simulation`. Checks named "engine/..." are in
     solve failed: syntax error". Check: test_a_direction_or_setting_without_a_finite_number_is_refused.
 13. `run_tests.sh`: two runs started at the same moment shared a temporary file and one could lose it.
 
+14. **CalculiX's crash on Windows could still fail a study after three tries.** The cause is not
+    found (next section), but the odds are now known: in 36 CI runs 138 solves crashed, 14 of their
+    second tries (10 %) and 1 of those 14 third tries. Each try crashes about one time in ten
+    whatever came before, on a machine that crashes at all. That exit code (0xC0000005) alone now
+    gets 8 tries instead of 3; every other unexplained stop keeps 3. The crash comes before
+    CalculiX solves anything, so a try costs little. When all 8 crash, the message says that the
+    program crashed and the study is not at fault (it showed lines of CalculiX's licence). Checks:
+    test_the_windows_crash_gets_more_tries; engine/CalculiX stops without a reason (five crashes,
+    then solved). Not yet run on Windows itself: the next normal CI run does that.
+
+## Found, not fixed
+
+**Why CalculiX 2.22 for Windows (ccx.exe) crashes.** Three runs by hand of the Windows job (of the
+four allowed; the parent asked to stop there), `tools/fission180/windows_sim.sh --lab`.
+
+What is known:
+
+- It depends on the machine GitHub hands out. The same tests had 0 to 14 crashes a run in the last
+  36 runs, with no link to the date, the region or the runner image (one image throughout).
+- The three runs by hand got five machines, all "quiet": 4 crashes in 14 919 solves (the table; at
+  worst 1 in about 1400 on one machine), where a normal run on a bad machine has up to 14 in
+  roughly 170.
+- The crash comes early: `.dat`, `.sta` and `.cvg` exist and are empty, `.frd` was never written.
+  A trace under Wine puts that between "You are using an executable made on ..." and the first
+  results: reading the input and setting up.
+- It happens with one thread (`OMP_NUM_THREADS=1`), with and without contacts, with CRLF and LF line
+  ends, and with nearly all environment variables taken away.
+- PARDISO / PASTIX are not in it: the default solver is SPOOLES, so "SPOOLES first" changes nothing.
+- Not CalculiX's own source, as far as can be seen: 2.22 for Linux (1 input) and 2.23 (19 inputs)
+  use no wrong memory under valgrind; ccx.exe itself ran 300 solves under Wine without a crash.
+
+| Run | Machine | Solves | Crashes (way) |
+|---|---|---|---|
+| 50902021879 | not recorded | 85 + 4284 | 1 (LF line ends) |
+| 50907750741 | EPYC 9V45 | 91 + 2214 | 0 |
+| 50907750741 | EPYC 7763 | 91 + 1458 | 1 (few variables) |
+| 50913072040 | EPYC 9V74 | 91 + 3700 | 0 |
+| 50913072040 | EPYC 7763 | 91 + 2820 | 2 (as is) |
+
+What is **not** known: whether stdin closed, PATH, OPENBLAS_NUM_THREADS or OPENBLAS_CORETYPE help.
+None of those ways crashed, but neither did "as is" beside them: with so few crashes that says
+nothing, so none of them went in. The debugger never saw a crash (it slows a solve ten times).
+
+Next step for whoever goes on: the lab only answers on a machine that crashes often. Make it stop
+at once when the first normal pass has no crash, and run "as is" and the changed ways only where it
+has; or let Windows' own page heap (`gflags /p /enable ccx.exe /full`) turn the fault into a crash
+every time. The lasting cure may be a newer ccx.exe (Linux already has 2.23): **needs a full build**.
+
+Smaller things:
+
+- A body in several pieces, one of them held only in part, is still found by the solve and not by the
+  pre-check (the message then says "every body").
+- Remove rigid body modes with loads that do not balance: only the general warning, the result does
+  not say by how much they are off.
+
+## Not reproduced
+
+- Wrong numbers: cantilevers from 0.5 mm to 10 m, end moment, remote force, edge and corner loads, a
+  clamped beam under pressure, a thin strip, a part 100 m from the origin: all as the hand
+  calculation. A square bar in torsion turns 9 % too little at the default mesh, 1 % at 3 %.
+- Undo / Redo of a load, clone, delete, length edits, saving and opening again: right and "out of
+  date" when it should be.
+
+## Tests run
+
+TESTS_HERE
+
+## Change list
+
+- A study tells you when a body is pulled or tipped off its Rough or Separation contact; before, it
+  could show results as if the bodies were glued.
+- A far too big load is called that, not "not held enough".
+- A mesh too fine for any computer is refused before it starts, with what to change.
+- The pre-check warns about a load on a fixed face, and names a body with a loose separate piece.
+- A Bearing Load set at an angle to its hole pushes with the force you typed.
+- Reports and the AI no longer mix up load cases added or deleted after the solve.
+- On Windows, a crash of the solver is retried up to 8 times, and explained if it keeps happening.

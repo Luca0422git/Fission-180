@@ -30,16 +30,28 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   WARNINGs show on VR's message line and ≡ > Messages: ask Luca for a photo of it.
 - [ ] **The big hunt (Luca, 2026-12-21 evening, 2x usage: "MEGA COOK and SWARM the hell out of bug fixing. I
   need a PERFECT product by the end of this").** 4.5.3 waits for it: everything goes in, released when CI is
-  green on the final commit. Cloud hunters on `hunt/<area>` branches, brief `docs/fission180/dev/hunt-brief.md`,
-  reports `docs/fission180/dev/hunt-reports/`. Also in 4.5.3: the overnight AI report's 15 issues
-  (fix/report-ai-tools, fix/report-combine, fix/report-profiles-offsets), the Quest update check, steady VR
-  sketching.
-- [ ] **The laser going straight through everything on the Quest: new lead, not proven yet.** A VR panel always
-  wins the laser over the design, also from behind or inside it (vr_panels Layer claims, vr_pointer returns).
-  The number pad comes with the circle's first click and hangs on the left controller: with a big extruded
-  circle it can sit under the top face. (Ruled out: the pick camera's far plane; it is never under 60 m.)
-- [x] **Luca, 2026-12-21: "once everything is done, release it"** (he tests tonight on the Quest): release
-  4.5.3 when CI is green on the commit with this entry.
+  green on the final commit. 29 cloud hunters, one area each, branches `hunt/<area>`, brief
+  `docs/fission180/dev/hunt-brief.md`; what each fixed, left open and could not reproduce:
+  `docs/fission180/dev/hunt-reports/<area>.md` (read the area's report before working in it). Over 250 bugs
+  fixed; the CHANGELOG section is written from their change lists. Also in 4.5.3: the overnight AI report's
+  15 issues, the Quest update check ("Update now"), steady VR sketching. Then three local helpers for what
+  the hunters left open (`fix/left-geometry`, `fix/left-assembly-view`, `fix/left-sketch-profile`).
+- [x] **The laser going straight through everything on the Quest: causes found and fixed** (the "panel behind
+  the solid" lead was wrong): the plane squares were drawn at the size of the hidden desktop camera; empty,
+  see-through parts of a panel took the laser; one bad number ended the pointer's work for good; a press on a
+  widget not shown yet; the laser snapped to an invisible 50 mm grid, so a circle's second click fell on its
+  centre (radius 0: "no circle was being sketched"); Ctrl stayed held after the number pad; Orbit / Pan / Zoom
+  left the laser picking nothing; a sketch in a moved component opened at the origin. Not proven on Luca's
+  headset yet: if he sees it again, ask for a photo of the message (≡ > Messages).
+- [x] **Luca, 2026-12-21: "once everything is done, release it"**: release 4.5.3 when CI is green on the final
+  commit.
+- [ ] **Open, needs a full build (not for a patch):** FreeCAD's Thickness step can crash on half-round shapes
+  (FeatureThickness.cpp); Additive Box / Cylinder made by a script double their memory; `SketchObject::split`
+  with an Angle constraint crashes (our tools avoid it); names with a dot inside a longer formula
+  (`base.width / 2`); App::Part's shape cache after Undo; the spline curvature message; core patch 29 on
+  `fix/straight-bspline-edges`; installing the new APK from inside the app.
+- [ ] **Open, for Luca:** number boxes without arrows in Dark and Light (he said on 2026-11-20 not to change
+  them); painting the original of a copied component does not paint its copies (Fusion shares the look).
 
 **2026-12-18/19: after 4.5.1, patch 0.1.0-beta.4.5.2 prepared (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca:
 "continue to work through all the bugs, but only use like half of the swarm... slower and more efficient in

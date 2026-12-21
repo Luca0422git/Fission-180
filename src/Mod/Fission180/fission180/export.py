@@ -140,10 +140,9 @@ def with_extension(path, extension):
     base, ext = os.path.splitext(path)
     if ext.lower() == extension.lower():
         return path
-    folder, name = os.path.split(path)
-    if name.strip(". "):  # ("part." typed: part.stl, not part..stl)
-        name = name.rstrip(". ")
-    return os.path.join(folder, name) + extension
+    if os.path.basename(path).strip(". "):  # ("part." typed: part.stl, not part..stl)
+        path = path.rstrip(". ")
+    return path + extension
 
 
 def body_file_names(labels, folder, base, extension):

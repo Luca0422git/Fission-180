@@ -51,7 +51,7 @@ def b_dragged():
     h.settle()
     b.on_part(0, 0, 45)
     h.settle()
-    b.key("enter")
+    b.finish_with()
 
 
 def b_made():
@@ -83,7 +83,7 @@ def c_upright():
 def c_cut():
     h.check("C the word is picked", "(text)" in b.said(), b.said())
     s["plain"] = b.volume()
-    b.type_text("-1\n")
+    b.finish_with("-1")
 
 
 def c_engraved():
@@ -133,7 +133,7 @@ def e_hole():
         b.close_tool()
         b.key("e")
         h.settle()
-    b.type_text("-15\n")
+    b.finish_with("-15")
 
 
 def e_drilled():
