@@ -302,6 +302,99 @@ def case_crashes():
         _print(not said[0].isdigit(), "a boss over the edge, %s: refused, not half made: %s" % (side, said))
 
 
+def case_step():
+    """The Shell step of a design: a round post shelled (FreeCAD's own Thickness step), then a
+    flat cut on its upper half in an earlier step: FreeCAD leaves the upper half solid and
+    reports nothing; shell_rescue switches the step. And a post shelled as it is."""
+    from fission180 import shell_rescue, shelling
+
+    doc = App.newDocument("ShellCorners")
+    body = doc.addObject("PartDesign::Body", "Body")
+    plane = [o for o in body.Origin.OriginFeatures if o.Role == "XY_Plane"][0]
+
+    def sketch(high, shapes):
+        made = body.newObject("Sketcher::SketchObject", "Sketch")
+        made.AttachmentSupport = [(plane, "")]
+        made.MapMode = "FlatFace"
+        made.AttachmentOffset = App.Placement(V(0, 0, high), App.Rotation())
+        for one in shapes:
+            made.addGeometry(one)
+        return made
+
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = sketch(0, [Part.Circle(V(0, 0, 0), V(0, 0, 1), 10)]), 40
+    corners = [V(6, -20, 0), V(30, -20, 0), V(30, 20, 0), V(6, 20, 0)]
+    sides = [Part.LineSegment(a, b) for a, b in zip(corners, corners[1:] + corners[:1])]
+    flat = body.newObject("PartDesign::Pocket", "Flat")
+    flat.Profile, flat.Length, flat.Reversed = sketch(20, sides), 30, True
+    flat.Suppressed = True
+    body.Tip = flat
+    doc.recompute()
+    step = shelling.make(body, body.Tip, _facing(body.Tip.Shape, -1), _opts(1.0))
+    doc.recompute()
+    _print(step.TypeId == shelling.NATIVE, "a round post: FreeCAD's own shell step")
+    solid = math.pi * 100 * 20 + _segment(10, 6) * 20
+    want = solid - math.pi * 81 * 19 - _segment(9, 5) * 20
+    flat.Suppressed = False
+    doc.recompute()
+    now = body.Tip.Shape.Volume
+    _print(shell_rescue.broken_native(doc) == [body.Tip], "with a flat: found half made (%.1f)" % now)
+    shell_rescue.repair(doc)
+    tip = body.Tip
+    good = shelling.is_own(tip) and tip.isValid() and abs(tip.Shape.Volume - want) < 1e-3 * want
+    _print(good, "switched: %.1f mm3 of walls, %.1f by hand" % (tip.Shape.Volume, want))
+    _print(len(tip.Shape.Faces) == 9, "its split faces are one again (%d faces)" % len(tip.Shape.Faces))
+    _print(shell_rescue.broken_native(doc) == [], "nothing left to switch")
+    App.closeDocument(doc.Name)
+
+
+def case_surfaces():
+    """SURFACE > Offset and Thicken with every face of a body picked: both crashed FreeCAD on a
+    half-round block (6 mm), and Thicken refused every closed body, a plain box too."""
+    from fission180 import surface_core, surface_geom
+
+    def ask(make):
+        try:
+            return make()
+        except surface_core.SurfaceError as exc:
+            return str(exc)
+
+    half, mouse = list(_halfround().Faces), list(_mouse().Faces)
+    for d in (1.0, 6.0, -1.0):
+        r, at = 10 + d, 6 + d
+        chord = 2 * math.sqrt(r * r - at * at)
+        around = chord + r * 2 * (math.pi - math.acos(at / r))
+        want = 2 * _segment(r, at) + around * (40 + 2 * d)
+        got = ask(lambda: surface_geom.offset_faces(half, d))
+        good = not isinstance(got, str) and got.isValid() and abs(got.Area - want) < 1e-4 * want
+        area = got if isinstance(got, str) else "%.2f" % got.Area
+        _print(good, "Offset %g of a half-round block: area %s, %.2f by hand" % (d, area, want))
+    for faces, d in ((half, -9.0), (mouse, -12.0), (mouse, 12.0)):
+        got = ask(lambda: surface_geom.offset_faces(faces, d))
+        _print(isinstance(got, str), "Offset %g is refused: %s" % (d, str(got)[:90]))
+    box, round_part = list(Part.makeBox(10, 10, 10).Faces), list(Part.makeCylinder(5, 10).Faces)
+    for name, faces, t, direction, want in (
+        ("a box", box, 1.0, "one_side", 12**3 - 10**3),
+        ("a box", box, -1.0, "one_side", 10**3 - 8**3),
+        ("a box", box, 1.0, "symmetric", 11**3 - 9**3),
+        ("a cylinder", round_part, 1.0, "one_side", math.pi * (36 * 12 - 250)),
+        (
+            "a half-round block",
+            half,
+            6.0,
+            "one_side",
+            _segment(16, 12) * 52 - _segment(10, 6) * 40,
+        ),
+    ):
+        got = ask(lambda: surface_geom.thicken(faces, t, direction))
+        good = not isinstance(got, str) and got.isValid() and abs(got.Volume - want) < 1e-4 * want
+        size = got if isinstance(got, str) else "%.2f" % got.Volume
+        name = "Thicken %s, %g mm, %s: %s mm3, %.2f by hand" % (name, t, direction, size, want)
+        _print(good, name)
+    got = ask(lambda: surface_geom.thicken(mouse, -12.0))
+    _print(isinstance(got, str), "Thicken a mouse 12 mm inward is refused: %s" % str(got)[:90])
+
+
 def case_search():
     """The search's plain yes or no against the dialog's build, and its work counted."""
     from fission180 import shelling, value_limits
@@ -342,7 +435,7 @@ def case_search():
     _print(not calls, "no refused wall built again as Rounded during a search (%d)" % len(calls))
 
 
-CASES = (case_flats, case_tapered, case_points, case_shapes, case_crashes, case_search)
+CASES = (case_flats, case_tapered, case_points, case_shapes, case_crashes, case_step, case_surfaces, case_search)
 
 
 def main(only=None):

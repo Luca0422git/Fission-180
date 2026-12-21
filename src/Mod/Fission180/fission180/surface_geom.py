@@ -1866,7 +1866,10 @@ def offset_faces(faces, distance, offset_type="sharp"):
     out = []
     for piece in shells_or_faces(sew(faces)):
         try:
-            result = piece.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
+            safe = _uncrossed(piece) if join == 2 else piece
+            result = safe.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
+            if safe is not piece:
+                result = merge_faces.refined(result)
             if join == 2 and (result.isNull() or not result.Faces or not result.isValid()):
                 raise ValueError("the sharp corners do not close")
             if join == 2 and _runaway(piece, result, d):
@@ -1904,13 +1907,37 @@ def offset_faces(faces, distance, offset_type="sharp"):
     return surface_result(sew(out))
 
 
+def _uncrossed(piece):
+    """`piece` as OpenCASCADE's sharp offset can take it: a closed shell on which a curved face
+    meets a flat one along two edges (every face of a half-round block) crashed FreeCAD
+    (Offset 6 mm, Thicken 6 mm: a segfault in BRepOffset_Inter2d). Its curved faces are split
+    in two first, as Shell does (shelling._split_curved); where that is not safe either (a
+    mouse shape), raises ValueError before the kernel is asked."""
+    if piece.ShapeType != "Shell" or not piece.isClosed():
+        return piece
+    from . import shelling
+    from .shell_solid import solid_of
+
+    solid = solid_of(piece)
+    if not shelling._meets_twice(solid):
+        return piece
+    split = None if shelling._curved_meet(solid) else shelling._split_curved(solid, [], (0.5,))
+    if split is None:
+        raise ValueError("the geometry kernel cannot make sharp corners here")
+    shell = Part.Shell(split[0].Faces)
+    if (shell.Volume < 0) != (piece.Volume < 0):
+        shell.reverse()  # (the side the faces face: the offset's direction)
+    return shell
+
+
 OFFSET_PROBE = 0.01  # mm: the shortest offset asked, to tell the distance from the faces
 
 
 def _offsets_at(piece, d, join):
     """True when OpenCASCADE offsets `piece` by `d` with that join (a valid result)."""
     try:
-        result = piece.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
+        safe = _uncrossed(piece) if join == 2 else piece
+        result = safe.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
         return not result.isNull() and bool(result.Faces) and result.isValid()
     except Exception:
         return False
@@ -1981,9 +2008,12 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
                     "would fold over itself. Use a smaller thickness." % radius
                 )
         try:
-            solid = _thick_sharp(piece, t, direction)
-            if thicken_type == "rounded":
-                solid = _round_corners(piece, solid, t, direction)
+            if piece.ShapeType == "Shell" and piece.isClosed():
+                solid = _thick_closed(piece, t, direction, thicken_type)
+            else:
+                solid = _thick_sharp(piece, t, direction)
+                if thicken_type == "rounded":
+                    solid = _round_corners(piece, solid, t, direction)
         except SurfaceError:
             raise
         except Exception as exc:
@@ -2040,9 +2070,28 @@ def folds_at(piece, depth, samples=5):
     return worst
 
 
+def _thick_closed(piece, t, direction, thicken_type):
+    """Every face of a body thickened: the wall round (or inside) it, with the room left in
+    it. OpenCASCADE makes no solid between a closed shell and its offset ("no closed bounds",
+    on a plain box too), so it is Shell's hollow part, measured as Shell measures it."""
+    from . import shelling
+    from .shell_solid import solid_of
+
+    outward = (t > 0) == (piece.Volume > 0)
+    options = {
+        "direction": "both" if direction == "symmetric" else "outside" if outward else "inside",
+        "shell_type": "rounded" if thicken_type == "rounded" else "sharp",
+    }
+    options["inside"] = options["outside"] = abs(t) / (2.0 if direction == "symmetric" else 1.0)
+    try:
+        return shelling.build(solid_of(piece), [], options)
+    except shelling.ShellError as exc:
+        raise SurfaceError(str(exc).replace("Shell Type", "Thicken Type"))
+
+
 def _offset_solid(piece, depth):
     """The solid between a face / shell and its offset by `depth` (corners meet sharp)."""
-    solid = piece.makeOffsetShape(depth, 1e-6, False, False, 0, 2, True)
+    solid = _uncrossed(piece).makeOffsetShape(depth, 1e-6, False, False, 0, 2, True)
     found = list(solid.Solids)
     if not found:
         from .shell_solid import solid_of
@@ -2055,7 +2104,7 @@ def _thick_sharp(piece, t, direction):
     if direction != "symmetric":
         return _offset_solid(piece, t)
     try:  # half the thickness each way: offset back by t/2, then thicken by t
-        moved = piece.makeOffsetShape(-t / 2.0, 1e-6, False, False, 0, 2, False)
+        moved = _uncrossed(piece).makeOffsetShape(-t / 2.0, 1e-6, False, False, 0, 2, False)
         base = moved.Shells[0] if moved.Shells else moved.Faces[0]
         solid = _offset_solid(base, t)
         if solid.isValid() and solid.Volume > 1e-9:
