@@ -114,6 +114,10 @@ def ways():
         "OPENBLAS_NUM_THREADS=1": (but(OPENBLAS_NUM_THREADS="1"), {}, None),
         "3 threads": (but(OMP_NUM_THREADS="3"), {}, None),
         "LF line ends": (env, {}, lambda data: data.replace(b"\r\n", b"\n")),
+        # OpenBLAS (the maths library ccx uses) told which processor to work for
+        "OPENBLAS_CORETYPE=Nehalem": (but(OPENBLAS_CORETYPE="Nehalem"), {}, None),
+        # under our debugger: what crashed and where
+        "watched": (env, {"watch": True}, None),
     }
 
 
@@ -124,6 +128,11 @@ def solve(data, env, options):
     try:
         with open(os.path.join(work, "SimMesh.inp"), "wb") as handle:
             handle.write(data)
+        if options.get("watch"):
+            code, out, said = watched([CCX, "-i", "SimMesh"], work, env)
+            for lines in said:
+                print("[Fission 180] lab crash: " + "\n[Fission 180] lab   ".join(lines))
+            return code, b"Job finished" in out, out, {}
         given = {"creationflags": NO_WINDOW} if os.name == "nt" else {}
         given.update(options)
         process = subprocess.Popen(
@@ -145,8 +154,143 @@ def solve(data, env, options):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def cpu():
+    try:
+        import winreg
+
+        key = "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0"
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as k:
+            return winreg.QueryValueEx(k, "ProcessorNameString")[0].strip()
+    except Exception as exc:
+        return str(exc)
+
+
+def watched(command, cwd, env):
+    """Run `command` under a small debugger of our own (Windows writes no crash dump for a
+    program FreeCAD starts): (exit code, output, [text about each access violation: where, the
+    registers, the addresses on the stack that lie in a program or DLL])."""
+    import ctypes
+    import struct
+    from ctypes import wintypes
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    psapi = ctypes.WinDLL("psapi")
+    for name in ("ReadProcessMemory", "VirtualQueryEx", "OpenThread", "GetThreadContext"):
+        getattr(k, name).restype = ctypes.c_void_p if name == "OpenThread" else ctypes.c_size_t
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    k.GetThreadContext.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    size_t, ptr = ctypes.c_size_t, ctypes.c_void_p
+    k.ReadProcessMemory.argtypes = [ptr, ptr, ptr, size_t, ptr]
+    k.VirtualQueryEx.argtypes = [ptr, ptr, ptr, size_t]
+    psapi.GetMappedFileNameW.argtypes = [ptr, ptr, wintypes.LPWSTR, wintypes.DWORD]
+    said, modules, threads = [], [], set()
+    out_path = os.path.join(cwd, "output.txt")
+    with open(out_path, "wb") as out:
+        process = subprocess.Popen(
+            command,
+            cwd=cwd,
+            env=env,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            creationflags=NO_WINDOW | 0x2,  # DEBUG_ONLY_THIS_PROCESS
+        )
+    handle = int(process._handle)
+
+    def read(address, size):
+        data = ctypes.create_string_buffer(size)
+        got = size_t(0)
+        k.ReadProcessMemory(handle, address, data, size, ctypes.byref(got))
+        return data.raw[: got.value]
+
+    def mapped(address):
+        """(base, size of the region, state, protection) of the memory at `address`."""
+        info = ctypes.create_string_buffer(48)
+        if not k.VirtualQueryEx(handle, address, info, 48):
+            return None
+        base, alloc, _p, _part, size, state, protect, kind = struct.unpack("<QQIIQIII", info.raw[:44])
+        return {"base": base, "alloc": alloc, "size": size, "state": state, "protect": protect, "type": kind}
+
+    names = {}
+
+    def where(address):
+        m = mapped(address)
+        if not m or m["type"] != 0x1000000:  # MEM_IMAGE
+            return None
+        base = m["alloc"]
+        if base not in names:
+            text = ctypes.create_unicode_buffer(600)
+            psapi.GetMappedFileNameW(handle, base, text, 600)
+            names[base] = text.value.split("\\")[-1]
+        return "%s+%#x" % (names[base], address - base)
+
+    def report(tid, code, address, info):
+        lines = ["%#x at %s" % (code, where(address) or "%#x" % address)]
+        if len(info) >= 2:
+            m = mapped(info[1])
+            lines.append(
+                "%s %#x (%s)"
+                % ({0: "reading", 1: "writing", 8: "running"}.get(info[0], info[0]), info[1], m)
+            )
+        thread = k.OpenThread(0x1FFFFF, False, tid)
+        raw = ctypes.create_string_buffer(1232 + 16)
+        start = (ctypes.addressof(raw) + 15) & ~15
+        ctypes.c_uint32.from_address(start + 0x30).value = 0x10000B
+        if thread and k.GetThreadContext(thread, start):
+            regs = struct.unpack("<17Q", ctypes.string_at(start + 0x78, 136))
+            order = "rax rcx rdx rbx rsp rbp rsi rdi r8 r9 r10 r11 r12 r13 r14 r15 rip".split()
+            lines.append(" ".join("%s=%x" % r for r in zip(order, regs)))
+            rsp = regs[4]
+            lines.append("the stack's memory: %s" % mapped(rsp))
+            data = read(rsp, 24576) or read(rsp, 4096 - rsp % 4096)
+            found = []
+            for i in range(0, len(data) - 7, 8):
+                value = struct.unpack_from("<Q", data, i)[0]
+                if value > 0x10000:
+                    at = where(value)
+                    if at:
+                        found.append("+%x:%s" % (i, at))
+            lines.append("stack: " + " ".join(found[:70]))
+            code_bytes = read(regs[16] - 24, 40)
+            lines.append("code: " + code_bytes.hex())
+        lines.append("threads: %d" % len(threads))
+        if thread:
+            k.CloseHandle(thread)
+        return lines
+
+    event = ctypes.create_string_buffer(176 + 16)
+    code = None
+    while code is None:
+        if not k.WaitForDebugEvent(event, 120000):
+            process.kill()
+            break
+        kind, _pid, tid = struct.unpack_from("<III", event.raw, 0)
+        go_on = 0x00010002  # DBG_CONTINUE
+        threads.add(tid)
+        if kind == 1:  # EXCEPTION_DEBUG_EVENT
+            exception, _flags, _next, address, count = struct.unpack_from("<IIQQI", event.raw, 16)
+            info = struct.unpack_from("<%dQ" % min(count, 15), event.raw, 16 + 32)
+            if exception not in (0x80000003, 0x406D1388):
+                go_on = 0x80010001  # DBG_EXCEPTION_NOT_HANDLED
+                if len(said) < 3:
+                    try:
+                        said.append(report(tid, exception, address, info))
+                    except Exception as exc:
+                        said.append(["the crash could not be read: %s" % exc])
+        elif kind == 4:
+            threads.discard(tid)
+        elif kind == 5:  # EXIT_PROCESS_DEBUG_EVENT
+            code = struct.unpack_from("<I", event.raw, 16)[0]
+        elif kind in (3, 6):  # a program or DLL loaded: its file handle is ours to close
+            k.CloseHandle(struct.unpack_from("<Q", event.raw, 16)[0])
+        k.ContinueDebugEvent(_pid, tid, go_on)
+    process.wait()
+    with open(out_path, "rb") as out:
+        return process.returncode, out.read(), said
+
+
 def replay():
     parent = os.environ.get("FISSION180_LAB_PARENT", "python")
+    print("[Fission 180] lab processor: %s, error mode %s" % (cpu(), _error_mode()))
     end = time.time() + 60.0 * float(os.environ.get("FISSION180_LAB_MINUTES", "20"))
     inputs = {}
     for path in sorted(glob.glob(os.path.join(INPUTS, "*.inp"))):
@@ -165,6 +309,11 @@ def replay():
                 code, ok, out, sizes = solve(change(data) if change else data, env, options)
                 count[name]["solved" if code == 0 and ok else "%#x" % (code & 0xFFFFFFFF)] += 1
                 if code not in (0, 201) and len(crashes) < 200:
+                    said = [x.strip() for x in out.decode("utf-8", "replace").splitlines()]
+                    print(
+                        "[Fission 180] lab stop: %s, %s, code %#x, files %s, last said: %s"
+                        % (name, which, code & 0xFFFFFFFF, sizes, " | ".join([x for x in said if x][-3:]))
+                    )
                     crashes.append(
                         [name, which, code, sizes, len(out), out[-200:].decode("utf-8", "replace")]
                     )

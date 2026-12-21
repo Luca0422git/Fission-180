@@ -83,6 +83,8 @@ if [ "${LAB}" = 1 ]; then
     load="import runpy; lab = runpy.run_path('${lab}')"
     "${exe}" -c "${load}; lab['capture']()" > "${out}/capture.log" 2>&1 || true
     grep -aE "\[Fission 180\] (lab|sim FAIL|sim summary)" "${out}/capture.log" || tail -30 "${out}/capture.log"
+    export FISSION180_LAB_WAYS="as is;watched;OPENBLAS_NUM_THREADS=1;OPENBLAS_CORETYPE=Nehalem;stdin closed;few variables"
+    export PYTHONUNBUFFERED=1
     FISSION180_LAB_PARENT=python python "${lab}" > "${out}/replay-python.log" 2>&1 &
     FISSION180_LAB_PARENT=freecad "${exe}" -c "${load}; lab['replay']()" \
         > "${out}/replay-freecad.log" 2>&1 || true
