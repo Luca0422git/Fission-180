@@ -2658,7 +2658,8 @@ def _seat_key(joint):
 def mark_seated(joint):
     """The joint's components stand for its joint origins as they are now."""
     try:
-        bodies.add_prop(joint, "App::PropertyString", SEATED_PROP, "Fission180")
+        if SEATED_PROP not in joint.PropertiesList:  # (4: hidden, 8: writing it touches nothing)
+            joint.addProperty("App::PropertyString", SEATED_PROP, "Fission180", "", 4 | 8)
         _set_json(
             joint,
             SEATED_PROP,
