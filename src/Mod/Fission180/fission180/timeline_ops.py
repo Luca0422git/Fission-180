@@ -1078,11 +1078,17 @@ def sketch_failure(sketch, in_sketch=False):
 
 def _friendly(obj, text):
     """FreeCAD's reason in words a Fusion user knows."""
+    from . import pattern, pattern_sizes
+
     text = _plain(text)
     low = text.lower()
     profile = getattr(obj, "Profile", None) if "Profile" in obj.PropertiesList else 0
     if profile is None or (isinstance(profile, tuple) and not profile):
         return "Its profile is gone (deleted?). Edit it and pick a new profile."
+    if pattern.is_pattern(obj):
+        said = pattern_sizes.failure(obj, text)
+        if said != text:
+            return said
     if "sub shape not found" in low and "internalface" in low:
         # (a sketch area the step was built from is gone: a curve around it was deleted, or
         # moved so far the area is no longer there; sketch_area_id follows it otherwise)

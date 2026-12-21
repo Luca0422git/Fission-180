@@ -98,11 +98,16 @@ def _keys():
 
     for what, key in (
         ("a value's limits (value_limits)", lambda s: value_limits.make_key(s)),
-        ("the hidden seams (seam_edges)", lambda s: seam_edges._stamp(s)),
         ("a surface analysis's stamp", lambda s: surface_analysis.stamp(owner(s))[0]),
         ("a sketch's areas (extrude)", lambda s: extrude._stamp(owner(s))),
     ):
         _case(what, small, big, key)
+    _case(
+        "the hidden seams (seam_edges)",
+        lambda: Part.makeCylinder(5, 10),
+        big,
+        lambda s: sorted(seam_edges.hidden_of(owner(s))),
+    )
 
 
 def _shell():
@@ -169,6 +174,47 @@ def _drawing():
     )
 
 
+class _SameNumber:
+    """A shape whose number is one another shape had (the kernel gives it back when it likes)."""
+
+    def __init__(self, shape):
+        self.shape = shape
+        self.Faces = shape.Faces
+
+    def hashCode(self):
+        return 7
+
+    def isSame(self, other):
+        return self is other
+
+    def tessellate(self, tolerance):
+        return self.shape.tessellate(tolerance)
+
+
+def _pattern():
+    """The faces a pattern's dialog lights up for a picked body, and its light preview's."""
+    from fission180 import pattern_light, pattern_ui
+
+    panel = types.SimpleNamespace(MAX_LIT_FACES=400, body=None, base=None)
+
+    def lit(shape):
+        body = types.SimpleNamespace(TypeId="PartDesign::Body", Name="Body", Shape=shape)
+        faces = pattern_ui.PatternPanel._picked_faces(panel, body)
+        return round(sum(f.Area for f in faces), 3)
+
+    got = [lit(_SameNumber(small())), lit(_SameNumber(big()))]
+    _print(got == [600.0, 1000.0], "a picked body's faces are its own", repr(got))
+    ghosts = types.SimpleNamespace(_cache={})
+
+    def reach(size):
+        face = _SameNumber(Part.makePlane(size, size))
+        points, _triangles = pattern_light.Ghosts._mesh_of(ghosts, face)
+        return max(p.x for p in points)
+
+    got = [reach(10), reach(30)]
+    _print(got == [10.0, 30.0], "the light preview's faces are their own", repr(got))
+
+
 def _undo_off():
     """A design as the AI without a window has it (undo off): the readout after each edit."""
     from fission180 import properties_readout_ui as ui
@@ -205,7 +251,7 @@ def _held():
 
 
 def main():
-    for case in (_numbers, _readout, _keys, _shell, _drawing, _undo_off, _held):
+    for case in (_numbers, _readout, _keys, _shell, _drawing, _pattern, _undo_off, _held):
         try:
             case()
         except Exception as exc:

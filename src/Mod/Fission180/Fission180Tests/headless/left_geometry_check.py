@@ -9,6 +9,7 @@ hand, never with the code under test.
    stays with that copy: with fewer copies it says that what it was on is gone (it jumped to
    another copy), and it is back on its own when the count is. With another spacing, and in a
    design saved and opened again, it goes along; a face picked again is the one picked.
+3  A pattern whose size follows a parameter that is 0 now names the parameter, in plain words.
 
 Prints "left geometry OK|BAD <what>" per check and "left geometry done <n>".
 """
@@ -280,7 +281,43 @@ def copies_that_move():
     App.closeDocument(doc.Name)
 
 
-CASES = [tighter_paths, copies_that_go, copies_that_move]
+# -- 3 --------------------------------------------------------------------------------------------
+def sizes_of_zero():
+    from fission180 import parameters, pattern, timeline_ops
+
+    for name, zero, more in (
+        ("distance", "The distance must not be 0. It follows the parameter size", {}),
+        ("distance", "The distance must not be 0. It follows the parameter size", {"suppressed": [1]}),
+        ("distance", "The distance must not be 0.", {"direction_type": "symmetric"}),
+        ("distance2", "from size * 2, which gives 0", {"quantity2": 2, "distance2": 20.0}),
+        ("angle", "The total angle must not be 0. It follows the parameter size", {}),
+        ("quantity", "at least 1. It follows the parameter size", {}),
+    ):
+        doc, body = _plate("lgZero", "row")
+        kind, options = pattern.read(_pattern(doc))
+        unit, value = {"angle": ("deg", "90"), "quantity": ("", "3")}.get(name, ("mm", "20"))
+        parameters.add_user(doc, "size", unit, value)
+        options.update(more, expressions={name: "size * 2" if name == "distance2" else "size"})
+        step = _pattern(doc)
+        if name == "distance2":
+            options["direction2"] = (_role(body, "Y_Axis"), "")
+        if name == "angle":
+            kind, step = "circular", None
+            options.update(axis=(_role(body, "Z_Axis"), ""), circular_type="angle", angle=90.0)
+        step = pattern.build(kind, options, step)
+        doc.recompute()
+        first = timeline_ops.problem(step)
+        parameters.set_user(doc, "size", "0")
+        doc.recompute()
+        said = timeline_ops.problem(step)
+        _print(
+            first == ("", "") and said[0] == "error" and zero in said[1],
+            "%s %s that becomes 0: %s" % (name, more, said[1]),
+        )
+        App.closeDocument(doc.Name)
+
+
+CASES = [tighter_paths, copies_that_go, copies_that_move, sizes_of_zero]
 
 
 def main():
