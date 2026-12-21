@@ -28,7 +28,7 @@ area over; the rest is this session's. "Check" is the test that failed before th
 ### Sketching
 7. **2-Point Rectangle, Line, Circle: `1 1/2`, `2 in`, `1/8"`, `7 5`, `0` were dropped without a
    word, and the next number typed (the height) became the width.** FreeCAD's box adds its own unit
-   ("2 in mm") and cannot read that. Fix: `sketch_field_names.settle` reads it on Tab and Enter.
+   ("2 in mm") and cannot read that. Fix: `sketch_field_names.settle` reads it on Tab and Enter. 48de0953.
    Check: scenario `sketch_value_signs_paste` E.
 8. **The `"` key did nothing in Fission's own sketch boxes** (Fillet, Slot...): 1/8" in a millimetre
    design was 0.125 mm. Ctrl+V did nothing either. 593b8b98. Same scenario, A and B.
@@ -85,7 +85,17 @@ area over; the rest is this session's. "Check" is the test that failed before th
 - A new user parameter with a d-name already in use: refused.
 
 ## Tests run
-Still running when this was written (the final results replace this line).
+- Whole unit suite, on 48de0953: `Ran 6739 tests in 201.270s`, `OK (skipped=295)`. Not run again on
+  the merged code.
+- This area's unit tests with real FreeCAD, on the merged code (93f1a136): `Ran 227 tests in 35.632s`,
+  `OK`.
+- 383 GUI scenarios with value boxes, dialogs or formulas, on 3d0eb5ca (before fixes 7, 13 and `w!` of
+  18): 382 passed. `limits_review: FAILED (twice)`: its search for the thickest wall was cut off by its
+  time guard ("about 2.98 mm") with four test runs going at once. Alone, on the same commit:
+  `limits_review: PASS (23 checks)`.
+- 55 sketch scenarios that type into boxes, on 48de0953: `all passed`.
+- 13 scenarios of this area on the merged code (93f1a136), the three new ones among them: `all passed`.
+- `check_waits.py`: fixed waits 0.
 
 ## Change list
 - A size in a dialog's box is never rounded to the digits shown.
