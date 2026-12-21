@@ -1233,6 +1233,18 @@ def _expr(obj, prop, expr):
         obj.setExpression(prop, None)
 
 
+def _signed(obj, prop, formula, backwards):
+    """Which way a pattern goes (FreeCAD's Reversed): the sign of the distance or angle, and
+    with a formula the sign it has now. FreeCAD's distances are never negative: a parameter
+    that went from 20 to -20 failed the pattern ("Pattern length too small"), and an angle
+    of -90 still turned the +90 way (hunt of 2026-12-21)."""
+    if formula:
+        _expr(obj, prop, "(%s) < 0" % formula)
+        return
+    _expr(obj, prop, "")
+    _set(obj, prop, bool(backwards))
+
+
 def _symmetric_list_expression(quantity, offset_prop):
     """The Spacings walk as an expression of Offset, so the copies follow a parameter."""
     terms = []
@@ -1262,10 +1274,10 @@ def _native_direction(obj, options, suffix):
     if not symmetric:
         mode = "Extent" if distribution == "extent" else "Spacing"
         _set(obj, "Mode" + suffix, mode)
-        _set(obj, "Reversed" + suffix, distance < 0)
+        _signed(obj, "Reversed" + suffix, formula, distance < 0)
         _set(obj, "Occurrences" + suffix, occurrences)
         size = abs(distance)
-        wrapped = ("-(%s)" % formula if distance < 0 else formula) if formula else ""
+        wrapped = "abs(%s)" % formula if formula else ""
         if mode == "Extent":
             _expr(obj, offset_prop, "")
             _set(obj, length_prop, size)
@@ -1280,7 +1292,7 @@ def _native_direction(obj, options, suffix):
     # Symmetric: a walk of gaps, 0, s, .. (n-1)s, then over to -(n-1)s and back up to -s.
     step = abs(core.step_of(quantity, distance, distribution))
     _set(obj, "Mode" + suffix, "Spacing")
-    _set(obj, "Reversed" + suffix, False)
+    _signed(obj, "Reversed" + suffix, "", False)
     _set(obj, "Occurrences" + suffix, occurrences)
     _expr(obj, length_prop, "")
     if quantity > 1:
@@ -1312,11 +1324,11 @@ def _native_circular(obj, options):
         _set(obj, "Mode", "Extent")
         _set(obj, "Occurrences", occurrences)
         if ctype == "full":
-            _set(obj, "Reversed", False)
+            _signed(obj, "Reversed", "", False)
             _expr(obj, "Angle", "")
             _set(obj, "Angle", 360.0)
         else:
-            _set(obj, "Reversed", angle < 0)
+            _signed(obj, "Reversed", formula, angle < 0)
             _set(obj, "Angle", min(abs(angle), 360.0))
             _expr(obj, "Angle", ("abs(%s)" % formula) if formula else "")
         _expr(obj, "Offset", "")
@@ -1325,7 +1337,7 @@ def _native_circular(obj, options):
         return
     step = abs(angle) / (quantity - 1) if quantity > 1 else 0.0
     _set(obj, "Mode", "Spacing")
-    _set(obj, "Reversed", False)
+    _signed(obj, "Reversed", "", False)
     _set(obj, "Occurrences", occurrences)
     _expr(obj, "Angle", "")
     if quantity > 1:
@@ -2171,8 +2183,7 @@ class _Path:
         vertex = Part.Vertex(point)
         for edge, length in zip(self.edges, self.lengths):
             dist, pairs, _info = edge.distToShape(vertex)
-            param = edge.Curve.parameter(pairs[0][0])
-            param = min(max(param, edge.FirstParameter), edge.LastParameter)
+            param = _on_edge(edge, edge.Curve.parameter(pairs[0][0]))
             along = _length_between(edge, edge.FirstParameter, param)
             if self._flipped(edge):
                 along = length - along
@@ -2202,6 +2213,25 @@ class _Path:
                 return edge.valueAt(param), tangent * -1.0 if flipped else tangent
             run += length
         raise PatternError("The pattern runs off the end of the path.")
+
+
+def _on_edge(edge, param):
+    """A curve's parameter within its edge. A circle's comes back between 0 and one turn,
+    while an arc across its start runs from, say, 330 to 390 degrees: the point at 0 was
+    taken for the arc's start, and the pattern began there (hunt of 2026-12-21)."""
+    first, last = edge.FirstParameter, edge.LastParameter
+    if param < first or param > last:
+        try:
+            curve = edge.Curve
+            turn = curve.period() if curve.isPeriodic() else 0.0
+        except Exception:
+            turn = 0.0
+        if turn > 0:
+            for near in (param + turn, param - turn, param + 2 * turn, param - 2 * turn):
+                if first - 1e-9 <= near <= last + 1e-9:
+                    param = near
+                    break
+    return min(max(param, first), last)
 
 
 def _length_between(edge, a, b):
@@ -2302,22 +2332,10 @@ def read(feature):
         options["compute"] = meta.get("compute", "identical")
         if kind == "mirror" and options["pattern_type"] == "bodies":
             options["operation"] = "join"
-    options["expressions"] = {
-        k: v for k, v in (meta.get("expressions") or {}).items() if _still_formula(feature, k)
-    }
+    from . import pattern_sizes
+
+    options["expressions"] = pattern_sizes.formulas(feature, meta.get("expressions") or {})
     return kind, options
-
-
-def _still_formula(feature, key):
-    props = {
-        "distance": ("Length", "Offset", "Distance"),
-        "distance2": ("Length2", "Offset2", "Distance2"),
-        "angle": ("Angle", "Offset"),
-        "quantity": ("Quantity",),
-        "quantity2": ("Quantity2",),
-    }.get(key, ())
-    engine = dict(feature.ExpressionEngine)
-    return any(p in engine for p in props)
 
 
 def _read_native(obj, kind, meta):
