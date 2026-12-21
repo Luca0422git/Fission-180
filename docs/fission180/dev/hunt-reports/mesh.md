@@ -30,8 +30,8 @@ and the window scenarios `mesh_careless` and `mesh_in_component`.
 | Convert Mesh of a noisy scan gave up a big flat face because of a sliver beside it | A 22,434-triangle plate with 0.01 mm of noise: 13,482 faces, 67 s; now 2,577 faces, 11 s | An edge that could not be made blamed both its faces; now the smaller one | af6b35c1 | `scan` |
 | There was no Scale for mesh bodies, and Move/Copy ignored a click on one without a word | MESH > MODIFY | New step **Scale Mesh** (Uniform / Non Uniform, what stays in place); SOLID > Scale opens it for a mesh body; Move/Copy says where a mesh body is moved | 68b679d7 | `scale`, `mesh_careless` |
 | OK after a Preview worked everything out a second time | Remesh of a million faces: 15 s again | Every touched step was computed again. Now only when its values or bodies changed | 5a5b2ef1 | `once` |
-| Repair of a flat sheet said "it can be printed or converted" | Two triangles, Close Holes | A sheet closed on itself counts as closed. It is said now, and Convert refuses it plainly | COMMIT | `repair` |
-| Plane Cut a hair under the top made a second body of no volume | Split Body at 4.9999999 of 5 mm | The limit was finer than a mesh's own numbers | COMMIT | `cut` |
+| Repair of a flat sheet said "it can be printed or converted" | Two triangles, Close Holes | A sheet closed on itself counts as closed. It is said now, and Convert refuses it plainly | bb072c52 | `repair` |
+| Plane Cut a hair under the top made a second body of no volume | Split Body at 4.9999999 of 5 mm | The limit was finer than a mesh's own numbers | bb072c52 | `cut` |
 
 ## Speed
 
