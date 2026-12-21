@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's unit tests (plain Python, no FreeCAD window) on Windows, run by
-windows_golden.sh with the Python that comes with FreeCAD for Windows:
+windows_golden.sh with the machine's own Python, as on Linux (FreeCAD's python.exe has FreeCAD and
+PySide in it, which many of these tests replace by stand-ins):
 
-    python.exe tools/fission180/windows_unit.py OUT
+    python tools/fission180/windows_unit.py OUT
 
 Every test file is a program of its own, four at a time, so one that hangs or ends Python says
-which it was. Writes OUT/unit-windows.log; exit 1 when a file fails that is not in KNOWN.
+which it was. Writes OUT/unit-windows.log; exit 1 when a test fails that is not in KNOWN.
 Why: nearly all tests ran on Linux only, and Luca's PC runs Windows (the 2026-12-21 hunt)."""
 
 import concurrent.futures
@@ -17,8 +18,25 @@ import sys
 import time
 
 TIMEOUT_S = 240
-# test files that cannot pass on Windows, with the reason (not for a real bug: fix that)
-KNOWN = {}
+# tests that cannot pass on Windows, with the reason (never for a real bug: fix that)
+_UNIX = "Linux paths / programs of the Linux or Android side"
+KNOWN = {
+    "test_a_missing_key_stops_the_build_and_says_where_it_comes_from": _UNIX,
+    "test_a_new_key_only_on_purpose_and_a_wrong_key_stops": _UNIX,
+    "test_half_a_key_stops_even_with_the_override": _UNIX,
+    "test_sitecustomize_reports_group_2": _UNIX,
+    "test_shared_documents_when_access_is_given_and_it_can_be_written": _UNIX,
+    "test_a_folder_that_cannot_be_written_is_told_never_raised": _UNIX,
+    "test_progress_and_vr_status": _UNIX,
+    "test_unsaved_design_goes_to_home": _UNIX,
+    "test_linux_folders": _UNIX,
+    "test_source_relative_first": _UNIX,
+    "test_the_new_appimage_comes_down_beside_the_old_one": _UNIX,
+    "test_the_id_is_the_last_commit_of_the_compiled_part_only": "bash is WSL's there",
+    "test_poppler_reads_actual_text": "Git's pdftotext is Xpdf, not Poppler",
+    "test_dark_and_light_unchanged": "git checks the icons out with Windows line ends",
+    "test_letters_and_arrows_grow_with_the_scale": "another default font in Pillow",
+}
 
 
 def run(module, name):
@@ -51,17 +69,17 @@ def main():
             ran = re.search(r"^Ran (\d+) test", text, re.M)
             tests += int(ran.group(1)) if ran else 0
             if code != 0:
-                failed.append((name, code, text))
+                bad = set(re.findall(r"^(?:FAIL|ERROR): (\w+)", text, re.M))
+                failed.append((name, code, text, bool(bad) and bad <= set(KNOWN)))
     stop = False
-    for name, code, text in failed:
-        known = KNOWN.get(name)
+    for name, code, text, known in failed:
         stop = stop or not known
-        print("[Fission 180] unit %s: %s%s" % (name, code, " (known: %s)" % known if known else ""))
+        print("[Fission 180] unit %s: %s%s" % (name, code, " (known: see KNOWN)" if known else ""))
         if not known:
             start = text.find("======")
             print(text[start if start >= 0 else 0 :][:6000])
-    print("[Fission 180] Windows unit tests: %d files, %d tests, %d files failed"
-          % (len(names), tests, len(failed)))  # fmt: skip
+    print("[Fission 180] Windows unit tests: %d files, %d tests, %d files failed, %d of them known"
+          % (len(names), tests, len(failed), sum(1 for f in failed if f[3])))  # fmt: skip
     sys.exit(1 if stop else 0)
 
 

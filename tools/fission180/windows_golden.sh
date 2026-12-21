@@ -62,10 +62,11 @@ export FREECAD_USER_HOME="$(cygpath -w "${profile}")"
 export FISSION180_GOLDEN_OUT="$(cygpath -w "$(cd "${OUT}" && pwd)")"
 rm -f "${OUT}/golden-report.json"
 
-# The unit tests, with FreeCAD's own Python (only from the repository: --stock).
+# The unit tests, with the machine's Python (only from the repository: --stock).
 unit=0
 if [ "${MODE}" = "--stock" ]; then
-    "$(dirname "${exe}")/python.exe" "$(cygpath -w "${REPO}/tools/fission180/windows_unit.py")" \
+    python -m pip install -q numpy || echo "[Fission 180] no numpy: its tests are skipped"
+    python "$(cygpath -w "${REPO}/tools/fission180/windows_unit.py")" \
         "${FISSION180_GOLDEN_OUT}" || unit=1
 fi
 

@@ -1035,7 +1035,7 @@ def discard_session_recovery(folder, session):
 
 
 def new_session_id():
-    return "%d-%s" % (os.getpid(), hashlib.sha1(str(time.time()).encode()).hexdigest()[:6])
+    return "%d-%s" % (os.getpid(), os.urandom(3).hex())
 
 
 # -- what is in a saved design (no FreeCAD needed) -----------------------------------------
