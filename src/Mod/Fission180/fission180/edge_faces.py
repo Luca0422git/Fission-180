@@ -16,7 +16,9 @@ class EdgeFaces:
     def __init__(self, shape):
         self.shape = shape
         self._by_hash = {}
-        for face in shape.Faces:
+        self._numbers = {}
+        for number, face in enumerate(shape.Faces, start=1):
+            self._numbers.setdefault(face.hashCode(), []).append((number, face))
             for edge in face.Edges:
                 self._by_hash.setdefault(edge.hashCode(), []).append((edge, face))
 
@@ -26,6 +28,104 @@ class EdgeFaces:
             if other.isSame(edge) and not any(face.isSame(f) for f in found):
                 found.append(face)
         return found
+
+    def number(self, face):
+        """N of "FaceN" (its place in shape.Faces), or None."""
+        for number, known in self._numbers.get(face.hashCode(), ()):
+            if known.isSame(face):
+                return number
+        return None
+
+
+_LAST = []  # [an EdgeFaces]: of the last shapes asked for, newest first
+KEPT = 2
+
+
+def of(shape):
+    """EdgeFaces(shape), remembered for the last shapes (a loop over the faces of one part
+    asks for each of them)."""
+    for known in _LAST:
+        if known.shape.isSame(shape) and known.shape.Orientation == shape.Orientation:
+            return known
+    made = EdgeFaces(shape)
+    _LAST.insert(0, made)
+    del _LAST[KEPT:]
+    return made
+
+
+def connected(shape, face_name, joins=None):
+    """["FaceN", ...] of the faces reached from face `face_name` of `shape` over shared edges,
+    in face order; joins(face, other, edge): only over the edges it says yes to. Every edge's
+    faces are read once: asked of the shape for each edge, a part of 1,700 faces froze
+    Fission 180 for minutes (Unstitch with Chain Selection on)."""
+    faces = shape.Faces
+    sides = of(shape)
+    start = int(face_name[4:]) - 1
+    taken, todo = {start}, [start]
+    while todo:
+        face = faces[todo.pop()]
+        for edge in face.Edges:
+            for other in sides.faces(edge):
+                number = sides.number(other)
+                if number is None or number - 1 in taken:
+                    continue
+                if joins is None or joins(face, other, edge):
+                    taken.add(number - 1)
+                    todo.append(number - 1)
+    return ["Face%d" % (i + 1) for i in sorted(taken)]
+
+
+class _Around:
+    """What `around` knows of one shape: how often it was asked, then the maps."""
+
+    def __init__(self, shape):
+        self.shape = shape
+        self.asked = 0
+        self.maps = {}  # (kind of element, kind asked for) -> {hash: [(element, [its owners])]}
+
+    def map(self, small, big):
+        found = self.maps.get((small, big))
+        if found is None:
+            found = self.maps[(small, big)] = {}
+            for owner in getattr(self.shape, big):
+                for element in getattr(owner, small):
+                    bucket = found.setdefault(element.hashCode(), [])
+                    for known, owners in bucket:
+                        if known.isSame(element):
+                            if not any(owner.isSame(o) for o in owners):
+                                owners.append(owner)
+                            break
+                    else:
+                        bucket.append((element, [owner]))
+        return found
+
+
+_AROUND = []  # the last shapes asked about, newest first
+FEW = 3  # so many questions about a shape are asked of the shape itself: the maps of a part of
+# 5,000 edges cost as much as ten of them
+_LISTS = {"Vertex": "Vertexes", "Edge": "Edges", "Face": "Faces"}
+
+
+def around(shape, element, big):
+    """The edges (big="Edge") or faces ("Face") of `shape` that `element`, a vertex or an edge
+    of it, belongs to: shape.ancestorsOfType(element, ...), in its order, each once. That call
+    maps the whole shape every time (20 ms on a part of 5,000 edges, asked about two hundred
+    times by the Fillet dialog of such a part): from the fourth question on they are answered
+    from maps made once."""
+    import Part
+
+    entry = next((e for e in _AROUND if e.shape.isSame(shape)), None)
+    if entry is None or entry.shape.Orientation != shape.Orientation:
+        entry = _Around(shape)
+        _AROUND.insert(0, entry)
+        del _AROUND[KEPT:]
+    entry.asked += 1
+    if entry.asked > FEW:
+        found = entry.map(_LISTS[element.ShapeType], _LISTS[big])
+        for known, owners in found.get(element.hashCode(), ()):
+            if known.isSame(element):
+                return list(owners)
+    return list(shape.ancestorsOfType(element, getattr(Part, big)))
 
 
 def normal_function(face):

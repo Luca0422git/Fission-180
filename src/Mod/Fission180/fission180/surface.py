@@ -921,22 +921,78 @@ def _c_untrim(obj, leader, o, refs):
     return result
 
 
+_POOLS = []  # [(a shape, kind, its elements, their boxes, {hash: [element]})], newest first
+
+
+def _pool(shape, kind):
+    """(the faces or edges of `shape`, the box round each, them by hash), kept for the last
+    shapes: _matching asks for each picked element."""
+    for known, of, pool, boxes, by_hash in _POOLS:
+        if of == kind and known.isSame(shape):
+            return pool, boxes, by_hash
+    pool = shape.Faces if kind == "Face" else shape.Edges
+    boxes, by_hash = [], {}
+    for item in pool:
+        by_hash.setdefault(item.hashCode(), []).append(item)
+        b = item.BoundBox
+        if not b.isValid():
+            boxes.append((float("-inf"), float("inf")) * 3)  # (not known: always measured)
+            continue
+        # (a shape the window has shown gives the box of its drawn facets, a little short of
+        # a round face)
+        more = 1e-3 + 0.02 * b.DiagonalLength
+        boxes.append(
+            (b.XMin - more, b.XMax + more, b.YMin - more, b.YMax + more, b.ZMin - more, b.ZMax + more)
+        )
+    _POOLS.insert(0, (shape, kind, pool, boxes, by_hash))
+    del _POOLS[2:]
+    return pool, boxes, by_hash
+
+
 def _matching(shape, element, kind):
     """`shape`'s own sub-shape (isSame works) where `element` (a copy) is."""
     from . import surface_geom as g
 
-    pool = shape.Faces if kind == "Face" else shape.Edges
-    for item in pool:
+    pool, boxes, by_hash = _pool(shape, kind)
+    for item in by_hash.get(element.hashCode(), ()):
         if item.isSame(element):
             return item
     if kind == "Face":
         point = g.face_point(element)
     else:
         point = element.valueAt((element.FirstParameter + element.LastParameter) / 2.0)
-    best = min(pool, key=lambda x: g.distance(x, point)) if pool else None
+    # (only an element within 1e-4 counts: one whose box is nowhere near is not measured.
+    # Every element was, for every one picked: minutes for the 1,700 faces of a plate, which
+    # one click on it picks in Unstitch.)
+    near = [
+        item
+        for item, (x0, x1, y0, y1, z0, z1) in zip(pool, boxes)
+        if x0 <= point.x <= x1 and y0 <= point.y <= y1 and z0 <= point.z <= z1
+    ]
+    best = min(near, key=lambda x: g.distance(x, point)) if near else None
     if best is None or g.distance(best, point) > 1e-4:
         raise SurfaceError("A %s picked is not on this body any more." % kind.lower())
     return best
+
+
+def _own_face(obj, base, ref):
+    """The face of `base` (the shape before step `obj`, as _base copied it) that `ref` names:
+    of that very shape, the face with the same number, when it lies where the picked one does;
+    else the one found there (_matching, 20 ms for each)."""
+    element = element_of(*ref)
+    try:
+        if ref[0] is obj.BaseFeature and ref[1].startswith("Face"):
+            pool = _pool(base, "Face")[0]
+            same = pool[int(ref[1][4:]) - 1]
+            if (
+                len(same.Edges) == len(element.Edges)
+                and (same.CenterOfMass - element.CenterOfMass).Length <= 1e-6
+                and abs(same.Area - element.Area) <= 1e-6 * max(1.0, element.Area)
+            ):
+                return same
+    except Exception:
+        pass
+    return _matching(base, element, "Face")
 
 
 def _c_extend(obj, leader, o, refs):
@@ -973,7 +1029,7 @@ def _c_unstitch(obj, leader, o, refs):
     from . import surface_geom as g
 
     base = _base(obj, "body")
-    faces = [_matching(base, element_of(*ref), "Face") for ref in refs[0]]
+    faces = [_own_face(obj, base, ref) for ref in refs[0]]
     stay, taken = g.unstitch(base, faces)
     if stay is None:  # every face was picked: the first one stays in this body
         stay, taken = taken[0], taken[1:]

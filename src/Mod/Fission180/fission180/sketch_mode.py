@@ -3961,7 +3961,7 @@ class ProfileShading:
         self.shaded = []  # (face, [(x, y)], triangles) per area: what can be picked
         for face in faces:
             try:
-                verts, tris = face.tessellate(0.05)
+                verts, tris = sketch_regions.triangles(face, 0.05)
             except Exception:
                 continue
             self.shaded.append((face, [(v.x, v.y) for v in verts], tris))

@@ -620,12 +620,15 @@ def _neighbours_turn(shape, faces):
     try:
         import Part
 
+        from . import edge_faces
+
         face = faces[0]
         if not isinstance(face.Surface, Part.Plane):
             return False
         normal = face.Surface.Axis
+        sides = edge_faces.of(shape)
         for edge in face.Edges:
-            for other in shape.ancestorsOfType(edge, Part.Face):
+            for other in sides.faces(edge):
                 if other.isSame(face) or not isinstance(other.Surface, Part.Plane):
                     continue
                 if abs(other.Surface.Axis.dot(normal)) > 1e-3:

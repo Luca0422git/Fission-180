@@ -597,23 +597,31 @@ def interior_point(face):
             return center
         u0, u1, v0, v1 = face.ParameterRange
         n = 20
-        points, inside = {}, set()
+        points, told = {}, {}
         for i in range(n + 1):
             for j in range(n + 1):
-                p = face.valueAt(u0 + (u1 - u0) * i / float(n), v0 + (v1 - v0) * j / float(n))
-                points[(i, j)] = p
-                if face.isInside(p, 1e-6, True):
-                    inside.add((i, j))
-        # Prefer a sample whose neighbours are inside too: clear of the edges.
-        deep = [
-            k
-            for k in inside
-            if all((k[0] + a, k[1] + b) in inside for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        ]
-        for pool in (deep, list(inside)):
-            if pool:
-                # the one nearest the middle (a ring: next to the hole)
-                return min((points[k] for k in pool), key=lambda p: (p - center).Length)
+                points[(i, j)] = face.valueAt(
+                    u0 + (u1 - u0) * i / float(n), v0 + (v1 - v0) * j / float(n)
+                )
+
+        def inside(key):
+            known = told.get(key)
+            if known is None:
+                known = told[key] = key in points and bool(face.isInside(points[key], 1e-6, True))
+            return known
+
+        # The one nearest the middle (a ring: next to the hole), looked for from the middle
+        # out: each isInside costs, and all 441 took 20 ms for each profile (3 s for the
+        # Extrude dialog of a sketch with 130). Preferred: a sample whose neighbours are
+        # inside too, clear of the edges.
+        order = sorted(points, key=lambda k: ((points[k] - center).Length, k))
+        around = ((1, 0), (-1, 0), (0, 1), (0, -1))
+        for k in order:
+            if inside(k) and all(inside((k[0] + a, k[1] + b)) for a, b in around):
+                return points[k]
+        for k in order:
+            if inside(k):
+                return points[k]
     except Exception:
         pass
     return center
@@ -818,6 +826,8 @@ def check_profiles(profiles, thin=False):
 def expand_whole(profiles):
     """Profiles with every "whole sketch" entry replaced by the sketch areas it covers
     (holes stay out), so a dialog can show and toggle them one by one."""
+    from . import sketch_regions
+
     found = []
     for obj, sub in normalize(profiles):
         if not (is_sketch(obj) and sub == ""):
@@ -825,9 +835,15 @@ def expand_whole(profiles):
             continue
         try:
             whole = [_to_global(f, obj) for f in _whole_sketch_faces(obj)]
+            boxes = []  # (looked at first: isInside of every face for every area took longer)
+            for w in whole:
+                box = w.BoundBox
+                box.enlarge(1e-3)
+                boxes.append(box)
             for name, face in regions(obj):
-                point = interior_point(face)
-                if any(w.isInside(point, 1e-6, True) for w in whole):
+                # any point in the area tells (areas never cross the outline)
+                point = sketch_regions.inner_point(face) or interior_point(face)
+                if any(b.isInside(point) and w.isInside(point, 1e-6, True) for w, b in zip(whole, boxes)):
                     found.append((obj, name))
         except Exception:
             found.append((obj, sub))
@@ -935,22 +951,16 @@ def extend_of(options, side=1):
 def adjacent_names(shape, face_name):
     """The face and the faces sharing an edge with it ("FaceN" names of `shape`): Fusion's
     To Adjacent Faces ends the extrusion on all of them as they are."""
-    import Part
+    from . import edge_faces
 
     face = shape.getElement(face_name)
     names = [face_name]
+    sides = edge_faces.of(shape)
     for edge in face.Edges:
-        try:
-            neighbours = shape.ancestorsOfType(edge, Part.Face)
-        except Exception:
-            continue
-        for other in neighbours:
-            for i, candidate in enumerate(shape.Faces, start=1):
-                if candidate.isSame(other):
-                    name = "Face%d" % i
-                    if name not in names:
-                        names.append(name)
-                    break
+        for other in sides.faces(edge):
+            number = sides.number(other)
+            if number is not None and "Face%d" % number not in names:
+                names.append("Face%d" % number)
     return names
 
 

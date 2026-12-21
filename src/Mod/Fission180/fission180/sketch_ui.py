@@ -80,7 +80,7 @@ def design_box(body):
             shape = obj.Shape
             if shape.isNull() or not (shape.Solids or shape.Faces):
                 continue  # (a surface body hides the squares too)
-            b = bodies.global_shape(obj).BoundBox
+            b = bodies.global_box(obj)
         except Exception:
             continue
         for x in (b.XMin, b.XMax):

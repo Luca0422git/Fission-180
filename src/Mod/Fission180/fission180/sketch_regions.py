@@ -190,3 +190,49 @@ def regions(edges, tolerance=TOLERANCE):
 def sketch_regions(sketch):
     """Closed regions of a sketch in sketch coordinates."""
     return regions(sketch_edges(sketch))
+
+
+# -- an area's triangles, kept while the area stays as it is --------------------------------------
+_MESHES = {}  # an area's outline (_outline) -> (its corners, its triangles)
+MESHES_KEPT = 4000
+
+
+def _numbers(vector):
+    return (vector.x, vector.y, vector.z)
+
+
+def _outline(face, deflection):
+    """What a flat area's triangles depend on: its edges in order, each exactly where it is.
+    None when an edge is of a kind not listed here (its area is worked out every time)."""
+    key = [deflection, face.Orientation, _numbers(face.Surface.Axis)]
+    for edge in face.Edges:
+        curve = edge.Curve
+        kind = curve.TypeId
+        t0, t1 = edge.ParameterRange
+        item = (kind, edge.Orientation, t0, t1, _numbers(edge.valueAt(t0)), _numbers(edge.valueAt(t1)))
+        if kind == "Part::GeomLine":
+            key.append(item)
+        elif kind == "Part::GeomCircle":
+            key.append(item + (_numbers(curve.Center), _numbers(curve.Axis), curve.Radius))
+        else:
+            return None
+    return tuple(key)
+
+
+def triangles(face, deflection):
+    """face.tessellate(deflection) of a flat area. After a change of a sketch nearly all its
+    areas are the ones from before, made again: their triangles are remembered (1.5 ms for
+    each, 0.2 s after every click in a sketch with 130)."""
+    try:
+        key = _outline(face, deflection)
+    except Exception:
+        key = None
+    if key is None:
+        return face.tessellate(deflection)
+    found = _MESHES.pop(key, None)
+    if found is None:
+        found = face.tessellate(deflection)
+        while len(_MESHES) >= MESHES_KEPT:
+            _MESHES.pop(next(iter(_MESHES)))  # (the one not asked for the longest)
+    _MESHES[key] = found
+    return found

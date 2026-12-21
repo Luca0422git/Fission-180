@@ -2792,8 +2792,11 @@ def unstitch(target, faces):
     if not faces:
         raise NeedsPick("Select the faces (or bodies) to unstitch.")
     taken, rest = [], []
+    picked = {}
+    for face in faces:
+        picked.setdefault(face.hashCode(), []).append(face)
     for face in target.Faces:
-        if any(face.isSame(f) for f in faces):
+        if any(face.isSame(f) for f in picked.get(face.hashCode(), ())):
             taken.append(face.copy())
         else:
             rest.append(face.copy())

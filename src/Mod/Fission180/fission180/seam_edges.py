@@ -34,7 +34,10 @@ SAMPLES = (0.2, 0.5, 0.8)  # where in each face's parameter range its points are
 MANY_EDGES = 20000  # a solid with more edges keeps its joins (seams are still found)
 SPLIT_LINES_TOL = 1e-6  # mm: a join this near a line a Split Face drew is that line
 
-_CACHE = {}  # (document, object) -> (shape key, split key, hidden set)
+_CACHE = {}  # (document, object) -> (the shape, split key, hidden set)
+_LAST = []  # [(a shape, its hidden set)]: the last ones worked out without split lines (a body
+# has the very shape of its last step: both are asked for after a change)
+LAST = 4
 
 
 # -- the 3D view's line set (plain lists: unit tested) --------------------------------------------
@@ -307,6 +310,20 @@ def _number(numbers, edge):
     return None
 
 
+class _Numbers:
+    """The edges' numbers, read when the first one is asked for: a part of flat faces only has
+    no seam to number, and reading its edges was a third of the work (0.17 s of 5,000)."""
+
+    def __init__(self, shape):
+        self.shape = shape
+        self.known = None
+
+    def of(self, edge):
+        if self.known is None:
+            self.known = _edge_numbers(self.shape)
+        return _number(self.known, edge)
+
+
 def _is_seam(edge, face):
     try:
         return bool(edge.isSeam(face))
@@ -379,10 +396,10 @@ def hidden(shape, keep=None, many=MANY_EDGES):
         faces = shape.Faces
         if not faces:
             return found
-        numbers = _edge_numbers(shape)
-        joins = len(numbers) <= many
+        joins = shape.countElement("Edge") <= many
     except Exception:
         return found
+    numbers = _Numbers(shape)
     surfaces = [_surface(face) for face in faces]
     groups = {}
     for i, (face, surface) in enumerate(zip(faces, surfaces)):
@@ -393,7 +410,7 @@ def hidden(shape, keep=None, many=MANY_EDGES):
             try:
                 for edge in face.Edges:
                     if not _degenerate(edge) and _is_seam(edge, face):
-                        n = _number(numbers, edge)
+                        n = numbers.of(edge)
                         if n is not None:
                             found.add(n)
             except Exception:
@@ -417,7 +434,7 @@ def hidden(shape, keep=None, many=MANY_EDGES):
             try:
                 if not edge.isSame(other) or _degenerate(edge):
                     continue
-                n = _number(numbers, edge)
+                n = numbers.of(edge)
                 if n is None or n in found:
                     continue
                 if not one_surface(faces[i], faces[j], edge, sa=surfaces[i], sb=surfaces[j]):
@@ -511,20 +528,36 @@ def hidden_of(obj, shape=None):
     try:
         shape = obj.Shape if shape is None else shape
         key = (obj.Document.Name, obj.Name)
-        stamp = _stamp(shape)
     except Exception:
         return set()
     splits = _split_stamp(obj)
     kept = _CACHE.get(key)
-    if kept is not None and kept[0] == stamp and kept[1] == splits:
+    if kept is not None and kept[1] == splits and _same(kept[0], shape):
         return kept[2]
-    found = hidden(shape, split_lines(obj, shape) if splits else None)
-    _CACHE[key] = (stamp, splits, found)
+    found = hidden(shape, split_lines(obj, shape)) if splits else _plain(shape)
+    _CACHE[key] = (shape, splits, found)
     return found
 
 
-def _stamp(shape):
-    return (shape.hashCode(), shape.countElement("Edge"), str(shape.Placement))
+def _plain(shape):
+    """hidden(shape), taken from the last shapes looked at when it is one of them."""
+    for known_shape, found in _LAST:
+        if _same(known_shape, shape):
+            return found
+    found = hidden(shape)
+    _LAST.insert(0, (shape, found))
+    del _LAST[LAST:]
+    return found
+
+
+def _same(kept, shape):
+    """The very same shape in the same place. (The kept one is alive, so no other shape can
+    have its address; its hash alone could come back, and counting its edges to be sure took
+    10 ms each time on a part of 5,000 edges.)"""
+    try:
+        return bool(kept.isSame(shape))
+    except Exception:
+        return False
 
 
 def known(obj, shape=None):
@@ -532,7 +565,7 @@ def known(obj, shape=None):
     try:
         shape = obj.Shape if shape is None else shape
         kept = _CACHE.get((obj.Document.Name, obj.Name))
-        return kept is not None and kept[0] == _stamp(shape) and kept[1] == _split_stamp(obj)
+        return kept is not None and _same(kept[0], shape) and kept[1] == _split_stamp(obj)
     except Exception:
         return False
 
@@ -636,7 +669,15 @@ def outline(obj, face_sub):
         return None
 
 
+def forget_object(doc_name, name):
+    """An object was deleted: its shape is not kept alive for it."""
+    for store in (_CACHE, _MADE):
+        store.pop((doc_name, name), None)
+    del _LAST[:]
+
+
 def forget(doc_name):
+    del _LAST[:]
     for store in (_CACHE, _MADE):
         for key in [k for k in store if k[0] == doc_name]:
             store.pop(key, None)

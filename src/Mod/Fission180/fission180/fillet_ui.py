@@ -2719,7 +2719,7 @@ class BlendPanel(Panel):
                 return False
             if len(shape.Solids) > max(1, len(self.info.shape.Solids)):
                 return False
-            return shape_checks.is_valid(shape)
+            return shape_checks.is_valid_again(shape)
         except Exception:
             return False
 

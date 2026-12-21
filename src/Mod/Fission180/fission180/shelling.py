@@ -39,7 +39,7 @@ import json
 import math
 import time
 
-from . import edge_kind
+from . import edge_faces, edge_kind
 from . import merge_faces
 
 NATIVE = "PartDesign::Thickness"
@@ -188,11 +188,28 @@ def _normal_at(face, point):
     return normal
 
 
-def smooth_edge(face, other, edge):
+class _Normals:
+    """_normal_at for many points of the same faces: each face's surface is read once (on the
+    top of a plate with 280 holes FreeCAD goes over its 1,100 edges for every normal)."""
+
+    def __init__(self):
+        self._of = {}  # id(face) -> (the face, kept so its id stays its own, its function)
+
+    def __call__(self, face, point):
+        known = self._of.get(id(face))
+        if known is None:
+            known = self._of[id(face)] = (face, edge_faces.normal_function(face))
+        normal = known[1](point)
+        if normal.Length > 0:
+            normal.normalize()
+        return normal
+
+
+def smooth_edge(face, other, edge, normal_at=_normal_at):
     """True if the two faces meet smoothly (tangent) along `edge`."""
     try:
         mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
-        return _normal_at(face, mid).getAngle(_normal_at(other, mid)) < SMOOTH
+        return normal_at(face, mid).getAngle(normal_at(other, mid)) < SMOOTH
     except Exception:
         return False
 
@@ -457,11 +474,12 @@ def _blend_side(solid, face):
     except Exception:
         return 0
     smooth = 0
+    sides = edge_faces.of(solid)
     for edge in face.Edges:
         if edge_kind.is_degenerate(edge):
             continue
-        for other in solid.Faces:
-            if other.isSame(face) or not any(edge.isSame(e) for e in other.Edges):
+        for other in sides.faces(edge):
+            if other.isSame(face):
                 continue
             if smooth_edge(face, other, edge):
                 smooth += 1
@@ -531,11 +549,12 @@ def _edge_for_round(shape, face):
 
 def _corner_patch(solid, face):
     """True when every edge of round `face` meets another round (a corner where they meet)."""
+    sides = edge_faces.of(solid)
     for edge in face.Edges:
         if edge_kind.is_degenerate(edge):
             continue
-        for other in solid.Faces:
-            if other.isSame(face) or not any(edge.isSame(e) for e in other.Edges):
+        for other in sides.faces(edge):
+            if other.isSame(face):
                 continue
             if _round_radius(other) is None:
                 return False
@@ -779,7 +798,29 @@ def _kernel_thick(solid, faces, offset, join, bake=True):
     return result
 
 
+_BAKED = []  # [(solid, faces, what _bake made of them)]: the last ones
+BAKED_KEPT = 3
+
+
 def _baked(solid, faces):
+    """_bake(solid, faces), remembered for the last parts: a Shell that OpenCASCADE refuses
+    tries several thicknesses and corners, each with the same part (9 s each time on a plate
+    of 1700 faces). The part and its faces are only read."""
+    for known, chosen, made in _BAKED:
+        if (
+            known.isSame(solid)
+            and known.Orientation == solid.Orientation
+            and len(chosen) == len(faces)
+            and all(a.isSame(b) for a, b in zip(chosen, faces))
+        ):
+            return made
+    made = _bake(solid, faces)
+    _BAKED.insert(0, (solid, list(faces), made))
+    del _BAKED[BAKED_KEPT:]
+    return made
+
+
+def _bake(solid, faces):
     """(the part, the faces to take away) with every face's own placement worked into its
     geometry; None when no face has one. A hole's drill point is made at the origin and
     placed there, an Offset Face moves its face the same way: OpenCASCADE's thick solid gave
@@ -854,24 +895,24 @@ def _plane_normal(face):
         return None
 
 
-def _concave(solid, face, other, point, edge=None):
+def _concave(solid, face, other, point, edge=None, normal_at=_normal_at):
     """True when the part's material wraps round the edge between `face` and `other` at
     `point` (an inside corner); False for an outside corner. From `point`, the direction
     into `face` (across the edge) leans out of `other` at an outside corner and into the air
-    beside `other` at an inside one: the sign of its dot product with `other`'s normal."""
-    import FreeCAD as App
-
+    beside `other` at an inside one: the sign of its dot product with `other`'s normal.
+    `edge` as `face.Edges` gives it: the face lies on its left (seen with the outward normal
+    up), so its orientation tells which way is into the face. (A probe point's distance to the
+    face told it before: 8 ms on a face of 1,100 edges, and the Shell dialog of such a plate
+    asked thousands of times, minutes without an answer.)"""
     try:
         if edge is None:
             return True  # (not known: not exact)
-        a, b = _normal_at(face, point), _normal_at(other, point)
+        a, b = normal_at(face, point), normal_at(other, point)
         into = a.cross(edge.tangentAt(_param(edge, point)))
         if into.Length < 1e-12:
             return True
         into.normalize()
-        step = max(1e-3, 10.0 * TOL)
-        probe = App.Vector(point) + into * step
-        if face.distToShape(_vertex(probe))[0] > step * 0.5:
+        if edge.Orientation == "Reversed":
             into = into * -1.0
         return into.dot(b) > 1e-9
     except Exception:
@@ -895,6 +936,7 @@ def _sharp_edges(solid, concave):
     """True when `solid` has an edge between two faces that is not smooth and is an inside
     corner (`concave`) or an outside one (not `concave`)."""
     around = {}
+    normal_at = _Normals()
     for face in solid.Faces:
         for edge in face.Edges:
             around.setdefault(edge.hashCode(), []).append((face, edge))
@@ -903,10 +945,10 @@ def _sharp_edges(solid, concave):
             for other, other_edge in found[i + 1 :]:
                 if face.isSame(other) or not edge.isSame(other_edge):
                     continue
-                if edge_kind.is_degenerate(edge) or smooth_edge(face, other, edge):
+                if edge_kind.is_degenerate(edge) or smooth_edge(face, other, edge, normal_at):
                     continue
                 mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
-                if _concave(solid, face, other, mid, edge) == concave:
+                if _concave(solid, face, other, mid, edge, normal_at) == concave:
                     return True
     return False
 
@@ -921,15 +963,13 @@ def _rim_exact(solid, faces):
             return None
         normals.append(normal)
     removed = _by_hash(faces)
+    sides = edge_faces.of(solid)
+    normal_at = _Normals()
     for face, normal in zip(faces, normals):
         for edge in face.Edges:
             if edge_kind.is_degenerate(edge):
                 continue
-            neighbours = [
-                other
-                for other in solid.Faces
-                if not other.isSame(face) and any(edge.isSame(e) for e in other.Edges)
-            ]
+            neighbours = [other for other in sides.faces(edge) if not other.isSame(face)]
             if len(neighbours) != 1 or _known(neighbours[0], removed):
                 return None  # two openings meet, or a seam: not exact
             other = neighbours[0]
@@ -937,14 +977,14 @@ def _rim_exact(solid, faces):
             for k in RIM_ALONG:
                 point = edge.valueAt(t0 + (t1 - t0) * k)
                 try:
-                    side = _normal_at(other, point)
+                    side = normal_at(other, point)
                 except Exception:
                     return None
                 if side.getAngle(normal) < SMOOTH:
                     continue  # a round meets the opening smoothly
                 if abs(side.dot(normal)) > RIM_PARALLEL:
                     return None  # a slanted face at the opening
-                if _concave(solid, face, other, point, edge):
+                if _concave(solid, face, other, point, edge, normal_at):
                     return None  # an inside corner at the opening
     return normals
 
