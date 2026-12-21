@@ -815,6 +815,16 @@ test there only checks that the border is asked for.
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 `docs/fission180/quest-native/`. What cost time, so the next session does not pay it again:
 
+- **In Quest mode Qt does not see open pop-ups.** Every window is off the screen
+  (WA_DontShowOnScreen), and Qt 6.8 reports a pop-up as open only when its window is on a
+  screen: `QApplication.activePopupWidget()` is always None there. Code that relied on it was
+  blind: each A press opened one more radial menu over the last (Luca's Quest, 2026-12-21).
+  Ask `vr_pointer.open_popup()` (it falls back on the newest visible off-screen pop-up), and
+  test pop-up handling in Quest mode (`quest_mode_check.sh`), not only on the PC.
+- **`QWidget.grab()` ignores a window's mask.** VR's pictures of windows (vr_panels
+  MirrorPanel) showed the radial menu's whole rectangle; MirrorPanel.picture() now clears what
+  is outside the mask.
+
 - **The APK takes Fission's Python from FreeCAD's Android install, not from the source.** Only
   `tools/fission180/android/freecad/build.sh gui install` refreshes `freecad-install/Mod/Fission180`;
   five phone APKs were built without it and shipped an older Fission (no flat mode) while every
