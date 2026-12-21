@@ -1020,6 +1020,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out.freecad, out.formula = expr, core.from_freecad(expr)
     out.created = None
     if out.plain:
+        core.refuse_endless(typed, out.value, out.kind)
         return out
     try:
         value = compute(doc, out.freecad)
