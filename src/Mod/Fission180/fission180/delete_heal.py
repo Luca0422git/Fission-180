@@ -18,6 +18,9 @@ Tried here, in order; the first that gives a valid closed solid without the face
    pocket's floor): the neighbours go on through the part, the floor's outline is cut through
    to the other side (G: Fusion opens a pocket through when its floor is deleted).
 
+5. **Run out**: one flat face among flat ones (a pyramid's cut-off tip): moved outward until its
+   neighbours meet and nothing is left of it (presspull_planes.run_out).
+
 None when none of these closes the gap: the caller refuses, with the reason.
 """
 
@@ -30,7 +33,7 @@ def _kind(face):
 
 def heal(shape, faces):
     """The solid without `faces`, the gap closed one of the ways above, or None."""
-    for way in (_rounds, _flat_cap, _plane_cut, _through):
+    for way in (_rounds, _flat_cap, _plane_cut, _through, _run_out):
         try:
             healed = way(shape, faces)
         except Exception:
@@ -228,6 +231,15 @@ def _plane_cut(shape, faces):
     from . import merge_faces
 
     return merge_faces.refined(shape.cut(box))
+
+
+def _run_out(shape, faces):
+    from . import merge_faces, presspull_planes
+
+    if len(faces) != 1 or _kind(faces[0]) != "Plane":
+        return None
+    out = presspull_planes.run_out(shape, faces[0])
+    return None if out is None else merge_faces.refined(out)
 
 
 def _through(shape, faces):

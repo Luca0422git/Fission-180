@@ -72,7 +72,7 @@ def _moved(shape, place):
     return out
 
 
-def _one_solid(base, result, what):
+def _one_solid(base, result, what, refine=True):
     solids = bodies.solids_of(result)
     if not solids:
         raise MoveFaceError("Moving the faces there would remove the whole body.")
@@ -80,15 +80,16 @@ def _one_solid(base, result, what):
         raise MoveFaceError(
             "Moving %s there would leave the part in pieces. Move it less far." % what
         )
-    out = bodies.as_result(solids, refine=True)
+    out = bodies.as_result(solids, refine=refine)
     if not out.isValid():
         raise MoveFaceError("Moving the faces gave an invalid solid. Try another move.")
     return out
 
 
-def move_faces(shape, faces, place):
+def move_faces(shape, faces, place, report=None):
     """`shape` (design coordinates) with `faces` (faces of it) moved by `place`. Raises
-    MoveFaceError with the reason."""
+    MoveFaceError with the reason. `report`, a list, gets a note when a step stays beside a
+    face (its neighbours could not be extended)."""
     from . import pattern, replace_face
     from .pattern_core import PatternError
 
@@ -132,10 +133,11 @@ def move_faces(shape, faces, place):
         if _same_plane(current, target):
             continue  # moved within its own plane: nothing changes (Fusion)
         try:
-            result = replace_face.replace(result, [current], target, refine=True)
+            result = replace_face.replace(result, [current], target, refine=True, report=report)
         except replace_face.ReplaceFaceError as exc:
             raise MoveFaceError(str(exc))
-    return _one_solid(shape, result, "the faces")
+    # (replace() merged the faces; merging again left the slanted end of a hole's wall broken)
+    return _one_solid(shape, result, "the faces", refine=False)
 
 
 def _move_open(shape, faces, place):
@@ -227,7 +229,9 @@ class MoveFaceFeature:
                     "The face %s no longer exists (an earlier step changed the part). Edit "
                     "the Move and pick the faces again." % name
                 )
-        result = move_faces(shape, faces, obj.Movement)
+        notes = []
+        result = move_faces(shape, faces, obj.Movement, notes)
+        self.note = " ".join(notes)  # shown by the dialog
         obj.Shape = bodies.to_local(result, body)
         try:
             curves.remember(obj, ("Faces",))

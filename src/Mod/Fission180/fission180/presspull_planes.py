@@ -118,6 +118,121 @@ def move_planes(solid, moved, distance):
     return None
 
 
+def turn_plane(solid, face, normal, level):
+    """`solid` with its flat face `face` turned (and moved) onto the plane normal . x = level,
+    or None when that does not apply (a curved neighbour, a round boss on the face). Raises
+    FaceGone when the face shrinks to nothing on the way. Holes standing square in the face
+    are plugged, the face turned, the holes opened again."""
+    import Part
+
+    index = _indexes(solid, [face])
+    if index is None or len(solid.Solids) != 1:
+        return None
+    index = index.pop()
+    try:
+        net = _Net(solid.Solids[0])
+        net._read(index)
+        net._find_straight(index)
+        old = net.normal[index]
+        origin = face.Vertexes[0].Point
+        holes = [loop.wire for loop in net.loops[index] if loop.wire is not None]
+        if holes and net.loops[index][0].wire is not None:
+            return None
+        net.turn(index, normal, level)
+        if not holes:
+            out = net.solid()
+            return out if _no_crossing(out) else None
+        ends = [net.at[k] for loop in net.loops[index] if loop.wire is None for k, _e in loop]
+        depth = 1.0 + max(abs((p - origin).dot(old)) for p in ends)
+        plugs, tools = [], []
+        for wire in holes:
+            disc = Part.Face(wire)
+            plug = disc.extrude(old * -depth)
+            if solid.common(plug).Volume > 1e-6 * plug.Volume:
+                return None  # a boss, or a hole not so deep
+            plugs.append(plug)
+            disc.translate(old * -depth)
+            tools.append(disc.extrude(old * 2 * depth))
+        from . import merge_faces
+
+        whole = merge_faces.refined(solid.fuse(plugs))
+        point = ends and _face_middle(face)
+        twins = [f for f in whole.Faces if f.Surface.TypeId == "Part::GeomPlane"
+                 and _outward(f).dot(old) > 1 - 1e-9 and f.isInside(point, 1e-6, True)]
+        if len(whole.Solids) != 1 or len(twins) != 1 or len(twins[0].Wires) != len(face.Wires) - len(holes):
+            return None
+        turned = turn_plane(whole, twins[0], normal, level)
+        if turned is None:
+            return None
+        out = _holes_kept(solid, face, whole, twins[0], turned, ends, origin, old)
+        if out is not None:
+            return out
+        out = turned.cut(tools)
+        if len(out.Solids) != 1 or not out.isValid():
+            return None
+        return out.Solids[0]
+    except _Cannot:
+        return None
+
+
+def stands_alone(solid, face):
+    """True if every face next to flat face `face` stands square on it."""
+    import Part
+
+    normal = _outward(face)
+    for edge in face.Edges:
+        for other in solid.ancestorsOfType(edge, Part.Face):
+            if not other.isSame(face) and not _stands_square(other, normal):
+                return False
+    return True
+
+
+def run_out(solid, face):
+    """`solid` with flat face `face` moved out (else in) until its neighbours meet and nothing
+    is left of it: what is there once it is deleted. None when they never meet, or only
+    further away than the part is big."""
+    index = _indexes(solid, [face])
+    if index is None or len(solid.Solids) != 1:
+        return None
+    for way in (1.0, -1.0):
+        net = _Net(solid.Solids[0])
+        try:
+            net.run({i: way for i in index}, 2.0 * solid.BoundBox.DiagonalLength)
+        except _Cannot:
+            continue
+        except FaceGone:
+            out = net.result(way)
+            if out is not None:
+                return out
+    return None
+
+
+def _holes_kept(solid, face, whole, twin, turned, ends, origin, old):
+    """The part with its holes pulled out past the leaning plane, and what the plugged part
+    loses there cut off it: the holes' walls grow in one piece (_pulled_and_cut in
+    replace_face.py says why). None when it cannot be pulled that far."""
+    from . import presspull_core as core
+
+    out = max(0.0, max((p - origin).dot(old) for p in ends))
+    try:
+        if out > TOL:
+            out += 0.01 * max(1.0, out)
+            solid = core.press_pull(solid, [face], out)
+            whole = core.press_pull(whole, [twin], out)
+        found = solid.cut(whole.cut(turned))
+        if len(found.Solids) == 1 and found.isValid() and _no_crossing(found):
+            return found.Solids[0]
+    except Exception:
+        pass
+    return None
+
+
+def _face_middle(face):
+    from . import presspull_core as core
+
+    return core._inner_point(face)
+
+
 class _Cannot(Exception):
     """This way does not apply (a curved neighbour, faces folding onto each other)."""
 
@@ -389,6 +504,81 @@ class _Net:
                 self._collapse(gone)
             if left <= self.tol:
                 return
+        raise _Cannot("too many changes on the way")
+
+    def turn(self, f, normal, level):
+        """Turn (and move) flat face f onto the plane normal . x = level (`normal` outward), its
+        neighbours staying in their planes. On the way the plane goes from the old one to the
+        new one evenly in its four numbers: each corner then runs along the edge of the faces
+        that stay, and two corners meet just when the plane passes the point where those faces
+        meet, an equation of the first degree."""
+        self._read(f)
+        n0 = App.Vector(self.normal[f])
+        d0 = n0.dot(self.at[self.loops[f][0][0][0]])
+        if n0.dot(normal) < 1e-6:
+            raise _Cannot("turned over")
+        n_way, d_way = normal - n0, level - d0
+        now = 0.0
+        for _moment in range(self.MOMENTS):
+            if not self.loops[f]:
+                raise FaceGone(0.0, self)
+            normal_now, level_now = n0 + n_way * now, d0 + d_way * now
+            size = normal_now.Length
+            self.normal[f] = normal_now * (1.0 / size)
+            if now >= 1.0:
+                self.dirty.add(f)
+                return
+            speeds = {}
+            queue = sorted({k for loop in self.loops[f] if loop.wire is None for k, _e in loop})
+            while queue:
+                k = queue.pop()
+                fan = self._fan(k)
+                if len(fan) == 2:
+                    self._drop(k, fan)
+                    continue
+                for i, _to, _e in fan:
+                    if i != f and self.normal[i].cross(self.normal[f]).Length < 1e-7:
+                        raise _Cannot("a face level with it")
+                rates = {f: (d_way - n_way.dot(self.at[k])) / size}
+                speed = self._speed(fan, rates)
+                if speed is None:
+                    queue += self._split(k, fan, rates)
+                    continue
+                speeds[k] = speed if speed.Length > 1e-10 * self.scale else _ZERO
+            step, meetings = 1.0, []
+            for a, b, edge in self._edges_of(speeds):
+                va, vb = speeds.get(a, _ZERO), speeds.get(b, _ZERO)
+                if (va.Length > 0 or vb.Length > 0) and edge is not None and not _straight(edge):
+                    raise _Cannot("curved edge")
+                if (self.at[a] - self.at[b]).Length < self.tol:
+                    continue
+                point = self.at[b] if b not in speeds else self.at[a] if a not in speeds else (
+                    _lines_meet(self.at[a], va, self.at[b], vb))
+                if point is None:
+                    continue
+                change = n_way.dot(point) - d_way
+                if abs(change) < 1e-12 * self.scale:
+                    continue
+                when = now - (normal_now.dot(point) - level_now) / change
+                if now + 1e-12 < when <= 1.0:
+                    meetings.append((when, a, b))
+            if meetings:
+                step = min(m[0] for m in meetings)
+            normal_then, level_then = n0 + n_way * step, d0 + d_way * step
+            for k, speed in speeds.items():
+                if speed.Length == 0:
+                    continue
+                slope = normal_then.dot(speed)
+                if slope * normal_now.dot(speed) <= 0 or abs(slope) < 1e-9 * speed.Length:
+                    raise _Cannot("a corner runs away")
+                self.at[k] = self.at[k] + speed * (
+                    (level_then - normal_then.dot(self.at[k])) / slope)
+                self._soil(k)
+            now = step
+            gone = [(a, b) for when, a, b in meetings
+                    if when <= step or (self.at[a] - self.at[b]).Length < self.tol]
+            if gone:
+                self._collapse(gone)
         raise _Cannot("too many changes on the way")
 
     def _soil(self, k):
@@ -805,6 +995,19 @@ def _tidy(loop):
                 changed = True
                 break
     return loop if len(loop) >= 3 else []
+
+
+def _lines_meet(a, u, b, v):
+    """Where the lines a + s u and b + t v (in one plane) meet, or None (parallel, or a corner
+    that stays)."""
+    if u.Length == 0 or v.Length == 0:
+        return None
+    u, v = u * (1.0 / u.Length), v * (1.0 / v.Length)
+    across = u.cross(v)
+    if across.Length < 1e-9:
+        return None
+    s = (b - a).cross(v).dot(across) / across.dot(across)
+    return a + u * s
 
 
 def _solve(rows):
