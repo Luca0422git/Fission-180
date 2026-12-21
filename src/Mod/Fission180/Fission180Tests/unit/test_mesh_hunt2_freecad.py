@@ -12,7 +12,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = {"read": 8, "repair": 12, "cut": 4, "smooth": 8, "remesh": 7, "convert": 18}
+CHECKS = {"read": 8, "repair": 12, "cut": 4, "smooth": 8, "remesh": 7, "convert": 18, "groups": 3}
 
 
 def _command():

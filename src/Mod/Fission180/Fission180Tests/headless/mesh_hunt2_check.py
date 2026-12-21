@@ -210,8 +210,48 @@ def check_convert():
                    % (method, name, got, solids, want, exc or ""))
 
 
+def check_groups():
+    """Generate Face Groups, Accurate: FreeCAD's cylinder search never found a ball or a whole
+    hole and froze the window for minutes on a 100,000-face ball."""
+    import time
+
+    import FreeCAD as App
+    import MeshPart
+    import Part
+
+    print("mesh hunt start groups", flush=True)
+    plate = Part.makeBox(40, 40, 10)
+    for x in (10, 30):
+        for y in (10, 30):
+            plate = plate.cut(Part.makeCylinder(5, 10, App.Vector(x, y, 0)))
+    m = MeshPart.meshFromShape(Shape=plate, LinearDeflection=0.02, AngularDeflection=0.2)
+    count = mesh.core.group_count(mesh.face_groups_of(m, "Accurate"))
+    _print(count == 10, "a plate with 4 holes: %d face groups, want 10" % count)
+    start = time.monotonic()
+    count = mesh.core.group_count(mesh.face_groups_of(Mesh.createSphere(10, 224), "Accurate"))
+    took = time.monotonic() - start
+    _print(count == 1 and took < 40, "a 99,904-face ball: %d face group(s) in %.1f s"
+           % (count, took))
+    doc = App.newDocument("GroupsHunt")
+    try:
+        body = doc.addObject("Mesh::Feature", "Plate")
+        body.Mesh = m
+        step = mesh.new_step(doc, "MeshFaceGroups", body)
+        step.Method = "Accurate"
+        doc.recompute()
+        new = mesh.core.group_count(list(step.FaceGroups))
+        step.GroupsVersion = 1  # as a step saved before it comes back: its numbers stay
+        step.touch()
+        doc.recompute()
+        old = mesh.core.group_count(list(step.FaceGroups))
+        _print(new == 10 and old != 10, "a step saved before keeps its groups (%d, new %d)"
+               % (old, new))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 CASES = {"read": check_read, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
-         "remesh": check_remesh, "convert": check_convert}
+         "remesh": check_remesh, "convert": check_convert, "groups": check_groups}
 
 
 def main(names=None):

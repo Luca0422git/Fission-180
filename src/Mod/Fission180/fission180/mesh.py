@@ -1927,33 +1927,33 @@ def erase_fill_mesh(mesh, picks, fill="Uniform", density=core.ERASE_DENSITY):
     return result, lost
 
 
+GROUPS_VERSION = 2  # what a new Generate Face Groups step computes (face_groups_of)
+# Accurate stops looking for round surfaces after this many reports of the fitting (200 tried
+# faces each; about half a minute): a noisy scan of 100,000 faces has next to none
+FITTING_REPORTS = 200
+
+
 def face_groups_of(
     mesh,
     method="Fast",
     angle=core.ANGLE_THRESHOLD,
     min_size=core.MIN_GROUP_SIZE,
     tolerance=core.BOUNDARY_TOLERANCE,
+    version=GROUPS_VERSION,
 ):
     """Generate Face Groups: one group number per face. Fast: faces whose normals turn less
-    than `angle` share a group; Accurate: faces fitting one plane, cylinder or sphere (within
-    `tolerance` of the body's size) share a group, the rest by angle."""
+    than `angle` share a group; Accurate: faces fitting one plane, cylinder, cone, sphere or
+    torus (within `tolerance` of the body's size) share a group, the rest by angle. Version 2
+    (from 2026-12-21) finds them as Convert Mesh does (mesh_fit_core); version 1, FreeCAD's
+    search (a hole in several strips, no balls, minutes for a fine one), is kept for steps
+    saved before: later steps know their groups by number."""
     points, facets = topology(mesh)
     if method == "Accurate":
-        groups = [-1] * len(facets)
         deviation = max(float(tolerance), 1e-6) * size_of(mesh)
-        number = 0
-        for surface in ("Plane", "Cylinder", "Sphere"):
-            try:
-                segments = mesh.getSegmentsOfType(surface, deviation, 3)
-            except Exception:
-                segments = []
-            for segment in segments:
-                free = [i for i in segment if groups[i] < 0]
-                if len(free) < 3:
-                    continue
-                for i in free:
-                    groups[i] = number
-                number += 1
+        found = _fitted_groups(points, facets, deviation) if version >= 2 else None
+        groups, number = found or _segment_groups(
+            mesh, len(facets), deviation, ("Plane",) if version >= 2 else ("Plane", "Cylinder", "Sphere")
+        )
         rest = [i for i, g in enumerate(groups) if g < 0]
         if rest:
             sub = core.face_groups(points, [facets[i] for i in rest], angle, 0.0)
@@ -1961,6 +1961,56 @@ def face_groups_of(
                 groups[i] = number + g
         return _renumber(groups, points, facets)
     return core.face_groups(points, facets, angle, min_size)
+
+
+def _fitted_groups(points, facets, deviation):
+    """([group or -1 per face], how many groups) of the surfaces Convert Mesh's fitting finds, or
+    None when it fails or finds too little for the time it takes."""
+    from . import mesh_fit_core
+
+    reports = [0]
+
+    def progress(_fraction):
+        reports[0] += 1
+        return reports[0] <= FITTING_REPORTS
+
+    try:
+        # (its flat pieces found at the fine tolerance of Convert Mesh, and the default
+        # Boundary Tolerance is the fitting's own, 5e-5 of the size: with a looser one a ball
+        # was taken for many strips of cylinders)
+        fine = mesh_fit_core.Mesh(points, facets, None, 1e-4)
+        region, models, _tol, _mesh = mesh_fit_core.segment(fine, None, 0.05 * deviation, progress)
+    except mesh_fit_core.Cancelled:
+        log("Generate Face Groups: too rough for round surfaces; flat areas and angles only")
+        return None
+    except Exception as exc:
+        log("Generate Face Groups: the surfaces could not be fitted (%s)" % exc)
+        return None
+    number, count = {}, 0
+    for r, model in enumerate(models):
+        if model is not None:
+            number[r] = count
+            count += 1
+    return [number.get(r, -1) for r in region.tolist()], count
+
+
+def _segment_groups(mesh, count, deviation, surfaces):
+    """_fitted_groups by FreeCAD's own search."""
+    groups = [-1] * count
+    number = 0
+    for surface in surfaces:
+        try:
+            segments = mesh.getSegmentsOfType(surface, deviation, 3)
+        except Exception:
+            segments = []
+        for segment in segments:
+            free = [i for i in segment if groups[i] < 0]
+            if len(free) < 3:
+                continue
+            for i in free:
+                groups[i] = number
+            number += 1
+    return groups, number
 
 
 def _renumber(groups, points, facets):
@@ -2185,6 +2235,9 @@ def ensure_properties(obj, step_kind):
                 core.ERASE_DENSITY,
             )
     elif step_kind == "MeshFaceGroups":
+        # (a step saved before 2026-12-21 has none: 1; new steps are 2)
+        _add(obj, "App::PropertyInteger", "GroupsVersion", group,
+             "Accurate: 1: FreeCAD's search, 2: Convert Mesh's fitting", 1, hidden=True)
         _enum(obj, "Method", group, "Fast or Accurate", core.FACE_GROUP_METHODS, "Fast")
         _add(
             obj,
@@ -2443,6 +2496,7 @@ def compute(obj, step_kind):
             float(obj.AngleThreshold),
             obj.MinimumGroupSize,
             obj.BoundaryTolerance,
+            int(getattr(obj, "GroupsVersion", 1) or 1),
         )
         return source, groups, "%d face groups" % core.group_count(groups)
     raise MeshError("Unknown mesh step: %s" % step_kind)
@@ -2884,6 +2938,8 @@ def new_step(doc, step_kind, source, label=None):
         obj.SmoothVersion = SMOOTH_VERSION
     if step_kind == "MeshRemesh":
         obj.RemeshVersion = REMESH_VERSION
+    if step_kind == "MeshFaceGroups":
+        obj.GroupsVersion = GROUPS_VERSION
     obj.Source = source
     obj.Label = label or (source.Label if source is not None else name)
     attach_view(obj)
