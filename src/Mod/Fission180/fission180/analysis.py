@@ -162,8 +162,8 @@ def _targets(obj):
     found = []
     for o in bodies(obj.Document):
         try:
-            if o.ViewObject is not None and not o.ViewObject.Visibility:
-                continue
+            if o.ViewObject is not None and not body_tools.on_screen(o):
+                continue  # (its own eye or its component's: a body kept on for its sketch too)
             if body_tools.is_body(o) and not body_tools.has_solid(o):
                 # (no solid to weigh: the empty body that holds the design's Origin, an
                 # occurrence's copy of a part suppressed away, a body rolled back; every

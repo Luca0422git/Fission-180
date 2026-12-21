@@ -47,6 +47,21 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 16. **A decal on top of a box rounded all over was on its bottom too** (Chain Faces is on by itself, and
     the picture was laid straight through the part). Only faces that look the picture's way get it. An
     older design's decal takes the fix when it is next computed. Check: F.
+17. **A painted face lost its colour** when a hole was drilled through its middle, when the part was made
+    taller or shorter, or when a cut split it. Cause: a face's look was tied to one point in space. It is
+    now followed: found on the step it was given on by FreeCAD's own name for it, then from step to step
+    (`appearance_faces.py`, new; also about 30 times faster on a part of 150 faces with 60 painted). Looks
+    stored before still work, and take the fix when the face is painted again. Check:
+    `look_inspect_hunt_check` G (24 lines; old code: 14 wrong or not run).
+18. **Section Analysis drew the cut faces in the wrong place for a component that was moved**: where the
+    part was modelled, not where it stands. Check: scenario `hunt_section_components` A, B, C, E.
+19. **"From Body" section colour stayed grey** on a body with an Appearance or a material. Check: D.
+20. **A body hidden with its eye while its sketch still shows** (the usual state after hiding a body made
+    from a visible sketch) still counted in Center of Mass, kept its colours in Display Component Colors
+    and its stripes in the analyses, and its hidden edges in the "with hidden edges" styles. Any hidden
+    body kept its stripes. Check: `hunt_inspect_components` F.
+21. **A material's density could be "nan" or endless** (a body then had no mass). Refused now, and more
+    than 1000 g/cm3 too; "0,5" is taken as 0.5 when a copy is made. Check: H.
 
 ## Found, not fixed
 
@@ -74,3 +89,6 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 - Animation: Reverse keeps hidden parts hidden; trail lines follow a changed axis.
 - Decals on round parts: no stray stripe on the far side, and they can be moved all the way round.
 - Decals on parts rounded all over no longer show on the underside as well.
+- A painted face keeps its colour when you drill through it, cut it in two or change the part's size.
+- Section Analysis shows cut faces in the right place on moved components, in the body's own colour.
+- Hidden bodies no longer count in Center of Mass or show stripes and component colours.

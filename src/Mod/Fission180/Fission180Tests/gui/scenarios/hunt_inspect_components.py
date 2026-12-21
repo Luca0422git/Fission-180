@@ -15,6 +15,9 @@ in Steel. By hand: together z = (32000 * 4 + 12000 * 23) / 44000 = 9.1818.
   E  the last step (the Center of Mass) undone and redone while Measure stays open, as the AI
      does it (a person's Ctrl+Z ends Measure): the Post component stays measured (it went
      without a word), the Plate with it: two picks and their distance 0
+  F  a design of two boxes from sketches, one body hidden with its eye while its sketch shows
+     (Fission keeps such a body on, its solid off): Center of Mass of every visible body leaves
+     it out, Display Component Colors and a Zebra Analysis draw nothing of it; shown: with it
 """
 
 import FreeCAD as App
@@ -152,6 +155,94 @@ def close():
     h.task_button("Close")
 
 
+# -- F ------------------------------------------------------------------------------------------
+def f_design():
+    import Part
+
+    from fission180 import analysis, com_ui, component_colors_ui, surface_analysis
+    from fission180 import surface_analysis_ui
+
+    s.new_design("InspectHidden")()
+    doc = App.ActiveDocument
+    for i in (1, 2):
+        body = doc.addObject("PartDesign::Body", "Body")
+        body.Label = "Body%d" % i
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch%d" % i)
+        x = 100.0 * (i - 1)
+        corners = [V(x, 0, 0), V(x + 20, 0, 0), V(x + 20, 20, 0), V(x, 20, 0)]
+        for k in range(4):
+            sketch.addGeometry(Part.LineSegment(corners[k], corners[(k + 1) % 4]))
+        pad = body.newObject("PartDesign::Pad", "Pad%d" % i)
+        pad.Profile, pad.Length = sketch, 10
+        doc.recompute()
+        sketch.ViewObject.Visibility = i == 2
+    com_ui.make_view(analysis.make_com(doc))
+    zebra = surface_analysis.make(doc, surface_analysis.ZEBRA)
+    surface_analysis.set_targets(zebra, [(b, []) for b in s.bodies()])
+    surface_analysis_ui.make_view(zebra)
+    doc.recompute()
+    component_colors_ui.toggle(doc)
+    h.fit()
+
+
+def f_eye():
+    ins.eye("Body2")
+
+
+def f_drawn():
+    """What Display Component Colors and the zebra draw: [x of the bodies' left sides]."""
+    from pivy import coin
+
+    from fission180 import component_colors_ui, surface_analysis
+
+    def lefts(node):
+        search = coin.SoSearchAction()
+        search.setType(coin.SoCoordinate3.getClassTypeId())
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.setSearchingAll(True)
+        search.apply(node)
+        paths = search.getPaths()
+        out = set()
+        for i in range(paths.getLength()):
+            points = paths[i].getTail().point.getValues()
+            if len(points) > 2:
+                out.add(round(min(p.getValue()[0] for p in points), 1))
+        return sorted(out)
+
+    doc = App.ActiveDocument
+    zebra = surface_analysis.analyses(doc, surface_analysis.ZEBRA)[0]
+    colours = component_colors_ui._STATE["nodes"].get(doc.Name)
+    return lefts(colours) if colours is not None else [], lefts(zebra.ViewObject.RootNode)
+
+
+def f_shown(what, x, bodies):
+    def check():
+        centre = com().Position
+        h.check("F %s: the centre of mass" % what, (centre - V(x, 10, 5)).Length < 1e-6, centre)
+        colours, zebra = f_drawn()
+        h.check("F %s: drawn striped" % what, zebra == bodies, zebra)
+        # (a body an analysis shows on keeps the analysis: the colours leave it out)
+        h.check("F %s: no colours under the zebra" % what, colours == [], colours)
+
+    return check
+
+
+def f_zebra_off():
+    from fission180 import surface_analysis
+
+    doc = App.ActiveDocument
+    surface_analysis.analyses(doc, surface_analysis.ZEBRA)[0].ViewObject.Visibility = False
+    doc.recompute()
+
+
+def f_colours(what, bodies):
+    def check():
+        colours, _zebra = f_drawn()
+        h.check("F %s: coloured" % what, colours == bodies, colours)
+
+    return check
+
+
 h.run(
     "hunt_inspect_components",
     [
@@ -183,6 +274,14 @@ h.run(
         e_redo,
         e_two("redone"),
         close,
+        f_design,
+        f_shown("both shown", 60.0, [0.0, 100.0]),
+        f_eye,
+        f_shown("the second hidden", 10.0, [0.0]),
+        f_zebra_off,
+        f_colours("the second hidden", [0.0]),
+        f_eye,
+        f_colours("both shown", [0.0, 100.0]),
     ],
     paced_by="state",
 )
