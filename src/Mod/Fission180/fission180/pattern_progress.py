@@ -26,7 +26,7 @@ import FreeCAD as App
 import Part
 from .compat import QtCore, QtWidgets
 
-from . import log, warn
+from . import log, os_files, warn
 from .pattern import Cancelled
 
 TIMEOUT_S = 3600.0
@@ -139,6 +139,7 @@ def build_outside(base_shape, adds, cuts, refine, title, can_cancel):
             stdout=out,
             stderr=subprocess.STDOUT,
             cwd=folder,
+            **os_files.no_window(),
         )
         STATE["runs"] += 1
         window = _Window(title, len(adds) + len(cuts), can_cancel)

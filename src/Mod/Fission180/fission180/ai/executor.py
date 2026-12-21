@@ -24,7 +24,7 @@ import time
 import FreeCAD as App
 
 from .. import log, value_limits, warn
-from . import bridge_core, catalog, geometry_facts, progress, value_fit
+from . import bridge_core, catalog, formulas, geometry_facts, progress, value_fit
 
 DEFAULT_IDS = {
     "create_sketch": "Sketch",
@@ -253,8 +253,11 @@ def run(tool, args, host, call_id=None):
         args = {}
     # (units hunt) a length given as a text with its unit ("1 1/2 in", "3/4 in") is made mm
     # first, read the way a person's value box reads it (no unit: the design's units)
+    given = {}
     try:
-        args, problems = catalog.lengths_from_text(tool, args, _length_reader)
+        args, problems = catalog.lengths_from_text(
+            tool, args, _length_reader, given, _other_reader
+        )
     except Exception as exc:
         warn("AI: lengths given as text: %s" % exc)
         problems = []
@@ -265,7 +268,7 @@ def run(tool, args, host, call_id=None):
     undo_before = _undo_names()
     labels_were = _window_labels()
     try:
-        answer = _run(tool, args, host)
+        answer = _run(tool, args, host, _formulas_of(given))
     except progress.Stopped as stop:
         if token is None:
             raise  # (the outer call answers it)
@@ -322,6 +325,40 @@ def _length_reader(text):
     if doc is None:
         return parameters_core.read(text, {}, "mm", "length", True, None, "deg").value
     return parameters.read(doc, text, "length").value
+
+
+def _formulas_of(given):
+    """{path: (formula, value)} of the texts that name a parameter (formulas.py)."""
+    doc = App.ActiveDocument
+    found = {}
+    if doc is None:
+        return found
+    for path, (text, kind) in given.items():
+        try:
+            value, formula = formulas.read(doc, text, "number" if kind == "count" else kind)
+        except Exception as exc:  # (it was read a moment ago)
+            warn("AI: %s: %s" % (path, exc))
+            continue
+        if formula is not None:
+            found[path] = (formula, value)
+    return found
+
+
+def _other_reader(text, kind):
+    """An angle (degrees) or a count given as a text: a value or a parameter's formula."""
+    from .. import parameters, parameters_core
+
+    expect = "angle" if kind == "angle" else "number"
+    doc = App.ActiveDocument
+    if doc is None:
+        value = parameters_core.read(text, {}, "mm", expect, True, None, "deg").value
+    else:
+        value = parameters.read(doc, text, expect).value
+    if kind != "count":
+        return value
+    if abs(value - round(value)) > 1e-9:
+        raise ValueError("it is %.6g" % value)
+    return int(round(value))
 
 
 def _undo_names():
@@ -413,7 +450,7 @@ def _where_rebuild(why):
     return why
 
 
-def _run(tool, args, host):
+def _run(tool, args, host, found=None):
     try:
         problems = catalog.validate(tool, args)
         if problems:
@@ -422,7 +459,9 @@ def _run(tool, args, host):
         ok, why = catalog.availability(tool, state(host))
         if not ok:
             return bridge_core.error_result(_where_rebuild(why))
+        args, left = formulas.into_arguments(entry, args, found or {})
         ctx = Context(host, tool, args)
+        ctx.formulas, ctx.untied = left, left
         from . import actions
         from .. import timeline_ops
         from .actions import verify_actions
@@ -451,17 +490,27 @@ def _run(tool, args, host):
         finally:
             if entry["changes_design"]:
                 _close_left_transaction(ctx.title, failed)
+        if ctx.untied and entry["changes_design"] and not answer.get("is_error"):
+            answer = dict(answer, text=answer["text"].rstrip() + formulas.left_text(ctx.untied))
         if before is not None and not answer.get("is_error"):
             verify_actions.after_change(before["doc"], before)  # (diff_design last_change)
         if not answer.get("is_error") and entry["changes_design"]:
             if tool == "new_design":
                 made_before = set()  # its empty body is the AI's too
+            elif doc is None and entry["kind"] == "steps":
+                made_before = set()  # (the call began a design: all of it is the AI's)
             elif App.ActiveDocument is not doc:
                 made_before = None  # another design opened: nothing of it was made here
         if made_before is not None and not answer.get("is_error"):
-            made = naming.made_since(App.ActiveDocument, made_before)
+            now = App.ActiveDocument
+            made = naming.wait_for_solid(now, tool, naming.made_since(now, made_before))
             try:
+                told = summary(now) if args.get("name") else ""
                 naming.apply_name(tool, args.get("name"), made)
+                unused = naming.unused_note(tool, args.get("name"), made)
+                if told and isinstance(answer.get("text"), str):  # ("Body2" has its name now)
+                    text = answer["text"].replace(told, summary(now), 1) + unused
+                    answer = dict(answer, text=text)
             except Exception as exc:
                 warn("AI: naming: %s" % exc)
             note = (
@@ -519,6 +568,8 @@ class Context:
     """What one call works with: the host, the design, the step builder."""
 
     _missing = None  # the id the last steps did not find (a KeyError's)
+    formulas = {}  # {path: (formula, value)}: the values given as a parameter (formulas.py)
+    untied = {}  # the ones of them nothing follows: said in the answer
 
     def __init__(self, host, tool, args):
         self.host = host
@@ -726,12 +777,14 @@ class Context:
 
         self._missing = None
         body = builder.body  # (a failed step that made a new body takes it with it)
+        names_before = {o.Name for o in doc.Objects} if self.formulas else None
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
                 if len(steps) > 1:  # (a safe point between two steps of the call: wave 8)
                     progress.step("building %s" % step.get("op", "a step"), n, len(steps))
                 builder.run(step)
+            self._follow_formulas(doc, builder, steps, step_id, names_before)
             if limited and self._changed_nothing(doc, before, shapes_before):
                 raise _NoChange(self.title)  # (a shell thicker than the part)
             doc.commitTransaction()
@@ -765,6 +818,26 @@ class Context:
                 text = text.rstrip(".") + " (list_parameters lists the parameters there are)."
             return _clean(text), isinstance(exc, _NoChange)
 
+    def _follow_formulas(self, doc, builder, steps, step_id, names_before):
+        """Tie what the steps just made to the parameters its values were given as (in the
+        call's own Undo step); what cannot be tied stays in self.untied and is said."""
+        if not self.formulas:
+            return
+        left = dict(self.formulas)
+        try:
+            new = [o for o in doc.Objects if o.Name not in names_before]
+            made = builder.objects.get(step_id)
+            if made is not None and made not in new:
+                new.append(made)
+            for step in steps:
+                if step.get("op") == "sketch" and step.get("geometry"):
+                    formulas.bind_geometry(builder.objects[step["id"]], step["geometry"], left)
+            formulas.bind_steps(doc, new, left)
+            doc.recompute()
+        except Exception as exc:  # (the step stands with its numbers; the answer says so)
+            warn("AI %s: a value was not tied to its parameter: %s" % (self.tool, exc))
+        self.untied = left
+
     def _changed_nothing(self, doc, before, shapes_before):
         """True when the steps just built left every solid's volume and size as they were
         (no step broke and the history marker is at the end, so the bodies show the
@@ -786,6 +859,13 @@ class Context:
         body = builder.body
         doc.openTransaction("AI: trying a value")
         try:
+            if args.get("expressions"):  # (a formula would put the value being tried back)
+                kept = {
+                    k: v
+                    for k, v in args["expressions"].items()
+                    if args.get(k) == self.args.get(k)
+                }
+                args = dict(args, expressions=kept)
             steps = catalog.to_steps(self.tool, args, step_id)
             for step in [_prepared(doc, builder, s) for s in steps]:
                 builder.run(step)
@@ -903,7 +983,7 @@ def _clean(text):
     """A BuildError's text without the step-language prefix ("extrude 'Extrude1': ")."""
     import re
 
-    return re.sub(r"^[a-z_0-9]+ '[^']*': ", "", text)
+    return re.sub(r"^(?:[a-z_0-9]+ '[^']*'|sf_[a-z_0-9]+): ", "", text)
 
 
 def _at_marker(doc, step):
@@ -1222,9 +1302,12 @@ def shape_signature(doc):
         try:
             shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
             box = shape.BoundBox
+            # FreeCAD's plain numbers: the same shape always gives the same ones, which is all
+            # this asks. (The exact ones cut a gear into slabs: 2.8 of the 3.1 s that
+            # extruding a small key beside it took, 2026-12-21.)
             out[body.Name] = (
-                round(geometry_facts.volume(shape), 6),
-                round(geometry_facts.area(shape), 6),
+                round(geometry_facts.quick(shape, "Volume"), 6),
+                round(geometry_facts.quick(shape, "Area"), 6),
                 geometry_facts.counts(shape)["faces"],
                 tuple(
                     round(v, 6)

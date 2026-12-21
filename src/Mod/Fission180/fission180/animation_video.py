@@ -33,7 +33,7 @@ import tempfile
 
 import FreeCAD as App
 
-from . import animation, animation_view, log, warn
+from . import animation, animation_view, log, os_files, warn
 from . import animation_core as core
 from . import animation_video_core as video
 from .compat import QtCore, QtGui
@@ -373,7 +373,15 @@ class Job:
         try:
             if s["format"] == "png" and os.path.isdir(self.final):
                 shutil.rmtree(self.final)  # (the older pictures of that name: replaced whole)
-            os.replace(self.part, self.final)  # complete: it takes its name
+            try:
+                os_files.move_path(self.part, self.final)  # complete: it takes its name
+            except PermissionError:
+                # (the older video of that name plays in another program: a long recording is
+                # not thrown away for it)
+                if not os.path.isfile(self.final):
+                    raise
+                self.final = os_files.free_name(self.final)
+                os_files.move_path(self.part, self.final)
         except OSError as exc:
             self._end(error=plain_error(exc))
             return

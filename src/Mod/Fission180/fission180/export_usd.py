@@ -23,6 +23,8 @@ import re
 import struct
 import zlib
 
+from . import os_files
+
 ALIGN = 64
 MM_TO_M = 0.001
 LAYER_NAME = "design.usda"
@@ -225,7 +227,11 @@ def write_usdz(path, parts, name="Design"):
     partial = path + ".part"
     with open(partial, "wb") as handle:
         handle.write(data)
-    os.replace(partial, path)
+    try:
+        os_files.replace_file(partial, path)
+    except PermissionError as exc:
+        os.remove(partial)
+        raise UsdError(os_files.held_text(path)) from exc
     return sum(len(p["triangles"]) for p in parts if p.get("points") and p.get("triangles"))
 
 

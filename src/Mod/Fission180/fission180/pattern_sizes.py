@@ -253,7 +253,10 @@ def put(obj, prop, number, text=""):
             expr = parameters_core.to_freecad(text, parameters.user_names(obj.Document))
             obj.setExpression(prop, "round(%s)" % expr)
             return
-        number = int(round(number))
+        whole = int(round(number))
+        if abs(whole - number) > 1e-9:  # (as parameters._set_whole)
+            raise ParameterError("%g is not a whole number: type one, for example %d." % (number, whole))
+        number = whole
     options[key] = number
     options["expressions"].pop(key, None)
     if text:

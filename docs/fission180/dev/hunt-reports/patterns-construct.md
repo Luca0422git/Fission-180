@@ -4,7 +4,7 @@ Branch `hunt/patterns-construct`. Area: Rectangular, Circular and Path patterns,
 CONSTRUCT tool. Every bug below was first shown by a check that failed on `develop`
 (`origin/develop` 20ace318, in a second worktree) and passes here. The checks:
 
-- `Fission180Tests/headless/patterns_construct_hunt_check.py` (102 checks, parts A to J), run by
+- `Fission180Tests/headless/patterns_construct_hunt_check.py` (103 checks, parts A to J), run by
   `Fission180Tests/unit/test_patterns_construct_hunt_freecad.py`.
 - GUI scenario `patterns_hunt_values` (29 checks): careless values in the dialog.
 

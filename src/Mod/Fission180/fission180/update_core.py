@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-from . import version_core
+from . import os_files, version_core
 
 REPO = "Luca0422git/Fission-180"
 # Test seam: the scenarios set this to a local fake GitHub (FISSION180_UPDATE_API does the same
@@ -516,7 +516,7 @@ def download(url, dest, expected, progress=None, cancelled=None, version=""):
         if digest.hexdigest() != str(expected).lower():
             _remove(part)
             return "mismatch", "The file's checksum does not match."
-        os.replace(part, dest)
+        os_files.replace_file(part, dest)  # (an antivirus reads a new .exe first)
         return "ok", dest
     except Exception as exc:
         _remove(part)

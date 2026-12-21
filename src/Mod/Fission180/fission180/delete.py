@@ -25,6 +25,7 @@ import FreeCAD as App
 
 from . import bodies
 from . import merge_faces
+from . import parameters
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "DeleteFace"
@@ -343,6 +344,7 @@ def delete_steps(doc, steps):
         _relink_to_base(doc, step, gone)
         _reroute_users(doc, step, gone)
     _freeze_users(doc, gone)
+    parameters.keep_values_of(doc, gone)
     _keep_attached(doc, gone)
     _show_profiles(doc, gone)
     for body in extra:
@@ -386,6 +388,7 @@ def delete_bodies(doc, targets):
                     piece.Split = None  # the pieces keep their shape (the source is gone)
     _keep_attached(doc, gone)
     _freeze_users(doc, gone)
+    parameters.keep_values_of(doc, gone)
     from . import extrude_bodies, move
 
     # An extrude in a deleted body no longer changes the other bodies.

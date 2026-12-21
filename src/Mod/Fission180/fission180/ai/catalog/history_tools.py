@@ -201,7 +201,7 @@ define(
     "timeline",
     "TIMELINE / BROWSER > right-click > Rename",
     "Rename a timeline step, a body, a component, a sketch or a drawing (what the timeline "
-    "and browser show). The id stays the same.",
+    "and browser show; the id stays the same), or a user parameter (its formulas follow).",
     schema(
         {"target": step_id("the thing to rename"), "name": string("the new name")},
         ["target", "name"],
@@ -579,8 +579,16 @@ define(
     "expressions (parameters in fields), workflow (how to build and check a part), checking "
     "(the tools that check your work with numbers and pictures), docs (where the documentation "
     "is and how to search it), tools (every tool by category with its Fusion command). "
-    "Without topic: overview.",
-    schema({"topic": enum(HELP_TOPICS, default="overview")}),
+    "A tool's name as topic gives that tool's description, arguments and examples. Without "
+    "topic: overview.",
+    schema(
+        {
+            "topic": string(
+                "one of %s, or a tool's name" % ", ".join(HELP_TOPICS), default="overview"
+            ),
+            "tool": string("a tool's name (the same as topic)"),
+        }
+    ),
     changes=False,
     needs=(),
     examples=[example({"topic": "selectors"}, "how selectors pick faces and edges")],

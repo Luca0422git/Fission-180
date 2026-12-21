@@ -306,7 +306,7 @@ def symmetric():
         "symmetric: Spacing 12: %s" % _centers(body),
     )
     before = _centers(body)
-    for text in ("0", "-2", "9000"):
+    for text in ("0", "-2", "2.6", "9000"):
         try:
             said = _change(doc, feature, "Quantity", text)
         except Exception as exc:

@@ -38,6 +38,8 @@ import tempfile
 import time
 import zipfile
 
+from .. import os_files
+
 SERVER_NAME = "fission180"
 ENTRY_POINT = "server/fission180/ai/fission180_mcp.py"
 MANIFEST_VERSION = "0.3"
@@ -144,7 +146,7 @@ def _write_atomic(path, data):
                 stream.write(data)
             if mode is not None and os.name == "posix":
                 os.chmod(tmp, mode)
-            os.replace(tmp, path)
+            os_files.replace_file(tmp, path)  # (Claude Desktop may be reading it)
         except BaseException:
             try:
                 os.remove(tmp)
@@ -322,7 +324,7 @@ def build_mcpb(out_path, files, manifest_data):
                 archive.writestr("manifest.json", json.dumps(manifest_data, indent=2))
                 for name in sorted(files):
                     archive.write(files[name], name.replace("\\", "/"))
-            os.replace(tmp, out_path)
+            os_files.replace_file(tmp, out_path)
         except BaseException:
             try:
                 os.remove(tmp)

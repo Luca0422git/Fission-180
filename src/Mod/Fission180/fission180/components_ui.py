@@ -340,6 +340,9 @@ class NewComponentPanel(taskui.Panel):
 
         self.observer = Observer()
         Gui.Selection.addObserver(self.observer)
+        from . import preview
+
+        self.escape = preview.EscapeCancels(self)  # (Esc cancels it from the 3D view too)
         QtCore.QTimer.singleShot(0, lambda: self._selection_changed(opening=True))
 
     def typing_field(self):
@@ -501,6 +504,9 @@ class NewComponentPanel(taskui.Panel):
             except Exception:
                 pass
             self.observer = None
+        if getattr(self, "escape", None) is not None:
+            self.escape.remove()
+            self.escape = None
         super().cleanup()
 
 
