@@ -38,7 +38,7 @@ Branch `hunt/features-modify`. Fillet, Chamfer, Draft, Shell, Scale, Thicken.
 7. **The Pizza Cutter's Wheel Bracket round builds** (known item 2; open since November): the same
    cause and cure, with the cut and the hole made after the thread built again without it.
    Check: W; the replay scenario's step now expects the round.
-8. **Shell's search for the thickest wall is faster** (known item 1): see the times under Tests run.
+8. **Shell's search for the thickest wall is faster** (known item 1): 33.6 s before, 7.4 s now on the scenario's plate.
    The faces beside an edge are looked up by the edge's hash, and a refused wall is not built again
    only to word the message (`trial(explain=False)`). The answers are the same: 1656 walls and
    limits on 16 parts compared with `develop`'s code before any other change, 0 different.
@@ -93,7 +93,45 @@ Branch `hunt/features-modify`. Fillet, Chamfer, Draft, Shell, Scale, Thicken.
 
 ## Tests run
 
-TESTS_PLACEHOLDER
+On the branch with `develop` merged in (d10cad3f), nothing changed while they ran:
+
+    golden summary: {'pass': 720, 'xfail': 2}
+    headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing
+    agent summary: 81 checks, 0 failed
+    rebuild summary: 6 parts, 178 checks, 0 failed
+    docs summary: 259 items, 7 failed, 1964 calls
+    replay_12_pizza_cutter: PASS (525 checks)
+    limits_review 23, limits_shell_draft 78, limits_thicken 22, shell_draft_hollow 72, shell_draft_qa_sharp 45,
+      shell_draft_qa_shell 443, shell_rounded_box 35, shell_switch_after_insert 24, surface3_offset_patch 76,
+      surface_thicken 74: all PASS
+    book_modify_thread_chamfer 53, book_modify_thread_inch 36, fillet_chamfer 48, fillet_limit_ok 81,
+      fillet_qa_chamfer 64, fillet_tapped_rim 12 (new), hole 100, hole_edges 36, hole_qa_thread 379,
+      hole_tapped 67, limits_fillet 52, regress_fillet_chamfer 35, regress_save_reopen 37: all PASS
+    FreeCAD unit files: shell_corners (new), fillet_thread_cuts (new), hole_heads (new), shell_kernel, shell_rim,
+      shell_placed, shell_freeze, surface_hunt, surface_topology, limit_searches: all passed
+    presspull_complex: 1 failed, 1 passed
+
+- The 7 documentation examples are sketch and parameter answers other hunters changed: the parent
+  records them again. `test_ai_docs_contract` fails until `make_ai_docs.py` has run (docs changed here).
+- `presspull_complex` fails on its time limits only (4.88 s where 4.5 is allowed); `develop` as it was
+  before the hunt misses them on this machine too (4.67 s). Its geometry checks all pass.
+- `neon_shell` (theme pictures and drawing speed) fails here on `develop` as it was too.
+- Run before the last merge and not again: `fillet`, `fillet_features`, `fillet_corner_limit`, `fillet_qa`,
+  `fillet_qa_part`, `fillet2_chamfer`, `fillet2_rule`, `fillet2_edit_later`, `limits_notes`,
+  `book_params_units`, `chamfer_limit_ok`, `book_modify_fillet_limit_note`, `shell_draft`, `shell_draft_qa`,
+  `shell_draft_qa_mix`, `shell_typing_race`, `modify2_shell`, `regress_presspull_shell`, `fillet_live`,
+  `plastic_rib_draft`, `fixsketch_shell_draft`; FreeCAD unit files `fillet_thread_ends`, `fillet_overhang`,
+  `fillet_runout`, `fillet_search_builds`, `fillet_asymmetric_corners`, `fillet_variable_asymmetric`,
+  `live_stop`, `draft_past_point`: all passed.
+- Known item 1, the plate of `limits_review` (36 holes, 25 bosses), one run after the other on a quiet
+  machine: 33.6 s before, 7.4 s now, 2.99 mm both times. `shell_50`'s limit of 120 s is left as it is (CI is slower).
+- The search alone against the old code: 1656 walls and limits on 16 parts, 0 different. All of the
+  Shell changes against the old code: 162 refused walls built, 0 built walls refused, no other volume
+  (that run was made before the last change, which lets FreeCAD's own step make Rounded shells again).
+- Crash hunt: 20 shapes, 10 thicknesses, inside and outside, sharp and rounded, closed and open, each
+  shape in a FreeCAD of its own: 0 crashes (the old code crashes on the half-round block and the mouse).
+- Draft: 480 drafts of six straight-sided shapes against volumes worked out from planes: no wrong solid, 38 refused
+  (a face would vanish or a new corner would be needed, a known limit).
 
 ## Change list
 
