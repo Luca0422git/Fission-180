@@ -84,3 +84,22 @@ Commits: **A** f6290654, **B** d2980d05, **C** f158a5a1, **D** f98b7cda. Scenari
 - Text: height 0, -5, abc, 1e999, no text, frame corners on one spot, Undo while open: all refused in
   words or handled.
 
+## Tests run
+
+(The last run, on the merged code, is still going: its results follow here.)
+
+## Change list
+
+- Undo or Redo in the middle of drawing a shape no longer breaks the sketch: the tool starts afresh.
+- `2 in`, `20 mm` and `20,5` typed while drawing mean what they say, whatever the design's unit.
+- A parameter name typed while drawing is no longer lost when the mouse moves.
+- Splines are no longer lost by a double-click, a point caught by another point, or Undo half way.
+- A double-click while drawing counts as one click: no more invisible 0.3 mm shapes.
+- A circle clicked onto a line or edge stays where you clicked it and no longer resizes the other shape.
+- Shapes drawn on the grid have the grid's exact sizes.
+- Too wide arc slots, ellipses with no sensible size and rectangles of no width are refused in words.
+- A value that makes no sense (`1e999`, `nan`, `10/0`, `5 kg`) is refused in words and the shape stays;
+  the next value typed replaces it.
+- A polygon's Sides and a conic's Rho take formulas.
+- An angle typed with the pointer on the other side of the line is no longer ignored.
+- Picking another tool while the text box is open gives the clicks to that tool; a finished text is kept.
