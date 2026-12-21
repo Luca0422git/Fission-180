@@ -814,6 +814,11 @@ _UNIT_3MF = {
 }
 
 
+def unit_of_3mf(word):
+    """Fusion's name of a 3MF's unit word ("inch" -> "Inch"), or None."""
+    return _UNIT_3MF.get(word)
+
+
 def three_mf_facts(model_xml):
     """{objects, colours, file_unit} of a 3MF's 3D/3dmodel.model text: how many mesh
     objects, whether it has colours or materials, the unit it says (default millimetre)."""
