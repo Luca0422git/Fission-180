@@ -700,7 +700,7 @@ def note_whole(feature):
 
 
 def forget_whole(feature):
-    """The step's profiles were picked again (the Extrude dialog): what it took as a whole
+    """The step's profiles were picked again (in its dialog): what it took as a whole
     sketch no longer says what it is made from."""
     for obj in _holders(feature):
         try:
@@ -708,6 +708,16 @@ def forget_whole(feature):
                 setattr(obj, WHOLE, "")
         except Exception:
             continue
+
+
+def picked_again(feature, before, after):
+    """`feature` was built again from its dialog: when its profiles (its notes' [[object name,
+    sub], ...]) are others than before, the whole-sketch note goes (forget_whole)."""
+    try:
+        if [list(p) for p in before or []] != [list(p) for p in after or []]:
+            forget_whole(feature)
+    except Exception:
+        pass
 
 
 def _whole_notes(obj):

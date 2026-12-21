@@ -1189,6 +1189,7 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         feature.Refine = True
         _apply_expressions(feature, options)
     meta = load_meta(feature)
+    before_profiles = meta.get("profiles")
     meta.update(
         {
             "v": 1,
@@ -1207,6 +1208,9 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         }
     )
     _save_meta(feature, meta)
+    from . import sketch_area_id
+
+    sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
     if hide:
         hide_sketches(profiles, path_refs, rail_refs)
 

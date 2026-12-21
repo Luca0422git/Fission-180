@@ -1026,6 +1026,7 @@ def _update(feature, profiles, rail_refs, centerline_refs, options, hide=True):
             ):
                 setattr(feature, angle, options[end + "_angle"])
     meta = load_meta(feature)
+    before_profiles = meta.get("profiles")
     meta.update(
         {
             "v": 1,
@@ -1041,6 +1042,9 @@ def _update(feature, profiles, rail_refs, centerline_refs, options, hide=True):
     )
     meta.update({k: options[k] for k in END_KEYS})
     _save_meta(feature, meta)
+    from . import sketch_area_id
+
+    sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
     if hide:
         hide_sketches(profiles, rail_refs, centerline_refs)
 

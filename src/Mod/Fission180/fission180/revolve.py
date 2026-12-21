@@ -1687,6 +1687,7 @@ def _update(feature, body, profiles, axis, options, hide=True):
             feature.AllowMultiFace = True
     feature.ReferenceAxis = (axis_link[0], [axis_link[1]])
     _apply(feature, options, to_helper)
+    before_profiles = meta.get("profiles")
     meta.update(
         {
             "v": 1,
@@ -1702,6 +1703,9 @@ def _update(feature, body, profiles, axis, options, hide=True):
         }
     )
     _save_meta(feature, meta)
+    from . import sketch_area_id
+
+    sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
     if hide:
         hide_sketches(profiles)
 

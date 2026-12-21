@@ -12,6 +12,8 @@ No Qt, no GUI: used by the sketch shading (sketch_mode.py), unit-checked by the 
 runner through the same code.
 """
 
+import math
+
 import FreeCAD as App
 
 TOLERANCE = 1e-7
@@ -159,7 +161,7 @@ GAP_MIN = 1e-4  # mm
 GAP_MAX = 0.05  # mm
 GAP_OF_EDGE = 0.05  # a gap is closed only when it is this small next to the curves it joins
 SELF_CROSSING_TYPES = ("BSplineCurve", "BezierCurve", "OffsetCurve")
-SELF_CROSSING_PIECES = 8
+SELF_CROSSING_MAX = 800  # points a spline is looked at with
 
 
 def gap_limit(edges):
@@ -222,7 +224,7 @@ def bridges(edges, tolerance=TOLERANCE, limit=None):
                         yield other
 
     def on_curve(point, index, reach):
-        """[(distance, nearest point)] of the other curves within reach of point."""
+        """[(distance, nearest point, curve)] of the other curves within reach of point."""
         found = []
         vertex = None
         for j, edge in enumerate(edges):
@@ -233,10 +235,23 @@ def bridges(edges, tolerance=TOLERANCE, limit=None):
                     vertex = Part.Vertex(point)
                 distance, pairs, _info = edge.distToShape(vertex)
                 if distance <= reach:
-                    found.append((distance, pairs[0][0]))
+                    found.append((distance, pairs[0][0], j))
             except Exception:
                 continue
         return found
+
+    def crossed(point, index, other, distance):
+        """True when the curve already crosses `other` right beside its end (it was drawn a
+        hair too long, not too short): there is no gap."""
+        if other == index:
+            return False  # (its own other end: an arc that is almost a full circle)
+        try:
+            _d, pairs, _info = edges[index].distToShape(edges[other])
+            return _d <= tolerance and any(
+                (pair[0] - point).Length <= 10.0 * distance for pair in pairs
+            )
+        except Exception:
+            return False
 
     free = []
     for k, (point, index) in enumerate(ends):
@@ -259,13 +274,17 @@ def bridges(edges, tolerance=TOLERANCE, limit=None):
             distance = (ends[other][0] - point).Length
             if distance > GAP_OF_EDGE * min(own, edges[ends[other][1]].Length):
                 continue
-            if best is None or distance < best[0]:
+            if (best is None or distance < best[0]) and not crossed(
+                point, index, ends[other][1], distance
+            ):
                 best = (distance, ends[other][0], other)
         if best is None:
-            for distance, target in on_curve(point, index, limit):
+            for distance, target, j in on_curve(point, index, limit):
                 if distance > GAP_OF_EDGE * own:
                     continue
-                if best is None or distance < best[0]:
+                if (best is None or distance < best[0]) and not crossed(
+                    point, index, j, distance
+                ):
                     best = (distance, target, None)
         if best is None or best[0] <= tolerance:
             continue
@@ -280,22 +299,84 @@ def bridges(edges, tolerance=TOLERANCE, limit=None):
     return made
 
 
+def self_crossings(points):
+    """[(i, j)] of the pieces of a polyline ([(x, y), ...]) that cross each other, neighbours
+    left out; the pieces are sorted into a grid, so a long curve stays quick."""
+    if len(points) < 4:
+        return []
+    size = max(
+        max(abs(b[0] - a[0]), abs(b[1] - a[1])) for a, b in zip(points, points[1:])
+    )
+    if size <= 0.0:
+        return []
+    grid, found, last = {}, [], len(points) - 2
+    closed = math.dist(points[0], points[-1]) <= 1e-9
+    for j, (c, d) in enumerate(zip(points, points[1:])):
+        cells = {
+            (gx, gy)
+            for gx in range(
+                int(min(c[0], d[0]) // size), int(max(c[0], d[0]) // size) + 1
+            )
+            for gy in range(
+                int(min(c[1], d[1]) // size), int(max(c[1], d[1]) // size) + 1
+            )
+        }
+        for i in {k for cell in cells for k in grid.get(cell, ())}:
+            if j - i < 2 or (closed and i == 0 and j == last):
+                continue
+            a, b = points[i], points[i + 1]
+            if (_turn(a, b, c) > 0) != (_turn(a, b, d) > 0) and (
+                _turn(c, d, a) > 0
+            ) != (_turn(c, d, b) > 0):
+                found.append((i, j))
+        for cell in cells:
+            grid.setdefault(cell, []).append(j)
+    return found
+
+
+def _turn(a, b, c):
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
 def split_self_crossing(edges):
-    """Free-form curves (splines) cut into pieces: the planar split does not cut a curve
-    where it crosses itself (a spline drawn as a figure eight), its pieces it does."""
+    """Free-form curves (splines) that cross themselves, cut once between the two passes of
+    each crossing: the planar split does not cut a curve where it crosses itself (a spline
+    drawn as a figure eight), but it does cut two pieces of it where they cross."""
     out = []
     for edge in edges:
         try:
             if type(edge.Curve).__name__ in SELF_CROSSING_TYPES:
                 first, last = edge.ParameterRange
-                step = (last - first) / SELF_CROSSING_PIECES
-                cuts = [first + step * i for i in range(1, SELF_CROSSING_PIECES)]
-                out.extend(edge.split(cuts).Edges)
-                continue
+                poles = getattr(edge.Curve, "NbPoles", 20)
+                count = min(SELF_CROSSING_MAX, max(64, 12 * poles))
+                step = (last - first) / count
+                points = [edge.valueAt(first + step * i) for i in range(count + 1)]
+                crossed = self_crossings([(p.x, p.y) for p in points])
+                cuts = sorted({first + step * (i + j + 1) / 2.0 for i, j in crossed})
+                if cuts:
+                    out.extend(edge.split(cuts).Edges)
+                    continue
         except Exception:
             pass
         out.append(edge)
     return out
+
+
+def _only_a_gap(face, closing):
+    """True when the face is no wider than the closing lines (bridges) on its outline: two
+    lines drawn a hair apart, not an area whose outline misses by a hair."""
+    import Part
+
+    widest = 0.0
+    try:
+        for edge in face.OuterWire.Edges:
+            middle = Part.Vertex(edge.valueAt(sum(edge.ParameterRange) / 2.0))
+            for bridge in closing:
+                if bridge.Length > widest and bridge.distToShape(middle)[0] <= 1e-7:
+                    widest = bridge.Length
+        return widest > 0.0 and face.Area <= widest * face.OuterWire.Length
+    except Exception:
+        return False
 
 
 def regions(edges, tolerance=TOLERANCE, close_gaps=True):
@@ -307,12 +388,13 @@ def regions(edges, tolerance=TOLERANCE, close_gaps=True):
     edges = [e for e in edges if e is not None and not e.isNull() and e.Length > tolerance]
     if not edges:
         return []
+    closing = []
     if close_gaps:
         try:
-            edges = edges + bridges(edges, tolerance)
+            closing = bridges(edges, tolerance)
         except Exception:
-            pass
-    edges = split_self_crossing(edges)
+            closing = []
+    edges = split_self_crossing(edges) + closing
     box = Part.Compound(edges).BoundBox
     pad = max(box.DiagonalLength, 1.0)
     x0, y0 = box.XMin - pad, box.YMin - pad
@@ -333,8 +415,9 @@ def regions(edges, tolerance=TOLERANCE, close_gaps=True):
             ):
                 on_border = True
                 break
-        if not on_border and face.Area > tolerance:
-            found.append(face)
+        if on_border or face.Area <= tolerance or (closing and _only_a_gap(face, closing)):
+            continue
+        found.append(face)
     return found
 
 

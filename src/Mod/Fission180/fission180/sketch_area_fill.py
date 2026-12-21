@@ -21,6 +21,7 @@ import FreeCAD as App
 
 MAX_EDGES = 400  # larger sketches are left as FreeCAD made them (time)
 TOL = 1e-6
+AREA_TOL = 1e-7  # mm2: as sketch_regions leaves out
 # A sketch whose areas FreeCAD's area maker could not make at all (its wire joiner gave up:
 # three rectangles drawn side by side in an L, 2026-12-18): Fission 180 makes them all from
 # then on, and FreeCAD is no longer asked (MakeInternals off), so its "Condition failed" and
@@ -66,13 +67,23 @@ def _same_area(a, b):
     return abs(a - b) <= 1e-4 * max(a, b) + 1e-9
 
 
+def _broken(face):
+    """True for a face that is no area at all: nothing in it (left where two circles touch)
+    or not a valid face (a spline that crosses itself: its area came out negative)."""
+    try:
+        return face.Area <= AREA_TOL or not face.isValid()
+    except Exception:
+        return True
+
+
 def corrected_areas(sketch):
     """The sketch's areas (sketch coordinates) as they should be, or None when FreeCAD's
     (its InternalShape) are right or on any doubt. FreeCAD's areas keep their places
     (existing steps keep their numbers); after them come the areas FreeCAD left out. One of
     FreeCAD's that is wrong is mended in its place: a circle touching another from inside
     made the whole big disc (over the small one: Fusion's area is the crescent), and two
-    circles touching from outside made each disc twice. A FreeCAD area that does not
+    circles touching from outside made each disc twice. A face that is no area (_broken) is
+    left out. A FreeCAD area that does not
     consist of the areas Fission 180 finds (a doubt) is kept as it is."""
     from . import sketch_regions
 
@@ -102,6 +113,9 @@ def corrected_areas(sketch):
         ):
             used.add(found[0])
             out.append(face)
+            continue
+        if _broken(face):
+            changed = True  # (what it covers comes after the others)
             continue
         made_of = sum(regions[r][0].Area for r in found)
         if not found or not _same_area(face.Area, made_of):

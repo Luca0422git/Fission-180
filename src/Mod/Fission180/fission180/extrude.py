@@ -2592,14 +2592,10 @@ def _update(feature, body, profiles, options, hide=True):
             "hole_taper": options.get("hole_taper", "fusion"),
         }
     )
-    if [list(p) for p in before_profiles or []] != meta["profiles"]:
-        try:
-            from . import sketch_area_id
+    from . import sketch_area_id
 
-            # (picked again: what it took as a whole sketch no longer says what it is)
-            sketch_area_id.forget_whole(feature)
-        except Exception:
-            pass
+    # (picked again: what it took as a whole sketch no longer says what it is)
+    sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
     _save_meta(feature, meta)
     if hide:
         hide_sketches(profiles)
