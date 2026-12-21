@@ -57,9 +57,6 @@ failed before the fix.
 
 ## Found, not fixed
 
-- `test_ai_docs_review.py::test_boilerplate_does_not_fill_the_results` fails on `origin/develop`
-  itself (20ace318), without this branch: a documentation search for a wrong direction now finds
-  `align.md` before the troubleshooting page. It came with the AI report's merge; for the parent.
 - After a crash, "closed unexpectedly" and "open in another Fission 180 window" ask Windows whether the
   old process number still runs. Windows gives numbers out again, so another program can have it: the
   notice then stays away, or the question comes once for nothing. Rare; needs the process's start time.
@@ -88,12 +85,19 @@ once the Windows jobs were done, to free the runners):
   Linux or run with FreeCAD's Python.
 - Run 50897965849 (880a6c48): update script green, simulation green, golden `{'pass': 720, 'xfail': 2}`;
   "Windows unit tests: 445 files, 6763 tests, 12 files failed, 10 of them known". The other two:
-  `test_ai_docs_review` (develop's, above) and `test_value_limits` (it read a file without saying
+  `test_ai_docs_review` (it failed on develop 20ace318 itself) and `test_value_limits` (it read a file without saying
   UTF-8: fixed after the run, so not seen green on Windows). Git with a drive letter that stands for a
   folder (S:), a mapped network drive (N:) and `\\localhost\C$`: versions and rename all right.
-- So the Windows job stays red until `test_ai_docs_review` is right on develop.
+- `test_ai_docs_review` has been put right on develop since. The Windows job was not run again after
+  that (two runs were allowed): its next run on develop should be green for the first time.
 
-Linux, on the merged branch:
+Linux, after the last merge of develop (7f04a823): "454 files, 6843 tests, 0 files failed", and 14
+scenarios PASS: ai_chat_stream, book_library2_big_pattern, drawing_export, exchange2_export,
+export_formats, misc_scripts, polish2_versions, replay_manufacture, send_to_slicer,
+sketch_trim_curves, versions_data_panel, versions_link, versions_recovery, versions_save. The full
+set of GUI scenarios was not run on this branch.
+
+Linux, before it (develop 20ace318 merged):
 
 - "Windows unit tests: 445 files, 6772 tests, 1 files failed, 0 of them known" (the same runner on
   Linux; the one is develop's `test_ai_docs_review`). `check_waits`: 0. `check_install`: all installed.
