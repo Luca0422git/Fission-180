@@ -2,15 +2,16 @@
 
 Branch `hunt/sketch-modify`. Two hunters: the first found bug 1, the second the rest. All checks are
 in `Fission180Tests/headless/sketch_modify_hunt_check.py` (run by
-`Fission180Tests/unit/test_sketch_modify_hunt_freecad.py`); the numbers there and here are the same
-up to 10. Each check was run on the old code first and failed there for the reason given.
+`Fission180Tests/unit/test_sketch_modify_hunt_freecad.py`); the numbers there and here are the same.
+Each check failed on the old code for the reason given.
+With real clicks and keys: the scenario `sketch_modify_hunt` (it fails on the old code in D, E and F).
 
 How it was hunted: every tool run through the AI tool layer (the SKETCH tab's own code) on 13
 awkward sketches (fit point, control point, closed and rational splines, conics, ellipses, arcs,
-slots, polygons, overlapping, touching and 0.01 mm curves, a fully dimensioned rectangle), about
-4,500 calls, each checked for: the right shape, nothing else moved, nothing flagged by the solver,
+slots, polygons, overlapping, touching and 0.01 mm curves, a fully dimensioned rectangle), several
+thousand calls, each checked for: the right shape, nothing else moved, nothing flagged by the solver,
 one undo step, Undo and Redo giving exactly the same sketch, and a refusal changing nothing. Trim
-and Break also on some 10,000 random curves with lines ending on them.
+and Break also on several thousand random curves with lines ending on them.
 
 ## Fixed
 
@@ -56,8 +57,8 @@ Draw a line from one side of a shape to another, then Trim the side. About every
 on the last digit of the line's end) the line did not count as a crossing: Trim took the whole side,
 Break said there was nothing to break at, Extend ran on past it. Cause: OpenCASCADE's
 `intersectCC` misses a curve ending exactly on the other. Fix: `sketch_build.meetings` adds the ends
-lying on the curve. Missed before: 27 to 54 % of random cases on lines, arcs, circles and ellipses;
-now 0 of 6,000.
+lying on the curve. Missed before: 26 to 56 % of random cases on lines, arcs, circles and ellipses
+(300 of each); now none.
 
 ### 4. Trim and Break of a circle did nothing at some angles (c2beb4f3)
 
@@ -99,7 +100,34 @@ it out of symmetry. A level slot's copy worked, but the palette said "partly red
 Delete one of them". Fix: `sketch_mirror_link.choose`. An arc slot's copy keeps 1 free movement.
 
 
+### 11. A spline's and a conic's own lines were left behind (6b3adc63)
+
+Delete a conic: its two dashed guide lines stayed. The same with a spline's tangent handles. Move/Copy
+and Scale left those lines where they were; the AI's move_copy left all of a spline's fit and control
+points behind, so the moved spline could not be edited. Fix: `sketch_move_tool.moving_group`,
+`sketch_arc_middle.delete_also`.
+
+### 12. Trim of a circle lost its diameter (15ea48b3)
+
+Draw a 16 mm circle, a line across it, Trim the upper half: the arc left had no size any more, without a
+word (its Equal and Tangent went too). FreeCAD's split leaves them on the half that goes. Now the circle
+itself becomes the arc.
+
+### 13. A few new splines were not where they were put (the last commit)
+
+A control point spline's points could land up to 0.35 mm off (2 of 150 here; it hangs on what was solved
+before in the session). Same cause as 5. Fix: `sketch_spline_edit.expose`. In the window FreeCAD's own
+tool draws these splines, so there it only touched splines made by Fission itself (the AI, patterns,
+tangent handles, a spline FreeCAD's tool did not make).
+
 ## Found, not fixed
+
+- Esc in the middle of a Trim drag keeps the pieces already taken, as one undo step (Ctrl+Z brings them
+  back). Fusion may do otherwise: not known.
+- `run_tests.sh --scenario NAME` with a name that does not exist runs nothing and says "all passed".
+  Outside the area; it hid a mistake of mine once.
+- A rectangular pattern of an arc slot in two directions: one constraint of the original is called partly
+  redundant (all copies are held).
 
 - Trim on a side that has a shorter line lying along part of it removes the side between the real
   crossings and the shorter line with it. This is written down as wanted (Luca, 2026-12-15: "the edge the
@@ -111,7 +139,9 @@ Delete one of them". Fix: `sketch_mirror_link.choose`. An arc slot's copy keeps 
 
 ## Not reproduced
 
-Nothing yet.
+- Trim, Break and Extend at projected edges (a body's face projected, 48 calls, five trims in a row, the
+  body then made narrower): all right, the trimmed line follows the body.
+- Newly drawn fit point splines: 40 random ones went exactly through their points.
 
 ## Checked and found working
 

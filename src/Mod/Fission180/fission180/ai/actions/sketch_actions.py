@@ -1383,8 +1383,10 @@ def _draw_own(sketch, args, construction):
         spline.interpolate(vectors[:-1], PeriodicFlag=True)
     else:
         spline.interpolate(vectors)
+    from ... import sketch_spline_edit
+
     index = sketch.addGeometry(spline, construction)
-    sketch.exposeInternalGeometry(index)  # (the control points, as FreeCAD's spline tools)
+    sketch_spline_edit.expose(sketch, index)  # (the control points, as FreeCAD's spline tools)
     return out
 
 

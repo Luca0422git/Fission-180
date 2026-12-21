@@ -287,6 +287,19 @@ def attach_handles(sketch, handles, splines):
             log("%d tangent handle(s) went with the part of the spline they were on" % len(indices))
 
 
+def expose(sketch, geo):
+    """FreeCAD's exposeInternalGeometry (the helper curves of a spline or ellipse), a spline
+    staying exactly as it is: FreeCAD shows its control points with another radius than their
+    weight, and the solver, putting that right, moved a few new control point splines in
+    every few hundred, by up to 0.35 mm, off the points given (the bug hunt of 2026-12-21)."""
+    from . import sketch_modify_tools as mt
+
+    shape = sketch.Geometry[geo].copy()
+    sketch.exposeInternalGeometry(geo)
+    if is_spline(shape):
+        mt._exact_again(sketch, geo, shape)
+
+
 def reshape(sketch, geo, new):
     """Spline `geo` takes the shape `new` (as many control points and knots as it has): it
     stays the same curve (geometry id, constraints), and its control circles and fit (knot)

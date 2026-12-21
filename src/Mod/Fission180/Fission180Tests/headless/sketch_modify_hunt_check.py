@@ -33,6 +33,8 @@ and "sketch modify hunt done <n>" at the end.
    spline's tangent handles lying there, Move/Copy and Scale did not take them along, and the AI's
    move_copy left all of a spline's fit and control points where they were.
 12. Trim of a circle lost its diameter dimension (it stayed on the half that went).
+13. A control point spline did not always go where it was put: a few had their control points up to
+   0.35 mm off (the first show of a spline's control points moved it).
 """
 
 import FreeCAD as App
@@ -652,6 +654,37 @@ def case_trimmed_circle_keeps_its_diameter():
         )
         _print(_flagged(sk) == [[], [], []], "nothing flagged")
         _close()
+
+
+# -- 13: a new spline is where it was clicked -----------------------------------------------------
+def case_new_spline_is_exact():
+    import random
+
+    from fission180 import sketch_spline_edit
+
+    # (FreeCAD's own step on code without `expose`, to see the check fail there: it hangs on
+    # what was solved before, so one drawn spline in a new design does not show it)
+    show = getattr(sketch_spline_edit, "expose", lambda sk, geo: sk.exposeInternalGeometry(geo))
+    rng = random.Random(4)
+    doc = App.newDocument("HuntNewSpline")
+    off = []
+    for n in range(150):
+        points = [
+            V(12 * i + rng.uniform(-4, 4), rng.uniform(-20, 30), 0) for i in range(rng.randint(4, 8))
+        ]
+        count = len(points)
+        g = Part.BSplineCurve()
+        knots = [float(i) for i in range(count - 2)]
+        g.buildFromPolesMultsKnots(points, [4] + [1] * (count - 4) + [4], knots, False, 3)
+        sk = doc.addObject("Sketcher::SketchObject", "Spline")
+        sk.addGeometry(g, False)
+        show(sk, 0)
+        sk.solve()
+        worst = max((p - q).Length for p, q in zip(points, sk.Geometry[0].getPoles()))
+        if worst > 1e-6:
+            off.append((n, round(worst, 4)))
+    _print(not off, "150 control point splines have their points where they were put: %s" % off)
+    _close()
 
 
 def main():
