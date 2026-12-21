@@ -178,6 +178,8 @@ def get_sketch(ctx, args):
         )
     except Exception:
         info["degrees_of_freedom"] = None
+    if info["degrees_of_freedom"]:
+        info["free_curves"] = _free_places(sketch)
     try:  # Fusion's padlock, as the browser and timeline show it (sketch_explain)
         from ... import sketch_explain
 
@@ -700,6 +702,34 @@ def _tool_constraint(ctx, sketch, kind, items):
     return added, note or ""
 
 
+def _free_places(sketch, most=12):
+    """The curves that can still move or change size (FreeCAD tells the curve; which of its
+    ends it gives is not reliable: a line whose end moves is listed by its start)."""
+    try:
+        found = sorted({g for g, _pos in sketch.getGeometryWithDependentParameters() if g >= 0})
+    except Exception:
+        return []
+    return found if len(found) <= most else found[:most]
+
+
+def _freedom(sketch):
+    """What is left to say about a sketch after a constraint or dimension: an agent cannot see
+    the curves turn from blue to black."""
+    try:
+        left = int(sketch.getDoF() if hasattr(sketch, "getDoF") else sketch.DoF)
+    except Exception:
+        return ""
+    if left <= 0:
+        return " %s is fully constrained now." % sketch.Name
+    places = _free_places(sketch)
+    return " %s has %d degree%s of freedom left%s." % (
+        sketch.Name,
+        left,
+        "" if left == 1 else "s",
+        " (curves still free: %s)" % ", ".join(map(str, places)) if places else "",
+    )
+
+
 @action("sketch_constraint")
 def sketch_constraint(ctx, args):
     sketch = _sketch(ctx, args["sketch"])
@@ -740,7 +770,8 @@ def sketch_constraint(ctx, args):
     added = ctx.change(work)
     note = " (tangent: the solver keeps G1 here)" if args["kind"] == "smooth" else ""
     return ctx.done(
-        "Done: %s%s, constraint %s of %s." % (ctx.title, note, _span(added), sketch.Name),
+        "Done: %s%s, constraint %s of %s.%s"
+        % (ctx.title, note, _span(added), sketch.Name, _freedom(sketch)),
         doc,
         before,
     )
@@ -896,7 +927,8 @@ def sketch_dimension(ctx, args):
     index = ctx.change(work)
     shown = sketch.getDatum(index)
     return ctx.done(
-        "Done: %s, constraint %d of %s = %s." % (ctx.title, index, sketch.Name, shown.UserString),
+        "Done: %s, constraint %d of %s = %s.%s"
+        % (ctx.title, index, sketch.Name, shown.UserString, _freedom(sketch)),
         doc,
         before,
     )

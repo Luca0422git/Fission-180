@@ -609,7 +609,38 @@ def help_text(topic="overview"):
             "they do.)"
         )
         return "\n".join(lines)
+    if topic not in HELP and tool(topic) is not None:
+        return tool_help(topic)
     return HELP.get(topic, HELP["overview"])
+
+
+def tool_help(name):
+    """One tool: what it does, its arguments and its examples (get_help with a tool's name)."""
+    import json
+
+    entry = tool(name)
+    args = entry["input_schema"].get("properties") or {}
+    needed = entry["input_schema"].get("required") or []
+    lines = ["%s (%s): %s" % (name, entry["ribbon"], entry["description"]), "", "Arguments:"]
+    for key, spec in args.items():
+        kind = spec.get("type", "")
+        kind = " or ".join(kind) if isinstance(kind, list) else kind
+        if "enum" in spec:
+            kind = " | ".join(str(v) for v in spec["enum"])
+        lines.append(
+            "  %s%s: %s%s%s"
+            % (
+                key,
+                " (required)" if key in needed else "",
+                kind,
+                ", default %s" % json.dumps(spec["default"]) if "default" in spec else "",
+                ". " + spec["description"] if spec.get("description") else "",
+            )
+        )
+    if entry["examples"]:
+        lines += ["", "Examples:"]
+        lines += ["  %s  (%s)" % (json.dumps(e["arguments"]), e["note"]) for e in entry["examples"]]
+    return "\n".join(lines)
 
 
 # What every AI app reads first (MCP "instructions"). Claude Code cuts a server's instructions

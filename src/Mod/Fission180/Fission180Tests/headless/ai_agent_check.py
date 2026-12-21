@@ -15,6 +15,10 @@ outlines   a polyline's level and upright sides were not held so: a dimension's 
            dimension put on them, and their extrude failed
 names      the first sketch of a new design lost its name; an extrude into the empty body
            lost the body's name; "Bodies now" gave the name from before the call's own
+answers    a joint that turned a part upside down said "now at [0, 0, 0]"; a dimension did not
+           say what is still free; a refusal listed 82 edge names; extrude refused a minus
+           without naming flip; get_help knew no tool; Split Body took no construction plane
+speed      every change measured every body exactly, twice, only to see whether it changed
 units      set_parameter kept mm when deg was asked for, and refused "70 deg"; a parameter
            nothing uses changed without a hint; get_sketch listed a curve -2000
 """
@@ -78,6 +82,8 @@ def main():
         case_outlines,
         case_names,
         case_units,
+        case_answers,
+        case_speed,
     ):
         try:
             case()
@@ -303,3 +309,84 @@ def case_units():
     rows = data("get_sketch", {"sketch": "Sketch1"}).get("constraints", [])
     curves = [i["curve"] for r in rows for i in r.get("items", [])]
     _print(rows and min(curves) > -2000, "no curve -2000 in a constraint: %s" % curves)
+
+
+def case_answers():
+    do("new_component", {"label": "Base"})
+    block = [{"center_rect": [0, 0, 60, 40]}, {"circle": [0, 0, 5]}]
+    do("create_sketch", {"plane": "XY", "geometry": block, "name": "Block outline"})
+    do("extrude", {"profile": "Block outline", "distance": 15, "name": "Block"})
+    do("new_component", {"label": "Shaft"})
+    do("create_sketch", {"plane": "XY", "geometry": [{"circle": [0, 0, 4.9]}], "name": "Round"})
+    do("extrude", {"profile": "Round", "distance": 50, "name": "Rod"})
+    foot = {"type": "circle", "at": {"axis": "z", "value": "min"}, "count": 1}
+    joint = {"first": {"component": "Shaft", "edge": foot}}
+    joint["second"] = {"component": "Base", "edge": foot}
+    text = do("joint", dict(joint, type="revolute"))
+    _print("turned 180 degrees" in text and "flip" in text, "the turn is said: %s" % text[:200])
+
+    do("new_design", {"name": "Free"})
+    corners = [[0, 0], [60, 0], [60, 5], [5, 5], [5, 50], [0, 50]]
+    do("create_sketch", {"plane": "XY", "geometry": [{"polyline": corners}], "name": "L"})
+    left = []
+    for curve, size in ((1, 5), (4, 5), (0, 60), (5, 50)):
+        one = {"sketch": "L", "kind": "distance", "items": [{"curve": curve}], "value": size}
+        left.append(do("sketch_dimension", one))
+    _print("3 degrees of freedom left (curves still free:" in left[0], "3 left: %s" % left[0])
+    _print("1 degree of freedom left" in left[2], "1 left: %s" % left[2])
+    _print("fully constrained now" in left[3], "none left: %s" % left[3])
+
+    do("new_design", {"name": "Minus"})
+    do("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 20, 10]}], "name": "R"})
+    do("set_parameter", {"name": "down", "value": 6})
+    do("extrude", {"profile": "R", "distance": "-down", "name": "Slab"})
+    box = lambda: [  # noqa: E731
+        o for o in App.ActiveDocument.Objects if o.Label == "Slab"
+    ][0].Shape.BoundBox
+    _print((box().ZMin, box().ZMax) == (-6.0, 0.0), "a minus goes down: %s" % box())
+    do("set_parameter", {"name": "down", "value": 8})
+    _print((box().ZMin, box().ZMax) == (-8.0, 0.0), "... and follows: %s" % box())
+    text, error = call("extrude", {"profile": "R", "distance": -3, "direction": "symmetric"})
+    _print(error and "one_side only" in text, "a minus both ways is refused: %s" % text)
+    do("construct_plane", {"preset": "OffsetPlane", "refs": [{"plane": "XY"}], "distance": -3})
+    do("split_body", {"body": "Slab", "tool": {"construct": "Plane1"}, "name": "Lower"})
+    halves = sorted((round(volume("Slab"), 3), round(volume("Lower"), 3)))
+    _print(halves == [600.0, 1000.0], "split at the construction plane: %s" % halves)
+
+    text = do("get_help", {"topic": "split_body"})
+    _print("construct" in text and "body (required)" in text, "help for one tool")
+    _print(do("get_help", {"tool": "extrude"}).startswith("extrude ("), "... named as tool")
+    text, error = call("get_help", {"topic": "selector"})
+    _print(error and "did you mean selectors?" in text, "a topic nearly right: %s" % text[:120])
+    text, error = call("plan_approach", {"goal": "a box"})
+    _print(error and "did you mean request?" in text, "the one missing argument: %s" % text)
+
+
+def case_speed():
+    """Counted, not timed: the exact measuring (mass_exact) of a gear nothing changed."""
+    from fission180 import mass_exact
+
+    gear = {"module": 2, "teeth": 20, "thickness": 10, "hole": 10, "name": "Gear"}
+    do("gear", dict(gear, operation="new_body"))
+    counted = []
+    real = mass_exact._converged
+
+    def converged(*args):
+        counted.append(1)
+        return real(*args)
+
+    mass_exact._converged = converged
+    try:
+        rect = [{"rect": [100, 0, 110, 10]}]
+        do("create_sketch", {"plane": "XY", "geometry": rect, "name": "Key outline"})
+        key = {"profile": "Key outline", "distance": 5, "operation": "new_body", "name": "Key"}
+        do("extrude", key)
+    finally:
+        mass_exact._converged = real
+    _print(not counted, "a key beside a gear: the gear is not measured again (%d)" % len(counted))
+    do("activate", {"target": "Gear"})
+    text, error = call("chamfer", {"edges": TOP_ROUND, "distance": 1})
+    _print(error and " more. Narrow it" in text and len(text) < 700, "a short refusal: %s" % text)
+
+
+TOP_ROUND = {"type": "circle", "at": {"axis": "z", "value": "max"}, "count": 1}

@@ -490,9 +490,16 @@ def check(schema_obj, value, path, problems):
                 check(props[key], item, prefix + key, problems)
             elif schema_obj.get("additionalProperties") is False:
                 where = (" in %s" % path) if path else ""
-                problems.append(
-                    "%s is not a known argument%s%s" % (key, where, close_name(key, props, value))
-                )
+                meant = close_name(key, props, value) or _only_missing(schema_obj, value)
+                problems.append("%s is not a known argument%s%s" % (key, where, meant))
+
+
+def _only_missing(schema_obj, given):
+    """" (did you mean request?)" for an unknown argument when the one argument the tool needs
+    is missing: {"goal": ...} for plan_approach's request."""
+    missing = [k for k in schema_obj.get("required", []) if k not in given]
+    unknown = [k for k in given if k not in schema_obj.get("properties", {})]
+    return " (did you mean %s?)" % missing[0] if len(missing) == len(unknown) == 1 else ""
 
 
 def close_name(key, props, given):

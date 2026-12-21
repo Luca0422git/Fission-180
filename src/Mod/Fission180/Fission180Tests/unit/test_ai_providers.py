@@ -148,7 +148,9 @@ class ToolDefinitions(unittest.TestCase):
         value = tools["set_parameter"]["parametersJsonSchema"]["properties"]["value"]
         self.assertEqual(value["anyOf"], [{"type": "number"}, {"type": "string"}])
         extrude = tools["extrude"]["parametersJsonSchema"]["properties"]
-        self.assertEqual(extrude["distance"]["minimum"], 0)
+        # (extrude's distance takes a minus since 2026-12-21: chamfer's is still above 0)
+        chamfer = tools["chamfer"]["parametersJsonSchema"]["properties"]
+        self.assertEqual(chamfer["distance"]["minimum"], 0)
         self.assertIn("must be above 0", extrude["distance"]["description"])
         self.assertIn("default join", extrude["operation"]["description"])
         at = tools["fillet"]["parametersJsonSchema"]["properties"]["edges"]["properties"]["at"]

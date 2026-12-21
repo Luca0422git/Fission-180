@@ -262,6 +262,14 @@ def _extra_extrude(args, problems):
         problems.append("give through_all or to, not both")
     if (through or to_object) and "distance" in args:
         problems.append("give distance, through_all or to, only one of them")
+    if is_type(args.get("distance"), "number") and args["distance"] <= 0:
+        if args["distance"] == 0:
+            problems.append("distance must not be 0")
+        elif args.get("direction", "one_side") != "one_side":
+            problems.append(
+                "distance must be a number above 0 with direction %s (a minus goes the other "
+                "way with one_side only)" % args["direction"]
+            )
     if not through and not to_object and "distance" not in args:
         problems.append("distance is missing (or set through_all to true)")
     if to_object:
@@ -598,7 +606,11 @@ def _steps_extrude(a, step_id):
         step["distance2"] = a["distance2"]
     if a.get("taper"):
         step["taper"] = a["taper"]
-    if a.get("flip"):
+    other_way = bool(a.get("flip"))
+    if step.get("distance", 1) < 0:  # (as a minus typed in the dialog: the other way)
+        step["distance"] = -step["distance"]
+        other_way = not other_way
+    if other_way:
         step["flip"] = True
     for key in _EXTRUDE_NEW:
         if key in a and key != "to":
@@ -970,7 +982,7 @@ define(
         {
             "profile": {"type": "string", "description": "id of a create_sketch step"},
             "regions": {"type": "array", "items": _POINT2, "minItems": 1},
-            "distance": _POSITIVE,
+            "distance": kit.length("a minus goes the other way, as flip does"),
             "operation": _OPERATION,
             "direction": {
                 "type": "string",

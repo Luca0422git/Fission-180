@@ -137,6 +137,7 @@ def wait_for_solid(doc, tool, made):
     table = _LATER.setdefault(doc.Name, {})
     out = []
     for obj in made:
+        table.pop(obj.Name, None)  # (left by a closed design of the same name)
         if _kind(obj) == "body" and tool not in ASKED_BODY and not _filled(obj):
             table[obj.Name] = obj.Label
         else:
@@ -204,7 +205,10 @@ def _default_label(obj):
     import re
 
     label = obj.Label or ""
-    return bool(re.fullmatch(r"(Body|Sketch) ?\d*", label)) or label == obj.Name
+    if re.fullmatch(r"(Body|Sketch) ?\d*", label):
+        return True
+    # (a sketch a step drew for itself is called what it is, "Boss1_points": 2026-12-21)
+    return label == obj.Name and _kind(obj) != "sketch"
 
 
 def forget(doc_name):

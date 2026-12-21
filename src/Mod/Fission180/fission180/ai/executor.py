@@ -1282,9 +1282,12 @@ def shape_signature(doc):
         try:
             shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
             box = shape.BoundBox
+            # FreeCAD's plain numbers: the same shape always gives the same ones, which is all
+            # this asks. (The exact ones cut a gear into slabs: 2.8 of the 3.1 s that
+            # extruding a small key beside it took, 2026-12-21.)
             out[body.Name] = (
-                round(geometry_facts.volume(shape), 6),
-                round(geometry_facts.area(shape), 6),
+                round(geometry_facts.quick(shape, "Volume"), 6),
+                round(geometry_facts.quick(shape, "Area"), 6),
                 geometry_facts.counts(shape)["faces"],
                 tuple(
                     round(v, 6)

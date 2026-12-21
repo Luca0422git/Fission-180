@@ -146,6 +146,15 @@ def _split_tool(self, step, body):
         return (_origin(body, _PLANE_ROLE, spec), "")
     if "body" in spec:
         return (_body(self, spec["body"]), "")
+    if "construct" in spec:
+        plane = self.objects.get(spec["construct"])
+        if plane is None:
+            raise KeyError(spec["construct"])  # (its shown name is looked up: executor.build)
+        if plane.TypeId not in ("PartDesign::Plane", "App::Plane"):
+            raise BuildError(
+                "split_body %r: %s is not a construction plane" % (step["id"], spec["construct"])
+            )
+        return (plane, "")
     if "sketch" in spec:
         sketch = self.objects.get(spec["sketch"])
         if sketch is None:
