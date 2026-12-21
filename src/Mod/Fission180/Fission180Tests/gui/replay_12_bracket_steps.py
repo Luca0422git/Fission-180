@@ -673,7 +673,7 @@ def steps():
     out += [r.ok("bracket_extrude_ok", 120), flat_cut]
     # the hole on the flat (the home view shows it)
     out += [r.iso_view("bracket_home"), hole_key, hole_face, hole_drag_dot]
-    out += [hole_snapped, r.ok("bracket_hole_ok", 120), hole_made]
+    out += [hole_snapped, r.ok("bracket_hole_ok", 120), hole_made, r.checkpoint("bracket_holed")]
     out += [fillet_key, fillet_face, fillet_size, fillet_ready]
     out += [fillet_close, filleted]
     # (a click on nothing first: the bracket's row is still selected from its menu, and a

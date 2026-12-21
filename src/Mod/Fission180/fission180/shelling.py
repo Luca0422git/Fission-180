@@ -426,7 +426,7 @@ def _thick(solid, faces, offset, join, what):
 # A curved face that meets one flat face along two edges (the half-round block) is worse than
 # refused: OpenCASCADE's sharp offset crashed FreeCAD on it (5.99 mm outside, 8.05 mm inside, a
 # segfault in BRepOffset_Inter2d), a thickness typed or tried by the search for the thickest
-# wall. Such a part is never offset as it is (_kernel_offset, _kernel_thick), only split.
+# wall. Such a part is never offset sharp as it is (_kernel_offset, _kernel_thick), only split.
 # In three only where the curve is a cylinder, a cone, a ball or a torus: a spline side in three
 # came out wrong at every thickness, and crashed at 7.3 mm inside.
 # What comes back is measured before it is taken: a boss that hangs over the edge of a plate
@@ -518,7 +518,7 @@ def _curved_meet(solid):
 
 def _kernel_offset(solid, offset, join):
     """OpenCASCADE's offset of the whole of `solid`; raises where it must not be asked."""
-    if _meets_twice(solid):
+    if join == 2 and _meets_twice(solid):
         raise ShellError("not offset as it is")  # (crashes FreeCAD: see above)
     return solid.makeOffsetShape(offset, TOL, False, False, 0, join, False)
 
@@ -1116,7 +1116,7 @@ def _kernel_thick(solid, faces, offset, join, bake=True):
     """OpenCASCADE's thick solid: what FreeCAD's own Thickness step computes. When it gives
     up on a part whose faces carry their own placement, it is tried once more on the same
     part with those placements worked into the faces (_baked)."""
-    if _meets_twice(solid):
+    if join == 2 and _meets_twice(solid):
         raise ShellError("not shelled as it is")  # (its sharp offset crashes FreeCAD)
     try:
         result = solid.makeThickness(faces, offset, TOL, False, False, 0, join)
