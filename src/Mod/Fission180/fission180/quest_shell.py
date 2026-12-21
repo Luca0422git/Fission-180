@@ -17,9 +17,10 @@ is loaded early for this), or at once when it already is:
   not offered; the document rows only the designs (no Home tab, no drawing sheet); one line says
   "Drawings, Simulation and Manufacture are on the PC";
 - the browser (browser_core): no Drawings folder, no Create Drawing (a design's drawings are kept);
-- updates (update_ui): no automatic check (one log line says why), and Check for Updates (and
-  any other start of a check) says how the Quest app is updated (its new .apk installed in the headset);
-  GitHub is never asked: nothing published there fits a Quest;
+- updates (update_ui): the check looks for a newer release's .apk instead of the PC's files
+  (fission180/android_update.py): at start (once a day) and on Check for Updates a box "Fission 180
+  X is out." [Update now] [Later]; Update now has the headset's browser download the .apk, which
+  installs over this app; when no browser opens, how to install it by hand (UPDATES_TEXT);
 - folders (export_ui): the "Open the folder" boxes unticked and hidden, 3D Print and Save As Mesh
   save a file only, no DWG in the Export dialog; "Show in Folder" (versions_ui, home_ui) and
   Scripts and Add-Ins' "Open File Location" (scripts_ui) say where the file is instead of opening
@@ -34,6 +35,8 @@ install_phone runs, from flat_mode.at_gui_init: what the phone cannot do is not 
   DRAWING tab's EXPORT menu (nor as a pinned icon);
 - the command search (search_ui) and Preferences' keyboard shortcuts (preferences_ui): none of
   their commands, nor Export DWG; the Export dialog (export_ui): no DWG;
+- updates (update_ui): the same check as on the Quest (a newer .apk offered, the browser downloads
+  it; PHONE_UPDATES_TEXT when no browser opens);
 - simulation_ui / manufacture_ui: entering either workspace, by whatever route is left (an old
   shortcut, the AI), only says where they are (quest_shell_core.PHONE_REFUSED). A design with a
   study or a setup opens and keeps them; drawings stay.
@@ -149,30 +152,45 @@ def _browser_core(module):
 
 
 # -- updates --------------------------------------------------------------------------------------
-def _update_ui(module):
-    def make_due(original):
-        def _start_if_due():
-            """Quest mode: no automatic update check (the Quest app is updated with its new .apk)."""
-            _once("auto check", core.AUTO_CHECK_OFF)
+def _android_updates(fallback):
+    """update_ui's check on Android (fission180/android_update.py: a newer release's .apk offered,
+    the browser downloads it); ``fallback``: what to say when no browser opens."""
 
-        return _start_if_due
+    def hook(module):
+        from . import android_update
 
-    def make_start(original):
-        def start_check(manual=False, install=False):
-            """Quest mode: GitHub is never asked (nothing published there fits a Quest); a check
-            a person asked for says how the Quest app is updated."""
-            if manual or install:
-                try:
-                    module._tell(core.UPDATES_TITLE, core.UPDATES_TEXT)
-                except Exception as exc:
-                    _once("updates box", "Quest shell: Check for Updates' answer could not be shown (%s)" % exc)
-            _once("auto check", core.AUTO_CHECK_OFF)
-            return False
+        android_update.setup(fallback, core.AUTO_CHECK_OFF)
 
-        return start_check
+        def make_due(original):
+            def _start_if_due():
+                """Android: the automatic check looks for a newer .apk (android_update)."""
+                android_update.start_if_due()
 
-    _wrap(module, "_start_if_due", make_due)
-    _wrap(module, "start_check", make_start)
+            return _start_if_due
+
+        def make_start(original):
+            def start_check(manual=False, install=False):
+                """Android: GitHub is asked for a newer .apk (android_update), never for the PC's
+                files; a check a person asked for always answers."""
+                return android_update.start_check(manual=bool(manual or install))
+
+            return start_check
+
+        def make_install(original):
+            def install_now():
+                """Android: Update now asks for the newest .apk, then offers it (android_update)."""
+                android_update.install_now()
+
+            return install_now
+
+        _wrap(module, "_start_if_due", make_due)
+        _wrap(module, "start_check", make_start)
+        _wrap(module, "install_now", make_install)
+
+    return hook
+
+
+_update_ui = _android_updates(core.UPDATES_TEXT)
 
 
 # -- folders --------------------------------------------------------------------------------------
@@ -263,7 +281,7 @@ def install():
     _put_in(HOOKS, "finder")
     STATE["installed"] = True
     log("Quest mode: the first Quest version's shell: a start card in VR, Recent on the ≡ menu; drawings, "
-        "Simulation, Manufacture, DWG and video export left on the PC; no update check; no folder windows")
+        "Simulation, Manufacture, DWG and video export left on the PC; updates as a new .apk; no folder windows")
 
 
 # -- a phone or tablet (flat mode): what it cannot do is not offered ---------------------------------
@@ -296,6 +314,7 @@ PHONE_HOOKS = {
     "fission180.search_ui": _phone_leave_out,
     "fission180.preferences_ui": _phone_leave_out,
     "fission180.export_ui": _phone_leave_out,
+    "fission180.update_ui": _android_updates(core.PHONE_UPDATES_TEXT),
     "fission180.simulation_ui": _phone_no_workspace,
     "fission180.manufacture_ui": _phone_no_workspace,
 }

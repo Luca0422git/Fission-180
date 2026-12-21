@@ -17,6 +17,7 @@ sys.path.insert(0, ROOT)
 REPO = os.path.abspath(os.path.join(ROOT, "..", "..", ".."))
 TOOLS = os.path.join(REPO, "tools", "fission180")
 
+from fission180 import android_update_core as auc  # noqa: E402
 from fission180 import update_core as uc  # noqa: E402
 
 
@@ -44,6 +45,7 @@ class FakeReleaseServer(unittest.TestCase):
             "Fission180_v0.1.0-beta.2-Windows-x86_64-py311.7z": b"portable " * 100,
             "Fission180_v0.1.0-beta.2-Linux-x86_64-py311.AppImage": b"appimage " * 100,
             "Fission180-quick-update-v0.1.0-beta.2.zip": b"module " * 2000,
+            "Fission180_v0.1.0-beta.2-Android-arm64.apk": b"apk " * 1000,
         }
         for name, data in self.data.items():
             with open(os.path.join(assets, name), "wb") as handle:
@@ -51,13 +53,14 @@ class FakeReleaseServer(unittest.TestCase):
         files = self.maker.find_assets(assets)
         made = self.maker.build_all(
             "fission180-v0.1.0-beta.2", "abc1234", "2026-10-21", "Luca0422git/Fission-180", files,
-            "## 0.1.0-beta.2\n\n- Something.\n", "# Windows protected your PC\n\nText that is long enough.\n",
+            "## 0.1.0-beta.2\n\n**The menu opens with A.** More.\n", "# Windows protected your PC\n\nText that is long enough.\n",
             require_all=True,
         )  # fmt: skip
         for name, text in made.items():  # the dry run's artifact: the json, the sums, the notes and the zip
             with open(os.path.join(self.folder, name), "w", encoding="utf-8") as handle:
                 handle.write(text)
-        for name in ("Fission180-quick-update-v0.1.0-beta.2.zip", "Fission180_v0.1.0-beta.2-Windows-x86_64-py311-installer.exe"):
+        for name in ("Fission180-quick-update-v0.1.0-beta.2.zip", "Fission180_v0.1.0-beta.2-Windows-x86_64-py311-installer.exe",
+                     "Fission180_v0.1.0-beta.2-Android-arm64.apk"):
             shutil.copy(os.path.join(assets, name), self.folder)
         self.server, self.base, self.listing = self.fake.make_server(self.folder, 0)
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
@@ -101,6 +104,15 @@ class FakeReleaseServer(unittest.TestCase):
             self.assertEqual(status, "ok", kind)
             with open(dest, "rb") as handle:
                 self.assertEqual(handle.read(), self.data[plan["asset"]])
+
+    def test_the_android_check_offers_the_app_with_the_line_of_what_changed(self):
+        offer = auc.check("0.1.0-beta", uc.BETA)["offer"]
+        self.assertEqual(offer["apk"], "Fission180_v0.1.0-beta.2-Android-arm64.apk")
+        self.assertEqual(offer["url"], self.base + "/dl/Fission180_v0.1.0-beta.2-Android-arm64.apk")
+        self.assertEqual(offer["summary"], "The menu opens with A.")
+        dest = os.path.join(self.tmp, "dl-apk", offer["apk"])  # (what the browser downloads)
+        status, _text = uc.download(offer["url"], dest, uc.sha256_of(os.path.join(self.folder, offer["apk"])))
+        self.assertEqual(status, "ok")
 
     def test_a_folder_that_is_not_a_release_says_so(self):
         with self.assertRaises(ValueError) as caught:
