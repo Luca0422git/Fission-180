@@ -83,11 +83,16 @@ if [ "${LAB}" = 1 ]; then
     load="import runpy; lab = runpy.run_path('${lab}')"
     "${exe}" -c "${load}; lab['capture']()" > "${out}/capture.log" 2>&1 || true
     grep -aE "\[Fission 180\] (lab|sim FAIL|sim summary)" "${out}/capture.log" || tail -30 "${out}/capture.log"
-    export FISSION180_LAB_WAYS="as is;watched;OPENBLAS_NUM_THREADS=1;OPENBLAS_CORETYPE=Nehalem;stdin closed;few variables"
-    export PYTHONUNBUFFERED=1
-    FISSION180_LAB_PARENT=python python "${lab}" > "${out}/replay-python.log" 2>&1 &
-    FISSION180_LAB_PARENT=freecad "${exe}" -c "${load}; lab['replay']()" \
-        > "${out}/replay-freecad.log" 2>&1 || true
+    export PYTHONUNBUFFERED=1 FISSION180_LAB_MINUTES="${FISSION180_LAB_MINUTES:-27}"
+    export FISSION180_LAB_BIGGEST=300000
+    for k in 1 2; do
+        FISSION180_LAB_WAYS=watched FISSION180_LAB_PARENT="python${k}" python "${lab}" \
+            > "${out}/replay-python${k}.log" 2>&1 &
+    done
+    FISSION180_LAB_WAYS=watched FISSION180_LAB_PARENT=freecad1 "${exe}" -c "${load}; lab['replay']()" \
+        > "${out}/replay-freecad1.log" 2>&1 < /dev/null &
+    FISSION180_LAB_WAYS="as is" FISSION180_LAB_PARENT=freecad2 "${exe}" \
+        -c "${load}; lab['replay']()" > "${out}/replay-freecad2.log" 2>&1 < /dev/null &
     wait
     grep -ahE "\[Fission 180\] lab" "${out}"/replay-*.log || tail -30 "${out}"/replay-*.log
     ls -la "${out}/dumps"

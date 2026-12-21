@@ -132,7 +132,8 @@ def solve(data, env, options):
             code, out, said = watched([CCX, "-i", "SimMesh"], work, env)
             for lines in said:
                 print("[Fission 180] lab crash: " + "\n[Fission 180] lab   ".join(lines))
-            return code, b"Job finished" in out, out, {}
+            sizes = {n: os.path.getsize(os.path.join(work, n)) for n in sorted(os.listdir(work))}
+            return code, b"Job finished" in out, out, sizes
         given = {"creationflags": NO_WINDOW} if os.name == "nt" else {}
         given.update(options)
         process = subprocess.Popen(
@@ -241,7 +242,10 @@ def watched(command, cwd, env):
             lines.append(" ".join("%s=%x" % r for r in zip(order, regs)))
             rsp = regs[4]
             lines.append("the stack's memory: %s" % mapped(rsp))
-            data = read(rsp, 24576) or read(rsp, 4096 - rsp % 4096)
+            data, at_page = read(rsp, 4096 - rsp % 4096), rsp - rsp % 4096
+            for _page in range(12):  # (page by page: a read past the stack's end gives nothing)
+                at_page += 4096
+                data += read(at_page, 4096)
             found = []
             for i in range(0, len(data) - 7, 8):
                 value = struct.unpack_from("<Q", data, i)[0]
@@ -249,7 +253,7 @@ def watched(command, cwd, env):
                     at = where(value)
                     if at:
                         found.append("+%x:%s" % (i, at))
-            lines.append("stack: " + " ".join(found[:70]))
+            lines.append("stack: " + " ".join(found[:90]))
             code_bytes = read(regs[16] - 24, 40)
             lines.append("code: " + code_bytes.hex())
         lines.append("threads: %d" % len(threads))
@@ -296,7 +300,9 @@ def replay():
     for path in sorted(glob.glob(os.path.join(INPUTS, "*.inp"))):
         with open(path, "rb") as handle:
             data = handle.read()
-        if data not in inputs.values() and len(data) < 1500000:  # (the big ones take too long)
+        if data not in inputs.values() and len(data) < float(
+            os.environ.get("FISSION180_LAB_BIGGEST", "1500000")
+        ):  # (the big ones take too long)
             inputs[os.path.basename(path)] = data
     only = [w for w in os.environ.get("FISSION180_LAB_WAYS", "").split(";") if w]
     chosen = {k: v for k, v in ways().items() if not only or k in only}
@@ -333,6 +339,12 @@ def replay():
     for name, found in count.items():
         print("[Fission 180] lab %s, %s: %s" % (parent, name, dict(found)))
     print("[Fission 180] lab %s crashed on: %s" % (parent, collections.Counter(c[1] for c in crashes)))
+    for which in sorted({c[1] for c in crashes}):
+        text = inputs[which].decode("utf-8", "replace").upper()
+        print(
+            "[Fission 180] lab input %s: %d bytes, %d contacts, %d equations"
+            % (which, len(text), text.count("*CONTACT PAIR"), text.count("*EQUATION"))
+        )
 
 
 def _ccx():
