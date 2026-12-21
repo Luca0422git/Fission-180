@@ -62,12 +62,13 @@ def _end_look_at(name):
         pass
 
 
-def running_tool():
+def running_tool(past=()):
     """The name of the command whose tool may still be running: the last one run (as
     last()), past the PASSING ones (Finish Sketch, clicked while a spline is drawn, is
-    recorded before it runs), or None."""
+    recorded before it runs) and past those of `past` (commands that leave the tool
+    running: X, construction), or None."""
     for name in reversed(_history):
-        if name not in PASSING and name not in NOT_REPEATABLE:
+        if name not in PASSING and name not in NOT_REPEATABLE and name not in past:
             return name
     return None
 

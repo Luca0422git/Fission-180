@@ -51,6 +51,10 @@ way (circles of no size, a held Ctrl): see `vr-quest.md`, 3 and 10.
    Checks (failed before): QU "a plane square is a comfortable size ...", "... so is a drag arrow sized in
    millimetres", "... with the world zoomed out to a fifth", "a sketch's right-angle mark can be seen"
    (0.004 mm before).
+   Round 3: the same for Animation's Manual Explode arrows. Check (failed before: under a thousandth of a
+   millimetre long): QV "Manual Explode's arrows are a size a hand can hit in the headset". Construct's
+   arrow was right already (this report said before that its size came from the part: wrong, that number
+   is no longer used); QV drags Offset Plane's arrow 40 mm with VR's laser.
 6. **A click could land on a button not shown yet.** A panel's picture can be older than its window (few
    pictures are made when one takes long). A press on the last dialog's button then clicked what had come
    in its place. Now such a press only brings the new picture; the next click works as always.
@@ -80,8 +84,8 @@ wrong (2 above).
 
 ## Found, not fixed
 
-- Animation's Manual Explode arrows still take their size from the desktop's camera (`animation_panels.py`),
-  and Construct's handle from the part's size. Read, not tried in VR.
+- Animation's callout pins and leader lines still take their size from the desktop's camera
+  (`animation_view.py`). Read, not tried in VR.
 - With a big part's flat face in front of a square, the face takes the click, as on the desktop: the
   square is then picked from another side, from inside the part, or in the browser.
 
@@ -92,7 +96,15 @@ says why. A panel holding the laser (4 above) is only in the log, not on that pa
 
 ## Tests run
 
-On the last commit, `origin/develop` (4b0adb51) merged in:
+Round 3 (the last commit, a newer `origin/develop` merged in):
+
+- `quest_mode_check: fake: 379 checks, 0 failed`; `leave-exit: 25 checks, 0 failed`;
+  `leave-again: 16 checks, 0 failed`; `passed`. The run before had `378 checks, 1 failed`: the tooltip step read
+  Qt's tooltip a step after it was seen, and it had gone; it is looked at while it is up now.
+- `book_animation_explode: PASS (83 checks)`, `regress_offset_plane: PASS (51 checks)`,
+  `joints_basic: PASS (86 checks)`, `vr_panels: PASS (159 checks)`; `all passed`. The four VR unit files: OK.
+
+Round 2, `origin/develop` (4b0adb51) merged in:
 
 - `quest_mode_check: fake: 376 checks, 0 failed`; `leave-exit: 25 checks, 0 failed`;
   `leave-again: 16 checks, 0 failed`; `passed`

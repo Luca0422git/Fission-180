@@ -140,11 +140,14 @@ class Picture:
 
     def _neighbours(self, shape, face):
         """[(edge, [other faces on it])] of a face."""
+        from . import edge_faces
+
         found = []
+        sides = edge_faces.of(shape)
         for edge in face.Edges:
             others = []
             try:
-                for other in shape.ancestorsOfType(edge, __import__("Part").Face):
+                for other in sides.faces(edge):
                     if not other.isSame(face):
                         others.append(other)
             except Exception:

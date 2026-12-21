@@ -650,6 +650,14 @@ class Triad:
         log("3D Sketch: point %d set %s mm along %s" % (self.index, _num(value), self.axis))
 
     def remove(self):
+        drag, self.drag = self.drag, None
+        if drag is not None and drag["moved"]:
+            # Esc (or the sketch closing) in the middle of a drag takes the drag back; its
+            # undo step stayed open, and the next change of the design went into it
+            try:
+                transactions.close(self.session.doc, abort=True)
+            except Exception as exc:
+                warn("3D Sketch: %s" % exc)
         try:
             self.session.view.getSceneGraph().removeChild(self.root)
         except Exception:

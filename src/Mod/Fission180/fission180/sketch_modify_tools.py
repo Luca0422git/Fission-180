@@ -26,6 +26,7 @@ from . import sketch_build as build
 from . import sketch_draw as draw
 from . import sketch_equal_sides
 from . import sketch_infer_core as icore
+from . import sketch_split
 from . import sketch_trim_core as tcore
 
 
@@ -144,6 +145,7 @@ class _CurveTool(draw.DrawTool):
             transactions.close(doc)
         else:
             transactions.close(doc, abort=True)
+            sketch.solve()  # (the solver may hold what was just taken back)
         self._applying = False
         self._geometry = None
         if changed:
@@ -225,7 +227,6 @@ class Trim(_CurveTool):
             self.sketch.solve()
             self.preview.clear()
             self.say("Trim: %s." % exc)
-            warn("Trim: %s" % exc)
             return
         except Exception as exc:
             warn("Trim: %s" % exc)
@@ -298,7 +299,7 @@ class Trim(_CurveTool):
                 trim_piece(self.sketch, geo, point)
             except TrimRefused as exc:
                 refused.append(str(exc))
-                raise
+                return False  # (taken back; said below: a refusal is no fault in the log)
             return True
 
         if self._edit("Trim", work):
@@ -779,7 +780,7 @@ def _readd(sketch, old, spec, expression):
     if not old.IsActive:
         sketch.setActive(index, False)
     if expression:
-        path = ".Constraints.%s" % old.Name if old.Name else "Constraints[%d]" % index
+        path = "Constraints[%d]" % index  # (by its name fails for one with a dot)
         try:
             sketch.setExpression(path, expression)
         except Exception as exc:
@@ -898,7 +899,7 @@ def _coincidences_to_partner(sketch, geo, pos):
             continue
         index = sketch.addConstraint([old])[0]
         if expression:
-            path = ".Constraints.%s" % old.Name if old.Name else "Constraints[%d]" % index
+            path = "Constraints[%d]" % index  # (by its name fails for one with a dot)
             try:
                 sketch.setExpression(path, expression)
             except Exception as exc:
@@ -1036,7 +1037,7 @@ def _trim_exact(sketch, geo, g, found):
             sketch.delGeometries([geo])
             return
         if c0 and c1:
-            sketch.split(geo, p1)  # geo = [first, p1], the new last curve = [p1, last]
+            sketch_split.split(sketch, geo, p1)  # geo = [first, p1], the new last curve = [p1, last]
             tail = (sketch.GeometryCount - 1, START)
             _cut_back(sketch, geo, END, p0)
             head = (geo, END)
@@ -1732,7 +1733,7 @@ def _restore_helper_ties(sketch, geo, ties):
                 warn("%s not kept: it no longer fits the sketch" % what.strip())
                 continue
             if expression:
-                path = ".Constraints.%s" % con.Name if con.Name else "Constraints[%d]" % index
+                path = "Constraints[%d]" % index  # (by its name fails for one with a dot)
                 try:
                     sketch.setExpression(path, expression)
                 except Exception as exc:
@@ -1779,7 +1780,7 @@ def _trim_freecad(sketch, geo, g, point, piece):
             gid = _geometry_id(sketch, geo)
             sketch.delGeometries(own)
             geo = _index_by_id(sketch, gid)
-    sketch.trim(geo, App.Vector(point[0], point[1], 0))
+    sketch_split.trim(sketch, geo, App.Vector(point[0], point[1], 0))
     if piece is None:
         return  # a whole closed curve: FreeCAD's trim deletes it
     for _ in range(6):
@@ -1790,7 +1791,7 @@ def _trim_freecad(sketch, geo, g, point, piece):
         if not partly:
             return
         index, at = partly[0]
-        sketch.trim(index, at)
+        sketch_split.trim(sketch, index, at)
         log("Trim: the rest of the piece trimmed (FreeCAD's trim stopped at a helper)")
     warn("Trim: part of the piece may be left (FreeCAD's trim kept stopping short)")
 

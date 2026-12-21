@@ -21,7 +21,7 @@ CONSTRUCT tool. Every bug below was first shown by a check that failed on `devel
 | 7 | A part that starts with a Box or Cylinder placed off the origin; a pattern of quantity 1, or with every copy left out, or while its light preview shows: the whole part jumps to the origin. The same for a Remove step, a failed step, and a cut across bodies whose own step is off or that uses the body up. | FreeCAD drops the placement of a shape a step passes on unchanged. | 262f758f | G |
 | 8 | Mirror or pattern with a plane, axis, edge or path of another component that stands somewhere else: the copies land in the wrong place, without a word. | The reference was read as if it were in the patterned body. It is now kept as it stood when picked, so later moves do not change the pattern. | a03144d8 | H |
 | 9 | Point at Edge and Plane with a circle that lies in the plane: some point of the circle. Now refused with the reason. | Every point of it "crosses". | 3085e9cd | I |
-| 10 | The AI's `pattern_edit` with a plain distance or quantity on a pattern that follows a parameter: nothing changed. | The formula stayed and won. | this branch, "The AI's pattern_edit" | J |
+| 10 | The AI's `pattern_edit` with a plain distance or quantity on a pattern that follows a parameter: nothing changed. | The formula stayed and won. | c84397c0 | J |
 
 Outside the area: `parameters.py` (3, 4, 5), `remove.py`, `bodies.py`, `extrude_bodies.py`,
 `primitive_bodies.py` (7), `modify_bodies.py` (8, the joined mirror of several bodies).
@@ -62,7 +62,26 @@ that move or are deleted.
 
 ## Tests run
 
-(filled in below at the end of the hunt)
+On `develop` 93f1a136, which already holds all the fixes above (merged by the parent as 2161e6c1):
+
+- The area's 69 GUI scenarios (patterns, Mirror, constructions, parameters, inspect_qa...): 69 PASS.
+- 502 unit tests of the area and the modules changed: `Ran 502 tests in 212.146s`, `OK`.
+- `golden summary: {'pass': 720, 'xfail': 2}`
+- `headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing`
+- `docs summary: 259 items, 8 failed, 1964 calls`: **red.** get_sketch, sketch_constraint,
+  sketch_dimension, sketch_delete, sketch_polygon, set_parameter, cam_post and sketches.md line 112:
+  answers that differ from the recorded ones. None is about patterns or constructions; judging by
+  their text they follow from the AI, sketch and manufacture hunts (I did not trace each one). They
+  need recording again after the merges (`FISSION180_DOCS_RECORD=1`, then `make_ai_docs.py`);
+  sketches.md line 112 is written by hand and needs new text.
+- `agent summary: 81 checks, 0 failed`; `rebuild summary: 6 parts, 178 checks, 0 failed`;
+  `rebuild-mcp summary: 15 checks, 0 failed`; `recognize summary: 71 parts, 0 failed`
+
+The whole unit suite ran once, on 2161e6c1: `Ran 6845 tests in 1841.735s`,
+`FAILED (failures=2, skipped=24)`. Both failures were `test_edge_kinds_freecad` (an AI revolve,
+"Wires are not coplanar"). It failed the same way on `develop` before this branch was merged
+(4b0adb51), passed on this branch alone (cdd512f0) and passes again on 93f1a136. The whole suite was
+not run again on 93f1a136.
 
 ## Change list
 

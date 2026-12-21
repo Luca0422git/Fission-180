@@ -222,6 +222,7 @@ def plain_value(number, unit="mm"):
 # them as an expression and spends the next Enter working them out (the dialog keeps the
 # formula: preview.FormulaInput). A parameter's name is no such sum.
 _UNIT_WORDS = r"(?:mm|cm|m|um|in|inch|inches|ft|foot|feet|thou|mil|deg|°|rad|\"|')"
+_SIGNED = re.compile(r"\s*[-+]\s*[\d.,]+\s*[^\W\d_]*[\"'°]?\s*")  # "-5", "-2.5 cm"
 _ARITHMETIC = re.compile(
     r"\s*[-+]?\s*[(]*\s*[\d.,]+\s*%s?\s*[)]*(?:\s*[-+*/]\s*[(]*\s*[\d.,]+\s*%s?\s*[)]*)+\s*"
     % (_UNIT_WORDS, _UNIT_WORDS)
@@ -290,6 +291,9 @@ class _FractionEnter(QtCore.QObject):
                     # Enter was also its OK, and the dialog went with the reason (2026-12-21
                     # hunt)
                     field.settle_typed()
+                    from .extrude_finish import typed_again
+
+                    typed_again()  # (the next number replaces the value put back)
                     return True
                 if field._settle_fraction():
                     # this Enter would only make FreeCAD's box rewrite the text: the same
@@ -298,7 +302,9 @@ class _FractionEnter(QtCore.QObject):
                     QtCore.QTimer.singleShot(0, lambda: _press_again(obj, key, mods, field))
                     return True
                 typed = field._typed
-                if typed and _ARITHMETIC.fullmatch(typed):
+                # (a minus alone too: "-5" is a formula to FreeCAD's box, and the dialog stayed
+                # open on it; the primitives had their own cure, EnterTakesNumber)
+                if typed and (_SIGNED.fullmatch(typed) or _ARITHMETIC.fullmatch(typed)):
                     # a formula ("1/2", "100/2"): FreeCAD's box takes this Enter to work it
                     # out (the dialog keeps the formula), and the same Enter again finishes
                     field._again = True
@@ -782,8 +788,13 @@ def handle_size_at(view, point, pixels=None, lo=None, hi=None):
 
     pixels = arrow_box_core.ARROW_PIXELS if pixels is None else pixels
     lo = arrow_box_core.MIN_SIZE if lo is None else lo
-    scale = pointer.drawn_pixel_mm(view, point) or mm_per_pixel(view, point)  # (VR's own size there)
-    return arrow_box_core.handle_size(scale, pixels, lo, hi)
+    return arrow_box_core.handle_size(drawn_mm_per_pixel(view, point), pixels, lo, hi)
+
+
+def drawn_mm_per_pixel(view, point):
+    """mm_per_pixel for something drawn at a size in millimetres: the headset's own while VR shows
+    the view (the hidden desktop camera's zoom says nothing there)."""
+    return pointer.drawn_pixel_mm(view, point) or mm_per_pixel(view, point)
 
 
 def on_top_root(coin, place):
@@ -1460,10 +1471,11 @@ class TypeOverView:
     dialog's current value box (`panel.typing_box()`: the box of the handle last dragged
     or hovered, else the main one), which takes the keyboard with its text selected, so the
     person types straight on; Enter there is OK, as always in the box. A dialog without a
-    box (or none shown yet) can name a field instead (`panel.typing_field()`: the Box
-    dialog while it is placed). An event filter on the 3D view's widgets (where the keys
-    arrive), active only while the dialog is open; it never acts inside an open sketch,
+    box (or none shown yet) names a field instead (`panel.typing_field()`: by default the
+    main value's). With neither, the number does nothing: no view key either. An event
+    filter on the 3D view's widgets (where the keys arrive), active only while the dialog is open; it never acts inside an open sketch,
     while a field or box has the keyboard, or on one of Fission 180's own key shortcuts.
+    The window itself is watched too, for the keys nothing in it took.
     remove() when the dialog closes (taskui.Panel does both)."""
 
     BURST = 1.5  # seconds: keys this close follow each other into the same field
@@ -1472,7 +1484,9 @@ class TypeOverView:
     def __init__(self, panel):
         self.panel = panel
         self.last = (None, 0.0)
+        self.on_their_way = 0  # keys _filter took that _type has not put in the field yet
         self.targets = []
+        self.window = None
         self.filter = _GuardFilter(self)  # a class made once (E8-01, see _MoveFilter)
         try:
             gl = view_widget()
@@ -1481,6 +1495,12 @@ class TypeOverView:
                 parent = gl.parentWidget()
                 if parent is not None and parent.metaObject().className() == self.VIEWER:
                     self.targets.append(parent)  # a real keyboard sends the keys here
+            # ...or, after a dialog was closed, to the Tasks panel (nothing gives the 3D view
+            # the keyboard back until it is clicked): a key nobody there wants comes up to
+            # the window, where FreeCAD's view key took it
+            if gl is not None:
+                self.window = Gui.getMainWindow()
+                self.targets.append(self.window)
             for widget in self.targets:
                 widget.installEventFilter(self.filter)
         except Exception as exc:
@@ -1504,7 +1524,11 @@ class TypeOverView:
             panel = self.panel
             if panel is None or getattr(panel, "_closed", True):
                 return False
-            if not isinstance(event, QtGui.QKeyEvent) or not is_value_key(event):
+            if not isinstance(event, QtGui.QKeyEvent):
+                return False
+            if self.on_their_way:
+                return self._follow(event)
+            if not is_value_key(event):
                 return False
             text = event.text()
             if not text or _typing_somewhere() or sketch_open() or _shortcut_key(text):
@@ -1512,19 +1536,47 @@ class TypeOverView:
             target = panel.typing_box() if hasattr(panel, "typing_box") else None
             if target is None and hasattr(panel, "typing_field"):
                 target = panel.typing_field()
-            if target is None:
-                return False
             event.accept()  # ShortcutOverride accepted: FreeCAD's view key does not fire
-            if kind == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
+            if kind == QtCore.QEvent.ShortcutOverride and obj is self.window:
+                # the keyboard is on something that takes no number (the Tasks panel, a
+                # drop-down, the browser, whose list would search for it): the view gets it,
+                # and with it the key press that follows
+                self.targets[0].setFocus(QtCore.Qt.OtherFocusReason)
+                return True
+            # (without a field for it too: a "3" typed before anything was picked turned the
+            # view to FreeCAD's right view, and the sketch was gone from the screen)
+            if target is not None and kind == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
                 now = time.time()
                 fresh = self.last[0] is not target or now - self.last[1] > self.BURST
                 self.last = (target, now)
-                key = event.key()
-                QtCore.QTimer.singleShot(0, lambda: self._type(target, key, text, fresh))
+                self._send(target, event.key(), text, fresh)
             return True
         except Exception as exc:
             warn("typing over the view: %s" % exc)
             return False
+
+    def _follow(self, event):
+        """A key typed right behind a digit that has not reached its field yet (the program was
+        busy, or a quick hand): it goes the same way, after it. The Enter of "10 Enter" was
+        taken first and refused an empty 0, the m of "10mm" opened Move (2026-12-21)."""
+        if event.modifiers() & (
+            QtCore.Qt.ControlModifier | QtCore.Qt.AltModifier | QtCore.Qt.MetaModifier
+        ):
+            return False
+        event.accept()
+        if event.type() == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
+            self.last = (self.last[0], time.time())
+            self._send(self.last[0], event.key(), event.text(), False)
+        return True
+
+    def _send(self, target, key, text, fresh):
+        self.on_their_way += 1
+
+        def go():
+            self.on_their_way -= 1
+            self._type(target, key, text, fresh)
+
+        QtCore.QTimer.singleShot(0, go)
 
     def _type(self, target, key, text, fresh):
         try:
@@ -1534,8 +1586,9 @@ class TypeOverView:
                 edit = target if _alive(target) else None
                 if edit is None or not edit.isVisible():
                     return
-                edit.setFocus(QtCore.Qt.OtherFocusReason)
-                edit.selectAll()  # the first key replaces the value, like Fusion's box
+                if fresh or not edit.hasFocus():
+                    edit.setFocus(QtCore.Qt.OtherFocusReason)
+                    edit.selectAll()  # the first key replaces the value, like Fusion's box
             else:
                 edit = target.widget.findChild(QtWidgets.QLineEdit)
                 if edit is None:
@@ -2143,6 +2196,8 @@ class Panel:
 
     def finish_layout(self):
         self.layout.addRow(self.message)
+        # once the dialog is built: its own guards (most make them after this) come first
+        QtCore.QTimer.singleShot(0, self._guard_keys)
         if self.DESIGN_UNIT_TEXTS:
             try:  # the dialog's messages say lengths in the design's units
                 from . import design_units
@@ -2150,6 +2205,34 @@ class Panel:
                 design_units.follow_in_labels(self.form, self.doc)
             except Exception as exc:
                 warn("dialog texts in the design's units: %s" % exc)
+
+    def _guard_keys(self):
+        """Esc cancels, Enter is OK and Ctrl+Z cancels, wherever the keyboard focus is, also in
+        a dialog that has no guards of its own (New Component, Move to Component, Create
+        Drawing, Refold, the flat pattern's exports: with the focus in the 3D view neither Esc
+        nor Enter did anything there)."""
+        if self._closed or getattr(self, "_escape_guard", None) is not None:
+            return
+        if callable(getattr(self, "escape", None)):
+            return  # a drawing's dialog: its sheet hands it the keys (drawing_ui)
+        try:
+            from . import preview
+
+            self._key_guards = [
+                preview.EscapeCancels(self),
+                preview.UndoCancels(self),
+                preview.EnterFinishes(self),
+            ]
+        except Exception as exc:
+            warn("the dialog's keys: %s" % exc)
+
+    def _drop_key_guards(self):
+        guards, self._key_guards = getattr(self, "_key_guards", None) or [], None
+        for guard in guards:
+            try:
+                guard.remove()
+            except Exception as exc:
+                warn("the dialog's keys: %s" % exc)
 
     # -- a number typed over the 3D view --------------------------------------------------
     def typing_box(self):
@@ -2161,7 +2244,28 @@ class Panel:
         return None
 
     def typing_field(self):
-        """The dialog field such a number goes to when no box is shown (override), or None."""
+        """The dialog field such a number goes to when no box is shown (nothing picked yet, or
+        its arrow is off the screen), or None: by default the field of the main value box,
+        else the first of the dialog's own `fields`. A beginner types the size first and
+        picks second (2026-12-21): the number must not be lost."""
+        try:
+            key = getattr(getattr(self, "value_boxes", None), "default", None)
+            fields = getattr(self, "fields", None)
+            fields = fields if isinstance(fields, dict) else {}
+            key = (key or "").split("#")[0]  # (Shell's "inside#0")
+            names = (key, key + "_field", "field") if key else ("distance", "angle")
+            found = [getattr(self, name, None) for name in names] + [fields.get(key)]
+            for field in found + list(fields.values()):
+                widget = getattr(field, "widget", None)
+                if (
+                    isinstance(widget, QtWidgets.QWidget)
+                    and widget.isVisible()
+                    and widget.isEnabled()
+                    and widget.findChild(QtWidgets.QLineEdit) is not None
+                ):
+                    return field
+        except Exception as exc:
+            warn("typing over the view: %s" % exc)
         return None
 
     def _remove_typing(self):
@@ -2426,6 +2530,7 @@ class Panel:
             lambda: self._timer.stop(),
             self.cleanup,
             self._remove_typing,
+            self._drop_key_guards,
         ):
             try:
                 step()
@@ -2475,6 +2580,7 @@ class Panel:
         except Exception as exc:
             warn("could not rebuild the later steps: %s" % exc)
         self._remove_typing()
+        self._drop_key_guards()
         Gui.Control.closeDialog()
         # Fusion clears the selection when a command ends. A selection left behind
         # was picked up by the next command (a second Extrude re-used the first
@@ -2497,3 +2603,4 @@ class Panel:
         if allow is not None:
             allow(True)
         self._remove_typing()
+        self._drop_key_guards()

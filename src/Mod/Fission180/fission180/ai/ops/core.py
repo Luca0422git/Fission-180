@@ -55,6 +55,78 @@ class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
 
 
+def sketch_edge(sketch, spec, what, default=""):
+    """The edge of `sketch` a tool names -> its element name ("Edge3"), or `default` when the
+    spec names none: {"curve": i} is get_sketch's curve index (from 0, as get_sketch lists
+    them); {"edge": n} the sketch's n-th edge (from 1). A number out of range, or a curve that
+    is no edge of the sketch (a construction curve, a point), is refused with why (it was
+    "the splitting tool no longer exists", AI report 2026-12-20 issue 7)."""
+    label = getattr(sketch, "Label", "the sketch")
+    edges = list(sketch.Shape.Edges) if not sketch.Shape.isNull() else []
+    if "curve" in spec:
+        try:
+            index = int(spec["curve"])
+        except (TypeError, ValueError):
+            raise BuildError("%s: curve must be a number (get_sketch's index)" % what)
+        count = sketch.GeometryCount
+        if not 0 <= index < count:
+            raise BuildError(
+                "%s: curve %d is out of range: %s has curves 0 to %d (get_sketch's indexes, "
+                "from 0)" % (what, index, label, count - 1)
+            )
+        if sketch.getConstruction(index):
+            raise BuildError(
+                "%s: curve %d of %s is a construction curve: it is no edge of the sketch's "
+                "shape" % (what, index, label)
+            )
+        geo = sketch.Geometry[index]
+        if isinstance(geo, Part.Point):
+            raise BuildError("%s: curve %d of %s is a point, not a curve" % (what, index, label))
+        name = _matching_edge(sketch, geo, edges)
+        if name is None:
+            raise BuildError(
+                "%s: curve %d of %s is not in the sketch's shape (is the sketch solved?)"
+                % (what, index, label)
+            )
+        return name
+    if "edge" in spec:
+        try:
+            number = int(spec["edge"])
+        except (TypeError, ValueError):
+            raise BuildError("%s: edge must be a number (from 1)" % what)
+        if not 1 <= number <= len(edges):
+            raise BuildError(
+                "%s: edge %d is out of range: %s has edges 1 to %d (edge counts from 1; to name "
+                "a curve by get_sketch's index, which starts at 0, give curve: n instead)"
+                % (what, number, label, len(edges))
+            )
+        return "Edge%d" % number
+    return default
+
+
+def _matching_edge(sketch, geo, edges):
+    """The name of the edge of the sketch's shape that is curve `geo` (the shape's edges are
+    sorted into wires, not in the curves' order): the one whose middle and length match."""
+    try:
+        own = geo.toShape()
+        own.Placement = sketch.Placement.multiply(own.Placement)
+        mid = own.valueAt((own.FirstParameter + own.LastParameter) / 2.0)
+        length = own.Length
+    except Exception:
+        return None
+    best, gap = None, None
+    for i, edge in enumerate(edges, start=1):
+        try:
+            if abs(edge.Length - length) > 1e-6 * max(1.0, length):
+                continue
+            far = edge.distToShape(Part.Vertex(mid))[0]
+        except Exception:
+            continue
+        if far < 1e-6 and (gap is None or far < gap):
+            best, gap = "Edge%d" % i, far
+    return best
+
+
 _PLANE_ROLE = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
 _AXIS_ROLE = {"X": "X_Axis", "Y": "Y_Axis", "Z": "Z_Axis"}
 
@@ -968,16 +1040,53 @@ def draw(sketch, geometry, first_index=0, notes=None):
             sketch.addGeometry(Part.Ellipse(_v(cx, cy), major, minor))
         elif "spline_loop" in item:  # a closed smooth B-spline through the points
             curve = Part.BSplineCurve()
-            curve.interpolate([_v(x, y) for x, y in item["spline_loop"]], PeriodicFlag=True)
+            pts = item["spline_loop"]
+            if len(pts) > 3 and _same_place(pts[0], pts[-1]):
+                pts = pts[:-1]  # (it closes by itself)
+            curve.interpolate([_v(x, y) for x, y in pts], PeriodicFlag=True)
             sketch.addGeometry(curve)
         elif "control_spline" in item:  # a spline by its control points (spline_def)
             sketch.addGeometry(_control_spline(item["control_spline"]))
         elif "segments" in item:  # a closed chain of lines, arcs and open splines
             start = len(sketch.Geometry)
-            for segment in item["segments"]:
-                sketch.addGeometry(_segment(segment, notes))
+            pieces = [_segment(segment, notes) for segment in item["segments"]]
+            for piece in pieces:
+                sketch.addGeometry(piece)
+            if notes is not None:
+                loose = _loose_ends(pieces)
+                if loose:
+                    notes.append(loose)
             join_curves(sketch, start)
     _add_named(sketch, pending)
+
+
+def _same_place(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) <= 1e-7
+
+
+def _loose_ends(pieces):
+    """A sentence when the pieces of a "segments" chain, meant to be closed, leave ends that
+    meet nothing (no area is made there), else None."""
+    try:
+        ends = []
+        for piece in pieces:
+            a, b = piece.StartPoint, piece.EndPoint
+            if (a - b).Length > 1e-4:
+                ends += [a, b]
+        loose = [
+            p for i, p in enumerate(ends)
+            if not any(i != j and (p - q).Length <= 1e-4 for j, q in enumerate(ends))
+        ]
+        if not loose:
+            return None
+        return "Careful: the segments do not close: %s." % (
+            "the end at [%g, %g] meets nothing" % (loose[0].x, loose[0].y)
+            if len(loose) == 1
+            else "the ends at %s meet nothing"
+            % ", ".join("[%g, %g]" % (p.x, p.y) for p in loose[:4])
+        )
+    except Exception:
+        return None
 
 
 def _add_named(sketch, pending):
@@ -1183,6 +1292,8 @@ def _polyline(sketch, pts):
     held there, as the Line tool ties them while drawing. (Hunt of 2026-12-21: an L outline's
     thickness changed from 5 to 8 tilted every side of the bracket: only its corners were
     joined.)"""
+    if len(pts) > 3 and _same_place(pts[0], pts[-1]):
+        pts = pts[:-1]  # (the outline closes by itself: its first corner given again at the end)
     pts = [tuple(p) for p in pts]
     first = _lines_closed(sketch, pts)
     count = len(pts)

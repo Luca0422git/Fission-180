@@ -159,6 +159,13 @@ def check_repair():
         r, _report = mesh.repair_mesh(mixed, kind)
         _print(abs(mesh.signed_volume(r) - 2000) < 1e-3,
                "Repair %s turns it: %.1f of 2000 mm3" % (kind, mesh.signed_volume(r)))
+    sheet = Mesh.Mesh([[(0, 0, 0), (10, 0, 0), (10, 10, 0)], [(0, 0, 0), (10, 10, 0), (0, 10, 0)]])
+    r, report = mesh.repair_mesh(sheet)
+    _print("no space" in report["advice"] and "it can be printed" not in report["advice"],
+           "a flat sheet closed on itself is no solid, and it is said: %s" % report["advice"])
+    _s, exc = _try(lambda: insert.solid_from_mesh(r))
+    _print(isinstance(exc, insert.InsertError) and "no space" in str(exc),
+           "  nor is it converted: %s" % exc)
     hollow = mesh.shell_mesh(Mesh.createSphere(10, 30), 1)
     want = mesh.signed_volume(hollow)
     for name, body in (("a hollow ball", hollow), ("one inside out", _turned(hollow))):
@@ -179,6 +186,12 @@ def check_cut():
             _print(all(abs(a - b) < 1e-3 for a, b in zip(volumes, want))
                    and not kept.countNonUniformOrientedFacets(),
                    "%s (%s) of an inside-out cube: %s, want %s" % (kind, fill, volumes, want))
+
+
+    box = Mesh.createBox(10, 10, 10)
+    _r, exc = _try(lambda: mesh.plane_cut_mesh(box, (0, 0, 4.9999999), (0, 0, 1), "Split Body"))
+    _print(isinstance(exc, MeshError), "a plane a ten-millionth of a mm under the top does not "
+           "make a second body of no volume: %s" % exc)
 
 
 def check_smooth():
@@ -527,10 +540,45 @@ def check_once():
         App.closeDocument(doc.Name)
 
 
+def check_empty():
+    """The empty mesh of a step just made: a Zebra on a mesh body asked for its first face and
+    FreeCAD crashed (Smooth with a Zebra on, scenario meshinspect2_inspect)."""
+    print("mesh hunt start empty", flush=True)
+    _print(mesh.facing(Mesh.Mesh()) is None, "an empty mesh has no first face")
+    _print(mesh.facing(Mesh.createBox(1, 1, 1)) is not None, "a box has one")
+
+
+def check_scan():
+    """Convert Mesh of a noisy scan: an edge that could not be made beside a flat sliver of two
+    triangles gave back the plane of 7,296 triangles on its other side as well (13,482 faces, 67 s)."""
+    import random
+
+    import FreeCAD as App
+    import MeshPart
+    import Part
+
+    print("mesh hunt start scan", flush=True)
+    plate = Part.makeBox(40, 30, 8)
+    for x, r in ((12, 5), (30, 3)):
+        plate = plate.cut(Part.makeCylinder(r, 8, App.Vector(x, 15, 0)))
+    points, facets = mesh.topology(MeshPart.meshFromShape(Shape=plate, MaxLength=0.7))
+    chance = random.Random(4)
+    scan = mesh.from_topology(
+        [tuple(c + chance.gauss(0, 0.01) for c in p) for p in points], facets
+    )
+    solid, exc = _try(lambda: insert.solid_from_mesh(scan, "Prismatic"))
+    faces = len(solid.Faces) if solid is not None else None
+    _print(solid is not None and solid.isValid() and faces < 5000
+           and abs(solid.Volume - mesh.volume(scan)) < 0.005 * solid.Volume,
+           "a plate of %d triangles with 0.01 mm of noise: %s faces %s"
+           % (scan.CountFacets, faces, exc or ""))
+
+
 CASES = {"read": check_read, "files": check_files, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
          "remesh": check_remesh, "convert": check_convert, "groups": check_groups,
          "pieces": check_pieces, "components": check_components,
-         "scale": check_scale, "once": check_once}
+         "scale": check_scale, "once": check_once, "scan": check_scan,
+         "empty": check_empty}
 
 
 def main(names=None):

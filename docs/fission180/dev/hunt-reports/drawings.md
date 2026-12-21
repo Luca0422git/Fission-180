@@ -82,7 +82,27 @@ went on. The checks are in `Fission180Tests/headless/drawing_hunt3_check.py` (ru
 
 ## Tests run
 
-See the end of this file's last commit; updated at the end of the hunt.
+After the last merge of `origin/develop` (2a028ac6):
+
+- GUI, every scenario with "drawing" in its name (48): 47 passed at once; `ai_drawing_part` failed on "every change of
+  the drawing was one undo step named AI", because Undo now keeps 100 steps and the check met `new_design`'s own
+  "Add a Body". The check leaves that one step out now: `ai_drawing_part: PASS (67 checks)`. New:
+  `drawing_deleted_hole: PASS (58 checks)`, `drawing_turned_view: PASS (24 checks)`.
+- `drawing hunt3 check done 103`, no BAD. The 29 unit test files of drawings, picks, refind and undo: all passed.
+
+Before that merge (develop at 20ace318):
+
+- 16 other scenarios that open drawings (replay_animation, replay_27_hilt, replay_manufacture, vex_duplicate,
+  components_handover, ...): all passed.
+- `headless summary: 1103 calls, 0 failed, 224 tools called, 0 missing`; `agent summary: 81 checks, 0 failed`;
+  `recognize summary: 71 parts, 0 failed`.
+- All unit test files (in two parts, the second one three at a time): one failure,
+  `test_ai_docs_review ... test_boilerplate_does_not_fill_the_results`, the same on develop without this branch;
+  develop has repaired it since.
+- `check_waits: fixed waits 0 (allowed 0)`.
+
+Failures seen on the way, for honesty: one GUI batch failed as a whole because of number 21, and one because
+it was started while a merge conflict was still in `drawing_actions.py`; both were run again in full.
 
 ## Change list
 

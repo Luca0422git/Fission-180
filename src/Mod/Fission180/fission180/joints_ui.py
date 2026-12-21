@@ -2446,6 +2446,10 @@ class JointOriginPanel(_OffsetFormulas, _JointsPanel):
         self.origin = feature
         self.pick = None
         self.snap = None
+        try:  # (as Joint: a body left selected spoiled the first click on that part)
+            Gui.Selection.clearSelection()
+        except Exception:
+            pass
         super().__init__(
             doc, "Joint Origin" if feature is None else "Edit Joint Origin", feature is not None
         )
@@ -3265,8 +3269,11 @@ class Watch:
                 tidy = False
             if tidy:
                 doc.openTransaction("Remove joints of deleted components")
-                removed = joints.tidy(doc)
-                _close_step(doc, abort=not removed)
+                removed = 0
+                try:
+                    removed = joints.tidy(doc)
+                finally:  # (also when it fails: the step stayed open)
+                    _close_step(doc, abort=not removed)
                 if removed:
                     preview.recompute(doc)
             for origin in joints.joint_origins(doc):

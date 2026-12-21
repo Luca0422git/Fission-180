@@ -200,6 +200,13 @@ def _global_face(obj, sub):
     try:
         face = obj.Shape.getElement(sub)
     except Exception:
+        if obj.TypeId == "Sketcher::SketchObject" and sub.startswith("Edge"):
+            count = len(obj.Shape.Edges) if not obj.Shape.isNull() else 0
+            raise SplitError(
+                "%s of %s, the curve it splits along, is not there: the sketch has %d edges "
+                "(Edge1 to Edge%d). Edit the Split Body and pick the sketch curve again."
+                % (sub, obj.Label, count, count)
+            )
         raise SplitError(
             "The splitting tool no longer exists (an earlier step changed the model). Edit the "
             "Split Body and pick the splitting tool again."
@@ -579,7 +586,7 @@ def _copy_look(source, body):
     try:
         from . import appearance
 
-        appearance.copy_body_appearance(source, body)
+        appearance.copy_body_appearance(source, body, in_place=True)
     except Exception:
         pass
 

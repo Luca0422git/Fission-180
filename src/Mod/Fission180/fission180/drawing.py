@@ -1372,11 +1372,13 @@ def _shift_key(view, parent, line):
     """What an auxiliary view's shift depends on: the two views' axes, scales and turns,
     its edge, and the parts (their shapes and where they stand)."""
     try:
+        from . import shape_id
+
         parts = []
         for src in list(getattr(view, "Source", []) or []):
             if alive(src):
                 parts.append(
-                    (src.Name, src.Shape.hashCode(), str(src.getGlobalPlacement()))
+                    (src.Name, shape_id.of(src.Shape), str(src.getGlobalPlacement()))
                 )
         return (
             tuple(axes_of(view)),
@@ -4272,11 +4274,11 @@ def export_dxf(page, path):
                     )
         except Exception as exc:
             warn("DXF: %s: %s" % (getattr(obj, "Label", "?"), exc))
-    folder = os.path.dirname(path)
-    if folder:
-        os.makedirs(folder, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\r\n") as handle:
-        handle.write(dxf.to_text())
+    from . import export
+
+    with export.whole(path, DrawingError) as part:
+        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
+            handle.write(dxf.to_text())
     return path
 
 

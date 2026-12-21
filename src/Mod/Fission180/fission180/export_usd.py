@@ -224,14 +224,11 @@ def write_usdz(path, parts, name="Design"):
     folder = os.path.dirname(path)
     if folder and not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
-    partial = path + ".part"
-    with open(partial, "wb") as handle:
-        handle.write(data)
-    try:
-        os_files.replace_file(partial, path)
-    except PermissionError as exc:
-        os.remove(partial)
-        raise UsdError(os_files.held_text(path)) from exc
+    from . import export
+
+    with export.whole(path, UsdError) as partial:
+        with open(partial, "wb") as handle:
+            handle.write(data)
     return sum(len(p["triangles"]) for p in parts if p.get("points") and p.get("triangles"))
 
 

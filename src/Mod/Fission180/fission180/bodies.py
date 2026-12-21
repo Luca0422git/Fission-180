@@ -438,6 +438,33 @@ def global_shape(obj, copy=True):
     return out
 
 
+_BOXES = {}  # (document, object) -> (its shape, its parent's placement, its box)
+
+
+def global_box(obj):
+    """global_shape(obj).BoundBox (None without a shape), remembered while the object and its
+    place stay the same: Create Sketch, Box, Text... ask for every body when they open, and
+    the copy took 0.2 s for a body of 1700 faces. The box is shared: callers only read it."""
+    shape = obj.Shape
+    if shape.isNull():
+        return None
+    parent = obj.getParentGeoFeatureGroup()
+    place = parent.getGlobalPlacement().toMatrix().A if parent is not None else None
+    key = (obj.Document.Name, obj.Name)
+    kept = _BOXES.get(key)
+    if kept is not None and kept[0].isSame(shape) and kept[1] == place:
+        return kept[2]
+    box = global_shape(obj).BoundBox
+    _BOXES.pop(key, None)
+    while len(_BOXES) >= BOXES_KEPT:
+        _BOXES.pop(next(iter(_BOXES)))  # (the oldest)
+    _BOXES[key] = (shape, place, box)
+    return box
+
+
+BOXES_KEPT = 64
+
+
 def to_local(shape, body):
     """A shape in design coordinates moved into `body`'s own coordinates (a copy)."""
     out = baked(shape)

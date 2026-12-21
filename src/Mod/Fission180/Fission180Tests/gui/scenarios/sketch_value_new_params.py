@@ -349,6 +349,10 @@ def d_drawn():
     h.check("D Dia was made: 12 mm", params().get("Dia") == (12.0, "mm", ""), params())
     bound = bound_since()
     h.check("D its dimension follows Dia", len(bound) == 1 and "Dia" in bound[0], bound)
+    from fission180 import sketch_mode
+
+    # (a new box can be made at the deleted one's address: kept, it counted as typed into)
+    h.check("D the drawn circle's value box is forgotten", sketch_mode.current()._typed is None)
     mark()  # (the circle tool goes on: the next circle)
 
 
@@ -370,7 +374,13 @@ def d_formula():
     session = sketch_mode.current()
     if session._typed is None:
         session._typed = QtWidgets.QApplication.focusWidget()
-    type_chars("=Dia + 3\n")
+    # the mouse is nudged in the middle of the formula, and just before Enter: FreeCAD gives the
+    # keyboard to its own box at every move, and the formula was thrown away
+    type_chars("=Di")
+    st.move(V(71, 25, 0))
+    type_chars("a + 3")
+    st.move(V(70, 24, 0))
+    type_chars("\n")
 
 
 def d_drawn2():

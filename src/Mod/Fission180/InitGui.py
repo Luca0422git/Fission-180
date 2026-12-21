@@ -71,6 +71,12 @@ def _fission180_startup():
         shell.startup()
     except Exception as exc:  # never take FreeCAD down with us
         FreeCAD.Console.PrintError("[Fission 180] startup check failed: %s\n" % exc)
+    try:  # the old menus FreeCAD keeps at every workbench switch (each sketch: two) go
+        from fission180 import menu_leftovers
+
+        menu_leftovers.install()
+    except Exception as exc:
+        FreeCAD.Console.PrintWarning("[Fission 180] old menus: %s\n" % exc)
 
 
 # Python's garbage collector on the window's thread only: run on a worker thread it could

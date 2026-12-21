@@ -10,61 +10,155 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ## 0.1.0-beta.4.5.3
 
-**A VR patch for the Quest: the right-click menu.** All in Fission 180's own files. On the Quest,
-install this `.apk` from this page by hand, once: from this version on, the app tells you itself
-when a newer one is out.
+**The big bug hunt, and a steady Quest.** Every part of the program was tried out, by hand and by
+test, to break it: more than 250 bugs were found and fixed. All in Fission 180's own files. On the
+Quest, install this `.apk` from this page by hand, once: from this version on, the app tells you
+itself when a newer one is out.
+
+### The ten that matter most
+
+- **Your parts no longer disappear after Ctrl+Z** of a sketch edit.
+- **Saving never replaces a good design with a broken one**, also when the disk is full or the
+  network drive goes away; a window says so when a design was not saved.
+- **On the Quest the laser works again after an extrude**: planes and faces can be picked, and
+  sketching on a part's top draws what you see. One press of A opens the menu, one press closes it.
+- **Drawing and typing sizes is much harder to break:** fast typing, formulas, fractions, units,
+  minus signs, Undo half way, double-clicks and wrong text all do what they say, or say why not.
+- **Sketches on moved or turned parts open on the part**, not back at the origin.
+- **Later steps keep the right edges and faces** when an early step is changed, taken away or
+  switched off.
+- **Press Pull is right on chamfered and slanted parts**, and says where it has to stop.
+- **Drawing across a sketch area you have extruded** no longer makes parts of the solid vanish.
+- **Parts with hundreds of rounded edges or thousands of faces** no longer freeze the program.
+- **An AI app that builds in Fission** gets clear answers, and what it builds holds together.
 
 ### Added
 
-- **The Quest app now tells you when a new version is out.** When Fission 180 starts (and when
-  you choose Check for Updates) it looks for a newer version; if there is one, a box in VR says
-  so, with **Update now** and **Later**. Update now has the headset's browser download the new
-  app: open the download and it installs over the old one, keeping your designs and settings.
-  Later stops asking until an even newer version comes out.
+- **The Quest app tells you when a new version is out.** When Fission 180 starts (and when you
+  choose Check for Updates) it looks for a newer version; if there is one, a box in VR says so, with
+  **Update now** and **Later**. Update now has the headset's browser download the new app: open the
+  download and it installs over the old one, keeping your designs and settings. Later stops asking
+  until an even newer version comes out.
+- **Undo goes back 100 steps** (it was 20).
+- **MESH > MODIFY > Scale Mesh.**
+- **Move and Copy distances are parameters**, and take formulas, like every other size.
 
-### Fixed
+### Quest and VR
 
-- **A opens the right-click (radial) menu and A closes it again.** Pressing A over and over no
-  longer piles up menus you cannot get rid of: only one menu is ever open.
-- **The radial menu has no solid grey-blue rectangle behind it in VR**: only the ring, its
-  buttons and the list show, and clicking the empty space around the ring closes the menu, as on
-  the computer.
-- **The menu's Repeat button** says "Repeat Measure", not "Repeat Repeat Measure".
-- **Sketching in VR is steady.** The laser stays still while your hand is still and still follows
-  quick moves at once, and a point that snapped to a corner, a midpoint or the grid stays snapped
-  while your hand shakes a little.
-- **Open on a linked component** (right-click in the browser) keeps that design in front: on a
-  slow computer the menu, closing late, could hand the front back to the design you came from.
+- The radial menu has no solid rectangle behind it, never piles up, and clicking beside it closes it.
+- Sketching is steady: the laser stays still while your hand is still, and a point that snapped stays
+  snapped while your hand shakes a little.
+- The laser snaps to the grid lines you see (finer as you zoom in), shapes get exactly the size the
+  grid shows, and small circles no longer vanish.
+- Create Sketch's plane squares, joint and surface arrows and right-angle marks have a size you can
+  see and hit, also with a big part round them.
+- The laser no longer stops at empty, invisible parts of a panel, and recovers by itself after an error.
+- Snapping keeps working after you type a size on the number pad; a typed value counts when you
+  press OK; Next goes round a dialog's values.
+- B closes an open menu and windows such as Properties; Fit and Find in Window bring the design in
+  front of you; small faces can be picked at true size; renaming in the browser keeps the name.
 
-- **Sketches you draw again keep their extrudes.** Delete a sketch's lines and draw new ones: the
-  extrudes and cuts made from it use the new drawing instead of failing with "a sketch profile it
-  was made from is gone", and an extrude from another body's sketch no longer jumps to a turned
-  position.
-- **Offset Face and Press Pull on flat faces** move the faces and stretch their neighbours to meet
-  them, like Fusion: offsetting every face keeps the same faces, without little steps along the
-  edges, and a slanted face beside a pulled one is no longer swallowed.
-- **Shell and Offset say what is really wrong** when FreeCAD's geometry kernel cannot do a part at
-  any thickness, instead of "too thick: the walls run into each other".
+### Sketch
 
-### Fixed for AI apps (from a night of an AI building a real part)
+- Selecting everything and pressing Delete no longer closes the program. Undo or Redo in the middle
+  of a shape no longer breaks the sketch. Ctrl+S keeps you in the sketch.
+- `2 in`, `20,5`, `1 1/2`, `5' 6"`, 1/8" and signs pasted from web pages are understood. A value that
+  makes no sense (`1e999`, `10/0`, `5 kg`) is refused in words and the shape stays.
+- A formula or a name typed while drawing is no longer lost when the mouse moves, also for angles, a
+  polygon's Sides and a conic's Rho.
+- A formula no longer turns a line that runs left or down to the other side.
+- What would move a fixed curve, or shrink a line to nothing, is refused and names it. Symmetry no
+  longer leaves a broken sketch.
+- Trim, Break and Extend find curves that end on another curve, work on circles at every angle, keep
+  the shape of conics, splines and ellipses, and keep formulas and diameters.
+- Chamfer moves nothing else; polygons keep equal sides; mirrored slots and ellipses are held; Offset
+  takes a negative distance.
+- An outline that misses closing by a hair counts as closed. If an outline is open, red rings show
+  where, it can still be seen after Finish Sketch, and Extrude, Revolve and Press Pull tell you.
+- Touching circles and splines that cross themselves give the right areas.
+- The first dimension on a part's sketch no longer shrinks the whole part. New sketches on a face
+  open the right way up. A circle clicked onto a line stays where you clicked it.
+- 3D Sketch and Undo work together; Look At works on sketches; Esc and Enter really end Project; a
+  second click on a circle's centre no longer makes a circle of no size.
+- Sketches you draw again keep their extrudes.
 
-- **Nothing waits for an answer that may never come.** An AI app that writes over a file has to say
-  so (overwrite: true); without it the file is refused, by name, and nobody is asked. Before, a
-  question waited all night. Other questions count as "no" after 5 minutes, and a long save gets
-  its real answer instead of "answer lost".
-- **The AI's Extrude joins and cuts the bodies it really reaches**, like Fusion: a Join into another
-  body no longer makes a new body nobody asked for.
-- **The Front plane's direction** the AI is told matches where sketches and extrudes really go (+Y).
-- **The AI's sketch Offset:** + always means outside, the answer names the offset's dimension, a
-  minus value is refused with how to turn it round, and splines can be offset.
+### Features
 
-### Being looked into
+- **Extrude and Revolve:** a sketch with overlapping or touching shapes is taken whole; editing one
+  that uses a formula keeps its size and side; Two Sides takes a negative distance.
+- **Sweep, Pipe and Loft** refuse what would make a broken body and say why (a bend tighter than the
+  profile, profiles out of order), work with loose lines in the sketch, and keep to the profiles you
+  picked.
+- **Combine** keeps up with its tool bodies, and Combine and Extrude check their own result.
+- **Hole:** tapped holes keep their countersink and counterbore when a design is opened again; editing
+  a hole no longer moves it by a rounding; Taper Tapped through the part works for every size.
+- **Shell:** no more crash on half-round shapes, none of the inside left without saying so, sharp
+  outside walls on tapered boxes and cones, and the thickest wall found several times faster.
+- **Fillet and Chamfer** work at a modeled thread's rim and run-out, and on patterns of them.
+- **Offset Face, Press Pull, Move, Replace Face, Split Face, Delete Face:** faces stretch their
+  neighbours to meet them like Fusion; pockets, bosses and holes can be moved, tilted and pushed past
+  their chamfers; Move takes the faces of an imported part.
+- **Patterns and Mirror** follow their parameters both ways, work with planes, edges and paths of
+  other components, and no longer move the part at a quantity of 1.
+- **Planes and axes** stay on their part when you move or turn it.
+- **Sheet metal, plastic and surfaces:** right flat patterns with Tangent reliefs, Overlap corners and
+  a corner gap of 0; Rest, Lip and Snap Fit stay where they belong or say why not; Extend, Ruled and
+  Thicken make clean corners.
 
-- **On the Quest, a click in a sketch on a big extruded circle's top face could leave the laser
-  going straight through everything** (no circle drawn, no plane or face clickable after it). It
-  does not happen in our tests yet, so VR now watches for it: when the laser points at the design
-  but finds nothing for 2 seconds, a message says why (on the line under the right controller and
-  on the ≡ menu's Messages page). If you see it, a photo of that message shows us the cause.
+### Timeline, parameters, assemblies
+
+- Rolled back, a new sketch or feature goes in at the marker. Deleting several things is one Undo
+  step. Undo after an edit that broke later steps brings them all back.
+- A step that lost its face, no longer touches the part or could not be built is marked and says why.
+- A size is never rounded to the digits shown; a size typed in another unit is kept exactly; Change
+  Parameters keeps open on a wrong value, and deleting a step no longer breaks what was worked out
+  from it.
+- Change a part's size and whatever is jointed to it goes along. Break Link keeps joints and sketches;
+  Get Latest brings in new bodies and takes away deleted ones; copies of a component are changed
+  together, also when you sketch on a copy.
+- Remove takes away only what you selected. New Component ends with Enter and Esc from the 3D view.
+
+### Files, drawings, looks
+
+- Closing a design never writes over somebody else's work; Save As keeps inserted designs; a damaged
+  design is said to be damaged; exports are written whole or not at all; opening shows the design you
+  asked for, not one whose name begins the same.
+- **Windows:** no more black windows flashing up; a virus scanner or a sync app no longer makes a save,
+  export or update fail; version history works with accents in names.
+- **Drawings:** dimensions, centre marks and ordinates keep measuring their own edge; deleting what had
+  a dimension hides it, and Undo brings it back; Break View keeps its notes; DXF shows angles,
+  diameters and accents right.
+- **Painted faces keep their colour** when you drill, cut, resize, copy or split the part; decals on
+  round parts have no stray stripe; Section Analysis is right on moved components.
+- **Measure** is exact on cones and drill tips; Draft Analysis no longer calls the asked angle too
+  little. Publish Video and Animation keep parts where you put them.
+
+### Mesh, Simulation, Manufacture
+
+- **Mesh:** 3MF, OBJ and broken STL files come in complete; Repair keeps small parts; Convert Mesh
+  makes good solids of files with several parts; a million triangles are 3 to 12 times faster.
+- **Simulation:** a body pulled off its contact, tipping over, held by nothing or loaded with
+  impossible numbers gets the real reason instead of a wrong picture or an endless solve; Bearing
+  Load at an angle has the right strength.
+- **Manufacture:** no rapid move into material above a low hole; a 2D chamfer has the width you asked
+  for; Simulate always shows the newest toolpath and says when it cut into the part; tool changes stop
+  the machine in Grbl and Marlin programs; impossible numbers get a plain reason.
+
+### For AI apps
+
+- Nothing waits for an answer that may never come: writing over a file has to be said (overwrite:
+  true), other questions count as "no" after 5 minutes, and a long save gets its real answer.
+- Extrude joins and cuts the bodies it really reaches; the Front plane's direction is told right (+Y);
+  Offset's + always means outside; `get_sketch`'s curve numbers are taken by every tool.
+- A size given as a parameter follows it, also after saving; sketches keep their shape when a dimension
+  changes; parts get the names the AI gives; a call that makes no sense says what to give instead.
+- Much faster in designs with gears and other free-form parts.
+
+### Please tell us
+
+- **The Quest laser that went straight through everything**: several causes were found and fixed, but
+  none on a real headset. If you ever see it again, a message (under the right controller, and on the
+  ≡ menu's Messages page) says why: a photo of it shows us the cause.
 
 ## 0.1.0-beta.4.5.2
 

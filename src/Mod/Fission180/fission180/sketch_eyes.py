@@ -77,11 +77,12 @@ def _put_back(doc_name, eyes):
         if doc_name not in App.listDocuments():
             return
         doc = App.getDocument(doc_name)
-        for name, shown in eyes.items():
-            obj = doc.getObject(name)
-            view = obj.ViewObject if obj is not None else None
-            if view is not None and bool(view.Visibility) != shown:
-                view.Visibility = shown
+        for wanted in (False, True):  # (the hidden ones first: a body shows one step)
+            for name, shown in eyes.items():
+                obj = doc.getObject(name)
+                view = obj.ViewObject if obj is not None and shown is wanted else None
+                if view is not None and bool(view.Visibility) != shown:
+                    view.Visibility = shown
     except Exception as exc:
         warn("sketch undo: what is shown: %s" % exc)
 

@@ -467,7 +467,19 @@ def _prepare(base, faces):
         if sa is None or sb is None:
             return None
         records.append((rad, sa, sb, box))
+    if not _comes_back(base, sharp, records):
+        return None
     return sharp, moved_sharp, records
+
+
+def _comes_back(base, sharp, records):
+    """True if the rounds made again on the sharp part, nothing moved, give the part back.
+    Rounds made one after the other can meet in a corner in a way that all of them made at
+    once do not: a side of such a box pushed 0.01 mm in took 9 to 34 mm3 off its corners."""
+    shape = _rounded(sharp, records, [], 0.0, True)
+    if shape is None:
+        return False
+    return abs(shape.Volume - base.Volume) < 1e-5 * max(1.0, abs(base.Volume))
 
 
 def _prepared(base, faces):
@@ -488,15 +500,8 @@ def forget():
     _KEPT.clear()
 
 
-def press_pull(base, faces, distance, move, refine=True):
-    """`base` with `faces` moved by `distance`, the rounds along them made again; `move` is
-    presspull_core's move on a part (shape, faces, distance) -> shape. None when there is no
-    round next to the faces, or when taking them off or making them again fails."""
-    made = _prepared(base, faces)
-    if made is None:
-        return None
-    sharp, moved, records = made
-    shape = move(sharp, moved, distance)
+def _rounded(shape, records, moved, distance, refine):
+    """`shape` with the sharp edges of `records` rounded again, or None."""
     # one makeFillet per radius: a part whose rounds share one radius is rounded in one go
     groups = {}
     for record in records:
@@ -513,6 +518,21 @@ def press_pull(base, faces, distance, move, refine=True):
             return None
         if refine:
             shape = merge_faces.refined(shape)
+    return shape
+
+
+def press_pull(base, faces, distance, move, refine=True):
+    """`base` with `faces` moved by `distance`, the rounds along them made again; `move` is
+    presspull_core's move on a part (shape, faces, distance) -> shape. None when there is no
+    round next to the faces, or when taking them off or making them again fails."""
+    made = _prepared(base, faces)
+    if made is None:
+        return None
+    sharp, moved, records = made
+    shape = move(sharp, moved, distance)
+    shape = _rounded(shape, records, moved, distance, refine)
+    if shape is None:
+        return None
     if len(shape.Solids) != len(base.Solids):
         return None
     return shape  # (presspull_core.check_result checks it is valid)

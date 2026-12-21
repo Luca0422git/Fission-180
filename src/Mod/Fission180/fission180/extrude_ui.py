@@ -2034,7 +2034,10 @@ class ExtrudePanel(
                 # The arrows (and their value boxes) go with the last profile, also before
                 # any distance was given (no preview yet at 0).
                 self._remove_draggers()
-            self.message.setText("" if not self.editing else "Pick at least one profile.")
+            why = self._why_nothing()
+            self.message.setText(
+                "Pick at least one profile." if self.editing else "⚠ " + why if why else ""
+            )
             self.error = "Pick at least one profile." if self.editing else ""
             self.waiting = ""
             self.info.setText("")
@@ -2620,6 +2623,8 @@ class ExtrudePanel(
             return
         text = _plain(preview.failure(self.target)) or self._followers_failure()
         text = text or self._bodies_problem
+        if not text and not self.profiles and not self.editing:
+            text = self._why_nothing()  # (a distance typed first does not close the gap)
         self.message.setText("⚠ " + text if text else "")
 
     # -- several bodies: the "Bodies to Cut" row (R8) ------------------------------------------

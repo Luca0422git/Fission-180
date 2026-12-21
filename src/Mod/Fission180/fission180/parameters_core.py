@@ -242,6 +242,24 @@ _FROM = re.compile(
 _MANGLED = re.compile(r"(?<![A-Za-z0-9_.])%s([A-Za-z_][A-Za-z0-9_]*)" % MANGLE)
 
 
+def without_minus(expr):
+    """`expr` without the minus in front of all of it ("-(Parameters.W * 2)" or "-Parameters.W"),
+    which a dimension measured leftwards, downwards or clockwise carries (sketch_mode); an
+    expression whose minus belongs to its first part ("-2 mm + Parameters.W") as it is."""
+    text = str(expr).strip()
+    if not text.startswith("-"):
+        return text
+    body = text[1:].strip()
+    if body.startswith("("):
+        depth = 0
+        for i, ch in enumerate(body):
+            depth += {"(": 1, ")": -1}.get(ch, 0)
+            if depth == 0:
+                return body[1:-1].strip() if i == len(body) - 1 else text
+        return text
+    return text if re.search(r"[-+*/^%() ]", body) else body
+
+
 def from_freecad(expr, owner=None):
     """'Parameters.width * 2' -> 'width * 2' (what the user typed); a sketch dimension's
     reference ('Sketch.Constraints[4]') -> its name ('d6', 'd6 (Sketch 2)') when the design

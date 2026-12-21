@@ -1027,6 +1027,22 @@ class _UndoObserver:
     def slotRedoDocument(self, doc):
         self._ended(doc)
 
+    # A step taken back (Esc, a refused edit) sets Transacting too, but ends with neither
+    # Undo's signal nor Redo's: its notes waited for the next Undo of anything, which then
+    # gave the dimension the edge of the change taken back (hunt 2026-12-21).
+    def slotAbortTransaction(self, doc):
+        self._forget(doc)
+
+    def slotDeletedDocument(self, doc):
+        self._forget(doc)
+
+    def _forget(self, doc):
+        try:
+            for key in [k for k in _BEFORE if k[0] == doc.Name]:
+                _BEFORE.pop(key, None)
+        except Exception:
+            pass
+
     def _ended(self, doc):
         try:
             put_back(doc)
