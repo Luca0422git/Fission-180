@@ -1579,6 +1579,17 @@ def _follow_root_steps(doc, tl=None):
         tl = tl or timeline(doc, deps=False)
     except Exception:
         return
+    for obj, hide in _root_hides(doc, tl):
+        try:
+            hide_by_marker(obj, hide)
+        except Exception:
+            pass
+
+
+def _root_hides(doc, tl):
+    """[(a component or a pattern's new body, True when the marker or suppression takes it out
+    of the design)], for every step outside the bodies."""
+    found = []
     stepped = set(tl.names())
     for item in tl.items:
         if item.body is not None:
@@ -1589,17 +1600,36 @@ def _follow_root_steps(doc, tl=None):
         try:
             if is_component(obj):
                 hide = item.state == "rolled_back" and not _done_inside(doc, tl, obj)
-                hide_by_marker(obj, hide)
-                for copy in _stepless_occurrences(obj, stepped):
-                    hide_by_marker(copy, hide)
+                found.append((obj, hide))
+                found += [(copy, hide) for copy in _stepless_occurrences(obj, stepped)]
             elif getattr(obj, ROLLS, False):
                 hide = item.state == "rolled_back" or is_suppressed(obj)
-                for part in _pattern_parts(doc, obj):
-                    hide_by_marker(part, hide)
-                for body in _pattern_bodies(obj):  # a pattern of bodies: its new bodies
-                    hide_by_marker(body, hide)
+                found += [(part, hide) for part in _pattern_parts(doc, obj)]
+                # a pattern of bodies: its new bodies
+                found += [(body, hide) for body in _pattern_bodies(obj)]
         except Exception:
-            pass
+            continue
+    return found
+
+
+def bodies_at_marker(doc, found):
+    """Those of the bodies `found` that the design has at the history marker: without a later
+    component's, a later pattern's or mirror's copies. Asked of the timeline itself, so it is
+    right without a window too (there nothing is hidden). Never raises."""
+    from . import components
+
+    try:
+        gone = {obj.Name for obj, hide in _root_hides(doc, timeline(doc, deps=False)) if hide}
+        if not gone:
+            return list(found)
+        return [
+            body
+            for body in found
+            if body.Name not in gone
+            and not any(part.Name in gone for part in components.ancestors(body))
+        ]
+    except Exception:
+        return list(found)
 
 
 def _copies_follow(doc):

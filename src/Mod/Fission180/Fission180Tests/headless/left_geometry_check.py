@@ -10,6 +10,8 @@ hand, never with the code under test.
    another copy), and it is back on its own when the count is. With another spacing, and in a
    design saved and opened again, it goes along; a face picked again is the one picked.
 3  A pattern whose size follows a parameter that is 0 now names the parameter, in plain words.
+5  The AI's "Bodies now:" (and get_design) leave out the copies of a mirror, pattern or paste the
+   history marker stands before; roll_timeline to the end shows them again.
 6  The straight edge a round part gets where it is cut in half is an edge like any other: drawn,
    measured, joined to, closed by Delete Face. A round face's own seam still is none.
 
@@ -319,6 +321,55 @@ def sizes_of_zero():
         App.closeDocument(doc.Name)
 
 
+# -- 5 --------------------------------------------------------------------------------------------
+def bodies_at_the_marker():
+    import json
+    import os
+    import re
+
+    from fission180.ai import headless
+
+    os.environ["FISSION180_AI_NAMES"] = "off"
+    host = headless.HeadlessHost()
+
+    def call(tool, **args):
+        answer = headless.call(tool, args, host)
+        if answer["is_error"]:
+            print("left geometry: %s: %s" % (tool, answer["text"][:300]), flush=True)
+        return answer["text"]
+
+    def listed(text):
+        return text.partition("Bodies now: ")[2].count(" mm3, ")
+
+    apart = {"direction": "X", "quantity": 3, "distance": 30, "distribution": "spacing"}
+    for what, count, make in (
+        ("a mirror's body", 2, lambda _c: call("mirror", bodies=["Body"], plane="YZ")),
+        ("a pattern's bodies", 3, lambda _c: call("rectangular_pattern", bodies=["Body"], **apart)),
+        (
+            "a component pattern's copies",
+            3,
+            lambda c: call("pattern_components", component=c, kind="rectangular", **apart),
+        ),
+    ):
+        call("new_design", name="Marker")
+        call("primitive", kind="box", plane="XY", length=10, width=10, height=10)
+        part = None
+        if "component" in what:
+            made = call("components_from_bodies", bodies=["Body"], label="Block")
+            part = re.search(r"Its id is '([^']+)'", made).group(1)
+        full = make(part)
+        step = json.loads(call("get_timeline"))["steps"][-1]["id"]
+        back = call("roll_timeline", before=step)
+        design = len(json.loads(call("get_design"))["bodies"])
+        end = call("roll_timeline", to="end")
+        got = (listed(full), listed(back), design, listed(end))
+        _print(
+            got == (count, 1, 1, count),
+            "%s: with it, before it, in get_design there, at the end again: %r" % (what, got),
+        )
+        App.closeDocument(App.ActiveDocument.Name)
+
+
 # -- 6 --------------------------------------------------------------------------------------------
 def half_round_edges():
     """A cylinder (OpenCASCADE closes it along a line at angle 0) cut in half right through
@@ -378,7 +429,14 @@ def half_round_edges():
     App.closeDocument(doc.Name)
 
 
-CASES = [tighter_paths, copies_that_go, copies_that_move, sizes_of_zero, half_round_edges]
+CASES = [
+    tighter_paths,
+    copies_that_go,
+    copies_that_move,
+    sizes_of_zero,
+    bodies_at_the_marker,
+    half_round_edges,
+]
 
 
 def main():
