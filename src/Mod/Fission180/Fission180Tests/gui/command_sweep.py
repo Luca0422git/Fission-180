@@ -42,6 +42,7 @@ AT_ONCE = {
     "Finish Base Feature",
     "Delete",  # what is selected goes at once (a sketch, a body)
     "Remove",
+    "Rebuild with Timeline (AI)...",  # (starts the AI on the body; Stop Rebuild ends it)
 }
 # A sketch is made at once with a plane or face selected, and Esc in a sketch never leaves it
 # (Fusion does the same: a sketch ends with Finish Sketch).
@@ -227,27 +228,38 @@ def _message(panel):
 
 # -- one case -----------------------------------------------------------------------------------
 def tab_order(panel):
-    """The fields of a dialog in the order Tab goes through them, where that order runs
-    against the eye (a field further down before one above it); [] when it is right."""
+    """The Tab key pressed through a dialog, from its first field: where it runs against the eye
+    (a field further down before one above it); [] when it is right. (The key itself, not
+    QWidget.nextInFocusChain: PySide then drops FreeCAD's main window's Python object.)"""
     form = getattr(panel, "form", None)
-    if form is None or not isinstance(form, QtWidgets.QWidget) or not form.isVisible():
+    if not isinstance(form, QtWidgets.QWidget) or not form.isVisible():
         return []
-    inside, at = [], form.nextInFocusChain()
-    for _ in range(3000):
-        if at is None or at is form:
+    fields = [
+        w
+        for w in form.findChildren(QtWidgets.QWidget)
+        if w.isVisibleTo(form) and w.isEnabled() and w.focusPolicy() & QtCore.Qt.TabFocus
+    ]
+    if len(fields) < 2:
+        return []
+    before = QtWidgets.QApplication.focusWidget()
+    first = min(fields, key=lambda w: w.mapTo(form, QtCore.QPoint(0, 0)).y())
+    first.setFocus(QtCore.Qt.TabFocusReason)
+    at, seen, wrong = QtWidgets.QApplication.focusWidget(), [], []
+    for _ in range(len(fields) + 2):
+        if at is None or not form.isAncestorOf(at) or any(at is x for x in seen):
             break
-        if form.isAncestorOf(at) and at.isVisible() and at.isEnabled():
-            if at.focusPolicy() & QtCore.Qt.TabFocus:
-                inside.append(at)
-        at = at.nextInFocusChain()
-    wrong = []
-    for one_, two in zip(inside, inside[1:]):
-        if one_.isAncestorOf(two) or two.isAncestorOf(one_):
-            continue
-        a = one_.mapTo(form, QtCore.QPoint(0, 0)).y()
-        b = two.mapTo(form, QtCore.QPoint(0, 0)).y()
-        if b + two.height() <= a:
-            wrong.append("%s then %s" % (h.describe(one_), h.describe(two)))
+        seen.append(at)
+        QtTest.QTest.keyClick(at, QtCore.Qt.Key_Tab)
+        to = QtWidgets.QApplication.focusWidget()
+        if to is None or not form.isAncestorOf(to) or any(to is x for x in seen):
+            break
+        a = at.mapTo(form, QtCore.QPoint(0, 0)).y()
+        b = to.mapTo(form, QtCore.QPoint(0, 0)).y()
+        if b + to.height() <= a:
+            wrong.append("%s then %s" % (h.describe(at), h.describe(to)))
+        at = to
+    if before is not None:
+        before.setFocus(QtCore.Qt.OtherFocusReason)
     return wrong
 
 
@@ -260,7 +272,15 @@ def _window():
 
 
 def _modal():
-    return QtWidgets.QApplication.activeModalWidget() is not None
+    app = QtWidgets.QApplication
+    return app.activeModalWidget() is not None or app.activePopupWidget() is not None
+
+
+def no_outside():
+    """A folder or a page opened in another program (Export shows its folder) is noted, not
+    opened."""
+    opened = s["outside"] = []
+    QtGui.QDesktopServices.openUrl = lambda url: opened.append(url.toString()) or True
 
 
 def _key(ending):
@@ -316,7 +336,13 @@ def one(tab, label, resolved, what, ending):
     entry["windows"] = []
 
     def in_modal():
-        # a window that holds the command: Esc and Enter go to it, as a person's would
+        # a window that holds the command: Esc and Enter go to it, as a person's would; a menu
+        # (FreeCAD Tools) closes
+        menu = QtWidgets.QApplication.activePopupWidget()
+        if menu is not None:
+            entry["menu"] = h.describe(menu)
+            h.close_menus()
+            return
         entry["windows"] += h.popups()
         window = QtWidgets.QApplication.activeModalWidget()
         entry["window focus"] = h.describe(QtWidgets.QApplication.focusWidget())
@@ -340,7 +366,7 @@ def one(tab, label, resolved, what, ending):
     entry["focus"] = h.describe(QtWidgets.QApplication.focusWidget())
     entry["message"] = _message(panel)
     entry["esc shortcuts"] = esc_shortcuts()
-    entry["tab order"] = tab_order(panel)
+    entry["tab order"] = tab_order(panel) if ending == "enter" else []
     with watched(in_modal, label):  # (Enter in 3D Print asks for the file's name)
         _key(ending)
         h.settle("%s to end" % label)
@@ -391,7 +417,8 @@ def judge(label, what, ending, entry):
         left = [x for x in left if not x.startswith("window ")]
         if left and not any("editing" in x for x in left):
             wrong.append("Enter, then Esc left: %s" % ", ".join(left))
-        if entry["changed"].get("invalid"):
+        # (a dialog still open says why, over a preview that failed: Untrim on a solid's face)
+        if entry["changed"].get("invalid") and not entry["left"]:
             wrong.append("Enter made a broken step: %s" % entry["changed"]["invalid"])
     return wrong
 
@@ -404,6 +431,7 @@ def run(name, tabs, situations, endings=("esc in the view", "esc", "enter"), gro
         from fission180 import ribbon_config as cfg, ribbon_ui
 
         Gui.activateWorkbench("Fission180Workbench")
+        no_outside()
         build()
         available = set(Gui.listCommands())
         steps, seen = [], set()

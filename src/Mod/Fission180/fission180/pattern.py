@@ -541,16 +541,17 @@ def total_instances(kind, options):
 def check(kind, options):
     """Raise NeedsPick / PatternError when the pattern cannot be built yet."""
     ptype = options["pattern_type"]
+    do = "mirror" if kind == "mirror" else "pattern"
     if ptype == "features":
         if not _features(options):
-            raise NeedsPick("Select the features to pattern: click them in the timeline.")
+            raise NeedsPick("Select the features to %s: click them in the timeline." % do)
     elif ptype == "faces":
         if not _faces(options):
-            raise NeedsPick("Select the faces to pattern (all faces of a hole or a boss).")
+            raise NeedsPick("Select the faces to %s (all faces of a hole or a boss)." % do)
     elif ptype == "bodies":
         bodies = _bodies(options)
         if not bodies:
-            raise NeedsPick("Select the bodies to pattern (or features in the timeline).")
+            raise NeedsPick("Select the bodies to %s (or features in the timeline)." % do)
         for body in bodies:  # several bodies: one step, every body copied (Fusion)
             if body.Tip is None or body.Shape.isNull():
                 raise PatternError("%s has no solid to copy yet." % body.Label)

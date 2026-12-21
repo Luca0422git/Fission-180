@@ -166,7 +166,12 @@ def one(where, kind, key, label, entry, sub=None):
             line["window stayed"] = window.windowTitle()
             h.close_modals()
 
-    watch = h.when(sweep._modal, in_modal, "the entry %s" % entry)
+    watch = h.when(
+        lambda: QtWidgets.QApplication.activeModalWidget() is not None,
+        in_modal,
+        "the entry %s" % entry,
+        timeout_s=100,
+    )
     try:
         if sub:
             ok = w.right_click_sub(widget, pos, entry, sub)["ok"]
@@ -268,6 +273,7 @@ def run(name, where):
 
     def setup():
         Gui.activateWorkbench("Fission180Workbench")
+        sweep.no_outside()
         build()
 
     def look():
