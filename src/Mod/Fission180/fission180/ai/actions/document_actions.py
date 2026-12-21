@@ -72,7 +72,7 @@ def _settle_after_undo(doc):
         stale = bool(undo_fast.touched(doc))  # (the objects timeline_ui.after_undo looks at)
         if not stale or undo_fast.settle_without_rebuild(doc):
             return
-        timeline_ops.recompute(doc)
+        timeline_ops.recompute_kept(doc)
     except Exception as exc:
         warn("AI undo: %s" % exc)
         doc.recompute()

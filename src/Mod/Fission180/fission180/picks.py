@@ -242,9 +242,30 @@ def lost_projected(sketch):
     return names
 
 
-def refind(obj, props=None):
-    """Point `obj`'s lost picks at the elements found again; True if any changed."""
-    if _PAUSED[0] > 0 or not watched(obj) or PICKS not in obj.PropertiesList:
+def put_back(doc):
+    """After a timeline operation (its own rules decide which steps break: _PAUSED): the lost
+    picks whose element is still there, at the very same place and of the same size, are
+    pointed at it. FreeCAD names an element by the steps that made it: with a hole cut in early
+    deleted or suppressed again, a sketch on a side face the hole never touched lost the face
+    and stayed red for good. True when a pick changed (the caller recomputes)."""
+    changed = False
+    for body in doc.Objects:
+        if body.TypeId != "PartDesign::Body":
+            continue
+        for obj in body.Group:
+            try:
+                changed = refind(obj, exact=True) or changed
+            except Exception as exc:
+                log("%s: its picks stay as they are: %s" % (obj.Label, exc))
+    return changed
+
+
+def refind(obj, props=None, exact=False):
+    """Point `obj`'s lost picks at the elements found again; True if any changed. `exact`: only
+    at the very same place (put_back)."""
+    if _PAUSED[0] > 0 and not exact:
+        return False
+    if not watched(obj) or PICKS not in obj.PropertiesList:
         return False
     props = props or _link_props(obj)
     lost = [p for p in props if _lost(_picks(obj, p))]
@@ -253,12 +274,12 @@ def refind(obj, props=None):
     projected = False
     if curves.is_sketch(obj) and "ExternalGeometry" in lost:
         lost.remove("ExternalGeometry")  # (read-only: projected again instead)
-        projected = _refind_projected(obj)
-    changed = curves.refind(obj, lost, memory=PICKS) if lost else {}
+        projected = _refind_projected(obj, exact)
+    changed = curves.refind(obj, lost, memory=PICKS, exact=exact) if lost else {}
     return bool(changed) or projected
 
 
-def _refind_projected(sketch):
+def _refind_projected(sketch, exact=False):
     """The projected curves of `sketch` whose element FreeCAD lost, projected again from the
     element found again (refind.find_again); the constraints on each lost curve move to its
     new copy and the lost curve goes. True when one was."""
@@ -289,6 +310,8 @@ def _refind_projected(sketch):
             if rec is None:
                 continue
             result = finder.find_again(finder.pool_of(linked.Shape), rec, taken)
+            if exact and result.why != finder.SAME:
+                continue
             finder.tell(sketch, linked, short, result)
             if result.name is None:
                 continue

@@ -42,6 +42,10 @@ def main():
         case_shell_keeps_its_face_when_a_move_is_undone,
         case_delete_body_pattern_is_one_undo,
         case_new_steps_go_in_at_the_marker,
+        case_an_early_step_added_and_taken_away_again,
+        case_a_taper_under_later_steps,
+        case_undo_of_an_edit_that_moved_later_picks,
+        case_a_thicker_plate_keeps_the_bevel_at_the_holes_mouth,
     ]
     for case in cases:
         try:
@@ -281,3 +285,142 @@ def case_new_steps_go_in_at_the_marker():
 
     wanted = 24000 + math.pi * (16 * 7 + 9 * 5)
     _print(abs(shape.Volume - wanted) < 0.01, "... %.2f mm3, by hand %.2f" % (shape.Volume, wanted))
+
+
+def _summary(doc):
+    """{step: (its status, its solid's volume)} of the timeline."""
+    from fission180 import timeline_ops as ops
+
+    found = {}
+    for item in ops.timeline(doc).items:
+        shape = doc.getObject(item.name).Shape
+        found[item.name] = (item.status, item.suppressed, round(shape.Volume, 3))
+    return found
+
+
+def case_an_early_step_added_and_taken_away_again():
+    """A plate with bevels, a sketch on its side face and a pin extruded from it. A hole cut in
+    early (the marker rolled back), then deleted, suppressed or moved: the side face is as it
+    was, so the sketch stays on it. Deleting the hole left the sketch red for good ("subshape
+    not found"), its pin no longer following the plate; suppressing the hole switched the
+    sketch and the pin off with it."""
+    from fission180 import timeline_ops as ops
+
+    call("new_design", {"name": "Side"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 80, 50], "name": "base"}]})
+    call("extrude", {"profile": "Sketch1", "distance": 12})
+    bottom = {"type": "line", "at": {"axis": "z", "value": "min"}, "count": 4}
+    call("chamfer", {"edges": bottom, "distance": 1})
+    side = {"normal": [1, 0, 0], "at": {"axis": "x", "value": "max"}, "count": 1}
+    call("create_sketch", {"face": side, "geometry": [{"circle": [25, 6, 2]}]})
+    text, error = call("extrude", {"profile": "Sketch2", "distance": 5, "operation": "join"})
+    doc = App.ActiveDocument
+    plain = _summary(doc)
+    _print(not error and {s[0] for s in plain.values()} == {"ok"}, "a plate with a pin on its side")
+    _roll_after(doc, "Extrude1")
+    hole = {"kind": "cylinder", "plane": "XY", "x": 40, "y": 40, "diameter": 6, "height": 60}
+    call("primitive", hole | {"operation": "cut"})
+    call("roll_timeline", {"to": "end"})
+    holed = _summary(doc)
+    _print({s[0] for s in holed.values()} == {"ok"}, "a hole cut in early: %s" % holed)
+    ops.suppress(doc, ["Primitive1"])
+    now = _summary(doc)
+    off = [n for n, s in now.items() if s[1]]
+    _print(off == ["Primitive1"], "suppressed: only the hole goes off (off: %s)" % off)
+    _print(now["Extrude2"][2] == plain["Extrude2"][2], "... the part as before the hole: %s" % now)
+    ops.unsuppress(doc, ["Primitive1"])
+    _print(_summary(doc) == holed, "back on: as it was: %s" % _summary(doc))
+    ops.delete(doc, ["Primitive1"])
+    _print(_summary(doc) == plain, "deleted: as before it: %s" % _summary(doc))
+    text, error = call(
+        "set_sketch_dimension", {"sketch": "Sketch1", "constraint": "base.width", "value": 100}
+    )
+    now = _summary(doc)
+    box = doc.getObject("Body").Shape.BoundBox
+    _print(
+        {s[0] for s in now.values()} == {"ok"} and abs(box.XMax - 105) < 1e-6,
+        "the plate made wider: the pin follows (to x %.3f, by hand 105): %s" % (box.XMax, now),
+    )
+
+
+def case_a_taper_under_later_steps():
+    """A plate, its four upright corners rounded, a boss on its top face, a pin on its side
+    face. The plate's extrude tapered 5 degrees and back: the rounds stay on the corners
+    (the kernel makes a tapered corner a straight B-spline, not a line: "some edges no longer
+    exist"), the sketches on their faces. Undo of the taper gives back exactly what was there
+    (the sketches were put on other faces after the undo step was closed: they stayed red)."""
+    call("new_design", {"name": "Taper"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 80, 50]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 12})
+    call("fillet", {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4}, "radius": 4})
+    call("create_sketch", {"face": TOP, "geometry": [{"circle": [20, 25, 6]}]})
+    call("extrude", {"profile": "Sketch2", "distance": 15, "operation": "join"})
+    side = {"normal": [1, 0, 0], "at": {"axis": "x", "value": "max"}, "count": 1}
+    call("create_sketch", {"face": side, "geometry": [{"circle": [25, 6, 2]}]})
+    text, error = call("extrude", {"profile": "Sketch3", "distance": 5, "operation": "join"})
+    doc = App.ActiveDocument
+    plain = _summary(doc)
+    _print(not error and {s[0] for s in plain.values()} == {"ok"}, "a rounded plate, boss, pin")
+    text, error = call("edit_step", {"step": "Extrude1", "set": {"taper": 5}})
+    tapered = _summary(doc)
+    _print(
+        not error and {s[0] for s in tapered.values()} == {"ok"},
+        "the plate tapered 5 degrees: nothing red: %s" % {n: s[0] for n, s in tapered.items()},
+    )
+    call("undo")
+    _print(_summary(doc) == plain, "Undo: as it was: %s" % _summary(doc))
+    call("redo")
+    _print(_summary(doc) == tapered, "Redo: tapered again: %s" % _summary(doc))
+    call("edit_step", {"step": "Extrude1", "set": {"taper": 0}})
+    _print(_summary(doc) == plain, "the taper taken away: as before it: %s" % _summary(doc))
+
+
+def case_undo_of_an_edit_that_moved_later_picks():
+    """An edit after which a later step cannot be built: what was changed to keep the steps after
+    it going is part of the edit's undo step (executor.change, preview.end_transaction)."""
+    call("new_design", {"name": "Moved"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 80, 50]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 12})
+    call("fillet", {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4}, "radius": 4})
+    call("create_sketch", {"face": TOP, "geometry": [{"circle": [40, 25, 3]}]})
+    call("extrude", {"profile": "Sketch2", "distance": 15, "operation": "join"})
+    doc = App.ActiveDocument
+    plain = _summary(doc)
+    # the outline becomes a circle: the four corners, and the rounds on them, are gone
+    gone = {"sketch": "Sketch1", "curves": list(range(len(doc.Sketch1.Geometry)))}
+    count = len(doc.UndoNames)
+    call("sketch_delete", gone)
+    call("add_to_sketch", {"sketch": "Sketch1", "geometry": [{"circle": [40, 25, 30]}]})
+    states = {n: s[0] for n, s in _summary(doc).items()}
+    _print(states.get("Fillet1") == "error", "the plate made round: its corner rounds fail: %s" % states)
+    while len(doc.UndoNames) > count:
+        call("undo")
+    _print(_summary(doc) == plain, "Undo: as it was: %s" % _summary(doc))
+
+
+def case_a_thicker_plate_keeps_the_bevel_at_the_holes_mouth():
+    """A plate with rounded corners and a boss, a blind hole in its top with a bevel at its
+    mouth. The plate made 30 mm thick instead of 12, and 12 again: the bevel stays at the
+    mouth (it went to the bottom of the hole, the same circle 6 mm lower, without a word)."""
+    call("new_design", {"name": "Mouth"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 80, 50]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 12})
+    call("fillet", {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4}, "radius": 4})
+    call("create_sketch", {"face": TOP, "geometry": [{"circle": [20, 25, 6]}]})
+    call("extrude", {"profile": "Sketch2", "distance": 15, "operation": "join"})
+    face = {"normal": [0, 0, 1], "at": {"axis": "z", "value": 12}, "count": 1}
+    call("hole", {"face": face, "at": [60, 25, 12], "diameter": 7, "depth": 6})
+    mouth = {"type": "circle", "radius": 3.5, "at": {"axis": "z", "value": 12}, "count": 1}
+    text, error = call("chamfer", {"edges": mouth, "distance": 0.5})
+    doc = App.ActiveDocument
+    plain = _summary(doc)
+    _print(not error, "a bevel at the mouth of a hole: %s" % text[:100])
+
+    def height():
+        base, subs = doc.getObject("Chamfer1").Base
+        return round(base.Shape.getElement(subs[0]).Curve.Center.z, 6)
+
+    for z in (30, 7, 12):
+        call("edit_step", {"step": "Extrude1", "set": {"distance": z}})
+        _print(height() == z, "the plate %d mm thick: the bevel at z = %s" % (z, height()))
+    _print(_summary(doc) == plain, "... and the part as at first: %s" % _summary(doc))

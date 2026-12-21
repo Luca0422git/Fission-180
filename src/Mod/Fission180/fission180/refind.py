@@ -17,6 +17,8 @@ one is looked for (find_again()) - and taken only when there is no doubt:
     radius, and for an edge the same kind of faces on both sides of it (a box's upright edges
     are told apart by the walls they join);
   * the alike element in the same place and of the same size is it;
+  * the alike elements that were lost all moved the same way to as many new ones: it is the one
+    it moved to;
   * otherwise the alike elements are counted: the ones still where an alike element was
     before are other elements (kept), the rest of the old ones are lost. Only when as many
     alike elements are new as were lost is the nearest one taken (relative to the part's
@@ -45,8 +47,10 @@ RADIUS = 2.0  # a radius up to this many times smaller or bigger
 SIZE = 5.0  # an area or a length up to this many times smaller or bigger
 OTHERS = 400  # alike elements remembered with an element at most (beyond: counted only)
 VERSION = 2
+SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
+SPLINE_TYPES = ("Part::GeomBSplineCurve", "Part::GeomBezierCurve")
 PLANE = "Part::GeomPlane"
 AXIAL = ("Part::GeomCylinder", "Part::GeomCone")
 
@@ -72,6 +76,19 @@ def kind_of(name):
     return ""
 
 
+def _straight(curve):
+    """True for a spline that is a straight line (all its poles on one)."""
+    try:
+        poles = curve.getPoles()
+        chord = poles[-1] - poles[0]
+        if chord.Length <= TOL:
+            return False
+        off = max(((p - poles[0]).cross(chord).Length for p in poles[1:-1]), default=0.0)
+        return off <= 1e-6 * chord.Length
+    except Exception:
+        return False
+
+
 def _shape_part(element, kind):
     """{t, d, r}: the element's type, the way it faces or runs, its radius (no integrals)."""
     rec = {"k": kind}
@@ -81,7 +98,9 @@ def _shape_part(element, kind):
         if kind == "Edge":
             curve = element.Curve
             rec["t"] = curve.TypeId
-            if curve.TypeId in LINE_TYPES:
+            if curve.TypeId in SPLINE_TYPES and _straight(curve):
+                rec["t"] = LINE_TYPES[0]  # a tapered extrude's corners are B-splines
+            if rec["t"] in LINE_TYPES:
                 d = element.Vertexes[-1].Point - element.Vertexes[0].Point
                 if d.Length > TOL:
                     d.normalize()
@@ -324,6 +343,10 @@ def _same_place(a, b, scale):
     """Two records of elements in the same place and of the same size."""
     if "c" not in a or "c" not in b or not _close(a["c"], b["c"], scale):
         return False
+    return _same_size(a, b)
+
+
+def _same_size(a, b):
     sa, sb = a.get("s"), b.get("s")
     if sa is None or sb is None:
         return True
@@ -399,6 +422,32 @@ class Found:
         return "Found(%r, %r)" % (self.name, self.why)
 
 
+def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
+    """The name of the element the remembered one is when it and every other lost one like it
+    moved the same way to the new ones (a plate made thicker lifts the mouth and the bottom
+    of a hole alike), else None. By nearness alone, relative to the part's box, the
+    bottom was taken for the mouth: a bevel went from one to the other (2026-12-21)."""
+    if not lost_others or len(alike) != 1 + len(lost_others):
+        return None
+    places = {i: pool.place_rec(kind, i) for i in alike}
+    fits = []
+    for i in alike:
+        c = places[i].get("c")
+        if c is None or not _same_size(rec, places[i]):
+            continue
+        shift = [a - b for a, b in zip(c, rec["c"])]
+        left = [j for j in alike if j != i]
+        for other in lost_others:
+            spot = {"c": [a + b for a, b in zip(other, shift)]}
+            hit = next((j for j in left if _same_place(spot, places[j], scale)), None)
+            if hit is None:
+                break
+            left.remove(hit)
+        else:
+            fits.append("%s%d" % (kind, i))
+    return fits[0] if len(fits) == 1 and fits[0] not in taken else None
+
+
 def find_again(pool, rec, taken=()):
     """The element of the pool's shape that is the one `rec` (describe()) remembers: Found
     with its name, or with None when there is none (`why` "gone") or no telling which
@@ -416,7 +465,7 @@ def find_again(pool, rec, taken=()):
         if _same_place(rec, pool.place_rec(kind, i), scale):
             if "%s%d" % (kind, i) in taken:
                 return Found(None, "not sure: another pick of the step is there", len(alike))
-            return Found("%s%d" % (kind, i), "in the same place", len(alike))
+            return Found("%s%d" % (kind, i), SAME, len(alike))
     others = rec.get("o")
     lost_others = []
     if others is not None:
@@ -438,6 +487,9 @@ def find_again(pool, rec, taken=()):
         alike = [i for i in alike if i not in kept]
     if not alike:
         return Found(None, "gone: nothing like it is left")
+    moved = _moved_together(pool, kind, rec, lost_others, alike, scale, taken)
+    if moved is not None:
+        return Found(moved, "moved with the others like it", len(alike))
     if box_old and box_new:
         here = _where(rec["c"], box_old)
 

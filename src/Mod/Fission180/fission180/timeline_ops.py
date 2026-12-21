@@ -1712,6 +1712,21 @@ def _picks_paused(fn):
     return run
 
 
+def recompute_kept(doc):
+    """recompute() in a timeline operation and after Undo / Redo: the steps after what changed keep the faces and edges
+    they picked that are still there (picks.put_back), round by round (a step put right
+    changes the ones after it)."""
+    from . import picks
+
+    recompute(doc)
+    for _round in range(6):
+        with quiet():
+            changed = picks.put_back(doc)
+        if not changed:
+            break
+        recompute(doc)
+
+
 # -- suppress --------------------------------------------------------------------------
 def dependents(doc, names, soft=()):
     """Steps that use any of ``names``, directly or through each other. ``soft``: (user,
@@ -1907,7 +1922,7 @@ def suppress(doc, names):
         with quiet():
             for n in group:
                 _set_suppressed(doc.getObject(n), True)
-        recompute(doc)
+        recompute_kept(doc)
         # Steps that only break now (their edges were made by it) go off too.
         for _round in range(6):
             newly = (_errors(doc) - broken_before) - group
@@ -1920,7 +1935,7 @@ def suppress(doc, names):
                 for n in more - group:
                     _set_suppressed(doc.getObject(n), True)
             group |= more
-            recompute(doc)
+            recompute_kept(doc)
         if any(rolls_back(doc.getObject(n)) for n in group if doc.getObject(n) is not None):
             _follow_root_steps(doc)  # a suppressed move of a component puts it back
             recompute(doc)
@@ -1971,7 +1986,7 @@ def unsuppress(doc, names):
             for obj in objs:
                 if "Suppressed" not in obj.PropertiesList:
                     _set_suppressed(obj, False)
-        recompute(doc)
+        recompute_kept(doc)
         if any(rolls_back(obj) for obj in objs):
             _follow_root_steps(doc)  # a move of a component counts again
             recompute(doc)
@@ -2106,7 +2121,7 @@ def delete(doc, names):
                 _show_only_tip(body, body.Tip)
         if rolling:
             _follow_root_steps(doc)
-        recompute(doc)
+        recompute_kept(doc)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
@@ -2339,6 +2354,7 @@ def move(doc, name, slot):
         _free_threads(doc, geometry)
         recompute(doc)
         _rebase(doc, p.order, geometry, tl)
+        recompute_kept(doc)
         _rescue_blends(doc, _errors(doc) - broken_before)
         newly = _errors(doc) - broken_before
         if newly:
@@ -2478,6 +2494,7 @@ def move_group(doc, gid, slot):
         _free_threads(doc, geometry)
         recompute(doc)
         _rebase(doc, p.order, geometry, tl)
+        recompute_kept(doc)
         _rescue_blends(doc, _errors(doc) - broken_before)
         newly = _errors(doc) - broken_before
         if newly:

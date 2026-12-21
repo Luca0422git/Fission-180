@@ -15,6 +15,9 @@ in the window. The designs are set up through the AI tools; what is tested is re
   V  A construction plane suppressed with the marker before it, then the marker to the end and
      Unsuppress Features: it is shown again (it stayed hidden for good). Unsuppressed with the
      marker before it, it stays hidden until the marker passes it (it showed at once).
+  S  A rounded plate with a boss sketched on its top; the plate's sketch edited into a circle:
+     its corner rounds turn red. Ctrl+Z: everything as before, the boss's sketch on the top
+     face (it stayed red, on another face: that was changed after the undo step had closed).
   L  Thirty changes in a row, Ctrl+Z thirty times: all undone (FreeCAD kept the last 20 only).
 """
 
@@ -355,6 +358,68 @@ V_STEPS = (
 )
 
 
+# -- S -------------------------------------------------------------------------------------------
+def s_setup():
+    ai("new_design", name="UndoHuntSketch")
+    ai("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 80, 50]}])
+    ai("extrude", profile="Sketch1", distance=12)
+    corners = {"type": "line", "parallel": [0, 0, 1], "count": 4}
+    ai("fillet", edges=corners, radius=4)
+    top = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}
+    ai("create_sketch", face=top, geometry=[{"circle": [40, 25, 3]}])
+    ai("extrude", profile="Sketch2", distance=15, operation="join")
+    h.fit()
+    S["plate"] = plate()
+
+
+def plate():
+    states = [(i.display, i.status) for i in t.tl().items()]
+    return states, round(t.volume(), 6)
+
+
+def s_edit():
+    t.double_click("Sketch 1")
+
+
+s_edit.done = lambda: h.in_sketch() is not None
+s_edit.done_what = "Sketch 1 open"
+
+
+def s_finish():
+    import Part
+
+    sketch = h.in_sketch()
+    doc().openTransaction("Circle")
+    sketch.delGeometries(list(range(len(sketch.Geometry))))
+    circle = Part.Circle(App.Vector(40, 25, 0), App.Vector(0, 0, 1), 30)
+    sketch.addGeometry(circle)
+    doc().commitTransaction()
+    h.ribbon("Finish Sketch")
+
+
+def s_red():
+    if h.in_sketch() is not None or ("Fillet 1", "error") not in plate()[0]:
+        return False
+    # (FreeCAD's own recompute as the sketch closes prints why the rounds fail: expected)
+    return all("Fillet1" in line or "Invalid edge link" in line for line in h.new_errors())
+
+
+s_finish.done = s_red
+s_finish.done_what = "the sketch closed, the corner rounds red"
+
+
+def s_undo():
+    t.ctrl("z")
+
+
+s_undo.done = lambda: ("Fillet 1", "ok") in plate()[0]
+s_undo.done_what = "the corner rounds back"
+
+
+def s_undone():
+    h.check("S Undo: every step and the volume as before", plate() == S["plate"], plate())
+
+
 # -- L -------------------------------------------------------------------------------------------
 def l_changes():
     from fission180 import timeline_ops as ops
@@ -372,13 +437,15 @@ l_changes.done_what = "thirty changes undone"
 
 
 def l_undone():
-    h.check("L the first name is back", t.titles()[0] == "Box 1", t.titles())
+    h.check("L the first name is back", t.titles()[0] == "Sketch 1", t.titles())
 
 
 steps = [m_setup, m_roll, m_sketch, m_plane, m_draw, m_finish, m_made]
 steps += [d_setup, d_delete, d_deleted, d_undone]
 steps += [c_setup, c_roll, c_rolled, c_forward, c_body]
 steps += [o_save, o_open, o_opened, o_select, o_delete, o_deleted]
-steps += [v_setup] + V_STEPS + [l_changes, l_undone]
+steps += [v_setup] + V_STEPS
+steps += [s_setup, s_edit, s_finish, s_undo, s_undone]
+steps += [l_changes, l_undone]
 
 h.run("timeline_undo_hunt", steps, paced_by="state")
