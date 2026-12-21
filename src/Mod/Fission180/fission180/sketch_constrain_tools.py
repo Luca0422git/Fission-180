@@ -1675,16 +1675,11 @@ class Fix(PickConstraint):
         if item[1] == 0:
             return add_forms(sketch, "Fix", [[_con("Block", item[0])]])
         p = point_of(sketch, item)
-        return add_forms(
-            sketch,
-            "Fix",
-            [
-                [
-                    _con("DistanceX", -1, 1, item[0], item[1], p[0]),
-                    _con("DistanceY", -1, 1, item[0], item[1], p[1]),
-                ]
-            ],
-        )
+        across = _con("DistanceX", -1, 1, item[0], item[1], p[0])
+        up = _con("DistanceY", -1, 1, item[0], item[1], p[1])
+        # one way may be held already (the next corner of a rectangle, level with a fixed
+        # one): the other way alone fixes the point
+        return add_forms(sketch, "Fix", [[across, up], [across], [up]])
 
     def _unfix(self, item):
         sketch = self.sketch

@@ -273,6 +273,20 @@ def fixed_after():
     h.check("...and the line stays", same(before), shape())
 
 
+def fixed_corners():
+    clear()
+    leg = line((5, 5), (40, 5))
+    b.con("Horizontal", leg)
+    b.sk().solve()
+    before = shape()
+    for end in (1, 2):
+        added, said = constrain("Fix", [(leg, end)])
+        h.check("both ends of a level line can be fixed", added, said)
+    h.check("...where they are", same(before), shape())
+    h.check("...nothing left to define", b.dof() == 0, b.sk().DoF)
+    b.clean("fixed corners")
+
+
 def drag_nothing():
     clear()
     line((10, 10), (40, 30))
@@ -359,6 +373,7 @@ h.run(
         mirrored_arc,
         fixed_line,
         fixed_after,
+        fixed_corners,
         drag_nothing,
         dragged_nothing,
         dragged,
