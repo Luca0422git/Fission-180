@@ -479,6 +479,14 @@ run_scenarios() {
         [ -n "${SCENARIO:-}" ] && [[ ",${SCENARIO}," != *",${name},"* ]] && continue
         chosen+=("${file}")
     done
+    # a name with no file ran nothing and said "all passed" (2026-12-21)
+    local wanted="${SCENARIO:-}"
+    for name in ${wanted//,/ }; do
+        if [ ! -f "${dir}/${name}.py" ]; then
+            echo "== [Fission 180] there is no scenario called ${name}"
+            FAILED+=("scenario ${name} (no such scenario)")
+        fi
+    done
     start_stress
     if [ "${REPEAT}" -gt 1 ]; then
         # every scenario REPEAT times, round after round (as REPEAT CI runs would), each run
