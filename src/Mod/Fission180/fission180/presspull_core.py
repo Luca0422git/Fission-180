@@ -362,6 +362,8 @@ def _moving(base, faces, distance, refine, report, pieces):
                 slabs = [slab(face, distance) for face in faces]
                 pieces.append(slabs[0] if len(slabs) == 1 else slabs[0].multiFuse(slabs[1:]))
             return flat
+    except presspull_planes.FaceGone as gone:
+        return _face_gone(base, faces, distance, gone, refine, pieces)
     except PressPullError:
         pass
     except Exception:
@@ -410,6 +412,36 @@ def _moving(base, faces, distance, refine, report, pieces):
         if pieces:
             del pieces[:]
     return _move(base, faces, distance, refine, report, pieces)
+
+
+def _face_gone(base, faces, distance, gone, refine, pieces):
+    """The moved faces shrink to nothing before `distance` (presspull_planes.FaceGone). A pocket
+    filled, or a boss taken away, on the way there is right, however much further the faces were
+    asked to go: the material moved is just that. Anything else (a chamfer pulled out past the
+    sharp edge, the top of a roof pulled up past its ridge) is refused: it came back with a
+    step sticking out of the part."""
+    try:
+        there = gone.net.result(distance)
+        slabs = [slab(face, distance) for face in faces]
+        tool = slabs[0] if len(slabs) == 1 else slabs[0].multiFuse(slabs[1:])
+        plain = _combine(base, tool, distance)
+        if abs(plain.Volume - there.Volume) < 1e-6 * max(1.0, abs(there.Volume)):
+            if refine:
+                there = merge_faces.refined(there)
+            check_result(base, there, distance)
+            if pieces is not None:
+                pieces.append(tool)
+            return there
+    except Exception:
+        pass
+    raise PressPullError(
+        "Moved by %.4g mm, nothing is left of %s: the faces next to %s meet. Use a smaller "
+        "distance." % (
+            math.copysign(gone.reach, distance),
+            "this face" if len(faces) == 1 else "these faces",
+            "it" if len(faces) == 1 else "them",
+        )
+    )
 
 
 def check_through(base, faces, distance):
