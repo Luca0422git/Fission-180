@@ -20,7 +20,12 @@ default rule):
 * each wall: the region beyond the bend's end line, a prism through the wall.
 
 Every piece stays on its own flange's side of the gap between the two (the flanges' mitres
-face each other across it), so one flange's piece never cuts the other's sheet. A corner a
+face each other across it), so one flange's piece never cuts the other's sheet. What the cut
+costs is the bends' pieces (a plate with four flanges: 4.1 of its 4.2 s of work), so theirs are
+made easy for the boolean: inside and outside they are cylinders round the bend's axis, as the
+bend is (the loft's own surfaces there ran a hair beside the bend's), and the two of a corner
+end short of the middle of the gap, where there is no material (they met there face to face).
+The tools of the last corners are kept (_KEPT): changing the flanges' height leaves them. A corner a
 later Corner Closure step closes is left to the closure (its own relief), as the flat pattern
 always did.
 """
@@ -36,6 +41,10 @@ from . import merge_faces
 
 V = App.Vector
 SHAPES = ("round", "square")
+REACH = 0.25  # the bend's piece reaches past the sheet by this much of its thickness
+SHORT = 0.8  # and ends this much of the half gap before the middle of the gap
+KEEP = 64  # corners whose tools are kept
+_KEPT = {}  # what a corner's tools are made from (_kept_key) -> the tools
 SECTIONS = 24  # sections of a bend's piece across the relief (a smooth loft through them)
 
 
@@ -110,8 +119,8 @@ def _span(shape, u_c, size, square_dirs):
     return u_c - reach, u_c + reach
 
 
-def _bend_piece(fr, shape, s_c, u_c, size, dirs, margin):
-    """The bend's piece: a smooth loft of shell sections across the relief."""
+def _bend_piece(fr, shape, s_c, u_c, size, dirs, r1, r2):
+    """The bend's piece between two radii: a smooth loft of shell sections across the relief."""
     import Part
 
     lo, hi = _span(shape, u_c, size, dirs)
@@ -129,7 +138,6 @@ def _bend_piece(fr, shape, s_c, u_c, size, dirs, margin):
             continue
         angle = u / fr.rn
         d = weld._turned(fr.a, fr.rho0, fr.sign, angle)
-        r1, r2 = max(0.0, fr.R - margin), fr.R + fr.T + margin
         pts = [
             fr.c + d * r1 + fr.a * chord[0],
             fr.c + d * r2 + fr.a * chord[0],
@@ -167,6 +175,28 @@ def _half(point, normal, size):
     return box
 
 
+def _sector(fr, s_c, half_length, r1, r2):
+    """The ring sector round the bend's axis from its start line to its end line, between two
+    radii: its round faces are exact cylinders."""
+    import Part
+
+    ends = (s_c - half_length, s_c + half_length)
+    pts = [fr.c + fr.rho0 * r + fr.a * s for r, s in ((r1, ends[0]), (r2, ends[0]))]
+    pts += [fr.c + fr.rho0 * r + fr.a * s for r, s in ((r2, ends[1]), (r1, ends[1]))]
+    face = Part.Face(Part.makePolygon(pts + pts[:1]))
+    return face.revolve(fr.c, fr.a * fr.sign, math.degrees(fr.sweep))
+
+
+def _kept_key(frames, normal, shape, size, placement, thickness, k_factor):
+    """All that a corner's tools are made from, to a millionth of a micrometre."""
+    numbers = [size, thickness, k_factor, *normal]
+    for fr in frames:
+        numbers += [fr.sign, fr.sweep, fr.R]
+        for v in (fr.c, fr.a, fr.rho0, fr.seam_point, fr.seam_normal):
+            numbers += [v.x, v.y, v.z]
+    return (shape, placement) + tuple(round(float(n), 9) + 0.0 for n in numbers)
+
+
 def corner_tools(solid, corner, thickness, k_factor):
     """The tools cutting one corner's relief out of the folded solid. corner: point (near
     where the two bends start), normal (the plate's, the side the flanges turn to), shape
@@ -193,6 +223,12 @@ def corner_tools(solid, corner, thickness, k_factor):
     except weld.WeldError as exc:
         raise ReliefError(str(exc))
     fa_, fb_ = frames
+    placement = corner.get("placement", "intersection")
+    key = _kept_key(frames, normal, shape, size, placement, thickness, k_factor)
+    kept = _KEPT.pop(key, None)
+    if kept is not None:
+        _KEPT[key] = kept  # (the newest again)
+        return [tool.copy() for tool in kept]  # (a boolean may touch what it is given)
     # the relief's centre on the flat (2D in the plate's plane: x along bend a's axis)
     e1 = fa_.a
     e2 = sb.unit(normal.cross(e1))
@@ -208,7 +244,6 @@ def corner_tools(solid, corner, thickness, k_factor):
 
     from . import flatpattern_core as fcore
 
-    placement = corner.get("placement", "intersection")
     size_for_place = size
     if placement == "tangent":
         # a hair past both zones' far side: an exact touch leaves edges touching in a point
@@ -244,9 +279,14 @@ def corner_tools(solid, corner, thickness, k_factor):
             (sq2.dot(fr.a), sq2.dot(fr.e)),
         )
         own = _half(mid, keep, big)
-        piece = _bend_piece(fr, shape, s_c, u_c, size, dirs, margin)
+        # (the loft reaches past the sector everywhere: only its sides are left of it)
+        reach = max(margin, REACH * thickness)
+        r1, r2 = max(0.5 * fr.R, fr.R - reach), fr.R + thickness + reach
+        piece = _bend_piece(fr, shape, s_c, u_c, size, dirs, max(0.5 * r1, r1 - reach), r2 + reach)
         if piece is not None and not piece.isNull():
-            piece = piece.common(own)
+            sector = _sector(fr, s_c, 2.0 * size, r1, r2)
+            short = keep * (SHORT * max(0.0, half_gap))
+            piece = piece.common(sector.common(_half(mid + short, keep, big)))
             if piece.Volume > 1e-12:
                 tools.append(piece)
         # the wall: beyond the end line
@@ -261,6 +301,9 @@ def corner_tools(solid, corner, thickness, k_factor):
             wall = wall.common(_half(fr.end, fr.w, big)).common(own)
             if wall.Volume > 1e-12:
                 tools.append(wall)
+    _KEPT[key] = [tool.copy() for tool in tools]
+    while len(_KEPT) > KEEP:
+        _KEPT.pop(next(iter(_KEPT)))
     return tools
 
 

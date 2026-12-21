@@ -917,11 +917,16 @@ def roll_timeline(ctx, args):
     if "to" in args:
         where = {"previous": "prev"}.get(args["to"], args["to"])
         tips = timeline_core.tips_for_step(tl, where)
-        if tips is None:
+        if tips is None and where in ("end", "next") and not tl.at_end:
+            # only steps outside the bodies are after the marker (a mirrored body, a pasted
+            # component): the Tips are the end's already
+            timeline_ops.roll_to_end(doc)
+        elif tips is None:
             return bridge_core.result(
                 "The history marker is already there (%s)." % _marker_text(doc)
             )
-        timeline_ops.roll(doc, tips)
+        else:
+            timeline_ops.roll(doc, tips)
     else:
         name = ctx.resolve(args.get("after") or args.get("before"), "step").Name
         names = tl.names()

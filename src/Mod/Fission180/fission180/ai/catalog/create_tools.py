@@ -105,7 +105,8 @@ define(
     "create",
     "SOLID > CREATE > Sweep",
     "Sweep a profile along a path (Fusion's Sweep). " + _PROFILE_DOC + " path (and rail): "
-    "curves. " + kit.CURVES_HELP + " type single (path only), rail (path + guide rail: the "
+    "curves. " + kit.CURVES_HELP + " A path's or rail's chain goes round a sketch's sharp "
+    "corners too (the sweep is mitred there). type single (path only), rail (path + guide rail: the "
     "profile follows the rail, scaling scale | stretch | none) or surface (path + guide "
     "surface faces). distance / distance2: how far along the path, 0..1 (1 = all the way); "
     "taper and twist (degrees, single path); orientation perpendicular | parallel; operation; "
@@ -541,7 +542,7 @@ define(
     "SOLID > CREATE > Pipe",
     'Make a pipe along a path (Fusion\'s Pipe): path {"sketch": id, "curve": i} (get_sketch\'s '
     'curve index, from 0) or {"sketch": id, "edge": n} (the sketch\'s n-th edge, from 1), with '
-    "the curves chained to it when chain is true, or "
+    "the curves joined to it end to end when chain is true (sharp corners too: mitred), or "
     '{"edges": edge selector} (edges of the part). section circular | square | triangular, '
     "section_size (mm), hollow with thickness (mm), distance 0..1 (how far along the path). "
     "operation auto, join, cut, intersect, new_body. " + UNITS,
@@ -550,7 +551,7 @@ define(
             "path": kit.free_object(
                 '{"sketch": id, "curve": i}, {"sketch": id, "edge": n} or {"edges": selector}'
             ),
-            "chain": boolean("follow the curves joined to it", default=True),
+            "chain": boolean("follow the curves joined to it, round corners too", default=True),
             "section": enum(["circular", "square", "triangular"], default="circular"),
             "section_size": positive("mm", default=2),
             "hollow": boolean(default=False),

@@ -18,7 +18,9 @@ the package is imported.
       <curves>  "p1"                             every curve of sketch p1
                 {"sketch": "p1", "at": [x, y]}   the curve through that sketch point and
                                                  the curves joined to it smoothly (Fusion's
-                                                 Chain Selection; "chain": false for just it)
+                                                 Chain Selection; "chain": false for just it);
+                                                 a sweep's path and rail: round sharp corners
+                                                 too (step rules 8)
                 {"edge": selector}               edges of the part as it is now
       profile   a sketch step (its one area, like the dialog takes it; a sketch with several
                 areas is taken whole), "regions" to click areas of "profile", or "face"
@@ -126,8 +128,9 @@ def _sketch(builder, name, where):
     return sketch
 
 
-def curves_of(builder, spec, where):
-    """Curve references for a path / rail / rib spec (see the module text)."""
+def curves_of(builder, spec, where, corners=False):
+    """Curve references for a path / rail / rib spec (see the module text). corners: a chain
+    goes round a sketch's sharp corners too (step rules 8: a sweep's path and rail)."""
     from fission180 import curves
 
     if isinstance(spec, str):
@@ -150,7 +153,9 @@ def curves_of(builder, spec, where):
                 break
         if hit is None:
             raise BuildError("%s: no curve of %s through %s" % (where, spec["sketch"], at))
-        names = curves.chain(sketch, hit) if spec.get("chain", True) else [hit]
+        names = [hit]
+        if spec.get("chain", True):
+            names = curves.path_chain(sketch, hit) if corners else curves.chain(sketch, hit)
         found += [(sketch, n) for n in names]
     return curves.normalize(found)
 
@@ -190,8 +195,9 @@ def op_sf_sweep(self, step):
 
     where = "sf_sweep %r" % step["id"]
     profiles = profiles_of(self, step, where)
-    path = curves_of(self, step["path"], where)
-    rail = curves_of(self, step["rail"], where) if "rail" in step else []
+    corners = step_rules.chains_corners(step)
+    path = curves_of(self, step["path"], where, corners)
+    rail = curves_of(self, step["rail"], where, corners) if "rail" in step else []
     if "surface" in step:  # Path + Guide Surface: faces of the part
         tip = self._tip()
         names = selectors.select(tip.Shape, step["surface"]["faces"], "faces")

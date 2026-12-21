@@ -155,18 +155,24 @@ class CoilPanel(PlacedPanel):
             for widget in widgets:
                 widget.setVisible(key in uses)
 
+    def _size_of(self, key, field):
+        """A size without its sign; a formula's stays (refused: the step would keep the
+        formula, whose value it cannot be)."""
+        value = field.value()
+        return value if self.options.get("expressions", {}).get(key) else abs(value)
+
     def _collect(self):
         o = self.options
         o["type"] = self.type.currentData()
-        o["diameter"] = abs(self.diameter.value())
+        o["diameter"] = self._size_of("diameter", self.diameter)
         o["clockwise"] = not self.rotation.isChecked()
         o["revolutions"] = self.revolutions.value()
         o["height"] = self.height.value()
-        o["pitch"] = abs(self.pitch.value())
+        o["pitch"] = self._size_of("pitch", self.pitch)
         o["angle"] = self.angle.value()
         o["section"] = self.section.currentData()
         o["section_position"] = self.section_position.currentData()
-        o["section_size"] = abs(self.section_size.value())
+        o["section_size"] = self._size_of("section_size", self.section_size)
 
     @safe
     def _type_changed(self, *_):

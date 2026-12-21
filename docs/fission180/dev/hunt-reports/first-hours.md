@@ -58,9 +58,18 @@ part that was in view vanished.
     (`taskui.TypeOverView._follow`). `first_hours_careless` E; found because `first_hours_cable_clip`
     and `first_hours_knob` failed at times with three programs side by side.
 16. Dialogs named a sketch by FreeCAD's name ("Sketch001") where the browser says "Sketch 2".
+17. **After a click on an area the size typed next became a taper.** The taper disc turned up right
+    under the resting mouse and counted as pointed at: 10 and Enter gave 10 degrees and "The distance
+    must not be zero". A handle counts only once the mouse was moved onto it
+    (`taskui.ArrowValueBox.handle_hovered`). `first_hours_cable_clip` A (failed in most runs under load).
+18. **"2, Enter" beside the arrow took the 2 and left the dialog open.** OK waited for Enter to be let
+    go of, and FreeCAD's progress bar drops key releases while the design is computed
+    (`Gui/ProgressBar.cpp`): a slow PC or a heavy part. The press is enough now when the release does
+    not come within half a second (`preview.EnterKey`; Fillet and Chamfer too).
+    `first_hours_careless` E, and `first_hours_name_tag`, `first_hours_knob` at times.
 
 Commits: 361e8a55 (1, 2, 3, 4, 6, 9, 10, 14, 16), ef809f29 (5, 7, 8), 6977d3d7 (11, 12, 13), and the
-merge of develop (3, 15).
+merge 8f9b6811 (3, 15); 17 and 18: "A size typed after a click goes to the distance".
 
 ## For the merge
 
@@ -77,6 +86,8 @@ merge of develop (3, 15).
   live pictures hang on it).
 - Pipe / Sweep with Chain Selection on: one click on a handle drawn with sharp corners takes one line,
   not the whole path (joined smoothly only: the documented reading of Autodesk's help).
+- `gaps_extrude_taper_to` failed once in the long run ("QFont::setPointSizeF: Point size <= 0
+  (-0.75)") and passed on its second try and alone afterwards. No cause found; no font is set here.
 - After a click on empty space or Undo, FreeCAD's empty "Sketch Edit" box with two bare icons sits under
   the Sketch Palette. Harmless, but it means nothing to a beginner.
 
@@ -86,7 +97,25 @@ merge of develop (3, 15).
 
 ## Tests run
 
-@@TESTS@@
+On the last code (`develop` a09d7045 merged in), three side by side:
+
+- `first_hours_phone_stand` PASS (25 checks), `_mug` PASS (23), `_box_lid` PASS (26), `_careless` PASS
+  (19), `_wall_hook` PASS (48), `_bracket` PASS (25), `_name_tag` PASS (41), `sketch_undo_keeps_part`
+  PASS (22), `sketch_open_outline` PASS (32), `value_box_wrong_and_exact` PASS (47),
+  `gaps_extrude_taper_to` PASS (172), `timeline_undo_hunt` PASS (80).
+- `first_hours_cable_clip` PASS (26) and `first_hours_knob` PASS (26), each 5 of 5, four side by side
+  (before the fixes: cable clip failed 3 of 3, knob 6 of 10).
+- `dialog_enter` PASS (83), `extrude_feel_keys` PASS (34), `primitives_qa_keys` PASS (52),
+  `polish2_value_boxes` PASS (63), `save_enter` PASS (88), `fillet_qa` PASS (114).
+
+Before fixes 17 and 18, on 8f9b6811: a wide run of other scenarios, stopped part way at the parent's
+request: 91 PASS, `gaps_extrude_taper_to` FLAKY (failed, then passed). Not run: the rest of the 252.
+
+Unit tests: "Ran 6848 tests: FAILED (failures=4, errors=1, skipped=24)", but the sources were merged and
+edited under that run. Its four files again afterwards: `test_hover_ghost_cache`, `test_neon_extras`,
+`test_edge_kinds_freecad` OK; `test_presspull_complex_freecad` failed
+  once by time (0.91 s, limit 0.9 s, with other tests beside it) and is OK alone. The whole unit suite was
+not run again on the last code. `check_waits.py`: 0 fixed waits, 0 timer paced.
 
 ## Change list
 
@@ -94,6 +123,8 @@ merge of develop (3, 15).
 - A sketch whose outline is not closed can still be seen after Finish Sketch.
 - Press Pull, too, says when a sketch's outline is open, and shows where.
 - Typing a size before picking something no longer turns the view: the number waits in the dialog.
+- A size typed right after clicking an area is the distance, never the taper angle.
+- Enter closes a dialog also on a slow PC or with a heavy part.
 - A number and Enter typed fast (or while the program is busy) are no longer lost or taken as shortcuts.
 - Deleting a step no longer moves holes and sketches it has nothing to do with.
 - A hole or cut that no longer touches the part is marked in the timeline, with the reason.

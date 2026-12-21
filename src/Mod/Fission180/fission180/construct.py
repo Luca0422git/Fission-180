@@ -356,10 +356,9 @@ def seam_face(obj, sub):
     if not faces or any(not f.isSame(faces[0]) for f in faces[1:]):
         return None
     face = faces[0]
-    try:
-        if not edge.isSeam(face):
-            return None
-    except Exception:
+    from . import seam_edges
+
+    if not seam_edges.is_seam(edge, face):
         return None
     for i, candidate in enumerate(shape.Faces, start=1):
         if candidate.isSame(face):
@@ -1112,7 +1111,9 @@ class ConstructionFrame:
         body = owner_body(obj)
         home = None
         try:
-            if len(refs) < len(obj.HasPoint) or any(not alive(r[0]) for r in refs):
+            if len(refs) < len(obj.HasPoint) or any(
+                not alive(r[0]) or r[1].startswith("?") for r in refs
+            ):
                 raise LostReference(LOST)
             home = _frozen_world(obj, refs, body)
             place = compute(obj.Kind, refs, helper_points(obj), helper_values(obj))
@@ -1680,19 +1681,9 @@ def read(datum):
 def _unturned(text):
     """The formula as typed, from "-(formula)" (what a plane that counts Fusion's way on
     the Front plane keeps on its offset)."""
-    stripped = text.strip()
-    if stripped.startswith("-"):
-        inner = stripped[1:].strip()
-        if inner.startswith("(") and inner.endswith(")"):
-            depth = 0
-            for i, char in enumerate(inner):
-                depth += char == "("
-                depth -= char == ")"
-                if depth == 0 and i < len(inner) - 1:
-                    break  # "-(a) + (b)": the first bracket closes before the end
-            else:
-                return inner[1:-1].strip()
-    return "-(%s)" % stripped  # (changed by hand since: still the same value)
+    from .parameters_core import without_factor
+
+    return without_factor(text, -1)
 
 
 def guess_key(datum):

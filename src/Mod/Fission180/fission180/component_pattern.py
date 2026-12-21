@@ -182,6 +182,7 @@ def all_moves(kind, options, source, shift=None):
     core.check_total(pattern.total_instances(kind, options))
     if kind == "rectangular":
         _p, u1 = global_direction(options["direction"])
+        core.check_distance(options["quantity"], options["distance"])
         offsets1 = core.linear_offsets(
             options["quantity"],
             options["distance"],
@@ -192,6 +193,7 @@ def all_moves(kind, options, source, shift=None):
         u2 = App.Vector()
         if options["direction2"] is not None:
             _p, u2 = global_direction(options["direction2"])
+            core.check_distance(options["quantity2"], options["distance2"])
             offsets2 = core.linear_offsets(
                 options["quantity2"],
                 options["distance2"],

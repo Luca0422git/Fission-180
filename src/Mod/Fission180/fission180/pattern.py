@@ -702,8 +702,7 @@ def check(kind, options):
         path_edges(options["path"])
         if int(options["quantity"]) < 1:
             raise PatternError("The quantity must be at least 1.")
-        if int(options["quantity"]) > 1 and abs(float(options["distance"])) < 1e-9:
-            raise PatternError("The distance must not be 0.")
+        core.check_distance(options["quantity"], options["distance"])
         start = options.get("start_point")
         if start is not None and not (-1e-9 <= float(start) <= 1.0 + 1e-9):
             raise PatternError(
@@ -720,8 +719,7 @@ def _check_direction(options, suffix):
     quantity = int(options["quantity" + suffix])
     if quantity < 1:
         raise PatternError("The quantity must be at least 1.")
-    if quantity > 1 and abs(float(options["distance" + suffix])) < 1e-9:
-        raise PatternError("The distance must not be 0.")
+    core.check_distance(quantity, options["distance" + suffix])
 
 
 # -- building --------------------------------------------------------------------------------
@@ -767,8 +765,9 @@ def build(kind, options, feature=None, name=None):
         # edges, another pattern of it) move over to the new one; FreeCAD would just drop
         # those references when the old one is deleted.
         relink_dependents(feature, new)
-        from . import modify_bodies
+        from . import modify_bodies, pattern_copies
 
+        pattern_copies.renamed(feature, new)
         modify_bodies.move_followers(feature, new)  # (they are synced to `new` below)
         _delete(feature)
         new.Label = label
@@ -1796,6 +1795,7 @@ def all_placements(kind, options, tools=None, center=None):
     core.check_total(total_instances(kind, options))
     if kind == "rectangular":
         _p, u1 = option_direction(options, "direction")
+        core.check_distance(options["quantity"], options["distance"])
         offsets1 = core.linear_offsets(
             options["quantity"],
             options["distance"],
@@ -1806,6 +1806,7 @@ def all_placements(kind, options, tools=None, center=None):
         u2 = App.Vector()
         if options["direction2"] is not None:
             _p, u2 = option_direction(options, "direction2")
+            core.check_distance(options["quantity2"], options["distance2"])
             offsets2 = core.linear_offsets(
                 options["quantity2"],
                 options["distance2"],
@@ -2386,6 +2387,7 @@ def path_placements(options, tools, center=None):
         if center is None:
             center = _objects_center(options, tools)
         start = path.locate(center)
+    core.check_distance(options["quantity"], options["distance"])
     offsets = core.linear_offsets(
         options["quantity"], options["distance"], options["distribution"], options["direction_type"]
     )

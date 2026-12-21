@@ -973,13 +973,6 @@ def _face_on(cutter, walls):
     )
 
 
-def _is_seam(edge, face):
-    try:
-        return bool(edge.isSeam(face))
-    except Exception:
-        return False
-
-
 def _carry_on(face, edges, reach):
     """`face` carried on past its `edges` by `reach` along its own surface: exactly, as one
     face, when the face is its surface's parameter rectangle and the edges lie across its

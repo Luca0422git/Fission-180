@@ -3,9 +3,9 @@
 Pipe dialog (pipe_ui.py) and the golden-model builder both call this module.
 
 The path: edges the user clicked, a list of (object, "EdgeN") of sketches (sketch lines,
-arcs, splines) or of bodies (model edges). Chain Selection adds the edges joined to a
-clicked one without a corner (tangent), like Fusion. The pipe starts at the end of the
-path nearest the start of the first clicked edge.
+arcs, splines) or of bodies (model edges). Chain Selection adds the sketch curves joined to a
+clicked one, round corners too, and the model edges that continue it smoothly, like Fusion.
+The pipe starts at the end of the path nearest the start of the first clicked edge.
 
 Options (dict, see DEFAULTS):
   distance      how far along the path the pipe goes, 0..1 (1 = the whole path)
@@ -111,9 +111,14 @@ def _tangent_joined(e1, e2):
     return False
 
 
-def chain(obj, sub):
-    """The edges of `obj` joined to `sub` without a corner, `sub` first (Fusion's Chain
-    Selection)."""
+def chain(obj, sub, corners=True):
+    """The edges of `obj` one click takes with Chain Selection on, `sub` first
+    (curves.path_chain). corners=False: only those joined without a corner (what the AI's
+    pipes of step rules 7 and before follow)."""
+    if corners:
+        from . import curves
+
+        return [(obj, name) for name in curves.path_chain(obj, sub)]
     shape = obj.Shape
     edges = list(shape.Edges)
     try:
@@ -135,11 +140,11 @@ def chain(obj, sub):
     return [(obj, "Edge%d" % (i + 1)) for i in found]
 
 
-def expand(picks, use_chain=True):
+def expand(picks, use_chain=True, corners=True):
     """The path edges for what was clicked: each click with its chain (no duplicates)."""
     out, seen = [], set()
     for obj, sub in picks:
-        group = chain(obj, sub) if use_chain else [(obj, sub)]
+        group = chain(obj, sub, corners) if use_chain else [(obj, sub)]
         for ref in group:
             key = (ref[0].Name, ref[1])
             if key not in seen:
@@ -462,11 +467,31 @@ def sweep(path_wire, section_shape):
     if not wires:
         raise PrimitiveError("The pipe has no section.")
 
-    def one(w):
+    def swept(w):
         solid = path_wire.makePipeShell([w], True, False, CORNER_MODE)
         if solid.Volume < 0:
             solid.reverse()
         return solid
+
+    def one(w):
+        from . import curves, sweep as sweep_core
+
+        if not sweep_core.is_round(w) or not curves.curved_corner(path_wire.Edges):
+            return swept(w)
+        try:
+            whole = swept(w)
+            if whole.isValid():
+                return whole
+        except Exception:
+            pass
+        for cuts in sweep_core.ROUND_CUTS:  # (broken in one piece there: sweep._pipe)
+            try:
+                solid = swept(sweep_core.cut_round(w, *cuts))
+                if solid.isValid():
+                    return solid
+            except Exception:
+                continue
+        raise PrimitiveError(sweep_core.CORNER.replace("profile", "pipe"))
 
     tool = one(wires[0])
     for inner in wires[1:]:
@@ -573,7 +598,16 @@ def type_id(operation, own=False):
 
 def needs_own_step(path, options):
     """True for a hollow pipe that runs round a closed path (the whole of it): FreeCAD's
-    pipe loses the hole there (see PipeFeature)."""
+    pipe loses the hole there (see PipeFeature); and for a round pipe past a sharp corner
+    where a curve meets another (FreeCAD's comes out broken: sweep._pipe)."""
+    if options.get("section") == "circular":
+        from . import curves
+
+        try:
+            if curves.curved_corner([_global_edge(obj, sub) for obj, sub in path]):
+                return True
+        except Exception:
+            pass
     if not options.get("hollow") or float(options.get("distance", 1.0)) < 1.0 - 1e-9:
         return False
     try:
@@ -612,12 +646,40 @@ def check_path(path):
     return list(path)
 
 
+def check_bends(path, options):
+    """Raise PrimitiveError when the path bends tighter than the pipe is thick: the pipe would
+    run through itself (OpenCASCADE builds it folded over, and it was taken)."""
+    import Part
+
+    from . import curves
+    from . import sweep as sweeping
+
+    edges = [_global_edge(obj, sub) for obj, sub in path]
+    wire, start, tangent, reverse = ordered_path(edges)
+    up = up_vector(tangent, sketch_normal([o for o, _ in path]), wire)
+    run = trim(wire, start, reverse, float(options["distance"]))
+    outer = section_wires(dict(options, hollow=False))[0]
+    outer.Placement = section_frame(start, tangent, up)
+    try:
+        spine = curves.Path(run.Edges, start_near=start)
+        plain = dict(sweeping.DEFAULTS)
+        sweeping.check_bends([Part.Face(outer)], spine, plain, 0.0)
+    except sweeping.SweepError:
+        raise PrimitiveError(
+            "The path bends tighter than the pipe is thick, so the pipe would run through "
+            "itself. Make the section smaller or the bend wider."
+        )
+    except curves.CurveError:
+        pass  # (the sweep itself says what is wrong with the path)
+
+
 def build(path, options, feature=None, name="Pipe", body=None):
     """Create the pipe, or rebuild `feature`. `body`: where it goes when the path has no
     body of its own. Returns the step."""
     options = with_defaults(options)
     check(options)
     path = check_path(path)
+    check_bends(path, options)
     src = primitives.work_body(source_body(path) or body, options, path[0][0].Document)
     if src is None:
         raise PrimitiveError("The path must belong to a body. Use Create Sketch first.")
@@ -834,6 +896,23 @@ def _check_folds(edges, start, section):
         sweep_core.check_folds(spine, wires)
     except sweep_core.SweepError as exc:
         raise FoldError(str(exc).replace("profile", "pipe").replace("sweep", "pipe"))
+
+
+def folded(feature):
+    """Why a pipe that is there runs through itself now, or "": its path was made tighter, or
+    the pipe thicker by a parameter, in an earlier step (sweep.folded says the rest)."""
+    spine, section = feature.Spine, feature.Profile
+    spine = spine[0] if isinstance(spine, (tuple, list)) else spine
+    section = section[0] if isinstance(section, (tuple, list)) else section
+    if spine is None or section is None or not hasattr(spine, "Start"):
+        return ""
+    try:
+        _check_folds(list(spine.Shape.Edges), spine.Start, section.Shape)
+    except FoldError as exc:
+        return str(exc).replace("the pipe would run", "the pipe now runs")
+    except Exception:
+        return ""  # (what else is wrong is the step's own error)
+    return ""
 
 
 def tool_shape(path, options):

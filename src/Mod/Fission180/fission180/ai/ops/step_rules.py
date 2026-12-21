@@ -58,16 +58,22 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
      still goes into that body. Rules 6 and before acted on the profile's own body only:
      with body A active, a Join drawn into body B made a new body (the 2026-12-20 report).
 
+  8  a path or rail of sf_sweep and the path of sf_pipe given as one curve of a sketch with
+     its chain follows the curves joined to it round sharp corners too, as Fusion's Chain
+     Selection does (curves.path_chain; the sweep is mitred there). Rules 7 and before stop at
+     the first corner: only the curves that continue smoothly.
+
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 7  # what the AI tools' calls are built with
+RULES = 8  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
 KEEPS_AREAS = 5  # the first rules whose whole-sketch profile is the sketch's areas
 FRONT_AWAY = 6  # the first rules that count the Front plane Fusion's way (+Y)
 TOUCHED = 7  # the first rules whose extrude acts on the bodies it reaches
+CORNERS = 8  # the first rules whose sweep and pipe paths chain round sharp corners
 
 
 def of(step):
@@ -91,6 +97,11 @@ def with_rules(step, rules=RULES):
 def auto_into(step):
     """True when the step's automatic operation looks at every shown body (rules >= 2)."""
     return of(step) >= AUTO_INTO
+
+
+def chains_corners(step):
+    """True when a sweep's or pipe's path chains round sharp corners (rules >= 8)."""
+    return of(step) >= CORNERS
 
 
 def keeps_areas(step):

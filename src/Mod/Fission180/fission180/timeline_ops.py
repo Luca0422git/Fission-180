@@ -988,6 +988,12 @@ def _more_in_profile(obj):
         if kind == "loft":
             linked += [entry[0] for entry in obj.Sections]
         for sketch in linked:
+            if getattr(sketch, ROLE, "") == "SketchProfile":  # (drawn again: taken whole)
+                from . import sketch_profile_keep
+
+                if [sub for _s, subs in sketch.Areas for sub in subs if sub]:
+                    continue
+                sketch = sketch_profile_keep.sketch_of(sketch)
             if sketch.isDerivedFrom("Sketcher::SketchObject"):
                 if extrude.has_open_line(sketch) or len(extrude._whole_sketch_faces(sketch)) > 1:
                     return (
@@ -1078,11 +1084,17 @@ def sketch_failure(sketch, in_sketch=False):
 
 def _friendly(obj, text):
     """FreeCAD's reason in words a Fusion user knows."""
+    from . import pattern, pattern_sizes
+
     text = _plain(text)
     low = text.lower()
     profile = getattr(obj, "Profile", None) if "Profile" in obj.PropertiesList else 0
     if profile is None or (isinstance(profile, tuple) and not profile):
         return "Its profile is gone (deleted?). Edit it and pick a new profile."
+    if pattern.is_pattern(obj):
+        said = pattern_sizes.failure(obj, text)
+        if said != text:
+            return said
     if "sub shape not found" in low and "internalface" in low:
         # (a sketch area the step was built from is gone: a curve around it was deleted, or
         # moved so far the area is no longer there; sketch_area_id follows it otherwise)
@@ -1098,6 +1110,12 @@ def _friendly(obj, text):
         )
     if "edge link" in low or "face link" in low or "missing element" in low:
         return "Some edges or faces it was applied to no longer exist. Edit it and pick them again."
+    if "attachengine" in low and "not found" in low:
+        # (a sketch on a pattern's copy that is no longer made, on a boss that was deleted)
+        return (
+            "What it was placed on is gone (a face or an edge an earlier step no longer makes). "
+            "Bring that back, or delete this step and draw it on another face."
+        )
     if "base feature's toposhape is invalid" in low or "no base" in low:
         return "There is no solid before it to build on."
     if "multiple solids" in low:
@@ -1567,6 +1585,17 @@ def _follow_root_steps(doc, tl=None):
         tl = tl or timeline(doc, deps=False)
     except Exception:
         return
+    for obj, hide in _root_hides(doc, tl):
+        try:
+            hide_by_marker(obj, hide)
+        except Exception:
+            pass
+
+
+def _root_hides(doc, tl):
+    """[(a component or a pattern's new body, True when the marker or suppression takes it out
+    of the design)], for every step outside the bodies."""
+    found = []
     stepped = set(tl.names())
     for item in tl.items:
         if item.body is not None:
@@ -1577,17 +1606,36 @@ def _follow_root_steps(doc, tl=None):
         try:
             if is_component(obj):
                 hide = item.state == "rolled_back" and not _done_inside(doc, tl, obj)
-                hide_by_marker(obj, hide)
-                for copy in _stepless_occurrences(obj, stepped):
-                    hide_by_marker(copy, hide)
+                found.append((obj, hide))
+                found += [(copy, hide) for copy in _stepless_occurrences(obj, stepped)]
             elif getattr(obj, ROLLS, False):
                 hide = item.state == "rolled_back" or is_suppressed(obj)
-                for part in _pattern_parts(doc, obj):
-                    hide_by_marker(part, hide)
-                for body in _pattern_bodies(obj):  # a pattern of bodies: its new bodies
-                    hide_by_marker(body, hide)
+                found += [(part, hide) for part in _pattern_parts(doc, obj)]
+                # a pattern of bodies: its new bodies
+                found += [(body, hide) for body in _pattern_bodies(obj)]
         except Exception:
-            pass
+            continue
+    return found
+
+
+def bodies_at_marker(doc, found):
+    """Those of the bodies `found` that the design has at the history marker: without a later
+    component's, a later pattern's or mirror's copies. Asked of the timeline itself, so it is
+    right without a window too (there nothing is hidden). Never raises."""
+    from . import components
+
+    try:
+        gone = {obj.Name for obj, hide in _root_hides(doc, timeline(doc, deps=False)) if hide}
+        if not gone:
+            return list(found)
+        return [
+            body
+            for body in found
+            if body.Name not in gone
+            and not any(part.Name in gone for part in components.ancestors(body))
+        ]
+    except Exception:
+        return list(found)
 
 
 def _copies_follow(doc):
@@ -2453,6 +2501,10 @@ def profile_sketch(obj):
         for o in _objects_in(value):
             if o.TypeId == "Sketcher::SketchObject":
                 return o
+            if getattr(o, ROLE, "") == "SketchProfile":  # its area of a sketch with more in it
+                from . import sketch_profile_keep
+
+                return sketch_profile_keep.sketch_of(o)
     return None
 
 

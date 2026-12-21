@@ -425,7 +425,7 @@ def one(tab, label, resolved, what, ending):
     if ending == "enter":
         entry["message after"] = _message(panel)
         if entry["left"]:
-            h.press(QtCore.Qt.Key_Escape)
+            _key("esc in the view")
             h.settle("%s to end after Enter" % label)
             entry["left after esc"] = left_open()
         entry["errors"] += h.new_errors()
