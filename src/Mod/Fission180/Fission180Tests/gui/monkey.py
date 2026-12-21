@@ -24,6 +24,7 @@ s = sweep.s
 Q = QtCore.Qt
 # commands that leave the program, start the AI or a workspace of their own
 NOT = ("AI", "Rebuild", "VR", "Add-on", "3D Print", "Export", "Save As", "Report", "Drawing")
+TABS = ("solid", "surface", "sheet_metal")
 KEYS = [Q.Key_Escape, Q.Key_Return, Q.Key_Tab, Q.Key_Delete, Q.Key_Space, Q.Key_F6, Q.Key_Backspace]
 LETTERS = "eqfmhljcrdtxopsivb0123459.-"
 
@@ -38,6 +39,14 @@ class Monkey:
     def command(self):
         label, resolved = self.r.choice(self.commands)
         self.say("command %s" % label)
+        from fission180 import ribbon_ui
+
+        ribbon_ui.run(resolved, label)
+
+    def sketching(self):
+        """A drawing or changing tool of the open sketch."""
+        label, resolved = self.r.choice(self.sketch_commands)
+        self.say("sketch command %s" % label)
         from fission180 import ribbon_ui
 
         ribbon_ui.run(resolved, label)
@@ -153,6 +162,8 @@ class Monkey:
             + [self.typed] * 3 + [self.undo] * 2 + [self.redo] + [self.esc] * 2
             + [self.browser] * 3 + [self.timeline] * 2
         )
+        if h.in_sketch() is not None:
+            choices += [self.sketching] * 9 + [self.click_view] * 8
         what = self.r.choice(choices)
         if h.in_sketch() is None and what == self.click_view and self.r.random() < 0.1:
             what = self.command
@@ -207,7 +218,7 @@ def sweep_submenus():
     return ("Move to Component", "Opacity Control")
 
 
-def run(name, seed, actions=60):
+def run(name, seed, actions=60, in_sketch=False):
     seed = int(os.environ.get("MONKEY_SEED") or seed)
     actions = int(os.environ.get("MONKEY_ACTIONS") or actions)
     monkey = Monkey(seed, actions)
@@ -224,17 +235,21 @@ def run(name, seed, actions=60):
             V(40, 0, 10), V(20, 0, 10), V(70, 0, 10), V(70, 0, 0), V(20, 60, 5), V(40, 60, 2),
         ]
         available = set(Gui.listCommands())
-        found = {}
+        found, sketch = {}, {}
         for tab in cfg.TABS:
-            if tab["id"] not in ("solid", "surface", "sheet_metal"):
+            if tab["id"] not in TABS + ("sketch",):
                 continue
+            into = sketch if tab["id"] == "sketch" else found
             for grp in tab["groups"]:
                 for entry in cfg.iter_items(grp["items"]):
                     resolved = ribbon_ui.resolve(entry["command"], available)
                     if resolved and resolved[0] != "__menu__":
                         if not any(n in entry["label"] for n in NOT):
-                            found[entry["label"]] = resolved
+                            into[entry["label"]] = resolved
         monkey.commands = sorted(found.items())
+        monkey.sketch_commands = sorted(sketch.items())
+        if in_sketch:  # most of the round inside a sketch
+            monkey.commands = [c for c in monkey.commands if c[0] == "Create Sketch"]
         steps = []
         for i in range(actions // 15):
             steps += [_step(monkey.act, "act_%d_%d" % (i, j)) for j in range(15)]

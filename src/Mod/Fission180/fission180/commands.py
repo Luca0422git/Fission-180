@@ -277,6 +277,27 @@ def _would_ask(name):
         return False
 
 
+def _undo_would_leave_sketch():
+    """Ctrl+Z in an open sketch with nothing of this sketch left to take back: said, and not
+    run. Before, the step that made the sketch was undone and brought back at once
+    (sketch_mode._back_into_sketch, still there for an Undo that comes another way): the sketch
+    closed and opened again, and one on another component's face filled the Report view with
+    errors, its Reference being gone while FreeCAD closed it."""
+    try:
+        from . import sketch_mode
+
+        session = sketch_mode.current()
+        if session is None or session.closed or session.undo_steps > 0:
+            return False
+        if session.doc.HasPendingTransaction or not session.doc.UndoCount:
+            return False
+        tell(sketch_mode.NO_MORE_UNDO)
+        return True
+    except Exception as exc:
+        warn("undo: %s" % exc)
+        return False
+
+
 # FreeCAD's own commands that stop with windows of their own ("Active Body Required", "There is
 # no active body") when no body is the active one: a new design, a base feature
 NEEDS_BODY = ("PartDesign_CoordinateSystem",)
@@ -375,6 +396,8 @@ def make_way_for(name):
                 return False
         except Exception as exc:
             warn("%s with a dialog open: %s" % (name, exc))
+    if name == "Std_Undo" and _undo_would_leave_sketch():
+        return False
     if name in NOTHING_TO and not _active(cmd):
         # (wave 7, sketch-a) Undo or Redo with nothing to take back or bring back: it never
         # ends what is open to "make way". Ctrl+Y pressed once too often inside a sketch

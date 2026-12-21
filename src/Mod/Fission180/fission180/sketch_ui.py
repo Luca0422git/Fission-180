@@ -1191,6 +1191,11 @@ class SketchPicker:
             warn("origin planes unavailable: %s" % exc)
         self.observer = None
         panel = self
+        # Nothing selected before can be sketched on (it would have opened the sketch), and a
+        # body or component left selected (its browser row) spoiled the first click: FreeCAD
+        # then takes a click on that part for its parent, the whole component, and the flat
+        # face was refused ("A sketch goes on a flat face or a plane").
+        Gui.Selection.clearSelection()
 
         class Observer:
             def addSelection(self, doc, obj, sub, pnt):

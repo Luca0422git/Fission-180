@@ -59,6 +59,18 @@ def build():
 
     if s.get("doc") in App.listDocuments():
         App.closeDocument(s["doc"])
+    if s.get("design") == "none":
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+        s["doc"] = ""
+        h.settle("no design open")
+        s["base"] = now()
+        return
+    if s.get("design") == "empty":
+        s["doc"] = App.newDocument("Sweep").Name
+        h.settle("the new design")
+        s["base"] = now()
+        return
     doc = App.newDocument("Sweep")
     s["doc"] = doc.Name
     body = commands.ensure_body()
@@ -106,6 +118,9 @@ def _shape_name(body, kind):
 
 
 def select(what):
+    if what == "nothing":
+        Gui.Selection.clearSelection()
+        return
     doc = App.getDocument(s["doc"])
     Gui.Selection.clearSelection()
     body = doc.getObject(s["body"])
@@ -126,6 +141,8 @@ def select(what):
 def now():
     from fission180 import components
 
+    if not s["doc"]:
+        return {"designs": []}  # (a command may make a design to work in)
     doc = App.getDocument(s["doc"])
     active = components.active_component(doc)
     return {
@@ -204,7 +221,8 @@ def clean():
     h.close_popups()
     Gui.Selection.clearSelection()
     if s["doc"] not in App.listDocuments():
-        build()
+        if App.listDocuments() or s["doc"]:
+            build()
         return
     for name in list(App.listDocuments()):
         if name not in s["base"]["designs"]:
@@ -290,6 +308,8 @@ def no_outside():
 
 
 def _key(ending):
+    if ending == "esc in the view" and not App.listDocuments():
+        ending = "esc"  # (no design open: no 3D view)
     own = _window()
     if own is not None and ending != "esc in the view":
         # (the virtual screen has no window manager: a window opened beside the main one never
@@ -352,7 +372,7 @@ def one(tab, label, resolved, what, ending):
     case = "%s > %s, %s selected, %s" % (tab, label, what, ending)
     entry = {"case": case, "command": resolved[0]}
     report.append(entry)
-    if changed(s["base"], now()) or left_open():
+    if changed(s["base"], now()) or left_open() or (not s["doc"] and App.listDocuments()):
         clean()
     _main_window_active()
     select(what)
@@ -391,6 +411,9 @@ def one(tab, label, resolved, what, ending):
     entry["focus"] = h.describe(QtWidgets.QApplication.focusWidget())
     entry["message"] = _message(panel)
     entry["esc shortcuts"] = esc_shortcuts()
+    entry["still selected"] = [
+        "%s %s" % (x.ObjectName, list(x.SubElementNames)) for x in Gui.Selection.getSelectionEx()
+    ]
     entry["tab order"] = tab_order(panel) if ending == "enter" else []
     with watched(in_modal, label):  # (Enter in 3D Print asks for the file's name)
         _key(ending)
@@ -449,7 +472,7 @@ def judge(label, what, ending, entry):
 
 
 def run(name, tabs, situations, endings=("esc in the view", "esc", "enter"), groups=None,
-        skip_groups=(), workspace=None):
+        skip_groups=(), workspace=None, design=None):
     only = [x for x in (os.environ.get("SWEEP_ONLY") or "").split(",") if x]
 
     def setup():
@@ -457,7 +480,7 @@ def run(name, tabs, situations, endings=("esc in the view", "esc", "enter"), gro
 
         Gui.activateWorkbench("Fission180Workbench")
         no_outside()
-        s["workspace"] = workspace
+        s["workspace"], s["design"] = workspace, design
         build()
         available = set(Gui.listCommands())
         steps, seen = [], set()
