@@ -100,6 +100,38 @@ def check_read():
            "an STL of triangles with no area is refused: %s" % exc)
 
 
+def check_files():
+    """A 3MF plate with two copies of a part, one mirrored, and an OBJ prism with eight-sided
+    ends: FreeCAD's readers gave one copy, inside out, and one triangle of each end."""
+    import zipfile
+
+    from Fission180Tests.unit import test_mesh_files_core as t
+
+    print("mesh hunt start files", flush=True)
+    folder = tempfile.mkdtemp()
+    path = os.path.join(folder, "plate.3mf")
+    mirrored = ' transform="-1 0 0 0 1 0 0 0 1 50 0 0"'
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("3D/3dmodel.model", t.model(t.cube(1), t.item(1) + t.item(1, mirrored)))
+    m = insert.read_mesh(path)
+    _print(m.isSolid() and abs(mesh.signed_volume(m) - 2000) < 1e-3 and m.BoundBox.XMax == 50,
+           "a 3MF with two copies: %.1f of 2000 mm3" % mesh.signed_volume(m))
+    _print(insert.mesh_file_unit(path) == "Inch", "  its unit: %s" % insert.mesh_file_unit(path))
+    ring = [(10 * math.cos(k * math.pi / 4), 10 * math.sin(k * math.pi / 4)) for k in range(8)]
+    lines = ["v %.9f %.9f %d" % (x, y, z) for z in (0, 5) for x, y in ring]
+    lines += ["f " + " ".join(str(k) for k in range(8, 0, -1)),
+              "f " + " ".join(str(k) for k in range(9, 17))]
+    lines += ["f %d %d %d %d" % (k + 1, (k + 1) % 8 + 1, (k + 1) % 8 + 9, k + 9) for k in range(8)]
+    path = os.path.join(folder, "prism.obj")
+    with open(path, "w") as handle:
+        handle.write("\n".join(lines) + "\n")
+    m = insert.read_mesh(path)
+    want = 8 * 0.5 * 100 * math.sin(math.pi / 4) * 5
+    _print(m.isSolid() and abs(mesh.signed_volume(m) - want) < 0.01,
+           "an OBJ prism with eight-sided ends: closed %s, %.1f of %.1f mm3"
+           % (m.isSolid(), mesh.signed_volume(m), want))
+
+
 def check_repair():
     print("mesh hunt start repair", flush=True)
     path = _stl("line.stl", [[(0, 0, 0), (0, 0, 0), (0, 0, 0)]])
@@ -308,7 +340,7 @@ def check_pieces():
         App.closeDocument(doc.Name)
 
 
-CASES = {"read": check_read, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
+CASES = {"read": check_read, "files": check_files, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
          "remesh": check_remesh, "convert": check_convert, "groups": check_groups,
          "pieces": check_pieces}
 

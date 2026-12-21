@@ -199,11 +199,12 @@ def read_mesh(path):
     ext = os.path.splitext(path)[1].lower()
     if ext not in MESH_EXTENSIONS:
         raise InsertError("Choose an STL, OBJ or 3MF file (%s is not one)." % (ext or "no ending"))
-    failed = None
-    try:
-        mesh = Mesh.Mesh(path)
-    except Exception as exc:
-        mesh, failed = Mesh.Mesh(), exc
+    mesh, failed = _read_here(path, ext), None
+    if mesh is None:
+        try:
+            mesh = Mesh.Mesh(path)
+        except Exception as exc:
+            mesh, failed = Mesh.Mesh(), exc
     if mesh.CountFacets == 0 and ext == ".stl":
         mesh = _whole_triangles(path) or mesh
     if mesh.CountFacets == 0:
@@ -220,6 +221,63 @@ def read_mesh(path):
     if READ_NOTE["text"]:
         log("Insert Mesh: %s" % READ_NOTE["text"])
     return mesh
+
+
+def _read_here(path, ext):
+    """A 3MF, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a mesh; None:
+    FreeCAD reads it (also a file this reader cannot make sense of)."""
+    if ext == ".stl":
+        return None
+    import FreeCAD as App
+    import Mesh
+
+    from . import mesh_files_core
+
+    try:
+        if ext == ".3mf":
+            points, facets, facts = mesh_files_core.read_3mf(path)
+            _FACTS_3MF.update(key=_file_key(path), facts=facts)
+        else:
+            with open(path, "rb") as handle:
+                if not mesh_files_core.obj_needs_care(handle.read()):
+                    return None
+            points, facets = mesh_files_core.read_obj(path)
+        if not len(facets):
+            return None
+        mesh = Mesh.Mesh(([App.Vector(*p) for p in points.tolist()],
+                          list(map(tuple, facets.tolist()))))
+        if mesh.CountFacets == len(facets):
+            return mesh
+        # (a list of points and facets drops the facets at an edge more than two share)
+        corners = points[facets].reshape(-1, 3).tolist()
+        return Mesh.Mesh(corners)
+    except Exception as exc:
+        log("Insert Mesh: %s is read by FreeCAD instead (%s)" % (os.path.basename(path), exc))
+        return None
+
+
+# the last 3MF read: which file, and what mesh_files_core.read_3mf said of it (reading a big one
+# again for its unit, and again for the import report, took longer than reading its mesh)
+_FACTS_3MF = {"key": None, "facts": None}
+
+
+def _file_key(path):
+    try:
+        found = os.stat(path)
+        return os.path.abspath(path), found.st_size, found.st_mtime_ns
+    except OSError:
+        return None
+
+
+def facts_of_3mf(path):
+    """{objects, colours, file_unit} of a 3MF read just now (read_mesh), or None."""
+    key = _file_key(path)
+    if key is None or key != _FACTS_3MF["key"]:
+        return None
+    from . import export_report_core
+
+    facts = _FACTS_3MF["facts"]
+    return dict(facts, file_unit=export_report_core.unit_of_3mf(facts["unit"]))
 
 
 def _read_note(text):
@@ -298,6 +356,9 @@ def mesh_file_unit(path):
     if os.path.splitext(path or "")[1].lower() != ".3mf":
         return None
     try:
+        known = facts_of_3mf(path)
+        if known is not None:
+            return known["file_unit"] if known["file_unit"] in UNIT_NAMES else None
         import zipfile
 
         from . import export_report_core

@@ -803,7 +803,12 @@ def mesh_import_facts(path, mesh, unit=None):
         pass
     ext = os.path.splitext(path or "")[1].lower()
     try:
-        if ext == ".3mf":
+        from . import insert
+
+        known = insert.facts_of_3mf(path) if ext == ".3mf" else None
+        if known is not None:  # (read by Insert Mesh just now)
+            out.update({k: known[k] for k in ("objects", "colours", "file_unit")})
+        elif ext == ".3mf":
             import zipfile
 
             with zipfile.ZipFile(path) as archive:
