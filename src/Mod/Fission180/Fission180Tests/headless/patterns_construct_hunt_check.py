@@ -17,7 +17,7 @@ E  A formula changed there, or whose parameter was renamed, is what the dialog s
 F  Pattern on Path on an arc that crosses the start of its circle starts at the object.
 G  A step that leaves the part as it is leaves it where it is, also when the part starts with a
    box placed off the origin: a pattern of quantity 1, one with every copy left out, its
-   preview, a Remove step, a failed step.
+   preview, a Remove step, a failed step, a cut in another body whose own step is gone.
 H  A mirror plane, direction, axis or path of another component that stands somewhere else:
    the copies of a body, of a feature and a joined mirror land where the design shows it;
    the parts moved afterwards, OK in the dialog, and put back: still there.
@@ -516,7 +516,14 @@ def stays():
     _print(there(body.Shape), "the preview: the part in its place")
     pattern.set_light(feature, False)
     pattern.remove(feature)
-    for name, make in (("Remove", _remove_step), ("a failed step", _Fails)):
+    from fission180 import extrude_bodies, primitive_bodies
+
+    for name, make in (
+        ("Remove", _remove_step),
+        ("a failed step", _Fails),
+        ("an extrude's cut in another body, its extrude gone,", extrude_bodies.ExtrudeFollower),
+        ("a box's cut in another body, its box gone,", primitive_bodies.PrimitiveFollower),
+    ):
         step = body.newObject("PartDesign::FeaturePython", "Step")
         make(step)
         doc.recompute()
