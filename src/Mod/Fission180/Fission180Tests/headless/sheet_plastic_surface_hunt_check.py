@@ -387,7 +387,25 @@ def trim_with_a_sketch_in_the_same_body():
     _near("...a hole of radius 2 in it", _shape(plate).Area, 600 - 4 * math.pi)
 
 
-CASES = [trim_with_a_sketch_in_the_same_body, tray_without_a_gap, overlapped_corner, faces_at_inside_corners, mitered_ruled_corners, sweep_round_a_tight_bend, rest_on_a_closed_box, groove_takes_the_wall, rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
+def largest_value_that_fits():
+    """An edit a later step cannot follow (a cylinder made lower than the round on its rim):
+    the answer named 0.99 mm as the largest height that fits, which does not fit either."""
+    circle = _curves({"circle": [0, 0, 10]})
+    wall = _surface("extrude", [{"sketch": circle}], distance=30)
+    lids = [_surface("patch", [{"step": wall, "edges": {
+        "type": "circle", "at": {"axis": "z", "value": end}, "count": 1}}]) for end in ("min", "max")]
+    solid = _surface("stitch", [{"step": s} for s in [wall] + lids])
+    _call("fillet", edges={"type": "circle", "at": {"axis": "z", "value": "max"}, "count": 1},
+          radius=2)
+    made = _call("edit_step", step=wall, set={"distance": 1})
+    _print(made is None and "fits here" not in _state["text"],
+           "a height under the round names no height that fits: " + _state["text"][:200])
+    _print(_call("edit_step", step=wall, set={"distance": 2.5}) is not None,
+           "...and 2.5 mm, over the round, is built")
+    _near("...", _shape(solid).optimalBoundingBox(False, False).ZMax, 2.5)
+
+
+CASES = [largest_value_that_fits, trim_with_a_sketch_in_the_same_body, tray_without_a_gap, overlapped_corner, faces_at_inside_corners, mitered_ruled_corners, sweep_round_a_tight_bend, rest_on_a_closed_box, groove_takes_the_wall, rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
          bend_without_length, contour_across_itself, plate_with_holes]
 
 

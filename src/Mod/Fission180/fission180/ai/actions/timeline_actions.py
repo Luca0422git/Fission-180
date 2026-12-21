@@ -698,11 +698,15 @@ def edit_candidates(kind, changes):
 def _largest_edit(ctx, doc, kind, changes, work, per_try=0.0):
     """The sentence giving the largest value of an edit that fits (value_fit, found by
     trying values in transactions that are taken back, within one time budget), or ""."""
+    # What was broken before the edit: read once, with the refused edit's failures cleared (a
+    # later step it broke was still marked so, counted as broken before in every try, and
+    # "largest distance that fits: 0.99 mm" was a value refused for the same step).
+    doc.recompute()
+    before = _broken(doc)
 
     def trial(key, value):
         new = dict(changes)
         new[key] = value
-        before = _broken(doc)
         doc.openTransaction("AI: trying a value")
         try:
             work(new)
