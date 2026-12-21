@@ -433,8 +433,10 @@ class _PaintWatch(QtCore.QObject):
         try:
             kind = event.type()
             panel = self.panel
-            if kind == QtCore.QEvent.Show and not panel._grabbing:
-                panel._unseen.add(_cpp(obj))  # (until the next picture)
+            if kind == QtCore.QEvent.Show and not panel._grabbing and not event.spontaneous():
+                # (until the next picture; the window system's own Show, a window that reached
+                # the screen a moment later, brings nothing new)
+                panel._unseen.add(_cpp(obj))
             if kind in _PaintWatch.PAINTED:
                 if not panel._grabbing:
                     panel._dirty = True
