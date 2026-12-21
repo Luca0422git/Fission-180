@@ -631,6 +631,10 @@ def words_that_are_no_value(doc):
         for text in ("str(5)", "list(1;2)", "Pad.Label", "Pad.Shape"):
             refused(lambda: parameters.read(doc, text, "length"), "'%s' is not" % text)
         parameters.add_user(doc, "w", "mm", "20") if _round == 0 else None
+    # (FreeCAD's reader leaves out a sign it does not know: "w!" and "5 $" were w and 5)
+    for text in ("w!", "!w", "5 $", "w ~", "5 @"):
+        refused(lambda: parameters.read(doc, text, "length"), "cannot be part of a value")
+    refused(lambda: parameters.read(doc, "w % 0", "length"), "divides by zero")
 
 
 @case

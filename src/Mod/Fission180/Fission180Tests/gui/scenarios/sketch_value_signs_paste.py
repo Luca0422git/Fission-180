@@ -10,6 +10,9 @@ C  The dimension box of a 1234.5678 mm dimension shows all its digits (it showed
    a person who changed one digit lost the rest).
 D  An inch design's Text: its Height shows inches, 0.5 typed is half an inch (it was half a
    millimetre).
+E  A 2-Point Rectangle in that inch design (FreeCAD's own boxes): 1 1/2, Tab, 3/4, Enter: 1.5 x
+   0.75 in. The box dropped "1 1/2" without a word, and the height typed next became the
+   width. Then "7 5" and Tab: refused with the reason, the same box stays; 2 in, Tab, 1, Enter.
 """
 
 import FreeCAD as App
@@ -147,11 +150,51 @@ def d_height():
     d.reject()
 
 
+def e_tool():
+    st.hover(V(-60, -40, 0))
+    h.ribbon("2-Point Rectangle")
+
+
+def e_first():
+    cam = h.view().getCameraNode()
+    cam.height.setValue(300.0)
+    s["y"] = -100 if "y" in s else -60  # (the second one below the first)
+    st.click(V(-60, s["y"], 0))
+    s["n"] = len(st.sketch().Geometry)
+
+
+def e_type(texts):
+    def step():
+        st.hover(V(-40, s["y"] + 12, 0))
+        for text in texts[:-1]:
+            st.keys(text)
+            si.key(QtCore.Qt.Key_Tab)
+        st.keys(texts[-1])
+        si.key(QtCore.Qt.Key_Return)
+
+    step.__name__ = "e_type_%d" % len(texts)
+    return step
+
+
+def e_sizes(width, height):
+    def step():
+        lines = st.sketch().Geometry[s["n"] :]
+        got = sorted(round(g.length() / 25.4, 6) for g in lines[:4])
+        h.check("E %s x %s in" % (width, height), got == sorted([width, height] * 2), got)
+        st.esc()
+        st.esc()
+
+    step.__name__ = "e_made_%s" % str(width).replace(".", "_")
+    return step
+
+
 h.run(
     "sketch_value_signs_paste",
     st.start_steps("ValueSigns")
     + [corners, fillet, a_corner, a_size, a_type, a_made]
     + [fillet, b_corner, b_size, b_paste, b_made]
-    + [c_open, c_digits, d_open, d_first, d_second, d_height],
+    + [c_open, c_digits, d_open, d_first, d_second, d_height]
+    + [e_tool, e_first, e_type(["1 1/2", "3/4"]), e_sizes(1.5, 0.75)]
+    + [e_tool, e_first, e_type(["7 5", "2 in", "1"]), e_sizes(2.0, 1.0)],
     paced_by="state",
 )

@@ -131,6 +131,10 @@ class UnknownName(ParameterError):
         self.name = name
 
 
+class UnknownSign(ParameterError):
+    """A sign no formula has, in FreeCAD's spelling either ("w!", "5 $")."""
+
+
 def check_name(name, existing=()):
     """Raise ParameterError unless `name` can be a parameter name."""
     if not name:
@@ -514,7 +518,9 @@ def _tokens(text):
                         "'=' can only start a formula or follow a new parameter's name "
                         "(Name = value)."
                     )
-                raise ParameterError("'%s' cannot be part of a value." % ch)
+                # ('#' is FreeCAD's: another design's object, Design#Pad.Length)
+                kind = ParameterError if ch == "#" else UnknownSign
+                raise kind("'%s' cannot be part of a value." % ch)
     return out
 
 

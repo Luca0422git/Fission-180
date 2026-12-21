@@ -2490,6 +2490,8 @@ class SketchSession:
             if not event.isAutoRepeat():
                 self.escape()
             return True
+        if not self._enter_follow and self.names.settle(field, event):
+            return True  # ("1 1/2", "2 in", "7 5": read here, or refused with the reason)
         if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
             if self._enter_follow or event.modifiers() & QtCore.Qt.ControlModifier:
                 return False

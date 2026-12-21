@@ -1001,7 +1001,8 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         # bare word: FreeCAD would take it for a property of whatever object works the formula
         # out: "Visibility" was 1 mm, "Label" a raw error, 2026-12-21 hunt.)
         try:
-            if isinstance(mine, core.UnknownName):
+            # Nor a sign no formula has: FreeCAD's reader leaves it out ("w!" was w).
+            if isinstance(mine, (core.UnknownName, core.UnknownSign)):
                 raise mine
             names = user_names(doc)
             if skip is not None and skip in names:
@@ -1227,7 +1228,7 @@ def _reason(exc):
         return "its values do not have the same kind of unit (a length with an angle or a number)."
     if "failed to parse" in low or "syntax error" in low:
         return "it is not a formula Fission 180 can read."
-    if "division by zero" in low or "divide by zero" in low:
+    if "division by zero" in low or "divide by zero" in low or "modulo" in low:
         return "it divides by zero."
     return text
 
