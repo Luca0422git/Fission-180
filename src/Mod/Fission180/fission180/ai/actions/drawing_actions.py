@@ -2352,8 +2352,9 @@ def export_drawing(ctx, args):
     if fmt in ("dxf", "dwg"):
         targets = [t for _s, t in drawing_sheets.dxf_paths(page, path, which)]
     for target in targets:
-        if os.path.exists(target) and not ctx.host.confirm_overwrite(target):
-            raise UserError(ctx.host.refuse_overwrite_text(target))
+        from .document_actions import _check_overwrite
+
+        _check_overwrite(ctx, target)
     _fresh(page.Document)
     try:
         if fmt == "pdf":

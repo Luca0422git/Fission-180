@@ -36,6 +36,28 @@ when a newer one is out.
 - **Open on a linked component** (right-click in the browser) keeps that design in front: on a
   slow computer the menu, closing late, could hand the front back to the design you came from.
 
+- **Sketches you draw again keep their extrudes.** Delete a sketch's lines and draw new ones: the
+  extrudes and cuts made from it use the new drawing instead of failing with "a sketch profile it
+  was made from is gone", and an extrude from another body's sketch no longer jumps to a turned
+  position.
+- **Offset Face and Press Pull on flat faces** move the faces and stretch their neighbours to meet
+  them, like Fusion: offsetting every face keeps the same faces, without little steps along the
+  edges, and a slanted face beside a pulled one is no longer swallowed.
+- **Shell and Offset say what is really wrong** when FreeCAD's geometry kernel cannot do a part at
+  any thickness, instead of "too thick: the walls run into each other".
+
+### Fixed for AI apps (from a night of an AI building a real part)
+
+- **Nothing waits for an answer that may never come.** An AI app that writes over a file has to say
+  so (overwrite: true); without it the file is refused, by name, and nobody is asked. Before, a
+  question waited all night. Other questions count as "no" after 5 minutes, and a long save gets
+  its real answer instead of "answer lost".
+- **The AI's Extrude joins and cuts the bodies it really reaches**, like Fusion: a Join into another
+  body no longer makes a new body nobody asked for.
+- **The Front plane's direction** the AI is told matches where sketches and extrudes really go (+Y).
+- **The AI's sketch Offset:** + always means outside, the answer names the offset's dimension, a
+  minus value is refused with how to turn it round, and splines can be offset.
+
 ### Being looked into
 
 - **On the Quest, a click in a sketch on a big extruded circle's top face could leave the laser
