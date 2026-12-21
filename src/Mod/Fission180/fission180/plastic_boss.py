@@ -637,10 +637,11 @@ def _root_fillet(result, base, roots, radius, s, label, notes=None):
             return filleted
         except Exception:
             pass
+    log("boss: %s: the root radius was refused: %s" % (label, first))
     raise BossError(
-        "%s: the root radius (%.2f mm) could not be made where the boss meets the body "
-        "(%s). Make the root radius smaller or 0, or keep the ribs clear of the walls "
-        "(rib length, rotation, or To Next)." % (label, radius, first)
+        "%s: the root radius (%.2f mm) could not be made where the boss meets the body. Make "
+        "the root radius smaller or 0, move the boss away from the wall, or keep the ribs "
+        "clear of the walls (rib length, rotation, or To Next)." % (label, radius)
     )
 
 

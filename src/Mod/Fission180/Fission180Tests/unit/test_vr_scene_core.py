@@ -112,5 +112,27 @@ class Reach(unittest.TestCase):
         self.assertTrue(lo < hi < 1.0)
 
 
+
+class FlatSide(unittest.TestCase):
+    """Create Sketch's plane squares in the headset: 120 handle pixels, 4 to 25 cm of the room."""
+
+    def side(self, depth, scale=1.0):
+        return core.flat_side(depth, scale, 120.0, 0.04, 0.25)
+
+    def test_the_same_angle_near_and_far(self):
+        self.assertAlmostEqual(self.side(1.0) / self.side(0.5), 2.0, places=6)
+        self.assertAlmostEqual(math.degrees(math.atan2(self.side(0.5), 500.0)), 9.5, delta=0.3)
+
+    def test_never_a_speck_nor_a_wall(self):
+        self.assertAlmostEqual(self.side(0.0), 40.0)
+        self.assertAlmostEqual(self.side(-1.0), 40.0)  # (behind the head)
+        self.assertAlmostEqual(self.side(10.0), 250.0)
+
+    def test_as_big_in_the_room_whatever_the_worlds_scale(self):
+        for scale in (0.02, 0.2, 1.0, 5.0):
+            for depth in (0.0, 0.6, 10.0):
+                self.assertAlmostEqual(self.side(depth, scale) * scale, self.side(depth), places=6)
+
+
 if __name__ == "__main__":
     unittest.main()

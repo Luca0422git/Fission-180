@@ -141,6 +141,7 @@ def step_kind(obj):
         ("text", text.is_text),
         ("fusion_pattern", pattern.is_pattern),
         ("sf_revolve", revolve.is_revolve),
+        ("sf_pipe", pipe.is_ours),  # (before the sweep: a Pipe is FreeCAD's pipe feature too)
         ("sf_sweep", sweep.is_sweep),
         ("sf_loft", loft.is_loft),
         ("sf_rib", rib.is_rib),
@@ -149,7 +150,6 @@ def step_kind(obj):
         ("sf_scale_sketch", scale.is_sketch_scale),
         ("sf_scale", scale.is_scale),
         ("sf_coil", coil.is_ours),
-        ("sf_pipe", pipe.is_ours),
         ("sf_gear", gear.is_ours),
         ("sf_primitive", primitives.is_ours),
         ("sf_hardware", hardware.is_hardware),
@@ -426,6 +426,36 @@ def _option_keys(obj, kind):
         return None
 
 
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _numeric_options(obj, kind, changes):
+    """The options of `changes` that hold a number in the step now (a text given for one is a
+    value or a formula, not a word like "cut")."""
+    from ..ops import core
+
+    out = set(core._EDIT_PROPS.get(kind, {})) & set(changes)
+    try:
+        read = _read(obj, kind)
+    except Exception:
+        read = None
+
+    def walk(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key in changes and _is_number(item):
+                    out.add(key)
+                elif key != "expressions":
+                    walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(read)
+    return out
+
+
 def _norm(key):
     return str(key).strip().lower().replace(" ", "_").replace("-", "_")
 
@@ -540,6 +570,9 @@ class _Unchanged(UserError):
 
 @action("edit_step")
 def edit_step(ctx, args):
+    from ... import parameters_core
+    from .. import formulas
+
     obj = ctx.resolve(args["step"])
     doc = obj.Document
     kind = step_kind(obj)
@@ -559,6 +592,10 @@ def edit_step(ctx, args):
     if (args.get("add_edges") or args.get("add_faces")) and kind != "blend":
         raise UserError("add_edges / add_faces only apply to a fillet or chamfer.")
     changes = _checked_changes(obj, kind, changes)
+    try:
+        changes, typed = formulas.edit_values(doc, changes, _numeric_options(obj, kind, changes))
+    except parameters_core.ParameterError as exc:
+        raise UserError("%s Nothing was changed." % exc)
     builder = ctx.builder(doc)
     before = _broken(doc)
     state = _edit_state(doc, obj, kind)
@@ -566,6 +603,19 @@ def edit_step(ctx, args):
     def work(changes=changes):
         target = obj.Name
         builder.objects[target] = obj
+        # a value given as a number no longer follows a formula it had; one given as a
+        # parameter or formula follows that one (the hunt of 2026-12-21)
+        follows = {k: v for k, v in typed.items() if changes.get(k) == v[1]}
+        numbers = [k for k, v in changes.items() if _is_number(v)]
+        kept = formulas.kept(obj)
+        if kept is not None:
+            changes = dict(changes)
+            held = {k: v for k, v in kept.items() if k not in numbers}
+            held.update({k: v[0] for k, v in follows.items()})
+            if held != kept:
+                changes["expressions"] = held
+        else:
+            formulas.let_go(obj, numbers)
         if kind in _EDIT_OPS:
             op = _EDIT_OPS[kind]
             builder.ops[target] = kind
@@ -612,6 +662,11 @@ def edit_step(ctx, args):
             builder.ops[target] = kind
             builder.run({"op": "edit", "target": target, "set": changes})
         doc.recompute()
+        if follows:
+            made = builder.objects.get(target)
+            formulas.bind_steps(doc, [made if executor._alive(made) else obj], follows)
+            doc.recompute()
+        ctx.untied = follows
 
     def checked_work():
         work()
@@ -698,11 +753,15 @@ def edit_candidates(kind, changes):
 def _largest_edit(ctx, doc, kind, changes, work, per_try=0.0):
     """The sentence giving the largest value of an edit that fits (value_fit, found by
     trying values in transactions that are taken back, within one time budget), or ""."""
+    # What was broken before the edit: read once, with the refused edit's failures cleared (a
+    # later step it broke was still marked so, counted as broken before in every try, and
+    # "largest distance that fits: 0.99 mm" was a value refused for the same step).
+    doc.recompute()
+    before = _broken(doc)
 
     def trial(key, value):
         new = dict(changes)
         new[key] = value
-        before = _broken(doc)
         doc.openTransaction("AI: trying a value")
         try:
             work(new)
@@ -955,11 +1014,26 @@ def move_step(ctx, args):
 def rename(ctx, args):
     from ... import bodies, components, timeline_ops
 
+    from ... import parameters, parameters_core
+
     doc = ctx.need_doc()
-    obj = ctx.resolve(args["target"])
     text = args["name"].strip()
     if not text:
         raise UserError("The new name must not be empty.")
+    target = args["target"]
+    if target in parameters.own_names(doc) and doc.getObject(target) is None:
+
+        def work():
+            try:
+                parameters.rename_user(doc, target, text)
+            except parameters_core.ParameterError as exc:
+                raise UserError(str(exc))
+
+        ctx.change(work)
+        return ctx.done(
+            "Renamed the parameter %s to %s: every formula with it follows." % (target, text), doc
+        )
+    obj = ctx.resolve(target)
     old = obj.Label
     if components.is_component(obj):
         components.rename(doc, obj, text)

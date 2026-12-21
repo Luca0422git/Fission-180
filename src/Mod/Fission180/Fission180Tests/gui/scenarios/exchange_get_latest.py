@@ -26,10 +26,12 @@ L7  Right-click Wheel > Break Link; double-click the Wheel row: it is the active
 import os
 import shutil
 import tempfile
+import time
+import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 
 from Fission180Tests.gui import exchange_steps as x
 from Fission180Tests.gui import harness as h
@@ -308,13 +310,49 @@ def l5_check():
 
 
 # -- L6 ----------------------------------------------------------------------------------------
+class _Fronts:
+    """Who brought which design to the front while L6 ran, for the message when it fails: on
+    GitHub Cart was in front again after Wheel's Open (twice in run 50862937172), which never
+    happened in the sandbox (docs/fission180/dev/hunt-reports/flaky.md)."""
+
+    def __init__(self):
+        self.seen = []
+        self.start = time.monotonic()
+        self.area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+        App.addDocumentObserver(self)
+        self.area.subWindowActivated.connect(self.tab)
+
+    def note(self, what):
+        frames = traceback.extract_stack()[:-2][-4:]
+        self.seen.append(
+            "%d ms %s (%s)"
+            % (
+                (time.monotonic() - self.start) * 1000,
+                what,
+                " > ".join("%s:%d" % (os.path.basename(f.filename), f.lineno) for f in frames),
+            )
+        )
+
+    def slotActivateDocument(self, doc):
+        self.note("design %s" % doc.Name)
+
+    def tab(self, sub):
+        self.note("tab %s" % (sub.windowTitle() if sub is not None else None))
+
+    def stop(self):
+        App.removeDocumentObserver(self)
+        self.area.subWindowActivated.disconnect(self.tab)
+
+
 def l6_open():
+    s["fronts"] = _Fronts()
     entries = [e for e, _on in t.row_menu_entries("Wheel")]
     h.check("L6 the menu offers Open", "Open" in entries, entries)
     t.row_menu("Wheel", "Open")
 
 
 def l6_opened():
+    s["fronts"].stop()
     d = App.ActiveDocument
     open_now = {}
     for name, doc in App.listDocuments().items():
@@ -324,7 +362,8 @@ def l6_opened():
     h.check(
         "L6 Wheel's own design is open and active",
         d is not None and os.path.normcase(d.FileName) == os.path.normcase(s["wheel"]),
-        (d and d.FileName, open_now),  # (which designs are open, and their 3D views)
+        # (which designs are open, and their 3D views; who came in front, and from where)
+        (d and d.FileName, open_now, s["fronts"].seen),
     )
     gd = Gui.getDocument(d.Name) if d is not None else None
     h.check("L6 in a view of its own", gd is not None and gd.ActiveView is not None)
