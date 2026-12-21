@@ -642,7 +642,8 @@ def extend_plan(sketch, geo, point):
 
 def extend_curve(sketch, geo, plan):
     """Carry out extend_plan's plan: the end grows and stays on the curve it met (a
-    PointOnObject constraint). Returns True when the curve changed. A point held at the
+    PointOnObject constraint). Returns True when the curve changed; raises
+    sketch_spline_edit.SplineEditError (with the reason) when it cannot be done. A point held at the
     middle of the arc is let go first and held again only where it is still at the middle
     (sketch_arc_middle: the point keeps its place)."""
     from . import sketch_arc_middle
@@ -669,13 +670,9 @@ def _extend_curve(sketch, geo, plan):
         from . import sketch_spline_edit
 
         return sketch_spline_edit.extend(sketch, geo, plan)
-    if sketch.extend(geo, float(increment), int(pos)) not in (None, 0):
-        return False
-    try:
-        sketch.addConstraint(_con("PointOnObject", geo, pos, other))
-    except Exception:
-        pass
-    return True
+    from . import sketch_modify_tools
+
+    return sketch_modify_tools.extend_end(sketch, geo, pos, _point, other, increment)
 
 
 # -- Break ---------------------------------------------------------------------------------------

@@ -20,6 +20,9 @@ and "sketch modify hunt done <n>" at the end.
 4. Trim and Break of a circle did nothing at some angles ("Geom_TrimmedCurve::U1 == U2").
 5. Break and Trim of a fit point spline moved it by up to 0.06 mm.
 6. Trim of an ellipse arc left a sliver beside the end of the ellipse's own axis.
+7. Extend of a side of a polygon or rectangle dragged the whole shape along (by up to 11 mm) or
+   was refused over the side's length; a refused Extend left the curves half moved, also after
+   Undo.
 """
 
 import FreeCAD as App
@@ -338,6 +341,107 @@ def case_extend_to_a_curve_ending_there():
             past.append(n)
         doc.removeObject(sk.Name)
     _print(not past, "Extend stops at a line ending on its way: ran past at %s" % past)
+    _close()
+
+
+# -- 7: Extend moves nothing else ---------------------------------------------------------------
+def _lines(sk):
+    return [
+        tuple(round(v, 5) for v in (g.StartPoint.x, g.StartPoint.y, g.EndPoint.x, g.EndPoint.y))
+        for g in sk.Geometry
+        if g.TypeId == "Part::GeomLineSegment"
+    ]
+
+
+def _extended(host, what, point, index, end):
+    """Extend at `point`: line `index` ends at `end` (its other end stays), every other line
+    stays; Undo and Redo."""
+    before, constraints = _lines(_sketch()), len(_sketch().Constraints)
+    r = _call(host, "sketch_modify", {"sketch": "Sketch1", "kind": "extend", "points": [point]})
+    _print(not r["is_error"], "%s is done: %s" % (what, r["text"][:300]))
+    after = _lines(_sketch())
+    _print(
+        [x for i, x in enumerate(after) if i != index]
+        == [x for i, x in enumerate(before) if i != index],
+        "%s: no other line moves: %s" % (what, [p for p in zip(before, after) if p[0] != p[1]]),
+    )
+    _print(
+        max(abs(a - b) for a, b in zip(after[index][2:], end)) < 1e-4
+        and after[index][:2] == before[index][:2],
+        "%s: it ends at %s: %s" % (what, end, after[index]),
+    )
+    _print(_flagged(_sketch()) == [[], [], []], "%s: nothing flagged" % what)
+    doc = App.ActiveDocument
+    doc.undo()
+    doc.recompute()
+    _print(
+        _lines(_sketch()) == before and len(_sketch().Constraints) == constraints,
+        "%s: Undo gives the sketch back" % what,
+    )
+    doc.redo()
+    doc.recompute()
+    _print(_lines(_sketch()) == after, "%s: Redo extends it again" % what)
+
+
+def case_extend_moves_nothing_else():
+    host = _host()
+    _new_design(host, "HuntExtendRect")
+    _call(host, "add_to_sketch", {"sketch": "Sketch1", "geometry": [{"line": [100, -50, 100, 80]}]})
+    _extended(host, "Extend of a rectangle's side", [59, 0], 0, (100, 0))
+    sk = _sketch()
+    widths = [c.Value for c in sk.Constraints if c.Type == "DistanceX" and c.Value == 60.0]
+    _print(widths == [60.0], "the rectangle's width (60) is still dimensioned: %s" % widths)
+    _close()
+
+    host = _host()
+    _call(host, "new_design", {"name": "HuntExtendPolygon"})
+    _call(host, "create_sketch", {"plane": "XY", "geometry": [{"line": [50, -20, 50, 30]}]})
+    _call(
+        host,
+        "sketch_draw",
+        {"sketch": "Sketch1", "kind": "edge_polygon", "points": [[0, 0], [20, 0], [10, 10]], "sides": 5},
+    )
+    _extended(host, "Extend of a pentagon's side", [19.5, 0], 1, (50, 0))
+    _close()
+
+    # a line's length used by a formula: refused with the reason, nothing changed
+    host = _host()
+    _new_design(host, "HuntExtendUsed")
+    sk = _sketch()
+    _used_line(sk)
+    sk.addGeometry(Part.LineSegment(V(0, 70, 0), V(60, 70, 0)))
+    App.ActiveDocument.recompute()
+    before = _shape(sk)
+    r = _call(host, "sketch_modify", {"sketch": "Sketch1", "kind": "extend", "points": [[30, 49]]})
+    _print(
+        r["is_error"] and "tall is used by" in r["text"],
+        "Extend of a line whose length a formula uses is refused with the reason: %s" % r["text"][:300],
+    )
+    _print(_shape(_sketch()) == before, "nothing changed")
+    _close()
+
+
+def case_refused_extend_changes_nothing():
+    host = _host()
+    _call(host, "new_design", {"name": "HuntExtendSlot"})
+    _call(host, "create_sketch", {"plane": "XY", "geometry": [{"slot": [0, 0, 30, 0, 8]}]})
+    sk = _sketch()
+    arc = [i for i, g in enumerate(sk.Geometry) if g.TypeId == "Part::GeomArcOfCircle"][0]
+    centre = sk.Geometry[arc].Center
+    line = sk.addGeometry(
+        Part.LineSegment(centre, centre + V(9 if centre.x < 15 else -9, 0, 0)), False
+    )
+    sk.addConstraint(Sketcher.Constraint("Block", line))
+    App.ActiveDocument.recompute()
+    g = sk.Geometry[arc]
+    p = g.value(g.FirstParameter + 0.02 * (g.LastParameter - g.FirstParameter))
+    before = _shape(sk)
+    r = _call(host, "sketch_modify", {"sketch": "Sketch1", "kind": "extend", "points": [[p.x, p.y]]})
+    if not r["is_error"]:
+        _print(_flagged(_sketch()) == [[], [], []], "Extend of a slot's end: nothing flagged")
+        App.ActiveDocument.undo()
+        App.ActiveDocument.recompute()
+    _print(_shape(_sketch()) == before, "refused or undone, the slot is as it was: %s" % r["text"][:200])
     _close()
 
 

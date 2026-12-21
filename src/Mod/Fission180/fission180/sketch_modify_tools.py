@@ -380,8 +380,11 @@ class Extend(_CurveTool):
             from . import sketch_spline_edit
 
             try:
-                return build.extend_curve(self.sketch, geo, plan)
-            except sketch_spline_edit.SplineEditError as exc:
+                uses = _formula_uses(self.sketch)
+                changed = build.extend_curve(self.sketch, geo, plan)
+                _refuse_taken(self.sketch, uses)
+                return changed
+            except (sketch_spline_edit.SplineEditError, TrimRefused) as exc:
                 refused.append(str(exc))
                 return False
 
@@ -434,12 +437,23 @@ class Break(_CurveTool):
             return
         point = press_snap.raw
         result = {"cuts": 0}
+        refused = []
 
         def work():
+            uses = _formula_uses(self.sketch)
             result["cuts"] = build.break_curve(self.sketch, geo, point)
+            try:
+                _refuse_taken(self.sketch, uses)
+            except TrimRefused as exc:
+                refused.append(str(exc))
+                return False
             return result["cuts"] > 0
 
         if not self._edit("Break", work):
+            if refused:
+                self.say("Break: %s." % refused[0])
+                self.preview.clear()
+                return
             self.say("Break: nothing crosses this curve here, so there is nowhere to break it.")
         else:
             self.counted(1)
@@ -774,6 +788,17 @@ def _readd(sketch, old, spec, expression):
             )
 
 
+def _partner_of(specs, geo, pos):
+    """The first point coincident with the end (geo, pos) (the one FreeCAD's
+    delConstraintOnPoint moves its ties to), or None. specs: the constraints as _tuple."""
+    for c in specs:
+        if c[0] == "Coincident" and (c[1], c[2]) == (geo, pos):
+            return c[3], c[4]
+        if c[0] == "Coincident" and (c[3], c[4]) == (geo, pos):
+            return c[1], c[2]
+    return None
+
+
 def _cut_back_plan(sketch, geo, pos, point):
     """(the curve as it is once cut back, sketch_trim_core.cut_back_plan's plan, the end's
     partner) for cutting end `pos` of line or arc `geo` back to `point` (_cut_back)."""
@@ -790,14 +815,7 @@ def _cut_back_plan(sketch, geo, pos, point):
     else:
         new.setParameterRange(t, g.LastParameter)
     specs = [_tuple(c) for c in sketch.Constraints]
-    partner = None  # FreeCAD's delConstraintOnPoint: the first point coincident with the end
-    for c in specs:
-        if c[0] == "Coincident" and (c[1], c[2]) == (geo, pos):
-            partner = (c[3], c[4])
-            break
-        if c[0] == "Coincident" and (c[3], c[4]) == (geo, pos):
-            partner = (c[1], c[2])
-            break
+    partner = _partner_of(specs, geo, pos)
 
     def on_removed(_index, ref):
         try:
@@ -836,9 +854,15 @@ def _cut_back(sketch, geo, pos, point):
     Horizontal came back as the last constraint). The end's coincidences move to the point
     that stays there (FreeCAD's delConstraintOnPoint), so the curves meeting there stay
     joined."""
+    new, plan, partner = _cut_back_plan(sketch, geo, pos, point)
+    _change_end(sketch, geo, pos, new, plan, partner)
+
+
+def _change_end(sketch, geo, pos, new, plan, partner):
+    """Curve `geo` becomes `new` (another end `pos`), its constraints as `plan` and `partner`
+    say (_cut_back_plan)."""
     from . import sketch_geometry
 
-    new, plan, partner = _cut_back_plan(sketch, geo, pos, point)
     cons = list(sketch.Constraints)
     replaced = [
         (cons[i], plan[i], _expression(sketch, i, cons[i].Name)) for i in sorted(plan)
@@ -880,6 +904,66 @@ def _coincidences_to_partner(sketch, geo, pos):
                 warn("Trim: %s no longer follows %s (%s)" % (old.Name or index, expression, exc))
         log("Trim: %s %s kept (FreeCAD's delConstraintOnPoint had dropped it)"
             % (old.Type, old.Name or "#%d" % index))
+
+
+def extend_end(sketch, geo, pos, point, other, increment):
+    """End `pos` of line or arc `geo` grows to `point` ((x, y)) on curve `other` and is tied to
+    it; `increment`: how far (mm, an arc: radians). Nothing else moves. What was joined to the
+    end stays where it is, on the curve that now runs on past it; a length of the line is
+    measured to it, or goes when nothing is there (as a cut end does: _cut_back). FreeCAD's
+    own extend dragged every curve joined to the end along (a polygon's by 11 mm), left a
+    dimensioned line in conflict with its length, and changed the curve outside the undo
+    step, so a refused Extend stayed half done (the bug hunt of 2026-12-21). Raises
+    SplineEditError when another curve would move or the end does not stay there."""
+    import FreeCAD as App
+    import Part
+    import Sketcher
+
+    from . import sketch_geometry
+    from .sketch_spline_edit import SplineEditError
+
+    g = sketch.Geometry[geo]
+    target = App.Vector(point[0], point[1], 0)
+    if g.TypeId == "Part::GeomLineSegment":
+        kind = "line"
+        new = Part.LineSegment(*((target, g.EndPoint) if pos == START else (g.StartPoint, target)))
+    else:
+        kind = "arc"
+        new = g.copy()
+        first, last = g.FirstParameter, g.LastParameter
+        if pos == START:
+            new.setParameterRange(first - increment, last)
+        else:
+            new.setParameterRange(first, last + increment)
+    corner = g.StartPoint if pos == START else g.EndPoint
+    before = snapshot(sketch, skip={geo})
+    sketch.solve()
+    flagged = len(_flagged(sketch, partly=False))
+    met = sketch.Geometry[other] if other >= 0 else list(sketch.ExternalGeo)[-other - 1]
+    joins = [(other, p) for p, q in _ends(met) if (q - target).Length < EXACT] + [(other, 0)]
+    specs = [_tuple(c) for c in sketch.Constraints]
+    partner = _partner_of(specs, geo, pos)
+    plan = tcore.cut_back_plan(specs, geo, pos, kind, partner, lambda _i, _e: False)
+    _change_end(sketch, geo, pos, new, plan, partner)
+    if partner is not None:
+        spec = Sketcher.Constraint("PointOnObject", partner[0], partner[1], geo)
+        health = _health(sketch)
+        index = sketch.addConstraint([spec])[0]
+        if not tcore.join_fits(index, health, _health(sketch)):
+            sketch.delConstraint(index, True)
+    _join(sketch, geo, pos, joins)
+    code = sketch.solve()
+    if code != 0 or len(_flagged(sketch, partly=False)) > flagged:
+        raise SplineEditError("the constraints on this curve do not let it grow")
+    now = sketch.Geometry[geo]
+    if ((now.StartPoint if pos == START else now.EndPoint) - target).Length > EXACT:
+        raise SplineEditError("this end is held where it is by a constraint: it cannot grow")
+    if moved_curves(sketch, before):
+        raise SplineEditError("extending this curve would move other curves")
+    log(
+        "Extend: curve %d grown from %s to %s" % (geo + 1, _xy_text(corner), _xy_text(target))
+    )
+    return True
 
 
 def _index_of(sketch, tag):
