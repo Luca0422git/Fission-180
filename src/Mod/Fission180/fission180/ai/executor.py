@@ -254,7 +254,9 @@ def run(tool, args, host, call_id=None):
     # first, read the way a person's value box reads it (no unit: the design's units)
     given = {}
     try:
-        args, problems = catalog.lengths_from_text(tool, args, _length_reader, given)
+        args, problems = catalog.lengths_from_text(
+            tool, args, _length_reader, given, _other_reader
+        )
     except Exception as exc:
         warn("AI: lengths given as text: %s" % exc)
         problems = []
@@ -325,20 +327,37 @@ def _length_reader(text):
 
 
 def _formulas_of(given):
-    """{path: (formula, value in mm)} of the texts that name a parameter (formulas.py)."""
+    """{path: (formula, value)} of the texts that name a parameter (formulas.py)."""
     doc = App.ActiveDocument
     found = {}
     if doc is None:
         return found
-    for path, text in given.items():
+    for path, (text, kind) in given.items():
         try:
-            value, formula = formulas.read(doc, text)
+            value, formula = formulas.read(doc, text, "number" if kind == "count" else kind)
         except Exception as exc:  # (it was read a moment ago)
             warn("AI: %s: %s" % (path, exc))
             continue
         if formula is not None:
             found[path] = (formula, value)
     return found
+
+
+def _other_reader(text, kind):
+    """An angle (degrees) or a count given as a text: a value or a parameter's formula."""
+    from .. import parameters, parameters_core
+
+    expect = "angle" if kind == "angle" else "number"
+    doc = App.ActiveDocument
+    if doc is None:
+        value = parameters_core.read(text, {}, "mm", expect, True, None, "deg").value
+    else:
+        value = parameters.read(doc, text, expect).value
+    if kind != "count":
+        return value
+    if abs(value - round(value)) > 1e-9:
+        raise ValueError("it is %.6g" % value)
+    return int(round(value))
 
 
 def _undo_names():
@@ -963,7 +982,7 @@ def _clean(text):
     """A BuildError's text without the step-language prefix ("extrude 'Extrude1': ")."""
     import re
 
-    return re.sub(r"^[a-z_0-9]+ '[^']*': ", "", text)
+    return re.sub(r"^(?:[a-z_0-9]+ '[^']*'|sf_[a-z_0-9]+): ", "", text)
 
 
 def _at_marker(doc, step):

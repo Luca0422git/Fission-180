@@ -59,6 +59,25 @@ class LipError(ValueError):
     """A lip cannot be built; the message says why and what to try."""
 
 
+def _not_one_chain(edges):
+    """Why the picked edges are no rim: how many chains they make (the whole top of a shelled
+    box: its outer and its inner outline)."""
+    import Part
+
+    text = "The picked edges must join end to end into one chain"
+    try:
+        sizes = [len(chain) for chain in Part.sortEdges([e.copy() for e in edges])]
+    except Exception:
+        return text + "."
+    if len(sizes) < 2:
+        return text + "."
+    return "%s: these make %d separate ones (of %s edges). Pick the outer or the inner outline." % (
+        text,
+        len(sizes),
+        " and ".join(str(n) for n in sizes[:6]),
+    )
+
+
 # -- the rim the edges lie on ----------------------------------------------------------------------
 class Rim:
     """The picked edges as one wire on the flat rim face (design coordinates): wire, closed,
@@ -74,9 +93,9 @@ class Rim:
             sorted_edges = Part.__sortEdges__([e.copy() for e in edges])
             wire = Part.Wire(sorted_edges)
         except Exception:
-            raise LipError("The picked edges must join end to end into one chain.")
+            raise LipError(_not_one_chain(edges))
         if len(wire.Edges) != len(edges):
-            raise LipError("The picked edges must join end to end into one chain.")
+            raise LipError(_not_one_chain(edges))
         self.wire = wire
         self.shape = shape
         self.edges = list(edges)

@@ -124,7 +124,11 @@ def op_sf_sheet_rule(self, step):
     if start:
         rule = sheetmetal.find_rule(self.doc, start) or core.library_rule(start)
         if rule is None:
-            raise BuildError("%s: no rule named %r" % (where, start))
+            names = [r["name"] for r in sheetmetal.design_rules(self.doc)]
+            names += [r["name"] for r in core.LIBRARY if r["name"] not in names]
+            raise BuildError(
+                "%s: no rule named %r (there are: %s)" % (where, start, ", ".join(names))
+            )
     else:
         rule = sheetmetal.find_rule(self.doc, step["name"]) or core.make_rule(step["name"])
     rule = dict(rule, name=step["name"])

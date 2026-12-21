@@ -201,7 +201,7 @@ define(
     "timeline",
     "TIMELINE / BROWSER > right-click > Rename",
     "Rename a timeline step, a body, a component, a sketch or a drawing (what the timeline "
-    "and browser show). The id stays the same.",
+    "and browser show; the id stays the same), or a user parameter (its formulas follow).",
     schema(
         {"target": step_id("the thing to rename"), "name": string("the new name")},
         ["target", "name"],

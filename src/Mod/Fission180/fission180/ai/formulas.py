@@ -39,6 +39,8 @@ LABELS = {
     "cbore_diameter": ("counterborediameter",),
     "cbore_depth": ("counterboredepth",),
     "csink_diameter": ("counterborediameter",),
+    "taper": ("taper", "taperangle"),
+    "count": ("quantity",),
     "h": ("horizontaldistance",),
     "v": ("verticaldistance",),
 }  # fmt: skip
@@ -48,12 +50,12 @@ def _bare(word):
     return re.sub(r"[^a-z0-9]", "", str(word).lower())
 
 
-def read(doc, text):
-    """(value in mm, the formula with its units) of a length typed as a text; the formula is
+def read(doc, text, kind="length"):
+    """(value in mm or degrees, the formula with its units) of a value typed as a text; the formula is
     None for a plain value or sum ("3/4 in", "10 + 2"), which has nothing to follow."""
     from .. import parameters
 
-    got = parameters.read(doc, text, "length")
+    got = parameters.read(doc, text, kind)
     if got.plain or not _names(doc, text):
         return got.value, None
     return got.value, got.formula or text
@@ -326,7 +328,7 @@ def left_text(left):
     """The sentence for values that were worked out once and do not follow ("" for none)."""
     if not left:
         return ""
-    parts = ["%s (%s, now %.6g mm)" % (path, formula, value) for path, (formula, value) in left.items()]
+    parts = ["%s (%s, now %.6g)" % (path, formula, value) for path, (formula, value) in left.items()]
     return (
         " NOT following its parameter: %s was worked out once and stays that number when the "
         "parameter changes. To tie it: set_model_parameter or set_sketch_dimension with "

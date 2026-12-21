@@ -321,13 +321,13 @@ def chat_tools(limit=None):
 
 
 # -- validation -------------------------------------------------------------------------------
-def lengths_from_text(tool_name, args, read, given=None):
+def lengths_from_text(tool_name, args, read, given=None, other=None):
     """The arguments with every length given as a text ("1 1/2 in") made mm by `read`:
     (args, problems)."""
     item = tool(tool_name)
     if item is None or not isinstance(args, dict):
         return args, []
-    return kit.lengths_from_text(item["input_schema"], args, read, given=given)
+    return kit.lengths_from_text(item["input_schema"], args, read, given=given, other=other)
 
 
 def validate(tool_name, args):

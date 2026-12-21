@@ -1010,11 +1010,26 @@ def move_step(ctx, args):
 def rename(ctx, args):
     from ... import bodies, components, timeline_ops
 
+    from ... import parameters, parameters_core
+
     doc = ctx.need_doc()
-    obj = ctx.resolve(args["target"])
     text = args["name"].strip()
     if not text:
         raise UserError("The new name must not be empty.")
+    target = args["target"]
+    if target in parameters.own_names(doc) and doc.getObject(target) is None:
+
+        def work():
+            try:
+                parameters.rename_user(doc, target, text)
+            except parameters_core.ParameterError as exc:
+                raise UserError(str(exc))
+
+        ctx.change(work)
+        return ctx.done(
+            "Renamed the parameter %s to %s: every formula with it follows." % (target, text), doc
+        )
+    obj = ctx.resolve(target)
     old = obj.Label
     if components.is_component(obj):
         components.rename(doc, obj, text)

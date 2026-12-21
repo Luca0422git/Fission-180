@@ -78,6 +78,7 @@ def main():
     for case in (
         case_enclosure,
         case_other_tools,
+        case_angles_and_counts,
         case_edits,
         case_outlines,
         case_names,
@@ -182,6 +183,41 @@ def case_other_tools():
     _print("diameter (" not in text, "... and nothing of the diameter, which does")
     text = do("primitive", dict(pin, x=0, y=90, diameter=4, name="Peg", operation="new_body"))
     _print("NOT following" not in text, "plain numbers: no such sentence")
+
+
+def case_angles_and_counts():
+    """The numbers that are no lengths: refused as "must be a number" until 2026-12-21."""
+    do("set_parameter", {"name": "lean", "value": 45, "unit": "deg"})
+    do("set_parameter", {"name": "n", "value": 4, "unit": ""})
+    do("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 20, 20]}], "name": "R"})
+    do("extrude", {"profile": "R", "distance": 5, "taper": "-lean", "name": "Hip"})
+    near("Hip", (400 + 100 + 200) * 5 / 3.0, "a block tapered by a parameter")
+    do("set_parameter", {"name": "lean", "value": 0})
+    near("Hip", 2000, "... follows it")
+    do("create_sketch", {"plane": "XY", "geometry": [{"circle": [60, 0, 5]}], "name": "C"})
+    do("extrude", {"profile": "C", "distance": 10, "operation": "new_body", "name": "Pins"})
+    ring = {"features": ["Extrude2"], "axis": "Z", "quantity": "n"}
+    do("circular_pattern", ring)
+    total = lambda: sum(  # noqa: E731
+        o.Shape.Volume for o in App.ActiveDocument.Objects if o.TypeId.endswith("::Body")
+    )
+    one = math.pi * 25 * 10
+    _print(abs(total() - 2000 - 4 * one) < 0.01, "four pins: %.2f" % total())
+    do("set_parameter", {"name": "n", "value": 6})
+    _print(abs(total() - 2000 - 6 * one) < 0.01, "six pins: %.2f" % total())
+    text, error = call("circular_pattern", dict(ring, quantity="n / 4"))
+    _print(error and "not a whole number (it is 1.5)" in text, "a part of a pin: %s" % text)
+    text = do("rename", {"target": "n", "name": "pins"})
+    names = [r["name"] for r in data("list_parameters").get("user", [])]
+    _print("pins" in names and "n" not in names, "a parameter renamed: %s" % names)
+    do("set_parameter", {"name": "pins", "value": 3})
+    _print(abs(total() - 2000 - 3 * one) < 0.01, "... its formulas with it: %.2f" % total())
+    text, error = call("plastic_rule", {"rule": "ABS"})
+    _print(
+        error and "Default (mm)" in text and "sf_" not in text, "the rules there are: %s" % text
+    )
+    text, error = call("sheet_metal_rule", {"rule": "Mine", "from": "Tin"})
+    _print(error and "Steel (mm)" in text, "the sheet metal rules there are: %s" % text)
 
 
 def case_edits():
