@@ -34,7 +34,6 @@ from .compat import QtCore, QtGui, QtWidgets
 
 NAME = "Fission180FieldName"
 ANGLE_UNITS = ("deg", "°", "rad")
-LONGEST = 1e9  # mm: the longest length taken (sketch_draw.LONGEST)
 
 
 class _Typed:
@@ -125,6 +124,16 @@ def field_kind(field):
     return "length"
 
 
+def _without_unit(text):
+    """What was typed, without the unit FreeCAD's box puts after it ("7 5 mm": "7 5"); a
+    number with one unit ("12 mm") only loses it when it is the box's own to add again."""
+    match = _BOX_UNIT.search(text)
+    return text[: match.start()].strip() if match else text
+
+
+_BOX_UNIT = re.compile(r"\s+(?:mm|cm|m|in|ft|\u00b5m|um|nm|deg|\u00b0|rad|\"|')$|\u00b0$")
+
+
 def number_text(value, kind):
     """The text typed into FreeCAD's box for `value` (mm, or degrees): with its unit, so
     that the design's units (inches) do not matter."""
@@ -201,6 +210,48 @@ class FieldNames:
         except Exception as exc:
             self.box = None
             warn("parameter name in a drawing box: %s" % exc)
+
+    # -- what FreeCAD's box cannot read ---------------------------------------------------------
+    def settle(self, field, event):
+        """Tab or Enter in FreeCAD's value box `field`: what was typed is read the way every
+        value box does. FreeCAD's box puts its unit after whatever is typed ("2 in mm") and,
+        when it cannot read that, drops it without a word: the box kept the pointer's size and
+        the next number typed (the height) went into it as the width (2026-12-21 hunt: "1 1/2",
+        "2 in", "7 5", 0). A value goes on into FreeCAD's box as a plain number; what is none
+        is refused with the reason and the box stays. True when the key was dealt with."""
+        key = event.key()
+        if key not in (QtCore.Qt.Key_Tab, QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+            return False
+        mods = event.modifiers() & ~QtCore.Qt.KeypadModifier
+        if self.feeding or self.box is not None or mods != QtCore.Qt.NoModifier:
+            return False
+        text = self.typed_so_far(field)
+        if text is not None:
+            text += self.typed_behind(field)
+        if not text or not text.strip():
+            return False
+        try:
+            from . import commands, parameters, taskui
+
+            kind = field_kind(field)
+            stem = _without_unit(text.strip())
+            plain = bool(taskui._BARE_NUMBER.match(stem))
+            try:
+                got = parameters.read(self.session.doc, stem, kind)
+                self._limits(kind)(got)
+            except ValueError as exc:
+                commands.tell(str(exc))
+                edit = field.findChild(QtWidgets.QLineEdit)
+                if edit is not None:
+                    edit.selectAll()  # (the next number typed takes its place)
+                return True
+            if plain:
+                return False  # FreeCAD's box reads it as it is
+            self._feed(field, number_text(got.value, kind), key)
+            return True
+        except Exception as exc:
+            warn("value in a drawing box: %s" % exc)
+            return False
 
     # -- ending -----------------------------------------------------------------------------
     def _close(self, box):
@@ -353,8 +404,6 @@ class FieldNames:
         def check(got):
             if kind == "length" and got.value <= 1e-7:
                 raise ValueError("The value must be more than 0.")
-            if kind == "length" and got.value > LONGEST:
-                raise ValueError("That is too long to draw.")
 
         return check
 

@@ -277,5 +277,55 @@ class Autocomplete(unittest.TestCase):
         self.assertEqual(complete.complete("S / 2", 1, "Support_Width"), ("Support_Width / 2", 13))
 
 
+class AsPeopleWriteIt(unittest.TestCase):
+    """(2026-12-21 hunt) What a person pastes from a web page or a drawing, or writes in
+    words: it was refused ("'−' cannot be part of a value", "something is missing before
+    'inch'")."""
+
+    def value(self, text, unit="mm", expect="length"):
+        got = core.read(text, PEOPLE, unit, expect)
+        self.assertTrue(got.plain, got)
+        return got.value
+
+    def test_signs_from_a_web_page(self):
+        for text, mm in (("\u22125", -5), ("\u20135 mm", -5), ("5\u00a0mm", 5), ("2\u2033", 50.8)):
+            self.assertAlmostEqual(self.value(text), mm, msg=text)
+        for text, mm in (("2\u201d", 50.8), ("1\u2032", 304.8), ("1\u2019", 304.8)):
+            self.assertAlmostEqual(self.value(text), mm, msg=text)
+        self.assertEqual(core.read("w \u00d7 2 \u00f7 3", PEOPLE).formula, "w * 2 / 3")
+        self.assertAlmostEqual(self.value("45\u00ba", expect="angle"), 45)
+
+    def test_fraction_signs(self):
+        for text, inches in (("\u00bd", 0.5), ("1\u00bd", 1.5), ("1 \u00be in", 1.75), ("\u215c\"", 0.375)):
+            self.assertAlmostEqual(self.value(text, "in"), inches * 25.4, msg=text)
+
+    def test_feet_and_inches(self):
+        for text, inches in (
+            ("5' 6\"", 66),
+            ("5'6\"", 66),
+            ("5 ft 6 in", 66),
+            ("5' 6 1/2\"", 66.5),
+            ("5' 1/2\"", 60.5),
+            ("-1' 6\"", -18),
+            ("5 feet 6 inches", 66),
+        ):
+            self.assertAlmostEqual(self.value(text, "in"), inches * 25.4, msg=text)
+        self.assertEqual(core.read("w + 1' 6\"", PEOPLE).formula, "w + 18 in")
+        self.assertEqual(core.read("5' - 6\"", PEOPLE).formula, "5' - 6\"")  # (a subtraction)
+
+    def test_units_in_words(self):
+        for text, mm in (("5 inches", 127), ("5inch", 127), ("2 feet", 609.6), ("3 millimeters", 3)):
+            self.assertAlmostEqual(self.value(text), mm, msg=text)
+        self.assertAlmostEqual(self.value("90 degrees", expect="angle"), 90)
+        self.assertEqual(core.read("3/4 inch + w", PEOPLE).formula, "0.75 in + w")
+
+    def test_names_are_left_alone(self):
+        self.assertEqual(core.read("inch * 2 + d1", PEOPLE).formula, "inch * 2 + d1")
+        self.assertEqual(core.fractions("<<1\u00bd plate>>.Length"), "<<1\u00bd plate>>.Length")
+
+
+PEOPLE = {"w": "length", "inch": "length", "d1": "length"}
+
+
 if __name__ == "__main__":
     unittest.main()

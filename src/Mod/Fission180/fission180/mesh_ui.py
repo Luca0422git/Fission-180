@@ -123,6 +123,7 @@ class MeshPanel(insert_ui._InsertPanel):
         Gui.Selection.addObserver(self.observer)
         if feature is not None:
             self.body = getattr(feature, "Source", None)
+            mesh.rebase(feature)  # (its component moved since: the picks are where it is now)
             self.load(feature)
             if self.body is not None:
                 self.fields["body"].set_text(self.body.Label)
@@ -731,6 +732,57 @@ class SmoothPanel(_FaceGroupPicks, MeshPanel):
             step.Groups = list(self.groups)
 
 
+# ============================================================================ Scale Mesh
+class ScalePanel(MeshPanel):
+    """Scale Mesh: a factor for the whole body (Uniform) or one per direction, and what stays in
+    place. (An STL that came in at the wrong unit: its Insert Mesh dialog has the Unit Type.)"""
+
+    title = "Scale Mesh"
+    icon = "scale"
+    step_kind = "MeshScale"
+    preview_box = False
+    wait_text = "Click the mesh body to scale."
+
+    def build(self):
+        self.scale_type = self.combo("Scale Type", core.SCALE_TYPES, "Uniform", self.changed)
+        self.factor = self._factor("Scale Factor")
+        self.each = [self._factor("%s Scale" % axis) for axis in "XYZ"]
+        self.about = self.combo("Stays in Place", core.SCALE_ABOUT, core.SCALE_ABOUT[0], self.changed)
+        self._rows_for_type()
+
+    def _factor(self, label):
+        return self.spin(label, 1.0, 0.0001, 100000.0, self.changed, decimals=4, step=0.1)
+
+    def _rows_for_type(self):
+        uniform = self.scale_type.currentText() == "Uniform"
+        self.factor.setEnabled(uniform)
+        for spin in self.each:
+            spin.setEnabled(not uniform)
+
+    def changed(self):
+        self._rows_for_type()
+        super().changed()
+
+    def load(self, feature):
+        self._quiet = True
+        try:
+            self.scale_type.setCurrentText(feature.ScaleType)
+            self.about.setCurrentText(feature.About)
+            self.factor.setValue(float(feature.Factor))
+            for spin, axis in zip(self.each, "XYZ"):
+                spin.setValue(float(getattr(feature, "Factor" + axis)))
+        finally:
+            self._quiet = False
+        self._rows_for_type()
+
+    def write(self, step):
+        step.ScaleType = self.scale_type.currentText()
+        step.About = self.about.currentText()
+        step.Factor = float(self.factor.value())
+        for spin, axis in zip(self.each, "XYZ"):
+            setattr(step, "Factor" + axis, float(spin.value()))
+
+
 # ============================================================================ Shell
 class ShellPanel(MeshPanel):
     """Fusion's mesh Shell: the body hollowed, the walls Thickness thick (3D prints use less
@@ -1205,6 +1257,13 @@ class SmoothCommand(_MeshCommand):
     panel = SmoothPanel
 
 
+class ScaleCommand(_MeshCommand):
+    text = "Scale Mesh"
+    tip = "Make a mesh body bigger or smaller by a factor"
+    icon = "scale"
+    panel = ScalePanel
+
+
 class ShellCommand(_MeshCommand):
     text = "Shell"
     tip = "Hollow a closed mesh body with walls of a thickness"
@@ -1293,6 +1352,7 @@ PANELS = {
     "MeshReduce": ReducePanel,
     "MeshSmooth": SmoothPanel,
     "MeshShell": ShellPanel,
+    "MeshScale": ScalePanel,
     "MeshReverseNormal": ReverseNormalPanel,
     "MeshSeparate": SeparatePanel,
     "MeshCombine": CombinePanel,
@@ -1322,6 +1382,7 @@ COMMANDS = {
     "Fission180_MeshReduce": ReduceCommand,
     "Fission180_MeshSmooth": SmoothCommand,
     "Fission180_MeshShell": ShellCommand,
+    "Fission180_MeshScale": ScaleCommand,
     "Fission180_MeshReverseNormal": ReverseNormalCommand,
     "Fission180_MeshSeparate": SeparateCommand,
     "Fission180_MeshCombine": CombineCommand,

@@ -51,8 +51,8 @@ class Rules6FrontPlaneAway(unittest.TestCase):
     """Rules 6: on the Front plane (XZ) a plus goes to +Y, away from the viewer, as the
     dialogs count; rules 1 to 5 keep FreeCAD's normal of XZ, -Y (5 is reserved)."""
 
-    def test_rules_6_is_the_newest_and_counts_the_front_plane_away(self):
-        self.assertEqual(step_rules.RULES, 6)
+    def test_rules_6_counts_the_front_plane_away(self):
+        self.assertGreaterEqual(step_rules.RULES, 6)
         self.assertEqual(step_rules.FRONT_AWAY, 6)
         self.assertTrue(step_rules.front({"rules": 6}))
         for rules in (5, 4, 3):
@@ -110,6 +110,30 @@ class Rules4StayInTheirComponent(unittest.TestCase):
         for step in ({"rules": 3}, {"rules": 2}, {}):
             self.assertEqual(step_rules.in_component(found, "wheel", step), found, step)
         self.assertEqual(step_rules.in_component(found, None, {"rules": 4}), found)
+
+
+class Rules7ExtrudeActsOnWhatItReaches(unittest.TestCase):
+    """Rules 7: an extrude's join, cut or intersect with no bodies given acts on the bodies it
+    reaches, as the Extrude dialog (the 2026-12-20 report: a Join into body B made a new body
+    while body A was active). Built and checked in FreeCAD by
+    Fission180Tests/headless/auto_operation_check.ai_extrude_bodies."""
+
+    def test_rules_7_is_the_newest(self):
+        self.assertEqual(step_rules.RULES, 7)
+        self.assertEqual(step_rules.TOUCHED, 7)
+        self.assertTrue(step_rules.touched({"rules": 7}))
+        for step in ({"rules": 6}, {"rules": 1}, {}):
+            self.assertFalse(step_rules.touched(step), step)
+
+    def test_older_steps_and_given_bodies_are_left_alone(self):
+        for step, options in (
+            ({"rules": 6}, {"operation": "join"}),
+            ({"rules": 7}, {"operation": "new_body"}),
+            ({"rules": 7}, {"operation": "join", "bodies": "auto"}),
+        ):
+            before = dict(options)
+            step_rules.extrude_bodies(None, step, None, options)
+            self.assertEqual(options, before, step)
 
 
 class GoldenModelsKeepTheirRules(unittest.TestCase):

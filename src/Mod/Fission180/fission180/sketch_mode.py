@@ -2241,7 +2241,7 @@ class SketchSession:
         try:
             if self.closed or getattr(self, "_spline_from", None) is None:
                 return
-            if QtWidgets.QApplication.activePopupWidget() is not None:
+            if pointer.open_popup() is not None:
                 return  # the right-click menu is open: OK or Cancel is coming
             if pointer.buttons() != QtCore.Qt.NoButton:
                 return
@@ -2715,9 +2715,8 @@ class SketchSession:
             if not event.isAutoRepeat():
                 self.escape()
             return True
-        if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter, QtCore.Qt.Key_Tab):
-            if not self._enter_follow:
-                self._say_no_size(field)
+        if not self._enter_follow and self.names.settle(field, event):
+            return True  # ("1 1/2", "2 in", "7 5": read here, or refused with the reason)
         if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
             if self._enter_follow or event.modifiers() & QtCore.Qt.ControlModifier:
                 return False
@@ -2770,24 +2769,6 @@ class SketchSession:
             self.last_letter += " no tool has this key"
         return False
 
-    def _say_no_size(self, field):
-        """0 (or a size less than 0, but for a rectangle: it goes the other way then) typed
-        into FreeCAD's box: FreeCAD drops it without a word and the pointer gives the size."""
-        try:
-            typed = self.names.typed_so_far(field)
-            if not typed or not typed.strip():
-                return
-            from . import commands, parameters, recent, sketch_field_names
-
-            if sketch_field_names.field_kind(field) != "length":
-                return
-            value = parameters.read(self.doc, typed, "length").value
-            tool = recent.running_tool(commands.KEEPS_SKETCH_TOOL) or ""
-            if abs(value) <= 1e-7 or (value < 0 and "Rectangle" not in tool):
-                commands.tell("The value must be more than 0. The pointer gives the size again.")
-        except Exception:
-            return  # (not a value: the box says so itself)
-
     def _finishes_on_enter(self):
         from . import recent
 
@@ -2801,9 +2782,10 @@ class SketchSession:
         shows (the typed value, or where the pointer is) and the shape is drawn."""
         self._enter_follow = True
         try:
-            for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
-                event = QtGui.QKeyEvent(kind, QtCore.Qt.Key_Return, QtCore.Qt.ControlModifier, "\r")
-                QtWidgets.QApplication.sendEvent(field, event)
+            with pointer.keys_let_go():
+                for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+                    event = QtGui.QKeyEvent(kind, QtCore.Qt.Key_Return, QtCore.Qt.ControlModifier, "\r")
+                    QtWidgets.QApplication.sendEvent(field, event)
         finally:
             self._enter_follow = False
 
@@ -3735,15 +3717,17 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         if name is None:
             return
         try:
+            # (every digit: "%g" showed 1234.5678 mm as 1234.57, 2026-12-21 hunt)
+            from .parameters import value_text
+
             q = self.sketch.getDatum(self.index)
             if self.is_angle():
-                now = "%g deg" % round(abs(q.getValueAs("deg").Value), 6)
+                now = value_text(abs(q.getValueAs("deg").Value), "deg")
             else:
                 from . import browser_core
 
                 unit = browser_core.doc_length_unit(self.sketch.Document)
-                per = browser_core.MM_PER_UNIT.get(unit, 1.0)
-                now = "%g %s" % (round(abs(q.getValueAs("mm").Value) / per, 6), unit)
+                now = value_text(abs(q.getValueAs("mm").Value), unit)
             self.hint.setText(
                 "%s = %s. This dimension is %s: type a number to change %s."
                 % (name, now, name, name)
@@ -3805,6 +3789,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
     def _current_text(self):
         try:
             from . import parameters
+            from .parameters import value_text
 
             expressions = parameters.expressions_of(self.sketch)
             path = ".Constraints[%d]" % self.index
@@ -3816,13 +3801,12 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 return parameters_core.from_freecad(expressions[path], self.sketch.Name)
             q = self.sketch.getDatum(self.index)
             if self.is_angle():
-                return "%g deg" % round(q.getValueAs("deg").Value, 6)
+                return value_text(q.getValueAs("deg").Value, "deg")
             # in the design's units, like Fusion (an inch design showed mm: beta 3 VEX QA)
             from . import browser_core
 
             unit = browser_core.doc_length_unit(self.sketch.Document)
-            per = browser_core.MM_PER_UNIT.get(unit, 1.0)
-            return "%g %s" % (round(q.getValueAs("mm").Value / per, 6), unit)
+            return value_text(q.getValueAs("mm").Value, unit)
         except Exception:
             return ""
 
@@ -3961,6 +3945,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
             return False
         from . import sketch_explain as explain
         from . import sketch_explain_core as explain_core
+        from .design_units import in_design_units
 
         culprits = []
         scaled = False
@@ -3994,8 +3979,11 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 got = self.sketch.getDatum(self.index).getValueAs("mm").Value
                 if kind != "Angle" and explain_core.bad_size(kind, got):
                     raise ValueError(
-                        "The value must be more than 0 (%s would be %s mm)."
-                        % (owner, explain_core._number(got))
+                        in_design_units(
+                            "The value must be more than 0 (%s would be %s mm)."
+                            % (owner, explain_core._number(got)),
+                            doc,
+                        )
                     )
                 log("dimension: %s is now %s" % (owner, text.strip()))
             elif expression is not None:
@@ -4026,8 +4014,11 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 got = self.sketch.getDatum(self.index).getValueAs("mm").Value
                 if kind != "Angle" and explain_core.bad_size(kind, got):
                     raise ValueError(
-                        "The value must be more than 0 (the formula gives %s mm)."
-                        % explain_core._number(got)
+                        in_design_units(
+                            "The value must be more than 0 (the formula gives %s mm)."
+                            % explain_core._number(got),
+                            doc,
+                        )
                     )
             else:
                 from . import parameters
@@ -4059,7 +4050,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 pass
             if culprits:
                 text, _count = explain.words(self.sketch, culprits)
-                self._error(explain_core.value_conflict(text))
+                self._error(in_design_units(explain_core.value_conflict(text), doc))
                 log("dimension: %s: conflicts with %s" % (_short(exc), text))
                 explain.highlight(self.sketch, culprits)
             else:
@@ -4202,6 +4193,9 @@ class ProfileShading:
         self.faces = coin.SoIndexedFaceSet()
         self.root.addChild(self.coords)
         self.root.addChild(self.faces)
+        from . import sketch_open_ends
+
+        self.rings = sketch_open_ends.Rings(self.root)  # a gap that is easily overlooked
         self.count = 0
         self.shaded = []
         self.attached = False
@@ -4256,6 +4250,9 @@ class ProfileShading:
         if points:
             self.coords.point.setValues(0, len(points), points)
             self.faces.coordIndex.setValues(0, len(index), index)
+        from . import sketch_open_ends
+
+        self.rings.show(sketch_open_ends.open_points(sketch, near_only=True))
         self._attach(self.visible)
 
     def remove(self):

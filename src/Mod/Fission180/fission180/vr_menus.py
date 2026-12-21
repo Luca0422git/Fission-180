@@ -98,6 +98,8 @@ _WARNED = set()
 # left_out_tab, keep_items, ON_THE_PC; the document rows then list only the tabs VR can show).
 QUICK = core.QUICK
 LEAVE_OUT = None
+# QUEST HOOK (as LEAVE_OUT): what the View page leaves out (what only moves the 3D view's camera)
+LEAVE_OUT_VIEW = None
 VIEW_CLASS = "Gui::View3DInventor"  # (a tab VR can show: a design's 3D view)
 
 
@@ -696,6 +698,7 @@ class PaletteUI:
         self.pin_hover = self.pin_pressed = None
         self.pin.set_pose(core.pin_menu_pose(self.frame, spot))
         self.pin.visible = True
+        self.base.takes_all = self.fan.takes_all = True  # (a click beside the menu only closes it)
         self._paint_pin_now()
         self.palette.highlight = target
         self.palette.pointer = None
@@ -708,6 +711,9 @@ class PaletteUI:
         self.pin_for = self.pin_what = self.pin_menu = None
         self.pin_hover = self.pin_pressed = None
         self.laser_on.discard("pin")
+        for panel in (self.base, self.fan):
+            if panel is not None:
+                panel.takes_all = False
         if self.pin is not None:
             self.pin.visible = False
 
@@ -1081,25 +1087,53 @@ def _arc_text(painter, s, cy, radius, slot, text, colour):
     painter.restore()
 
 
+FIT_LEAST = 0.8  # a name too long for its button is written this much smaller at most, then cut
+
+
+def _fitted(painter, text, width):
+    """`text` as it fits in `width` pixels: with the painter's font a little smaller when that is
+    enough ("SHEET METAL" of the ≡ menu, bold while it is on, was cut to "SHEET MET..."), else cut."""
+    font = painter.font()
+    needed = QtGui.QFontMetricsF(font).horizontalAdvance(text)
+    if needed > width > 0:
+        font.setPixelSize(max(int(font.pixelSize() * max(width / needed, FIT_LEAST)), 1))
+        painter.setFont(font)
+    return QtGui.QFontMetricsF(font).elidedText(text, QtCore.Qt.ElideRight, width)
+
+
+def _name_lines(metrics, name, width):
+    """A tool's name in one line, or in the two most even ones when it is wider than `width`
+    ("Axis Through Two / Planes": cut to one line it read as "Axis Through Two / Points" did);
+    a line still too wide is cut."""
+    lines = [name]
+    words = name.split(" ")
+    if metrics.horizontalAdvance(name) > width and len(words) > 1:
+        pairs = [(" ".join(words[:i]), " ".join(words[i:])) for i in range(1, len(words))]
+        lines = min(pairs, key=lambda pair: max(metrics.horizontalAdvance(line) for line in pair))
+    return [metrics.elidedText(line, QtCore.Qt.ElideRight, width) for line in lines]
+
+
 def _radial_text(painter, s, cy, radius, angle, command, c, lit):
-    """A fanned-out tool's name, written outwards from its icon."""
+    """A fanned-out tool's name, written outwards from its icon (a long one in two lines)."""
     import math
 
     font = _font(core.SMALL_TEXT_PX, bold=lit)
     metrics = QtGui.QFontMetricsF(font)
-    text = metrics.elidedText(command.label, QtCore.Qt.ElideRight, core.FAN_LABEL_M * s - 8)
+    lines = _name_lines(metrics, command.label, core.FAN_LABEL_M * s - 8)
+    step = metrics.height() * 0.95
     painter.save()
     painter.translate(radius * s * math.cos(angle), cy - radius * s * math.sin(angle))
     painter.rotate(-math.degrees(angle))
-    box = QtCore.QRectF(-2, -metrics.height() / 2.0 - 2, metrics.horizontalAdvance(text) + 10, metrics.height() + 4)
+    tall = metrics.height() + step * (len(lines) - 1) + 4
+    box = QtCore.QRectF(-2, -tall / 2.0, max(metrics.horizontalAdvance(line) for line in lines) + 10, tall)
     painter.setPen(QtCore.Qt.NoPen)
     painter.setBrush(_alpha(c["hover"] if lit else c["chrome"], 0.85))
     painter.drawRoundedRect(box, 4, 4)
     painter.setFont(font)
     painter.setPen(c["text"] if command.enabled else c.get("disabled", c["text_dim"]))
-    painter.drawText(QtCore.QPointF(3, (metrics.ascent() - metrics.descent()) / 2.0), text)
+    for i, line in enumerate(lines):
+        painter.drawText(QtCore.QPointF(3, box.top() + 2 + metrics.ascent() + step * i), line)
     painter.restore()
-
 
 def _caption(painter, s, cy, inner_radius, text, c):
     """The highlighted thing's name in the hole of the arcs, right of the controller."""
@@ -1335,7 +1369,8 @@ class MenuUI:
                 command.enabled = bool(command.resolved)
             return command.enabled, command.checked
 
-        return ("view", self.view_path, core.nav_entries(cfg.NAV_BAR, read))
+        return ("view", self.view_path, core.nav_entries(
+            cfg.NAV_BAR, read, left_out=LEAVE_OUT_VIEW.left_out_entry if LEAVE_OUT_VIEW is not None else None))
 
     def _view_command(self, path, entry=None):
         """The View page's _Command for the bar's entry at path (made when first asked), or None."""
@@ -1930,8 +1965,7 @@ def _menu_button(painter, s, button, c, hovered, icon):
             text = mark + button.label
         else:
             text = button.label
-        metrics = QtGui.QFontMetricsF(painter.font())
-        text = metrics.elidedText(text, QtCore.Qt.ElideRight, text_rect.width())
+        text = _fitted(painter, text, text_rect.width())
         align = QtCore.Qt.AlignLeft if kind in ("doc", "file", "page", "link", "nav", "sub") else QtCore.Qt.AlignHCenter
         painter.drawText(text_rect, align | QtCore.Qt.AlignVCenter, text)
     painter.restore()
@@ -2145,7 +2179,7 @@ def _nav_shown(entries, names=()):
     (enabled, checked)} (tests compare it with the desktop's bar)."""
     out = {}
     for entry in entries:
-        if entry is None:
+        if entry is None or entry[0] == "gone":
             continue
         if entry[0] == "sub":
             out.update(_nav_shown(entry[2], names + (entry[1],)))

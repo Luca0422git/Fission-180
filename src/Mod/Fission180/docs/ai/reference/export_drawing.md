@@ -17,6 +17,7 @@ Export a drawing: pdf (sheets all: every sheet in one PDF, or current: the given
 | `path` (required) | string |  |  |  | full path |
 | `sheets` | `all` \| `current` |  |  |  | pdf: all; dxf / dwg: current (the given sheet) |
 | `table` | string |  |  |  | csv: the table (default: the parts list) |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 

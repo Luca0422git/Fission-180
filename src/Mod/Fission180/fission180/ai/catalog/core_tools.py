@@ -44,12 +44,16 @@ def _numbers(n, description):
     return dict(numbers(n), description=description)
 
 
+def _lengths(n, description):
+    return kit.lengths(n, description)
+
+
 _GEOMETRY_ITEM = {
     "type": "object",
     "properties": {
-        "rect": _numbers(4, "[x0, y0, x1, y1]: two opposite corners"),
-        "center_rect": _numbers(4, "[cx, cy, width, height]"),
-        "circle": _numbers(3, "[cx, cy, radius]"),
+        "rect": _lengths(4, "[x0, y0, x1, y1]: two opposite corners"),
+        "center_rect": _lengths(4, "[cx, cy, width, height]"),
+        "circle": _lengths(3, "[cx, cy, radius]"),
         "polyline": {
             "type": "array",
             "items": _POINT2,
@@ -67,7 +71,7 @@ _GEOMETRY_ITEM = {
             "required": ["center", "radius", "sides"],
             "additionalProperties": False,
         },
-        "slot": _numbers(5, "[x1, y1, x2, y2, width]"),
+        "slot": _lengths(5, "[x1, y1, x2, y2, width]"),
         "line": _numbers(4, "[x0, y0, x1, y1]"),
         "ellipse": _numbers(4, "[cx, cy, major, minor]: major radius along x"),
         "spline_loop": {
@@ -258,6 +262,14 @@ def _extra_extrude(args, problems):
         problems.append("give through_all or to, not both")
     if (through or to_object) and "distance" in args:
         problems.append("give distance, through_all or to, only one of them")
+    if is_type(args.get("distance"), "number") and args["distance"] <= 0:
+        if args["distance"] == 0:
+            problems.append("distance must not be 0")
+        elif args.get("direction", "one_side") != "one_side":
+            problems.append(
+                "distance must be a number above 0 with direction %s (a minus goes the other "
+                "way with one_side only)" % args["direction"]
+            )
     if not through and not to_object and "distance" not in args:
         problems.append("distance is missing (or set through_all to true)")
     if to_object:
@@ -594,7 +606,11 @@ def _steps_extrude(a, step_id):
         step["distance2"] = a["distance2"]
     if a.get("taper"):
         step["taper"] = a["taper"]
-    if a.get("flip"):
+    other_way = bool(a.get("flip"))
+    if step.get("distance", 1) < 0:  # (as a minus typed in the dialog: the other way)
+        step["distance"] = -step["distance"]
+        other_way = not other_way
+    if other_way:
         step["flip"] = True
     for key in _EXTRUDE_NEW:
         if key in a and key != "to":
@@ -961,12 +977,16 @@ define(
     "whole or half length), start (profile, offset with start_offset, or object with "
     "start_from), thin {location side1|center|side2, thickness, location2, thickness2} (a "
     "Thin Extrude: a wall along the profile; with curves it extrudes open sketch curves), "
-    "bodies (Bodies to Cut / Join: auto or step ids), extend / object_offset (To Object). " + UNITS,
+    "bodies (Bodies to Cut / Join: auto or step ids; left out, a join, cut or intersect acts "
+    "on the shown bodies it reaches, a join only on those of the component you work in, "
+    "whichever body is active; a join that reaches none makes a new body, the first solid "
+    "of an empty body goes into it; a cut that reaches none is refused), extend / "
+    "object_offset (To Object). " + UNITS,
     schema(
         {
             "profile": {"type": "string", "description": "id of a create_sketch step"},
             "regions": {"type": "array", "items": _POINT2, "minItems": 1},
-            "distance": _POSITIVE,
+            "distance": kit.length("a minus goes the other way, as flip does"),
             "operation": _OPERATION,
             "direction": {
                 "type": "string",
@@ -1432,8 +1452,9 @@ define(
     "import_export",
     "File > Export",
     "Export the design's bodies to a file: format step (.step / .stp), stl "
-    "or 3mf (for 3D printing). path is a full path; replacing an existing file must be "
-    "confirmed by the person in Fission 180. Also: iges (.igs), stl_ascii, obj, brep, and dxf "
+    "or 3mf (for 3D printing). path is a full path; a file that is already there is "
+    "replaced only with overwrite true (else refused, naming it; nobody is asked). Also: "
+    "iges (.igs), stl_ascii, obj, brep, and dxf "
     "(one sketch, or one flat face, as 2D curves: give sketch or face). bodies: step ids of "
     "the bodies to write (default every visible body); mesh formats take refinement Low | "
     "Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and "

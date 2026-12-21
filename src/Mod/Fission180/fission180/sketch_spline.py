@@ -257,7 +257,9 @@ def build(sketch, made, remove=(), construction=False):
     if added:
         sketch.addConstraint(added)
     try:
-        sketch.exposeInternalGeometry(new)
+        from . import sketch_spline_edit
+
+        sketch_spline_edit.expose(sketch, new)
     except Exception as exc:
         warn("spline: control points not shown: %s" % exc)
     sketch.solve()

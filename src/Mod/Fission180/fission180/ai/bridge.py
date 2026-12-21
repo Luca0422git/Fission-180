@@ -12,12 +12,15 @@ the executor (fission180/ai/executor.py, the same one the headless backend uses)
 host below. Every call that changes the design is one Undo step ("AI: Extrude 10 mm"), built
 with the same code as the golden models and the dialogs (fission180/ai/ops, fission180/ai/actions).
 The tools themselves are listed in the catalogue (fission180/ai/catalog). Safety:
-  * the first call of a session asks the person in Fission 180: Allow / Deny;
+  * the first call of a session asks the person in Fission 180: Allow / Deny (a question
+    unanswered for ASK_WAIT counts as Deny: no call waits for ever);
   * while a command's dialog is open, a tool runs in a sketch (Line, Trim...) or a question
     waits, changing calls answer "Fission 180 is busy"; a sketch open for editing with
     nothing running is not busy: the sketch tools work in it, any other change finishes it
     first, as clicking that command does (bridge_core.busy_decision, Luca 2026-12-15);
-  * overwriting a file always asks the person; there is no "run any code" tool;
+  * a file that is there already is replaced only when the call says overwrite, else it is
+    refused (until 0.1.0-beta.4.5.3 the person was asked: an unattended run waited all night,
+    the 2026-12-20 report); there is no "run any code" tool;
   * every call is listed in the AI activity panel (with Undo and Stop).
 A call stuck in work on the window alone (progress.window_work: turning the 3D view, taking
 its picture, which takes well under a second) for progress.WINDOW_LIMIT seconds is answered at
@@ -65,10 +68,12 @@ def __getattr__(name):
         return _gui_host_class()
     raise AttributeError("module %r has no attribute %r" % (__name__, name))
 
+
 OPTION = ("User parameter:BaseApp/Preferences/Mod/Fission180/AI", "AllowControl")
 WAIT = 115.0  # seconds a call waits for Fission 180 (the MCP server waits 120)
 LOOK_EVERY = 0.25  # seconds between two looks of a waiting call at whether its work is stuck
-ASK = None  # tests: function(title, text) -> True / False instead of the question
+ASK = None  # tests: function(title, text) -> True / False (None: unanswered) instead of asking
+ASK_WAIT = 300.0  # seconds a question waits for the person; unanswered counts as Deny
 _state = {
     "server": None,
     "thread": None,
@@ -479,20 +484,40 @@ def _pump():
     _answer(job, answer)
 
 
-def ask(title, text):
-    """A yes / no question to the person in Fission 180 (True = yes)."""
+def ask(title, text, wait=None):
+    """A yes / no question to the person in Fission 180: True = yes, False = no, None = nobody
+    answered within `wait` seconds (ASK_WAIT), which counts as no. An AI run nobody watches
+    must not wait for ever: in the 2026-12-20 report a question waited all night and Fission
+    180 refused every other call meanwhile."""
     if ASK is not None:
-        return bool(ASK(title, text))
+        got = ASK(title, text)
+        return None if got is None else bool(got)
+    wait = ASK_WAIT if wait is None else float(wait)
     box = QtWidgets.QMessageBox(Gui.getMainWindow())
     box.setObjectName("Fission180AIQuestion")
     box.setWindowTitle(title)
     box.setText(text)
+    box.setInformativeText("Not answered within %s: Deny." % bridge_core.duration_words(wait))
     yes = box.addButton("Allow", QtWidgets.QMessageBox.AcceptRole)
     no = box.addButton("Deny", QtWidgets.QMessageBox.RejectRole)
     yes.setObjectName("Fission180AIAllow")
     no.setObjectName("Fission180AIDeny")
     box.setDefaultButton(no)
+    unanswered = []
+
+    def give_up():
+        unanswered.append(True)
+        box.reject()
+
+    timer = QtCore.QTimer(box)
+    timer.setSingleShot(True)
+    timer.timeout.connect(give_up)
+    timer.start(int(wait * 1000))
     box.exec_()
+    timer.stop()
+    if unanswered:
+        log("AI bridge: nobody answered %r within %d s: taken as Deny" % (title, wait))
+        return None
     return box.clickedButton() is yes
 
 
@@ -666,12 +691,22 @@ def call(tool, args, from_chat=False, call_id=None):
     if problems:
         return bridge_core.error_result("Not done: " + "; ".join(problems) + ".")
     if not from_chat and _state["consent"] is None:
-        _state["consent"] = ask(
+        answer = ask(
             "AI control",
             "An AI app wants to control Fission 180 (build, change and save designs). Every step "
             "it makes can be undone and is listed in the AI activity panel.\n\nAllow it for "
             "this session?",
         )
+        if answer is None:  # (nobody there: asked again at the next call)
+            return _record(
+                tool,
+                bridge_core.error_result(
+                    "Nobody answered in Fission 180 whether an AI app may control it (asked "
+                    "for %s): a person at Fission 180 has to allow it first."
+                    % bridge_core.duration_words(ASK_WAIT)
+                ),
+            )
+        _state["consent"] = answer
         log("AI bridge: the person %s AI control" % ("allowed" if _state["consent"] else "denied"))
     if not from_chat and not _state["consent"]:
         return _record(
@@ -725,12 +760,18 @@ class _GuiHost:
             warn("AI bridge: %s" % exc)
 
     def confirm_overwrite(self, path):
-        return _confirm_overwrite(path)
+        # (never a question: one waited all night for the person in the 2026-12-20 report,
+        # and Fission 180 refused every other call meanwhile; the call says overwrite)
+        return False
 
     def refuse_overwrite_text(self, path):
         if isinstance(path, (list, tuple)):
-            path = ", ".join(path)
-        return "The person did not allow replacing %s." % path
+            return "%s already exist: give overwrite true to replace them, or pick other paths." % (
+                ", ".join(path)
+            )
+        return "%s already exists: give overwrite true to replace it, or pick another path." % (
+            path
+        )
 
     def save(self, doc, path=None):
         from .. import versions_ui
@@ -1014,17 +1055,3 @@ def last_used():
 def add_listener(fn):
     if fn not in _state["listeners"]:
         _state["listeners"].append(fn)
-
-
-# -- questions -------------------------------------------------------------------------
-def _confirm_overwrite(path):
-    if isinstance(path, (list, tuple)):  # (One File Per Body: one question for them all)
-        return ask(
-            "AI control",
-            "The AI app wants to write over these files\n%s\n\nAllow it to replace them?"
-            % "\n".join(path),
-        )
-    return ask(
-        "AI control",
-        "The AI app wants to write over the file\n%s\n\nAllow it to replace that file?" % path,
-    )

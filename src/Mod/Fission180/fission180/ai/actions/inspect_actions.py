@@ -416,7 +416,17 @@ def list_materials(ctx, args):
 
 @action("get_help")
 def get_help(ctx, args):
-    return bridge_core.result(catalog.help_text(args.get("topic", "overview")))
+    topic = args.get("tool") or args.get("topic") or "overview"
+    if topic != "tools" and topic not in catalog.HELP and catalog.tool(topic) is None:
+        from ..catalog import history_tools, kit
+
+        names = {n: None for n in list(history_tools.HELP_TOPICS) + list(catalog.TOOL_NAMES)}
+        raise UserError(
+            "There is no help topic or tool called %r%s. Topics: %s; or the name of a tool "
+            "(list_tools)."
+            % (topic, kit.close_name(topic, names, ()), ", ".join(history_tools.HELP_TOPICS))
+        )
+    return bridge_core.result(catalog.help_text(topic))
 
 
 @action("list_tools")
