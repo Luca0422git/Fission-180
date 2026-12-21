@@ -1748,7 +1748,7 @@ def local_placement(ref, record):
         # the object, the snap maths work in the shape's coordinates
         hint = to_local.inverse().Rotation.multVec(App.Vector(*record["x"]))
     z = chosen["z"]
-    if record.get("z") and z is not None and element.startswith("Edge"):
+    if record.get("z") and z is not None and (element.startswith("Edge") or kind == "circle"):
         # an edge's own direction is whichever way the kernel made it: the same rim of a
         # rebuilt part can run the other way round, which turned its joint upside down
         if z.dot(to_local.inverse().Rotation.multVec(App.Vector(*record["z"]))) < 0:
