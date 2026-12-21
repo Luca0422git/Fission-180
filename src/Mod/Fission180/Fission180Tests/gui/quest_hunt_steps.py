@@ -155,6 +155,17 @@ def qh1_grid():
     h.check("QH1 a circle's rim lands on its grid line",
             circle.TypeId == "Part::GeomCircle" and abs(circle.Radius - 30.0) < 1e-3, circle)
     tap_b()
+    camera = Gui.ActiveDocument.ActiveView.getCameraNode()
+    for height in (1784.7, 60.0, 1784.7):  # (the 3D view's own camera changes: a fit, say)
+        camera.height.setValue(height)
+        rest()
+    tool("Center Diameter Circle")
+    on_design(at(-40, 40))
+    on_design(at(-30, 40))
+    circle = h.in_sketch().Geometry[-1]
+    h.check("QH1 the grid stays VR's when the 3D view's own camera changes: a small circle has its size",
+            circle.TypeId == "Part::GeomCircle" and abs(circle.Radius - 10.0) < 1e-3, circle)
+    tap_b()
     world = qj.ctx().world
     vr_math.zoom_about(world, world.to_room((0.0, 0.0, 0.0)), 5.0)
     rest()

@@ -53,11 +53,23 @@ def _find_root(view):
     return None
 
 
-def _mark():
-    """Which drawing of the grid is on show (its first node's address): another one means FreeCAD
-    drew it again. None: no grid is drawn."""
-    root = _STATE["root"]
-    return int(root.getChild(0).this) if root is not None and root.getNumChildren() else None
+def _hold_first():
+    """Remembers which drawing of the grid is on show: its first node, held (a node FreeCAD let go
+    of must not give its address to the next drawing's: the two then looked the same)."""
+    root, old = _STATE["root"], _STATE["first"]
+    first = root.getChild(0) if root is not None and root.getNumChildren() else None
+    if first is not None:
+        first.ref()
+    _STATE["first"] = first
+    if old is not None:
+        old.unref()
+
+
+def _still_ours():
+    """The grid on show is the one drawn for VR (FreeCAD draws it again when the 3D view's own
+    camera changes: a fit, the first solid)."""
+    root, first = _STATE["root"], _STATE["first"]
+    return first is not None and root.getNumChildren() > 0 and int(root.getChild(0).this) == int(first.this)
 
 
 def _redraw():
@@ -133,7 +145,7 @@ def update(ctx):
         if centre is None:
             centre = placement.multVec(App.Vector(0, 0, 0))
         moved = spot is not None and _STATE["span"] and (spot - centre).Length > OFF_CENTRE * _STATE["span"]
-        if same and step == _STATE["step"] and not moved and _mark() == _STATE["first"]:
+        if same and step == _STATE["step"] and not moved and _still_ours():
             return
         if moved:
             centre = spot
@@ -156,7 +168,8 @@ def _draw(session, placement, step, centre, side):
         _redraw()
     if _STATE["session"] is not session or _STATE["root"] is None:
         _STATE["root"] = _find_root(view)
-    _STATE.update(session=session, step=step, centre=centre, span=span, first=_mark())
+    _STATE.update(session=session, step=step, centre=centre, span=span)
+    _hold_first()
     pointer.set_grid_step(step)
 
 
@@ -165,7 +178,8 @@ def release():
     if _STATE["session"] is None:
         return
     session = _STATE["session"]
-    _STATE.update(session=None, root=None, step=None, centre=None, span=None, first=None)
+    _STATE.update(session=None, root=None, step=None, centre=None, span=None)
+    _hold_first()
     pointer.set_grid_step(None)
     try:
         if not session.closed:

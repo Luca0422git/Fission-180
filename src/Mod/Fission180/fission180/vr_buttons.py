@@ -21,7 +21,8 @@ Otherwise the Esc goes, just after the VR frame, where a real keyboard's Esc wou
 - to the open pop-up menu, when one is open (it closes);
 - to the field VR is typing into (the VR keyboard's or the number pad's: a dimension's box, a
   value or a name in a dialog): the field leaves, or its dialog's Esc does what it does;
-- to the dialog waiting for an answer (a modal one: Esc is its Cancel);
+- to the dialog waiting for an answer (a modal one: Esc is its Cancel), or the window in front
+  when it is not the main one (Properties, the Material Browser);
 - else to the 3D view: it ends a constraint tool, cancels a half-drawn line, and Fusion's "Esc
   cancels the command" (preview.EscapeCancels) cancels the open command. Not in the View
   workspace on a PC: Esc there ends VR (view_ui._escape), and a tap of B must never throw you out
@@ -91,7 +92,7 @@ def escape_target(ctx):
     _QtCore, _QtGui, QtWidgets = _qt()
     popup = _popup()
     field = typed_field(ctx) if popup is None else None
-    modal = QtWidgets.QApplication.activeModalWidget() if popup is None and field is None else None
+    modal = _dialog() if popup is None and field is None else None
     route = vr_app_core.escape_route(popup is not None, field is not None, modal is not None,
                                      _in_view_workspace(), _on_the_quest())
     if route == "popup":
@@ -105,7 +106,35 @@ def escape_target(ctx):
     if route != "view" or view is None:
         return None
     try:
-        return view.graphicsView()  # (where a real keyboard sends its keys in the 3D view)
+        viewer = view.graphicsView()  # (where a real keyboard sends its keys in the 3D view)
+    except Exception:
+        return None
+    return _command_panel(viewer) or viewer
+
+
+def _dialog():
+    """The dialog a real Esc would go to: the modal one, or the window in front when it is not the
+    main one (Properties, the Material Browser: B did nothing there), or None."""
+    _QtCore, _QtGui, QtWidgets = _qt()
+    modal = QtWidgets.QApplication.activeModalWidget()
+    if modal is not None:
+        return modal
+    from . import main_window
+
+    front = QtWidgets.QApplication.activeWindow()
+    return front if front is not None and front is not main_window() else None
+
+
+def _command_panel(viewer):
+    """The task panel of an open command whose Esc only works there: no Esc shortcut of its own
+    takes the key in the 3D view (New Component), and no sketch is open (its Esc is the tool's).
+    FreeCAD's panel then presses its Cancel. None: the 3D view gets the Esc."""
+    try:
+        from . import sketch_mode, vr_windows
+
+        if escape_shortcut(viewer) or sketch_mode.current() is not None:
+            return None
+        return vr_windows.task_view(0.0)
     except Exception:
         return None
 
