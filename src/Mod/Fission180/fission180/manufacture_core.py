@@ -620,7 +620,7 @@ def tool(given=None):
     try:
         out["number"] = int(out["number"])
         out["flutes"] = int(out["flutes"])
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise CamError("The tool number and the number of flutes are whole numbers.")
     out["unit"] = "in" if str(out.get("unit")) in ("in", "inch", "inches") else "mm"
     if not out["name"]:
@@ -712,17 +712,41 @@ def tool_number_clashes(uses):
         cutters = list(seen[number].values())
         if len(cutters) < 2:
             continue
+        names = [t.get("name") or tool_size_name(t) for t, _labels in cutters]
+        if len(set(names)) < len(names):
+            # two cutters of one name ("the 6 mm flat end mill and the 6 mm flat end mill"):
+            # say what tells them apart
+            differ = [
+                k
+                for k in TOOL_SHAPE
+                if k != "type" and len({str(t.get(k)) for t, _l in cutters}) > 1
+            ]
+            if differ:
+                key = differ[0]
+                names = [
+                    "%s, %s %s" % (n, key.replace("_", " "), _shape_value(t, key))
+                    for n, (t, _l) in zip(names, cutters)
+                ]
         out.append(
             "T%d is %s: give each its own number (Tool Library > Edit > Post Processor)."
             % (
                 number,
                 " and ".join(
-                    "the %s (%s)" % (t.get("name") or tool_size_name(t), ", ".join(labels))
-                    for t, labels in cutters
+                    "the %s (%s)" % (name, ", ".join(labels))
+                    for name, (_t, labels) in zip(names, cutters)
                 ),
             )
         )
     return out
+
+
+def _shape_value(t, key):
+    value = t.get(key)
+    if key in ("flutes",) or not isinstance(value, (int, float)):
+        return str(value)
+    if key.endswith("angle"):
+        return "%s°" % fmt(value)
+    return length_text(value, t.get("unit", "mm"))
 
 
 def cutting_data(tool_type, diameter, flutes=2, material="Carbide", pitch=0.0):
@@ -986,7 +1010,11 @@ def to_fctb(t):
     if t["type"] == "bull":
         params["CornerRadius"] = mm(t["corner_radius"])
     if t["type"] == "chamfer":
-        params["CuttingEdgeAngle"] = "%.4f °" % t["taper_angle"]
+        # taper_angle is one side's angle from the axis (Fusion's Taper angle: 45 for a 90
+        # degree chamfer mill); FreeCAD's 2D Chamfer (Deburr) reads CuttingEdgeAngle as the
+        # whole angle between the sides (tan(angle / 2)). Given the side's angle it drove a
+        # 90 degree mill 0.7 mm too deep and too close: a chamfer three times as wide
+        params["CuttingEdgeAngle"] = "%.4f °" % (2.0 * float(t["taper_angle"]))
         params["TipDiameter"] = mm(t["tip_diameter"])
     return {
         "version": 2,
@@ -1032,8 +1060,9 @@ def from_fctb(data):
     definition under "attribute"; a file FreeCAD wrote gives what its parameters say)."""
     if not isinstance(data, dict):
         raise CamError("That is not a tool file.")
-    own = ((data.get("attribute") or {}).get("fission180")) or None
-    if own:
+    attribute = data.get("attribute")
+    own = (attribute.get("fission180") if isinstance(attribute, dict) else None) or None
+    if own and isinstance(own, dict):
         t = tool(dict(own, id=data.get("id") or own.get("id") or ""))
         if data.get("name"):
             t["name"] = data["name"]
@@ -1046,6 +1075,8 @@ def from_fctb(data):
     if tool_type is None:
         raise CamError("Fission 180 has no tool type for FreeCAD's %r." % (data.get("shape-type"),))
     p = data.get("parameter") or {}
+    if not isinstance(p, dict):
+        raise CamError("That tool file's parameters are not readable.")
     d = _mm_of(p.get("Diameter"), 6.0)
     given = {
         "id": data.get("id") or "",
@@ -1413,7 +1444,8 @@ def tolerance(kind, options):
     """The operation's Tolerance in mm, or None when its engine has none to set."""
     if kind not in TOLERANCE_KINDS:
         return None
-    return float(options["passes"].get("tolerance") or 0.01)
+    value = options["passes"].get("tolerance")
+    return float(value) if value is not None else 0.01  # (0 is refused, not taken as 0.01)
 
 
 def own_leads(kind, options):
@@ -1502,6 +1534,8 @@ def op_title(kind):
 def tab_points(value):
     """Tab positions as a list of [x, y, z] (design coordinates), or CamError."""
     out = []
+    if value and not isinstance(value, (list, tuple)):
+        raise CamError("Tab positions are a list of points [x, y, z].")
     for point in value or []:
         try:
             xyz = [float(c) for c in point]
@@ -1515,11 +1549,54 @@ def tab_points(value):
     return out
 
 
+# the fields that may be left empty (None: the tool's own value), each a number when given
+_OPTIONAL_NUMBERS = (
+    "stepover",
+    "optimal_load",
+    "stepdown",
+    "peck_depth",
+    "pitch",
+    "lead_radius",
+    "lead_linear",
+    "helix_diameter",
+)
+_WHOLE_NUMBERS = ("finishing_passes", "count")
+
+
+def _numbers_of(values, base):
+    """Each number field of an options group (`base`: its defaults) as a number, or CamError
+    naming the field: an AI's JSON or an old file can carry text, NaN or a list there (before:
+    a ValueError or TypeError deep in the plan)."""
+    for key, default in base.items():
+        if key not in values or isinstance(default, (bool, dict, list, str)):
+            continue
+        value = values[key]
+        if value is None and (default is None or key in _OPTIONAL_NUMBERS):
+            continue
+        if default is None and key not in _OPTIONAL_NUMBERS:
+            continue
+        if isinstance(value, bool):
+            raise CamError("%s needs a number." % key.replace("_", " ").capitalize())
+        number = _number(value, key)
+        if key in _WHOLE_NUMBERS:
+            if number != int(number):
+                raise CamError("%s is a whole number." % key.replace("_", " ").capitalize())
+            number = int(number)
+        values[key] = number
+
+
 def op_options(kind, given=None):
     """An operation's options, complete: OP_DEFAULTS, the kind's own defaults, `given`."""
     op_info(kind)
     out = merge(merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind)), given)
     tabs = out["geometry"]["tabs"]
+    defaults = merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind))
+    for group, given_group, base in (
+        ("passes", out["passes"], defaults["passes"]),
+        ("linking", out["linking"], defaults["linking"]),
+        ("tabs", tabs, defaults["geometry"]["tabs"]),
+    ):
+        _numbers_of(given_group, base)
     tabs["points"] = tab_points(tabs.get("points"))
     out["linking"]["entry_points"] = tab_points(out["linking"].get("entry_points"))
     if tabs.get("positioning") not in [k for k, _t in TAB_POSITIONING]:
@@ -1664,6 +1741,61 @@ def op_problems(kind, options, picks=None):
                 out.append("A tap does not go through the bottom: untick Drill Tip Through Bottom.")
         out += lead_problems(kind, options)
         out += comp_problems(kind, options)
+        out += value_problems(kind, options)
+    return out
+
+
+def value_problems(kind, options):
+    """The numbers this operation uses that cannot be made (before: a ramp angle of 0 became
+    2 degrees, a peck depth of -1 a 0.05 mm peck, a Bore pitch of 0 a 0.05 mm helix, without a
+    word)."""
+    passes, linking = options["passes"], options["linking"]
+    d = float((options.get("tool") or {}).get("diameter") or 0.0)
+    out = []
+    if kind in HELIX_KINDS or (kind in RAMP_KINDS and linking.get("ramp", "plunge") != "plunge"):
+        angle = float(linking.get("ramp_angle") if linking.get("ramp_angle") is not None else 2.0)
+        if not 0.5 - EPS <= angle <= 89.0 + EPS:
+            out.append("The Ramp Angle is between 0.5 and 89 degrees (Linking tab).")
+        helix = linking.get("helix_diameter")
+        uses_helix = kind in HELIX_KINDS or linking.get("ramp") == "helix"
+        if uses_helix and helix is not None and float(helix) <= 0.0 and kind not in HELIX_KINDS:
+            out.append("The Ramp Diameter must be more than 0 (Linking tab).")
+        if uses_helix and helix is not None and float(helix) < 0.0 and kind in HELIX_KINDS:
+            out.append("The Maximum Ramp Diameter cannot be less than 0 (0: no limit).")
+    if kind in HELIX_KINDS:
+        load = optimal_load(options)
+        if load <= 0.0 or load > d + EPS:
+            out.append(
+                "The Optimal Load is between 0 and the tool's diameter (%s mm)." % fmt(d)
+            )
+    if kind == "contour2d":
+        finishing = passes.get("finishing_passes") or 0
+        if finishing < 0:
+            out.append("The number of finishing passes cannot be less than 0.")
+        elif finishing > 0 and not (0.0 < float(passes.get("finishing_stepover") or 0.0) <= d):
+            out.append(
+                "The Finishing Stepover is between 0 and the tool's diameter (%s mm)." % fmt(d)
+            )
+    if kind == "chamfer2d":
+        if float(passes.get("chamfer_width") or 0.0) <= 0.0:
+            out.append("The Chamfer Width must be more than 0.")
+        if float(passes.get("chamfer_tip_offset") or 0.0) < 0.0:
+            out.append("The Chamfer Tip Offset cannot be less than 0.")
+    if kind in ("bore", "circular"):
+        pitch = passes.get("pitch")
+        if pitch is not None and float(pitch) <= 0.0:
+            out.append("The Pitch (how far down each turn) must be more than 0.")
+    if kind == "drill":
+        cycle = passes.get("cycle")
+        peck = passes.get("peck_depth")
+        if cycle in ("chip_breaking", "deep_drilling") and peck is not None and float(peck) <= 0:
+            out.append("The Pecking Depth must be more than 0.")
+        if cycle == "counterboring" and float(passes.get("dwell") or 0.0) < 0.0:
+            out.append("The Dwelling Period cannot be less than 0 seconds.")
+        if passes.get("tip_through") and float(passes.get("break_through") or 0.0) < 0.0:
+            out.append("The Break-Through Depth cannot be less than 0.")
+    if kind == "face" and float(passes.get("pass_extension") or 0.0) < 0.0:
+        out.append("The Pass Extension cannot be less than 0: the stock's edge would be left.")
     return out
 
 
@@ -2013,6 +2145,7 @@ def engine_plan(kind, options, env):
         cycle = passes["cycle"]
         peck = passes.get("peck_depth")
         peck = float(peck) if peck is not None else d
+        start = drill_start(h, env.get("stock"))
         if cycle == "tapping":
             # FreeCAD's Tapping (G84; G98: back to where it began). The feed is one pitch a
             # turn: Fission 180 writes it onto the cycle after the engine (tap_feeds), as FreeCAD
@@ -2021,7 +2154,8 @@ def engine_plan(kind, options, env):
             for source in given:
                 part(
                     {
-                        "RetractHeight": h["feed"],
+                        "RetractHeight": start,
+                        "SafeHeight": start,
                         "ReturnLevel": "G98",
                         "DwellEnabled": False,
                         "ExtraOffset": "None",
@@ -2029,6 +2163,7 @@ def engine_plan(kind, options, env):
                     source,
                     module="Tapping",
                 )
+                parts[-1]["rapids_above"] = start
                 parts[-1]["tap"] = {
                     "pitch": float(t["pitch"]),
                     "feed": tap_feed(speed, t["pitch"]),  # mm/min
@@ -2044,7 +2179,8 @@ def engine_plan(kind, options, env):
                 # reaming: G85, the tool fed back out (FreeCAD's feedRetractEnabled)
                 "feedRetractEnabled": cycle == "reaming",
                 "DwellTime": float(passes.get("dwell") or 0.0),
-                "RetractHeight": h["feed"],
+                "RetractHeight": start,
+                "SafeHeight": start,  # (FreeCAD goes down to it at rapid speed before the cycle)
                 "RetractMode": "G98",
                 "ExtraOffset": "Drill Tip" if passes.get("tip_through") else "None",
                 "KeepToolDown": bool(linking.get("keep_down")),
@@ -2063,13 +2199,13 @@ def engine_plan(kind, options, env):
                     "LayerMode": "Multi-pass" if passes.get("multiple_depths") else "Single-pass",
                     "StepDown": down,
                     "DepthOffset": axial,
-                    "SampleInterval": max(0.2, min(1.0, d / 6.0)),
+                    "SampleInterval": parallel_sample(d),
                     "LinearDeflection": tol,
                     "CutMode": "Climb" if climb else "Conventional",
                 },
                 source,
             )
-            parts[-1]["wall_steps"] = max(0.2, min(1.0, d / 6.0))
+            parts[-1]["wall_steps"] = parallel_sample(d)
     elif kind == "contour3d":
         for source in given:
             part(
@@ -2101,6 +2237,30 @@ def engine_plan(kind, options, env):
 #   1 mm grid left 0.99 mm, 0.25 mm left 0.24 (0.6 s), 0.1 mm left 0.09 (2.4 s; a round boss
 #   7 s). The tool's diameter / 24 (0.25 mm for a 6 mm tool), kept between 0.1 and 0.5 mm.
 WATERLINE_SAMPLE = (0.1, 0.5)
+
+
+DRILL_ABOVE_STOCK = 1.0  # mm: a drilling cycle starts this far over the stock it would be in
+
+
+def drill_start(heights, stock=None):
+    """The height a drilling cycle starts feeding from (its R plane): the Feed Height, or
+    just over the stock's top when the Feed Height is inside the stock. A canned cycle goes
+    down to R and from hole to hole at rapid speed: below the stock's top (a hole lower than
+    the part's top, under the stock still there) that was a rapid move into material. Never
+    above the Retract Height."""
+    start = float(heights["feed"])
+    if stock is not None and start < float(stock[5]) - EPS:
+        start = min(float(stock[5]) + DRILL_ABOVE_STOCK, float(heights["retract"]))
+    return start
+
+
+def parallel_sample(diameter):
+    """How far apart Parallel (FreeCAD's 3D Surface, a drop cutter) finds the cutter's height
+    along a pass (mm). The cut goes straight from one height to the next: where the cutter
+    drops over a sharp convex edge (a dish's rim) that straight line cut the corner. At d / 6
+    (1 mm for a 6 mm tool) a flat or bull nose mill cut 0.09 mm into a dish's rim; at d / 12
+    nothing measurable, in the same time."""
+    return max(0.1, min(0.5, float(diameter) / 12.0))
 
 
 def waterline_margin(diameter):
@@ -2497,6 +2657,55 @@ TAP_REFUSED = {
 }
 
 
+# FreeCAD 1.1.4's posts that write millimetres only (no --inches: given it, the post stops
+# with a usage message and, in this process, ends the program: argparse's SystemExit)
+METRIC_ONLY_POSTS = ("marlin", "rrf")
+
+
+def units_refusal(post, units):
+    """Why `post` cannot write the program in `units` (None when it can)."""
+    if units == "in" and post in METRIC_ONLY_POSTS:
+        return (
+            "FreeCAD's %s post writes millimetres only (G21): pick Millimeters, or another post "
+            "for inches." % post_title(post)
+        )
+    return None
+
+
+# FreeCAD 1.1.4's posts for controllers without a tool changer, which write the tool change
+# as a comment only ("( M6 T2 )"): the machine went on with the cutter it had (a 50 mm face
+# mill into a 20 mm pocket). Each tool change after the first is made a stop instead.
+NO_TOOL_CHANGE_POSTS = ("grbl", "marlin")
+_TOOL_CHANGE_COMMENT = re.compile(r"^\s*\(\s*M0?6\s+T\s*(\d+)(?:\.0*)?\s*\)\s*$", re.IGNORECASE)
+
+
+def tool_change_stops(gcode, names=None):
+    """A posted program whose tool changes written as comments ("( M6 T2 )") stop the machine:
+    the spindle off (M5), what to put in, M0 (wait for Cycle Start); the post's own M3 that
+    follows starts the spindle again. The first tool is the one put in before the program
+    starts, as on any machine. `names`: {number: "6 mm flat end mill"}."""
+    out = []
+    first = True
+    for line in str(gcode).splitlines():
+        found = _TOOL_CHANGE_COMMENT.match(line)
+        if not found:
+            out.append(line)
+            continue
+        if first:
+            first = False
+            out.append(line)
+            continue
+        number = int(found.group(1))
+        what = (names or {}).get(number)
+        out.append("M5")
+        out.append(
+            "(Tool change: put in T%d%s, then Cycle Start)"
+            % (number, (" " + "".join(c for c in what if c not in "()")) if what else "")
+        )
+        out.append("M0")
+    return "\n".join(out) + ("\n" if str(gcode).endswith("\n") else "")
+
+
 def tap_refusal(post):
     """Why the post `post` is not given a tapping cycle (None when it is)."""
     if post in TAP_POSTS:
@@ -2547,6 +2756,25 @@ def feeds_below(gcode, z, plunge, cut):
             feed = cut if sideways else plunge
             raw = "G1 F%.6f X%.6f Y%.6f Z%.6f" % (feed, pos[0], pos[1], pos[2])
             mode = "G1"
+        out.append(raw)
+    return "\n".join(out)
+
+
+def lift_rapids(gcode, z):
+    """A toolpath (FreeCAD's G-code) whose rapid moves (G0) that end below the height `z` end
+    at `z` instead. FreeCAD's Tapping goes to 3 mm over the hole's top at rapid speed, whatever
+    its Safe Height: under stock still there (a hole lower than the part's top) that was a
+    rapid move into material; the tapping cycle itself starts at its R plane."""
+    out = []
+    for raw in str(gcode).splitlines():
+        cmd = None
+        params = {}
+        for c, prm, _n in iter_gcode(raw):
+            params = prm
+            if c in MOTION or c in CYCLES:
+                cmd = c
+        if cmd == "G0" and "Z" in params and params["Z"] < z - 1e-9:
+            raw = re.sub(r"Z\s*-?[\d.]+(?:[eE][-+]?\d+)?", "Z%.6f" % z, raw, count=1)
         out.append(raw)
     return "\n".join(out)
 
@@ -2845,6 +3073,9 @@ def nc_options(given=None):
         raise CamError("Unknown post processor %r." % (out["post"],))
     if out["units"] not in ("mm", "in"):
         raise CamError("The unit is mm or in.")
+    refused = units_refusal(out["post"], out["units"])
+    if refused:
+        raise CamError(refused)
     out["operations"] = [str(n) for n in out.get("operations") or []]
     out["file"] = str(out.get("file") or "").strip()
     out["folder"] = str(out.get("folder") or "").strip()

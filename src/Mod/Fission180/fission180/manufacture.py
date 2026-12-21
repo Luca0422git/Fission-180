@@ -971,6 +971,7 @@ def resolve(op, fr=None):
         "selection": None,
         "counts": {"faces": 0, "edges": 0, "holes": 0},
         "warnings": [],
+        "lost": lost,
     }
     if lost:
         out["warnings"].append(
@@ -981,11 +982,14 @@ def resolve(op, fr=None):
     out["counts"]["edges"] = sum(1 for _i, s, _e in chosen if s.startswith("Edge"))
     heights = [e.BoundBox.ZMin for _i, _s, e in chosen]
     if "holes" in info["geometry"]:
+        said = list(out["warnings"])  # (the gone picks: kept, the holes' own added)
         out.update(_resolve_holes(kind, options, fr, chosen))
+        out["warnings"] = said + out["warnings"]
         return out
     if heights:
         out["selection"] = round(min(heights), 6)
     if kind == "face":
+        _faces_up(kind, chosen)
         base = _group(chosen)
         if not base:
             base = _top_faces(fr)
@@ -993,6 +997,7 @@ def resolve(op, fr=None):
     elif kind == "contour2d":
         out["parts"] = _contour_parts(fr, chosen)
     elif kind in ("adaptive2d", "pocket2d", "pocket3d"):
+        _faces_up(kind, chosen)
         parts = {}
         for index, sub, element in chosen:
             if sub.startswith("Face"):
@@ -1016,8 +1021,57 @@ def resolve(op, fr=None):
         out["parts"] = [{"base": []}]
         out["selection"] = None
     else:  # slot, trace, engrave, 2D chamfer: the picks as they are
+        if kind == "chamfer2d":
+            _check_chamfer_edges(fr, chosen)
         out["parts"] = [{"base": _group(chosen), "bottom": out["selection"]}] if chosen else []
     return out
+
+
+def _inside_corner(shape, edge, step=0.05):
+    """True when `edge` (level, in the setup's coordinates) is an inside corner: just over it,
+    on one side or the other, there is material (a pocket's floor meets its wall there). A
+    chamfer mill cannot chamfer such an edge: following it, it cuts into the wall."""
+    if edge.BoundBox.ZLength > 1e-6 or edge.Length < 1e-6:
+        return False
+    a, b = edge.FirstParameter, edge.LastParameter
+    for u in (a + 0.5 * (b - a), a + 0.25 * (b - a), a + 0.75 * (b - a)):
+        point = edge.valueAt(u)
+        tangent = edge.tangentAt(u)
+        side = V(-tangent.y, tangent.x, 0.0)
+        if side.Length < 1e-9:
+            continue
+        side.normalize()
+        for sign in (1.0, -1.0):
+            probe = point + side * (sign * step) + V(0, 0, step)
+            if shape.isInside(probe, 1e-7, False):
+                return True
+    return False
+
+
+def _check_chamfer_edges(fr, chosen):
+    """2D Chamfer chamfers the outer (top) edges it is given; refuse an inside corner (the
+    edges of a pocket's floor, a step's foot) with why (before: the chamfer ran along the
+    floor's edge at the floor's depth and cut the walls)."""
+    bad = []
+    for index, sub, element in chosen:
+        shape = fr.shapes[index]
+        if sub.startswith("Face"):
+            if _horizontal(element) is None:
+                continue  # (an angled face: FreeCAD lifts its lower edge to its upper one)
+            edges = element.Edges
+        elif sub.startswith("Edge"):
+            edges = [element]
+        else:
+            continue
+        if any(_inside_corner(shape, e) for e in edges):
+            bad.append(("the edges of %s" if sub.startswith("Face") else "%s") % sub)
+    if bad:
+        raise CamError(
+            "2D Chamfer cannot follow %s: %s an inside corner (where a floor meets a wall), "
+            "and a chamfer mill there would cut into the wall. Pick the top edge of the pocket "
+            "or the outside edge you want chamfered."
+            % (" and ".join(bad), "that is" if len(bad) == 1 else "those are")
+        )
 
 
 def _group(chosen):
@@ -1119,6 +1173,48 @@ def holes_of(setup, fr=None):
     return out
 
 
+def _hole_open(fr, hole):
+    """True when nothing of the part closes the hole just over its top."""
+    x, y = hole["center"]
+    probe = V(x, y, float(hole["top"]) + 0.05)
+    try:
+        return not fr.shapes[hole["model"]].isInside(probe, 1e-7, False)
+    except Exception:
+        return True
+
+
+def _check_hole_open(fr, hole, sub):
+    """A hole is machined from its top: refused with why when its top is closed (a blind hole
+    that opens on the other side of the part: in a setup turned over, Drill went 20 mm through
+    the part to reach it)."""
+    if not _hole_open(fr, hole):
+        raise CamError(
+            "The %s mm hole (%s) opens on the other side of the part: from this setup's side "
+            "the tool would go through the part to reach it. Machine it in a setup from that "
+            "side (Setup > Flip Z)." % (core.fmt(hole["diameter"]), sub)
+        )
+
+
+def _faces_up(kind, chosen):
+    """Floors picked for a pocket must face the tool: refused with why when one faces away
+    (a pocket seen from below, in a setup turned over: the clearing cut 12 mm through the part
+    to reach it)."""
+    for _index, sub, element in chosen:
+        if not sub.startswith("Face") or _horizontal(element) is None:
+            continue
+        try:
+            u0, u1, v0, v1 = element.ParameterRange
+            up = element.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0).z
+        except Exception:
+            continue
+        if up < 0:
+            raise CamError(
+                "%s faces away from the tool (it is seen from below in this setup): %s cannot "
+                "reach it from this side. Pick a floor that faces up, or machine it in a setup "
+                "from the other side (Setup > Flip Z)." % (sub, core.op_title(kind))
+            )
+
+
 def _resolve_holes(kind, options, fr, chosen):
     found = holes_of(fr.setup, fr)
     picked = []
@@ -1144,12 +1240,14 @@ def _resolve_holes(kind, options, fr, chosen):
         if match is None:
             strangers += 1
         elif match not in picked:
+            _check_hole_open(fr, match, sub)
             picked.append(match)
     if options["geometry"].get("same_diameter") and picked:
         sizes = {round(h["diameter"], 3) for h in picked}
         for hole in found:
             if round(hole["diameter"], 3) in sizes and hole not in picked:
-                picked.append(hole)
+                if _hole_open(fr, hole):  # (one that opens on the other side is left)
+                    picked.append(hole)
     out = {
         "parts": [],
         "holes": picked,
@@ -1184,6 +1282,11 @@ def _resolve_holes(kind, options, fr, chosen):
     return out
 
 
+def chosen_count(resolved):
+    """How many picks of an operation are still there (faces, edges, holes)."""
+    return sum(int(resolved["counts"].get(k, 0)) for k in ("faces", "edges", "holes"))
+
+
 def height_refs(fr, resolved):
     return {
         "model_top": fr.model_box[5],
@@ -1215,6 +1318,13 @@ def plan(op, fr=None):
     if not ok:
         raise CamError(why)
     resolved = resolve(op, fr)
+    if resolved.get("lost") and not chosen_count(resolved):
+        # (before: "Nothing is selected: click a face" when the person had picked and a design
+        # change took the picks away)
+        raise CamError(
+            "What was picked for this operation is gone (the design changed): pick again on "
+            "the Geometry tab."
+        )
     problems = core.op_problems(kind, options, resolved["counts"])
     if problems:
         raise CamError(" ".join(problems))
@@ -1232,7 +1342,49 @@ def plan(op, fr=None):
                     "The tool (%s mm) does not fit into the %s mm hole: pick a smaller tool."
                     % (core.fmt(tool["diameter"]), core.fmt(part["diameter"]))
                 )
+    if kind == "drill":
+        _check_drill_fits(tool, options, heights, resolved["parts"])
     depth = heights["top"] - heights["bottom"]
+    if kind == "drill":
+        start = core.drill_start(heights, fr.stock_box)
+        if start > heights["feed"] + 1e-6:
+            warnings.append(
+                "The Feed Height (%s mm) is inside the stock (its top is at %s mm): each hole "
+                "is drilled from %s mm, so the drill does not go down into material at rapid "
+                "speed. Face the stock first and lower the Feed Height to drill faster."
+                % (
+                    core.fmt(heights["feed"]),
+                    core.fmt(fr.stock_box[5]),
+                    core.fmt(start),
+                )
+            )
+        hs = options["heights"]
+        deepest = heights["top"] - heights["bottom"]
+        if start > heights["feed"] + 1e-6:
+            deepest = fr.stock_box[5] - heights["bottom"]
+        for p in resolved["parts"]:  # (each depth group as engine_plan drills it)
+            top, bottom = heights["top"], heights["bottom"]
+            if p.get("top") is not None and hs["top"]["from"] == "hole_top":
+                top = float(p["top"]) + float(hs["top"]["offset"])
+            if p.get("bottom") is not None and hs["bottom"]["from"] in ("hole_bottom", "selection"):
+                bottom = float(p["bottom"]) + float(hs["bottom"]["offset"])
+            if start > heights["feed"] + 1e-6:  # (drilled from over the stock: all of it)
+                top = max(top, fr.stock_box[5])
+            deepest = max(deepest, top - bottom)
+        if options["passes"].get("tip_through"):
+            deepest += float(options["passes"].get("break_through") or 0.0)
+        word = {"tap": "tap", "spot": "spot drill"}.get(tool["type"], "drill")
+        if deepest > tool["flute_length"] + 1e-6:
+            warnings.append(
+                "The %s goes %s mm deep into material but its flutes are %s mm long: chips "
+                "cannot get out and its shank rubs the hole. Pick a longer %s."
+                % (
+                    word,
+                    core.fmt(deepest),
+                    core.fmt(tool["flute_length"]),
+                    word,
+                )
+            )
     if kind not in ("drill", "chamfer2d") and depth > tool["flute_length"] + 1e-6:
         warnings.append(
             "The cut is %s mm deep but the tool's flutes are %s mm long."
@@ -1260,6 +1412,51 @@ def plan(op, fr=None):
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
         _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
     return {"parts": core.engine_plan(kind, options, env), "heights": heights, "warnings": warnings}
+
+
+def _check_drill_fits(tool, options, heights, parts):
+    """A drill wider than a hole makes the hole wider: refused with why. A spot drill
+    wider than the hole only chamfers the hole's mouth while its point is in it; deeper, its
+    full width cuts the hole wider (before: a 10 mm spot drill sent to the bottom of a 6 mm
+    hole made it 10 mm wide all the way down)."""
+    import math
+
+    hs = options["heights"]
+    d = float(tool["diameter"])
+    if tool["type"] == "tap":
+        return  # (a tap is wider than its hole by design: it cuts the thread into the wall)
+    for part in parts:
+        hole = float(part.get("diameter") or 0.0)
+        if hole <= 0.0 or d <= hole + 1e-3:
+            continue
+        if tool["type"] != "spot":
+            raise CamError(
+                "The drill (%s mm) is wider than the %s mm hole: it would make the hole %s mm "
+                "wide. Pick a drill of %s mm or less."
+                % (core.fmt(d), core.fmt(hole), core.fmt(d), core.fmt(hole))
+            )
+        top, bottom = heights["top"], heights["bottom"]
+        if part.get("top") is not None and hs["top"]["from"] == "hole_top":
+            top = float(part["top"]) + float(hs["top"]["offset"])
+        if part.get("bottom") is not None and hs["bottom"]["from"] in ("hole_bottom", "selection"):
+            bottom = float(part["bottom"]) + float(hs["bottom"]["offset"])
+        half = math.radians(max(1.0, min(179.0, float(tool.get("tip_angle") or 90.0))) / 2.0)
+        point = (d / 2.0) / math.tan(half)  # (the length of its point)
+        if top - bottom > point + 1e-3:
+            raise CamError(
+                "The spot drill (%s mm) is wider than the %s mm hole and goes %s mm into it: "
+                "past its %s mm point it cuts the hole %s mm wide. A spot drill only marks "
+                "where the hole starts: set the Bottom Height from the Hole top, about %s mm "
+                "down (Heights tab), or pick a narrower spot drill."
+                % (
+                    core.fmt(d),
+                    core.fmt(hole),
+                    core.fmt(top - bottom),
+                    core.fmt(point),
+                    core.fmt(d),
+                    core.fmt(min(point, (hole / 2.0) / math.tan(half) + 0.5), 1),
+                )
+            )
 
 
 BORE_TOUCH = 0.01  # mm: a part this close to a tube stock's bore touches it
@@ -1436,13 +1633,19 @@ ENGINE_VERSION = 2
 # contour2d 2: the patch after 0.1.0-beta.4.5.0, Fission 180's own leads (with tabs too; G41 / G42).
 # bore / circular 2: no rapid move below the Feed Height (FreeCAD's Helix rapids down to the
 # hole's top and across: into the stock above it).
+# chamfer2d 2: the chamfer mill's whole angle given to FreeCAD (it was driven as a 45 degree
+# mill: too deep). drill 2: the cycle starts over the stock when the Feed Height is inside it.
+# parallel 3: its heights found every d / 12 (d / 6 cut a dish's rim; manufacture_core
+# parallel_sample).
 KIND_VERSIONS = {
+    "chamfer2d": 2,
+    "drill": 2,
+    "parallel": 3,
     "contour3d": 2,
     "contour2d": 2,
     "bore": 2,
     "circular": 2,
     "face": 2,
-    "parallel": 2,
 }
 
 
@@ -1489,7 +1692,9 @@ def segments(op):
     if not text:
         return []
     key = (op.Document.Name, op.Name)
-    stamp = (result(op).get("generated"), len(text))
+    # (the text itself, not when it was made: a toolpath made again within the same second,
+    # or a new operation given a deleted one's name, showed the old moves in Simulate)
+    stamp = (len(text), hash(text))
     found = _SEGMENTS.get(key)
     if found is not None and found[0] == stamp:
         return found[1]
@@ -1852,6 +2057,9 @@ def _with_feeds(found, planned_parts):
             # (bore, circular: no rapid move below the Feed Height)
             below = planned["feed_below"]
             text = core.feeds_below(text, below["z"], below["plunge"] / 60.0, below["cut"] / 60.0)
+        if planned.get("rapids_above") is not None:
+            # (tapping: FreeCAD's rapid to 3 mm over the hole, whatever the heights)
+            text = core.lift_rapids(text, float(planned["rapids_above"]))
         if planned.get("tap"):
             # (FreeCAD puts the tool controller's feed on the tapping cycle: one pitch a turn)
             text = core.tap_feeds(text, float(planned["tap"]["feed"]) / 60.0)
@@ -2027,6 +2235,9 @@ def post_groups(
     post = post or core.DEFAULT_POST
     if post not in core.POSTS:
         raise CamError("Unknown post processor %r." % (post,))
+    refused = core.units_refusal(post, units)
+    if refused:
+        raise CamError(refused)
     groups = [(setup, list(ops)) for setup, ops in groups if ops]
     if not groups:
         raise CamError("There is no operation to post: pick at least one.")
@@ -2088,6 +2299,12 @@ def post_groups(
             _engine_sentence(run.posted, "The %s post processor failed" % core.post_title(post))
         )
     gcode = run.posted["gcode"]
+    if post in core.NO_TOOL_CHANGE_POSTS:
+        names = {}
+        for o in chosen:
+            t = core.tool(op_data(o)["options"]["tool"])
+            names.setdefault(int(t["number"]), t.get("name") or core.tool_size_name(t))
+        gcode = core.tool_change_stops(gcode, names)
     if comp:
         gcode = manufacture_leads.fix_posted(gcode)  # (G1 and the D register on G41 / G42)
     if taps and post == "linuxcnc":
