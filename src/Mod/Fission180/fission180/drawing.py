@@ -232,6 +232,33 @@ def local_to_page(view, point):
     return x + u, y + v
 
 
+def rotation_of(view):
+    """How far a view is turned on the sheet (degrees, MODIFY > Rotate)."""
+    return _value(getattr(view, "Rotation", 0.0))
+
+
+def unturned(view, edge):
+    """An edge (or vertex, or line of getVisibleEdges) TechDraw gives of a view, in the view's
+    own directions. TechDraw gives those of a turned view turned, and takes centre marks and
+    all else unturned, as page_to_local and local_to_page do: a click on a turned view found
+    nothing and a centre mark landed beside its hole (drawings bug hunt 2026-12-21)."""
+    angle = rotation_of(view)
+    if abs(angle) < 1e-9 or edge is None:
+        return edge
+    edge = edge.copy()
+    edge.rotate(V(0, 0, 0), V(0, 0, 1), -angle)
+    return edge
+
+
+def view_edge(view, name):
+    """view.getEdgeBySelection(name) in the view's own directions (raises as it does)."""
+    return unturned(view, view.getEdgeBySelection(name))
+
+
+def view_vertex(view, name):
+    return unturned(view, view.getVertexBySelection(name))
+
+
 def axes_of(view):
     d = view.Direction
     x = view.XDirection
@@ -1009,24 +1036,131 @@ def set_view_style(view, style, tangent=None):
         _style(target, style, tangent)
 
 
-def _part_boxes(view):
-    """The bounding boxes of the part's own lines in a view, at 1:1 (no centre marks)."""
-    boxes = []
-    for i in range(5000):
-        name = "Edge%d" % i
+def _part_half(view):
+    """(half the width, half the height) of the part in a view, at 1:1. From the design: the
+    lines on the sheet can still be those of the scale before (a scale being typed), and
+    then say ten times too much."""
+    if view.TypeId == DETAIL:
+        return (_value(view.Radius),) * 2
+    if view.TypeId == BROKEN:  # (shorter than its part)
+        return tuple(v / (scale_of(view) or 1.0) for v in view_extent(view))
+    width, height, _depth = model_extent(_view_sources(view), axes_of(view))
+    turn = math.radians(rotation_of(view))
+    c, s = abs(math.cos(turn)), abs(math.sin(turn))
+    return (width * c + height * s) / 2.0, (width * s + height * c) / 2.0
+
+
+TURN_BASE = "Fission180TurnBase"  # {"type", "angle"}: what a dimension measures along, and at which turn
+
+
+def turn_dimensions(view, degrees):
+    """Before a view is turned by `degrees` more: its dimensions turn with it. TechDraw measures
+    "horizontal" along the paper: a length of 80 read 0 on a view turned by 90 degrees. A
+    quarter turn makes a horizontal dimension a vertical one; at another angle it is taken
+    along the edge itself, or hidden while that would say something else (a sentence says so).
+    Returns how many are hidden so."""
+    page = page_of(view)
+    if page is None or abs(degrees) < 1e-9:
+        return 0
+    hidden = 0
+    now = rotation_of(view)
+    for dim in annotations(page):
+        if kind(dim) == "DrawingAnnotation":
+            hidden += _turn_annotation(dim, view, now, degrees)
+            continue
+        if dim.TypeId != DIMENSION or not dim.References2D:
+            continue
+        if not same(dim.References2D[0][0], view):
+            continue
+        dim.X, dim.Y = core.turned((_value(dim.X), _value(dim.Y)), degrees)
         try:
-            edge = view.getEdgeBySelection(name)
-        except Exception:
-            break
-        if edge is None:
-            break
-        try:
-            if view.getCosmeticEdgeBySelection(name) is not None:
+            base = json.loads(_get(dim, TURN_BASE, "") or "null")
+        except ValueError:
+            base = None
+        if base is None:
+            if dim.Type not in ("DistanceX", "DistanceY"):
                 continue
-        except Exception:
-            pass
-        boxes.append(edge.BoundBox)
-    return boxes
+            base = {"type": dim.Type, "angle": now, "along": _runs_along(dim)}
+        turn = (now + degrees - base["angle"]) % 180.0
+        swapped = {"DistanceX": "DistanceY", "DistanceY": "DistanceX"}[base["type"]]
+        show = True
+        if min(turn, 180.0 - turn) < 1e-6:
+            dim.Type, base_text = base["type"], ""
+        elif abs(turn - 90.0) < 1e-6:
+            dim.Type, base_text = swapped, json.dumps(base)
+        else:
+            show, base_text = bool(base["along"]), json.dumps(base)
+            if show:
+                dim.Type = "Distance"
+        _add(dim, "App::PropertyString", TURN_BASE, base_text)
+        _show_turned(dim, show)
+        hidden += not show
+    return hidden
+
+
+def _show_turned(obj, show):
+    if show == bool(_get(obj, "Fission180TurnHidden", False)):
+        _add(obj, "App::PropertyBool", "Fission180TurnHidden", not show)
+        _set_shown(obj, show)
+
+
+def _turn_annotation(obj, view, now, degrees):
+    """The text of an annotation on a view goes round with it; an ordinate measures along the
+    other way of the paper after a quarter turn (1 when it cannot be shown at that angle)."""
+    from . import drawing_annot
+
+    data = drawing_annot.annotation_data(obj)
+    if not (data.get("off") and data.get("anchor")):
+        return 0
+    if not same(drawing_annot.annotation_view(obj, data), view):
+        return 0
+    data["off"] = list(core.turned(data["off"], degrees))
+    show = True
+    if data.get("kind") == "ordinate":
+        base = data.get("turn") or {"axis": data.get("axis", "x"), "angle": now}
+        turn = (now + degrees - base["angle"]) % 180.0
+        if min(turn, 180.0 - turn) < 1e-6:
+            data["axis"] = base["axis"]
+            data.pop("turn", None)
+        else:
+            data["turn"] = base
+            show = abs(turn - 90.0) < 1e-6
+            if show:
+                data["axis"] = "y" if base["axis"] == "x" else "x"
+        _show_turned(obj, show)
+    drawing_annot.save(obj, data)
+    return 0 if show else 1
+
+
+TURN_HIDDEN = (
+    "%d dimension%s measured straight across the view cannot be shown at this angle: hidden "
+    "until the view is turned by a multiple of 90 degrees again."
+)
+
+
+def turn_message(hidden):
+    return TURN_HIDDEN % (hidden, "" if hidden == 1 else "s") if hidden else ""
+
+
+def _runs_along(dim):
+    """True when a horizontal or vertical dimension says the straight distance too (its edge
+    or its two points run that way)."""
+    value = dimension_value(dim)
+    infos = []
+    for view, names in dim.References2D:
+        for name in names if isinstance(names, (list, tuple)) else (names,):
+            infos.append(edge_info(view, name))
+    if value is None or None in infos:
+        return False
+    if len(infos) == 1 and infos[0]["kind"] == "line":
+        a, b = infos[0]["p1"], infos[0]["p2"]
+    elif len(infos) == 2 and all(i["kind"] == "vertex" for i in infos):
+        a, b = infos[0]["point"], infos[1]["point"]
+    elif len(infos) == 2 and all(i["kind"] == "line" for i in infos):
+        return True  # (two edges side by side: the distance between them)
+    else:
+        return False
+    return abs(math.hypot(b[0] - a[0], b[1] - a[1]) - value) < 1e-6
 
 
 def _keep_apart(view, scale):
@@ -1040,20 +1174,17 @@ def _keep_apart(view, scale):
         return
     from . import drawing_annot
 
-    # (from the lines at 1:1: the view on the sheet may still be drawn at the scale before)
-    boxes = _part_boxes(view)
-    if not boxes:
-        return
-    half = (
-        max(max(abs(b.XMin), abs(b.XMax)) for b in boxes) * old,
-        max(max(abs(b.YMin), abs(b.YMax)) for b in boxes) * old,
-    )
+    from . import drawing_carry
+
+    half = [v * old for v in _part_half(view)]
     for obj in annotations(page):
         try:
             if obj.TypeId == DIMENSION and obj.References2D:
                 if same(obj.References2D[0][0], view):
                     place = (_value(obj.X), _value(obj.Y))
                     obj.X, obj.Y = core.at_new_scale(place, half, scale / old)
+                    if view.TypeId == BROKEN:
+                        drawing_carry.at_new_scale(obj, half, scale / old)
             elif drawing_annot.is_annotation(obj):
                 data = drawing_annot.annotation_data(obj)
                 if data.get("off") and data.get("anchor") and (
@@ -1410,7 +1541,7 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
         raise DrawingError("Click at least two points for the cut line.")
     p1, p2 = pts[0], pts[1]
     line = core.section_line(p1, p2, side, projection)
-    if line is None:
+    if line is None or math.hypot(p2[0] - p1[0], p2[1] - p1[1]) < 1e-3:
         raise DrawingError("The section line has no length: click two different points.")
     section_kind = core.section_kind(pts)
     if section_kind is None:
@@ -1732,7 +1863,7 @@ def _circle_shows_part(parent, centre, radius):
     import Part
 
     s = scale_of(parent) or 1.0
-    edges = _visible_edges_local(parent)
+    edges = [unturned(parent, e) for e in _visible_edges_local(parent)]
     if not edges:
         return True  # (not drawn yet: nothing to tell)
     tip = Part.Vertex(V(centre[0] * s, centre[1] * s, 0.0))
@@ -1743,6 +1874,16 @@ def _circle_shows_part(parent, centre, radius):
         except Exception:
             return True
     return component_at(parent, centre) is not None
+
+
+def _part_span(view, axis):
+    """(first, last) place of the part's own lines along the view's axis (0 across, 1 up)."""
+    from . import drawing_carry
+
+    try:
+        return drawing_carry.span_of(view, axis)
+    except ValueError:
+        return None  # (not drawn yet)
 
 
 def add_break(view, a, b, gap=None):
@@ -1759,6 +1900,18 @@ def add_break(view, a, b, gap=None):
     horizontal = abs(du) >= abs(dv)
     if (abs(du) if horizontal else abs(dv)) < 1e-3:
         raise DrawingError("Click two different points along the view to break it.")
+    from . import drawing_carry
+
+    if drawing_carry.stand_in(view) is not None:
+        raise DrawingError("This view is already broken: remove its break first (Delete).")
+    span = _part_span(view, 0 if horizontal else 1)
+    ends = sorted((a[0], b[0]) if horizontal else (a[1], b[1]))
+    if span is not None and not (span[0] < ends[0] and ends[1] < span[1]):
+        # (a break over the whole part left nothing: an invalid view with no lines)
+        raise DrawingError(
+            "Click both points on the part: the break takes out what lies between them, and "
+            "both ends of the part stay."
+        )
     # TechDraw's break object: a sketch with two lines across the view at the break's
     # ends, in the view's own plane (an edge object failed in the GUI: "TopoDS::Edge")
     half_w, half_h = view_extent(view)
@@ -1778,6 +1931,7 @@ def add_break(view, a, b, gap=None):
     broken.XDirection = view.XDirection
     broken.ScaleType = "Custom"
     broken.Scale = scale_of(view)
+    broken.Rotation = rotation_of(view)
     if gap is not None:
         broken.Gap = gap
     x, y = view_position(view)
@@ -1820,12 +1974,12 @@ def edge_info(view, name):
 
     try:
         if name.startswith("Vertex"):
-            vertex = view.getVertexBySelection(name)
+            vertex = view_vertex(view, name)
             p = vertex.Point
             return {"kind": "vertex", "point": (p.x, p.y), "name": name}
         if not name.startswith("Edge"):
             return None
-        edge = view.getEdgeBySelection(name)
+        edge = view_edge(view, name)
     except Exception:
         return None
     curve = edge.Curve
@@ -1862,7 +2016,7 @@ def _all_vertexes(view):
     i = 0
     while True:
         try:
-            vertex = view.getVertexBySelection("Vertex%d" % i)
+            vertex = view_vertex(view, "Vertex%d" % i)
         except Exception:
             break
         if vertex is None:
@@ -2023,7 +2177,7 @@ def circles_of(view):
     found = []
     s = scale_of(view) or 1.0
     try:
-        edges = view.getVisibleEdges(True)
+        edges = [unturned(view, e) for e in view.getVisibleEdges(True)]
     except Exception:
         return found
     for edge in edges:
@@ -2074,11 +2228,12 @@ def follow_center_marks(view):
     free circle of its size, as before."""
     from . import drawing_annot, drawing_track
 
-    marks, lost = center_marks(view), _lost_marks(view)
-    if not marks and not lost:
-        return False
     if not has_geometry(view):
         return False
+    carried = _carry_marks(view) if view.TypeId == BROKEN else False
+    marks, lost = center_marks(view), _lost_marks(view)
+    if not marks and not lost:
+        return carried
     elems = drawing_annot.elements(view)
     round_ones = [i for _n, i in elems if i["kind"] in ("circle", "arc")]
     changed = noted = False
@@ -2099,6 +2254,9 @@ def follow_center_marks(view):
         keep.append(mark)
 
     for mark in marks + lost:
+        if mark.get("carried"):
+            keep.append(mark)
+            continue
         if not mark.get("src"):
             guess.append(mark)
             continue
@@ -2144,7 +2302,33 @@ def follow_center_marks(view):
             view.recompute()
         except Exception as exc:
             warn("centre marks of %s: %s" % (view.Label, exc))
-    return changed
+    return changed or carried
+
+
+def _carry_marks(broken):
+    """The centre marks of the view a broken view stands for, drawn on it too."""
+    from . import drawing_carry
+
+    wanted = drawing_carry.marks_for(broken)
+    if wanted is None:
+        return False
+    marks = center_marks(broken)
+    have = [m for m in marks if m.get("carried")]
+    if len(have) == len(wanted) and all(
+        math.hypot(m["c"][0] - c[0], m["c"][1] - c[1]) < 1e-4
+        and abs(m["r"] - r) < 1e-4
+        and _drawn_for_scale(broken, m["tags"][0], r)
+        for m, (c, r) in zip(have, wanted)
+    ):
+        return False
+    for mark in have:
+        _erase(broken, mark["tags"])
+    keep = [m for m in marks if not m.get("carried")]
+    for c, r in wanted:
+        keep.append({"tags": _mark_lines(broken, c, r), "c": list(c), "r": r, "carried": True})
+    _save_marks(broken, keep)
+    broken.recompute()
+    return True
 
 
 def add_centerline(view, first, second):
@@ -2994,7 +3178,9 @@ def _show_with_part(balloon):
 
 
 def _follow_balloon(balloon, middles, edges):
-    if _show_with_part(balloon):
+    from . import drawing_carry
+
+    if _show_with_part(balloon) or drawing_carry.follow_balloon(balloon):
         return True
     view = getattr(balloon, "SourceView", None)
     if not _followable(view) or not has_geometry(view):
@@ -3246,7 +3432,7 @@ def component_anchor(view, body_names, middle=None):
             across = (-t.y, t.x)
         except Exception:
             across = (0.0, 0.0)
-        candidates.append((edge.Length, (mid.x, mid.y), across))
+        candidates.append((edge.Length, (mid.x, mid.y), across))  # (as on the sheet)
     candidates.sort(key=lambda c: -c[0])
     fallback = None
     for _length, (mx, my), across in candidates:
@@ -3257,6 +3443,7 @@ def component_anchor(view, body_names, middle=None):
         local = None
         for step in (0.0, 0.2, -0.2):
             test = (mx / s + across[0] * step, my / s + across[1] * step)
+            test = core.turned(test, -rotation_of(view))
             if _sight_hit(view, wanted, test, middle=middle) is not None:
                 local = test
                 break
@@ -3718,6 +3905,8 @@ def refresh(page):
         changed |= drawing_annot.follow(page, geometry=True)
     except Exception as exc:
         warn("annotations: %s" % exc)
+    if not App.GuiUp:
+        drawing_track.tell_hidden(page.Document.Name)
     return changed
 
 
@@ -3754,6 +3943,11 @@ def delete_objects(doc, objects):
     """Delete drawing objects and what depends on them (Fusion: a view takes its
     dimensions, balloons and the views made from it along). Returns the deleted names."""
     names = []
+    from . import drawing_carry
+
+    for obj in objects:
+        if alive(obj) and obj.TypeId == BROKEN:
+            drawing_carry.before_break_goes(obj)
     for obj in objects:
         if not alive(obj):
             continue
@@ -4220,6 +4414,13 @@ def _dxf_view(dxf, view):
         marks.append(((s * cx, s * (cy - reach)), (s * cx, s * (cy + reach))))
     for x1, y1, x2, y2 in auto.get("lines", []):
         marks.append(((s * x1, s * y1), (s * x2, s * y2)))
+    turn = rotation_of(view)
+
+    def on_sheet(lines):  # (a turned view's own lines, from getVisibleEdges, are turned)
+        return [(core.turned(p, turn), core.turned(q, turn)) for p, q in lines]
+
+    if abs(turn) > 1e-9:
+        marks = on_sheet(marks)
     for p, q in marks:
         dxf.line(ox + p[0], oy + p[1], ox + q[0], oy + q[1], "CENTER")
     extended = []  # (the extension lines: TechDraw lists them with the view's edges too)
@@ -4234,6 +4435,8 @@ def _dxf_view(dxf, view):
                 b = local_to_page(view, point)
                 dxf.line(a[0], a[1], b[0], b[1], "VISIBLE")
                 extended.append(((s * near[0], s * near[1]), (s * point[0], s * point[1])))
+    if abs(turn) > 1e-9:
+        extended = on_sheet(extended)
     cosmetic_layers = _cosmetic_layers(view, s)
     hatch = []
     if has_breakout(view):
@@ -4241,6 +4444,8 @@ def _dxf_view(dxf, view):
 
         for x1, y1, x2, y2 in drawing_breakout.hatch_of(view):
             hatch.append(((s * x1, s * y1), (s * x2, s * y2)))
+        if abs(turn) > 1e-9:
+            hatch = on_sheet(hatch)
     from . import drawing_depth
 
     def deeper(edge):
@@ -4289,7 +4494,7 @@ def _dxf_view(dxf, view):
         _dxf_section_line(dxf, view)
         if _get(view, "CutSurfaceDisplay", "") != "Hide" and view.TypeId == SECTION:
             try:
-                for a, b in section_hatch(view):
+                for a, b in on_sheet(section_hatch(view)):
                     dxf.line(ox + a[0], oy + a[1], ox + b[0], oy + b[1], "HATCH")
             except Exception as exc:
                 warn("DXF: hatching of %s: %s" % (view.Label, exc))
@@ -4424,7 +4629,7 @@ def _dxf_dimension(dxf, dim):
         info = edge_info(view, name if isinstance(name, str) else name[0])
         if info and "center" in info:
             s = scale_of(view)
-            cx, cy = ox + info["center"][0] * s, oy + info["center"][1] * s
+            cx, cy = local_to_page(view, info["center"])
             r = info["radius"] * s
             ux, uy = lx - cx, ly - cy
             n = math.hypot(ux, uy) or 1.0

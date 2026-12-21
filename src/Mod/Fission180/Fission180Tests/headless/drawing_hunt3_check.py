@@ -341,6 +341,141 @@ def lines(p):
     _print(state()[2] == [[45.0, 25.0]], "the extension's corner follows the plate", state())
 
 
+@_case("Broken")
+def broken(p):
+    """Break View on a view that has its dimensions: they go on on the broken view (they
+    vanished with the hidden original), and stay when the break is deleted or undone."""
+    v = p.view
+    x, y = drawing.view_position(v)
+    p.dims["angle"] = drawing.add_dimension(
+        v,
+        [line_edge(v, (-40, -25), (40, -25)), line_edge(v, (-40, -25), (-40, 25))],
+        "Angle",
+        (125, 160),
+    )
+    p.dims["apart"] = drawing.add_dimension(
+        v,
+        [line_edge(v, (-40, -25), (40, -25)), line_edge(v, (-40, 25), (32, 25))],
+        "DistanceY",
+        (60, 170),
+    )
+    balloon = drawing.add_balloon_at(v, (x + 40, y - 10), (x + 60, y - 20), "7")
+    p.settle()
+    before = p.says()
+    p.doc.UndoMode = 1
+    p.doc.openTransaction("Break View")
+    view = drawing.add_break(v, (-12, 0), (8, 0))
+    p.doc.recompute()
+    p.doc.commitTransaction()
+    p.settle()
+    on = {k: d.References2D[0][0].Name for k, d in p.dims.items() if d.References2D}
+    _print(set(on.values()) == {view.Name} and len(on) == 6,
+           "every dimension is on the broken view", on)
+    _print(p.says() == before, "and says the same", (before, p.says()))
+    marks = [[round(c, 3) for c in m["c"]] for m in drawing.center_marks(view)]
+    _print(marks == [[15.0, 10.0], [27.0, 17.0]], "the centre marks are on it too", marks)
+    arrow = drawing_annot.page_point(v, drawing_annot.annotation_data(p.leader)["anchor"])
+    _print(abs(arrow[0] - (x + 15)) < 1e-3, "a leader points at the hole where it is now", arrow)
+    _print(drawing_annot.ordinate_value(p.ordinate) == 60.0 and "60" in p.ordinate.Symbol,
+           "an ordinate still says 60", drawing_annot.ordinate_value(p.ordinate))
+    _print(balloon.SourceView.Name == view.Name and abs(balloon.OriginX.Value - 35) < 1e-3,
+           "a balloon's arrow is on it", (balloon.SourceView.Name, balloon.OriginX))
+    _print(_refused(lambda: drawing.add_break(v, (-5, 0), (5, 0)), "already broken"),
+           "a second break of the same view is refused")
+    p.doc.Box.Length = 100
+    p.settle()
+    _print(p.says()["length"] == "100" and p.says()["hole"] == HOLE, "they follow the design", p.says())
+    p.doc.Box.Length = 80
+    p.settle()
+    p.doc.undo()
+    p.settle()
+    on = {d.References2D[0][0].Name for d in p.dims.values() if d.References2D}
+    _print(on == {v.Name} and p.says() == before and balloon.SourceView.Name == v.Name,
+           "Undo of the break: they are on the view again", (on, p.says()))
+    view = drawing.add_break(v, (10, 0), (30, 0))
+    p.settle()
+    _print(not p.shown("hole") and p.says()["length"] == "80",
+           "a hole in the part taken out: its dimension is hidden", (p.shown("hole"), p.says()))
+    drawing.set_scale(view, 2.0)
+    p.settle()
+    drawing.set_scale(view, 1.0)
+    p.settle()
+    drawing.delete_objects(p.doc, [view])
+    p.settle()
+    _print(p.says() == before and p.shown("hole") and p.healthy() == [],
+           "the break deleted: all of them are back", (p.says(), p.healthy()))
+    for ends in (((-100, 0), (100, 0)), ((60, 0), (90, 0)), ((-60, 0), (0, 0))):
+        _print(_refused(lambda: drawing.add_break(v, *ends), "on the part"),
+               "a break from %g to %g is refused" % (ends[0][0], ends[1][0]))
+    _print(drawing_tracked_places(p) == (50.0, 30.0), "where they were", drawing_tracked_places(p))
+
+
+@_case("Turned")
+def turned(p):
+    """A view turned with Rotate: what is put on it lands on its edges, on the sheet and in the
+    DXF (TechDraw gives a turned view's edges turned, and takes marks unturned)."""
+    from fission180 import drawing_tools, drawing_ui
+
+    v = p.view
+    x, y = drawing.view_position(v)
+    drawing_tools.rotate_to(p.doc, drawing_tools.rotations_of([v]), 90)
+    p.settle()
+    # hole 1, at (-20, -10) of the view, is at (10, -20) on the turned one
+    spot = (x + 10.0, y - 20.0 + 5.0)
+    view, name, _local = drawing_ui.pick_at(p.page, spot, 1.0, want_vertex=False, curve="circle")
+    _print(bool(name) and name == p.dims["other"].References2D[0][1][0].strip("()',"),
+           "a click on a hole of a turned view takes that hole",
+           (name, p.dims["other"].References2D))
+    name = round_edge(v, (-20, -10))
+    _print(name is not None, "its edges are told in the view's own directions", name)
+    if name is None:
+        return
+    drawing.add_center_mark(v, name)
+    p.settle()
+    lines = [
+        tuple(round(float(c[g][0]), 2) for g in (10, 20, 11, 21))
+        for k, c in _entities(p.page)
+        if k == "LINE" and c[8][0] == "CENTER"
+    ]
+    want = {(x + 10 - 8, y - 20, x + 10 + 8, y - 20), (x + 10, y - 28, x + 10, y - 12)}
+    have = {t if t[:2] <= t[2:] else t[2:] + t[:2] for t in lines}
+    _print(want <= have, "a centre mark lands on it, in the DXF too", sorted(have))
+    mark = [
+        e.BoundBox.Center for e in v.getVisibleEdges(True)
+        if abs(e.Length - 16) < 1e-3 and math.hypot(e.BoundBox.Center.x - 10, e.BoundBox.Center.y + 20) < 1e-3
+    ]
+    _print(len(mark) == 2, "and on the sheet", len(mark))
+    p.add("PartDesign::AdditiveCylinder", "Boss", (40, 25, 10), Radius=3, Height=6)
+    _print(p.says() == {"hole": HOLE, "other": OTHER, "length": "80", "height": "50"},
+           "a boss changes no dimension of a turned view", p.says())
+    p.doc.Hole2.Placement.Base = V(50, 35, 0)
+    p.settle()
+    _print(drawing_annot.ordinate_value(p.ordinate) == 50.0,
+           "an ordinate follows its hole on it", drawing_annot.ordinate_value(p.ordinate))
+    drawing_tools.rotate_to(p.doc, drawing_tools.rotations_of([v]), -60)  # (to 30 degrees)
+    p.settle()
+    _print(p.says()["length"] == "80" and p.says()["height"] == "50" and not p.ordinate.Visibility,
+           "at 30 degrees the lengths are right, the ordinate is hidden",
+           (p.says(), p.ordinate.Visibility))
+    drawing_tools.rotate_to(p.doc, drawing_tools.rotations_of([v]), -30)
+    p.settle()
+    _print(p.dims["length"].Type == "DistanceX" and bool(p.ordinate.Visibility)
+           and drawing_annot.ordinate_value(p.ordinate) == 50.0
+           and drawing._value(p.dims["length"].Y) == -50.0,
+           "turned back: all as before", (p.dims["length"].Type, p.dims["length"].Y))
+    drawing_tools.rotate_to(p.doc, drawing_tools.rotations_of([v]), 90)
+    p.settle()
+    broken = drawing.add_break(v, (-5, 0), (5, 0))
+    p.settle()
+    _print(drawing._value(broken.Rotation) == 90.0 and p.says()["length"] == "80",
+           "broken, it stays turned", (broken.Rotation, p.says()))
+
+
+def drawing_tracked_places(p):
+    dim = p.dims["hole"]
+    return (round(drawing._value(dim.X), 3), round(drawing._value(dim.Y), 3))
+
+
 @_case("Sheets")
 def sheets(p):
     """A DXF per sheet: every sheet gets a file of its own that the disk takes, whatever the

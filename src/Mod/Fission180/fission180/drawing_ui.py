@@ -509,6 +509,10 @@ def refresh_drawings(doc_name, again=True, gen=None):
 
             log("drawing looks failed:\n%s" % traceback.format_exc())
             warn("drawing looks: %s" % exc)
+    if not again:
+        from . import drawing_track
+
+        drawing_track.tell_hidden(doc_name)  # (dimensions whose edges are gone)
     if any(d == doc_name for d, _n in drawing_exploded.STALE):
         recompute_stale(doc_name)
 
@@ -1037,7 +1041,7 @@ def _edges_of(view):
     i = 0
     while i < 5000:
         try:
-            edge = view.getEdgeBySelection("Edge%d" % i)
+            edge = drawing.view_edge(view, "Edge%d" % i)
         except Exception:
             break
         if edge is None:
@@ -1053,7 +1057,7 @@ def _vertexes_of(view):
     i = 0
     while i < 5000:
         try:
-            vertex = view.getVertexBySelection("Vertex%d" % i)
+            vertex = drawing.view_vertex(view, "Vertex%d" % i)
         except Exception:
             break
         if vertex is None:
@@ -1202,7 +1206,7 @@ def _visible_signatures(view):
     found = set()
     try:
         for edge in view.getVisibleEdges(True):
-            found.add(_signature(edge, 1.0))
+            found.add(_signature(drawing.unturned(view, edge), 1.0))
     except Exception:
         pass
     return found
@@ -2919,7 +2923,11 @@ class DimensionPanel(DrawingPanel):
         self._rebuild(point)
 
     def _infer(self, place_local=None):
-        infos = [p[2] for p in self.picks]
+        # (horizontal and vertical are the paper's: as the picks lie on a turned view)
+        turn = drawing.rotation_of(self.picks[0][0]) if self.picks else 0.0
+        infos = [core.turned_info(p[2], turn) for p in self.picks]
+        if place_local is not None:
+            place_local = core.turned(place_local, turn)
         result = core.infer_dimension(infos, place_local)
         if "type" in result and self.forced:
             allowed = self.FORCED[self.forced]

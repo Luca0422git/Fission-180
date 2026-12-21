@@ -973,9 +973,14 @@ def modify_drawing(ctx, args):
                 "dimensions." % obj.Name
             )
 
+    turn_note = []
+
     def work():
         if kind == "rotate":
-            drawing_tools.rotate_to(doc, drawing_tools.rotations_of(items), float(args["angle"]))
+            hidden = drawing_tools.rotate_to(
+                doc, drawing_tools.rotations_of(items), float(args["angle"])
+            )
+            turn_note.append(drawing.turn_message(hidden))
             return
         if "to" in args:
             x, y = _item_place(items[0])
@@ -999,7 +1004,8 @@ def modify_drawing(ctx, args):
         if drawing.is_view(obj):
             rot = ", turned %g°" % aicore.r(drawing._value(getattr(obj, "Rotation", 0.0)), 2)
         parts.append("%s at [%g, %g]%s" % (obj.Name, aicore.r(x, 2), aicore.r(y, 2), rot))
-    return bridge_core.result("Done: %s." % "; ".join(parts))
+    note = " ".join(t for t in turn_note if t)
+    return bridge_core.result("Done: %s.%s" % ("; ".join(parts), " " + note if note else ""))
 
 
 def _symbol(obj):
@@ -1328,7 +1334,11 @@ def add_drawing_dimension(ctx, args):
     if forced == "arc_length":
         return _arc_length(ctx, view, infos[0], args)
     place = drawing.page_to_local(view, args["at"]) if "at" in args else None
-    result = drawing_core.infer_dimension(infos, place)
+    turn = drawing.rotation_of(view)  # (horizontal is the paper's, on a turned view too)
+    result = drawing_core.infer_dimension(
+        [drawing_core.turned_info(i, turn) for i in infos],
+        drawing_core.turned(place, turn) if place is not None else None,
+    )
     if "error" in result:
         raise UserError(result["error"])
     if "need" in result:

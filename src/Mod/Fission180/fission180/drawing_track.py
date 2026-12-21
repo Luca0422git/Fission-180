@@ -114,7 +114,7 @@ def _seen(view, name):
         return None
     if info["kind"] == "arc":
         try:
-            edge = view.getEdgeBySelection(name)
+            edge = drawing.view_edge(view, name)
             info["ends"] = [(v.Point.x, v.Point.y) for v in (edge.Vertexes[0], edge.Vertexes[-1])]
         except Exception:
             pass
@@ -124,8 +124,8 @@ def _seen(view, name):
 def source_of(view, name):
     """The stored source (drawing_track_core.encode) of view element `name`, or ""."""
     info = _seen(view, name)
-    if info is None:
-        return ""
+    if info is None or view.TypeId == "TechDraw::DrawBrokenView":
+        return ""  # (a broken view's points are not where the part has them)
     centre = _centre(view)
     for obj in _sources(view):
         try:
@@ -435,14 +435,64 @@ def is_aside(dim):
     return bool(aside(dim).get("hidden"))
 
 
-def _put_aside(dim, flat, stored, hidden):
+def _put_aside(dim, flat, stored, hidden, early=False):
     import json
 
     from . import drawing
 
     data = {"refs": [[v.Name, n] for v, n in flat], "sources": stored, "hidden": hidden}
+    if early:
+        data["early"] = True  # (hide_gone: nobody was told yet)
     drawing._add(dim, "App::PropertyString", ASIDE, json.dumps(data, sort_keys=True))
     dim.setEditorMode(ASIDE, 2)
+
+
+_HIDDEN = {}  # document -> {object: the drawing's label}: hidden, and nobody told yet
+
+
+def note_hidden(obj):
+    """An object was hidden because what it measured is gone: said once for all of them
+    (tell_hidden)."""
+    from . import drawing
+
+    label = getattr(drawing.page_of(obj), "Label", "")
+    _HIDDEN.setdefault(obj.Document.Name, {})[obj.Name] = label
+    log("drawing %s: what %s measured is gone from the part: hidden" % (label, obj.Label))
+
+
+def tell_hidden(doc_name):
+    """One plain sentence about what note_hidden collected (with the window next to the mouse)."""
+    hidden = _HIDDEN.pop(doc_name, None)
+    if not hidden:
+        return ""
+    sheets = sorted(set(hidden.values()))
+    many = len(hidden) > 1
+    text = "%s on %s %s hidden: what %s measured is gone from the part. Undo brings %s back." % (
+        "%d dimensions" % len(hidden) if many else "A dimension",
+        ", ".join(sheets),
+        "are" if many else "is",
+        "they" if many else "it",
+        "them" if many else "it",
+    )
+    if App.GuiUp:
+        from . import commands
+
+        commands.tell(text)
+    else:
+        log(text)
+    return text
+
+
+GONE_HIDDEN = "Fission180HiddenGone"  # (_hide hid it: outside the undo step that removed the edge)
+
+
+def _show_again(dim):
+    from . import drawing
+
+    if drawing._get(dim, GONE_HIDDEN, False):
+        setattr(dim, GONE_HIDDEN, False)
+        drawing._set_shown(dim, True)
+        _HIDDEN.get(dim.Document.Name, {}).pop(dim.Name, None)
 
 
 def _hide(dim, flat, stored):
@@ -453,18 +503,9 @@ def _hide(dim, flat, stored):
     drawing._add(dim, "App::PropertyLink", "Fission180View", flat[0][0])
     dim.References2D = []
     drawing._set_shown(dim, False)
+    drawing._add(dim, "App::PropertyBool", GONE_HIDDEN, True)
     dim.recompute()
-    warn(
-        "drawing %s: what %s (%s) measured is gone from the part, so it is hidden. It comes "
-        "back if you undo the change."
-        % (
-            getattr(drawing.page_of(dim), "Label", ""),
-            {"Diameter": "a diameter", "Radius": "a radius", "Angle": "an angle"}.get(
-                dim.Type, "a length"
-            ),
-            dim.Label,
-        )
-    )
+    note_hidden(dim)
 
 
 # -- a reference that is no edge of a body -----------------------------------------------------
@@ -582,8 +623,11 @@ def follow_dimension(dim):
     """Put each reference of a dimension back on the element its source is seen as now, and
     put the dimension aside when that is gone from the part (or take it out again when it is
     back). True when something changed."""
-    from . import drawing
+    from . import drawing, drawing_carry
 
+    carried = drawing_carry.follow_dimension(dim)  # (onto the view's broken view, or back)
+    if carried is not None:
+        return carried
     cache = {}
     kept = aside(dim)
     if kept:
@@ -596,10 +640,12 @@ def follow_dimension(dim):
             setattr(dim, ASIDE, "")
             _save_sources(dim, [text for _name, text in found])
             dim.References2D = [(view, name) for (view, _n), (name, _t) in zip(flat, found)]
-            if kept.get("hidden"):
-                drawing._set_shown(dim, True)
+            _show_again(dim)
             dim.recompute()
             log("dimension %s measures its edge again" % dim.Label)
+            return True
+        if kept.get("early") or (kept.get("hidden") and dim.Visibility):  # (a Redo shows it)
+            _hide(dim, flat, kept["sources"])
             return True
         if kept.get("hidden"):
             return False
@@ -629,6 +675,8 @@ def follow_dimension(dim):
         dim.recompute()
         log("dimension %s goes on between the corners of its edge" % dim.Label)
         return True
+    if not kept and _drawn(flat, found):
+        _show_again(dim)  # (an Undo gave it its references back by itself)
     new_stored = [text for _name, text in found]
     new_flat = [(view, name) for (view, _n), (name, _t) in zip(flat, found)]
     moved = new_flat != flat
@@ -652,17 +700,23 @@ def follow_page(page):
     if doc is None or getattr(doc, "Transacting", False) or getattr(doc, "Restoring", False):
         return False
     enable()
+    from . import drawing_carry
+
     changed = False
-    for obj in list(getattr(page, "Views", [])):
-        if obj.TypeId != drawing.DIMENSION:
-            continue
-        try:
-            refs = obj.References2D
-            if not all(drawing.has_geometry(v) for v, _s in refs):
+    drawing_carry._KNOWN["page"] = {}
+    try:
+        for obj in list(getattr(page, "Views", [])):
+            if obj.TypeId != drawing.DIMENSION:
                 continue
-            changed |= follow_dimension(obj)
-        except Exception as exc:
-            warn("dimension %s: %s" % (getattr(obj, "Label", "?"), exc))
+            try:
+                refs = obj.References2D
+                if not all(drawing.has_geometry(v) for v, _s in refs):
+                    continue
+                changed |= follow_dimension(obj)
+            except Exception as exc:
+                warn("dimension %s: %s" % (getattr(obj, "Label", "?"), exc))
+    finally:
+        drawing_carry._KNOWN["page"] = None
     return changed
 
 
@@ -830,7 +884,40 @@ def prepare_views(views):
 _BEFORE = {}  # (document, dimension) -> [(view name, element)] before the Undo / Redo
 
 
+def hide_gone(doc, body=None):
+    """Before TechDraw works its dimensions out again: a radius or diameter whose circle is
+    gone from the part (of `body`, or any) is put aside already, because TechDraw reports an
+    error for it ("2d reference is a Line") before follow_page can look at the sheet.
+    follow_page then has the last word: it says so, or finds the dimension another circle."""
+    for dim in doc.findObjects("TechDraw::DrawViewDimension"):
+        if dim.Type not in ("Radius", "Diameter") or not dim.References2D:
+            continue
+        if is_aside(dim):  # (a Redo: put aside again, its references came back before)
+            dim.References2D = []
+            continue
+        stored = list(getattr(dim, PROP, []) or [])
+        flat = _flat(dim.References2D)
+        src = core.decode(stored[0]) if len(stored) == 1 == len(flat) else None
+        if src is None or (body is not None and src["body"] != body.Name) or aside(dim):
+            continue
+        part = doc.getObject(src["body"])
+        if part is not None and hasattr(part, "Shape") and locate(part, src) is not None:
+            continue
+        _put_aside(dim, flat, stored, True, early=True)
+        dim.References2D = []
+
+
 class _UndoObserver:
+    def slotChangedObject(self, obj, prop):
+        try:
+            if prop != "Shape" or obj.TypeId != "PartDesign::Body":
+                return
+            doc = obj.Document
+            if getattr(doc, "Recomputing", False) and not getattr(doc, "Transacting", False):
+                hide_gone(doc, obj)
+        except Exception as exc:
+            log("dimensions of %s: %s" % (getattr(obj, "Label", "?"), exc))
+
     def slotBeforeChangeObject(self, obj, prop):
         try:
             if prop != "References2D" or obj.TypeId != "TechDraw::DrawViewDimension":
@@ -859,6 +946,11 @@ class _UndoObserver:
 
 def put_back(doc):
     """After an Undo / Redo: the references noted before it, then prepare_views."""
+    _references_before(doc)
+    hide_gone(doc)
+
+
+def _references_before(doc):
     keys = [k for k in _BEFORE if k[0] == doc.Name]
     views = {}
     for key in keys:

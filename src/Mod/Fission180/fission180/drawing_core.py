@@ -192,6 +192,22 @@ def parse_scale(text):
     return value
 
 
+def turned(point, degrees):
+    """A point turned counter-clockwise about the view's middle."""
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return point[0] * c - point[1] * s, point[0] * s + point[1] * c
+
+
+def turned_info(info, degrees):
+    """An element's description (drawing.edge_info) as it lies on the sheet in a view turned
+    by `degrees`: a horizontal dimension is horizontal on the paper."""
+    out = dict(info)
+    for key in ("p1", "p2", "center", "point"):
+        if key in out:
+            out[key] = turned(out[key], degrees)
+    return out
+
+
 def at_new_scale(place, half, ratio):
     """Where a dimension's text at `place` (mm on the paper from its view's centre) goes when
     the view, `half` (width, height) / 2 on the paper, is drawn `ratio` times as big: as far

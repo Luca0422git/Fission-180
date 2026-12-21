@@ -166,11 +166,15 @@ def rotations_of(views):
 
 def rotate_to(doc, start, angle):
     """Turn the views of `start` (rotations_of) by `angle` degrees from where they were
-    (counter-clockwise, about each view's middle)."""
+    (counter-clockwise, about each view's middle), their dimensions with them. Returns how
+    many dimensions cannot be shown at that angle (drawing.turn_dimensions)."""
+    hidden = 0
     for name, was in start.items():
         view = doc.getObject(name)
         if drawing.alive(view) and abs(drawing._value(view.Rotation) - (was + angle)) > 1e-9:
+            hidden += drawing.turn_dimensions(view, was + angle - drawing._value(view.Rotation))
             view.Rotation = was + angle
+    return hidden
 
 
 # ------------------------------------------------------------------ Center Mark Pattern

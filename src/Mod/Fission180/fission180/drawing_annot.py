@@ -170,7 +170,7 @@ def elements(view):
     i = 0
     while i < 5000:
         try:
-            edge = view.getEdgeBySelection("Edge%d" % i)
+            edge = drawing.view_edge(view, "Edge%d" % i)
         except Exception:
             break
         if edge is None:
@@ -192,7 +192,7 @@ def elements(view):
     i = 0
     while i < 5000:
         try:
-            vertex = view.getVertexBySelection("Vertex%d" % i)
+            vertex = drawing.view_vertex(view, "Vertex%d" % i)
         except Exception:
             break
         if vertex is None:
@@ -371,7 +371,14 @@ def page_point(view, anchor):
     local = anchor.get("local") or anchor_point(anchor)
     if local is None:
         return None
-    return drawing.local_to_page(view, local)
+    return _shown_page_point(view, local)
+
+
+def _shown_page_point(view, local):
+    """A point of a view on the sheet, where its broken view shows it when it has one."""
+    from . import drawing_carry
+
+    return drawing.local_to_page(*drawing_carry.shown_at(view, local))
 
 
 def _tangent_on_page(view, anchor):
@@ -450,6 +457,8 @@ def prims_of(obj, data=None, page=None, spoken=False):
         f = drawing.local_to_page(view, centre_point(anchor))
         axis = data.get("axis", "x")
         value = ac.ordinate_value(o, f, axis, s)
+        o = _shown_page_point(view, centre_point(origin))
+        f = _shown_page_point(view, centre_point(anchor))
         return ac.ordinate(f, place, axis, value_text(page, value), standard)
     if kind == "arc":
         if view is None or not anchor:
@@ -602,10 +611,7 @@ def _show_measured(obj, data, view):
     drawing._add(obj, "App::PropertyBool", "Fission180EdgeGone", gone)
     drawing._set_shown(obj, not gone)
     if gone:
-        warn(
-            "drawing %s: what %s measured is gone from the part, so it is hidden. It comes "
-            "back if you undo the change." % (getattr(drawing.page_of(obj), "Label", ""), obj.Label)
-        )
+        drawing_track.note_hidden(obj)
     return True
 
 
