@@ -222,6 +222,7 @@ def plain_value(number, unit="mm"):
 # them as an expression and spends the next Enter working them out (the dialog keeps the
 # formula: preview.FormulaInput). A parameter's name is no such sum.
 _UNIT_WORDS = r"(?:mm|cm|m|um|in|inch|inches|ft|foot|feet|thou|mil|deg|°|rad|\"|')"
+_SIGNED = re.compile(r"\s*[-+]\s*[\d.,]+\s*[^\W\d_]*[\"'°]?\s*")  # "-5", "-2.5 cm"
 _ARITHMETIC = re.compile(
     r"\s*[-+]?\s*[(]*\s*[\d.,]+\s*%s?\s*[)]*(?:\s*[-+*/]\s*[(]*\s*[\d.,]+\s*%s?\s*[)]*)+\s*"
     % (_UNIT_WORDS, _UNIT_WORDS)
@@ -274,7 +275,9 @@ class _FractionEnter(QtCore.QObject):
                     QtCore.QTimer.singleShot(0, lambda: _press_again(obj, key, mods, field))
                     return True
                 typed = field._typed
-                if typed and _ARITHMETIC.fullmatch(typed):
+                # (a minus alone too: "-5" is a formula to FreeCAD's box, and the dialog stayed
+                # open on it; the primitives had their own cure, EnterTakesNumber)
+                if typed and (_SIGNED.fullmatch(typed) or _ARITHMETIC.fullmatch(typed)):
                     # a formula ("1/2", "100/2"): FreeCAD's box takes this Enter to work it
                     # out (the dialog keeps the formula), and the same Enter again finishes
                     field._again = True

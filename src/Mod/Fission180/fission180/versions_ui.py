@@ -3764,9 +3764,49 @@ class SaveCommand(_Command):
         if doc is None:
             commands.tell("Nothing to save: no design is open.")
             return
+        back = _back_to_sketch()
         if not commands.finish_open_dialog():
             return
-        save_design(doc)
+        save_design(doc, after=back)
+        dialog = _dialogs.get("save:" + doc.Name)
+        if back is not None and dialog is not None:
+            dialog.rejected.connect(lambda: QtCore.QTimer.singleShot(0, back))
+
+
+def _back_to_sketch():
+    """What opens the sketch being edited again once the save is done or cancelled, looked at as
+    before; None outside a sketch. The design is saved with its sketch closed (the file would
+    keep the part hidden as it is while a sketch is open), but Ctrl+S is no Finish Sketch: the
+    next line was drawn into nothing (2026-12-21)."""
+    from . import sketch_mode
+
+    sketch = sketch_mode.editing_sketch()
+    if sketch is None:
+        return None
+    doc_name, name = sketch.Document.Name, sketch.Name
+    camera = None
+    try:
+        camera = Gui.ActiveDocument.ActiveView.getCamera()
+    except Exception:
+        pass
+
+    def back():
+        try:
+            doc = _document(doc_name)
+            again = doc.getObject(name) if doc is not None else None
+            if again is None or App.ActiveDocument is not doc or Gui.Control.activeDialog():
+                return
+            if sketch_mode.editing_sketch() is not None:
+                return
+            from . import sketch_ui
+
+            sketch_ui.edit_sketch(again)
+            if camera is not None:
+                Gui.ActiveDocument.ActiveView.setCamera(camera)
+        except Exception as exc:
+            warn("back to the sketch after saving: %s" % exc)
+
+    return back
 
 
 class SaveAsCommand(_Command):

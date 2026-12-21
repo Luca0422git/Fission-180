@@ -9,7 +9,7 @@ B  Create Sketch for the handle: the origin squares are drawn over the round wal
    the round wall is still refused with those words.
 C  The handle's three lines; Pipe with 8 typed before its path is picked; the three lines
    clicked; a new body, because the ends only touch the wall.
-D  The handle's sketch again: its ends 38 from the middle (D, from the origin): the handle now
+D  The handle's sketch again: one end 38 from the middle (D, from the origin), the other is straight above: the handle now
    reaches into the wall. Combine joins the two bodies into one mug.
 E  Ctrl+Z five times, Ctrl+Y five times; saved, closed, opened, exported.
 """
@@ -57,7 +57,7 @@ def a_made():
 def b_beside():
     b.ribbon("Create Sketch")
     h.settle()
-    b.on_part(-28.0, -28.5, 45)  # (the round wall, away from the squares)
+    b.on_part(-10.0, -38.73, 45)  # (the round wall, away from the squares)
     h.settle()
     h.check("B the round wall is refused in words", h.in_sketch() is None and "flat face or a plane" in b.said(),
             b.said())
@@ -109,18 +109,15 @@ def d_into_the_wall():
     b.step("Sketch 2", twice=True)
     b.key("d")
     h.settle()
-    for y in (20, 70):  # each end from the upright axis
-        b.at(40, y)
-        h.settle()
-        b.at(0, 0)
-        h.settle()
-        b.at(20, 10 if y == 20 else 80)  # (below and above: level sizes)
-        h.settle()
-        b.type_text("38\n")
-        h.settle()
-    b.key("escape")
-    b.key("escape")
+    b.at(40, 20)
     h.settle()
+    b.at(0, 0)
+    h.settle()
+    b.at(20, -25)  # (below: a level size; the other end hangs straight above this one)
+    h.settle()
+    b.type_text("38\n")
+    h.settle()
+    b.end_tool()
 
 
 def d_finish():
@@ -132,7 +129,7 @@ def d_finish():
 def d_combine():
     si.menu_item("MODIFY", "Combine")
     h.settle()
-    b.on_part(-28.0, -28.5, 45)
+    b.on_part(-10.0, -38.73, 45)
     h.settle()
     b.on_part(60, -4, 45)
     h.settle()
