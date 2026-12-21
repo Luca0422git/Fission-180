@@ -2053,6 +2053,99 @@ def qu_broken_check():
         pointer_now.depth = None  # (the later steps run also when this one failed)
 
 
+# -- QV: CONSTRUCT's arrow and Animation's Manual Explode arrows, tried with VR's own laser, the
+# desktop's camera (which nobody in the headset sees) zoomed far in ---------------------------
+def _hand_pixel(point):
+    from fission180 import pointer as shared
+
+    return shared.drawn_pixel_mm(ctx().view, point)
+
+
+def qv_offset():
+    from fission180 import construct_ui
+
+    qu_zoomed_in()
+    body = App.ActiveDocument.getObject("Body")
+    top = [i for i, f in enumerate(body.Tip.Shape.Faces, 1) if abs(f.CenterOfMass.z - QT_H) < 1e-6][0]
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(App.ActiveDocument.Name, body.Tip.Name, "Face%d" % top)
+    J["qv"] = construct_ui.start("OffsetPlane")
+    mark()
+
+
+qv_offset.done = lambda: J["qv"] is not None and J["qv"].handle is not None and frames_since(5)()
+qv_offset.done_what = "Offset Plane on the top face, its arrow drawn"
+
+
+def qv_drag():
+    """The trigger on the arrow's middle, pulled 40 mm up, let go."""
+    from fission180 import handle_look_core
+
+    panel = J["qv"]
+    J["qv_from"] = float(panel.values["distance"])
+    foot = panel.handle.base_point()
+    spot = foot + panel.handle.direction * (0.5 * handle_look_core.ARROW_PX * _hand_pixel(foot))
+    up = panel.handle.direction * 40.0
+    hands().then(5, right=_right_on_design(tuple(spot))).then(3, right={"trigger": 1.0})
+    for part in (0.25, 0.5, 0.75, 1.0):
+        hands().then(4, right=_right_on_design(tuple(spot + up * part)))
+    hands().then(4, right={"trigger": 0.0})
+
+
+qv_drag.done = lambda: hands().done()
+qv_drag.done_what = "Offset Plane's arrow dragged with the trigger"
+
+
+def qv_drag_check():
+    moved = float(J["qv"].values["distance"]) - J["qv_from"]
+    h.check("QV the laser takes Offset Plane's arrow where the headset draws it: 40 mm up", 30.0 < moved < 50.0, moved)
+    J.pop("qv").reject()
+
+
+def qv_explode():
+    from fission180 import animation_panels, components
+
+    doc = App.ActiveDocument
+    part = components.new_component(doc, "Lid")
+    body = doc.addObject("PartDesign::Body", "LidBody")
+    part.addObject(body)
+    box = body.newObject("PartDesign::AdditiveBox", "LidBox")
+    box.Length = box.Width = box.Height = 40.0
+    part.Placement = App.Placement(V(-20, -20, QT_H), App.Rotation())
+    doc.recompute()
+    J["qv"] = animation_panels.open_manual_explode(doc)
+    J["qv"].component_clicked(part)
+    mark()
+
+
+qv_explode.done = lambda: J["qv"] is not None and J["qv"].arrows is not None and frames_since(5)()
+qv_explode.done_what = "Manual Explode's arrows on the component"
+
+
+def qv_explode_check():
+    points, centre = J["qv"].arrow_points()
+    room = (points["Z+"] - centre).Length * ctx().world.scale * 0.001
+    away = math.dist(ctx().world.to_room(tuple(centre)), ctx().frame.head[0])
+    degrees = math.degrees(math.atan2(room, away))
+    h.check("QV Manual Explode's arrows are a size a hand can hit in the headset", 3.0 <= degrees <= 12.0,
+            (degrees, room))
+    right_press(_right_on_design(tuple(J["qv"].arrows.dots[[d[0] for d in J["qv"].arrows.dots].index("X+")][1])),
+                "trigger")
+    mark()
+
+
+qv_explode_check.done = lambda: hands().done() and (bool(J["qv"].axes) or frames_since(30)())
+qv_explode_check.done_what = "the trigger on the +X arrow: its axis taken, or 30 frames"
+
+
+def qv_axis_check():
+    axes = list(J["qv"].axes.values())
+    h.check("QV ... and the trigger on one takes its axis", axes == ["X+"], axes)
+    J.pop("qv").reject()
+    name, value = J.pop("qu_camera")
+    getattr(ctx().view.getCameraNode(), name).setValue(value)
+
+
 def qm_end():
     from fission180 import vr_settings
 
@@ -2207,5 +2300,6 @@ STEPS = (
     + [qu_size_check, qu_scaled_check, qu_front, qu_front_check, qu_beside_check, qu_square, qu_square_check, qu_sketch_check, qu_mark_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + [qu_broken, qu_broken_check]
+    + [qv_offset, qv_drag, qv_drag_check, qv_explode, qv_explode_check, qv_axis_check]
     + [qm_end, qj_end]
 )
