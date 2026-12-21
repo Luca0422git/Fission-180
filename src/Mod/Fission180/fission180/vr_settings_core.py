@@ -24,7 +24,9 @@
   movement of the controller. Same thing with the pointer. The pointer should have weight to it
   ... the strong setting of the smoothing should probably be the default"): the drawn
   controllers stay exactly where the hands are; the world and the laser follow them with a
-  weight (smoothing_weights, vr_math.follow_part). Strong is the default.
+  weight (smoothing_weights, vr_math.follow_part); the laser's weight falls as the hand turns
+  faster (vr_math.SteadyDirection: steady when still, no lag in a big move). Strong is the
+  default.
 - The resolution scale: how many of the pixels the headset asks for VR draws (0.5 to 1.0;
   less is smoother on a slow graphics card, more is sharper).
 
@@ -74,14 +76,19 @@ DEFAULT_SMOOTHING = "strong"
 # long, and behind a hand moving steadily it trails by the hand's speed times the weight.
 # Strong: the world 0.14 s (a quick 20 cm move is 95 % made up in 0.42 s, a slow 10 cm/s drag
 # trails 1.4 cm: clearly heavy, still easy to place; the hand's tremor, 8 to 12 shakes a second,
-# is cut 7 to 10 times), the laser 0.09 s (lighter: pointing must keep up with the eye; a sweep
-# at 30 degrees a second trails 2.7 degrees, the dot settles in about a quarter of a second, the
-# tremor is cut 5 to 7 times).
+# is cut 7 to 10 times). The laser's is its weight AT REST (vr_math.SteadyDirection, since
+# 2026-12-21: Luca, "sketching is a bit twitchy ... any slight movement of the pointer makes it
+# twitch around"): 0.3 s while the hand is nearly still (a still hand's tremor, 8 to 12 shakes a
+# second, is cut 15 to 20 times; a random jitter of +-0.3 degrees each frame 5 to 7 times),
+# falling as the hand turns faster (a 90 degree flick in a quarter of a second ends a degree or
+# so behind and is on the aim 2 or 3 frames later; behind a steady turn of any speed it trails
+# under 2 degrees). The fixed 0.09 s before cut the tremor 5 to 7 times and trailed that flick
+# by almost 30 degrees.
 # Normal: half of Strong. Off: none (exactly the hands).
 SMOOTHING_WEIGHTS = {
     "off": (0.0, 0.0),
-    "normal": (0.07, 0.045),
-    "strong": (0.14, 0.09),
+    "normal": (0.07, 0.15),
+    "strong": (0.14, 0.3),
 }
 
 DEFAULT_RESOLUTION_SCALE = 1.0
@@ -229,8 +236,8 @@ def clean_smoothing(value):
 
 
 def smoothing_weights(level):
-    """(the world's, the laser's) weight in seconds for a smoothing level (an unknown one: the
-    default's)."""
+    """(the world's, the laser's at rest) weight in seconds for a smoothing level (an unknown one:
+    the default's)."""
     return SMOOTHING_WEIGHTS[clean_smoothing(level)]
 
 

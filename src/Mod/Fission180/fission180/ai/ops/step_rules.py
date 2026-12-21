@@ -38,8 +38,11 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
      the same order), and the moment the sketch gets other curves (drawn, projected) or
      loses one, it takes those areas instead (sketch_area_id.keep_whole). A projected or
      drawn line no longer breaks it ("Wire is not closed") and a new closed shape is not
-     extruded too (Fusion keeps the profiles picked). Rules 4 and before extrude the whole
-     sketch as it is at each compute.
+     extruded too (Fusion keeps the profiles picked). Its areas are found by the curves
+     around them; a sketch drawn again (its curves deleted and new ones drawn, 2026-12-20
+     report) makes the step take the whole sketch again, as drawn now
+     (sketch_area_id.back_to_whole). Rules 4 and before extrude the whole sketch as it is at
+     each compute.
   6  the Front plane (XZ) counts Fusion's way, as the dialogs do: plus is +Y, away from
      someone looking at the front (parity/extrude-presspull.md, "One rule on the Front plane
      for every command"). A sketch's or a plane's offset from XZ, an extrude of a sketch on

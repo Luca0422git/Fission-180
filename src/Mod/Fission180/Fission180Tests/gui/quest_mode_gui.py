@@ -104,9 +104,13 @@ N  the Quest's shell (fission180/quest_shell.py): with no design in front a star
    drawing, simulation or manufacture toolbar tab; the document rows list the designs only (no
    Home tab); one line says "Drawings, Simulation and Manufacture are on the PC"; the File page
    has no New Drawing. The Recent page lists a design saved and closed, and a click on it opens
-   it: VR shows it. The Y palette's UTILITIES tab has no VR item. No automatic update check
-   (said in the report view), and Check for Updates says the Quest app is updated from the PC
-   with adb install -r (a box VR shows; closed with a laser click on its OK). Export offers no
+   it: VR shows it. The Y palette's UTILITIES tab has no VR item. Updates (android_update, against
+   a fake GitHub with a newer release and its .apk): the automatic check at start shows a box in VR
+   "Fission 180 X is out." with the release's line of what changed, [Update now] [Later]; a laser
+   click on Update now hands the .apk's address to the browser (a stand-in records it) and the next
+   box says to open the download; Check for Updates offers it again; Later remembers the version,
+   so the next start's check shows no box; nothing newer and no internet: one plain line each
+   (every box closed with a laser click). Export offers no
    DWG and its "Open the folder afterwards" is unticked and out of sight; 3D Print saves a file
    only (no slicer rows, no folder box) and OK saves it; opening a folder (an export's, Show in
    Folder, Open File Location) says where it is instead. The browser lists no drawings.
@@ -1751,14 +1755,8 @@ n_palette_seen.done = lambda: not _menu_state().get("palette_shown")
 n_palette_seen.done_what = "the Y palette closed"
 
 
-def n_updates():
-    from fission180 import quest_shell_core as core
-    from fission180 import update_ui
-
-    update_ui._start_if_due()  # (what the timer runs a few seconds after the start)
-    h.check("N no automatic update check on the Quest (nobody is asked)", not update_ui._state["busy"])
-    update_ui.check_for_updates()  # (Help > Check for Updates)
-    S["update_box"] = update_ui._state.get("answer")
+UPDATE_NEWER = "0.1.0-beta.99"  # (a release newer than this Fission, with its .apk, on the fake GitHub)
+UPDATE_SUMMARY = "The menu opens with A."
 
 
 def _reported(*texts):
@@ -1767,31 +1765,168 @@ def _reported(*texts):
     return all(text in report for text in texts)
 
 
-n_updates.done = lambda: (S["update_box"] is not None and S["update_box"].isVisible() and _mirrored(S["update_box"])
-                          and _reported(_shell_core().AUTO_CHECK_OFF))
-n_updates.done_what = "Check for Updates' answer shown in VR, the report view saying why there is no check"
+def _update_box():
+    from fission180 import android_update
+
+    return android_update.STATE.get("answer")
 
 
-def _shell_core():
-    from fission180 import quest_shell_core
+def _update_box_says(text, other_than=None):
+    """The update check's last box is up, VR shows it, and it says ``text``."""
+    box = _update_box()
+    try:
+        return (box is not None and box is not other_than and box.isVisible() and _mirrored(box)
+                and text in box.text())
+    except RuntimeError:  # (deleted on close)
+        return False
 
-    return quest_shell_core
+
+def _box_button(box, text):
+    return next(b for b in box.buttons() if b.text().replace("&", "") == text)
 
 
-def n_updates_said():
-    from fission180 import quest_shell_core as core
-    from fission180 import update_ui
+def n_updates():
+    from fission180 import android_update, update_core, update_ui
+    from Fission180Tests.gui.fake_github import FakeGitHub
 
-    h.check("N ... the report view says why there is no automatic check", _reported(core.AUTO_CHECK_OFF))
-    box = S["update_box"]
-    h.check("N Check for Updates says the Quest app is updated from the PC with adb install -r",
-            box.text() == core.UPDATES_TEXT, box.text())
-    h.check("N ... and asked nobody", not update_ui._state["busy"])
+    fake = FakeGitHub()  # (on this computer's own address: no test touches the internet)
+    names = fake.publish(UPDATE_NEWER, apk=True, summary=UPDATE_SUMMARY)
+    S.update(fake=fake, apk_url=fake.base + "/dl/" + names["apk"], opened=[], api_base=update_core.API_BASE)
+    update_core.API_BASE = fake.base
+    android_update.OPEN_URL = S["opened"].append  # (a stand-in for the headset's browser: records the address)
+    update_ui._set("Float", "UpdateLastCheck", 0.0)
+    update_ui._set("String", "UpdateLater", "")
+    update_ui._start_if_due()  # (what the timer runs a few seconds after the start)
+    h.check("N the automatic update check runs on the Quest (on a worker thread: VR keeps running)",
+            android_update.STATE["busy"])
+
+
+n_updates.done = lambda: _update_box_says("Fission 180 %s is out." % UPDATE_NEWER)
+n_updates.done_what = "the update box shown in VR at start"
+
+
+def n_update_offer():
+    from fission180 import __version__
+    from fission180 import android_update_core as core
+
+    box = _update_box()
+    h.check("N the box says which Fission 180 is out, with the release's line of what changed",
+            box.text() == core.offer_text(UPDATE_NEWER, __version__, UPDATE_SUMMARY), box.text())
+    labels = sorted(b.text().replace("&", "") for b in box.buttons())
+    h.check("N ... its buttons are Update now and Later", labels == ["Later", "Update now"], labels)
+    S["offer_box"] = box
+    _laser_click(_box_button(box, "Update now"))
+
+
+n_update_offer.done = lambda: bool(S["opened"]) and _update_box_says("The browser is downloading",
+                                                                     S["offer_box"])
+n_update_offer.done_what = "Update now clicked with the laser, the next box shown"
+
+
+def n_update_downloading():
+    from fission180 import android_update_core as core
+
+    h.check("N Update now hands the .apk's own address to the browser (openUrl), nothing else",
+            S["opened"] == [S["apk_url"]], S["opened"])
+    box = _update_box()
+    h.check("N ... the box says to open the download to install it over this app",
+            box.text() == core.downloading_text(UPDATE_NEWER), box.text())
+    S["down_box"] = box
     _laser_click(box.buttons()[0])
 
 
-n_updates_said.done = lambda: _gone(S["update_box"])
-n_updates_said.done_what = "the answer closed with a laser click on its OK"
+n_update_downloading.done = lambda: _gone(S["down_box"])
+n_update_downloading.done_what = "the box closed with a laser click on its OK"
+
+
+def n_update_again():
+    from fission180 import update_ui
+
+    update_ui.check_for_updates()  # (Help > Check for Updates)
+
+
+n_update_again.done = lambda: _update_box_says("is out.", S["down_box"])
+n_update_again.done_what = "Check for Updates offering the new version"
+
+
+def n_update_later():
+    S["later_box"] = _update_box()
+    _laser_click(_box_button(S["later_box"], "Later"))
+
+
+def _later_kept():
+    from fission180 import update_ui
+
+    return update_ui._get("String", "UpdateLater", "") == UPDATE_NEWER
+
+
+n_update_later.done = lambda: _gone(S["later_box"]) and _later_kept()
+n_update_later.done_what = "Later clicked with the laser, the version remembered"
+
+
+def n_update_skipped():
+    from fission180 import update_ui
+
+    update_ui._set("Float", "UpdateLastCheck", 0.0)  # (the next day's start)
+    S["asked"] = S["fake"].count("/repos/")
+    update_ui._start_if_due()
+
+
+def _check_idle():
+    from fission180 import android_update
+
+    return not android_update.STATE["busy"]
+
+
+n_update_skipped.done = lambda: _check_idle() and _reported("Later was chosen for it")
+n_update_skipped.done_what = "the next start's check answered (the report view saying Later)"
+
+
+def n_update_current():
+    from fission180 import update_ui
+
+    h.check("N after Later, the next start asks again but shows no box for that version",
+            S["fake"].count("/repos/") > S["asked"] and _update_box() is S["later_box"] and _gone(S["later_box"]))
+    S["fake"].clear()  # (nothing newer published)
+    update_ui.check_for_updates()
+
+
+n_update_current.done = lambda: _update_box_says("is up to date.", S["later_box"])
+n_update_current.done_what = "Check for Updates answering that this is the newest"
+
+
+def n_update_offline():
+    from fission180 import __version__, update_ui
+    from fission180 import android_update_core as core
+
+    box = _update_box()
+    h.check("N nothing newer: one plain line", box.text() == core.up_to_date_text(__version__), box.text())
+    S["current_box"] = box
+    _laser_click(box.buttons()[0])
+    S["fake"].stop()  # (no internet: nothing answers)
+    update_ui.check_for_updates()
+
+
+n_update_offline.done = lambda: _gone(S["current_box"]) and _update_box_says("Could not reach GitHub",
+                                                                             S["current_box"])
+n_update_offline.done_what = "Check for Updates without internet answering"
+
+
+def n_update_offline_said():
+    from fission180 import android_update, update_core, update_ui
+    from fission180 import android_update_core as core
+
+    box = _update_box()
+    h.check("N no internet: one plain line", box.text() == core.problem_text("offline"), box.text())
+    S["offline_box"] = box
+    _laser_click(box.buttons()[0])
+    update_core.API_BASE = S["api_base"]
+    android_update.OPEN_URL = None
+    update_ui._set("String", "UpdateLater", "")
+
+
+n_update_offline_said.done = lambda: _gone(S["offline_box"])
+n_update_offline_said.done_what = "the answer closed with a laser click on its OK"
 
 
 def n_export_open():
@@ -2454,7 +2589,9 @@ STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, n
          n_failure_seen,
          n_sketch, n_tool, n_tool_seen, n_readout, n_readout_seen, n_menu, n_messages, n_messages_seen, n_back,
          n_closed, n_menu_open, n_menu_main, n_file_page, n_recent_prepare,
-         n_recent_page, n_recent_opened, n_palette, n_palette_seen, n_updates, n_updates_said, n_export_open,
+         n_recent_page, n_recent_opened, n_palette, n_palette_seen, n_updates, n_update_offer, n_update_downloading,
+         n_update_again, n_update_later, n_update_skipped, n_update_current, n_update_offline,
+         n_update_offline_said, n_export_open,
          n_export_seen, n_print_open, n_print_seen, n_print_saved, n_folders,
          n_folders_said]
 STEPS += quest_journey_steps.STEPS  # (last: the Quest journey, in a design of its own)

@@ -11,7 +11,16 @@ releases published under the old name (their tags are `sciforge-v...`).
 ## 0.1.0-beta.4.5.3
 
 **A VR patch for the Quest: the right-click menu.** All in Fission 180's own files. On the Quest,
-install the new `.apk` from this page (the Quest app does not update itself yet).
+install this `.apk` from this page by hand, once: from this version on, the app tells you itself
+when a newer one is out.
+
+### Added
+
+- **The Quest app now tells you when a new version is out.** When Fission 180 starts (and when
+  you choose Check for Updates) it looks for a newer version; if there is one, a box in VR says
+  so, with **Update now** and **Later**. Update now has the headset's browser download the new
+  app: open the download and it installs over the old one, keeping your designs and settings.
+  Later stops asking until an even newer version comes out.
 
 ### Fixed
 
@@ -21,6 +30,13 @@ install the new `.apk` from this page (the Quest app does not update itself yet)
   buttons and the list show, and clicking the empty space around the ring closes the menu, as on
   the computer.
 - **The menu's Repeat button** says "Repeat Measure", not "Repeat Repeat Measure".
+- **Sketching in VR is steady.** The laser stays still while your hand is still and still follows
+  quick moves at once, and a point that snapped to a corner, a midpoint or the grid stays snapped
+  while your hand shakes a little.
+- **Holding a tool's key** (E for Extrude) opens the tool once and keeps the face you picked, also
+  on a slow computer.
+- **Manufacture:** the stock round a 10 mm part is 10 mm tall, not 11 (a hair of measuring error
+  was rounded up to a whole millimetre).
 - **Open on a linked component** (right-click in the browser) keeps that design in front: on a
   slow computer the menu, closing late, could hand the front back to the design you came from.
 

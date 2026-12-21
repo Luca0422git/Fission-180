@@ -33,6 +33,13 @@ What it does while a sketch tool draws:
   pointer; release places its end, and the chain goes on from there. A plain click
   without a drag still places a straight line's end. The arc, its tangency and the
   constraints of its end are one undo step ("Tangent arc").
+- With the VR laser a snap holds (2026-12-21, Luca on the Quest: "any slight movement of the
+  pointer makes it twitch around"): once the point is on an end, middle, centre, quadrant or
+  crossing, or a free point is on a grid line, it stays there until the laser is clearly away
+  (1.8 times the reach: sketch_infer_core.sticky_snap, grid_held), so a shaking hand does not
+  make it flip on and off. A click starts the next point afresh; a laser swept across a snap
+  does not stick to it (sketch_infer_core.moving_on). Not for the mouse (it does not shake,
+  and a click 7 pixels beside a line's middle must land there: book_sketch_c_grid B2).
 
 How: FreeCAD decides the snapped point in C++ from the mouse position. The sketch's
 view filter (sketch_mode._ViewFilter) gives every mouse event to Inference.mouse()
@@ -208,6 +215,13 @@ class Inference:
         self._press = None  # (where, plan) of the last press: its release goes there too
         self._applying = False
         self._queued = False
+        # the snap point and the grid lines the point sat on at the event before: with the VR
+        # laser they hold against a small wobble (sketch_infer_core.sticky_snap, grid_held;
+        # Luca on the Quest); never for the mouse (pointer.in_event)
+        self._held_snap = None
+        self._held_grid = None
+        self._hold = False  # this event may keep them (the VR laser, not swept on: _plan)
+        self._last_raw = None  # the pointer at the event before (sketch mm)
         self.overlay = Overlay(session)
         self.arc = TangentArc(self)
 
@@ -234,6 +248,8 @@ class Inference:
         self.last_step = None
         self.last_move = None
         self.last_start = None
+        self._held_snap = self._held_grid = None
+        self._last_raw = None
         self.arc.reset()
         self.overlay.clear()
 
@@ -245,6 +261,7 @@ class Inference:
         """The pointer left the 3D view: no guide or mark stays behind (an arc being
         dragged keeps the button held, so no Leave comes while it runs)."""
         try:
+            self._held_snap = self._held_grid = None
             self.overlay.clear()
             self.last = None
         except Exception as exc:
@@ -263,6 +280,10 @@ class Inference:
                 plan = self._plan(obj, event)
             if event.type() in PRESSES:
                 self._press = (QtCore.QPointF(event.position()), plan)
+            elif event.type() == QtCore.QEvent.MouseButtonRelease:
+                # the click placed its point (where the press went, held or not): the next
+                # point is caught afresh, never held on the one just placed
+                self._held_snap = self._held_grid = None
         except Exception as exc:
             warn("sketch inference: %s" % exc)
             self.overlay.clear()
@@ -350,6 +371,7 @@ class Inference:
             return SWALLOW
         step = self._step(start) if tool is not None else None
         if ctrl and setting("CtrlFree"):
+            self._held_snap = self._held_grid = None
             self.overlay.clear()
             self.last = None
             self.last_move = None  # Ctrl: no inference, also not for a typed length
@@ -364,12 +386,18 @@ class Inference:
             self.overlay.clear()
             return None
         if step is None:  # the tool asks for a size now (a radius, a width): no guides
+            self._held_snap = self._held_grid = None
             self.overlay.clear()
             self.last, self.last_step = None, None
             return self._grid_plan(obj, event)
         view = _ViewMap(session, obj, event.position())
         if not view.ok:
             return None
+        # what held at the event before holds now only for the VR laser (a mouse does not
+        # shake) and only while it rests: swept across a snap it lets go at once
+        reach = snap_pixels(view.ratio) * view.px
+        self._hold = pointer.in_event() and not core.moving_on(view.raw, self._last_raw, reach)
+        self._last_raw = view.raw
         result, grid = self._infer(view, start)
         if (
             result is None
@@ -398,9 +426,10 @@ class Inference:
             # the spline is made, and a point moved after its click left the spline's
             # helpers with constraints on the wrong curves, "Sketcher constraint number 15
             # is malformed": sketch_spline_luca A. They keep FreeCAD's own grid rule.)
-            result = self._grid_only(view, grid)
+            result = self._grid_only(view, grid, hold=self._hold)
         result = self._landed_on_snap(result, view, start)
         result = self._apart_from_start(result, view, grid, step, start)
+        self._held_grid = self._grid_lines(result, view, grid)
         self.last, self.last_px, self.last_step = result, view.px, step
         if kind == QtCore.QEvent.MouseMove:
             self.last_move = (result, view.px, step)
@@ -561,15 +590,41 @@ class Inference:
         result.on_curve_geo = geos[best[2]]
         return result
 
-    def _grid_only(self, view, grid):
+    def _grid_only(self, view, grid, hold=False):
         """The Result for a free point where FreeCAD's grid rule (a fifth of the spacing)
         reaches further than GridSnapPixels on the screen and would put this point
         somewhere else; None where both agree, or where FreeCAD snaps the point onto a
-        curve or point under the pointer anyway."""
-        result = core.grid_capped(view.raw, grid, grid_reach(view.px))
+        curve or point under the pointer anyway. hold: the grid lines the point sat on at
+        the event before hold it against a small wobble (sketch_infer_core.grid_held)."""
+        reach = grid_reach(view.px)
+        result = None
+        if hold:
+            margin = core.grid_hold_margin(grid, reach, snap_pixels(view.ratio) * view.px)
+            result = core.grid_held(view.raw, self._held_grid, grid, reach, margin)
+        if result is None:
+            result = core.grid_capped(view.raw, grid, reach)
         if result is None or self._freecad_snap(view) is not None:
             return None
         return result
+
+    def _grid_lines(self, result, view, grid):
+        """The grid lines ([(axis, value)]) a free point placed by the grid alone sits on
+        (held at the next event: _grid_only), or None (no grid, or the point is something
+        else's: a snap, a guide, a curve)."""
+        try:
+            if not grid:
+                return None
+            if result is not None:
+                return list(result.grid) if result.grid else None
+            if self._freecad_snap(view) is not None:
+                return None
+            # (FreeCAD's own grid rule places it: the same as ours where grid_capped said None)
+            reach = grid_reach(view.px)
+            mine = (core.grid_snap(view.raw[0], grid, reach), core.grid_snap(view.raw[1], grid, reach))
+            return [(axis, mine[axis]) for axis in (0, 1) if mine[axis] != view.raw[axis]] or None
+        except Exception as exc:
+            warn("sketch inference: %s" % exc)
+            return None
 
     def _grid_plan(self, obj, event):
         """The plan (see _plan) for an event of a tool, or of a step, that has no guides:
@@ -720,7 +775,9 @@ class Inference:
         # an end, middle, centre, quadrant or crossing within reach: exactly there (the
         # pointer FreeCAD gets is moved onto it, so a point it lights up gets FreeCAD's
         # own Coincident; the rest is made exact after the click: _snap_constraints)
-        snap = self._snap_at(raw, reach, start) if not self.aiming else None
+        held = self._held_snap if self._hold else None  # (the VR laser's only: _plan)
+        snap = self._snap_at(raw, reach, start, held=held) if not self.aiming else None
+        self._held_snap = snap
         if snap is not None:
             return core.snap_result(snap, start), opt.grid
         keys = list(self.tool_points) + [k for k in self.acquired if k not in self.tool_points]
@@ -815,16 +872,20 @@ class Inference:
         self._snaps = core.snap_points(self._items)
         return self._cache
 
-    def _snap_at(self, raw, tol, start=None):
+    def _snap_at(self, raw, tol, start=None, held=None):
         """The snap point (an end, middle, centre, quadrant or crossing of the sketch's
         curves or of the projected ones) within tol of raw, or None. Never the start of
-        the line being drawn (a line of no length)."""
+        the line being drawn (a line of no length). held: the snap point the pointer sat on
+        at the event before, which holds against a small wobble (sketch_infer_core.
+        sticky_snap: up to RELEASE times tol away)."""
         self._geometry()
-        points = self._snaps + core.crossings(raw, self._items, tol)
+        wide = tol * core.RELEASE if held is not None else tol
+        points = self._snaps + core.crossings(raw, self._items, wide)
         if start is not None:
             eps = 1e-6 * max(1.0, tol)
             points = [p for p in points if core.dist(p.point, start) > eps]
-        return core.nearest_snap(raw, points, tol)
+        found = core.nearest_snap(raw, points, tol)
+        return core.sticky_snap(raw, held, found, points, tol) if held is not None else found
 
     def _remember_press(self, result, px, step, view, ctrl):
         """A click of the tool: the first one of a shape starts a new record, the next

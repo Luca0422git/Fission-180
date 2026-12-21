@@ -417,9 +417,15 @@ class CardTest(unittest.TestCase):
 
 class WordsTest(unittest.TestCase):
     def test_updates(self):
-        self.assertIn("adb install -r", core.UPDATES_TEXT)
-        self.assertIn("PC", core.UPDATES_TEXT)
-        self.assertIn("adb install -r", core.AUTO_CHECK_OFF)
+        # (installed in the headset, never from a PC: Luca, 2026-12-21)
+        # (the fallback when no browser opens: the update check offers the .apk itself)
+        for text in (core.UPDATES_TEXT, core.PHONE_UPDATES_TEXT):
+            self.assertIn(".apk", text)
+            self.assertIn(core.RELEASES_PAGE, text)
+        self.assertNotIn("Quest", core.PHONE_UPDATES_TEXT)
+        every = core.UPDATES_TEXT + core.PHONE_UPDATES_TEXT + core.AUTO_CHECK_OFF
+        self.assertNotIn("adb", every)
+        self.assertNotIn("PC", every)
 
     def test_folders(self):
         self.assertIn("/sdcard/Documents/Fission 180 Designs", core.where_text("/sdcard/Documents/Fission 180 Designs"))
@@ -427,7 +433,7 @@ class WordsTest(unittest.TestCase):
 
     def test_no_word_a_test_reads_as_a_problem(self):
         # (the GUI tests' report scan: harness._report_errors)
-        texts = [core.AUTO_CHECK_OFF, core.UPDATES_TEXT, core.where_text("/x"), core.saved_in_text("/x"),
+        texts = [core.AUTO_CHECK_OFF, core.UPDATES_TEXT, core.PHONE_UPDATES_TEXT, core.where_text("/x"), core.saved_in_text("/x"),
                  core.ON_THE_PC, core.NO_RECENT, core.ON_THE_PHONE, core.PHONE_REFUSED] + list(core.START_CARD)
         for text in texts:
             low = text.lower()

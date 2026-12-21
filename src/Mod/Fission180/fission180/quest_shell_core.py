@@ -17,8 +17,9 @@ items (.fission180-cache/quest-native/finish-audit/audit.json) this answers:
   the palette's VR item (VR is already on and cannot be ended there), DWG export (left_out_*,
   keep_items). One line says where they are (ON_THE_PC). A design that has a drawing, a study
   or a setup still opens, and keeps them: they are only not listed.
-- Updates: the Quest app is installed from the PC (adb install -r), so the automatic check is
-  off there and Check for Updates says so (UPDATES_TEXT).
+- Updates: the Quest app is updated by installing its new .apk in the headset: the update check offers
+  a newer release's .apk and the browser downloads it (fission180/android_update.py); UPDATES_TEXT
+  says how to do it by hand when no browser opens.
 - Folders: the Quest has no file browser to open, so "Open the folder afterwards" is unticked
   and hidden, 3D Print saves a file only, and "Show in Folder" says where the file is instead
   (where_text).
@@ -320,10 +321,18 @@ class CardPlace:
 
 # -- updates --------------------------------------------------------------------------------------
 UPDATES_TITLE = "Check for Updates"
-UPDATES_TEXT = ("On the Quest, Fission 180 is updated from your PC: connect the headset with its USB "
-                "cable and install the new APK with adb install -r. Your designs and settings stay.")
-AUTO_CHECK_OFF = ("Quest: the automatic update check is off (the Quest app is updated from the PC "
-                  "with adb install -r)")
+# (Luca installs the APK in the headset itself, never from a PC: 2026-12-21.) The update check
+# (fission180/android_update.py) offers a newer release's .apk and has the browser download it;
+# these are what to do by hand when no browser opens.
+RELEASES_PAGE = "github.com/Luca0422git/Fission-180/releases"
+UPDATES_TEXT = ("On the Quest, Fission 180 is updated with its new .apk: in the headset's browser open "
+                "%s, download the newest .apk and open it to install it over this one. Your designs "
+                "and settings stay." % RELEASES_PAGE)
+PHONE_UPDATES_TEXT = ("Fission 180 is updated with its new .apk: in the browser open %s, download the "
+                      "newest .apk and open it to install it over this app. Your designs and settings "
+                      "stay." % RELEASES_PAGE)
+AUTO_CHECK_OFF = ("update check: the automatic check is off (Preferences > General > Updates); Check for "
+                  "Updates still looks for a new .apk")
 
 
 # -- folders --------------------------------------------------------------------------------------
