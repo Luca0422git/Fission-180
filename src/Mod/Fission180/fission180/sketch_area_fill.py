@@ -46,37 +46,85 @@ def _take_over(sketch):
     sketch.MakeInternals = False
 
 
-def missing_areas(sketch):
-    """The faces (sketch coordinates) of the areas the sketch's curves close that its
-    InternalShape lacks; [] when FreeCAD made them all (or on any doubt)."""
+def _boxed(faces):
+    out = []
+    for face in faces:
+        box = face.BoundBox
+        box.enlarge(10 * TOL)
+        out.append((face, box))
+    return out
+
+
+def _holds(entry, point):
+    face, box = entry
+    return box.isInside(point) and face.isInside(point, TOL, True)
+
+
+def _same_area(a, b):
+    # (relative 1e-4: the area of a spline face cut into pieces differs from the whole
+    # one's in the 6th digit)
+    return abs(a - b) <= 1e-4 * max(a, b) + 1e-9
+
+
+def corrected_areas(sketch):
+    """The sketch's areas (sketch coordinates) as they should be, or None when FreeCAD's
+    (its InternalShape) are right or on any doubt. FreeCAD's areas keep their places
+    (existing steps keep their numbers); after them come the areas FreeCAD left out. One of
+    FreeCAD's that is wrong is mended in its place: a circle touching another from inside
+    made the whole big disc (over the small one: Fusion's area is the crescent), and two
+    circles touching from outside made each disc twice. A FreeCAD area that does not
+    consist of the areas Fission 180 finds (a doubt) is kept as it is."""
     from . import sketch_regions
 
     edges = sketch_regions.sketch_edges(sketch)
     if not edges or len(edges) > MAX_EDGES:
-        return []
+        return None
     shape = sketch.InternalShape
     have = [] if shape.isNull() else list(shape.Faces)
-    # (wave 8, ai-speed) each area's box first: a face holds a point only when its box, grown
-    # by TOL, does; the exact test of every face against every area took 2 s per compute of
-    # a sketch of 320 circles (and create_sketch computes it several times)
-    boxes = []
-    for h in have:
-        box = h.BoundBox
-        box.enlarge(10 * TOL)
-        boxes.append((h, box))
-    found = []
+    regions = []
     for face in sketch_regions.regions(edges):
         point = sketch_regions.inner_point(face)
-        if point is None:
+        if point is not None:
+            regions.append((face, point))
+    if not regions:
+        return None
+    # (wave 8, ai-speed) each area's box first: a face holds a point only when its box,
+    # grown by TOL, does; the exact test of every face against every area took 2 s per
+    # compute of a sketch of 320 circles (and create_sketch computes it several times)
+    boxed = _boxed(have)
+    inside = [[r for r, (_f, p) in enumerate(regions) if _holds(entry, p)] for entry in boxed]
+    used, out, changed = set(), [], False
+    for h, entry in enumerate(boxed):
+        face = entry[0]
+        found = inside[h]
+        if len(found) == 1 and found[0] not in used and _same_area(
+            face.Area, regions[found[0]][0].Area
+        ):
+            used.add(found[0])
+            out.append(face)
             continue
-        if not any(box.isInside(point) and h.isInside(point, TOL, True) for h, box in boxes):
-            found.append(face)
-    return found
+        made_of = sum(regions[r][0].Area for r in found)
+        if not found or not _same_area(face.Area, made_of):
+            out.append(face)  # (not made of Fission 180's areas: left as FreeCAD made it)
+            used.update(found)
+            continue
+        changed = True
+        fresh = sorted((r for r in found if r not in used), key=lambda r: -regions[r][0].Area)
+        if fresh:  # mended in its place: the largest area it covers that is not taken yet
+            used.add(fresh[0])
+            out.append(regions[fresh[0]][0])
+        # (else a copy of areas already there: left out)
+    for r, (face, _p) in enumerate(regions):
+        if r not in used:  # (an area FreeCAD left out)
+            out.append(face)
+            changed = True
+    return out if changed else None
 
 
 def complete(sketch):
-    """Add the areas FreeCAD did not make to the sketch's InternalShape. Returns how many
-    were added. The sketch is not marked as changed by it."""
+    """Add the areas FreeCAD did not make to the sketch's InternalShape, and mend the ones
+    it made wrong (corrected_areas). Returns how many areas were added or mended. The
+    sketch is not marked as changed by it."""
     import Part
 
     own = own_areas(sketch)
@@ -85,17 +133,19 @@ def complete(sketch):
     state = getattr(sketch, "State", [])
     if "Invalid" in state or "Error" in state:
         return 0
-    missing = missing_areas(sketch)
-    if not missing:
+    shape = sketch.InternalShape
+    before = [] if shape.isNull() else list(shape.Faces)
+    areas = corrected_areas(sketch)
+    if areas is None:
         return 0
     touched = "Touched" in state
-    shape = sketch.InternalShape
-    if not own and (shape.isNull() or not shape.Faces):
+    if not own and not before:
         _take_over(sketch)  # (FreeCAD gave up on all of it: it is not asked again)
-    sketch.InternalShape = Part.Compound(([] if shape.isNull() else [shape]) + missing)
+    sketch.InternalShape = Part.Compound(areas)
     if not touched:
         sketch.purgeTouched()
-    return len(missing)
+    kept = sum(1 for a in areas if any(a.isSame(b) for b in before))
+    return max(1, len(areas) - kept)
 
 
 def overlapping_lines(sketch):
@@ -173,9 +223,9 @@ class Filler:
                     from . import log
 
                     log(
-                        "sketch areas: FreeCAD could not make %d area%s of %s; Fission 180 "
-                        "added %s" % (added, "" if added == 1 else "s", obj.Label,
-                                      "it" if added == 1 else "them")
+                        "sketch areas: FreeCAD left out or got wrong %d area%s of %s; "
+                        "Fission 180 made %s" % (added, "" if added == 1 else "s", obj.Label,
+                                                 "it" if added == 1 else "them")
                     )
         except Exception as exc:
             from . import warn

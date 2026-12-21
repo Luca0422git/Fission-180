@@ -154,14 +154,165 @@ def inner_point(face):
     return None
 
 
-def regions(edges, tolerance=TOLERANCE):
+GAP_SHARE = 1e-3  # of the sketch's size: a gap this narrow between free ends "looks closed"
+GAP_MIN = 1e-4  # mm
+GAP_MAX = 0.05  # mm
+GAP_OF_EDGE = 0.05  # a gap is closed only when it is this small next to the curves it joins
+SELF_CROSSING_TYPES = ("BSplineCurve", "BezierCurve", "OffsetCurve")
+SELF_CROSSING_PIECES = 8
+
+
+def gap_limit(edges):
+    """The widest gap (mm) between free curve ends that is closed for the areas."""
+    import Part
+
+    try:
+        size = Part.Compound(edges).BoundBox.DiagonalLength
+    except Exception:
+        return GAP_MIN
+    return min(GAP_MAX, max(GAP_MIN, GAP_SHARE * size))
+
+
+def _box_near(box, point, reach):
+    return (
+        box.XMin - reach <= point.x <= box.XMax + reach
+        and box.YMin - reach <= point.y <= box.YMax + reach
+    )
+
+
+def bridges(edges, tolerance=TOLERANCE, limit=None):
+    """Short lines that close the gaps a hair wide between a curve's free end and another
+    curve's end, or the middle of another curve (an end that stops a hair short of a line,
+    an arc that is almost a full circle), so the area looks and works as closed, as Fusion
+    makes it. A free end is one that touches no other curve; it is joined to the nearest
+    thing within gap_limit() that is also much nearer than the curves' own lengths."""
+    import Part
+
+    if limit is None:
+        limit = gap_limit(edges)
+    ends = []  # (point, edge index)
+    for index, edge in enumerate(edges):
+        try:
+            if edge.isClosed() or len(edge.Vertexes) < 2:
+                continue
+            ends.append((edge.Vertexes[0].Point, index))
+            ends.append((edge.Vertexes[-1].Point, index))
+        except Exception:
+            continue
+    if not ends:
+        return []
+    boxes = []
+    for edge in edges:
+        try:
+            boxes.append(edge.BoundBox)
+        except Exception:
+            boxes.append(None)
+    cell = max(limit, tolerance) * 2.0
+    grid = {}
+    for k, (point, _i) in enumerate(ends):
+        grid.setdefault((int(point.x // cell), int(point.y // cell)), []).append(k)
+
+    def near_ends(k, reach):
+        point = ends[k][0]
+        gx, gy = int(point.x // cell), int(point.y // cell)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for other in grid.get((gx + dx, gy + dy), ()):
+                    if other != k and (ends[other][0] - point).Length <= reach:
+                        yield other
+
+    def on_curve(point, index, reach):
+        """[(distance, nearest point)] of the other curves within reach of point."""
+        found = []
+        vertex = None
+        for j, edge in enumerate(edges):
+            if j == index or boxes[j] is None or not _box_near(boxes[j], point, reach):
+                continue
+            try:
+                if vertex is None:
+                    vertex = Part.Vertex(point)
+                distance, pairs, _info = edge.distToShape(vertex)
+                if distance <= reach:
+                    found.append((distance, pairs[0][0]))
+            except Exception:
+                continue
+        return found
+
+    free = []
+    for k, (point, index) in enumerate(ends):
+        if any(True for _o in near_ends(k, tolerance)):
+            continue
+        if on_curve(point, index, tolerance):
+            continue
+        free.append(k)
+    if not free:
+        return []
+    free_set = set(free)
+    made, done = [], set()
+    for k in free:
+        point, index = ends[k]
+        own = edges[index].Length
+        best = None
+        for other in near_ends(k, limit):
+            if other not in free_set:
+                continue
+            distance = (ends[other][0] - point).Length
+            if distance > GAP_OF_EDGE * min(own, edges[ends[other][1]].Length):
+                continue
+            if best is None or distance < best[0]:
+                best = (distance, ends[other][0], other)
+        if best is None:
+            for distance, target in on_curve(point, index, limit):
+                if distance > GAP_OF_EDGE * own:
+                    continue
+                if best is None or distance < best[0]:
+                    best = (distance, target, None)
+        if best is None or best[0] <= tolerance:
+            continue
+        pair = (min(k, best[2]), max(k, best[2])) if best[2] is not None else (k, None)
+        if pair in done:
+            continue
+        done.add(pair)
+        try:
+            made.append(Part.LineSegment(point, best[1]).toShape())
+        except Exception:
+            continue
+    return made
+
+
+def split_self_crossing(edges):
+    """Free-form curves (splines) cut into pieces: the planar split does not cut a curve
+    where it crosses itself (a spline drawn as a figure eight), its pieces it does."""
+    out = []
+    for edge in edges:
+        try:
+            if type(edge.Curve).__name__ in SELF_CROSSING_TYPES:
+                first, last = edge.ParameterRange
+                step = (last - first) / SELF_CROSSING_PIECES
+                cuts = [first + step * i for i in range(1, SELF_CROSSING_PIECES)]
+                out.extend(edge.split(cuts).Edges)
+                continue
+        except Exception:
+            pass
+        out.append(edge)
+    return out
+
+
+def regions(edges, tolerance=TOLERANCE, close_gaps=True):
     """Faces of all closed regions the edges (flat, z = 0) enclose, smallest pieces;
-    [] when nothing is closed."""
+    [] when nothing is closed. close_gaps: gaps a hair wide between free curve ends are
+    closed (bridges)."""
     import Part
 
     edges = [e for e in edges if e is not None and not e.isNull() and e.Length > tolerance]
     if not edges:
         return []
+    if close_gaps:
+        try:
+            edges = edges + bridges(edges, tolerance)
+        except Exception:
+            pass
+    edges = split_self_crossing(edges)
     box = Part.Compound(edges).BoundBox
     pad = max(box.DiagonalLength, 1.0)
     x0, y0 = box.XMin - pad, box.YMin - pad
