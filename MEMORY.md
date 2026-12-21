@@ -28,6 +28,16 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   (laser on the design's box finding nothing for 2 s: one WARNING with why: pointer busy = a click still
   being handled, with what waits and the stack; no view = pointer made again; or the pick finds nothing).
   WARNINGs show on VR's message line and ≡ > Messages: ask Luca for a photo of it.
+- [ ] **The big hunt (Luca, 2026-12-21 evening, 2x usage: "MEGA COOK and SWARM the hell out of bug fixing. I
+  need a PERFECT product by the end of this").** 4.5.3 waits for it: everything goes in, released when CI is
+  green on the final commit. Cloud hunters on `hunt/<area>` branches, brief `docs/fission180/dev/hunt-brief.md`,
+  reports `docs/fission180/dev/hunt-reports/`. Also in 4.5.3: the overnight AI report's 15 issues
+  (fix/report-ai-tools, fix/report-combine, fix/report-profiles-offsets), the Quest update check, steady VR
+  sketching.
+- [ ] **The laser going straight through everything on the Quest: new lead, not proven yet.** A VR panel always
+  wins the laser over the design, also from behind or inside it (vr_panels Layer claims, vr_pointer returns).
+  The number pad comes with the circle's first click and hangs on the left controller: with a big extruded
+  circle it can sit under the top face. (Ruled out: the pick camera's far plane; it is never under 60 m.)
 - [x] **Luca, 2026-12-21: "once everything is done, release it"** (he tests tonight on the Quest): release
   4.5.3 when CI is green on the commit with this entry.
 
