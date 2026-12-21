@@ -77,8 +77,8 @@ New modules and checks: `fission180/sketch_open_ends.py`, headless `sketch_profi
 On 2fbe7f6b (this branch with develop 93f1a136 merged in):
 
 - Scenarios: 19 of 19 passed (`sketch_open_outline`, `sketch_area_follow`, `sketch_areas`, `_more`,
-  `_face`, `sketch_projected_profiles`, `sketch_line_through_circle`, 8 of extrude, 2 of revolve,
-  3 of sweep / loft... "all passed").
+  `_face`, `sketch_projected_profiles`, `sketch_line_through_circle`, 7 of extrude, 2 of revolve,
+  3 of sweep and loft: "all passed").
 - Unit: `Ran 6966 tests`, `FAILED (failures=1, skipped=24)`. **The one failure is develop's, not this
   branch's:** `test_insert_damaged_freecad` (".stl: cut near its start: nothing comes in 6", ".stl: cut
   after two thirds: nothing comes in 3071"). It fails the same on plain develop 93f1a136 (2 runs of 2).
