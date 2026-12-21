@@ -19,7 +19,7 @@ No Qt: also used headless (the golden models), installed by extrude.ensure_regio
 
 import FreeCAD as App
 
-MAX_EDGES = 400  # larger sketches are left as FreeCAD made them (time)
+MAX_EDGES = 1000  # (0.4 s a compute) larger sketches are left as FreeCAD made them (time)
 TOL = 1e-6
 AREA_TOL = 1e-7  # mm2: as sketch_regions leaves out
 # A sketch whose areas FreeCAD's area maker could not make at all (its wire joiner gave up:

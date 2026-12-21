@@ -763,7 +763,7 @@ def problem(obj, broken_before=None):
             text = obj.getStatusString()
         except Exception:
             text = ""
-        return "error", _friendly(obj, text)
+        return "error", _more_in_profile(obj) or _friendly(obj, text)
     note = getattr(obj, WARNING, "")
     if note:
         return "warning", note
@@ -805,6 +805,33 @@ def problem(obj, broken_before=None):
         if lost:
             return "warning", "Lost a reference to %s." % ", ".join(s[1:] for s in lost)
     return "", ""
+
+
+def _more_in_profile(obj):
+    """Why FreeCAD's own Pipe / Loft fails once more curves were drawn in a profile sketch
+    it takes whole (FreeCAD: "A fatal error occurred when making the pipe"), or ""."""
+    kinds = {"Pipe": "sweep", "Loft": "loft"}
+    kind = next((kinds[k] for k in kinds if obj.TypeId.startswith("PartDesign::")
+                 and obj.TypeId.endswith(k)), None)  # fmt: skip
+    if kind is None:
+        return ""
+    try:
+        from . import extrude
+
+        linked = [obj.Profile[0]]
+        if kind == "loft":
+            linked += [entry[0] for entry in obj.Sections]
+        for sketch in linked:
+            if sketch.isDerivedFrom("Sketcher::SketchObject"):
+                if extrude.has_open_line(sketch) or len(extrude._whole_sketch_faces(sketch)) > 1:
+                    return (
+                        "%s has more curves now than the %s was made from. Double-click the "
+                        "%s and press OK: it then keeps to its own area."
+                        % (shown_label(sketch), kind, kind)
+                    )
+    except Exception:
+        pass
+    return ""
 
 
 def _named(sketch, indices):

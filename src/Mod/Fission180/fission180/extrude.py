@@ -373,6 +373,52 @@ _WHOLE_FACES = {}  # (document, sketch) -> (sketch shape, its faces): the last f
 WHOLE_FACES_KEPT = 8
 
 
+def _closed_by_a_hair(sketch):
+    """The sketch's outlines that miss closing by a hair, closed (sketch_regions.bridges)."""
+    import Part
+
+    from . import sketch_regions
+
+    try:
+        edges = sketch_regions.sketch_edges(sketch)
+        closing = sketch_regions.bridges(edges)
+        if not closing:
+            return []
+        chains = [Part.Wire(chain) for chain in Part.sortEdges(edges + closing)]
+        return [
+            w for w in chains
+            if w.isClosed() and any(e.distToShape(w)[0] < 1e-7 for e in closing)
+        ]  # fmt: skip
+    except Exception:
+        return []
+
+
+def has_open_line(sketch):
+    """True when a curve of the sketch is on no closed outline: FreeCAD's own steps cannot
+    take such a sketch whole."""
+    try:
+        return any(not w.isClosed() for w in sketch.Shape.Wires)
+    except Exception:
+        return False
+
+
+def settle_whole(profiles):
+    """The profiles with a whole sketch that has an open line in it (one beside the outline
+    or across it, or an outline that misses closing by a hair) taken as the areas it covers:
+    FreeCAD's steps fail on such a sketch taken whole ("Wire is not closed")."""
+    found = []
+    for obj, sub in profiles:
+        areas = []
+        if not sub and is_sketch(obj):
+            try:
+                if has_open_line(obj):
+                    areas = [p for p in expand_whole([(obj, sub)]) if p[1]]
+            except Exception:
+                areas = []
+        found += areas or [(obj, sub)]
+    return found
+
+
 def _whole_sketch_faces(sketch):
     """The faces of the sketch's closed wires (FreeCAD's Bullseye face maker). Kept per
     sketch shape: many tools ask again for the same sketch (a preview at every change), and
@@ -389,6 +435,8 @@ def _whole_sketch_faces(sketch):
     except Exception:
         key = None
     wires = [w for w in shape.Wires if w.isClosed()]
+    if len(wires) < len(shape.Wires):
+        wires += _closed_by_a_hair(sketch)
     if not wires:
         return []
     faces = list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
@@ -783,6 +831,8 @@ def check_profiles(profiles, thin=False):
     profiles = normalize(profiles)
     if not profiles:
         raise ExtrudeError("Select a profile: click inside a sketch area or on a flat face.")
+    if not thin:
+        profiles = settle_whole(profiles)
     normal = profile_normal(profiles)
     for obj, sub in profiles:
         if is_curve((obj, sub)):

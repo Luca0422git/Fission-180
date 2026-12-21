@@ -253,6 +253,131 @@ def check(label, geometry, want):
         App.closeDocument(doc.Name)
 
 
+def whole_sketches():
+    """The whole sketch as the profile (the AI tools' way) when a line in it is open: a hair
+    gap, and an outline with a line across or beside it (before: "no closed area" and "Wire
+    is not closed"). Extrude 5 mm and Revolve about the sketch's X axis, both built from the
+    areas the whole sketch covers (a hole stays out)."""
+    from fission180 import extrude, revolve
+
+    gap = poly((0, 10), (40, 10), (40, 30), (0, 30), (0, 10.003), close=False)
+    hole = [circle(20, 20, 5)]
+    made = {
+        "a rectangle with a gap of 0.003 mm": (gap, 800.0),
+        "... with a hole in it": (gap + hole, 800.0 - 25 * math.pi),
+        "a rectangle and a line beside it": (rect(0, 10, 40, 30) + [line(50, 0, 50, 9)], 800.0),
+        "a rectangle with a hole and a line across it": (
+            rect(0, 10, 40, 30) + hole + [line(10, 0, 10, 40)], 800.0 - 25 * math.pi),
+    }
+    for label, (geometry, area) in made.items():
+        for kind, want in (("extrude", 5 * area), ("revolve", 2 * math.pi * 20 * area)):
+            doc, body, sketch = _new("whole", geometry)
+            try:
+                if kind == "extrude":
+                    step = extrude.build([(sketch, "")],
+                                         {"distance": 5.0, "operation": "new_body"})
+                else:
+                    axis = [o for o in body.Origin.OutList if getattr(o, "Role", "") == "X_Axis"]
+                    step = revolve.build([(sketch, "")], (axis[0], ""), {"operation": "new_body"})
+                doc.recompute()
+                volume = 0.0 if step.Shape.isNull() else step.Shape.Volume
+                _print(abs(volume - want) < 1e-3 * want and "Invalid" not in step.State,
+                       "whole sketch, %s, %s: %.3f, expected %.3f" % (label, kind, volume, want))
+            except Exception as exc:
+                _print(False, "whole sketch, %s, %s: %s" % (label, kind, exc))
+            finally:
+                App.closeDocument(doc.Name)
+
+
+def sweep_and_loft():
+    """A Sweep and a Loft of a sketch with an open line in it, the area picked (the dialog)
+    or the sketch taken whole (before: FreeCAD's own Pipe / Loft took the whole sketch and
+    failed: "A fatal error occurred when making the pipe")."""
+    from fission180 import loft, sweep
+
+    outline = rect(10, 0, 14, 5)
+    gap = poly((10, 0), (14, 0), (14, 5), (10, 5), (10, 0.002), close=False)
+    for label, geometry in (("a line beside it", outline + [line(30, 0, 30, 9)]),
+                            ("a gap of 0.002 mm", gap)):  # fmt: skip
+        for pick in ("InternalFace1", ""):
+            for kind in ("sweep", "loft"):
+                doc, body, sketch = _new("swept", geometry)
+                other = body.newObject("Sketcher::SketchObject", "Other")
+                other.AttachmentSupport = sketch.AttachmentSupport
+                try:
+                    if kind == "sweep":
+                        other.AttachmentSupport = [
+                            (o, "") for o in body.Origin.OutList
+                            if getattr(o, "Role", "") == "XZ_Plane"]  # fmt: skip
+                        other.MapMode = "FlatFace"
+                        other.addGeometry(line(12, 0, 12, 20))
+                        doc.recompute()
+                        step = sweep.build([(sketch, pick)], [(other, "Edge1")], [],
+                                           {"operation": "new_body"})
+                    else:
+                        other.MapMode = "FlatFace"
+                        other.AttachmentOffset = App.Placement(V(0, 0, 20), App.Rotation())
+                        other.addGeometry(outline)
+                        doc.recompute()
+                        step = loft.build([(sketch, pick), (other, "")], [], [],
+                                          {"operation": "new_body"})
+                    doc.recompute()
+                    volume = 0.0 if step.Shape.isNull() else step.Shape.Volume
+                    _print(abs(volume - 400) < 0.1 and "Invalid" not in step.State,
+                           "%s of a sketch with %s (%s): %.3f, expected 400"
+                           % (kind, label, pick or "whole", volume))
+                except Exception as exc:
+                    _print(False, "%s of a sketch with %s (%s): %s"
+                           % (kind, label, pick or "whole", exc))
+                finally:
+                    App.closeDocument(doc.Name)
+
+
+def curves_added_later():
+    """A Sweep and a Loft of a sketch's only area; a line, then a circle drawn in the sketch
+    afterwards. FreeCAD's own Pipe / Loft fails on that: the timeline says what to do, and
+    building it again from its dialog's picks (OK) makes it right for good."""
+    from fission180 import loft, sweep, timeline_ops
+
+    for kind in ("sweep", "loft"):
+        doc, body, sketch = _new("later", rect(10, 0, 14, 5))
+        plane = {getattr(o, "Role", ""): o for o in body.Origin.OutList}
+        other = body.newObject("Sketcher::SketchObject", "Other")
+        other.AttachmentSupport = [(plane["XZ_Plane" if kind == "sweep" else "XY_Plane"], "")]
+        other.MapMode = "FlatFace"
+        if kind == "loft":
+            other.AttachmentOffset = App.Placement(V(0, 0, 20), App.Rotation())
+        other.addGeometry(line(12, 0, 12, 20) if kind == "sweep" else rect(10, 0, 14, 5))
+        doc.recompute()
+
+        def build(step=None):
+            options = {"operation": "new_body"}
+            if kind == "sweep":
+                return sweep.build([(sketch, "InternalFace1")], [(other, "Edge1")], [], options,
+                                   feature=step)
+            return loft.build([(sketch, "InternalFace1"), (other, "InternalFace1")], [], [],
+                              options, feature=step)
+
+        step = build()
+        doc.recompute()
+        sketch.addGeometry(line(30, 0, 30, 9))
+        doc.recompute()
+        status, why = timeline_ops.problem(step)
+        _print(status == "error" and "press OK" in why and "more curves" in why,
+               "%s, a line drawn in its sketch later: says what to do (%s: %s)"
+               % (kind, status, why))
+        step = build(step)
+        doc.recompute()
+        sketch.addGeometry(circle(60, 0, 3))
+        sketch.addGeometry(line(12, -3, 12, 9))
+        doc.recompute()
+        volume = 0.0 if step.Shape.isNull() else step.Shape.Volume
+        _print(timeline_ops.problem(step)[0] == "" and abs(volume - 400) < 1e-3,
+               "%s built again: a circle beside and a line across change nothing (%.3f, %s)"
+               % (kind, volume, timeline_ops.problem(step)))
+        App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import sketch_area_fill
 
@@ -265,4 +390,7 @@ def main():
 
             traceback.print_exc()
             _print(False, "%s raised %s: %s" % (label, type(exc).__name__, exc))
+    whole_sketches()
+    sweep_and_loft()
+    curves_added_later()
     print("profiles check done %d" % _count[0], flush=True)

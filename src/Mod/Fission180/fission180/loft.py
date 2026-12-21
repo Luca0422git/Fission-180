@@ -154,7 +154,8 @@ def point_of(profile):
 class Section:
     """One profile in global coordinates: its closed wires (outer first) or a point."""
 
-    def __init__(self, profile):
+    def __init__(self, profile, joined=None):
+        """joined: the face (global) of several areas that are one (_joined_areas)."""
         obj, sub = profile
         self.profile = profile
         self.point = None
@@ -165,7 +166,10 @@ class Section:
             if self.point is None:
                 raise LoftError("A point picked as a profile is gone. Pick it again.")
             return
-        faces = [extrude._to_global(f, obj) for f in extrude.local_faces(obj, sub)]
+        if joined is not None:
+            faces = [joined]
+        else:
+            faces = [extrude._to_global(f, obj) for f in extrude.local_faces(obj, sub)]
         if not faces:
             raise LoftError(
                 "%s has no closed area to loft. Close the sketch's outline." % obj.Label
@@ -193,11 +197,51 @@ class Section:
         return extrude.face_normal(self.face)
 
 
+def _joined_areas(profiles):
+    """The sections, one for each profile, except that areas of one sketch next to each other
+    in the list that make one area together are one section: an area a line was drawn across
+    later is linked as its pieces (sketch_area_id), and a loft from one piece to the other
+    was a wrong shape without a word."""
+    found, k = [], 0
+    while k < len(profiles):
+        obj = profiles[k][0]
+        end = k + 1
+        if is_sketch(obj) and profiles[k][1].startswith("Internal"):
+            while (
+                end < len(profiles)
+                and profiles[end][0] is obj
+                and profiles[end][1].startswith("Internal")
+            ):
+                end += 1
+        joined = _one_area(profiles[k:end]) if end - k > 1 else None
+        if joined is not None:
+            section = Section(profiles[k], joined)
+            found.append(section)
+        else:
+            found += [Section(p) for p in profiles[k:end]]
+        k = end
+    return found
+
+
+def _one_area(profiles):
+    """The one flat face the areas make together (global), or None."""
+    try:
+        faces = [
+            extrude._to_global(f, obj) for obj, sub in profiles for f in extrude.local_faces(obj, sub)
+        ]
+        joined = merge_faces.refined(faces[0].multiFuse(faces[1:]))
+        return joined.Faces[0] if len(joined.Faces) == 1 else None
+    except Exception:
+        return None
+
+
 def sections_of(profiles):
     profiles = normalize(profiles)
     if len(profiles) < 2:
         raise LoftError("Pick at least two profiles, in the order the loft goes through them.")
-    sections = [Section(p) for p in profiles]
+    sections = _joined_areas(profiles)
+    if len(sections) < 2:
+        raise LoftError("Pick at least two profiles, in the order the loft goes through them.")
     for i, sec in enumerate(sections):
         if sec.point is not None and 0 < i < len(sections) - 1:
             raise LoftError("A point can only be the first or the last profile of a loft.")
@@ -235,7 +279,7 @@ def _coplanar(a, b):
 
 def check_profiles(profiles):
     sections_of(profiles)
-    return normalize(profiles)
+    return extrude.settle_whole(normalize(profiles))
 
 
 # -- building the solid -------------------------------------------------------------------------
@@ -802,6 +846,8 @@ def _native_section(profile, body):
     if is_point(profile):
         return (obj, [sub]) if is_sketch(obj) and sub.startswith("Vertex") else None
     if is_sketch(obj):
+        if extrude.has_open_line(obj):
+            return None  # (FreeCAD's Loft takes the whole sketch and fails on the open line)
         try:
             whole = {extrude.key(p) for p in extrude.expand_whole([(obj, "")])}
             picked = {extrude.key(p) for p in extrude.expand_whole([profile])}

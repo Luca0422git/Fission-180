@@ -340,7 +340,7 @@ def overlay_lines(body, sketches, half_length):
 # -- profiles ----------------------------------------------------------------------------------
 def check_profiles(profiles):
     """Raise RevolveError unless every profile is a flat closed area."""
-    profiles = normalize(profiles)
+    profiles = extrude.settle_whole(normalize(profiles))
     if not profiles:
         raise RevolveError("Select a profile: click inside a sketch area or on a flat face.")
     for obj, sub in profiles:

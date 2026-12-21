@@ -184,7 +184,7 @@ def single(options):
 
 # -- profiles ---------------------------------------------------------------------------------
 def check_profiles(profiles):
-    profiles = normalize(profiles)
+    profiles = extrude.settle_whole(normalize(profiles))
     if not profiles:
         raise SweepError("Select a profile: click inside a sketch area or on a flat face.")
     for obj, sub in profiles:
@@ -897,6 +897,8 @@ def _native_profile(profiles, body):
     if owner_body(obj) is not body or obj is body:
         return None
     if is_sketch(obj):
+        if extrude.has_open_line(obj):
+            return None  # (FreeCAD's Pipe takes the whole sketch and fails on the open line)
         try:
             whole = {k for k in (extrude.key(p) for p in extrude.expand_whole([(obj, "")]))}
             picked = {extrude.key(p) for p in extrude.expand_whole(profiles)}
