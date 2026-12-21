@@ -4,6 +4,22 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-21: VR menu bugs on the Quest, patch 0.1.0-beta.4.5.3 prepared (session_01FXUmC61yiA69kiCkpNBTtJ).**
+Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both in Quest mode's tests):
+- [x] A stacked menus: in Quest mode Qt 6.8's activePopupWidget() never reports a pop-up (all windows
+  off-screen), so nothing saw an open menu. vr_pointer.open_popup() falls back on the newest visible
+  off-screen pop-up; A closes an open pop-up wherever it lands (vr_panels); marking_menu.close_open().
+- [x] The menu's solid rectangle: QWidget.grab() ignores masks; vr_panels MirrorPanel.picture() clears
+  what is outside the mask (a press there counts as outside the menu).
+- [x] "Repeat Repeat Measure": the menu now remembers the command under its own name.
+- [ ] **Open: "after extruding I could not sketch"** (no plane squares pickable, faces selectable but no
+  sketch on them). Not reproduced: in the pretend Quest, Create Sketch after an Extrude works on the top
+  face and on XZ (quest_journey_steps QJ6b/QJ6c), and 5 stacked menus did not block it. Asked Luca what
+  he extruded (his last photo: a big circle sketch on XY), what came between, and what he saw.
+- [x] CI 50748845765 on 2e590a4180 green; xr_check.sh passed (gl4es and Android font steps skipped: their
+  pieces are not built here). Then VERSION 0.1.0-beta.4.5.3 + CHANGELOG.
+- [ ] **Luca:** say "release 4.5.3".
+
 **2026-12-18/19: after 4.5.1, patch 0.1.0-beta.4.5.2 prepared (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca:
 "continue to work through all the bugs, but only use like half of the swarm... slower and more efficient in
 token usage" (memory feedback_swarm_size). At most 3-4 helpers, none at the end.

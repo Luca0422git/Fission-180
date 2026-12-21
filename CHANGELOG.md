@@ -8,6 +8,20 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.5.3
+
+**A VR patch for the Quest: the right-click menu.** All in Fission 180's own files. On the Quest,
+install the new `.apk` from this page (the Quest app does not update itself yet).
+
+### Fixed
+
+- **A opens the right-click (radial) menu and A closes it again.** Pressing A over and over no
+  longer piles up menus you cannot get rid of: only one menu is ever open.
+- **The radial menu has no solid grey-blue rectangle behind it in VR**: only the ring, its
+  buttons and the list show, and clicking the empty space around the ring closes the menu, as on
+  the computer.
+- **The menu's Repeat button** says "Repeat Measure", not "Repeat Repeat Measure".
+
 ## 0.1.0-beta.4.5.2
 
 **A patch with the rest of the bug hunt: the fixes that were not ready for 4.5.1, two problems
