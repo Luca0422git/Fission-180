@@ -47,7 +47,9 @@ def _dirs(create=False):
 
 
 def _safe(name):
-    name = re.sub(r"[^A-Za-z0-9 _.-]+", "", str(name or "")).strip(" .")
+    # letters of every language are kept (before: "Fräsen" became "Frsen", a Japanese name
+    # was refused); what a file name cannot hold (/ \\ : * ? " < > |) goes
+    name = re.sub(r"[^\w .-]+", "", str(name or ""), flags=re.UNICODE).strip(" .")
     if not name:
         raise CamError("Give the library a name (letters, digits, spaces).")
     return name[:60]
@@ -335,13 +337,21 @@ def import_library(path):
         raise CamError("%s could not be read as a tool library: %s" % (path, exc))
     stem = os.path.splitext(os.path.basename(path))[0]
     found = []
+    skipped = 0
     if isinstance(data, dict) and data.get("kind") == EXPORT_KIND:
-        stem = str(data.get("name") or stem)
+        if isinstance(data.get("name"), str):
+            stem = data["name"] or stem
         for given in data.get("tools") or []:
+            if not isinstance(given, dict):
+                skipped += 1  # (not a tool: before, an AttributeError and no word)
+                continue
             found.append(core.tool(given))
     elif isinstance(data, dict) and isinstance(data.get("tools"), list):
         here = os.path.dirname(os.path.abspath(path))
         for entry in data["tools"]:
+            if not isinstance(entry, dict):
+                skipped += 1
+                continue
             rel = str(entry.get("path") or "")
             for folder in (here, os.path.join(os.path.dirname(here), "Bit")):
                 bit = os.path.join(folder, rel)
@@ -353,14 +363,21 @@ def import_library(path):
                 with open(bit, "r", encoding="utf-8") as handle:
                     tool = core.from_fctb(json.load(handle))
                 tool["number"] = int(entry.get("nr", tool["number"]))
-            except (OSError, ValueError, TypeError, CamError):
+            except (OSError, ValueError, TypeError, AttributeError, CamError):
+                skipped += 1
                 continue
             found.append(tool)
     elif isinstance(data, dict) and "shape" in data:
         found.append(core.from_fctb(data))
     if not found:
         raise CamError("%s holds no tool Fission 180 can read." % os.path.basename(path))
-    key = "local:" + _free_name(stem)
+    if skipped:
+        log("tool library %s: %d entries that are not tools left out" % (path, skipped))
+    try:
+        free = _free_name(stem)
+    except CamError:  # (a file name with nothing a library name can hold)
+        free = _free_name("Imported tools")
+    key = "local:" + free
     _write_list(key[6:], [])
     for tool in found:
         save_tool(key, dict(tool, id=""))

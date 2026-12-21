@@ -921,21 +921,24 @@ VIEW_COLUMNS = 2
 VIEW_MAX_H = 0.55  # a page taller than this with its sub-menus in place opens them as pages
 
 
-def nav_entries(entries, read, path=()):
+def nav_entries(entries, read, path=(), left_out=None):
     """The navigation bar's entries (ribbon_config.NAV_BAR, or a sub-menu of it) as ViewMenu
     takes them: None for a separator, ("sub", label, entries) for a sub-menu, ("item", label,
     enabled, checked, mark) for an entry. read(entry, path) -> (enabled, checked) is what the
     desktop shows for it now (vr_menus: resolved, greyed and ticked as the bar's button or
     drop-down); path: its place in the bar, indices with the separators counted. mark: "choice"
     (one of a sub-menu's choices, ticked when it is the current one: ribbon_config's checked=),
-    "toggle" (on or off by itself: toggle=) or None (no tick; checked None)."""
+    "toggle" (on or off by itself: toggle=) or None (no tick; checked None). left_out(entry): True
+    for one that is not offered here: ("gone",) keeps its place, so the others keep their path."""
     out = []
     for i, entry in enumerate(entries):
         here = path + (i,)
         if entry is None:
             out.append(None)
+        elif left_out is not None and left_out(entry):
+            out.append(("gone",))
         elif "submenu" in entry:
-            out.append(("sub", entry.get("label", ""), nav_entries(entry["submenu"], read, here)))
+            out.append(("sub", entry.get("label", ""), nav_entries(entry["submenu"], read, here, left_out)))
         else:
             enabled, checked = read(entry, here)
             mark = "choice" if entry.get("checked") else "toggle" if entry.get("toggle") else None
@@ -965,7 +968,7 @@ def view_back(path):
 
 def _leaf(entry):
     """A sub-menu of entries only (no sub-menus in it): shown in place, as a section."""
-    return entry[0] == "sub" and all(e is None or e[0] == "item" for e in entry[2])
+    return entry[0] == "sub" and all(e is None or e[0] in ("item", "gone") for e in entry[2])
 
 
 class ViewMenu:
@@ -1036,6 +1039,8 @@ class ViewMenu:
         if entry is None:  # a separator: the next part starts a new row, a little apart
             self._new_row()
             self._apart = self._placed > 0
+            return
+        if entry[0] == "gone":
             return
         if entry[0] == "sub":
             if self.inline and not in_section and _leaf(entry):

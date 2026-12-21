@@ -182,7 +182,8 @@ def _same_kind(value, default):
     if isinstance(default, bool):
         return isinstance(value, bool)
     if isinstance(default, (int, float)):
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
+        # (NaN and infinity stopped the solve with "syntax error")
+        return _number_ok(value)
     if isinstance(default, list):
         return isinstance(value, (list, tuple))
     return isinstance(value, type(default))
@@ -463,8 +464,9 @@ def _number_ok(value):
 
 def _vector_ok(vector):
     try:
-        return len(vector) == 3 and math.sqrt(sum(float(c) ** 2 for c in vector)) > 1e-12
-    except (TypeError, ValueError):
+        length = math.sqrt(sum(float(c) ** 2 for c in vector))
+        return len(vector) == 3 and math.isfinite(length) and length > 1e-12
+    except (TypeError, ValueError, OverflowError):
         return False
 
 
@@ -546,8 +548,14 @@ def material_problems(name, props):
     if not _positive(props.get("youngs_mpa")):
         problems.append("%s has no Young's modulus: choose another study material." % name)
     nu = props.get("poisson")
-    if not isinstance(nu, (int, float)) or not (0.0 <= nu < 0.5):
+    if not _number_ok(nu):
         problems.append("%s has no Poisson's ratio: choose another study material." % name)
+    elif not 0.0 <= nu < 0.5:
+        problems.append(
+            "%s's Poisson's ratio is %s: a stress study needs one from 0 to just under 0.5 (for "
+            "rubber use 0.49). Change it in the material, or choose another study material."
+            % (name, fmt(nu))
+        )
     return problems
 
 
@@ -947,6 +955,17 @@ def bearing_forces(points, weights, inward, direction, magnitude):
     into the material. Returns a list of [fx, fy, fz] adding up to the load along its
     direction."""
     d = unit_vector(direction)
+    # a direction askew to the hole pushes across it only: the part along the axis (the one
+    # direction no point of the faces looks in) is left out, the size stays what was asked
+    spread = [[sum(n[i] * n[j] for n in inward) for j in range(3)] for i in range(3)]
+    values, vectors = _jacobi(spread)
+    least = min(range(3), key=lambda i: values[i])
+    if values[least] <= 1e-6 * max(values) and sorted(values)[1] > 1e-6 * max(values):
+        axis = unit_vector(vectors[least])
+        along = _dot(d, axis)
+        across = [d[i] - along * axis[i] for i in range(3)]
+        if _norm(across) > 1e-6:
+            d = unit_vector(across)
     raw = []
     for w, n in zip(weights, inward):
         cos = max(-1.0, min(1.0, _dot(n, d)))
@@ -1527,6 +1546,51 @@ def describe_free_mode(mode, size=None):
     )
 
 
+def describe_free_modes(modes, size=None):
+    """describe_free_mode of each of `modes`; the three turns about one point (a model held at
+    one corner) in one sentence, not as three odd axes through it."""
+    if len(modes) == 3 and all(kind == "turn" for kind, _d, _t in modes):
+        # the point nearest to the three axes: sum(I - d d^T) p = sum(I - d d^T) t
+        m, v = [[0.0] * 3 for _ in range(3)], [0.0] * 3
+        for _kind, d, t in modes:
+            for i in range(3):
+                for j in range(3):
+                    share = (1.0 if i == j else 0.0) - d[i] * d[j]
+                    m[i][j] += share
+                    v[i] += share * t[j]
+        try:
+            point = _solve3(m, v)
+        except Exception:
+            point = None
+        scale = max([abs(float(size or 0.0)), 1.0] + [abs(c) for _k, _d, t in modes for c in t])
+        if point is not None and all(
+            _norm(_cross(_sub(point, t), d)) <= 1e-6 * scale for _k, d, t in modes
+        ):
+            return [
+                "turn any way about the point (%s)"
+                % ", ".join(fmt(round(c, 2), 8) for c in _clean_coords(point, 1e-6 * scale))
+            ]
+    return [describe_free_mode(mode, size) for mode in modes]
+
+
+def bends_that_far(moved, strain, size):
+    """A solve moved the model by `moved` mm, more than its own size: True when the model is
+    held and really bends that far (a far too big load, a far too soft material), False when a
+    part moves as a whole because nothing stops it. `strain`: the largest strain (any part of
+    it). Bending moves a part by its strain times its length, times how slender it is (a beam
+    a hundred times as long as thick: about 70); a part that is loose moves without strain."""
+    if not (math.isfinite(moved) and math.isfinite(strain)) or strain <= 0:
+        return False
+    return moved <= 1.0e4 * strain * size
+
+
+OVERLOADED = (
+    "The load is far too big for this model: it would bend by %s mm, more than its own size, "
+    "and break long before that. Check the size of the loads and their units, the study "
+    "material, and that the model is as thick as you meant."
+)
+
+
 # -- what the programs say, in sentences -----------------------------------------------------------
 def solver_failure(output):
     """CalculiX's complaint (its printed output) as a sentence a person can act on."""
@@ -1543,11 +1607,16 @@ def solver_failure(output):
             "or tight curves): try a smaller Average Element Size, or a Local Mesh Control on "
             "the thin or curved faces."
         )
-    if (
-        "dependent dof" in text
-        or "is used as dependent" in text
-        or ("mpc" in text and "error" in text)
-    ):
+    if "increment size smaller than minimum" in text or "increments reached" in text:
+        # (only a solve in steps, with Separation or Rough contacts, has increments)
+        return (
+            "The model does not come to rest: the loads pull or tip a body off its Separation "
+            "or Rough contact, which holds nothing back when it opens. Add a constraint to "
+            "that body, make the contact Bonded, or check the direction of the loads."
+        )
+    # (every solve with contacts prints "Decascading the MPC's": only an error line counts)
+    errors = " ".join(line for line in text.splitlines() if "error" in line)
+    if "dependent dof" in text or "is used as dependent" in text or "mpc" in errors:
         return (
             "Two constraints hold the same corner or edge in ways that cannot both be true: "
             "suppress one of them, or move one to a different face."
@@ -1681,6 +1750,13 @@ ROUGH_FRICTION = 1.0e4
 # each other by about 1/CONTACT_PENALTY of an element's strain (two 10 mm steel blocks pressed
 # 0.01 mm: 50 gave 0.5 % too soft, 500 0.05 %, with no more increments)
 CONTACT_PENALTY = 500.0
+# MPa an opened contact still pulls (CalculiX's sigma-infinity). Left out, CalculiX takes a
+# value of its own, some MPa: 300 N pulled a 10 x 10 mm block off its Rough contact and the
+# study "solved" as if they were glued.
+CONTACT_PULL = 0.01
+# the smallest step of a solve with contacts (part of the load): a body that tips off its
+# contact otherwise crept on in ever smaller steps for many minutes
+CONTACT_MIN_STEP = 1.0e-3
 
 
 def contact_type_available(key):
@@ -1792,6 +1868,21 @@ THIN_WALL_NODES = 120000
 # nodes per element volume (h^3) of a tetrahedral mesh, measured on Gmsh's meshes of plates
 # (parabolic: 25 to 33; linear about a seventh)
 NODES_PER_CUBE = {"parabolic": 30.0, "linear": 4.5}
+
+
+# Meshes past what a computer solves (300 000 nodes took CalculiX over 6 GB and 9 minutes)
+MANY_NODES = 300000
+TOO_MANY_NODES = 3000000
+# nodes per element volume in a part several elements thick, measured on a 100 x 10 x 10 mm bar
+# (1 mm: 75 160 nodes = 7.5; 1.5 mm: 25 486 = 8.6): a plate one element thick has up to four
+# times as many (NODES_PER_CUBE), so this is what a mesh has at least
+SOLID_NODES_PER_CUBE = {"parabolic": 7.5, "linear": 1.0}
+
+
+def mesh_nodes(parts, order="parabolic"):
+    """About how many nodes a mesh gets at least. parts: [(volume mm3, element size mm)]."""
+    per = SOLID_NODES_PER_CUBE.get(order, SOLID_NODES_PER_CUBE["parabolic"])
+    return per * sum(max(volume, 0.0) / max(size, 1e-6) ** 3 for volume, size in parts)
 
 
 def thin_wall_sizes(bodies, order="parabolic", factor=THIN_WALL_FACTOR, budget=THIN_WALL_NODES):
@@ -1984,7 +2075,8 @@ def precheck(summary):
     "constraints": [(kind, picks count, suppressed)], "loads": [...], "gravity": bool,
     "safety_basis", "lost": [item labels whose picks are gone], "loose": [bodies held by
     nothing], "overlaps": [(body, body, volume mm3)], "twice": [(item, item)] constrained on
-    the same face, "remove_rigid": bool, "order": "parabolic" | "linear"}"""
+    the same face, "remove_rigid": bool, "order": "parabolic" | "linear", "mesh_nodes": about
+    how many nodes the mesh gets, "held_loads": [load labels] only on faces held completely}"""
     out = []
     bodies = summary.get("bodies") or []
     remove_rigid = bool(summary.get("remove_rigid"))
@@ -2038,6 +2130,32 @@ def precheck(summary):
     loads = [c for c in summary.get("loads") or [] if not c[2]]
     if bodies and not loads and not summary.get("gravity"):
         out.append(("warning", "Nothing pushes on the model: add a load or switch gravity on."))
+    for label in summary.get("held_loads") or []:
+        out.append(
+            (
+                "warning",
+                "%s pushes only on faces that a Fixed constraint holds still, so it does "
+                "nothing to the model: put it on another face." % label,
+            )
+        )
+    nodes = float(summary.get("mesh_nodes") or 0.0)
+    if nodes > MANY_NODES:
+        millions = nodes / 1.0e6
+        about = "about %s million nodes" % (
+            fmt(millions, 2) if millions < 10 else "{:,.0f}".format(millions).replace(",", " ")
+        )
+        if nodes > TOO_MANY_NODES:
+            text = (
+                "The mesh would have %s, more than a computer can solve: make the Average "
+                "Element Size larger (Study Settings > Mesh), and use a Local Mesh Control only "
+                "on the small faces where the stress matters." % about
+            )
+        else:
+            text = (
+                "The mesh would have %s: the solve can take many minutes and many GB of "
+                "memory. A larger Average Element Size solves faster." % about
+            )
+        out.append(("error" if nodes > TOO_MANY_NODES else "warning", text))
     for label in summary.get("lost") or []:
         out.append(("error", "%s lost what it was on: edit it and pick again." % label))
     if not remove_rigid:

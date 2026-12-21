@@ -37,7 +37,11 @@ are 24404.5 mm3.
 next sketches and extrudes go into it (Fusion: a new body, or a new component for parts that
 move). The lid sits on the box (z = 30 to 33). The plug hangs 3 mm down from the lid's
 underside: a sketch on XY at offset 30 extruded with `flip: true` goes down (-Z). Its outline
-is the box's inside (76 x 56) minus 0.2 mm on every side.
+is the box's inside (76 x 56) minus 0.2 mm on every side. Until its corners are rounded (step
+3) the plug's sharp corners still reach into the box's r 3 inside corners, so an extrude would
+join the box too (it joins every body it reaches, as Fusion's Extrude): `bodies` names the
+lid alone (its first extrude, `Extrude2`), as clicking the box out of Fusion's Objects To
+Join does.
 
 ```json fission180-calls
 [
@@ -48,7 +52,8 @@ is the box's inside (76 x 56) minus 0.2 mm on every side.
    "expect": {"contains": ["Lid: 14400 mm3"]}},
   {"tool": "create_sketch", "args": {"plane": "XY", "offset": 30, "geometry": [
     {"rect": [2.2, 2.2, 77.8, 57.8]}]}},
-  {"tool": "extrude", "args": {"profile": "Sketch3", "distance": 3, "flip": true},
+  {"tool": "extrude", "args": {"profile": "Sketch3", "distance": 3, "flip": true,
+    "bodies": ["Extrude2"]},
    "expect": {"contains": ["Lid: 27010.1 mm3", "80 x 60 x 6 mm"]}}
 ]
 ```

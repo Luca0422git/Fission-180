@@ -1167,7 +1167,9 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         try:
             self.type_box.setCurrentIndex(0 if spec["type"] == "text" else 1)
             self.text_box.setPlainText(spec["text"])
-            self.height.setText(self.formula or _number(spec["height"]))
+            shown = self.formula or _height_text(self.doc, spec["height"])
+            self.height_shown = (shown, spec["height"], self.formula)
+            self.height.setText(shown)
             self.angle.setText(_number(spec["angle"]))
             self.font_box.setEditText(spec["font"])
             index = self.font_box.findText(spec["font"])
@@ -1243,7 +1245,10 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         errors = []
         height_text = self.height.text().strip()
         try:
-            value, formula = _read_value(self.doc, height_text, "mm")
+            if height_text == self.height_shown[0]:  # (not typed over: not its rounded text)
+                _shown, value, formula = self.height_shown
+            else:
+                value, formula = _read_value(self.doc, height_text, "mm")
             core.check_height(value)
             spec["height"] = value
             self.formula = formula
@@ -1722,25 +1727,29 @@ def _number(value):
     return "0" if text_value in ("-0", "") else text_value
 
 
+def _height_text(doc, height):
+    """The Height as its box shows it: a plain number in a millimetre design, else in the
+    design's units (0.5 typed in an inch design was half a millimetre, 2026-12-21 hunt)."""
+    from . import parameters
+
+    unit = parameters.design_unit(doc)
+    return _number(height) if unit == "mm" else parameters.value_text(height, unit)
+
+
 def _read_value(doc, typed, unit):
     """(value, formula) of a field: a number ("5", "5 mm", "0.2 in") or a formula of
-    parameters ("h * 2", "=h+1"): then formula is the text to keep on the property."""
+    parameters ("h * 2", "=h+1"): then formula is the text to keep on the property. Read the
+    way every value box is (parameters.read): a length without a unit is in the design's."""
     typed = (typed or "").strip()
     if not typed:
         raise core.TextError("type a value")
-    try:
-        quantity = App.Units.Quantity(typed)
-        if quantity.Unit == App.Units.Quantity(1.0).Unit:
-            return float(quantity.Value), ""
-        return float(quantity.getValueAs(unit).Value), ""
-    except Exception:
-        pass
-    from . import extrude
+    from . import parameters
 
     try:
-        return extrude.evaluate(doc, typed), typed.lstrip("=").strip()
+        got = parameters.read(doc, typed, unit)
     except Exception as exc:
         raise core.TextError(str(exc))
+    return got.value, "" if got.plain else got.formula
 
 
 def _curve_under_mouse(sketch):

@@ -24,6 +24,7 @@ Write a solved study's report as one HTML file (Fusion's Report): the design, th
 | `upper` | number |  | `6.0` | > 0 | above this the part is stronger than needed |
 | `more_studies` | array of strings |  |  | at least 1 item(s) | more solved studies in the same report |
 | `pictures` | boolean |  | `false` |  | pictures of the results (needs the window) |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 

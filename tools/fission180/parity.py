@@ -716,7 +716,10 @@ def main(argv=None):
             return 1
         log("checklist up to date (%s)" % headline(results))
         return 0
-    shown = os.path.relpath(target, args.repo)
+    try:
+        shown = os.path.relpath(target, args.repo)
+    except ValueError:  # (another drive, on Windows)
+        shown = target
     try:
         with open(target, encoding="utf-8") as handle:
             old = handle.read()

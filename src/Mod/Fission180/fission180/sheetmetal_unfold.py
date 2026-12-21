@@ -173,6 +173,8 @@ class FaceMap:
         self.angle = 0.0
         self.concave = False
         self.normal_in = None  # into the material at the entry line (bends)
+        self.came_from = None  # the face it was reached from
+        self.leads_on = False  # another face of the sheet follows it (a bend: its wall)
 
     # angle of a point of the bend from its entry line, >= 0 along the face
     def phi(self, point):
@@ -502,8 +504,12 @@ def unfold(
                     continue
                 if other in maps:
                     _check_loop(cur, maps[other], edge, T)
+                    if other != cur.came_from:
+                        cur.leads_on = True
                     continue
                 fmap = _new_map(other, face, cur, edge, T, k, all_bends, picks)
+                cur.leads_on = True
+                fmap.came_from = cur.index
                 maps[other] = fmap
                 order.append(fmap)
                 queue.append(fmap)
@@ -555,7 +561,8 @@ def unfold(
         raise UnfoldError("the unfolded shape falls apart into %d pieces" % len(fused.Solids))
     result.shape = fused.Solids[0]
     result.flat = all(m.kind != "kept" for m in order)
-    result.bends = [_bend_lines(m, T) for m in order if m.kind == "bend"] + sharp
+    developed = [m for m in order if m.kind == "bend"]
+    result.bends = [_bend_lines(m, T) for m in developed if not _scrap(m, developed)] + sharp
     return result
 
 
@@ -735,6 +742,12 @@ def _new_map(index, face, parent, edge, T, k, all_bends, picks):
     fmap.tangent = axis.cross(fmap.rho0) * fmap.sign
     fmap.angle = max(fmap.phi(v.Point) for v in face.Vertexes) if face.Vertexes else 0.0
     if all_bends or _bend_matches(fmap, picks):
+        if fmap.rn <= LIN_TOL:
+            raise UnfoldError(
+                "the bend at Face%d has no length laid flat, because its bend radius and the "
+                "K factor are both 0: give the sheet metal rule a K factor above 0 (0.44 is "
+                "usual)" % (index + 1)
+            )
         fmap.parent = rigid
     else:
         fmap.kind = "kept"
@@ -858,6 +871,38 @@ def _slab(fmap, T):
     out = slab.copy()
     out.transformShape(fmap.parent)
     return out
+
+
+def _scrap(fmap, bends):
+    """fmap is a scrap of another bend that a cut left standing: a corner relief (Round,
+    Tangent) or a hole through part of a bend leaves a small piece of the bend's round face on
+    the wall, curved a few degrees. It lies flat with its bend but is no bend of its own: it
+    had its own bend lines (10 degrees) beside the real ones on the flat pattern, in its DXF
+    and in the drawing's bend table. A scrap is on the same axis and radius as a bend that
+    turns further and covers it, and ends nowhere (no wall after it). One that starts where
+    that bend starts is a scrap only when it runs out in a cut; when it ends in a straight
+    edge along the axis it is a short bend beside a longer one (two rolled hems)."""
+    if fmap.leads_on:
+        return False
+    for other in bends:
+        if other is fmap or other.angle <= fmap.angle + 1e-6:
+            continue
+        if abs(other.radius - fmap.radius) > LIN_TOL or other.concave != fmap.concave:
+            continue
+        if not _same_line(fmap.center, fmap.axis, other.center, other.axis):
+            continue
+        spots = [v.Point for v in fmap.face.Vertexes]
+        if any(other.phi(p) > other.angle + 1e-6 for p in spots):
+            continue  # (outside that bend's turn)
+        starts_with_it = other.phi(fmap.center + fmap.rho0 * fmap.radius) < 1e-6
+        if starts_with_it and any(
+            len(e.Vertexes) == 2
+            and all(abs(fmap.phi(v.Point) - fmap.angle) < 1e-6 for v in e.Vertexes)
+            for e in fmap.face.Edges
+        ):
+            continue
+        return True
+    return False
 
 
 def _bend_lines(fmap, T):

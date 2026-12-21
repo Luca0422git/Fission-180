@@ -54,6 +54,12 @@ QM   (after QJ11, the extruded design open again; A and the trigger through VR's
      design; a closed menu leaves no pop-up and no panel behind; then Y > Create Sketch and the
      trigger on the XY square open a sketch, Y > Finish Sketch.
 
+QT, QU (Luca's Quest, 2026-12-21) a big cylinder: a sketch and a circle on its top face with VR's own
+     trigger; the see-through part of a panel lets the laser through, the part that is seen takes
+     it; a plane square under the laser lights, the laser ends on it and the trigger takes it also
+     where the solid's curved side is in the way; one bad number in the pointer does not leave the
+     laser going through everything.
+
 Steps that wait for a fix being made elsewhere are listed in WAITING_FOR (each says which fix and
 what the journey does meanwhile); delete the entry once that fix has landed (or name the step in
 FISSION180_QJ_ENABLE to try it first), so the test then does it the VR way. A waiting step never
@@ -1808,6 +1814,245 @@ def qt_again_check():
     h.check("QT ... and afterwards VR's trigger still reaches the design: another sketch on the top face",
             plane is not None and abs(plane[0].z - QT_H) < 1e-6, (plane, _laser_state(), task_name(), _laser_m()))
 
+
+
+# -- QU: what a person cannot see never takes the laser, and what takes a click shows it (Luca's
+# Quest, 2026-12-21, with a solid as big as furniture: the laser "going straight thorugh the 3
+# plane selectors"; his hands beside or in the solid). Real layers, both hands -----------------
+def qu_clear():
+    """A panel whose picture is see-through but for a strip at its top, on the left controller,
+    between the right hand and the solid's top face (as the task panel was for some frames after
+    Create Sketch's click: 19 x 30 cm, empty)."""
+    from fission180 import vr_math, vr_panels
+
+    world = ctx().world
+    eye, spot = world.to_room(tuple(EYE)), world.to_room(tuple(_qt_top(-70.0, 30.0)))
+    d = vr_math.normalized(vr_math.sub(spot, eye))
+    middle = vr_math.add(eye, vr_math.mul(d, 0.6 * vr_math.length(vr_math.sub(spot, eye))))
+    J["qu_panel"] = panel = vr_panels.Panel("see-through test", 0.12, 0.12, ctx().room.overlay)
+    panel.set_pose((middle, vr_math.between((0.0, 0.0, 1.0), vr_math.mul(d, -1.0))))
+    white = QtGui.QColor(255, 255, 255)
+    panel.paint(lambda painter, w, _h: painter.fillRect(0, 0, w, 20, white))
+    hands().then(6, right=_right_on_design(tuple(_qt_top(-70.0, 30.0))))
+
+
+qu_clear.done = lambda: hands().done()
+qu_clear.done_what = "the laser through a see-through panel onto the top face"
+
+
+def qu_clear_check():
+    laser, hit = ctx().laser, slot("pointer").pointer.hit
+    h.check("QU the laser goes through a panel's see-through part to the design behind it",
+            laser.claimed is None and hit is not None and abs(hit[2] - QT_H) < 1.0, (laser.claimed, hit))
+    hands().then(6, right=_right_on_panel(J["qu_panel"], 0.5, 0.05))
+
+
+qu_clear_check.done = lambda: hands().done()
+qu_clear_check.done_what = "the laser on the panel's painted strip"
+
+
+def qu_seen_check():
+    panels = slot("panels")
+    h.check("QU ... and a part of it that is seen takes the laser", ctx().laser.claimed == "panels"
+            and panels.hit is not None and panels.hit[0] is J["qu_panel"], (ctx().laser.claimed, panels.hit))
+    J.pop("qu_panel").destroy()
+
+
+def qu_zoomed_in():
+    """The desktop's camera, which nobody in the headset sees, zoomed far in: Create Sketch's
+    squares took their size from it (0.65 mm in a design never zoomed to fit)."""
+    camera = ctx().view.getCameraNode()
+    for name in ("height", "heightAngle"):
+        field = getattr(camera, name, None)
+        if field is not None:
+            J["qu_camera"] = (name, float(field.getValue()))
+            field.setValue(field.getValue() * 0.001)
+
+
+def _square_seen():
+    """(degrees, room metres) a plane square is across, from the head."""
+    p, c = picker(), ctx()
+    metres = p.size * c.world.scale * 0.001
+    away = math.dist(c.world.to_room(tuple(p.placement.Base)), c.frame.head[0])
+    return math.degrees(math.atan2(metres, away)), metres
+
+
+def _square_fits():
+    degrees, metres = _square_seen()
+    return 5.0 <= degrees <= 16.0 and 0.03 <= metres <= 0.26
+
+
+def qu_size_check():
+    from fission180 import taskui
+
+    h.check("QU a plane square is a comfortable size in the headset, whatever the desktop's camera shows",
+            _square_fits(), _square_seen())
+    size = taskui.handle_size_at(ctx().view, V(0, 0, QT_H), lo=0.0)
+    h.check("QU ... and so is a drag arrow sized in millimetres", 5.0 <= size <= 200.0, size)
+    ctx().world.scale = 0.2
+    mark()
+
+
+qu_size_check.ready = lambda: picker() is not None
+qu_size_check.ready_what = "Create Sketch's plane squares (the desktop's camera zoomed far in)"
+qu_size_check.done = lambda: _square_fits() or frames_since(120)()
+qu_size_check.done_what = "the squares sized again for the world zoomed out to a fifth"
+
+
+def qu_scaled_check():
+    h.check("QU ... also with the world zoomed out to a fifth", _square_fits(), _square_seen())
+    ctx().world.scale = 1.0
+    name, value = J.pop("qu_camera")
+    getattr(ctx().view.getCameraNode(), name).setValue(value)
+    mark()
+
+
+qu_scaled_check.done = lambda: _square_fits() or frames_since(120)()
+qu_scaled_check.done_what = "the squares sized again at true size"
+
+
+def qu_front():
+    """A square standing in the air in front of the flat top face: the laser meets it first."""
+    p = picker()
+    J["qu_target"] = target = p.spot("XZ_Plane", 0.0, 0.0)
+    world = ctx().world
+    hands().then(6, right=_right_ray(world.to_room(tuple(target + V(60.0, -300.0, 150.0))),
+                                     world.to_room(tuple(target))))
+
+
+qu_front.ready = lambda: picker() is not None
+qu_front.ready_what = "Create Sketch's plane squares (one standing over the big cylinder)"
+qu_front.done = lambda: hands().done()
+qu_front.done_what = "the laser on the XZ square, the top face behind it"
+
+
+def qu_front_check():
+    world, laser = ctx().world, ctx().laser
+    end = world.to_design(tuple(o + d * laser.distance for o, d in zip(laser.origin, laser.direction)))
+    h.check("QU a square in front of a flat face lights and the laser ends on it, not on the face behind",
+            picker().plane_lit() == "XZ_Plane" and (V(*end) - J["qu_target"]).Length < 2.0,
+            (picker().plane_lit(), end, J["qu_target"]))
+    hands().then(6, right=_right_on_design(tuple(_qt_top(-70.0, 30.0))))
+
+
+qu_front_check.done = lambda: hands().done()
+qu_front_check.done_what = "the laser on the top face beside the squares"
+
+
+def qu_beside_check():
+    hit = slot("pointer").pointer.hit
+    h.check("QU ... and beside the squares the flat face has the laser", picker().plane_lit() is None
+            and hit is not None and abs(hit[2] - QT_H) < 1.0, (picker().plane_lit(), hit))
+
+
+def _qu_ray():
+    """The right hand's state: low beside the solid, the laser through its curved side to the
+    middle of the XY square (the square is drawn over the solid)."""
+    world = ctx().world
+    target = picker().spot("XY_Plane", 0.0, 0.0)
+    J["qu_target"] = target
+    return _right_ray(world.to_room(tuple(target + V(260.0, -260.0, 12.0))), world.to_room(tuple(target)))
+
+
+def qu_square():
+    hands().then(6, right=_qu_ray())
+
+
+qu_square.ready = lambda: picker() is not None
+qu_square.ready_what = "Create Sketch's plane squares (inside the big cylinder)"
+qu_square.done = lambda: hands().done()
+qu_square.done_what = "the laser from beside the solid on the XY square"
+
+
+def qu_square_check():
+    world, laser = ctx().world, ctx().laser
+    end = world.to_design(tuple(o + d * laser.distance for o, d in zip(laser.origin, laser.direction)))
+    h.check("QU a plane square under the laser lights up, also where the solid's curved side is in the way",
+            picker().plane_lit() == "XY_Plane", picker().plane_lit())
+    h.check("QU ... and the drawn laser ends on it", (V(*end) - J["qu_target"]).Length < 2.0, (end, J["qu_target"]))
+    mark()
+    right_press(_qu_ray(), "trigger")
+
+
+qu_square_check.done = lambda: hands().done() and (h.in_sketch() is not None or frames_since(30)())
+qu_square_check.done_what = "the trigger on the square: a sketch, or 30 frames"
+
+
+def qu_sketch_check():
+    h.check("QU the trigger on it opens a sketch on XY", _plane_name(_sketch_plane()) == "XY"
+            and abs(_sketch_plane()[0].z) < 1e-6, (_sketch_plane(), task_name()))
+    # a square corner (100 mm sides) with the desktop's camera zoomed far in: its 90 degree mark
+    import Part
+    import Sketcher
+
+    camera = ctx().view.getCameraNode()
+    name = "height" if hasattr(camera, "height") else "heightAngle"
+    J["qu_camera"] = (name, float(getattr(camera, name).getValue()))
+    getattr(camera, name).setValue(J["qu_camera"][1] * 0.001)
+    sketch = h.in_sketch()
+    first = sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(100, 0, 0)), False)
+    second = sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(0, 100, 0)), False)
+    for what in (("Coincident", first, 1, second, 1), ("Horizontal", first), ("Vertical", second)):
+        sketch.addConstraint(Sketcher.Constraint(*what))
+    App.ActiveDocument.recompute()
+
+
+def _mark_mm():
+    """How far the sketch's right-angle mark reaches (mm), 0 with none drawn."""
+    from fission180 import sketch_mode
+
+    marks = sketch_mode.current().right_angles
+    points = [p.getValue() for p in marks.coords.point.getValues()] if marks.found else []
+    return max([max(abs(c) for c in p) for p in points] or [0.0])
+
+
+def qu_mark_check():
+    h.check("QU a sketch's right-angle mark can be seen in the headset, whatever the desktop's camera shows",
+            2.0 <= _mark_mm() <= 40.0, _mark_mm())
+    name, value = J.pop("qu_camera")
+    getattr(ctx().view.getCameraNode(), name).setValue(value)
+
+
+def _corner_found():
+    from fission180 import sketch_mode
+
+    session = sketch_mode.current()
+    return session is not None and bool(session.right_angles.found)
+
+
+qu_mark_check.ready = _corner_found
+qu_mark_check.ready_what = "the square corner's mark"
+
+
+def qu_broken():
+    """One bad number in the pointer (an endless distance): before, every frame after it failed on
+    it, so the snap cursor went and the laser went through everything until VR started again."""
+    J["qu_said"] = []
+    slot("pointer").pointer.depth = float("inf")
+    hands().then(8, right=_right_on_design(tuple(_qt_top(-50.0, 40.0))))
+
+
+def _qu_broken_done():
+    J["qu_said"] += h.new_errors()  # (its one line is expected: read in the check)
+    return hands().done()
+
+
+qu_broken.done = _qu_broken_done
+qu_broken.done_what = "the laser on the top face after a bad number in the pointer"
+
+
+def qu_broken_check():
+    said = J.pop("qu_said")
+    pointer_now = slot("pointer").pointer
+    h.check("QU the pointer gets over a bad number by itself: the laser is on the design again",
+            pointer_now is not None and pointer_now.hit is not None and len(said) <= 1
+            and (V(*pointer_now.hit) - _qt_top(-50.0, 40.0)).Length < 2.0  # (not the hit from before)
+            and all("VR pointer" in line for line in said),
+            (pointer_now and pointer_now.depth, pointer_now and pointer_now.hit, said))
+    if pointer_now is not None and not math.isfinite(pointer_now.depth or 0.0):
+        pointer_now.depth = None  # (the later steps run also when this one failed)
+
+
 def qm_end():
     from fission180 import vr_settings
 
@@ -1957,5 +2202,10 @@ STEPS = (
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qt_again, qt_again_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + [qu_clear, qu_clear_check, qu_seen_check, qu_zoomed_in]
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qu_size_check, qu_scaled_check, qu_front, qu_front_check, qu_beside_check, qu_square, qu_square_check, qu_sketch_check, qu_mark_check]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + [qu_broken, qu_broken_check]
     + [qm_end, qj_end]
 )

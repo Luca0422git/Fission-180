@@ -3,6 +3,8 @@
 as the Joint dialog: a pick on each component, a snap point on it, align, solve), Ground,
 Physical Material (material.py) and Appearance (appearance.py)."""
 
+import math
+
 import FreeCAD as App
 
 from .. import bridge_core
@@ -156,6 +158,25 @@ def _part_and_pick(ctx, side, what):
     return pick, snap
 
 
+def _moved_words(part, was):
+    """Where a component went, also when it was turned: a joint faces the two picks to each
+    other, and "now at [0, 0, 0]" of a shaft turned upside down on the spot told an agent
+    nothing had happened to it (the hunt of 2026-12-21)."""
+    now = part.Placement
+    # (+ 0.0: no "-0")
+    text = "%s (now at [%.6g, %.6g, %.6g]" % (
+        (part.Label,) + tuple(round(v, 6) + 0.0 for v in now.Base)
+    )
+    turn = now.Rotation.multiply(was.Rotation.inverted())
+    angle = math.degrees(turn.Angle)
+    if min(angle, 360.0 - angle) > 0.01:
+        axis = tuple(round(v, 4) + 0.0 for v in turn.Axis)
+        text += ", turned %.6g degrees about [%.4g, %.4g, %.4g]" % ((angle,) + axis)
+        if abs(angle - 180.0) < 0.01:
+            text += ": flip turns it over the other way"
+    return text + ")"
+
+
 @action("joint")
 def joint(ctx, args):
     from ... import joints
@@ -195,10 +216,7 @@ def joint(ctx, args):
         made.Name,
     )
     if moved:
-        text += " Moved: %s (now at %s)." % (
-            ", ".join(p.Label for p in moved),
-            ", ".join("[%.6g, %.6g, %.6g]" % tuple(p.Placement.Base) for p in moved),
-        )
+        text += " Moved: %s." % "; ".join(_moved_words(p, before[p.Name]) for p in moved)
     problem = joints.solve_message(code)
     if problem:
         text += " " + problem

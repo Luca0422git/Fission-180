@@ -35,14 +35,19 @@ def is_modified(ctx, doc):
 
 
 def _check_overwrite(ctx, paths, own=None):
-    """Refuse (headless) or ask the person once (the window) when the file, or any of the
-    files (a list: One File Per Body), already exists."""
+    """A file that is there already (or any of the files: a list, One File Per Body) is
+    replaced when the call says overwrite (or the host replaces files: headless
+    --allow-overwrite), else refused with its name. Nobody is asked: a question waited all
+    night for a person in the 2026-12-20 report, and Fission 180 refused every other call
+    meanwhile."""
     from ... import versions
 
     if isinstance(paths, str):
         paths = [paths]
     taken = [p for p in paths if os.path.exists(p) and not (own and versions.same_path(p, own))]
     if not taken:
+        return
+    if (getattr(ctx, "args", None) or {}).get("overwrite"):
         return
     what = taken[0] if len(taken) == 1 else taken
     if not ctx.host.confirm_overwrite(what):
@@ -72,7 +77,7 @@ def _settle_after_undo(doc):
         stale = bool(undo_fast.touched(doc))  # (the objects timeline_ui.after_undo looks at)
         if not stale or undo_fast.settle_without_rebuild(doc):
             return
-        timeline_ops.recompute(doc)
+        timeline_ops.recompute_kept(doc)
     except Exception as exc:
         warn("AI undo: %s" % exc)
         doc.recompute()

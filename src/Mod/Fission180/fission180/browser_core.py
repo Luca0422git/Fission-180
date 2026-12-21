@@ -282,6 +282,8 @@ def _folders(objects, active_body, component):
                 ) + "Grounded: it cannot move"
             bodies.append(node)
         elif type_id in MESH_TYPES:
+            if obj.get("empty"):
+                continue  # a half or part its step does not make now
             bodies.append(
                 _item(
                     "mesh:",

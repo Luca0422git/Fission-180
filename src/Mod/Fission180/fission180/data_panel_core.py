@@ -15,6 +15,7 @@ folder moves it.
 import os
 import time
 
+from . import os_files
 from . import versions as store
 
 # A design dragged out of the panel carries its file in this format (and as a file URL,
@@ -277,6 +278,8 @@ def name_refusal(parent, name, old=None, exists=os.path.exists):
     if not typed:
         return "Type a name."
     typed = " ".join(typed.split())
+    if os_files.reserved(typed):
+        return "Windows keeps the name %s for itself. Choose another name." % typed
     clean = store.clean_name(typed)
     if clean != typed:
         return 'A name cannot hold < > : " / \\ | ? * or end with a dot.'

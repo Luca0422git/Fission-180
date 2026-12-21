@@ -107,6 +107,12 @@ def _global(widget, pos):
     return widget.mapToGlobal(QtCore.QPoint(int(pos.x()), int(pos.y())))
 
 
+def _real(widget, at):
+    """Qt's screen point `at` in the X server's own pixels (at 150 % scaling, 1.5 times as many)."""
+    ratio = widget.devicePixelRatioF() or 1.0
+    return int(round(at.x() * ratio)), int(round(at.y() * ratio))
+
+
 def _reaches(widget, pos):
     """The click at widget pixel `pos` of the 3D view reaches the view: nothing that takes
     the mouse floats over it there (the Sketch Palette, a dialog). A real pointer clicks
@@ -136,7 +142,7 @@ def move_to(pos, widget=None):
             % (pos.x(), pos.y(), widget.width(), widget.height())
         )
     at = _global(widget, pos)
-    _xtst.XTestFakeMotionEvent(_display, -1, at.x(), at.y(), 0)
+    _xtst.XTestFakeMotionEvent(_display, -1, *_real(widget, at), 0)
     _x11.XFlush(_display)
     end = time.monotonic() + 2.0
     while time.monotonic() < end:
@@ -151,7 +157,7 @@ def move_global(at):
     """The real pointer onto screen pixel `at` (a QPoint), anywhere: off the window too (a
     drag a person ends outside it)."""
     _need()
-    _xtst.XTestFakeMotionEvent(_display, -1, int(at.x()), int(at.y()), 0)
+    _xtst.XTestFakeMotionEvent(_display, -1, *_real(h.Gui.getMainWindow(), at), 0)
     _x11.XFlush(_display)
     end = time.monotonic() + 2.0
     while time.monotonic() < end:

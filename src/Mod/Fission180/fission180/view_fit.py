@@ -252,7 +252,34 @@ def fit_objects(objs, view=None):
         _add(total, object_box(obj))
     if not total.isValid():
         return False
+    show_in_vr(total)
     return fit_box(total, view)
+
+
+# QUEST HOOK (fission180/quest_shell.py sets it; None on a PC): function(BoundBox) that puts this part
+# of the design in front of the person in the headset. The 3D view's camera, all that Fit moves, is
+# one nobody sees there: Fit did nothing.
+IN_VR = None
+
+
+def show_in_vr(box):
+    """A Fit someone asked for, in the headset too (IN_VR). Never raises."""
+    if IN_VR is None or box is None or not box.isValid():
+        return
+    try:
+        IN_VR(box)
+    except Exception as exc:
+        warn("Fit in VR: %s" % exc)
+
+
+def shown_box():
+    """What Fit frames now: the sketch being edited, else the design, else the origin."""
+    sketch = editing_sketch()
+    if sketch is not None:
+        return sketch_box(sketch)
+    doc = App.ActiveDocument
+    box = content_box(doc) if has_content(doc) else None
+    return box if box is not None and box.isValid() else _empty_box()
 
 
 def editing_sketch():

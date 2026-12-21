@@ -24,6 +24,14 @@ class ScriptError(ValueError):
     """Something the person must change; the message says what."""
 
 
+def program_code(path):
+    """A script file as code to run. Python reads the bytes itself: the mark Windows' editors
+    put before UTF-8 (a script saved so stopped with "invalid character U+FEFF"), and a
+    "coding" line."""
+    with open(path, "rb") as handle:
+        return compile(handle.read(), path, "exec")
+
+
 def is_script_file(name):
     return name.lower().endswith(
         tuple(e.lower() for e in SCRIPT_EXTENSIONS)

@@ -170,6 +170,23 @@ def _settle(doc):
     _idle(doc)
 
 
+def _fresh(doc):
+    """Before a drawing is read or exported: it shows the design as it is now. With the window
+    drawing_ui looks after every change of the design, but a moment later; without one nothing
+    did (an exported DXF had the deleted part in its parts list, and a hole's old centre mark)."""
+    from ... import drawing
+
+    try:
+        if App.GuiUp and drawing.all_pages(doc):
+            from ... import drawing_track
+
+            for page in drawing.all_pages(doc):
+                drawing_track.follow_page(page)
+        _settle(doc)
+    except Exception as exc:
+        warn("AI drawing: %s" % exc)
+
+
 def _looks(doc):
     """With the window: what a view's style means for its look (drawing_ui.apply_view_looks)."""
     if not App.GuiUp:
@@ -956,9 +973,14 @@ def modify_drawing(ctx, args):
                 "dimensions." % obj.Name
             )
 
+    turn_note = []
+
     def work():
         if kind == "rotate":
-            drawing_tools.rotate_to(doc, drawing_tools.rotations_of(items), float(args["angle"]))
+            hidden = drawing_tools.rotate_to(
+                doc, drawing_tools.rotations_of(items), float(args["angle"])
+            )
+            turn_note.append(drawing.turn_message(hidden))
             return
         if "to" in args:
             x, y = _item_place(items[0])
@@ -982,7 +1004,8 @@ def modify_drawing(ctx, args):
         if drawing.is_view(obj):
             rot = ", turned %g°" % aicore.r(drawing._value(getattr(obj, "Rotation", 0.0)), 2)
         parts.append("%s at [%g, %g]%s" % (obj.Name, aicore.r(x, 2), aicore.r(y, 2), rot))
-    return bridge_core.result("Done: %s." % "; ".join(parts))
+    note = " ".join(t for t in turn_note if t)
+    return bridge_core.result("Done: %s.%s" % ("; ".join(parts), " " + note if note else ""))
 
 
 def _symbol(obj):
@@ -1311,7 +1334,11 @@ def add_drawing_dimension(ctx, args):
     if forced == "arc_length":
         return _arc_length(ctx, view, infos[0], args)
     place = drawing.page_to_local(view, args["at"]) if "at" in args else None
-    result = drawing_core.infer_dimension(infos, place)
+    turn = drawing.rotation_of(view)  # (horizontal is the paper's, on a turned view too)
+    result = drawing_core.infer_dimension(
+        [drawing_core.turned_info(i, turn) for i in infos],
+        drawing_core.turned(place, turn) if place is not None else None,
+    )
     if "error" in result:
         raise UserError(result["error"])
     if "need" in result:
@@ -2263,7 +2290,7 @@ def get_drawing(ctx, args):
     from ... import drawing, drawing_sheets
 
     doc = ctx.need_doc()
-    _idle(doc)
+    _fresh(doc)
     only = _view(ctx, args["view"]).Name if args.get("view") else None
     if args.get("drawing") or only:
         chosen = _page(ctx, args.get("drawing") or only)
@@ -2325,11 +2352,10 @@ def export_drawing(ctx, args):
     if fmt in ("dxf", "dwg"):
         targets = [t for _s, t in drawing_sheets.dxf_paths(page, path, which)]
     for target in targets:
-        if os.path.exists(target) and not ctx.host.confirm_overwrite(target):
-            raise UserError(ctx.host.refuse_overwrite_text(target))
-    _idle(page.Document)
-    _recompute(page)
-    _idle(page.Document)
+        from .document_actions import _check_overwrite
+
+        _check_overwrite(ctx, target)
+    _fresh(page.Document)
     try:
         if fmt == "pdf":
             if not ctx.host.gui:

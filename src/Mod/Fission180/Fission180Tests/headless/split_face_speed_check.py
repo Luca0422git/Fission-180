@@ -5,12 +5,12 @@ and it is the answer _merged_away / _still_there give. Real FreeCAD, no window; 
 Fission180Tests/unit/test_split_face_speed_freecad.py. Prints "split check BAD <what>" for every
 failed check, "split check done <n>" at the end and "split check time ..." for the record."""
 
-import time
 import types
 
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from fission180 import split_face as sf
 
 V = App.Vector
@@ -130,9 +130,9 @@ def time_them():
     def best(fn, runs=3):
         out = []
         for _ in range(runs):
-            start = time.perf_counter()
+            start = work_clock.start()
             fn()
-            out.append((time.perf_counter() - start) * 1000.0)
+            out.append(work_clock.since(start) * 1000.0)
         return min(out), max(out)
 
     step = types.SimpleNamespace(Name="Pad")

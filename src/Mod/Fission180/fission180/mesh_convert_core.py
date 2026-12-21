@@ -168,12 +168,18 @@ def removable_points(points, facets, region, loops_of, tolerance):
     return out
 
 
-def faces(points, facets, prismatic=True, tolerance=1e-4):
+def faces(points, facets, prismatic=True, tolerance=1e-4, apart=()):
     """The faces of the solid: [(loops, normal)], each loop a list of point indices (the first
     loop the outer one), the normal the region's outward one. Every edge between two
     neighbouring points of a loop is an edge of the mesh or a straight run of them, shared
-    by exactly two faces. Returns (faces, stats)."""
+    by exactly two faces. `apart`: facets that stay triangles of their own. Returns (faces,
+    stats); stats["members"]: the facets of each face."""
     region = planar_regions(points, facets, tolerance) if prismatic else regions_faceted(facets)
+    if apart:
+        number = max(region) + 1
+        for i in sorted(apart):
+            region[i] = number
+            number += 1
     members = members_of(region)
     loops_of = {}
     split = 0
@@ -223,6 +229,7 @@ def faces(points, facets, prismatic=True, tolerance=1e-4):
         "faces": len(out),
         "split_regions": split,
         "points_dropped": len(removable),
+        "members": list(members.values()),
     }
     return out, stats
 
