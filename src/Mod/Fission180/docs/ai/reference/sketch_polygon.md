@@ -16,7 +16,7 @@ Add a regular polygon to a sketch, Fusion's way: center and point, where point i
 | `sketch` (required) | string |  |  |  | the sketch |
 | `center` (required) | array of 2 numbers | mm |  |  | [x, y] in sketch coordinates (mm) |
 | `point` (required) | array of 2 numbers | mm |  |  | the middle of an edge (circumscribed) or a corner (inscribed) |
-| `sides` (required) | integer | count |  | >= 3 | number of sides |
+| `sides` (required) | integer | count |  | >= 3, <= 360 | number of sides |
 | `circumscribed` | boolean |  | `true` |  | point is the middle of an edge |
 | `diameter` | number or string |  |  | > 0 | across flats / corners, mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `name` | string |  |  |  | names its dimension <name>.diameter |
