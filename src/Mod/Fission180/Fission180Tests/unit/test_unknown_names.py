@@ -66,9 +66,7 @@ class UnknownNames(unittest.TestCase):
 
     def test_the_check_itself(self):
         source = "import os\n\ndef f(a):\n    return a + os.sep + warn(b)\n"
-        self.assertEqual(
-            unknown(source, "x.py"), ["warn (in f, line 3)", "b (in f, line 3)"]
-        )
+        self.assertEqual(unknown(source, "x.py"), ["warn (in f, line 3)", "b (in f, line 3)"])
         fine = "def f():\n    global x\n    x = 1\n\ndef top(a):\n    b = a\n    return x + b\n"
         self.assertEqual(unknown(fine, "x.py"), [])
         self.assertEqual(unknown("def top():\n    return y\n", "x.py"), ["y (in top, line 1)"])
