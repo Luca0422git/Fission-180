@@ -3,7 +3,7 @@
 Taken over from an earlier hunter's untested work in progress; everything it claimed was checked
 again, two of its changes were corrected, and every fix below has a check that failed first.
 New modules and checks: `fission180/sketch_open_ends.py`, headless `sketch_profiles_check`
-(213 checks) and `whole_note_check` (24), scenarios `sketch_open_outline` and
+(215 checks) and `whole_note_check` (24), scenarios `sketch_open_outline` and
 `sketch_area_follow`, a new case "cut" in `sketch_area_id_check`.
 
 ## Fixed
@@ -38,7 +38,9 @@ New modules and checks: `fission180/sketch_open_ends.py`, headless `sketch_profi
 7. **A spline that crosses itself** gave one stray sliver instead of its loops. It is now cut only
    where it crosses itself, small loops included.
 8. **A whole sketch (the AI tools) with an open line, or closed but for a hair, failed** in Extrude
-   and Revolve. It is taken as the areas it covers. `extrude.settle_whole`.
+   and Revolve. It is taken as the areas it covers. `extrude.settle_whole`. (My first version broke a
+   revolve whose closed outline a loose line nearly touches; `test_edge_kinds_freecad` caught it,
+   fixed in 83ef03ad with a check of its own.)
 9. **A loft whose area a line was drawn across** lofted from one piece to the other (a wrong shape,
    no word). The pieces are one section. `loft._joined_areas`.
 10. Areas FreeCAD gets wrong are mended in sketches of up to 1000 curves (400 before; measured
@@ -47,13 +49,10 @@ New modules and checks: `fission180/sketch_open_ends.py`, headless `sketch_profi
 ## Found, not fixed
 
 - **A Sweep / Loft of a sketch's only area breaks when a line or shape is drawn in that sketch
-  later.** While the sketch holds nothing else the step is FreeCAD's own Pipe / Loft, and that
-  one always takes the whole sketch. Now the timeline says what to do (double-click it, OK: it is
-  rebuilt as Fission 180's own step and stays right from then on; checked). Not repaired by
-  itself: either every sweep / loft of a picked area becomes Fission 180's own step, which
-  `sweep_loft_sweep` and `sweep_loft_qa_loft` (P3) forbid by name, or the step is swapped inside a
-  recompute, which changes its name (tried: it builds, but AI tools hold on to step names). Needs
-  a decision. The AI's sweeps and lofts (step rules 5) break the same way.
+  later.** Fixed on 2026-12-21 (`sketch_profile_keep.py`): the step stays FreeCAD's own Pipe / Loft
+  under its own name and is linked to a hidden object with only the picked area's outline as soon
+  as its sketch has other curves. Checks: `sketch_profile_keep_check`, scenario
+  `sketch_sweep_follow`.
 - **An old design whose extrude took the wrong full disc of fix 6** becomes the crescent (what was
   clicked) the next time its sketch is edited. Opening it changes nothing.
 - After E in a sketch that was opened in an empty design, the camera goes back to where it was
@@ -72,7 +71,21 @@ New modules and checks: `fission180/sketch_open_ends.py`, headless `sketch_profi
 
 ## Tests run
 
-@@TESTS@@
+On 2fbe7f6b (this branch with develop 93f1a136 merged in):
+
+- Scenarios: 19 of 19 passed (`sketch_open_outline`, `sketch_area_follow`, `sketch_areas`, `_more`,
+  `_face`, `sketch_projected_profiles`, `sketch_line_through_circle`, 7 of extrude, 2 of revolve,
+  3 of sweep and loft: "all passed").
+- Unit: `Ran 6966 tests`, `FAILED (failures=1, skipped=24)`. **The one failure is develop's, not this
+  branch's:** `test_insert_damaged_freecad` (".stl: cut near its start: nothing comes in 6", ".stl: cut
+  after two thirds: nothing comes in 3071"). It fails the same on plain develop 93f1a136 (2 runs of 2).
+- The six headless checks of the area: no failure (215, 98, 33, 32, 24 and 51 checks).
+
+On 83ef03ad (the same code before that last merge; golden and headless were not repeated after it):
+
+- Golden: `{'pass': 720, 'xfail': 2}`. Headless: `1103 calls, 0 failed`; docs `259 items, 0 failed`;
+  agent `81 checks, 0 failed`; rebuild `178 checks, 0 failed`; recognize `71 parts, 0 failed`.
+- Scenarios: 17 of 17 passed. On c71afa49, before the last fix: 35 of 35.
 
 ## Change list
 

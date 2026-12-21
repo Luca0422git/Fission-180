@@ -132,7 +132,7 @@ volume), `sf_loft_rails_ends`, `sf_loft_centerline_ends`, `sf_loft_closed_direct
 |---|---|
 | Type Single Path / Path + Guide Rail / Path + Guide Surface | Same (Path + Guide Surface since 2026-10-13: see below) |
 | Profile: a sketch area or a flat face of the part | Same. Click inside a sketch area (the preview face lights up) or on a flat face. With nothing selected, a sketch that has a single area is taken by itself |
-| Path: sketch curves or edges of the part; Chain Selection takes the curves joined smoothly | Same. A joint where three or more curves meet stops the chain |
+| Path: sketch curves or edges of the part; Chain Selection takes a sketch's curves joined end to end, sharp corners too (the sweep is mitred there), and a body's edges that continue smoothly | Same (corners since 2026-12-21; before, the chain stopped at the first one). Where three or more curves meet it goes on along the one that continues smoothly, or stops. A round profile past a sharp corner with an arc or spline on one side is always Fission 180's own sweep: FreeCAD's Pipe came out broken there |
 | The profile may sit anywhere on the path; the sweep starts there | Same. With the profile at an end, Distance (0 to 1) is how far along the path it goes. With the profile inside the path you get Distance One and Distance Two, one for each way |
 | Blue ball on the path to drag the distance | Same, one ball for each side |
 | Orientation Perpendicular / Parallel | Same |

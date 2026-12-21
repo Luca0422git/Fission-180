@@ -1592,8 +1592,22 @@ OVERLOADED = (
 
 
 # -- what the programs say, in sentences -----------------------------------------------------------
-def solver_failure(output):
-    """CalculiX's complaint (its printed output) as a sentence a person can act on."""
+def solver_crashed(code):
+    """True for the exit code of Windows' "access violation" (CRASH_CODE), however signed."""
+    try:
+        return int(code) & 0xFFFFFFFF == CRASH_CODE
+    except (TypeError, ValueError):
+        return False
+
+
+def solver_failure(output, code=None):
+    """CalculiX's complaint (its printed output) as a sentence a person can act on. `code`: its
+    exit code, when known."""
+    if solver_crashed(code) and solver_unexplained(output):
+        return (
+            "CalculiX, the program that solves the study, crashed %d times in a row. That is a "
+            "fault in the program, not in your study: solve again." % MAX_CRASH_ATTEMPTS
+        )
     text = (output or "").lower()
     if "zero pivot" in text or "singular" in text:
         return (
@@ -1643,13 +1657,25 @@ def solver_unexplained(output):
 # 0xC0000005) and no word, on an input it solves the next time (CI #94, #166, #182; the SPOOLES
 # retry crashed too): a study is solved up to this many times before such a stop counts.
 MAX_SOLVE_ATTEMPTS = 3
+# That crash itself gets more tries: in 36 CI runs 138 solves crashed, 14 of their retries and
+# one third try, so each try crashes about one time in ten whatever came before. It comes
+# before CalculiX solves anything (its result files are there and empty), so a try costs little.
+# The cause is not known (docs/fission180/dev/hunt-reports/simulation.md).
+CRASH_CODE = 0xC0000005
+MAX_CRASH_ATTEMPTS = 8
 
 
-def solve_again(attempt, output):
+def solve_attempts(code=None):
+    """How many solves a stop with this exit code gets in all."""
+    return MAX_CRASH_ATTEMPTS if solver_crashed(code) else MAX_SOLVE_ATTEMPTS
+
+
+def solve_again(attempt, output, code=None):
     """After solve number `attempt` (1: the first) stopped without a result: True when it is
     to be solved once more (with SPOOLES): CalculiX gave no reason it knows (solver_failure)
-    and fewer than MAX_SOLVE_ATTEMPTS were made."""
-    return solver_unexplained(output) and int(attempt) < MAX_SOLVE_ATTEMPTS
+    and fewer than MAX_SOLVE_ATTEMPTS were made (MAX_CRASH_ATTEMPTS when its exit `code` is
+    Windows' crash)."""
+    return solver_unexplained(output) and int(attempt) < solve_attempts(code)
 
 
 def with_spooles(text):

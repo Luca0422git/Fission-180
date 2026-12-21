@@ -118,8 +118,8 @@ class Rules7ExtrudeActsOnWhatItReaches(unittest.TestCase):
     while body A was active). Built and checked in FreeCAD by
     Fission180Tests/headless/auto_operation_check.ai_extrude_bodies."""
 
-    def test_rules_7_is_the_newest(self):
-        self.assertEqual(step_rules.RULES, 7)
+    def test_rules_7_acts_on_what_it_reaches(self):
+        self.assertGreaterEqual(step_rules.RULES, 7)
         self.assertEqual(step_rules.TOUCHED, 7)
         self.assertTrue(step_rules.touched({"rules": 7}))
         for step in ({"rules": 6}, {"rules": 1}, {}):
@@ -134,6 +134,18 @@ class Rules7ExtrudeActsOnWhatItReaches(unittest.TestCase):
             before = dict(options)
             step_rules.extrude_bodies(None, step, None, options)
             self.assertEqual(options, before, step)
+
+
+class Rules8PathsGoRoundCorners(unittest.TestCase):
+    """Rules 8: a sweep's or pipe's path given as one curve of a sketch chains round sharp corners
+    (built in FreeCAD by Fission180Tests/headless/path_corners_check.py)."""
+
+    def test_rules_8_is_the_newest(self):
+        self.assertEqual(step_rules.RULES, 8)
+        self.assertEqual(step_rules.CORNERS, 8)
+        self.assertTrue(step_rules.chains_corners({"rules": 8}))
+        for step in ({"rules": 7}, {"rules": 1}, {}):
+            self.assertFalse(step_rules.chains_corners(step), step)
 
 
 class GoldenModelsKeepTheirRules(unittest.TestCase):

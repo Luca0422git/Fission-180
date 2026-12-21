@@ -86,7 +86,24 @@ Commits: **A** f6290654, **B** d2980d05, **C** f158a5a1, **D** f98b7cda. Scenari
 
 ## Tests run
 
-(The last run, on the merged code, is still going: its results follow here.)
+On 3ac05f39 (this branch with develop up to de2c1950):
+
+- 176 sketch, dimension, text and parameter scenarios, each on its own: 175 PASS, 1 FAIL:
+  `dimension_names_steps` [c_click]: "No errors after c_click ['WARNING [Fission 180] Trim: d1 is used
+  by: the parameter Uses. Change those first; nothing was changed']". It fails the same way on develop
+  without this hunt's changes (de2c1950), so it does not come from here. Trim's refusal is the one the
+  scenario asks for, but it is logged as a warning, which the test harness counts as an error. Not
+  fixed: Trim is the sketch-modify hunt's area.
+- Unit suite: "Ran 6935 tests in 1818.253s", "FAILED (failures=1, skipped=24)". The one failure is the
+  theme check ("Changed: viewer_settings_dark"); develop has corrected it since (fdcfe006).
+
+On 2c702698 (develop as it is now, this branch included):
+
+- `sketch_value_units`, `sketch_undo_half_way`, `sketch_same_spot`, `sketch_as_clicked`,
+  `sketch_value_new_params`, `sketch_qa_keys`: PASS. `dimension_names_steps`: FAIL, as above.
+- Unit tests `test_theme*`: "Ran 17 tests in 5.211s", "OK (skipped=1)".
+- The 176 scenarios and the whole unit suite were **not** run again on this newest code.
+- `check_waits.py`: fixed waits 0.
 
 ## Change list
 

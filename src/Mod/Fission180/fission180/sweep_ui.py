@@ -3,7 +3,8 @@
 
 Profile: click inside closed sketch areas (shaded blue, as for Extrude) or on flat faces of
 the part. Path: click sketch lines or edges of the part; with Chain Selection on (Fusion's
-default) one click takes every curve joined to it smoothly. Guide Rail (Type Path + Guide
+default) one click takes every curve joined to it, round corners too (a body's edges: those that
+continue it smoothly). Guide Rail (Type Path + Guide
 Rail): click the Guide Rail box, then the rail's curves. Guide Surface (Type Path + Guide
 Surface): click the Guide Surface box, then faces of the part; the profile keeps its angle to
 them along the path (only Distance applies, like Fusion's). A click on a picked curve or area
@@ -217,7 +218,10 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         form.addRow("Path", self.fields["path"].widget)
         self.chain = curve_pick.checkbox("Chain Selection", self.options["chain"])
         self.chain.setObjectName("Fission180Sweep_chain")
-        self.chain.setToolTip("One click takes every curve joined smoothly to the clicked one")
+        self.chain.setToolTip(
+            "One click takes every sketch curve joined to the clicked one, corners too, or the "
+            "body's edges that continue it smoothly"
+        )
         form.addRow("", self.chain)
         self.rail_label = QtWidgets.QLabel("Guide Rail")
         form.addRow(self.rail_label, self.fields["rail"].widget)
@@ -648,7 +652,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         refs = list(self.path if box == "path" else self.rail)
         names = [ref[1]]
         if self.chain.isChecked():
-            names = curves.chain(ref[0], ref[1])
+            names = curves.path_chain(ref[0], ref[1])
         keys = {(o.Name, s) for o, s in refs}
         if (ref[0].Name, ref[1]) in keys:
             drop = {(ref[0].Name, n) for n in names}

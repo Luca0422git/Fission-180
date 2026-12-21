@@ -2452,6 +2452,10 @@ class JointOriginPanel(_OffsetFormulas, _JointsPanel):
         self.origin = feature
         self.pick = None
         self.snap = None
+        try:  # (as Joint: a body left selected spoiled the first click on that part)
+            Gui.Selection.clearSelection()
+        except Exception:
+            pass
         super().__init__(
             doc, "Joint Origin" if feature is None else "Edit Joint Origin", feature is not None
         )

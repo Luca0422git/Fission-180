@@ -669,6 +669,7 @@ value"; **Luca**: his capture; **Guess**: no source found, Fission 180's choice.
 | Flip changes the side (Forum) | Same: the offset goes to the other side and keeps the distance shown; greyed for Symmetric. 0 or a negative value is refused (Flip is the way) |
 | OK / Enter makes it, Cancel / Esc makes nothing (Autodesk) | Same; one undo step "Offset"; OK in the right-click menu too. O again, or another sketch tool, ends Offset without making anything (Guess) |
 | Corners stay sharp: a rectangle offset outwards is a bigger rectangle (Luca) | Same: neighbouring offset lines and arcs are cut or extended to where they meet; smooth joints (a slot, rounded corners) stay smooth; an open chain's ends stay square to the original's ends |
+| Splines, ellipses and conics are offset too, alone or in a chain (Autodesk) | Same since 2026-12-21 (they were refused): `sketch_offset_free.py` keeps the exact offset (the curve moved along its normals), neighbours are cut or extended to where they meet (a spline runs straight on, an arc of an ellipse along its ellipse), and `sketch_offset_build.fitted` puts a spline through its points, within 0.01 mm all along. A distance past the tightest bend on that side, or one whose offset would cross itself, is held at the largest that fits. See Known gaps: it is fixed in place |
 | After OK: the offset curves, an offset dimension and an offset constraint; editing the dimension moves the offset; deleting the glyph unlinks them (Autodesk; Forum) | The offset keeps one dimension (its text just beyond the offset): a double-click, a new value, and the whole offset moves (both sides for Symmetric). Underneath, unseen (FreeCAD's "virtual space"): each offset line is Parallel to its original, an arc or circle shares its centre, short construction lines square to the originals are Equal to the one that carries the dimension (FreeCAD's own offset uses such lines), corners meet. Fixed (Fix/Unfix, FreeCAD's Block) originals get the same ties by their position (FreeCAD 1.1.4 calls a sketch over-constrained when any constraint names a blocked curve). Originals whose own size is free: FreeCAD's solver may share a new distance between them and the offset (give them sizes, as typed values do) |
 | A value past what fits (this page's top) | An inner offset wider than the curves allow stops at the largest that fits; the note by the pointer says so ("20 mm does not fit: limited to 14.99 mm"); Fusion refuses it |
 
@@ -678,7 +679,8 @@ dimension changed by a double-click moves the whole offset; picks dropped; Cance
 on a circle; Flip; Esc; a line selected first; O again; one Ctrl+Z per offset; an inner
 offset held at the largest that fits), `sketch_modify` (O, a click, 3: a rectangle 3 mm
 out, sharp corners), `sketch_qa` C (Offset waits for a pick, Esc ends it); unit
-`test_sketch_offset_core.py`.
+`test_sketch_offset_core.py`. Splines and ellipses: scenario `sketch_offset_spline`, headless
+`sketch_offset_smooth_check.py` (measured against OpenCASCADE), unit `test_sketch_offset_core.py`.
 
 ## What the user does (and what Fission 180 does)
 
@@ -948,6 +950,6 @@ code (no handle). Done: unit `test_sketch_spline_handle`, scenario `sketch_splin
 | Auto project from a face changed by a later step (a fillet on its edges, a hole in it) | The outline is the face of the step the sketch hangs on (stable when the later step is suppressed): a fillet's rounded corners or a later hole are not in it; P adds them |
 | Fusion's exact glyph pictures | Fission 180's own (Guess) |
 | Offset: Direction Two Sides (a distance for each side) | Not built: One Side and Symmetric are |
-| Offset of splines, ellipses and conics | The Offset tool refuses them with the reason (lines, arcs and circles only); untick Chain Selection to offset the lines and arcs of such a chain. The AI's `sketch_modify` offset makes a chain with one (OCC's 2D offset, sharp corners), every new curve fixed (Block): it does not follow later edits of the original and has no dimension, as FreeCAD's solver has no "at a distance from a spline" (`sketch_actions._offset_fixed`, `sketch_hunt_check.case_offset_spline`) |
+| Offset of splines, ellipses and conics: they follow the original and keep a dimension | Made (since 2026-12-21, also in chains with lines and arcs), but fixed in place (Block): no dimension, and it does not follow later edits of the original, as FreeCAD's solver has no "at a distance from a spline". The OFFSET panel says so. Offset again after a change |
 | Offset: the offset glyph (delete it to unlink), right-click "Add Offset Dimension", an arrow to drag | Not built: one dimension and unseen constraints; the pointer (or a press-drag) gives the distance |
 | Offset: an inner offset whose curves would cross each other further away (a narrow notch closing up) | Only a curve that turns over or vanishes is caught (held at the largest that fits); crossings between far apart curves are not trimmed |

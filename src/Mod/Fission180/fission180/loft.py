@@ -1027,7 +1027,10 @@ def build(profiles, rail_refs, centerline_refs, options, name="Loft", feature=No
 
 
 def _update(feature, profiles, rail_refs, centerline_refs, options, hide=True):
+    from . import sketch_area_id, sketch_profile_keep
+
     body = owner_body(feature)
+    carriers = sketch_profile_keep.carriers_of(feature)
     if feature.TypeId in NATIVE:
         native = [_native_section(p, body) for p in profiles]
         if any(n is None for n in native):
@@ -1088,9 +1091,8 @@ def _update(feature, profiles, rail_refs, centerline_refs, options, hide=True):
     )
     meta.update({k: options[k] for k in END_KEYS})
     _save_meta(feature, meta)
-    from . import sketch_area_id
-
     sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
+    sketch_profile_keep.note(feature, profiles, carriers)
     if hide:
         hide_sketches(profiles, rail_refs, centerline_refs)
 
@@ -1121,6 +1123,7 @@ def _delete(obj):
 
 
 def _remove(feature, keep_body=True):
+    from . import sketch_profile_keep
     from .extrude_bodies import followers_of, remove_follower
 
     meta = load_meta(feature)
@@ -1129,7 +1132,9 @@ def _remove(feature, keep_body=True):
     was_tip = body is not None and body.Tip is feature
     for follower in followers_of(feature):  # its steps in other bodies go too
         remove_follower(follower)
+    carriers = sketch_profile_keep.carriers_of(feature)
     _delete(feature)
+    sketch_profile_keep.release(carriers)
     if not keep_body and body is not None and meta.get("created_body") == body.Name:
         rest = [o for o in body.Group if o.TypeId != "App::Origin"]
         if not rest:

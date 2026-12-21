@@ -2,7 +2,7 @@
 """Pipe (SOLID > CREATE > Pipe) with Fusion's dialog.
 
 Path: click sketch curves or edges of the model (with Chain Selection on, the curves
-joined to a clicked one without a corner come along); click a picked one again to drop
+joined to a clicked one come along, round corners too); click a picked one again to drop
 it. Edges selected before the command are taken at once. The pipe follows the path with
 a round, square or triangular section (Section Size: the diameter of the circle round
 it), solid or Hollow with a wall Section Thickness. Distance (0..1) is how far along the
@@ -223,6 +223,11 @@ class PipePanel(Panel, value_limits.LimitedValues):
                 self.path, read = pipe.read(feature)
                 self.options.update(read)
                 self.seeds = list(self.path)
+                if self.options["chain"]:
+                    # (a path that is not the whole chain: made before corners were followed,
+                    # or by an AI: another curve picked does not take more than it)
+                    whole = pipe.expand(self.path, True)
+                    self.options["chain"] = len(whole) == len(self.path)
             except Exception as exc:
                 warn("could not read %s: %s" % (feature.Label, exc))
             self._show_sketches()
@@ -250,6 +255,10 @@ class PipePanel(Panel, value_limits.LimitedValues):
         form.addRow("Path", self.path_field.widget)
         self.chain = QtWidgets.QCheckBox("Chain Selection")
         self.chain.setObjectName("Fission180Pipe_chain")
+        self.chain.setToolTip(
+            "One click takes every sketch curve joined to the clicked one, corners too, or the "
+            "body's edges that continue it smoothly"
+        )
         form.addRow(self.chain)
         self.info = QtWidgets.QLabel("")
         self.info.setWordWrap(True)
