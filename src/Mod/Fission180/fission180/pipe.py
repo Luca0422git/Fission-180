@@ -3,8 +3,8 @@
 Pipe dialog (pipe_ui.py) and the golden-model builder both call this module.
 
 The path: edges the user clicked, a list of (object, "EdgeN") of sketches (sketch lines,
-arcs, splines) or of bodies (model edges). Chain Selection adds the edges joined to a
-clicked one without a corner (tangent), like Fusion. The pipe starts at the end of the
+arcs, splines) or of bodies (model edges). Chain Selection adds the sketch curves joined to a
+clicked one, round corners too, and the model edges that continue it smoothly, like Fusion. The pipe starts at the end of the
 path nearest the start of the first clicked edge.
 
 Options (dict, see DEFAULTS):
@@ -111,9 +111,14 @@ def _tangent_joined(e1, e2):
     return False
 
 
-def chain(obj, sub):
-    """The edges of `obj` joined to `sub` without a corner, `sub` first (Fusion's Chain
-    Selection)."""
+def chain(obj, sub, corners=True):
+    """The edges of `obj` one click takes with Chain Selection on, `sub` first
+    (curves.path_chain). corners=False: only those joined without a corner (what the AI's
+    pipes of step rules 7 and before follow)."""
+    if corners:
+        from . import curves
+
+        return [(obj, name) for name in curves.path_chain(obj, sub)]
     shape = obj.Shape
     edges = list(shape.Edges)
     try:
@@ -135,11 +140,11 @@ def chain(obj, sub):
     return [(obj, "Edge%d" % (i + 1)) for i in found]
 
 
-def expand(picks, use_chain=True):
+def expand(picks, use_chain=True, corners=True):
     """The path edges for what was clicked: each click with its chain (no duplicates)."""
     out, seen = [], set()
     for obj, sub in picks:
-        group = chain(obj, sub) if use_chain else [(obj, sub)]
+        group = chain(obj, sub, corners) if use_chain else [(obj, sub)]
         for ref in group:
             key = (ref[0].Name, ref[1])
             if key not in seen:
@@ -462,11 +467,31 @@ def sweep(path_wire, section_shape):
     if not wires:
         raise PrimitiveError("The pipe has no section.")
 
-    def one(w):
+    def swept(w):
         solid = path_wire.makePipeShell([w], True, False, CORNER_MODE)
         if solid.Volume < 0:
             solid.reverse()
         return solid
+
+    def one(w):
+        from . import curves, sweep as sweep_core
+
+        if not sweep_core.is_round(w) or not curves.curved_corner(path_wire.Edges):
+            return swept(w)
+        try:
+            whole = swept(w)
+            if whole.isValid():
+                return whole
+        except Exception:
+            pass
+        for cuts in sweep_core.ROUND_CUTS:  # (broken in one piece there: sweep._pipe)
+            try:
+                solid = swept(sweep_core.cut_round(w, *cuts))
+                if solid.isValid():
+                    return solid
+            except Exception:
+                continue
+        raise PrimitiveError(sweep_core.CORNER.replace("profile", "pipe"))
 
     tool = one(wires[0])
     for inner in wires[1:]:
@@ -573,7 +598,16 @@ def type_id(operation, own=False):
 
 def needs_own_step(path, options):
     """True for a hollow pipe that runs round a closed path (the whole of it): FreeCAD's
-    pipe loses the hole there (see PipeFeature)."""
+    pipe loses the hole there (see PipeFeature); and for a round pipe past a sharp corner
+    where a curve meets another (FreeCAD's comes out broken: sweep._pipe)."""
+    if options.get("section") == "circular":
+        from . import curves
+
+        try:
+            if curves.curved_corner([_global_edge(obj, sub) for obj, sub in path]):
+                return True
+        except Exception:
+            pass
     if not options.get("hollow") or float(options.get("distance", 1.0)) < 1.0 - 1e-9:
         return False
     try:
