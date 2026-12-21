@@ -1674,7 +1674,7 @@ STEPS = (
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qs_plane]
-    + palette_tool("Circle", "sketch", _tool_running, "the circle tool running")
+    + palette_tool("Center Diameter Circle", "sketch", _tool_running, "the circle tool running")
     + [qs_circle, qs_circle_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + palette_tool("Extrude", "solid", _task("ExtrudePanel"), "Extrude's dialog open")
