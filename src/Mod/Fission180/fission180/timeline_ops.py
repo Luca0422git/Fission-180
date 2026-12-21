@@ -1839,7 +1839,9 @@ def _set_suppressed(obj, on):
     if on and not getattr(obj, SUPPRESSED):
         state = {"visible": None, "mode": getattr(obj, "MapMode", None)}
         if App.GuiUp and obj.ViewObject is not None:
-            state["visible"] = bool(obj.ViewObject.Visibility)
+            # (hidden only by the marker: shown once it passes, so shown when it is back on)
+            hidden_for_now = bool(getattr(obj, ROLLED_HIDDEN, False))
+            state["visible"] = bool(obj.ViewObject.Visibility) or hidden_for_now
             obj.ViewObject.Visibility = False
         setattr(obj, SUPPRESS_INFO + "Own", json.dumps(state))
         if state["mode"] not in (None, "Deactivated"):
@@ -1958,6 +1960,7 @@ def unsuppress(doc, names):
             _follow_root_steps(doc)  # a move of a component counts again
             recompute(doc)
         _copies_follow(doc)
+        show_marker_state(doc)  # (a sketch or plane after the marker stays hidden)
         for n in names:
             obj = doc.getObject(n)
             if SUPPRESS_INFO in obj.PropertiesList:

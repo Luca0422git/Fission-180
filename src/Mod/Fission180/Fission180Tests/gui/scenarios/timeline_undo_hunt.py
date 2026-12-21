@@ -12,6 +12,10 @@ in the window. The designs are set up through the AI tools; what is tested is re
      components selected in the browser and deleted: one undo step.
   O  A pattern of components, saved and opened again: the hidden steps its copies are built
      from stay hidden (they came on, and stayed in view with a copy's body switched off).
+  V  A construction plane suppressed with the marker before it, then the marker to the end and
+     Unsuppress Features: it is shown again (it stayed hidden for good). Unsuppressed with the
+     marker before it, it stays hidden until the marker passes it (it showed at once).
+  L  Thirty changes in a row, Ctrl+Z thirty times: all undone (FreeCAD kept the last 20 only).
 """
 
 import os
@@ -277,9 +281,104 @@ o_deleted.done = lambda: row() == S["row"]
 o_deleted.done_what = "the timeline as it was"
 
 
+# -- V -------------------------------------------------------------------------------------------
+def v_setup():
+    ai("new_design", name="UndoHuntPlane")
+    box(0)
+    refs = [{"plane": "XY"}]
+    ai("construct_plane", preset="OffsetPlane", refs=refs, distance=25)
+    h.fit()
+    h.check("V the plane shows", plane_shown())
+
+
+def plane_shown():
+    return t.shown(t.obj("Plane 1"))
+
+
+def plane_state():
+    return t.states().get("Plane 1", ("", "", None))
+
+
+def v_step(what, action, done, shown):
+    """(step, check): `action`, until `done`; the plane is then shown or not."""
+
+    def check():
+        h.check("V %s: %s" % (what, "shown" if shown else "hidden"), plane_shown() is shown)
+
+    name = "v_" + what.replace(" ", "_").replace(",", "")
+    first = t.step(lambda: action(), name)
+    first.done, first.done_what = done, what
+    return [first, t.step(check, name + "_check")]
+
+
+def roll_before():
+    t.drag_marker(before_title="Plane 1")
+
+
+def suppress():
+    t.menu("Plane 1", "Suppress Features")
+
+
+def unsuppress():
+    t.menu("Plane 1", "Unsuppress Features")
+
+
+def to_end():
+    t.drag_marker(to_end=True)
+
+
+def is_off():
+    return plane_state()[2] is True
+
+
+def is_on():
+    return plane_state()[2] is False
+
+
+def is_before():
+    return plane_state()[0] == "rolled_back"
+
+
+def is_after():
+    return plane_state()[0] == "done"
+
+
+V_STEPS = (
+    v_step("marker before it", roll_before, is_before, False)
+    + v_step("suppressed there", suppress, is_off, False)
+    + v_step("marker at the end, still off", to_end, is_after, False)
+    + v_step("unsuppressed", unsuppress, is_on, True)
+    + v_step("suppressed at the end", suppress, is_off, False)
+    + v_step("marker before it again", roll_before, is_before, False)
+    + v_step("unsuppressed there", unsuppress, is_on, False)
+    + v_step("marker past it", to_end, is_after, True)
+)
+
+
+# -- L -------------------------------------------------------------------------------------------
+def l_changes():
+    from fission180 import timeline_ops as ops
+
+    S["undo"] = len(doc().UndoNames)
+    for i in range(30):
+        ops.rename(doc(), t.item(t.titles()[0]).name, "Name %d" % i)
+    h.check("L thirty undo steps more", len(doc().UndoNames) == S["undo"] + 30, doc().UndoCount)
+    for _i in range(30):
+        t.ctrl("z")
+
+
+l_changes.done = lambda: len(doc().UndoNames) == S["undo"]
+l_changes.done_what = "thirty changes undone"
+
+
+def l_undone():
+    h.check("L the first name is back", t.titles()[0] == "Box 1", t.titles())
+
+
 steps = [m_setup, m_roll, m_sketch, m_plane, m_draw, m_finish, m_made]
 steps += [d_setup, d_delete, d_deleted, d_undone]
 steps += [c_setup, c_roll, c_rolled, c_forward, c_body]
 steps += [o_save, o_open, o_opened, o_select, o_delete, o_deleted]
+steps += [v_setup] + V_STEPS + [l_changes, l_undone]
 
 h.run("timeline_undo_hunt", steps, paced_by="state")
