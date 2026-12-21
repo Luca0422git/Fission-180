@@ -3264,8 +3264,11 @@ class Watch:
                 tidy = False
             if tidy:
                 doc.openTransaction("Remove joints of deleted components")
-                removed = joints.tidy(doc)
-                _close_step(doc, abort=not removed)
+                removed = 0
+                try:
+                    removed = joints.tidy(doc)
+                finally:  # (also when it fails: the step stayed open)
+                    _close_step(doc, abort=not removed)
                 if removed:
                     preview.recompute(doc)
             for origin in joints.joint_origins(doc):
