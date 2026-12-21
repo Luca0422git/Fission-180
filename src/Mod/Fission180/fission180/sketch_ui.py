@@ -751,8 +751,12 @@ def create_sketch(body, target):
     drawn went into the Nozzle). Fusion: a new sketch is "nested within the active
     component", whatever face it is put on. The sketch then hangs on a hidden reference to
     the face (components.reference_binder), which follows that part's changes."""
-    from . import components, sketch_auto_project, timeline_ops
+    from . import components, instances, sketch_auto_project, timeline_ops
 
+    found = instances.original(target[0], target[1], components.component_of(body))
+    if found[0] is not target[0]:
+        instances.tell_original(target[0])
+        target = found
     owner = timeline_ops.body_of(target[0])
     across = False
     # A face of a surface body (SURFACE tools, surface.py) hosts the sketch but not its
@@ -973,9 +977,42 @@ def open_sketch(sketch):
         warn("sketch: %s" % exc)
     _remember_saved(sketch)  # (before FreeCAD's edit marks the design as changed)
     _no_support_shown(sketch)
-    Gui.ActiveDocument.setEdit(sketch.Name)
+    _set_edit(sketch)
     show_design_at(sketch)  # (again from sketch_mode for sketches opened elsewhere)
     log("sketch %s opened" % sketch.Label)
+
+
+def _set_edit(sketch):
+    """FreeCAD's edit of the sketch, where the sketch stands. Told only the sketch, FreeCAD
+    edits it in its body's own axes: in a component (or body) moved or turned away from the
+    design's origin the sketch opened back at that origin, off the part, the camera looking
+    the wrong way and every click landing somewhere else. It is told the way through the
+    component then."""
+    top, path = _way_to(sketch)
+    if top is not None:
+        Gui.ActiveDocument.setEdit(top, 0, path)
+    else:
+        Gui.ActiveDocument.setEdit(sketch.Name)
+
+
+def _way_to(sketch):
+    """(outermost container, "Body.Sketch.") of a sketch whose containers are moved, else
+    (None, "")."""
+    top, path = None, sketch.Name + "."
+    try:
+        parent = sketch.getParentGeoFeatureGroup()
+        if parent is None or parent.getGlobalPlacement().isIdentity():
+            return None, ""
+        while parent is not None:
+            if top is not None:
+                path = "%s.%s" % (top.Name, path)
+            top, parent = parent, parent.getParentGeoFeatureGroup()
+        if top.getSubObject(path, retType=1) is not sketch:
+            return None, ""
+    except Exception as exc:
+        warn("sketch: %s" % exc)
+        return None, ""
+    return top, path
 
 
 def _no_support_shown(sketch):
