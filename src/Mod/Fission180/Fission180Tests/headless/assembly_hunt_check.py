@@ -488,7 +488,189 @@ def loose_bars_linkage():
     )
 
 
+# -- bodies moved between components ---------------------------------------------------------------
+def body_dragged_in_and_out():
+    from fission180 import components, joints
+
+    doc = App.newDocument("AssemblyHunt")
+    doc.UndoMode = 1
+    (x, bx), (y, by) = component(doc, "X", (0, 0, 0)), component(doc, "Y", (30, 0, 0))
+    joint = joints.create_joint(
+        doc, "revolute", *(body_pick(y, by, False) + body_pick(x, bx, True))
+    )
+    joints.align(joint, first=True)
+    with step(doc, "in"):
+        components.place(by, x)
+    check("moved: both bodies in one component: the joint is off", joint.Suppressed)
+    with step(doc, "out"):
+        components.place(by, y)
+    got = joints.drive(joint, angle=40) if not joint.Suppressed else None
+    check(
+        "moved: the body dragged back: the joint works again",
+        got is not None and abs(got[0] - 40) < 1e-3,
+        got,
+    )
+
+
+def body_compared_once():
+    from fission180 import analysis
+
+    doc = App.newDocument("AssemblyHunt")
+    _x, bx = component(doc, "X", (0, 0, 0))
+    _y, by = component(doc, "Y", (5, 0, 0))
+    made = analysis.make_interference(doc, [bx, by, bx])
+    doc.recompute()
+    check("interference: a body picked twice is not compared with itself", len(made.Results) == 1,
+          made.Results)
+
+
+# -- inserted designs ------------------------------------------------------------------------------
+def inserted_design():
+    """(folder, the other design, this design, its base component and body, the linked one)."""
+    import os
+    import tempfile
+
+    from fission180 import bodies, design_insert
+
+    folder = tempfile.mkdtemp(prefix="assembly_hunt")
+    other = App.newDocument("Wheel")
+    part, hub = component(other, "Inner", (10, 0, 0))
+    hole = hub.newObject("PartDesign::SubtractiveBox", "Hole")  # (a square bore)
+    hole.Length = hole.Width = 4
+    hole.Height = 10
+    hole.Placement.Base = V(2, 3, 0)
+    # the hub stands turned in its component, the component turned in its design
+    hub.Placement = App.Placement(V(3, 4, 5), App.Rotation(V(1, 0, 0), 90))
+    part.Placement.Rotation = App.Rotation(V(0, 0, 1), 30)
+    other.recompute()
+    other.saveAs(os.path.join(folder, "Wheel.FCStd"))
+    doc = App.newDocument("Cart")
+    doc.UndoMode = 1
+    base, body = component(doc, "Base", (0, 0, 0))
+    doc.saveAs(os.path.join(folder, "Cart.FCStd"))
+    with step(doc, "insert"):
+        comp = design_insert.insert_linked(doc, other)
+    assert bodies.has_solid(body)
+    return folder, other, doc, base, body, comp
+
+
+def hole_joint(doc, comp, base, body):
+    """The linked component's square bore hinged on the base's top. Returns the joint."""
+    from fission180 import components, joints
+
+    linked = components.bodies_in(doc, comp)[0]
+    for i in range(1, len(linked.Shape.Faces) + 1):
+        p = joints.Pick(comp, linked, "Face%d" % i)
+        loops = [s for s in joints.snap_candidates(p) if s["kind"] == "loop"]
+        if loops:
+            joint = joints.create_joint(doc, "revolute", p, loops[0], *body_pick(base, body, True))
+            joints.align(joint, first=True)
+            joints.repair_references(doc)  # (what the window does after every rebuild)
+            return joint
+    raise ValueError("the bore has no snap")
+
+
+def break_link_keeps_joints():
+    import shutil
+
+    from fission180 import bodies, components, design_insert, joints
+
+    folder, _other, doc, base, body, comp = inserted_design()
+    with step(doc, "joint"):
+        joint = hole_joint(doc, comp, base, body)
+        far, _far_body = component(doc, "Far", (100, 0, 0))
+        group = joints.create_rigid_group(doc, [comp, far])
+        linked = components.bodies_in(doc, comp)[0]
+        ref = components.reference_binder(body, linked.Tip, ["Face3"])
+    place, frame = App.Placement(comp.Placement), joints.jcs_global(joint, 0)
+    ref_at, solid_at = ref.Shape.BoundBox.Center, bodies.global_shape(linked).BoundBox.Center
+    with step(doc, "break"):
+        design_insert.break_link(comp)
+    check(
+        "Break Link: the joint and the rigid group stay",
+        len(joints.joints(doc)) == 1 and member_locks(group) == [("Far", "Wheel")],
+        ([j.Label for j in joints.joints(doc)], member_locks(group)),
+    )
+    if joints.joints(doc):
+        joints.repair_references(doc)
+        joints.refresh_placements(joint)
+        now = joints.jcs_global(joint, 0)
+        check(
+            "Break Link: the joint stays in its hole, the part where it is",
+            now.isSame(frame, 1e-7) and comp.Placement.isSame(place, 1e-9)
+            and not joints.lost_joints(doc) and joints.solve(doc) == 0,
+            (now, frame, joints.lost_joints(doc)),
+        )
+        got = joints.drive(joint, angle=33)
+        check("Break Link: ...and it turns", abs(got[0] - 33) < 1e-3, got)
+        joints.drive(joint, angle=0)
+    doc.recompute()
+    new = components.bodies_in(doc, comp)[0]
+    check(
+        "Break Link: the solid has not moved",
+        (bodies.global_shape(new).BoundBox.Center - solid_at).Length < 1e-5,
+    )
+    check(
+        "Break Link: a face projected into another part follows the new body, in its place",
+        bodies.body_of(ref.Source[0]) is new
+        and (ref.Shape.BoundBox.Center - ref_at).Length < 1e-5,
+        (ref.Source, ref.Shape.BoundBox.Center, ref_at),
+    )
+    while doc.UndoCount and not design_insert.is_linked(comp):
+        doc.undo()
+    check(
+        "Break Link: Undo: linked again, jointed, nothing broken",
+        design_insert.is_linked(comp) and len(joints.joints(doc)) == 1 and joints.solve(doc) == 0,
+    )
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def get_latest_brings_and_takes_bodies():
+    import shutil
+
+    from fission180 import bodies, components, design_insert, timeline_ops
+
+    folder, other, doc, _base, _body, comp = inserted_design()
+    doc.save()
+
+    def labels():
+        return sorted(b.Label for b in components.bodies_in(doc, comp))
+
+    hub = labels()
+    tyre = bodies.new_body(other, "Tyre")
+    box = tyre.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length = box.Width = box.Height = 5
+    other.recompute()
+    other.save()
+    changed = design_insert.get_latest(comp)
+    check(
+        "Get Latest: a body made in the other design comes in",
+        changed and labels() == sorted(hub + ["Tyre"]),
+        labels(),
+    )
+    other = [d for d in App.listDocuments().values() if d.FileName.endswith("Wheel.FCStd")][0]
+    gone = [b for b in design_insert.source_bodies(other) if b.Label != "Tyre"][0]
+    timeline_ops.delete_bodies(other, [gone.Name])
+    other.recompute()
+    other.save()
+    changed = design_insert.get_latest(comp)
+    check(
+        "Get Latest: a body deleted there goes",
+        changed and labels() == ["Tyre"] and not design_insert.broken(doc),
+        (labels(), design_insert.broken(doc)),
+    )
+    check("Get Latest: nothing more to take", design_insert.get_latest(comp) is False)
+    doc.undo()
+    doc.undo()
+    check("Get Latest: Undo brings the deleted body back", hub[0] in labels(), labels())
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 CASES = (
+    body_dragged_in_and_out,
+    body_compared_once,
+    break_link_keeps_joints,
+    get_latest_brings_and_takes_bodies,
     group_body_deleted,
     new_part_takes_a_name,
     pin_slot_after_redo,
@@ -523,7 +705,8 @@ def main(only=None):
             except Exception:
                 check(case.__name__ + " ran", False, traceback.format_exc())
             for name in list(App.listDocuments()):
-                App.closeDocument(name)
+                if name in App.listDocuments():  # (a linked design closes with its user)
+                    App.closeDocument(name)
     finally:
         joints.warn = real
     print("assembly hunt done %d" % COUNT[0], flush=True)

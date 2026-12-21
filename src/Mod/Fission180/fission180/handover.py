@@ -197,13 +197,34 @@ def plan_ties(doc, mapping, heir_tree):
     return todo
 
 
+def _carry_record(record, move):
+    """A joint side's memory of its place (the snap, its hole, what its element looked like) is
+    in the old body's coordinates: taken into the new body's when that stands elsewhere in
+    its component, or the joint looked for its hole where the old body had it."""
+    if _same_place(move, App.Placement(), 1e-7):
+        return
+    if record.get("p"):
+        record["p"] = list(move.multVec(App.Vector(*record["p"])))
+    if record.get("loop"):
+        from . import hole_snaps
+
+        record["loop"] = dict(record["loop"], **{
+            k: list(v) for k, v in hole_snaps._moved_loop(record["loop"], move).items()
+            if k in ("c", "n")
+        })
+    record.pop("sigs", None)  # (taken again at the next rebuild)
+
+
 def retie(doc, todo, mapping):
     """Tie the planned joint sides to the moved bodies (their elements by the same names:
     a copy's solid is the original's), keeping where each joint origin is."""
     from . import joints
 
     changed = set()
-    for obj, index, part_name, owner_name, element, frame, x_global in todo:
+    # (where each side's joint origin stood on the old body, before a reference changes)
+    stood = [App.Placement(t[0].Placement1 if t[1] == 0 else t[0].Placement2) for t in todo]
+    for entry, own in zip(todo, stood):
+        obj, index, part_name, owner_name, element, frame, x_global = entry
         part = mapping.get(part_name) or doc.getObject(part_name)
         owner = mapping.get(owner_name) or doc.getObject(owner_name)
         if part is None or owner is None:
@@ -223,6 +244,8 @@ def retie(doc, todo, mapping):
             if x_global is not None and record.get("x"):
                 x = here.Rotation.inverted().multVec(x_global)
                 record["x"] = [x.x, x.y, x.z]
+            if frame is not None:
+                _carry_record(record, here.inverse() * frame * own.inverse())
             joints._set_json(obj, key, record)
         except Exception as exc:
             warn("hand-over: %s keeps its joint origin as stored (%s)" % (obj.Label, exc))
@@ -606,6 +629,63 @@ def relink_origin(doc, source, heir, skip=()):
             "hand-over: %d links to %s's origin moved (%d stand-ins made)"
             % (count, source.Label, len([d for d in made.values() if d is not None]))
         )
+    return count
+
+
+def relink(doc, mapping, skip=()):
+    """Every link to an object in `mapping` (a name -> what stands for it now; the same solid,
+    so the same element names) goes to that one: a sketch on its face, a projection, an
+    interference check, a drawing. Not joints (retie) nor objects in `skip` (names)."""
+    from . import joints
+
+    def one(value):
+        if value is None or value.Document is not doc:  # (an XLink into another design)
+            return None
+        return mapping.get(value.Name)
+
+    count = 0
+    for obj in list(doc.Objects):
+        if obj.Name in skip or obj.TypeId in ("App::Part", "App::Origin"):
+            continue
+        if joints.is_joint(obj) or joints.is_helper(obj):
+            continue
+        for name in obj.PropertiesList:
+            try:
+                kind = obj.getTypeIdOfProperty(name)
+                if not kind.startswith(("App::PropertyLink", "App::PropertyXLink")):
+                    continue
+                value = getattr(obj, name)
+                if not value:
+                    continue
+                new = None
+                if kind in LINK_TYPES + ("App::PropertyXLink",):
+                    new = one(value)
+                elif kind in SUB_TYPES + ("App::PropertyXLinkSub",):
+                    found = one(value[0])
+                    new = (found, value[1]) if found is not None else None
+                elif kind in LINK_LISTS + ("App::PropertyXLinkList",):
+                    if any(one(v) is not None for v in value):
+                        new = [one(v) or v for v in value]
+                elif kind in SUB_LIST_TYPES + ("App::PropertyXLinkSubList",):
+                    if any(one(v[0]) is not None for v in value):
+                        new = [(one(v[0]) or v[0], v[1]) for v in value]
+                if new is not None:
+                    if name == "Source" and components.is_reference(obj):
+                        # it keeps where the old body stood: the new one can stand elsewhere
+                        # in its component (its solid is the same, its own zero is not)
+                        old, now = (bodies.body_of(v) or v for v in (value[0], new[0]))
+                        frame = getattr(obj, components.REF_FRAME)
+                        setattr(
+                            obj,
+                            components.REF_FRAME,
+                            frame
+                            * old.getGlobalPlacement().inverse()
+                            * now.getGlobalPlacement(),
+                        )
+                    setattr(obj, name, new)
+                    count += 1
+            except Exception as exc:
+                warn("%s: %s keeps its link (%s)" % (obj.Label, name, exc))
     return count
 
 

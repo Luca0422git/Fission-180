@@ -4892,6 +4892,9 @@ def _rerooted(ref):
         return None
 
 
+ONE_PART_PROP = "Fission180OnePart"  # switched off by reroot: both its sides are in one part
+
+
 def reroot(doc):
     """After bodies moved into or out of components (Create Components from Bodies, a drag
     in the browser): the joints, grounds and rigid groups follow them to the part that now
@@ -4909,8 +4912,16 @@ def reroot(doc):
                 if obj not in changed:
                     changed.append(obj)
         p1, p2 = part1(obj), part2(obj)
+        if obj in changed and getattr(obj, ONE_PART_PROP, False) and p1 is not p2:
+            # the body went out again (dragged back): two components, so it holds again
+            setattr(obj, ONE_PART_PROP, False)
+            owner = getattr(obj, PROPS["parent"], None)
+            obj.Suppressed = bool(getattr(owner, "Suppressed", False))
+            log("%s joins two components again: it is switched on" % obj.Label)
         if obj in changed and p1 is not None and p1 is p2 and not obj.Suppressed:
             obj.Suppressed = True
+            bodies.add_prop(obj, "App::PropertyBool", ONE_PART_PROP, "Fission180")
+            setattr(obj, ONE_PART_PROP, True)
             warn("%s joins two bodies of %s now: it is switched off" % (obj.Label, p1.Label))
     for g in grounds(doc):
         target = g.ObjectToGround
