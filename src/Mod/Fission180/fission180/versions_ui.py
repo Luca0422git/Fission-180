@@ -2925,7 +2925,8 @@ def open_design(path):
         return None
     try:
         existing = doc_for_file(path)
-        if existing is not None:
+        # (one read only in part for a design that has it inserted is read whole below)
+        if existing is not None and not getattr(existing, "Partial", False):
             _to_front(existing.Name)
             try:  # once more after the menu that asked has closed and given the keyboard
                 # back to the tab it came from (which would take the active design back)
@@ -3209,8 +3210,10 @@ def insert_design(path=None):
             if core.same_path(App.getDocument(name).FileName, path):
                 other = App.getDocument(name)
                 break
-        if other is None:
-            other = App.openDocument(path, True)  # hidden: no tab of its own
+        if other is None or getattr(other, "Partial", False):
+            # hidden: no tab of its own (one FreeCAD read in part, only the objects another
+            # design links, is read whole)
+            other = App.openDocument(path, True)
             _restore_active(doc.Name)
         # Fusion inserts the design as one linked component (help "Insert designs"), then
         # its Initial Position dialog places it.
@@ -3293,8 +3296,10 @@ def insert_copy(path, doc=None, parent=ACTIVE, place=True):
                     other = App.getDocument(name)
                     opened = False
                     break
-        if other is None:
-            other = App.openDocument(path, True)  # hidden: no tab of its own
+        if other is None or getattr(other, "Partial", False):
+            # hidden: no tab of its own (one FreeCAD read in part, only the objects another
+            # design links, is read whole)
+            other = App.openDocument(path, True)
             _restore_active(doc.Name)
         from . import components, design_insert, exchange_ui
 
