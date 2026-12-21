@@ -331,6 +331,12 @@ class FormulaInput:
     def _edited(self, text):
         self.raw = text
 
+    def stepped(self):
+        """The arrow keys or the wheel changed the box's number: a plain number again (the box
+        showed 21 while the step stayed at the formula's 20, 2026-12-21 hunt)."""
+        if not getattr(self.panel, "_closed", True):
+            self.panel.formula_cleared(self.key)
+
     def take(self, text):
         """`text` typed for this field somewhere else (the value box next to the arrow in the
         3D view): taken exactly as if typed in the field and Enter pressed. A plain number
@@ -370,6 +376,11 @@ class FormulaInput:
             # (the dialog remembers what its boxes made: parameters.dialog_ended)
             return parameters.read_in_dialog(panel.doc, text, self.unit, box=self)
         except parameters_core.ParameterError as exc:
+            put_back = getattr(self.field, "put_back", None)
+            if put_back is not None and self.raw is None:
+                # (first: the dialog takes the old value again, then it is told why. "45 deg"
+                # typed for a distance was refused and yet made it 45 mm, 2026-12-21 hunt)
+                put_back()
             panel.formula_failed(self.key, str(exc))
             return None
 
@@ -386,8 +397,16 @@ class FormulaInput:
             got = self._read(text)
             if got is None:
                 return
+            from . import taskui
+
             if got.plain:
                 panel.formula_cleared(self.key)
+                if isinstance(self.field, taskui.DistanceField) and (
+                    abs(self.field.value() - got.value) > 1e-9
+                ):
+                    # (FreeCAD's box reads its own rounded text again when the focus leaves
+                    # it: "12.34567 mm" typed was kept as 12.35, 2026-12-21 hunt)
+                    self.field.take(got.value)
                 return
             self.field.set_value(got.value)
             panel.formula_typed(self.key, got.formula, got.value)

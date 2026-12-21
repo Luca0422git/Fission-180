@@ -44,12 +44,16 @@ def _numbers(n, description):
     return dict(numbers(n), description=description)
 
 
+def _lengths(n, description):
+    return kit.lengths(n, description)
+
+
 _GEOMETRY_ITEM = {
     "type": "object",
     "properties": {
-        "rect": _numbers(4, "[x0, y0, x1, y1]: two opposite corners"),
-        "center_rect": _numbers(4, "[cx, cy, width, height]"),
-        "circle": _numbers(3, "[cx, cy, radius]"),
+        "rect": _lengths(4, "[x0, y0, x1, y1]: two opposite corners"),
+        "center_rect": _lengths(4, "[cx, cy, width, height]"),
+        "circle": _lengths(3, "[cx, cy, radius]"),
         "polyline": {
             "type": "array",
             "items": _POINT2,
@@ -67,7 +71,7 @@ _GEOMETRY_ITEM = {
             "required": ["center", "radius", "sides"],
             "additionalProperties": False,
         },
-        "slot": _numbers(5, "[x1, y1, x2, y2, width]"),
+        "slot": _lengths(5, "[x1, y1, x2, y2, width]"),
         "line": _numbers(4, "[x0, y0, x1, y1]"),
         "ellipse": _numbers(4, "[cx, cy, major, minor]: major radius along x"),
         "spline_loop": {
@@ -157,7 +161,7 @@ def check_geometry(geometry, problems, path="geometry"):
         value = item[kind]
         if "name" in item and isinstance(item["name"], str) and not kit.NAME.match(item["name"]):
             problems.append("%s.name may only use letters, digits and _" % where)
-        if kind in ("rect", "center_rect", "circle") and isinstance(item.get("name"), str):
+        if kind in ("rect", "center_rect", "circle", "slot") and isinstance(item.get("name"), str):
             # (their dimensions are called <name>.width...: twice in one sketch is refused)
             if item["name"] in named:
                 problems.append(
@@ -349,6 +353,14 @@ def _extra_extrude(args, problems):
         problems.append("give through_all or to, not both")
     if (through or to_object) and "distance" in args:
         problems.append("give distance, through_all or to, only one of them")
+    if is_type(args.get("distance"), "number") and args["distance"] <= 0:
+        if args["distance"] == 0:
+            problems.append("distance must not be 0")
+        elif args.get("direction", "one_side") != "one_side":
+            problems.append(
+                "distance must be a number above 0 with direction %s (a minus goes the other "
+                "way with one_side only)" % args["direction"]
+            )
     if not through and not to_object and "distance" not in args:
         problems.append("distance is missing (or set through_all to true)")
     if to_object:
@@ -685,7 +697,11 @@ def _steps_extrude(a, step_id):
         step["distance2"] = a["distance2"]
     if a.get("taper"):
         step["taper"] = a["taper"]
-    if a.get("flip"):
+    other_way = bool(a.get("flip"))
+    if step.get("distance", 1) < 0:  # (as a minus typed in the dialog: the other way)
+        step["distance"] = -step["distance"]
+        other_way = not other_way
+    if other_way:
         step["flip"] = True
     for key in _EXTRUDE_NEW:
         if key in a and key != "to":
@@ -1061,7 +1077,7 @@ define(
         {
             "profile": {"type": "string", "description": "id of a create_sketch step"},
             "regions": {"type": "array", "items": _POINT2, "minItems": 1},
-            "distance": _POSITIVE,
+            "distance": kit.length("a minus goes the other way, as flip does"),
             "operation": _OPERATION,
             "direction": {
                 "type": "string",

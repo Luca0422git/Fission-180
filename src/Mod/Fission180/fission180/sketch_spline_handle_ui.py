@@ -20,7 +20,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, handle_look, log, ui_icon_path, warn
+from . import commands, handle_look, log, pointer, sketch_at_hand, ui_icon_path, warn
 from . import transactions
 from . import sketch_spline_handle as model
 from .compat import QtCore
@@ -28,7 +28,7 @@ from .compat import QtCore
 DOT_PICK_PX = 9  # a press this near a handle's dot takes it
 HANDLE_PX = 45  # an inactive handle reaches this far on each side of its fit point (pixels)
 HANDLE_RGB = (0.20, 0.55, 0.95)
-_AT_HAND = {"sketch": None, "found": None}
+_AT_HAND = {"sketch": None, "found": None}  # "sketch": its sketch_at_hand.mark
 
 
 # -- what the menu means --------------------------------------------------------------------
@@ -102,14 +102,14 @@ def remember_at_hand(session, global_pos=None):
                     best = (d, spline, p)
             if best is not None:
                 found = (best[1], best[2])
-        _AT_HAND.update(sketch=sketch.Name if found else None, found=found)
+        _AT_HAND.update(sketch=sketch_at_hand.mark(sketch) if found else None, found=found)
     except Exception as exc:
         warn("Tangent Handle: %s" % exc)
     return found
 
 
 def at_hand(sketch):
-    if _AT_HAND["sketch"] != getattr(sketch, "Name", None):
+    if not sketch_at_hand.holds(_AT_HAND["sketch"], sketch):
         return None
     return _AT_HAND["found"]
 
@@ -326,9 +326,17 @@ class Handles(QtCore.QObject):
                 return True
             if self.drag is not None:
                 if kind == QtCore.QEvent.MouseMove:
+                    if not event.buttons() & QtCore.Qt.LeftButton:
+                        if pointer.buttons() & QtCore.Qt.LeftButton:
+                            return True  # (a move Qt made up: the button is still down)
+                        self.finish()  # the release went elsewhere (a dialog took the mouse)
+                        return False
                     self.follow(event.position())
                     return True
-                if kind == QtCore.QEvent.MouseButtonRelease:
+                if (
+                    kind == QtCore.QEvent.MouseButtonRelease
+                    and event.button() == QtCore.Qt.LeftButton
+                ):
                     self.finish()
                     return True
         except Exception as exc:
@@ -344,14 +352,18 @@ class Handles(QtCore.QObject):
         sketch = self.session.sketch
         doc = sketch.Document
         doc.openTransaction("Tangent Handle")
-        if line is None:
-            line, spline = model.activate(sketch, spline, point)
-        # Fusion: the fit points stay where they are while a handle is dragged
-        first = len(sketch.Constraints)
-        for geo, _p in model.fit_points(sketch, spline):
-            sketch.addConstraint(Sketcher.Constraint("Block", geo))
-        held = list(range(first, len(sketch.Constraints)))
-        sketch.solve()
+        try:
+            if line is None:
+                line, spline = model.activate(sketch, spline, point)
+            # Fusion: the fit points stay where they are while a handle is dragged
+            first = len(sketch.Constraints)
+            for geo, _p in model.fit_points(sketch, spline):
+                sketch.addConstraint(Sketcher.Constraint("Block", geo))
+            held = list(range(first, len(sketch.Constraints)))
+            sketch.solve()
+        except Exception:
+            transactions.close(doc, abort=True)  # (no drag yet: abort() would not see it)
+            raise
         self.drag = {"line": line, "end": end, "held": held, "spline": spline, "moved": False}
         log("tangent handle %d: drag" % line)
 
@@ -388,6 +400,8 @@ class Handles(QtCore.QObject):
                 pass
 
     def remove(self):
+        if self.drag is not None:  # the sketch closed in the middle of a drag
+            self.abort()
         self.undraw()
         for widget in self._watching:
             try:

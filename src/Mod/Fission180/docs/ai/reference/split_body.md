@@ -7,7 +7,7 @@ It builds the design step(s) `split_body` (the golden models' step language).
 
 ## What it does
 
-Fusion's Split Body: cut a body into pieces (new bodies). body: the body (a step id); tool: XY | XZ | YZ, {"face": selector, "of": step id} (a face, of another body with of), {"body": step id} or {"sketch": id, "edge": n} (a sketch curve, cut straight through); tools: several at once. extend (default true): the splitting face is extended.
+Fusion's Split Body: cut a body into pieces (new bodies). body: the body (a step id); tool: XY | XZ | YZ, {"construct": id} (a construction plane), {"face": selector, "of": step id} (a face, of another body with of), {"body": step id} or {"sketch": id, "edge": n} (a sketch curve, cut straight through); tools: several at once. extend (default true): the splitting face is extended.
 
 ## Arguments
 

@@ -869,6 +869,12 @@ def _panels_behind():
         if palette is not None and timer is not None and timer.isActive():
             if palette._mode != sketch_mode.construction_mode():
                 found.append("sketch palette")
+            # ...and its "2 left to define" note: read right after a click it still said what
+            # was true before it (sketch_explain on GitHub, run 50878752766)
+            elif not getattr(palette, "_freedom_off", False) and (
+                palette.freedom.text() != palette._freedom_now()[0]
+            ):
+                found.append("sketch palette's note")
         # The sketch's floating check (it ends a line chain) follows the chain's end on a
         # 100 ms poll: after a zoom it is where the end was until then (polish2_sketch_check).
         from fission180 import sketch_check

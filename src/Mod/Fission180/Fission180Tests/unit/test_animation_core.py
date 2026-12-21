@@ -4,6 +4,7 @@ of Publish Video (animation_video_core.py): no FreeCAD needed."""
 
 import json
 import os
+import random
 import sys
 import tempfile
 import unittest
@@ -536,6 +537,50 @@ class Storyboards(unittest.TestCase):
                 core.pose_near(core.offset_at(twice, "A", t), core.offset_at(board, "A", t), 1e-6)
             )
 
+    def test_reverse_keeps_a_second_hide_hidden(self):
+        board = core.new_storyboard("S")
+        core.record_visibility(board, "A", False, 2.0)
+        core.record_visibility(board, "A", False, 4.0)  # (already hidden: nothing changes)
+        core.record_visibility(board, "A", True, 5.0)
+        core.add_action(board, move("B", 0, 6, (0, 0, 1)))
+        back = core.reversed_storyboard(board)
+        for t in (0.5, 1.5, 3.0, 3.9, 4.5, 5.5):
+            shown = {"A": True}
+            self.assertEqual(
+                core.hidden_at(back, t, shown), core.hidden_at(board, 6.0 - t, shown), t
+            )
+
+    def test_a_transform_recorded_during_a_turn_lands_where_it_was_put(self):
+        rng = random.Random(2)
+
+        def vector(size):
+            return [rng.uniform(-size, size) for _ in range(3)]
+
+        for case in range(300):
+            board = core.new_storyboard("S")
+            for _ in range(rng.randint(1, 4)):
+                start = round(rng.uniform(0, 6), 1)
+                end = round(start + rng.uniform(0.2, 4), 1)
+                angle = rng.choice([0, 30, 90])
+                core.record_transform(
+                    board, "A", vector(20), vector(1), angle, vector(20), end, (start, end)
+                )
+            at = round(rng.uniform(0.3, 8), 1)
+            here = core.offset_at(board, "A", at)
+            new = {
+                "move": vector(20),
+                "axis": vector(1),
+                "angle": rng.choice([0, 45]),
+                "pivot": vector(20),
+            }
+            want = core.pose_mul(core.transform_pose(new), here)
+            core.record_transform(
+                board, "A", new["move"], new["axis"], new["angle"], new["pivot"], at
+            )
+            self.assertTrue(core.pose_near(core.offset_at(board, "A", at), want), case)
+            core.record_home(board, "A", at)
+            self.assertTrue(core.pose_is_identity(core.offset_at(board, "A", at), 1e-6), case)
+
     def test_reverse_mirrors_views_and_callouts(self):
         cams = Cameras()
         board = core.new_storyboard("S")
@@ -673,6 +718,14 @@ class Frames(unittest.TestCase):
         self.assertEqual(core.frame_times(0.0, 24), [0.0])
         self.assertEqual(len(core.frame_times(2.0, 24)), 49)
 
+    def test_last_frame_is_the_end_when_it_falls_between_two(self):
+        for length in (0.1, 0.3, 1.7, 2.3, 4.1):
+            for fps in (12, 24, 25, 30, 60):
+                times = core.frame_times(length, fps)
+                self.assertEqual(times[-1], length)
+                self.assertEqual(times, sorted(set(times)))
+                self.assertLessEqual(max(b - a for a, b in zip(times, times[1:])), 1.51 / fps)
+
     def test_ruler_has_room(self):
         board = core.new_storyboard("S")
         self.assertEqual(core.ruler_span(board), core.DEFAULT_SPAN)
@@ -720,6 +773,37 @@ class Avi(unittest.TestCase):
         self.assertEqual(video.even(641), 640)
         self.assertEqual(video.even(1), 2)
         self.assertTrue(video.numbered("/tmp/x", 0, "png").endswith("frame_00001.png"))
+
+
+class SaveAs(unittest.TestCase):
+    def test_only_a_file_type_is_an_ending(self):
+        self.assertEqual(video.without_ending("/a/Arm v1.2"), "/a/Arm v1.2")
+        self.assertEqual(video.without_ending("/a/Arm v1.2.mp4"), "/a/Arm v1.2")
+        self.assertEqual(video.without_ending("/a/Arm.PNG"), "/a/Arm")
+
+    def test_pictures_leave_a_persons_files_alone(self):
+        with tempfile.TemporaryDirectory() as root:
+            part, folder = os.path.join(root, "Pictures.part"), os.path.join(root, "Pictures")
+
+            def fill(where, names):
+                os.makedirs(where)
+                for name in names:
+                    with open(os.path.join(where, name), "w") as handle:
+                        handle.write(where)
+
+            fill(part, ["frame_00001.png", "frame_00002.png"])
+            video.put_pictures(part, folder)
+            self.assertEqual(sorted(os.listdir(root)), ["Pictures"])
+            os.makedirs(os.path.join(folder, "Holiday"))
+            for name in ("me.jpg", "frame_00009.png"):  # (the last one of a longer video)
+                open(os.path.join(folder, name), "w").close()
+            fill(part, ["frame_00001.png", "frame_00002.png", "frame_00003.png"])
+            video.put_pictures(part, folder)
+            self.assertEqual(
+                sorted(os.listdir(folder)),
+                ["Holiday", "frame_00001.png", "frame_00002.png", "frame_00003.png", "me.jpg"],
+            )
+            self.assertEqual(sorted(os.listdir(root)), ["Pictures"])
 
 
 class GoldenSteps(unittest.TestCase):

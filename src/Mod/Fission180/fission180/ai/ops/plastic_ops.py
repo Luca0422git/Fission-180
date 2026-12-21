@@ -43,6 +43,21 @@ def _sketch(builder, step, name):
     return sketch
 
 
+def _rule_value(doc, rule, key, value):
+    """A field of the rule as it stores it. A length given as a number is in mm (the tool says
+    so), a text with its unit in that unit, an expression in Thickness as written."""
+    from fission180 import parameters, plastic_core, sheetmetal_core
+
+    if key not in plastic_core.LENGTH_FIELDS:
+        return str(value)
+    units = rule["units"]
+    if not isinstance(value, str):
+        return repr(round(float(value) / sheetmetal_core.MM_PER_UNIT[units], 9))
+    return sheetmetal_core.rule_text(
+        value, units, lambda text: parameters.read(doc, text, "length").value
+    )
+
+
 def op_sf_plastic_rule(self, step):
     from fission180 import plastic
 
@@ -50,7 +65,7 @@ def op_sf_plastic_rule(self, step):
         plastic.assign_rule(self.doc, step["rule"], None)
         if step.get("set"):
             rule = plastic.find_rule(self.doc, step["rule"])
-            rule.update({k: str(v) for k, v in step["set"].items()})
+            rule.update({k: _rule_value(self.doc, rule, k, v) for k, v in step["set"].items()})
             plastic.save_rule(self.doc, rule)
         plastic.apply_material(self.doc, None)
     except ValueError as exc:

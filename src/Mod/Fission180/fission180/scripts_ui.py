@@ -102,9 +102,7 @@ def run_script(entry):
             opened = False
     namespace = {"__name__": "__main__", "__file__": entry["path"], "__builtins__": __builtins__}
     try:
-        with open(entry["path"], "r", encoding="utf-8") as handle:
-            code = compile(handle.read(), entry["path"], "exec")
-        exec(code, namespace)
+        exec(core.program_code(entry["path"]), namespace)
     except BaseException as exc:  # a script may call sys.exit(): never the program's end
         if isinstance(exc, SystemExit) and not exc.code:
             return _ran(entry, doc, opened)  # sys.exit() / exit(0): a normal end

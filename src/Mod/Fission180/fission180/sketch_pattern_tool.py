@@ -69,7 +69,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import handle_look, log, sketch_panel_buttons, theme, ui_icon, warn
+from . import handle_look, log, sketch_at_hand, sketch_panel_buttons, theme, ui_icon, warn
 from . import sketch_draw as draw
 from . import pattern_core as pcore
 from . import sketch_pattern_core as core
@@ -2153,7 +2153,7 @@ TOOLS = {"rectangular": SketchRectangularPattern, "circular": SketchCircularPatt
 
 
 # -- editing a pattern after OK --------------------------------------------------------------------
-_AT_HAND = {"sketch": None, "found": None}
+_AT_HAND = {"sketch": None, "found": None}  # "sketch": its sketch_at_hand.mark
 
 
 def editable(sketch, geo):
@@ -2221,7 +2221,9 @@ def remember_at_hand(session, global_pos=None):
             g = session.select.curve_at(pos)
             if g is not None:
                 found = records.record_at(sketch, g)
-        _AT_HAND.update(sketch=sketch.Name if found is not None else None, found=found)
+        _AT_HAND.update(
+            sketch=sketch_at_hand.mark(sketch) if found is not None else None, found=found
+        )
     except Exception as exc:
         warn("Edit Pattern: %s" % exc)
     return found
@@ -2233,6 +2235,6 @@ def forget_at_hand():
 
 def at_hand(sketch):
     """The pattern remember_at_hand found for `sketch`, or None."""
-    if _AT_HAND["sketch"] != getattr(sketch, "Name", None):
+    if not sketch_at_hand.holds(_AT_HAND["sketch"], sketch):
         return None
     return _AT_HAND["found"]

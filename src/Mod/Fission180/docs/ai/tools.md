@@ -415,7 +415,7 @@ Fission 180 offers 224 tools to AI apps (through MCP, the built-in chat panel an
 - [`suppress_step`](fission180://docs/reference/suppress_step.md): Suppress steps (they stay in the timeline but are skipped, as if they were not there) or bring them back (suppress: false).
 - [`delete_step`](fission180://docs/reference/delete_step.md): Delete steps from the timeline (Fusion asks the same: steps that depend on them may break and are named in the answer).
 - [`move_step`](fission180://docs/reference/move_step.md): Move a step before or after another one in the timeline.
-- [`rename`](fission180://docs/reference/rename.md): Rename a timeline step, a body, a component, a sketch or a drawing (what the timeline and browser show).
+- [`rename`](fission180://docs/reference/rename.md): Rename a timeline step, a body, a component, a sketch or a drawing (what the timeline and browser show; the id stays the same), or a user parameter (its formulas follow).
 - [`group_steps`](fission180://docs/reference/group_steps.md): Group neighbouring timeline steps under one name (Fusion's timeline groups), or ungroup (ungroup: true with the group's id).
 - [`base_feature`](fission180://docs/reference/base_feature.md): Fusion's base feature: start: the bodies made next (new_body first, or a tool with operation new_body) are NOT recorded step by step; finish: each becomes one base feature in the timeline (no parameters to edit later).
 - [`compute_all`](fission180://docs/reference/compute_all.md): Compute every parameter and step of the design again from the start (Fusion's Compute All): after a design was opened with stale steps, or to find the steps that fail.
@@ -598,7 +598,7 @@ Sketch planes are the origin planes: XY (Top: plus is +Z, sketch x/y are X/Y), X
 
 ### geometry
 
-Each geometry item is an object with exactly one of: rect [x0, y0, x1, y1] (two opposite corners), center_rect [cx, cy, width, height], circle [cx, cy, radius], polyline [[x, y], ...] (at least 3 corners, always closed), polygon {center: [x, y], radius, sides, rotation} (a regular polygon with its corners on that radius; rotation in degrees), slot [x1, y1, x2, y2, width] (a straight slot between two centre points), line [x0, y0, x1, y1] (one open line: it makes no area). Optional name: dimensions <name>.width, <name>.height, <name>.x, <name>.y (rectangles) or <name>.diameter, <name>.x, <name>.y (circles). Shapes inside each other make separate areas (a circle inside a rectangle makes a ring area and a disc area); extrude and revolve without regions use the outer areas with the shapes inside them as holes (that rectangle with its circle extrudes as a plate with a hole). Also: ellipse [cx, cy, major, minor] (major radius along x, the larger), spline_loop [[x, y], ...] (a closed smooth curve through at least 3 points), segments [{line: [x0, y0, x1, y1]} | {arc: [cx, cy, r, a0, a1]} | {spline: [[x, y], ...], tangents: [[tx, ty], [tx, ty]]}, ...] (a closed chain of lines, arcs counter-clockwise from a0 to a1 degrees, and open splines; each piece starts where the one before ends).
+Each geometry item is an object with exactly one of: rect [x0, y0, x1, y1] (two opposite corners), center_rect [cx, cy, width, height], circle [cx, cy, radius], polyline [[x, y], ...] (at least 3 corners, always closed), polygon {center: [x, y], radius, sides, rotation} (a regular polygon with its corners on that radius; rotation in degrees), slot [x1, y1, x2, y2, width] (a straight slot between two centre points), line [x0, y0, x1, y1] (one open line: it makes no area). Optional name: dimensions <name>.width, <name>.height, <name>.x, <name>.y (rectangles) or <name>.diameter, <name>.x, <name>.y (circles). Shapes inside each other make separate areas (a circle inside a rectangle makes a ring area and a disc area); extrude and revolve without regions use the outer areas with the shapes inside them as holes (that rectangle with its circle extrudes as a plate with a hole). A number may be a parameter or formula as a text (center_rect [0, 0, "box_l", "box_w"]): the dimensions of rect, center_rect, circle and slot (<name>.width, .x, .y, .x2, .y2) then follow it. Also: ellipse [cx, cy, major, minor] (major radius along x, the larger), spline_loop [[x, y], ...] (a closed smooth curve through at least 3 points), segments [{line: [x0, y0, x1, y1]} | {arc: [cx, cy, r, a0, a1]} | {spline: [[x, y], ...], tangents: [[tx, ty], [tx, ty]]}, ...] (a closed chain of lines, arcs counter-clockwise from a0 to a1 degrees, and open splines; each piece starts where the one before ends).
 
 <a id="help-curves"></a>
 
@@ -616,7 +616,7 @@ Steps, sketches, bodies and components are named by the ids the tools report and
 
 ### expressions
 
-Value fields can follow a parameter: expressions {field: formula} (for example {"distance": "width / 2"}) keeps the field driven by that formula. User parameters are made with set_parameter; formulas use their names with + - * / ( ) and mm / deg units.
+A length, angle or count given as a parameter's name or a formula follows it ("distance": "width / 2"). Value fields can follow a parameter: expressions {field: formula} (for example {"distance": "width / 2"}) keeps the field driven by that formula. User parameters are made with set_parameter; formulas use their names with + - * / ( ) and mm / deg units.
 
 <a id="help-workflow"></a>
 

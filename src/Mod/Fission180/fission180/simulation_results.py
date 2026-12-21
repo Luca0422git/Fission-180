@@ -685,8 +685,12 @@ def write_report(
                     warn("report: picture %s left out: %s" % (caption, exc))
         embedded = embedded_by.get(None, [])
         # a study with several load cases: a part per case (its pictures are the case shown)
+        solved = simulation.solved_cases(one)
+        if not solved:
+            raise SimulationError("%s: %s" % (one.Label, core.NO_RESULTS))
         shown = simulation.active_case(one)
-        solved = list((simulation.summary(one).get("cases") or {shown: ""}).keys())
+        if shown not in solved:  # (made after the solve: it has no results)
+            shown = solved[0]
         for case in [shown] + [c for c in solved if c != shown]:
             studies.append(
                 report_data(

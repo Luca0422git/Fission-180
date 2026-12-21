@@ -815,6 +815,13 @@ def _route_editable(text, facts, target):
     }
 
 
+def _describes_a_part(text):
+    """ "an L bracket with filleted corners", "60 x 40 mm plate": a thing, not an order."""
+    if re.match(r"^\s*(?:please )?(?:an?|one|two|some|the)\b", text) or sizes_given(text):
+        return True
+    return any(has(text, *words) for words, _tool, _why in _SHAPE_HINTS[:-2])
+
+
 _SHAPE_HINTS = (
     (("gear", "gears", "sprocket"), "gear", "a gear in one call"),
     (("spring", "helix", "coil"), "coil", "a spring or helix in one call"),
@@ -859,7 +866,12 @@ def _route_new_part(text, facts, target):
         if has(text, *words):
             hints.append((tool, why))
     first = [t for t, _w in hints]
-    if "revolve" in first:
+    if "gear" in first:  # (also "a gear on a shaft": the gear is not turned)
+        steps.append(_step("gear", "a gear in one call (hole: its shaft's hole)"))
+        if has(text, "key", "keys", "keyed", "keyway*", "key way*", "keyseat*"):
+            steps.append(_step("create_sketch", "the keyway's rectangle at the edge of the hole"))
+            steps.append(_step("extrude", "the keyway: operation cut, through_all"))
+    elif "revolve" in first:
         steps.append(_step("create_sketch", "the half profile on a plane through the axis"))
         steps.append(_step("revolve", "the round body in one step"))
     elif first and first[0] in ("gear", "coil", "insert_hardware", "pipe"):
@@ -1295,6 +1307,12 @@ def _route_assembly(text, facts, target):
         steps.append(
             _step("components_from_bodies", "each body becomes a component that " "joints can move")
         )
+    elif not components and not solids:  # nothing to join yet: the parts first
+        steps += [
+            _step("new_component", "one for each part, then its shape in it"),
+            _step("create_sketch", "the part's outline"),
+            _step("extrude", "the part's body (or revolve, gear, primitive...)"),
+        ]
     steps += [
         _step("ground", "the part that stays still"),
         _step("joint", "how each other part moves: rigid, revolute, slider, cylindrical..."),
@@ -1305,7 +1323,7 @@ def _route_assembly(text, facts, target):
         "goal": "an assembly whose parts move together",
         "workspace": "design",
         "steps": steps,
-        "questions": ["motion"],
+        "questions": ["motion"] if components or solids else ["main_sizes", "motion"],
         "avoid": [],
         "size": {"items": components},
     }
@@ -1548,20 +1566,22 @@ def _detect(text, facts, target):
         "gauge",
     ) or (target and target.get("sheet_metal")):
         add("sheet", "sheet metal / cutting words")
-    if has(
-        text,
-        "injection",
-        "moulded",
-        "moulding",
-        "plastic part",
-        "snap fit",
-        "boss",
-        "bosses",
-        "lip",
-        "draft angle",
-        "moulding",
-        "enclosure",
-        "housing",
+    # (hunt of 2026-12-21: "a phone stand with a lip at the front" got the moulded part's route:
+    # a word that other parts have too counts only together with another one)
+    weak = (("plastic",), ("boss", "bosses"), ("lip",), ("enclosure", "housing"))
+    if (
+        has(
+            text,
+            "injection",
+            "moulded",
+            "moulding",
+            "molded",
+            "molding",
+            "plastic part",
+            "snap fit*",
+            "draft angle",
+        )
+        or sum(1 for words in weak if has(text, *words)) > 1
     ):
         add("plastic", "moulding words")
     drawing_words = has(
@@ -1653,6 +1673,13 @@ def _detect(text, facts, target):
         )
     ):
         add("new_part", "a part to model")
+    elif (
+        not found
+        and not looking
+        and not ((facts or {}).get("solids") or meshes)
+        and _describes_a_part(text)
+    ):
+        add("new_part", "a part described, and nothing here to change")
     return found
 
 

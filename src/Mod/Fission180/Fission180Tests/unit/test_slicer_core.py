@@ -247,9 +247,12 @@ class Launch(unittest.TestCase):
     def test_windows_shortcut_and_batch(self):
         self.assertEqual(
             core.launch_command(r"C:\Desk\Cura.lnk", [r"C:\t\a.stl"], "win32"),
-            ("cmd", ["/c", "start", "", r"C:\Desk\Cura.lnk", r"C:\t\a.stl"]),
+            (r"C:\Desk\Cura.lnk", [r"C:\t\a.stl"]),
         )
-        self.assertEqual(core.launch_command(r"C:\x.BAT", ["f"], "win32")[0], "cmd")
+        # Windows' shell opens both (os.startfile), as a double click does; through
+        # `cmd /c start` an "&" in the file's name cut the command in two
+        self.assertTrue(core.opened_by_windows(r"C:\Desk\Cura.lnk", "win32"))
+        self.assertTrue(core.opened_by_windows(r"C:\x.BAT", "win32"))
         # a .lnk means nothing special on Linux
         self.assertEqual(core.launch_command("/x.lnk", ["f"], "linux"), ("/x.lnk", ["f"]))
 

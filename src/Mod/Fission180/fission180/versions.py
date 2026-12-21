@@ -32,6 +32,8 @@ import tempfile
 import time
 import zipfile
 
+from . import os_files
+
 DESIGN_SUFFIX = ".FCStd"
 VERSIONS_SUFFIX = ".versions"  # <Design>.versions/ beside the design (plain store)
 INDEX_FILE = "index.json"
@@ -196,9 +198,7 @@ def clean_name(text):
     left (the caller then asks for a name)."""
     text = _BAD_CHARS.sub("", str(text or ""))
     text = re.sub(r"\s+", " ", text).strip(" .")
-    if text.upper() in {"CON", "PRN", "AUX", "NUL"} or re.match(r"^(COM|LPT)\d$", text.upper()):
-        text += "_"
-    return text
+    return os_files.usable(text)
 
 
 def design_path(folder, name):
@@ -295,7 +295,7 @@ def atomic_write_text(path, text):
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as out:
             out.write(text)
-        os.replace(tmp, path)
+        os_files.replace_file(tmp, path)
     except Exception:
         try:
             os.remove(tmp)
@@ -312,7 +312,7 @@ def atomic_copy(src, dst):
     os.close(handle)
     try:
         shutil.copyfile(src, tmp)
-        os.replace(tmp, dst)
+        os_files.replace_file(tmp, dst)
     except Exception:
         try:
             os.remove(tmp)
@@ -574,7 +574,9 @@ def _run_git(args, cwd, binary=False, stdin_text=None):
         kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
     try:
         result = subprocess.run(
-            [git] + list(args),
+            # (names as they are: git writes "Pi\303\250ce" for an accent otherwise, and takes
+            # the brackets in a name for a pattern)
+            [git, "--literal-pathspecs", "-c", "core.quotepath=off"] + list(args),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=False,
@@ -609,9 +611,18 @@ def repo_root(folder):
         return None
     try:
         top = _run_git(["rev-parse", "--show-toplevel"], folder).strip()
-    except StoreError:
+        if not top:
+            return None
+        top = os.path.normpath(top)
+        if inside(top, folder):
+            return top
+        # git knows the folder by another name (\\server\share for a mapped drive S:, the real
+        # folder for a link): the top as seen from `folder`
+        up = _run_git(["rev-parse", "--show-cdup"], folder).strip()
+        seen = os.path.normpath(os.path.join(os.path.abspath(folder), up))
+        return seen if os.path.samefile(seen, top) else top
+    except (OSError, StoreError):
         return None
-    return os.path.normpath(top) if top else None
 
 
 def init_repo(folder):
@@ -788,13 +799,13 @@ class GitStore:
         handle, tmp = tempfile.mkstemp(prefix=".sf-", suffix=".tmp", dir=dest_folder)
         with os.fdopen(handle, "wb") as out:
             out.write(data)
-        os.replace(tmp, dest)
+        os_files.replace_file(tmp, dest)
         return dest
 
     def promote(self, info, description=""):
         folder = os.path.dirname(self.design)
         tmp = self.extract(info, folder, ".sf-promote-%s.tmp" % path_key(self.design))
-        os.replace(tmp, self.design)
+        os_files.replace_file(tmp, self.design)
         return self.record(description or "Promoted %s" % info.label)
 
 
@@ -876,6 +887,9 @@ def store_for(design_file, project_folder=None, use_git=True, fallback_root=None
                 root = repo_root(project_folder)
                 if root is None or not inside(root, project_folder):
                     init_repo(project_folder)
+                    # (git makes a repository in a folder that belongs to another user, a NAS
+                    # share, and then refuses to work in it: this raises with its reason)
+                    _run_git(["rev-parse", "--git-dir"], project_folder)
                     root = project_folder
                     notes.append("made the project folder %s a git repository" % project_folder)
                 return GitStore(design_file, root)
@@ -1021,7 +1035,7 @@ def discard_session_recovery(folder, session):
 
 
 def new_session_id():
-    return "%d-%s" % (os.getpid(), hashlib.sha1(str(time.time()).encode()).hexdigest()[:6])
+    return "%d-%s" % (os.getpid(), os.urandom(3).hex())
 
 
 # -- what is in a saved design (no FreeCAD needed) -----------------------------------------
@@ -1186,6 +1200,9 @@ def rename_design(path, new_name, project_folder=None, use_git=True):
     if not new_name:
         raise StoreError("Give the design a name.")
     folder = os.path.dirname(path)
+    long = os_files.too_long(folder, new_name, DESIGN_SUFFIX)
+    if long:
+        raise StoreError(long)
     target = design_path(folder, new_name)
     if os.path.exists(target) and not same_path(target, path):
         raise StoreError("A design called %s is already in this folder." % new_name)
@@ -1328,7 +1345,7 @@ def write_design_xml(path, xml):
                 if item.filename == "Document.xml":
                     data = xml.encode("utf-8")
                 dst.writestr(item, data)
-        os.replace(tmp, path)
+        os_files.replace_file(tmp, path)
     except Exception:
         try:
             os.remove(tmp)
@@ -1406,12 +1423,12 @@ def _relocate(path, target, project_folder, use_git, fallback_root):
             root,
         )
     else:
-        os.replace(path, target)
+        os_files.move_path(path, target)
     if os.path.isdir(old_store.folder):
         new_store = PlainStore(target, fallback_root)
         if not os.path.exists(new_store.folder):
             os.makedirs(os.path.dirname(new_store.folder), exist_ok=True)
-            os.replace(old_store.folder, new_store.folder)
+            os_files.move_path(old_store.folder, new_store.folder)
 
 
 def move_design(path, dest_folder, project_folder=None, use_git=True, fallback_root=None):
@@ -1509,11 +1526,11 @@ def trash_design(path, project_folder):
         base, suffix = os.path.splitext(os.path.basename(path))
     name = unique_name(trash, base, suffix)
     target = os.path.join(trash, name + suffix)
-    os.replace(path, target)
+    os_files.move_path(path, target)
     versions = os.path.join(os.path.dirname(path), design_name(path) + VERSIONS_SUFFIX)
     if os.path.isdir(versions):
         try:
-            os.replace(versions, os.path.join(trash, name + VERSIONS_SUFFIX))
+            os_files.move_path(versions, os.path.join(trash, name + VERSIONS_SUFFIX))
         except OSError:
             pass
     return target

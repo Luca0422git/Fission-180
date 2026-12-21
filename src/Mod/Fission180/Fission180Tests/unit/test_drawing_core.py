@@ -22,6 +22,48 @@ def vclose(a, b, tol=1e-9):
     return all(abs(x - y) <= tol for x, y in zip(a, b))
 
 
+class DxfTexts(unittest.TestCase):
+    """An R12 DXF holds plain ASCII: other programs read it in a code page of their own, and
+    showed a diameter sign written as UTF-8 as three strange letters (2026-12-21)."""
+
+    WORDS = ["\u230010", "90\u00b0", "20 \u00b10.1", "Pi\u00e8ce \u6f22", "50 % off", "C:\\U+0041"]
+
+    def test_signs_and_letters_are_written_so_that_every_program_reads_them(self):
+        dxf = core.DxfWriter()
+        for word in self.WORDS:
+            dxf.text(0, 0, 3.5, word)
+        dxf.text(0, 0, 3.5, "a\rb\tc\u2028d")
+        text = dxf.to_text()
+        text.encode("ascii")
+        for want in ("%%c10", "90%%d", "20 %%p0.1", "Pi\\U+00E8ce \\U+6F22"):
+            self.assertIn(want, text)
+        said = [codes[1][0] for kind, codes in core.read_dxf_entities(text)]
+        self.assertEqual(said[:5], self.WORDS[:5])  # (read back as they were)
+        self.assertEqual(said[-1], "a b c d")
+
+
+class NewScaleAndAngles(unittest.TestCase):
+    """Drawings bug hunt 2026-12-21."""
+
+    def test_a_dimension_keeps_its_distance_from_the_part(self):
+        self.assertEqual(core.at_new_scale((0.0, -50.0), (40.0, 25.0), 2.0), (0.0, -75.0))
+        self.assertEqual(core.at_new_scale((10.0, 30.0), (40.0, 25.0), 0.5), (5.0, 17.5))
+
+    def test_the_arc_runs_between_the_edges(self):
+        found = core.angle_drawing((0, 0), (10, 0), (0, 40), (20, 20))
+        self.assertAlmostEqual(found["radius"], 20 * 2**0.5)
+        self.assertEqual((found["start"], found["end"]), (0.0, 90.0))
+        self.assertEqual(len(found["lines"]), 1)  # (only the 10 mm edge ends before the arc)
+        self.assertAlmostEqual(found["arrows"][0][1][1], -1.0)
+
+    def test_the_other_side_of_the_corner_and_beside(self):
+        found = core.angle_drawing((0, 0), (10, 0), (0, 10), (-5, -5))
+        self.assertEqual((found["start"], found["end"]), (180.0, 270.0))
+        found = core.angle_drawing((0, 0), (10, 0), (0, 10), (-1, 20))
+        self.assertGreater(found["end"], 90.0)
+        self.assertIsNone(core.angle_drawing((0, 0), (10, 0), (20, 0), (5, 5)))
+
+
 class SheetTests(unittest.TestCase):
     def test_sizes_follow_the_standard(self):
         self.assertEqual(core.sheet_names("ISO"), ["A4", "A3", "A2", "A1", "A0"])

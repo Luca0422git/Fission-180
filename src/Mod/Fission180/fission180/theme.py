@@ -607,6 +607,9 @@ VIEWER_SETTINGS = [
     # Bodies names the component after its body. FreeCAD would rename the second "Body1"
     # to "Body1001" unless duplicate labels are allowed (its own tree copes with them).
     ("User parameter:BaseApp/Preferences/Document", "Bool", "DuplicateLabels", True),
+    # Undo goes back a whole session's work, as in Fusion: FreeCAD keeps 20 steps, a small
+    # part's worth (a design takes the number when it is made or opened).
+    ("User parameter:BaseApp/Preferences/Document", "Int", "MaxUndoSize", 100),
     # Drawings (drawing_ui.py): opening a drawing keeps Fission 180's window; FreeCAD would
     # switch to its TechDraw workbench and turn the Fission 180 interface off.
     ("User parameter:BaseApp/Preferences/Mod/TechDraw/General", "Bool", "SwitchToWB", False),

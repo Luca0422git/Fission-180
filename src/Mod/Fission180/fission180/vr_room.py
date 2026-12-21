@@ -511,6 +511,14 @@ class Room:
         self._build_ruler()
         self.apply_world()
 
+    def fit(self, head, box):
+        """Fit: this box of the design (least, most; mm) in front of you (vr_math.fit_in_front)."""
+        bmin, bmax = box
+        self.world.centre_mm = tuple((a + b) / 2.0 for a, b in zip(bmin, bmax))
+        m.fit_in_front(self.world, head, max(b - a for a, b in zip(bmin, bmax)))
+        self.grab = m.WorldGrab(self.world)
+        self.apply_world()
+
     def keep(self):
         """Where the design is now (vr_view keeps it while Home is in front: put_back)."""
         return {"world": self.world.copy(), "box": self.box, "size_mm": self.size_mm}

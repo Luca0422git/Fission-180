@@ -42,7 +42,7 @@ import textwrap
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, warn
+from . import log, pointer, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 NAME = "view"
@@ -931,7 +931,7 @@ class _Filter(QtCore.QObject):
             kind = event.type()
             if kind == _KEY_PRESS and event.key() == QtCore.Qt.Key_Escape:
                 app = QtWidgets.QApplication.instance()
-                if app.activePopupWidget() is None and app.activeModalWidget() is None:
+                if pointer.open_popup() is None and app.activeModalWidget() is None:
                     QtCore.QTimer.singleShot(0, _escape)
                     return True
             elif kind == _SHOW and obj is not STATE.get("panel"):

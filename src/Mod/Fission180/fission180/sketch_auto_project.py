@@ -666,8 +666,16 @@ def face_now(sketch, body=None, step=None):
 _CHECKED = {}  # (document, sketch) -> what follow() last found in order (_state)
 
 
+def forget(doc_name):
+    """A design closed: what was noted of its sketches goes (with the shapes held)."""
+    for key in [k for k in _CHECKED if k[0] == doc_name]:
+        _CHECKED.pop(key, None)
+
+
 def _state(sketch, step):
     try:
+        from . import shape_id
+
         links = [
             (o.Name, tuple([subs] if isinstance(subs, str) else subs))
             for o, subs in sketch.ExternalGeometry or []
@@ -675,7 +683,7 @@ def _state(sketch, step):
         place = sketch.Placement
         return (
             step.Name,
-            step.Shape.hashCode(),
+            shape_id.of(step.Shape),
             tuple(links),
             tuple(place.Base),
             tuple(place.Rotation.Q),

@@ -64,8 +64,8 @@ def design(curves=None, geometry=None):
         _print(False, "the sketch to start from: %s" % text)
 
 
-MIXED = [
-    {"line": [0, 0, 40, 0]},
+MIXED = [  # (no end on the origin, no level line: those are tied as they are drawn)
+    {"line": [2, 3, 40, 5]},
     {"line": [0, 20, 40, 30]},
     {"circle": [60, 0, 5]},
     {"arc": [80, 0, 5, 0, 90]},
@@ -153,7 +153,7 @@ def case_formulas():
     done("sketch_dimension", kind="distance", items=[at(0)], value=40, name="long_side")
     done("sketch_dimension", "20.00 mm", kind="distance", items=[at(1)], expression="long_side / 2")
     refused("called 'no.such'", "set_sketch_dimension", constraint="long_side", expression="no.such * 2")
-    refused("divides by zero", "set_sketch_dimension", constraint="long_side", expression="1/0")
+    refused("division by 0", "set_sketch_dimension", constraint="long_side", expression="1/0")
 
 
 def case_constraints():
@@ -224,7 +224,7 @@ def case_constraints():
     done("sketch_draw", kind="fit_point_spline", points=[[40, 0], [50, 10], [70, 0]])
     done("sketch_constraint", kind="tangent", items=[at(1), at(0)])
     # what is listed: no curve -2000; what a refusal names has its index
-    design(curves=[{"circle": [60, 0, 5]}, {"line": [0, 0, 40, 0]}])
+    design(curves=[{"circle": [60, 0, 5]}, {"line": [2, 3, 40, 5]}])
     done("sketch_constraint", kind="horizontal", items=[at(1)])
     _print(
         sketch()["constraints"][0]["items"] == [{"curve": 1, "point": "whole"}],
@@ -253,7 +253,7 @@ def case_dimensions():
     refused("below 360", "sketch_dimension", kind="angle", items=[at(1)], value=400)
     refused("more than 0", "sketch_dimension", kind="distance", items=[at(0)], value=1e-9)
     refused("more than 0", "sketch_dimension", kind="distance", items=[at(0)], expression="2 - 7")
-    refused("divides by zero", "sketch_dimension", kind="distance", items=[at(0)], expression="1/0")
+    refused("division by 0", "sketch_dimension", kind="distance", items=[at(0)], expression="1/0")
     refused("empty", "sketch_dimension", kind="distance", items=[at(0)], expression=" ")
     refused("start with a letter", "sketch_dimension", kind="distance", items=[at(0)], value=5, name="3x")
     done("sketch_dimension", kind="distance", items=[at(0)], value=40, name="side")
@@ -283,8 +283,8 @@ def case_drawing():
         ("circle_2point", [p, q], {"radius": 5}, ("does not use radius", "diameter")),
         ("midpoint_line", [p, q], {"rho": 0.5}, "does not use rho"),
         ("circle_2tangent", [[10, 10]], {"lines": [0, 0], "radius": 3}, "different lines"),
-        ("circle_2tangent", [[10, 10]], {"lines": [0, -1], "radius": 3}, "2-Tangent Circle"),
-        ("tangent_arc", [[50, 0]], {"from_": at(0, "end")}, "straight on"),
+        ("circle_2tangent", [[10, 10]], {"lines": [0, 2], "radius": 3}, "curve 2 (a circle)"),
+        ("tangent_arc", [[78, 7]], {"from_": at(0, "end")}, "straight on"),
         ("arc_slot", [p, [10, 60], q], {"width": 50}, "twice the arc's radius"),
     ):
         refused(words, "sketch_draw", kind=kind, points=points, **more)
@@ -372,7 +372,8 @@ def case_changing():
     done("sketch_draw", kind="slot_center_point", points=[[20, -5], [10, -18.774457]],
          width=2.01, length=2.254446, angle=30)
     where = [g.get("start") for g in sketch()["geometry"]]
-    refused("conflicting", "sketch_modify", kind="extend", points=[[18.5500918, -6.9975789]])
+    refused("no curve passes", "sketch_modify", kind="extend",
+            points=[[18.5500918, -6.9975789], [999, 999]])
     now = [g.get("start") for g in sketch()["geometry"]]
     far = max(abs(a[i] - b[i]) for a, b in zip(where, now) if a for i in (0, 1))
     _print(far < 1e-4, "no curve moved: %g mm" % far)

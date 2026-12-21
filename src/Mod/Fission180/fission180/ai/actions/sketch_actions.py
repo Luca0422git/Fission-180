@@ -154,7 +154,7 @@ def get_sketch(ctx, args):
             row["parameter"] = dimension_names[i]
         items = []
         for geo, pos in ((c.First, c.FirstPos), (c.Second, c.SecondPos), (c.Third, c.ThirdPos)):
-            if geo is None or geo <= -2000:  # (FreeCAD's "no curve")
+            if geo is None or geo <= -2000:  # (-2000: FreeCAD's "no curve")
                 continue
             items.append({"curve": geo, "point": POS_NAMES.get(pos, str(pos))})
         row["items"] = items
@@ -194,6 +194,8 @@ def get_sketch(ctx, args):
         )
     except Exception:
         info["degrees_of_freedom"] = None
+    if info["degrees_of_freedom"]:
+        info["free_curves"] = _free_places(sketch)
     try:  # Fusion's padlock, as the browser and timeline show it (sketch_explain)
         from ... import sketch_explain
 
@@ -386,6 +388,7 @@ def _changed(ctx, sketch, work):
 # -- drawing ------------------------------------------------------------------------------------
 @action("add_to_sketch")
 def add_to_sketch(ctx, args):
+    from .. import formulas
     from ..ops import core
     from ..ops.sweep_loft_ops import draw_curves
 
@@ -396,7 +399,7 @@ def add_to_sketch(ctx, args):
     notes = []
     held = {c.Name.split(".", 1)[0] for c in sketch.Constraints if c.Name}
     for item in args.get("geometry") or []:
-        if item.get("name") in held and {"rect", "center_rect", "circle"} & set(item):
+        if item.get("name") in held and not {"line", "polyline"} & set(item):
             raise UserError(
                 "%s has dimensions called %s.<something> already (get_sketch lists them): give the "
                 "new shape another name." % (sketch.Name, item["name"])
@@ -409,8 +412,10 @@ def add_to_sketch(ctx, args):
 
     def work(merge=True):
         first = len(sketch.Geometry)
+        left = ctx.untied = dict(ctx.formulas)  # (a parameter given as a size drives it)
         if args.get("geometry"):
             core.draw(sketch, args["geometry"], first_index=number, notes=notes)
+            formulas.bind_geometry(sketch, args["geometry"], left, number)
         if args.get("curves"):
             draw_curves(sketch, args["curves"], "add_to_sketch")
         added = list(range(first, len(sketch.Geometry)))
@@ -828,6 +833,34 @@ def _tool_constraint(ctx, sketch, kind, items):
     return added, note or ""
 
 
+def _free_places(sketch, most=12):
+    """The curves that can still move or change size (FreeCAD tells the curve; which of its
+    ends it gives is not reliable: a line whose end moves is listed by its start)."""
+    try:
+        found = sorted({g for g, _pos in sketch.getGeometryWithDependentParameters() if g >= 0})
+    except Exception:
+        return []
+    return found if len(found) <= most else found[:most]
+
+
+def _freedom(sketch):
+    """What is left to say about a sketch after a constraint or dimension: an agent cannot see
+    the curves turn from blue to black."""
+    try:
+        left = int(sketch.getDoF() if hasattr(sketch, "getDoF") else sketch.DoF)
+    except Exception:
+        return ""
+    if left <= 0:
+        return " %s is fully constrained now." % sketch.Name
+    places = _free_places(sketch)
+    return " %s has %d degree%s of freedom left%s." % (
+        sketch.Name,
+        left,
+        "" if left == 1 else "s",
+        " (curves still free: %s)" % ", ".join(map(str, places)) if places else "",
+    )
+
+
 @action("sketch_constraint")
 def sketch_constraint(ctx, args):
     sketch = _sketch(ctx, args["sketch"])
@@ -882,7 +915,8 @@ def sketch_constraint(ctx, args):
     if said:
         note += " (%s)" % said.rstrip(".")
     return ctx.done(
-        "Done: %s%s, constraint %s of %s." % (ctx.title, note, _span(added), sketch.Name),
+        "Done: %s%s, constraint %s of %s.%s"
+        % (ctx.title, note, _span(added), sketch.Name, _freedom(sketch)),
         doc,
         before,
     )
@@ -1036,7 +1070,8 @@ def sketch_dimension(ctx, args):
     index = _changed(ctx, sketch, work)
     shown = sketch.getDatum(index)
     return ctx.done(
-        "Done: %s, constraint %d of %s = %s." % (ctx.title, index, sketch.Name, shown.UserString),
+        "Done: %s, constraint %d of %s = %s.%s"
+        % (ctx.title, index, sketch.Name, shown.UserString, _freedom(sketch)),
         doc,
         before,
     )
@@ -1666,8 +1701,10 @@ def _draw_own(sketch, args, construction):
         spline.interpolate(vectors[:-1], PeriodicFlag=True)
     else:
         spline.interpolate(vectors)
+    from ... import sketch_spline_edit
+
     index = sketch.addGeometry(spline, construction)
-    sketch.exposeInternalGeometry(index)  # (the control points, as FreeCAD's spline tools)
+    sketch_spline_edit.expose(sketch, index)  # (the control points, as FreeCAD's spline tools)
     return out
 
 
@@ -2279,7 +2316,8 @@ def sketch_pattern(ctx, args):
             from ... import sketch_move_tool as tools
 
             tool = _tool(tools.SketchMove, sketch)
-            ids = _once(args["curves"])
+            # (with what belongs to them: a spline's points, an ellipse's axes...)
+            ids = tools.moving_group(sketch, _once(args["curves"]))
             pivot = _xy2(args.get("about", (0.0, 0.0)))
             mover = tools.SketchMove._copy if args.get("copy") else tools.SketchMove._move
             try:
