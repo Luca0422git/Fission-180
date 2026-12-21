@@ -1789,6 +1789,54 @@ def check_contact_types(doc, out):
             out.append((text, ok, (force, bonded)))
 
 
+@engine_check("contacts: a body pulled off its contact")
+def check_pulled_off(doc, out):
+    """A bar fixed at its end and a second one held only by its Rough contact with it, pulled
+    away with 100 N: nothing holds it, so the study says so (before 2026-12-21 it "solved" as
+    if the two were glued, 100 N carried by the open contact; 1000 N blamed "two constraints").
+    Pushed on, it solves."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    a = make_body(doc, Part.makeBox(50, 10, 10), "A")
+    b = make_body(doc, Part.makeBox(50, 10, 10, App.Vector(50, 0, 0)), "B")
+    study = sim.create_study(doc)
+    sim.add_item(
+        study, "constraint", "fixed", [(a, one_face(a, lambda f: near(f.CenterOfMass.x, 0)))]
+    )
+    load = sim.add_item(
+        study,
+        "load",
+        "force",
+        [(b, one_face(b, lambda f: near(f.CenterOfMass.x, 100)))],
+        {"direction": "vector", "vector": [1, 0, 0], "magnitude": 100.0},
+    )
+    sim.set_contact(study, a, b, "rough")
+    job = sim.Job(study)
+    job.wait(120)
+    out.append(
+        (
+            "pulled with 100 N: refused with the contact named",
+            job.state == "failed" and "contact" in job.message,
+            (job.state, job.message),
+        )
+    )
+    sim.update_item(load, opts={"vector": [-1, 0, 0]})
+    job = sim.Job(study)
+    job.wait(120)
+    moved = job.summary["stats"]["displacement"]["max"] if job.state == "done" else 0.0
+    hand = 100.0 * 100.0 / (material(study, a)["youngs_mpa"] * 100.0)
+    out.append(
+        (
+            "pushed with 100 N: %.4g mm (hand: %.4g mm, within 6 %%)" % (moved, hand),
+            abs(moved - hand) <= 0.06 * hand,
+            (job.state, job.message),
+        )
+    )
+
+
 @engine_check("contacts: friction and the contact manager's settings")
 def check_contact_settings(doc, out):
     """A pair's own type wins over the study's automatic type; None goes back to it; an

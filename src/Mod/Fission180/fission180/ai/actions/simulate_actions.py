@@ -1154,7 +1154,7 @@ def study_setup(ctx, args):
             {
                 "bodies": [b.Label for b in piece],
                 "held_by_nothing": len(modes) >= 6,
-                "free": [core.describe_free_mode(m, size) for m in modes],
+                "free": core.describe_free_modes(modes, size),
             }
         )
     gravity = settings["gravity"]

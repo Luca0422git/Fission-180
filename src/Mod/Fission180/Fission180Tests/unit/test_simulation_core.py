@@ -934,5 +934,102 @@ class CurvedElements(unittest.TestCase):
         self.assertEqual((moved, straightened, left), ([], 0, 1))
 
 
+
+class BeginnerSlips(unittest.TestCase):
+    """What a careless person types or forgets (the bug hunt of 2026-12-21)."""
+
+    def summary(self, **more):
+        steel = {"youngs_mpa": 200000.0, "poisson": 0.3, "density": 7900.0, "yield_mpa": 207.0}
+        out = {
+            "bodies": ["Body"],
+            "materials": {"Body": ("Steel", steel)},
+            "constraints": [("fixed", 1, False)],
+            "loads": [("force", 1, False)],
+            "gravity": False,
+        }
+        out.update(more)
+        return out
+
+    def test_a_direction_or_setting_without_a_finite_number_is_refused(self):
+        inf, nan = float("inf"), float("nan")
+        for vector in ([0, 0, inf], [nan, 0, 1]):
+            problems = core.check(
+                "load", "force", {"direction": "vector", "vector": vector}, [("faces", "plane")]
+            )
+            self.assertTrue(problems, vector)
+        for key, value in (("size_pct", nan), ("size_mm", inf), ("max_turn", nan)):
+            got = core.settings({"mesh": {key: value}})["mesh"][key]
+            self.assertEqual(got, core.DEFAULT_SETTINGS["mesh"][key], key)
+        self.assertEqual(core.settings({"gravity": {"g": nan}})["gravity"]["g"], 9806.65)
+
+    def test_a_model_held_at_one_corner_turns_any_way_about_it(self):
+        rows = [((0, 0, 10), d) for d in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
+        free = core.free_modes(rows, (50, 5, 5), 102)
+        self.assertEqual(
+            core.describe_free_modes(free, 102), ["turn any way about the point (0, 0, 10)"]
+        )
+        # a slide or one turn keeps its own words
+        rows = [((0, 0, z), d) for z in (0, 10) for d in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
+        free = core.free_modes(rows, (50, 5, 5), 102)
+        self.assertEqual(
+            core.describe_free_modes(free, 102), ["turn about an axis along Z through (0, 0, 5)"]
+        )
+
+    def test_a_bearing_load_askew_to_its_hole_keeps_its_size(self):
+        # (1000 N at 45 degrees to the hole's axis pushed with 1414 N)
+        pts = [(math.cos(i * math.pi / 18), math.sin(i * math.pi / 18), 0.0) for i in range(36)]
+        forces = core.bearing_forces(pts, [1.0] * 36, pts, (1.0, 0.0, 1.0), 1000.0)
+        total = [sum(f[i] for f in forces) for i in range(3)]
+        self.assertAlmostEqual(total[0], 1000.0)
+        self.assertAlmostEqual(total[2], 0.0)
+
+    def test_a_contact_that_lets_go_is_not_two_constraints(self):
+        # what CalculiX 2.22 and 2.23 print: the MPC line comes with every solve with contacts
+        text = (
+            " Decascading the MPC's\n divergence; the increment size is decreased to 2.8e-06\n"
+            " the increment is reattempted\n *ERROR: increment size smaller than minimum\n"
+            " best solution and residuals are in the frd file\n"
+        )
+        said = core.solver_failure(text)
+        self.assertIn("contact", said)
+        self.assertNotIn("Two constraints", said)
+        self.assertFalse(core.solver_unexplained(text))
+        # an unknown error after that line is not two constraints either
+        self.assertNotIn(
+            "Two constraints", core.solver_failure(" Decascading the MPC's\n *ERROR: odd\n")
+        )
+        self.assertIn(
+            "Two constraints", core.solver_failure(" *ERROR in cascade: dependent DOF of MPC 3\n")
+        )
+
+    def test_too_big_a_load_is_not_called_a_loose_model(self):
+        # 100 x 10 x 10 mm steel, held at its end, 1e8 N: it bends by 200 000 mm (strain 295)
+        self.assertTrue(core.bends_that_far(199460.0, 295.0, 101.0))
+        # a part that turns freely about an edge: it moves without straining
+        self.assertFalse(core.bends_that_far(1.0e9, 1e-3, 101.0))
+        self.assertFalse(core.bends_that_far(float("nan"), 1.0, 101.0))
+        self.assertFalse(core.bends_that_far(1e9, float("nan"), 101.0))
+        self.assertFalse(core.bends_that_far(1e9, 0.0, 101.0))
+
+    def test_a_mesh_no_computer_can_solve_is_refused_before_it_starts(self):
+        def levels(nodes):
+            found = core.precheck(self.summary(mesh_nodes=nodes))
+            return [level for level, text in found if "Element Size" in text]
+
+        self.assertEqual(levels(5000), [])
+        self.assertEqual(levels(100000), [])
+        self.assertEqual(levels(500000), ["warning"])
+        self.assertEqual(levels(300000000), ["error"])
+        text = core.precheck(self.summary(mesh_nodes=2400000000.0))[0][1]
+        self.assertIn("about 2 400 million nodes", text)
+        # a 100 x 10 x 10 mm bar at 1 mm: Gmsh made 75 160 nodes
+        self.assertAlmostEqual(core.mesh_nodes([(10000.0, 1.0)], "parabolic"), 75160, delta=2000)
+
+    def test_loads_only_where_the_model_is_held_do_nothing(self):
+        found = core.precheck(self.summary(held_loads=["Force 1"], loads_do_nothing=True))
+        self.assertTrue(any("Force 1" in t and level == "warning" for level, t in found), found)
+        self.assertEqual(core.precheck(self.summary()), [])
+
+
 if __name__ == "__main__":
     unittest.main()
