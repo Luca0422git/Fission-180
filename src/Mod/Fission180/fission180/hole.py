@@ -568,7 +568,10 @@ def _rebuild_sketch(sketch, xy, references):
     import Sketcher
 
     for path, _text in list(sketch.ExpressionEngine):
-        sketch.setExpression(path, None)  # (set_position_formulas puts them on again)
+        # (set_position_formulas puts these on again. Not AttachmentOffset's: it holds the
+        # sketch on a curved face, _follow_face)
+        if path.lstrip(".").startswith("Constraints."):
+            sketch.setExpression(path, None)
     sketch.deleteAllGeometry()
     while len(sketch.ExternalGeometry) > 0:
         sketch.delExternal(len(sketch.ExternalGeometry) - 1)
