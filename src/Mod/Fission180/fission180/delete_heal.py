@@ -24,6 +24,8 @@ Tried here, in order; the first that gives a valid closed solid without the face
 None when none of these closes the gap: the caller refuses, with the reason.
 """
 
+from . import edge_faces
+
 TOL = 1e-6
 
 
@@ -142,10 +144,11 @@ def _gap(shape, faces):
     rest = [f for f in shape.Faces if not any(f.isSame(g) for g in faces)]
     shell = Part.Shell(rest)
     free = []
+    sides = edge_faces.EdgeFaces(shell)
     for edge in shell.Edges:
         if edge.Length < TOL:
             continue
-        owners = shell.ancestorsOfType(edge, Part.Face)
+        owners = sides.faces(edge)
         if len(owners) != 1:
             continue
         if edge.isSeam(owners[0]):
@@ -245,8 +248,6 @@ def _run_out(shape, faces):
 def _through(shape, faces):
     """A flat face (or flat faces on one plane) whose neighbours are all square to it: the
     outline is cut straight through the part, away from the face's outside."""
-    import Part
-
     if not all(_kind(f) == "Plane" for f in faces):
         return None
     normal = faces[0].normalAt(*faces[0].Surface.parameter(faces[0].CenterOfMass))
@@ -255,9 +256,10 @@ def _through(shape, faces):
         if n.dot(normal) < 1.0 - 1e-9:
             return None
     gone = set(id(f) for f in faces)
+    sides = edge_faces.of(shape)
     for face in faces:
         for edge in face.Edges:
-            for other in shape.ancestorsOfType(edge, Part.Face):
+            for other in sides.faces(edge):
                 if id(other) in gone or any(other.isSame(f) for f in faces):
                     continue
                 # a neighbour runs straight back: along the normal at the shared edge

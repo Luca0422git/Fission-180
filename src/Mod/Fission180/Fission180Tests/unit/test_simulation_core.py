@@ -671,6 +671,19 @@ class ProgramText(unittest.TestCase):
         self.assertFalse(core.solve_again(3, silent))  # (three crashes: the failure stands)
         self.assertFalse(core.solve_again(1, " *ERROR: zero pivot in node 12"))  # a real reason
 
+    def test_the_windows_crash_gets_more_tries(self):
+        # 36 CI runs: 138 solves crashed (0xC0000005), 14 of their retries, 1 third try: every
+        # try crashes about one time in ten whatever came before, so three were too few
+        silent = "You are using an executable made on Mon Aug  5 19:15:25 CEST 2024\n"
+        for code in (0xC0000005, 0xC0000005 - 2**32):
+            self.assertTrue(core.solve_again(3, silent, code))
+            self.assertTrue(core.solve_again(7, silent, code))
+            self.assertFalse(core.solve_again(8, silent, code))
+        self.assertFalse(core.solve_again(3, silent, 201))
+        said = core.solver_failure(silent, 0xC0000005)
+        self.assertNotIn("executable made", said)  # (it showed CalculiX's licence lines)
+        self.assertIn("not in your study", said)
+
     def test_mesh_quality_note(self):
         fine = {"worst_aspect": 15.2, "over_limit": 6, "elements": 73561}
         self.assertIsNone(core.mesh_quality_note(fine, 10))

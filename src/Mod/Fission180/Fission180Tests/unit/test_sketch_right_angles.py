@@ -3,6 +3,7 @@
 "Sketch lines are still missing 90 degree markings where they connect at 90 degrees")."""
 
 import os
+import random
 import sys
 import unittest
 
@@ -117,6 +118,51 @@ class Size(unittest.TestCase):
     def test_the_square(self):
         pts = ra.mark((40, 0), (-1, 0), (0, 1), 2.0)
         self.assertEqual(pts, [(38.0, 0.0), (38.0, 2.0), (40.0, 2.0)])
+
+
+class ManyLines(unittest.TestCase):
+    """A sketch of hundreds of lines: only lines whose boxes meet are looked at closely (every
+    level line with every upright one took 0.3 s after each change of 256 lines)."""
+
+    def slow(self, lines, constraints):
+        near_pairs = ra._near_pairs
+        ra._near_pairs = lambda _lines, held, _tol: ra.held_pairs(held)
+        try:
+            return ra.corners(lines, constraints)
+        finally:
+            ra._near_pairs = near_pairs
+
+    def test_the_same_marks_as_looking_at_every_pair(self):
+        rng = random.Random(5)
+        marks = 0
+        for _trial in range(150):
+            lines, held = {}, []
+            for g in range(rng.choice((4, 20, 50))):
+                x, y, d = rng.randint(0, 6), rng.randint(0, 6), rng.randint(1, 4)
+                if rng.random() < 0.5:
+                    lines[g] = ((x, y), (x + d, y + rng.choice((0, 1e-7))))
+                    held.append(("Horizontal", g, None))
+                else:
+                    lines[g] = ((x, y + d), (x, y))
+                    held.append(("Vertical", g, None))
+                if rng.random() < 0.1:
+                    held.append(("Perpendicular", g, rng.randrange(50)))
+            found = ra.corners(lines, held)
+            self.assertEqual(found, self.slow(lines, held))
+            marks += len(found)
+        self.assertGreater(marks, 500)
+
+    def test_a_grid_of_rectangles_looks_at_few_pairs(self):
+        lines, held = {}, []
+        for i in range(20):
+            for j in range(20):
+                x, y, k = 20 * i, 20 * j, len(lines)
+                c = [(x, y), (x + 10, y), (x + 10, y + 10), (x, y + 10)]
+                for a in range(4):
+                    lines[k + a] = (c[a], c[(a + 1) % 4])
+                    held.append(("Vertical" if a % 2 else "Horizontal", k + a, None))
+        self.assertEqual(len(ra._near_pairs(lines, held, ra.TOUCH)), 1600)
+        self.assertEqual(len(ra.corners(lines, held)), 1600)
 
 
 if __name__ == "__main__":

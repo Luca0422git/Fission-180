@@ -480,10 +480,16 @@ def subdivide(points, triangles, max_edge):
             return found
 
         for i, j, k in tris:
-            a, b, c = points[i], points[j], points[k]
-            longest = max(dot(sub(a, b), sub(a, b)), dot(sub(b, c), sub(b, c)))
-            longest = max(longest, dot(sub(c, a), sub(c, a)))
-            if longest <= limit:
+            # (written out: a part of 1,700 faces has 60,000 triangles to look at)
+            (ax, ay, az), (bx, by, bz), (cx, cy, cz) = points[i], points[j], points[k]
+            x, y, z = ax - bx, ay - by, az - bz
+            u, v, w = bx - cx, by - cy, bz - cz
+            p, q, r = cx - ax, cy - ay, cz - az
+            if (
+                x * x + y * y + z * z <= limit
+                and u * u + v * v + w * w <= limit
+                and p * p + q * q + r * r <= limit
+            ):
                 out.append((i, j, k))
                 continue
             split_any = True

@@ -21,12 +21,29 @@ from . import transactions
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 
 
+def _target(obj, short):
+    """The component or body a pick means, or None: a face, edge or corner of a body means the
+    body, a sketch, a plane or a timeline step means nothing here (a sketch left selected and
+    Remove took the whole body it was drawn in away)."""
+    if components.is_component(obj):
+        return obj
+    if bodies.is_body(obj):
+        return obj
+    if not short or not short.startswith(("Face", "Edge", "Vertex")):
+        return None
+    if obj.isDerivedFrom("Sketcher::SketchObject") or obj.isDerivedFrom("App::DatumElement"):
+        return None
+    if obj.isDerivedFrom("Part::Datum"):
+        return None
+    return bodies.body_of(obj)
+
+
 def _picked_objects(doc, entries):
     found = []
-    for obj, _short, _point in entries:
+    for obj, short, _point in entries:
         if obj is None or obj.Document is not doc:
             continue
-        target = obj if components.is_component(obj) else bodies.body_of(obj)
+        target = _target(obj, short)
         if target is not None and target not in found:
             found.append(target)
     return found
@@ -166,7 +183,7 @@ class RemovePanel(BodyPanel):
         self._show()
 
     def picked(self, obj, short, point):
-        target = obj if components.is_component(obj) else bodies.body_of(obj)
+        target = _target(obj, short)
         if target is None:
             return
         if target in self.picked_objects:

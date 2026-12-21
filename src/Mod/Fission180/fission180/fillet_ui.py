@@ -552,6 +552,9 @@ class BlendPanel(Panel):
         self._robust = False
         self._for_route = False
         self.arrows = []  # (ArrowDragger, spot, origin, direction) in global coordinates
+        from . import preview
+
+        self.enter_key = preview.EnterKey(self._enter)
         self.value_boxes = ValueBoxes(self)  # the value box next to each arrow
         self.fields = {}  # option name -> ValueField
         self.point_rows = []  # (position box, radius ValueField, remove button) of Variable
@@ -1123,14 +1126,12 @@ class BlendPanel(Panel):
         only listens to them while the task panel has the keyboard focus)."""
         try:
             key = info.get("Key")
-            if info.get("State") != "UP" or self._closed:
-                return
-            if pointer.buttons() != QtCore.Qt.NoButton:
+            if self._closed or pointer.buttons() != QtCore.Qt.NoButton:
                 return  # never while an arrow is being dragged
+            if self.enter_key.seen(info) or info.get("State") != "UP":
+                return
             if key == "ESCAPE":
                 QtCore.QTimer.singleShot(0, self._escape)
-            elif key in ("RETURN", "PAD_ENTER", "ENTER"):
-                QtCore.QTimer.singleShot(0, self._enter)
         except Exception as exc:
             warn("%s key: %s" % (self.title, exc))
 
@@ -2722,7 +2723,7 @@ class BlendPanel(Panel):
                 return False
             if len(shape.Solids) > max(1, len(self.info.shape.Solids)):
                 return False
-            return shape_checks.is_valid(shape)
+            return shape_checks.is_valid_again(shape)
         except Exception:
             return False
 

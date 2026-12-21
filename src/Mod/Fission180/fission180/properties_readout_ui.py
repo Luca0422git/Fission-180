@@ -89,7 +89,7 @@ def _item(obj, short):
             return _body_item(target, shape), shape
         except Exception:
             return None, None
-    shape = hole_common.global_shape(obj, short)
+    shape = hole_common.global_shape(obj, short, copy=False)
     if shape is None:
         return None, None
     try:

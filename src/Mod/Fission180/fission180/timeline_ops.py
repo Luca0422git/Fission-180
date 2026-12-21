@@ -119,13 +119,22 @@ def recompute(doc):
 def _resolve_patterns(doc):
     """A pattern of bodies copies its body as it stands right before the pattern in the
     timeline (pattern.resolve_sources): after a step was added at the marker before it,
-    deleted or dragged, that is another step. True when one changed."""
+    deleted or dragged, that is another step. A Combine's tool bodies too
+    (combine.resolve_all). True when one changed."""
+    changed = False
     try:
         from . import pattern
 
-        return pattern.resolve_sources(doc)
+        changed = pattern.resolve_sources(doc)
     except Exception:
-        return False
+        pass
+    try:  # a Combine uses its tool bodies as they stand at its place, the same way
+        from . import combine
+
+        changed = combine.resolve_all(doc) or changed
+    except Exception:
+        pass
+    return changed
 
 
 def settle(doc):
@@ -2283,6 +2292,7 @@ def delete(doc, names):
             )
         order = [n for n in tl.names() if n in gone]
         order += [n for n in names if n not in order]
+        _reroute_combines(doc, gone)
         helpers = _helpers_of(doc, order, gone)
         touched = {b.Name for b in (body_of(doc.getObject(n)) for n in order) if b is not None}
         for n in reversed(order):
@@ -2333,6 +2343,21 @@ def _remove_pattern_copies(doc):
     from . import pattern
 
     pattern.remove_orphans(doc)
+
+
+def _reroute_combines(doc, gone):
+    """A Combine that uses a deleted step of a tool body (or New Body target) uses the body
+    as it stands before the Combine without it; only a body with nothing left there is kept
+    as its shape (combine.freeze_tools). Done before the steps go: FreeCAD drops the link."""
+    from . import combine
+
+    for obj in doc.Objects:
+        if obj.Name in gone or not combine.is_combine(obj):
+            continue
+        try:
+            combine.freeze_tools(obj, gone)
+        except Exception as exc:
+            App.Console.PrintLog("[Fission 180] timeline delete: %s (%s)\n" % (obj.Name, exc))
 
 
 def _is_hardware(obj):

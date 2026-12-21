@@ -33,7 +33,7 @@ def plate():
     b.button("Finish Sketch")
     b.key("e")
     h.settle()
-    b.type_text("5\n")
+    b.finish_with("5")
 
 
 def edit(old, new):
@@ -76,7 +76,7 @@ def c_second_body():
     b.key("e")
     h.settle()
     b.choice("New Body")
-    b.type_text("7\n")
+    b.finish_with("7")
 
 
 def c_edit():

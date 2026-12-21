@@ -31,7 +31,8 @@ registered on core.Builder when the package is imported.
   {"op": "sf_pipe", "id": "pp", "path": {"sketch": "p", "edge": 1}, "chain": true,
    "distance": 1, "section": "circular", "section_size": 2, "hollow": false,
    "thickness": 0.5, "operation": "auto"}
-      path      {"sketch": id, "edge": n}   the sketch's n-th curve (1 = first), with
+      path      {"sketch": id, "edge": n}   the sketch's n-th edge (1 = first), or "curve": i
+                                            (get_sketch's curve index, from 0), with
                                             its chain when "chain" is true (default)
                 {"edges": selector}         edges of the part (a model edge path)
 
@@ -46,7 +47,7 @@ import FreeCAD as App
 import Part
 
 from . import selectors, step_rules
-from .core import Builder, BuildError
+from .core import Builder, BuildError, sketch_edge
 
 PRIMITIVE_KEYS = (
     "x",
@@ -204,7 +205,8 @@ def _path(builder, step):
     sketch = builder.objects.get(spec["sketch"])
     if sketch is None or builder.ops.get(spec["sketch"]) != "sketch":
         raise BuildError("sf_pipe %r: 'sketch' must name a sketch step" % step["id"])
-    return pipe.expand([(sketch, "Edge%d" % int(spec.get("edge", 1)))], chain)
+    edge = sketch_edge(sketch, spec, "sf_pipe %r" % step["id"], "Edge1")
+    return pipe.expand([(sketch, edge)], chain)
 
 
 def op_sf_pipe(self, step):

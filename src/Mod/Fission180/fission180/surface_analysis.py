@@ -618,7 +618,6 @@ def face_mesh(face, tolerance, max_edge, curvature=False):
     points = [(p.x, p.y, p.z) for p in pts]
     tris = [tuple(t) for t in tris]
     points, tris = core.subdivide(points, tris, max_edge)
-    fallback = _triangle_normals(points, tris)
     reversed_face = face.Orientation == "Reversed"
     surface = face.Surface
     planar = type(surface).__name__ == "Plane"
@@ -631,11 +630,13 @@ def face_mesh(face, tolerance, max_edge, curvature=False):
             normal = core.unit((n.x, n.y, n.z))
         except Exception:
             normal = None
+        fallback = _triangle_normals(points, tris) if normal is None else None
         for i in range(len(points)):
             normals.append(normal or fallback[i])
             if curvature:
                 curvatures.append((0.0, 0.0))
         return points, tris, normals, curvatures
+    fallback = _triangle_normals(points, tris)
     for i, p in enumerate(points):
         try:
             u, v = surface.parameter(V(*p))

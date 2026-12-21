@@ -20,7 +20,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import bodies
+from . import bodies, warn
 from . import surfmod_core as core
 from .surfmod_core import NeedsPick, SurfaceModifyError  # noqa: F401 (re-exported)
 from . import merge_faces as face_merge

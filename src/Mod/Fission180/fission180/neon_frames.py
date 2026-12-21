@@ -55,6 +55,7 @@ SIZES = {
     "message_warning": (96, 48, 12, 6),
     "message_error": (96, 48, 12, 6),
     "arrow_down": (20, 20, 0, 0),
+    "arrow_up": (20, 20, 0, 0),
     "icon_info": (64, 64, 0, 0),
     "icon_question": (64, 64, 0, 0),
     "icon_warning": (64, 64, 0, 0),
@@ -411,10 +412,11 @@ def svg(piece, p):
         return _message(p, piece)
     if piece.startswith("icon_"):
         return _message_icon(p, piece)
-    if piece == "arrow_down":
+    if piece in ("arrow_down", "arrow_up"):
         body = [
-            '<polyline points="4,7 10,13 16,7" fill="none" stroke="%s" stroke-width="2.6" '
-            'stroke-linecap="square" stroke-linejoin="miter" />' % primary,
+            '<polyline points="%s" fill="none" stroke="%s" stroke-width="2.6" '
+            'stroke-linecap="square" stroke-linejoin="miter" />'
+            % ("4,7 10,13 16,7" if piece == "arrow_down" else "4,13 10,7 16,13", primary),
         ]
         return _svg(w, h, body)
     raise KeyError(piece)
