@@ -17,8 +17,11 @@ What is built: a timeline step ("Combine", Fission180Type "Combine") in the targ
 the first step of a new body. It is a PartDesign::FeaturePython (CombineFeature below), so it
 sits in the body's history like any PartDesign feature: later steps build on it, edits to
 earlier steps (in the target or in a tool body) flow through it, and it is edited from the
-timeline. It links each tool body's step that was the body's end when the Combine was made, so
-steps added to a kept tool body later do not change an earlier Combine (as in Fusion).
+timeline. It links each tool body's last step before the Combine in the timeline (the body as
+it stands at the Combine's place, as in Fusion): steps added to a kept tool body after the
+Combine do not change it, a step added or moved before it, or one deleted, does (resolve(),
+run before every recompute like a pattern's source). A tool body's shape is kept as it was
+(FrozenTools) only when the whole body is deleted; picking that body again replaces it.
 
 FreeCAD's own PartDesign::Boolean was not used: it adopts the tool bodies as its children
 (they then move with the target body and drop out of the design's body list).
@@ -98,6 +101,14 @@ class CombineFeature:
         if "FrozenTarget" not in obj.PropertiesList:
             # New Body: the target body deleted later, kept as it was (design coordinates).
             obj.addProperty("Part::PropertyPartShape", "FrozenTarget", "Combine", "", 4)
+        if "ToolBodies" not in obj.PropertiesList:
+            # The tool bodies' names (no link to the bodies: every later step of a tool body
+            # would reach the Combine): resolve() links each one's step before the Combine.
+            obj.addProperty("App::PropertyStringList", "ToolBodies", "Combine", "", 4)
+            obj.ToolBodies = _body_names(obj)
+        if "FrozenBodies" not in obj.PropertiesList:
+            # The body each solid of FrozenTools came from, in order ("" when not known).
+            obj.addProperty("App::PropertyStringList", "FrozenBodies", "Combine", "", 4)
         bodies.mark(obj, FISSION180_TYPE)
 
     def onDocumentRestored(self, obj):
@@ -170,17 +181,16 @@ class CombineFeature:
 
 def combine_shapes(base, tools, operation):
     """The solids of target `base` combined with the `tools` (all in design coordinates)."""
+    from . import boolean_guard
+
     if operation not in OPERATIONS:
         raise CombineError("Unknown operation %r." % operation)
     try:
-        if operation == "join":
-            result = base.fuse(tools) if len(tools) > 1 else base.fuse(tools[0])
-        elif operation == "cut":
-            result = base.cut(tools) if len(tools) > 1 else base.cut(tools[0])
-        else:
-            result = base
-            for tool in tools:  # the volume the target shares with every tool
-                result = result.common(tool)
+        # checked: a cut never adds material, a join keeps every body... (else tried again,
+        # with a fuzzy value and one tool at a time; refused when every way goes wrong)
+        result = boolean_guard.run(base, tools, operation, what="Combine")
+    except boolean_guard.BooleanRefused as exc:
+        raise CombineError(str(exc))
     except Exception as exc:
         raise CombineError("The bodies cannot be combined: %s" % exc)
     solids = bodies.solids_of(result)
@@ -199,40 +209,200 @@ def combine_shapes(base, tools, operation):
     return solids
 
 
-# -- reading and building ----------------------------------------------------------------------------
-def freeze_tools(feature, gone):
-    """Tool steps in `gone` (names of objects about to be deleted) are kept as their shape:
-    the Combine goes on giving the same result without them (Fission 180's Delete, and any
-    other delete through bodies_gui.Watch). With New Body, the target's step too."""
+# -- the tool bodies at the Combine's place in the timeline ---------------------------------------
+def _body_names(feature):
+    names = []
+    for step in getattr(feature, "Tools", None) or []:
+        body = bodies.body_of(step)
+        if body is not None and body.Name not in names:
+            names.append(body.Name)
+    return names
+
+
+def wanted_step(feature, body, order=None, gone=()):
+    """`body`'s last solid step before the Combine in the timeline (the body as it stands at
+    the Combine's place), or None. ``order``: the timeline's step names (computed when not
+    given); ``gone``: names of steps about to be deleted (skipped)."""
+    from . import timeline_ops
+
+    if order is None:
+        order = timeline_ops.step_order(feature.Document)
+    where = {name: i for i, name in enumerate(order)}
+    here = where.get(feature.Name, len(order))
+    found = None
+    last = -1
+    for obj in body.Group:
+        if "BaseFeature" not in obj.PropertiesList or obj.Name in gone:
+            continue  # sketches, planes, axes: they change no solid
+        at = where.get(obj.Name)
+        if at is None:  # a hidden step sits where its lead or the step before it is
+            lead = getattr(obj, "Source", None) if timeline_ops.is_follower(obj) else None
+            at = where.get(lead.Name, last) if lead is not None else last
+        last = at
+        if at < here and not timeline_ops.is_suppressed(obj):
+            found = obj
+    return found
+
+
+def _frozen_pairs(feature):
+    """[(body name or "", solid)] of the tools kept from deleted bodies."""
+    frozen = getattr(feature, "FrozenTools", None)
+    try:
+        solids = [] if frozen is None or frozen.isNull() else list(frozen.Solids)
+    except Exception:
+        return []
+    names = list(getattr(feature, "FrozenBodies", None) or [])
+    names += [""] * (len(solids) - len(names))
+    return list(zip(names, solids))
+
+
+def _set_frozen(feature, pairs):
     import Part
 
+    feature.FrozenTools = Part.makeCompound([s for _n, s in pairs]) if pairs else Part.Shape()
+    if "FrozenBodies" in feature.PropertiesList:
+        feature.FrozenBodies = [n for n, _s in pairs]
+
+
+def drop_frozen(feature, names):
+    """A tool body picked again (or found again) replaces the shape kept of it: never both.
+    True when a kept shape went."""
+    pairs = _frozen_pairs(feature)
+    keep = [(n, s) for n, s in pairs if not (n and n in names)]
+    if len(keep) == len(pairs):
+        return False
+    _set_frozen(feature, keep)
+    return True
+
+
+def resolve(feature, order=None):
+    """Link each tool body's step before the Combine (wanted_step); with New Body, the
+    target body's too. True when a link changed (the caller recomputes). Nothing changes for
+    a body that is gone or has nothing before the Combine."""
+    if not is_combine(feature) or not bodies.alive(feature):
+        return False
+    doc = feature.Document
     changed = False
+    names = list(getattr(feature, "ToolBodies", None) or []) or _body_names(feature)
+    steps = []
+    for name in names:
+        body = doc.getObject(name)
+        if body is None or not bodies.is_body(body):
+            continue
+        step = wanted_step(feature, body, order)
+        if step is None:  # nothing of it before the Combine: keep what it has
+            step = next((t for t in feature.Tools if bodies.body_of(t) is body), None)
+        if step is not None and step not in steps:
+            steps.append(step)
+    if names and list(feature.Tools) != steps and (steps or not feature.Tools):
+        feature.Tools = steps
+        changed = True
+    target = getattr(feature, "Target", None)
+    if feature.NewBody and target is not None and bodies.alive(target):
+        body = bodies.body_of(target)
+        step = wanted_step(feature, body, order) if body is not None else None
+        if step is not None and step is not target:
+            feature.Target = step
+            changed = True
+    return changed
+
+
+def resolve_all(doc):
+    """resolve() for every Combine of `doc` (one timeline order for all); True when a link
+    changed. Never raises."""
+    try:
+        found = [o for o in doc.Objects if is_combine(o)]
+    except Exception:
+        return False
+    if not found:
+        return False
+    try:
+        from . import timeline_ops
+
+        order = timeline_ops.step_order(doc)
+    except Exception:
+        return False
+    changed = False
+    for obj in found:
+        try:
+            changed = resolve(obj, order) or changed
+        except Exception as exc:
+            App.Console.PrintLog(
+                "[Fission 180] combine: %s keeps its tools (%s)\n" % (obj.Name, exc)
+            )
+    return changed
+
+
+# -- reading and building ----------------------------------------------------------------------------
+def freeze_tools(feature, gone, reroute=True):
+    """Tool steps in `gone` (names of objects about to be deleted): a tool body that stays
+    is used as it stands before the Combine without them (its step before); only a tool
+    body deleted with them (or with nothing left before the Combine) is kept as its shape,
+    so the Combine goes on giving the same result (Fission 180's Delete, the timeline's, and
+    any other delete through bodies_gui.Watch). With New Body, the target's step too."""
+    import Part
+
+    from . import timeline_ops
+
+    changed = False
+    try:
+        order = [n for n in timeline_ops.step_order(feature.Document) if n not in gone]
+    except Exception:
+        order = None
+
+    def instead(step):
+        body = bodies.body_of(step)
+        if not reroute or body is None or body.Name in gone or order is None:
+            return None
+        if getattr(body, "Removing", False):
+            return None  # the body goes too (FreeCAD is removing it)
+        try:
+            return wanted_step(feature, body, order, gone)
+        except Exception:
+            return None
+
     target = getattr(feature, "Target", None)
     if feature.NewBody and target is not None and target.Name in gone:
-        try:
-            solids = bodies.global_shape(target).Solids
-        except Exception:
-            solids = []
-        if solids and "FrozenTarget" in feature.PropertiesList:
-            feature.FrozenTarget = Part.makeCompound(solids)
-            feature.Target = None
+        other = instead(target)
+        if other is not None:
+            feature.Target = other
             changed = True
+        else:
+            try:
+                solids = bodies.global_shape(target).Solids
+            except Exception:
+                solids = []
+            if solids and "FrozenTarget" in feature.PropertiesList:
+                feature.FrozenTarget = Part.makeCompound(solids)
+                feature.Target = None
+                changed = True
     keep, frozen = [], []
     for step in feature.Tools:
-        if step.Name in gone:
-            try:
-                frozen.extend(bodies.global_shape(step).Solids)
-            except Exception:
-                pass
-        else:
-            keep.append(step)
+        if step.Name not in gone:
+            if step not in keep:
+                keep.append(step)
+            continue
+        other = instead(step)
+        if other is not None:
+            if other not in keep:
+                keep.append(other)
+            continue
+        body = bodies.body_of(step)
+        try:
+            frozen.extend(
+                (body.Name if body is not None else "", s) for s in bodies.global_shape(step).Solids
+            )
+        except Exception:
+            pass
+    if list(feature.Tools) != keep:
+        feature.Tools = keep
+        changed = True
     if not frozen:
         return changed
-    old = feature.FrozenTools
-    if old is not None and not old.isNull():
-        frozen = list(old.Solids) + frozen
-    feature.FrozenTools = Part.makeCompound(frozen)
-    feature.Tools = keep
+    _set_frozen(feature, _frozen_pairs(feature) + frozen)
+    if "ToolBodies" in feature.PropertiesList:  # (a body made later under its name is not it)
+        went = {n for n, _s in frozen}
+        feature.ToolBodies = [n for n in feature.ToolBodies if n not in went]
     return True
 
 
@@ -326,16 +496,24 @@ def check(options):
 
 def _tool_steps(options, feature):
     """The step of each tool body: an edited Combine keeps the step it had for a body that
-    is still picked; a newly picked body comes in at its end (its Tip)."""
+    is still picked; a newly picked body comes in as it stands before the Combine
+    (wanted_step), a new Combine's at its end (its Tip)."""
     had = {}
-    if feature is not None and bodies.alive(feature):
+    alive = feature is not None and bodies.alive(feature)
+    if alive:
         for step in feature.Tools:
             body = bodies.body_of(step)
             if body is not None:
                 had[body.Name] = step
     steps = []
     for body in options["tools"]:
-        step = had.get(body.Name) or body.Tip
+        step = had.get(body.Name)
+        if step is None and alive:
+            try:
+                step = wanted_step(feature, body)
+            except Exception:
+                step = None
+        step = step or body.Tip
         if step is not None and step not in steps:
             steps.append(step)
     return steps
@@ -369,12 +547,15 @@ def build(options, feature=None, name="Combine"):
     _set(feature, "Operation", options["operation"].capitalize())
     if list(feature.Tools) != steps:
         feature.Tools = steps
+    names = [b.Name for b in options["tools"] if b is not None]
+    if "ToolBodies" in feature.PropertiesList and list(feature.ToolBodies) != names:
+        feature.ToolBodies = names
     _set(feature, "KeepTools", bool(options["keep_tools"]))
     _set(feature, "NewBody", bool(options["new_body"]))
     if not options.get("frozen") and frozen_count(feature):
-        import Part
-
-        feature.FrozenTools = Part.Shape()  # the box was cleared: deleted tools go too
+        _set_frozen(feature, [])  # the box was cleared: deleted tools go too
+    else:
+        drop_frozen(feature, names)  # a body picked again replaces the shape kept of it
     if target is not None and has_frozen_target(feature):
         import Part
 

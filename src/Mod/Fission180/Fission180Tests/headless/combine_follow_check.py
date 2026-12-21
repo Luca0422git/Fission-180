@@ -1,0 +1,219 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A Combine uses its tool bodies as they stand at its place in the timeline, and its booleans
+are checked (AI report 2026-12-20, issues 3b, 8, 10 and 11). In real FreeCAD without a window;
+run by Fission180Tests/unit/test_combine_follow_freecad.py. Prints "combine follow BAD <what>"
+for every failed check and "combine follow done <n>" at the end.
+
+- follow: Seed (0..20) joined with Stack (A: 10..30, B: 30..40), tools kept. Deleting B (a
+  step of the tool body, not the body) makes the Combine use A; it kept a frozen copy of B
+  and dropped Stack from its tools before. A step moved before the Combine in the timeline
+  is used; one added after it is not (Fusion). A tool frozen the old way and picked again
+  replaces its frozen copy (they were unioned: the volume grew). Deleting the whole body
+  keeps its shape.
+- booleans: a 10 mm cube and six copies moved +-0.2 mm, joined and cut through the Combine;
+  then OpenCASCADE made to answer wrongly (two copies left out of the join; a cut that adds
+  material and falls into 128 pieces): the Combine tries again and gets it right, or refuses
+  with a plain reason when every way is wrong.
+"""
+
+import os
+
+import FreeCAD as App
+
+_count = [0]
+
+
+def _print(ok, what):
+    _count[0] += 1
+    print("combine follow %s %s" % ("ok" if ok else "BAD", what), flush=True)
+
+
+def main():
+    os.environ.setdefault("FISSION180_AI_NAMES", "off")
+    for case in (case_follow, case_booleans, case_wrong_answers):
+        try:
+            case()
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            _print(False, "%s raised %s: %s" % (case.__name__, type(exc).__name__, exc))
+    print("combine follow done %d" % _count[0], flush=True)
+
+
+def _box(body, name, x0, x1, y0=0.0, w=10.0, h=10.0, z0=0.0):
+    box = body.newObject("PartDesign::AdditiveBox", name)
+    box.Length, box.Width, box.Height = x1 - x0, w, h
+    box.Placement = App.Placement(App.Vector(x0, y0, z0), App.Rotation())
+    body.Tip = box
+    return box
+
+
+def _near(a, b, tol=1e-3):
+    return abs(a - b) <= tol
+
+
+def case_follow():
+    from fission180 import bodies, combine, delete, timeline_ops
+
+    doc = App.newDocument("CombineFollow")
+    seed = bodies.new_body(doc, "Seed")
+    _box(seed, "S1", 0, 20)
+    stack = bodies.new_body(doc, "Stack")
+    _box(stack, "A", 10, 30)
+    _box(stack, "B", 30, 40)
+    doc.recompute()
+    f = combine.build({"target": seed, "tools": [stack], "keep_tools": True})
+    timeline_ops.recompute(doc)
+    _print(_near(seed.Shape.Volume, 4000), "join: %.3f (4000)" % seed.Shape.Volume)
+
+    timeline_ops.delete(doc, ["B"])
+    tools = [t.Name for t in f.Tools]
+    _print(tools == ["A"], "a tool step deleted: the Combine uses the step before: %s" % tools)
+    _print(combine.frozen_count(f) == 0, "nothing frozen: %d" % combine.frozen_count(f))
+    _print(_near(seed.Shape.Volume, 3000), "volume %.3f (3000)" % seed.Shape.Volume)
+
+    # a step added to Stack, then moved before the Combine: the Combine takes it
+    _box(stack, "C", 30, 40)
+    timeline_ops.recompute(doc)
+    _print(_near(seed.Shape.Volume, 3000), "C after the Combine: %.3f (3000)" % seed.Shape.Volume)
+    timeline_ops.move(doc, "C", timeline_ops.timeline(doc).names().index(f.Name))
+    tools = [t.Name for t in f.Tools]
+    _print(tools == ["C"], "C moved before the Combine: it uses C: %s" % tools)
+    _print(_near(seed.Shape.Volume, 4000), "volume %.3f (4000)" % seed.Shape.Volume)
+    _box(stack, "D", 40, 50)
+    timeline_ops.recompute(doc)
+    tools = [t.Name for t in f.Tools]
+    _print(
+        tools == ["C"] and _near(seed.Shape.Volume, 4000),
+        "D added after the Combine changes nothing (Fusion): %s %.3f" % (tools, seed.Shape.Volume),
+    )
+
+    # frozen the old way (Stack as it stands at D, 10..50; the link dropped), then Stack
+    # picked again: its frozen copy goes (unioned with it, the volume grew to 5000)
+    f.Tools = [doc.getObject("D")]
+    combine.freeze_tools(f, {"D"}, reroute=False)
+    timeline_ops.recompute(doc)
+    options = combine.read(f)
+    options["tools"] = [stack]
+    combine.build(options, f)
+    timeline_ops.recompute(doc)
+    _print(
+        combine.frozen_count(f) == 0 and [t.Name for t in f.Tools] == ["C"],
+        "Stack picked again replaces its frozen copy: frozen %d, tools %s"
+        % (combine.frozen_count(f), [t.Name for t in f.Tools]),
+    )
+    _print(_near(seed.Shape.Volume, 4000), "volume %.3f (4000)" % seed.Shape.Volume)
+
+    name = stack.Name
+    delete.delete_bodies(doc, [stack])
+    timeline_ops.recompute(doc)
+    _print(
+        combine.frozen_count(f) == 1 and list(f.FrozenBodies) == [name],
+        "Stack deleted: kept as its shape: %d %s" % (combine.frozen_count(f), list(f.FrozenBodies)),
+    )
+    _print(_near(seed.Shape.Volume, 4000), "volume %.3f (4000)" % seed.Shape.Volume)
+    _print(list(f.ToolBodies) == [], "no tool body by its name: %s" % list(f.ToolBodies))
+    App.closeDocument(doc.Name)
+
+
+def _copies(doc, label, x0=0.0, d=0.2):
+    """Six bodies: a 10 mm cube at x0 moved +-d along X, Y and Z."""
+    from fission180 import bodies
+
+    found = []
+    for i, (dx, dy, dz) in enumerate(
+        ((d, 0, 0), (-d, 0, 0), (0, d, 0), (0, -d, 0), (0, 0, d), (0, 0, -d))
+    ):
+        body = bodies.new_body(doc, "%s%d" % (label, i))
+        _box(body, "Cube", x0 + dx, x0 + dx + 10, dy, 10, 10, dz)
+        found.append(body)
+    return found
+
+
+def case_booleans():
+    from fission180 import bodies, combine, timeline_ops
+
+    doc = App.newDocument("CombineBooleans")
+    cube = bodies.new_body(doc, "Cube")
+    _box(cube, "C0", 0, 10)
+    tools = _copies(doc, "Copy")
+    doc.recompute()
+    combine.build({"target": cube, "tools": tools, "keep_tools": True})
+    timeline_ops.recompute(doc)
+    shape = cube.Shape
+    _print(
+        _near(shape.Volume, 1120) and len(shape.Solids) == 1,
+        "join of six +-0.2 copies: %.3f (1120), %d solid" % (shape.Volume, len(shape.Solids)),
+    )
+    half = bodies.new_body(doc, "Half")
+    _box(half, "H", -5, 15, -5, 20, 20, -5)
+    doc.recompute()
+    cuts = _copies(doc, "Cutter")
+    doc.recompute()
+    combine.build({"target": half, "tools": cuts, "operation": "cut", "keep_tools": True})
+    timeline_ops.recompute(doc)
+    first = half.Shape.Volume
+    _print(_near(first, 8000 - 1120), "cut of the copies: %.3f (6880)" % first)
+    again = _copies(doc, "Again")  # the same copies again: their faces lie on the cavity's
+    doc.recompute()
+    combine.build({"target": half, "tools": again, "operation": "cut", "keep_tools": True})
+    timeline_ops.recompute(doc)
+    shape = half.Shape
+    _print(
+        _near(shape.Volume, first) and len(shape.Solids) == 1,
+        "cut again on the cavity's faces: %.3f (%.3f), %d solid"
+        % (shape.Volume, first, len(shape.Solids)),
+    )
+    App.closeDocument(doc.Name)
+
+
+def case_wrong_answers():
+    """OpenCASCADE answering wrongly (made to, here): tried again, or refused."""
+    import Part
+
+    from fission180 import boolean_guard, combine
+
+    real = boolean_guard._do
+    cube = Part.makeBox(10, 10, 10)
+    copies = []
+    for v in ((0.2, 0, 0), (-0.2, 0, 0), (0, 0.2, 0), (0, -0.2, 0), (0, 0, 0.2), (0, 0, -0.2)):
+        c = cube.copy()
+        c.translate(App.Vector(*v))
+        copies.append(c)
+
+    def drops_two(base, tools, operation, fuzzy=0.0, one_by_one=False):
+        if operation == "join" and not fuzzy and not one_by_one:
+            return real(base, [t for i, t in enumerate(tools) if i not in (2, 5)], operation)
+        return real(base, tools, operation, fuzzy, one_by_one)
+
+    def grows(base, tools, operation, fuzzy=0.0, one_by_one=False):
+        if operation == "cut":  # every way: more material, in 128 pieces
+            extra = [Part.makeBox(0.5, 0.5, 0.5, App.Vector(30 + i, 0, 0)) for i in range(127)]
+            return Part.makeCompound([base.copy()] + extra)
+        return real(base, tools, operation, fuzzy, one_by_one)
+
+    before = dict(boolean_guard._COUNTS)
+    try:
+        boolean_guard._do = drops_two
+        solids = combine.combine_shapes(cube, copies, "join")
+        volume = sum(s.Volume for s in solids)
+        _print(_near(volume, 1120), "a join that lost +Y and -Z, tried again: %.3f (1120)" % volume)
+        _print(
+            boolean_guard._COUNTS["retried"] == before["retried"] + 1,
+            "said in the log as tried again",
+        )
+        boolean_guard._do = grows
+        block = Part.makeBox(20, 20, 20, App.Vector(-5, -5, -5))
+        try:
+            combine.combine_shapes(block, copies, "cut")
+            _print(False, "a cut that adds material every way was reported as done")
+        except combine.CombineError as exc:
+            text = str(exc)
+            _print("added material" in text and "nothing was changed" in text, "refused: %s" % text)
+    finally:
+        boolean_guard._do = real
+    # a cut whose tools take nothing: fine (the guard does not refuse what is right)
+    far = Part.makeBox(1, 1, 1, App.Vector(50, 50, 50))
+    solids = combine.combine_shapes(cube, [far], "cut")
+    _print(_near(sum(s.Volume for s in solids), 1000), "a cut that misses: the cube stays")
