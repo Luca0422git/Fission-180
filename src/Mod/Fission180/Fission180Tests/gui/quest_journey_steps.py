@@ -27,6 +27,9 @@ QJ4  Y > Sketch Dimension, the laser on the bottom line and beside it: the dimen
 QJ5  Y > Finish Sketch: the sketch closed.
 QJ6  Y > Extrude, the laser on the rectangle's area, 1 0 Enter on the number pad, OK on the
      mirrored task panel: a 60 x 30 x 10 solid.
+QJ6b Y > Create Sketch after the extrude, the laser on the solid's top face: a sketch on it;
+     Finish Sketch. QJ6c the same on the XZ square (Luca on the Quest, 2026-12-21: no sketch
+     could be put down after an extrude).
 QJ7  Y > Fillet, the laser on a vertical edge, 2 Enter on the number pad, OK: the edge rounded.
 QJ8  Y > MODIFY (fanned out by the laser) > Change Parameters: the Extrude distance's cell
      double-clicked with the laser, 15 typed, Enter, OK: the solid is 15 tall.
@@ -636,6 +639,67 @@ def qj6_check():
     J["volume_box"] = volume()
 
 
+# -- QJ6b / QJ6c: sketches after the extrude (Luca on the Quest, 2026-12-21: "Sometime after
+# extruding ... I could not select sketch planes. I could select faces on the body I extruded,
+# but I could not put down any sketches on that body") ------------------------------------------
+def top_face_middle():
+    shape = body_solid().Shape
+    return max(shape.Faces, key=lambda f: f.CenterOfMass.z).CenterOfMass
+
+
+def qj6b_face():
+    J["t"] += 1.0
+    J["top_at"] = top_face_middle()
+    laser_click(J["top_at"], towards=V(0.3, 0.2, 1.0))
+
+
+qj6b_face.ready = lambda: picker() is not None
+qj6b_face.ready_what = "Create Sketch's plane squares (after the extrude)"
+qj6b_face.done = lambda: h.in_sketch() is not None
+qj6b_face.done_what = "a sketch open after the laser clicked the solid's top face"
+
+
+def _sketch_plane():
+    sketch = h.in_sketch()
+    if sketch is None:
+        return None
+    placement = sketch.getGlobalPlacement() if hasattr(sketch, "getGlobalPlacement") else sketch.Placement
+    return placement.Base, placement.Rotation.multVec(V(0, 0, 1))
+
+
+def qj6b_check():
+    plane = _sketch_plane()
+    h.check(
+        "QJ6b after the extrude, Create Sketch on its top face (the laser): a sketch on the face",
+        plane is not None and abs(plane[0].z - J["top_at"].z) < 1e-6 and abs(abs(plane[1].z) - 1.0) < 1e-6,
+        (plane, J.get("top_at"), task_name()),
+    )
+
+
+def qj6c_plane():
+    p = picker()
+    J["t"] += 1.0
+    laser_click(p.spot("XZ_Plane", -0.6, 0.6), towards=V(0.0, -1.0, 0.3))
+
+
+qj6c_plane.ready = lambda: picker() is not None
+qj6c_plane.ready_what = "Create Sketch's plane squares (after the extrude, again)"
+qj6c_plane.done = lambda: h.in_sketch() is not None
+qj6c_plane.done_what = "a sketch open after the laser clicked the XZ square"
+
+
+def qj6c_check():
+    plane = _sketch_plane()
+    h.check(
+        "QJ6c after the extrude, Create Sketch on the XZ plane (the laser): a sketch on XZ",
+        plane is not None and abs(abs(plane[1].y) - 1.0) < 1e-6,
+        (plane, task_name()),
+    )
+
+
+def _sketch_closed():
+    return h.in_sketch() is None
+
 def vertical_edge():
     """The front-left vertical edge of the solid (seen from EYE): its middle."""
     shape = body_solid().Shape
@@ -812,8 +876,9 @@ def qj8_check():
     J["volume"] = volume()
     J["features"] = sorted(o.TypeId for o in doc().Objects)
     J["model"] = model_facts(doc())
-    h.check("QJ8 the design: one body, one sketch, one extrude, one fillet",
-            J["model"]["count"] == {"PartDesign::Body": 1, "Sketcher::SketchObject": 1, "PartDesign::Pad": 1,
+    # (3 sketches: the profile and QJ6b's and QJ6c's, made after the extrude and left empty)
+    h.check("QJ8 the design: one body, three sketches, one extrude, one fillet",
+            J["model"]["count"] == {"PartDesign::Body": 1, "Sketcher::SketchObject": 3, "PartDesign::Pad": 1,
                                     "PartDesign::Fillet": 1}, J["model"]["count"])
     h.check("QJ8 ... the extrude 15 mm, the sketch's dimension 60 mm, the fillet 2 mm",
             J["model"]["pad"] == 15.0 and 60.0 in J["model"]["dims"] and J["model"]["fillet"] == 2.0, J["model"])
@@ -1460,6 +1525,12 @@ STEPS = (
     + [qj5_closed]
     + palette_tool("Extrude", "solid", _task("ExtrudePanel"), "Extrude's dialog open")
     + [qj6_profile, qj6_distance, qj6_typed, qj_ok, qj6_check]
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qj6b_face, qj6b_check]
+    + palette_tool("Finish Sketch", "sketch", _sketch_closed, "the sketch closed")
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qj6c_plane, qj6c_check]
+    + palette_tool("Finish Sketch", "sketch", _sketch_closed, "the sketch closed")
     + palette_tool("Fillet", "solid", _task("FilletPanel"), "Fillet's dialog open")
     + [qj7_edge, qj7_radius, qj_ok_again, qj7_check]
     + [open_y("solid", "change parameters"), qj8_fan, qj8_choose, qj8_edit, qj8_type, qj8_ok, qj8_check]
