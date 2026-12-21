@@ -962,6 +962,7 @@ def _tick():
                 refresh()
                 return
             _gate_done(epoch)
+        animation_view.follow_view(doc)
         if not playing():
             _watch_camera(doc)
     except Exception as exc:

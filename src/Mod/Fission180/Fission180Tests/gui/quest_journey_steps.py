@@ -2053,7 +2053,7 @@ def qu_broken_check():
         pointer_now.depth = None  # (the later steps run also when this one failed)
 
 
-# -- QV: CONSTRUCT's arrow and Animation's Manual Explode arrows, tried with VR's own laser, the
+# -- QV: CONSTRUCT's arrow and Animation's Manual Explode arrows and callouts, tried with VR's own laser, the
 # desktop's camera (which nobody in the headset sees) zoomed far in ---------------------------
 def _hand_pixel(point):
     from fission180 import pointer as shared
@@ -2142,6 +2142,65 @@ def qv_axis_check():
     axes = list(J["qv"].axes.values())
     h.check("QV ... and the trigger on one takes its axis", axes == ["X+"], axes)
     J.pop("qv").reject()
+
+
+def qv_callout():
+    """A callout on the component, the desktop's camera still zoomed far in."""
+    from fission180 import animation_core, animation_ui, components
+
+    animation_ui.enter_workspace()
+    lid = [c for c in components.list_components(App.ActiveDocument) if c.Label == "Lid"][0]
+    animation_ui.edit("Create Callout", lambda b: animation_core.record_callout(b, lid.Name, (20, 20, 40), "Lid", 0.0))
+    mark()
+
+
+def _leader():
+    """(degrees the first callout's leader is long from the head, its lean from the right (degrees))."""
+    from fission180 import animation_view
+
+    c = ctx()
+    _id, pin, end = animation_view.drawn_leaders(App.ActiveDocument)[0]
+    a, b = (V(*c.world.to_room(tuple(p))) for p in (pin, end))
+    away = a - V(*c.frame.head[0])
+    right = away.cross(V(0, 1, 0)).normalize()
+    along = b - a
+    return math.degrees(math.atan2(along.Length, away.Length)), math.degrees(math.atan2(along.y, along.dot(right)))
+
+
+def _leader_drawn():
+    from fission180 import animation_view
+
+    return bool(animation_view.drawn_leaders(App.ActiveDocument)) and frames_since(5)()
+
+
+qv_callout.done = _leader_drawn
+qv_callout.done_what = "the callout and its leader drawn"
+
+
+def qv_callout_check():
+    degrees, lean = _leader()
+    h.check("QV a callout's leader is as long in the headset as on the screen: a few degrees", 1.5 <= degrees <= 8.0, degrees)
+    h.check("QV ... and points up and to the right as the headset sees it", 15.0 <= lean <= 75.0, lean)
+    J["qv_scale"] = ctx().world.scale
+    ctx().world.scale = J["qv_scale"] * 0.25  # (the design made four times smaller, as with both grips)
+    mark()
+
+
+def _leader_kept():
+    return 1.5 <= _leader()[0] <= 8.0 or frames_since(300)()
+
+
+qv_callout_check.done = _leader_kept
+qv_callout_check.done_what = "the leader drawn again at its size, or 300 frames"
+
+
+def qv_callout_scaled():
+    h.check("QV ... also after the design was made four times smaller", 1.5 <= _leader()[0] <= 8.0, _leader())
+    from fission180 import animation_ui
+
+    ctx().world.scale = J.pop("qv_scale")
+    App.ActiveDocument.undo()
+    animation_ui.leave_workspace()
     name, value = J.pop("qu_camera")
     getattr(ctx().view.getCameraNode(), name).setValue(value)
 
@@ -2301,5 +2360,6 @@ STEPS = (
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + [qu_broken, qu_broken_check]
     + [qv_offset, qv_drag, qv_drag_check, qv_explode, qv_explode_check, qv_axis_check]
+    + [qv_callout, qv_callout_check, qv_callout_scaled]
     + [qm_end, qj_end]
 )

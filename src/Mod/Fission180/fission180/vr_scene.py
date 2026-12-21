@@ -829,6 +829,13 @@ class Scene:
         depth = core.depth_ahead(room, self.head[0], self.head[1])
         return core.flat_side(depth, self.world.scale, pixels, lo_m, hi_m)
 
+    def axes(self, view, point):
+        """vr_scene_core.seen_axes at `point` (mm) as directions of the design, or None as pixel_mm."""
+        if self.head is None or self.world is None or not self.shows(view):
+            return None
+        room = self.world.to_room(tuple(float(c) for c in point))
+        return tuple(self.world.dir_to_design(axis) for axis in core.seen_axes(room, self.head[0]))
+
     def close(self):
         try:
             if self.probe is not None:
@@ -863,6 +870,7 @@ def _scene_for(ctx):
         _STATE["scene"] = None
         pointer.set_pixel_size(None)
         pointer.set_flat_side(None)
+        pointer.set_axes(None)
     if ctx is None:
         return None
     try:
@@ -873,6 +881,7 @@ def _scene_for(ctx):
     _STATE["scene"] = scene
     pointer.set_pixel_size(pixel_mm)
     pointer.set_flat_side(flat_side)
+    pointer.set_axes(axes)
     return scene
 
 
@@ -888,6 +897,7 @@ def close():
     finally:
         pointer.set_pixel_size(None)
         pointer.set_flat_side(None)
+        pointer.set_axes(None)
 
 
 def drawing(ctx):
@@ -922,3 +932,9 @@ def flat_side(view, point, pixels, lo_m, hi_m):
     """The design's mm of something flat at `point` of `view` as VR sizes it, or None."""
     scene = _STATE["scene"]
     return scene.flat_side(view, point, pixels, lo_m, hi_m) if scene is not None else None
+
+
+def axes(view, point):
+    """(right, up) of the design at `point` of `view` as the headset sees them, or None."""
+    scene = _STATE["scene"]
+    return scene.axes(view, point) if scene is not None else None
