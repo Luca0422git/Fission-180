@@ -656,16 +656,16 @@ class _Watch:
             pass
 
 
-def _refresh_later(name, tries=20):
+def _refresh_later(name):
     try:
         if name not in App.listDocuments():
             return
         doc = App.getDocument(name)
         if doc.Restoring or doc.Transacting:
-            if tries > 0:
-                from .compat import QtCore
+            # (however long it takes: a limit of a few seconds left big designs half set up)
+            from .compat import QtCore
 
-                QtCore.QTimer.singleShot(300, lambda: _refresh_later(name, tries - 1))
+            QtCore.QTimer.singleShot(300, lambda: _refresh_later(name))
             return
         if not linked_components(doc):
             return
