@@ -449,6 +449,15 @@ class Context:
         except Exception as exc:
             self.once("reset", "VR: back to true size: %s" % exc)
 
+    def fit_world(self, box):
+        """Fit in VR: this box of the design ((x, y, z) least, most; mm) in front of you, at a size
+        that suits looking at it. True when it was done."""
+        head = self.frame.head if self.frame is not None else None
+        if head is None or box is None:
+            return False
+        self.room.fit(head, box)
+        return True
+
     def set_background(self, colour):
         try:
             off = colour is None or colour is False

@@ -98,6 +98,8 @@ _WARNED = set()
 # left_out_tab, keep_items, ON_THE_PC; the document rows then list only the tabs VR can show).
 QUICK = core.QUICK
 LEAVE_OUT = None
+# QUEST HOOK (as LEAVE_OUT): what the View page leaves out (what only moves the 3D view's camera)
+LEAVE_OUT_VIEW = None
 VIEW_CLASS = "Gui::View3DInventor"  # (a tab VR can show: a design's 3D view)
 
 
@@ -1363,7 +1365,8 @@ class MenuUI:
                 command.enabled = bool(command.resolved)
             return command.enabled, command.checked
 
-        return ("view", self.view_path, core.nav_entries(cfg.NAV_BAR, read))
+        return ("view", self.view_path, core.nav_entries(
+            cfg.NAV_BAR, read, left_out=LEAVE_OUT_VIEW.left_out_entry if LEAVE_OUT_VIEW is not None else None))
 
     def _view_command(self, path, entry=None):
         """The View page's _Command for the bar's entry at path (made when first asked), or None."""
@@ -2172,7 +2175,7 @@ def _nav_shown(entries, names=()):
     (enabled, checked)} (tests compare it with the desktop's bar)."""
     out = {}
     for entry in entries:
-        if entry is None:
+        if entry is None or entry[0] == "gone":
             continue
         if entry[0] == "sub":
             out.update(_nav_shown(entry[2], names + (entry[1],)))

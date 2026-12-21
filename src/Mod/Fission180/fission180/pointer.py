@@ -158,6 +158,23 @@ def pixel_mm(view, point):
     return value if value else None
 
 
+def open_popup():
+    """The pop-up window open now (a menu, the marking menu, a drop-down list), or None: Qt's
+    activePopupWidget(), which on the Quest never says (vr_pointer.open_popup)."""
+    from .compat import QtWidgets
+
+    popup = QtWidgets.QApplication.activePopupWidget()
+    if popup is not None:
+        return popup
+    from . import quest_mode
+
+    if not quest_mode.active():
+        return None
+    from . import vr_pointer
+
+    return vr_pointer.open_popup()
+
+
 def set_grid_step(step):
     """vr_grid: the spacing (mm) of the open sketch's adaptive grid as VR draws it, or None."""
     _STATE["grid"] = step

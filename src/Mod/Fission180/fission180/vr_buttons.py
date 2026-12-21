@@ -213,11 +213,16 @@ def escape_shortcut(target):
 
 def send_escape(target):
     """Esc on `target` as a real keyboard's arrives (see the module's text). Answers how it went:
-    "kept" (the target took the key), "shortcut" (an Esc shortcut took it), "key" (the target got
+    "closed" (a menu, on the Quest), "kept" (the target took the key), "shortcut" (an Esc shortcut took it), "key" (the target got
     the key press), or "gone" (the target went meanwhile)."""
     QtCore, QtGui, QtWidgets = _qt()
     if not _alive(target):
         return "gone"
+    if target is _popup() and QtWidgets.QApplication.activePopupWidget() is None:
+        # (the Quest: Qt does not know this menu is open, so the key went on to the main window's Esc
+        # shortcut: Measure was cancelled and the menu stayed. As A does it:)
+        target.close()
+        return "closed"
     override = QtGui.QKeyEvent(QtCore.QEvent.ShortcutOverride, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier, ESC_TEXT)
     override.ignore()  # (as Qt sends it: accepted only by a widget that wants the key)
     QtWidgets.QApplication.sendEvent(target, override)

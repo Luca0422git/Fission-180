@@ -2075,7 +2075,7 @@ class SketchSession:
         try:
             if self.closed or getattr(self, "_spline_from", None) is None:
                 return
-            if QtWidgets.QApplication.activePopupWidget() is not None:
+            if pointer.open_popup() is not None:
                 return  # the right-click menu is open: OK or Cancel is coming
             if pointer.buttons() != QtCore.Qt.NoButton:
                 return

@@ -15,6 +15,11 @@ QH4  Extrude's distance typed on the number pad and OK pressed without Enter: th
      no active window, so the box never gave its value: "The distance must not be zero").
 QH5  A capital letter typed on VR's keyboard leaves no Shift held.
 QH6  B closes a window that does not block the others (Properties) and New Component's panel.
+     A menu open over Measure: B closes the menu, not Measure.
+QH9  A wall 15 mm wide can be picked at true size (its edges, 7 mm away, won); the number pad's Next goes
+     round a dialog's values (it left the dialog after the last one).
+QH10 ≡ > Navigation bar > Fit brings the design in front of you (it moved a camera nobody sees); Orbit, Pan,
+     Zoom, Look At and the split views are not offered.
 QH7  Browser > Rename: a click elsewhere keeps the name typed (the field never heard it lost the keyboard).
 QH8  Saving says so as good news, not as a refusal; closing the last design brings no keyboard (Home's
      search box, which the Quest does not show, had got the focus).
@@ -312,6 +317,69 @@ def _rename_field():
     return next((e for e in _browser().findChildren(QtWidgets.QLineEdit, "Fission180Rename") if e.isVisible()), None)
 
 
+def qh6_measure():
+    top = qj.body_solid().Shape.BoundBox
+    tool("Measure")
+    h.wait_for(lambda: qj.task_name() == "MeasurePanel", "Measure")
+    spot = V(top.Center.x, top.Center.y, top.ZMax)
+    on_design(spot, "primary")
+    h.check("QH6 A opens the marking menu over Measure", len(qj._marking_menus()) == 1, len(qj._marking_menus()))
+    tap_b()
+    h.check("QH6 B closes the menu only: Measure stays", not qj._marking_menus() and qj.task_name() == "MeasurePanel",
+            (len(qj._marking_menus()), qj.task_name()))
+    tap_b()
+    h.check("QH6 B again cancels Measure", qj.task_panel() is None, qj.task_name())
+
+
+def qh9_faces():
+    """The body of QH4: 60 x 15 x 40, its wall towards you 15 mm wide."""
+    from fission180 import vr_keypad_core as core
+
+    box = qj.body_solid().Shape.BoundBox
+    tool("Extrude")
+    h.wait_for(lambda: qj.task_name() == "ExtrudePanel", "Extrude")
+    on_design(V(box.Center.x, box.Center.y, box.ZMax))
+    panel = qj.task_panel()
+    h.check("QH9 the middle of a wall 15 mm wide is the wall, not its edge", len(panel.profiles) == 1,
+            (panel.profiles, panel.message.text()))
+    boxes = [w for w in Gui.getMainWindow().findChildren(QtWidgets.QAbstractSpinBox)
+             if w.isVisible() and qj.mirrored(w) is not None]
+    on_widget(boxes[0])
+    seen = []
+    for _ in range(len(boxes) + 1):
+        seen.append(boxes.index(qj.keypad().field) if qj.keypad().field in boxes else None)
+        keys(qj.keypad(), [core.NEXT])
+    h.check("QH9 Next goes round the dialog's values", len(boxes) > 1 and seen == list(range(len(boxes))) + [0], seen)
+    tap_b()
+    if qj.task_panel() is not None:  # (B left the field first)
+        tap_b()
+
+
+qh9_faces.done = lambda: qj.task_panel() is None
+qh9_faces.done_what = "B cancelled Extrude"
+
+
+def qh10_fit():
+    world = qj.ctx().world
+    qj.left_tap("menu")
+    h.wait_for(lambda: qj.open_panel() == "menu" and qj.menus().menu.shown, "≡ opened the menu")
+    qj.menu_click(("view_page",))
+    rest(10)
+    shown = {text: action for action, text, _checked in qj.palette_state()["menu"]}
+    h.check("QH10 the navigation bar page offers nothing that only moves the desktop's camera",
+            not {"Constrained Orbit", "Pan", "Zoom", "Look At", "Multiple Views"} & set(shown), sorted(shown))
+    qj.menu_click(shown["Fit"])
+    rest(10)
+    box = qj.body_solid().Shape.BoundBox
+    size = max(box.XLength, box.YLength, box.ZLength) * world.scale / 1000.0
+    h.check("QH10 Fit brings the design in front of you, 45 cm long", abs(size - 0.45) < 0.01
+            and (V(*world.centre_mm) - box.Center).Length < 1.0, (size, world.centre_mm))
+    qj.ctx().reset_world()
+    tap_b()
+    tap_b()
+    h.check("QH10 back at true size", world.scale == 1.0, world.scale)
+
+
 def qh7_menu():
     """(The browser's menu runs a loop of its own: the click is sent without waiting for it.)"""
     qj.left_tap("primary")
@@ -400,5 +468,6 @@ def qh_end():
     h.check("QH ran to the end, VR still on", qj.vv().running())
 
 
-STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh6_windows,
+STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh6_windows, qh6_measure,
+         qh9_faces, qh10_fit,
          qh7_menu, qh7_rename, qh7_type, qh7_elsewhere, qh7_check, qh8_close, qh8_check, qh_end]
