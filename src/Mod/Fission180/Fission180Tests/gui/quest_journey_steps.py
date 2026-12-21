@@ -1374,13 +1374,16 @@ def qm_setup():
     vr_settings.set_smoothing("off")  # (the laser where the hand points, at once; read by VR's settings)
     ctx().apply_settings()
     h.check("QM no marking menu open to start with", not _marking_menus(), _marking_menus())
+    # (QJ11 left the ≡ menu open on the left hand: put away, as a person does. Monado's head sways, and with
+    # it where the design stands: some runs had the menu between the right hand and the design)
+    ctx().open_panel.close()
     stray = vr_pointer.open_popup()
     h.check("QM ... nor any pop-up", stray is None, _describe(stray))
     hands().then(4, right=_right_on_design(_design_spot()))
 
 
-qm_setup.done = lambda: hands().done()
-qm_setup.done_what = "the right controller's laser on the design"
+qm_setup.done = lambda: hands().done() and open_panel() is None and not menus().menu.shown
+qm_setup.done_what = "the ≡ menu put away, the right controller's laser on the design"
 
 
 def _a_press(k):
