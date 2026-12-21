@@ -4274,11 +4274,11 @@ def export_dxf(page, path):
                     )
         except Exception as exc:
             warn("DXF: %s: %s" % (getattr(obj, "Label", "?"), exc))
-    folder = os.path.dirname(path)
-    if folder:
-        os.makedirs(folder, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\r\n") as handle:
-        handle.write(dxf.to_text())
+    from . import export
+
+    with export.whole(path, DrawingError) as part:
+        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
+            handle.write(dxf.to_text())
     return path
 
 

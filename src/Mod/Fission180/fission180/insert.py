@@ -1180,6 +1180,20 @@ def _layer_of(obj, layers):
     return None
 
 
+def _read_curves_file(path, ext, doc):
+    """FreeCAD's importer on the file (a DXF's facts, None for an SVG)."""
+    if ext == ".svg":
+        import importSVG
+
+        with _svg_question_off(importSVG):
+            importSVG.insert(path, doc.Name)
+        return None
+    import importDXF
+
+    with _dxf_dialog_off():
+        return _insert_dxf(importDXF, path, doc.Name)
+
+
 def read_curves(path, notes=None):
     """[(layer name, [edges])] of an SVG or DXF file, read with FreeCAD's importers into a
     throw-away document. The edges lie in the XY plane, in mm (the importers scale the
@@ -1193,18 +1207,19 @@ def read_curves(path, notes=None):
         raise InsertError("Choose an SVG or DXF file.")
     doc, active = _temp_document()
     try:
+        try:
+            stats = _read_curves_file(path, ext, doc)
+        except InsertError:
+            raise
+        except Exception as exc:  # ("unclosed token: line 2, column 2": no words for a person)
+            log("insert: %s: %r" % (path, exc))
+            raise InsertError(
+                "The file could not be read: it is damaged, cut off or no %s file." % ext[1:].upper()
+            )
         if ext == ".svg":
-            import importSVG
-
-            with _svg_question_off(importSVG):
-                importSVG.insert(path, doc.Name)
             if notes is not None:
                 _svg_notes(path, notes)
         else:
-            import importDXF
-
-            with _dxf_dialog_off():
-                stats = _insert_dxf(importDXF, path, doc.Name)
             if notes is not None:
                 from . import export_report_core
 

@@ -115,10 +115,13 @@ class Host:
 
     def save(self, doc, path=None):
         """Save (path None: where it is). Returns the path saved."""
-        if path:
-            doc.saveAs(path)
-        else:
-            doc.save()
+        from .. import design_save
+
+        try:
+            design_save.save(doc, path or None).done()
+        except design_save.SaveError as exc:
+            design_save.drop_stage(exc.stage)
+            raise UserError("The design was not saved: %s." % exc)
         return doc.FileName
 
     def open_design(self, path):
