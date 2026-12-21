@@ -127,22 +127,21 @@ Break; the window has no such check and left the redundant constraint. Fix:
 `sketch_build._drop_said_twice`.
 
 After these fixes: about 900 random chains of 8 tools on one sketch (trim, break, extend, fillet,
-chamfer, offset, mirror, patterns, move, copy, construction, delete), each step checked, then the whole
-chain undone and redone: no step moved something it should not, left the sketch unsolved or left a
-second undo step.
+chamfer, offset, mirror, patterns, move, copy, construction, delete), then the whole chain undone
+and redone. Checked at each step: the sketch solves, nothing is redundant or conflicting, one undo step, a
+refusal changes nothing. No step failed. (That nothing else moves was checked in the one by one runs, not
+here; "partly redundant" was not counted.)
 
 ## Found, not fixed
 
 - Where three ends meet in one corner, a constraint on it may name another of the two joined ends after
   Undo than before (the same point: nothing changes on screen).
-
 - Esc in the middle of a Trim drag keeps the pieces already taken, as one undo step (Ctrl+Z brings them
   back). Fusion may do otherwise: not known.
 - `run_tests.sh --scenario NAME` with a name that does not exist runs nothing and says "all passed".
   Outside the area; it hid a mistake of mine once.
 - A rectangular pattern of an arc slot in two directions: one constraint of the original is called partly
   redundant (all copies are held).
-
 - Trim on a side that has a shorter line lying along part of it removes the side between the real
   crossings and the shorter line with it. This is written down as wanted (Luca, 2026-12-15: "the edge the
   user sees is trimmed"). Fusion may cut only the shared stretch: check in Fusion before changing it.
