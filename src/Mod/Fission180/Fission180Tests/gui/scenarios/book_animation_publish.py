@@ -457,7 +457,14 @@ def png_settings():
     a.choose("fps", "12 frames a second")
     a.choose("format", "PNG images (one per frame)")
     s["png"] = a.out_path("book_animation_frames.png")
-    shutil.rmtree(os.path.splitext(s["png"])[0], ignore_errors=True)
+    # a folder of that name is there, with a file of the person's and the last picture of a
+    # longer video (bug hunt 2026-12-21: the whole folder was deleted)
+    folder = os.path.splitext(s["png"])[0]
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+    for name in ("holiday.jpg", "frame_00099.png"):
+        with open(os.path.join(folder, name), "w") as handle:
+            handle.write("mine")
     a.type_text("path", s["png"])
 
 
@@ -473,6 +480,8 @@ png_go.timeout_s = 600
 def png_written():
     folder = os.path.splitext(s["png"])[0]
     names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+    h.check("the person's own file in that folder is still there", "holiday.jpg" in names, names)
+    names = [name for name in names if name != "holiday.jpg"]
     h.check("a folder with one PNG per frame", len(names) == FRAMES, len(names))
     h.check(
         "numbered from 1",

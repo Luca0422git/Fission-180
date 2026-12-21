@@ -49,10 +49,8 @@
     {
       "op": "import_report_expect",
       "file": "tetra_micron.3mf",
-      "expect": {
-        "unit": 1
-      },
-      "comment": "a 3MF in microns comes in 1000 times too big (FreeCAD ignores the unit) and Unit Type has no micrometres: the card says so (review F11)"
+      "expect": {},
+      "comment": "a 3MF in microns came in 1000 times too big and the card said so (review F11); since 2026-12-21 its numbers are turned into millimetres as it is read (test_mesh_files_core), so there is nothing to say"
     },
     {
       "op": "import_report_expect",

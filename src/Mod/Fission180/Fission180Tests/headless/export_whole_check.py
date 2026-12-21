@@ -11,6 +11,10 @@ every failed check and "export whole check done <n>" at the end.
 3 STL: the disk fills up while it is written: the export says the disk is full, in plain
   words; no file under the final name, nothing left beside it.
 4 A writer that writes nothing: refused with a reason, nothing under the final name.
+5 The disk really fills up (a limit on the size of the files this program may write, put on
+  for the export alone) in every format, over an older file: FreeCAD's STL, 3MF, OBJ and DXF
+  writers say nothing then. The export says so, the older file stays, nothing is left beside
+  it (files bug hunt, 2026-12-21).
 """
 
 import errno
@@ -32,6 +36,53 @@ def _print(ok, what, detail=""):
 
 def _leftovers(folder, final):
     return [n for n in os.listdir(folder) if n != os.path.basename(final) and n != "old.step"]
+
+
+def _full_disk(doc, body, folder):
+    try:
+        import resource
+        import signal
+    except ImportError:  # (Windows has no such limit)
+        return
+    from fission180 import exchange
+
+    torus = doc.addObject("PartDesign::Body", "Torus")
+    torus.addObject(doc.addObject("PartDesign::AdditiveTorus", "Ring"))
+    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+    for i in range(100):
+        sketch.addGeometry(Part.Circle(App.Vector(i, 0, 0), App.Vector(0, 0, 1), 3))
+    doc.recompute()
+    picked = [body, torus]
+    jobs = [
+        (fmt, lambda path, fmt=fmt: export.export_mesh_files(doc, picked, fmt, path)[0][0])
+        for fmt in ("STL (Binary)", "STL (ASCII)", "3MF", "OBJ", "USDZ")
+    ]
+    jobs += [
+        ("STEP", lambda path: export.export_step(picked, path)),
+        ("STEP of the design", lambda path: exchange.export_cad(doc, "step", path)),
+        ("IGES of the design", lambda path: exchange.export_cad(doc, "iges", path)),
+        ("DXF", lambda path: exchange.export_dxf((sketch, ""), path)),
+        ("the design", lambda path: exchange.export_design(doc, path)),
+    ]
+    old = resource.getrlimit(resource.RLIMIT_FSIZE)
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    for name, write in jobs:
+        place = tempfile.mkdtemp(prefix="full-", dir=folder)
+        path = write(os.path.join(place, "part"))
+        with open(path, "rb") as handle:
+            before = handle.read()
+        said = ""
+        resource.setrlimit(resource.RLIMIT_FSIZE, (int(len(before) * 0.6), old[1]))
+        try:
+            write(path)
+        except Exception as exc:
+            said = str(exc)
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, old)
+        _print("written" in said or "disk is full" in said, "5: %s: it says so" % name, said)
+        with open(path, "rb") as handle:
+            _print(handle.read() == before, "5: %s: the older file stays" % name)
+        _print(os.listdir(place) == [os.path.basename(path)], "5: %s: nothing beside it" % name, os.listdir(place))
 
 
 def main():
@@ -112,5 +163,6 @@ def main():
     _print("nothing came out" in said, "4: refused with a reason", said)
     _print(not os.path.exists(empty), "4: nothing under the final name")
     _print(not _leftovers(folder, empty), "4: nothing left beside it", _leftovers(folder, empty))
+    _full_disk(doc, body, folder)
     print("export whole check done %d" % _count[0], flush=True)
     App.closeDocument(doc.Name)

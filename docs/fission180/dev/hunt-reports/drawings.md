@@ -82,7 +82,18 @@ went on. The checks are in `Fission180Tests/headless/drawing_hunt3_check.py` (ru
 
 ## Tests run
 
-See the end of this file's last commit; updated at the end of the hunt.
+On this branch with `origin/develop` (20ace318) merged:
+
+- GUI, every scenario with "drawing" in its name (47): all passed; `drawing_deleted_hole: PASS (58 checks)` and
+  `drawing_turned_view: PASS (24 checks)` are new. 16 others that open drawings (replay_animation, replay_27_hilt,
+  replay_manufacture, vex_duplicate, components_handover, ...): all passed.
+- `drawing hunt3 check done 103`, no BAD.
+- `headless summary: 1103 calls, 0 failed, 224 tools called, 0 missing`; `agent summary: 81 checks, 0 failed`.
+- Unit: UNITLINE
+- `check_waits: fixed waits 0 (allowed 0)`.
+
+Failures seen on the way, for honesty: one GUI batch failed as a whole because of number 21, and one because
+it was started while a merge conflict was still in `drawing_actions.py`; both were run again in full.
 
 ## Change list
 

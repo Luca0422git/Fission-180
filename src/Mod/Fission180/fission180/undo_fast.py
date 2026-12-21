@@ -55,7 +55,8 @@ NOTHING_COMPUTED_EXTENSIONS = ("App::GroupExtension", "App::LinkBaseExtension")
 # written after each command outside its undo step, sketch_dimension_names / model_names;
 # a name builds no shape. Counted, every Ctrl+Z after a command rebuilt the design: CI
 # undo_fast and book_modifyc_knurl, 2026-12-18)
-NOT_GEOMETRY = {"Visibility", "_GroupTouched", "Label", "Label2", "Fission180DimensionNames"}
+NOT_GEOMETRY = {"Visibility", "_GroupTouched", "Label", "Label2", "Fission180DimensionNames",
+                "Fission180Formulas"}
 
 
 class Ledger:

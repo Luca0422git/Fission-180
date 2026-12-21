@@ -34,7 +34,7 @@ A second script (`timeline-undo-edits.py`) edits early steps there and back. Per
    (`timeline_core._ai_named`).
 9. **A construction plane or sketch suppressed while rolled back stayed hidden for good** after
    Unsuppress; unsuppressed while rolled back it showed at once (`_set_suppressed`, `unsuppress`).
-10. **Undo went back 20 steps only** (FreeCAD's setting): 100 now (`theme.VIEWER_SETTINGS`).
+10. **Undo went back 20 steps only** (FreeCAD's setting): 100 now (`theme.DOCUMENT_SETTINGS`).
 11. **A step that turned red and was repaired came back turned on its side** when the step before it
     lies on another plane (an Intersect on XY after an extrude on XZ): it took the place of the
     step before it. `timeline_ops._shape_at`.

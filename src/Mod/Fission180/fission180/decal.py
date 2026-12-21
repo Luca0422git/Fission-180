@@ -818,31 +818,72 @@ def options(obj):
     }
 
 
+def _on_cylinder(obj):
+    return obj.Surface == "Cylinder" and obj.Radius > 0
+
+
 def uv_function(obj):
-    """point (App.Vector) -> picture (u, v) for the decal's surface."""
+    """point -> picture (u, v) for the decal's surface when it is laid straight onto the
+    frame's plane (a cylinder's: round_function)."""
     anchor = obj.Anchor
-    origin = anchor.Base
-    rot = anchor.Rotation
-    x = rot.multVec(App.Vector(1, 0, 0))
-    y = rot.multVec(App.Vector(0, 1, 0))
+    origin = _v(anchor.Base)
+    x = _v(anchor.Rotation.multVec(App.Vector(1, 0, 0)))
+    y = _v(anchor.Rotation.multVec(App.Vector(0, 1, 0)))
     opts = options(obj)
-    if obj.Surface == "Cylinder" and obj.Radius > 0:
-        axis = App.Vector(obj.AxisDirection)
-        tangent = axis.cross((origin - obj.AxisPoint) - axis * (origin - obj.AxisPoint).dot(axis))
-        sign_u = 1.0 if tangent.dot(x) >= 0 else -1.0
-        sign_v = 1.0 if axis.dot(y) >= 0 else -1.0
-
-        def uv(p):
-            u, v = core.cylinder_coords(_v(p), _v(origin), _v(obj.AxisPoint), _v(axis), obj.Radius)
-            return core.placed(u * sign_u, v * sign_v, opts)
-
-        return uv
 
     def uv(p):
-        u, v = core.flat_coords(_v(p), _v(origin), _v(x), _v(y))
+        u, v = core.flat_coords(p, origin, x, y)
         return core.placed(u, v, opts)
 
     return uv
+
+
+def round_function(obj):
+    """corners of a triangle -> their picture (u, v)s on the decal's cylinder
+    (decal_core.round_uvs)."""
+    anchor = obj.Anchor
+    origin = anchor.Base
+    x = anchor.Rotation.multVec(App.Vector(1, 0, 0))
+    y = anchor.Rotation.multVec(App.Vector(0, 1, 0))
+    axis = App.Vector(obj.AxisDirection)
+    tangent = axis.cross((origin - obj.AxisPoint) - axis * (origin - obj.AxisPoint).dot(axis))
+    sign_u = 1.0 if tangent.dot(x) >= 0 else -1.0
+    sign_v = 1.0 if axis.dot(y) >= 0 else -1.0
+    start, centre_point, along, radius = _v(origin), _v(obj.AxisPoint), _v(axis), obj.Radius
+    opts = options(obj)
+
+    def coords(p):
+        u, v = core.cylinder_coords(p, start, centre_point, along, radius)
+        return u * sign_u, v * sign_v
+
+    return lambda corners: core.round_uvs(corners, coords, 2 * math.pi * radius, opts)
+
+
+def facing_function(obj):
+    """(corners, normals) of a triangle -> it looks the picture's way: along the frame's
+    normal, on a cylinder out from the axis (in, for a hole's wall). With Chain Faces a box
+    rounded all over is one surface: a picture on its top was laid on its bottom too."""
+    anchor = obj.Anchor
+    normal = anchor.Rotation.multVec(App.Vector(0, 0, 1))
+    if not _on_cylinder(obj):
+        ahead = _v(normal)
+        return lambda _corners, normals: core.looks_along(normals, ahead)
+    axis = App.Vector(obj.AxisDirection)
+    middle = App.Vector(obj.AxisPoint)
+
+    def out_from_axis(point):
+        rel = point - middle
+        return rel - axis * rel.dot(axis)
+
+    side = 1.0 if out_from_axis(anchor.Base).dot(normal) >= 0 else -1.0
+
+    def looks(corners, normals):
+        radial = out_from_axis(sum((_vec(p) for p in corners), App.Vector()) * (1.0 / 3.0)) * side
+        if radial.Length < 1e-9:
+            return False
+        return core.looks_along(normals, _v(radial.normalize()))
+
+    return looks
 
 
 def mesh(obj, shape=None):
@@ -860,6 +901,8 @@ def mesh(obj, shape=None):
     normal = anchor.Rotation.multVec(App.Vector(0, 0, 1))
     faces = chained(shape, face) if obj.ChainFaces else [face]
     uv_of = uv_function(obj)
+    uvs_of = round_function(obj) if _on_cylinder(obj) else None
+    looks = facing_function(obj)
     size = max(obj.BaseWidth * obj.ScaleX, obj.BaseHeight * obj.ScaleY, 1.0)
     tolerance = max(0.002, size / 1000.0)
     points, uvs, normals, tris = [], [], [], []
@@ -882,7 +925,7 @@ def mesh(obj, shape=None):
                 return _v(normal)
 
         pts = [_v(p) for p in verts]
-        p2, uv2, n2, t2 = core.cover(pts, triangles, lambda p: uv_of(_vec(p)), normal_of)
+        p2, uv2, n2, t2 = core.cover(pts, triangles, uv_of, normal_of, uvs_of, looks)
         base = len(points)
         points += p2
         uvs += uv2

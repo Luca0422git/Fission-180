@@ -37,7 +37,7 @@ def is_section(obj):
 
 
 def sections(doc):
-    return [o for o in doc.Objects if is_section(o)]
+    return [o for o in doc.findObjects("App::FeaturePython") if is_section(o)]
 
 
 def base_frame(ref, pivot=(0.0, 0.0)):
