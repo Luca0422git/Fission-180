@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Files and programs where Windows behaves differently from Linux. No Qt, no FreeCAD (unit
+tested on any system: Fission180Tests/unit/test_windows_files.py).
+
+  * replace_file(): Windows refuses to rename over, or rename, a file another program holds.
+    An antivirus, OneDrive or Google Drive holds a new file for a moment; some folders refuse
+    every rename (Luca's Documents, 2026-10-19) while new files can be written there.
+  * reserved(): names Windows keeps for devices (CON, AUX, NUL, COM1...), also as "aux.stl".
+  * no_window(): a console program (FreeCADCmd.exe, ccx.exe) started from the window opens a
+    black console window unless it is told not to.
+  * program_environment(): another program does not get the interface size Fission 180 set.
+"""
+
+import errno
+import os
+import re
+import shutil
+import time
+
+WINDOWS = os.name == "nt"  # (tests set it)
+WAITS = (0.05, 0.1, 0.2, 0.4)  # seconds between the tries for a file held for a moment
+CREATE_NO_WINDOW = 0x08000000
+_OTHER_DRIVE = 17  # Windows: ERROR_NOT_SAME_DEVICE
+
+_refusing = set()  # folders that refused every try: no waiting there again
+
+
+def forget():
+    """Tests: no folder is known to refuse renames."""
+    _refusing.clear()
+
+
+def _folder_key(path):
+    return os.path.normcase(os.path.dirname(os.path.abspath(path)))
+
+
+def _rename(src, dst):
+    """os.replace, tried again for a moment on Windows while the file is held."""
+    key = _folder_key(dst)
+    waits = WAITS if WINDOWS and key not in _refusing else ()
+    for wait in waits:
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            time.sleep(wait)
+    os.replace(src, dst)
+
+
+def replace_file(src, dst):
+    """The file `src` takes the name `dst` (os.replace). On Windows a file held for a moment is
+    tried again, and where renaming stays refused the content is written under the name
+    instead (`src` is whole and stays until that is done). Raises the refusal when neither
+    works: `dst` is open in another program."""
+    try:
+        _rename(src, dst)
+        return
+    except PermissionError:
+        if not WINDOWS or os.path.isdir(src) or os.path.isdir(dst):
+            raise
+        try:
+            shutil.copyfile(src, dst)
+        except OSError:
+            copied = False
+        else:
+            copied = True
+        if not copied:
+            raise
+        _refusing.add(_folder_key(dst))
+    try:
+        os.remove(src)
+    except OSError:
+        pass
+
+
+def _other_drive(exc):
+    return exc.errno == errno.EXDEV or getattr(exc, "winerror", None) == _OTHER_DRIVE
+
+
+def move_path(src, dst):
+    """Move a file or a folder to a name that is free, also to another drive (os.replace cannot)
+    and, on Windows, a folder something looks into (an Explorer window, a sync app): its
+    files are copied and the old ones removed."""
+    try:
+        if os.path.isdir(src):
+            _rename(src, dst)
+        else:
+            replace_file(src, dst)
+        return
+    except OSError as exc:
+        held_folder = WINDOWS and isinstance(exc, PermissionError) and os.path.isdir(src)
+        if not (_other_drive(exc) or held_folder):
+            raise
+    if os.path.isdir(src):
+        try:
+            shutil.copytree(src, dst)
+        except Exception:
+            shutil.rmtree(dst, ignore_errors=True)  # (half a copy: the folder stays where it was)
+            raise
+        shutil.rmtree(src, ignore_errors=True)
+    else:
+        shutil.copy2(src, dst)
+        os.remove(src)
+
+
+def free_name(path):
+    """"Video 2.mp4" for a "Video.mp4" that is there already (3, 4...)."""
+    stem, ext = os.path.splitext(path)
+    n = 2
+    while os.path.exists("%s %d%s" % (stem, n, ext)):
+        n += 1
+    return "%s %d%s" % (stem, n, ext)
+
+
+def held_text(path):
+    """What to tell a person when `path` is there and cannot be written over."""
+    return (
+        "%s could not be replaced: it is open in another program. Close it there, or choose "
+        "another name. The old file was not changed." % os.path.basename(path)
+    )
+
+
+def problem(exc):
+    """The words for a person of a file that could not be written: held_text when it is there
+    and refused (a CSV open in Excel, a PDF in a viewer), else the error's own."""
+    path = getattr(exc, "filename2", None) or getattr(exc, "filename", None)  # (a rename: 2)
+    if isinstance(exc, PermissionError) and isinstance(path, str) and os.path.isfile(path):
+        return held_text(path)
+    return str(exc)
+
+
+# -- names ---------------------------------------------------------------------------------
+_RESERVED = re.compile(r"^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³])\s*$", re.IGNORECASE)
+
+
+def reserved(name):
+    """Windows takes `name` for a device, whatever comes after its first dot."""
+    return bool(_RESERVED.match(str(name or "").split(".")[0]))
+
+
+def usable(name):
+    """`name`, with "_" after the part Windows takes for a device ("aux.v2" -> "aux_.v2")."""
+    if not reserved(name):
+        return name
+    stem, dot, rest = name.partition(".")
+    return stem.rstrip() + "_" + dot + rest
+
+
+# -- other programs --------------------------------------------------------------------------
+def no_window():
+    """Arguments for subprocess: a console program opens no console window (Windows)."""
+    return {"creationflags": CREATE_NO_WINDOW} if WINDOWS else {}
+
+
+def program_environment(environ):
+    """The environment for another program (a slicer): without the interface size Fission 180
+    set for itself (interface_scale), which every Qt program would take over."""
+    env = dict(environ)
+    if env.pop("FISSION180_SET_QT_SCALE", None):
+        env.pop("QT_SCALE_FACTOR", None)
+    return env

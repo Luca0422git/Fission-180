@@ -35,7 +35,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, warn
+from . import bodies, log, os_files, warn
 from . import manufacture_core as core
 from . import manufacture_leads
 from . import merge_faces
@@ -1657,6 +1657,7 @@ class Run:
                 stdout=self._log,
                 stderr=subprocess.STDOUT,
                 cwd=self.folder,
+                **os_files.no_window(),
             )
         except Exception as exc:
             self._fail("The toolpath engine could not start: %s" % exc)
