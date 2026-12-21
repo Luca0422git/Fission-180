@@ -78,6 +78,11 @@ class Frames(unittest.TestCase):
 
 
 class StyleSheet(unittest.TestCase):
+    def test_number_boxes_have_both_arrows(self):
+        text = _neon_qss(_palette())
+        for arrow in ("up", "down"):  # (only the down arrow was drawn)
+            self.assertRegex(text, r"QAbstractSpinBox::%s-arrow \{ image: url\([^)]*arrow_%s\.svg\)" % (arrow, arrow))
+
     def test_qss_covers_every_dark_selector(self):
         dark = _selectors(theme._QSS.format(**theme.DARK))
         neon = _selectors(_neon_qss(_palette()))
