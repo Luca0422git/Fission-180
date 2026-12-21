@@ -390,6 +390,16 @@ def sample(t, degrees, origin=(0.0, 0.0, 0.0)):
     return (t, origin, (math.sin(a), math.cos(a), 0.0), 1.0)
 
 
+class RayMeetsBox(unittest.TestCase):
+    BOX = (-10.0, -10.0, -110.0, 10.0, 10.0, -100.0)
+
+    def test_reach(self):
+        ray = ((0.0, 0.0, 0.0), (0.0, 0.0, -1.0))
+        self.assertTrue(core.ray_meets_box(ray[0], ray[1], self.BOX))
+        self.assertTrue(core.ray_meets_box(ray[0], ray[1], self.BOX, 105.0))
+        self.assertFalse(core.ray_meets_box(ray[0], ray[1], self.BOX, 90.0))
+
+
 class RestBeforeAPanel(unittest.TestCase):
     """The laser goes from the 3D view onto a VR panel (the number pad on the left hand): the
     view gets back where the laser rested before the quick move there, not where that move left

@@ -696,6 +696,7 @@ class PaletteUI:
         self.pin_hover = self.pin_pressed = None
         self.pin.set_pose(core.pin_menu_pose(self.frame, spot))
         self.pin.visible = True
+        self.base.takes_all = self.fan.takes_all = True  # (a click beside the menu only closes it)
         self._paint_pin_now()
         self.palette.highlight = target
         self.palette.pointer = None
@@ -708,6 +709,9 @@ class PaletteUI:
         self.pin_for = self.pin_what = self.pin_menu = None
         self.pin_hover = self.pin_pressed = None
         self.laser_on.discard("pin")
+        for panel in (self.base, self.fan):
+            if panel is not None:
+                panel.takes_all = False
         if self.pin is not None:
             self.pin.visible = False
 
