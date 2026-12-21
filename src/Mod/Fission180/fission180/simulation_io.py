@@ -533,7 +533,7 @@ def contact_cards(contacts, penalty, held=(), in_equations=None):
                 lines += ["%d,S%d" % (v, f) for v, f in faces]
             lines.append("*SURFACE INTERACTION, NAME=SFCI%d" % k)
             lines.append("*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR")
-            lines.append("%.6g" % penalty)
+            lines.append("%.6g,%.6g" % (penalty, core.CONTACT_PULL))
             friction = core.ROUGH_FRICTION if kind == "rough" else c["friction"]
             if friction > 0:
                 lines.append("*FRICTION")

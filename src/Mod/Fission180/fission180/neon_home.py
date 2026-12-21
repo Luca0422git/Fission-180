@@ -132,7 +132,9 @@ def _backdrop_class():
                 window = self.page.window()
                 if window is None or window.isMinimized():
                     return "the window is minimized"
-                if not window.isActiveWindow():
+                from . import quest_mode
+
+                if not window.isActiveWindow() or quest_mode.active():
                     return "the window is not active"
                 if _boot_up():
                     return "the boot screen is up"

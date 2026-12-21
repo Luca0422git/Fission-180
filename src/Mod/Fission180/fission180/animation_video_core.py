@@ -264,16 +264,16 @@ def without_ending(path):
     return root if ending.lower() in VIDEO_ENDINGS else path
 
 
-def put_pictures(part, folder):
+def put_pictures(part, folder, move=os.replace):
     """The finished pictures of `part` go into `folder`. A folder of that name that is there
     already keeps everything in it that is not a picture of an earlier video (frame_00001.png
-    ...): it may be any folder of the person's."""
+    ...): it may be any folder of the person's. move: os_files.move_path (Windows)."""
     if not os.path.isdir(folder):
-        os.replace(part, folder)
+        move(part, folder)
         return
     for name in os.listdir(folder):
         if _PICTURE.match(name):
             os.remove(os.path.join(folder, name))
     for name in sorted(os.listdir(part)):
-        os.replace(os.path.join(part, name), os.path.join(folder, name))
+        move(os.path.join(part, name), os.path.join(folder, name))
     os.rmdir(part)

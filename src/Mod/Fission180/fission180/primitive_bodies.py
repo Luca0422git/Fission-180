@@ -140,7 +140,7 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
             or getattr(obj, "Suppressed", False)
         ):
             # No lead any more (deleted), or it is off: the body stays as it was.
-            obj.Shape = base.Shape.copy()
+            obj.Shape = bodies.baked(base.Shape)
             extrude_bodies._set_note(obj, "")
             return
         before = bodies.global_shape(base)
@@ -159,7 +159,7 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
                 )
             # The cut takes all of the body: it is used up (hidden, back when the step is
             # undone, suppressed or rolled back), as an extrude's cut does.
-            obj.Shape = base.Shape.copy()
+            obj.Shape = bodies.baked(base.Shape)
             extrude_bodies._set_note(obj, "")
             extrude_bodies._set_used_up(obj, True)
             return

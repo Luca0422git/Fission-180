@@ -821,6 +821,14 @@ class Scene:
         depth = core.depth_ahead(room, self.head[0], self.head[1])
         return core.mm_per_px(depth, self.world.scale)
 
+    def flat_side(self, view, point, pixels, lo_m, hi_m):
+        """vr_scene_core.flat_side at `point` (mm), or None as pixel_mm."""
+        if self.head is None or self.world is None or not self.shows(view):
+            return None
+        room = self.world.to_room(tuple(float(c) for c in point))
+        depth = core.depth_ahead(room, self.head[0], self.head[1])
+        return core.flat_side(depth, self.world.scale, pixels, lo_m, hi_m)
+
     def close(self):
         try:
             if self.probe is not None:
@@ -854,6 +862,7 @@ def _scene_for(ctx):
         scene.close()
         _STATE["scene"] = None
         pointer.set_pixel_size(None)
+        pointer.set_flat_side(None)
     if ctx is None:
         return None
     try:
@@ -863,6 +872,7 @@ def _scene_for(ctx):
         return None
     _STATE["scene"] = scene
     pointer.set_pixel_size(pixel_mm)
+    pointer.set_flat_side(flat_side)
     return scene
 
 
@@ -877,6 +887,7 @@ def close():
         _once("close", "closing VR's scene: %s" % exc)
     finally:
         pointer.set_pixel_size(None)
+        pointer.set_flat_side(None)
 
 
 def drawing(ctx):
@@ -905,3 +916,9 @@ def pixel_mm(view, point):
     except Exception as exc:
         _once("pixel", "a handle's size in VR: %s" % exc)
         return None
+
+
+def flat_side(view, point, pixels, lo_m, hi_m):
+    """The design's mm of something flat at `point` of `view` as VR sizes it, or None."""
+    scene = _STATE["scene"]
+    return scene.flat_side(view, point, pixels, lo_m, hi_m) if scene is not None else None

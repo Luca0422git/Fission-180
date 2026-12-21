@@ -693,7 +693,7 @@ class StackPanel(DrawingPanel):
         """(vertex name, local point) of a pick: a vertex, a circle's centre, or the
         nearer end of a straight edge."""
         if name.startswith("Vertex"):
-            p = view.getVertexBySelection(name).Point
+            p = drawing.view_vertex(view, name).Point
             return name, (p.x, p.y)
         info = drawing.edge_info(view, name)
         if info is None:

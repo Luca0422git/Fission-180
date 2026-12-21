@@ -449,6 +449,15 @@ class Context:
         except Exception as exc:
             self.once("reset", "VR: back to true size: %s" % exc)
 
+    def fit_world(self, box):
+        """Fit in VR: this box of the design ((x, y, z) least, most; mm) in front of you, at a size
+        that suits looking at it. True when it was done."""
+        head = self.frame.head if self.frame is not None else None
+        if head is None or box is None:
+            return False
+        self.room.fit(head, box)
+        return True
+
     def set_background(self, colour):
         try:
             off = colour is None or colour is False
@@ -609,6 +618,12 @@ def _frame(ctx, frame_dict):
                                                      back=ctx.open_panel.back)
     except Exception as exc:
         ctx.once("panels", "VR: the left hand's buttons: %s" % exc)
+    try:  # (before the pointer: the laser snaps to the sketch grid's lines as they are drawn)
+        from . import vr_grid
+
+        vr_grid.update(ctx)
+    except Exception as exc:
+        ctx.once("grid", "VR: the sketch's grid: %s" % exc)
     vr_app_core.update_layers(ctx.slots, ctx, _switched_off, alive=lambda: STATE["ctx"] is ctx)
     if STATE["ctx"] is not ctx:  # (VR was closed meanwhile: nothing more to draw)
         return
@@ -1148,6 +1163,9 @@ def stop(now=False):
         from . import pointer
 
         pointer.set_vr_shift(False)  # (the left trigger's Shift: none stays held on the desktop)
+        from . import vr_grid
+
+        vr_grid.release()  # (an open sketch's grid is spaced for the desktop again)
     except Exception:
         pass
     xr = STATE.get("xr")

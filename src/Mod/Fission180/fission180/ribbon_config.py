@@ -891,6 +891,12 @@ MESH_MODIFY = group(
         ),
         item("Shell", "Fission180_MeshShell", "mesh_shell"),
         item("Smooth", ("Fission180_MeshSmooth", "Mesh_Smoothing"), "mesh_smooth"),
+        item(
+            "Scale Mesh",
+            "Fission180_MeshScale",
+            "scale",
+            note="A mesh body bigger or smaller by a factor, the same all round or per direction.",
+        ),
         SEP,
         item("Combine", ("Fission180_MeshCombine", "Mesh_Union"), "mesh_combine"),
         item("Separate", ("Fission180_MeshSeparate", "Mesh_SplitComponents"), "mesh_separate"),

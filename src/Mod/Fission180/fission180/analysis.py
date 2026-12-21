@@ -656,7 +656,11 @@ def make_interference(doc, picked=(), include_coincident=False):
 
 
 def set_bodies(obj, picked):
-    picked = [o for o in picked if o is not None]
+    once = []  # (a body listed twice was compared with itself: all of it "interferes")
+    for body in picked:
+        if body is not None and not any(body is o for o in once):
+            once.append(body)
+    picked = once
     if [o.Name for o in obj.Bodies] != [o.Name for o in picked]:
         obj.Bodies = picked
     if "AllBodies" in obj.PropertiesList and bool(obj.AllBodies) != (not picked):

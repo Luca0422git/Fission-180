@@ -211,6 +211,7 @@ def shape_facts(shape):
 def forget():
     """Drop every kept fact (the speed benchmark's cold calls)."""
     del _KEPT[:]
+    _EXACT.clear()
 
 
 def _kept(shape, key, work):
@@ -235,6 +236,30 @@ def solid_volume(shape):
     return _kept(shape, "solid_volume", lambda: _exact_volume(shape))
 
 
+_EXACT = {}  # {(what, print of the shape): number}, the newest last
+EXACT_KEEP = 64
+
+
+def _exact(shape, what, work):
+    """A number of mass_exact (a gear: 0.4 s each), kept also for the same solid under a new
+    identity: adding a sketch to a body makes FreeCAD give the body's shape anew, copied, and
+    every call after it measured the unchanged gear again. The print: FreeCAD's own volume
+    and area to the last digit, the box and the counts."""
+    try:
+        box = shape.BoundBox
+        key = (what, quick(shape, "Volume"), quick(shape, "Area"), box.XMin, box.YMin, box.ZMin)
+        key += (box.XMax, box.YMax, box.ZMax) + tuple(sorted(counts(shape).items()))
+    except Exception:
+        return work()
+    if key in _EXACT:
+        _EXACT[key] = _EXACT.pop(key)
+    else:
+        _EXACT[key] = work()
+        while len(_EXACT) > EXACT_KEEP:
+            _EXACT.pop(next(iter(_EXACT)))
+    return _EXACT[key]
+
+
 def _exact_volume(shape):
     """shape.Volume, exact when it has free-form solids (mass_exact: OpenCASCADE's default
     measuring was 1e-4 to 3e-4 off on a spline wall, Luca's NREAL benchmark)."""
@@ -242,7 +267,7 @@ def _exact_volume(shape):
 
     try:
         if shape.Solids:
-            return mass_exact.volume(shape)
+            return _exact(shape, "volume", lambda: mass_exact.volume(shape))
     except Exception:
         pass
     return shape.Volume
@@ -251,6 +276,12 @@ def _exact_volume(shape):
 def volume(shape):
     """shape.Volume (exact for free-form solids: mass_exact), kept."""
     return _kept(shape, "volume", lambda: _exact_volume(shape))
+
+
+def quick(shape, name):
+    """shape.Volume or shape.Area as FreeCAD measures it, kept (to tell two shapes apart; what
+    is shown comes from volume / area)."""
+    return _kept(shape, "quick " + name, lambda: getattr(shape, name))
 
 
 def _face_area(face):
@@ -268,7 +299,7 @@ def area(shape):
     """shape.Area (exact for free-form faces: mass_exact), kept."""
     from .. import mass_exact
 
-    return _kept(shape, "area", lambda: mass_exact.area(shape))
+    return _kept(shape, "area", lambda: _exact(shape, "area", lambda: mass_exact.area(shape)))
 
 
 def counts(shape):

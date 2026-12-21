@@ -32,7 +32,8 @@ def find_body():
         if not not_made_yet(body):
             components.sync_part_slot(body)  # the active body's component is the active one
             return body
-        later = body  # used only when no body of its component exists at the marker
+        if not _in_later_component(body):
+            later = body  # used only when no body of its component exists at the marker
     component = components.active_component(doc)
     if body is None and component is None:
         # (beta 3 QA) a design opened again (no body active, the root the active component)
@@ -94,6 +95,16 @@ def not_made_yet(body):
         if body.Tip is not None:
             return False
         return any(o.isDerivedFrom("PartDesign::Feature") for o in body.Group)
+    except Exception:
+        return False
+
+
+def _in_later_component(body):
+    """True for a body in a component made after the history marker (hidden by it)."""
+    try:
+        from . import timeline_ops
+
+        return timeline_ops.hidden_by_marker(body)
     except Exception:
         return False
 
@@ -410,7 +421,7 @@ def ensure_body():
         # Bodies are numbered per component from the first one on, like Fusion (Body1,
         # Body2 ...), at the root too (wave 7: the first body was FreeCAD's "Body" while
         # Box made "Body1": the book report's "inconsistent").
-        if component is not None:
+        if component is not None or components.container_of(body) is not None:
             components.place(body, component, keep_position=False)  # a new, empty body
         body.Label = components.body_label_in(doc, component, exclude=body)
     except Exception as exc:

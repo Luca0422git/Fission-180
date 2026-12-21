@@ -99,14 +99,14 @@ if [ -x "${FREECAD_DIR}/squashfs-root/AppRun" ]; then
     # own fonts (the Claude sandbox with Inter, GitHub's runners with theirs), so pictures taken
     # in one place differed from the other (look_unchanged, CI #162). A copy of AppRun that keeps
     # a FONTCONFIG_FILE already set starts FreeCAD instead. (Written under a name of this run's
-    # own: of two runs started together one lost the file and drew with the machine's fonts.)
+    # own: runs started side by side took it from each other, and the loser drew other fonts.)
     apprun="${FREECAD_DIR}/squashfs-root/AppRun"
     if grep -q '^export FONTCONFIG_FILE=' "${apprun}"; then
         tests_apprun="${FREECAD_DIR}/squashfs-root/AppRun-fission180-tests"
         sed -e 's|^export FONTCONFIG_FILE=\(.*\)$|export FONTCONFIG_FILE="${FONTCONFIG_FILE:-\1}"|' \
             -e 's|^export FONTCONFIG_PATH=\(.*\)$|export FONTCONFIG_PATH="${FONTCONFIG_PATH:-\1}"|' \
             "${apprun}" > "${tests_apprun}.$$" && chmod 755 "${tests_apprun}.$$" \
-            && mv "${tests_apprun}.$$" "${tests_apprun}" && apprun="${tests_apprun}"
+            && mv -f "${tests_apprun}.$$" "${tests_apprun}" && apprun="${tests_apprun}"
     fi
     FC_CMD=("${apprun}" "${FC_CMD[@]:1}")
     FC_GUI=("${apprun}" "${FC_GUI[@]:1}")
@@ -478,6 +478,14 @@ run_scenarios() {
         # --scenario a,b,c: those, in name order
         [ -n "${SCENARIO:-}" ] && [[ ",${SCENARIO}," != *",${name},"* ]] && continue
         chosen+=("${file}")
+    done
+    # a name with no file ran nothing and said "all passed" (2026-12-21)
+    local wanted="${SCENARIO:-}"
+    for name in ${wanted//,/ }; do
+        if [ ! -f "${dir}/${name}.py" ]; then
+            echo "== [Fission 180] there is no scenario called ${name}"
+            FAILED+=("scenario ${name} (no such scenario)")
+        fi
     done
     start_stress
     if [ "${REPEAT}" -gt 1 ]; then

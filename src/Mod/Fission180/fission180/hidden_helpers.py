@@ -31,6 +31,10 @@ def is_hidden_helper(obj):
     that body, the one the body draws; hiding it hid the whole body after the design was
     opened again (CI, modeling2_bodies)."""
     try:
+        if getattr(obj, "Fission180Type", "") == "InstanceCopy":
+            # the hidden step a component's copy is built from (instances._add_copy), beside
+            # the body that shows it: shown again, it stayed in view with that body's eye off
+            return obj.ViewObject is not None
         if not getattr(obj, ROLE, ""):
             return False
         vobj = obj.ViewObject

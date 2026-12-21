@@ -304,6 +304,46 @@ def _take_focus(field):
         field.setFocus(QtCore.Qt.OtherFocusReason)
 
 
+def _next_value(field):
+    """The value field Next goes to when Tab would not go to one: the next in the dialog VR shows
+    `field` in, round to its first after its last. Tab went on to a drop-down list, then to a button
+    of FreeCAD's that VR never shows, and the pad left. None: Tab does it (the next box is a value;
+    a field over the 3D view or in a table has its own Tab)."""
+    try:
+        home = next((p.widget for p in vp.live() if getattr(p, "widget", None) is not None
+                     and vp.alive(p.widget) and p.widget.isAncestorOf(field)), None)
+        if home is None:
+            return None
+        parent = field.parentWidget()
+        while parent is not None and parent is not home:
+            if isinstance(parent, QtWidgets.QAbstractItemView):
+                return None
+            parent = parent.parentWidget()
+        natural, widget = True, field.nextInFocusChain()
+        for _ in range(2000):
+            if widget is None or widget is field:
+                return None
+            if field.isAncestorOf(widget) or not widget.isVisible() or not widget.isEnabled():
+                widget = widget.nextInFocusChain()
+                continue
+            inside = home.isAncestorOf(widget)
+            found = value_field(widget) if inside else None
+            if found is not None and found is not field:
+                return None if natural else found
+            if vp._value(widget.focusPolicy()) & vp._value(QtCore.Qt.TabFocus):
+                natural = False  # (Tab would stop here)
+            widget = widget.nextInFocusChain()
+    except RuntimeError:
+        pass
+    return None
+
+
+def _go_to(field):
+    if vp.alive(field):
+        field.setFocus(QtCore.Qt.TabFocusReason)
+        _select_all(field)
+
+
 def _frame_time(ctx):
     frame = getattr(ctx, "frame", None)
     try:
@@ -601,7 +641,11 @@ class Layer:
             elif kind == "enter":
                 self._key(target, QtCore.Qt.Key_Return, "\r")
             elif kind == "tab":
-                self._key(target, QtCore.Qt.Key_Tab, "\t")
+                onward = _next_value(field)
+                if onward is None:
+                    self._key(target, QtCore.Qt.Key_Tab, "\t")
+                else:
+                    vp.call_later(lambda f=onward: _go_to(f))
 
     @staticmethod
     def _key(target, key, text, modifiers=QtCore.Qt.NoModifier):

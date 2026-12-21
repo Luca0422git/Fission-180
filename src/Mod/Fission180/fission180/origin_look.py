@@ -35,6 +35,7 @@ SIZE_FACTOR = 0.6  # square side / largest side of the part (the Mesh plane cut'
 MIN_SIZE = 20.0  # mm: a tiny part still gets squares you can click
 EMPTY_SIZE = 100.0  # mm: an empty design is framed on the room 100 mm squares took
 SCREEN_SIDE = 120.0  # px: side of an origin square on the screen (Guess, from Luca's picture)
+VR_SIDE_M = (0.04, 0.25)  # metres: the least and the most a square's side is in the headset's room
 GAP = 0.1  # the gap between the origin and a square (fraction of its side)
 LABEL_POINTS = 16.0
 LABEL_INSET = 0.86  # the label sits this far out towards a corner (fraction of the half size)

@@ -580,9 +580,11 @@ def study_results(ctx, args):
             {"studies": rows}, "The design has %d studies: give study for its results." % len(rows)
         )
     study = _study(ctx, args.get("study"))
-    summary = sim.summary(study, _case(study, args.get("load_case")))
+    case = _case(study, args.get("load_case"))
+    summary = sim.summary(study, case)
     if not summary:
         raise UserError("%s has not been solved yet: call solve_study first." % study.Label)
+    _case_solved(study, case)
     target = float(args.get("target", 2.0))
     wanted = args.get("results") or [k for k, _t, _u in core.RESULTS]
     results = {}
@@ -678,9 +680,28 @@ def _solved(study):
         raise UserError("%s has not been solved yet: call solve_study first." % study.Label)
 
 
+def _case_solved(study, case):
+    """A load case made after the solve has no results: said, instead of another case's."""
+    sim = _sim()
+    solved = sim.solved_cases(study)
+    if case not in solved:
+        raise UserError(
+            "Load case %s of %s has not been solved: call solve_study%s."
+            % (
+                sim.case_label(study, case),
+                study.Label,
+                " (or give load_case: %s has results)"
+                % ", ".join(sim.case_label(study, c) for c in solved)
+                if solved
+                else "",
+            )
+        )
+
+
 def _result_data(study):
     """The RESULTS tab's arrays of the study's last solve (simulation_results.ResultData)."""
     _solved(study)
+    _case_solved(study, _sim().active_case(study))
     try:
         return _results_module().data(study)
     except _core().SimulationError as exc:
@@ -1154,7 +1175,7 @@ def study_setup(ctx, args):
             {
                 "bodies": [b.Label for b in piece],
                 "held_by_nothing": len(modes) >= 6,
-                "free": [core.describe_free_mode(m, size) for m in modes],
+                "free": core.describe_free_modes(modes, size),
             }
         )
     gravity = settings["gravity"]
