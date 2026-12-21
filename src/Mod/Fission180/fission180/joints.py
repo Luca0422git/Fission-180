@@ -3220,7 +3220,7 @@ def solve(doc, keep=None, hold=None):
                 (
                     [part1(b).Label, part2(b).Label]
                     for b in broken
-                    if is_grounded(part1(b)) and is_grounded(part2(b))
+                    if is_joint(b) and is_grounded(part1(b)) and is_grounded(part2(b))
                 ),
                 [],
             )

@@ -431,6 +431,17 @@ def both_grounded():
     check("grounded: the message says what to do", "both grounded" in text, text)
 
 
+def rigid_group_that_fights():
+    """A rigid group (no joint: it has no two sides) that cannot hold is named, no error."""
+    from fission180 import joints
+
+    doc, (a, b) = boxes(2)
+    group = joints.create_rigid_group(doc, [a, b])
+    joint = joints.create_joint(doc, "rigid", *pick(b, "Face5"), *pick(a, "Face6"))
+    text = joints.solve_message(joints.align(joint, first=True))
+    check("group: one that cannot hold is named in the message", group.Label in text, text)
+
+
 def refused_links():
     from fission180 import joints
 
@@ -815,6 +826,7 @@ CASES = (
     pin_slot_after_redo,
     component_on_its_own_part,
     both_grounded,
+    rigid_group_that_fights,
     refused_links,
     loose_bars_linkage,
     loose_solids_land_right,
