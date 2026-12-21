@@ -76,7 +76,7 @@ import math
 
 import FreeCAD as App
 
-from . import handle_look_core, log, sketch_used_up, value_limits, warn
+from . import handle_look_core, log, sketch_equal_sides, sketch_used_up, value_limits, warn
 from . import sketch_draw as draw
 from . import sketch_fillet_core as core
 from .sketch_draw import LENGTH, Field
@@ -1378,6 +1378,7 @@ class SketchFillet(draw.DrawTool):
         if self.active:
             self.say("the sketch did not take the fillet (the report says why).")
 
+    @sketch_equal_sides.kept
     def build(self, construction):
         import Sketcher
 

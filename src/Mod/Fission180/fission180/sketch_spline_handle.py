@@ -210,6 +210,8 @@ def activate(sketch, spline, point):
     import Part
     import Sketcher
 
+    from . import sketch_spline_edit
+
     spl = sketch.Geometry[spline]
     if spl.TypeId != BSPLINE:
         raise ValueError("this is not a spline")
@@ -227,7 +229,7 @@ def activate(sketch, spline, point):
         spline = _spline_at(sketch, point, before)
         if spline is None:
             raise ValueError("the spline could not be changed for a handle")
-    sketch.exposeInternalGeometry(spline)
+    sketch_spline_edit.expose(sketch, spline)
     spl = sketch.Geometry[spline]
     poles = [_xy(p) for p in spl.getPoles()]
     pair = flanking_poles(poles, point)
