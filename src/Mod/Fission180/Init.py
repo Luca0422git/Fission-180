@@ -11,6 +11,17 @@ except Exception as _exc:
 
     FreeCAD.Console.PrintWarning("[Fission 180] names saved by SciForge: %s\n" % _exc)
 
+# FreeCAD changes the countersink or counterbore of some tapped holes while a design opens: put
+# back as saved, before anything is computed (fission180/hole_heads.py).
+try:
+    from fission180 import hole_heads as _hole_heads
+
+    _hole_heads.install()
+except Exception as _exc:
+    import FreeCAD
+
+    FreeCAD.Console.PrintWarning("[Fission 180] hole watch: %s\n" % _exc)
+
 # The interface size chosen in Preferences (General > Appearance): Qt takes it only before the
 # window is made, which is now (fission180/interface_scale.py).
 try:

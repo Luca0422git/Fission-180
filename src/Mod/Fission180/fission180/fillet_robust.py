@@ -1075,6 +1075,7 @@ def _cut_grooves(result, grooves):
 # part with its grooves cut is the part being blended (its volume). A step that adds
 # material only counts when it adds none where a groove was cut (it would be cut again).
 HISTORY = 40  # steps looked through
+SEAM_TURN = 17.0  # degrees
 
 
 def _history(shape):
@@ -1140,7 +1141,11 @@ def _drilled(step):
             head = None
         else:
             return []
-        solids.append(drill if head is None else drill.fuse(head))
+        whole = drill if head is None else drill.fuse(head)
+        # (turned about its axis: with its seam where Part puts it, the drill cut nothing out of
+        # the Pizza Cutter's revolved Wheel Bracket, and no error; turned by any angle, right)
+        whole.rotate(start, along, SEAM_TURN)
+        solids.append(whole)
     return solids
 
 
@@ -1227,7 +1232,8 @@ def _apply(step, move, work, tools):
     solids, again = found
     if pattern.is_subtractive(step):
         tools.extend(again)
-        return work.cut(solids)
+        left = work.cut(solids)
+        return left if left.Volume < work.Volume - 1e-9 else None
     for solid in solids:
         for one in tools:
             if _boxes_meet(solid.BoundBox, one.BoundBox, TOL) and solid.common(one).Volume > 1e-6:
