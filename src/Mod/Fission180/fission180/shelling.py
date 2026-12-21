@@ -431,14 +431,22 @@ def _thick(solid, faces, offset, join, what):
 # comes back as the plate alone, or as two solids, all called valid (refused, as before).
 SPLITS = ((0.5,), (1 / 3.0, 2 / 3.0))
 ELEMENTARY = ("Cylinder", "Cone", "Sphere", "Toroid")
+MANY_FACES = 40
 FILL_SPOTS = ((0.5, 0.5), (0.25, 0.25), (0.75, 0.75), (0.25, 0.75), (0.75, 0.25))
 ROOM_SPOTS = FILL_SPOTS + tuple((a / 12.0, b / 12.0) for a in range(1, 12) for b in range(1, 12))
+
+
+_CORNERS = []  # [(part, its _corner_faces)], newest first
 
 
 def _corner_faces(solid):
     """The curved faces of `solid` with a corner where two of their sharp edges meet, or that
     meet one other face along two edges, one of them sharp (the round on the top edge of a
-    half-round block, which meets the straight edge's round at both its ends)."""
+    half-round block, which meets the straight edge's round at both its ends). Kept for the
+    last few parts: one wall asks several times, the search for the thickest a dozen walls."""
+    for known, faces in _CORNERS:
+        if known.isSame(solid):
+            return faces
     around, found = None, []
     for face in solid.Faces:
         try:
@@ -469,6 +477,8 @@ def _corner_faces(solid):
                 found.append(face)
         except Exception:
             continue
+    _CORNERS.insert(0, (solid, found))
+    del _CORNERS[4:]
     return found
 
 
@@ -586,12 +596,19 @@ def misplaced(solid, kept, result, offset, hollow=False, openings=()):
     or one half way into a wall that is empty (a boss left out). thin_spot() measures only the walls
     that were made. `result`: the part with the wall `offset` (below 0 inside); `hollow`: the
     solid offset by `offset` itself (a closed body's inside, or its outside); `openings`: the
-    faces taken away."""
+    faces taken away.
+
+    Only for a part with _corner_faces: every wall found misplaced was on one, and asking a
+    solid of 200 faces takes 3.5 ms a point (4 s for each wall that fits, on a plate with 36
+    holes and 25 bosses). A part of many faces is asked at fewer places on each."""
+    if not _corner_faces(solid):
+        return None
+    places = FILL_SPOTS if len(kept) <= MANY_FACES else FILL_SPOTS[:2]
     depth, side = abs(offset), 1.0 if offset > 0 else -1.0
     beyond = depth + max(1e-3, 0.01 * depth)
     shell = None
     for face in kept:
-        for point, normal in _face_spots(face):
+        for point, normal in _face_spots(face, places):
             far, near = point + normal * (side * beyond), point + normal * (side * depth / 2.0)
             # (is the wall's far side solid? inside a hollow body's inner solid it should be)
             wrong = result.isInside(far, 1e-6, False) != (hollow and offset < 0)
