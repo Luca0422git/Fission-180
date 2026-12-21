@@ -11,7 +11,16 @@ releases published under the old name (their tags are `sciforge-v...`).
 ## 0.1.0-beta.4.5.3
 
 **A VR patch for the Quest: the right-click menu.** All in Fission 180's own files. On the Quest,
-install the new `.apk` from this page (the Quest app does not update itself yet).
+install this `.apk` from this page by hand, once: from this version on, the app tells you itself
+when a newer one is out.
+
+### Added
+
+- **The Quest app now tells you when a new version is out.** When Fission 180 starts (and when
+  you choose Check for Updates) it looks for a newer version; if there is one, a box in VR says
+  so, with **Update now** and **Later**. Update now has the headset's browser download the new
+  app: open the download and it installs over the old one, keeping your designs and settings.
+  Later stops asking until an even newer version comes out.
 
 ### Fixed
 
