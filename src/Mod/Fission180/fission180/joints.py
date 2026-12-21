@@ -569,6 +569,9 @@ def _snap(kind, at, point, z, hint):
     return {"kind": kind, "at": at, "point": point, "z": z, "hint": hint}
 
 
+KEPT_PLACES = 8  # the places of one shape whose snaps are kept (a drag gives a new one a step)
+
+
 def _shape_snaps(shape, element):
     """Snap points of an element in the shape's coordinates: dicts with kind, at (the shape
     element the snap sits on), point, z (the joint origin's Z), hint (its X); a hole's
@@ -576,8 +579,18 @@ def _shape_snaps(shape, element):
     element (hole_snaps: an index of the shape, Fission 180's hole centres)."""
     from . import hole_snaps
 
+    # The index is one for a shape wherever it stands (a loose solid that moved, copies of one
+    # part), the snaps are in the shape's coordinates, its placement included: kept for each
+    # place. Kept for the shape alone, a loose solid's joint origin stayed where the solid was
+    # first looked at, and the joint put the solid in the wrong place.
     try:
-        kept = hole_snaps.index_for(shape).__dict__.setdefault("_keypoints", {})
+        places = hole_snaps.index_for(shape).__dict__.setdefault("_keypoints", {})
+        place = tuple(shape.Placement.Matrix.A)
+        if place not in places:
+            while len(places) >= KEPT_PLACES:
+                places.pop(next(iter(places)))
+            places[place] = {}
+        kept = places[place]
     except Exception:
         kept = {}
     if element not in kept:
@@ -3910,8 +3923,18 @@ def set_contact_mode(doc, mode):
         setattr(asm, CONTACT_PROP, mode)
 
 
+def _each_once(members):
+    """The parts among `members`, each once, in their order (a part listed twice was locked to
+    itself in a rigid group, and made a set of one)."""
+    out = []
+    for m in members or ():
+        if is_part(m) and not any(m is o for o in out):
+            out.append(m)
+    return out
+
+
 def create_contact_set(doc, members):
-    members = [m for m in members if is_part(m)]
+    members = _each_once(members)
     if len(members) < 2:
         raise JointError("Pick two or more components for a contact set.")
     joint_group(doc, create=True)
@@ -4136,6 +4159,18 @@ def set_motion_study(study, data):
         n: [[float(s), float(v)] for s, v in clean["keys"].get(n, [])] for n in clean["joints"]
     }
     _set_json(study, STUDY_PROP, clean)
+
+
+def forget_in_studies(doc, name):
+    """A joint is being deleted: every motion study forgets it and its keys (the same undo
+    step). The next new joint can get its name, and the study drove that one instead."""
+    for study in motion_studies(doc):
+        data = study_data(study)
+        if name in data["joints"] or name in data["keys"]:
+            data["joints"] = [n for n in data["joints"] if n != name]
+            data["keys"] = {n: k for n, k in data["keys"].items() if n != name}
+            _set_json(study, STUDY_PROP, data)
+            log("%s: the deleted joint is out of it" % study.Label)
 
 
 def study_pose(doc, data, step):
@@ -4381,7 +4416,7 @@ def rigid_groups(doc):
 
 
 def create_rigid_group(doc, members, include_children=True):
-    members = [m for m in members if is_part(m)]
+    members = _each_once(members)
     if len(members) < 2:
         raise JointError("Pick two or more components for a rigid group.")
     joint_group(doc, create=True)
@@ -4398,12 +4433,13 @@ def create_rigid_group(doc, members, include_children=True):
     return obj
 
 
-def rebuild_rigid_group(group):
-    """Make the hidden Fixed joints between the first member and every other member."""
+def rebuild_rigid_group(group, do_solve=True):
+    """Make the hidden Fixed joints between the first member and every other member. Without
+    `do_solve` nothing is solved (they are locked where they stand: a member's delete)."""
     doc = group.Document
     for helper in helpers_of(group):
         doc.removeObject(helper.Name)
-    members = [m for m in group.Members if m is not None and is_part(m)]
+    members = _each_once(group.Members)
     if len(members) < 2:
         return
     anchor = members[0]
@@ -4420,7 +4456,8 @@ def rebuild_rigid_group(group):
         helper.Reference2 = ref2
         refresh_placements(helper)
         helper.Suppressed = bool(getattr(group, "Suppressed", False))
-    solve(doc)
+    if do_solve:
+        solve(doc)
 
 
 # -- as-built joints -------------------------------------------------------------------------------
@@ -4656,11 +4693,18 @@ def remove_joints_of(part):
             doomed.extend(h for h in helpers_of(obj) if h not in doomed)
         elif "ObjectToGround" in obj.PropertiesList and obj.ObjectToGround is part:
             doomed.append(obj)
+    unlocked = []  # rigid groups that lose the member every lock is tied to
     for group in rigid_groups(doc):
+        if not any(m is part for m in group.Members):
+            continue
         left = [m for m in group.Members if m is not None and m is not part]
-        if len(left) < 2 and any(m is part for m in group.Members):
+        if len(left) < 2:
             doomed.append(group)
             doomed.extend(h for h in helpers_of(group) if h not in doomed)
+        else:
+            if group.Members[0] is part:
+                unlocked.append(group)
+            group.Members = left
     doomed.extend(links_of_joints(doc, doomed))
     for group in contact_sets(doc):
         if any(m is part for m in group.Members):
@@ -4670,14 +4714,20 @@ def remove_joints_of(part):
             else:
                 group.Members = left
     names = []
-    for obj in doomed:
+    # (names and labels first: a joint takes its motion links along as it goes, see
+    # _DeleteWatch, and an object that is gone has no name to ask for)
+    for name, label in [(obj.Name, obj.Label) for obj in doomed]:
         try:
-            name = obj.Name
             if doc.getObject(name) is not None:
                 doc.removeObject(name)
                 names.append(name)
         except Exception as exc:
-            warn("joints: could not remove %s: %s" % (getattr(obj, "Label", "?"), exc))
+            warn("joints: could not remove %s: %s" % (label, exc))
+    for group in unlocked:
+        try:
+            rebuild_rigid_group(group, do_solve=False)
+        except Exception as exc:
+            warn("%s: could not lock its components again: %s" % (group.Label, exc))
     if names:
         log("joints removed with %s: %s" % (part.Label, ", ".join(names)))
     return names
@@ -4829,6 +4879,8 @@ class _DeleteWatch:
                 for link in links_of_joints(doc, [obj]):  # a motion link needs both joints
                     if doc.getObject(link.Name) is not None:
                         doc.removeObject(link.Name)
+                if is_joint(obj):
+                    forget_in_studies(doc, obj.Name)
         except Exception as exc:
             warn("joints: %s" % exc)
 
