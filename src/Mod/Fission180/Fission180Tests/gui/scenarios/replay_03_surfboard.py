@@ -889,7 +889,7 @@ def hole_flip():
     S["said_all"] = p.message.text()
     h.check(
         "Hole: Extent All up from the Top plane goes away from the board, and says so",
-        "No faces found in this direction" in S["said_all"],
+        "does not go on past the profile" in S["said_all"],
         S["said_all"],
     )
     ui.click(p.flip)

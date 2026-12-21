@@ -568,7 +568,8 @@ def _rebuild_sketch(sketch, xy, references):
     import Sketcher
 
     for path, _text in list(sketch.ExpressionEngine):
-        sketch.setExpression(path, None)  # (set_position_formulas puts them on again)
+        if path.lstrip(".").startswith("Constraints."):
+            sketch.setExpression(path, None)  # (set_position_formulas puts them on again)
     sketch.deleteAllGeometry()
     while len(sketch.ExternalGeometry) > 0:
         sketch.delExternal(len(sketch.ExternalGeometry) - 1)
