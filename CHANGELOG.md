@@ -42,6 +42,8 @@ itself when a newer one is out.
 - **Undo goes back 100 steps** (it was 20).
 - **MESH > MODIFY > Scale Mesh.**
 - **Move and Copy distances are parameters**, and take formulas, like every other size.
+- **Sketch Offset works on splines and ellipses**, alone or joined to lines and arcs.
+- **Sweep and Pipe follow a path round sharp corners** with one click, with clean mitred corners.
 
 ### Quest and VR
 
@@ -87,8 +89,8 @@ itself when a newer one is out.
 - **Extrude and Revolve:** a sketch with overlapping or touching shapes is taken whole; editing one
   that uses a formula keeps its size and side; Two Sides takes a negative distance.
 - **Sweep, Pipe and Loft** refuse what would make a broken body and say why (a bend tighter than the
-  profile, profiles out of order), work with loose lines in the sketch, and keep to the profiles you
-  picked.
+  profile, profiles out of order), work with loose lines in the sketch, and keep to the area you
+  picked, also when you draw more in that sketch later.
 - **Combine** keeps up with its tool bodies, and Combine and Extrude check their own result.
 - **Hole:** tapped holes keep their countersink and counterbore when a design is opened again; editing
   a hole no longer moves it by a rounding; Taper Tapped through the part works for every size.
