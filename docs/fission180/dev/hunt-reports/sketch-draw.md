@@ -91,7 +91,7 @@ On 3ac05f39 (this branch with develop up to de2c1950):
 - 176 sketch, dimension, text and parameter scenarios, each on its own: 175 PASS, 1 FAIL:
   `dimension_names_steps` [c_click]: "No errors after c_click ['WARNING [Fission 180] Trim: d1 is used
   by: the parameter Uses. Change those first; nothing was changed']". It fails the same way on develop
-  before this hunt (42c91b20), so it does not come from here. Trim's refusal is the one the
+  without this hunt's changes (de2c1950), so it does not come from here. Trim's refusal is the one the
   scenario asks for, but it is logged as a warning, which the test harness counts as an error. Not
   fixed: Trim is the sketch-modify hunt's area.
 - Unit suite: "Ran 6935 tests in 1818.253s", "FAILED (failures=1, skipped=24)". The one failure is the
