@@ -1374,6 +1374,11 @@ class TimelineWidget(QtWidgets.QWidget):
                     self.refresh(force=True)
                 return
             tips = core.tips_for_step(self._timeline, where)
+            if tips is None and where == "next" and not self._timeline.at_end:
+                # only steps outside the bodies are after the marker (a mirrored body)
+                if ops.roll_to_end(doc):
+                    self.refresh(force=True)
+                return
             if tips:
                 ops.roll(doc, tips, "Step %s" % where)
                 self.refresh(force=True)

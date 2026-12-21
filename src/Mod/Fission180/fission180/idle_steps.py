@@ -1,33 +1,65 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""A hole or a cut that no longer cuts anything, shown yellow in the timeline.
+"""Steps FreeCAD calls fine that are not, shown yellow in the timeline.
 
-The part was made smaller in an earlier step and the holes are beside it now: FreeCAD calls
-them fine and the screw holes were simply gone from the part, without a word (2026-12-21).
+- A hole or a cut that no longer cuts anything. The part was made smaller in an earlier step
+  and the holes are beside it now: the screw holes were simply gone from the part, without a
+  word (2026-12-21).
+- A sweep or a pipe that runs through itself. Its path was made tighter than it is wide by a
+  later change of the sketch: FreeCAD builds it inside out (sweep.folded, pipe.folded).
+
 problem(obj) is asked for every step at every refresh of the timeline, so the answer is kept
 while the step's shape is the same, and volumes are only compared when the step left the part
 with as many faces, edges and corners as it had.
 """
 
+from . import shape_id
+
 SUBTRACTIVE = ("PartDesign::Hole", "PartDesign::Pocket", "PartDesign::Groove", "PartDesign::Subtractive")
-_KNOWN = {}  # (design, step) -> (its shape's and its base's hash, the reason)
+PIPES = ("PartDesign::AdditivePipe", "PartDesign::SubtractivePipe", "PartDesign::FeaturePython")
+_KNOWN = {}  # (design, step) -> (its shape and its base's (shape_id), the reason)
 
 
 def problem(obj):
-    """Why this step does nothing, or ""."""
+    """Why this step does nothing, or what is wrong with what it made; or ""."""
     try:
-        if not obj.TypeId.startswith(SUBTRACTIVE):
+        cuts = obj.TypeId.startswith(SUBTRACTIVE)
+        swept = obj.TypeId in PIPES and _swept(obj)
+        if not (cuts or swept) or obj.Shape.isNull():
             return ""
         base = getattr(obj, "BaseFeature", None)
-        if base is None or base.Shape.isNull() or obj.Shape.isNull():
-            return ""
+        if base is not None and base.Shape.isNull():
+            base = None
         key = (obj.Document.Name, obj.Name)
-        stamp = (obj.Shape.hashCode(), base.Shape.hashCode())
+        stamp = (shape_id.of(obj.Shape), shape_id.of(base.Shape if base is not None else None))
         known = _KNOWN.get(key)
         if known is None or known[0] != stamp:
-            known = _KNOWN[key] = (stamp, _reason(obj, base))
+            if known is None:
+                _forget_closed()
+            said = swept.folded(obj) if swept else ""
+            if not said and cuts and base is not None:
+                said = _reason(obj, base)
+            known = _KNOWN[key] = (stamp, said)
         return known[1]
     except Exception:
         return ""
+
+
+def _swept(obj):
+    """The module that made this sweep or pipe, or None."""
+    from . import pipe, sweep
+
+    if pipe.is_pipe(obj):
+        return pipe
+    return sweep if sweep.is_sweep(obj) else None
+
+
+def _forget_closed():
+    """The kept shapes of designs that are closed go."""
+    import FreeCAD as App
+
+    still = App.listDocuments()
+    for key in [k for k in _KNOWN if k[0] not in still]:
+        del _KNOWN[key]
 
 
 def _reason(obj, base):

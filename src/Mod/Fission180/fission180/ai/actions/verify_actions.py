@@ -714,6 +714,71 @@ def _odd_edges(out, shape, rows):
 
 
 # -- check_design -----------------------------------------------------------------------------
+def _inside_shells(shape):
+    """The inner skins of a shape's solids: each bounds a closed space inside the material (a
+    hole or a cut that does not come out, a shell without an opening)."""
+    found = []
+    if geometry_facts.counts(shape)["shells"] <= geometry_facts.counts(shape)["solids"]:
+        return found  # (one skin each: nearly every part)
+    for solid in shape.Solids:
+        shells = solid.Shells
+        if len(shells) > 1:
+            outer = solid.OuterShell
+            found += [s for s in shells if not s.isSame(outer)]
+    return found
+
+
+def _closed_spaces(body, name):
+    """The warning that a body has closed spaces inside, with their size and place and the
+    steps that made them, or "". Nothing else tells: the solid is valid and the space is
+    seen from no side."""
+    import Part
+
+    shape, place = _placed(body)
+    if shape is None or shape.isNull():
+        return ""
+    inside = _inside_shells(shape)
+    if not inside:
+        return ""
+
+    def key(shell):
+        at = shell.BoundBox.Center
+        return tuple(round(v, 4) for v in (shell.Area, at.x, at.y, at.z))
+
+    makers, wanted = [], {key(shell) for shell in inside}
+    try:
+        from ... import timeline_ops
+
+        for item in timeline_ops.timeline(body.Document, deps=False).items:
+            if item.body != body.Name or not item.solid or item.state != "done" or item.suppressed:
+                continue
+            there = {key(s) for s in _inside_shells(body.Document.getObject(item.name).Shape)}
+            if there & wanted:
+                makers.append("%s (%s)" % (item.display, item.name))
+                wanted -= there
+            if not wanted:
+                break
+    except Exception:
+        makers = []
+    spots = []
+    for shell in inside[:5]:
+        at = shell.BoundBox.Center
+        at = place.multVec(at) if place is not None else at
+        volume = abs(Part.Solid(shell).Volume)
+        spots.append("%.4g mm3 at (%.4g, %.4g, %.4g) mm" % (volume, at.x, at.y, at.z))
+    return (
+        "%s has %s inside that nothing opens to the outside: %s%s%s. Unless it is meant to be "
+        "hollow, a hole or cut stops inside the material: make it longer, or move it."
+        % (
+            name,
+            "a closed space" if len(inside) == 1 else "%d closed spaces" % len(inside),
+            "; ".join(spots),
+            "; ..." if len(inside) > 5 else "",
+            ", made by " + " and ".join(makers[:3]) if makers else "",
+        )
+    )
+
+
 def _being_rebuilt(doc):
     """{name: why} for the originals that lie under their rebuild on purpose: being rebuilt,
     or kept hidden by Finish (beta 3 QA)."""
@@ -763,6 +828,12 @@ def check_design(ctx, args):
             )
         if row.get("volume_mm3", 0) <= 1e-9:
             problems.append("%s has no volume." % name)
+        try:
+            hollow = _closed_spaces(body, name)
+        except Exception as exc:
+            hollow = "%s could not be looked at for closed spaces inside: %s." % (name, exc)
+        if hollow:
+            warnings.append(hollow)
     steps, marker = _steps(doc)
     failed = [s for s in steps if s.get("status") == "error"]
     for s in failed:

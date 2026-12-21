@@ -36,6 +36,12 @@ def step_of(quantity, distance, distribution):
     return float(distance) / (quantity - 1)
 
 
+def check_distance(quantity, distance):
+    """Refuse a distance of 0, which puts every copy on the original."""
+    if int(quantity) > 1 and abs(float(distance)) < 1e-9:
+        raise PatternError("The distance must not be 0.")
+
+
 def linear_offsets(quantity, distance, distribution="extent", direction_type="one"):
     """Signed offsets of the instances from the original, the original (0) first."""
     quantity = int(quantity)
@@ -67,6 +73,53 @@ def circular_angles(quantity, angle=360.0, kind="full"):
     if kind == "symmetric":
         angles += [-step * k for k in range(quantity - 1, 0, -1)]
     return angles
+
+
+# FreeCAD's failure texts said the way a Fusion user needs them.
+PLAIN = (
+    ("Pattern length too small", "The distance must not be 0."),
+    ("Pattern angle can't be null", "The total angle must not be 0."),
+    ("At least one occurrence", "The quantity must be at least 1."),
+    (
+        "Only additive and subtractive",
+        "These features cannot be repeated as features. Pick their faces instead "
+        "(Pattern Type: Faces).",
+    ),
+    ("shape is empty", "There is nothing to repeat: the picked feature adds or removes nothing."),
+    (
+        "unknown exception data",
+        "The copies cannot be built here (the geometry kernel failed). Try other values.",
+    ),
+)
+# what a size that is 0 makes of the pattern -> the dialog's fields it can be about
+ZERO = {
+    "The distance must not be 0.": ("distance", "distance2"),
+    "The total angle must not be 0.": ("angle",),
+    "The quantity must be at least 1.": ("quantity", "quantity2"),
+}
+
+
+def plain_failure(text):
+    """Why a pattern failed, in words."""
+    for needle, said in PLAIN:
+        if needle.lower() in (text or "").lower():
+            return said
+    return text
+
+
+def zero_from(formula, names):
+    """"it follows the parameter gap, which is 0 now...": what to do about a size that a
+    formula made 0. `names`: the design's parameters."""
+    formula = formula.strip()
+    if formula in names:
+        return (
+            "It follows the parameter %s, which is 0 now. Give %s another value in Change "
+            "Parameters, or edit the pattern." % (formula, formula)
+        )
+    return (
+        "It is worked out from %s, which gives 0 now. Change that in Change Parameters, or edit "
+        "the pattern." % formula
+    )
 
 
 def walk(offsets):

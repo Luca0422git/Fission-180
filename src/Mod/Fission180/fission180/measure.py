@@ -16,7 +16,7 @@ Picks:
 """
 import math
 
-from . import edge_kind, flat_faces
+from . import edge_kind, flat_faces, seam_edges
 
 try:
     import FreeCAD as App
@@ -348,11 +348,8 @@ def perimeter(face):
     total = 0.0
     seen = []
     for edge in face.OuterWire.Edges:
-        try:
-            if edge.isSeam(face):
-                continue
-        except Exception:
-            pass
+        if seam_edges.is_seam(edge, face):
+            continue
         if any(edge.isSame(other) for other in seen):
             continue
         seen.append(edge)

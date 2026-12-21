@@ -6,7 +6,7 @@ Fusion: INSPECT > Interference + the timeline's warnings. Category: Inspect and 
 
 ## What it does
 
-Check that the design is sound, before saving or exporting it: every body is one valid, closed solid (invalid or open shapes, bodies made of several pieces, empty bodies), timeline steps that failed or warn (with the reason), steps left after the history marker, suppressed steps, sketches with conflicting constraints, and bodies that overlap (Fusion's Interference; interference: false skips it, it takes longest). Answers ok (true when there are no problems), the problems and warnings in plain sentences, and the facts behind them. bodies: only these (step ids).
+Check that the design is sound, before saving or exporting it: every body is one valid, closed solid (invalid or open shapes, bodies made of several pieces, empty bodies), closed spaces inside a body (a hole or cut that does not come out), timeline steps that failed or warn (with the reason), steps left after the history marker, suppressed steps, sketches with conflicting constraints, and bodies that overlap (Fusion's Interference; interference: false skips it, it takes longest). Answers ok (true when there are no problems), the problems and warnings in plain sentences, and the facts behind them. bodies: only these (step ids).
 
 ## Arguments
 
