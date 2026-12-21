@@ -540,11 +540,13 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
         raise InsertError("The mesh body has no triangles.")
     if not mesh.isSolid():
         raise InsertError(NOT_WATERTIGHT)
-    if tolerance is None:
-        tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
     from . import mesh as mesh_steps
 
+    if tolerance is None:
+        tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
     mesh = mesh_steps.outward(mesh)
+    if mesh_steps.volume(mesh) <= 1e-9 * mesh_steps.size_of(mesh) ** 3:
+        raise InsertError("The mesh encloses no space (it is a flat sheet), so it is no solid.")
     original = mesh
     mesh, clean = _untangled(mesh)
     if fit is None:

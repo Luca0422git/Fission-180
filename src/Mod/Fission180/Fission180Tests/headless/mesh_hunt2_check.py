@@ -159,6 +159,13 @@ def check_repair():
         r, _report = mesh.repair_mesh(mixed, kind)
         _print(abs(mesh.signed_volume(r) - 2000) < 1e-3,
                "Repair %s turns it: %.1f of 2000 mm3" % (kind, mesh.signed_volume(r)))
+    sheet = Mesh.Mesh([[(0, 0, 0), (10, 0, 0), (10, 10, 0)], [(0, 0, 0), (10, 10, 0), (0, 10, 0)]])
+    r, report = mesh.repair_mesh(sheet)
+    _print("no space" in report["advice"] and "it can be printed" not in report["advice"],
+           "a flat sheet closed on itself is no solid, and it is said: %s" % report["advice"])
+    _s, exc = _try(lambda: insert.solid_from_mesh(r))
+    _print(isinstance(exc, insert.InsertError) and "no space" in str(exc),
+           "  nor is it converted: %s" % exc)
     hollow = mesh.shell_mesh(Mesh.createSphere(10, 30), 1)
     want = mesh.signed_volume(hollow)
     for name, body in (("a hollow ball", hollow), ("one inside out", _turned(hollow))):
@@ -179,6 +186,12 @@ def check_cut():
             _print(all(abs(a - b) < 1e-3 for a, b in zip(volumes, want))
                    and not kept.countNonUniformOrientedFacets(),
                    "%s (%s) of an inside-out cube: %s, want %s" % (kind, fill, volumes, want))
+
+
+    box = Mesh.createBox(10, 10, 10)
+    _r, exc = _try(lambda: mesh.plane_cut_mesh(box, (0, 0, 4.9999999), (0, 0, 1), "Split Body"))
+    _print(isinstance(exc, MeshError), "a plane a ten-millionth of a mm under the top does not "
+           "make a second body of no volume: %s" % exc)
 
 
 def check_smooth():
