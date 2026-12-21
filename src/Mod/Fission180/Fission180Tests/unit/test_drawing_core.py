@@ -22,6 +22,28 @@ def vclose(a, b, tol=1e-9):
     return all(abs(x - y) <= tol for x, y in zip(a, b))
 
 
+class NewScaleAndAngles(unittest.TestCase):
+    """Drawings bug hunt 2026-12-21."""
+
+    def test_a_dimension_keeps_its_distance_from_the_part(self):
+        self.assertEqual(core.at_new_scale((0.0, -50.0), (40.0, 25.0), 2.0), (0.0, -75.0))
+        self.assertEqual(core.at_new_scale((10.0, 30.0), (40.0, 25.0), 0.5), (5.0, 17.5))
+
+    def test_the_arc_runs_between_the_edges(self):
+        found = core.angle_drawing((0, 0), (10, 0), (0, 40), (20, 20))
+        self.assertAlmostEqual(found["radius"], 20 * 2**0.5)
+        self.assertEqual((found["start"], found["end"]), (0.0, 90.0))
+        self.assertEqual(len(found["lines"]), 1)  # (only the 10 mm edge ends before the arc)
+        self.assertAlmostEqual(found["arrows"][0][1][1], -1.0)
+
+    def test_the_other_side_of_the_corner_and_beside(self):
+        found = core.angle_drawing((0, 0), (10, 0), (0, 10), (-5, -5))
+        self.assertEqual((found["start"], found["end"]), (180.0, 270.0))
+        found = core.angle_drawing((0, 0), (10, 0), (0, 10), (-1, 20))
+        self.assertGreater(found["end"], 90.0)
+        self.assertIsNone(core.angle_drawing((0, 0), (10, 0), (20, 0), (5, 5)))
+
+
 class SheetTests(unittest.TestCase):
     def test_sizes_follow_the_standard(self):
         self.assertEqual(core.sheet_names("ISO"), ["A4", "A3", "A2", "A1", "A0"])

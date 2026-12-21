@@ -1,67 +1,70 @@
-# Hunt report: drawings (2026-12-21), handed over unfinished
+# Hunt report: drawings (2026-12-21)
 
-Branch `hunt/drawings`. The parent session stopped this hunter early and handed the area to a new
-session, so **nothing is fixed yet**: below are the bugs seen, how to reproduce them, what was
-found about their cause, and the planned fix. No test suites were run (no code changed).
+Branch `hunt/drawings`. A first hunter found bugs 1 to 3 and handed over; this one fixed them and
+went on. The checks are in `Fission180Tests/headless/drawing_hunt3_check.py` (run by
+`unit/test_drawing_hunt3_freecad.py`): each was seen to fail on the code before its fix.
 
-## Bugs found (not fixed)
+## Fixed
 
-### 1. Deleting a hole that has a dimension on the drawing leaves a broken dimension
-- Reproduce (headless, `drawing_fixtures.plate`): base view Top at 1:1; a Diameter dimension on
-  the hole at (60, 35) (the circle with centre x > 0 in `drawing_annot.elements`); then
-  `delete.delete_steps(doc, [doc.getObject("Hole2")])`, recompute, `drawing.refresh(page)`.
-- Seen: the dimension stays on its old view element name, which is now a line. TechDraw prints
-  `Dimension 2d reference is a Line` on **every recompute**, the dimension stays
-  `['Touched', 'Invalid']` for good (the design always looks changed) and still reads ⌀10.
-- Cause: `drawing_track.wanted()` finds the source by its element name on the body ("Edge7");
-  after the delete that name is a line, so `_follow` keeps the old reference.
-- Fusion keeps such "disassociated" dimensions and warns; it does not delete them.
-- Planned fix (`drawing_track.follow_dimension` / `follow_page`): when the source is gone and the
-  reference no longer is of the kind it was made on, **park** the dimension: keep its old
-  references and sources in a property (for example `Fission180LostRefs`), set
-  `References2D = []` (tested: TechDraw then computes it with no error, `Up-to-date`), hide it,
-  and log one `[Fission 180]` warning. On every later follow, try to re-attach a parked
-  dimension (so Undo of the delete brings it back: follow runs in a timer outside the undo
-  transaction, so deleting the dimension there could never be undone).
+1. **A dimension said another edge's size after an unrelated change.** Plate with two 10 mm holes,
+   dimension one, add a 6 mm boss: the dimension said 6. Cut a notch in the bottom edge: the length
+   80 became 10 and the height 50 became 0. *Cause*: `drawing_track` remembered "Edge7" of the part,
+   a number that changes with every step. *Fix*: the source now also knows the element's history name
+   (FreeCAD's mapped name without the steps that only passed it on), its place, the part's element
+   counts and a `refind` record; `drawing_track.locate` uses them in that order. A length whose edge
+   was cut in two goes on between the edge's two corners.
+2. **Deleting a hole left a broken dimension** ("2d reference is a Line" at every update). It is now
+   hidden with a plain message and comes back with Undo. The same for ordinates, arc lengths and
+   hole notes. TechDraw itself still prints that error once, during the delete.
+3. **Centre marks jumped onto other holes**: when their hole was deleted or made bigger, and always
+   for a mark on an arc (a rounded corner), at the next update. They follow their own circle now.
+4. **Centrelines, centre mark patterns and edge extensions** were lost for good when their edges went;
+   Undo brings them back now, and a pattern never runs through another hole.
+5. **Dimensions on parts with a round outline followed nothing** in the window: the view's middle was
+   measured on the 3D window's mesh (off by its sag), so no edge was recognised. *Fix*:
+   `drawing_track._centre`.
+6. **Dimensions on section, exploded and breakout views** had only an edge number: a boss beside the
+   cut made 10 read 22. They now remember the place they measured.
+7. **An ordinate or leader jumped to the most alike other edge** (an ordinate of 60 said 40 after a
+   boss). They stay on their own edge, or stay put / are hidden when it is gone.
+8. **A new view scale** left the dimensions where they were on the sheet, so at 2:1 they stood on the
+   part; centre marks kept the old length and the DXF had both. Fixed for dimensions, ordinates,
+   leaders, centre marks, automatic marks and patterns.
+9. **DXF**: an angle dimension was only a number (now its arc, arrows and lines); hidden items were
+   written; two sheets whose names come to one file name ("A/B" and "a:b" on Windows) overwrote each
+   other; a very long sheet name stopped the export.
+10. **A deleted part's balloon stayed** on the sheet with a number the parts list no longer had.
+11. **AI tools without the window**: `get_drawing` and `export_drawing` showed the drawing as it was
+    before the design changed (parts list, marks, dimensions), and a detail view was never drawn again
+    after the first time (TechDraw waits for a Qt event that never came).
+12. **Wrong picks through the API** made broken objects: a dimension of a missing edge, of one edge
+    twice, a diameter of a line; a centreline of one edge twice (also in the window) or of two edges on
+    one line; a text size or view scale of 0 or less. All are refused with the reason.
+13. **Ctrl+Z after placing an ordinate and Esc seemed to do nothing**: a later look noted the edge in
+    the next command's undo step. It is noted when the ordinate is made.
+14. Test tool: two `run_tests.sh` started at the same moment left the AppRun copy not executable and
+    every GUI scenario failed ("crashed before the first step").
 
-### 2. A centre mark on a deleted hole jumps onto another hole
-- Reproduce: as above, plus `drawing.add_center_mark(top, <the hole at (60, 35)>)`; delete Hole2.
-- Seen: `drawing.center_marks(top)` moves from centre (20, 10) to (-20, -10): the other hole now
-  has a centre mark nobody put there.
-- Cause: `drawing.follow_center_marks` moves a mark whose circle is gone to the nearest circle of
-  the same size (meant for a moved hole). Planned fix: record the mark's 3D source
-  (`drawing_track.source_of(view, name)`) when it is made and follow that; a mark whose source is
-  gone is parked like the dimension (not moved); for marks from older files keep the nearest-circle
-  rule but never onto a circle that already has a mark.
+## Found, not fixed
 
-### 3. Centreline: clicking the same edge twice (or two edges on one line) makes a centreline on the edge
-- Reproduce: `drawing.add_centerline(view, "Edge0", "Edge0")` is accepted. In the GUI
-  (`drawing_ui.CenterlinePanel.on_press`) a second click on the first edge is passed straight
-  on. Planned fix: refuse the same edge and two collinear edges (distance between the lines
-  ~0) with a plain reason, as for non-parallel edges.
+- TechDraw prints "Dimension 2d reference is a Line" once while a dimensioned hole is deleted: it works
+  the dimension out before Fission can look. Needs a full build (TechDraw's own code).
+- An ordinate whose origin corner is rounded away is hidden (its zero is gone), not moved.
 
-## Useful findings for the next hunter
-- FreeCAD 1.1's stable element names help: `shape.getElementMappedName("Edge7")` returns a
-  **string**; `shape.getElementName(that_string)` gives the element's current "EdgeN" or `''`.
-  On the plate it follows a hole across a fillet edit, a moved hole, a taller part and the
-  delete of the *other* hole (renumbered Edge7 -> Edge6), and returns `''` for a deleted hole.
-  But it also returns `''` for every edge once a feature is added after (a boss) or inserted
-  earlier: `''` is not proof that the element is gone; a resolved name is trustworthy.
-- Possible related bug (not checked): with element-name tracking, a dimension may jump to
-  another circle after a boss is added later in the timeline (names renumber). Worth a check.
-- Headless only: a detail view made and the model changed right after crashes FreeCAD in
-  TechDraw's second detail cut thread (known, lessons.md): call
-  `drawing.wait_for_detail_cuts()` before changing the model in a headless check.
-- API edges accepted without complaint (the dialogs prevent them, low priority): a dimension on
-  an element that does not exist ("Edge999", then "2D references are corrupt"), a Distance on
-  the same edge twice (reads 0), a text note of size 0 or negative.
-- The probe used: a headless script making the plate, a Top view, dimensions, a centre mark and
-  a balloon, then deleting Hole2 and printing `dimension_text`, `References2D`, `State` and
-  `center_marks` before and after.
+## Not reproduced
 
-## CHANGELOG lines (once fixed)
-- Deleting a hole that had a dimension on a drawing no longer leaves a broken dimension that
-  reports an error on every update; it is hidden and comes back on Undo.
-- A centre mark no longer moves onto a different hole when its own hole is deleted.
-- A centreline needs two different edges side by side; clicking one edge twice no longer
-  draws a centreline on top of it.
+- (none so far)
+
+## Tests run
+
+See the end of this file's last commit; updated at the end of the hunt.
+
+## Change list
+
+- Drawing dimensions, centre marks and ordinates keep measuring their own edge when you add, change or
+  delete other features. Before, a new boss or notch could change a hole's or a length's number.
+- Deleting something that had a dimension on a drawing hides that dimension, with a message; Undo
+  brings it back.
+- Changing a view's scale keeps its dimensions clear of the part.
+- DXF files now show angle dimensions with their arc, and every sheet gets its own file.
+- A deleted part's balloon goes away with it.

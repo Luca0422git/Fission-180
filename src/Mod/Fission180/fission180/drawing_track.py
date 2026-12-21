@@ -38,6 +38,29 @@ def _sources(view):
     return [o for o in drawing._view_sources(view) if hasattr(o, "Shape")]
 
 
+_CENTRES = {}  # (document, view) -> ([(a part's shape, its place)], the view's way, its centre)
+
+
+def _centre(view):
+    """The model point in the middle of the view (drawing.centre_of), kept while its parts and
+    its way of looking are the same. (TechDraw's getGeometricCenter measures the 3D window's
+    mesh: on a part with a round outline it was off by the mesh's sag, no edge of the view was
+    found on the part, and its dimensions followed nothing.)"""
+    from . import drawing
+
+    parts = [(o.Shape, _place(o)) for o in _sources(view)]
+    way = [view.Direction, view.XDirection]
+    key = (view.Document.Name, view.Name)
+    old = _CENTRES.get(key)
+    if old is not None and old[1] == way and len(old[0]) == len(parts):
+        if all(a.isSame(b) and p == q for (a, p), (b, q) in zip(old[0], parts)):
+            return old[2]
+    centre = App.Vector(*drawing.centre_of(view))
+    if view.TypeId != drawing.SECTION:  # (a section's also changes with its cut)
+        _CENTRES[key] = (parts, way, centre)
+    return centre
+
+
 def _xy(view, centre, point):
     q = view.projectPoint(point - centre)
     return (q.x, q.y)
@@ -48,7 +71,7 @@ def projected(view, sub, centre=None):
     describes view elements; None when it is no single element there."""
     import Part
 
-    centre = view.getGeometricCenter() if centre is None else centre
+    centre = _centre(view) if centre is None else centre
     if sub.ShapeType == "Vertex":
         return {"kind": "vertex", "point": _xy(view, centre, sub.Point)}
     if sub.ShapeType != "Edge":
@@ -103,7 +126,7 @@ def source_of(view, name):
     info = _seen(view, name)
     if info is None:
         return ""
-    centre = view.getGeometricCenter()
+    centre = _centre(view)
     for obj in _sources(view):
         try:
             shape = _global_shape(obj)
@@ -257,7 +280,7 @@ def _as_it_was(view, src):
         return None
     place = obj.getGlobalPlacement()
     points = [place.multVec(App.Vector(*geo[i : i + 3])) for i in range(0, len(geo), 3)]
-    centre = view.getGeometricCenter()
+    centre = _centre(view)
     seen = [_xy(view, centre, p) for p in points]
     kind = src.get("kind")
     if kind == "vertex":
@@ -288,6 +311,22 @@ def _all_elements(view):
     return drawing_annot.elements(view)
 
 
+def _instead(view, src, elems):
+    """[the view's element that shows what a source showed, now that its own is gone from the
+    part]: another edge just there (the far rim of a hole whose near rim has a counterbore), or
+    the circle round the same centre (the rim was cut in pieces); [] when there is none."""
+    was = _as_it_was(view, src)
+    if was is None:
+        return []
+    names = core.find(elems, was)
+    if not names and was["kind"] == "circle":
+        name = core.changed_into([e for e in elems if e[1]["kind"] == "circle"], was)
+        info = dict(elems).get(name)
+        if info is not None and 0.5 <= info["radius"] / was["radius"] <= 2.0:
+            names = [name]
+    return names
+
+
 def _follow(view, name, src, elems):
     """(the element name the reference should have, the source stored now) for one
     reference with a source, or None when what it measured is gone from the part; elems: a
@@ -298,8 +337,7 @@ def _follow(view, name, src, elems):
     if seen is None:
         # the view may show another edge just there (a counterbore on top of a hole: the
         # hole's own circle is still seen, further down)
-        was = _as_it_was(view, src)
-        names = core.find(elems[0], was) if was is not None else []
+        names = _instead(view, src, elems[0])
         text = source_of(view, names[0]) if names else ""
         return (names[0], text) if text else None
     now = _seen(view, name)
@@ -359,7 +397,14 @@ def record_dimension(dim):
     try:
         enable()
         flat = _flat(dim.References2D)
-        sources = [source_of(view, name) for view, name in flat]
+        sources, elems = [], {}
+        for view, name in flat:
+            text = source_of(view, name)
+            if not text:
+                if view.Name not in elems:
+                    elems[view.Name] = _all_elements(view)
+                text = flat_source(view, name, elems[view.Name])
+            sources.append(text)
         _save_sources(dim, sources)
     except Exception as exc:
         warn("dimension %s: %s" % (getattr(dim, "Label", "?"), exc))
@@ -406,27 +451,97 @@ def _hide(dim, flat, stored):
     _put_aside(dim, flat, stored, True)
     # (still the view's: deleting the view takes it along)
     drawing._add(dim, "App::PropertyLink", "Fission180View", flat[0][0])
-    text = drawing.dimension_text(dim)
     dim.References2D = []
     drawing._set_shown(dim, False)
     dim.recompute()
     warn(
-        "drawing %s: what the dimension %s measured is gone from the part, so it is hidden. "
-        "It comes back if you undo the change."
-        % (getattr(drawing.page_of(dim), "Label", ""), text or dim.Label)
+        "drawing %s: what %s (%s) measured is gone from the part, so it is hidden. It comes "
+        "back if you undo the change."
+        % (
+            getattr(drawing.page_of(dim), "Label", ""),
+            {"Diameter": "a diameter", "Radius": "a radius", "Angle": "an angle"}.get(
+                dim.Type, "a length"
+            ),
+            dim.Label,
+        )
     )
 
 
-def _corners(view, src, elems):
+# -- a reference that is no edge of a body -----------------------------------------------------
+# A section's cut edges, an exploded view's or a breakout's copy: what is noted is what the
+# view showed, in the model's own place (the view's centre moves when the part grows). Such
+# a reference only had its number: a boss next to the cut made a 10 mm slot read 22.
+def _placed(view, info, back=False):
+    """An element's description moved from the view's coordinates to the model's as this view
+    sees it (back: the other way)."""
+    o = view.projectPoint(_centre(view))
+    sign = -1.0 if back else 1.0
+
+    def move(p):
+        return [p[0] + sign * o.x, p[1] + sign * o.y]
+
+    out = {"kind": info["kind"]}
+    for key in ("p1", "p2", "center", "point"):
+        if key in info:
+            out[key] = move(info[key])
+    if "radius" in info:
+        out["radius"] = info["radius"]
+    if info.get("ends"):
+        out["ends"] = [move(p) for p in info["ends"]]
+    return out
+
+
+def _numbers(elems):
+    edges = sum(1 for name, _i in elems if name.startswith("Edge"))
+    return [edges, len(elems) - edges]
+
+
+def flat_source(view, name, elems):
+    """What is noted of a reference that is no edge of a body ("" for a kind not followed)."""
+    import json
+
+    info = _seen(view, name)
+    if info is None:
+        return ""
+    return json.dumps({"flat": _placed(view, info), "n": _numbers(elems)}, sort_keys=True)
+
+
+def _flat_record(text):
+    import json
+
+    try:
+        data = json.loads(text) if text else None
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) and data.get("flat") else None
+
+
+def _follow_flat(view, name, rec, elems):
+    """_follow for a reference noted by flat_source."""
+    was = _placed(view, rec["flat"], back=True)
+    if core.same(_seen(view, name), was):
+        found = name
+    else:
+        names = core.find(elems, was)
+        if names:
+            found = names[0]
+        elif rec.get("n") == _numbers(elems) and core.kin(_seen(view, name), was):
+            found = name  # (the same elements, of another size or elsewhere)
+        else:
+            found = core.changed_into(elems, was)
+    return (found, flat_source(view, found, elems)) if found else None
+
+
+def _corners(view, src, elems, flat=None):
     """[(vertex name, source)] of the two corners a line source ran between, when the view
     still shows both; None otherwise."""
-    was = _as_it_was(view, src)
+    was = _placed(view, flat["flat"], back=True) if flat else _as_it_was(view, src)
     if was is None or was.get("kind") != "line":
         return None
     found = []
     for point in (was["p1"], was["p2"]):
         names = core.find(elems, {"kind": "vertex", "point": point})
-        text = source_of(view, names[0]) if names else ""
+        text = (source_of(view, names[0]) or flat_source(view, names[0], elems)) if names else ""
         if not text:
             return None
         found.append((names[0], text))
@@ -438,10 +553,17 @@ def _follow_all(flat, stored, cache):
     found = []
     for (view, name), text in zip(flat, stored):
         src = core.decode(text)
+        elems = cache.setdefault(view.Name, [])
         if src is None:
-            found.append((name, source_of(view, name)))  # an older dimension: from now on
+            if not elems:
+                elems.append(_all_elements(view))
+            rec = _flat_record(text)
+            if rec is not None:
+                found.append(_follow_flat(view, name, rec, elems[0]))
+            else:  # an older dimension: from now on
+                found.append((name, source_of(view, name) or flat_source(view, name, elems[0])))
             continue
-        found.append(_follow(view, name, src, cache.setdefault(view.Name, [])))
+        found.append(_follow(view, name, src, elems))
     return found
 
 
@@ -449,6 +571,8 @@ def _drawn(flat, found):
     """Every reference followed is really on its element in the view (not "look later")."""
     for (view, _name), (name, text) in zip(flat, found):
         src = core.decode(text)
+        if src is None and _flat_record(text) is not None:
+            continue  # (found on the view itself)
         if src is None or not core.same(_seen(view, name), wanted(view, src)):
             return False
     return True
@@ -491,10 +615,11 @@ def follow_dimension(dim):
         first = [(dim.Document.getObject(v), n) for v, n in kept["refs"]] if kept else flat
         first_stored = kept["sources"] if kept else stored
         view = flat[0][0]
-        src = core.decode(stored[0])
+        src, rec = core.decode(stored[0]), _flat_record(stored[0])
+        was = src.get("kind") if src else rec["flat"]["kind"] if rec else None
         corners = None
-        if not kept and core.corners_do(dim.Type, [src.get("kind")] if len(flat) == 1 else []):
-            corners = _corners(view, src, cache[view.Name][0])
+        if not kept and len(flat) == 1 and core.corners_do(dim.Type, [was]):
+            corners = _corners(view, src, cache[view.Name][0], rec)
         if corners is None:
             _hide(dim, first, first_stored)
             return True
@@ -560,8 +685,7 @@ def now(view, text, elems):
         return None, LATER
     seen = wanted(view, src)
     if seen is None:
-        was = _as_it_was(view, src)
-        names = core.find(elems, was) if was is not None else []
+        names = _instead(view, src, elems)
         again = source_of(view, names[0]) if names else ""
         return (dict(elems)[names[0]], again) if again else (None, GONE)
     names = core.find(elems, seen)
@@ -574,16 +698,12 @@ def anchor_gone(view, anchor):
     """True when an anchor's own element is gone from the part (not only drawn elsewhere)."""
     try:
         src = core.decode((anchor or {}).get("src") or "")
-        return src is not None and wanted(view, src) is None and _as_it_was_shown(view, src) is None
+        if src is None or wanted(view, src) is not None:
+            return False
+        return not _instead(view, src, _all_elements(view))
     except Exception as exc:
         log("drawing anchor: %s" % exc)
         return False
-
-
-def _as_it_was_shown(view, src):
-    was = _as_it_was(view, src)
-    names = core.find(_all_elements(view), was) if was is not None else []
-    return names[0] if names else None
 
 
 def follow_anchor(view, anchor, elems):
@@ -605,8 +725,7 @@ def follow_anchor(view, anchor, elems):
             return new
         seen = wanted(view, src)
         if seen is None:
-            was = _as_it_was(view, src)
-            names = core.find(elems, was) if was is not None else []
+            names = _instead(view, src, elems)
             text = source_of(view, names[0]) if names else ""
             return dict(anchor, ref=names[0], src=text) if text else dict(anchor)
         names = [name] if core.same(_seen(view, name), seen) else core.find(elems, seen)

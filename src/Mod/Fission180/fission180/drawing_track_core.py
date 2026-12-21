@@ -60,6 +60,48 @@ def find(elements, wanted, tol=TOL):
     return [name for name, info in elements if same(info, wanted, tol)]
 
 
+ROUND = ("circle", "arc")
+
+
+def kin(seen, was):
+    """Two descriptions of the same kind of element (a circle cut into an arc is one)."""
+    if seen is None or was is None:
+        return False
+    a, b = seen.get("kind"), was.get("kind")
+    return a == b or (a in ROUND and b in ROUND)
+
+
+def changed_into(elements, was, tol=TOL):
+    """The one element that lies on `was` and is only longer, shorter (a line), or bigger,
+    smaller (round, the same centre); None when there is none, or a line was cut in pieces."""
+    hits = []
+    for name, info in elements:
+        if not kin(info, was):
+            continue
+        if was["kind"] in ROUND:
+            if _close(info["center"], was["center"], tol):
+                hits.append((abs(info["radius"] - was["radius"]), name))
+            continue
+        if was["kind"] != "line":
+            return None
+        (x1, y1), (x2, y2) = was["p1"], was["p2"]
+        length = math.hypot(x2 - x1, y2 - y1)
+        if length <= tol:
+            return None
+        ux, uy = (x2 - x1) / length, (y2 - y1) / length
+        ends = [(p[0] - x1, p[1] - y1) for p in (info["p1"], info["p2"])]
+        if any(abs(dx * uy - dy * ux) > tol for dx, dy in ends):
+            continue
+        t = sorted(dx * ux + dy * uy for dx, dy in ends)
+        if min(t[1], length) - max(t[0], 0.0) > tol:
+            hits.append(((round(t[0], 3), round(t[1], 3)), name))
+    if not hits:
+        return None
+    if was["kind"] == "line" and len({key for key, _n in hits}) > 1:
+        return None
+    return min(hits)[1]
+
+
 def degenerate(wanted, tol=TOL):
     """A projection that is no element of the view (a line seen end on, a zero circle)."""
     if wanted is None:

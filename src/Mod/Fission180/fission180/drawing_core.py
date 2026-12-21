@@ -192,6 +192,61 @@ def parse_scale(text):
     return value
 
 
+def at_new_scale(place, half, ratio):
+    """Where a dimension's text at `place` (mm on the paper from its view's centre) goes when
+    the view, `half` (width, height) / 2 on the paper, is drawn `ratio` times as big: as far
+    outside the view as it was; inside it, on the same spot of the part."""
+    out = []
+    for v, h in zip(place, half):
+        inside = min(abs(v), h)
+        out.append(math.copysign(inside * ratio + abs(v) - inside, v))
+    return tuple(out)
+
+
+def angle_drawing(vertex, first, second, text_at):
+    """How an angle dimension is drawn between the rays from `vertex` through `first` and
+    `second`, its text at `text_at` (all page points): {"radius", "start", "end" (degrees, the
+    arc runs counter-clockwise), "lines" [(a, b)] out to the arc where an edge ends before it,
+    "arrows" [(tip, direction)]}, or None (no angle). A text on the other side of the corner
+    takes the opposite angle; one beside the angle gets the arc drawn on to it."""
+    vx, vy = vertex
+    radius = math.hypot(text_at[0] - vx, text_at[1] - vy)
+    rays = []
+    for x, y in (first, second):
+        far = math.hypot(x - vx, y - vy)
+        if far < 1e-9:
+            return None
+        rays.append((math.degrees(math.atan2(y - vy, x - vx)) % 360.0, far))
+    if radius < 1e-6:
+        return None
+    (a0, far0), (a1, far1) = rays
+    if (a1 - a0) % 360.0 > 180.0:
+        (a0, far0), (a1, far1) = (a1, far1), (a0, far0)
+    sweep = (a1 - a0) % 360.0
+    if sweep < 1e-6:
+        return None
+    at = math.degrees(math.atan2(text_at[1] - vy, text_at[0] - vx)) % 360.0
+    if (at - a0 - 180.0) % 360.0 <= sweep:
+        a0, a1, far0, far1 = (a0 + 180.0) % 360.0, (a1 + 180.0) % 360.0, 0.0, 0.0
+
+    def on(angle, r):
+        return (vx + r * math.cos(math.radians(angle)), vy + r * math.sin(math.radians(angle)))
+
+    lines = [(on(a, far), on(a, radius)) for a, far in ((a0, far0), (a1, far1)) if far < radius]
+    start, end = a0, a1
+    beside = (at - a0) % 360.0
+    if beside > sweep:
+        if beside - sweep <= 360.0 - beside:
+            end = at
+        else:
+            start = at
+    arrows = []
+    for angle, turn in ((a0, -1.0), (a1, 1.0)):
+        r = math.radians(angle)
+        arrows.append((on(angle, radius), (-math.sin(r) * turn, math.cos(r) * turn)))
+    return {"radius": radius, "start": start, "end": end, "lines": lines, "arrows": arrows}
+
+
 def scale_choices():
     return [format_scale(float(a) / b) for a, b in SCALES]
 

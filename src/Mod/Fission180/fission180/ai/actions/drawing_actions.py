@@ -170,6 +170,23 @@ def _settle(doc):
     _idle(doc)
 
 
+def _fresh(doc):
+    """Before a drawing is read or exported: it shows the design as it is now. With the window
+    drawing_ui looks after every change of the design, but a moment later; without one nothing
+    did (an exported DXF had the deleted part in its parts list, and a hole's old centre mark)."""
+    from ... import drawing
+
+    try:
+        if App.GuiUp and drawing.all_pages(doc):
+            from ... import drawing_track
+
+            for page in drawing.all_pages(doc):
+                drawing_track.follow_page(page)
+        _settle(doc)
+    except Exception as exc:
+        warn("AI drawing: %s" % exc)
+
+
 def _looks(doc):
     """With the window: what a view's style means for its look (drawing_ui.apply_view_looks)."""
     if not App.GuiUp:
@@ -2263,7 +2280,7 @@ def get_drawing(ctx, args):
     from ... import drawing, drawing_sheets
 
     doc = ctx.need_doc()
-    _idle(doc)
+    _fresh(doc)
     only = _view(ctx, args["view"]).Name if args.get("view") else None
     if args.get("drawing") or only:
         chosen = _page(ctx, args.get("drawing") or only)
@@ -2327,9 +2344,7 @@ def export_drawing(ctx, args):
     for target in targets:
         if os.path.exists(target) and not ctx.host.confirm_overwrite(target):
             raise UserError(ctx.host.refuse_overwrite_text(target))
-    _idle(page.Document)
-    _recompute(page)
-    _idle(page.Document)
+    _fresh(page.Document)
     try:
         if fmt == "pdf":
             if not ctx.host.gui:

@@ -341,6 +341,94 @@ def lines(p):
     _print(state()[2] == [[45.0, 25.0]], "the extension's corner follows the plate", state())
 
 
+@_case("Sheets")
+def sheets(p):
+    """A DXF per sheet: every sheet gets a file of its own that the disk takes, whatever the
+    sheets are called."""
+    import os
+    import tempfile
+
+    from fission180 import drawing_sheets
+
+    long = "Exploded view of the whole gearbox with every screw " * 6
+    names = ["Side A/B", "Side A-B", "side a:b", long + "1", long + "2", "CON", "..."]
+    for name in names:
+        drawing_sheets.rename_sheet(drawing_sheets.add_sheet(p.page), name)
+    folder = tempfile.mkdtemp(prefix="fission180_hunt3_")
+    try:
+        paths = drawing_sheets.export_dxf(p.page, os.path.join(folder, "Plate.dxf"))
+    except OSError as exc:
+        paths = [str(exc)[:80]]
+    files = os.listdir(folder)
+    _print(
+        len(paths) == len(names) + 1
+        and len({f.lower() for f in files}) == len(names) + 1
+        and max(len(f) for f in files) < 150,
+        "one DXF file per sheet", (len(paths), sorted(f[:60] for f in files)),
+    )
+
+
+@_case("HoleNote")
+def hole_note(p):
+    """A hole note of a deleted hole is hidden like a dimension, and back with Undo."""
+    from fission180 import drawing_holenote
+
+    anchor = drawing_annot.make_anchor(p.view, round_edge(p.view, (20, 10)), (25, 10))
+    note = drawing_holenote.add_note(p.page, p.view, anchor, (220, 220))
+    p.settle()
+    p.doc.UndoMode = 1
+    p.doc.openTransaction("Delete")
+    delete.delete_steps(p.doc, [p.doc.Hole2])
+    p.doc.recompute()
+    p.doc.commitTransaction()
+    p.settle()
+    _print(not note.Visibility, "the note of a deleted hole is hidden", drawing_annot.describe(note))
+    p.doc.undo()
+    p.settle()
+    _print(bool(note.Visibility) and drawing_annot.describe(note) == "\u230010.00 THRU",
+           "and back with Undo", (note.Visibility, drawing_annot.describe(note)))
+
+
+def _entities(page):
+    from fission180 import drawing_core
+
+    return drawing_core.read_dxf_entities(_dxf(page))
+
+
+@_case("Scale")
+def scale(p):
+    """A new scale after dimensioning: what is on the view goes with it."""
+    v = p.view
+    drawing.set_auto_marks(v, {"holes": True})
+    p.dims["angle"] = drawing.add_dimension(
+        v,
+        [line_edge(v, (-40, -25), (40, -25)), line_edge(v, (-40, -25), (-40, 25))],
+        "Angle",
+        (125, 160),
+    )
+    p.settle()
+    drawing.set_scale(v, 2.0)
+    p.settle()
+    x, y = drawing.view_position(v)
+    spots = {k: (drawing._value(d.X), drawing._value(d.Y)) for k, d in p.dims.items()}
+    _print(spots["length"][1] == -75.0, "the length stays 25 mm under the part", spots)
+    _print(spots["height"][0] == -95.0, "the height stays 15 mm beside it", spots)
+    _print(p.says()["length"] == "80", "and says the same", p.says())
+    off = drawing_annot.annotation_data(p.leader)["off"]
+    _print(off == [100.0, 65.0], "a leader's text stays as far away too", off)
+    marks = [
+        [round(float(c[g][0]), 3) for g in (10, 20, 11, 21)]
+        for k, c in _entities(p.page)
+        if k == "LINE" and c[8][0] == "CENTER"
+    ]
+    across = sorted(set(tuple(m) for m in marks if m[1] == m[3] == y + 20))
+    _print(across == [(x + 27, y + 20, x + 53, y + 20)],
+           "a centre mark reaches 3 mm past its circle, once", across)
+    arcs = [c for k, c in _entities(p.page) if k == "ARC" and c[8][0] == "DIMENSIONS"]
+    _print(len(arcs) == 1 and (float(arcs[0][50][0]), float(arcs[0][51][0])) == (0.0, 90.0),
+           "the DXF has the angle's arc, not only its number", arcs)
+
+
 @_case("Refused")
 def refused(p):
     """What the dialogs prevent, asked for directly (the AI, a macro): a reason, no broken
@@ -369,6 +457,103 @@ def refused(p):
         _print(extra == 0, "%s leaves nothing on the sheet" % what, extra)
         before = len(p.page.Views)
     _print(p.healthy() == [], "nothing is broken", p.healthy())
+
+
+def assembly_case():
+    """Two parts, a parts list and balloons; one part renamed, deleted, back with Undo."""
+    doc = App.newDocument("Hunt3Parts")
+    (plate, plate_body), (_post, post_body) = fx.assembly(doc)
+    page = drawing.create_drawing(doc, [plate_body, post_body], label="Parts", contents="Full Assembly")
+    view = drawing.add_base_view(
+        page, [plate_body, post_body], 150, 150, orientation="Front", scale=1.0
+    )
+    doc.recompute()
+    table, balloons = drawing.add_parts_list(page, view, (200, 250))
+    doc.recompute()
+
+    def settle():
+        doc.recompute()
+        drawing.refresh(page)
+        doc.recompute()
+
+    def rows():
+        return [(r["Item"], r["PartNumber"]) for r in drawing.table_rows(table)]
+
+    def shown():
+        return sorted(b.Text for b in balloons if b.Visibility)
+
+    settle()
+    plate.Label = "Base plate"
+    settle()
+    _print(rows() == [(1, "Base plate"), (2, "Post")], "a renamed part in the parts list", rows())
+    doc.UndoMode = 1
+    doc.openTransaction("Delete")
+    delete.delete_bodies(doc, [post_body])
+    doc.recompute()
+    doc.commitTransaction()
+    settle()
+    _print(rows() == [(1, "Base plate")], "a deleted part leaves the parts list", rows())
+    _print(shown() == ["1"], "and its balloon goes too", shown())
+    _print(_balloon_count(page) == 1, "in the DXF as well", _balloon_count(page))
+    doc.undo()
+    settle()
+    _print(rows() == [(1, "Base plate"), (2, "Post")] and shown() == ["1", "2"],
+           "Undo brings both back", (rows(), shown()))
+    drawing.wait_for_detail_cuts()
+    App.closeDocument(doc.Name)
+
+
+assembly_case.case = "Parts"
+CASES.append(assembly_case)
+
+
+def _balloon_count(page):
+    from fission180 import drawing_core
+
+    return len([k for k, c in drawing_core.read_dxf_entities(_dxf(page))
+                if k == "CIRCLE" and c[8][0] == "DIMENSIONS"])
+
+
+@_case("Ai")
+def ai(p):
+    """Without a window nothing looks at a drawing after the design changed but the AI's own
+    tools: what they read and export is the design as it is now, a detail view too."""
+    import json
+    import os
+    import tempfile
+
+    from fission180 import drawing_core
+    from fission180.ai import headless
+
+    detail = drawing.add_detail(p.view, (20, 10), 10, (300, 60))
+    p.settle()
+    p.doc.Hole2.Radius = 6
+    p.doc.recompute()
+    p.body.newObject("PartDesign::AdditiveCylinder", "Boss")
+    p.doc.Boss.Radius, p.doc.Boss.Height, p.doc.Boss.Placement.Base = 3, 6, V(65, 42, 10)
+    p.body.Tip = p.doc.Boss
+    p.doc.recompute()
+    App.setActiveDocument(p.doc.Name)
+    host = headless.HeadlessHost()
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180_hunt3_"), "ai.dxf")
+    answer = headless.call("export_drawing", {"path": path, "format": "dxf"}, host)
+    with open(path, encoding="utf-8") as handle:
+        entities = drawing_core.read_dxf_entities(handle.read())
+    texts = [c[1][0] for k, c in entities if k == "TEXT"]
+    said = sorted(t for t in texts if t in ("%%c12", "\u230012", "%%c6", "\u23006"))
+    _print(not answer["is_error"] and len(said) == 1 and "12" in said[0],
+           "the AI's DXF has the hole's 12 mm (never the boss's 6)", (answer["text"][:200], said))
+    kinds = sorted((i["kind"], i["radius"]) for _n, i in drawing_annot.elements(detail)
+                   if "radius" in i)
+    _print(("circle", 6.0) in kinds and ("arc", 3.0) in kinds,
+           "the detail view shows the hole's new size and the boss", kinds)
+    delete.delete_steps(p.doc, [p.doc.Hole2])
+    p.doc.recompute()
+    answer = headless.call("get_drawing", {}, host)
+    row = json.loads(answer["text"])["drawings"][0]
+    text = json.dumps(row)
+    _print(len([m for v in row.get("views", []) for m in v.get("center_marks", [])]) == 1,
+           "get_drawing: the deleted hole's centre mark is gone", text[:1500])
 
 
 def _dxf(page):

@@ -504,11 +504,28 @@ def save(obj, data):
         drawing._add(obj, "App::PropertyString", "Fission180AnnoKind", data.get("kind", ""))
 
 
+def _note_sources(view, data):
+    """What part's edge each anchor is on, noted as the annotation is made: noted by the look
+    after it (follow), it went into the next command's undo step, and Ctrl+Z then took back
+    that note and nothing a person could see."""
+    if view is None or not drawing.has_geometry(view):
+        return
+    from . import drawing_track
+
+    elems = None
+    for key in ("anchor", "origin"):
+        anchor = data.get(key)
+        if isinstance(anchor, dict) and anchor.get("ref") and not anchor.get("src"):
+            elems = elements(view) if elems is None else elems
+            data[key] = drawing_track.follow_anchor(view, anchor, elems) or anchor
+
+
 def add_annotation(page, data, view=None):
     """A new annotation on a drawing's sheet (one TechDraw symbol)."""
     doc = page.Document
     data = dict(data)
     data["view"] = view.Name if view is not None else ""
+    _note_sources(view, data)
     obj = doc.addObject(drawing.SYMBOL, "Annotation")
     drawing._mark(obj, ANNOT_TYPE)
     if view is not None:
@@ -561,17 +578,24 @@ def update_annotation(obj, data):
     render(obj, data)
 
 
-MEASURED = ("ordinate", "arc")  # what gives a number: not shown once its edge is gone
+MEASURED = ("ordinate", "arc", "holenote")  # what gives a number: not shown once its edge is gone
 
 
 def _show_measured(obj, data, view):
-    """An ordinate or arc length whose edge is gone from the part is hidden (its number would
+    """An ordinate, arc length or hole note whose edge or hole is gone is hidden (its number would
     be of nothing), and shown again when the edge is back (Undo). True when that changed."""
     from . import drawing_track
 
     if not drawing.has_geometry(view):
         return False
-    gone = any(drawing_track.anchor_gone(view, data.get(key)) for key in ("anchor", "origin"))
+    if data.get("kind") == "holenote":
+        from . import drawing_holenote
+
+        if not data.get("hole3d"):
+            return False
+        gone = drawing_holenote.identify_again(view, data["hole3d"]) is None
+    else:
+        gone = any(drawing_track.anchor_gone(view, data.get(key)) for key in ("anchor", "origin"))
     was = bool(drawing._get(obj, "Fission180EdgeGone", False))
     if gone == was:
         return False

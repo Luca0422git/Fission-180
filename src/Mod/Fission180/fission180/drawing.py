@@ -1009,6 +1009,62 @@ def set_view_style(view, style, tangent=None):
         _style(target, style, tangent)
 
 
+def _part_boxes(view):
+    """The bounding boxes of the part's own lines in a view, at 1:1 (no centre marks)."""
+    boxes = []
+    for i in range(5000):
+        name = "Edge%d" % i
+        try:
+            edge = view.getEdgeBySelection(name)
+        except Exception:
+            break
+        if edge is None:
+            break
+        try:
+            if view.getCosmeticEdgeBySelection(name) is not None:
+                continue
+        except Exception:
+            pass
+        boxes.append(edge.BoundBox)
+    return boxes
+
+
+def _keep_apart(view, scale):
+    """Before a view takes a new scale: its dimensions, ordinates and leaders' texts stay as
+    far from the part on the paper as they are (one inside the part keeps its place on it).
+    They kept their place on the sheet: at twice the scale the dimensions stood on the bigger
+    part's own lines."""
+    old = scale_of(view)
+    page = page_of(view)
+    if page is None or not old or abs(scale - old) < 1e-9 or not has_geometry(view):
+        return
+    from . import drawing_annot
+
+    # (from the lines at 1:1: the view on the sheet may still be drawn at the scale before)
+    boxes = _part_boxes(view)
+    if not boxes:
+        return
+    half = (
+        max(max(abs(b.XMin), abs(b.XMax)) for b in boxes) * old,
+        max(max(abs(b.YMin), abs(b.YMax)) for b in boxes) * old,
+    )
+    for obj in annotations(page):
+        try:
+            if obj.TypeId == DIMENSION and obj.References2D:
+                if same(obj.References2D[0][0], view):
+                    place = (_value(obj.X), _value(obj.Y))
+                    obj.X, obj.Y = core.at_new_scale(place, half, scale / old)
+            elif drawing_annot.is_annotation(obj):
+                data = drawing_annot.annotation_data(obj)
+                if data.get("off") and data.get("anchor") and (
+                    same(drawing_annot.annotation_view(obj, data), view)
+                ):
+                    data["off"] = list(core.at_new_scale(data["off"], half, scale / old))
+                    drawing_annot.save(obj, data)
+        except Exception as exc:
+            log("%s at the new scale: %s" % (getattr(obj, "Label", "?"), exc))
+
+
 def set_scale(view, scale):
     """Scale of a view; its projected views follow, except those whose scale was set on
     them (Fusion's Drawing View dialog has Scale for a projected view too)."""
@@ -1016,6 +1072,7 @@ def set_scale(view, scale):
         raise DrawingError("The scale of a view must be more than 0.")
     _set_own(view, OWN_SCALE)
     for target in _family(view, OWN_SCALE):
+        _keep_apart(target, scale)
         target.ScaleType = "Custom"
         target.Scale = scale
         if target.TypeId == DETAIL:
@@ -1990,6 +2047,18 @@ def _erase(view, tags):
             pass
 
 
+def _drawn_for_scale(view, tag, radius):
+    """A centre mark's line reaches CENTER_EXTENSION past its circle on the paper at the
+    view's scale now (after a new scale the marks stayed as long as at the old one, and the
+    DXF had both)."""
+    try:
+        line = view.getCosmeticEdge(tag)
+        length = line.Start.distanceToPoint(line.End)
+    except Exception:
+        return True  # (cannot tell)
+    return abs(length / 2.0 - radius - CENTER_EXTENSION / (scale_of(view) or 1.0)) < 1e-4
+
+
 def _lost_marks(view):
     try:
         return [json.loads(t) for t in _get(view, LOST_MARKS, []) or []]
@@ -2019,6 +2088,7 @@ def follow_center_marks(view):
         nonlocal changed, noted
         (cx, cy), r = info["center"], info["radius"]
         at = mark["tags"] and math.hypot(mark["c"][0] - cx, mark["c"][1] - cy) < 1e-4
+        at = at and _drawn_for_scale(view, mark["tags"][0], r)
         if not at or abs(mark["r"] - r) > 1e-4:
             _erase(view, mark["tags"])
             mark = dict(mark, tags=_mark_lines(view, (cx, cy), r), c=[cx, cy], r=r)
@@ -2400,9 +2470,11 @@ def refresh_auto_marks(view, force=False):
     if not has_geometry(view):
         return False
     geometry = auto_mark_geometry(view)
+    geometry["scale"] = scale_of(view) or 1.0  # (the marks reach past their circles on the paper)
     old = auto_marks_of(view)
     if (
         not force
+        and abs(old.get("scale", geometry["scale"]) - geometry["scale"]) < 1e-9
         and old.get("marks", []) == geometry["marks"]
         and old.get("lines", []) == geometry["lines"]
     ):
@@ -2902,7 +2974,28 @@ def follow_balloons(page, skip=()):
     return changed
 
 
+def _show_with_part(balloon):
+    """A balloon whose part was deleted is hidden (it pointed at nothing with a number the
+    parts list no longer has), and shown again when the part is back (Undo). One whose number
+    still has another body in the parts list goes to that. True when something changed."""
+    data = balloon_attachment(balloon)
+    if not data.get("body"):
+        return False
+    gone = not alive(balloon.Document.getObject(data["body"]))
+    hidden = bool(_get(balloon, "Fission180PartGone", False))
+    if gone and _row_bodies(page_of(balloon), balloon.Text):
+        attach_balloon(balloon)
+        gone = False
+    if gone == hidden:
+        return False
+    _add(balloon, "App::PropertyBool", "Fission180PartGone", gone)
+    _set_shown(balloon, not gone)
+    return True
+
+
 def _follow_balloon(balloon, middles, edges):
+    if _show_with_part(balloon):
+        return True
     view = getattr(balloon, "SourceView", None)
     if not _followable(view) or not has_geometry(view):
         return False
@@ -3518,6 +3611,10 @@ def refresh(page):
         # (with the window drawing_ui does it once TechDraw has drawn the views)
         from . import drawing_track
 
+        try:
+            _draw_details_again(page)
+        except Exception as exc:
+            warn("detail views: %s" % exc)
         changed |= drawing_track.follow_page(page)
     try:
         changed |= follow_assembly(page)
@@ -3711,6 +3808,22 @@ def delete_objects(doc, objects):
     return removed
 
 
+_EVENTS = {}  # (without a window: the Qt application whose events TechDraw waits for)
+
+
+def _draw_details_again(page):
+    """Without a window: the page's detail views as the design is now (a design changed twice
+    in a row left them at the first change: wait_for_detail_cuts)."""
+    details = [v for v in all_views(page) if v.TypeId == DETAIL]
+    if not details:
+        return
+    wait_for_detail_cuts()
+    for view in details:
+        view.touch()
+        view.recompute()
+    wait_for_detail_cuts()
+
+
 def wait_for_detail_cuts(timeout_ms=30000):
     """Without a window, TechDraw (1.1) works a detail view out at once and then a second
     time in a thread it never waits for (DrawViewDetail::detailExec has no return after its
@@ -3722,7 +3835,15 @@ def wait_for_detail_cuts(timeout_ms=30000):
     try:
         from PySide import QtCore
 
-        return bool(QtCore.QThreadPool.globalInstance().waitForDone(int(timeout_ms)))
+        done = bool(QtCore.QThreadPool.globalInstance().waitForDone(int(timeout_ms)))
+        # TechDraw hears that the cut is done through an event, and leaves a detail as it is
+        # until then: without events it never drew the detail again after the first time (the
+        # DXF went on showing a hole that was deleted; drawings bug hunt 3, 2026-12-21).
+        app = QtCore.QCoreApplication.instance() or _EVENTS.get("app")
+        if app is None:
+            app = _EVENTS["app"] = QtCore.QCoreApplication([])
+        app.processEvents()
+        return done
     except Exception as exc:
         log("waiting for detail cuts: %s" % exc)
         return False
@@ -3808,6 +3929,8 @@ def export_dxf(page, path):
             continue
         _dxf_view(dxf, view)
     for obj in annotations(page):
+        if not _get(obj, "Visibility", True):
+            continue  # (what it measured or numbered is gone from the design)
         try:
             if obj.TypeId == DIMENSION:
                 _dxf_dimension(dxf, obj)
@@ -4313,8 +4436,28 @@ def _dxf_dimension(dxf, dim):
             if dim.Type == "Diameter":
                 _arrow(dxf, start, (-ux, -uy), layer)
         dxf.text(lx, ly + 1.0, 3.5, text, layer, "center")
+    elif dim.Type in ("Angle", "Angle3Pt") and _dxf_angle(dxf, dim, (ox, oy), (lx, ly), layer):
+        dxf.text(lx, ly + 1.0, 3.5, text, layer, "center")
     else:
         dxf.text(lx, ly, 3.5, text, layer, "center")
+
+
+def _dxf_angle(dxf, dim, origin, text_at, layer):
+    """An angle's arc with its arrows and the lines out to it (the DXF had only its number
+    until 2026-12-21). False when TechDraw does not say where the angle is."""
+    points = [(origin[0] + p.x, origin[1] - p.y) for p in dim.getAnglePoints()[:3]]
+    if len(points) < 3:
+        return False
+    found = core.angle_drawing(points[2], points[0], points[1], text_at)
+    if found is None:
+        return False
+    (cx, cy), r = points[2], found["radius"]
+    dxf.arc(cx, cy, r, found["start"], found["end"], layer)
+    for a, b in found["lines"]:
+        dxf.line(a[0], a[1], b[0], b[1], layer)
+    for tip, direction in found["arrows"]:
+        _arrow(dxf, tip, direction, layer)
+    return True
 
 
 def _dxf_balloon(dxf, balloon):

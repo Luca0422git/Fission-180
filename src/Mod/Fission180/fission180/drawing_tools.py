@@ -279,6 +279,7 @@ def add_mark_pattern(view, edge_names):
     patterns = mark_patterns(view)
     patterns.append(
         {"tags": tags, "pts": [list(p) for p in points], "kind": shape[0], "srcs": srcs}
+        | {"scale": drawing.scale_of(view) or 1.0}
     )
     _save_patterns(view, patterns)
     return shape
@@ -332,16 +333,18 @@ def follow_mark_patterns(view):
         if wait and pattern["tags"]:
             keep.append(pattern)
             continue
-        new = {"whole": {"pts": pts, "srcs": srcs}, "kind": pattern.get("kind")}
+        scale = drawing.scale_of(view) or 1.0  # (its lines reach past the holes on the paper)
+        new = {"whole": {"pts": pts, "srcs": srcs}, "kind": pattern.get("kind"), "scale": scale}
         stays = (
             pattern["tags"]
+            and abs(pattern.get("scale", scale) - scale) < 1e-9
             and len(now) == len(pattern["pts"])
             and all(
                 max(abs(a - b) for a, b in zip(p, q)) < 1e-4 for p, q in zip(now, pattern["pts"])
             )
         )
         if stays:
-            if srcs != list(whole["srcs"]):
+            if srcs != list(whole["srcs"]) or "scale" not in pattern:
                 noted = True
                 pattern = dict(pattern, **new)
             keep.append(pattern)
