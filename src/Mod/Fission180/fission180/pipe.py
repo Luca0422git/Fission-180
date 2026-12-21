@@ -836,6 +836,23 @@ def _check_folds(edges, start, section):
         raise FoldError(str(exc).replace("profile", "pipe").replace("sweep", "pipe"))
 
 
+def folded(feature):
+    """Why a pipe that is there runs through itself now, or "": its path was made tighter, or
+    the pipe thicker by a parameter, in an earlier step (sweep.folded says the rest)."""
+    spine, section = feature.Spine, feature.Profile
+    spine = spine[0] if isinstance(spine, (tuple, list)) else spine
+    section = section[0] if isinstance(section, (tuple, list)) else section
+    if spine is None or section is None or not hasattr(spine, "Start"):
+        return ""
+    try:
+        _check_folds(list(spine.Shape.Edges), spine.Start, section.Shape)
+    except FoldError as exc:
+        return str(exc).replace("the pipe would run", "the pipe now runs")
+    except Exception:
+        return ""  # (what else is wrong is the step's own error)
+    return ""
+
+
 def tool_shape(path, options):
     """The pipe's solid in global coordinates (for picking the operation)."""
     options = with_defaults(options)

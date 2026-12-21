@@ -332,11 +332,16 @@ def _check_crossing(path, s_p, faces):
 
 def plan(profiles, path_refs, options):
     options = options_with_defaults(options)
+    return _layout(profiles, path_refs, options)[0]
+
+
+def _layout(profiles, path_refs, options):
+    """(Plan, the profile's faces)."""
     faces = profile_faces(check_profiles(profiles))
     path = make_path(path_refs)
     s_p, _point = station(path, faces)
     _check_crossing(path, s_p, faces)
-    return Plan(path, s_p, options)
+    return Plan(path, s_p, options), faces
 
 
 # -- sweeping ---------------------------------------------------------------------------------
@@ -531,8 +536,12 @@ def _turned(v, axis, angle):
     return v * c + axis.cross(v) * s + axis * (axis.dot(v) * (1.0 - c))
 
 
+class FoldError(SweepError):
+    """The path bends tighter than the profile is wide."""
+
+
 def check_folds(spine, wires, turn=0.0):
-    """Raise SweepError when the profile, carried square to the path, runs backwards through
+    """Raise FoldError when the profile, carried square to the path, runs backwards through
     itself: the path bends round a centre that lies inside the profile (its radius smaller
     than the profile reaches that way). OpenCASCADE builds that all the same, inside out: a
     5 mm round swept round a 3 mm bend had -740 mm3 and the step said it was made. `spine`:
@@ -572,13 +581,44 @@ def check_folds(spine, wires, turn=0.0):
                 here = [_turned(p, t, math.radians(turn) * share) for p in points]
             reach = max(p.dot(inward) for p in here)
             if reach * bend > 1.0 + 1e-3:
-                raise SweepError(
+                raise FoldError(
                     "The path bends tighter than the profile is wide: its radius is %.2f mm "
                     "there and the profile reaches %.2f mm to the inside of the bend, so the "
                     "sweep would run through itself. Make the bend rounder or the profile "
                     "smaller." % (1.0 / bend, reach)
                 )
         done += edge.Length
+
+
+def _check_sides(faces, layout, options):
+    """check_folds on each side of the profile (a single path, the profile square to it)."""
+    if not single(options) or options["orientation"] != "perpendicular":
+        return
+    wires = [w for f in faces for w in _wires_of(f)[:1]]
+    for spine, sign in layout.side_paths():
+        share = sign * spine.length / (layout.side1 + layout.side2)
+        check_folds(spine, wires, options["twist"] * share)
+
+
+def folded(feature):
+    """Why a sweep that is there runs through itself now, or "": its path or its profile was
+    changed in an earlier step, and FreeCAD builds that without a word, inside out (a 5 mm
+    round whose bend went from 8 to 3 mm: -740 mm3, 2026-12-21). It keeps being built (older
+    designs would lose their part); the timeline shows this in yellow (idle_steps.py)."""
+    profiles, path_refs, _rail, options = read(feature)
+    if feature.TypeId in NATIVE:
+        # what FreeCAD follows now (it keeps the names of the sketch's curves up to date)
+        path_refs = curves.normalize(_links([feature.Spine])) or path_refs
+    if not single(options):
+        return ""
+    try:
+        layout, faces = _layout(profiles, path_refs, options)
+        _check_sides(faces, layout, options)
+    except FoldError as exc:
+        return str(exc).replace("the sweep would run", "the sweep now runs")
+    except Exception:
+        return ""  # (what else is wrong is the step's own error)
+    return ""
 
 
 def _sweep_side(faces, spine, options, turn, rail=None, surface=None):
@@ -629,12 +669,8 @@ def tool_shape(profiles, path_refs, rail_refs, options, folds=False):
     builds a sweep that runs through itself too (a step of an older design keeps its shape)."""
     options = options_with_defaults(options)
     check_options(options)
-    profiles = check_profiles(profiles)
-    faces = profile_faces(profiles)
-    path = make_path(path_refs)
-    s_p, _point = station(path, faces)
-    _check_crossing(path, s_p, faces)
-    layout = Plan(path, s_p, options)
+    layout, faces = _layout(profiles, path_refs, options)
+    path = layout.path
     rail = None
     surface = None
     if options["type"] == "surface":
@@ -649,10 +685,8 @@ def tool_shape(profiles, path_refs, rail_refs, options, folds=False):
         if rail.closed != path.closed:
             raise SweepError("The guide rail must be open or closed like the path.")
     turn = options["twist"] if single(options) else 0.0
-    if not folds and single(options) and options["orientation"] == "perpendicular":
-        wires = [w for f in faces for w in _wires_of(f)[:1]]
-        for spine, sign in layout.side_paths():
-            check_folds(spine, wires, turn * sign * spine.length / (layout.side1 + layout.side2))
+    if not folds:
+        _check_sides(faces, layout, options)
     split = abs(options["taper"]) > 1e-9 and single(options)
     split = split or (rail is not None and options["scaling"] != "none")
     if not layout.two_sides or not split:
