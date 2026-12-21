@@ -292,7 +292,8 @@ def choose(sketch, ties, own, more, target):
                 clear()
                 own = []
         kept = list(own)
-        for tie in list(more) + list(ties):
+        # (the ends before the radii: half a circle's Equal says nothing beside its ends)
+        for tie in list(more) + sorted(ties, key=lambda c: c.Type == "Equal"):
             if now[2] <= target:
                 break
             index = sketch.addConstraint(tie)
@@ -310,7 +311,8 @@ def choose(sketch, ties, own, more, target):
             sketch_explain.add_checked(sketch, ties)
             usual = _state(sketch)
             clear()
-            if usual[2] <= now[2]:
+            twice = len(usual[1]) > len(start[1])  # (they say something twice)
+            if usual[2] < now[2] or (usual[2] == now[2] and not twice):
                 return ties
         log("Mirror: %d tie(s) chosen that hold the copies without saying anything twice "
             "(degrees of freedom %d, %d before the mirror)" % (len(kept), now[2], target))

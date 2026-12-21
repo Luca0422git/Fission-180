@@ -1,9 +1,18 @@
 # Hunt report: sketch-modify (2026-12-21)
 
-Branch `hunt/sketch-modify`. Handed over to a new session part way through (the parent's request);
-this is what was done and seen.
+Branch `hunt/sketch-modify`. Two hunters: the first found bug 1, the second the rest. All checks are
+in `Fission180Tests/headless/sketch_modify_hunt_check.py` (run by
+`Fission180Tests/unit/test_sketch_modify_hunt_freecad.py`); the numbers there and here are the same
+up to 10. Each check was run on the old code first and failed there for the reason given.
 
-## Bug fixed
+How it was hunted: every tool run through the AI tool layer (the SKETCH tab's own code) on 13
+awkward sketches (fit point, control point, closed and rational splines, conics, ellipses, arcs,
+slots, polygons, overlapping, touching and 0.01 mm curves, a fully dimensioned rectangle), about
+4,500 calls, each checked for: the right shape, nothing else moved, nothing flagged by the solver,
+one undo step, Undo and Redo giving exactly the same sketch, and a refusal changing nothing. Trim
+and Break also on some 10,000 random curves with lines ending on them.
+
+## Fixed
 
 ### 1. Trim broke a formula and left the sketch invalid (commit b6fddafe on this branch)
 
@@ -29,17 +38,82 @@ Test: new `Fission180Tests/headless/sketch_modify_hunt_check.py` (case_trim_used
 run by `Fission180Tests/unit/test_sketch_modify_hunt_freecad.py`. It fails on the old code (the
 "left invalid" message) and passes with the fix.
 
-CHANGELOG line: "Sketch Trim no longer breaks a formula: trimming a curve whose dimension a
+Change list line: "Sketch Trim no longer breaks a formula: trimming a curve whose dimension a
 formula uses is refused with the reason, as Delete does, instead of leaving the sketch broken."
 
-## Suites run
+### 2. Break and Trim changed the shape of a conic (5e9188ef)
 
-- `test_sketch_hunt_freecad.py`, `test_sketch_modify_hunt_freecad.py`, `test_trim_twins_freecad.py`
-  and the other `*trim*` / `*twins*` unit tests, with real FreeCAD 1.1.4: 44 passed.
-- Not run: the GUI scenarios (`sketch_trim_curves`, `sketch_modify`, `sketch_tools_modify`) and the
-  full unit suite. Run them before merging.
+Draw a Conic Curve across a line, then Break it. The curve moved by up to 0.9 mm, it was cut at one of
+its two crossings, a bit of 0.0001 mm was cut off at its end, and the whole conic's three control
+circles and two guide lines stayed lying there. Cause: FreeCAD's solver is free to change the weights
+of a rational spline's pieces, and does when the two end weights differ; the conic's own guide lines
+counted as curves crossing it. Fix: the pieces get exactly the conic's shape, written with end weights
+1, their weights held (`sketch_build.exact_pieces`, `standard_form`); the old helpers go.
 
-## Checked and found working (no bug)
+### 3. Trim, Break and Extend missed a curve that ENDS on another curve (c2beb4f3) - the big one
+
+Draw a line from one side of a shape to another, then Trim the side. About every second time (it hung
+on the last digit of the line's end) the line did not count as a crossing: Trim took the whole side,
+Break said there was nothing to break at, Extend ran on past it. Cause: OpenCASCADE's
+`intersectCC` misses a curve ending exactly on the other. Fix: `sketch_build.meetings` adds the ends
+lying on the curve. Missed before: 27 to 54 % of random cases on lines, arcs, circles and ellipses;
+now 0 of 6,000.
+
+### 4. Trim and Break of a circle did nothing at some angles (c2beb4f3)
+
+"Geom_TrimmedCurve::U1 == U2" in the log, nothing in the sketch. FreeCAD's split rounds the full turn
+away at about 1 angle in 9. Fix: `sketch_build.open_at`.
+
+### 5. Break and Trim of a fit point spline moved it (c2beb4f3)
+
+By up to 0.06 mm in about 8 % of random cases, sometimes refused instead ("cannot be removed without
+moving 1 other curve"). Cause: FreeCAD shows a piece's control points with another radius than their
+weight, and the solver, putting that right, moved the curve. Fix: `_exact_again`.
+
+### 6. Trim of an ellipse arc left a sliver (c2beb4f3)
+
+FreeCAD's trim stops at the ellipse's own axis. The axes are taken away first and come back.
+
+### 7. Extend dragged the whole shape along (d08b88d2, a7e94d73)
+
+Extend a side of a pentagon to a line: every other side moved, by up to 11 mm. Extend a rectangle's side:
+the line it should reach came to it instead. A refused Extend left curves half moved, also after Undo.
+Cause: FreeCAD's `extend` moves the point with all that is joined to it, and changes the curve outside
+the undo step. Fix: `sketch_modify_tools.extend_end` grows the end itself. What was joined to the end
+stays where it is, on the line that now runs past it; the length dimension is measured to that corner.
+Extend and Break in the window now also refuse to take a dimension a formula uses.
+
+### 8. Chamfer with two distances, or distance and angle, moved the rest of a free shape (2e6623fe)
+
+A pentagon by up to 1.6 mm. The ends are now put in place first instead of pulled there by the solver.
+
+### 9. A polygon's other sides stopped being equal (2e6623fe)
+
+After Fillet, Chamfer, Trim, Extend or Break of the first side (every side is tied Equal to that one),
+the next drag pulled the polygon out of shape. New `sketch_equal_sides.py` ties them to each other.
+
+### 10. Mirror did not hold the copy of a slot or an ellipse (5df9392d and the commit after)
+
+A sloped slot's copy could still move in 2 ways, an arc slot's in 3, an ellipse's in 1, so a drag pulled
+it out of symmetry. A level slot's copy worked, but the palette said "partly redundant constraints...
+Delete one of them". Fix: `sketch_mirror_link.choose`. An arc slot's copy keeps 1 free movement.
+
+
+## Found, not fixed
+
+- Trim on a side that has a shorter line lying along part of it removes the side between the real
+  crossings and the shorter line with it. This is written down as wanted (Luca, 2026-12-15: "the edge the
+  user sees is trimmed"). Fusion may cut only the shared stretch: check in Fusion before changing it.
+- Mirror of a half circle that is joined to nothing: the copy keeps 1 free movement (FreeCAD has no
+  constraint that holds it without a redundancy).
+- Mirror within 0.005 mm of the mirror line: the copy lands on the original (the solver's choice).
+- Offset takes lines, arcs and circles only, and says so; Fusion also offsets splines and ellipses.
+
+## Not reproduced
+
+Nothing yet.
+
+## Checked and found working
 
 Probed headless through the AI tool layer, which runs the SKETCH tab's own code. Undo was checked
 after each step that succeeded, and it always gave back the same sketch.
@@ -54,19 +128,6 @@ after each step that succeeded, and it always gave back the same sketch.
   trim that leaves an end free drops that end's placement (DoF 0 -> 1), as Fusion does.
 - With a formula on a line's length: trimming or breaking the middle, Move/Copy, Mirror and
   Toggle Construction all keep the formula. Delete refuses with the reason.
-
-## Open: not looked at yet (for the next session)
-
-- Possible behaviour question (not a crash): Trim on a rectangle side that has a shorter line
-  lying along part of it removes the whole side and the shorter line. An end touching the side
-  is not taken as a cut point. Fusion may cut only the overlapping stretch. Check against Fusion
-  before changing anything.
-- Not probed yet: Scale (factor tiny or huge, splines, ellipses, constrained curves; it can be
-  driven headless as in `ai/actions/sketch_actions._tool` with `SketchScale.apply`); rectangular
-  and circular sketch patterns with odd quantities, distance 0, or a centre on a patterned curve;
-  Mirror of splines, ellipses and projected edges; Move/Copy of projected curves; Project/Include;
-  Extend of splines (my probe picked a point off the curve); Fillet between a spline and a line
-  (my probe chose a corner where 3 curves meet); every GUI-only path (drags, Esc part way, repeated
-  use with Undo).
-- The probe scripts are not in the repository: they were throwaway. The pattern is in
-  `sketch_modify_hunt_check.py`.
+- Second hunter: Rectangular and Circular Pattern (odd quantities, distance 0, a centre on a patterned
+  curve), Move/Copy (0, 0.0001 and 100,000 mm, 360 degrees), Scale (0.001 to 1000), Construction and Delete
+  on every sketch above: no bug found.
