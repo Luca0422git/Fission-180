@@ -378,6 +378,32 @@ def curves_added_later():
         App.closeDocument(doc.Name)
 
 
+def whole_on_the_front_plane():
+    """The same on the Front plane (the sketch's own plane counts), and a closed outline a
+    loose line nearly touches (it was taken twice: "Wires are not coplanar")."""
+    from fission180 import extrude
+
+    for label, geometry in (
+        ("a gap of 0.003 mm", poly((0, 0), (40, 0), (40, 20), (0, 20), (0, 0.003), close=False)),
+        ("a loose line 0.003 mm from the outline", rect(0, 0, 40, 20) + [line(20, 5, 20, 19.997)]),
+    ):
+        doc, body, sketch = _new("front", [])
+        sketch.AttachmentSupport = [
+            (o, "") for o in body.Origin.OutList if getattr(o, "Role", "") == "XZ_Plane"]
+        sketch.addGeometry(geometry, False)
+        doc.recompute()
+        try:
+            areas = [sub for _o, sub in extrude.expand_whole([(sketch, "")])]
+            step = extrude.build([(sketch, "")], {"distance": 5.0, "operation": "new_body"})
+            doc.recompute()
+            volume = 0.0 if step.Shape.isNull() else step.Shape.Volume
+            _print(areas == ["InternalFace1"] and abs(volume - 4000) < 0.1,
+                   "whole on the Front plane, %s: %s, %.3f, expected 4000" % (label, areas, volume))
+        except Exception as exc:
+            _print(False, "whole on the Front plane, %s: %s" % (label, exc))
+        App.closeDocument(doc.Name)
+
+
 def says_where_open():
     """The refusal of a sketch without an area says where it is open."""
     from fission180 import extrude
@@ -407,5 +433,6 @@ def main():
     whole_sketches()
     sweep_and_loft()
     curves_added_later()
+    whole_on_the_front_plane()
     says_where_open()
     print("profiles check done %d" % _count[0], flush=True)
