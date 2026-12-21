@@ -9,7 +9,10 @@ tools/fission180/windows_sim.sh --lab DIR OUT runs it:
   1. capture: the hand calculations once as always, every CalculiX input kept (in FreeCAD);
   2. replay:  those inputs solved again and again, started by FreeCAD's Python and at the same
      time by a plain Python (FISSION180_LAB_PARENT names which one).
-Windows writes a small dump of each crash to OUT/dumps (windows_sim.sh asks it to).
+The way "watched" runs CalculiX under a small debugger of our own, which prints where a crash
+was (Windows wrote no dump). It makes a solve about ten times slower.
+
+What it showed: docs/fission180/dev/hunt-reports/simulation.md.
 """
 
 import collections

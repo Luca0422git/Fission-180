@@ -14,10 +14,6 @@
 # for Windows' 32-bit C "long" failed every Shell Both, and it showed only at the end of a
 # 3-hour Windows build. This runs in about 10 minutes on every push and before a build.
 set -euo pipefail
-# TEMPORARY (branch hunt/simulation): a run started by hand counts CalculiX's crashes instead
-if [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
-    exec bash "$(dirname "${BASH_SOURCE[0]}")/windows_sim.sh" --lab "$2" "$3"
-fi
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VERSION="${FREECAD_VERSION:-1.1.4}"

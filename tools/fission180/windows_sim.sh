@@ -29,8 +29,6 @@ if [ -z "${MODE}" ] || [ -z "${DIR}" ] || [ -z "${OUT}" ]; then
     echo "usage: $0 --stock|--built DIR OUT" >&2
     exit 2
 fi
-# TEMPORARY: on the branch hunt/simulation only, a run started by hand counts the crashes instead
-if [ "${GITHUB_EVENT_NAME:-}:${GITHUB_REF_NAME:-}" = workflow_dispatch:hunt/simulation ]; then MODE="--lab"; fi
 case "${MODE}" in
     --stock | --built) ;;
     --lab) ;;  # (as --stock, but counts CalculiX's crashes: ccx_lab.py)
@@ -71,14 +69,7 @@ rm -f "${OUT}/sim-benchmarks.json" "${OUT}/sim-accuracy-qa.json"
 
 if [ "${LAB}" = 1 ]; then
     out="$(cd "${OUT}" && pwd)"
-    mkdir -p "${out}/dumps"
     export FISSION180_LAB_OUT="$(cygpath -w "${out}")"
-    export MSYS_NO_PATHCONV=1  # (reg's /v is not a path)
-    key='HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\ccx.exe'
-    reg add "${key}" /v DumpFolder /t REG_EXPAND_SZ /d "$(cygpath -w "${out}/dumps")" /f
-    reg add "${key}" /v DumpType /t REG_DWORD /d 1 /f
-    reg add "${key}" /v DumpCount /t REG_DWORD /d 40 /f
-    unset MSYS_NO_PATHCONV
     lab="$(cygpath -m "${REPO}/tools/fission180/ccx_lab.py")"
     load="import runpy; lab = runpy.run_path('${lab}')"
     "${exe}" -c "${load}; lab['capture']()" > "${out}/capture.log" 2>&1 || true
@@ -95,14 +86,6 @@ if [ "${LAB}" = 1 ]; then
         -c "${load}; lab['replay']()" > "${out}/replay-freecad2.log" 2>&1 < /dev/null &
     wait
     grep -ahE "\[Fission 180\] lab" "${out}"/replay-*.log || tail -30 "${out}"/replay-*.log
-    ls -la "${out}/dumps"
-    cdb="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe"
-    for dump in "${out}"/dumps/*.dmp; do
-        if [ -f "${dump}" ] && [ -f "${cdb}" ]; then
-            "${cdb}" -z "$(cygpath -w "${dump}")" -c ".ecxr; kv 30; !teb; ~* k 6; lm; q" \
-                > "${dump%.dmp}.txt" 2>&1 || true
-        fi
-    done
     exit 0
 fi
 
