@@ -582,5 +582,27 @@ class PlaceInFront(unittest.TestCase):
         self.assertTrue(near(m.floor_height("guess", ((0, 0.2, 0), (0, 0, 0, 1))), -1.3))
 
 
+class Fit(unittest.TestCase):
+    HEAD = ((0.0, 1.6, 0.0), (0.0, 0.0, 0.0, 1.0))
+
+    def size(self, size_mm):
+        w = m.World()
+        m.fit_in_front(w, self.HEAD, size_mm)
+        return w, size_mm * w.scale / 1000.0
+
+    def test_small_and_big_designs_come_out_the_same_size(self):
+        for size_mm in (15.0, 120.0, 3000.0):
+            w, size = self.size(size_mm)
+            self.assertAlmostEqual(size, m.FIT_SIZE_M, places=6)
+            self.assertLess(w.position[2], -0.4)  # (ahead of you, not in your face)
+
+    def test_true_size_when_it_is_about_that(self):
+        self.assertEqual(self.size(440.0)[0].scale, 1.0)
+
+    def test_within_the_zoom_s_limits(self):
+        self.assertEqual(self.size(1.0)[0].scale, m.WorldGrab.MAX_SCALE)
+        self.assertEqual(self.size(1e9)[0].scale, m.WorldGrab.MIN_SCALE)
+
+
 if __name__ == "__main__":
     unittest.main()

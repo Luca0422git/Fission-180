@@ -162,6 +162,10 @@ def _active():
     if _state["force_active"]:
         return True
     try:
+        from . import quest_mode
+
+        if quest_mode.active():
+            return False  # (VR shows no part of the main window that glows)
         mw = _main_window()
         return bool(mw.isActiveWindow() and not mw.isMinimized() and mw.isVisible())
     except Exception:

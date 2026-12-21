@@ -260,10 +260,18 @@ def duration(storyboard):
 
 
 def frame_times(length, fps):
-    """The times of a video's frames: one every 1/fps from 0 to the end, both included."""
+    """The times of a video's frames: one every 1/fps from 0 to the end, both included. The
+    last one is the end itself, also when the length is no whole number of frames (2.3 s at
+    24 a second stopped at 2.292: the last bit of a move, or a part hidden at the very end,
+    was missing from the video)."""
     fps = max(1, int(fps))
-    count = int(round(max(0.0, float(length)) * fps)) + 1
-    return [min(float(length), i / float(fps)) for i in range(count)]
+    length = max(0.0, float(length))
+    count = int(round(length * fps)) + 1
+    if count < 2 and length > EPS:
+        count = 2
+    times = [min(length, i / float(fps)) for i in range(count)]
+    times[-1] = length
+    return times
 
 
 # -- storyboards -----------------------------------------------------------------------------
@@ -654,8 +662,23 @@ def record_transform(storyboard, target, move, axis, angle, pivot, playhead, spa
         return None
     if span is None:
         span = (default_start(storyboard, target, playhead), float(playhead))
-    values["start"], values["end"] = float(span[0]), float(span[1])
+    start, end = float(span[0]), float(span[1])
+    values["start"], values["end"] = _after_running(storyboard, values, start, end), end
     return add_action(storyboard, values)
+
+
+def _after_running(storyboard, new, start, end):
+    """The start of a new transform that ends at `end`: `start`, or later when another
+    transform of the component that is still running there began after it. Actions take effect
+    in the order they start, and a turn before a move is not that move before the turn: a
+    component moved in the middle of a turn jumped somewhere else on OK (and Restore Home did
+    not bring it home). Moves alone may go in any order."""
+    turned = abs(float(new.get("angle") or 0.0)) > 1e-9
+    for act in ordered(storyboard, "transform", new["target"]):
+        began = float(act["start"])
+        if start < began < end - EPS and (turned or abs(float(act.get("angle") or 0.0)) > 1e-9):
+            start = began
+    return start
 
 
 def _set_start_pose(storyboard, target, new):
@@ -972,6 +995,12 @@ def reversed_storyboard(storyboard, name=None):
     out["trails"] = list(storyboard.get("trails", []))
     views = sorted(ordered(storyboard, "view"), key=lambda a: (_end(a), a["id"]))
     first_camera = storyboard["start"].get("camera")
+    shown = dict(storyboard["start"]["visible"])
+    undone = {}  # id of a visibility action -> what the component showed before it
+    for act in ordered(storyboard, "visibility"):
+        # (a second Hide of a component hidden already changes nothing: its mirror showed it)
+        undone[act["id"]] = shown.get(act["target"], not act["show"])
+        shown[act["target"]] = bool(act["show"])
     mirrored = []
     for act in storyboard["actions"]:
         new = copy.deepcopy(act)
@@ -986,7 +1015,7 @@ def reversed_storyboard(storyboard, name=None):
             new["angle"] = -float(act["angle"])
             new["order"] = "rm" if act.get("order") == "mr" else "mr"
         elif act["kind"] == "visibility":
-            new["show"] = not act["show"]
+            new["show"] = undone[act["id"]]
         elif act["kind"] == "view":
             index = views.index(act)
             before = views[index - 1]["camera"] if index > 0 else first_camera

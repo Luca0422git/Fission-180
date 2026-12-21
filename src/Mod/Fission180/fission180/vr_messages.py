@@ -156,7 +156,7 @@ def _wrap_tell():
         try:
             return original(msg)
         finally:
-            say(msg, core.REFUSAL)
+            say(msg, core.tell_kind(msg))
 
     tell.__wrapped__ = original
     commands.tell = tell
@@ -503,7 +503,7 @@ class MessagesLayer:
         """A tooltip that came (or changed) is a message (said once: it stays while shown)."""
         text = core.clean(_tooltip_text())
         if text and text != self.tip:
-            say(text, core.REFUSAL)
+            say(text, core.tell_kind(text))
         self.tip = text
 
     def _sketch(self):

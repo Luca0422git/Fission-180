@@ -23,6 +23,8 @@ import re
 import struct
 import zlib
 
+from . import os_files
+
 ALIGN = 64
 MM_TO_M = 0.001
 LAYER_NAME = "design.usda"

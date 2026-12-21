@@ -55,8 +55,8 @@ def _later(name, tries=0):
                 return
             doc = App.getDocument(name)
             if getattr(doc, "Restoring", False) or getattr(doc, "Recomputing", False):
-                if tries < 100:
-                    _later(name, tries + 1)
+                # (however long it takes: a limit of a few seconds left big designs half set up)
+                _later(name, 1)
                 return
             after_open(doc)
         except Exception as exc:

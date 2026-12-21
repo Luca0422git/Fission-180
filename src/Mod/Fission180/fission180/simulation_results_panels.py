@@ -2725,8 +2725,10 @@ def write(
                     images += _pictures_of(session, study, sub, size)
                 images += _convergence_picture(session, study, sub, size)
                 # a study with several load cases: the other cases' results drawn too
+                solved = simulation.solved_cases(study)
                 shown = simulation.active_case(study)
-                solved = list((simulation.summary(study).get("cases") or {}).keys())
+                if solved and shown not in solved:  # (made after the solve)
+                    shown = solved[0]
                 if len(solved) > 1:
                     by_case = {shown: images}
                     for case in solved:

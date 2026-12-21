@@ -18,6 +18,30 @@ def strays(points, tri_points, tolerance):
     return Surface(tri_points, tolerance).strays(points)
 
 
+def nearest(points, tri_points, reach):
+    """For each point the nearest point of the triangles within `reach`, or the point itself
+    when none is that near. Looked for close by first, then farther out for the points still
+    without one: a reach of many triangles' size (Remesh of a million faces: half of the new,
+    big faces) looked at thousands of triangles for every point, 94 s."""
+    points = np.asarray(points, dtype=float).reshape(-1, 3)
+    tris = np.asarray(tri_points, dtype=float).reshape(-1, 3, 3)
+    out = points.copy()
+    if not len(points) or not len(tris):
+        return out
+    left = np.arange(len(points))
+    near = 0.5 * float(np.median((tris.max(axis=1) - tris.min(axis=1)).max(axis=1)))
+    near = max(near, 1e-3 * reach)
+    while len(left):
+        near = reach if near >= 0.5 * reach else near
+        found, ok = Surface(tris, near)._closest_of(points[left])
+        out[left[ok]] = found[ok]
+        left = left[~ok]
+        if near >= reach:
+            break
+        near *= 4.0
+    return out
+
+
 class Surface:
     """Triangles on a grid of cells, asked whether points lie within the tolerance (the
     grid is made once, for many questions)."""
@@ -50,10 +74,14 @@ class Surface:
     def closest(self, points, chunk=100000):
         """For each point the nearest point of the triangles within the tolerance (the
         grid's reach), or the point itself when none is that near."""
+        return self._closest_of(points, chunk)[0]
+
+    def _closest_of(self, points, chunk=100000):
+        """(closest's points, which of them were found)."""
         points = np.asarray(points, dtype=float).reshape(-1, 3)
         out = points.copy()
         if not len(points) or not len(self.tris):
-            return out
+            return out, np.zeros(len(points), dtype=bool)
         cell = np.floor((points - self.origin) / self.size).astype(np.int64)
         inside = np.all((cell >= 0) & (cell < self.dims), axis=1)
         pkey = cell[:, 0] + self.dims[0] * (cell[:, 1] + self.dims[1] * cell[:, 2])
@@ -84,7 +112,7 @@ class Surface:
                 out[who[ok]] = near[ok]
                 best[who[ok]] = d2[ok]
             start = stop
-        return out
+        return out, np.isfinite(best)
 
     def strays(self, points, chunk=100000):
         points = np.asarray(points, dtype=float).reshape(-1, 3)
@@ -101,6 +129,21 @@ class Surface:
         many = last - first
         if np.any(many == 0):
             return True  # no triangle within the tolerance's reach at all
+        # most points are near the first few triangles looked at: only the others need all
+        for few in (4, 32):
+            m = np.minimum(many, few)
+            who = np.repeat(np.arange(len(points)), m)
+            turn = np.arange(int(m.sum())) - np.repeat(np.cumsum(m) - m, m)
+            tri = self.owner[first[who] + turn * many[who] // m[who]]
+            near = np.zeros(len(points), dtype=bool)
+            for k in range(0, len(who), chunk):
+                w = who[k : k + chunk]
+                d2 = _distance2(points[w], self.tris[tri[k : k + chunk]])
+                near[w[d2 <= self.tol * self.tol]] = True
+            far = ~near
+            if not far.any():
+                return False
+            points, first, many = points[far], first[far], many[far]
         ends = np.cumsum(many)
         start = 0
         while start < len(points):

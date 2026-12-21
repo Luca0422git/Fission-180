@@ -20,11 +20,12 @@ fails for any reason, the PDF TechDraw printed is kept as it is and the reason i
 Export PDF always gives a file.
 """
 
+import errno
 import os
 
 import FreeCAD as App
 
-from . import drawing, drawing_pdf, log, warn
+from . import drawing, drawing_pdf, log, os_files, warn
 from . import drawing_pdf_core as core
 from . import drawing_pdf_font
 
@@ -441,41 +442,51 @@ def print_sheet(page, path):
 
 
 def export(pages, path):
-    """Fusion's Export PDF: `pages` (one per sheet, in order) in one PDF at `path`, written
-    whole or not at all (an older PDF of that name stays until then)."""
+    """Fusion's Export PDF: `pages` (one per sheet, in order) in one PDF at `path`. It is
+    written beside it first and takes the name when it is whole: Qt's PDF writer says nothing
+    when a viewer holds the old file (Windows), and "Exported" was said with the old PDF
+    still there."""
     if not pages:
         raise drawing.DrawingError("There is no sheet to export.")
-    from . import export as files
-
-    with files.whole(path, drawing.DrawingError) as part:
-        _export(pages, part)
-    return path
-
-
-def _export(pages, path):
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)
     stem, _ext = os.path.splitext(path)
+    whole = stem + ".tmp.pdf"
     parts, infos = [], []
     try:
         for i, sheet in enumerate(pages):
-            part = path if len(pages) == 1 else "%s.sheet%d.tmp.pdf" % (stem, i + 1)
-            infos.append(print_sheet(sheet, part))
+            part = whole if len(pages) == 1 else "%s.sheet%d.tmp.pdf" % (stem, i + 1)
             parts.append(part)
+            _remove(part)  # (a stopped run's: a print that fails must show)
+            infos.append(print_sheet(sheet, part))
         if len(pages) > 1:
-            drawing_pdf.merge_files(parts, path)
+            parts.append(whole)
+            drawing_pdf.merge_files(parts[:-1], whole)
+        if not os.path.isfile(whole) or os.path.getsize(whole) == 0:
+            raise drawing.DrawingError("The PDF could not be written to %s." % path)
+        improve(whole, pages, infos)
+        from . import export as files
+
+        if files.cut_off(whole):  # (a full disk: neither Qt nor TechDraw says so)
+            raise drawing.DrawingError(files.write_problem(OSError(errno.ENOSPC, "cut off")))
+        try:
+            os_files.replace_file(whole, path)
+        except PermissionError as exc:
+            if os.path.isfile(path):
+                raise drawing.DrawingError(os_files.held_text(path)) from exc
+            raise
     finally:
         for part in parts:
-            if part != path:
-                try:
-                    os.remove(part)
-                except OSError:
-                    pass
-    if not os.path.isfile(path) or os.path.getsize(path) == 0:
-        raise drawing.DrawingError("The PDF could not be written to %s." % path)
-    improve(path, pages, infos)
+            _remove(part)
     return path
+
+
+def _remove(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 def improve(path, pages, infos):
@@ -494,7 +505,7 @@ def improve(path, pages, infos):
         out, report = core.enhance(data, infos, meta, font)
         with open(path + ".part", "wb") as handle:
             handle.write(out)
-        os.replace(path + ".part", path)
+        os_files.replace_file(path + ".part", path)
         for i, entry in enumerate(report["pages"]):
             log(
                 "PDF sheet %d: layers %s, %d markers, %d texts added, %d links%s"

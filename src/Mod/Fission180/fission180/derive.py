@@ -35,6 +35,7 @@ import FreeCAD as App
 
 from . import bodies, log, warn
 from . import derive_core as core
+from . import parameters_core
 
 TYPE = "Derive"
 SOLID_TYPE = "DerivedSolid"
@@ -258,7 +259,7 @@ def read_doc(doc):
             {
                 "kind": "parameter",
                 "name": row["name"],
-                "label": row["name"],
+                "label": parameters_core.display_name(row["name"]),
                 "component": None,
                 "value_text": _value_text(row["value"], row["unit"]),
             }
@@ -272,6 +273,8 @@ def read_doc(doc):
 
 def _parameter_rows(doc):
     """The design's own and derived parameters: [{name, type_id, unit, value, comment}]."""
+    from . import parameters
+
     container = doc.getObject("Parameters")
     if container is None or container.TypeId != "App::VarSet":
         return []
@@ -289,7 +292,7 @@ def _parameter_rows(doc):
                 "type_id": type_id,
                 "unit": PARAM_TYPES[type_id],
                 "value": getattr(container, name),
-                "comment": container.getDocumentationOfProperty(name),
+                "comment": parameters.comment_of(container, name),
             }
         )
     return found

@@ -16,6 +16,7 @@ controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.
   the spot as real mouse events (handed over just after the VR frame, so a menu or dialog the
   click opens runs its own loop outside it, and VR keeps drawing meanwhile). Desktop widgets are
   never re-parented.
+  A panel takes the laser only where it is seen (Panel.takes_laser).
 - Layer: the panels layer of the VR app (vr_view's contract C4, name "panels"). Each frame it
   finds the nearest visible panel under the laser, claims the laser for it, and sends it the
   moves, the right trigger (left button), A (right button: vr_input.RIGHT_CLICK) and the right
@@ -138,6 +139,8 @@ class Panel:
         self.on_leave = None
         self.on_wheel = None
         self.destroyed = False
+        self.takes_all = False  # True: its see-through parts take the laser too (an open pin menu)
+        self._alpha = None  # how solid its picture is (a small QImage, Alpha8), None: not known
         self._visible = True
         self._now = 0.0
         self._fill = (1.0, 1.0)
@@ -224,6 +227,19 @@ class Panel:
         self._transform.translation.setValue(*position)
         self._transform.rotation.setValue(coin.SbRotation(*turn))
 
+    def takes_laser(self, u, v):
+        """True when the panel is seen at u, v (or a few millimetres from it). Where its picture
+        is see-through nobody knows it is there, so the laser goes on to what is behind it: the
+        task panel was 19 x 30 cm of nothing before its content came, the palette's rectangle is
+        three quarters empty, and both took the laser off the design."""
+        alpha = self._alpha
+        if self.takes_all or alpha is None:
+            return True
+        w, h = alpha.width(), alpha.height()
+        return core.seen_near(
+            lambda a, b: QtGui.qAlpha(alpha.pixel(min(int(a * w), w - 1), min(int(b * h), h - 1))),
+            u, v, self.width_m, self.height_m)
+
     def set_size(self, width_m, height_m, px_per_m=None):
         """A new size in metres (and pixels per metre); the picture is stretched to it until the
         next one comes."""
@@ -275,6 +291,7 @@ class Panel:
             img = img.scaled(min(w, MAX_TEXTURE), min(h, MAX_TEXTURE), QtCore.Qt.KeepAspectRatio,
                              QtCore.Qt.SmoothTransformation)
             w, h = img.width(), img.height()
+        self._alpha = img.scaled(max(w // 4, 1), max(h // 4, 1)).convertToFormat(QtGui.QImage.Format_Alpha8)
         full_w, full_h = core.texture_side(w), core.texture_side(h)
         rows = img.mirrored(False, True)
         if (full_w, full_h) != (w, h):
@@ -416,6 +433,10 @@ class _PaintWatch(QtCore.QObject):
         try:
             kind = event.type()
             panel = self.panel
+            if kind == QtCore.QEvent.Show and not panel._grabbing and not event.spontaneous():
+                # (until the next picture; the window system's own Show, a window that reached
+                # the screen a moment later, brings nothing new)
+                panel._unseen.add(_cpp(obj))
             if kind in _PaintWatch.PAINTED:
                 if not panel._grabbing:
                     panel._dirty = True
@@ -558,6 +579,7 @@ class MirrorPanel(Panel):
         self._grabbing = False
         self._rescan = True
         self._watch = None
+        self._unseen = set()  # widgets shown since the last picture (their keys)
         self._watched = {}  # widgets told to say when they repaint: key -> widget
         self._under = None  # the widget under the laser (it was sent Enter)
         self._grabber = None  # the widget a held button was pressed on
@@ -626,7 +648,7 @@ class MirrorPanel(Panel):
         self._now = now
         self._flush()
         if self._rescan and self.usable():
-            self._watch_tree()
+            self._watch_tree_new()
 
     def _watch_tree(self):
         """Every widget of the mirrored one says when it repaints (a picture is grabbed only
@@ -665,6 +687,7 @@ class MirrorPanel(Panel):
             return False
         self._grabbed_at = now
         self._dirty = False
+        self._unseen.clear()
         try:
             started = time.perf_counter()
             rect = self._region()
@@ -782,15 +805,18 @@ class MirrorPanel(Panel):
         active first and the click lands after (Fission's views react to the activation: the
         3D view takes the keyboard). So the window is activated and what follows waits until it
         is, at most HOLD_FOR seconds: a system that refuses (Windows, with another program in
-        front) gets the click anyway, and is not waited for again for a while. On the Quest no
-        window ever becomes active (none is on a screen): no wait at all there (quest-mode.md,
-        open point 1: the first click on a window every 10 s waited 0.3 s)."""
+        front) gets the click anyway, and is not waited for again for a while. On the Quest the
+        system activates no window (none is on a screen): Quest mode does, at once, so the field
+        left behind takes the value typed in it (quest_mode.make_active)."""
         window = target.window()
         if self._holding is not None or window.windowType() == QtCore.Qt.Popup or window.isActiveWindow():
             return
-        window.activateWindow()
         if _on_the_quest():
+            from . import quest_mode
+
+            quest_mode.make_active(window)
             return
+        window.activateWindow()
         key = id(window)
         if _REFUSED.get(key, 0.0) > time.monotonic():
             return
@@ -910,6 +936,27 @@ class MirrorPanel(Panel):
         except Exception as exc:
             _warn_once("hover on %s" % self.name, exc)
 
+    def _picture_is_old(self, x, y):
+        """True when what is at panel pixel x, y now is not what the picture shows: no picture yet,
+        another part shown, or a widget that came after it (a dialog closed and the next one is in
+        its place). The second press of a double click never asks."""
+        last = self._clicks._last
+        if last is not None and 0.0 <= self._now - last[0] <= QtWidgets.QApplication.doubleClickInterval() / 1000.0:
+            return False
+        if self._digest is None or self._region() != self._rect:
+            return True
+        if self._rescan:
+            self._watch_tree_new()
+        if not self._unseen:
+            return False
+        return any(_cpp(widget) in self._unseen for widget in self._chain(self._target_at(self._local(x, y))))
+
+    def _watch_tree_new(self):
+        """The widgets added since the last look: watched from now on, and not seen yet."""
+        before = set(self._watched)
+        self._watch_tree()
+        self._unseen.update(set(self._watched) - before)
+
     def _press(self, button, x, y):
         try:
             if not self.usable():
@@ -929,6 +976,11 @@ class MirrorPanel(Panel):
                 # (as on the desktop: a click outside an open menu, or on the see-through part
                 # round the marking menu's ring, closes it and goes no further)
                 popup.close()
+                return
+            if not self._held and self._picture_is_old(x, y):
+                # nobody aims at what they have not seen: the new picture at once, no click (a
+                # press on the last dialog's OK clicked the next one's button there)
+                self.refresh(self._now)
                 return
             qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
             interval = QtWidgets.QApplication.doubleClickInterval() / 1000.0
@@ -1217,7 +1269,7 @@ class Layer:
                 if pose is None:
                     continue
                 spot = core.plane_hit(origin, direction, pose, panel.width_m, panel.height_m)
-                if spot is not None and core.inside(spot[1], spot[2]):
+                if spot is not None and core.inside(spot[1], spot[2]) and panel.takes_laser(spot[1], spot[2]):
                     hits.append((panel, spot[0], spot[1], spot[2]))
             best = core.nearest(hits)
             if best is not None:
@@ -1256,6 +1308,8 @@ class Layer:
         if claim is not None and laser is not None:
             try:
                 laser.claim(self.name, claim if claim > 0.0 else LASER_ON_PANEL)
+                owner = self._by_key.get(self.router.owner() or self.router.hovered)
+                laser.panel = owner.name if owner is not None else None  # (vr_pointer's watch says it)
             except Exception as exc:
                 _warn_once("claiming the laser", exc)
         # the right thumbstick: the wheel of the panel under the laser (or holding a press)

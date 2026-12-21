@@ -76,6 +76,29 @@ def followers_of(lead):
     return sorted(found, key=lambda o: o.ID)
 
 
+def follower_problem(lead):
+    """("error" | "warning", reason) of the first follower of `lead` with a problem, or
+    ("", ""): the timeline shows it on the lead, the only step a person sees. (A Shell, Draft,
+    Scale, Lip or Snap Fit that no longer worked in another body than its own said nothing:
+    that body just kept its old shape.)"""
+    for obj in followers_of(lead):
+        if getattr(obj, "Suppressed", False):
+            continue
+        state = list(getattr(obj, "State", []))
+        if "Invalid" in state or "Error" in state:
+            body = bodies.body_of(obj)
+            where = body.Label if body is not None else obj.Label
+            try:
+                text = obj.getStatusString()
+            except Exception:
+                text = ""
+            return "error", text or ("%s could not be changed." % where)
+        note = getattr(obj, WARNING, "")
+        if note:
+            return "warning", note
+    return "", ""
+
+
 def follower_in(lead, body):
     """The follower of `lead` in `body`, or None."""
     for obj in followers_of(lead):
@@ -414,9 +437,15 @@ class MirrorFollower(_Follower):
         if not link or link[0] is None:
             raise FollowerError("the mirror plane is missing")
         ref = (link[0], (list(link[1]) or [""])[0])
-        point, normal = pattern.plane_of(ref)
-        point = point_between(point, ref[0], obj)
-        normal = vector_between(normal, ref[0], obj)
+        if (pattern.load_meta(lead).get("frames") or {}).get("plane"):
+            # a plane of another component: where it stood when it was picked, as the lead
+            point, normal = pattern.option_plane(pattern.read(lead)[1], pattern.owner_body(lead))
+            source = lead
+        else:
+            point, normal = pattern.plane_of(ref)
+            source = ref[0]
+        point = point_between(point, source, obj)
+        normal = vector_between(normal, source, obj)
         return base_shape.fuse(base_shape.mirror(point, normal))
 
 

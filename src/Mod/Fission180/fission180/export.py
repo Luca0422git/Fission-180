@@ -17,7 +17,7 @@ import struct
 import tempfile
 import zipfile
 
-from . import log, warn
+from . import log, os_files, warn
 
 
 class _LazyBodies:
@@ -118,13 +118,22 @@ def unit_factor(unit):
     raise ExportError("Unknown unit type: %s" % unit)
 
 
+NAME_BYTES = 200  # of the 255 a file system takes: the rest is for endings and numbers
+
+
+def _short(name):
+    """`name` cut to NAME_BYTES, never inside a letter."""
+    raw = name.encode("utf-8", "ignore")
+    if len(raw) <= NAME_BYTES:
+        return name
+    return raw[:NAME_BYTES].decode("utf-8", "ignore").strip(" .")
+
+
 def safe_name(text, fallback="design"):
     """A file name without the characters Windows and Linux refuse, not a Windows device
     (CON, COM1...) and not too long for a file."""
-    from .versions import usable_name
-
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", (text or "").strip()).strip(". ")
-    return usable_name(cleaned) or fallback
+    return _short(os_files.usable(cleaned)) or fallback
 
 
 def with_extension(path, extension):
@@ -366,7 +375,13 @@ def _whole(path, error=None, triangles=None):
             raise error("The file could not be written: nothing came out. Nothing was saved.")
         if cut_off(part, triangles):
             raise OSError(errno.ENOSPC, "cut off")
-        os.replace(part, path)
+        try:
+            os_files.replace_file(part, path)
+        except PermissionError as exc:
+            # (the folder takes files, `part` was written there: it is the old file that is held)
+            if os.path.isfile(path):
+                raise error(os_files.held_text(path)) from exc
+            raise
     except OSError as exc:
         raise error(write_problem(exc)) from exc
     finally:

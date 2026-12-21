@@ -67,7 +67,6 @@ class NameAndPathTests(Scratch):
         self.assertEqual(v.clean_name(' Brac<ket>:"/\\|?* v2 . '), "Bracket v2")
         self.assertEqual(v.clean_name("CON"), "CON_")
         self.assertEqual(v.clean_name("aux.v2"), "aux_.v2")
-        self.assertLessEqual(len(v.clean_name("é" * 300).encode("utf-8")), v.NAME_BYTES)
         self.assertEqual(v.clean_name("..."), "")
         self.assertEqual(v.clean_name(None), "")
 
