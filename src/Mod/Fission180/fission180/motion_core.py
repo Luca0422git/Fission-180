@@ -338,6 +338,39 @@ def drop_key(keys, step):
     return [(float(s), float(v)) for s, v in keys or [] if abs(float(s) - float(step)) > 1e-9]
 
 
+# -- a closed loop: step by step, so it stops at its reach -----------------------------------------
+def walk(try_at, cap=1.0, tiny=1e-3, most=2000):
+    """Go from 0 towards 1 in steps try_at(f) accepts; returns the last fraction reached.
+
+    try_at(f) puts everything at the fraction f of the move, starting from the last one it
+    accepted, and answers 0 when it does not hold there (the caller puts the parts back),
+    else how many times longer the next step may be. Steps are at most `cap`, halved when one
+    is refused (too large, or past what the loop can reach). A refused place is asked once more from
+    close by before it counts as the end: a solver can fail there only because the step was
+    long. Ends within `tiny` of the last place that can be reached."""
+    at, step, wall = 0.0, float(cap), None
+    for _ in range(most):
+        if at >= 1.0:
+            break
+        goal = min(at + step, 1.0)
+        if goal > 1.0 - 1e-12:
+            goal = 1.0
+        if wall is not None and goal > at:
+            goal = min(goal, wall if wall - at <= tiny else 0.5 * (at + wall))
+        longer = try_at(goal)
+        if longer:
+            step = min((goal - at) * min(max(float(longer), 0.5), 4.0), cap)
+            at = goal
+            if wall is not None and at >= wall:
+                wall = None
+        else:
+            if goal - at <= tiny * (1.0 + 1e-9):
+                break
+            wall = goal
+            step = 0.5 * (goal - at)
+    return at
+
+
 # -- a joint whose own two motions are tied (Fusion's Link with Same Joint: a screw) --------------
 def tied_values(ratio, offset, first=None, second=None, lead="first"):
     """The two motions of one joint tied by following = ratio x leading + offset: given the

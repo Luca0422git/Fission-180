@@ -38,6 +38,7 @@ class LimitDrag:
         self.ghosts = []  # Coin nodes in the view
         self._ghost_key = None
         self._dragging = False
+        self.path = None  # joints_reach.LoopPath of the drag under way (a closed loop)
         self._last_drag = 0.0  # time.time() of the last drag step
         self.trace = []  # the last drag steps: (value, released, the joint's angle after)
         self._filters = []
@@ -226,6 +227,7 @@ class LimitDrag:
                 self._place_handle()
                 self._ghost_key = None
                 self.refresh_ghosts()
+                self.path = None  # (the dialog can change anything before the next drag)
         except Exception as exc:
             warn("joint limits drag: %s" % exc)
         finally:
@@ -238,6 +240,11 @@ class LimitDrag:
         slide = value if self.kind == "slide" else None
         if clamp:
             angle, slide = joints.clamp_values(joint, angle, slide)
+        if self.path is None or self.path.joint is not joint:
+            self.path = joints.loop_path(joint)
+        if self.path is not None:
+            self.path.go(angle, slide)  # a closed loop: as far as it reaches
+            return
         part, side = joints.driven_part(joint)
         joints.place_joint(joint, angle, slide, side, part)
         joints.follow_links(joint)

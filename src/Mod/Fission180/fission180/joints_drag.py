@@ -16,7 +16,7 @@ what moves in joints.drag_plan. Spec: docs/fission180/parity/joints.md, "Draggin
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import joints, log, motion_core, preview, warn
+from . import joints, joints_reach, log, motion_core, preview, warn
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY = "ComponentDrag"
@@ -234,6 +234,17 @@ class DragSession:
         else:
             self.joint = None
         self.pairs = joints.free_pairs(joints.contact_pairs(doc, movers))
+        self.path = None
+        if (
+            joint is not None
+            and joints.motions_of(joint)
+            and getattr(joint, "JointType", "") in joints.HOLDABLE
+            and joints_reach.loops(joint)
+        ):
+            # a closed loop goes where its other joints let it, and back the same way
+            self.path = joints_reach.LoopPath(
+                joint, self.plan.get("anchor"), self._place, pairs=self.pairs
+            )
         log(
             "Component Drag: %s (%s%s)"
             % (part.Label, self.kind, ", %s" % joint.Label if joint is not None else "")
@@ -265,6 +276,9 @@ class DragSession:
             self.moved = True
         except Exception as exc:
             warn("Component Drag: %s" % exc)
+
+    def _place(self, joint, angle, slide):
+        joints.place_joint(joint, angle, slide, self.plan["side"], movers=self.plan["movers"])
 
     def _restore(self):
         joints.apply_placements(self.doc, self.start_places)
@@ -324,6 +338,10 @@ class DragSession:
             target_angle, target_slide = joints.clamp_values(
                 joint, target_angle, target_slide, lead=lead
             )
+            if self.path is not None:
+                self.values = self.path.go(target_angle, target_slide)
+                self.blocked_by = self.path.hit
+                return
 
             def put(fraction):
                 self._restore()

@@ -15,6 +15,8 @@ functions; everything tested is real input).
   C  Edit Motion Link, Reverse, OK: a turn now screws it down. Ctrl+Z / Ctrl+Y.
   D  The crank dragged in the top view: the whole loop follows (the rocker swings, every
      joint still holds), one undo step; Ctrl+Z puts all four bars back.
+  D2 The rocker dragged further than the crank and the coupler let it: it stops there, on its
+     own side; Ctrl+Z.
   E  Right-click the crank's joint > Animate Joint: the crank swings alone (the rocker
      stands still); Esc. Animate Joint Relationships: the rocker swings with it; Esc:
      everything stands where it was.
@@ -312,6 +314,23 @@ def d_undone():
     h.check("the loop holds", not jm().broken_joints(bj.doc()))
 
 
+# -- D2 -----------------------------------------------------------------------------------------
+def d2_drag():
+    # the rocker (60, standing) can lean out until crank and coupler lie in line: 33.1 degrees.
+    # The pointer goes on to 88: it went over to the mirrored place, the crank below the bar
+    h.drag(h.screen_point(V(100, Y0 + 50, 11)), h.screen_point(V(170, Y0 + 2, 11)), steps=16)
+    h.settle("the drag to be applied")
+
+
+def d2_stopped():
+    leans = abs(jm().value(bj.joint("Revolute 3"))[0])
+    h.check("the rocker stops at the end of its reach", abs(leans - 33.1) < 0.1, leans)
+    crank = jm().global_placement(bj.part("Crank")).multVec(V(0, Y0 + 40, 11))
+    h.check("the crank is not thrown over", crank.x > 0 and crank.y > Y0, crank)
+    h.check("the loop holds there", not jm().broken_joints(bj.doc()))
+    h.shot("D2-end-of-its-reach")
+
+
 # -- E ------------------------------------------------------------------------------------------
 def e_animate():
     h.fit()
@@ -453,6 +472,7 @@ steps = [setup, made, a_command, a_pick, a_same, a_values, a_animate, a_watched,
 steps += [b_drive, b_type, b_driven, b_cancelled]
 steps += [c_edit, c_reverse, c_ok, c_reversed, c_undo, c_undone, c_redo, c_redone]
 steps += [d_drag, d_followed, d_undo, d_undone]
+steps += [d2_drag, d2_stopped, d_undo, d_undone]
 steps += [e_animate, e_alone, e_stopped, e_animate_all, e_all, e_stopped_all]
 steps += [f_command, f_pick, f_same, f_refused, f_cancelled]
 steps += [g_save_close, g_open, g_drive, g_type, g_driven, g_done]
