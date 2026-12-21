@@ -409,7 +409,15 @@ def stamp(owner):
     """Changes whenever what an analysis of `owner` draws on changes."""
     if is_mesh_owner(owner):
         m = owner.Mesh
-        return (m.CountFacets, m.CountPoints, round(m.Area, 9), str(owner.Placement))
+        from . import mesh
+
+        return (
+            m.CountFacets,
+            m.CountPoints,
+            round(m.Area, 9),
+            mesh.facing(m),
+            str(owner.Placement),
+        )
     from . import shape_id
 
     return (shape_id.of(owner.Shape), display_tolerance(owner))
