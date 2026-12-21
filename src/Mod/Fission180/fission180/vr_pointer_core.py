@@ -371,10 +371,11 @@ def rest_sample(trail, fast_deg_s=FAST_DEG_S, fast_m_s=FAST_M_S, mm_per_m=1000.0
     return trail[0]
 
 
-def ray_meets_box(origin, direction, box):
+def ray_meets_box(origin, direction, box, reach=None):
     """True when the ray from `origin` along `direction` passes through the box
-    (xmin, ymin, zmin, xmax, ymax, zmax), in front of the origin (the slab test)."""
-    t_near, t_far = 0.0, float("inf")
+    (xmin, ymin, zmin, xmax, ymax, zmax), in front of the origin (the slab test), and begins to
+    within `reach` (None: however far; direction one unit long)."""
+    t_near, t_far = 0.0, float("inf") if reach is None else float(reach)
     for axis in range(3):
         o, d = float(origin[axis]), float(direction[axis])
         low, high = float(box[axis]), float(box[axis + 3])

@@ -483,7 +483,7 @@ class Pointer:
             hit = None
             if point is not None:
                 along = vr_math.dot(vr_math.sub(point, origin), direction)
-                hit = along if along > 0.0 else None
+                hit = along if 0.0 < along < math.inf else None  # (an endless one: every later frame failed)
             self.hit = point if hit is not None else None
             if hit is None:
                 return None
@@ -850,6 +850,21 @@ def _design_box():
     return box
 
 
+def plane_square_mm(view, origin, direction):
+    """How far along the laser (mm) Create Sketch's lit plane square is, or None: the squares are
+    never picked (they are drawn over the design), so the laser went on through them."""
+    module = sys.modules.get("%s.sketch_ui" % __package__)
+    if module is None:
+        return None
+    for picker in list(module.PlanePicker.LIVE):
+        role = picker.plane_lit() if _same_view(picker.view, view) else None
+        if role is None:
+            continue
+        base, normal, _u, _v = picker._frame(role)
+        return vr_math.ray_plane(origin, direction, tuple(base), tuple(normal))
+    return None
+
+
 def blind_report(pointer, popup=None):
     """What the app is doing while the laser finds nothing (one line for the log): the windows
     that wait (a modal dialog, a pop-up, other windows shown), the keyboard's widget, what is
@@ -926,10 +941,12 @@ class Layer:
 
     name = "pointer"
 
-    def __init__(self, make_pointer=None, popup=None, design_box=None):
+    def __init__(self, make_pointer=None, popup=None, design_box=None, square=None):
         self._make = make_pointer or Pointer
         self._popup = popup or open_popup  # () -> the pop-up window open now, or None
         self._design_box = design_box or _design_box  # () -> the shown design's box (mm), or None
+        self._square = square or plane_square_mm  # (view, origin, direction) -> mm to a lit plane square
+        self._held_by = {"panel": None, "since": None, "told": False}  # _watch_panel
         self._blind = {"since": None, "told": False, "box": None, "box_at": None}
         self.pointer = None
         self.view = None
@@ -961,6 +978,13 @@ class Layer:
                 self._let_go()
             except Exception:
                 pass
+            # made again next frame: what it remembers may be what failed, and then every frame
+            # after it failed too (no snap cursor, the laser through everything, until VR ended)
+            broken, self.pointer = self.pointer, None
+            try:
+                broken.guard.release()
+            except Exception:
+                pass  # (no pointer yet, or a test's without a guard)
 
     def close(self):
         """VR ends: no button stays held in the 3D view."""
@@ -991,9 +1015,11 @@ class Layer:
         if no_ray or laser.claimed is not None or view is None:
             if not no_ray and view is not None:
                 self._back_where_it_rested()  # (onto a panel)
+                self._watch_panel(ctx, laser)
             self._let_go()
             self._zoom = None
             return
+        self._held_by["panel"] = None
         if self.pointer is None:
             self.pointer = self._make(view)
             self.pointer.clock = self._frame_time
@@ -1021,6 +1047,9 @@ class Layer:
         self._remember(now, origin, direction, pick_mm, mm_per_m)
         if changes or not self._still(origin, direction, pick_mm, mm_per_m, now):
             hit_mm = self.pointer.move(origin, direction, pick_mm)
+            square_mm = self._square(view, origin, direction)
+            if square_mm is not None:
+                hit_mm = square_mm  # (a click takes the lit square: the laser ends on it)
             self._sent = (origin, direction, pick_mm, now, hit_mm)
         else:
             hit_mm = self._sent[4]  # held still: the last hit stands
@@ -1063,8 +1092,27 @@ class Layer:
         if reason == "no view":
             self.pointer = None  # (made again for the view next frame)
 
-    def _aimed_at_design(self, now, origin, direction):
-        """True when the laser's line goes through the shown design's box (read at most once a
+    def _watch_panel(self, ctx, laser):
+        """A panel has had the laser for BLIND_S while the design begins nearer along it: one line
+        in the log with which panel (the blind watch does not run then). No warning: a dialog
+        held inside a big solid is drawn over it and used just like that."""
+        watch, name = self._held_by, getattr(laser, "panel", None) or laser.claimed
+        now = float(getattr(ctx.frame, "time", 0.0) or 0.0)
+        if watch["panel"] != name:
+            watch.update(panel=name, since=now, told=False)
+            return
+        if watch["told"] or not 0.0 <= now - watch["since"] >= BLIND_S:
+            return
+        origin, direction = ctx.world.to_design(laser.origin), ctx.world.dir_to_design(laser.direction)
+        reach = float(laser.distance) * ctx.world.mm_per_m()
+        watch["since"] = now  # (looked at every BLIND_S, not every frame)
+        if self._aimed_at_design(now, origin, direction, reach):
+            watch["told"] = True
+            log("VR pointer: the panel '%s', %.2f m away, has had the laser for %.0f s in front of or inside the "
+                "design: %s" % (name, laser.distance, BLIND_S, blind_report(self.pointer, self._popup)))
+
+    def _aimed_at_design(self, now, origin, direction, reach=None):
+        """True when the laser's line goes through the shown design's box, within `reach` mm (read at most once a
         second: only while the laser finds nothing)."""
         watch = self._blind
         if watch["box_at"] is None or not 0.0 <= now - watch["box_at"] < 1.0:
@@ -1074,7 +1122,7 @@ class Layer:
             except Exception:
                 watch["box"] = None
         box = watch["box"]
-        return box is not None and core.ray_meets_box(origin, direction, box)
+        return box is not None and core.ray_meets_box(origin, direction, box, reach)
 
     def _hand_ray(self, world, right):
         """The pointer gets the hand's own aim this frame (the right aim pose, not the drawn

@@ -71,6 +71,22 @@ def nearest(hits):
     return best
 
 
+SEEN_ALPHA = 26  # (of 255) a picture's pixel fainter than this is see-through
+SEEN_REACH_M = 0.008  # so near something that is seen, a gap still belongs to the panel
+
+
+def seen_near(alpha_at, u, v, width, height, reach=SEEN_REACH_M):
+    """True when the panel (width x height metres) shows something at u, v or within `reach`
+    metres of it (the thin gaps between a palette's tools are still the palette).
+    alpha_at(u, v) -> 0..255: how solid the picture is there."""
+    du, dv = reach / max(width, 1e-6), reach / max(height, 1e-6)
+    for i, j in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+        a, b = u + i * du, v + j * dv
+        if inside(a, b) and alpha_at(a, b) >= SEEN_ALPHA:
+            return True
+    return False
+
+
 def pixels(u, v, w_px, h_px):
     """u, v as pixels of a w_px x h_px picture."""
     return (u * w_px, v * h_px)

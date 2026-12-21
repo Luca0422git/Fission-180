@@ -16,6 +16,7 @@ controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.
   the spot as real mouse events (handed over just after the VR frame, so a menu or dialog the
   click opens runs its own loop outside it, and VR keeps drawing meanwhile). Desktop widgets are
   never re-parented.
+  A panel takes the laser only where it is seen (Panel.takes_laser).
 - Layer: the panels layer of the VR app (vr_view's contract C4, name "panels"). Each frame it
   finds the nearest visible panel under the laser, claims the laser for it, and sends it the
   moves, the right trigger (left button), A (right button: vr_input.RIGHT_CLICK) and the right
@@ -138,6 +139,8 @@ class Panel:
         self.on_leave = None
         self.on_wheel = None
         self.destroyed = False
+        self.takes_all = False  # True: its see-through parts take the laser too (an open pin menu)
+        self._alpha = None  # how solid its picture is (a small QImage, Alpha8), None: not known
         self._visible = True
         self._now = 0.0
         self._fill = (1.0, 1.0)
@@ -224,6 +227,19 @@ class Panel:
         self._transform.translation.setValue(*position)
         self._transform.rotation.setValue(coin.SbRotation(*turn))
 
+    def takes_laser(self, u, v):
+        """True when the panel is seen at u, v (or a few millimetres from it). Where its picture
+        is see-through nobody knows it is there, so the laser goes on to what is behind it: the
+        task panel was 19 x 30 cm of nothing before its content came, the palette's rectangle is
+        three quarters empty, and both took the laser off the design."""
+        alpha = self._alpha
+        if self.takes_all or alpha is None:
+            return True
+        w, h = alpha.width(), alpha.height()
+        return core.seen_near(
+            lambda a, b: QtGui.qAlpha(alpha.pixel(min(int(a * w), w - 1), min(int(b * h), h - 1))),
+            u, v, self.width_m, self.height_m)
+
     def set_size(self, width_m, height_m, px_per_m=None):
         """A new size in metres (and pixels per metre); the picture is stretched to it until the
         next one comes."""
@@ -275,6 +291,7 @@ class Panel:
             img = img.scaled(min(w, MAX_TEXTURE), min(h, MAX_TEXTURE), QtCore.Qt.KeepAspectRatio,
                              QtCore.Qt.SmoothTransformation)
             w, h = img.width(), img.height()
+        self._alpha = img.scaled(max(w // 4, 1), max(h // 4, 1)).convertToFormat(QtGui.QImage.Format_Alpha8)
         full_w, full_h = core.texture_side(w), core.texture_side(h)
         rows = img.mirrored(False, True)
         if (full_w, full_h) != (w, h):
@@ -1217,7 +1234,7 @@ class Layer:
                 if pose is None:
                     continue
                 spot = core.plane_hit(origin, direction, pose, panel.width_m, panel.height_m)
-                if spot is not None and core.inside(spot[1], spot[2]):
+                if spot is not None and core.inside(spot[1], spot[2]) and panel.takes_laser(spot[1], spot[2]):
                     hits.append((panel, spot[0], spot[1], spot[2]))
             best = core.nearest(hits)
             if best is not None:
@@ -1256,6 +1273,8 @@ class Layer:
         if claim is not None and laser is not None:
             try:
                 laser.claim(self.name, claim if claim > 0.0 else LASER_ON_PANEL)
+                owner = self._by_key.get(self.router.owner() or self.router.hovered)
+                laser.panel = owner.name if owner is not None else None  # (vr_pointer's watch says it)
             except Exception as exc:
                 _warn_once("claiming the laser", exc)
         # the right thumbstick: the wheel of the panel under the laser (or holding a press)
