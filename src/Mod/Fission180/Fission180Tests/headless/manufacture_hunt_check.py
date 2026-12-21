@@ -253,6 +253,48 @@ def _checks():
     )
     App.closeDocument(doc.Name)
     _preceding_after_quick_change(cam, core)
+    _tool_library(core)
+
+
+def _tool_library(core):
+    """Tool Library > Import of files that are not quite tool libraries: a plain reason, not an
+    AttributeError the window only logged; names in any language kept."""
+    import json
+    import os
+    import tempfile
+
+    from fission180 import manufacture_tools as lib
+
+    before = os.environ.get("FISSION180_TOOL_LIBRARY")
+    os.environ["FISSION180_TOOL_LIBRARY"] = tempfile.mkdtemp()
+    folder = tempfile.mkdtemp()
+    try:
+        for name, data, expect in (
+            ("entries.fctl", {"tools": [1, "x", None]}, "holds no tool"),
+            ("export.json", {"kind": lib.EXPORT_KIND, "tools": [[1], "abc"]}, "holds no tool"),
+            ("bit.fctb", {"shape": "endmill.fcstd", "parameter": [1, 2]}, "not readable"),
+        ):
+            path = os.path.join(folder, name)
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(data, handle)
+            try:
+                lib.import_library(path)
+                said = "imported"
+            except core.CamError as exc:
+                said = str(exc)
+            except Exception as exc:
+                said = "%s: %s" % (type(exc).__name__, exc)
+            _print(expect in said, "Import %s: a plain reason" % name, said)
+        key = lib.new_library("Fr\u00e4sen f\u00fcr Alu")
+        _print(key == "local:Fr\u00e4sen f\u00fcr Alu", "a library name keeps its letters", key)
+        _print(
+            lib.new_library("a/b:c*?") == "local:abc", "what a file name cannot hold goes", key
+        )
+    finally:
+        if before is None:
+            os.environ.pop("FISSION180_TOOL_LIBRARY", None)
+        else:
+            os.environ["FISSION180_TOOL_LIBRARY"] = before
 
 
 def _preceding_after_quick_change(cam, core):

@@ -1036,8 +1036,9 @@ def from_fctb(data):
     definition under "attribute"; a file FreeCAD wrote gives what its parameters say)."""
     if not isinstance(data, dict):
         raise CamError("That is not a tool file.")
-    own = ((data.get("attribute") or {}).get("fission180")) or None
-    if own:
+    attribute = data.get("attribute")
+    own = (attribute.get("fission180") if isinstance(attribute, dict) else None) or None
+    if own and isinstance(own, dict):
         t = tool(dict(own, id=data.get("id") or own.get("id") or ""))
         if data.get("name"):
             t["name"] = data["name"]
@@ -1050,6 +1051,8 @@ def from_fctb(data):
     if tool_type is None:
         raise CamError("Fission 180 has no tool type for FreeCAD's %r." % (data.get("shape-type"),))
     p = data.get("parameter") or {}
+    if not isinstance(p, dict):
+        raise CamError("That tool file's parameters are not readable.")
     d = _mm_of(p.get("Diameter"), 6.0)
     given = {
         "id": data.get("id") or "",
