@@ -19,7 +19,7 @@ FreeCAD's view providers are looked up fresh every time, never kept.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodypick, commands, construct, handles3d, hole_common, log, pickpanel
+from . import appearance, bodypick, commands, construct, handles3d, hole_common, log, pickpanel
 from . import body_visibility, preview, section, warn
 from . import ui_icon_path
 from .compat import QtCore, QtGui, QtWidgets
@@ -77,6 +77,9 @@ def _run():
             warn("section display: %s" % exc)
 
 
+DRAWN_WITH = ("App::Part", "PartDesign::Body")  # what places or colours a cut face
+
+
 class _DocWatch:
     """Anything that can change what a section shows schedules a refresh."""
 
@@ -89,6 +92,11 @@ class _DocWatch:
             if prop == "Visibility" and obj.Document is not None:
                 if section.sections(obj.Document) or _has_clips(obj):
                     schedule(obj.Document)
+            elif prop in ("Placement", appearance.PROP) and obj.TypeId in DRAWN_WITH:
+                # a component moved (a joint, a drag: without a recompute), a body painted
+                doc = obj.Document
+                if doc is not None and doc.Name not in _PENDING["docs"] and section.sections(doc):
+                    schedule(doc)
         except Exception:
             pass
 
@@ -231,6 +239,18 @@ def refresh(doc):
             proxy.redraw(analysis, shown)
 
 
+def _placed(obj):
+    """The solid of a body where it stands in the design: a component that was moved carries
+    its bodies, whose own Shape does not say so (the cut faces were drawn where the part was
+    modelled). The same shape each time while neither changes (_Cap.holds)."""
+    shape = obj.Shape
+    parent = obj.getParentGeoFeatureGroup()
+    place = parent.getGlobalPlacement() if parent is not None else None
+    if place is None or place.isIdentity() or shape.isNull():
+        return shape
+    return shape.transformed(place.toMatrix())
+
+
 def cut_shapes(doc):
     """(object, global solid shape) of what the sections cut and is shown."""
     found = []
@@ -239,7 +259,7 @@ def cut_shapes(doc):
             # (a body on only to draw a sketch of it has its solid hidden: no cut faces)
             if obj.ViewObject is None or not body_visibility.drawn(obj):
                 continue
-            shape = obj.Shape
+            shape = _placed(obj)
             if shape.isNull() or not shape.Solids:
                 continue
             found.append((obj, shape))
@@ -268,6 +288,13 @@ class _Cap:
 
 
 def _body_color(obj):
+    """The colour the body shows (its look's: FreeCAD's own colour of the body stays grey)."""
+    try:
+        look = appearance.shown_look(obj) if obj.TypeId == "PartDesign::Body" else None
+        if look and look.get("color"):
+            return tuple(look["color"])[:3]
+    except Exception:
+        pass
     try:
         color = obj.ViewObject.ShapeColor
         return tuple(color)[:3]

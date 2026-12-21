@@ -19,6 +19,7 @@ import FreeCADGui as Gui
 
 from . import animation, animation_ui as ui, animation_view, commands, log, taskui, warn
 from . import animation_core as core
+from . import animation_video_core as video_core
 from .compat import QtCore, QtWidgets
 from . import pointer
 
@@ -1488,7 +1489,7 @@ class PublishPanel(AnimPanel):
         extension = self.video.EXTENSIONS.get(key, "avi")
         path = self.path.text().strip()
         if path:
-            self.path.setText(os.path.splitext(path)[0] + "." + extension)
+            self.path.setText(video_core.without_ending(path) + "." + extension)
         self._changed()
 
     def _browse(self):
@@ -1506,7 +1507,7 @@ class PublishPanel(AnimPanel):
                 "%s (*.%s)" % (self.format.currentText(), extension),
             )
         if chosen:
-            if not os.path.splitext(chosen)[1]:
+            if os.path.splitext(chosen)[1].lower() not in video_core.VIDEO_ENDINGS:
                 chosen += "." + extension
             self.path.setText(chosen)
 

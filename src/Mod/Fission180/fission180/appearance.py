@@ -60,7 +60,6 @@ LOOK_FIELDS = (
     "pattern_color",
 )
 _COLORED = {}  # document name -> {names of bodies given a look on screen}
-_FACES = {}  # (document, step) -> (what it was worked out from, the look of each face)
 _STATE = {"writing": 0, "applied": 0}
 
 # (key, label, group, (r, g, b), shininess, transparency, extras): appearance_library.ROWS
@@ -206,40 +205,50 @@ def set_material_look(body, look):
     _put(body, data, "new" if look else "keep")
 
 
+def face_entry(feature, name, look):
+    """What is stored for a look on face `name` of a step."""
+    from . import appearance_faces
+
+    point, normal = _probe(feature.Shape.getElement(name))
+    entry = {
+        "point": list(point),
+        "normal": list(normal),
+        "look": look,
+        "frame": _save(frame_of(feature)),
+    }
+    entry.update(appearance_faces.remember(feature, name))
+    return entry
+
+
 def set_faces(body, feature, names, look):
     """Give single faces a look. `feature`: the step the face names belong to (the Tip)."""
+    from . import appearance_faces
+
     data = get(body)
-    frame = frame_of(feature)
+    new = []
     for name in names:
         try:
-            face = feature.Shape.getElement(name)
+            new.append(face_entry(feature, name, look))
         except Exception:
             continue
-        point, normal = _probe(face)
-        data["faces"] = [f for f in data["faces"] if not _matches(face, f, _shift(frame, f))]
-        data["faces"].append(
-            {"point": list(point), "normal": list(normal), "look": look, "frame": _save(frame)}
-        )
+    data["faces"], _count = appearance_faces.split_off(body, data["faces"], feature, names)
+    data["faces"] += new
     _put(body, data, "new")
 
 
 def remove_faces(body, feature=None, names=None):
     """Take the faces' own looks away (they show the body's look again). With `names`: only
     those faces of `feature`. Returns how many looks went."""
+    from . import appearance_faces
+
     data = get(body)
-    before = len(data["faces"])
     if names is None:
+        count = len(data["faces"])
         data["faces"] = []
     else:
-        frame = frame_of(feature)
-        for name in names:
-            try:
-                face = feature.Shape.getElement(name)
-            except Exception:
-                continue
-            data["faces"] = [f for f in data["faces"] if not _matches(face, f, _shift(frame, f))]
+        data["faces"], count = appearance_faces.split_off(body, data["faces"], feature, names)
     _put(body, data)
-    return before - len(data["faces"])
+    return count
 
 
 def face_count(body):
@@ -372,10 +381,18 @@ def move_identity(place, tol=1e-12):
     return place.Base.Length < tol and abs(place.Rotation.Angle) < tol
 
 
-def copy_body_appearance(source, target):
-    """A body made from another (a copy, a split-off piece) looks the same."""
+def copy_body_appearance(source, target, in_place=False):
+    """A body made from another (a copy, a split-off piece) looks the same, its faces too (a
+    painted wheel's copies lost the paint of its faces). in_place: it stands where the source
+    stood (a piece, a Combine's new body)."""
     data = get(source)
-    data["faces"] = []
+    try:
+        from . import appearance_faces
+
+        make = appearance_faces.for_piece if in_place else appearance_faces.for_copy
+        data["faces"] = make(source)
+    except Exception:
+        data["faces"] = []
     if "mapping" not in data:
         data["mapping"] = None  # (drawn as the source is: the first arithmetic)
     _put(target, data)
@@ -1002,22 +1019,6 @@ def _see_through(body):
     return None if value is None else max(0.0, min(1.0, value / 100.0))
 
 
-def _per_face(body, step, shape, data, frame, faces_text):
-    """[look or None] per face of the step, or None when no face has a look of its own
-    there. The matching is remembered until the step's solid or the faces' looks change."""
-    key = (body.Document.Name, step.Name)
-    from . import shape_id
-
-    stamp = (shape_id.of(shape), len(shape.Faces), faces_text, tuple(_save(frame)))
-    cached = _FACES.get(key)
-    if cached is not None and cached[0] == stamp:
-        per_face = cached[1]
-    else:
-        per_face = face_looks(shape, data, frame)
-        _FACES[key] = (stamp, per_face)
-    return per_face if any(per_face) else None
-
-
 def _pattern_key(look):
     """What a pattern is drawn from: one group of faces per different key."""
     ink = _field(look, "pattern_color")
@@ -1094,18 +1095,19 @@ def apply(body, force=False, patterns=True):
     _COLORED.setdefault(doc.Name, set()).add(body.Name)
     base = material_of(whole) if whole else _default_material()
     see_through = _see_through(body)
-    faces_text = json.dumps(data["faces"], sort_keys=True) if data["faces"] else ""
+    on_faces = {}
+    if data["faces"]:
+        from . import appearance_faces
+
+        try:
+            on_faces = appearance_faces.looks(body, data["faces"])
+        except Exception as exc:
+            from . import warn
+
+            warn("appearance of the faces of %s: %s" % (body.Name, exc))
     mapped = data.get("map") or None
     old = legacy(data)
-    frame = App.Placement()
-    body_place = body.getGlobalPlacement()
     for step in body.Group:
-        try:
-            movement = _move_of(step, body_place)
-        except Exception:
-            movement = None
-        if movement is not None:
-            frame = movement.multiply(frame)
         if not step.isDerivedFrom("PartDesign::Feature"):
             continue
         vobj = step.ViewObject
@@ -1115,9 +1117,9 @@ def apply(body, force=False, patterns=True):
             shape = step.Shape
             if shape.isNull():
                 continue
-            per_face = None
-            if data["faces"]:
-                per_face = _per_face(body, step, shape, data, frame, faces_text)
+            per_face = on_faces.get(step.Name)
+            if per_face and not any(per_face):
+                per_face = None
             if per_face:
                 made = {}
                 wanted = []
@@ -1207,7 +1209,6 @@ def reset_view(body):
 
     base = _default_material()
     for step in body.Group:
-        _FACES.pop((body.Document.Name, step.Name), None)
         vobj = getattr(step, "ViewObject", None)
         if vobj is None or "ShapeAppearance" not in vobj.PropertiesList:
             continue
@@ -1221,10 +1222,10 @@ def reset_view(body):
 def forget(doc_name):
     """A design was closed."""
     _COLORED.pop(doc_name, None)
-    for key in [k for k in _FACES if k[0] == doc_name]:
-        _FACES.pop(key, None)
     try:
-        from . import appearance_draw
+        from . import appearance_draw, appearance_faces
+
+        appearance_faces.forget(doc_name)
 
         appearance_draw.forget(doc_name)
     except Exception:
