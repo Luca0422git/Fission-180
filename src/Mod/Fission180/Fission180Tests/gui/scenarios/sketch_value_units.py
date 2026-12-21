@@ -6,6 +6,7 @@ what is typed and leave out what they do not understand, without a word. "2 in" 
 "20 mm" 20 in in a design in inches, "20,5" 205 mm. A letter or a comma after a number now goes
 to Fission 180's text box, which reads what every other value box reads.
 A  Line: `2 in` 50.8 mm; `20,5` 20.5 mm; `1/2 in` 12.7 mm.
+   Line `0` and Circle `-5`: nothing is drawn, and it says why (it said nothing).
 B  Circle: `2 in` and a click in the view instead of Enter: 50.8 mm across.
 C  Circle: a name typed with the hand moving the mouse a little: `Wid=12` is 12 across and makes
    Wid (every move of the mouse threw the letters away: the circle came out 2 across).
@@ -117,6 +118,11 @@ def d_refused():
     h.check("D: it says why", "too big" in si.tooltip(), si.tooltip())
 
 
+def no_size():
+    h.check("A: 0 or less draws nothing", not st.sketch().GeometryCount)
+    h.check("A: ...and it says why", "more than 0" in si.tooltip(), si.tooltip())
+
+
 def c_parameter():
     from fission180 import parameters
 
@@ -199,6 +205,8 @@ h.run(
         + line("A: 2 in", "2 in\n", 50.8)
         + line("A: 20,5", "20,5\n", 20.5)
         + line("A: 1/2 in", "1/2 in\n", 12.7)
+        + [menu("Line"), click(FROM), hover(TO), keys("0\n"), no_size, clear]
+        + [menu("Center Diameter Circle"), click(FROM), hover(TO), keys("-5\n"), no_size, clear]
         + [
             menu("Center Diameter Circle"),
             click(FROM),

@@ -9,6 +9,8 @@ B  ...on the side the centre faces: tangent, as before, and the centre stays exa
 C  ...on another circle, not tangent: both keep their size.
 Then with Fusion's Snap as a new user has it (every free point on a grid crossing, 10 mm):
 D  A circle over four squares is 80 across (it was 79.8).
+   2-Point Circle from -20 to 20 on the X axis: 40 across (Fission 180's own tools left the grid
+   out on an axis: 40.09).
 E  Center Rectangle and Inscribed Polygon: the centre and the corner both sit on their
    crossings (moving the corner there took the centre 0.05 mm along).
 F  A rectangle whose corners one line of the grid would catch gets one square of the grid as its
@@ -121,6 +123,12 @@ def grid_circle():
     h.check("D: the centre on its crossing", st.vnear(g.Center, V(-30, 10, 0), 1e-6), g.Center)
 
 
+def axis_circle():
+    g = of(CIRCLE)[0]
+    h.check("D: on the axis, 40 across", abs(g.Radius - 20) < 1e-6, 2 * g.Radius)
+    h.check("D: round the origin", st.vnear(g.Center, V(0, 0, 0), 1e-6), g.Center)
+
+
 def grid_rectangle():
     got = extent()
     ok = got is not None and all(abs(a - b) < 1e-5 for a, b in zip(got, (-70, 0, 10, 20)))
@@ -188,6 +196,7 @@ h.run(
         + [menu("2-Point Rectangle"), click(-26, 14), click(-25.75, 36), sliver, clear]
         + [new_users_snap]
         + [CIRCLE_TOOL, click(-30, 10), click(12, 14), grid_circle, clear]
+        + [menu("2-Point Circle"), click(-20, 0), click(20, 0), axis_circle, clear]
         + [menu("Center Rectangle"), click(-30, 10), click(12, 24), grid_rectangle, clear]
         + [menu("Inscribed Polygon"), click(-30, 10), click(12, 14), grid_polygon, clear]
         + [menu("2-Point Rectangle"), click(-30, 10), click(-28, 40), one_square]

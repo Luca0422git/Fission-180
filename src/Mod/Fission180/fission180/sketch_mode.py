@@ -2407,6 +2407,28 @@ class SketchSession:
         QtCore.QTimer.singleShot(0, add)
         return True
 
+    def double_is_one(self, first, second):
+        """The second press of a double-click on one spot while one of FreeCAD's drawing tools
+        runs: no second click. By a hand not quite still it made a circle, a polygon or a line
+        of 0.3 mm that nobody sees. (On the end of a line being drawn it ends the chain: looked
+        at before this.)"""
+        if first is None:
+            return False
+        try:
+            from . import commands, recent, sketch_draw
+
+            if not sketch_draw.same_spot(first, second):
+                return False
+            if self.line.active:
+                return True
+            return (
+                self.drawing_cursor()
+                and recent.running_tool(commands.KEEPS_SKETCH_TOOL) in RESTARTED
+            )
+        except Exception as exc:
+            warn("sketch double-click: %s" % exc)
+            return False
+
     def spline_point_again(self, pos, pixels=3):
         """A press on the point clicked last of the spline being drawn (a double-click, or a
         point caught by the same snap point or grid crossing): it adds nothing. FreeCAD's fit
@@ -2693,6 +2715,9 @@ class SketchSession:
             if not event.isAutoRepeat():
                 self.escape()
             return True
+        if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter, QtCore.Qt.Key_Tab):
+            if not self._enter_follow:
+                self._say_no_size(field)
         if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
             if self._enter_follow or event.modifiers() & QtCore.Qt.ControlModifier:
                 return False
@@ -2744,6 +2769,24 @@ class SketchSession:
                 return True
             self.last_letter += " no tool has this key"
         return False
+
+    def _say_no_size(self, field):
+        """0 (or a size less than 0, but for a rectangle: it goes the other way then) typed
+        into FreeCAD's box: FreeCAD drops it without a word and the pointer gives the size."""
+        try:
+            typed = self.names.typed_so_far(field)
+            if not typed or not typed.strip():
+                return
+            from . import commands, parameters, recent, sketch_field_names
+
+            if sketch_field_names.field_kind(field) != "length":
+                return
+            value = parameters.read(self.doc, typed, "length").value
+            tool = recent.running_tool(commands.KEEPS_SKETCH_TOOL) or ""
+            if abs(value) <= 1e-7 or (value < 0 and "Rectangle" not in tool):
+                commands.tell("The value must be more than 0. The pointer gives the size again.")
+        except Exception:
+            return  # (not a value: the box says so itself)
 
     def _finishes_on_enter(self):
         from . import recent
@@ -3032,6 +3075,8 @@ class _ViewFilter(QtCore.QObject):
         self.refused_release = False  # the release of a refused Project click
         self.chain_double = False  # a double-click's press on the line chain's end
         self.spline_again = False  # the release of a click on the spline's last point
+        self.down = None  # where the last left press was
+        self.double_release = False  # the release of a double-click that is one click
 
     def eventFilter(self, obj, event):
         try:
@@ -3082,6 +3127,22 @@ class _ViewFilter(QtCore.QObject):
                         self.chain_double = False
                         QtCore.QTimer.singleShot(0, session.line.break_chain)
                     return True
+            if kind in _PRESSES and event.button() == QtCore.Qt.LeftButton:
+                if session.infer is None or not session.infer.busy:  # (not its moved copies)
+                    down, self.down = self.down, event.position()
+                    if kind == QtCore.QEvent.MouseButtonDblClick and session.double_is_one(
+                        down, self.down
+                    ):
+                        self.double_release = True
+                        return True
+                    self.double_release = False
+            if (
+                kind == QtCore.QEvent.MouseButtonRelease
+                and event.button() == QtCore.Qt.LeftButton
+                and self.double_release
+            ):
+                self.double_release = False
+                return True
             if self.chain_double and (
                 (kind == QtCore.QEvent.MouseMove and not (event.buttons() & QtCore.Qt.LeftButton))
                 or kind == QtCore.QEvent.MouseButtonPress

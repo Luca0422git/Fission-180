@@ -15,6 +15,9 @@ F  Fit Point Spline clicked onto an arc's start, its end and a free spot: a spli
    could not be made, or left the sketch with constraints on the wrong curves).
 G  Ellipse with the third click straight beside the end of its first axis: no ellipse goes
    through there; refused in words (it came out 1.5 million km long).
+H  A double-click by a hand not quite still, off the grid, with FreeCAD's Circle, Line and
+   polygon and Fission 180's Midpoint Line, 2-Point Circle and slot: one click, nothing drawn
+   yet (each made a shape of 0.3 mm that nobody sees); the next click draws the shape.
 E  Edge Polygon drawn twice on the same spot: one polygon, no second construction circle.
 """
 
@@ -195,6 +198,28 @@ def ellipse():
         h.check("G: 20 by 10", abs(got[0].MajorRadius - 20) < 0.6, got[0].MajorRadius)
 
 
+def one_click(name):
+    def step():
+        sk = st.sketch()
+        h.check("H: %s: a double-click draws nothing" % name, not sk.GeometryCount,
+                [g.TypeId for g in sk.Geometry])
+        h.check("H: %s: the tool goes on" % name, st.session().tool_running())
+
+    step.__name__ = "one_click"
+    return step
+
+
+def big(name):
+    def step():
+        sk = st.sketch()
+        sizes = [g.length() for g in sk.Geometry if hasattr(g, "length")]
+        h.check("H: %s: the next click draws it" % name, sizes and max(sizes) > 20, sizes)
+        st.sketch_ok("H: " + name)
+
+    step.__name__ = "big"
+    return step
+
+
 def polygon_once():
     sk = st.sketch()
     circles = curves("Part::GeomCircle")
@@ -217,6 +242,16 @@ def finish():
     h.ribbon("Finish Sketch")
 
 
+SHAKY = []
+for _name in (
+    "Center Diameter Circle",
+    "Line",
+    "Inscribed Polygon",
+    "Midpoint Line",
+    "2-Point Circle",
+):
+    SHAKY += [menu(_name), double(V(-26, 14, 0)), one_click(_name), click(V(15, 24, 0))]
+    SHAKY += [big(_name), clear]
 ARMS = [click(V(0, 0, 0)), click(V(20, 0, 0)), click(V(0, 20, 0))]
 EDGE = [click(V(-20, -30, 0)), click(V(0, -30, 0)), click(V(-10, -15, 0))]
 
@@ -258,6 +293,7 @@ h.run(
         + [arc_spline, clear, menu("Ellipse")]
         + [click(V(30, -10, 0)), click(V(50, -20, 0)), click(V(40, -40, 0)), no_ellipse]
         + [click(V(30, -10, 0)), click(V(50, -10, 0)), click(V(30, 0, 0)), ellipse, clear]
+        + SHAKY
         + [menu("Edge Polygon")]
         + EDGE
         + [polygon_once]

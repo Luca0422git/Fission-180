@@ -1105,3 +1105,4 @@ TOOLS = {
 }
 for _tool in TOOLS.values():
     _tool.references_model = True  # (a point clicked on a model edge projects that edge)
+    _tool.one_click = True  # (a double-click is one click)

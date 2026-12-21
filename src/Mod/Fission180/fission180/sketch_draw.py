@@ -54,6 +54,7 @@ VERTEX_POSITIONS = {
     "Part::GeomBSplineCurve": (1, 2),
 }
 CROSS = QtCore.Qt.CrossCursor
+SAME_SPOT = 5  # pixels: Qt's own limit for the two presses of a double-click
 LINE_TYPE = "Part::GeomLineSegment"
 
 
@@ -63,6 +64,11 @@ def _xy(v):
 
 def _v(p):
     return App.Vector(p[0], p[1], 0)
+
+
+def same_spot(a, b):
+    """The two presses (widget positions) of a double-click are on one spot."""
+    return (QtCore.QPointF(a) - QtCore.QPointF(b)).manhattanLength() <= SAME_SPOT
 
 
 def _rgb(hex_color):
@@ -1102,6 +1108,9 @@ class DrawTool:
     # a click on an edge or corner of the model projects it into the sketch (Fusion's "Auto
     # project edges on reference", sketch_reference.py): the drawing and constraint tools
     references_model = False
+    # the second press of a double-click is no second click (the tools that draw a shape: a
+    # double-click by a hand not quite still made a circle of 0.3 mm that nobody sees)
+    one_click = False
 
     def __init__(self, session):
         self.session = session
@@ -1381,6 +1390,14 @@ class DrawTool:
         if kind in PRESSES:
             if event.button() != QtCore.Qt.LeftButton:
                 return False
+            if (
+                kind == QtCore.QEvent.MouseButtonDblClick
+                and self.one_click
+                and self.press_pos is not None
+                and same_spot(event.position(), self.press_pos)
+            ):
+                self._pressed = None  # (its release is no click either)
+                return True
             view = self._view(obj, event)
             self.press_pos = event.position()
             if view is None:
@@ -1599,7 +1616,9 @@ class DrawTool:
                 if result is not None:
                     result.start = start
                     return Snap(result.point, raw, curve=curve, result=result)
-            return Snap(project_on(self.sketch, on_curve[0], raw), raw, curve=on_curve[0])
+            point = project_on(self.sketch, on_curve[0], raw)
+            point = self._grid_along(on_curve[0], point, opt.grid, opt.grid_reach)
+            return Snap(point, raw, curve=on_curve[0])
         if enabled:
             keys = [k for k in self.acquired if k in geo.keyed]
             anchors = [s.point for s in self.snaps]
@@ -1615,6 +1634,26 @@ class DrawTool:
             point = held.point
         self._held_grid = [(axis, point[axis]) for axis in (0, 1) if point[axis] != raw[axis]] or None
         return Snap(point, raw)
+
+    def _grid_along(self, geo, point, grid, reach):
+        """A point on an axis or a level / upright line, at the grid line that crosses it
+        there (within the grid's reach), as FreeCAD's own tools put it: a circle from -20 to
+        20 on the X axis was 40.09 across. Any other curve: the point as it is."""
+        if not grid:
+            return point
+        for g, curve in self.geometry().hits:
+            if g != geo or curve[0] != "line":
+                continue
+            a, b = curve[1], curve[2]
+            for axis in (0, 1):
+                other = 1 - axis
+                if abs(a[other] - b[other]) > 1e-9:
+                    continue
+                at = icore.grid_snap(point[axis], grid, reach)
+                if geo not in (-1, -2) and not min(a[axis], b[axis]) <= at <= max(a[axis], b[axis]):
+                    return point
+                return (at, point[1]) if axis == 0 else (point[0], at)
+        return point
 
     def snap_point(self, raw, px, held=None):
         """The end, middle, centre, quadrant or crossing (sketch or projected curves) the
