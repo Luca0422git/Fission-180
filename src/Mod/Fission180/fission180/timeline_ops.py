@@ -226,6 +226,21 @@ def _is_solid_step(obj):
     return "BaseFeature" in obj.PropertiesList
 
 
+def _shape_at(shape, placement):
+    """A copy of `shape`, where it is, whose own Placement is `placement`. A step's Shape carries
+    its Placement along: a red step given the shape before it took that one's Placement too, and
+    once repaired it was built there (an Intersect on XY after an extrude on XZ came back
+    lying on its side: extrude_keeps_profile_check E)."""
+    copy = shape.copy()
+    if shape.isNull() or copy.Placement.isSame(placement, 1e-12):
+        return copy
+    where = placement.inverse().multiply(copy.Placement).toMatrix()
+    copy.Placement = App.Placement()
+    copy = copy.transformed(where, True)  # (True: into the geometry, not the Placement)
+    copy.Placement = placement
+    return copy
+
+
 def _pass_through_failures(doc):
     """Fusion: a step in error adds nothing, and the steps after it still build on
     what came before it. FreeCAD keeps a failed step's old shape (the 3D view would
@@ -243,7 +258,7 @@ def _pass_through_failures(doc):
                 base = getattr(obj, "BaseFeature", None)
                 try:
                     if base is not None and not base.Shape.isNull():
-                        obj.Shape = base.Shape.copy()
+                        obj.Shape = _shape_at(base.Shape, obj.Placement)
                     else:
                         obj.Shape = Part.Shape()
                 except Exception:
@@ -258,7 +273,8 @@ def _pass_through_failures(doc):
                 if "Invalid" in list(obj.State):
                     base = getattr(obj, "BaseFeature", None)
                     try:
-                        obj.Shape = base.Shape.copy() if base is not None else Part.Shape()
+                        passed = _shape_at(base.Shape, obj.Placement) if base else Part.Shape()
+                        obj.Shape = passed
                     except Exception:
                         pass
         if failed:
