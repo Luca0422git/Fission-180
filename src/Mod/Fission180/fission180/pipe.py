@@ -698,6 +698,7 @@ def _update(feature, body, path, options):
         section.Edges = links
     if section.Section != options["section"]:
         section.Section = options["section"]
+    primitives.let_go(meta, options, section, ("SectionSize", "Thickness"))
     for prop, value in (
         ("SectionSize", float(options["section_size"])),
         ("Thickness", float(options["thickness"])),

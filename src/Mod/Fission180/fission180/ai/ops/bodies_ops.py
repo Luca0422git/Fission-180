@@ -146,6 +146,15 @@ def _split_tool(self, step, body):
         return (_origin(body, _PLANE_ROLE, spec), "")
     if "body" in spec:
         return (_body(self, spec["body"]), "")
+    if "construct" in spec:
+        plane = self.objects.get(spec["construct"])
+        if plane is None:
+            raise KeyError(spec["construct"])  # (its shown name is looked up: executor.build)
+        if plane.TypeId not in ("PartDesign::Plane", "App::Plane"):
+            raise BuildError(
+                "split_body %r: %s is not a construction plane" % (step["id"], spec["construct"])
+            )
+        return (plane, "")
     if "sketch" in spec:
         sketch = self.objects.get(spec["sketch"])
         if sketch is None:
@@ -291,6 +300,8 @@ def op_body_tool_edit(self, step):
                     options[key] = changes[key]
                     # a number given for a value that followed a parameter: it is a number now
                     options.get("expressions", {}).pop(key, None)
+            if "expressions" in changes:
+                options["expressions"] = dict(changes["expressions"])
             for key in ("pivot", "from_point", "to_point"):
                 if key in changes:
                     options[key] = list(changes[key])

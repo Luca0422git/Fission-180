@@ -612,8 +612,8 @@ INSERT = [
     {
         "tool": "primitive",
         "args": {"kind": "box", "length": 40, "width": 30, "height": 20, "name": "Housing"},
+        "contains": ["Housing: 24000 mm3"],  # (its name was dropped until 2026-12-21)
     },
-    {"tool": "rename", "args": {"target": "Body1", "name": "Housing"}},
     {"tool": "save_as", "args": {"path": "{tmp}/master.FCStd"}},
     {"tool": "new_design", "args": {"name": "Child"}},
     {"tool": "save_as", "args": {"path": "{tmp}/child.FCStd"}},

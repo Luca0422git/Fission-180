@@ -292,6 +292,7 @@ def _update(feature, body, ref, options):
     offset = primitives.attachment_offset(body, support, ref, offset)
     if not profile.AttachmentOffset.isSame(offset, 1e-12):
         profile.AttachmentOffset = offset
+    primitives.let_go(meta, options, profile, PROFILE_PROPS.values())
     _set_profile(profile, options)
     primitives.hide(profile)
     profile.recompute()

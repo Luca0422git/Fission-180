@@ -156,7 +156,11 @@ def op_sf_sheet_rule(self, step):
     if start:
         rule = sheetmetal.find_rule(self.doc, start) or rules.find_library_rule(start)
         if rule is None:
-            raise BuildError("%s: no rule named %r" % (where, start))
+            names = [r["name"] for r in sheetmetal.design_rules(self.doc)]
+            names += [r["name"] for r in core.LIBRARY if r["name"] not in names]
+            raise BuildError(
+                "%s: no rule named %r (there are: %s)" % (where, start, ", ".join(names))
+            )
     else:
         # (a library rule's name: a copy of that rule, as the dialog's Edit makes, not a new
         # rule of that name with the default values)

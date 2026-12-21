@@ -372,7 +372,7 @@ class ThePlan(unittest.TestCase):
 
     def test_check_plan_uses_the_catalogue(self):
         steps = [
-            {"step": 1, "tool": "extrude", "args": {"profile": "Sketch1", "distance": -1}},
+            {"step": 1, "tool": "extrude", "args": {"profile": "Sketch1", "distance": 0}},
             {"step": 2, "tool": "fillet", "args": {"radius": 2, "edges": {"all": True}}},
         ]
         problems = core.check_plan(steps, catalog.validate)
