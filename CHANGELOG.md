@@ -30,6 +30,13 @@ when a newer one is out.
   buttons and the list show, and clicking the empty space around the ring closes the menu, as on
   the computer.
 - **The menu's Repeat button** says "Repeat Measure", not "Repeat Repeat Measure".
+- **Sketching in VR is steady.** The laser stays still while your hand is still and still follows
+  quick moves at once, and a point that snapped to a corner, a midpoint or the grid stays snapped
+  while your hand shakes a little.
+- **Holding a tool's key** (E for Extrude) opens the tool once and keeps the face you picked, also
+  on a slow computer.
+- **Manufacture:** the stock round a 10 mm part is 10 mm tall, not 11 (a hair of measuring error
+  was rounded up to a whole millimetre).
 - **Open on a linked component** (right-click in the browser) keeps that design in front: on a
   slow computer the menu, closing late, could hand the front back to the design you came from.
 
