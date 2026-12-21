@@ -386,6 +386,12 @@ def enable():
     except Exception as exc:
         warn("sketch mode: cannot follow sketch editing: %s" % exc)
     try:
+        from . import sketch_eyes
+
+        sketch_eyes.enable()  # Undo after Finish Sketch leaves the design in view
+    except Exception as exc:
+        warn("sketch undo: what is shown: %s" % exc)
+    try:
         from . import sketch_area_pick
 
         # Fusion: a finished sketch's areas come before the face they are drawn on, and
@@ -421,6 +427,12 @@ def disable():
         sketch_companions.disable()
     except Exception as exc:
         warn("sketch curves: %s" % exc)
+    try:
+        from . import sketch_eyes
+
+        sketch_eyes.disable()
+    except Exception as exc:
+        warn("sketch undo: what is shown: %s" % exc)
     for key, remove in (
         ("observer", Gui.removeDocumentObserver),
         ("app_observer", App.removeDocumentObserver),
