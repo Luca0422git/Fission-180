@@ -8,7 +8,8 @@ OpenCASCADE built all of these without a word: a tapered or twisted sweep round 
 (a broken solid of the wrong size), a sweep or pipe round a bend tighter than it is thick
 (folded through itself), Parallel along the profile's plane (a leg of nothing), a loft whose
 profiles were picked out of order (inside out: a volume below 0) and a closed loft of profiles
-in one line."""
+in one line. A loft in one plane was a step of volume 0, one along a centerline that stops short
+ended with the line instead of at its last profile."""
 
 import math
 
@@ -110,6 +111,17 @@ def _loft(*profiles, **options):
     return make
 
 
+def _along(line, *profiles):
+    def make(body):
+        refs = [(_sketch(body, shape, z), "") for z, shape in profiles]
+        center = _sketch(body, line, rotation=FRONT)
+        body.Document.recompute()
+        options = {"operation": "new_body", "guide": "centerline"}
+        loft.build(refs, [], [(center, "Edge1")], options)
+
+    return make
+
+
 def tapered(area, inner, length, degrees):
     """The volume of a sweep whose profile grows evenly along the path."""
     f = 1.0 + length * math.tan(math.radians(degrees)) / inner
@@ -165,6 +177,14 @@ def lofts():
         _loft(same[0], same[2], same[1]),
         says="in the order they stand",
     )
+    flat = (0.0, _circle(4, 30.0))
+    _case("two in one plane", _loft((0.0, _circle(4)), flat), says="lie in one plane")
+    ends = (0.0, _circle(4)), (30.0, _circle(4))
+    _case("along a line", _along(_lines([(0, 0), (0, 30)]), *ends), 16 * math.pi * 30)
+    _case("a line running on", _along(_lines([(0, 0), (0, 50)]), *ends), 16 * math.pi * 30)
+    _case("a line too short", _along(_lines([(0, 0), (0, 20)]), *ends), says="does not reach")
+    round_ = [Part.Arc(V(0, 0, 0), V(15, 15, 0), V(0, 30, 0))]
+    _case("a line along the profiles", _along(round_, *ends), says="comes out flat")
     _case("closed, in one line", _loft(a, b, c, closed=True), says="cannot be Closed")
 
 

@@ -87,7 +87,24 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 
     Check for 19: `extrude_formulas_sides_check` (now 60).
 
+22. **Loft along a centerline that stops short was cut off with it.** Two circles 30 mm apart, a line of
+    20 mm: a loft of 20 mm, taken without a word. It says now which profile it does not reach.
+23. **Loft of profiles in one plane was a step with nothing in it** (volume 0), or said "shape is invalid".
+    Now: it comes out flat, pick profiles that stand apart. FreeCAD's own words ("Segments of a
+    Loft/Pad...") go to the Report view only.
+
+    Check for 22 and 23: `sweep_loft_sound_check` (now 35).
+
 ## Found, not fixed
+
+- **Emboss over a hole in the face** closes the hole, as it should, but with a skin that reaches 0.005 mm
+  down into it (the overlap that glues an emboss to the part). Too small to see or print.
+- **Hole as big as the part**: the body becomes empty without a word (Extrude does the same on purpose:
+  "used up"). What Fusion says there I could not check.
+- **After a typing error in Extrude, OK stays refused until that box is typed in again.** Safe, a little
+  strict; it was so before.
+- **Emboss and Loft do not take a whole sketch selected in the browser** before the command; clicking
+  its areas works.
 
 ## Not reproduced
 
@@ -134,3 +151,4 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - A size typed in another unit than the design's (`10 mm` in an inch design) is kept exactly.
 - A sketch with overlapping or touching shapes: Extrude, Revolve and Sweep take the whole of it.
 - Extrude, Two Sides: the second arrow can be dragged past the sketch.
+- Loft: profiles in one plane, or a centerline that stops short, say so instead of making a wrong step.

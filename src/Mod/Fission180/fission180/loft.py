@@ -44,7 +44,7 @@ import json
 
 import FreeCAD as App
 
-from . import curves, extrude, loft_ends
+from . import curves, extrude, loft_ends, warn
 from . import merge_faces
 
 GUIDES = ("rails", "centerline")
@@ -309,6 +309,39 @@ def check_folds(sections, closed):
             )
 
 
+def check_sound(tool, sections, centerline=False):
+    """Raise LoftError when the lofted solid is broken, flat, or along a centerline does not
+    reach its profiles: a line that stopped at 20 mm made a loft of 20 mm between profiles 30 mm
+    apart (OpenCASCADE moves the profile to the line's end)."""
+    if tool.isNull() or not tool.isValid():
+        raise LoftError(
+            "The loft runs into itself. Pick the profiles in the order they stand, or move "
+            "them further apart."
+        )
+    size = tool.BoundBox.DiagonalLength
+    if tool.Volume < 1e-9 * tool.Area * size:
+        raise LoftError(
+            "The loft comes out flat, with nothing inside: "
+            + (
+                "the centerline must leave the profiles, not run along them."
+                if centerline
+                else "its profiles lie in one plane. Pick profiles that stand apart."
+            )
+        )
+    if not centerline:
+        return
+    for i, section in enumerate(sections):
+        if section.point is None:
+            points = section.wires[0].discretize(12)
+        else:
+            points = [section.point]
+        if max(tool.distToShape(_vertex(p))[0] for p in points) > max(1e-2, 1e-3 * size):
+            raise LoftError(
+                "The loft along this centerline does not reach profile %d: the centerline must "
+                "run from the first profile to the last." % (i + 1)
+            )
+
+
 def check_profiles(profiles):
     sections_of(profiles)
     return extrude.settle_whole(normalize(profiles))
@@ -353,9 +386,10 @@ def _thru(items, closed):
     try:
         shape = Part.makeLoft(items, True, False, closed)
     except Exception as exc:
+        warn("loft: %s" % (str(exc) or type(exc).__name__))
         raise LoftError(
-            "The profiles cannot be lofted (%s). Check that they face the same way and do not "
-            "cross each other." % (str(exc) or type(exc).__name__)
+            "The profiles cannot be lofted. Check that they stand apart, face the same way and "
+            "do not cross each other."
         )
     return _solid(shape)
 
@@ -989,11 +1023,7 @@ def build(profiles, rail_refs, centerline_refs, options, name="Loft", feature=No
     if not rail_refs and not centerline_refs:
         check_folds(sections_of(profiles), options["closed"])
     tool = tool_shape(profiles, rail_refs, centerline_refs, options)  # fails early (reason)
-    if tool.isNull() or not tool.isValid():
-        raise LoftError(
-            "The loft runs into itself. Pick the profiles in the order they stand, or move "
-            "them further apart."
-        )
+    check_sound(tool, sections_of(profiles), bool(centerline_refs))
     participants = participants_of(feature, profiles[0][0].Document, options, lambda: tool)
     if participants is not None and not participants:
         if options["operation"] != "join":
