@@ -389,3 +389,18 @@ def ray_meets_box(origin, direction, box):
         if t_near > t_far:
             return False
     return True
+
+
+# -- how far round the laser a pick reaches ------------------------------------------------------
+PICK_ANGLE = 0.008  # of the distance: about half a degree, what a hand's shake needs
+PICK_LEAST_M, PICK_MOST_M = 0.003, 0.012
+
+
+def pick_reach(hit_m, unknown):
+    """Metres round the laser a pick reaches, `hit_m` metres away (None: nothing was hit yet:
+    `unknown`). An edge within it wins over the face beside it: with 6 mm everywhere a face under
+    12 mm across, held near, could not be picked at all ("That is an edge."). In steps of a quarter
+    millimetre, so a laser held still keeps its reach."""
+    if hit_m is None:
+        return unknown
+    return round(min(max(hit_m * PICK_ANGLE, PICK_LEAST_M), PICK_MOST_M) * 4000.0) / 4000.0
