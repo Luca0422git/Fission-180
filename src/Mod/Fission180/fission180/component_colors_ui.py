@@ -12,7 +12,7 @@ node per design, put into each of its 3D views and drawn again after every chang
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import components, doc_epoch, log, warn
+from . import bodies, components, doc_epoch, log, warn
 from . import transactions
 from . import surface_analysis as sa
 from . import ui_icon_path
@@ -136,7 +136,7 @@ def owners(doc):
         if sa.owner_of(obj) is not obj:
             continue
         try:
-            if obj.ViewObject is None or not obj.ViewObject.Visibility:
+            if obj.ViewObject is None or not bodies.on_screen(obj):
                 continue
             if obj.Shape.isNull() or not obj.Shape.Faces:
                 continue

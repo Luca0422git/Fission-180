@@ -811,6 +811,11 @@ def analysis_lines(info):
 
 def repair_advice(info, repair_type):
     """The plain sentence a Repair result ends with: closed, or what to try next."""
+    if info.get("flat"):
+        return (
+            "The mesh is closed but encloses no space: it is a flat sheet, not a solid part, so "
+            "it cannot be printed or converted."
+        )
     if info.get("closed"):
         return "The mesh is closed (watertight): it can be printed or converted to a solid."
     steps = REPAIR_TYPES.index(repair_type) if repair_type in REPAIR_TYPES else 0

@@ -436,6 +436,24 @@ def old_design_recognised():
     _print(records.PROPERTY not in sk.PropertiesList, "old: nothing written to the sketch")
     same = (len(sk.Geometry), len(sk.Constraints)) == (count, constraints)
     _print(same, "old: the sketch as it was")
+    # its ties' distances changed (as many curves and ties as before): read again, not the
+    # pattern as it was first recognised (Edit Pattern opened with the old distance, and its
+    # OK put the copies back)
+    def spread(factor):
+        ties = [
+            (i, c.Value * factor)
+            for i, c in enumerate(sk.Constraints)
+            if c.Type == "DistanceX" and abs(c.Value) > 15.0
+        ]
+        for i, value in ties:
+            sk.setDatum(i, App.Units.Quantity("%r mm" % value))
+        sk.solve()
+
+    spread(1.5)
+    found = records.record_at(sk, len(square))
+    got = found[1]["values"] if found is not None else {}
+    _print(abs(got.get("distance", 0.0) - 30.0) < 1e-6, "old: 30 mm once its ties say so (%s)" % got)
+    spread(1.0 / 1.5)
     _edit(tools.SketchRectangularPattern, sk, len(square), quantity=5)
     copies = _copies(sk)
     _print(sorted(copies) == [0, 1, 2, 3], "old: edited to 5: 4 copies")

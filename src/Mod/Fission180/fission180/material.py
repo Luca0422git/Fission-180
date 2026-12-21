@@ -448,6 +448,25 @@ def shown_value(key, prop):
     return None
 
 
+MAX_DENSITY = 1000.0  # g/cm^3 (osmium, the densest metal, is 22.6)
+
+
+def _checked_density(value):
+    """A density typed (g/cm^3) as a number, or MaterialError. ("nan" and "1e400" are numbers
+    to Python: a body made of such a material had no mass or an endless one.)"""
+    try:
+        number = float(str(value).replace(",", "."))
+    except (TypeError, ValueError):
+        raise MaterialError("The density is a number in g/cm³.") from None
+    if number != number:
+        raise MaterialError("The density is a number in g/cm³.")
+    if number <= 0:
+        raise MaterialError("The density must be more than 0 g/cm³.")
+    if number > MAX_DENSITY:
+        raise MaterialError("The density can be at most %g g/cm³." % MAX_DENSITY)
+    return number
+
+
 def create_user_material(name, base_key, density, values=None):
     """Manage Materials > New Material, Physical Material > Edit a Copy: a material of the
     user's own, made from a library one (`base_key`) with its own name and density (g/cm^3),
@@ -460,12 +479,7 @@ def create_user_material(name, base_key, density, values=None):
         raise MaterialError("A material's name cannot have \\ / : * ? \" < > |.")
     if name.lower() in taken_names():
         raise MaterialError("There is already a material called %s." % name)
-    try:
-        density = float(density)
-    except (TypeError, ValueError):
-        raise MaterialError("The density is a number in g/cm³.") from None
-    if density <= 0:
-        raise MaterialError("The density must be more than 0 g/cm³.")
+    density = _checked_density(density)
     copy_values(values)  # (a wrong value says so before anything is made)
     base = material_of(entry(base_key))
     if base is None:
@@ -542,12 +556,7 @@ def update_user_material(key, density, values=None, dialog_doc=None):
     row = entry(key)
     if row is None or not row.get("uuid"):
         raise MaterialError("Only a material of your own can be edited (make a copy first).")
-    try:
-        density = float(str(density).replace(",", "."))
-    except (TypeError, ValueError):
-        raise MaterialError("The density is a number in g/cm³.") from None
-    if not density > 0:
-        raise MaterialError("The density must be more than 0 g/cm³.")
+    density = _checked_density(density)
     typed = copy_values(values)
     _write_card(row, density, typed)
     return _give_again(row, dialog_doc)

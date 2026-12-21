@@ -100,7 +100,7 @@ class HeldFiles(Scratch):
             with self.assertRaises(export.ExportError) as caught:
                 with export._whole(target) as part:
                     with open(part, "w", encoding="utf-8") as handle:
-                        handle.write("new")
+                        handle.write("solid new\nendsolid new\n")  # (a whole STL, if a small one)
         self.assertIn("open in another program", str(caught.exception))
         self.assertIn("part.stl", str(caught.exception))
         self.assertEqual(self.read("part.stl"), "old")

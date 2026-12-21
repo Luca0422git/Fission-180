@@ -19,7 +19,7 @@ has stepped back (something to redo): Ctrl+Z after the switch gives the broken s
 Ctrl+Y the switch.
 """
 
-from . import log, warn
+from . import log, picks, warn
 from . import transactions
 
 _busy = set()  # document names being repaired (a repair recomputes)
@@ -147,6 +147,8 @@ class _Observer:
             name = doc.Name
             if name in _busy or _in_history(doc):
                 return
+            if picks.operating(doc):
+                return  # (a step is on another face for a moment: after_operation)
             if not broken_native(doc):
                 return
             if _pending(doc):
@@ -159,6 +161,13 @@ class _Observer:
             QtCore.QTimer.singleShot(0, lambda: _later(name))
         except Exception as exc:
             warn("shell check after recompute failed: %s" % exc)
+
+
+def after_operation(doc):
+    """A timeline operation has settled which faces its steps rest on (timeline_ops.
+    recompute_kept, in its undo step): a shell that is still broken is switched now."""
+    if _observer is not None and not _in_history(doc) and broken_native(doc):
+        repair(doc)
 
 
 def _pending(doc):

@@ -1543,7 +1543,7 @@ def _leftovers():
     from . import versions_ui
 
     recovery = versions_ui.recovery()
-    return recovery.leftovers() if recovery is not None else []
+    return recovery.crashed() if recovery is not None else []
 
 
 def _recover():
@@ -1718,6 +1718,10 @@ class _Watch:
 
     def slotFinishSaveDocument(self, doc, filename):
         try:
+            from . import design_save
+
+            if design_save.is_stage(filename):
+                return  # (only on its way to the design)
             path = str(filename or doc.FileName)
             QtCore.QTimer.singleShot(0, lambda: _saved(path))
         except Exception as exc:

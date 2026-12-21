@@ -14,6 +14,8 @@ is the sketch's first size (first_size, unit tested):
 - it is a length, a radius or a diameter (an angle does not change with size);
 - no other dimension of a size exists (angles do not count), driving or hidden;
 - nothing in the sketch is fixed (Fix/Unfix) and nothing is projected: those cannot grow.
+A sketch a step already uses does not grow either (2026-12-21): a dimension put on the foot of
+a finished bracket shrank its whole outline to 40 %, and its holes were beside it.
 Every other constraint (coincident, parallel, tangent, equal, on the origin or an axis...)
 holds as before after a scale about the origin, so the sketch solves to exactly the scaled
 shape.
@@ -81,7 +83,10 @@ def applies(sketch, index):
     if not enabled():
         return False
     try:
-        from . import sketch_named_dimensions
+        from . import sketch_named_dimensions, sketch_ui
+
+        if sketch_ui.used_by_feature(sketch):
+            return False
 
         triples = [
             (c.Type, c.First, c.Second, getattr(c, "Third", NO_GEO)) for c in sketch.Constraints

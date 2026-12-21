@@ -23,6 +23,7 @@ Everything is one undo step.
 """
 import FreeCAD as App
 
+from . import transactions
 from . import bodies
 from . import merge_faces
 from . import parameters
@@ -473,6 +474,7 @@ def _run(doc, found, title, heal):
         raise DeleteError(found.get("refused") or "Select what to delete.")
     if not doc.UndoMode:
         doc.UndoMode = 1
+    timeline_ops.remember_references(doc)  # the steps after the gap keep their places (settle)
     doc.openTransaction(timeline_ops.transaction_title(title))  # (an AI call names it)
     made = []
     try:
@@ -503,7 +505,7 @@ def _run(doc, found, title, heal):
 
         direct.bake_before_commit(doc)  # a design without history: into the bodies
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         timeline_ops.recompute(doc)
         raise
     doc.commitTransaction()
@@ -623,12 +625,15 @@ def _neighbours_turn(shape, faces):
     try:
         import Part
 
+        from . import edge_faces
+
         face = faces[0]
         if not isinstance(face.Surface, Part.Plane):
             return False
         normal = face.Surface.Axis
+        sides = edge_faces.of(shape)
         for edge in face.Edges:
-            for other in shape.ancestorsOfType(edge, Part.Face):
+            for other in sides.faces(edge):
                 if other.isSame(face) or not isinstance(other.Surface, Part.Plane):
                     continue
                 if abs(other.Surface.Axis.dot(normal)) > 1e-3:

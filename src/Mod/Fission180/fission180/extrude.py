@@ -214,7 +214,9 @@ def _being_edited(sketch):
 
 def _stamp(sketch):
     try:
-        return sketch.Shape.hashCode()
+        from . import shape_id
+
+        return shape_id.of(sketch.Shape)
     except Exception:
         return None
 
@@ -239,6 +241,13 @@ def regions(sketch):
     return found
 
 
+def forget(doc_name):
+    """A design closed: what was kept of its sketches' areas goes (with the shapes held)."""
+    for store in (_EMPTY, _FACE_AREAS, _SLIVERS):
+        for key in [k for k in store if k[0] == doc_name]:
+            store.pop(key, None)
+
+
 _FACE_AREAS = {}  # (document, sketch) -> (shape stamp, {"InternalFaceN"})
 
 
@@ -248,8 +257,10 @@ def face_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _FACE_AREAS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
@@ -274,8 +285,10 @@ def sliver_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _SLIVERS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
@@ -648,23 +661,31 @@ def interior_point(face):
             return center
         u0, u1, v0, v1 = face.ParameterRange
         n = 20
-        points, inside = {}, set()
+        points, told = {}, {}
         for i in range(n + 1):
             for j in range(n + 1):
-                p = face.valueAt(u0 + (u1 - u0) * i / float(n), v0 + (v1 - v0) * j / float(n))
-                points[(i, j)] = p
-                if face.isInside(p, 1e-6, True):
-                    inside.add((i, j))
-        # Prefer a sample whose neighbours are inside too: clear of the edges.
-        deep = [
-            k
-            for k in inside
-            if all((k[0] + a, k[1] + b) in inside for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        ]
-        for pool in (deep, list(inside)):
-            if pool:
-                # the one nearest the middle (a ring: next to the hole)
-                return min((points[k] for k in pool), key=lambda p: (p - center).Length)
+                points[(i, j)] = face.valueAt(
+                    u0 + (u1 - u0) * i / float(n), v0 + (v1 - v0) * j / float(n)
+                )
+
+        def inside(key):
+            known = told.get(key)
+            if known is None:
+                known = told[key] = key in points and bool(face.isInside(points[key], 1e-6, True))
+            return known
+
+        # The one nearest the middle (a ring: next to the hole), looked for from the middle
+        # out: each isInside costs, and all 441 took 20 ms for each profile (3 s for the
+        # Extrude dialog of a sketch with 130). Preferred: a sample whose neighbours are
+        # inside too, clear of the edges.
+        order = sorted(points, key=lambda k: ((points[k] - center).Length, k))
+        around = ((1, 0), (-1, 0), (0, 1), (0, -1))
+        for k in order:
+            if inside(k) and all(inside((k[0] + a, k[1] + b)) for a, b in around):
+                return points[k]
+        for k in order:
+            if inside(k):
+                return points[k]
     except Exception:
         pass
     return center
@@ -871,6 +892,8 @@ def check_profiles(profiles, thin=False):
 def expand_whole(profiles):
     """Profiles with every "whole sketch" entry replaced by the sketch areas it covers
     (holes stay out), so a dialog can show and toggle them one by one."""
+    from . import sketch_regions
+
     found = []
     for obj, sub in normalize(profiles):
         if not (is_sketch(obj) and sub == ""):
@@ -878,9 +901,15 @@ def expand_whole(profiles):
             continue
         try:
             whole = [_to_global(f, obj) for f in _whole_sketch_faces(obj)]
+            boxes = []  # (looked at first: isInside of every face for every area took longer)
+            for w in whole:
+                box = w.BoundBox
+                box.enlarge(1e-3)
+                boxes.append(box)
             for name, face in regions(obj):
-                point = interior_point(face)
-                if any(w.isInside(point, 1e-6, True) for w in whole):
+                # any point in the area tells (areas never cross the outline)
+                point = sketch_regions.inner_point(face) or interior_point(face)
+                if any(b.isInside(point) and w.isInside(point, 1e-6, True) for w, b in zip(whole, boxes)):
                     found.append((obj, name))
         except Exception:
             found.append((obj, sub))
@@ -888,12 +917,16 @@ def expand_whole(profiles):
 
 
 def profile_label(profiles):
+    """What is picked, by the names the browser and the timeline show ("Sketch 2", not
+    FreeCAD's "Sketch001")."""
+    from .timeline_ops import shown_label
+
     profiles = normalize(profiles)
     if not profiles:
         return "Nothing selected"
     curves = [p for p in profiles if is_curve(p)]
     if curves:
-        names = sorted({obj.Label for obj, _ in profiles})
+        names = sorted({shown_label(obj) for obj, _ in profiles})
         areas = len(profiles) - len(curves)
         text = "%d curve%s" % (len(curves), "" if len(curves) == 1 else "s")
         if areas:
@@ -902,11 +935,11 @@ def profile_label(profiles):
     if len(profiles) == 1:
         obj, sub = profiles[0]
         if is_sketch(obj):
-            return "%s (whole sketch)" % obj.Label if not sub else "1 profile of %s" % obj.Label
+            return "%s (whole sketch)" % shown_label(obj) if not sub else "1 profile of %s" % shown_label(obj)
         if is_text(obj):
-            return "%s (text)" % obj.Label
-        return "1 face of %s" % obj.Label
-    names = sorted({obj.Label for obj, _ in profiles})
+            return "%s (text)" % shown_label(obj)
+        return "1 face of %s" % shown_label(obj)
+    names = sorted({shown_label(obj) for obj, _ in profiles})
     return "%d profiles (%s)" % (len(profiles), ", ".join(names))
 
 
@@ -988,22 +1021,16 @@ def extend_of(options, side=1):
 def adjacent_names(shape, face_name):
     """The face and the faces sharing an edge with it ("FaceN" names of `shape`): Fusion's
     To Adjacent Faces ends the extrusion on all of them as they are."""
-    import Part
+    from . import edge_faces
 
     face = shape.getElement(face_name)
     names = [face_name]
+    sides = edge_faces.of(shape)
     for edge in face.Edges:
-        try:
-            neighbours = shape.ancestorsOfType(edge, Part.Face)
-        except Exception:
-            continue
-        for other in neighbours:
-            for i, candidate in enumerate(shape.Faces, start=1):
-                if candidate.isSame(other):
-                    name = "Face%d" % i
-                    if name not in names:
-                        names.append(name)
-                    break
+        for other in sides.faces(edge):
+            number = sides.number(other)
+            if number is not None and "Face%d" % number not in names:
+                names.append("Face%d" % number)
     return names
 
 
@@ -1620,10 +1647,21 @@ class ExtrudeFeature:
                 faces, normal, spec, reach=[base.Shape] if has_base else [], wires=wires
             )
             self.tool = tool  # the extruded volume (body coordinates), for the cut preview
-            if operation == "Intersect":
-                result = base.Shape.common(tool)
-            elif operation == "Cut":
-                result = base.Shape.cut(tool)
+            if operation in ("Intersect", "Cut"):
+                from . import boolean_guard
+
+                # checked: a cut never adds material... (tried again, else refused)
+                try:
+                    result = boolean_guard.run(
+                        base.Shape,
+                        [tool],
+                        operation.lower(),
+                        what="Extrude",
+                        pieces=False,
+                        budget=boolean_guard.BUDGET // 2,
+                    )
+                except boolean_guard.BooleanRefused as exc:
+                    raise ExtrudeError(str(exc))
             elif has_base:
                 from .extrude_bodies import join_shape
 

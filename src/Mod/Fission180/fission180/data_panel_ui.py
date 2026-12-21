@@ -1729,7 +1729,8 @@ class DataPanel(QtWidgets.QWidget):
                     target = vui.copy_design(path, folder)
                 else:
                     target = dp.upload_target(folder, path)
-                    shutil.copy2(path, target)
+                    core.atomic_copy(path, target)  # (whole or not at all)
+                    shutil.copystat(path, target)
                     log("uploaded %s to %s" % (path, target))
                     commands.tell(
                         "%s is in the project: double-click it to open it."

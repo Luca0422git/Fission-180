@@ -13,6 +13,7 @@ import errno
 import os
 import re
 import shutil
+import struct
 import tempfile
 import zipfile
 
@@ -117,17 +118,32 @@ def unit_factor(unit):
     raise ExportError("Unknown unit type: %s" % unit)
 
 
+NAME_BYTES = 200  # of the 255 a file system takes: the rest is for endings and numbers
+
+
+def _short(name):
+    """`name` cut to NAME_BYTES, never inside a letter."""
+    raw = name.encode("utf-8", "ignore")
+    if len(raw) <= NAME_BYTES:
+        return name
+    return raw[:NAME_BYTES].decode("utf-8", "ignore").strip(" .")
+
+
 def safe_name(text, fallback="design"):
-    """A file name without the characters Windows and Linux refuse."""
+    """A file name without the characters Windows and Linux refuse, not a Windows device
+    (CON, COM1...) and not too long for a file."""
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", (text or "").strip()).strip(". ")
-    return os_files.usable(cleaned) or fallback
+    return _short(os_files.usable(cleaned)) or fallback
 
 
 def with_extension(path, extension):
     base, ext = os.path.splitext(path)
     if ext.lower() == extension.lower():
         return path
-    return path + extension
+    folder, name = os.path.split(path)
+    if name.strip(". "):  # ("part." typed: part.stl, not part..stl)
+        name = name.rstrip(". ")
+    return os.path.join(folder, name) + extension
 
 
 def body_file_names(labels, folder, base, extension):
@@ -135,7 +151,7 @@ def body_file_names(labels, folder, base, extension):
     used = set()
     out = []
     for label in labels:
-        name = "%s-%s" % (base, safe_name(label, "body"))
+        name = safe_name("%s-%s" % (base, safe_name(label, "body")))
         candidate, n = name, 1
         while candidate.lower() in used:
             n += 1
@@ -305,12 +321,50 @@ def _scaled(mesh, factor):
     return copy
 
 
+def cut_off(path, triangles=None):
+    """Is the end of this file missing? FreeCAD's writers (STL, 3MF, OBJ, DXF) do not notice a
+    disk that fills up and say nothing (files bug hunt, 2026-12-21), so every format is asked
+    for its own end mark; an OBJ has none: its triangles are counted when their number is
+    given. False for a kind of file not known here."""
+    kind = os.path.splitext(path)[1].lower()
+    size = os.path.getsize(path)
+    with open(path, "rb") as handle:
+        head = handle.read(84)
+        handle.seek(max(0, size - 400))
+        tail = handle.read().rstrip()
+    if kind == ".stl":
+        count = struct.unpack("<I", head[80:84])[0] if len(head) == 84 else -1
+        if size == 84 + 50 * count:
+            return False
+        return not (head.lstrip().startswith(b"solid") and b"endsolid" in tail[-300:])
+    if kind in (".3mf", ".usdz"):
+        try:
+            with zipfile.ZipFile(path) as archive:
+                return archive.testzip() is not None
+        except Exception:
+            return True
+    if kind in (".step", ".stp"):
+        return not tail.endswith(b"END-ISO-10303-21;")
+    if kind in (".igs", ".iges"):  # the last line is the Terminate section
+        return tail.splitlines()[-1][72:73] != b"T"
+    if kind == ".dxf":
+        return tail.splitlines()[-1].strip() != b"EOF"
+    if kind == ".pdf":
+        return b"%%EOF" not in tail
+    if kind == ".obj" and triangles is not None:
+        with open(path, "rb") as handle:
+            return sum(1 for line in handle if line[:2] == b"f ") < triangles
+    return False
+
+
 @contextlib.contextmanager
-def _whole(path):
+def _whole(path, error=None, triangles=None):
     """Write `path` whole or not at all: the writer gets the same name in a hidden folder
-    beside it, moved into place once it is written. A write that stops half-way (a full
-    disk, an error, Fission 180 closed or killed) leaves no broken file under the final
-    name, and an older file of that name stays until the new one is whole."""
+    beside it, moved into place once it is written and its end is there (cut_off). A write
+    that stops half-way (a full disk, an error, Fission 180 closed or killed) leaves no broken
+    file under the final name, and an older file of that name stays until the new one is
+    whole. error: the exception a problem is raised as (default ExportError)."""
+    error = error or ExportError
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
     temp = tempfile.mkdtemp(prefix=".fission180-part-", dir=folder)
@@ -318,24 +372,29 @@ def _whole(path):
     try:
         yield part
         if not os.path.isfile(part) or os.path.getsize(part) == 0:
-            raise ExportError("The file could not be written: nothing came out. Nothing was saved.")
+            raise error("The file could not be written: nothing came out. Nothing was saved.")
+        if cut_off(part, triangles):
+            raise OSError(errno.ENOSPC, "cut off")
         try:
             os_files.replace_file(part, path)
         except PermissionError as exc:
             # (the folder takes files, `part` was written there: it is the old file that is held)
             if os.path.isfile(path):
-                raise ExportError(os_files.held_text(path)) from exc
+                raise error(os_files.held_text(path)) from exc
             raise
     except OSError as exc:
-        raise ExportError(write_problem(exc)) from exc
+        raise error(write_problem(exc)) from exc
     finally:
         shutil.rmtree(temp, ignore_errors=True)
+
+
+whole = _whole  # (the other modules' exports)
 
 
 def write_problem(exc):
     """Words for a person for a file that could not be written."""
     code = getattr(exc, "errno", None)
-    if code in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
+    if code in (errno.ENOSPC, errno.EFBIG, getattr(errno, "EDQUOT", -1)):
         return (
             "The disk is full: free some space, or export to another place, and try again. "
             "Nothing was saved."
@@ -357,7 +416,8 @@ def write_meshes(named_meshes, path, fmt, unit="Millimeter"):
     written whole or not at all (_whole)."""
     if not named_meshes:
         raise ExportError("There is nothing to export.")
-    with _whole(path) as part:
+    triangles = sum(mesh.CountFacets for _name, mesh in named_meshes)
+    with _whole(path, triangles=triangles) as part:
         total = _write_meshes(named_meshes, part, fmt, unit)
     return total
 

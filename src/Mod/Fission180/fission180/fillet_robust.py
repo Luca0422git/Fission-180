@@ -1605,7 +1605,7 @@ def _inside_outside(shape, items):
 
 def _edges_at(shape, vertex):
     """Indexes (1-based) of the edges of `shape` that end at `vertex`."""
-    import Part
+    from . import edge_faces
 
     table = _table(shape)
     by_hash = table["by_hash"]
@@ -1613,7 +1613,7 @@ def _edges_at(shape, vertex):
         for i, candidate in enumerate(table["edges"], start=1):
             by_hash.setdefault(candidate.hashCode(), []).append((i, candidate))
     try:
-        around = shape.ancestorsOfType(vertex, Part.Edge)
+        around = edge_faces.around(shape, vertex, "Edge")
     except Exception:
         around = []
     found = []
@@ -2015,6 +2015,8 @@ def _tangent_ends(shape, items):
     smoothly (no corner left) although they meet at a corner along the edge: a tube that
     leaves a round housing at a tangent. A blend of one size cannot end there, and
     OpenCASCADE builds none on such an edge at any size."""
+    from . import edge_faces
+
     found = []
     for item in items:
         try:
@@ -2027,6 +2029,10 @@ def _tangent_ends(shape, items):
                 point = edge.valueAt(parameter)
                 normals = []
                 for face in faces:
+                    known = edge_faces.big(face)
+                    if known is not None:
+                        normals.append(known.normal(point))
+                        continue
                     u, v = face.Surface.parameter(point)
                     normals.append(face.normalAt(u, v))
                 if min(n.Length for n in normals) < 1e-9:

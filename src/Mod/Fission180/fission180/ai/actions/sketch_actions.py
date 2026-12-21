@@ -12,7 +12,7 @@ import FreeCAD as App
 
 from ... import warn
 from ..executor import UserError, json_result
-from . import action
+from . import action, sketch_checks
 
 POS = {"whole": 0, "start": 1, "end": 2, "center": 3}
 POS_NAMES = {0: "whole", 1: "start", 2: "end", 3: "center"}
@@ -366,6 +366,25 @@ def _inside(sketch, face):
     return _local(sketch, face.CenterOfMass)
 
 
+def _changed(ctx, sketch, work):
+    """ctx.change(work) (one undo step). When it is refused, the curves lie exactly where they
+    were: FreeCAD's solver starts again from where the failed try left them, so the recompute
+    after taking it back moved the loose ones (a slot by 0.5 mm, for a refused Extend)."""
+    from ... import sketch_geometry
+
+    shot = sketch_geometry.snapshot(sketch)
+    try:
+        return ctx.change(work)
+    except BaseException:
+        try:
+            if len(sketch.Geometry) == len(shot) and sketch_geometry.moved(sketch, shot):
+                sketch_geometry.restore(sketch, shot)
+                sketch.Document.recompute()
+        except Exception as exc:
+            warn("AI sketch: the curves were not put back: %s" % exc)
+        raise
+
+
 # -- drawing ------------------------------------------------------------------------------------
 @action("add_to_sketch")
 def add_to_sketch(ctx, args):
@@ -378,14 +397,25 @@ def add_to_sketch(ctx, args):
     construction = bool(args.get("construction"))
 
     notes = []
+    held = {c.Name.split(".", 1)[0] for c in sketch.Constraints if c.Name}
+    for item in args.get("geometry") or []:
+        if item.get("name") in held and not {"line", "polyline"} & set(item):
+            raise UserError(
+                "%s has dimensions called %s.<something> already (get_sketch lists them): give the "
+                "new shape another name." % (sketch.Name, item["name"])
+            )
+    # (unnamed shapes' dimensions are called g<number>.width...: a number not used yet. The
+    # count of the constraints alone came round again after some were deleted, and the shape was
+    # refused: "Duplicate constraint not allowed")
+    taken = [int(n[1:]) for n in held if n[:1] == "g" and n[1:].isdigit()]
+    number = max([len(sketch.Constraints)] + [n + 1 for n in taken])
 
     def work(merge=True):
         first = len(sketch.Geometry)
         left = ctx.untied = dict(ctx.formulas)  # (a parameter given as a size drives it)
         if args.get("geometry"):
-            first_index = len(sketch.Constraints)
-            core.draw(sketch, args["geometry"], first_index=first_index, notes=notes)
-            formulas.bind_geometry(sketch, args["geometry"], left, first_index)
+            core.draw(sketch, args["geometry"], first_index=number, notes=notes)
+            formulas.bind_geometry(sketch, args["geometry"], left, number)
         if args.get("curves"):
             draw_curves(sketch, args["curves"], "add_to_sketch")
         added = list(range(first, len(sketch.Geometry)))
@@ -400,7 +430,7 @@ def add_to_sketch(ctx, args):
         return added, merged
 
     before = _broken(doc)
-    added, merged = _change_merged(ctx, work)
+    added, merged = _change_merged(ctx, sketch, work)
     said = "".join(" " + note for note in dict.fromkeys(notes + merged))
     return ctx.done(
         "Done: %s. New curves %s in %s.%s" % (ctx.title, _span(added), sketch.Name, said),
@@ -424,16 +454,16 @@ def _merge_twins(sketch, added, guides_too=False):
         raise sketch_used_up.MergeRefused(str(exc))
 
 
-def _change_merged(ctx, work):
-    """ctx.change(work) (one undo step); when merging the new lines would leave the sketch
+def _change_merged(ctx, sketch, work):
+    """_changed(ctx, sketch, work) (one undo step); when merging the new lines would leave the sketch
     worse (sketch_used_up.MergeRefused), it is all taken back and done again without the
     merge, and the answer says the line stays as given. Returns work's (added, sentences)."""
     from ... import sketch_used_up
 
     try:
-        return ctx.change(work)
+        return _changed(ctx, sketch, work)
     except sketch_used_up.MergeRefused as exc:
-        added, merged = ctx.change(lambda: work(False))
+        added, merged = _changed(ctx, sketch, lambda: work(False))
         return added, merged + [
             "A new line runs along a line already there and stays as given: taking out the "
             "stretch they share %s." % exc
@@ -477,6 +507,7 @@ def _invalid(sketch):
                 continue
             numbers = ", ".join("#%d" % i for i in found)
             text, _n = sketch_explain.words(sketch, found)
+            text = sketch_checks.with_indexes(sketch, text)
             named = (" (%s)" % text) if text else ""
             return "%s, with %s." % (
                 head, what % ("" if len(found) == 1 else "s", numbers + named)
@@ -497,8 +528,8 @@ def _con(*args):
     return Sketcher.Constraint(*args)
 
 
-def _constraint(sketch, kind, items):
-    refs = [_ref(i) for i in items]
+def _constraint(sketch, kind, refs):
+    """The Sketcher constraints of a kind for its items (looked at: sketch_checks)."""
     g1, p1 = refs[0]
     g2, p2 = refs[1] if len(refs) > 1 else (None, 0)
     if kind == "coincident":
@@ -507,7 +538,10 @@ def _constraint(sketch, kind, items):
         if p1 or p2:
             point, curve = ((g1, p1), g2) if p1 else ((g2, p2), g1)
             return [_con("PointOnObject", point[0], point[1], curve)]
-        raise UserError("coincident needs at least one point (start, end or center).")
+        raise UserError(
+            "coincident needs at least one point (start, end or center): two whole curves "
+            "cannot be made coincident (collinear, concentric or tangent may be meant)."
+        )
     if kind == "point_on":
         if not p1 or p2:
             raise UserError("point_on takes a point first, then a whole curve.")
@@ -517,41 +551,99 @@ def _constraint(sketch, kind, items):
         if len(refs) == 1:
             return [_con(word, g1)]
         if not (p1 and p2):
-            raise UserError("%s of two items needs two points." % kind)
+            raise UserError(
+                "%s of two items needs two points (start, end or center); one line alone takes "
+                "it whole." % kind
+            )
         return [_con(word, g1, p1, g2, p2)]
-    if kind in ("parallel", "perpendicular", "equal", "collinear"):
+    if kind in ("parallel", "equal", "collinear"):
         word = {"collinear": "Tangent"}.get(kind, kind.capitalize())
         return [_con(word, g1, g2)]  # (FreeCAD's line-line tangency is collinearity)
-    if kind in ("tangent", "smooth"):
+    if kind in ("tangent", "smooth", "perpendicular"):
+        word = "Perpendicular" if kind == "perpendicular" else "Tangent"
         if p1 and p2:
-            return [_con("Tangent", g1, p1, g2, p2)]
-        return [_con("Tangent", g1, g2)]
+            return [_con(word, g1, p1, g2, p2)]
+        if p1:
+            return [_con(word, g1, p1, g2)]
+        return [_con(word, g1, g2)]
     if kind == "concentric":
         return [_con("Coincident", g1, 3, g2, 3)]
-    if kind == "midpoint":
-        point, line = (refs[0], refs[1][0]) if refs[0][1] else (refs[1], refs[0][0])
-        if not point[1]:
-            raise UserError("midpoint takes a point (start, end or center) and a line.")
-        geo = sketch.Geometry[line] if line >= 0 else None
-        if geo is None or geo.TypeId != "Part::GeomLineSegment":
-            raise UserError("midpoint here takes a line (for an arc use Fusion's dialog).")
-        return [_con("Symmetric", line, 1, line, 2, point[0], point[1])]
-    if kind == "symmetric":
+    if kind == "midpoint":  # (of a line; an arc's: _by_tool)
+        return [_con("Symmetric", g2, 1, g2, 2, g1, p1)]
+    if kind == "symmetric":  # (two points; whole curves: _by_tool)
         g3, p3 = refs[2]
-        if not (p1 and p2):
-            raise UserError(
-                "symmetric takes two points (start, end or center), then a line "
-                "or a point to mirror about."
-            )
         if p3:
             return [_con("Symmetric", g1, p1, g2, p2, g3, p3)]
         return [_con("Symmetric", g1, p1, g2, p2, g3)]
     if kind == "fix":
         if not p1:
             return [_con("Block", g1)]
+        # (from the origin, as the SKETCH tab's Fix makes it: Unfix looks for it so. As
+        # "point 0 at x" it could never be unfixed: the AI sketch hunt, 2026-12-21)
         point = sketch.getPoint(g1, p1)
-        return [_con("DistanceX", g1, p1, point.x), _con("DistanceY", g1, p1, point.y)]
+        return [
+            _con("DistanceX", -1, 1, g1, p1, point.x),
+            _con("DistanceY", -1, 1, g1, p1, point.y),
+        ]
     raise UserError("Unknown constraint %r." % kind)
+
+
+def _by_tool(sketch, kind, refs):
+    """The SKETCH tab's own tool for what FreeCAD has no single constraint for: a point at an
+    arc's middle, two curves mirrored, a spline or ellipse touching a curve. None: a plain
+    constraint does it (_constraint)."""
+    from ... import sketch_constrain_tools as tools
+
+    cls = None
+    if kind == "midpoint" and sketch_checks.kind_of(sketch, refs[1][0]) not in sketch_checks.LINE:
+        cls = tools.Midpoint
+    elif kind == "symmetric" and not refs[0][1]:
+        cls = tools.Symmetry
+    elif kind in ("tangent", "smooth", "perpendicular"):
+        cls = tools.Perpendicular if kind == "perpendicular" else tools.Tangent
+        if refs[0][1]:
+            # the ends given: a join (Coincident) that is there already gives way to it, as in
+            # the SKETCH tab (it was refused: "the Coincident already makes it so")
+            form = _constraint(sketch, kind, refs)
+
+            class _AtEnds(cls):
+                replace_first = True
+
+                def forms(self, _picks):
+                    return [form]
+
+            cls = _AtEnds
+    if cls is None:
+        return None
+    tool = _tool(cls, sketch)
+    del tool.note  # (_tool's text hid the class's note())
+    return tool
+
+
+def _constrain_by_tool(ctx, sketch, tool, refs):
+    """tool.constrain_one, as its last click does: (constraints added, the tool's note).
+    Raises UserError with its words."""
+    from ... import sketch_constrain_tools as tools
+
+    count = len(sketch.Constraints)
+    try:
+        outcome = tool.constrain_one(refs)
+    except tools.TakeBack as exc:
+        outcome = exc.outcome
+    except ValueError as exc:
+        raise UserError("%s: %s" % (tool.title, str(exc).rstrip(".") + "."))
+    if outcome is None or not outcome.ok:
+        text = outcome.text if outcome is not None else "%s: could not be added." % tool.title
+        raise UserError(
+            _explained(ctx, sketch, text, outcome.culprits if outcome is not None else [])
+        )
+    now = len(sketch.Constraints)
+    if now > count:
+        return list(range(count, now)), outcome.note or ""
+    return [now - 1], (
+        "it takes the place of constraints that said the same: indexes have moved, call "
+        "get_sketch again"
+    )
 
 
 def _check_items(sketch, items):
@@ -560,8 +652,8 @@ def _check_items(sketch, items):
         curve = int(item["curve"])
         if curve >= count or curve < -2:
             raise UserError(
-                "The sketch has no curve %d (it has 0 to %d; -1 / -2 are its x / y "
-                "axes)." % (curve, count - 1)
+                "The sketch has no curve %d (it has %s; -1 / -2 are its x / y "
+                "axes)." % (curve, _count_said(count))
             )
 
 
@@ -593,6 +685,7 @@ def _explained(ctx, sketch, text, culprits):
         # (headless, or a sketch nobody can see: hidden after an extrude, its body hidden;
         # the rings and the selection would show nothing, review X6)
         text = text.replace(sketch_explain_core.SHOWN, "")
+    text = sketch_checks.with_indexes(sketch, text)
     if culprits:
         text = text.rstrip().rstrip(".") + (
             " (constraint%s %s of %s: get_sketch lists them, sketch_delete removes one)."
@@ -642,6 +735,25 @@ def _listed(sketch, new):
     return sorted(i for i in redundant if i not in new and i in near)
 
 
+def _unmet(sketch, title, added):
+    """The solver found no way to meet the constraints `added` and names nothing they fight:
+    what else is on those curves, as the place to look, or that nothing is (it always said
+    they do "not fit the sketch's other constraints", also in a sketch without any)."""
+    from ... import sketch_explain, sketch_explain_core
+
+    near = set()
+    for index in added:
+        near |= set(sketch_explain._neighbours(sketch, index))
+    words, _count = sketch_explain.words(sketch, sorted(near - set(added)))
+    if words:
+        return sketch_explain_core.refused_unmet(title, words)
+    return (
+        "%s: not added, the solver finds no way to meet it with these curves as they are. "
+        "Nothing else holds them: check the items and the value, or draw the curves nearer to "
+        "where they should end up first." % title
+    )
+
+
 def _add_checked(ctx, sketch, constraints, title):
     """Add constraints; if one conflicts with the sketch or says what it says already, take
     them out again and say which constraints it fights or repeats, in the words the
@@ -665,6 +777,8 @@ def _add_checked(ctx, sketch, constraints, title):
         if finding:
             sketch_explain.log_finding("AI " + title, sketch, finding)
             text = sketch_explain.refusal(sketch, title, finding)
+            if finding.kind == "conflict" and not finding.culprits:
+                text = _unmet(sketch, title, added)
             text = _explained(ctx, sketch, text, finding.culprits)
         for index in sorted(added, reverse=True):
             sketch.delConstraint(index)
@@ -684,17 +798,18 @@ def _tool_constraint(ctx, sketch, kind, items):
     the tool's note)."""
     from ... import sketch_constrain_tools as tools
 
-    picks = [_ref(i) for i in items]
+    picks = sketch_checks.constraint(sketch, kind, [_ref(i) for i in items])
     first = len(sketch.Constraints)
     if kind == "unfix":
         tool = _tool(tools.Fix, sketch)
         item = picks[0]
-        if item[1] != 0 and sketch.Geometry[item[0]].TypeId == "Part::GeomPoint":
-            item = (item[0], 0)
+        if not tool.is_fixed(item) and not item[1] and tool.is_fixed((item[0], 1)):
+            item = (item[0], 1)  # (a sketch point locked by its two distances)
         if not tool.is_fixed(item):
             raise UserError(
-                "Unfix: curve %d%s is not fixed."
-                % (item[0], "" if not item[1] else " point %s" % POS_NAMES.get(item[1]))
+                "Unfix: %s is not fixed (get_sketch lists the constraints: a fixed curve has a "
+                "Block, a fixed point a DistanceX and a DistanceY from the origin)."
+                % sketch_checks.said_item(sketch, item)
             )
         tools.Fix._unfix(tool, item)
         return [], "freed"
@@ -759,7 +874,7 @@ def sketch_constraint(ctx, args):
             return added, note
 
         before = _broken(doc)
-        added, note = ctx.change(own)
+        added, note = _changed(ctx, sketch, own)
         return ctx.done(
             "Done: %s%s%s."
             % (
@@ -775,16 +890,30 @@ def sketch_constraint(ctx, args):
             before,
         )
 
+    kind = args["kind"]
+    refs = sketch_checks.constraint(sketch, kind, [_ref(i) for i in args["items"]])
+
     def work():
-        added = _add_checked(
-            ctx, sketch, _constraint(sketch, args["kind"], args["items"]), _title(args["kind"])
-        )
+        solved = sketch.solve() == 0  # (in the undo step: a solve moves loose curves a little)
+        tool = _by_tool(sketch, kind, refs)
+        if tool is not None:
+            added, said = _constrain_by_tool(ctx, sketch, tool, refs)
+        else:
+            added, said = _add_checked(
+                ctx, sketch, _constraint(sketch, kind, refs), _title(kind)
+            ), ""
         doc.recompute()
-        return added
+        if solved and sketch.solve() != 0:
+            # (it fitted when it was tried, and not when the sketch was solved again: a sketch
+            # that conflicts was answered with "Done")
+            raise UserError(_invalid(sketch))
+        return added, said
 
     before = _broken(doc)
-    added = ctx.change(work)
-    note = " (tangent: the solver keeps G1 here)" if args["kind"] == "smooth" else ""
+    added, said = _changed(ctx, sketch, work)
+    note = " (tangent: the solver keeps G1 here)" if kind == "smooth" else ""
+    if said:
+        note += " (%s)" % said.rstrip(".")
     return ctx.done(
         "Done: %s%s, constraint %s of %s.%s"
         % (ctx.title, note, _span(added), sketch.Name, _freedom(sketch)),
@@ -806,6 +935,9 @@ def _measured(sketch, kind, refs):
         geo = sketch.Geometry[refs[0][0]]
         return geo.Radius * (2.0 if kind == "diameter" else 1.0)
     if kind == "angle":
+        if len(refs) == 1 and sketch_checks.kind_of(sketch, refs[0][0]) == "ArcOfCircle":
+            geo = sketch.Geometry[refs[0][0]]  # (how far it goes round)
+            return math.degrees(geo.LastParameter - geo.FirstParameter)
 
         def direction(g):
             if g == -1:
@@ -821,9 +953,13 @@ def _measured(sketch, kind, refs):
     if len(refs) == 1:
         geo = sketch.Geometry[refs[0][0]]
         delta = geo.EndPoint - geo.StartPoint
-    elif refs[1][1] == 0:  # a point and a line
-        geo = sketch.Geometry[refs[1][0]]
+    elif refs[1][1] == 0:  # a point and a line, a circle or an axis
         point = _point(sketch, refs[0])
+        if refs[1][0] < 0:
+            return abs(point.y if refs[1][0] == -1 else point.x)
+        geo = sketch.Geometry[refs[1][0]]
+        if hasattr(geo, "Radius"):
+            return abs((point - geo.Center).Length - geo.Radius)
         line = geo.EndPoint - geo.StartPoint
         foot = geo.StartPoint + line * ((point - geo.StartPoint).dot(line) / line.dot(line))
         delta = point - foot
@@ -835,6 +971,10 @@ def _measured(sketch, kind, refs):
     if kind == "distance_y":
         return delta.y
     return delta.Length
+
+
+def _count_said(count):
+    return "none" if not count else ("only 0" if count == 1 else "0 to %d" % (count - 1))
 
 
 def _dimension(kind, refs, value):
@@ -876,36 +1016,18 @@ def _dimension(kind, refs, value):
     return _con(word, g1, p1, g2, p2, value)
 
 
-_CURVE_WORDS = {
-    "LineSegment": "line",
-    "Circle": "circle",
-    "ArcOfCircle": "arc",
-    "Ellipse": "ellipse",
-    "ArcOfEllipse": "elliptical arc",
-    "BSplineCurve": "spline",
-    "Point": "point",
-}
+def _formula_value(doc, text, angle):
+    """What a formula for a dimension gives now (mm or degrees). Raises ParameterError with
+    what is wrong with it, UserError when it gives no number (a division by 0)."""
+    from ... import parameters
 
-
-def _check_curve_kind(sketch, kind, refs):
-    """A radius or diameter of a line, a length of a circle: refused with the curve's kind
-    (FreeCAD's solver refused it, and the answer said it did not fit the other constraints)."""
-    index, pos = refs[0]
-    if index < 0 or index >= len(sketch.Geometry):
-        return
-    name = type(sketch.Geometry[index]).__name__
-    word = _CURVE_WORDS.get(name, name)
-    if kind in ("radius", "diameter") and name not in ("Circle", "ArcOfCircle"):
+    value = parameters.read(doc, text, "angle" if angle else "length", unit="mm").value
+    if value is None or not math.isfinite(value):
         raise UserError(
-            "Curve %d is a %s: a %s goes on a circle or an arc (get_sketch lists the curves "
-            "with their type)." % (index, word, kind)
+            "%s gives no number now (it divides by zero): change the formula or the parameters "
+            "in it." % text.strip()
         )
-    if kind in ("distance", "distance_x", "distance_y") and len(refs) == 1 and not pos:
-        if name != "LineSegment":
-            raise UserError(
-                "Curve %d is a %s: a %s of one item is a line's length (a circle takes a "
-                "diameter; give two items for a distance between points)." % (index, word, kind)
-            )
+    return value
 
 
 @action("sketch_dimension")
@@ -914,16 +1036,21 @@ def sketch_dimension(ctx, args):
 
     sketch = _sketch(ctx, args["sketch"])
     _check_items(sketch, args["items"])
-    refs = [_ref(i) for i in args["items"]]
     kind = args["kind"]
-    _check_curve_kind(sketch, kind, refs)
+    refs = sketch_checks.dimension(sketch, kind, [_ref(i) for i in args["items"]])
     doc = sketch.Document
+    arc = kind == "angle" and len(refs) == 1 and sketch_checks.kind_of(
+        sketch, refs[0][0]
+    ) == "ArcOfCircle"
+    if args.get("name"):
+        sketch_checks.free_name(sketch, args["name"], "sketch_dimension")
     if "value" in args:
         value = float(args["value"])
+        sketch_checks.size(kind, value, arc)
     else:
+        # (the formula first: a wrong one was answered with what the dimension fights)
+        sketch_checks.size(kind, _formula_value(doc, args["expression"], kind == "angle"), arc)
         value = _measured(sketch, kind, refs)
-    if kind in ("radius", "diameter", "distance") and value <= 0:
-        raise UserError("A %s must be more than 0." % kind)
 
     def work():
         added = _add_checked(ctx, sketch, [_dimension(kind, refs, value)], "Dimension")
@@ -940,7 +1067,7 @@ def sketch_dimension(ctx, args):
         return index
 
     before = _broken(doc)
-    index = ctx.change(work)
+    index = _changed(ctx, sketch, work)
     shown = sketch.getDatum(index)
     return ctx.done(
         "Done: %s, constraint %d of %s = %s.%s"
@@ -977,10 +1104,16 @@ def set_sketch_dimension(ctx, args):
     else:
         index = int(args["index"])
         if index >= len(sketch.Constraints):
-            raise UserError("%s has no constraint %d." % (sketch.Name, index))
+            raise UserError(
+                "%s has no constraint %d (it has %s: get_sketch lists them)."
+                % (sketch.Name, index, _count_said(len(sketch.Constraints)))
+            )
     c = sketch.Constraints[index]
     if c.Type not in DIMENSION_TYPES:
-        raise UserError("Constraint %d is a %s, not a dimension." % (index, c.Type))
+        raise UserError(
+            "Constraint %d is a %s, not a dimension: it has no value to change (get_sketch lists "
+            "the dimensions with their value; sketch_dimension adds one)." % (index, c.Type)
+        )
     path = ".Constraints[%d]" % index
 
     from ... import sketch_explain_core
@@ -997,6 +1130,11 @@ def set_sketch_dimension(ctx, args):
             wanted = parameters.read(doc, args["expression"], kind, unit="mm").value
         except Exception:
             wanted = None  # (parameters._set says what is wrong with it)
+        if wanted is not None and not math.isfinite(wanted):
+            _formula_value(doc, args["expression"], c.Type == "Angle")
+    if wanted is not None and c.Type == "Angle":
+        sketch_checks.size("angle", wanted, c.Second in (None, -2000) and c.First >= 0
+                           and sketch_checks.kind_of(sketch, c.First) == "ArcOfCircle")
     if wanted is not None and sketch_explain_core.bad_size(c.Type, wanted, offset):
         if _offset_dimension(sketch, c):
             raise UserError(
@@ -1046,7 +1184,7 @@ def set_sketch_dimension(ctx, args):
             raise conflict()
 
     before = _broken(doc)
-    ctx.change(work)
+    _changed(ctx, sketch, work)
     return ctx.done(
         "Done: %s = %s."
         % (
@@ -1056,6 +1194,30 @@ def set_sketch_dimension(ctx, args):
         doc,
         before,
     )
+
+
+def _drop_repeated(sketch):
+    """After a delete: FreeCAD ties what is left at a corner to each other, and a constraint
+    can then say what others say (the sketch was left invalid, "It has a redundant
+    constraint"). Those go too, the ones that are no dimension. Returns the sentence saying
+    so, or ""."""
+    gone = []
+    for _ in range(8):
+        if sketch.solve() == 0 or sketch.ConflictingConstraints:
+            break
+        cons = sketch.Constraints
+        found = [
+            i - 1
+            for i in sketch.RedundantConstraints
+            if 0 < i <= len(cons) and cons[i - 1].Type not in DIMENSION_TYPES
+        ]
+        if not found:
+            break
+        gone.append(cons[max(found)].Type)
+        sketch.delConstraint(max(found))
+    if not gone:
+        return ""
+    return " Of these, %s went because the others say the same now." % ", ".join(gone)
 
 
 @action("sketch_delete")
@@ -1069,10 +1231,16 @@ def sketch_delete(ctx, args):
     kept = _kept_picks(sketch, args.get("kept") or [], "sketch_delete")
     for index in curves:
         if index >= len(sketch.Geometry):
-            raise UserError("%s has no curve %d." % (sketch.Name, index))
+            raise UserError(
+                "%s has no curve %d (it has %s: get_sketch lists them)."
+                % (sketch.Name, index, _count_said(len(sketch.Geometry)))
+            )
     for index in constraints:
         if index >= len(sketch.Constraints):
-            raise UserError("%s has no constraint %d." % (sketch.Name, index))
+            raise UserError(
+                "%s has no constraint %d (it has %s: get_sketch lists them)."
+                % (sketch.Name, index, _count_said(len(sketch.Constraints)))
+            )
     # a point held at an arc's middle goes as one constraint, its hidden helpers with it
     # (sketch_arc_middle.delete_also, as Delete in the window)
     from ... import sketch_arc_middle, sketch_dimension_names
@@ -1101,9 +1269,12 @@ def sketch_delete(ctx, args):
 
     taken = {}
 
+    before_count = (len(sketch.Geometry), len(sketch.Constraints))
+
     def work():
         from ... import sketch_external
 
+        solved = sketch.solve() == 0
         for index in constraints:
             sketch.delConstraint(index)
         if curves:
@@ -1112,18 +1283,25 @@ def sketch_delete(ctx, args):
             taken["projected"] = sketch_external.take_curves(sketch, projected)[0]
         if kept:
             taken["kept"] = _take_kept(sketch, kept, break_link=False)
+        if solved:
+            taken["repeated"] = _drop_repeated(sketch)
         doc.recompute()
 
     before = _broken(doc)
-    ctx.change(work)
-    words = "%d curve(s) and %d constraint(s)" % (len(curves), len(constraints))
+    _changed(ctx, sketch, work)
+    # (what really went: a curve takes the constraints on it along; "0 constraint(s)" was said)
+    words = "%d curve(s) and %d constraint(s)" % (
+        max(len(curves), before_count[0] - len(sketch.Geometry)),
+        max(len(constraints), before_count[1] - len(sketch.Constraints)),
+    )
     if projected or kept:
         words += ", %d projected curve(s) and %d kept curve(s)" % (
             taken.get("projected", 0),
             taken.get("kept", 0),
         )
     return ctx.done(
-        "Done: deleted %s of %s. Indexes have moved: call get_sketch again." % (words, sketch.Name),
+        "Done: deleted %s of %s.%s Indexes have moved: call get_sketch again."
+        % (words, sketch.Name, taken.get("repeated") or ""),
         doc,
         before,
     )
@@ -1152,7 +1330,7 @@ def sketch_break_link(ctx, args):
             raise UserError("sketch_break_link: nothing became %s's own." % sketch.Name)
 
     before = _broken(doc)
-    ctx.change(work)
+    _changed(ctx, sketch, work)
     parts = []
     if projected:
         own = made.get("own") or []
@@ -1197,6 +1375,18 @@ def sketch_text(ctx, args):
         if key in args:
             spec[key] = args[key]
     spec["corner"] = tuple(args.get("corner", (0.0, 0.0)))
+    note = ""
+    if args.get("font"):
+        # (a font that is not on this computer is replaced: the answer said nothing of it)
+        try:
+            used = text.resolve_font(spec["font"], spec["bold"], spec["italic"])[3]
+            if text.resolve_font(spec["font"], spec["bold"], spec["italic"])[4]:
+                note = (
+                    " The font %r is not installed on this computer: the text uses %r."
+                    % (spec["font"], used)
+                )
+        except text.TextError as exc:
+            raise UserError(str(exc))
     if not spec.get("width") or not spec.get("frame_height"):
         try:
             info = text.resolve_font(spec["font"], spec["bold"], spec["italic"])[0]
@@ -1219,9 +1409,10 @@ def sketch_text(ctx, args):
         return obj
 
     before = _broken(doc)
-    obj = ctx.change(work)
+    obj = _changed(ctx, sketch, work)
     return ctx.done(
-        "Done: %s. Its id is %r: extrude it with profile %r." % (ctx.title, obj.Name, obj.Name),
+        "Done: %s. Its id is %r: extrude it with profile %r.%s"
+        % (ctx.title, obj.Name, obj.Name, note),
         doc,
         before,
     )
@@ -1325,6 +1516,8 @@ DIRECTED = ("midpoint_line", "rectangle_3point", "edge_polygon") + tuple(
 
 def _draw_with_tool(sketch, args, construction):
     """build() of the SKETCH tool for the kind: (curves made before, the constraints kept)."""
+    import Part
+
     from ... import sketch_draw_core as core
     from ... import sketch_draw_tools as tools
 
@@ -1368,10 +1561,17 @@ def _draw_with_tool(sketch, args, construction):
         picks = [int(g) for g in args["lines"]]
         for g in picks:
             if g >= 0 and sketch.Geometry[g].TypeId != "Part::GeomLineSegment":
-                raise UserError("%s: curve %d is not a line." % (kind, g))
+                raise UserError(
+                    "%s touches lines: %s is not one." % (kind, sketch_checks.said(sketch, g))
+                )
     if kind == "tangent_arc":
         start = args["from"]
-        key = (int(start["curve"]), POS[start["point"]])
+        key = sketch_checks.checked_ref(sketch, (int(start["curve"]), POS[start["point"]]))
+        if sketch_checks.kind_of(sketch, key[0]) not in ("LineSegment", "ArcOfCircle"):
+            raise UserError(
+                "tangent_arc leaves the start or end of a line or an arc: %s is neither."
+                % sketch_checks.said(sketch, key[0])
+            )
         snaps = [_snap(_xy_of(sketch, key), key=key), _snap(points[0])]
     if kind.startswith("slot_"):
         snaps.append(_snap(points[1]))  # (the width click: the width is typed)
@@ -1387,7 +1587,11 @@ def _draw_with_tool(sketch, args, construction):
         while a2 <= a1 + 1e-9:
             a2 += 2.0 * math.pi
         if r <= 1e-9 or a2 - a1 >= 2.0 * math.pi - 1e-6:
-            raise UserError("arc_slot_center_point: the start is on the centre, or no arc.")
+            raise UserError(
+                "arc_slot_center_point: %s. It takes [arc centre, start, a point in the end's "
+                "direction], the end in another direction than the start."
+                % ("the start is on the centre" if r <= 1e-9 else "the arc has no length")
+            )
         end = (c[0] + r * math.cos(a2), c[1] + r * math.sin(a2))
         middle = (c[0] + r * math.cos(0.5 * (a1 + a2)), c[1] + r * math.sin(0.5 * (a1 + a2)))
         snaps = [_snap(a), _snap(end), _snap(middle), _snap(end)]
@@ -1406,12 +1610,39 @@ def _draw_with_tool(sketch, args, construction):
     except Exception:
         found = None
     if found is None:
-        raise UserError("%s: these points make no %s." % (kind, kind.replace("_", " ")))
+        raise _makes_none(kind)
     try:
         ours = cls.build(tool, construction) or []
-    except (ValueError, ZeroDivisionError, TypeError) as exc:
-        raise UserError("%s: %s." % (kind, exc))
+    except (ZeroDivisionError, TypeError, Part.OCCError):
+        raise _makes_none(kind)
+    except ValueError as exc:
+        if "unpack" in str(exc):  # (Python's words: the tool's shape is None)
+            raise _makes_none(kind)
+        raise UserError("%s: %s." % (kind, str(exc).rstrip(".")))
     return ours
+
+
+# why a SKETCH tool finds no shape for its clicks
+WHY_NONE = {
+    "circle_2tangent": "the two lines must cross or run side by side (not lie on each other)",
+    "circle_3tangent": "the three lines must not all be parallel or run through one point",
+    "tangent_arc": "the end must lie off the straight on from the curve it leaves",
+    "arc_slot": "the points must not be in one line, and the width must be less than twice the "
+    "arc's radius",
+    "arc_slot_center_point": "the width must be less than twice the arc's radius",
+    "rectangle_3point": "the first two points must differ, and the third lie off their line (or "
+    "give width)",
+}
+
+
+def _makes_none(kind):
+    from ..catalog import sketch_tools
+
+    why = WHY_NONE.get(kind, "look for points given twice or all in one line")
+    return UserError(
+        "%s: these values make no %s: %s. Its points are %s."
+        % (kind, sketch_tools.DRAW_TITLES[kind], why, sketch_tools.DRAW_POINTS[kind][2])
+    )
 
 
 def _draw_own(sketch, args, construction):
@@ -1524,7 +1755,7 @@ def sketch_draw(ctx, args):
         return list(range(first, len(sketch.Geometry))), merged
 
     before = _broken(doc)
-    added, merged = _change_merged(ctx, work)
+    added, merged = _change_merged(ctx, sketch, work)
     said = "".join(" " + note for note in merged)
     return ctx.done(
         "Done: %s. New curves %s in %s (%d constraint%s from the values given).%s"
@@ -1590,11 +1821,21 @@ def _curve_near(sketch, point, what):
     return best[0]
 
 
+def _different(points):
+    """The points, each corner once: the same one given twice was rounded twice (its own new
+    corners, by the picks of the old one)."""
+    out = []
+    for p in points:
+        if not any(math.hypot(p[0] - q[0], p[1] - q[1]) <= 1e-6 for q in out):
+            out.append(p)
+    return out
+
+
 def _fillet(sketch, args, construction):
     from ... import sketch_fillet_tool as tools
 
     corners = []
-    for p in args["points"]:
+    for p in _different(args["points"]):
         picks = _corner(sketch, p, "fillet", splines=True)
         # the curves' middles for two lines (FreeCAD's corner fillet); points next to the
         # corner for a line and an arc: the middles took the line's other crossing with the
@@ -1609,7 +1850,12 @@ def _fillet(sketch, args, construction):
     except tools.OtherCorner as exc:
         raise UserError("fillet: %s." % exc)
     except (RuntimeError, ValueError) as exc:
-        raise UserError("fillet: %s (a smaller radius may fit)." % exc)
+        said = str(exc).rstrip(".")
+        if "Not able to fillet" in said:  # (FreeCAD's words, with its curve numbers)
+            said = "a radius of %g mm does not fit between these curves" % float(args["radius"])
+        if "smaller" not in said and "more than 0" not in said:
+            said += " (a smaller radius may fit)"
+        raise UserError("fillet: %s." % said)
     made = tool.made or {}
     text = "fillet arcs %s, radius %g mm" % (made.get("arcs"), float(args["radius"]))
     for sentence in tools.SketchFillet.words(tool):
@@ -1629,7 +1875,7 @@ def _chamfer(sketch, args, construction):
     last = tools.SketchChamfer.kind
     tools.SketchChamfer.kind = kind  # (the tool's type; put back after)
     try:
-        for p in args["points"]:
+        for p in _different(args["points"]):
             picks = tuple(_corner(sketch, p, "chamfer"))
             values = {
                 "distance": float(args["distance"]),
@@ -1661,7 +1907,7 @@ def _chamfer(sketch, args, construction):
                 words.append(tool.note)
             words += [w.rstrip(".") for w in (tool.made or {}).get("stayed") or []]
     except (RuntimeError, ValueError) as exc:
-        raise UserError("chamfer: %s." % exc)
+        raise UserError("chamfer: %s." % str(exc).rstrip("."))
     finally:
         tools.SketchChamfer.kind = last
     return "chamfer %s" % "; ".join(str(w) for w in words)
@@ -1685,8 +1931,14 @@ def _extend(sketch, args, construction):
             grew = build.extend_curve(sketch, geo, plan)
         except sketch_spline_edit.SplineEditError as exc:
             raise UserError("extend: curve %d: %s." % (geo, exc))
+        except (RuntimeError, ValueError) as exc:  # ("Not able to extend geometry with id : (1)")
+            warn("AI: extend: %s" % exc)
+            grew = False
         if not grew:
-            raise UserError("extend: FreeCAD could not extend curve %d." % geo)
+            raise UserError(
+                "extend: curve %d cannot grow there: its dimensions or constraints hold that end "
+                "where it is (get_sketch lists them; sketch_delete takes one out)." % geo
+            )
         done.append("curve %d to [%.6g, %.6g]" % (geo, plan[1][0], plan[1][1]))
     return "extended %s" % "; ".join(done)
 
@@ -1720,7 +1972,7 @@ def _offset(sketch, args, construction):
         tool = _tool(
             tools.SketchOffset,
             sketch,
-            curves=list(args["curves"]),
+            curves=_once(args["curves"]),
             _model=None,
             side=1 if d > 0 else -1,
         )
@@ -1745,7 +1997,7 @@ def _offset(sketch, args, construction):
         try:
             results = tools.SketchOffset.results(tool, abs(d))
         except sketch_offset_core.OffsetError as exc:
-            raise UserError("offset: %s." % exc)
+            raise UserError("offset: %s. Give a smaller distance." % str(exc).rstrip("."))
         tool._pending = (abs(d), results)
         tools.SketchOffset.build(tool, construction)
     finally:
@@ -1894,13 +2146,20 @@ def sketch_modify(ctx, args):
     def work():
         first = len(sketch.Geometry)
         if kind == "toggle_construction":
-            for g in args["curves"]:
-                sketch.toggleConstruction(int(g))
+            picked = _once(args["curves"])
+            facades = sketch.GeometryFacadeList
+            for g in picked:
+                if facades[g].InternalType not in ("None", ""):
+                    raise UserError(
+                        "toggle_construction: curve %d is a helper of a spline or an ellipse (a "
+                        "control point or an axis), always construction. Give the curve itself." % g
+                    )
+            for g in picked:
+                sketch.toggleConstruction(g)
             words = "curves %s now %s" % (
-                args["curves"],
+                picked,
                 ", ".join(
-                    "construction" if sketch.getConstruction(int(g)) else "normal"
-                    for g in args["curves"]
+                    "construction" if sketch.getConstruction(g) else "normal" for g in picked
                 ),
             )
         else:
@@ -1922,7 +2181,7 @@ def sketch_modify(ctx, args):
         return words, list(range(first, len(sketch.Geometry)))
 
     before = _broken(doc)
-    words, added = ctx.change(work)
+    words, added = _changed(ctx, sketch, work)
     return ctx.done(
         "Done: %s: %s. New curves %s in %s." % (ctx.title, words, _span(added), sketch.Name),
         doc,
@@ -1931,8 +2190,10 @@ def sketch_modify(ctx, args):
 
 
 # -- mirror, patterns, move ------------------------------------------------------------------------
-def _key(item):
-    return int(item["curve"]), POS[item["point"]]
+def _once(curves):
+    """Curve indexes, each once: one given twice was copied twice, the copies on each other
+    (and made construction and back again)."""
+    return list(dict.fromkeys(int(g) for g in curves))
 
 
 def _pattern(sketch, args):
@@ -1940,9 +2201,18 @@ def _pattern(sketch, args):
     from ... import sketch_pattern_tool as tools
 
     kind = args["kind"]
-    curves = [int(g) for g in args["curves"]]
+    curves = _once(args["curves"])
     if kind == "rectangular":
         cls = tools.SketchRectangularPattern
+        for key in ("direction", "direction2"):
+            if key in args:
+                _check_items(sketch, [{"curve": args[key]}])
+                if sketch_checks.kind_of(sketch, int(args[key])) != "LineSegment":
+                    raise UserError(
+                        "rectangular pattern: %s is a line's index (-1 the x axis, -2 the y "
+                        "axis): %s is not a line."
+                        % (key, sketch_checks.said(sketch, int(args[key])))
+                    )
         values = {
             "distribution": args.get("distribution", "extent"),
             "quantity": int(args["quantity"]),
@@ -1964,8 +2234,20 @@ def _pattern(sketch, args):
             suppressed=set(),
         )
     else:
-        key = _key(args["center"])
-        centre = (0.0, 0.0) if key in ((-1, 1), (-1, 0)) else _xy_of(sketch, key)
+        key = sketch_checks.checked_ref(sketch, _ref(args["center"]))
+        centre = (0.0, 0.0) if key == (-1, 1) else _xy_of(sketch, key)
+        if all(
+            sketch_checks.kind_of(sketch, g) == "Circle"
+            and math.hypot(
+                sketch.Geometry[g].Center.x - centre[0], sketch.Geometry[g].Center.y - centre[1]
+            )
+            <= 1e-6
+            for g in curves
+        ):
+            raise UserError(
+                "circular pattern: a circle turned about its own centre stays where it is: every "
+                "copy would lie on it. Give another center."
+            )
 
         class _Circular(tools.SketchCircularPattern):
             def center_point(self):
@@ -1982,7 +2264,10 @@ def _pattern(sketch, args):
     except Exception as exc:
         raise UserError("%s pattern: %s" % (kind, exc))
     if not tool.moves_now:
-        raise UserError("%s pattern: these values make no copies." % kind)
+        raise UserError(
+            "%s pattern: these values make no copies: quantity counts the originals too, so give "
+            "2 or more." % kind
+        )
     tool.kind = cls.kind if kind == "rectangular" else "circular"
     tool.title = "Rectangular Pattern" if kind == "rectangular" else "Circular Pattern"
     shape = type(tool).build(tool, False) or []
@@ -2012,12 +2297,15 @@ def sketch_pattern(ctx, args):
             if int(args["line"]) >= 0 and not sketch.Geometry[int(args["line"])].TypeId.endswith(
                 "LineSegment"
             ):
-                raise UserError("mirror: curve %d is not a line." % args["line"])
+                raise UserError(
+                    "mirror: line must be a line to mirror about (-1 the x axis, -2 the y axis): "
+                    "%s is not one." % sketch_checks.said(sketch, int(args["line"]))
+                )
             tool = _tool(
                 tools.SketchMirror,
                 sketch,
                 mirror_line=int(args["line"]),
-                objects=[int(g) for g in args["curves"]],
+                objects=_once(args["curves"]),
             )
             ties = tools.SketchMirror.build(tool, False)
             sketch_explain.add_checked(sketch, ties)
@@ -2029,7 +2317,7 @@ def sketch_pattern(ctx, args):
 
             tool = _tool(tools.SketchMove, sketch)
             # (with what belongs to them: a spline's points, an ellipse's axes...)
-            ids = tools.moving_group(sketch, [int(g) for g in args["curves"]])
+            ids = tools.moving_group(sketch, _once(args["curves"]))
             pivot = _xy2(args.get("about", (0.0, 0.0)))
             mover = tools.SketchMove._copy if args.get("copy") else tools.SketchMove._move
             try:
@@ -2058,7 +2346,7 @@ def sketch_pattern(ctx, args):
         return list(range(first, len(sketch.Geometry))), note
 
     before = _broken(doc)
-    added, note = ctx.change(work)
+    added, note = _changed(ctx, sketch, work)
     moved = " (moved: curves %s)" % args["curves"] if kind == "move_copy" and not added else ""
     return ctx.done(
         "Done: %s. New curves %s in %s%s.%s" % (ctx.title, _span(added), sketch.Name, moved, note),
@@ -2151,6 +2439,18 @@ def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_
     return out, body
 
 
+def _not_projected(sketch, obj, sub):
+    """Why FreeCAD would not project an edge or face ("Not able to add external shape element
+    Face6", also of one that is in the sketch already)."""
+    try:
+        for held, subs in sketch.ExternalGeometry:
+            if held is obj and sub in (subs if isinstance(subs, (list, tuple)) else [subs]):
+                return "it is in the sketch already (get_sketch lists it under projected)"
+    except Exception as exc:
+        warn("sketch_project: %s" % exc)
+    return "it cannot be laid flat onto the sketch's plane"
+
+
 @action("sketch_project")
 def sketch_project(ctx, args):
     from ... import sketch_external
@@ -2158,6 +2458,8 @@ def sketch_project(ctx, args):
     sketch = _sketch(ctx, args["sketch"])
     doc = sketch.Document
     kind = args["kind"]
+    if args.get("curves"):
+        _check_items(sketch, [{"curve": g} for g in args["curves"]])
 
     def work():
         count = len(sketch.ExternalGeo)
@@ -2232,7 +2534,10 @@ def sketch_project(ctx, args):
                     if kind == "intersect" and "Not able to add external shape" in str(exc):
                         missed += 1  # (FreeCAD's words when the plane does not cut it)
                         continue
-                    failed.append((sub, str(exc).rstrip(".")))
+                    why = str(exc).rstrip(".")
+                    if "Not able to add external shape" in why:
+                        why = _not_projected(sketch, obj, sub)
+                    failed.append((sub, why))
             if failed and (not args.get("body") or len(failed) + missed == len(picks)):
                 # (a whole body: the faces the plane does not cut are passed over)
                 raise UserError(
@@ -2320,6 +2625,6 @@ def sketch_project(ctx, args):
         )
 
     before = _broken(doc)
-    words, made = ctx.change(work)
+    words, made = _changed(ctx, sketch, work)
     tail = " (id %r)" % made.Name if made is not None else ""
     return ctx.done("Done: %s: %s into %s%s." % (ctx.title, words, sketch.Name, tail), doc, before)

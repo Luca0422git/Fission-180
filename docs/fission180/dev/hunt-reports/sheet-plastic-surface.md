@@ -91,7 +91,25 @@ thickness changed; save and open again.
 
 ## Tests run
 
-Still running when this was written: see the next commit of this file.
+On the branch with `origin/develop` merged (e7c13d14):
+
+- hunt checks: 76 OK, 0 BAD
+- golden: 719 pass, 1 error, 2 xfail. The error is `export_report_imports` (tetra_micron.3mf: got {}, expected
+  {'unit': 1}), mesh import, not touched here; checked on plain `develop` de2c1950: the same error
+- headless: 1102 calls, 0 failed; agent 81 checks, rebuild 178, recognize 71 parts: 0 failed. "docs summary: 259
+  items, 6 failed": get_sketch, sketch_constraint, sketch_dimension, set_parameter, cam_post and sketches.md
+  show answers other hunters changed; the parent records and generates those pages again
+- 19 scenarios (sheet metal, plastic, surface, sweep, pipe, AI workspaces): all passed
+
+Earlier on the branch:
+
+- 39 sheet metal and flat pattern scenarios (ef5885b8), 21 plastic (e5b11185), 25 surface / sweep / pipe
+  (ef5885b8): all passed. 5 Rest scenarios after the last Rest change: all passed.
+- unit, on a30bdd44: "Ran 6741 tests in 2009.187s, FAILED (failures=1, skipped=16)". The failure,
+  `test_ai_docs_review...test_boilerplate_does_not_fill_the_results`, was on `develop` too and passes
+  since the last merge. The whole unit suite was not run again after that merge.
+- golden, on a30bdd44: 719 pass, 1 fail: `plastic_rest_cylinder`, my own Rest fix; put right in the
+  commit "Rest on a round part".
 
 ## Change list
 

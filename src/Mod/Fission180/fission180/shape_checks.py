@@ -30,6 +30,55 @@ def is_valid(shape):
     return valid
 
 
+BIG = 300  # faces: from here on a check takes long enough to look for a twin first
+
+
+def is_valid_again(shape):
+    """is_valid(shape) for a shape that a dialog's step built right after the dialog had built
+    and checked the same thing itself: when it is the very same solid made a second time (see
+    _twins), the first one's answer counts. The check of a plate of 1700 faces takes 5 s, and
+    the Fillet dialog waited for it twice."""
+    try:
+        if shape.countElement("Face") >= BIG:
+            for _k, kept, valid in reversed(_VALID):
+                if valid and _twins(kept, shape):
+                    _VALID.append((_key(shape), shape, True))  # (asked again by the status line)
+                    del _VALID[:-_KEEP]
+                    return True
+    except Exception:
+        pass
+    return is_valid(shape)
+
+
+def _twins(a, b):
+    """The same solid built twice by the same steps: every corner, edge and face of one is, in
+    order, exactly (to the last digit, tolerances too) that of the other."""
+    for kind in ("Face", "Edge", "Vertex"):
+        if a.countElement(kind) != b.countElement(kind):
+            return False
+    if a.ShapeType != b.ShapeType or a.Placement != b.Placement:
+        return False
+    for p, q in zip(a.Vertexes, b.Vertexes):
+        if tuple(p.Point) != tuple(q.Point) or p.Tolerance != q.Tolerance:
+            return False
+    for p, q in zip(a.Edges, b.Edges):
+        if (
+            p.ParameterRange != q.ParameterRange
+            or p.Tolerance != q.Tolerance
+            or p.Orientation != q.Orientation
+        ):
+            return False
+    for p, q in zip(a.Faces, b.Faces):
+        if (
+            p.Tolerance != q.Tolerance
+            or p.Orientation != q.Orientation
+            or p.ParameterRange != q.ParameterRange
+            or p.countElement("Edge") != q.countElement("Edge")
+        ):
+            return False
+    return True
+
+
 _FACE_BOXES = []  # [(key, shape, [(face, its bounding box)])], newest last
 _KEEP_FACES = 4
 

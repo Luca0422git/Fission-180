@@ -981,12 +981,12 @@ def remove(doc, component, _top=True, _leaving=None):
             instances.crown(handed)
     except Exception:
         if _top:
-            doc.abortTransaction()
+            ops.end_transaction(doc, abort=True)
             ops.recompute(doc)
         raise
     if _top:
         ops.recompute(doc)
-        doc.commitTransaction()
+        ops.end_transaction(doc)
     return True
 
 
@@ -1096,12 +1096,26 @@ def active_component(doc=None):
         except Exception:
             part = None
         if part is not None and alive(part) and is_component(part):
-            return part
+            return _at_marker(part)
         _chosen.pop(name, None)  # it is gone (deleted, undone): found again below
     found = _derived_component(doc)
     if App.GuiUp and _view(doc) is not None:
         _chosen[name] = found.Name if found is not None else None
-    return found
+    return _at_marker(found)
+
+
+def _at_marker(part):
+    """`part`, or the nearest component around it (None: the root) that exists at the history
+    marker. With the marker rolled back to before the active component was made, a new sketch
+    went into that hidden component and could not be seen. Rolled forward, it is the active one
+    again (the choice is kept)."""
+    if part is None or not App.GuiUp:
+        return part
+    from . import timeline_ops
+
+    while part is not None and timeline_ops.hidden_by_marker(part):
+        part = container_of(part)
+    return part
 
 
 def _derived_component(doc):

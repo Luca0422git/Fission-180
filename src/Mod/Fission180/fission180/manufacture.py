@@ -35,7 +35,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, os_files, warn
+from . import bodies, edge_faces, log, os_files, warn
 from . import manufacture_core as core
 from . import manufacture_leads
 from . import merge_faces
@@ -835,10 +835,9 @@ def find_holes(shape):
             for candidate in face.Edges:
                 curve = candidate.Curve
                 if curve.TypeId == "Part::GeomCircle" and abs(curve.Radius - r) < 1e-4:
-                    for i, other in enumerate(shape.Edges, 1):
-                        if other.isSame(candidate):
-                            edge = "Edge%d" % i
-                            break
+                    number = edge_faces.edge_number(shape, candidate)
+                    if number is not None:
+                        edge = "Edge%d" % number
                 if edge:
                     break
             if edge:
@@ -1744,8 +1743,9 @@ def segments(op):
     if not text:
         return []
     key = (op.Document.Name, op.Name)
-    # (the text itself, not when it was made: a toolpath made again within the same second,
-    # or a new operation given a deleted one's name, showed the old moves in Simulate)
+    # (the text itself: when it was generated is known to the second only, and a Face cut 1 mm
+    # deep has a text as long as one cut 2 mm deep: generated again within the second, the old
+    # moves were simulated and left 11 mm of stock for 10)
     stamp = (len(text), hash(text))
     found = _SEGMENTS.get(key)
     if found is not None and found[0] == stamp:
@@ -1757,7 +1757,7 @@ def segments(op):
     return made
 
 
-_SEGMENTS = {}  # (design, operation) -> (when generated, its moves): read once per toolpath
+_SEGMENTS = {}  # (design, operation) -> (its toolpath text's stamp, its moves): read once per toolpath
 
 
 def _engine_tool(options):
@@ -2409,8 +2409,12 @@ def post_groups(
         folder = os.path.dirname(os.path.abspath(path))
         if not os.path.isdir(folder):
             raise CamError("The output folder does not exist: %s" % folder)
-        with open(path, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(gcode)
+        from . import export
+
+        # (whole or not at all: half a program would stop, or crash, a machine half-way)
+        with export.whole(path, CamError) as part:
+            with open(part, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(gcode)
         out["file"] = os.path.abspath(path)
         log("posted %s (%s, %d lines) to %s" % (label, post, out["check"]["lines"], out["file"]))
     return out
@@ -2663,8 +2667,11 @@ def setup_sheet(setup, path=None):
     }
     text = core.setup_sheet_html(data)
     if path:
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(text)
+        from . import export
+
+        with export.whole(path, CamError) as part:
+            with open(part, "w", encoding="utf-8") as handle:
+                handle.write(text)
         log("setup sheet of %s written to %s" % (setup.Label, path))
     return text
 

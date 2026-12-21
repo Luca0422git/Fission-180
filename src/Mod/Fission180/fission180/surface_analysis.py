@@ -409,8 +409,18 @@ def stamp(owner):
     """Changes whenever what an analysis of `owner` draws on changes."""
     if is_mesh_owner(owner):
         m = owner.Mesh
-        return (m.CountFacets, m.CountPoints, round(m.Area, 9), str(owner.Placement))
-    return (owner.Shape.hashCode(), display_tolerance(owner))
+        from . import mesh
+
+        return (
+            m.CountFacets,
+            m.CountPoints,
+            round(m.Area, 9),
+            mesh.facing(m),
+            str(owner.Placement),
+        )
+    from . import shape_id
+
+    return (shape_id.of(owner.Shape), display_tolerance(owner))
 
 
 # -- what is analysed --------------------------------------------------------------------------
@@ -608,7 +618,6 @@ def face_mesh(face, tolerance, max_edge, curvature=False):
     points = [(p.x, p.y, p.z) for p in pts]
     tris = [tuple(t) for t in tris]
     points, tris = core.subdivide(points, tris, max_edge)
-    fallback = _triangle_normals(points, tris)
     reversed_face = face.Orientation == "Reversed"
     surface = face.Surface
     planar = type(surface).__name__ == "Plane"
@@ -621,11 +630,13 @@ def face_mesh(face, tolerance, max_edge, curvature=False):
             normal = core.unit((n.x, n.y, n.z))
         except Exception:
             normal = None
+        fallback = _triangle_normals(points, tris) if normal is None else None
         for i in range(len(points)):
             normals.append(normal or fallback[i])
             if curvature:
                 curvatures.append((0.0, 0.0))
         return points, tris, normals, curvatures
+    fallback = _triangle_normals(points, tris)
     for i, p in enumerate(points):
         try:
             u, v = surface.parameter(V(*p))

@@ -443,9 +443,9 @@ class PipePanel(Panel, value_limits.LimitedValues):
 
     def typing_field(self):
         """Where a number typed over the 3D view goes (Fusion's box next to the handle):
-        the Distance after its ball was dragged, else the Section Size; none before the
-        pipe has a path."""
-        if self._closed or self.target is None or not self.path:
+        the Distance after its ball was dragged, else the Section Size (also before the
+        path is picked: the number typed first is not lost)."""
+        if self._closed:
             return None
         if self._last_handle == "distance":
             return self.distance_box

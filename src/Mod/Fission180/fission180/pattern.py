@@ -2153,7 +2153,13 @@ def face_tool(shape, faces):
             raise PatternError(_NOT_CLOSED)
         hosts = None
         for edge in group:
-            found = next(h for e, h in boundary if e.isSame(edge))
+            found = next((h for e, h in boundary if e.isSame(edge)), None)
+            if found is None:
+                # sortEdges gives a copy of an edge it had to turn round (the outline of a
+                # square pocket or boss, which could not be patterned or moved): the same line
+                found = next((h for e, h in boundary if _same_line(e, edge)), None)
+            if found is None:
+                raise PatternError(_NOT_CLOSED)
             names = {_face_key(h) for h in found}
             hosts = names if hosts is None else hosts & names
         if not hosts:
@@ -2182,6 +2188,21 @@ _NOT_CLOSED = (
     "These faces do not close up into a feature. Pick every face of the hole, pocket or "
     "boss (for a boss: its sides and its top)."
 )
+
+
+def _same_line(a, b, tol=1e-6):
+    """True if edges a and b run along the same line, whichever way round."""
+    if abs(a.Length - b.Length) > tol:
+        return False
+    parts = (0.0, 0.25, 0.5, 0.75, 1.0)
+    ends = [
+        [e.valueAt(e.FirstParameter + (e.LastParameter - e.FirstParameter) * t) for t in parts]
+        for e in (a, b)
+    ]
+    return any(
+        all((p - q).Length < tol for p, q in zip(ends[0], other))
+        for other in (ends[1], ends[1][::-1])
+    )
 
 
 def _face_key(face):
