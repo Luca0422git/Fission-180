@@ -734,6 +734,78 @@ def check_live():
             _print(False, "live picture %s: %s" % (label, exc))
 
 
+# -- flat parts: every face, or some faces, moved (report 2026-12-20, issue 2) ---------------------
+def _cut_half(shape, normal, offset, size=1000.0):
+    """`shape` without what lies beyond the plane normal . x = offset."""
+    big = Part.makeBox(size, size, size, V(-size / 2, -size / 2, 0))
+    big.Placement = App.Placement(normal * offset, App.Rotation(V(0, 0, 1), normal))
+    return shape.cut(big)
+
+
+def _corner_cut_box():
+    """A 20 x 15 x 10 box with two corners cut off by slanted planes: 8 flat faces, convex."""
+    shape = Part.makeBox(20, 15, 10)
+    for a, b, c in ((V(14, 15, 10), V(20, 9, 10), V(20, 15, 5)), (V(0, 0, 7), V(4, 0, 10), V(0, 3, 10))):
+        n = (b - a).cross(c - a)
+        n.normalize()
+        if n.dot(V(10, 7.5, 5) - a) > 0:
+            n = n * -1
+        shape = _cut_half(shape, n, n.dot(a))
+    return shape.Solids[0]
+
+
+def _planes(shape):
+    return [(pp.face_normal(f), pp.face_normal(f).dot(f.Vertexes[0].Point)) for f in shape.Faces]
+
+
+def _convex_moved(shape, moved, distance):
+    """The convex part with the faces numbered in `moved` moved: the half-spaces of its
+    planes (the moved ones shifted) cut from a big block. Worked out without Press Pull."""
+    out = Part.makeBox(200, 200, 200, V(-100, -100, -100))
+    for i, (n, d) in enumerate(_planes(shape)):
+        out = _cut_half(out, n, d + (distance if i in moved else 0.0))
+    return out
+
+
+def check_polyhedron():
+    base = _corner_cut_box()
+    slanted = [i for i, f in enumerate(base.Faces)
+               if min(abs(c) for c in pp.face_normal(f)) > 0.1]
+    beside = [i for i, f in enumerate(base.Faces) if i not in slanted
+              and any(e.isSame(g) for g in base.Faces[slanted[1]].Edges for e in f.Edges)]
+    cases = [("every face of a box with two corners cut, +0.2", list(range(8)), 0.2),
+             ("every face of it, -0.2", list(range(8)), -0.2),
+             ("one face beside a slanted corner, +0.2", beside[:1], 0.2),
+             ("one face beside a slanted corner, -0.2", beside[:1], -0.2),
+             ("two faces beside it and the corner, +1.5", beside[:2] + slanted[1:], 1.5),
+             ("all faces but one, +0.2", list(range(1, 8)), 0.2)]
+    for what, moved, distance in cases:
+        want = _convex_moved(base, moved, distance)
+        result = _run(what, base, [base.Faces[i] for i in moved], distance, want.Volume, nfaces=8)
+        if result is not None:
+            smallest = min(f.Area for f in result.Faces)
+            _print(smallest > 1.0, "%s: no strip or sliver face (smallest %.4f mm2)" % (what, smallest))
+    # not convex: an L with a square hole, every face out 0.2 (sharp corners)
+    ell = Part.makeBox(20, 10, 5).fuse(Part.makeBox(10, 20, 5)).removeSplitter()
+    ell = ell.cut(Part.makeBox(4, 4, 5, V(3, 3, 0))).Solids[0]
+    area = 20.4 * 10.4 + 10.4 * 10.0 - 3.6 * 3.6
+    _run("every face of an L with a hole, +0.2", ell, list(ell.Faces), 0.2, area * 5.4,
+         nfaces=len(ell.Faces))
+    # many faces: a 34-sided prism with a slanted top, every face out 0.2 (the report's 70)
+    points = [V(30 * math.cos(2 * math.pi * k / 34) * (1.0 + 0.15 * (k % 3)),
+                20 * math.sin(2 * math.pi * k / 34) * (1.0 + 0.1 * (k % 2)), 0) for k in range(34)]
+    prism = Part.Face(Part.makePolygon(points + points[:1])).extrude(V(0, 0, 15))
+    top = V(0.2, 0.1, 1)
+    top.normalize()
+    prism = _cut_half(prism, top, top.dot(V(0, 0, 12))).Solids[0]
+    want = prism.makeOffsetShape(0.2, 1e-7, False, False, 0, 2, False)
+    result = _run("every face of a 36-face prism, +0.2", prism, list(prism.Faces), 0.2,
+                  want.Volume, nfaces=len(prism.Faces))
+    if result is not None:
+        strips = [f.Area for f in result.Faces if f.Area < 0.5]
+        _print(not strips, "every face of a 36-face prism: no strip of 0.2 mm (%s)" % strips[:4])
+
+
 def main():
     for check in (
         check_cone,
@@ -747,6 +819,7 @@ def main():
         check_delete_more,
         check_live,
         check_many,
+        check_polyhedron,
     ):
         try:
             check()
