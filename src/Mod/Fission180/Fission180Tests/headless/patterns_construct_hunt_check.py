@@ -23,6 +23,8 @@ H  A mirror plane, direction, axis or path of another component that stands some
    the parts moved afterwards, OK in the dialog, and put back: still there.
 I  Point at Edge and Plane: a circle that lies in the plane is refused (it gave some point of
    the circle); one that crosses it gives the crossing.
+J  The AI's pattern_edit: a plain distance or quantity given to a pattern that follows a
+   parameter replaces the formula (the formula stayed and the change did nothing).
 Prints "pc check OK|BAD <what>" per check and "pc check done <n>".
 """
 
@@ -636,10 +638,45 @@ def curve_in_plane():
     App.closeDocument(doc.Name)
 
 
+# -- J --------------------------------------------------------------------------------------------
+def ai_edit():
+    import types
+
+    from fission180.ai.ops import pattern_ops
+
+    doc, body, hole = _plate("pcJ")
+    parameters.add_user(doc, "gap", "mm", "20")
+    parameters.add_user(doc, "n", "", "3")
+    feature = _linear(body, hole, expressions={"distance": "gap", "quantity": "n"})
+    doc.recompute()
+    builder = types.SimpleNamespace(objects={"p": feature}, ops={"p": "fusion_pattern"}, doc=doc)
+    pattern_ops.op_pattern_edit(builder, {"op": "pattern_edit", "target": "p", "set": {"distance": 12}})
+    _print(
+        _centers(body) == [(0.0, 10.0), (12.0, 10.0), (24.0, 10.0)],
+        "AI edit: distance 12 in place of gap %s" % _centers(body),
+    )
+    pattern_ops.op_pattern_edit(builder, {"op": "pattern_edit", "target": "p", "set": {"quantity": 2}})
+    _print(
+        _centers(body) == [(0.0, 10.0), (12.0, 10.0)],
+        "AI edit: quantity 2 in place of n %s" % _centers(body),
+    )
+    pattern_ops.op_pattern_edit(
+        builder,
+        {"op": "pattern_edit", "target": "p", "set": {"distance": 20, "expressions": {"distance": "gap"}}},
+    )
+    parameters.set_user(doc, "gap", "30")
+    doc.recompute()
+    _print(
+        _centers(body) == [(0.0, 10.0), (30.0, 10.0)],
+        "AI edit: a formula given is kept %s" % _centers(body),
+    )
+    App.closeDocument(doc.Name)
+
+
 def main():
     import traceback
 
-    for part in (constructions, signs, symmetric, copies, formulas, arcs, stays, other_component, curve_in_plane):
+    for part in (constructions, signs, symmetric, copies, formulas, arcs, stays, other_component, curve_in_plane, ai_edit):
         try:
             part()
         except Exception as exc:
