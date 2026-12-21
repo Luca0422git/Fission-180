@@ -17,6 +17,7 @@
   Cancel/Esc removes it again, like Fusion.
 """
 
+import functools
 import math
 import re
 import time
@@ -25,7 +26,7 @@ import weakref
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import drag_guard, increments, log, warn
+from . import drag_guard, increments, log, parameters_core, warn
 from .shown_names import fit_names, shown_name  # noqa: F401  (taskui.shown_name)
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -350,12 +351,34 @@ class DistanceField:
 
     def value(self):
         typed = self._bare()
-        if typed is None and self._formula_typed():
+        if typed is not None:
+            return typed if abs(typed) <= parameters_core.BIGGEST else self._last_good()
+        if self._formula_typed():
             try:  # a parameter or formula typed and not settled yet (Enter is OK at once)
                 return self._read(self._typed).value
             except Exception:
                 pass  # half-typed, or no value: the box's last value until it is settled
-        return typed if typed is not None else float(self.widget.property("rawValue"))
+        value = float(self.widget.property("rawValue"))
+        # (FreeCAD's box works "10/0" out as infinite: never handed to a dialog)
+        return value if math.isfinite(value) else self._last_good()
+
+    def _last_good(self):
+        """The value from before the typing began, for what is no usable number."""
+        return self._before if self._before is not None else 0.0
+
+    def put_back(self):
+        """What was typed is no value: when FreeCAD's box holds something else for it than the
+        value from before (infinite for "10/0", 1000 for "1e300"), that value again."""
+        try:
+            shown = float(self.widget.property("rawValue"))
+        except RuntimeError:
+            return  # the box went with its dialog
+        before = self._last_good()
+        if shown != before:
+            self.set_value(before)
+            owner = getattr(self._on_change, "__self__", None)
+            if self._on_change is not None and not getattr(owner, "_closed", False):
+                self._on_change(before)
 
     def set_value(self, value):
         self._typed = None
@@ -377,7 +400,10 @@ class DistanceField:
             self.formula_input is None
             and self._typed is not None
             and bool(self._typed.strip())
-            and not _BARE_NUMBER.match(self._typed)
+            and (
+                not _BARE_NUMBER.match(self._typed)
+                or abs(self._bare() or 0.0) > parameters_core.BIGGEST  # (refused, and said)
+            )
         )
 
     def _read(self, text):
@@ -421,7 +447,9 @@ class DistanceField:
                 commands.tell(self.refused)
             except Exception:
                 pass
+            value_refused(self, self.refused)
             return
+        value_taken(self)
         if abs(shown - value) <= 1e-12:
             return
         self.set_value(value)
@@ -443,11 +471,13 @@ class DistanceField:
             except Exception as exc:
                 warn("value box: %s" % exc)
             return
-        if typed is None:
-            return
+        if typed is None or abs(typed) > parameters_core.BIGGEST:
+            return  # (too big: preview.FormulaInput says so and puts the value back)
         try:
             if not self.widget.isVisible():
                 return
+            if self.formula_input is None:
+                value_taken(self)
             if abs(float(self.widget.property("rawValue")) - typed) <= 1e-12:
                 return
         except RuntimeError:
@@ -514,6 +544,51 @@ class DistanceField:
         self.set_value(value)
         if self._on_change:
             self._on_change(float(value))
+
+
+def value_refused(field, text):
+    """What was typed in a dialog's `field` is no value (`text` says why). Every dialog then
+    does the same: it says so until the box takes a value again (a preview rebuild wiped the
+    words, or they only showed next to the mouse), and an OK or Enter that comes with the typo
+    does not quietly make the step with the number from before (Panel._refused_ok)."""
+    try:
+        field.refused = text
+        panel = current()
+        if panel is None:
+            return
+        if not panel.message.text():
+            panel.message.setText("⚠ " + text)
+        panel._refusal = (field, panel.message.text(), time.monotonic())
+    except Exception as exc:
+        warn("value box: %s" % exc)
+
+
+def value_taken(field):
+    """`field` holds a value again: the dialog's words about what was typed there before go."""
+    try:
+        field.refused = ""
+        panel = current()
+        refusal = getattr(panel, "_refusal", None)
+        if refusal is None or refusal[0] is not field:
+            return
+        panel._refusal = None
+        if panel.message.text() == refusal[1]:
+            panel.message.setText("")
+            panel.show_status()
+    except Exception as exc:
+        warn("value box: %s" % exc)
+
+
+def _with_refused_values(accept):
+    """A dialog's accept(): not with a value just typed that was refused (Panel._refused_ok)."""
+
+    @functools.wraps(accept)
+    def wrapped(self, *args, **kwargs):
+        if self._refused_ok():
+            return False
+        return accept(self, *args, **kwargs)
+
+    return wrapped
 
 
 def connect_box(widget, name, signature, slot):
@@ -1975,6 +2050,38 @@ class Panel:
     # The dialog's texts write lengths as "<number> mm" (the PLASTIC tools' messages): its
     # labels show them in the design's units (design_units.follow_in_labels)
     DESIGN_UNIT_TEXTS = False
+    # (field, words, time) of a typed value that was none (value_refused), until the field
+    # takes a value again
+    _refusal = None
+    REFUSED_WITH_OK = 2.0  # seconds: OK clicked, or Enter pressed, right after the typo
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        accept = cls.__dict__.get("accept")
+        if accept is not None:
+            cls.accept = _with_refused_values(accept)
+
+    def _refused_ok(self):
+        """True (and the dialog says why) when this OK or Enter ends the typing of something
+        that is no value: the step would be made with the number from before. The next OK
+        takes the number the box shows. Never when another command ends the dialog: its work
+        is kept with that number."""
+        try:
+            refusal = self._refusal
+            if refusal is None or getattr(self, "_ending_for_another", False):
+                return False
+            field, words, when = refusal
+            if time.monotonic() - when > self.REFUSED_WITH_OK:
+                return False
+            self._refusal = (field, words, -math.inf)
+            self.message.setText(words)
+            from . import commands
+
+            commands.tell(words.lstrip("⚠ "))
+            return True
+        except Exception as exc:
+            warn("value box: %s" % exc)
+            return False
 
     def __init__(self, doc, transaction):
         from . import ui_icon
@@ -2212,6 +2319,11 @@ class Panel:
             self._recompute()
         except Exception as exc:
             warn("preview: %s" % exc)
+        try:  # the words about a typed value that is none stay through the rebuild
+            if self._refusal is not None and not self._closed:
+                self.message.setText(self._refusal[1])
+        except Exception:
+            pass
         ended = time.perf_counter()
         self._preview_cost = ended - started
         if held:
@@ -2300,7 +2412,12 @@ class Panel:
         if not _doc_alive(getattr(self, "doc", None)):
             self._drop_with_design()
             return
-        if not self.accept():
+        self._ending_for_another = True
+        try:
+            done = self.accept()
+        finally:
+            self._ending_for_another = False
+        if not done:
             self.reject()
 
     def _drop_with_design(self):

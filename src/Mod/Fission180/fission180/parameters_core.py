@@ -1138,8 +1138,31 @@ def read(
             typed_unit = reader.unit_text(dim)
         if typed_unit is None or typed_unit in LENGTH_UNITS or typed_unit in ANGLE_UNITS:
             out.plain = True
-            out.value = sign * float(number.text.replace(",", ".")) * per_unit(typed_unit)
+            out.value = usable(
+                sign * float(number.text.replace(",", ".")) * per_unit(typed_unit), text, out.kind
+            )
     return out
+
+
+# The most a length (mm) or an angle (degrees) typed in a value box can be: what FreeCAD's box
+# holds (taskui.DistanceField); past it the box kept the first digits ("1e300" gave 1e3 = 1000).
+BIGGEST = 1e9
+
+
+def usable(value, text, kind=None):
+    """`value` when a design can use it, else ParameterError: a division by zero is infinite
+    (an extrude by "10/0" never came back: OpenCASCADE built an endless solid), and a length
+    or an angle past BIGGEST is a slip of the finger."""
+    value = float(value)
+    if value != value or value in (float("inf"), float("-inf")):
+        if "/" in text:
+            raise ParameterError("'%s' has no value: it divides by zero." % text)
+        if value != value:
+            raise ParameterError("'%s' has no value: it cannot be worked out." % text)
+        raise ParameterError("'%s' is too big to be a value." % text)
+    if kind in ("length", "angle") and abs(value) > BIGGEST:
+        raise ParameterError("'%s' is too big: check the number and its unit." % text)
+    return value
 
 
 def is_plain(text):

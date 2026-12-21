@@ -937,6 +937,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out.value = float(getattr(value, "Value", value))
     except Exception:
         raise core.ParameterError("'%s' is not a number." % typed)
+    core.usable(out.value, typed, out.kind)
     return out
 
 

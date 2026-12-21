@@ -220,6 +220,31 @@ class Refusals(unittest.TestCase):
         self.refused("5 $", words="cannot be part of a value")
 
 
+class Usable(unittest.TestCase):
+    """A value no design can use is refused with the reason (an extrude by "10/0" never came
+    back)."""
+
+    def refused(self, value, text, kind="length"):
+        with self.assertRaises(core.ParameterError) as caught:
+            core.usable(value, text, kind)
+        return str(caught.exception)
+
+    def test_division_by_zero(self):
+        self.assertIn("divides by zero", self.refused(float("inf"), "10/0"))
+        self.assertIn("divides by zero", self.refused(float("nan"), "0/0", "number"))
+
+    def test_no_number(self):
+        self.assertIn("cannot be worked out", self.refused(float("nan"), "sqrt(-1)"))
+
+    def test_too_big(self):
+        with self.assertRaises(core.ParameterError):
+            core.read("1e300", P, "mm", "length")
+        with self.assertRaises(core.ParameterError):
+            core.read("-1e10", P, "mm", "deg")
+        self.assertEqual(core.read("1e12", P, "mm", "number").value, 1e12)
+        self.assertEqual(core.read("1000000", P, "mm", "length").value, 1e6)
+
+
 class Assignment(unittest.TestCase):
     def test_split(self):
         self.assertEqual(core.split_assignment("Thickness= -2.5 mm"), ("Thickness", "-2.5 mm"))

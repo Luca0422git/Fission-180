@@ -348,9 +348,10 @@ class FormulaInput:
             if got.plain:
                 self.field.take(got.value)
                 panel.formula_cleared(self.key)
-                return True
-            self.field.set_value(got.value)
-            panel.formula_typed(self.key, got.formula, got.value)
+            else:
+                self.field.set_value(got.value)
+                panel.formula_typed(self.key, got.formula, got.value)
+            self._taken()
             return True
         except Exception as exc:
             from . import warn
@@ -358,12 +359,17 @@ class FormulaInput:
             warn("value %r: %s" % (text, exc))
             return False
 
+    def _taken(self):
+        from . import taskui
+
+        taskui.value_taken(self.field)
+
     def _read(self, text):
         """What was typed, understood the one way every value box does (parameters.read: a
         number in the design's units, a parameter, a formula with Fusion's unit rules, or
         `Name = value`, which makes the user parameter inside the dialog's undo step). None
         when it is no value: the panel was told why."""
-        from . import parameters, parameters_core
+        from . import parameters, parameters_core, taskui
 
         panel = self.panel
         try:
@@ -371,6 +377,7 @@ class FormulaInput:
             return parameters.read_in_dialog(panel.doc, text, self.unit, box=self)
         except parameters_core.ParameterError as exc:
             panel.formula_failed(self.key, str(exc))
+            taskui.value_refused(self.field, str(exc))
             return None
 
     def _finished(self):
@@ -382,15 +389,20 @@ class FormulaInput:
         try:
             if not text.strip("= "):
                 panel.formula_cleared(self.key)
+                self._taken()
                 return
             got = self._read(text)
             if got is None:
+                put_back = getattr(self.field, "put_back", None)
+                if put_back is not None:
+                    put_back()
                 return
             if got.plain:
                 panel.formula_cleared(self.key)
-                return
-            self.field.set_value(got.value)
-            panel.formula_typed(self.key, got.formula, got.value)
+            else:
+                self.field.set_value(got.value)
+                panel.formula_typed(self.key, got.formula, got.value)
+            self._taken()
         except Exception as exc:
             from . import warn
 
