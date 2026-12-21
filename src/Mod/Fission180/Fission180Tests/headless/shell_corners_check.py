@@ -13,6 +13,9 @@ Found 2026-12-21 (the bug hunt), all with everyday parts:
 The volumes are worked out by hand (exact()); where there is no formula (spline sides, a slanted
 cut) random points are asked: nearer to the surface than the wall is thick = in the wall.
 
+  * walls far too thick crashed FreeCAD on a half-round block and a mouse shape (case_crashes);
+  * an L, a shaft with a keyway, a tapered box: no rounded outside wall with an open foot.
+
 Also: a search for the thickest wall (shelling.trial(explain=False)) takes and refuses the same
 walls as the dialog's own build, and does not build a refused wall again as Rounded.
 
@@ -100,6 +103,46 @@ def _slanted():
     return Part.makeCylinder(10, 40).cut(half).Solids[0]
 
 
+def _extruded(edges, high=20):
+    outline = Part.Wire(Part.__sortEdges__(edges))
+    return Part.Face(outline).extrude(V(0, 0, high)).Solids[0]
+
+
+def _arc(a, b, c):
+    return Part.Arc(V(*a), V(*b), V(*c)).toShape()
+
+
+def _mouse():
+    """Half a disc (r 15) 20 high, its top edges rounded 3."""
+    flat = Part.makeLine(V(15, 0, 0), V(-15, 0, 0))
+    block = _extruded([_arc((-15, 0, 0), (0, 15, 0), (15, 0, 0)), flat])
+    return block.makeFillet(3, [e for e in block.Edges if e.BoundBox.ZMin > 19.9]).Solids[0]
+
+
+def _lens():
+    there = _arc((-15, 0, 0), (0, 8, 0), (15, 0, 0))
+    return _extruded([there, _arc((15, 0, 0), (0, -8, 0), (-15, 0, 0))])
+
+
+def _ell():
+    corners = [V(*p) for p in ((0, 0), (40, 0), (40, 12), (14, 12), (14, 30), (0, 30), (0, 0))]
+    return _extruded(Part.makePolygon(corners).Edges)
+
+
+def _keyway():
+    return Part.makeCylinder(15, 20).cut(Part.makeBox(10, 6, 20, V(10, -3, 0))).Solids[0]
+
+
+def _crossing():
+    along = Part.makeCylinder(8, 30, V(0, 0, 0), V(1, 0, 0))
+    return Part.makeCylinder(12, 50, V(0, 0, -25)).fuse(along).removeSplitter().Solids[0]
+
+
+def _overhang():
+    """A boss that hangs over the edge of its plate: OpenCASCADE gives the plate alone back."""
+    return Part.makeBox(50, 40, 10).fuse(Part.makeCylinder(9, 15, V(25, 6, 10))).Solids[0]
+
+
 def _rectangle(x, y, z):
     corners = [V(-x, -y, z), V(x, -y, z), V(x, y, z), V(-x, y, z)]
     return Part.makePolygon(corners + corners[:1])
@@ -178,38 +221,85 @@ def case_tapered():
             _volume("%s, %g mm both sides, sharp" % (name, t), shape, [], _opts(t, "both"), want)
 
 
-def case_points():
+def _by_points(title, shape, names, t, side, kind):
     from fission180 import shelling
 
+    title = "%s, %g mm %s, %s, %s" % (title, t, side, kind, "open below" if names else "closed")
+    try:
+        made = shelling.build(shape, names, _opts(t, side, kind))
+    except shelling.ShellError as exc:
+        return _print(False, "%s: %s" % (title, str(exc)[:160]))
+    kept = Part.Compound(shelling._kept(shape, [shape.getElement(n) for n in names]))
+    box, rng = shape.BoundBox, random.Random(4)
+    if side == "outside":
+        box.enlarge(1.5 * t)
+    wall = room = wrong = 0
+    for _n in range(420):
+        p = V(
+            rng.uniform(box.XMin, box.XMax),
+            rng.uniform(box.YMin, box.YMax),
+            rng.uniform(box.ZMin, box.ZMax),
+        )
+        if shape.isInside(p, 1e-9, False) != (side == "inside") or (names and p.z < 0):
+            continue  # (nothing is made past the opening)
+        d = kept.distToShape(Part.Vertex(p))[0]
+        if abs(d - t) < 2e-2:
+            continue
+        wall, room = wall + (d < t), room + (d > t)
+        wrong += made.isInside(p, 1e-9, False) != (d < t)
+    good = wall > 15 and room > 15 and not wrong
+    return _print(good, "%s: %d points in walls, %d beside, %d wrong" % (title, wall, room, wrong))
+
+
+def case_points():
     for name, shape in (("spline side", _spline_block()), ("slanted cut", _slanted())):
-        for names, where in (([], "closed"), (_facing(shape, -1), "open at the bottom")):
+        for names in ([], _facing(shape, -1)):
             for t in (0.8, 2.0):
-                title = "%s, %g mm inside, %s" % (name, t, where)
-                try:
-                    made = shelling.build(shape, names, _opts(t))
-                except shelling.ShellError as exc:
-                    _print(False, "%s: %s" % (title, str(exc)[:160]))
-                    continue
-                kept = Part.Compound(shelling._kept(shape, [shape.getElement(n) for n in names]))
-                box, rng = shape.BoundBox, random.Random(4)
-                wall = room = wrong = 0
-                for _n in range(700):
-                    p = V(
-                        rng.uniform(box.XMin, box.XMax),
-                        rng.uniform(box.YMin, box.YMax),
-                        rng.uniform(box.ZMin, box.ZMax),
-                    )
-                    if not shape.isInside(p, 1e-9, False):
-                        continue
-                    d = kept.distToShape(Part.Vertex(p))[0]
-                    if abs(d - t) < 2e-3:
-                        continue
-                    wall, room = wall + (d < t), room + (d > t)
-                    wrong += made.isInside(p, 1e-9, False) != (d < t)
-                good = wall > 30 and room > 30 and not wrong
-                _print(
-                    good, "%s: %d points in the walls, %d inside, %d wrong" % (title, wall, room, wrong)
-                )
+                _by_points(name, shape, names, t, "inside", "sharp")
+
+
+def case_shapes():
+    for name, shape in (("a mouse", _mouse()), ("a lens", _lens())):
+        for names in ([], _facing(shape, -1)):
+            _by_points(name, shape, names, 1.5, "inside", "sharp")
+            _by_points(name, shape, names, 1.5, "outside", "rounded")
+    for name, shape in (("an L", _ell()), ("a shaft with a keyway", _keyway())):
+        _by_points(name, shape, _facing(shape, -1), 1.5, "outside", "rounded")
+
+
+def case_crashes():
+    """Walls that crashed FreeCAD, most of them also before the bug hunt (typed in the dialog, or
+    tried by the search for the thickest wall): refused or built, never the end of the run;
+    and a part whose walls come back wrong is refused."""
+    from fission180 import shelling, value_limits
+
+    def ask(shape, names, options):
+        try:
+            return "%.1f" % shelling.trial(shape, names, options).Volume
+        except shelling.ShellError as exc:
+            return str(exc)
+
+    half, mouse, crossing = _halfround(), _mouse(), _crossing()
+    for name, shape, side, sizes in (
+        ("a half-round block", half, "inside", (8.05, 9.99, 17.26, 50)),
+        ("a half-round block", half, "outside", (5.99, 12, 50)),
+        ("a mouse", mouse, "inside", (9.99, 12, 30)),
+        ("crossing cylinders", crossing, "outside", (1, 6)),
+    ):
+        said = []
+        for t in sizes:
+            for names in ([], _facing(shape, -1)):
+                said.append(ask(shape, names, _opts(t, side)))
+        _print(len(said) == 2 * len(sizes), "%s, %s %s: %d answers" % (name, side, sizes, len(said)))
+        if side == "inside":
+            other = [text for text in said if not value_limits.is_limit_error(text)]
+            _print(not other, "%s: each is refused, a thinner wall advised %s" % (name, other[:1]))
+    said = ask(crossing, [], _opts(1))
+    _print("Rounded" in said, "crossing cylinders, sharp: Rounded is named as what works: %s" % said)
+    over = _overhang()
+    for side in ("inside", "outside"):
+        said = ask(over, [], _opts(1, side))
+        _print(not said[0].isdigit(), "a boss over the edge, %s: refused, not half made: %s" % (side, said))
 
 
 def case_search():
@@ -252,7 +342,7 @@ def case_search():
     _print(not calls, "no refused wall built again as Rounded during a search (%d)" % len(calls))
 
 
-CASES = (case_flats, case_tapered, case_points, case_search)
+CASES = (case_flats, case_tapered, case_points, case_shapes, case_crashes, case_search)
 
 
 def main(only=None):

@@ -166,7 +166,7 @@ def _native_breaks(shape, names, options):
         broken = (
             not _sound(result, solid, max(offset, 0.0))
             or _unchanged(solid, result)
-            or misplaced(solid, _kept(solid, faces), result, offset) is not None
+            or misplaced(solid, _kept(solid, faces), result, offset, False, faces) is not None
         )
     except Exception:
         broken = True
@@ -366,7 +366,7 @@ def _thick(solid, faces, offset, join, what):
     try:
         result = _kernel_thick(solid, faces, offset, join)
         if _sound(result, solid, offset) and not _unchanged(solid, result):
-            if misplaced(solid, _kept(solid, faces), result, offset) is not None:
+            if misplaced(solid, _kept(solid, faces), result, offset, False, faces) is not None:
                 result = None  # (a part of the inside left solid)
     except Exception:
         result = None
@@ -382,7 +382,7 @@ def _thick(solid, faces, offset, join, what):
         try:
             other = _kernel_thick(solid, faces, offset, 0)
             if _sound(other, solid, offset) and not _unchanged(solid, other):
-                if misplaced(solid, _kept(solid, faces), other, offset) is None:
+                if misplaced(solid, _kept(solid, faces), other, offset, False, faces) is None:
                     result = other
         except Exception:
             pass
@@ -394,6 +394,8 @@ def _thick(solid, faces, offset, join, what):
         rimmed = _rim(solid, faces, offset, join) or _outside_sharp(solid, faces, offset, join)
         if rimmed is None:
             rimmed = _by_splitting(solid, faces, offset, join)
+        if rimmed is None:
+            rimmed = _outside_trimmed(solid, faces, offset, join, what)
         if rimmed is not None:
             return rimmed
     if result is None:
@@ -425,14 +427,18 @@ def _thick(solid, faces, offset, join, what):
 # wall. Such a part is never offset as it is (_kernel_offset, _kernel_thick), only split.
 # In three only where the curve is a cylinder, a cone, a ball or a torus: a spline side in three
 # came out wrong at every thickness, and crashed at 7.3 mm inside.
-SPLITS = (2, 3)
+# What comes back is measured before it is taken: a boss that hangs over the edge of a plate
+# comes back as the plate alone, or as two solids, all called valid (refused, as before).
+SPLITS = ((0.5,), (1 / 3.0, 2 / 3.0))
 ELEMENTARY = ("Cylinder", "Cone", "Sphere", "Toroid")
 FILL_SPOTS = ((0.5, 0.5), (0.25, 0.25), (0.75, 0.75), (0.25, 0.75), (0.75, 0.25))
 ROOM_SPOTS = FILL_SPOTS + tuple((a / 12.0, b / 12.0) for a in range(1, 12) for b in range(1, 12))
 
 
 def _corner_faces(solid):
-    """The curved faces of `solid` with a corner where two of their sharp edges meet."""
+    """The curved faces of `solid` with a corner where two of their sharp edges meet, or that
+    meet one other face along two edges, one of them sharp (the round on the top edge of a
+    half-round block, which meets the straight edge's round at both its ends)."""
     around, found = None, []
     for face in solid.Faces:
         try:
@@ -440,17 +446,26 @@ def _corner_faces(solid):
                 continue
             if around is None:
                 around = _around(solid)
-            corners = []
+            corners, met = [], []
             for edge in face.Edges:
-                if edge_kind.is_degenerate(edge) or edge.isSeam(face):
+                if edge_kind.is_degenerate(edge):
                     continue
                 if len(edge.Vertexes) != 2:
                     continue
                 beside = _beside(around, face, edge)
-                if len(beside) != 1 or smooth_edge(face, beside[0], edge):
-                    continue
-                corners.extend(v.Point for v in edge.Vertexes)
-            if any((a - b).Length < 1e-6 for i, a in enumerate(corners) for b in corners[:i]):
+                if len(beside) != 1:
+                    continue  # (a seam has none; FreeCAD's isSeam calls a half cylinder's
+                    # straight edge one)
+                sharp = not smooth_edge(face, beside[0], edge)
+                met.append((beside[0], sharp))
+                if sharp:
+                    corners.extend(v.Point for v in edge.Vertexes)
+            twice = any(
+                (one or two) and a.isSame(b)
+                for i, (a, one) in enumerate(met)
+                for b, two in met[:i]
+            )
+            if twice or any((a - b).Length < 1e-6 for i, a in enumerate(corners) for b in corners[:i]):
                 found.append(face)
         except Exception:
             continue
@@ -465,12 +480,27 @@ def _meets_twice(solid):
             around = _around(solid)
         beside = []
         for edge in face.Edges:
-            if edge_kind.is_degenerate(edge) or edge.isSeam(face):
+            if edge_kind.is_degenerate(edge):
                 continue
             for other in _beside(around, face, edge):
                 if _taken(other, beside):
                     return True
                 beside.append(other)
+    return False
+
+
+def _curved_meet(solid):
+    """True when one of the _corner_faces meets another curved face at a sharp edge."""
+    around = None
+    for face in _corner_faces(solid):
+        if around is None:
+            around = _around(solid)
+        for edge in face.Edges:
+            if edge_kind.is_degenerate(edge):
+                continue
+            for other in _beside(around, face, edge):
+                if not flat_faces.flat(other) and not smooth_edge(face, other, edge):
+                    return True
     return False
 
 
@@ -481,16 +511,16 @@ def _kernel_offset(solid, offset, join):
     return solid.makeOffsetShape(offset, TOL, False, False, 0, join, False)
 
 
-def _split_curved(solid, faces, pieces):
-    """(`solid` with its _corner_faces cut in `pieces` along their length, `faces` on it), or
+def _split_curved(solid, faces, cuts):
+    """(`solid` with its _corner_faces cut at `cuts`, shares of their length, `faces` on it), or
     None. The same part: only its faces are divided."""
     lines = []
     for face in _corner_faces(solid):
-        if pieces > 2 and face.Surface.__class__.__name__ not in ELEMENTARY:
+        if len(cuts) > 1 and face.Surface.__class__.__name__ not in ELEMENTARY:
             return None
         u0, u1, v0, v1 = face.ParameterRange
-        for k in range(1, pieces):
-            lines.append(face.Surface.uIso(u0 + (u1 - u0) * k / pieces).toShape(v0, v1))
+        for share in cuts:
+            lines.append(face.Surface.uIso(u0 + (u1 - u0) * share).toShape(v0, v1))
     if not lines:
         return None
     try:
@@ -537,12 +567,26 @@ def _face_spots(face, places=FILL_SPOTS):
     return spots
 
 
-def misplaced(solid, kept, result, offset, hollow=False):
+def _past_opening(point, openings, within):
+    """True when `point` lies outside a flat opening's plane, or an opening is not flat and
+    `point` is `within` of it: no outside wall is made there."""
+    for face in openings:
+        normal = _plane_normal(face)
+        if normal is not None:
+            if (point - face.CenterOfMass).dot(normal) > -1e-6:
+                return True
+        elif face.distToShape(_vertex(point))[0] < within:
+            return True
+    return False
+
+
+def misplaced(solid, kept, result, offset, hollow=False, openings=()):
     """Where `result` has not the wall it should, or None: a point just beyond the wall over
     the middle of a kept face that is still solid (the kernel left the inside solid there),
-    or one half way into an inside wall that is empty. thin_spot() measures only the walls
+    or one half way into a wall that is empty (a boss left out). thin_spot() measures only the walls
     that were made. `result`: the part with the wall `offset` (below 0 inside); `hollow`: the
-    solid offset by `offset` itself (a closed body's inside, or its outside)."""
+    solid offset by `offset` itself (a closed body's inside, or its outside); `openings`: the
+    faces taken away."""
     depth, side = abs(offset), 1.0 if offset > 0 else -1.0
     beyond = depth + max(1e-3, 0.01 * depth)
     shell = None
@@ -562,6 +606,9 @@ def misplaced(solid, kept, result, offset, hollow=False):
                     return far
             if offset < 0 and result.isInside(near, 1e-6, False) == hollow:
                 if hollow or solid.isInside(near, 1e-6, False):
+                    return near
+            if offset > 0 and not result.isInside(near, 1e-6, False):
+                if not solid.isInside(near, 1e-6, True) and not _past_opening(near, openings, depth):
                     return near
     return None
 
@@ -591,28 +638,74 @@ def _by_splitting(solid, faces, offset, join):
     curved = [f for f in _corner_faces(solid) if not _taken(f, faces)]
     if not curved or not _has_room(kept, curved, offset):
         return None
-    for pieces in SPLITS:
-        split = _split_curved(solid, faces, pieces)
+    joins = [join]
+    if join == 2 and offset < 0 and not _sharp_edges(solid, concave=True):
+        joins.append(0)  # (with no inside corner the same solid, and built more often)
+    if 2 in joins and _curved_meet(solid):
+        # (two crossing cylinders, one split, sharp: a segfault in BRepClass3d_SClassifier)
+        joins.remove(2)
+    for cuts in SPLITS:
+        split = _split_curved(solid, faces, cuts)
         if split is None:
-            return None
-        part, chosen = split
-        try:
-            if chosen:
-                result = part.makeThickness(chosen, offset, TOL, False, False, 0, join)
-            else:
-                result = part.makeOffsetShape(offset, TOL, False, False, 0, join, False)
-            if len(result.Solids) != 1 or not _sound(result, solid, offset):
-                continue
-            result = result.Solids[0]
-            if abs(result.Volume - solid.Volume) <= 1e-9 * solid.Volume:
-                continue
-            if misplaced(solid, kept, result, offset, not faces) is not None:
-                continue
-            if thin_spot(solid, kept, faces, result, abs(offset)) is None:
-                return result
-        except Exception:
             continue
+        part, chosen = split
+        for one in joins:
+            try:
+                if chosen:
+                    result = part.makeThickness(chosen, offset, TOL, False, False, 0, one)
+                else:
+                    result = part.makeOffsetShape(offset, TOL, False, False, 0, one, False)
+                if len(result.Solids) != 1 or not _sound(result, solid, offset):
+                    continue
+                result = result.Solids[0]
+                if abs(result.Volume - solid.Volume) <= 1e-9 * solid.Volume:
+                    continue
+                if misplaced(solid, kept, result, offset, not faces, faces) is not None:
+                    continue
+                if thin_spot(solid, kept, faces, result, abs(offset)) is None:
+                    return result
+            except Exception:
+                continue
     return None
+
+
+def _outside_trimmed(solid, faces, offset, join, what):
+    """The outside wall of `solid` with flat `faces` taken away, made as the wall of the closed
+    part, cut flush with each opening: where the whole part lies on one side of every
+    opening's plane that is the same wall. OpenCASCADE's thick solid gives up on it for
+    everyday parts with rounded corners outside (an L, a T, a shaft with a keyway, a tapered box
+    open at its foot). None otherwise."""
+    if offset <= 0 or not faces:
+        return None
+    import FreeCAD as App
+    import Part
+
+    try:
+        half = 2.0 * (_box(solid).DiagonalLength + offset * REACH_MOST)
+        beyond = []  # everything past each opening's plane
+        for face in faces:
+            normal = _plane_normal(face)
+            if normal is None:
+                return None
+            slab = Part.makeBox(2 * half, 2 * half, 2 * half, App.Vector(-half, -half, 0))
+            turn = App.Rotation(App.Vector(0, 0, 1), normal)
+            slab.Placement = App.Placement(face.CenterOfMass, turn)
+            if solid.common(slab).Volume > 1e-9 * solid.Volume:
+                return None
+            beyond.append(slab)
+        wall = _offset(solid, offset, join, what).cut(solid)
+        for slab in beyond:
+            wall = wall.cut(slab)
+        if wall.isNull() or len(wall.Solids) != 1:
+            return None
+        wall = wall.Solids[0]
+        if not _sound(wall, solid, offset) or _unchanged(solid, wall):
+            return None
+        if misplaced(solid, _kept(solid, faces), wall, offset, False, faces) is not None:
+            return None
+        return wall
+    except Exception:
+        return None
 
 
 # -- walls thicker than the part's rounds -------------------------------------------------------
@@ -1243,7 +1336,7 @@ def _rim(solid, faces, offset, join):
         result = result.Solids[0]
         if not _sound(result, solid, 0.0) or _unchanged(solid, result):
             return None
-        if misplaced(solid, _kept(solid, faces), result, offset) is not None:
+        if misplaced(solid, _kept(solid, faces), result, offset, False, faces) is not None:
             return None
         return result
     except Exception:
@@ -1520,7 +1613,9 @@ def _within(result, solid, outside, solid_box=None):
     box, around = _box(result), solid_box or _box(solid)
     if _inside_box(box, around, outside):
         return True
-    return outside > 0 and _inside_box(box, around, outside * _corner_reach(solid))
+    # (half as much again: between curved faces a corner runs on further than the faces'
+    # directions at the corner itself say, a horn left by a round bite: 2.65 mm for 2.50)
+    return outside > 0 and _inside_box(box, around, outside * 1.5 * _corner_reach(solid))
 
 
 REACH_MOST = 20.0  # (two faces that meet at under 6 degrees: no real part's foot)
@@ -1656,6 +1751,8 @@ def build(shape, names, options, tags=None, explain=True):
         raise
     except ShellError as exc:
         if explain and "run into each other" in str(exc):
+            if not faces:
+                _sharp_gives_up(shape, names, opts, join)
             _no_thickness_works(shape, solid, faces, names, opts, join)
         raise
 
