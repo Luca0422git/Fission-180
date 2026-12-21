@@ -691,9 +691,12 @@ def create_sketch(body, target):
     drawn went into the Nozzle). Fusion: a new sketch is "nested within the active
     component", whatever face it is put on. The sketch then hangs on a hidden reference to
     the face (components.reference_binder), which follows that part's changes."""
-    from . import components, sketch_auto_project, timeline_ops
+    from . import components, instances, sketch_auto_project, timeline_ops
 
-    target = _original(body, target)
+    found = instances.original(target[0], target[1], components.component_of(body))
+    if found[0] is not target[0]:
+        instances.tell_original(target[0])
+        target = found
     owner = timeline_ops.body_of(target[0])
     across = False
     # A face of a surface body (SURFACE tools, surface.py) hosts the sketch but not its
@@ -734,34 +737,6 @@ def create_sketch(body, target):
         raise
     transactions.close(doc)
     return sketch
-
-
-def _original(body, target):
-    """The same face on the original, for a face of a linked copy (Copy, Paste) of the
-    component `body` is in. As in Fusion the copies are that component: what is sketched on
-    one is sketched on all. A sketch that hung on the copy, which is itself made from the
-    component, was a loop: the design could never be worked out again."""
-    from . import components, instances, timeline_ops
-
-    try:
-        copy = timeline_ops.body_of(target[0])
-        source = instances.source_body(copy) if copy is not None else None
-        if source is None or not target[1].startswith("Face"):
-            return target
-        if components.component_of(source) is not components.component_of(body):
-            return target
-        face, same = target[0].Shape.getElement(target[1]), source.Tip.Shape.getElement(target[1])
-        if abs(face.Area - same.Area) > 1e-6 * max(1.0, face.Area):
-            return target  # (not worked out yet since a change: reference_binder says why not)
-        original = components.component_of(source)
-        commands.tell(
-            "%s is a linked copy: the sketch is on the original, %s, and every copy gets what "
-            "you make with it." % (components.component_of(copy).Label, original.Label)
-        )
-        return source.Tip, target[1]
-    except Exception as exc:
-        warn("Create Sketch: %s" % exc)
-        return target
 
 
 ORIGIN_ROLES = tuple(PLANES)

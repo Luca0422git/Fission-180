@@ -12,6 +12,10 @@ turned and moved beside it.
   B  C, a circle of radius 4; Finish Sketch; E, 5 high, OK: the boss is on the original and on
      the copy; the design is worked out and holds no loop
   C  Undo twice brings both blocks back
+  D  E, a click on the copy's top, 5 high, OK: both blocks are 25 high (a new body in the copy
+     had made the same loop); Undo
+  E  CONSTRUCT > Offset Plane, a click on the copy's top, OK: a plane 10 above the original's
+     top, no loop (there was one)
 """
 
 import math
@@ -135,6 +139,38 @@ def c_check():
     no_loop("C")
 
 
+def extrude_face():
+    h.fit()
+    h.click_empty()
+    h.press("e")
+
+
+def d_check():
+    want = 40 * 30 * 25.0
+    got = volumes()
+    h.check("D both blocks are higher", all(abs(v - want) < 1e-3 for v in got), (got, want))
+    no_loop("D")
+
+
+def e_plane():
+    h.fit()
+    h.click_empty()
+    Gui.runCommand("Fission180_Construct_OffsetPlane")
+
+
+def e_ok():
+    h.task_button("OK")
+
+
+def e_check():
+    planes = [o for o in doc().Objects if o.TypeId == "PartDesign::Plane"]
+    h.check("E one plane", len(planes) == 1, planes)
+    if planes:
+        z = planes[0].getGlobalPlacement().Base.z
+        h.check("E ...10 above the original's top", abs(z - 30) < 1e-6, z)
+    no_loop("E")
+
+
 h.run(
     "sketch_on_linked_copy",
     si.watched(
@@ -153,6 +189,16 @@ h.run(
             undo,
             undo,
             c_check,
+            extrude_face,
+            click_copy,
+            ok,
+            d_check,
+            undo,
+            c_check,
+            e_plane,
+            click_copy,
+            e_ok,
+            e_check,
         ]
     ),
     paced_by="state",

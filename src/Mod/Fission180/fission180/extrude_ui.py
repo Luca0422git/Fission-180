@@ -1233,6 +1233,7 @@ class ExtrudePanel(
             Gui.Selection.clearSelection()
         except Exception:
             pass
+        picked = [self._original(ref) for ref in picked]
         self._tell_lost_areas(picked)
         # the pieces of a shape drawn over a projected edge, taken by the dialog: a click
         # on one of them starts the person's own choice (extrude_pick_core.toggled)
@@ -1949,6 +1950,7 @@ class ExtrudePanel(
     def _toggle(self, ref):
         from . import extrude_pick_core
 
+        ref = self._original(ref)
         if any(sub == "" and obj is ref[0] for obj, sub in self.profiles):
             self.profiles = extrude.expand_whole(self.profiles)  # whole sketch -> its areas
         by_key = {extrude.key(p): p for p in self.profiles + [ref]}
@@ -1959,6 +1961,19 @@ class ExtrudePanel(
         )
         self.profiles = [by_key[k] for k in keys]
         self._profiles_changed()
+
+    def _original(self, ref):
+        """A face of a linked copy of the active component: the same face of the original
+        (instances.original); any other profile as it is."""
+        from . import components, instances
+
+        if not str(ref[1]).startswith("Face"):
+            return ref
+        found = instances.original(ref[0], ref[1], components.active_component(self.doc))
+        if found[0] is ref[0]:
+            return ref
+        instances.tell_original(ref[0])
+        return found
 
     def _refresh_profiles(self):
         """Show the picked profiles (field text, blue areas, highlighted faces)."""
