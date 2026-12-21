@@ -756,15 +756,47 @@ def _double_click_s():
 
 
 def open_popup():
-    """The pop-up window open now (a QMenu, Fission's marking menu, a drop-down list), or None."""
+    """The pop-up window open now (a QMenu, Fission's marking menu, a drop-down list), or None.
+    Qt's activePopupWidget(), else an open pop-up that is off the screen: Qt 6.8 lists only the
+    pop-ups whose window is on a screen, and in Quest mode none is (WA_DontShowOnScreen:
+    quest_mode). A second A there never found the marking menu open, so each opened one more
+    (Luca's Quest, 0.1.0-beta.4.5.2: a fan of a dozen). Never raises."""
     try:
         from .compat import QtWidgets
 
         if QtWidgets.QApplication.instance() is None:
             return None
-        return QtWidgets.QApplication.activePopupWidget()
+        return QtWidgets.QApplication.activePopupWidget() or _off_screen_popup()
     except Exception:
         return None
+
+
+def _off_screen_popup():
+    """The newest visible off-screen pop-up window (WA_DontShowOnScreen), or None: one no other
+    open pop-up came from (a submenu's menu, the menu under it), the last Qt lists of those."""
+    from .compat import QtCore, QtWidgets
+
+    found = []
+    for widget in QtWidgets.QApplication.topLevelWidgets():
+        try:
+            if (widget.isWindow() and widget.windowType() == QtCore.Qt.Popup and widget.isVisible()
+                    and widget.testAttribute(QtCore.Qt.WA_DontShowOnScreen)):
+                found.append(widget)
+        except RuntimeError:
+            continue  # (deleted meanwhile)
+    if not found:
+        return None
+
+    def came_from(child, widget):  # (isAncestorOf stops at a window's edge: a submenu is a window)
+        parent, seen = child.parentWidget(), 0
+        while parent is not None and seen < 50:
+            if parent is widget:
+                return True
+            parent, seen = parent.parentWidget(), seen + 1
+        return False
+
+    top = [w for w in found if not any(o is not w and came_from(o, w) for o in found)]
+    return (top or found)[-1]
 
 
 def _same_view(a, b):

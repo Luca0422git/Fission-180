@@ -286,6 +286,7 @@ def open_at(global_pos):
         main = Gui.getMainWindow()
         from . import marking_menu
 
+        marking_menu.close_open()  # (one menu at a time)
         menu = _menu_class()(global_pos, main)
         marking_menu.keep_inside(menu, main)
         menu.show()

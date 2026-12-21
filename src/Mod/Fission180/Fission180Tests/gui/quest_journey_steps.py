@@ -41,6 +41,14 @@ QJ11 ≡ x closes the design; ≡ Open: Qt's file dialog, a double-click into th
 
 QJ4b B (Esc) ends Sketch Dimension; a laser double-click on the 60 mm value opens its box, the
      number pad on it, 6 0 Enter.
+QM   (after QJ11, the extruded design open again; A and the trigger through VR's own pointer and
+     panels layers, the right hand aimed) A on the design opens Fission's marking menu, A again
+     closes it: five presses leave one open, never a stack (Luca's Quest, 0.1.0-beta.4.5.2: a fan
+     of a dozen; Qt 6.8 does not list an off-screen pop-up as open); its panel is see-through
+     round the ring, buttons and list (QWidget.grab ignores the window's mask); A on the menu's
+     own panel closes it, so does the trigger on that see-through part, and A twice on the
+     design; a closed menu leaves no pop-up and no panel behind; then Y > Create Sketch and the
+     trigger on the XY square open a sketch, Y > Finish Sketch.
 
 Steps that wait for a fix being made elsewhere are listed in WAITING_FOR (each says which fix and
 what the journey does meanwhile); delete the entry once that fix has landed (or name the step in
@@ -54,7 +62,7 @@ import tempfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import versions_input as vi
@@ -1111,6 +1119,252 @@ def qj_end():
     h.check("QJ the journey ran to the end, VR still on", vv().running())
 
 
+# -- QM: the marking menu with A, the real pointer and panels layers (after the Extrude) ----------------
+# A (the right controller's primary) and the trigger go through VR's own layers here (vr_input.TEST's
+# right hand, aimed): the pointer layer on the design (vr_pointer.Layer), the panels layer on a panel.
+def _marking_menus():
+    """The marking menus open now (newest last)."""
+    found = []
+    for widget in QtWidgets.QApplication.topLevelWidgets():
+        try:
+            if widget.objectName() == "Fission180MarkingMenu" and widget.isVisible():
+                found.append(widget)
+        except RuntimeError:
+            continue
+    return found
+
+
+def _menu_panels():
+    """VR's panels of marking menus (open or not: a closed menu must leave none)."""
+    from fission180 import vr_panels
+
+    found = []
+    for panel in vr_panels.live():
+        try:
+            if getattr(panel, "widget", None) is not None and panel.widget.objectName() == "Fission180MarkingMenu":
+                found.append(panel)
+        except RuntimeError:
+            found.append(panel)  # (its menu deleted, the panel still there)
+    return found
+
+
+def _describe(widget):
+    if widget is None:
+        return None
+    try:
+        parent = widget.parentWidget()
+        return (widget.metaObject().className(), widget.objectName(), widget.isVisible(),
+                widget.geometry().getRect(), int(widget.windowFlags()),
+                parent.metaObject().className() if parent is not None else None,
+                parent.objectName() if parent is not None else None)
+    except RuntimeError:
+        return "deleted"
+
+
+def _right_ray(origin, target):
+    """The right hand's state, its laser from room point `origin` through room point `target`."""
+    from fission180 import vr_math
+
+    d = vr_math.normalized(vr_math.sub(target, origin))
+    anchor = hands().anchor
+    return {"at": tuple(o - a for o, a in zip(origin, anchor)), "turn": vr_math.between((0.0, 0.0, -1.0), d),
+            "active": True}
+
+
+def _right_on_design(p_mm):
+    """The right hand's state, its laser onto the design's point p_mm (from EYE, as laser_click)."""
+    world = ctx().world
+    return _right_ray(world.to_room(tuple(EYE)), world.to_room(tuple(p_mm)))
+
+
+def _right_on_panel(panel, u, v):
+    """The right hand's state, its laser straight onto a panel at u, v (0..1 of its width,
+    height), from 0.3 m in front of it."""
+    from fission180 import vr_panels, vr_panels_core
+
+    pose = vr_panels.room_pose(panel, ctx())
+    origin, direction = vr_panels_core.aim_ray(pose, panel.width_m, panel.height_m, u, v, back=0.3)
+    from fission180 import vr_math
+
+    return _right_ray(origin, vr_math.add(origin, direction))
+
+
+def right_press(aimed, button="primary"):
+    """The right laser aimed, then A ("primary") or the trigger pressed and let go there."""
+    down, up = (1.0, 0.0) if button == "trigger" else (True, False)
+    hands().then(4, right=aimed).then(3, right={button: down}).then(3, right={button: up})
+
+
+def _menu_shown():
+    """One marking menu open, VR shows its picture."""
+    menus = _marking_menus()
+    panel = mirrored(menus[-1]) if menus else None
+    return panel is not None and panel.digest is not None
+
+
+def _design_spot():
+    """The top of the journey's solid (60 x 30, 15 tall): where A is pressed on the design."""
+    return V(30.0, 15.0, 15.0)
+
+
+def _laser_note(what):
+    """Where the laser is (tests' notes): the panel the panels layer has under it, or the design."""
+    panels = slot("panels")
+    hit = getattr(panels, "hit", None) if panels is not None else None
+    h.note("journey", "%s: %d marking menu(s) open; the laser on %s" % (
+        what, len(_marking_menus()), hit[0].name if hit else "the design"))
+
+
+def qm_setup():
+    from fission180 import vr_pointer, vr_settings
+
+    J["smoothing_was"] = vr_settings.smoothing()
+    vr_settings.set_smoothing("off")  # (the laser where the hand points, at once; read by VR's settings)
+    ctx().apply_settings()
+    h.check("QM no marking menu open to start with", not _marking_menus(), _marking_menus())
+    stray = vr_pointer.open_popup()
+    h.check("QM ... nor any pop-up", stray is None, _describe(stray))
+    hands().then(4, right=_right_on_design(_design_spot()))
+
+
+qm_setup.done = lambda: hands().done()
+qm_setup.done_what = "the right controller's laser on the design"
+
+
+def _a_press(k):
+    """A step: the k-th A press with the laser on the design (Luca's Quest: A again and again);
+    before it, the menus the presses so far left open are checked: A opens the marking menu, A
+    again closes it (one open after an odd number of presses, none after an even one)."""
+
+    def step():
+        _laser_note("before A press %d" % k)
+        if k > 1:
+            want = (k - 1) % 2
+            h.check("QM %d A press(es) on the design: %d marking menu open (A opens it, A again closes it, "
+                    "never a stack)" % (k - 1, want), len(_marking_menus()) == want, len(_marking_menus()))
+        right_press(_right_on_design(_design_spot()))
+        mark()
+
+    step.__name__ = "qm_a%d" % k
+    step.done = lambda: hands().done() and frames_since(4)()
+    step.done_what = "A press %d with the laser on the design" % k
+    return step
+
+
+def qm_after_five():
+    _laser_note("after 5 A presses")
+
+
+qm_after_five.done = _menu_shown
+qm_after_five.done_what = "one marking menu open after five A presses, shown in VR"
+
+
+def qm_one_menu():
+    from fission180 import vr_pointer
+
+    menus = _marking_menus()
+    h.check("QM A opens the marking menu and A again closes it: five presses leave one menu open, "
+            "never a stack", len(menus) == 1, len(menus))
+    h.check("QM ... VR finds the open menu (off the screen, Qt 6.8 does not list it as its pop-up)",
+            vr_pointer.open_popup() is menus[-1], vr_pointer.open_popup())
+    menu = menus[-1]
+    panel = mirrored(menu)
+    picture = panel.picture()
+    dpr = picture.devicePixelRatio()
+
+    def alpha(x, y):  # (menu pixels)
+        return QtGui.QColor.fromRgba(picture.pixel(int(x * dpr), int(y * dpr))).alpha()
+
+    slot = menu.slots[0].geometry().center()
+    h.check("QM the menu's panel is see-through outside its ring, buttons and list (no rectangle behind)",
+            alpha(3, 3) == 0 and alpha(menu.width() - 3, menu.height() - 3) == 0,
+            (alpha(3, 3), alpha(menu.width() - 3, menu.height() - 3)))
+    h.check("QM ... and solid on its buttons", alpha(slot.x(), slot.y()) == 255, alpha(slot.x(), slot.y()))
+    h.check("QM ... that is the picture VR shows", panel.digest == panel.desktop_digest(),
+            (panel.digest, panel.desktop_digest()))
+    # A with the laser on the menu's own panel: the middle of its ring (a square window's middle,
+    # the list below it: marking_menu.MarkingMenu)
+    right_press(_right_on_panel(panel, 0.5, menu.width() / 2.0 / menu.height()))
+    mark()
+
+
+qm_one_menu.done = lambda: hands().done() and frames_since(4)()
+qm_one_menu.done_what = "A with the laser on the marking menu's own panel"
+
+
+def _all_gone(what):
+    from fission180 import vr_pointer
+
+    h.check("QM %s: no marking menu open" % what, not _marking_menus(), _marking_menus())
+    h.check("QM ... no pop-up left behind (Qt's, or off the screen)",
+            QtWidgets.QApplication.activePopupWidget() is None and vr_pointer.open_popup() is None,
+            (QtWidgets.QApplication.activePopupWidget(), vr_pointer.open_popup()))
+    h.check("QM ... and no panel of it in VR", not _menu_panels(), _menu_panels())
+
+
+def qm_closed_on_panel():
+    _all_gone("A on the menu's own panel closes it")
+    right_press(_right_on_design(_design_spot()))  # A on the design: the menu again
+
+
+qm_closed_on_panel.done = lambda: hands().done() and _menu_shown()
+qm_closed_on_panel.done_what = "A on the design opened the marking menu again"
+
+
+def qm_corner():
+    panel = mirrored(_marking_menus()[-1])
+    right_press(_right_on_panel(panel, 0.02, 0.02), "trigger")  # the see-through corner
+    mark()
+
+
+qm_corner.done = lambda: hands().done() and frames_since(4)()
+qm_corner.done_what = "the trigger on the see-through corner of the menu's panel"
+
+
+def qm_corner_closed():
+    _all_gone("the trigger on the see-through part round the ring is outside the menu: it closes it")
+    right_press(_right_on_design(_design_spot()))  # A on the design: open ...
+    right_press(_right_on_design(_design_spot()))  # ... and A on the design again: closed
+    mark()
+
+
+qm_corner_closed.done = lambda: hands().done() and frames_since(4)()
+qm_corner_closed.done_what = "A twice on the design"
+
+
+def qm_toggled():
+    _all_gone("A on the design opens the menu, A again closes it")
+    hands().then(2, right=dict(active=False))
+
+
+qm_toggled.done = lambda: hands().done()
+qm_toggled.done_what = "the right controller put away"
+
+
+def qm_plane():
+    h.note("journey", "QM marking menus open when the trigger clicks the XY square: %d" % len(_marking_menus()))
+    p = picker()
+    right_press(_right_on_design(tuple(p.spot("XY_Plane", 0.6, 0.6))), "trigger")
+
+
+qm_plane.ready = lambda: picker() is not None
+qm_plane.ready_what = "Create Sketch's plane squares"
+qm_plane.done = lambda: hands().done() and h.in_sketch() is not None
+qm_plane.done_what = "a sketch open after the trigger on the XY square (VR's pointer layer), right after the menu"
+
+
+def qm_end():
+    from fission180 import vr_settings
+
+    vr_settings.set_smoothing(J.get("smoothing_was") or "strong")
+    ctx().apply_settings()
+    hands().then(2, right=dict(active=False))
+
+
+qm_end.done = lambda: hands().done()
+qm_end.done_what = "the right controller put away"
+
+
 # -- QJ4b: B ends Sketch Dimension; a laser double-click edits the dimension
 RIGHT_DOWN = (-math.sin(math.radians(45.0)), 0.0, 0.0, math.cos(math.radians(45.0)))  # laser to the floor
 
@@ -1211,5 +1465,10 @@ STEPS = (
     + [open_y("solid", "change parameters"), qj8_fan, qj8_choose, qj8_edit, qj8_type, qj8_ok, qj8_check]
     + [qj9_menu, qj9_save, qj9_type, qj9_check]
     + [qj10_file, qj10_page, qj10_export, qj10_name, qj10_type, qj10_go, qj10_check]
-    + [qj11_menu, qj11_close, qj11_open, qj11_folder, qj11_name, qj11_type, qj11_check, qj_end]
+    + [qj11_menu, qj11_close, qj11_open, qj11_folder, qj11_name, qj11_type, qj11_check]
+    + [qm_setup] + [_a_press(k) for k in range(1, 6)] + [qm_after_five, qm_one_menu, qm_closed_on_panel, qm_corner, qm_corner_closed, qm_toggled]
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qm_plane]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + [qm_end, qj_end]
 )

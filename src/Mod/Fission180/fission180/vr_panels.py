@@ -436,6 +436,54 @@ def _digest(rect, image):
             zlib.adler32(image.constBits()))
 
 
+def _cut_to_shape(widget, rect, image):
+    """A window cut to a shape (setMask: Fission's marking menu, cut to its ring, buttons and
+    list) shows nothing outside it on the desktop, but QWidget.grab paints its whole rectangle:
+    Luca's Quest showed a blue-grey rectangle behind the ring (0.1.0-beta.4.5.2). The grabbed
+    part `rect` (widget pixels) of such a window: every pixel outside the shape made fully
+    see-through (in the picture's own pixels: a picture with a device pixel ratio is painted
+    on in widget pixels). Any other widget's picture as it was."""
+    if not widget.isWindow():
+        return image
+    shape = widget.mask()
+    if shape.isEmpty():
+        return image
+    outside = QtGui.QRegion(rect).subtracted(shape)
+    if outside.isEmpty():
+        return image
+    out = image.convertToFormat(QtGui.QImage.Format_ARGB32_Premultiplied)
+    painter = QtGui.QPainter(out)
+    try:
+        painter.setCompositionMode(QtGui.QPainter.CompositionMode_Clear)
+        painter.setClipRegion(outside.translated(-rect.x(), -rect.y()))
+        painter.fillRect(QtCore.QRect(0, 0, rect.width(), rect.height()), QtCore.Qt.transparent)
+    finally:
+        painter.end()
+    return out
+
+
+def open_popup():
+    """The pop-up window open now, on a screen or not (vr_pointer.open_popup), or None."""
+    from .vr_pointer import open_popup as popup_now
+
+    return popup_now()
+
+
+def _close_popup():
+    """Closes the pop-up window open now; True when there was one. Never raises."""
+    try:
+        popup = open_popup()
+        if popup is None:
+            return False
+        popup.close()
+        return True
+    except RuntimeError:
+        return False  # (deleted meanwhile)
+    except Exception as exc:
+        _warn_once("closing the open menu", exc)
+        return False
+
+
 def _proxy_end(widget):
     seen = 0
     while widget is not None and widget.focusProxy() is not None and seen < 20:
@@ -620,11 +668,7 @@ class MirrorPanel(Panel):
         try:
             started = time.perf_counter()
             rect = self._region()
-            self._grabbing = True  # (the grab paints the widgets: no change of their own)
-            try:
-                image = self.widget.grab(rect).toImage()
-            finally:
-                self._grabbing = False
+            image = self.picture(rect)
             STATE["grabs"] += 1
             spent = time.perf_counter() - started
             # a widget that repaints all the time and is slow to grab (a big dialog) gets a new
@@ -653,11 +697,28 @@ class MirrorPanel(Panel):
         if not self.usable():
             return None
         rect = self._region()
-        self._grabbing = True  # (this grab's own paint is no change)
+        return _digest(rect, self.picture(rect))
+
+    def picture(self, rect=None):
+        """The picture of the shown part (rect: widget pixels; default: the part shown now),
+        as refresh() uploads it: a window cut to a shape is see-through outside it
+        (_cut_to_shape). Tests read its pixels."""
+        rect = self._region() if rect is None else rect
+        self._grabbing = True  # (the grab paints the widgets: no change of their own)
         try:
-            return _digest(rect, self.widget.grab(rect).toImage())
+            image = self.widget.grab(rect).toImage()
         finally:
             self._grabbing = False
+        return _cut_to_shape(self.widget, rect, image)
+
+    def outside_shape(self, local):
+        """True when the widget point `local` (QPointF) is on a see-through part of a window cut
+        to a shape (setMask: outside the marking menu's ring, buttons and list)."""
+        widget = self.widget
+        if not widget.isWindow():
+            return False
+        shape = widget.mask()
+        return not shape.isEmpty() and not shape.contains(local.toPoint())
 
     @property
     def digest(self):
@@ -858,10 +919,16 @@ class MirrorPanel(Panel):
             if self._blocked():
                 QtWidgets.QApplication.beep()
                 return
-            popup = QtWidgets.QApplication.activePopupWidget()
+            popup = open_popup()
             window = self.widget.window()
-            if popup is not None and popup is not window and window.windowType() != QtCore.Qt.Popup:
-                popup.close()  # (as on the desktop: a click outside an open menu closes it)
+            if popup is not None and (
+                    button == "right"  # A closes an open menu, wherever the laser is (Luca: "one
+                    # click to open it, one click to close it"), its own panel included
+                    or (popup is not window and window.windowType() != QtCore.Qt.Popup)
+                    or (window.windowType() == QtCore.Qt.Popup and self.outside_shape(local))):
+                # (as on the desktop: a click outside an open menu, or on the see-through part
+                # round the marking menu's ring, closes it and goes no further)
+                popup.close()
                 return
             qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
             interval = QtWidgets.QApplication.doubleClickInterval() / 1000.0
@@ -1107,6 +1174,7 @@ class Layer:
         self._by_key = {}
         self._grabbed = 0  # the key of the mirror panel grabbed last (they take turns)
         self._closed = False
+        self._closed_popup_on = set()  # panels whose A press only closed a pop-up (its release too)
         native_dialogs_off()
         log("VR panels: on (file dialogs are Qt's own while VR runs)")
 
@@ -1231,6 +1299,11 @@ class Layer:
         elif kind == "leave":
             _call(panel, "on_leave")
         elif kind == "press":
+            if event[2] == "right" and not isinstance(panel, MirrorPanel) and _close_popup():
+                # A while a pop-up is open closes it, also with the laser on one of VR's own
+                # panels (a mirrored window's panel does so itself: MirrorPanel._press)
+                self._closed_popup_on.add(event[1])
+                return True
             _call(panel, "on_press", event[2], event[3], event[4])
             try:
                 ctx.haptic(1, 0.015, 0.35)
@@ -1244,6 +1317,9 @@ class Layer:
             STATE["last_press"] = {"point": point, "time": now, "panel": panel}
             return True
         elif kind == "release":
+            if event[2] == "right" and event[1] in self._closed_popup_on:
+                self._closed_popup_on.discard(event[1])  # (its press only closed a pop-up)
+                return False
             _call(panel, "on_release", event[2], event[3], event[4])
         return False
 

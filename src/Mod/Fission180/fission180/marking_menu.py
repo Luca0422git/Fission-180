@@ -267,7 +267,23 @@ def _dialog_open():
         return False
 
 
+def close_open():
+    """Closes the marking menu open now, if any: one menu at a time, a new one never stacks on
+    an open one (Luca's Quest, 0.1.0-beta.4.5.2: A pressed again and again opened a fan of a
+    dozen). Every ring opens through here (this module's open_at, sketch_marking's). Never
+    raises."""
+    menu = _last_menu.get("widget")
+    try:
+        if menu is not None and menu.isVisible():
+            menu.close()
+    except RuntimeError:  # (deleted when it closed: WA_DeleteOnClose)
+        pass
+    except Exception as exc:
+        warn("marking menu: %s" % exc)
+
+
 def open_at(global_pos):
+    close_open()
     main = Gui.getMainWindow()
     menu = MarkingMenu(global_pos, main)
     keep_inside(menu, main)

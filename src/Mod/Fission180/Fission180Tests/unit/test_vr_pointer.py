@@ -1170,5 +1170,68 @@ class NoRightHand(unittest.TestCase):
         self.assertEqual(names[-1], "leave", "and the pointer left the 3D view")
 
 
+class OffScreenPopUps(unittest.TestCase):
+    """open_popup() finds a pop-up Qt does not list: Qt 6.8's activePopupWidget() holds only the
+    pop-ups on a screen, and in Quest mode every window is off it (WA_DontShowOnScreen). On Luca's
+    Quest the marking menu was never found open, so each A opened one more (0.1.0-beta.4.5.2).
+    Qt is a stand-in here (fission180.compat)."""
+
+    class Widget:
+        def __init__(self, popup=True, visible=True, off=True, parent=None):
+            self.popup, self.visible, self.off, self.parent = popup, visible, off, parent
+
+        def isWindow(self):
+            return True
+
+        def windowType(self):
+            return "popup" if self.popup else "window"
+
+        def isVisible(self):
+            return self.visible
+
+        def testAttribute(self, attribute):
+            return self.off if attribute == "off-screen" else False
+
+        def parentWidget(self):
+            return self.parent
+
+    def found(self, widgets, active=None):
+        qt = types.SimpleNamespace(Popup="popup", WA_DontShowOnScreen="off-screen")
+        app = types.SimpleNamespace(instance=lambda: object(), activePopupWidget=lambda: active,
+                                    topLevelWidgets=lambda: list(widgets))
+        compat = types.ModuleType("fission180.compat")
+        compat.QtCore = types.SimpleNamespace(Qt=qt)
+        compat.QtWidgets = types.SimpleNamespace(QApplication=app)
+        was = sys.modules.get("fission180.compat")
+        sys.modules["fission180.compat"] = compat
+        try:
+            return vp.open_popup()
+        finally:
+            if was is None:
+                del sys.modules["fission180.compat"]
+            else:
+                sys.modules["fission180.compat"] = was
+
+    def test_qt_first(self):
+        mine, other = self.Widget(), self.Widget()
+        self.assertIs(self.found([other], active=mine), mine)
+
+    def test_an_off_screen_popup(self):
+        main, menu = self.Widget(popup=False), self.Widget(parent=None)
+        self.assertIs(self.found([main, menu]), menu)
+
+    def test_only_open_off_screen_popups(self):
+        closed = self.Widget(visible=False)
+        on_screen = self.Widget(off=False)  # (Qt lists those itself)
+        window = self.Widget(popup=False)
+        self.assertIsNone(self.found([closed, on_screen, window]))
+
+    def test_a_submenu_over_its_menu(self):
+        menu = self.Widget()
+        submenu = self.Widget(parent=menu)
+        self.assertIs(self.found([submenu, menu]), submenu)
+        self.assertIs(self.found([menu, submenu]), submenu)
+
+
 if __name__ == "__main__":
     unittest.main()
