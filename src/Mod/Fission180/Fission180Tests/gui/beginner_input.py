@@ -211,8 +211,10 @@ def said():
             texts += [l.text() for l in f.findChildren(QtWidgets.QLabel) if l.isVisible() and l.text()]
         except RuntimeError:
             pass
-    if QtWidgets.QToolTip.isVisible():
-        texts.append("TIP: " + QtWidgets.QToolTip.text())
+    from fission180 import commands
+
+    if commands._TOLD["msg"]:  # (the last words said by the pointer: gone again after a moment)
+        texts.append("TIP: " + commands._TOLD["msg"])
     return " | ".join(texts)
 
 
@@ -248,10 +250,24 @@ def change_size(old, new):
     found = [i for i, v in sizes().items() if abs(v - old) < 1e-6]
     if not h.check("a %g dimension is in the sketch" % old, found, sizes()):
         return
-    x.double_click(h.screen_point(si.dimension_label(h.in_sketch(), found[0])))
+    label = si.dimension_label(h.in_sketch(), found[0])
+    bring_out(label)
+    x.double_click(h.screen_point(label))
     h.settle()
     type_text("%g\n" % new)
     h.settle()
+
+
+def bring_out(point):
+    """The wheel turned (smaller) until the spot lies free in the 3D view: not outside it, not
+    under the Sketch Palette."""
+    gl = h.gl_widget()
+    for _i in range(12):
+        at_ = h.screen_point(point)
+        if gl.rect().adjusted(20, 20, -20, -20).contains(at_) and not h.covered(at_):
+            return
+        x.wheel(-1, QtCore.QPoint(gl.width() // 3, gl.height() // 2))
+        h.settle()
 
 
 def solids():
@@ -381,7 +397,8 @@ def export_stl(name):
     if not h.check("%s.stl is written" % name, os.path.isfile(path), os.listdir(s["folder"])):
         return None
     mesh = Mesh.Mesh(path)
-    h.check("the STL is watertight", mesh.isSolid())
+    if len(solids()) == 1:  # (two bodies that touch share corners in one STL: no single solid)
+        h.check("the STL is watertight", mesh.isSolid())
     want = volume()
     h.check("the STL holds the part", abs(mesh.Volume - want) < 0.02 * want, (mesh.Volume, want))
     return mesh
@@ -401,3 +418,40 @@ def choice(text):
                 h.settle()
                 return ok
     return h.check("the dialog offers %s" % text, False)
+
+
+def say_nothing_wrong(where):
+    """No step in error, nothing yellow or red in the timeline."""
+    h.check("%s: nothing in error" % where, not broken() and not warnings(), (broken(), warnings()))
+
+
+def warnings():
+    """{step: its tip} of the timeline's yellow and red steps."""
+    found = {}
+    for title in titles():
+        b = di.timeline_button(title)
+        if b is not None and b.property("status") != "ok":
+            found[title] = b.toolTip()
+    return found
+
+
+def close_tool():
+    """Esc until nothing is open any more (a beginner's way out)."""
+    for _i in range(4):
+        if panel() is None and not Gui.Control.activeDialog():
+            return
+        key("escape")
+        h.settle()
+    h.check("Esc closes the open tool", panel() is None, panel())
+
+
+def end_tool():
+    """Esc twice: the line chain, then the drawing tool."""
+    key("escape")
+    key("escape")
+    h.settle()
+
+
+def finish():
+    button("Finish Sketch")
+    h.settle()

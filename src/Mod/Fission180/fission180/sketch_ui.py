@@ -11,6 +11,8 @@ If a plane or flat face is already selected, the sketch opens on it at once.
 Esc / Cancel leaves without creating anything.
 """
 
+import math
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -732,6 +734,8 @@ def create_sketch(body, target):
         sketch.AttachmentSupport = [target]
         sketch.MapMode = "FlatFace"
         doc.recompute()
+        if target[1]:
+            _set_upright(sketch, body)
         if sketch_auto_project.enabled():
             sketch_auto_project.auto_project(sketch, shown, at=point)
     except Exception:
@@ -739,6 +743,32 @@ def create_sketch(body, target):
         raise
     transactions.close(doc)
     return sketch
+
+
+def _set_upright(sketch, body):
+    """A new sketch on a face opens the right way up: on a wall its Y points up, on a level
+    face its X is the design's X. FreeCAD turns it as the face's surface was made: on parts
+    extruded from XY, boxes and cylinders it is so already (nothing changes there), but on one
+    drawn on the Front or Right plane, or turned, the sketch opened sideways or upside down
+    (a knob's top: the ViewCube's TOP on its head, and text came out on its head too;
+    2026-12-21)."""
+    try:
+        frame = body.getGlobalPlacement().Rotation.inverted()
+        rotation = frame.multiply(sketch.getGlobalPlacement().Rotation)
+        x, y, normal = (rotation.multVec(App.Vector(*v)) for v in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
+        if abs(normal.z) > 1.0 - 1e-6:
+            wanted = App.Vector(1, 0, 0)
+        else:
+            up = App.Vector(0, 0, 1) - normal * normal.z
+            wanted = up.cross(normal)
+        angle = math.degrees(math.atan2(wanted.dot(y), wanted.dot(x)))
+        if abs(angle) < 1e-6:
+            return
+        offset = App.Placement(App.Vector(), App.Rotation(App.Vector(0, 0, 1), angle))
+        sketch.AttachmentOffset = offset
+        sketch.Document.recompute()
+    except Exception as exc:
+        warn("sketch: could not turn it upright: %s" % exc)
 
 
 ORIGIN_ROLES = tuple(PLANES)

@@ -114,7 +114,7 @@ def d_into_the_wall():
         h.settle()
         b.at(0, 0)
         h.settle()
-        b.at(20, 30 if y == 20 else 60)
+        b.at(20, 10 if y == 20 else 80)  # (below and above: level sizes)
         h.settle()
         b.type_text("38\n")
         h.settle()
@@ -142,7 +142,7 @@ def d_combine():
 def d_one():
     s["volume"] = b.volume()
     shown = [o for o in b.solids() if o[1] > 1]
-    h.check("D one mug", not b.broken() and s["volume"] > CUP + 3000, (shown, s["volume"], b.broken()))
+    h.check("D one mug", not b.broken() and abs(s["volume"] - CUP - 4400) < 200, (shown, s["volume"], b.broken()))
 
 
 def e_undo():

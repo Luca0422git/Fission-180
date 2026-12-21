@@ -143,6 +143,10 @@ def settle(doc):
             repaired = repair_references(doc)
             if _resolve_patterns(doc) or repaired:
                 doc.recompute()
+            if _reattach(doc):
+                doc.recompute()
+            if _hold_frames(doc):
+                doc.recompute()
             if _follow_counts(doc):
                 doc.recompute()
             if _keep_splits(doc):
@@ -184,6 +188,88 @@ def _keep_splits(doc):
         from . import split_face
 
         return split_face.keep_splits(doc)
+    except Exception:
+        return False
+
+
+# A sketch on a face lies in the axes of the face's surface, and OpenCASCADE may turn those
+# when the part before it changes although the face stays where it is: the pipe under a plate
+# deleted, the plate's back face became a "new" one with X and Y swapped, and its two screw
+# holes swung round and out of the plate (2026-12-21). Fusion's sketches stay put.
+# Only when the face itself is where it was, as big as it was: a face that moved or grew takes
+# its sketch along.
+_FRAMES = {}  # design -> {sketch: (its Placement, its AttachmentOffset, its face)}
+
+
+def _on_a_face(sketch):
+    if getattr(sketch, "MapMode", "") != "FlatFace" or body_of(sketch) is None:
+        return False
+    subs = _subs_of(getattr(sketch, "AttachmentSupport", None))
+    return len(subs) == 1 and "Face" in subs[0]
+
+
+def _face_place(sketch):
+    """(centre, area) of the face the sketch lies on."""
+    linked = _objects_in(sketch.AttachmentSupport)[0]
+    face = linked.Shape.getElement(_subs_of(sketch.AttachmentSupport)[0].rsplit(".", 1)[-1])
+    return App.Vector(face.CenterOfMass), face.Area
+
+
+def _remember_frames(doc):
+    found = {}
+    for sketch in doc.findObjects("Sketcher::SketchObject"):
+        try:
+            state = sketch.State
+            if "Invalid" in state or "Touched" in state:  # (lost for now: where it lay)
+                old = _FRAMES.get(doc.Name, {}).get(sketch.Name)
+                if old is not None:
+                    found[sketch.Name] = old
+            elif _on_a_face(sketch):
+                found[sketch.Name] = (
+                    App.Placement(sketch.Placement),
+                    App.Placement(sketch.AttachmentOffset),
+                    _face_place(sketch),
+                )
+        except Exception:
+            continue
+    _FRAMES[doc.Name] = found
+
+
+def _hold_frames(doc):
+    """Turn back every sketch that only turned (or slid) in the plane it was in before. True
+    when one was."""
+    changed = False
+    for name, (lay, offset, (centre, area)) in list(_FRAMES.get(doc.Name, {}).items()):
+        try:
+            sketch = doc.getObject(name)
+            if sketch is None or "Invalid" in sketch.State or not _on_a_face(sketch):
+                continue
+            now = sketch.Placement
+            if now.isSame(lay, 1e-7) or not sketch.AttachmentOffset.isSame(offset, 1e-9):
+                continue  # (as it was; or somebody moved it on its face)
+            normal = lay.Rotation.multVec(App.Vector(0, 0, 1))
+            if now.Rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 1.0 - 1e-9:
+                continue
+            if abs((now.Base - lay.Base).dot(normal)) > 1e-6:
+                continue  # (the face moved: the sketch goes with it)
+            if any("AttachmentOffset" in path for path, _text in sketch.ExpressionEngine):
+                continue
+            centre_now, area_now = _face_place(sketch)
+            if (centre_now - centre).Length > 1e-5 or abs(area_now - area) > 1e-6 * max(area, 1.0):
+                continue
+            face = now.multiply(offset.inverse())
+            sketch.AttachmentOffset = face.inverse().multiply(lay)
+            changed = True
+        except Exception:
+            continue
+    return changed
+
+
+def _reattach(doc):
+    try:
+        from . import picks
+
+        return picks.reattach(doc)
     except Exception:
         return False
 
@@ -804,10 +890,40 @@ def problem(obj, broken_before=None):
         lost = [s for s in subs if s.startswith("?")]
         if lost:
             return "warning", "Lost a reference to %s." % ", ".join(s[1:] for s in lost)
+    said = _helper_failure(obj)
+    if said:
+        return "error", said
     from . import idle_steps
 
     idle = idle_steps.problem(obj)
     return ("warning", idle) if idle else ("", "")
+
+
+def _helper_failure(obj):
+    """Why a hidden object the step is built from failed (a Pipe's path and section, a Hole's
+    own sketch), or "": those are no steps of the timeline, and the step itself just keeps its
+    old shape (a pipe whose sketch was deleted looked fine; 2026-12-21)."""
+    try:
+        if not obj.isDerivedFrom("PartDesign::Feature"):
+            return ""
+        seen = set()
+        waiting = list(obj.OutList)
+        while waiting:
+            helper = waiting.pop()
+            if helper.Name in seen:
+                continue
+            seen.add(helper.Name)
+            if not is_helper(helper) or helper.isDerivedFrom("PartDesign::Feature"):
+                continue
+            state = list(getattr(helper, "State", []))
+            if "Invalid" in state or "Error" in state:
+                if getattr(helper, ROLE, "") == "HoleSketch":
+                    return "The face it was on is gone. Edit it and click its place again."
+                return _friendly(helper, helper.getStatusString())
+            waiting += helper.OutList
+    except Exception:
+        pass
+    return ""
 
 
 def _named(sketch, indices):
@@ -2669,7 +2785,9 @@ def _ref_value(obj):
 
 
 def remember_references(doc):
-    """Record the edges/faces of every working step that picks them on its base."""
+    """Record the edges/faces of every working step that picks them on its base, and how the
+    sketches lie on their faces."""
+    _remember_frames(doc)
     memo = _REFS.setdefault(doc.Name, {})
     alive = set()
     for body in bodies(doc):

@@ -18,7 +18,6 @@ import math
 import FreeCADGui as Gui
 
 from Fission180Tests.gui import beginner_input as b
-from Fission180Tests.gui import dialog_input as di
 from Fission180Tests.gui import harness as h
 
 b.beginner()
@@ -29,15 +28,6 @@ PLAIN = 80 * (500 + 400)
 
 def camera():
     return tuple(round(q, 4) for q in Gui.ActiveDocument.ActiveView.getCameraOrientation().Q)
-
-
-def warnings():
-    found = {}
-    for title in b.titles():
-        button = di.timeline_button(title)
-        if button is not None and button.property("status") != "ok":
-            found[title] = button.toolTip()
-    return found
 
 
 def a_draw():
@@ -88,7 +78,7 @@ def b_second():
 
 def b_both():
     h.check("B two holes", b.near(b.volume(), PLAIN - 2 * HOLE, 0.01), b.volume())
-    h.check("B nothing to warn about", not warnings(), warnings())
+    h.check("B nothing to warn about", not b.warnings(), b.warnings())
 
 
 def c_shorter():
@@ -115,7 +105,7 @@ def c_only_the_foot():
 
 
 def d_warned():
-    got = warnings()
+    got = b.warnings()
     h.check("D both holes are yellow and say why",
             set(got) == {"Hole 1", "Hole 2"} and all("cuts nothing" in t for t in got.values()), got)
     h.shot("holes-in-the-air")
@@ -124,7 +114,7 @@ def d_warned():
 
 
 def d_calm():
-    h.check("D nothing to warn about any more", not warnings(), warnings())
+    h.check("D nothing to warn about any more", not b.warnings(), b.warnings())
 
 
 def e_too_big():
