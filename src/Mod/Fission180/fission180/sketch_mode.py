@@ -2868,6 +2868,8 @@ class _ViewFilter(QtCore.QObject):
                 ):
                     start, self.right_pressed = self.right_pressed, None
                     pos = event.globalPosition().toPoint()
+                    if event.buttons() & QtCore.Qt.LeftButton:
+                        return True  # (in the middle of a drag: see below)
                     if start is not None and (pos - start).manhattanLength() <= 6:
                         QtCore.QTimer.singleShot(0, lambda: _open_marking(pos))
                     return True
@@ -2979,6 +2981,10 @@ class _ViewFilter(QtCore.QObject):
                 if event.button() == QtCore.Qt.RightButton and self.right_pressed is not None:
                     start, self.right_pressed = self.right_pressed, None
                     pos = event.globalPosition().toPoint()
+                    if event.buttons() & QtCore.Qt.LeftButton:
+                        # in the middle of a box or a drag no menu opens: it took the left
+                        # button's release, FreeCAD went on with the box and lost the next one
+                        return True
                     if (pos - start).manhattanLength() <= 6:
                         from . import sketch_marking
 
