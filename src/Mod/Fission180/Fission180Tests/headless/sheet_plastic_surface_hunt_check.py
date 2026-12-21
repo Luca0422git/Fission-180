@@ -250,7 +250,93 @@ def groove_takes_the_wall():
     _print(not failed, "...and Undo clears it: %s" % failed)
 
 
-CASES = [rest_on_a_closed_box, groove_takes_the_wall, rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
+# -- SURFACE -------------------------------------------------------------------------------------
+SQUARE = {"polyline": [[0, 0], [30, 0], [30, 20], [0, 20], [0, 0]]}
+
+
+def _curves(*curves, **where):
+    return _call("create_curve_sketch", plane=where.get("plane", "XY"),
+                 offset=where.get("offset", 0), curves=list(curves))
+
+
+def _surface(kind, refs, refs2=None, **options):
+    args = {"kind": kind, "refs": refs}
+    if refs2:
+        args["refs2"] = refs2
+    if options:
+        args["options"] = options
+    return _call("surface", **args)
+
+
+def faces_at_inside_corners():
+    """Extend (Perpendicular) to the inside of an open box: the new faces ran through each
+    other at every corner; more than half the box's width went on past the other side."""
+    corner = {"polyline": [[0, 0], [30, 0], [30, 20]]}
+    for name, line, count, distance, want in (
+        ("a box's rim 5 in", SQUARE, 4, 5, 1000 + 2 * (30 + 20) * 5 - 4 * 5 * 5),
+        ("a box's rim 9.9 in", SQUARE, 4, 9.9, 1000 + 600 - 10.2 * 0.2),
+        ("a box's rim 5 out, rounded", SQUARE, 4, -5, 1000 + 500 + 25 * math.pi),
+        ("one corner 5 in", corner, 2, 5, 500 + 250 - 25),
+    ):
+        _call("new_design")
+        walls = _surface("extrude", [{"sketch": _curves(line)}], distance=10)
+        rim = {"type": "line", "at": {"axis": "z", "value": "max"}, "count": count}
+        made = _surface("extend", [{"step": walls, "edges": rim}], distance=distance,
+                        extend_type="perpendicular")
+        _near("extend " + name, _shape(made).Area if made else None, want)
+    _call("new_design")
+    walls = _surface("extrude", [{"sketch": _curves(SQUARE)}], distance=10)
+    rim = {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}
+    made = _surface("extend", [{"step": walls, "edges": rim}], distance=12,
+                    extend_type="perpendicular")
+    _print(made is None and "through each other" in _state["text"],
+           "12 mm in a box 20 wide is refused: " + _state["text"][:120])
+
+
+def mitered_ruled_corners():
+    """Ruled at an angle with Mitered Corners left every corner open."""
+    _call("new_design")
+    plate = _surface("patch", [{"sketch": _curves(SQUARE)}])
+    band = _surface("ruled", [{"step": plate, "edges": {"type": "line", "count": 4}}],
+                    ruled_type="tangent", distance=5, angle=45, mitered=True)
+    # each band 5 wide; at a corner both go on to where they meet, 5 cos 45 along the edge
+    _near("four bands 5 mm at 45 degrees, mitred", _shape(band).Area,
+          100 * 5 + 8 * 0.5 * 5 * 5 * math.cos(math.pi / 4))
+    shape = _shape(band)
+    owners = type(shape.Faces[0])
+    free = sum(e.Length for e in shape.Edges if len(shape.ancestorsOfType(e, owners)) == 1)
+    _near("...no side of them is left open: the length of the outside edges", free,
+          100 + 100 + 8 * 5 * math.cos(math.pi / 4))
+
+
+def sweep_round_a_tight_bend():
+    """A profile swept round a bend tighter than it is wide came out inside out: the solid had
+    -740 mm3 and the step said it was made."""
+    for radius in (3, 4.9, 5, 8):
+        _call("new_design")
+        path = _curves({"arc": [radius, 0, radius, 0, 180]}, plane="XZ")
+        disc = _sketch({"circle": [0, 0, 5]})
+        ring = _curves({"circle": [0, 0, 5]})
+        solid = _call("sweep", profile=disc, path=path, operation="new_body")
+        said = _state["text"]
+        _call("undo") if solid else None
+        pipe = _call("pipe", path={"sketch": path}, section_size=10)
+        _print(bool(pipe) == (radius >= 5), "a 10 mm pipe round a %g mm bend: %s"
+               % (radius, _state["text"][:70]))
+        _call("undo") if pipe else None
+        solid = _call("sweep", profile=disc, path=path, operation="new_body")
+        skin = _surface("sweep", [{"sketch": ring}], [{"sketch": path}])
+        if radius < 5:
+            _print(solid is None and skin is None and "bends tighter" in said,
+                   "a 5 mm round swept round a %g mm bend is refused" % radius)
+            continue
+        # Pappus: the section's area (length) times the way of its middle
+        way = math.pi * radius
+        _near("round a %g mm bend: the solid" % radius, _shape(solid).Volume, 25 * math.pi * way)
+        _near("...the surface", _shape(skin).Area, 10 * math.pi * way)
+
+
+CASES = [faces_at_inside_corners, mitered_ruled_corners, sweep_round_a_tight_bend, rest_on_a_closed_box, groove_takes_the_wall, rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
          bend_without_length, contour_across_itself, plate_with_holes]
 
 
