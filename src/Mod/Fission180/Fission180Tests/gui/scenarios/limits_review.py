@@ -159,6 +159,13 @@ def shell_50():
         ui.type_into(p.inside.widget, "50")
 
 
+# (the plate's 36 holes and 25 bosses: each wall OpenCASCADE refuses takes about 4 s to build,
+# and the search for the thickest wall that fits takes about 30 s, in the background: the
+# dialog answers meanwhile. CI's 30 s for the app to settle failed it on 2026-12-21; the
+# builds took as long in 0.1.0-beta.4.5.1)
+shell_50.timeout_s = 120
+
+
 def shell_held():
     p = s.get("shell")
     t = p.options.get("inside") if p else 0

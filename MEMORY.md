@@ -18,6 +18,10 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   he extruded (his last photo: a big circle sketch on XY), what came between, and what he saw.
 - [x] CI 50748845765 on 2e590a4180 green; xr_check.sh passed (gl4es and Android font steps skipped: their
   pieces are not built here). Then VERSION 0.1.0-beta.4.5.3 + CHANGELOG.
+- [x] CI on the version commit 7267220ec6: limits_review shell_50 timed out (30 s to settle). Not new: on its
+  plate (36 holes, 25 bosses) each refused Shell build takes ~4 s, as in 4.5.1, and the background search
+  for the thickest wall takes ~30 s. The step now allows 120 s. Open (small): that search could stop
+  sooner on heavy parts (only the first search is unbounded by refusals; value_limits.GAP_REFUSALS).
 - [ ] **Luca:** say "release 4.5.3".
 
 **2026-12-18/19: after 4.5.1, patch 0.1.0-beta.4.5.2 prepared (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca:
