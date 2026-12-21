@@ -2095,7 +2095,7 @@ class ExtrudePanel(
         again = self._again("distance2", value, released)
         self.drop_formula("distance2")
         snap = self._drag_snap("distance2")
-        value = snap[0] if snap is not None else round(max(value, 0.0), 2)
+        value = snap[0] if snap is not None else round(value, 2)  # (below 0: side one's way)
         if self._snapped("distance2", self.distance2, value, snap) and not again:
             self._changed(live=True)
         elif again and not self._timer.isActive():

@@ -77,6 +77,16 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 
     Checks for 11, 15 and 16: `headless/hole_values_check.py` (20 checks), run by the unit tests.
 
+19. **A whole sketch whose loops cross or lie side by side was taken wrongly.** Two overlapping 20 mm
+    squares, the whole sketch: Extrude's dialog took one of them, a script or an AI got an empty solid;
+    Revolve made minus one square; Sweep made nothing. Two holes that cross came out wrong too. Now all
+    the areas are taken, together (Fusion lets you pick each area; the whole sketch means all of them).
+20. **Extrude, Two Sides: the second arrow stopped at the sketch**, though its box takes a negative
+    distance (item 8 and on). It can be dragged past it now.
+21. "No face selected" (Extrude, To Object) is said in plain words.
+
+    Check for 19: `extrude_formulas_sides_check` (now 60).
+
 ## Found, not fixed
 
 ## Not reproduced
@@ -122,3 +132,5 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - Value boxes keep every digit: editing a hole no longer moves it by the rounding of the shown number.
 - Hole: Taper Tapped through the part works for every size, and sizes that do not go together say why.
 - A size typed in another unit than the design's (`10 mm` in an inch design) is kept exactly.
+- A sketch with overlapping or touching shapes: Extrude, Revolve and Sweep take the whole of it.
+- Extrude, Two Sides: the second arrow can be dragged past the sketch.

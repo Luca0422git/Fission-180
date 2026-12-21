@@ -1097,6 +1097,8 @@ def _native_profile(profiles, body):
     if owner_body(obj) is not body or obj is body:
         return None
     if is_sketch(obj):
+        if extrude.split_profiles([(obj, "")]):
+            return None  # loops that cross or share a side: FreeCAD takes a wrong area
         try:
             whole = {k for k in (extrude.key(p) for p in extrude.expand_whole([(obj, "")]))}
             picked = {extrude.key(p) for p in extrude.expand_whole(profiles)}

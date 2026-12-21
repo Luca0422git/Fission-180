@@ -378,13 +378,116 @@ _WHOLE_FACES = {}  # (document, sketch) -> (sketch shape, its faces): the last f
 WHOLE_FACES_KEPT = 8
 
 
+def _faces_of_loops(wires):
+    """The faces of a whole sketch's closed loops: a loop inside another is a hole in it, and so
+    on (FreeCAD's Bullseye face maker, as its Pad does). Loops that cross are one area together
+    (two overlapping squares): Bullseye takes the second for a hole of the first when it starts
+    inside it, and an extrude of them was empty."""
+    import Part
+
+    right = _crossing_areas(wires)
+    if right is not None:
+        return right
+    return list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
+
+
+def _crossing_areas(wires):
+    """The faces of loops that cross where Bullseye gets them wrong, else None."""
+    import Part
+
+    if len(wires) < 2:
+        return None
+    groups = _crossing_groups(wires)
+    if len(groups) == len(wires):
+        return None
+    right = _nested_areas(groups)
+    try:
+        made = Part.makeFace(wires, "Part::FaceMakerBullseye").Faces
+        area = (made[0].multiFuse(made[1:]) if len(made) > 1 else made[0]).Area
+        if abs(area - sum(f.Area for f in right)) < 1e-6 * max(1.0, area):
+            return None
+    except Exception:
+        pass
+    return right
+
+
+def _crossing_groups(wires):
+    """The loops in groups: those that cross each other (also through others) together."""
+    import Part
+
+    group = list(range(len(wires)))
+    boxes = [w.BoundBox for w in wires]
+    faces, points = {}, {}
+
+    def sides(i, j):
+        """(some of loop i is inside loop j, some is outside)"""
+        if j not in faces:
+            faces[j] = Part.Face(wires[j])
+        if i not in points:
+            points[i] = [p for e in wires[i].Edges for p in e.discretize(25)]
+        inside = outside = False
+        for p in points[i]:
+            if faces[j].isInside(p, 1e-6, True):
+                # (a point on the other loop, a shared side, is neither)
+                inside = inside or Part.Vertex(p).distToShape(wires[j])[0] > 1e-5
+            else:
+                outside = outside or Part.Vertex(p).distToShape(wires[j])[0] > 1e-5
+            if inside and outside:
+                break
+        return inside, outside
+
+    for i in range(len(wires)):
+        for j in range(i):
+            if group[i] == group[j] or not boxes[i].intersect(boxes[j]):
+                continue
+            try:
+                if wires[i].distToShape(wires[j])[0] > 1e-6:
+                    continue
+                if all(sides(i, j)) or all(sides(j, i)):
+                    old, new = group[i], group[j]
+                    group = [new if g == old else g for g in group]
+            except Exception:
+                continue
+    return [[w for w, g in zip(wires, group) if g == k] for k in dict.fromkeys(group)]
+
+
+def _nested_areas(groups):
+    """The faces of groups of loops (_crossing_groups): each group's loops as one area, the
+    groups inside it holes in it, the ones inside those areas again."""
+    import Part
+
+    areas = []
+    for loops in groups:
+        area = Part.Face(loops[0])
+        if len(loops) > 1:
+            area = merge_faces.refined(area.multiFuse([Part.Face(w) for w in loops[1:]]))
+        areas.append(area)
+    probes = [interior_point(max(a.Faces, key=lambda f: f.Area)) for a in areas]
+
+    def holds(j, i):
+        return areas[j].Area > areas[i].Area and any(
+            f.isInside(probes[i], 1e-6, False) for f in areas[j].Faces
+        )
+
+    around = [{j for j in range(len(areas)) if holds(j, i)} for i in range(len(areas))]
+    found = []
+    for i, area in enumerate(areas):
+        if len(around[i]) % 2:
+            continue
+        holes = [
+            areas[k]
+            for k in range(len(areas))
+            if i in around[k] and len(around[k]) == len(around[i]) + 1
+        ]
+        found += (area.cut(holes) if holes else area).Faces
+    return found
+
+
 def _whole_sketch_faces(sketch):
     """The faces of the sketch's closed wires (FreeCAD's Bullseye face maker). Kept per
     sketch shape: many tools ask again for the same sketch (a preview at every change), and
     making them takes seconds at a few hundred holes. Handed out as copies, as new as
     before (a caller may move them)."""
-    import Part
-
     shape = sketch.Shape
     try:
         key = (sketch.Document.Name, sketch.Name)
@@ -396,7 +499,7 @@ def _whole_sketch_faces(sketch):
     wires = [w for w in shape.Wires if w.isClosed()]
     if not wires:
         return []
-    faces = list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
+    faces = _faces_of_loops(wires)
     if key is not None:
         _WHOLE_FACES.pop(key, None)
         while len(_WHOLE_FACES) >= WHOLE_FACES_KEPT:
@@ -422,13 +525,11 @@ def local_faces(obj, sub):
 
 def _binder_faces(shape):
     """The faces of a profile binder that carries its sketches' own lines (MakeFace off,
-    _binder): made from its closed wires as FreeCAD's Pad makes them (Bullseye)."""
-    import Part
-
+    _binder): made from its closed wires as a whole sketch's are."""
     wires = [w for w in shape.Wires if w.isClosed()]
     if not wires:
         return []
-    return list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
+    return _faces_of_loops(wires)
 
 
 def _to_global(shape, obj):
@@ -829,7 +930,12 @@ def expand_whole(profiles):
             found.append((obj, sub))
             continue
         try:
-            whole = [_to_global(f, obj) for f in _whole_sketch_faces(obj)]
+            from . import extrude_prism
+
+            # (areas that share a side in one outline: a point in one of them read as outside,
+            # and only one of two squares side by side was taken)
+            whole = extrude_prism.unpinched(_whole_sketch_faces(obj))
+            whole = [_to_global(f, obj) for f in whole]
             for name, face in regions(obj):
                 point = interior_point(face)
                 if any(w.isInside(point, 1e-6, True) for w in whole):
@@ -1082,6 +1188,9 @@ def split_profiles(profiles):
                 continue
             if extrude_prism.unpinch_changes(_whole_sketch_faces(obj)):
                 return True
+            loops = [w for w in obj.Shape.Wires if w.isClosed()]
+            if _crossing_areas(loops) is not None:
+                return True  # loops that cross (_faces_of_loops): Pad would take a wrong area
     except Exception:
         return False
     return False

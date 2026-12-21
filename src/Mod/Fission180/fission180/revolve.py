@@ -1387,6 +1387,9 @@ def build(profiles, axis, options, name="Revolve", feature=None, hide=True):
     )
 
     profiles = check_profiles(profiles)
+    if extrude.split_profiles(profiles):
+        # Loops that cross or share a side: FreeCAD turns a wrong area of the whole sketch.
+        profiles = extrude.expand_whole(profiles)
     options = options_with_defaults(options)
     check_options(options)
     check_axis(profiles, axis)
