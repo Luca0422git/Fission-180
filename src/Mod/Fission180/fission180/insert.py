@@ -182,22 +182,112 @@ def angles_of(placement):
 
 
 # -- meshes ----------------------------------------------------------------------------------
+# What read_mesh had to put right in the file it read last ("" when nothing): the Insert Mesh
+# dialog and the AI tools say it.
+READ_NOTE = {"text": ""}
+
+
 def read_mesh(path):
-    """The triangles of an STL / OBJ / 3MF file, in the file's own numbers."""
+    """The triangles of an STL / OBJ / 3MF file, in the file's own numbers. Triangles with a
+    corner that is no number are left out, and a binary STL that stops early (a download that
+    broke off) gives the whole triangles in it: READ_NOTE says so."""
     import Mesh
 
+    READ_NOTE["text"] = ""
     if not path or not os.path.isfile(path):
         raise InsertError("The file was not found: %s" % (path or "(no file)"))
     ext = os.path.splitext(path)[1].lower()
     if ext not in MESH_EXTENSIONS:
         raise InsertError("Choose an STL, OBJ or 3MF file (%s is not one)." % (ext or "no ending"))
+    failed = None
     try:
         mesh = Mesh.Mesh(path)
     except Exception as exc:
-        raise InsertError("The file could not be read as a mesh: %s" % exc)
+        mesh, failed = Mesh.Mesh(), exc
+    if mesh.CountFacets == 0 and ext == ".stl":
+        mesh = _whole_triangles(path) or mesh
     if mesh.CountFacets == 0:
+        if failed is not None:
+            raise InsertError("The file could not be read as a mesh: %s" % failed)
         raise InsertError("The file holds no triangles.")
+    if not math.isfinite(mesh.Area):  # (a corner that is no number makes the area none)
+        mesh = _without_broken_corners(mesh)
+    if not mesh.Area > 0.0:
+        raise InsertError(
+            "The file holds only triangles with no area (all their corners on one line or in "
+            "one point), so there is no shape to insert."
+        )
+    if READ_NOTE["text"]:
+        log("Insert Mesh: %s" % READ_NOTE["text"])
     return mesh
+
+
+def _read_note(text):
+    READ_NOTE["text"] = (READ_NOTE["text"] + " " + text).strip()
+
+
+def _whole_triangles(path):
+    """The triangles of a binary STL whose header promises another number than the file holds
+    (FreeCAD then reads none), or None when the file does not look like one."""
+    import numpy as np
+
+    try:
+        size = os.path.getsize(path)
+        whole = (size - 84) // 50
+        if whole < 1:
+            return None
+        with open(path, "rb") as handle:
+            head = handle.read(84)
+            data = handle.read(whole * 50)
+        said = int.from_bytes(head[80:84], "little")
+        if said <= whole and said != 0:
+            return None
+        record = np.dtype([("n", "<f4", 3), ("p", "<f4", (3, 3)), ("a", "<u2")])
+        rows = np.frombuffer(data, dtype=record)
+        # a text or some other file renamed .stl reads as wild numbers: not taken
+        with np.errstate(all="ignore"):
+            normal = np.abs(rows["n"]).max(axis=1)
+            sane = (np.abs(rows["p"]).reshape(-1, 9).max(axis=1) < 1e7) & (normal < 1.01)
+        if np.count_nonzero(sane) < 0.95 * whole:
+            return None
+        import Mesh
+
+        mesh = Mesh.Mesh(rows["p"][sane].reshape(-1, 3).astype(float).tolist())
+    except Exception as exc:
+        log("Insert Mesh: the STL's triangles could not be read one by one (%s)" % exc)
+        return None
+    if said:
+        _read_note(
+            "The file is cut short: it should hold %d triangles and holds %d (a download that "
+            "broke off?). Those were read; MESH > Repair can close the rest." % (said, whole)
+        )
+    return mesh
+
+
+def _without_broken_corners(mesh):
+    """The mesh without the triangles that have a corner that is no number (NaN, infinite):
+    they broke every later step."""
+    import FreeCAD as App
+    import Mesh
+    import numpy as np
+
+    points, facets = mesh.Topology
+    p = np.array([(v.x, v.y, v.z) for v in points], dtype=float).reshape(-1, 3)
+    f = np.array(facets, dtype=np.int64).reshape(-1, 3)
+    good = np.isfinite(p).all(axis=1) & (np.abs(p) < 1e30).all(axis=1)
+    keep = good[f].all(axis=1)
+    gone = int(len(f) - np.count_nonzero(keep))
+    if gone == len(f):
+        raise InsertError("The file holds no usable triangles: their corners are not numbers.")
+    used, back = np.unique(f[keep], return_inverse=True)
+    _read_note(
+        "%d triangle%s with corners that are not numbers %s left out."
+        % (gone, "" if gone == 1 else "s", "was" if gone == 1 else "were")
+    )
+    return Mesh.Mesh((
+        [App.Vector(*q) for q in p[used].tolist()],
+        [tuple(t) for t in back.reshape(-1, 3).tolist()],
+    ))
 
 
 def mesh_file_unit(path):
@@ -353,7 +443,8 @@ def mesh_bodies(doc):
 
 # -- Convert Mesh ----------------------------------------------------------------------------
 def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
-    """A solid from a watertight mesh. Faceted keeps one flat face per triangle; Prismatic
+    """A solid from a watertight mesh (a compound of solids when the mesh is several separate
+    parts: _solid_of_parts). Faceted keeps one flat face per triangle; Prismatic
     merges the triangles that lie in one plane into one face and, like Fusion's Prismatic,
     fits true surfaces where the mesh is round (mesh_fit: a hole becomes one cylindrical
     face, a countersink a cone, a dome a sphere, a round fillet a torus; patch 0.1.0-beta.4.5.1).
@@ -372,10 +463,16 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
         raise InsertError(NOT_WATERTIGHT)
     if tolerance is None:
         tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
+    from . import mesh as mesh_steps
+
+    mesh = mesh_steps.outward(mesh)
     original = mesh
     mesh, clean = _untangled(mesh)
     if fit is None:
         fit = method in ("Prismatic", "Organic")
+    parted = original if _only_folds(original, mesh) else mesh
+    if parted.countComponents() > 1:
+        return _solid_of_parts(parted, method, tolerance, fit)
     if fit:
         fitted = None
         if _only_folds(original, mesh):
@@ -410,6 +507,47 @@ NOT_WATERTIGHT = (
     "The mesh is not watertight (it has holes or loose triangles), so it cannot become a "
     "solid. Repair the mesh first (MESH tab > Repair)."
 )
+
+
+def _solid_of_parts(mesh, method, tolerance, fit):
+    """A mesh of several shells: each separate part a solid of its own, with the shells inside
+    it that face in as its hollows. (All the faces in one shell made an invalid solid: two
+    cubes in one STL.)"""
+    import Part
+
+    from . import mesh as mesh_steps
+
+    solids = []
+    for outer, hollows in mesh_steps.lumps(mesh):
+        solid = _solid_with_hollows(outer, hollows, method, tolerance, fit)
+        want = mesh_steps.volume(outer) - sum(mesh_steps.volume(h) for h in hollows)
+        if fit and hollows and abs(solid.Volume - want) > 0.01 * want:
+            # (one wall fitted round and the other left flat: a thin wall could be cut through)
+            solid = _solid_with_hollows(outer, hollows, method, tolerance, False)
+        solids += solid.Solids
+    if not solids:
+        raise InsertError(NOT_WATERTIGHT)
+    return solids[0] if len(solids) == 1 else Part.Compound(solids)
+
+
+def _solid_with_hollows(outer, hollows, method, tolerance, fit):
+    """The solid of one part: its outer shell and the shells of its hollows (facing in)."""
+    import Part
+
+    solid = solid_from_mesh(outer, method, tolerance, fit=fit)
+    if not hollows:
+        return solid
+    inner = []
+    for hollow in hollows:
+        hollow = hollow.copy()
+        hollow.flipNormals()
+        inner.append(solid_from_mesh(hollow, method, tolerance, fit=fit))
+    shells = [solid.Solids[0].OuterShell] + [s.Solids[0].OuterShell.reversed() for s in inner]
+    made = Part.Solid(Part.Compound(shells))
+    want = solid.Volume - sum(s.Volume for s in inner)
+    if made.isValid() and abs(made.Volume - want) <= 1e-3 * solid.Volume:
+        return made
+    return solid.cut(inner)
 
 
 def _only_folds(original, untangled):

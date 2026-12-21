@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""MESH workspace bugs found in the 2026-12-21 hunt, in real FreeCAD without a window; run in a
+FreeCAD process of its own by Fission180Tests/unit/test_mesh_hunt2_freecad.py. Prints "mesh hunt
+start <case>", "mesh hunt ok|BAD <what>" and "mesh hunt done <n>".
+
+read     a file with corners that are no numbers was taken in silently; one cut short was
+         refused as "holds no triangles"; one of triangles with no area became a body of size 0
+repair   a body of only empty faces: a raw C++ error; a small part beside a big detailed one was
+         deleted as "a tiny shell"; one part of two inside out stayed so
+cut      Plane Cut of an inside-out body: the cut's face the other way than the rest
+smooth   a coarse box grew to 750,000,000,000 mm3
+remesh   an inside-out ball came back 14 times as big; Uniform gave a hollow ball holes
+convert  a mesh of two separate parts gave an invalid solid"""
+
+import math
+import os
+import struct
+import tempfile
+
+import Mesh
+
+from fission180 import insert, mesh
+from fission180.mesh_core import MeshError
+
+_count = [0]
+
+
+def _print(ok, what):
+    _count[0] += 1
+    print("\nmesh hunt %s %s" % ("ok" if ok else "BAD", what), flush=True)
+
+
+def _try(work):
+    """(what `work` gave, None) or (None, the exception)."""
+    try:
+        return work(), None
+    except Exception as exc:
+        return None, exc
+
+
+def _triangles(m):
+    return [[tuple(p) for p in f.Points] for f in m.Facets]
+
+
+def _stl(name, triangles, count=None, cut=0):
+    """A binary STL of the triangles; `count`: what its header says; `cut`: bytes left off."""
+    data = b"\0" * 80 + struct.pack("<I", len(triangles) if count is None else count)
+    for t in triangles:
+        data += struct.pack("<3f", 0, 0, 0) + b"".join(struct.pack("<3f", *p) for p in t) + b"\0\0"
+    path = os.path.join(tempfile.mkdtemp(), name)
+    with open(path, "wb") as handle:
+        handle.write(data[: len(data) - cut])
+    return path
+
+
+def _turned(m):
+    m = m.copy()
+    m.flipNormals()
+    return m
+
+
+def _both(a, b):
+    m = a.copy()
+    m.addMesh(b)
+    return m
+
+
+def _moved(m, *by):
+    m = m.copy()
+    m.translate(*by)
+    return m
+
+
+def check_read():
+    print("mesh hunt start read", flush=True)
+    box = _triangles(Mesh.createBox(10, 10, 10))
+    for word in ("nan", "inf"):
+        bad = [list(t) for t in box]
+        bad[0][0] = (float(word), 0.0, 0.0)
+        m, exc = _try(lambda: insert.read_mesh(_stl("bad.stl", bad)))
+        size = mesh.size_of(m) if m is not None else None
+        _print(m is not None and m.CountFacets == 11 and size == 10.0,
+               "an STL with a corner that is %s: that triangle is left out (%s faces, size %s, %s)"
+               % (word, m and m.CountFacets, size, exc))
+        note = getattr(insert, "READ_NOTE", {}).get("text", "")
+        _print("1 triangle" in note, "  and it is said: %r" % note)
+    _m, exc = _try(lambda: insert.read_mesh(_stl("nan.stl", [[(float("nan"),) * 3] * 3])))
+    _print(isinstance(exc, insert.InsertError), "an STL of nothing else is refused: %s" % exc)
+    m, exc = _try(lambda: insert.read_mesh(_stl("short.stl", box, count=1000, cut=20)))
+    note = getattr(insert, "READ_NOTE", {}).get("text", "")
+    _print(m is not None and m.CountFacets == 11 and "cut short" in note,
+           "an STL cut short: the whole triangles in it (%s), said: %r, %s"
+           % (m and m.CountFacets, note, exc))
+    m, exc = _try(lambda: insert.read_mesh(_stl("fine.stl", box)))
+    note = getattr(insert, "READ_NOTE", {}).get("text", None)
+    _print(m is not None and m.CountFacets == 12 and note == "", "a good STL: nothing said")
+    flat = [[(0, 0, 0), (0, 0, 0), (0, 0, 0)], [(5, 5, 5), (6, 6, 6), (7, 7, 7)]]
+    _m, exc = _try(lambda: insert.read_mesh(_stl("flat.stl", flat)))
+    _print(isinstance(exc, insert.InsertError) and "area" in str(exc),
+           "an STL of triangles with no area is refused: %s" % exc)
+
+
+def check_repair():
+    print("mesh hunt start repair", flush=True)
+    path = _stl("line.stl", [[(0, 0, 0), (0, 0, 0), (0, 0, 0)]])
+    empty = Mesh.Mesh(path)
+    for kind in ("Close Holes", "Stitch and Remove", "Wrap", "Rebuild"):
+        _r, exc = _try(lambda: mesh.repair_mesh(empty, kind))
+        _print(isinstance(exc, MeshError), "Repair %s of a face of no area: %s: %s"
+               % (kind, type(exc).__name__, exc))
+    ball = Mesh.createSphere(10, 150)  # 44,700 faces
+    cube = _moved(Mesh.createBox(3, 3, 3), 30, 0, 0)
+    r, _report = mesh.repair_mesh(_both(ball, cube))
+    _print(r.countComponents() == 2 and abs(mesh.volume(r) - mesh.volume(ball) - 27) < 0.1,
+           "Repair keeps a 3 mm cube beside a detailed ball: %d parts, %.1f mm3"
+           % (r.countComponents(), mesh.volume(r)))
+    crumb = _moved(Mesh.createBox(0.05, 0.05, 0.05), 12, 0, 0)
+    r, report = mesh.repair_mesh(_both(ball, crumb))
+    _print(r.countComponents() == 1, "  and still drops a 0.05 mm crumb (%d parts)"
+           % r.countComponents())
+    box = Mesh.createBox(10, 10, 10)
+    mixed = _both(box, _turned(_moved(box, 30, 0, 0)))
+    info = mesh.analyze(mixed)
+    _print("inside out" in " ".join(mesh.core.analysis_lines(info)),
+           "one part of two inside out is said: %s" % mesh.core.analysis_lines(info))
+    for kind in ("Close Holes", "Stitch and Remove", "Wrap"):
+        r, _report = mesh.repair_mesh(mixed, kind)
+        _print(abs(mesh.signed_volume(r) - 2000) < 1e-3,
+               "Repair %s turns it: %.1f of 2000 mm3" % (kind, mesh.signed_volume(r)))
+    hollow = mesh.shell_mesh(Mesh.createSphere(10, 30), 1)
+    want = mesh.signed_volume(hollow)
+    for name, body in (("a hollow ball", hollow), ("one inside out", _turned(hollow))):
+        r, _report = mesh.repair_mesh(body)
+        _print(abs(mesh.signed_volume(r) - want) < 1e-3 * want,
+               "Repair of %s keeps its hollow: %.1f of %.1f mm3"
+               % (name, mesh.signed_volume(r), want))
+
+
+def check_cut():
+    print("mesh hunt start cut", flush=True)
+    body = _turned(Mesh.createBox(10, 10, 10))
+    for kind in ("Trim", "Split Body"):
+        for fill in ("Uniform", "Minimal"):
+            kept, other, _g = mesh.plane_cut_mesh(body, (0, 0, 0.5), (0, 0, 1), kind, fill)
+            volumes = [mesh.signed_volume(m) for m in (kept, other) if m is not None]
+            want = [-550.0, -450.0][: len(volumes)]
+            _print(all(abs(a - b) < 1e-3 for a, b in zip(volumes, want))
+                   and not kept.countNonUniformOrientedFacets(),
+                   "%s (%s) of an inside-out cube: %s, want %s" % (kind, fill, volumes, want))
+
+
+def check_smooth():
+    print("mesh hunt start smooth", flush=True)
+    box = Mesh.createBox(10, 10, 10)
+    for amount in (0.02, 0.1, 0.5, 1.0):
+        for name, body, want in (("a cube", box, 1000.0), ("one inside out", _turned(box), -1000.0)):
+            r, exc = _try(lambda: mesh.smooth_mesh(body, amount))
+            got = mesh.signed_volume(r) if r is not None else None
+            size = mesh.size_of(r) if r is not None else None
+            told = isinstance(exc, MeshError) and "Remesh" in str(exc) and amount >= 0.5
+            _print(told or r is not None and abs(got - want) <= 10 and size < 30,
+                   "Smooth %.2f of %s: %s of %.0f mm3, %s mm big %s"
+                   % (amount, name, got, want, size, exc or ""))
+
+
+def check_remesh():
+    print("mesh hunt start remesh", flush=True)
+    ball = Mesh.createSphere(10, 30)
+    hollow = mesh.shell_mesh(ball, 1)
+    want = mesh.volume(ball)
+    for kind in ("Adaptive", "Uniform"):
+        for name, body, v in (("an inside-out ball", _turned(ball), want),
+                              ("a hollow ball", hollow, mesh.volume(hollow))):
+            r = mesh.remesh_mesh(body, kind)
+            got = mesh.volume(r)
+            _print(r.isSolid() and abs(got - v) <= 0.01 * v,
+                   "Remesh %s of %s: closed %s, %.1f of %.1f mm3" % (kind, name, r.isSolid(), got, v))
+    r = mesh.reduce_mesh(hollow, "Proportion", proportion=40, reduce_type="Uniform")
+    got, v = mesh.volume(r), mesh.volume(hollow)
+    _print(r.isSolid() and abs(got - v) <= 0.05 * v,
+           "Reduce Uniform of a hollow ball: closed %s, %.1f of %.1f mm3" % (r.isSolid(), got, v))
+    for tolerance in (100.0, 1e9):
+        r = mesh.reduce_mesh(ball, tolerance=tolerance)
+        _print(r.CountFacets < 100, "Reduce within %g mm gives few faces (%d of %d)"
+               % (tolerance, r.CountFacets, ball.CountFacets))
+
+
+def check_convert():
+    print("mesh hunt start convert", flush=True)
+    box = Mesh.createBox(10, 10, 10)
+    ball = _moved(Mesh.createSphere(5, 30), 30, 0, 0)
+    hollow = mesh.shell_mesh(Mesh.createSphere(10, 30), 1)
+    cases = (
+        ("two cubes", _both(box, _moved(box, 30, 0, 0)), 2, 2000.0),
+        ("a cube and a ball", _both(box, ball), 2, 1000.0 + mesh.volume(ball)),
+        ("two cubes, one inside out", _both(box, _turned(_moved(box, 30, 0, 0))), 2, 2000.0),
+        ("a hollow ball", hollow, 1, mesh.volume(hollow)),
+        ("a hollow ball and a cube", _both(hollow, _moved(box, 40, 0, 0)), 2,
+         1000.0 + mesh.volume(hollow)),
+        ("a cube in a hollow ball", _both(hollow, Mesh.createBox(4, 4, 4)), 2,
+         64.0 + mesh.volume(hollow)),
+    )
+    for name, body, solids, want in cases:
+        for method in ("Faceted", "Prismatic", "Organic"):
+            s, exc = _try(lambda: insert.solid_from_mesh(body, method))
+            got = s and (s.isValid(), len(s.Solids), round(s.Volume, 1))
+            _print(s is not None and got[0] and got[1] == solids
+                   and abs(got[2] - want) <= 0.01 * want,
+                   "Convert Mesh (%s) of %s: (valid, solids, mm3) %s, want %d of %.1f %s"
+                   % (method, name, got, solids, want, exc or ""))
+
+
+CASES = {"read": check_read, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
+         "remesh": check_remesh, "convert": check_convert}
+
+
+def main(names=None):
+    for name in names or CASES:
+        CASES[name]()
+    print("\nmesh hunt done %d" % _count[0], flush=True)

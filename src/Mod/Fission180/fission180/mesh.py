@@ -179,7 +179,9 @@ def volume_and_area(mesh):
 
     if mesh is None or mesh.CountFacets == 0:
         return 0.0, 0.0
-    if not hasattr(mesh, "Topology"):  # (a stand-in that only knows its numbers)
+    # (a stand-in that only knows its numbers; asked of the type, as asking the mesh itself
+    # builds the whole Topology, a second for a million faces)
+    if not hasattr(type(mesh), "Topology") and not hasattr(mesh, "Topology"):
         return float(mesh.Volume), float(getattr(mesh, "Area", 0.0))
     points, facets = mesh.Topology
     p = np.array([(v.x, v.y, v.z) for v in points], dtype=float).reshape(-1, 3)
@@ -236,8 +238,19 @@ def analyze(mesh, self_intersections=False):
     )
     info["volume"] = core.signed_volume(points, facets) if info["closed"] else None
     # closed but the faces point in: a slicer may print it as a hole
-    info["inside_out"] = bool(info["closed"] and info["volume"] < 0)
+    _inside_out(mesh, info)
     return info
+
+
+def _inside_out(mesh, info):
+    """The analysis' "inside_out": the closed body faces in, and "inside_out_parts": how many
+    of its separate parts do when others do not."""
+    info["inside_out"] = bool(info["closed"] and info["volume"] < 0)
+    if info["closed"] and info["shells"] > 1:
+        parts = list(mesh.getSeparateComponents())
+        turn = len(_inside_out_parts(parts))
+        info["inside_out"] = turn == len(parts)
+        info["inside_out_parts"] = 0 if info["inside_out"] else turn
 
 
 def _analyze_big(mesh, info):
@@ -265,7 +278,7 @@ def _analyze_big(mesh, info):
     info["degenerate"] = 0
     info["closed"] = solid and not info["non_manifold"] and info["flipped"] == 0
     info["volume"] = signed_volume(mesh) if info["closed"] else None
-    info["inside_out"] = bool(info["closed"] and info["volume"] < 0)
+    _inside_out(mesh, info)
     return info
 
 
@@ -403,6 +416,14 @@ def browser_note(obj):
                 "warning",
                 "Inside out (all the faces point inward): MESH > Reverse Normal, or Repair.",
             )
+        elif mesh.countComponents() > 1:
+            turned = len(_inside_out_parts(list(mesh.getSeparateComponents())))
+            if turned:
+                note = (
+                    "warning",
+                    "%d of its separate parts %s inside out (the faces point inward): "
+                    "MESH > Repair." % (turned, "is" if turned == 1 else "are"),
+                )
         if len(_HEALTH) > 500:
             _HEALTH.clear()
         _HEALTH[key] = (stamp, note)
@@ -413,15 +434,110 @@ def browser_note(obj):
 
 # ----------------------------------------------------------------------------- the operations
 def _orient_outward(mesh):
+    """Turns the faces of a closed mesh outward, each of its parts by itself (one part of two
+    could stay inside out); a hollow's inside wall keeps facing in."""
     try:
         mesh.harmonizeNormals()
     except Exception:
         pass
     try:
-        if mesh.isSolid() and signed_volume(mesh) < 0:
-            mesh.flipNormals()
-    except Exception:
-        pass
+        if mesh.isSolid():
+            _turn_outward(mesh)
+    except Exception as exc:
+        log("mesh: the faces could not be turned outward (%s)" % exc)
+
+
+def _turn_outward(mesh):
+    """_orient_outward of a closed mesh whose faces agree. True when it turned any."""
+    import Mesh
+
+    if mesh.countComponents() < 2:
+        if signed_volume(mesh) >= 0:
+            return False
+        mesh.flipNormals()
+        return True
+    parts = list(mesh.getSeparateComponents())
+    turn = _inside_out_parts(parts)
+    if not turn:
+        return False
+    if len(turn) == len(parts):
+        mesh.flipNormals()
+        return True
+    merged = Mesh.Mesh()
+    for i, part in enumerate(parts):
+        if i in turn:
+            part.flipNormals()
+        merged.addMesh(part)
+    mesh.clear()
+    mesh.addMesh(merged)
+    return True
+
+
+def _inside_out_parts(parts):
+    """The parts to turn over so a closed mesh faces out: each outermost part that faces in,
+    with everything inside it (an inside-out hollow body turns as a whole)."""
+    volumes = [signed_volume(p) for p in parts]
+    if all(v >= 0 for v in volumes):
+        return set()
+    around = _containers(parts, volumes)
+    turn = set()
+    for i, outside in enumerate(around):
+        outermost = i if not outside else max(outside, key=lambda j: abs(volumes[j]))
+        if volumes[outermost] < 0:
+            turn.add(i)
+    return turn
+
+
+def _containers(parts, volumes=None):
+    """For each part the indices of the closed parts it lies inside of."""
+    volumes = volumes or [signed_volume(p) for p in parts]
+    boxes = [p.BoundBox for p in parts]
+    # (a box can only lie in one at least as big: the parts by their box's diagonal)
+    order = sorted(range(len(parts)), key=lambda i: -boxes[i].DiagonalLength)
+    found = [[] for _ in parts]
+    for n, i in enumerate(order):
+        box, probe = boxes[i], None
+        for j in order[:n]:
+            other = boxes[j]
+            if (
+                other.XMin > box.XMin or other.XMax < box.XMax
+                or other.YMin > box.YMin or other.YMax < box.YMax
+                or other.ZMin > box.ZMin or other.ZMax < box.ZMax
+                or abs(volumes[j]) < abs(volumes[i])
+                or not parts[j].isSolid()
+            ):
+                continue
+            if probe is None:
+                probe = tuple(parts[i].Points[0].Vector)
+            if _inside(parts[j], probe):
+                found[i].append(j)
+    return found
+
+
+def outward(mesh):
+    """The closed mesh with every part facing out: itself, or a turned copy."""
+    copy = mesh.copy()
+    try:
+        return copy if _turn_outward(copy) else mesh
+    except Exception as exc:
+        log("mesh: the faces could not be turned outward (%s)" % exc)
+        return mesh
+
+
+def lumps(mesh):
+    """The separate parts of a closed mesh that faces out: [(outer shell, [the shells of its
+    hollows])] as meshes of one shell each."""
+    parts = list(mesh.getSeparateComponents())
+    volumes = [signed_volume(p) for p in parts]
+    around = _containers(parts, volumes)
+    found = {i: (parts[i], []) for i, v in enumerate(volumes) if v >= 0 or not around[i]}
+    for i, outside in enumerate(around):
+        if i in found:
+            continue
+        holders = [j for j in outside if j in found]
+        if holders:  # the smallest part round it is the one it is a hollow of
+            found[min(holders, key=lambda j: abs(volumes[j]))][1].append(parts[i])
+    return list(found.values())
 
 
 def _fill_holes(mesh, max_area=0.0):
@@ -451,12 +567,36 @@ def _fill_holes(mesh, max_area=0.0):
     return before - len(core.boundary_loops(topology(mesh)[1]))
 
 
+TINY_SHELL = 0.01  # of the body's size: a loose piece smaller than this is a left-over
+
+
 def _remove_tiny_shells(mesh):
-    """Stitch and Remove drops small loose pieces: shells under 0.1 % of the faces (at least
-    3 faces' worth), which are left-overs, not parts of the model."""
+    """Stitch and Remove drops small loose pieces, which are left-overs, not parts of the
+    model: shells of under 0.1 % of the faces (at least 3 faces' worth) that are small too
+    (a hundredth of the body) or are no closed part. A plain 3 mm cube beside a finely
+    detailed ball is few faces, but a part: it stays. Returns how many went."""
+    import Mesh
+
+    if mesh.countComponents() < 2:
+        return 0
     limit = max(3, int(mesh.CountFacets * 0.001))
-    if mesh.countComponents() > 1:
-        mesh.removeComponents(limit)
+    size = mesh.BoundBox.DiagonalLength
+    parts = list(mesh.getSeparateComponents())
+
+    def left_over(part):
+        if part.CountFacets > limit:
+            return False
+        return part.BoundBox.DiagonalLength <= TINY_SHELL * size or not part.isSolid()
+
+    keep = [p for p in parts if not left_over(p)]
+    if len(keep) == len(parts) or not keep:
+        return 0
+    merged = Mesh.Mesh()
+    for part in keep:
+        merged.addMesh(part)
+    mesh.clear()
+    mesh.addMesh(merged)
+    return len(parts) - len(keep)
 
 
 def _inside(container, point):
@@ -509,6 +649,9 @@ def _drop_inner_shells(mesh):
     return dropped
 
 
+NOTHING_LEFT = "Nothing is left after %s: this mesh cannot be repaired."
+
+
 def repair_mesh(
     mesh,
     repair_type=core.DEFAULT_REPAIR,
@@ -524,6 +667,8 @@ def repair_mesh(
 
     if mesh.CountFacets == 0:
         raise MeshError("The body has no faces to repair.")
+    if not mesh.Area > 0.0:
+        raise MeshError("The body's faces have no area: there is no shape to repair.")
     if repair_type not in core.REPAIR_TYPES:
         raise MeshError("Unknown repair type: %s" % repair_type)
     before = analyze(mesh)
@@ -551,9 +696,11 @@ def repair_mesh(
                 work = from_topology(*core.compact(points, welded))
             report["stitched"] = merged
             work.fixDegenerations(1e-6)
+            if work.CountFacets == 0:  # (an empty mesh crashes the next checks)
+                raise MeshError(NOTHING_LEFT % repair_type)
             work.removeNonManifolds()
             work.removeNonManifoldPoints()
-            _remove_tiny_shells(work)
+            report["tiny_shells"] = _remove_tiny_shells(work)
         if level >= 2:  # Wrap
             report["inner_shells"] = _drop_inner_shells(work)
             try:
@@ -571,7 +718,7 @@ def repair_mesh(
         report["filled"] = _fill_holes(work)
         _orient_outward(work)
     if work.CountFacets == 0:
-        raise MeshError("Nothing is left after %s: this mesh cannot be repaired." % repair_type)
+        raise MeshError(NOTHING_LEFT % repair_type)
     after = analyze(work)
     report["after"] = after
     report["advice"] = core.repair_advice(after, repair_type)
@@ -596,7 +743,7 @@ def reduce_mesh(
         work = _reduce_within(mesh, float(tolerance))
     elif reduce_type == "Uniform" and mesh.isSolid():
         edge = math.sqrt(work.Area / (0.4330127018922193 * wanted))
-        work = _uniform_surface(work, edge, sharp=True)
+        work = _uniform_checked(mesh, edge, sharp=True) or mesh.copy()
         if work.CountFacets > wanted:
             work.decimate(int(wanted))
     else:
@@ -615,6 +762,9 @@ def _reduce_within(mesh, tolerance):
     mm" came back 2.1 mm off, a fifth of its volume gone), so the result is measured
     (mesh_distance_core: each mesh's points within the tolerance of the other's surface)
     and, when it strays, fewer faces are taken off (a search over the faces kept)."""
+    core.quadric_tolerance(tolerance)  # (refuses 0 and less)
+    # (more than the body's own size asks for nothing more, and left no faces at all)
+    tolerance = min(tolerance, mesh.BoundBox.DiagonalLength)
     quadric = core.quadric_tolerance(tolerance)
     check = _Deviation(mesh, tolerance)
     work = mesh.copy()
@@ -700,6 +850,25 @@ def _uniform_surface(mesh, edge, sharp=False):
     return work
 
 
+def _uniform_checked(mesh, edge, sharp=False):
+    """_uniform_surface where it keeps the body: closed and within a tenth of its volume. Walls
+    thinner than the new faces fell apart (a hollow ball with 1 mm walls came back open, at
+    two thirds of its volume): then smaller faces are tried, else None."""
+    want = volume(mesh)
+    size = size_of(mesh)
+    for part in (1.0, 0.5, 0.25):
+        if part < 1.0 and size / (edge * part) > 2.0 * core.REBUILD_DENSITY[1]:
+            break
+        try:
+            work = _uniform_surface(mesh, edge * part, sharp=sharp)
+        except MeshError:
+            continue
+        if work.isSolid() and abs(volume(work) - want) <= 0.1 * want:
+            return work
+    log("mesh: even faces do not hold this body's thin walls")
+    return None
+
+
 def remesh_mesh(
     mesh,
     remesh_type="Adaptive",
@@ -725,9 +894,15 @@ def remesh_mesh(
     if wanted > 4000000:
         raise MeshError("That Density would make %d faces: use a lower Density." % wanted)
     closed = mesh.isSolid()
+    if version >= 2 and closed:
+        mesh = outward(mesh)  # (an inside-out ball came back 14 times as big)
+    work = None
     if remesh_type == "Uniform" and closed:
-        work = _uniform_surface(mesh, edge, sharp=sharp)
-    else:
+        if version >= 2:
+            work = _uniform_checked(mesh, edge, sharp=sharp)
+        else:
+            work = _uniform_surface(mesh, edge, sharp=sharp)
+    if work is None:
         work = mesh.copy()
         if wanted > work.CountFacets:
             points, facets = topology(work)
@@ -898,7 +1073,18 @@ def _plane_side_counts(points, origin, normal):
 
 def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL, flip=False):
     """Plane Cut. `normal` points to the side Trim removes (Flip removes the other side).
-    Returns (kept mesh, other half or None, face groups or None)."""
+    Returns (kept mesh, other half or None, face groups or None). An inside-out body is cut
+    as if it faced out and turned back after (the cut's fill faced the other way than the
+    rest)."""
+    if cut_type != "Split Faces" and mesh.isSolid():
+        facing = outward(mesh)
+        if facing is not mesh:
+            kept, other, groups = plane_cut_mesh(facing, origin, normal, cut_type, fill, flip)
+            if signed_volume(mesh) < 0:
+                for half in (kept, other):
+                    if half is not None:
+                        half.flipNormals()
+            return kept, other, groups
     import FreeCAD as App
 
     origin = tuple(origin)

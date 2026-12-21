@@ -238,12 +238,36 @@ def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
         vol = float(np.einsum("ij,ij->i", x, np.cross(y, z)).sum() / 6.0)
         return vol, n
 
+    start = float((p.max(axis=0) - p.min(axis=0)).max())
     before, _n = measure(p)
     for _ in range(int(rounds)):
         p = p + lam * laplace(p)
         p = p + mu * laplace(p)
+    smoothed = p
     p = _put_volume_back(p, f, before, fixed)
+    if not len(open_keys) and abs(measure(p)[0] - before) > 0.005 * abs(before):
+        # a body of few, big faces shrinks to a crumb, which moving its faces out along their
+        # normals blew up (a 10 mm cube at 0.5: 750,000,000,000 mm3): made bigger as it is
+        p = _scaled_to_volume(smoothed, f, before, measure, start)
     return [tuple(q) for q in (p + centre).tolist()]
+
+
+def _scaled_to_volume(p, f, before, measure, size):
+    """The smoothed points made bigger about their middle until they enclose `before`
+    (`size`: the body's longest side as it came)."""
+    import numpy as np
+
+    after = measure(p)[0]
+    if after and before and after / before > 1e-9:
+        middle = p[f.reshape(-1)].mean(axis=0)
+        p = middle + (p - middle) * (before / after) ** (1.0 / 3.0)
+        # (much longer than it was, it has become a needle or a flake)
+        if (p.max(axis=0) - p.min(axis=0)).max() <= 2.0 * size:
+            return p
+    raise MeshError(
+        "The body has too few faces to smooth this much: Remesh it first (finer faces), or "
+        "use less Smoothness."
+    )
 
 
 def keep_volume(points, facets, volume, rounds=2):
@@ -701,6 +725,11 @@ def analysis_lines(info):
         lines.append("%d separate shells" % shells)
     if info.get("inside_out"):
         lines.append("inside out (the faces point inward)")
+    turned = int(info.get("inside_out_parts") or 0)
+    if turned:
+        lines.append(
+            "%d of the separate shells inside out (the faces point inward)" % turned
+        )
     return lines
 
 
