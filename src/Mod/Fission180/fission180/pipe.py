@@ -613,7 +613,7 @@ def check_path(path):
 
 
 def check_bends(path, options):
-    """Raise PrimitiveError when the path turns tighter than the pipe is thick: the pipe would
+    """Raise PrimitiveError when the path bends tighter than the pipe is thick: the pipe would
     run through itself (OpenCASCADE builds it folded over, and it was taken)."""
     import Part
 
@@ -629,10 +629,10 @@ def check_bends(path, options):
     try:
         spine = curves.Path(run.Edges, start_near=start)
         plain = dict(sweeping.DEFAULTS)
-        sweeping.check_bends([Part.Face(outer)], spine, plain, 0.0, margin=1e-3)
+        sweeping.check_bends([Part.Face(outer)], spine, plain, 0.0)
     except sweeping.SweepError:
         raise PrimitiveError(
-            "The path turns tighter than the pipe is thick, so the pipe would run through "
+            "The path bends tighter than the pipe is thick, so the pipe would run through "
             "itself. Make the section smaller or the bend wider."
         )
     except curves.CurveError:

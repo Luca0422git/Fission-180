@@ -162,6 +162,7 @@ def sweeps():
 def pipes():
     _case("a pipe round a corner", _pipe(6, CORNER), 9 * math.pi * 70)
     _case("a pipe, 3.9 mm round a 2 mm bend", _pipe(3.9, _bend(2)), 1.95**2 * math.pi * (76 + math.pi))
+    _case("a pipe, 4 mm round a 2 mm bend", _pipe(4, _bend(2)), 4 * math.pi * (76 + math.pi))
     _case("a pipe, 6 mm round a 2 mm bend", _pipe(6, _bend(2)), says="tighter than the pipe is thick")
     _case("a pipe thicker than a leg", _pipe(70, CORNER), says="tighter than the pipe is thick")
 

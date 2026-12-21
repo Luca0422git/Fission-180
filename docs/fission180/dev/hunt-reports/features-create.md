@@ -41,7 +41,7 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
    FreeCAD's sweep cannot do it). The taper is now built with its walls meeting on the corner's mitre;
    a twist, or a taper where the path also has arcs, says to round the corner.
 8. **Sweep and Pipe round a bend tighter than they are thick ran through themselves.** Sweep says so;
-   Pipe holds the size at the largest that fits ("6 mm does not fit: limited to 3.99 mm").
+   Pipe holds the size at the largest that fits.
 9. **Sweep, Parallel, along the profile's own plane** left that leg out silently. Now it says why.
 10. **Loft with the profiles picked out of order was built inside out** (volume -1760 mm^3) and a Closed
     loft of profiles in one line ran through itself (or said "Failed to create shell"). Both say why.
@@ -93,7 +93,7 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
     Now: it comes out flat, pick profiles that stand apart. FreeCAD's own words ("Segments of a
     Loft/Pad...") go to the Report view only.
 
-    Check for 22 and 23: `sweep_loft_sound_check` (now 35).
+    Check for 22 and 23: `sweep_loft_sound_check` (now 36).
 
 ## Found, not fixed
 

@@ -591,13 +591,12 @@ def _outline(face):
     return points
 
 
-def check_bends(faces, spine, options, turn, margin=0.0):
+def check_bends(faces, spine, options, turn):
     """Raise SweepError when the sweep would run through itself: a bend or a corner tighter
     than the profile is wide there (its inner side would run backwards), or a piece of the
     path along the plane of a profile that keeps its direction (Parallel), which sweeps
-    nothing. OpenCASCADE builds both, as broken or folded solids. `margin`: the least share of
-    the path's own way the inner side must go (0: it may stand still in a bend's middle).
-    Vectors only."""
+    nothing. OpenCASCADE builds both, as broken or folded solids. (The inner side may stand
+    still in a bend's middle.) Vectors only."""
     parallel = options["orientation"] == "parallel"
     normal = _profile_normal(faces[0])
     factor_end = 1.0
@@ -646,10 +645,10 @@ def check_bends(faces, spine, options, turn, margin=0.0):
             way = center - stops[k - 1][0]
             if way.Length > 1e-9:
                 way.normalize()
-                least = margin * (center - stops[k - 1][0]).Length - 1e-6 * (1.0 + size)
+                least = -1e-6 * (1.0 + size)
                 if min((b - a).dot(way) for a, b in zip(before, placed)) < least:
                     raise SweepError(
-                        "The path turns tighter than the profile is wide, so the sweep would run "
+                        "The path bends tighter than the profile is wide, so the sweep would run "
                         "through itself. Make the bend wider or the profile smaller."
                     )
         before = placed
