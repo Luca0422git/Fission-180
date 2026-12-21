@@ -36,11 +36,14 @@ def stand_in(view):
 
 
 def _drawn_on(view, name):
-    """True for a line drawn on the view (a centre mark's), not one of the part."""
-    try:
-        return view.getCosmeticEdgeBySelection(name) is not None
-    except Exception:  # (what TechDraw answers for an edge of the part)
-        return False
+    """True for a line drawn on the view (a centre mark's, a centreline), not of the part."""
+    for getter in (view.getCosmeticEdgeBySelection, view.getCenterLineBySelection):
+        try:
+            if getter(name) is not None:
+                return True
+        except Exception:  # (what TechDraw answers for an edge of the part)
+            continue
+    return False
 
 
 def span_of(view, axis):
@@ -347,8 +350,50 @@ def marks_for(broken):
     shown, shift = shift_of(view)
     if shown is None:
         return None
-    found = [(shift.point(m["c"]), m["r"]) for m in drawing.center_marks(view)]
+    rounds = [(m["c"], m["r"]) for m in drawing.center_marks(view)]
+    for x, y, r in drawing.auto_marks_of(view).get("marks", []):
+        if not any(core._close(c, (x, y)) for c, _r in rounds):
+            rounds.append(((x, y), r))
+    found = [(shift.point(c), r) for c, r in rounds]
     return [(c, r) for c, r in found if c is not None]
+
+
+def lines_for(broken):
+    """[(p, q)] on a broken view of the centre lines of the view it stands for: those made with
+    Centerline, the automatic ones and a straight centre mark pattern's. One that crosses the
+    break runs on through it, as centre lines do."""
+    from . import drawing, drawing_tools
+
+    view = drawing._get(broken, "Fission180BrokenOf", None)
+    shown, shift = shift_of(view) if drawing.alive(view) else (None, None)
+    if shown is None:
+        return None
+    past = drawing.CENTER_EXTENSION / (drawing.scale_of(view) or 1.0)
+    lines = [((a, b), (c, d)) for a, b, c, d in drawing.auto_marks_of(view).get("lines", [])]
+    for line in drawing.centerlines_of(view):
+        first, second = [edge.get("sig") or [] for edge in line["edges"]]
+        if len(first) != 4 or len(second) != 4:
+            continue
+        p, q = first[:2], first[2:]
+        r, s = second[:2], second[2:]
+        if (q[0] - p[0]) * (s[0] - r[0]) + (q[1] - p[1]) * (s[1] - r[1]) < 0:
+            r, s = s, r
+        a = ((p[0] + r[0]) / 2.0, (p[1] + r[1]) / 2.0)
+        b = ((q[0] + s[0]) / 2.0, (q[1] + s[1]) / 2.0)
+        lines.append(_longer(a, b, past))
+    for pattern in drawing_tools.mark_patterns(view):
+        if pattern.get("kind") == "line":
+            points = sorted(pattern["pts"])
+            lines.append(_longer(points[0], points[-1], past + max(p[2] for p in points)))
+    return [(shift.near(p), shift.near(q)) for p, q in lines]
+
+
+def _longer(a, b, past):
+    """A line from a to b, `past` longer at both ends."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = (dx * dx + dy * dy) ** 0.5 or 1.0
+    ux, uy = dx / length * past, dy / length * past
+    return (a[0] - ux, a[1] - uy), (b[0] + ux, b[1] + uy)
 
 
 # ------------------------------------------------------------------ the break goes

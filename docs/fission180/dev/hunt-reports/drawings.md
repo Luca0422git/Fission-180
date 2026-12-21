@@ -42,18 +42,43 @@ went on. The checks are in `Fission180Tests/headless/drawing_hunt3_check.py` (ru
     one line; a text size or view scale of 0 or less. All are refused with the reason.
 13. **Ctrl+Z after placing an ordinate and Esc seemed to do nothing**: a later look noted the edge in
     the next command's undo step. It is noted when the ordinate is made.
-14. Test tool: two `run_tests.sh` started at the same moment left the AppRun copy not executable and
+14. **Break View took every dimension, centre mark, balloon and arrow off the sheet** when the view
+    had them already (TechDraw hides them with the hidden original; the DXF still had them). They
+    are carried over to the broken view (new `drawing_carry.py`), follow the design there, and go
+    back when the break is deleted or undone. A break off or over the whole part (an invalid view), or
+    a second one on the same view, is refused; after a refusal both ends are clicked again.
+15. **A view turned with MODIFY > Rotate**: clicks found nothing on it, centre marks landed beside
+    their hole, "horizontal" lengths would read 0 (TechDraw gives a turned view's edges turned and
+    measures along the paper). Edges are now read in the view's own directions (`drawing.unturned`)
+    and dimensions turn with the view; what cannot be shown at an odd angle is hidden, with a word.
+16. **A deleted part stayed on its drawing** when it was the only one shown, in the PDF and DXF too
+    (TechDraw keeps the last lines). Its views are hidden with a plain sentence; Undo brings them back.
+    A section whose cut line no longer crosses the part says so in its caption.
+17. **DXF texts were UTF-8 in an R12 file that names no code page**, so other programs show garbage for
+    the diameter, degree and plus-minus signs and accents. Now ASCII (`%%c %%d %%p \U+XXXX`).
+18. **Speed**: every look at a sheet copied the part and listed the view's lines once per dimension. With
+    150 dimensions: 4.5 s after any change, 16 s when edges were renumbered; now 0.3 s and 0.6 s.
+19. Dimension and Projected View left an undo step that did nothing when ended with something half
+    picked; a double click on an edge measured the edge to itself (0); "Click on a view." stayed after a
+    view was clicked (Detail, Break).
+20. Without the window, a component moved in a design just opened was exported where it was before.
+21. Test tool: two `run_tests.sh` started at the same moment left the AppRun copy not executable and
     every GUI scenario failed ("crashed before the first step").
 
 ## Found, not fixed
 
-- TechDraw prints "Dimension 2d reference is a Line" once while a dimensioned hole is deleted: it works
-  the dimension out before Fission can look. Needs a full build (TechDraw's own code).
+- Without the window TechDraw still prints "Dimension 2d reference is a Line" once on an Undo that brings a
+  dimensioned hole back (the result is right). In the window it no longer appears.
+- On a broken view, edge extensions and the circle of a round centre mark pattern are not carried over;
+  dimensions, centre marks, centre lines, balloons and annotations are.
+- A dimension TechDraw cannot show at an odd turn (a horizontal distance between two points that are not
+  level, at 30 degrees) is hidden until the view is turned back: needs TechDraw's own code.
 - An ordinate whose origin corner is rounded away is hidden (its zero is gone), not moved.
 
 ## Not reproduced
 
-- (none so far)
+- Tools used in the wrong order in the window (each tool: blank paper twice, one spot twice, Ctrl+Z half
+  way, leaving for the design half way, junk scales, no body, no view): every one ends in a plain message.
 
 ## Tests run
 
@@ -64,7 +89,12 @@ See the end of this file's last commit; updated at the end of the hunt.
 - Drawing dimensions, centre marks and ordinates keep measuring their own edge when you add, change or
   delete other features. Before, a new boss or notch could change a hole's or a length's number.
 - Deleting something that had a dimension on a drawing hides that dimension, with a message; Undo
-  brings it back.
+  brings it back. A deleted part also leaves the sheet, with its balloon.
+- Break View keeps the view's dimensions, centre marks, balloons and notes.
+- Turned views (Rotate) can be dimensioned and marked like any other, and their dimensions turn with them.
 - Changing a view's scale keeps its dimensions clear of the part.
-- DXF files now show angle dimensions with their arc, and every sheet gets its own file.
-- A deleted part's balloon goes away with it.
+- DXF files show angle dimensions with their arc, show diameter, degree and accented letters correctly in
+  other programs, and every sheet gets its own file.
+- Drawings with many dimensions react much faster after a change.
+- Ctrl+Z on a drawing no longer has steps that do nothing.
+- The AI reads and exports drawings as the design is now, also without the window.

@@ -2315,6 +2315,9 @@ def follow_center_marks(view):
     return changed or carried
 
 
+CARRIED_LINES = "Fission180CarriedLines"  # (on a broken view: its view's centre lines)
+
+
 def _carry_marks(broken):
     """The centre marks of the view a broken view stands for, drawn on it too."""
     from . import drawing_carry
@@ -2322,6 +2325,20 @@ def _carry_marks(broken):
     wanted = drawing_carry.marks_for(broken)
     if wanted is None:
         return False
+    lines = [[round(c, 6) for c in (*p, *q)] for p, q in drawing_carry.lines_for(broken) or []]
+    try:
+        drawn = json.loads(_get(broken, CARRIED_LINES, "") or "{}")
+    except ValueError:
+        drawn = {}
+    fresh = lines != drawn.get("lines", [])
+    if fresh:
+        _erase(broken, drawn.get("tags"))
+        tags = [
+            broken.makeCosmeticLine(V(a, b, 0), V(c, d, 0), LINE_DASHDOT, 0.18)
+            for a, b, c, d in lines
+        ]
+        text = json.dumps({"lines": lines, "tags": tags})
+        _add(broken, "App::PropertyString", CARRIED_LINES, text)
     marks = center_marks(broken)
     have = [m for m in marks if m.get("carried")]
     if len(have) == len(wanted) and all(
@@ -2330,7 +2347,9 @@ def _carry_marks(broken):
         and _drawn_for_scale(broken, m["tags"][0], r)
         for m, (c, r) in zip(have, wanted)
     ):
-        return False
+        if fresh:
+            broken.recompute()
+        return fresh
     for mark in have:
         _erase(broken, mark["tags"])
     keep = [m for m in marks if not m.get("carried")]
@@ -3781,7 +3800,9 @@ def follow_placements(page):
         # this module's own request included, is then known to show the parts as they stand)
         lines = _lines_key(view)
         _PLACED[memo] = (key, lines)
-        if old is not None and old[0] != key and old[1] == lines:
+        if old is None and not App.GuiUp:
+            again.append(view)  # (without the window nobody saw what moved before this look)
+        elif old is not None and old[0] != key and old[1] == lines:
             again.append(view)
     for view in again:
         if App.GuiUp:
@@ -3864,15 +3885,6 @@ def refresh(page):
     """After the design changed: the bodies a Full Assembly drawing shows, title block,
     parts list, centre marks. True when anything changed."""
     changed = False
-    if not App.GuiUp:
-        # (with the window drawing_ui does it once TechDraw has drawn the views)
-        from . import drawing_track
-
-        try:
-            _draw_details_again(page)
-        except Exception as exc:
-            warn("detail views: %s" % exc)
-        changed |= drawing_track.follow_page(page)
     try:
         changed |= follow_assembly(page)
     except Exception as exc:
@@ -3888,6 +3900,15 @@ def refresh(page):
         changed |= bool(redrawing)
     except Exception as exc:
         warn("moved components: %s" % exc)
+    if not App.GuiUp:
+        # (with the window drawing_ui does it once TechDraw has drawn the views)
+        from . import drawing_track
+
+        try:
+            _draw_details_again(page)
+        except Exception as exc:
+            warn("detail views: %s" % exc)
+        changed |= drawing_track.follow_page(page)
     try:
         changed |= refresh_title(page)
     except Exception as exc:

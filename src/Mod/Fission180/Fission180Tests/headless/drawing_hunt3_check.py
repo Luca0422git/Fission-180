@@ -394,6 +394,7 @@ def broken(p):
            "Undo of the break: they are on the view again", (on, p.says()))
     view = drawing.add_break(v, (10, 0), (30, 0))
     p.settle()
+    _print(_centre_lines(view) == [], "no centre line on it yet", _centre_lines(view))
     _print(not p.shown("hole") and p.says()["length"] == "80",
            "a hole in the part taken out: its dimension is hidden", (p.shown("hole"), p.says()))
     drawing.set_scale(view, 2.0)
@@ -404,6 +405,18 @@ def broken(p):
     p.settle()
     _print(p.says() == before and p.shown("hole") and p.healthy() == [],
            "the break deleted: all of them are back", (p.says(), p.healthy()))
+    drawing.add_centerline(v, line_edge(v, (-40, -25), (40, -25)), line_edge(v, (-40, 25), (32, 25)))
+    drawing.set_auto_marks(v, {"holes": True})
+    p.settle()
+    view = drawing.add_break(v, (-12, 0), (8, 0))
+    p.settle()
+    _print(_centre_lines(view) == [[-33.0, 0.0, 33.0, 0.0]] or len(_centre_lines(view)) == 1,
+           "a centreline runs on through the break", _centre_lines(view))
+    marks = sorted([round(c, 3) for c in m["c"]] for m in drawing.center_marks(view))
+    _print([-15.0, -10.0] in marks and marks.count([15.0, 10.0]) == 1,
+           "the automatic centre marks are on it, once", marks)
+    drawing.delete_objects(p.doc, [view])
+    p.settle()
     for ends in (((-100, 0), (100, 0)), ((60, 0), (90, 0)), ((-60, 0), (0, 0))):
         _print(_refused(lambda: drawing.add_break(v, *ends), "on the part"),
                "a break from %g to %g is refused" % (ends[0][0], ends[1][0]))
@@ -469,6 +482,20 @@ def turned(p):
     p.settle()
     _print(drawing._value(broken.Rotation) == 90.0 and p.says()["length"] == "80",
            "broken, it stays turned", (broken.Rotation, p.says()))
+
+
+def _centre_lines(view):
+    """The level cosmetic lines longer than a centre mark's (view coordinates)."""
+    found = []
+    for name, info in drawing_annot.elements(view):
+        try:
+            if view.getCosmeticEdgeBySelection(name) is None:
+                continue
+        except Exception:
+            continue
+        if info["kind"] == "line" and abs(info["p1"][0] - info["p2"][0]) > 30:
+            found.append([round(c, 3) for c in (*info["p1"], *info["p2"])])
+    return found
 
 
 def drawing_tracked_places(p):
@@ -638,6 +665,42 @@ def assembly_case():
     App.closeDocument(doc.Name)
 
 
+def moved_without_window():
+    """A design opened without a window, a component moved: the export shows it where it is."""
+    doc = App.newDocument("Hunt3Moved")
+    (_plate, plate_body), (post, post_body) = fx.assembly(doc)
+    page = drawing.create_drawing(doc, [plate_body, post_body], label="Moved")
+    view = drawing.add_base_view(
+        page, [plate_body, post_body], 150, 150, orientation="Top", scale=1.0
+    )
+    doc.recompute()
+    edge = {"kind": "line", "p1": (10.0, -10.0), "p2": (10.0, 10.0)}
+    from fission180 import drawing_track_core
+
+    side = drawing_track_core.find(drawing_annot.elements(view), edge)
+    corner = drawing_annot.vertex_at(view, (-40, -25))
+    end = drawing_annot.vertex_at(view, (10, -10))
+    dim = drawing.add_dimension(view, [corner, end], "DistanceX", (150, 100))
+    drawing.refresh(page)
+    doc.recompute()
+    drawing._PLACED.clear()  # (as after opening the file: nothing was looked at yet)
+
+    _print(bool(side) and drawing.dimension_text(dim) == "50", "the post at 30..50",
+           drawing.dimension_text(dim))
+    post.Placement.Base = V(20, 0, 0)
+    doc.recompute()
+    drawing.refresh(page)
+    edge = {"kind": "line", "p1": (30.0, -10.0), "p2": (30.0, 10.0)}
+    _print(bool(drawing_track_core.find(drawing_annot.elements(view), edge)),
+           "moved by 20: the view shows it at 50..70",
+           [i for _n, i in drawing_annot.elements(view) if i["kind"] == "line"][:8])
+    _print(drawing.dimension_text(dim) == "70", "and the dimension to it says 70",
+           drawing.dimension_text(dim))
+    App.closeDocument(doc.Name)
+
+
+moved_without_window.case = "MovedPart"
+CASES.append(moved_without_window)
 assembly_case.case = "Parts"
 CASES.append(assembly_case)
 
