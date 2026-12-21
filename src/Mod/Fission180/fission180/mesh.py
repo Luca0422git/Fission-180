@@ -117,6 +117,15 @@ def rolled_back(obj):
         return False
 
 
+def empty_piece(obj):
+    """A piece its step does not make now (the step is suppressed or cannot be done, or the
+    body has fewer shells): no body, until the step makes it again."""
+    try:
+        return is_piece(obj) and obj.Mesh.CountFacets == 0
+    except Exception:
+        return False
+
+
 def mesh_bodies(doc, include_hidden=True):
     """The mesh bodies of the design as the browser lists them: every mesh object no later
     step uses up (shown or not) and that exists at the history marker."""
@@ -125,7 +134,7 @@ def mesh_bodies(doc, include_hidden=True):
     used = bodies.consumed(doc)
     found = []
     for obj in doc.Objects:
-        if not is_mesh(obj) or obj.Name in used or rolled_back(obj):
+        if not is_mesh(obj) or obj.Name in used or rolled_back(obj) or empty_piece(obj):
             continue
         if not include_hidden and not bodies.is_shown(obj):
             continue
@@ -2720,6 +2729,11 @@ def _piece(obj):
         import Mesh
 
         return Mesh.Mesh(), None, ""
+    if problem(step):
+        # the step cannot be done: the body whole, as it was before it (the old halves stayed)
+        import Mesh
+
+        return (step.Mesh.copy() if int(obj.Index) == 0 else Mesh.Mesh()), None, ""
     pieces = _cache(step).get("pieces")
     if pieces is None:
         try:
@@ -2729,7 +2743,9 @@ def _piece(obj):
         pieces = _cache(step).get("pieces") or []
     index = int(obj.Index)
     if index >= len(pieces) or pieces[index] is None:
-        raise MeshError("Its step makes no such piece any more.")
+        import Mesh
+
+        return Mesh.Mesh(), None, "Its step makes no such piece any more."
     return pieces[index].copy(), None, "%d faces" % pieces[index].CountFacets
 
 

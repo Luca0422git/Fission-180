@@ -250,8 +250,67 @@ def check_groups():
         App.closeDocument(doc.Name)
 
 
+def check_pieces():
+    """Split Body / Separate that can no longer be done kept showing the old halves: more
+    material than the body has."""
+    import FreeCAD as App
+
+    from fission180 import timeline_ops
+
+    print("mesh hunt start pieces", flush=True)
+    box = Mesh.createBox(10, 10, 10)  # (about the origin)
+    doc = App.newDocument("PiecesHunt")
+
+    def shown():
+        return sorted(round(mesh.volume(o.Mesh)) for o in mesh.mesh_bodies(doc))
+
+    try:
+        body = doc.addObject("Mesh::Feature", "Box")
+        body.Mesh = box
+        step = mesh.new_step(doc, "MeshPlaneCut", body)
+        step.CutType = "Split Body"
+        step.Distance = 1
+        doc.recompute()
+        mesh.set_piece_count(step, 2, "Box")
+        doc.recompute()
+        _print(shown() == [400, 600], "Split Body: %s mm3" % shown())
+        step.Distance = 50
+        doc.recompute()
+        _print(shown() == [1000] and mesh.problem(step) != "",
+               "the plane moved off the body: the whole body, %s mm3" % shown())
+        step.Distance = 2
+        doc.recompute()
+        _print(shown() == [300, 700], "and back: %s mm3" % shown())
+        timeline_ops.suppress(doc, [step.Name])
+        doc.recompute()
+        _print(shown() == [1000], "suppressed: %s mm3" % shown())
+        timeline_ops.unsuppress(doc, [step.Name])
+        doc.recompute()
+        _print(shown() == [300, 700], "and back: %s mm3" % shown())
+    finally:
+        App.closeDocument(doc.Name)
+    doc = App.newDocument("PiecesHunt2")
+    try:
+        body = doc.addObject("Mesh::Feature", "Boxes")
+        three = _both(_both(box, _moved(box, 20, 0, 0)), _moved(box, 40, 0, 0))
+        body.Mesh = three
+        step = mesh.new_step(doc, "MeshSeparate", body)
+        doc.recompute()
+        mesh.set_piece_count(step, 3, "Boxes")
+        doc.recompute()
+        for name, m, want in (("two", _both(box, _moved(box, 20, 0, 0)), [1000, 1000]),
+                              ("one", box, [1000]), ("three", three, [1000] * 3)):
+            body.Mesh = m
+            body.touch()
+            doc.recompute()
+            _print(shown() == want, "Separate of a body that now has %s: %s mm3" % (name, shown()))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 CASES = {"read": check_read, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
-         "remesh": check_remesh, "convert": check_convert, "groups": check_groups}
+         "remesh": check_remesh, "convert": check_convert, "groups": check_groups,
+         "pieces": check_pieces}
 
 
 def main(names=None):
