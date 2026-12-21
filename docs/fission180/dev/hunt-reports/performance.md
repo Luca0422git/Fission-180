@@ -5,8 +5,48 @@ faces (280 hexagon holes, bosses), a body of 121 steps and a component (`perf_bi
 sketch: 320 curves with 512 constraints. The AI's big part: 320 holes and 192 bosses, all rounded
 and bevelled (`ai_speed_bench`, design brep). Machine: 4 cores, no graphics card.
 
-<!-- TABLES -->
-(Draft: the clean before/after times are still being measured and come here.)
+## Times before and after
+
+One FreeCAD at a time, nothing else running, each measured once (so differences under about 15 %
+say nothing). Before: `develop` at `20ace318`; after: this branch before the last merge.
+
+| Big part (1,716 faces) | before | after |
+|---|---:|---:|
+| Unstitch, a face selected | stopped after 4 min | 7.2 s |
+| Shell, a face selected (refused in the end) | stopped after 4 min | 22 s |
+| Fillet, a face selected: open / Cancel | 27.1 / 3.3 s | 15.3 / 1.8 s |
+| Press Pull: open / Cancel | 6.8 / 3.2 s | 5.6 / 1.9 s |
+| Hole: open / Cancel | 7.7 / 3.2 s | 6.0 / 1.8 s |
+| Text on a face: open / Cancel | 4.2 / 3.4 s | 3.3 / 2.3 s |
+| Create Sketch on the face / finish | 3.9 / 3.1 s | 3.2 / 2.3 s |
+| Gear / Box (the snap points known already) | 1.1 / 1.0 s | 0.3 / 0.8 s |
+| Closing a dialog that changed nothing | 0.3-0.4 s | 0.1-0.2 s |
+| Appearance (the same on any design) | 3.8 s | 0.4 s |
+| Opening the design | 7.5 s | 6.8 s |
+| Changing the first step: plate / 121 steps | 12.0 / 9.9 s | 11.2 / 9.0 s (the kernel) |
+
+| Sketch of 320 curves | before | after |
+|---|---:|---:|
+| Placing a dimension | 1.08 s | 0.45 s |
+| A circle's second click | 0.97 s | 0.46 s |
+| A line's clicks | 1.15-1.28 s | 0.69-1.04 s |
+| Letting go of a dragged corner | 0.79 s | 0.14 s |
+| Delete a line | 1.63 s | 1.30 s |
+| Finish Sketch | 1.75 s | 1.10 s |
+| Extrude: the dialog | 3.2 s | 1.1 s |
+| Ten sketches opened and finished: menus left behind | 580 | the 20 small lists |
+
+| AI tools, 320 holes and 192 bosses (other tests ran beside it, both times) | before | after |
+|---|---:|---:|
+| edit_step on the first step | 89 s | 52 s |
+| chamfer of 320 hole rims | 102 s | 52 s |
+| fillet of 192 boss feet | 51 s | 27 s |
+| fillet of 320 hole rims | 34 s | 16 s |
+
+All 86 AI answers are the same as before, word for word (their first 300 characters).
+
+Not faster: turning, zooming and hovering (the drawing), save, Undo / Redo of the big part, the
+first click on a face of a changed part, idle work, start-up (4 s here, not looked into further).
 
 ## Fixed
 
@@ -54,7 +94,10 @@ and bevelled (`ai_speed_bench`, design brep). Machine: 4 cores, no graphics card
     part each time; they are remembered while the part does not change. `f51df2b7`, `deeb6e36`;
     scenario `big_part_dialogs` D.
 11. The analyses (Zebra, Draft...) mesh flat faces with less work. `5833f1ef`.
-12. `perf_big_model` writes `perf-big-report.json` after each measurement (`complete` is false in it
+12. **Project (P) on a face with hundreds of edges**: every edge was looked for among all edges of
+    the part and measured against every edge the sketch had. Found by reading the code; the old
+    way was not timed on the big part. `a8eac4f0`; check: `big_part_speed_check` (project).
+13. `perf_big_model` writes `perf-big-report.json` after each measurement (`complete` is false in it
     until the end), as asked. `496b7b5c`.
 
 ## Found, not fixed
@@ -93,10 +136,11 @@ and bevelled (`ai_speed_bench`, design brep). Machine: 4 cores, no graphics card
 ## Change list
 
 - Unstitch and Shell no longer freeze on parts with a thousand faces and more.
-- Changing an early step of a part with many rounded edges is up to twice as fast.
+- Changing an early step of a part with hundreds of rounded edges takes about 40 % less time.
 - Rounding or bevelling hundreds of edges at once takes half the time.
-- Sketches with hundreds of lines react about twice as fast to every click and to Undo.
-- Extrude opens three to four times as fast on a sketch with many areas.
+- Sketches with hundreds of lines react faster to clicks, dimensions and drags, often twice as fast.
+- Extrude opens three times as fast on a sketch with many areas.
 - Appearance opens at once.
 - Fission 180 no longer gets slower and bigger with every sketch you open and finish.
-- Big designs open faster, and dialogs open and close faster in them.
+- In parts with many faces, dialogs such as Fillet, Hole and Press Pull open and close faster.
+- Project (P) on a face with hundreds of edges no longer takes minutes.
