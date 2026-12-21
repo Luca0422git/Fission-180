@@ -526,19 +526,31 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
     smooth = _tangent_neighbours(base, faces)
     if steps:
         healed = extend_neighbours(result, steps, refine)
-        if healed is None and distance < 0:
-            healed = _split_off(base, faces, slabs, distance, refine)
-        if healed is None and distance > 0:
-            healed = _add_clipped(base, faces, distance, refine)
+        if healed is not None and not _near_steps(result, healed, steps, distance):
+            healed = None
+        # (a step can be left all the same: OpenCASCADE closed some gaps and not others)
+        left = steps if healed is None else step_faces(base, faces, slabs, healed)
+        if left:
+            other = _split_off if distance < 0 else _add_clipped
+            args = (base, faces, slabs) if distance < 0 else (base, faces)
+            whole = other(*args, distance, refine)
+            if whole is not None:
+                healed, left = whole, []
         if healed is not None:
-            result = healed
-            steps = []
+            result, steps = healed, left
         elif smooth and distance < 0:
             raise PressPullError(_TANGENT_PUSH % abs(distance))
     if smooth and distance > 0:
         result = _keep_inside_neighbours(base, result, faces, smooth, refine)
         if steps:  # the neighbour going on along its surface may have closed the step
             steps = step_faces(base, faces, slabs, result)
+    if steps and not _clean(result) and _clean(base):
+        # the step's side runs through its neighbour (a wavy wall pulled out next to flat
+        # ones): isValid() does not see it, but later steps go wrong on such a part
+        raise PressPullError(
+            "The faces next to the moved ones cannot be extended to meet them at %g mm. Try a "
+            "smaller distance." % distance
+        )
     if steps and report is not None:
         report.append(
             "The faces next to the moved ones could not be extended to meet them; "
@@ -582,6 +594,15 @@ def _tangent_neighbours(base, faces):
     except Exception:
         return []
     return out
+
+
+def _clean(shape):
+    """OpenCASCADE's own check for booleans: False when faces cross each other."""
+    try:
+        shape.check(True)
+        return True
+    except Exception:
+        return False
 
 
 def _inside_of(face, size):
@@ -937,6 +958,16 @@ def _inner_point(face):
     except Exception:
         pass
     return center
+
+
+def _near_steps(before, after, steps, distance):
+    """False when taking the steps away changed far more than the wedges beside them: the
+    neighbours were carried on to a place far away and something else went with them (a cone
+    on a cone pushed 0.01 mm lost 137 mm3; a chamfered box got a chamfer filled in). A wedge
+    is at most as wide as the step is high over the neighbour's slope: 20 times allows slopes
+    down to a degree and a half."""
+    room = 20.0 * abs(distance) * sum(step.Area for step in steps)
+    return abs(after.Volume - before.Volume) <= room + 1e-6 * max(1.0, abs(before.Volume))
 
 
 def extend_neighbours(shape, steps, refine=True):

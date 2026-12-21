@@ -176,7 +176,10 @@ class _Net:
         self.dirty = set()  # the faces to make again
         self.at = [v.Point for v in solid.Vertexes]  # corner number -> where it is now
         self.solid_before = solid
-        self.swept = []  # [(loops of a moved face as [(corner before, after)] or a prism)]
+        self.blocked = None  # (_in_the_way)
+        self.leans = False  # a face next to a moved one leans, or moves too
+        self.swept = []  # [(a moved face's loops: [(corner before, after)] or a prism,
+                         #  the faces round it)]
         self.scale = max(1.0, solid.BoundBox.DiagonalLength)
         self.tol = 1e-8 * self.scale
         vertexes = solid.Vertexes
@@ -251,6 +254,11 @@ class _Net:
             edges = [e for _k, e in loop]
             if loop.wire is not None or any(e is None for e in edges):
                 continue
+            if all(_straight(e) for e in edges) and not any(
+                self.faces[j].Surface.TypeId != "Part::GeomPlane"
+                for k, _e in loop for j in self.round_corner[k]
+            ):
+                continue  # flat all round
             curved, square = False, True
             for edge in edges:
                 others = [f for f in self.solid_before.ancestorsOfType(edge, Part.Face)
@@ -263,6 +271,21 @@ class _Net:
                 square = square and _stands_square(others[0], normal)
             if curved and square:
                 loop.wire = next(w for w in wires if any(edges[0].isSame(e) for e in w.Edges))
+
+    def _leaning(self, i, rates):
+        """True if a face next to moved face i leans, or moves too."""
+        for loop in self.loops[i]:
+            if loop.wire is not None:
+                continue
+            for k, _e in loop:
+                for j in self.round_corner[k]:
+                    if j == i:
+                        continue
+                    if j in rates or self.faces[j].Surface.TypeId != "Part::GeomPlane":
+                        return True
+                    if not _stands_square(self.faces[j], self.normal[i]):
+                        return True
+        return False
 
     def _fan(self, k):
         """The faces round corner k in order, as [(face, next corner along the edge shared with
@@ -304,7 +327,9 @@ class _Net:
         for i in rates:
             self._read(i)
             self._find_straight(i)
-        if all(loop.wire is not None for i in rates for loop in self.loops[i]):
+        self.leans = self.leans or any(self._leaning(i, rates) for i in rates)
+        round_sides = any(loop.wire is not None for i in rates for loop in self.loops[i])
+        if round_sides and not self.leans:
             raise _Cannot("nothing but straight sides: the slabs do that")
         for _moment in range(self.MOMENTS):
             if not any(self.loops[i] for i in rates):
@@ -344,6 +369,8 @@ class _Net:
             if edges:
                 step = min(step, min(e[0] for e in edges))
             before = {k: self.at[k] for k in speeds}
+            beside = {i: set().union(*(self.round_corner[k] for loop in self.loops[i]
+                                       for k, _e in loop)) for i in rates}
             for k, speed in speeds.items():
                 if speed.Length > 1e-12:
                     self.at[k] = self.at[k] + speed * step
@@ -352,9 +379,9 @@ class _Net:
                 if self.loops[i]:
                     start = self.normal[i] * (rate * (length - left))
                     end = self.normal[i] * (rate * (length - left + step))
-                    self.swept.append([
+                    self.swept.append(([
                         [(before[k], self.at[k]) for k, _e in loop] if loop.wire is None
-                        else (loop.wire, start, end) for loop in self.loops[i]])
+                        else (loop.wire, start, end) for loop in self.loops[i]], beside[i]))
             left -= step
             gone = [(a, b) for when, a, b in edges
                     if when <= step or (self.at[a] - self.at[b]).Length < self.tol]
@@ -551,23 +578,69 @@ class _Net:
     def result(self, distance):
         """The part after the moves, or None."""
         base = self.solid_before
-        for way in (self.solid, lambda: self._by_room(distance)):
+        if not self.leans and self._in_the_way():
+            return None  # (all sides square: the slabs do that, and quicker)
+        ways = [self._by_room, self._sewn]
+        if len(self.swept) > 4 or not self._in_the_way():
+            ways.reverse()  # (sewing is quicker than a boolean, when nothing can cross)
+        for way in ways:
             try:
-                out = way()
+                out = way(distance)
             except _Cannot:
                 continue
-            if (out.Volume - base.Volume) * distance > 0 and _no_crossing(out):
+            if (out.Volume - base.Volume) * distance > 0:
                 return out
         return None
+
+    def _sewn(self, _distance):
+        out = self.solid()
+        if self._in_the_way() and not _no_crossing(out):
+            raise _Cannot("crossing")
+        return out
+
+    def _in_the_way(self):
+        """False when it is sure that nothing of the part stands in the room the moved faces
+        sweep, or touches it: no face reaches the room's box but the moved face's neighbours,
+        and the room lies on one side of their planes. (Checking the whole solid for crossing faces took
+        1 s on a plate with 100 pockets.)"""
+        if self.blocked is None:
+            boxes = [f.BoundBox for f in self.faces]
+            self.blocked = any(
+                self._meets(loops, boxes, beside) for loops, beside in self.swept)
+        return self.blocked
+
+    def _meets(self, loops, boxes, beside):
+        if any(isinstance(loop, tuple) for loop in loops):
+            return True
+        points = [p for pair in loops[0] for p in pair]
+        room = App.BoundBox()
+        for p in points:
+            room.add(p)
+        near = 1e-6 * self.scale
+        inner = App.BoundBox(room)
+        inner.enlarge(-near)
+        room.enlarge(near)
+        for i, (face, box) in enumerate(zip(self.faces, boxes)):
+            if not box.intersect(room):
+                continue
+            surface = face.Surface
+            if i not in beside or surface.TypeId != "Part::GeomPlane":
+                return True
+            if not box.intersect(inner):
+                continue
+            sides = [surface.Axis.dot(p - surface.Position) for p in points]
+            if min(sides) < -near and max(sides) > near:
+                return True
+        return False
 
     def _by_room(self, distance):
         """The part with the room the moved faces swept joined to it, or cut from it."""
         try:
             tools = []
-            for loops in self.swept:
+            for loops, _beside in self.swept:
                 room = _room(loops[0])
-                for hole in loops[1:]:
-                    room = room.cut(_room(hole))
+                if len(loops) > 1:
+                    room = room.cut([_room(hole) for hole in loops[1:]])
                 if room.Solids:
                     tools.append(room)
             base = self.solid_before
