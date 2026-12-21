@@ -4003,7 +4003,7 @@ class Job:
         """CalculiX stopped without a result and without saying why (on Windows its ccx.exe
         stops like that now and then, exit 0xC0000005, on an input it solves the next time):
         the same input once more with SPOOLES, the solver Fission 180's accuracy tests run
-        with, up to simulation_core.MAX_SOLVE_ATTEMPTS solves in all. False when the input
+        with, up to simulation_core.solve_attempts solves in all. False when the input
         could not be made to ask for SPOOLES (the failure then stands)."""
         self._spooles = True
         self._solve_attempts += 1
@@ -4018,7 +4018,7 @@ class Job:
                 self._returncode,
                 " | ".join(lines[-12:]),
                 self._solve_attempts,
-                core.MAX_SOLVE_ATTEMPTS,
+                core.solve_attempts(self._returncode),
             )
         )
         for ext in (".frd", ".dat", ".sta", ".cvg"):
@@ -4406,10 +4406,10 @@ class Job:
                 self._case_index, self._case_results = 0, {}  # (every load case again)
                 self.stage, self.message = "model", "Meshing again with straight-sided elements"
                 return
-            if core.solve_again(self._solve_attempts, self._output):
+            if core.solve_again(self._solve_attempts, self._output, self._returncode):
                 if self._solve_again_with_spooles():
                     return
-            raise SimulationError(_solver_failure(self._output))
+            raise SimulationError(_solver_failure(self._output, self._returncode))
         if self._arrays is None:
             raise SimulationError(_solver_failure(self._output))
         self.timings["results"] = time.time() - t
@@ -4894,9 +4894,9 @@ def _last_lines(text, count=4):
     return " ".join(lines[-count:])
 
 
-def _solver_failure(output):
+def _solver_failure(output, code=None):
     """CalculiX's complaint as a sentence a person can act on (simulation_core)."""
-    return core.solver_failure(output)
+    return core.solver_failure(output, code)
 
 
 def solve(study, timeout=None):

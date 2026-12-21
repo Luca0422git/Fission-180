@@ -51,7 +51,7 @@ def a_wrong_plane():
     plate()
     b.key("e")
     h.settle()
-    b.type_text("3\n")
+    b.finish_with("3")
 
 
 def a_upright():
@@ -112,7 +112,7 @@ def d_text():
     b.button("Finish Sketch")
     b.key("e")
     h.settle()
-    b.type_text("2\n")
+    b.finish_with("2")
 
 
 def d_letters():

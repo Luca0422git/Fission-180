@@ -69,18 +69,24 @@ def tighter_paths():
         path = _bend(body, 8)
         if kind.startswith("pipe"):
             doc.recompute()
-            step = pipe.build([(path, "Edge1")], dict({"section_size": 10, "operation": "join"}, **more))
+            step = pipe.build(
+                [(path, "Edge1")], dict({"section_size": 10, "operation": "join"}, **more)
+            )
         else:
             disc = body.newObject("Sketcher::SketchObject", "Disc")
             disc.addGeometry(Part.Circle(V(), V(0, 0, 1), 5))
             doc.recompute()
-            step = sweep.build([(disc, "")], [(path, "Edge1")], [], dict({"operation": "join"}, **more))
+            step = sweep.build(
+                [(disc, "")], [(path, "Edge1")], [], dict({"operation": "join"}, **more)
+            )
         said = []
         for radius in (8, 3, 5.5):
             path.setDatum(2, App.Units.Quantity("%s mm" % radius))
             doc.recompute()
             said.append(timeline_ops.problem(step))
-        yellow = said[1][0] == "warning" and "3.00 mm" in said[1][1] and "through itself" in said[1][1]
+        yellow = (
+            said[1][0] == "warning" and "3.00 mm" in said[1][1] and "through itself" in said[1][1]
+        )
         _print(
             said[0] == said[2] == ("", "") and yellow,
             "%s %s: its path made tighter and rounder again: %s" % (kind, more, said),
@@ -126,9 +132,7 @@ def _plate(name, how):
     elif how == "faces":
         options["pattern_type"] = "faces"
         options["objects"] = [
-            (boss, "Face%d" % i)
-            for i, f in enumerate(boss.Shape.Faces, 1)
-            if f.CenterOfMass.z > 11
+            (boss, "Face%d" % i) for i, f in enumerate(boss.Shape.Faces, 1) if f.CenterOfMass.z > 11
         ]
     pattern.build(kind, options)
     doc.recompute()
@@ -294,7 +298,11 @@ def sizes_of_zero():
 
     for name, zero, more in (
         ("distance", "The distance must not be 0. It follows the parameter size", {}),
-        ("distance", "The distance must not be 0. It follows the parameter size", {"suppressed": [1]}),
+        (
+            "distance",
+            "The distance must not be 0. It follows the parameter size",
+            {"suppressed": [1]},
+        ),
         ("distance", "The distance must not be 0.", {"direction_type": "symmetric"}),
         ("distance2", "from size * 2, which gives 0", {"quantity2": 2, "distance2": 20.0}),
         ("angle", "The total angle must not be 0. It follows the parameter size", {}),
@@ -421,14 +429,18 @@ def half_round_edges():
     _print(abs(around - 51.416) < 0.01, "its round face's perimeter: %.3f" % around)
     spots = joints._face_keypoints(half, side, middles(side.Edges))
     _print(len(spots) == 4, "a joint finds the middle of all 4 edges: %d" % len(spots))
-    flat = max((f for f in half.Faces if f.Surface.TypeId == "Part::GeomPlane"), key=lambda f: f.Area)
+    flat = max(
+        (f for f in half.Faces if f.Surface.TypeId == "Part::GeomPlane"), key=lambda f: f.Area
+    )
     gap = delete_heal._gap(half, [flat])[1]
     _print(len(gap) == 4, "the gap of a deleted flat side has 4 edges: %d" % len(gap))
     joins = [drawing_depth._smooth_join(half, side, e) for e in lines]
     _print(joins == [False, False], "a section view draws both straight edges: %r" % joins)
     skin = types.SimpleNamespace(Shape=Part.Shell([side]))
     taken = [construct.seam_face(skin, "Edge%d" % n) for n in range(1, 5)]
-    _print(taken == [None] * 4, "a half round surface's edges are not taken for the face: %r" % taken)
+    _print(
+        taken == [None] * 4, "a half round surface's edges are not taken for the face: %r" % taken
+    )
     App.closeDocument(doc.Name)
 
 
@@ -526,12 +538,9 @@ def corner_reliefs():
                 "%s: volume, faces, valid, bends lofted %r" % (what, got),
             )
             App.closeDocument(part.Name)
-        curved = [
-            t for all_of in tools for t in all_of if any(_is(f, "BSpline") for f in t.Faces)
-        ]
+        curved = [t for all_of in tools for t in all_of if any(_is(f, "BSpline") for f in t.Faces)]
         _print(
-            len(curved) == 8
-            and all(sum(_is(f, "Cylinder") for f in t.Faces) == 2 for t in curved),
+            len(curved) == 8 and all(sum(_is(f, "Cylinder") for f in t.Faces) == 2 for t in curved),
             "the bends' pieces are cylinders inside and outside: %d of them" % len(curved),
         )
     finally:

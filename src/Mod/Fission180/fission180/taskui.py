@@ -882,6 +882,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         self.anchor = None  # widget pixel of the arrow point it sits next to
         self.handle_pixels = None  # (tail, tip, radius) of the handle on the screen, pixels
         self._placed = None  # what the last placement was worked out from (nothing new: skip)
+        self._off_at = None  # where the mouse was last seen off the handle (handle_hovered)
         self._way = None  # the side it went to last time (arrow_box_core.spot_and_way keep)
         self.textEdited.connect(self._typed)
         self.returnPressed.connect(self._enter)
@@ -995,6 +996,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         if self.pos() != QtCore.QPoint(left, top):
             self.move(left, top)
         if not self.isVisible():
+            self._off_at = None  # (seen anew: the mouse has not come to its handle yet)
             self.show()
             self.raise_()
 
@@ -1029,9 +1031,13 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         return self._cover_cache[1]
 
     HOVER_PIXELS = 14.0
+    MOVED_PIXELS = 4  # (a hand's tremble after a click is no move)
 
     def handle_hovered(self):
-        """True while the mouse is over the handle this box belongs to (as last placed)."""
+        """True while the mouse is over the handle this box belongs to (as last placed) and
+        was moved there. A handle that turns up under a mouse at rest was not pointed at: a
+        click on an area put the taper disc under it, and the 10 typed next became a taper of
+        10 degrees, "The distance must not be zero" (2026-12-21)."""
         pixels = self.handle_pixels
         parent = self.parentWidget()
         if pixels is None or parent is None or not self.isVisible():
@@ -1044,7 +1050,10 @@ class ArrowValueBox(QtWidgets.QLineEdit):
                 return False
             tail, tip, radius = pixels
             gap = arrow_box_core._segment_point(tail, tip, (pos.x(), pos.y()))
-            return gap <= radius + self.HOVER_PIXELS
+            if gap > radius + self.HOVER_PIXELS or self._off_at is None:
+                self._off_at = pos
+                return False
+            return (pos - self._off_at).manhattanLength() > self.MOVED_PIXELS
         except Exception:
             return False
 

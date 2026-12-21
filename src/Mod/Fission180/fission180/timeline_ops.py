@@ -988,6 +988,12 @@ def _more_in_profile(obj):
         if kind == "loft":
             linked += [entry[0] for entry in obj.Sections]
         for sketch in linked:
+            if getattr(sketch, ROLE, "") == "SketchProfile":  # (drawn again: taken whole)
+                from . import sketch_profile_keep
+
+                if [sub for _s, subs in sketch.Areas for sub in subs if sub]:
+                    continue
+                sketch = sketch_profile_keep.sketch_of(sketch)
             if sketch.isDerivedFrom("Sketcher::SketchObject"):
                 if extrude.has_open_line(sketch) or len(extrude._whole_sketch_faces(sketch)) > 1:
                     return (
@@ -2495,6 +2501,10 @@ def profile_sketch(obj):
         for o in _objects_in(value):
             if o.TypeId == "Sketcher::SketchObject":
                 return o
+            if getattr(o, ROLE, "") == "SketchProfile":  # its area of a sketch with more in it
+                from . import sketch_profile_keep
+
+                return sketch_profile_keep.sketch_of(o)
     return None
 
 

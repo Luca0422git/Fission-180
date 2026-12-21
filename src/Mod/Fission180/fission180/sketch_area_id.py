@@ -764,6 +764,7 @@ def _whole_entry(sketch):
 
 
 def _set_whole(obj, data):
+    _WHOLE_MEMORY.pop((obj.Document.Name, obj.Name), None)
     if WHOLE not in obj.PropertiesList:
         if not data:
             return
@@ -803,6 +804,7 @@ def forget_whole(feature):
     sketch no longer says what it is made from."""
     for obj in _holders(feature):
         try:
+            _WHOLE_MEMORY.pop((obj.Document.Name, obj.Name), None)
             if WHOLE in obj.PropertiesList and getattr(obj, WHOLE):
                 setattr(obj, WHOLE, "")
         except Exception:
@@ -819,9 +821,15 @@ def picked_again(feature, before, after):
         pass
 
 
+_WHOLE_MEMORY = {}  # (document, step) -> whole-sketch notes of a design opened without them
+
+
 def _whole_notes(obj):
     try:
-        text = getattr(obj, WHOLE, "") if WHOLE in obj.PropertiesList else ""
+        if WHOLE not in obj.PropertiesList:
+            kept = _WHOLE_MEMORY.get((obj.Document.Name, obj.Name))
+            return json.loads(json.dumps(kept)) if kept else {}
+        text = getattr(obj, WHOLE, "")
         return json.loads(text) if text else {}
     except Exception:
         return {}
@@ -839,8 +847,10 @@ def keep_whole(sketch):
     sketch drawn again took the new outline as "Sketch40.InternalFace1" (2026-12-21).
     Returns [(object, [areas] or None when it takes the sketch whole as drawn now)]."""
     report = []
+    from . import sketch_profile_keep
+
     try:
-        users = [o for o in sketch.InList if WHOLE in o.PropertiesList]
+        users = [o for o in sketch.InList if _whole_notes(o)]
     except Exception:
         return report
     if not users:
@@ -850,6 +860,8 @@ def keep_whole(sketch):
         data = _whole_notes(obj)
         note = data.get(sketch.Name)
         if not note or "taken" in note or note.get("curves") == now:
+            continue
+        if sketch_profile_keep.takes_whole(obj):  # (it cannot be linked to areas)
             continue
         current, faces = signatures(sketch)
         areas = note.get("areas") or []
@@ -1014,6 +1026,11 @@ def adopt(doc):
                     count += 1
             except Exception:
                 continue
+    from . import sketch_profile_keep
+
+    for name, data in sketch_profile_keep.adopt(doc).items():
+        _WHOLE_MEMORY[(doc.Name, name)] = data
+        count += 1
     return count
 
 
@@ -1030,6 +1047,11 @@ def forget(doc_name):
         _BEFORE.pop(key, None)
     for key in [k for k in _LINKS if k[0] == doc_name]:
         _LINKS.pop(key, None)
+    for key in [k for k in _WHOLE_MEMORY if k[0] == doc_name]:
+        _WHOLE_MEMORY.pop(key, None)
+    from . import sketch_profile_keep
+
+    sketch_profile_keep.forget(doc_name)
 
 
 class Follower:
@@ -1058,7 +1080,7 @@ class Follower:
             self.busy = False
 
     def _sketch_computed(self, sketch):
-        from . import log, sketch_area_fill
+        from . import log, sketch_area_fill, sketch_profile_keep
 
         # sketch_area_fill's own observer, connected before this one (its install() installs
         # this), has completed the areas already: a second complete() only searched every
@@ -1068,6 +1090,7 @@ class Follower:
                 sketch_area_fill.complete(sketch)
             except Exception:
                 pass
+        carriers = sketch_profile_keep.sketch_computed(sketch)
         for user, areas in keep_whole(sketch):
             if areas is None:
                 log("%s was drawn again: %s takes it whole, as drawn now" % (sketch.Label, user.Label))
@@ -1101,8 +1124,12 @@ class Follower:
                     "sketch areas of %s: %s no longer finds %s (the curves around it changed)"
                     % (sketch.Label, user.Label, ", ".join(lost))
                 )
+        sketch_profile_keep.compute(carriers)
 
     def _step_computed(self, obj):
+        from . import sketch_profile_keep
+
+        sketch_profile_keep.step_computed(obj)
         state = obj.State
         if "Invalid" in state or "Error" in state:
             return  # its links may name areas that are not the ones meant
@@ -1123,9 +1150,12 @@ class Follower:
             name = doc.Name
         except Exception:
             return
-        if name in _ADOPTED:
-            return
-        self._adopt(doc, name)
+        if name not in _ADOPTED:
+            self._adopt(doc, name)
+        if prop == "Shape" and is_sketch(obj):
+            from . import sketch_profile_keep
+
+            sketch_profile_keep.shape_changes(obj)
 
     def slotBeforeRecomputeDocument(self, doc):
         try:

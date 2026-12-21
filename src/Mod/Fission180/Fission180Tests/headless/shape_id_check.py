@@ -102,11 +102,19 @@ def _keys():
         ("a sketch's areas (extrude)", lambda s: extrude._stamp(owner(s))),
     ):
         _case(what, small, big, key)
+    # (asked for the answer itself: a box has no seam, a cylinder has one)
     _case(
         "the hidden seams (seam_edges)",
+        small,
         lambda: Part.makeCylinder(5, 10),
-        big,
-        lambda s: sorted(seam_edges.hidden_of(owner(s))),
+        lambda s: frozenset(seam_edges.hidden_of(owner(s))),
+    )
+    # (the seams' memory holds its shapes, so the number never comes back above: the same
+    # object with another shape must get that shape's seams)
+    one, other = small(), Part.makeCylinder(5, 10)
+    seams = [len(seam_edges.hidden_of(owner(s))) for s in (one, other, one)]
+    _print(
+        seams == [0, 1, 0], "an object's seams follow its shape: a box, a cylinder, the box", seams
     )
 
 

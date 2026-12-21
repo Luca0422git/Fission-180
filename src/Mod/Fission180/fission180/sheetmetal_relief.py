@@ -282,9 +282,7 @@ def corner_tools(solid, corner, thickness, k_factor):
         # (the loft reaches past the sector everywhere: only its sides are left of it)
         reach = max(margin, REACH * thickness)
         r1, r2 = max(0.5 * fr.R, fr.R - reach), fr.R + thickness + reach
-        piece = _bend_piece(
-            fr, shape, s_c, u_c, size, dirs, max(0.5 * r1, r1 - reach), r2 + reach
-        )
+        piece = _bend_piece(fr, shape, s_c, u_c, size, dirs, max(0.5 * r1, r1 - reach), r2 + reach)
         if piece is not None and not piece.isNull():
             sector = _sector(fr, s_c, 2.0 * size, r1, r2)
             short = keep * (SHORT * max(0.0, half_gap))

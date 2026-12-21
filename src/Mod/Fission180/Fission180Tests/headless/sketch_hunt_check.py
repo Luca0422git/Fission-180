@@ -19,7 +19,7 @@ code, as the AI apps call it). Prints "sketch hunt check BAD <what>" for every f
 4. Offset of a chain with a spline in it (sketch_modify offset) left the spline out without a
    word and made an open loop; then it was refused (the Offset tool refuses a spline), and
    since the 2026-12-20 report ("splines cannot be offset at all") it is made, fixed in place
-   (sketch_actions._offset_fixed). With it: the side of + (outside a closed chain), the
+   (sketch_offset_build, SMOOTH_KINDS). With it: the side of + (outside a closed chain), the
    offset's dimension named in the answer, a negative formula on it refused.
 """
 

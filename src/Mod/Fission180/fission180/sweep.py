@@ -366,7 +366,60 @@ def _solid(shape):
 
 def _pipe(spine, sections, orientation, aux=None):
     """OpenCASCADE's sweep of `sections` (wires of one closed profile curve, at their own
-    places along the spine) along the spine wire."""
+    places along the spine) along the spine wire. A round section (one closed edge) past a
+    sharp corner with a curve on one side comes out broken (a piece missing, not valid): cut
+    into arcs it comes out right, not always with the same cuts, so they are tried in turn."""
+    whole = _pipe_once(spine, sections, orientation, aux)
+    if not curves.curved_corner(spine.Edges) or not any(is_round(w) for w in sections):
+        return whole
+    if whole.isValid():
+        return whole
+    for count, turn in ROUND_CUTS:
+        try:
+            solid = _pipe_once(
+                spine, [cut_round(w, count, turn) for w in sections], orientation, aux
+            )
+            if solid.isValid():
+                return solid
+        except Exception:
+            continue
+    return whole  # (_sweep_side refuses it)
+
+
+ROUND_CUTS = ((2, 0.0), (4, 0.125), (2, 0.25), (4, 0.0), (2, 0.125), (3, 0.0))
+CORNER = (
+    "The profile cannot be carried round a sharp corner of this path. Round that corner in the "
+    "sketch (Fillet), or pick the curves up to the corner only (Chain Selection off)."
+)
+
+
+SHRUNK = (
+    "The taper angle shrinks the profile to nothing before the end of the path. "
+    "Use a smaller angle or a shorter distance."
+)
+
+
+def is_round(wire):
+    """True for a circle, an ellipse, a closed spline: an outline of one edge."""
+    return len(wire.Edges) == 1 and wire.isClosed()
+
+
+def cut_round(wire, count, turn=0.0):
+    """An outline of one closed edge as `count` pieces, the first cut `turn` (a share of the
+    whole round) past the edge's own start."""
+    import Part
+
+    if not is_round(wire):
+        return wire
+    edge = wire.Edges[0]
+    a, b = edge.FirstParameter, edge.LastParameter
+    if edge.Curve.TypeId not in ("Part::GeomCircle", "Part::GeomEllipse"):
+        turn = 0.0  # (a spline's piece cannot run past its start)
+    at = [a + (b - a) * (turn + k / count) for k in range(count + 1)]
+    return Part.Wire([edge.Curve.toShape(u, v) for u, v in zip(at, at[1:])])
+
+
+def _pipe_once(spine, sections, orientation, aux=None):
     import Part
 
     try:
@@ -526,6 +579,70 @@ def _rail_sections(spine, rail, orientation, mode, count):
     return sections
 
 
+def _turned_by(spine, guide):
+    """True when `guide` (a curves.Path beside `spine`, at the same share of its length) turns
+    the profile about the path on the way. A rail in the path's own plane, for one, does not:
+    round a sharp corner it only looks so, as its length to the corner differs."""
+    legs = curves.legs(spine.edges)
+    others = curves.legs(guide.edges)
+    paired = len(legs) == len(others)
+    first = None
+    old = None
+    normal = None
+    done = 0.0
+    done2 = 0.0
+    for i, leg in enumerate(legs):
+        length = sum(e.Length for e in leg)
+        length2 = sum(e.Length for e in others[i]) if paired else 0.0
+        for k in range(1, 8):
+            s = done + length * k / 8.0
+            t = spine.tangent_at(s)
+            if old is None:
+                normal = curves.any_normal(t)
+            else:
+                axis = old.cross(t)
+                if axis.Length > 1e-12:
+                    angle = math.atan2(axis.Length, old.dot(t))
+                    normal = _turned(normal, axis.normalize(), angle)
+            old = t
+            at = done2 + length2 * k / 8.0 if paired else guide.length * s / spine.length
+            d = guide.point_at(at) - spine.point_at(s)
+            d = d - t * d.dot(t)
+            if d.Length < 1e-3:
+                continue
+            d.normalize()
+            way = (d.dot(normal), d.dot(t.cross(normal)))
+            if first is None:
+                first = way
+            elif abs(first[0] * way[1] - first[1] * way[0]) > 2e-3:
+                return True
+        done += length
+        done2 += length2
+    return False
+
+
+def _check_corners(faces, spine, options, turn, guide):
+    """Raise SweepError for what cannot be carried round a sharp corner of the path: the kernel
+    builds it, but bent out of shape or with a leg of the path missing."""
+    if options["orientation"] == "parallel":
+        normal = faces[0].normalAt(0, 0)
+        for edge in spine.edges:
+            a, b = edge.FirstParameter, edge.LastParameter
+            if all(abs(edge.tangentAt(a + (b - a) * k / 8.0).dot(normal)) < 1e-6
+                   for k in range(9)):  # fmt: skip
+                raise SweepError(
+                    "With Orientation Parallel the profile does not turn, so it cannot follow the "
+                    "part of the path that runs in the profile's own plane. Use Orientation "
+                    "Perpendicular, or leave that part of the path out."
+                )
+    if abs(turn) > 1e-9 or (guide is not None and _turned_by(spine, guide)):
+        raise SweepError(
+            "The profile cannot be turned (by a twist, a guide rail or a guide surface) on a path "
+            "with a sharp corner. Round the corner in the sketch (Fillet), or sweep along the "
+            "path alone."
+        )
+
+
 def _straight_pair(path, rail):
     return path.is_straight() and rail.is_straight()
 
@@ -621,8 +738,122 @@ def folded(feature):
     return ""
 
 
-def _sweep_side(faces, spine, options, turn, rail=None, surface=None):
-    """Solid of one side: `spine` starts at the profile."""
+def _sweep_side(faces, spine, options, turn, rail=None, surface=None, corners=True):
+    """Solid of one side: `spine` starts at the profile. corners: see tool_shape."""
+    if not corners or not curves.sharp_corner(spine.edges):
+        return _side_solid(faces, spine, options, turn, rail, surface)
+    guide = rail
+    if surface is not None:
+        size = max(1.0, max(f.BoundBox.DiagonalLength for f in faces))
+        guide = curves.Path(_surface_aux(spine, surface, size).Edges, start_near=spine.start)
+    _check_corners(faces, spine, options, turn, guide)
+    # (a guide that turns nothing only sizes the profile: led by it the profile would shrink
+    # towards the corner)
+    sizes = _corner_sizes(faces, spine, options, rail)
+    if sizes is None:
+        solid = _side_solid(faces, spine, dict(options, taper=0.0), 0.0)
+    elif all(curves.is_line(e) for e in spine.edges) and not spine.closed:
+        solid = _fuse([_mitred(face, spine, sizes) for face in faces])
+    else:
+        raise SweepError(CORNER)  # (a changing size there: the kernel's is out of shape)
+    if not solid.isValid():
+        raise SweepError(CORNER)
+    return solid
+
+
+def _corner_sizes(faces, spine, options, rail):
+    """How a taper or a guide rail sizes the profile at the ends of the path's edges:
+    [(factor, the direction it is stretched in or None)]; None when it keeps its size."""
+    at = [spine.starts[i] + spine.lengths[i] for i in range(len(spine.edges))]
+    if rail is None or options["scaling"] == "none":
+        if abs(options["taper"]) < 1e-9 or rail is not None:
+            return None
+        slope = math.tan(math.radians(options["taper"])) / _inradius(faces[0], spine.start)
+        sizes = [(1.0 + s * slope, None) for s in at]
+        if min(f for f, _d in sizes) <= 1e-3:
+            raise SweepError(SHRUNK)
+        return sizes
+    paired = len(rail.edges) == len(spine.edges)
+    offsets = []
+    for i in range(-1, len(at)):
+        s = at[i] if i >= 0 else 0.0
+        t = spine.tangent_at(0.0) if i < 0 else curves.end_tangent(spine.edges[i])
+        r = rail.starts[i] + rail.lengths[i] if paired else rail.length * s / spine.length
+        d = rail.point_at(r if i >= 0 else 0.0) - spine.point_at(s)
+        offsets.append(d - t * d.dot(t))
+    if min(d.Length for d in offsets) < 1e-6:
+        raise SweepError(
+            "The guide rail meets the path, where the profile would shrink to nothing. "
+            "Shorten the distance or use Profile Scaling None."
+        )
+    first = offsets[0].Length
+    if all(abs(d.Length / first - 1.0) < 1e-4 for d in offsets[1:]):
+        return None
+    stretched = options["scaling"] == "stretch"
+    return [(d.Length / first, App.Vector(d).normalize() if stretched else None)
+            for d in offsets[1:]]  # fmt: skip
+
+
+def _mitred(face, spine, sizes):
+    """The profile led along a path of straight lines, mitred at the corners, with the size of
+    `sizes` at the end of each line: every line's piece is a loft between its two cuts."""
+    import Part
+
+    def solid_of(wire):
+        ends = []
+        flat = _moved(wire, App.Matrix())  # square to the line it is on, in its first size
+        for i, (edge, (factor, direction)) in enumerate(zip(spine.edges, sizes)):
+            t = curves.end_tangent(edge)
+            corner = edge.valueAt(edge.LastParameter)
+            flat_end = _moved(flat, _shift(corner - edge.valueAt(edge.FirstParameter)))
+            if direction is None:
+                sized = _scaled(flat_end, corner, factor)
+            else:
+                sized = _stretch(flat_end, corner, direction, factor)
+            if i + 1 == len(spine.edges):
+                ends.append(sized)
+                break
+            after = spine.edges[i + 1].tangentAt(spine.edges[i + 1].FirstParameter)
+            across = (t + after).normalize()
+            cut = App.Matrix()  # along the line onto the plane halfway between the two lines
+            for a in range(3):
+                for b in range(3):
+                    _set(cut, a, b, (1.0 if a == b else 0.0) - t[a] * across[b] / t.dot(across))
+            ends.append(_moved(sized, _about(cut, corner)))
+            axis = t.cross(after)
+            if axis.Length > 1e-12:
+                turn = App.Rotation(axis, math.degrees(math.atan2(axis.Length, t.dot(after))))
+                flat = _moved(flat_end, _about(turn.toMatrix(), corner))
+            else:
+                flat = flat_end
+        wires = [_moved(wire, App.Matrix())] + ends
+        return _fuse([_solid(Part.makeLoft([a, b], True, True)) for a, b in zip(wires, wires[1:])])
+
+    outer, inner = _wires_of(face)
+    solid = solid_of(outer)
+    for wire in inner:
+        solid = solid.cut(solid_of(wire))
+    return solid
+
+
+def _moved(wire, matrix):
+    """(as splines, always, so that two cuts of one profile run alike and loft straight)"""
+    return wire.transformGeometry(matrix)
+
+
+def _shift(vector):
+    matrix = App.Matrix()
+    matrix.move(vector)
+    return matrix
+
+
+def _about(matrix, point):
+    """`matrix` (a turn or a squeeze) about `point`."""
+    back = _shift(point * -1.0)
+    return _shift(point).multiply(matrix).multiply(back)
+
+
+def _side_solid(faces, spine, options, turn, rail=None, surface=None):
     orientation = options["orientation"]
     aux = None
     sections_for = None
@@ -642,10 +873,7 @@ def _sweep_side(faces, spine, options, turn, rail=None, surface=None):
             radius = _inradius(faces[0], spine.start)
             factor = 1.0 + spine.length * tan / radius
             if factor <= 1e-3:
-                raise SweepError(
-                    "The taper angle shrinks the profile to nothing before the end of the path. "
-                    "Use a smaller angle or a shorter distance."
-                )
+                raise SweepError(SHRUNK)
             sections_for = _taper_sections(spine, orientation, aux, factor, spine.start)
     solids = [_face_sweep(face, spine.wire(), orientation, aux, sections_for) for face in faces]
     return _fuse(solids)
@@ -664,9 +892,11 @@ def _fuse(solids):
     return result
 
 
-def tool_shape(profiles, path_refs, rail_refs, options, folds=False):
+def tool_shape(profiles, path_refs, rail_refs, options, folds=False, corners=True):
     """The swept solid (global coordinates), as the preview adds or removes it. folds: True
-    builds a sweep that runs through itself too (a step of an older design keeps its shape)."""
+    builds a sweep that runs through itself too (a step of an older design keeps its shape).
+    corners: False builds a taper, twist or guide rail past a sharp corner of the path as before
+    2026-12-21, bent out of shape there (the same reason); True mitres it or refuses."""
     options = options_with_defaults(options)
     check_options(options)
     layout, faces = _layout(profiles, path_refs, options)
@@ -692,13 +922,13 @@ def tool_shape(profiles, path_refs, rail_refs, options, folds=False):
     if not layout.two_sides or not split:
         spine = layout.whole() if layout.two_sides else layout.side_paths()[0][0]
         rail_part = _rail_part(rail, path, layout, spine) if rail is not None else None
-        return _sweep_side(faces, spine, options, turn, rail_part, surface)
+        return _sweep_side(faces, spine, options, turn, rail_part, surface, corners)
     total = layout.side1 + layout.side2
     pieces = []
     for spine, sign in layout.side_paths():
         part_turn = turn * spine.length / total
         rail_part = _rail_part(rail, path, layout, spine, sign) if rail is not None else None
-        pieces.append(_sweep_side(faces, spine, options, part_turn, rail_part, surface))
+        pieces.append(_sweep_side(faces, spine, options, part_turn, rail_part, surface, corners))
     return _fuse(pieces)
 
 
@@ -871,6 +1101,9 @@ class SweepFeature:
             obj.ProfileScaling = ["Scale", "Stretch", "None"]
         if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
             obj.Refine = True
+        # (off in a sweep of an older design until it is edited: tool_shape's `corners`)
+        if add("App::PropertyBool", "MitredCorners", "Sharp corners of the path are mitred"):
+            obj.setEditorMode("MitredCorners", 2)
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = "Sweep"
@@ -896,7 +1129,8 @@ class SweepFeature:
         profiles = _links(obj.Profiles)
         path = _links(obj.Path)
         rail = _links(obj.GuideRail)
-        tool = tool_shape(profiles, path, rail, options, folds=True)
+        corners = bool(getattr(obj, "MitredCorners", False))
+        tool = tool_shape(profiles, path, rail, options, folds=True, corners=corners)
         body = owner_body(obj)
         if body is not None:
             inverse = body.getGlobalPlacement().inverse()
@@ -1017,6 +1251,15 @@ def _native_curves(refs, body):
     return (obj, [sub for _, sub in refs])
 
 
+def _round_past_a_corner(profiles, path_refs):
+    try:
+        if not curves.curved_corner(curves.refs_edges(path_refs)):
+            return False
+        return any(is_round(w) for face in profile_faces(profiles) for w in face.Wires)
+    except Exception:
+        return False
+
+
 def native_type(profiles, path_refs, options, body, two_sides):
     """FreeCAD's own Pipe type when it builds exactly this sweep, else None."""
     if body is None or not single(options):
@@ -1033,6 +1276,8 @@ def native_type(profiles, path_refs, options, body, two_sides):
         return None
     if _native_profile(profiles, body) is None or _native_curves(path_refs, body) is None:
         return None
+    if _round_past_a_corner(profiles, path_refs):
+        return None  # (FreeCAD's Pipe builds a broken solid without a word)
     return "PartDesign::SubtractivePipe" if options["operation"] == "cut" else NATIVE[0]
 
 
@@ -1245,7 +1490,10 @@ def _set_tip(target, new, before, after, was_tip):
 
 
 def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
+    from . import sketch_area_id, sketch_profile_keep
+
     body = owner_body(feature)
+    carriers = sketch_profile_keep.carriers_of(feature)
     if feature.TypeId in NATIVE:
         profile = _native_profile(profiles, body)
         spine = _native_curves(path_refs, body)
@@ -1284,6 +1532,7 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         if feature.ProfileScaling != scaling:
             feature.ProfileScaling = scaling
         feature.Refine = True
+        feature.MitredCorners = True
         _apply_expressions(feature, options)
     meta = load_meta(feature)
     before_profiles = meta.get("profiles")
@@ -1305,9 +1554,8 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         }
     )
     _save_meta(feature, meta)
-    from . import sketch_area_id
-
     sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
+    sketch_profile_keep.note(feature, profiles, carriers)
     if hide:
         hide_sketches(profiles, path_refs, rail_refs)
 
@@ -1339,6 +1587,7 @@ def _delete(obj):
 
 
 def _remove(feature, keep_body=True):
+    from . import sketch_profile_keep
     from .extrude_bodies import followers_of, remove_follower
 
     meta = load_meta(feature)
@@ -1347,7 +1596,9 @@ def _remove(feature, keep_body=True):
     was_tip = body is not None and body.Tip is feature
     for follower in followers_of(feature):  # its steps in other bodies go too
         remove_follower(follower)
+    carriers = sketch_profile_keep.carriers_of(feature)
     _delete(feature)
+    sketch_profile_keep.release(carriers)
     if not keep_body and body is not None and meta.get("created_body") == body.Name:
         rest = [o for o in body.Group if o.TypeId != "App::Origin"]
         if not rest:

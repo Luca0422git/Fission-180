@@ -2,19 +2,24 @@
 """The maths of Fusion's sketch Offset (no FreeCAD, no Qt: unit tested).
 
 Curves are the tuples sketch_fillet_core uses: ("line", start, end), ("arc", centre,
-radius, a1, a2) running anticlockwise from angle a1 to a2, ("circle", centre, radius).
+radius, a1, a2) running anticlockwise from angle a1 to a2, ("circle", centre, radius); and
+("free", Free): a spline, an ellipse or a conic (sketch_offset_free).
 
 - chains(): the picked curves joined end to end, in order. A closed chain runs
   anticlockwise, so its right side is the outside; an open chain runs as found.
 - offset(): a chain moved `d` to the right of its direction (negative: the left), with
   sharp corners like Fusion: neighbouring lines and arcs are cut or extended to where
   they meet, a rectangle offset outwards is a bigger rectangle. A curve that would turn
-  over (an inner offset wider than the shape) is refused with OffsetError.
+  over (an inner offset wider than the shape, or than a spline's tightest bend) is refused
+  with OffsetError; so is an offset of splines that would run through itself.
 - pointer(): the distance and side the pointer gives (the offset runs through it).
 - largest(): the furthest a side can go before a curve turns over (Luca's limits).
 """
 
 import math
+
+from . import sketch_offset_free as free
+from .sketch_offset_free import FREE
 
 LINE, ARC, CIRCLE = "line", "arc", "circle"
 TOL = 1e-6
@@ -96,6 +101,9 @@ def ends(curve):
     if kind == ARC:
         _k, c, r, a1, a2 = curve
         return _polar(c, r, a1), _polar(c, r, a2)
+    if kind == FREE and not curve[1].closed:
+        shape = curve[1]
+        return shape.pins[0] or shape.at(shape.a), shape.pins[1] or shape.at(shape.b)
     return None
 
 
@@ -119,6 +127,9 @@ def direction_at(curve, rev, at_end):
             angle = a1 if at_end else a2
         else:
             angle = a2 if at_end else a1
+    elif kind == FREE:
+        t = curve[1].direction(curve[1].b if at_end != rev else curve[1].a)
+        return _mul(t, -1.0) if rev else t
     else:
         angle = 0.0
     t = (-math.sin(angle), math.cos(angle))  # anticlockwise
@@ -130,6 +141,10 @@ def points(curve, n=48):
     kind = curve[0]
     if kind == LINE:
         return [curve[1], curve[2]]
+    if kind == FREE:
+        run = [p for _u, p in curve[1].samples()]
+        first, last = curve[1].pins
+        return [first or run[0]] + run[1:-1] + [last or run[-1]]
     c, r = curve[1], curve[2]
     if kind == ARC:
         a1, a2 = curve[3], curve[4]
@@ -155,6 +170,12 @@ def nearest_on(curve, point):
             return q, _dist(point, q), "end"
         foot = _add(p, _mul(d, t))
         return foot, _dist(point, foot), "inside"
+    if kind == FREE:
+        u, foot, dist = curve[1].nearest(point)
+        where = "inside"
+        if not curve[1].closed and u in (curve[1].a, curve[1].b):
+            where = "start" if u == curve[1].a else "end"
+        return foot, dist, where
     c, r = curve[1], curve[2]
     angle = _angle(c, point)
     if kind == ARC:
@@ -174,11 +195,13 @@ def support_distance(curve, point):
         p, q = curve[1], curve[2]
         u = _unit(_sub(q, p))
         return abs(_cross(u, _sub(point, p)))
+    if curve[0] == FREE:
+        return curve[1].nearest(point)[2]
     return abs(_dist(point, curve[1]) - curve[2])
 
 
 def is_closed_curve(curve):
-    return curve[0] == CIRCLE
+    return curve[0] == CIRCLE or (curve[0] == FREE and curve[1].closed)
 
 
 # -- chains ---------------------------------------------------------------------------------------
@@ -225,6 +248,8 @@ def chains(curves, order=None, tol=TOL):
     for k in keys:
         if is_closed_curve(curves[k]):
             chain = Chain([(k, False)], True)
+            if curves[k][0] == FREE and _signed_area(chain, curves) < 0:
+                _reverse(chain)  # (a circle runs anticlockwise by itself)
             chain.smooth = [True]
             out.append(chain)
         else:
@@ -362,6 +387,8 @@ def offset_curve(curve, rev, d):
             u = _mul(u, -1.0)
         n = _mul(_right(u), d)
         return (LINE, _add(curve[1], n), _add(curve[2], n))
+    if kind == FREE:
+        return (FREE, curve[1].moved(-d if rev else d))
     c, r = curve[1], curve[2]
     # anticlockwise travel: the right is outside
     radius = r - d if rev else r + d
@@ -372,10 +399,25 @@ def offset_curve(curve, rev, d):
     return (CIRCLE, c, radius)
 
 
-def _meet(c1, c2, near_to):
+def _side_of(curve):
+    """A number for a point that changes its sign across the curve's line or circle."""
+    if curve[0] == LINE:
+        u = _unit(_sub(curve[2], curve[1]))
+        return lambda p: _cross(u, _sub(p, curve[1]))
+    return lambda p: _dist(p, curve[1]) - curve[2]
+
+
+def _meet(c1, c2, near_to, wide=0.0, ends_=(1, -1)):
     """Where the lines / circles of c1 and c2 cross, the crossing nearest to `near_to`; None
-    when they do not cross."""
+    when they do not cross. wide: how far a spline is carried on past the end that meets the
+    other curve (ends_: -1 its start, 1 its end)."""
     found = []
+    if c1[0] == FREE:
+        if c2[0] == FREE:
+            return free.meet(c1[1], ends_[0], c2[1], ends_[1], near_to, wide)
+        return free.meet(c1[1], ends_[0], None, 0, near_to, wide, _side_of(c2))
+    if c2[0] == FREE:
+        return free.meet(c2[1], ends_[1], None, 0, near_to, wide, _side_of(c1))
     if c1[0] == LINE and c2[0] == LINE:
         p, r = c1[1], _sub(c1[2], c1[1])
         q, s = c2[1], _sub(c2[2], c2[1])
@@ -424,6 +466,17 @@ def _trimmed(original, moved, rev, start, end):
         if _dot(_sub(q, p), _sub(original[2], original[1])) <= TOL * TOL:
             raise OffsetError("too far: a line would turn over.")
         return (LINE, p, q)
+    if kind == FREE:
+        shape = moved[1]
+        p, q = (end, start) if rev else (start, end)
+        wide = _dist(p, shape.at(shape.a)) + _dist(q, shape.at(shape.b)) + 1.0
+        a, b = shape.nearest(p, wide, -1)[0], shape.nearest(q, wide, 1)[0]
+        if b - a <= 1e-9 * (shape.hi - shape.lo):
+            raise OffsetError("too far: a curve would turn over.")
+        shape = shape.copy(a=a, b=b, pins=(p, q))
+        if shape.too_tight():
+            raise OffsetError(TIGHT)
+        return (FREE, shape)
     c, r = moved[1], moved[2]
     a1, a2 = original[3], original[4]
     s_point, e_point = (end, start) if rev else (start, end)
@@ -434,6 +487,9 @@ def _trimmed(original, moved, rev, start, end):
     return (ARC, c, r, b1, b2)
 
 
+TIGHT = "too far: a curve bends more tightly than that on this side."
+
+
 def offset(chain, curves, d):
     """The chain moved d to its right (negative: left) with sharp corners: [curve] in the
     chain's order. OffsetError when it cannot be made."""
@@ -442,9 +498,21 @@ def offset(chain, curves, d):
     items = chain.items
     n = len(items)
     originals = [curves[k] for k, _r in items]
+    smooth = [c[1] for c in originals if c[0] == FREE]
+    if any(c.kinked for c in smooth):
+        raise OffsetError("a spline with a sharp corner in it cannot be offset. Break it there.")
     moved = [offset_curve(c, r, d) for c, (_k, r) in zip(originals, items)]
-    if n == 1 and moved[0][0] == CIRCLE:
+    if n == 1 and is_closed_curve(moved[0]):
+        if smooth and moved[0][1].too_tight():
+            raise OffsetError(TIGHT)
+        if smooth and free.crossing(points(moved[0])):
+            raise OffsetError(THROUGH)
         return moved
+    if n == 1 and chain.closed:
+        raise OffsetError(
+            "a closed curve with a sharp corner cannot be offset. Break it in two first."
+        )
+    wide = 50.0 * abs(d) + size(originals) if smooth else 0.0
     starts = [travel_ends(m, r)[0] for m, (_k, r) in zip(moved, items)]
     finish = [travel_ends(m, r)[1] for m, (_k, r) in zip(moved, items)]
     joints = n if chain.closed else n - 1
@@ -456,7 +524,13 @@ def offset(chain, curves, d):
         if _dist(a, b) <= TOL * max(1.0, abs(d)):
             meet[i] = a  # a smooth joint: the moved curves still meet
             continue
-        point = _meet(moved[i], moved[j], corner)
+        if FREE in (moved[i][0], moved[j][0]) and _nearly_smooth(
+            originals[i], items[i][1], originals[j], items[j][1]
+        ):
+            meet[i] = b if moved[i][0] == FREE else a  # (the spline is led onto its neighbour)
+            continue
+        joined = (-1 if items[i][1] else 1, 1 if items[j][1] else -1)
+        point = _meet(moved[i], moved[j], corner, wide, joined)
         if point is None:
             raise OffsetError("too far: neighbouring curves no longer meet.")
         meet[i] = point
@@ -465,7 +539,22 @@ def offset(chain, curves, d):
         start = meet[(i - 1) % n] if (chain.closed or i > 0) else starts[i]
         end = meet[i] if (chain.closed or i < n - 1) else finish[i]
         out.append(_trimmed(originals[i], moved[i], items[i][1], start, end))
+    if smooth:
+        run = []
+        for curve, (_k, rev) in zip(out, items):
+            run += points(curve)[:: -1 if rev else 1]
+        if free.crossing(run):
+            raise OffsetError(THROUGH)
     return out
+
+
+THROUGH = "too far: the offset would run through itself."
+
+
+def _nearly_smooth(c1, r1, c2, r2):
+    """A joint without a corner, to the accuracy a spline is tangent to its neighbour in a
+    solved sketch (their offsets end a hair apart, with no crossing to be found)."""
+    return _dot(direction_at(c1, r1, True), direction_at(c2, r2, False)) > 1.0 - 1e-8
 
 
 def offset_all(found, curves, d):
@@ -483,6 +572,9 @@ def _side_at(chain, curves, index, where, point, foot):
         if curve[0] == LINE:
             u = direction_at(curve, rev, False)
             return 1 if _cross(u, _sub(point, foot)) < 0 else -1
+        if curve[0] == FREE:
+            u = curve[1].direction(curve[1].nearest(foot)[0])
+            return 1 if (_cross(u, _sub(point, foot)) < 0) != rev else -1
         outside = _dist(point, curve[1]) > curve[2]
         right_is_out = not rev
         return 1 if outside == right_is_out else -1
