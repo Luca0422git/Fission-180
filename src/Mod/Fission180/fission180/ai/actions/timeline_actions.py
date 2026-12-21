@@ -399,7 +399,7 @@ def _option_keys(obj, kind):
         "sf_rib": lambda o: rib.read(o)[1],
         "sf_surface": lambda o: surface.read(o)[2],
         "combine": lambda o: combine.read(o),
-        "fusion_pattern": lambda o: list(pattern.read(o)[1]) + ["type"],
+        "fusion_pattern": lambda o: [k for k in pattern.read(o)[1] if k != "frames"] + ["type"],
         "replace_face": lambda o: list(replace_face.read(o)) + list(refs),
         "split_face": lambda o: list(split_face.read(o)) + list(refs),
         "silhouette_split": lambda o: list(silhouette.read(o)) + list(refs),

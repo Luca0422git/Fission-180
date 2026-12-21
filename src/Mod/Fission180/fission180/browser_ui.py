@@ -503,6 +503,8 @@ def _objects(doc):
                 note = _mesh_note(obj)  # Fusion's warning beside a mesh body that is not closed
                 if note:
                     row[note[0]] = note[1]
+                if _mesh_empty(obj):
+                    row["empty"] = True  # a half or part its step does not make now (mesh.py)
             if obj.TypeId in core.BODY_TYPES and _empty_body(obj):
                 row["empty"] = True  # nothing solid yet: no row (Fusion, browser_core)
             if obj.TypeId in core.BODY_TYPES and _is_surface_body(obj):
@@ -766,6 +768,15 @@ def _run_command(name):
         Gui.runCommand(name)
     except Exception as exc:
         warn("%s failed: %s" % (name, exc))
+
+
+def _mesh_empty(obj):
+    try:
+        from . import mesh
+
+        return mesh.empty_piece(obj)
+    except Exception:
+        return False
 
 
 def _mesh_note(obj):
