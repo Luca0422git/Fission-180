@@ -117,8 +117,6 @@ first click on a face of a changed part, idle work, start-up (4 s here, not look
 - Boundary Fill on the big part (7 s) and Accessibility Analysis (13 s): the work itself.
 - The browser and the timeline read the design again every 5 s "just in case" (25 ms each on the big
   design): left, it catches changes FreeCAD does not announce.
-- `test_ai_docs_review` (the search for "wrong way") fails on `develop` too: it needs the
-  generated AI docs, which the parent makes again.
 
 ## Not reproduced
 
@@ -130,8 +128,29 @@ first click on a face of a changed part, idle work, start-up (4 s here, not look
 
 ## Tests run
 
-<!-- TESTS -->
-(Draft: the final run on the merged code is still going.)
+On the branch merged with `develop` (`c94bd2ff`, the same files as `develop` then):
+
+- GUI scenarios around the changes: 12 of 12 passed (`last-a`: "all passed").
+- Unit tests that start FreeCAD: 157 of 157 files passed.
+- The other unit tests: `Ran 6986 tests in 367.489s`, `FAILED (errors=2, skipped=381)`. The two errors
+  are `test_pc_pivy` in the frozen copy the tests ran on, which lacks the build files it reads; in
+  the repository it passes. (The skipped ones are mostly those that start FreeCAD, run above.)
+
+On the merge before that (`b30030fe`):
+
+- GUI scenarios: 32 of 32 passed (two runs of 16, both "all passed").
+- `golden summary: {'pass': 720, 'xfail': 2}`; `headless summary: 1102 calls, 0 failed`;
+  `agent summary: 81 checks, 0 failed`; `rebuild summary: 6 parts, 177 checks, 0 failed`;
+  `recognize summary: 71 parts, 0 failed`.
+- `docs summary: 259 items, 8 failed`: recorded answers in the AI docs that other hunts changed. The
+  same 8 fail on `develop` without this branch's changes. They need recording again.
+- Three unit test files failed: `test_shape_id_freecad` (this branch's: it called a helper that is
+  gone; it now asks for the seams themselves, `71611089`), `test_insert_damaged_freecad` (failed on
+  `develop` too; passes since the last merge) and `test_presspull_complex_freecad` (0.94 s where 0.9 s
+  is allowed, with four FreeCADs running; alone it passes, 64 s against 67 s on `develop`).
+- The AI speed bench (design brep only): `86 calls, 0 unexpected`, on the branch before the merges.
+
+Not run: the whole scenario suite, and the bench's other two designs (relic, assembly).
 
 ## Change list
 
