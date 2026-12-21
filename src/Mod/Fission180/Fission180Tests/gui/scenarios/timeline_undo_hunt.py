@@ -18,6 +18,8 @@ in the window. The designs are set up through the AI tools; what is tested is re
   S  A rounded plate with a boss sketched on its top; the plate's sketch edited into a circle:
      its corner rounds turn red. Ctrl+Z: everything as before, the boss's sketch on the top
      face (it stayed red, on another face: that was changed after the undo step had closed).
+  F  Fillet, then Chamfer, opened and Ctrl+Z before anything is picked: the dialog closes and
+     no undo step stays open (the next change was filed under "Fillet").
   L  Thirty changes in a row, Ctrl+Z thirty times: all undone (FreeCAD kept the last 20 only).
 """
 
@@ -420,6 +422,29 @@ def s_undone():
     h.check("S Undo: every step and the volume as before", plate() == S["plate"], plate())
 
 
+# -- F -------------------------------------------------------------------------------------------
+def f_steps(tool):
+    def begin():
+        h.click_empty()
+        h.ribbon(tool)
+
+    begin.done = lambda: t.dialog_open()
+    begin.done_what = "the %s dialog" % tool
+
+    def undo():
+        t.ctrl("z")
+
+    undo.done = lambda: not t.dialog_open()
+    undo.done_what = "the %s dialog closed" % tool
+
+    def check():
+        left = App.getActiveTransaction()
+        h.check("F %s ended by Ctrl+Z: no undo step left open" % tool, left is None, left)
+
+    name = "f_" + tool.lower()
+    return [t.step(begin, name), t.step(undo, name + "_undo"), t.step(check, name + "_check")]
+
+
 # -- L -------------------------------------------------------------------------------------------
 def l_changes():
     from fission180 import timeline_ops as ops
@@ -446,6 +471,7 @@ steps += [c_setup, c_roll, c_rolled, c_forward, c_body]
 steps += [o_save, o_open, o_opened, o_select, o_delete, o_deleted]
 steps += [v_setup] + V_STEPS
 steps += [s_setup, s_edit, s_finish, s_undo, s_undone]
+steps += f_steps("Fillet") + f_steps("Chamfer")
 steps += [l_changes, l_undone]
 
 h.run("timeline_undo_hunt", steps, paced_by="state")

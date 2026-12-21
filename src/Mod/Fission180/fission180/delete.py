@@ -23,6 +23,7 @@ Everything is one undo step.
 """
 import FreeCAD as App
 
+from . import transactions
 from . import bodies
 from . import merge_faces
 
@@ -500,7 +501,7 @@ def _run(doc, found, title, heal):
 
         direct.bake_before_commit(doc)  # a design without history: into the bodies
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         timeline_ops.recompute(doc)
         raise
     doc.commitTransaction()

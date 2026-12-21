@@ -140,11 +140,11 @@ def move_objects(doc, objs, target, transaction=True):
         ops.recompute(doc)
     except Exception:
         if transaction:
-            doc.abortTransaction()
+            ops.end_transaction(doc, abort=True)
             ops.recompute(doc)
         raise
     if transaction:
-        doc.commitTransaction()
+        ops.end_transaction(doc)  # (closed also when nothing had to move)
     # The active component stays what it was (the active body may have moved away).
     body = components.active_body(doc)
     if body is not None and components.container_of(body) is not active:
@@ -219,10 +219,10 @@ def create_from_bodies(doc, bodies, parent=components.KEEP, label=None, activate
         components.keep_root_origin(doc)  # (the root's last body became a component)
         ops.recompute(doc)
     except Exception:
-        doc.abortTransaction()
+        ops.end_transaction(doc, abort=True)
         ops.recompute(doc)
         raise
-    doc.commitTransaction()
+    ops.end_transaction(doc)
     if activate_new and parts:
         components.set_active(parts[-1], doc)
     else:

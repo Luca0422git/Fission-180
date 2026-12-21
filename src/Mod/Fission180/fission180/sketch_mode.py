@@ -2332,7 +2332,7 @@ class SketchSession:
         except Exception as exc:
             warn("spline: could not make it from the points: %s" % exc)
             try:
-                doc.abortTransaction()
+                transactions.close(doc, abort=True)
             except Exception:
                 pass
             return None
