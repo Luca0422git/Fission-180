@@ -41,6 +41,7 @@ def main():
         case_after_a_broken_step,
         case_shell_keeps_its_face_when_a_move_is_undone,
         case_delete_body_pattern_is_one_undo,
+        case_new_steps_go_in_at_the_marker,
     ]
     for case in cases:
         try:
@@ -217,3 +218,66 @@ def case_delete_body_pattern_is_one_undo():
     _print(len(doc.UndoNames) == undo + 1, "... as one undo step: %s" % doc.UndoNames[:2])
     doc.undo()
     _print(len(ops.bodies(doc)) == 2, "... one Undo brings both back")
+
+
+def _states(doc):
+    from fission180 import timeline_ops as ops
+
+    return [(i.name, i.state) for i in ops.timeline(doc).items]
+
+
+def _roll_after(doc, name):
+    from fission180 import timeline_core as core, timeline_ops as ops
+
+    tl = ops.timeline(doc)
+    tips, before = core.marker_for_slot(tl, tl.find(name).index + 1)
+    ops.roll(doc, tips, before=before)
+
+
+def case_new_steps_go_in_at_the_marker():
+    """Two bodies; the marker dragged back to right after the first one's extrude, then a new
+    sketch and its extrude: both go in at the marker (Fusion). The new sketch went after
+    the second body's steps instead (it was made later), among the rolled-back ones: hidden
+    by the marker, and the extrude showed after steps that were not there yet."""
+    call("new_design", {"name": "Marker"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 10})
+    box = {"kind": "box", "plane": "XY", "x": 100, "y": 0, "length": 10, "width": 10, "height": 10}
+    call("primitive", box | {"operation": "new_body"})
+    call("create_sketch", {"plane": "XY", "offset": 10, "geometry": [{"circle": [10, 10, 3]}]})
+    doc = App.ActiveDocument
+    text, error = call("activate", {"target": "Body"})
+    _print(not error, "the first body is the active one: %s" % text[:100])
+    call("create_sketch", {"plane": "XY", "offset": 10, "geometry": [{"circle": [40, 10, 3]}]})
+    call("extrude", {"profile": "Sketch3", "distance": 5, "operation": "join"})
+    old = [n for n, _s in _states(doc)]
+    _print(len(old) == 6, "six steps in two bodies: %s" % old)
+    _roll_after(doc, "Extrude1")
+    _print([n for n, s in _states(doc) if s == "done"] == old[:2], "rolled back to Extrude1")
+    text, error = call(
+        "create_sketch", {"plane": "XY", "offset": 10, "geometry": [{"circle": [30, 20, 4]}]}
+    )
+    _print(not error, "a new sketch there: %s" % text[:100])
+    now = _states(doc)
+    new = [n for n, _s in now if n not in old]
+    _print(
+        [n for n, _s in now] == old[:2] + new + old[2:]
+        and [s for _n, s in now] == ["done"] * 3 + ["rolled_back"] * 4,
+        "... goes in right after Extrude1 and is not rolled back: %s" % now,
+    )
+    text, error = call("extrude", {"profile": new[0], "distance": 7, "operation": "join"})
+    _print(not error, "... and extruded: %s" % text[:100])
+    now = _states(doc)
+    new = [n for n, _s in now if n not in old]
+    _print(
+        [n for n, _s in now] == old[:2] + new + old[2:]
+        and [s for _n, s in now] == ["done"] * 4 + ["rolled_back"] * 4,
+        "... goes in after its sketch: %s" % now,
+    )
+    call("roll_timeline", {"to": "end"})
+    _print([s for _n, s in _states(doc)] == ["done"] * 8, "rolled forward: all of them count")
+    shape = doc.getObject("Body").Shape
+    import math
+
+    wanted = 24000 + math.pi * (16 * 7 + 9 * 5)
+    _print(abs(shape.Volume - wanted) < 0.01, "... %.2f mm3, by hand %.2f" % (shape.Volume, wanted))

@@ -456,37 +456,57 @@ class MarkerInserts:
             self._fresh.discard((doc.Name, added[0]))
             tip = getattr(obj, "Tip", None)
             solids = {o.Name for o in group if _is_solid_step(o)}
+            after = steps_after_marker(doc, added[0])
+            # (the first step of this body after the marker: a sketch of it that was made
+            # after a rolled-back step of another body is after the marker too)
+            note = next((n for n in after if n in old), "")
             order = core.place_at_marker(
-                old, new, tip.Name if tip is not None else None, marker_note(doc), solids
+                old, new, tip.Name if tip is not None else None, note, solids
             )
             if order is not None:
                 by_name = {o.Name: o for o in group}
                 obj.Group = [by_name[n] for n in order]
-            rank_before_marker_step(doc, doc.getObject(added[0]))
+            if after:
+                rank_before(doc, doc.getObject(added[0]), after[0])
         except Exception as exc:
             from . import _remember
 
             _remember("info", "timeline: a new step stayed where FreeCAD put it: %s" % exc)
 
 
-def rank_before_marker_step(doc, new):
-    """Fusion adds a new step at the history marker. When the marker stands right before a
-    step outside the bodies (a pattern of bodies, a component: the marker note names it), a
-    step added to a body goes in before that step too; by its creation order it would come
-    after it (a hole added there to a pattern's original would not reach the copies, and the
-    step outside the bodies would be rolled forward). True when keys changed."""
-    note = marker_note(doc)
-    root = doc.getObject(note) if note else None
-    if root is None or new is None or root is new:
-        return False
-    if body_of(root) is not None or body_of(new) is None or not _is_step(new):
+def steps_after_marker(doc, without=None):
+    """Names of the steps after the history marker, in the timeline's order ([] with the
+    marker at the end), as it is without the step `without` (being added)."""
+    if not marker_note(doc) and not any(_tip_rolled_back(b) for b in bodies(doc)):
+        return []
+    features, tips = snapshot(doc, deps=False)
+    features = [f for f in features if f["name"] != without]
+    tl = core.build(features, tips, marker_note(doc))
+    return [i.name for i in tl.items[tl.marker :]]
+
+
+def _tip_rolled_back(body):
+    """True when a solid step of `body` comes after its Tip."""
+    tip = getattr(body, "Tip", None)
+    group = list(body.Group)
+    start = group.index(tip) + 1 if tip in group else 0
+    return any(_is_solid_step(o) for o in group[start:])
+
+
+def rank_before(doc, new, before):
+    """Fusion adds a new step at the history marker. `before` is the step right after it: a step
+    of another body, a pattern of bodies, a component... By its creation order a step added to a
+    body would come after that one: a new sketch went in among the rolled-back steps, hidden
+    by the marker (two bodies, rolled back to the first: 2026-12-21), a hole added before a
+    pattern would not reach the copies. True when keys changed."""
+    if new is None or body_of(new) is None or not _is_step(new):
         return False
     rows = []
     for obj, body in steps(doc):
         rows.append(
             {"name": obj.Name, "body": body.Name if body is not None else None, "key": _key(obj)}
         )
-    keys = core.keys_to_go_before(rows, new.Name, note)
+    keys = core.keys_to_go_before(rows, new.Name, before)
     for name, key in keys.items():
         target = doc.getObject(name)
         if target is not None:
