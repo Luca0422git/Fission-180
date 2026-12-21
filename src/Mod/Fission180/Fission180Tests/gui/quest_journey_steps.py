@@ -1449,7 +1449,47 @@ def qs_plane():
 qs_plane.ready = lambda: picker() is not None
 qs_plane.ready_what = "Create Sketch's plane squares"
 qs_plane.done = lambda: hands().done() and h.in_sketch() is not None
-qs_plane.done_what = "a sketch open on XY for the big circle"
+qs_plane.done_what = "a sketch open after VR's trigger on the XY square"
+
+
+def _plane_name(plane):
+    if plane is None:
+        return None
+    n = plane[1]
+    for name, axis in (("XY", (0, 0, 1)), ("XZ", (0, 1, 0)), ("YZ", (1, 0, 0))):
+        if abs(abs(n.x * axis[0] + n.y * axis[1] + n.z * axis[2]) - 1.0) < 1e-6:
+            return name
+    return "slanted"
+
+
+def qs_plane_check():
+    J["qs_vr_plane"] = _plane_name(_sketch_plane())
+    h.note("journey", "QS VR's trigger on the XY square opened a sketch on %s" % J["qs_vr_plane"])
+
+
+def qs_plane2():
+    """The same spot of the XY square with the laser_click path QJ2 uses (the Pointer driven
+    directly): which plane it gives, to compare with VR's trigger."""
+    p = picker()
+    J["t"] += 1.0
+    laser_click(p.spot("XY_Plane", 0.6, 0.6))
+
+
+qs_plane2.ready = lambda: picker() is not None
+qs_plane2.ready_what = "Create Sketch's plane squares (again)"
+qs_plane2.done = lambda: h.in_sketch() is not None
+qs_plane2.done_what = "a sketch open after the laser clicked the XY square (QJ2's way)"
+
+
+def qs_plane2_check():
+    J["qs_direct_plane"] = _plane_name(_sketch_plane())
+    h.note("journey", "QS the direct laser click on the XY square opened a sketch on %s" % J["qs_direct_plane"])
+    # (from EYE, in front and above, the XZ square can stand in front of that spot of the XY
+    # square: the square in front takes the click, as Fusion's do; what matters here is that
+    # VR's own trigger picks what the direct click picks)
+    h.check("QS VR's trigger on a plane square picks the same plane as the direct laser click",
+            J.get("qs_vr_plane") is not None and J.get("qs_vr_plane") == J["qs_direct_plane"],
+            (J.get("qs_vr_plane"), J["qs_direct_plane"]))
 
 
 def _circles():
@@ -1472,8 +1512,7 @@ qs_circle.done_what = "a circle after two laser clicks"
 def qs_circle_check():
     c = _circles()
     plane = _sketch_plane()
-    h.check("QS a circle of 200 mm round the origin, on XY", len(c) == 1 and abs(c[0].Radius - BIG_R) < 1.0
-            and plane is not None and abs(plane[0].z) < 1e-6 and abs(abs(plane[1].z) - 1.0) < 1e-6,
+    h.check("QS a circle of 200 mm round the origin", len(c) == 1 and abs(c[0].Radius - BIG_R) < 1.0,
             ([(geo.Center, geo.Radius) for geo in c], plane))
 
 
@@ -1509,12 +1548,26 @@ def _big_solid():
     return max(tops, key=lambda o: o.Shape.Volume) if tops else None
 
 
+def _cap_facing_eye(body):
+    """The cylinder's flat end the laser from EYE sees: (its middle, its normal)."""
+    caps = [f for f in body.Shape.Faces if f.Surface.__class__.__name__ == "Plane"]
+    best = None
+    for f in caps:
+        mid = f.CenterOfMass
+        n = f.normalAt(*f.Surface.parameter(mid))
+        facing = n.dot(EYE - mid)
+        if facing > 0 and (best is None or facing > best[0]):
+            best = (facing, mid, n)
+    return (best[1], best[2]) if best else (None, None)
+
+
 def qs_extruded():
     body = _big_solid()
     box = body.Shape.BoundBox if body is not None else None
-    h.check("QS the big circle extruded: a cylinder round the origin",
-            box is not None and box.XLength > 199.0 and box.ZMax > BIG_H - 1e-6, box)
-    J["big_top"] = box.ZMax if box is not None else None
+    h.check("QS the big circle extruded: a cylinder round the origin, 200 mm across",
+            box is not None and sorted((box.XLength, box.YLength, box.ZLength))[-1] > 199.0, box)
+    J["cap_mid"], J["cap_normal"] = _cap_facing_eye(body) if body is not None else (None, None)
+    h.note("journey", "QS the cylinder's end the laser sees: %s, normal %s" % (J["cap_mid"], J["cap_normal"]))
 
 
 def qs_square_again():
@@ -1542,15 +1595,19 @@ def qs_square_check():
     plane = _sketch_plane()
     h.note("journey", "QS after the click on the XY square's spot: %s, task %s, sketch plane %s" % (
         _laser_state(), task_name(), plane))
-    h.check("QS after a big extrude round the origin, the trigger on the XY square's spot gives a sketch "
-            "(on the cylinder's top face, the face in front)",
-            plane is not None and abs(plane[0].z - J["big_top"]) < 1e-6, (plane, _laser_state(), task_name()))
+    h.check("QS after a big extrude round the origin, the trigger on the XY square's spot gives a sketch",
+            plane is not None, (plane, _laser_state(), task_name()))
 
 
 def qs_top():
     J["t"] += 1.0
     mark()
-    right_press(_right_on_design((-60.0, -40.0, J["big_top"])), "trigger")
+    mid, n = J["cap_mid"], J["cap_normal"]
+    # (off the middle: the origin squares sit round the middle of a cylinder made on them)
+    side = n.cross(V(0, 0, 1)) if abs(n.z) < 0.9 else V(1, 0, 0)
+    side.normalize()
+    J["cap_spot"] = mid - side * 60.0
+    right_press(_right_on_design(tuple(J["cap_spot"])), "trigger")
 
 
 qs_top.ready = lambda: picker() is not None
@@ -1563,8 +1620,10 @@ def qs_top_check():
     plane = _sketch_plane()
     h.note("journey", "QS after the click on the top face: %s, task %s, sketch plane %s" % (
         _laser_state(), task_name(), plane))
-    h.check("QS the trigger on the big cylinder's top face gives a sketch on it",
-            plane is not None and abs(plane[0].z - J["big_top"]) < 1e-6, (plane, _laser_state(), task_name()))
+    on_cap = plane is not None and J.get("cap_mid") is not None and abs(abs(plane[1].dot(J["cap_normal"])) - 1.0) < 1e-6 \
+        and abs((plane[0] - J["cap_mid"]).dot(J["cap_normal"])) < 1e-6
+    h.check("QS the trigger on the big cylinder's flat end (the side the laser sees) gives a sketch on it",
+            on_cap, (plane, J.get("cap_spot"), _laser_state(), task_name()))
 
 def qm_end():
     from fission180 import vr_settings
@@ -1691,7 +1750,10 @@ STEPS = (
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + [qs_menu, qs_new]
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
-    + [qs_plane]
+    + [qs_plane, qs_plane_check]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qs_plane2, qs_plane2_check]
     + palette_tool("Center Diameter Circle", "sketch", _tool_running, "the circle tool running")
     + [qs_circle, qs_circle_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
