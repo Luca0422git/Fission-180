@@ -961,7 +961,10 @@ define(
     "whole or half length), start (profile, offset with start_offset, or object with "
     "start_from), thin {location side1|center|side2, thickness, location2, thickness2} (a "
     "Thin Extrude: a wall along the profile; with curves it extrudes open sketch curves), "
-    "bodies (Bodies to Cut / Join: auto or step ids), extend / object_offset (To Object). " + UNITS,
+    "bodies (Bodies to Cut / Join: auto or step ids; left out, a join, cut or intersect acts "
+    "on the shown bodies it reaches, a join only on those of the component you work in, "
+    "whichever body is active; a join that reaches none makes a new body), extend / "
+    "object_offset (To Object). " + UNITS,
     schema(
         {
             "profile": {"type": "string", "description": "id of a create_sketch step"},
