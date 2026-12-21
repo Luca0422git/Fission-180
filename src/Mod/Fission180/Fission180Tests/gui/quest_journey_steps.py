@@ -1948,6 +1948,80 @@ def qu_beside_check():
             and hit is not None and abs(hit[2] - QT_H) < 1.0, (picker().plane_lit(), hit))
 
 
+def _lean(metres):
+    """The head `metres` ahead of where it was; the hands stay (they are held from the anchor)."""
+    from fission180 import vr_input
+
+    played = hands()
+
+    def seen(frame):
+        head = list(frame.get("head") or (0.0, 1.6, 0.0, 0.0, 0.0, 0.0, 1.0))
+        if played.anchor is not None:
+            head[:3] = played.anchor
+        head[2] -= metres
+        return played(dict(frame, head=tuple(head)))
+
+    vr_input.TEST = seen if metres else played
+
+
+def qu_rest():
+    """The laser rests near the outer corner of the XZ square."""
+    p = picker()
+    J["qu_target"] = p.spot("XZ_Plane", 0.8, 0.8)
+    world = ctx().world
+    J["qu_hand"] = _right_ray(world.to_room(tuple(J["qu_target"] + V(60.0, -300.0, 150.0))),
+                              world.to_room(tuple(J["qu_target"])))
+    hands().then(6, right=J["qu_hand"])
+
+
+qu_rest.ready = lambda: picker() is not None
+qu_rest.ready_what = "Create Sketch's plane squares (once more)"
+qu_rest.done = lambda: hands().done()
+qu_rest.done_what = "the laser at rest on the XZ square"
+
+
+def qu_lean():
+    """The head comes 35 cm nearer (the squares would be sized again), then the trigger."""
+    h.check("QU the XZ square is lit under the resting laser", picker().plane_lit() == "XZ_Plane", picker().plane_lit())
+    _lean(0.35)
+    hands().then(60)
+    right_press(J["qu_hand"], "trigger")
+    mark()
+
+
+qu_lean.done = lambda: hands().done() and (h.in_sketch() is not None or frames_since(30)())
+qu_lean.done_what = "the trigger on the lit square after the head came nearer: a sketch, or 30 frames"
+
+
+def qu_lean_check():
+    _lean(0.0)
+    plane = _plane_name(_sketch_plane())
+    h.check("QU a lit square holds still under the laser while the head moves: the click takes it", plane == "XZ",
+            (plane, task_name()))
+
+
+def qu_rim():
+    """The laser clicks the flat top face half a millimetre from its rim: FreeCAD selects the edge."""
+    far = V(-0.15, 1.0, 0.0)
+    far.normalize()
+    far = far * (QT_R - 0.45)
+    J["t"] += 1.0
+    laser_click(_qt_top(far.x, far.y))
+    mark()
+
+
+qu_rim.ready = lambda: picker() is not None
+qu_rim.ready_what = "Create Sketch's plane squares (for the rim)"
+qu_rim.done = lambda: h.in_sketch() is not None or frames_since(40)()
+qu_rim.done_what = "the click beside the rim: a sketch, or 40 frames"
+
+
+def qu_rim_check():
+    plane = _sketch_plane()
+    h.check("QU a click on a flat face right beside its rim gives a sketch on the face",
+            plane is not None and abs(plane[0].z - QT_H) < 1e-6, (plane, task_name()))
+
+
 def _qu_ray():
     """The right hand's state: low beside the solid, the laser through its curved side to the
     middle of the XY square (the square is drawn over the solid)."""
@@ -2301,6 +2375,12 @@ STEPS = (
     + [qu_clear, qu_clear_check, qu_seen_check, qu_zoomed_in]
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qu_size_check, qu_scaled_check, qu_front, qu_front_check, qu_beside_check, qu_square, qu_square_check, qu_sketch_check, qu_mark_check]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qu_rim, qu_rim_check]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qu_rest, qu_lean, qu_lean_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + [qu_broken, qu_broken_check]
     + [qv_offset, qv_drag, qv_drag_check, qv_explode, qv_explode_check, qv_axis_check]
