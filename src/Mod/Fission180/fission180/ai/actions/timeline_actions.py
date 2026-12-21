@@ -399,7 +399,7 @@ def _option_keys(obj, kind):
         "sf_rib": lambda o: rib.read(o)[1],
         "sf_surface": lambda o: surface.read(o)[2],
         "combine": lambda o: combine.read(o),
-        "fusion_pattern": lambda o: list(pattern.read(o)[1]) + ["type"],
+        "fusion_pattern": lambda o: [k for k in pattern.read(o)[1] if k != "frames"] + ["type"],
         "replace_face": lambda o: list(replace_face.read(o)) + list(refs),
         "split_face": lambda o: list(split_face.read(o)) + list(refs),
         "silhouette_split": lambda o: list(silhouette.read(o)) + list(refs),
@@ -770,6 +770,9 @@ def _largest_edit(ctx, doc, kind, changes, work, per_try=0.0):
             return False
         finally:
             doc.abortTransaction()
+            # (FreeCAD leaves a step open that recorded nothing: the next change, a person's
+            # click, was filed under "AI: trying a value", a step of its own in the Undo list)
+            executor._close_left_transaction("AI: trying a value", True)
 
     try:
         items = []

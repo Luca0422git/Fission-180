@@ -1224,7 +1224,7 @@ def _has_look(body):
         return False
 
 
-def _opened(name, tries=0):
+def _opened(name):
     """A design just opened: its looks (and their patterns, which are not in the file) are
     put on once it has loaded."""
     try:
@@ -1232,8 +1232,8 @@ def _opened(name, tries=0):
             return
         doc = App.getDocument(name)
         if getattr(doc, "Restoring", False) or getattr(doc, "Recomputing", False):
-            if tries < 100:
-                QtCore.QTimer.singleShot(100, lambda: _opened(name, tries + 1))
+            # (however long it takes: a limit of a few seconds left big designs half set up)
+            QtCore.QTimer.singleShot(100, lambda: _opened(name))
             return
         gdoc = Gui.getDocument(name)
         was = bool(gdoc.Modified) if gdoc is not None else False

@@ -1553,7 +1553,7 @@ class ExtrudeFollower:
         lead = lead_of(obj)
         if lead is None or _off(lead) or _failed(lead) or getattr(obj, "Suppressed", False):
             # No lead any more (deleted), or it is off: the body stays as it was.
-            obj.Shape = base.Shape.copy()
+            obj.Shape = bodies.baked(base.Shape)
             _set_note(obj, "")
             return
         before = bodies.global_shape(base)
@@ -1573,7 +1573,7 @@ class ExtrudeFollower:
             # (hidden, out of the browser, back when the extrude is undone, suppressed or
             # rolled back). Its solid stays as it was, so nothing later fails on an empty
             # body. Fusion removes a body a cut swallows instead of refusing (guess).
-            obj.Shape = base.Shape.copy()
+            obj.Shape = bodies.baked(base.Shape)
             _set_note(obj, "")
             _set_used_up(obj, True)
             return

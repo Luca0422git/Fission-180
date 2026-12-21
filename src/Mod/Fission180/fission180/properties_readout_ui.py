@@ -74,10 +74,10 @@ def _body_item(target, shape):
     of a body selected in the timeline is the same body (the Geocache's 14 steps measured it
     28 times, a second or more each since its modeled thread has fewer faces, and the app did
     not answer for over 30 s, 2026-12-18)."""
-    from . import mass_exact
+    from . import mass_exact, shape_id
 
     try:
-        key = (target.Document.Name, target.Name, shape.hashCode())
+        key = (target.Document.Name, target.Name, shape_id.of(shape))
     except Exception:
         key = None
     for known, item in _STATE["measured"]:

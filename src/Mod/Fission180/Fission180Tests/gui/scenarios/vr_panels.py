@@ -162,6 +162,15 @@ def click(ray, button="left"):
     tick(ray)
     tick(ray, trigger=1.0 if button == "left" else 0.0, a=button == "right")
     tick(ray)
+    # a click on a window that is not active yet waits for it (MirrorPanel._activate), looked at in
+    # each VR frame: VR's frames never stop, so go on with them (a busy machine: the click never came)
+    from fission180 import vr_panels
+
+    def waits():
+        return any(getattr(panel, "_holding", None) is not None for panel in vr_panels.live())
+
+    if waits():
+        h.wait_for(lambda: tick(ray) or not waits(), "the clicked window is active, the click handed over")
 
 
 def hover(panel, widget, point, frames=8):

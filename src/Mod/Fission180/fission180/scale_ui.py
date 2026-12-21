@@ -815,6 +815,16 @@ def _selected_bodies():
     return body_hover.unique_bodies(objects, body_of)
 
 
+def _mesh_selected():
+    try:
+        from . import mesh
+
+        chosen = Gui.Selection.getSelection()
+        return bool(chosen) and all(mesh.is_mesh(o) for o in chosen)
+    except Exception:
+        return False
+
+
 def _selected_sketches():
     found = []
     for sel in Gui.Selection.getSelectionEx():
@@ -827,6 +837,9 @@ def _selected_sketches():
 def start():
     """Run Scale: a body (or a face of it) or a sketch selected beforehand is taken at once;
     with nothing selected the dialog opens and waits for what to scale."""
+    if _mesh_selected():
+        Gui.runCommand("Fission180_MeshScale")  # (a mesh body has a Scale of its own)
+        return None
     picked_body = pickpanel.selected_body()
     others = _selected_bodies()
     sketches = _selected_sketches()
@@ -841,7 +854,13 @@ def start():
     has_solid = any(scale_base(b) for b in doc.findObjects("PartDesign::Body"))
     has_sketch = bool(doc.findObjects("Sketcher::SketchObject"))
     if not has_solid and not has_sketch:
-        commands.tell("Scale needs a body or a sketch: make one first (Create Sketch).")
+        from . import mesh
+
+        commands.tell(
+            "Scale is for solid bodies and sketches. For a mesh body: MESH > MODIFY > Scale Mesh."
+            if mesh.mesh_bodies(doc)
+            else "Scale needs a body or a sketch: make one first (Create Sketch)."
+        )
         return None
     body = picked_body if picked_body is not None and scale_base(picked_body) else None
     if body is None:  # the first selected body without a solid: the next one leads

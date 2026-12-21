@@ -1693,10 +1693,36 @@ def _object_rows(obj, expressions, raw=False):
         return _construction_rows(obj, raw)
     if getattr(obj, "Fission180Type", "") == "Coil":
         return _coil_rows(obj)
+    sizes = _pattern_sizes(obj)
+    if sizes is not None:
+        return [
+            _row(
+                obj,
+                prop,
+                label,
+                sizes.value(obj, prop),
+                sizes.unwrapped(expressions.get(prop, "")),
+                raw,
+            )
+            for prop, label in sizes.rows(obj)
+        ]
     return [
         _row(obj, prop, label, getattr(obj, prop), expressions.get(prop, ""), raw)
         for prop, label in _props_of(obj)
     ]
+
+
+def _pattern_sizes(obj):
+    """pattern_sizes when `obj` is a pattern whose sizes go through it, else None."""
+    if not getattr(obj, "Fission180Type", ""):
+        return None
+    from . import pattern
+
+    if pattern.kind_of(obj) is None:
+        return None
+    from . import pattern_sizes
+
+    return pattern_sizes if pattern_sizes.rows(obj) is not None else None
 
 
 def feature_rows(doc):
@@ -1741,6 +1767,10 @@ def _spelled(doc, row):
             return None
     if not _IDENTIFIER.match(path):
         return None
+    obj = doc.getObject(row["object"])
+    sizes = _pattern_sizes(obj) if obj is not None else None
+    if sizes is not None and not sizes.plain(obj, path):
+        return None  # (FreeCAD's property is not the number shown: no formula may name it)
     return "%s.%s" % (row["object"], path)
 
 
@@ -1918,6 +1948,9 @@ def _value_at(obj, path):
         return obj.getDatum(int(path[len(".Constraints[") : -1]))
     if path == OFFSET_PATH:
         return App.Units.Quantity("%r mm" % float(obj.AttachmentOffset.Base.z))
+    sizes = _pattern_sizes(obj)
+    if sizes is not None and sizes.managed(obj):
+        return sizes.State(obj)
     return getattr(obj, path)
 
 
@@ -1932,8 +1965,11 @@ def _put_value(obj, path, value):
         obj.AttachmentOffset = App.Placement(
             App.Vector(offset.Base.x, offset.Base.y, number), offset.Rotation
         )
+    elif hasattr(value, "restore"):
+        value.restore(obj)
     else:
         setattr(obj, path, value)
+        _count_copies(obj, path)
 
 
 def _row(obj, path, label, value, expr, raw=False):
@@ -1983,6 +2019,15 @@ def kind_of_path(obj, path):
     return core.kind_of_type(type_id)
 
 
+def _count_copies(obj, path):
+    """A pattern of bodies or components whose quantity was changed here gets that many
+    copies (pattern_sizes.quantity_changed)."""
+    if path in ("Quantity", "Quantity2"):
+        sizes = _pattern_sizes(obj)
+        if sizes is not None:
+            sizes.quantity_changed(obj, path)
+
+
 def _set(obj, path, text, names=None, unit="mm"):
     """Plain numbers set the value; anything else becomes an expression. A number without a
     unit is in `unit` (millimetres for scripts and the AI tools, whatever the design's
@@ -2000,6 +2045,12 @@ def _set(obj, path, text, names=None, unit="mm"):
     if path.startswith(COIL_PATH):
         _coil_set(obj, path[len(COIL_PATH) :], got)
         return
+    sizes = _pattern_sizes(obj)
+    if sizes is not None and sizes.managed(obj) and sizes.field_of(obj, path):
+        sizes.put(obj, path, got.value, "" if got.plain else got.formula)
+        return
+    if sizes is not None and got.plain:
+        sizes.refuse_quantity(obj, path, got.value)
     if not got.plain:
         set_expression(obj, path, got.freecad)
         return
@@ -2020,6 +2071,7 @@ def _set(obj, path, text, names=None, unit="mm"):
     type_id = obj.getTypeIdOfProperty(path)
     if "Integer" in type_id:
         _set_whole(obj, path, text, got.value)
+        _count_copies(obj, path)
         return
     setattr(obj, path, got.value)
     held = getattr(obj, path)

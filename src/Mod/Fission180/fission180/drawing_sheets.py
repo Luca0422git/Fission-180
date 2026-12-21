@@ -355,14 +355,25 @@ def dxf_paths(page, path, which="all"):
     if len(pages) == 1:
         return [(pages[0], path)]
     stem, ext = os.path.splitext(path)
-    out = []
+    out, used = [], set()
     for sheet in pages:
-        out.append((sheet, "%s - %s%s" % (stem, _safe(sheet_name(sheet)), ext or ".dxf")))
+        # (two sheets whose names come to the same file, "A/B" and "a:b", overwrote each other)
+        name = first = _safe(sheet_name(sheet))
+        number = 2
+        while name.lower() in used:
+            name = "%s (%d)" % (first, number)
+            number += 1
+        used.add(name.lower())
+        out.append((sheet, "%s - %s%s" % (stem, name, ext or ".dxf")))
     return out
 
 
+FILE_NAME = 80  # characters of a sheet's name in its file's name (a disk takes 255 in all)
+
+
 def _safe(name):
-    return "".join(c if c.isalnum() or c in " -_." else "_" for c in name).strip() or "Sheet"
+    name = "".join(c if c.isalnum() or c in " -_." else "_" for c in name).strip()
+    return name[:FILE_NAME].strip(" .") or "Sheet"
 
 
 def export_dxf(page, path, which="all"):

@@ -393,7 +393,9 @@ class PlanePicker:
         with a flat face: its curved side or its rim cannot take a sketch, and on a cylinder as
         big as furniture they took every click on the squares (Luca on the Quest, 2026-12-21:
         "the pointer was going straight thorugh the 3 plane selectors"). With VR's laser a
-        square it meets first takes it: there one sees which is nearer."""
+        square it meets first also wins over a flat face much bigger than the square (there is
+        plenty of that face beside it); a small part's top face, which the square stands in front
+        of from edge to edge, stays the face's."""
         square = self._square_at(position)
         if square is None:
             return None
@@ -402,9 +404,10 @@ class PlanePicker:
         under = self.view.getObjectInfo(tuple(position)) or {}
         if not str(under.get("Component", "")).startswith(("Face", "Edge", "Vertex")):
             return None  # (a construction plane in front of the square)
-        if self.flat_face_at(position) is None:
+        face = self.flat_face_at(position)
+        if face is None:
             return square[0]
-        if pointer.in_event():
+        if pointer.in_event() and self._much_bigger(face):
             from .profile_pick import mouse_ray
 
             start, direction = mouse_ray(self.view, position)
@@ -412,6 +415,13 @@ class PlanePicker:
             if square[1] < (spot - start).dot(direction) - (1e-3 + 0.02 * self.slack_half):
                 return square[0]
         return None
+
+    def _much_bigger(self, face):
+        """True when the flat face (feature, "FaceN") is over three squares across."""
+        try:
+            return face[0].Shape.getElement(face[1]).BoundBox.DiagonalLength > 3.0 * self.size
+        except Exception:
+            return False
 
     def _on_square(self, position, info, tolerance=1e-3):
         """True if the picked point of `info` lies in the plane of the origin square under

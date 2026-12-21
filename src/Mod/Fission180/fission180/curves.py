@@ -337,10 +337,10 @@ def remember(feature, props, memory=MEMORY):
         setattr(feature, memory, text)
 
 
-def refind(feature, props, memory=MEMORY):
+def refind(feature, props, memory=MEMORY, exact=False):
     """Point the links of `props` whose part element FreeCAD lost at the element found again
     where it was (remembered in the property `memory`). Returns {(object name, old name): new
-    name} for the links changed."""
+    name} for the links changed. `exact`: only one at the very same place, of the same size."""
     import json
 
     try:
@@ -375,10 +375,18 @@ def refind(feature, props, memory=MEMORY):
                             (r for n, s, r in rows if s == short and doc.getObject(n) is None),
                             None,
                         )
+                    if rec is None and exact and len(rows) == sum(len(x) for _o, x in entries):
+                        # An edit that turned the step red also pointed it at another element
+                        # (kept from then on, after its undo step): Undo brings the part back,
+                        # not the pick. It is the one remembered in its place in the list.
+                        rec = rows[sum(len(x) for _o, x in fixed) + len(new_subs)][2]
                     found = None
                     if rec:
                         result = finder.find_again(finder.pool_of(linked.Shape), rec, taken)
-                        finder.tell(feature, linked, short, result)
+                        if exact and result.why != finder.SAME:
+                            result.name = None
+                        elif not exact or result.name:
+                            finder.tell(feature, linked, short, result)
                         found = result.name
                     if found is not None:
                         renames[(linked.Name, short)] = found

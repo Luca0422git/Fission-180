@@ -115,6 +115,18 @@ class BuildTests(unittest.TestCase):
         titles = [i.display for i in core.build(rows, {"Body": "Extrude001"}).items]
         self.assertEqual(titles, ["Sketch 1", "Extrude 1", "Sketch 2", "Extrude 2"])
 
+    def test_a_persons_step_after_the_ais_keeps_their_numbers(self):
+        # The AI names its steps Sketch1, Sketch2...; the next one a person makes is FreeCAD's
+        # "Sketch", then "Sketch001". It was numbered before them all: "Sketch 1", and the
+        # AI's sketches became Sketch 2 and 3 (2026-12-21).
+        names = ["Sketch1", "Sketch2", "Sketch", "Sketch001", "Sketch3"]
+        rows = [
+            {"name": n, "label": n, "type_id": "Sketcher::SketchObject", "created": i, "key": i}
+            for i, n in enumerate(names, 1)
+        ]
+        kinds = [core.classify(r["type_id"]) for r in rows]
+        self.assertEqual(core._numbers(rows, kinds), [1, 2, 3, 4, 5])
+
     def test_clashing_labels_get_free_numbers(self):
         rows = one_body()
         rows[3] = feat("Extrude", PAD, 4, label="Extrude")  # Pad and Extrude: both "1"

@@ -590,9 +590,11 @@ class Session:
                 done = simulation.summary(study)
                 if "contact_pressure" not in (done.get("stats") or {}):
                     self.legend.drop_group("contact")
-                cases = sorted((done.get("cases") or {}).items(), key=lambda kv: kv[0])
+                # (a case deleted since the solve is not offered)
+                cases = simulation.solved_cases(study)
                 self.legend.set_cases(
-                    [(c, label) for c, label in cases], simulation.active_case(study)
+                    [(c, simulation.case_label(study, c)) for c in cases],
+                    simulation.active_case(study),
                 )
             except Exception as exc:
                 warn("results: the load cases: %s" % exc)
