@@ -975,6 +975,15 @@ class BeginnerSlips(unittest.TestCase):
             core.describe_free_modes(free, 102), ["turn about an axis along Z through (0, 0, 5)"]
         )
 
+    def test_a_poissons_ratio_out_of_range_is_not_called_missing(self):
+        steel = {"youngs_mpa": 5.0, "poisson": 0.5}
+        said = core.material_problems("My rubber", steel)
+        self.assertEqual(len(said), 1)
+        self.assertIn("0.5", said[0])
+        self.assertNotIn("has no", said[0])
+        self.assertIn("has no", core.material_problems("Odd", {"youngs_mpa": 5.0})[0])
+        self.assertEqual(core.material_problems("Rubber", {"youngs_mpa": 5.0, "poisson": 0.49}), [])
+
     def test_a_bearing_load_askew_to_its_hole_keeps_its_size(self):
         # (1000 N at 45 degrees to the hole's axis pushed with 1414 N)
         pts = [(math.cos(i * math.pi / 18), math.sin(i * math.pi / 18), 0.0) for i in range(36)]

@@ -548,8 +548,14 @@ def material_problems(name, props):
     if not _positive(props.get("youngs_mpa")):
         problems.append("%s has no Young's modulus: choose another study material." % name)
     nu = props.get("poisson")
-    if not isinstance(nu, (int, float)) or not (0.0 <= nu < 0.5):
+    if not _number_ok(nu):
         problems.append("%s has no Poisson's ratio: choose another study material." % name)
+    elif not 0.0 <= nu < 0.5:
+        problems.append(
+            "%s's Poisson's ratio is %s: a stress study needs one from 0 to just under 0.5 (for "
+            "rubber use 0.49). Change it in the material, or choose another study material."
+            % (name, fmt(nu))
+        )
     return problems
 
 

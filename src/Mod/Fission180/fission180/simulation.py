@@ -1433,6 +1433,32 @@ def _held_loads(study, case="active"):
     return out
 
 
+def _loose_pieces(study, found, case="active"):
+    """[(body label, pieces, pieces held by nothing)] of the bodies made of several solids that
+    a constraint holds in part only (a study of one body: with several, a piece may rest on
+    another body, which the solve finds out)."""
+    if len(found) != 1:
+        return []
+    body = found[0]
+    solids = body.Shape.Solids
+    if len(solids) < 2:
+        return []
+    held = []
+    for item in items(study, "constraint", case):
+        if not item.Suppressed:
+            for obj, sub in _picks(item.References):
+                if obj == body or bodies.body_of(obj) == body:
+                    held.append(obj.Shape.getElement(sub.split(".")[-1]))
+    loose = 0
+    for i, solid in enumerate(solids):
+        near = [e for e in held if e.distToShape(solid)[0] <= 1e-6]
+        touches = any(
+            solid.distToShape(other)[0] <= 1e-6 for k, other in enumerate(solids) if k != i
+        )
+        loose += not near and not touches
+    return [(body.Label, len(solids), loose)] if held and loose else []
+
+
 def _expected_nodes(study, found):
     """About how many nodes the study's mesh gets (0 when it is far from being too many: the
     boxes of the bodies tell that without their volumes)."""
@@ -1754,7 +1780,7 @@ def precheck(study, case="active"):
         "materials": {},
         "constraints": [],
         "loads": [],
-        "gravity": bool(opts["gravity"]["on"]),
+        "gravity": bool(opts["gravity"]["on"]) and bool(opts["gravity"]["g"]),
         "safety_basis": opts["safety_basis"],
         "lost": [i.Label for i in lost_items(study)],
         "remove_rigid": bool(opts["remove_rigid"]),
@@ -1843,6 +1869,19 @@ def precheck(study, case="active"):
             )
     except Exception as exc:
         warn("simulation pre-check (held enough): %s" % exc)
+    try:
+        pieces = [] if opts["remove_rigid"] else _loose_pieces(study, found, case)
+        for label, count, loose in pieces:
+            checks.append(
+                (
+                    "error",
+                    "%s is made of %d separate pieces, and %s held by nothing: it would fly "
+                    "away. Add a constraint on it, or join the pieces."
+                    % (label, count, "one of them is" if loose == 1 else "%d of them are" % loose),
+                )
+            )
+    except Exception as exc:
+        warn("simulation pre-check (separate pieces): %s" % exc)
     for a, b, kind in slight:
         checks.append(
             (

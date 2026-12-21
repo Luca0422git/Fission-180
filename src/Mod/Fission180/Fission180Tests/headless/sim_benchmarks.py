@@ -1837,6 +1837,41 @@ def check_pulled_off(doc, out):
     )
 
 
+@engine_check("a body in two pieces")
+def check_two_pieces(doc, out):
+    """One body made of two blocks 20 mm apart, the first held: the pre-check says that a piece
+    of the body is held by nothing (it was green, and the solve then failed with "every body
+    must be held", which this body was). Held too, it solves."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    shape = Part.makeCompound(
+        [Part.makeBox(10, 10, 10), Part.makeBox(10, 10, 10, App.Vector(30, 0, 0))]
+    )
+    body = make_body(doc, shape)
+    study = sim.create_study(doc)
+    down = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0}
+    end = one_face(body, lambda f: near(f.CenterOfMass.x, 40))
+    sim.add_item(
+        study, "constraint", "fixed", [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 0)))]
+    )
+    sim.add_item(study, "load", "force", [(body, end)], down)
+    errors = [t for level, t in sim.precheck(study) if level == "error"]
+    out.append(
+        ("one piece held by nothing: said so", len(errors) == 1 and "piece" in errors[0], errors)
+    )
+    sim.add_item(
+        study, "constraint", "fixed", [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 30)))]
+    )
+    errors = [t for level, t in sim.precheck(study) if level == "error"]
+    out.append(("both held: no error", not errors, errors))
+    job = sim.Job(study)
+    job.wait(120)
+    out.append(("and it solves", job.state == "done", job.message))
+
+
 @engine_check("contacts: friction and the contact manager's settings")
 def check_contact_settings(doc, out):
     """A pair's own type wins over the study's automatic type; None goes back to it; an
