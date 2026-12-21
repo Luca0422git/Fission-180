@@ -49,7 +49,22 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
     Check for 7 to 10: `headless/sweep_loft_sound_check.py` (27 checks), run by the unit tests. Limits
     are checked only when a dialog, script or AI builds the step: a saved design still opens as it was.
 
+11. **Rib, Web and Extrude's Start Offset forgot a parameter typed in them**: `wall` became its number
+    of that moment and stayed there when `wall` changed. They keep the formula now, list it, and show it
+    again when edited. (Extrude: the hidden `ExtrudeStart` helper carries it.)
+12. **Every value box could lose digits.** FreeCAD's box rounds a value set by code to the two decimals
+    it shows (8.4667 became 8.47). Seen in Hole: a hole 1/3 in from the edge, edited, only Y typed: X
+    moved to 8.47. Fixed in the one place all boxes use (`taskui.DistanceField._put`).
+13. **Pipe and Coil took a size by a formula with a minus sign** and could not be edited again (OCC errors
+    in the Report view). Refused at once now: "must be larger than 0". (A typed `-5` still means 5.)
+14. "SketchBased: No faces found in this direction" (Extrude, All, New Body) is said in plain words.
+
+    Checks for 11 to 13: scenario `create_formulas_kept`, `extrude_formulas_sides_check` (now 44).
+
 ## Found, not fixed
+
+- Hole's X and Y take a parameter but keep only its value of that moment (the sketch point has no place
+  for the formula in this dialog). Needs its own expression on the hole's helper sketch.
 
 ## Not reproduced
 
@@ -82,3 +97,5 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - Sweep: a taper round a sharp corner is right; what cannot be swept says why instead of making a broken
   part. Pipe stops at the largest size its bends take.
 - Loft: profiles picked out of order, or a Closed loft that would run through itself, say so.
+- Rib, Web and Extrude's Start Offset follow a parameter typed in them.
+- Value boxes keep every digit: editing a hole no longer moves it by the rounding of the shown number.

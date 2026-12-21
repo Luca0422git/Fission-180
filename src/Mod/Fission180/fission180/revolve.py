@@ -2015,7 +2015,7 @@ def read(feature):
         options["angle2"] = feature.Angle2.Value
     elif feature.Midplane:
         options["direction"] = "symmetric"
-        options["angle"] = angle / 2.0
+        options["angle"] = angle / (-2.0 if float(meta.get("angle") or 0.0) < 0 else 2.0)
     else:
         options["direction"] = "one_side"
         options["angle"] = sign * angle

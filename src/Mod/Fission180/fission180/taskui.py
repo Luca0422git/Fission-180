@@ -311,7 +311,7 @@ class DistanceField:
         self.widget.setProperty("unit", unit)
         self.widget.setProperty("minimum", -1e9)
         self.widget.setProperty("maximum", 1e9)
-        self.widget.setProperty("rawValue", float(value))
+        self._put(float(value))
         # autoNormalize stays on: switched off, the box re-read its own rounded text when
         # it lost the focus ("12.57 mm" for 4*pi), a silent loss of precision. The cost: the
         # first Enter after a sum ("2*0.25") only evaluates it, a second Enter is OK.
@@ -384,9 +384,19 @@ class DistanceField:
         self._typed = None
         self._quiet = True
         try:
-            self.widget.setProperty("rawValue", float(value))
+            self._put(float(value))
         finally:
             self._quiet = False
+
+    def _put(self, value):
+        """The box holds exactly `value`. FreeCAD's box writes a new value as text ("8.47 mm")
+        and reads that text back, so it held 8.47 for 8.4667 (a hole a third of an inch from the
+        edge moved when only its other distance was typed). The same value once more changes no
+        text, and is kept as it is."""
+        for _again in range(2):
+            self.widget.setProperty("rawValue", value)
+            if abs(float(self.widget.property("rawValue")) - value) <= 1e-12 * max(1.0, abs(value)):
+                return
 
     def _bare(self):
         if self._typed is None or not _BARE_NUMBER.match(self._typed):

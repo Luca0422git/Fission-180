@@ -55,6 +55,7 @@ def formulas():
         ("w", 8, "symmetric", (-8, 8)),
         ("2 * w", 16, "symmetric", (-16, 16)),
         ("w + 1", 9, "symmetric", (-9, 9)),
+        ("-w", -8, "symmetric", (-8, 8)),
     ):
         doc, body, sk = _design("formulas")
         options = _options(
@@ -75,7 +76,7 @@ def formulas():
 
 
 def revolved():
-    for direction, angle in (("one_side", -40), ("symmetric", 40)):
+    for direction, angle in (("one_side", -40), ("symmetric", 40), ("symmetric", -40)):
         doc, body, sk = _design("revolved", x0=5.0)
         axis = body.newObject("PartDesign::Line", "Axis")
         axis.Placement = App.Placement(App.Vector(), App.Rotation(App.Vector(1, 0, 0), -90))
@@ -100,6 +101,30 @@ def revolved():
             "...the formula stays: %s" % revolve.read(step)[2]["expressions"],
         )
         App.closeDocument(doc.Name)
+
+
+def start_offset():
+    """Start: Offset by a parameter follows it, and a plain number again does not."""
+    doc, body, sk = _design("offset")
+    options = _options(distance=5.0, start="offset", start_offset=8.0)
+    options["expressions"] = {"start_offset": "w"}
+    step = extrude.build([(sk, "")], options)
+    doc.recompute()
+    _print(_ends(body) == (8, 13), "start offset by 'w': %s" % (_ends(body),))
+    parameters.set_user(doc, "w", "3")
+    doc.recompute()
+    _print(_ends(body) == (3, 8), "...w = 3: %s" % (_ends(body),))
+    profiles, options = extrude.read(step)
+    _print(
+        (options["start_offset"], options["expressions"].get("start_offset")) == (3.0, "w"),
+        "...read back: %s, %s" % (options["start_offset"], options["expressions"]),
+    )
+    options["expressions"], options["start_offset"] = {}, 4.0
+    step = extrude.build(profiles, options, feature=step)
+    parameters.set_user(doc, "w", "6")
+    doc.recompute()
+    _print(_ends(body) == (4, 9), "...4 typed instead: %s" % (_ends(body),))
+    App.closeDocument(doc.Name)
 
 
 def sides():
@@ -168,7 +193,7 @@ def scripts_and_old_designs():
 
 
 def main():
-    for part in (formulas, revolved, sides, scripts_and_old_designs):
+    for part in (formulas, revolved, start_offset, sides, scripts_and_old_designs):
         try:
             part()
         except Exception as exc:

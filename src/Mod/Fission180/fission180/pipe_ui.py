@@ -326,14 +326,20 @@ class PipePanel(Panel, value_limits.LimitedValues):
         for widget in (self.thickness.widget, self.thickness_label):
             widget.setVisible(self.hollow.isChecked())
 
+    def _size_of(self, key, field):
+        """A size without its sign; a formula's stays (the step would keep the formula, whose
+        value it cannot be: refused, "must be larger than 0")."""
+        value = field.value()
+        return value if self.options.get("expressions", {}).get(key) else abs(value)
+
     def _collect(self):
         o = self.options
         o["chain"] = self.chain.isChecked()
         o["distance"] = self.distance.value()
         o["section"] = self.section.currentData()
-        o["section_size"] = abs(self.size.value())
+        o["section_size"] = self._size_of("section_size", self.size)
         o["hollow"] = self.hollow.isChecked()
-        o["thickness"] = abs(self.thickness.value())
+        o["thickness"] = self._size_of("thickness", self.thickness)
         o["operation"] = self.operation.currentData()
         self._hold_collected()
 

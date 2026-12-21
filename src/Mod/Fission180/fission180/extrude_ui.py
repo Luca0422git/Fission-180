@@ -801,6 +801,7 @@ class ExtrudePanel(
         self.formula_inputs = [
             preview.FormulaInput(self, key, field)
             for key, field in (
+                ("start_offset", self.start_offset),
                 ("distance", self.distance),
                 ("distance2", self.distance2),
                 ("taper", self.taper),
@@ -1144,6 +1145,7 @@ class ExtrudePanel(
         "wall_thickness2": "Wall Thickness (side two)",
         "object_offset": "Offset",
         "object_offset2": "Offset (side two)",
+        "start_offset": "Start Offset",
     }
 
     def show_formulas(self):
@@ -1171,6 +1173,7 @@ class ExtrudePanel(
             "distance": self._distance_typed,
             "distance2": self._distance2_typed,
             "taper": self._taper_typed,
+            "start_offset": self._offset_typed,
         }.get(key, self._typed)
         handler(value)
         self.show_formulas()
@@ -2126,6 +2129,7 @@ class ExtrudePanel(
         return not (same and held and snap is not None)
 
     def _offset_dragged(self, value):
+        self.drop_formula("start_offset")
         self._quiet = True
         try:
             self.start_offset.set_value(round(value, 2))
@@ -3255,17 +3259,10 @@ class ExtrudePanel(
         dialog's field (numbers with units, parameters, formulas)."""
         if self._closed:
             return
-        formulas = {f.key: f for f in self.formula_inputs}
-        if key in formulas:
-            formulas[key].take(text)
-            return
-        # The start offset: a value (its field takes no formula either).
-        try:
-            value = self.start_offset.parse(text.strip().lstrip("="))
-        except ValueError as exc:
-            self.message.setText("⚠ " + str(exc))
-            return
-        self.start_offset.take(value)
+        key = self.BOX_FIELDS.get(key, key)
+        for formula in self.formula_inputs:
+            if formula.key == key:
+                formula.take(text)
 
     def _discard_value_boxes(self):
         self.value_boxes.discard()
@@ -3562,6 +3559,11 @@ PLAIN = (
         "flip the direction.",
     ),
     ("not a solid", "Nothing is left: the extrusion does not touch the body here."),
+    (
+        "No faces found in this direction",
+        "The part does not go on past the profile this way, so All reaches nothing. Flip the "
+        "direction or use Distance.",
+    ),
 )
 
 

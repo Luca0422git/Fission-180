@@ -1344,7 +1344,8 @@ class ExtrudeStart:
     step moves that face or plane. The start offset is the profile's binder's placement
     (_binder); this hidden helper (in the body, just before the binder) measures the offset
     from the profile to the object on every recompute, and the binder's Placement is an
-    expression on its Shift. Saved documents store "fission180.extrude.ExtrudeStart": keep the
+    expression on its Shift. A Start: Offset typed as a formula uses it too, without an object:
+    its Typed property carries the formula. Saved documents store "fission180.extrude.ExtrudeStart": keep the
     name and the properties."""
 
     def __init__(self, obj):
@@ -1363,6 +1364,7 @@ class ExtrudeStart:
         )
         add("App::PropertyDistance", "Offset", "From the profile to the object (worked out)")
         add("App::PropertyPlacement", "Shift", "The profile moved onto the object (body coords)")
+        add("App::PropertyDistance", "Typed", "Start: Offset that follows a formula")
         for name in ("Offset", "Shift"):
             try:
                 obj.setPropertyStatus(name, "Output")
@@ -1380,10 +1382,13 @@ class ExtrudeStart:
             for sub in subs or [""]:
                 profiles.append((linked, sub))
         link = obj.StartObject
-        if not profiles or not link or link[0] is None:
-            raise ExtrudeError("The extrusion's start object is gone. Edit it and pick one.")
-        ref = (link[0], (list(link[1]) or [""])[0])
-        offset = start_offset_of(profiles, {"start": "object", "start_object": ref})
+        if profiles and follows_typed(obj):
+            offset = obj.Typed.Value
+        else:
+            if not profiles or not link or link[0] is None:
+                raise ExtrudeError("The extrusion's start object is gone. Edit it and pick one.")
+            ref = (link[0], (list(link[1]) or [""])[0])
+            offset = start_offset_of(profiles, {"start": "object", "start_object": ref})
         if abs(obj.Offset.Value - offset) > 1e-12:
             obj.Offset = offset
         body = owner_body(obj)
@@ -1406,8 +1411,14 @@ class ExtrudeStart:
     __setstate__ = loads
 
 
-def _start_helper(body, feature, binder, profiles, ref, existing=None):
-    """The ExtrudeStart helper that keeps `binder` on the start object (made or updated)."""
+def follows_typed(helper):
+    """True for an ExtrudeStart that carries a Start: Offset's formula (no object)."""
+    return "Typed" in dict(helper.ExpressionEngine)
+
+
+def _start_helper(body, feature, binder, profiles, ref, existing=None, typed=None):
+    """The ExtrudeStart helper that keeps `binder` on the start object (made or updated), or
+    without one (`ref` None) at `typed`: (offset, its formula in FreeCAD's spelling)."""
     helper = existing
     if helper is None:
         helper = body.Document.addObject(START_TYPE, "ExtrudeStart")
@@ -1430,7 +1441,12 @@ def _start_helper(body, feature, binder, profiles, ref, existing=None):
         if sub:
             links[obj.Name][1].append(sub)
     helper.Profiles = [(links[n][0], links[n][1] or [""]) for n in order]
-    helper.StartObject = (ref[0], [ref[1]] if ref[1] else [])
+    helper.StartObject = (ref[0], [ref[1]] if ref[1] else []) if ref else None
+    if typed is not None:
+        helper.Typed = typed[0]
+        helper.setExpression("Typed", typed[1])
+    elif follows_typed(helper):
+        helper.setExpression("Typed", None)
     helper.Label = "%s start" % feature.Label
     helper.recompute()
     expr = "%s.Shift" % helper.Name
@@ -2210,7 +2226,8 @@ def _factor(key, options):
     if key != "distance":
         return 1
     if options["direction"] == "symmetric":
-        return 2 if options["measurement"] == "half" else 1
+        factor = 2 if options["measurement"] == "half" else 1
+        return -factor if float(options["distance"]) < 0 else factor
     return -1 if float(options["distance"]) < 0 else 1
 
 
@@ -2585,6 +2602,22 @@ def _update(feature, body, profiles, options, hide=True):
                     old_start[0] if old_start else None,
                 )
             )
+        formula = (options.get("expressions") or {}).get("start_offset")
+        if options["start"] == "offset" and same_body and formula:
+            from . import parameters, parameters_core
+
+            text = parameters_core.to_freecad(formula, parameters.user_names(doc))
+            helpers.append(
+                _start_helper(
+                    body,
+                    feature,
+                    binder,
+                    profiles,
+                    None,
+                    old_start[0] if old_start else None,
+                    typed=(offset, text),
+                )
+            )
     else:
         link = _direct_profile(profiles)
         fp_profiles = list(profiles)
@@ -2629,6 +2662,7 @@ def _update(feature, body, profiles, options, hide=True):
             "normal": list(body.getGlobalPlacement().Rotation.inverted().multVec(normal)),
             "hole_taper": options.get("hole_taper", "fusion"),
             "signed_sides": bool(options.get("signed_sides")),
+            "negative": float(options["distance"]) < 0,
         }
     )
     if [list(p) for p in before_profiles or []] != meta["profiles"]:
@@ -2841,7 +2875,8 @@ def read(feature):
     except Exception:
         pass
     if options["direction"] == "symmetric":
-        options["distance"] = length if options["measurement"] == "whole" else length / 2.0
+        sign = -1.0 if meta.get("negative") else 1.0
+        options["distance"] = sign * (length if options["measurement"] == "whole" else length / 2.0)
     else:
         options["distance"] = sign * length
     options["flip"] = False  # the sign of the distance already says which side
@@ -2867,6 +2902,14 @@ def read(feature):
         }
     except Exception:
         options["expressions"] = {}
+    if options["start"] == "offset":
+        for helper in (doc.getObject(n) for n in meta.get("helpers", [])):
+            if helper is None or getattr(helper, ROLE, "") != START_ROLE:
+                continue
+            text = dict(helper.ExpressionEngine).get("Typed", "")
+            if text:
+                options["start_offset"] = helper.Typed.Value  # (its parameter may have moved)
+                options["expressions"]["start_offset"] = parameters_core.from_freecad(text)
     from .extrude_bodies import stored_bodies
 
     options["bodies"] = stored_bodies(feature)
