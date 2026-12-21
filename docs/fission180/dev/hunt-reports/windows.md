@@ -55,3 +55,76 @@ failed before the fix.
     `test_install_update_ps1.py` (old script fails) and part 6 of `test_update_script.ps1`.
 17. Export of a drawing never saved starts in the real Documents folder (OneDrive moves it).
 
+## Found, not fixed
+
+- `test_ai_docs_review.py::test_boilerplate_does_not_fill_the_results` fails on `origin/develop`
+  itself (20ace318), without this branch: a documentation search for a wrong direction now finds
+  `align.md` before the troubleshooting page. It came with the AI report's merge; for the parent.
+- After a crash, "closed unexpectedly" and "open in another Fission 180 window" ask Windows whether the
+  old process number still runs. Windows gives numbers out again, so another program can have it: the
+  notice then stays away, or the question comes once for nothing. Rare; needs the process's start time.
+- FreeCAD's own DWG converter call (`importDWG`) may flash a console window: FreeCAD's file.
+- `navbar_display` cannot run at 150 % scaling: the test counts the screen's pixels at the places
+  they have at 100 % (its ViewCube step went the same way; `viewcube_click` passes at 150 %).
+
+## Not reproduced
+
+- Clicks, drags and previews off at 150 % scaling: 34 of 35 everyday scenarios pass (below), so nothing
+  was found. Real mixed-scale screens (a laptop at 150 % beside a monitor at 100 %) were not tried.
+- The "Update now" script with a real installed Fission: `App.getHomePath()` gives backslashes, so the
+  suspected "/" in the path is not there. Windows' administrator question cannot be tested on GitHub.
+- CalculiX's rare access violation: both Windows simulation runs were green.
+- Windows itself was only GitHub's runner (Windows Server 2022), without a person at it: the console
+  windows, the slicer shortcut and a PDF held by Acrobat are checked by what causes them, not by eye.
+
+## Tests run
+
+Windows, by hand on this branch (two runs of "Fission 180 tests"; I cancelled the Linux half of each
+once the Windows jobs were done, to free the runners):
+
+- Run 50895021778 (9d350ea4): update script green (with the new part 6), simulation green, golden
+  `{'pass': 720, 'xfail': 2}`; the job red on purpose: "Windows unit tests: 445 files, 6625 tests, 20
+  files failed", the first run ever. One was a bug of Fission (AI Stop), the rest tests made for
+  Linux or run with FreeCAD's Python.
+- Run 50897965849 (880a6c48): update script green, simulation green, golden `{'pass': 720, 'xfail': 2}`;
+  "Windows unit tests: 445 files, 6763 tests, 12 files failed, 10 of them known". The other two:
+  `test_ai_docs_review` (develop's, above) and `test_value_limits` (it read a file without saying
+  UTF-8: fixed after the run, so not seen green on Windows). Git with a drive letter that stands for a
+  folder (S:), a mapped network drive (N:) and `\\localhost\C$`: versions and rename all right.
+- So the Windows job stays red until `test_ai_docs_review` is right on develop.
+
+Linux, on the merged branch:
+
+- "Windows unit tests: 445 files, 6772 tests, 1 files failed, 0 of them known" (the same runner on
+  Linux; the one is develop's `test_ai_docs_review`). `check_waits`: 0. `check_install`: all installed.
+- `test_install_update_ps1.py` with PowerShell 7.4.6: 10 passed (the old script: 1 failed, 9 passed).
+- Scenarios, all PASS: ai_chat_stream, ai_workspace_manufacture, ai_workspace_plastic,
+  book_library2_big_pattern, drawing2_sheets, drawing_export, drawing_pdf_archival,
+  drawing_pdf_layers, exchange2_export, export_everything, export_formats, export_print,
+  flatpattern_step_export, flatpattern_u_channel_dxf, home_screen, misc_scripts, polish2_versions,
+  replay_manufacture, report_problem, send_to_slicer, sketch_everyday_part, versions_data_panel,
+  versions_link, versions_recovery, versions_save, video_close_hunt.
+- At 150 % (`FISSION180_GUI_SCALE=1.5`, new in `gui_env.sh`): 34 of 35 pass. `sketch_everyday_part`
+  and `sketch_trim_curves` first failed twice each: the tests' real pointer (`x_input`) was put at
+  the unscaled pixel; fixed there, both pass. `navbar_display` fails (see above).
+
+## Change list
+
+- No more black windows flashing up while toolpaths or big patterns are worked out (Windows).
+- Version history works for designs with accents in their names, and in project folders on network drives.
+- Saving, versions, exports and updates no longer fail because a virus scanner or a sync app is
+  looking at the file.
+- Exporting over a file that is open in another program says so. Export PDF no longer says
+  "Exported" when it could not replace the old PDF.
+- Stop in the AI panel stops at once on Windows.
+- Send to Slicer works with a shortcut to the slicer and any body name, and the slicer keeps its own size.
+- Names Windows cannot use, and names that are too long, are explained when you type them.
+- Scripts saved with Windows' Notepad run.
+- The quick update works in folders with [ ] in their name.
+
+## For lessons.md
+
+- The unit tests run on Windows now. `open()` without `encoding=` in a test or in Fission reads cp1252 there.
+- Shutting a socket down does not wake a thread that reads it on Windows.
+- Files: use `os_files.replace_file` / `move_path`, not `os.replace`; programs: `**os_files.no_window()`
+  (a unit test looks for it).
