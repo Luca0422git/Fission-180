@@ -665,7 +665,8 @@ class Builder:
                 "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad or "
                 '"" (a plain number)' % unit
             )
-        if name in parameters.user_names(self.doc):
+        old = name in parameters.user_names(self.doc)
+        if old:
             if unit is not None and unit != parameters.unit_of_parameter(self.doc, name):
                 parameters.set_unit(self.doc, name, unit)
             parameters.set_user(self.doc, name, text)
@@ -675,6 +676,12 @@ class Builder:
             )
         self.ops[name] = "parameter"
         self.doc.recompute()
+        if old and not parameters.users_of(self.doc, name):
+            self.notes.append(
+                "Nothing uses %s yet, so no size changed: give its name as a value (\"distance\": "
+                "\"%s\"), or tie a size to it with set_model_parameter or set_sketch_dimension "
+                "(expression)." % (name, name)
+            )
         now = parameters.unit_of_parameter(self.doc, name)
         words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
         self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
@@ -914,7 +921,7 @@ def draw(sketch, geometry, first_index=0, notes=None):
             ]
             _polyline(sketch, pts)
         elif "slot" in item:
-            _slot(sketch, *item["slot"])
+            _slot(sketch, name, *item["slot"])
         elif "line" in item:  # one open line (a line across a face to find its middle)
             x0, y0, x1, y1 = item["line"]
             sketch.addGeometry(Part.LineSegment(_v(x0, y0), _v(x1, y1)))
@@ -928,8 +935,10 @@ def draw(sketch, geometry, first_index=0, notes=None):
         elif "control_spline" in item:  # a spline by its control points (spline_def)
             sketch.addGeometry(_control_spline(item["control_spline"]))
         elif "segments" in item:  # a closed chain of lines, arcs and open splines
+            start = len(sketch.Geometry)
             for segment in item["segments"]:
                 sketch.addGeometry(_segment(segment, notes))
+            _join_chain(sketch, start)
     _add_named(sketch, pending)
 
 
@@ -1132,11 +1141,89 @@ def _swings_out(curve, points, tangents):
 
 
 def _polyline(sketch, pts):
-    _lines_closed(sketch, [tuple(p) for p in pts])
+    """A closed outline whose level and upright sides stay so, with a corner drawn on the origin
+    held there, as the Line tool ties them while drawing. (Hunt of 2026-12-21: an L outline's
+    thickness changed from 5 to 8 tilted every side of the bracket: only its corners were
+    joined.)"""
+    pts = [tuple(p) for p in pts]
+    first = _lines_closed(sketch, pts)
+    count = len(pts)
+    level = [abs(pts[i][1] - pts[(i + 1) % count][1]) < 1e-7 for i in range(count)]
+    upright = [abs(pts[i][0] - pts[(i + 1) % count][0]) < 1e-7 for i in range(count)]
+    ties = [Sketcher.Constraint("Horizontal", first + i) for i in range(count) if level[i]]
+    ties += [Sketcher.Constraint("Vertical", first + i) for i in range(count) if upright[i]]
+    for i, (x, y) in enumerate(pts):
+        if math.hypot(x, y) < 1e-7:
+            ties.append(Sketcher.Constraint("Coincident", first + i, 1, -1, 1))
+            break
+    if all(level) or all(upright):  # (no outline at all: nothing to hold)
+        return
+    _tie(sketch, ties)
 
 
-def _slot(sketch, x1, y1, x2, y2, width):
-    """Straight slot between two centre points, as Fusion's centre-to-centre slot."""
+def _tie(sketch, ties):
+    """Add constraints to curves just drawn that already fit them. When the solver finds one
+    too many, or would move the drawing, they are left out: it stays exactly as given."""
+    if not ties:
+        return False
+    first = len(sketch.Constraints)
+    before = [_ends(g) for g in sketch.Geometry]
+    sketch.addConstraint(ties)
+    good = sketch.solve() == 0 and not list(getattr(sketch, "RedundantConstraints", []))
+    if good:
+        for old, geo in zip(before, sketch.Geometry):
+            if any((a - b).Length > 1e-5 for a, b in zip(old, _ends(geo))):
+                good = False
+                break
+    if not good:
+        for index in range(len(sketch.Constraints) - 1, first - 1, -1):
+            sketch.delConstraint(index)
+        sketch.solve()
+    return good
+
+
+def _ends(geo):
+    """The end points of a curve (a circle's centre)."""
+    if hasattr(geo, "StartPoint"):
+        return [geo.StartPoint, geo.EndPoint]
+    return [geo.Center] if hasattr(geo, "Center") else []
+
+
+# More curves than this in one chain (a traced picture, a gear's teeth) are not tied: the
+# solver works on all of them at every change
+CHAIN_LIMIT = 80
+
+
+def _join_chain(sketch, first):
+    """The chain of `segments` just drawn (from curve `first`): each curve joined to the next
+    where their ends meet, level and upright lines kept so. Without it the first dimension on
+    a side pulled the outline open and the extrude of it failed (hunt of 2026-12-21)."""
+    count = len(sketch.Geometry) - first
+    if count < 2 or count > CHAIN_LIMIT:
+        return
+    ties = []
+    for i in range(count):
+        a, b = first + i, first + (i + 1) % count
+        try:
+            end, start = sketch.getPoint(a, 2), sketch.getPoint(b, 1)
+        except Exception:
+            continue
+        if (end - start).Length < 1e-6:
+            ties.append(Sketcher.Constraint("Coincident", a, 2, b, 1))
+        geo = sketch.Geometry[a]
+        if isinstance(geo, Part.LineSegment):
+            step = geo.EndPoint - geo.StartPoint
+            if abs(step.y) < 1e-7:
+                ties.append(Sketcher.Constraint("Horizontal", a))
+            elif abs(step.x) < 1e-7:
+                ties.append(Sketcher.Constraint("Vertical", a))
+    _tie(sketch, ties)
+
+
+def _slot(sketch, name, x1, y1, x2, y2, width):
+    """Straight slot between two centre points, as Fusion's centre-to-centre slot: the sides
+    tangent to the ends, with the dimensions <name>.width, <name>.x / .y (the first centre)
+    and <name>.x2 / .y2 (the second)."""
     dx, dy = x2 - x1, y2 - y1
     length = math.hypot(dx, dy)
     if length < 1e-9:
@@ -1146,6 +1233,7 @@ def _slot(sketch, x1, y1, x2, y2, width):
     r = width / 2.0
     theta = math.atan2(uy, ux)
     z = App.Vector(0, 0, 1)
+    first = len(sketch.Geometry)
     sketch.addGeometry(Part.LineSegment(_v(x1 + nx * r, y1 + ny * r), _v(x2 + nx * r, y2 + ny * r)))
     sketch.addGeometry(
         Part.ArcOfCircle(Part.Circle(_v(x2, y2), z, r), theta - math.pi / 2, theta + math.pi / 2)
@@ -1156,6 +1244,27 @@ def _slot(sketch, x1, y1, x2, y2, width):
             Part.Circle(_v(x1, y1), z, r), theta + math.pi / 2, theta + 3 * math.pi / 2
         )
     )
+    # (side 1 from end 1 to end 2, the arc round centre 2, side 2 back, the arc round centre 1)
+    top, far, low, near = first, first + 1, first + 2, first + 3
+    tied = _tie(
+        sketch,
+        [
+            Sketcher.Constraint("Tangent", top, 2, far, 2),
+            Sketcher.Constraint("Tangent", low, 1, far, 1),
+            Sketcher.Constraint("Tangent", low, 2, near, 2),
+            Sketcher.Constraint("Tangent", top, 1, near, 1),
+            Sketcher.Constraint("Equal", far, near),
+        ],
+    )
+    if tied:
+        dimensions = [
+            (Sketcher.Constraint("Diameter", near, width), name + ".width"),
+            (Sketcher.Constraint("DistanceX", -1, 1, near, 3, x1), name + ".x"),
+            (Sketcher.Constraint("DistanceY", -1, 1, near, 3, y1), name + ".y"),
+            (Sketcher.Constraint("DistanceX", -1, 1, far, 3, x2), name + ".x2"),
+            (Sketcher.Constraint("DistanceY", -1, 1, far, 3, y2), name + ".y2"),
+        ]
+        _add_named(sketch, dimensions)
 
 
 from . import sketch_ops  # noqa: E402,F401  (registers Builder.op_sketch_* steps)

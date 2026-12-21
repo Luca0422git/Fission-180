@@ -291,6 +291,8 @@ def op_body_tool_edit(self, step):
                     options[key] = changes[key]
                     # a number given for a value that followed a parameter: it is a number now
                     options.get("expressions", {}).pop(key, None)
+            if "expressions" in changes:
+                options["expressions"] = dict(changes["expressions"])
             for key in ("pivot", "from_point", "to_point"):
                 if key in changes:
                     options[key] = list(changes[key])

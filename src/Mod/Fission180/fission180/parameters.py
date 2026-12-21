@@ -1652,6 +1652,9 @@ def _words(prop):
     """'InsideThickness' -> 'Inside Thickness'."""
     import re
 
+    moved = re.fullmatch(r"Formula([DR])([xyz])", prop)  # (a Move's formulas: move.NUMBERS)
+    if moved:
+        return "%s %s" % (moved.group(2).upper(), {"D": "Distance", "R": "Angle"}[moved.group(1)])
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", prop)
 
 

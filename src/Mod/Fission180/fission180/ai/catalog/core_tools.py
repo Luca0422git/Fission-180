@@ -44,12 +44,16 @@ def _numbers(n, description):
     return dict(numbers(n), description=description)
 
 
+def _lengths(n, description):
+    return kit.lengths(n, description)
+
+
 _GEOMETRY_ITEM = {
     "type": "object",
     "properties": {
-        "rect": _numbers(4, "[x0, y0, x1, y1]: two opposite corners"),
-        "center_rect": _numbers(4, "[cx, cy, width, height]"),
-        "circle": _numbers(3, "[cx, cy, radius]"),
+        "rect": _lengths(4, "[x0, y0, x1, y1]: two opposite corners"),
+        "center_rect": _lengths(4, "[cx, cy, width, height]"),
+        "circle": _lengths(3, "[cx, cy, radius]"),
         "polyline": {
             "type": "array",
             "items": _POINT2,
@@ -67,7 +71,7 @@ _GEOMETRY_ITEM = {
             "required": ["center", "radius", "sides"],
             "additionalProperties": False,
         },
-        "slot": _numbers(5, "[x1, y1, x2, y2, width]"),
+        "slot": _lengths(5, "[x1, y1, x2, y2, width]"),
         "line": _numbers(4, "[x0, y0, x1, y1]"),
         "ellipse": _numbers(4, "[cx, cy, major, minor]: major radius along x"),
         "spline_loop": {

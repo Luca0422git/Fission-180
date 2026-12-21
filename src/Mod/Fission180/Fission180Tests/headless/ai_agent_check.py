@@ -1,0 +1,305 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""An AI agent building real parts and then changing them (the hunt of 2026-12-21), through the
+tool layer the way an AI app's calls arrive (fission180/ai/headless.py). In real FreeCAD without
+a window; run by Fission180Tests/unit/test_ai_agent_freecad.py. Prints "ai agent check BAD <what>"
+for every failed check and "ai agent check done <n>" at the end. Volumes are worked out by hand.
+
+enclosure  a parameter's name given as a value (extrude distance, shell thickness, a sketch's
+           sizes and offset, a pattern's spacing, a fillet's radius) was worked out once and
+           never followed the parameter, without a word
+edits      edit_step with a number on a value that follows a parameter answered "No change:
+           ... already has these values" and left it; with a formula: "could not convert
+           string to float"
+outlines   a polyline's level and upright sides were not held so: a dimension's new value
+           tilted the whole L; an outline of segments, and a slot, came apart at the first
+           dimension put on them, and their extrude failed
+names      the first sketch of a new design lost its name; an extrude into the empty body
+           lost the body's name; "Bodies now" gave the name from before the call's own
+units      set_parameter kept mm when deg was asked for, and refused "70 deg"; a parameter
+           nothing uses changed without a hint; get_sketch listed a curve -2000
+"""
+
+import json
+import math
+import os
+
+import FreeCAD as App
+
+_count = [0]
+_HOST = []
+
+
+def _print(ok, what):
+    _count[0] += 1
+    print("ai agent check %s %s" % ("ok" if ok else "BAD", what), flush=True)
+
+
+def call(tool, args=None):
+    from fission180.ai import headless
+
+    if not _HOST:
+        _HOST.append(headless.HeadlessHost())
+    answer = headless.call(tool, args or {}, _HOST[0])
+    return answer["text"], bool(answer["is_error"])
+
+
+def do(tool, args=None):
+    text, error = call(tool, args)
+    _print(not error, "%s works: %s" % (tool, text[:200].replace("\n", " ")))
+    return text
+
+
+def data(tool, args=None):
+    text, _error = call(tool, args)
+    try:
+        return json.loads(text[text.index("{") :])
+    except ValueError:
+        return {}
+
+
+def volume(label):
+    found = [
+        o for o in App.ActiveDocument.Objects if o.Label == label and o.TypeId.endswith("::Body")
+    ]
+    return found[0].Shape.Volume if found and not found[0].Shape.isNull() else -1.0
+
+
+def near(label, want, what, slack=0.01):
+    got = volume(label)
+    _print(abs(got - want) <= slack, "%s: %.3f mm3, by hand %.3f" % (what, got, want))
+
+
+def main():
+    os.environ.setdefault("FISSION180_AI_NAMES", "off")
+    for case in (
+        case_enclosure,
+        case_other_tools,
+        case_edits,
+        case_outlines,
+        case_names,
+        case_units,
+    ):
+        try:
+            case()
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            _print(False, "%s raised %s: %s" % (case.__name__, type(exc).__name__, exc))
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+    print("ai agent check done %d" % _count[0], flush=True)
+
+
+def _tray(length, width, height, wall):
+    """An open box: the block less its hollow."""
+    return length * width * height - (length - 2 * wall) * (width - 2 * wall) * (height - wall)
+
+
+def case_enclosure():
+    for name, value in (("box_l", 100), ("box_h", 30), ("wall", 2)):
+        do("set_parameter", {"name": name, "value": value})
+    outer = {"center_rect": [0, 0, "box_l", 60], "name": "outer"}
+    do("create_sketch", {"plane": "XY", "geometry": [outer], "name": "Base outline"})
+    do("extrude", {"profile": "Base outline", "distance": "box_h", "name": "Enclosure"})
+    do("shell", {"faces": {"normal": [0, 0, 1], "count": 1}, "thickness": "wall"})
+    near("Enclosure", _tray(100, 60, 30, 2), "the shelled box")
+    do("set_parameter", {"name": "box_h", "value": 40})
+    do("set_parameter", {"name": "wall", "value": 3})
+    do("set_parameter", {"name": "box_l", "value": 140})
+    near("Enclosure", _tray(140, 60, 40, 3), "it follows its height, wall and length")
+
+    posts = [
+        {"circle": ["box_l/2 - 10", 20, "wall"], "name": "a"},
+        {"circle": ["-(box_l/2 - 10)", 20, "wall"], "name": "b"},
+    ]
+    do("create_sketch", {"plane": "XY", "offset": "wall", "geometry": posts, "name": "Posts"})
+    do("extrude", {"profile": "Posts", "distance": "box_h - wall - 5", "operation": "join"})
+    posts_of = lambda wall, height: 2 * math.pi * wall**2 * (height - wall - 5)  # noqa: E731
+    near("Enclosure", _tray(140, 60, 40, 3) + posts_of(3, 40), "with two posts")
+    do("set_parameter", {"name": "wall", "value": 2})
+    do("set_parameter", {"name": "box_l", "value": 120})
+    near("Enclosure", _tray(120, 60, 40, 2) + posts_of(2, 40), "the posts follow too")
+    sketch = App.ActiveDocument.getObject("Sketch2")
+    _print(abs(sketch.Placement.Base.z - 2) < 1e-6, "the posts' sketch lies on the new floor")
+    centres = sorted(round(g.Center.x, 3) for g in sketch.Geometry)
+    _print(centres == [-50.0, 50.0], "the posts moved with the length: %s" % centres)
+
+    # vents: a slot on the front, cut through the wall, in a row
+    vent = {"slot": [-20, 10, -20, "box_h - 10", 3], "name": "vent"}
+    do("create_sketch", {"plane": "XZ", "offset": "0 - 30", "geometry": [vent], "name": "Vent"})
+    before = volume("Enclosure")
+    do("extrude", {"profile": "Vent", "distance": "wall", "operation": "cut"})
+    row = {"features": ["Extrude3"], "direction": "X", "quantity": 4, "distance": "wall * 3"}
+    do("rectangular_pattern", dict(row, distribution="spacing"))
+    one = lambda tall, wall: (3 * tall + math.pi * 1.5**2) * wall  # noqa: E731
+    near("Enclosure", before - 4 * one(20, 2), "four vents")
+    do("set_parameter", {"name": "box_h", "value": 50})
+    near(
+        "Enclosure",
+        _tray(120, 60, 50, 2) + posts_of(2, 50) - 4 * one(30, 2),
+        "the vents grow with the height",
+    )
+    broken = data("check_design").get("problems")
+    _print(broken == [], "check_design finds nothing wrong: %s" % broken)
+    for _step in range(3):
+        do("undo")
+    do("redo")
+    do("redo")
+    do("redo")
+    near(
+        "Enclosure",
+        _tray(120, 60, 50, 2) + posts_of(2, 50) - 4 * one(30, 2),
+        "the same after three Undos and Redos",
+    )
+
+
+def case_other_tools():
+    """One tool of each way a value is kept: the step's own options, its sizes, its move."""
+    do("set_parameter", {"name": "h", "value": 10})
+    do("primitive", {"kind": "box", "length": 30, "width": 20, "height": "h", "name": "Block"})
+    do("press_pull", {"faces": {"normal": [0, 0, 1], "count": 1}, "distance": "h/5"})
+    near("Block", 30 * 20 * 12, "a box pulled up")
+    at = {"face": {"normal": [0, 0, 1], "count": 1}, "at": [15, 10, 12]}
+    do("hole", dict(at, diameter="h/2", depth="h/2"))
+    near("Block", 30 * 20 * 12 - math.pi * 2.5**2 * 5, "a hole in it")
+    do("set_parameter", {"name": "h", "value": 20})
+    near("Block", 30 * 20 * 24 - math.pi * 5**2 * 10, "box, Press Pull and hole follow", 0.5)
+    do("move_copy", {"bodies": ["Block"], "dx": "h", "copy": False})
+    do("set_parameter", {"name": "h", "value": 16})
+    body = [o for o in App.ActiveDocument.Objects if o.Label == "Block"][0]
+    _print(abs(body.Shape.BoundBox.XMin - 16) < 1e-6, "the move follows: x %s" % body.Shape.BoundBox.XMin)
+    # a value nothing can hold a formula for: said, not kept quiet
+    pin = {"kind": "cylinder", "x": "h * 5", "diameter": "h", "height": 5, "name": "Pin"}
+    text = do("primitive", dict(pin, operation="new_body"))
+    _print("NOT following" in text and "x (h * 5" in text, "the answer says x does not follow")
+    _print("diameter (" not in text, "... and nothing of the diameter, which does")
+    text = do("primitive", dict(pin, x=0, y=90, diameter=4, name="Peg", operation="new_body"))
+    _print("NOT following" not in text, "plain numbers: no such sentence")
+
+
+def case_edits():
+    do("set_parameter", {"name": "h", "value": 10})
+    do("set_parameter", {"name": "r", "value": 2})
+    do("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 50, 40]}], "name": "Base"})
+    do("extrude", {"profile": "Base", "distance": "h", "name": "Plate"})
+    text = do("edit_step", {"step": "Extrude1", "set": {"distance": 25}})
+    _print("No change" not in text, "a number replaces the formula: %s" % text[:80])
+    near("Plate", 50 * 40 * 25, "the plate edited to 25")
+    do("set_parameter", {"name": "h", "value": 12})
+    near("Plate", 50 * 40 * 25, "... no longer follows h")
+    do("edit_step", {"step": "Extrude1", "set": {"distance": "h * 3"}})
+    near("Plate", 50 * 40 * 36, "edited to a formula")
+    do("set_parameter", {"name": "h", "value": 5})
+    near("Plate", 50 * 40 * 15, "... and follows it")
+    text, error = call("edit_step", {"step": "Extrude1", "set": {"distance": "nosuch"}})
+    _print(error and "no parameter named 'nosuch'" in text, "an unknown name is said: %s" % text)
+    do("shell", {"faces": {"normal": [0, 0, 1], "count": 1}, "thickness": "r"})
+    do("edit_step", {"step": "Shell1", "set": {"thickness": 1}})
+    near("Plate", _tray(50, 40, 15, 1), "the shell edited to 1")
+    do("edit_step", {"step": "Shell1", "set": {"thickness": "r * 2"}})
+    do("set_parameter", {"name": "r", "value": 1.5})
+    near("Plate", _tray(50, 40, 15, 3), "... then to a formula")
+    # the steps that keep their formulas with their own options
+    box = {"kind": "box", "x": 100, "length": 10, "width": 10, "height": "h", "name": "Post"}
+    do("primitive", dict(box, operation="new_body"))
+    do("edit_step", {"step": "Primitive1", "set": {"height": 7}})
+    near("Post", 700, "a box edited to a number")
+    do("edit_step", {"step": "Primitive1", "set": {"height": "h * 4"}})
+    do("set_parameter", {"name": "h", "value": 6})
+    near("Post", 2400, "... and to a formula")
+
+
+def case_outlines():
+    do("set_parameter", {"name": "t", "value": 5})
+    corners = [[0, 0], [60, 0], [60, 5], [5, 5], [5, 50], [0, 50]]
+    do("create_sketch", {"plane": "XZ", "geometry": [{"polyline": corners}], "name": "L"})
+    do("extrude", {"profile": "L", "distance": 40, "name": "Bracket"})
+    for curve, size in ((1, "t"), (4, "t"), (0, 60), (5, 50)):
+        given = {"value": size}
+        do("sketch_dimension", dict(given, sketch="L", kind="distance", items=[{"curve": curve}]))
+    do("set_parameter", {"name": "t", "value": 8})
+    near("Bracket", (60 * 8 + 42 * 8) * 40, "an L gets thicker, its sides stay straight")
+    box = [o for o in App.ActiveDocument.Objects if o.Label == "Bracket"][0].Shape.BoundBox
+    _print(
+        abs(box.XMin) < 1e-6 and abs(box.ZMin) < 1e-6 and abs(box.XMax - 60) < 1e-6,
+        "... and its corner stays on the origin: x %s..%s z %s" % (box.XMin, box.XMax, box.ZMin),
+    )
+    do("new_design", {"name": "D"})
+    chain = [
+        {"line": [0, 0, 40, 0]},
+        {"arc": [40, 10, 10, -90, 90]},
+        {"line": [40, 20, 0, 20]},
+        {"line": [0, 20, 0, 0]},
+    ]
+    do("create_sketch", {"plane": "XY", "geometry": [{"segments": chain}], "name": "D"})
+    do("extrude", {"profile": "D", "distance": 10, "name": "Dee"})
+    near("Dee", (800 + math.pi * 50) * 10, "a D of lines and an arc")
+    one = {"sketch": "D", "kind": "distance", "items": [{"curve": 0}], "value": 60}
+    text = do("sketch_dimension", one)
+    _print("now fail" not in text, "a side made longer keeps the outline closed: %s" % text[-160:])
+    do("new_design", {"name": "Slots"})
+    slots = [{"slot": [0, 0, 30, 0, 10], "name": "s"}, {"slot": [0, 40, 30, 80, 10], "name": "r"}]
+    do("create_sketch", {"plane": "XY", "geometry": slots, "name": "Slots"})
+    do("extrude", {"profile": "Slots", "distance": 10, "name": "Link"})
+    both = lambda a, w: (a * w + math.pi * w * w / 4 + 500 + math.pi * 25) * 10  # noqa: E731
+    total = lambda: sum(  # noqa: E731
+        o.Shape.Volume for o in App.ActiveDocument.Objects if o.TypeId.endswith("::Body")
+    )
+    _print(abs(total() - both(30, 10)) < 0.01, "two slots: %.3f" % total())
+    do("set_sketch_dimension", {"sketch": "Slots", "constraint": "s.x2", "value": 60})
+    do("set_sketch_dimension", {"sketch": "Slots", "constraint": "s.width", "value": 6})
+    _print(abs(total() - both(60, 6)) < 0.01, "one longer and narrower: %.3f" % total())
+    free = data("get_sketch", {"sketch": "Slots"}).get("degrees_of_freedom")
+    _print(free == 0, "a slot is fully dimensioned: %s left" % free)
+
+
+def case_names():
+    do("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 9, 9]}], "name": "Tile outline"})
+    labels = [s["label"] for s in data("get_design").get("sketches", [])]
+    _print(labels == ["Tile outline"], "the first sketch has its name: %s" % labels)
+    text = do("extrude", {"profile": "Tile outline", "distance": 2, "name": "Tile"})
+    _print("Tile: 162 mm3" in text, "the body made has its name, also in the answer: %s" % text)
+    do("create_sketch", {"plane": "XY", "geometry": [{"rect": [2, 2, 4, 4]}], "name": "Stud"})
+    text = do("extrude", {"profile": "Stud", "distance": 5, "operation": "join", "name": "Peg"})
+    _print("'Peg' was not used" in text, "a name for no new body is said: %s" % text[-120:])
+    # the rule for real AIs: what the call needed (an empty body) is owed once it is a part
+    from fission180.ai import naming
+
+    App.closeDocument(App.ActiveDocument.Name)
+    naming.FORCE = True
+    try:
+        rect = [{"rect": [0, 0, 9, 9]}]
+        text = do("create_sketch", {"plane": "XY", "geometry": rect, "name": "Outline"})
+        _print("Required next" not in text, "nothing owed for the empty body: %s" % text[-120:])
+        text = do("extrude", {"profile": "Outline", "distance": 2})
+        _print("Required next" in text and "id Body)" in text, "owed once it is a part")
+        text, error = call("set_parameter", {"name": "a", "value": 1})
+        _print(error and "id Body)" in text, "refused until then, with the id: %s" % text[:200])
+        do("rename", {"target": "Body", "name": "Tile"})
+        do("set_parameter", {"name": "a", "value": 1})
+    finally:
+        naming.FORCE = None
+
+
+def case_units():
+    def unit(name):
+        rows = data("list_parameters").get("user", [])
+        return next(((r["value"], r["unit"]) for r in rows if r["name"] == name), None)
+
+    text = do("set_parameter", {"name": "angle", "value": 70})
+    _print("in mm" in text and 'unit "deg"' in text, "an angle in mm is pointed out: %s" % text)
+    text = do("set_parameter", {"name": "angle", "value": 70, "unit": "deg"})
+    _print(unit("angle") == (70.0, "deg"), "the unit asked for: %s" % (unit("angle"),))
+    do("set_parameter", {"name": "lean", "value": 5})
+    do("set_parameter", {"name": "lean", "value": "20 deg"})
+    _print(unit("lean") == (20.0, "deg"), "20 deg is an angle: %s" % (unit("lean"),))
+    do("set_parameter", {"name": "gap", "value": 1})
+    text = do("set_parameter", {"name": "gap", "value": 2})
+    _print("Nothing uses gap yet" in text, "a parameter nothing uses: %s" % text)
+    text = do("create_sketch", {"plane": "XY", "geometry": [{"circle": [0, 0, "gap"], "name": "c"}]})
+    text = do("set_parameter", {"name": "gap", "value": 3})
+    _print("Nothing uses" not in text, "one a sketch uses: %s" % text)
+    rows = data("get_sketch", {"sketch": "Sketch1"}).get("constraints", [])
+    curves = [i["curve"] for r in rows for i in r.get("items", [])]
+    _print(rows and min(curves) > -2000, "no curve -2000 in a constraint: %s" % curves)

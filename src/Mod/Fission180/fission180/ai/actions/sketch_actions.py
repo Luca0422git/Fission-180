@@ -351,6 +351,7 @@ def _inside(sketch, face):
 # -- drawing ------------------------------------------------------------------------------------
 @action("add_to_sketch")
 def add_to_sketch(ctx, args):
+    from .. import formulas
     from ..ops import core
     from ..ops.sweep_loft_ops import draw_curves
 
@@ -362,8 +363,11 @@ def add_to_sketch(ctx, args):
 
     def work(merge=True):
         first = len(sketch.Geometry)
+        left = ctx.untied = dict(ctx.formulas)  # (a parameter given as a size drives it)
         if args.get("geometry"):
-            core.draw(sketch, args["geometry"], first_index=len(sketch.Constraints), notes=notes)
+            first_index = len(sketch.Constraints)
+            core.draw(sketch, args["geometry"], first_index=first_index, notes=notes)
+            formulas.bind_geometry(sketch, args["geometry"], left, first_index)
         if args.get("curves"):
             draw_curves(sketch, args["curves"], "add_to_sketch")
         added = list(range(first, len(sketch.Geometry)))

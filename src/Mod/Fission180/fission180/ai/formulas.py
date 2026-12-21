@@ -1,0 +1,334 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A parameter's name (or a formula) typed as a tool's value keeps driving that value.
+
+The hunt of 2026-12-21, an agent building an enclosure: extrude {"distance": "box_h"} answered
+"Done: Extrude 30 mm", and the enclosure stayed 30 mm high when box_h became 40. A length may be
+given as a text ("3/4 in"), so the name was read, worked out once and thrown away, without a
+word. In the dialogs a parameter typed in a value box drives the value from then on.
+
+Now executor.run keeps the formulas it reads (split), and the call's own Undo step ties the new
+step to them:
+
+  - a tool with "expressions" gets the formula there, as its dialog gives it (into_expressions);
+  - set_sketch_dimension and the like get it as their "expression" (into_expression);
+  - a sketch's shapes: on the dimensions they are drawn with (bind_geometry);
+  - every other step: on the size of the new step that has this value (bind_steps), the same
+    list Change Parameters and set_model_parameter use.
+
+What none of them can tie is said in the answer (left_text), with the tool that can: a value
+that quietly stops following is what an agent cannot find out by itself.
+"""
+
+import re
+
+from .. import warn
+
+TOLERANCE = 1e-6
+
+# The words a step's size is listed under in Change Parameters, for a tool's argument, when
+# they are not the argument's own name
+LABELS = {
+    "distance": ("distance", "spacing", "offset", "length", "size", "radius", "set1distance",
+                 "set1size"),
+    "distance2": ("distance2", "spacing2", "offset2", "length2", "size2", "set1distance2"),
+    "radius": ("radius", "set1size"),
+    "thickness": ("thickness", "insidethickness", "outsidethickness"),
+    "inside": ("insidethickness", "thickness"),
+    "outside": ("outsidethickness", "thickness"),
+    "spacing": ("spacing", "offset"),
+    "cbore_diameter": ("counterborediameter",),
+    "cbore_depth": ("counterboredepth",),
+    "csink_diameter": ("counterborediameter",),
+    "h": ("horizontaldistance",),
+    "v": ("verticaldistance",),
+}  # fmt: skip
+
+
+def _bare(word):
+    return re.sub(r"[^a-z0-9]", "", str(word).lower())
+
+
+def read(doc, text):
+    """(value in mm, the formula with its units) of a length typed as a text; the formula is
+    None for a plain value or sum ("3/4 in", "10 + 2"), which has nothing to follow."""
+    from .. import parameters
+
+    got = parameters.read(doc, text, "length")
+    if got.plain or not _names(doc, text):
+        return got.value, None
+    return got.value, got.formula or text
+
+
+def _names(doc, text):
+    """The names in a formula that are not units or functions."""
+    from .. import parameters, parameters_core
+
+    words = parameters._names_in(text)
+    if words & set(parameters.user_names(doc)):
+        return True
+    return parameters_core.names_a_dimension(text, parameters.kinds(doc))
+
+
+# -- into the arguments ---------------------------------------------------------------------------
+def into_arguments(entry, args, found):
+    """The call's arguments with the formulas the tool takes itself in their place ->
+    (arguments, {path: (formula, value)} that still has to be tied)."""
+    props = entry["input_schema"].get("properties") or {}
+    left = dict(found)
+    if "value" in left and "expression" in props and "expression" not in args:
+        args = {k: v for k, v in args.items() if k != "value"}
+        args["expression"] = left.pop("value")[0]
+    if "expressions" in props:
+        given = dict(args.get("expressions") or {})
+        for path, (formula, _value) in found.items():
+            if path in props and path not in given:
+                given[path] = formula
+        if given:
+            args = dict(args, expressions=given)
+    return args, left
+
+
+# -- a sketch's shapes ----------------------------------------------------------------------------
+_ITEM = re.compile(r"^geometry\[(\d+)\]\.(\w+)(?:\.(\w+))?(?:\[(\d+)\])?$")
+
+
+def bind_geometry(sketch, geometry, left, first_index=0):
+    """Tie the dimensions of the shapes drawn from `geometry` to the formulas in `left` (taken
+    out of it when tied). Shapes drawn without dimensions (polyline, line...) stay in it."""
+    from .. import parameters
+
+    by_item = {}
+    for path, (formula, value) in left.items():
+        match = _ITEM.match(path)
+        if match and match.group(3) is None and match.group(4) is not None:
+            by_item.setdefault(int(match.group(1)), {})[int(match.group(4))] = (path, formula)
+    names = parameters.user_names(sketch.Document)
+    where = {c.Name: i for i, c in enumerate(sketch.Constraints) if c.Name}
+    for number, formulas in by_item.items():
+        item = geometry[number]
+        name = item.get("name", "g%d" % (number + first_index))
+        for dimension, (text, used) in _dimensions(item, formulas).items():
+            index = where.get("%s.%s" % (name, dimension))
+            if index is None:
+                continue
+            parameters._set(sketch, ".Constraints[%d]" % index, text, names)
+            for path in used:
+                left.pop(path, None)
+
+
+def _dimensions(item, formulas):
+    """{dimension: (formula, [paths it uses])} of one shape, only those a formula drives."""
+
+    def term(values, i):
+        return formulas[i][1] if i in formulas else "%r mm" % float(values[i])
+
+    def paths(*which):
+        return [formulas[i][0] for i in which if i in formulas]
+
+    out = {}
+    if "rect" in item:
+        v = item["rect"]
+        for low, high, size, corner in ((0, 2, "width", "x"), (1, 3, "height", "y")):
+            if v[low] > v[high]:
+                low, high = high, low
+            if low in formulas:
+                out[corner] = (term(v, low), paths(low))
+                out[size] = ("(%s) - (%s)" % (term(v, high), term(v, low)), paths(low, high))
+            elif high in formulas:
+                size_text = term(v, high)
+                if v[low]:
+                    size_text = "(%s) - (%s)" % (size_text, term(v, low))
+                out[size] = (size_text, paths(high))
+        return out
+    simple = {
+        "center_rect": ("x", "y", "width", "height"),
+        "circle": ("x", "y", "diameter"),
+        "slot": ("x", "y", "x2", "y2", "width"),
+    }
+    for kind, dimensions in simple.items():
+        if kind in item:
+            for i in formulas:
+                text = formulas[i][1]
+                if dimensions[i] == "diameter":
+                    text = "2 * (%s)" % text  # (a circle is drawn by its radius)
+                out[dimensions[i]] = (text, paths(i))
+    return out
+
+
+# -- a step's sizes -------------------------------------------------------------------------------
+def bind_steps(doc, objects, left):
+    """Tie the sizes of the new steps `objects` to the formulas in `left` (taken out of it when
+    tied): the size listed under the argument's name whose value is the formula's."""
+    from .. import parameters
+
+    _bind_moves(objects, left)
+    if left:
+        for path in _kept_by_step(objects):
+            left.pop(path, None)
+    rows = []
+    for obj in objects:
+        try:
+            if obj.isDerivedFrom("Sketcher::SketchObject"):
+                if "offset" in left:
+                    _bind_offset(obj, left)
+                continue
+            rows += parameters._object_rows(obj, parameters.expressions_of(obj))
+        except Exception as exc:
+            warn("AI: the sizes of %s: %s" % (getattr(obj, "Name", "?"), exc))
+    names = parameters.user_names(doc)
+    taken = set()
+    for path in list(left):
+        formula, value = left[path]
+        key = path.rsplit(".", 1)[-1]
+        found = re.match(r"^sets\[(\d+)\]\.(\w+)$", path)
+        wanted = LABELS.get(key, ()) + (_bare(key), _bare(path))
+        if found:
+            n, key = int(found.group(1)) + 1, found.group(2)
+            wanted = ("set%dsize" % n, "set%ddistance%s" % (n, "2" if key[-1] == "2" else ""))
+        for word in wanted:
+            row = next(
+                (
+                    r
+                    for r in rows
+                    if word in (_bare(r["label"]), _bare(r["path"]))
+                    and not r["expression"]
+                    and (r["object"], r["path"]) not in taken
+                    and abs(abs(r["value"]) - abs(value)) <= TOLERANCE
+                ),
+                None,
+            )
+            if row is None:
+                continue
+            same = abs(row["value"] - value) <= TOLERANCE
+            parameters._set(
+                doc.getObject(row["object"]),
+                row["path"],
+                formula if same else "-(%s)" % formula,
+                names,
+            )
+            taken.add((row["object"], row["path"]))
+            left.pop(path)
+            break
+
+
+def _bind_moves(objects, left):
+    """A Move keeps its formulas with its options, as its dialog does."""
+    from .. import move
+    from .actions.timeline_actions import step_kind
+    from .ops.bodies_ops import MOVE_KEYS
+
+    wanted = {k: left[k][0] for k in left if k in MOVE_KEYS}
+    for obj in objects if wanted else ():
+        if step_kind(obj) != "move_bodies":
+            continue
+        options, steps = move.read(obj)
+        held = dict(options.get("expressions") or {})
+        held.update(wanted)
+        move.build(dict(options, expressions=held), steps)
+        for key in wanted:
+            left.pop(key, None)
+
+
+def _bind_offset(sketch, left):
+    """A sketch's distance from its plane (its sign: rules 6, the Front plane)."""
+    from .. import parameters
+
+    formula, value = left["offset"]
+    held = float(sketch.AttachmentOffset.Base.z)
+    if abs(abs(held) - abs(value)) > TOLERANCE:
+        return
+    text = formula if abs(held - value) <= TOLERANCE else "-(%s)" % formula
+    got = parameters.read(sketch.Document, text, "length")
+    parameters.set_expression(sketch, parameters.OFFSET_PATH, got.freecad)
+    left.pop("offset")
+
+
+def kept(obj):
+    """{field: formula} a step of ours keeps with its options, or None (its formulas are only
+    on its sizes, the ones Change Parameters lists)."""
+    from .. import coil, gear, move, pattern, pipe, primitives, revolve, sweep
+    from .actions.timeline_actions import step_kind
+
+    readers = {
+        "sf_primitive": lambda o: primitives.read(o)[2],
+        "sf_coil": lambda o: coil.read(o)[1],
+        "sf_gear": lambda o: gear.read(o)[1],
+        "sf_pipe": lambda o: pipe.read(o)[1],
+        "sf_revolve": lambda o: revolve.read(o)[2],
+        "sf_sweep": lambda o: sweep.read(o)[3],
+        "fusion_pattern": lambda o: pattern.read(o)[1],
+        "move_bodies": lambda o: move.read(o)[0],
+    }
+    reader = readers.get(step_kind(obj))
+    if reader is None:
+        return None
+    return {k: v for k, v in (reader(obj).get("expressions") or {}).items() if v}
+
+
+def _kept_by_step(objects):
+    """The fields the new steps themselves keep a formula for."""
+    keys = set()
+    for obj in objects:
+        try:
+            keys |= set(kept(obj) or {})
+        except Exception:
+            continue
+    return keys
+
+
+# -- an edit's values -----------------------------------------------------------------------------
+_COUNTS = ("teeth", "quantity", "quantity2", "count", "count2", "revolutions", "factor",
+           "fraction", "diametral_pitch", "start_weight", "end_weight")  # fmt: skip
+
+
+def edit_values(doc, changes, numeric):
+    """An edit's values given as a text ("h * 3", "25 mm") made numbers -> (changes, {option:
+    (formula, value)} of the ones that name a parameter). `numeric`: the options that hold a
+    number; other texts (an operation, a type) stay texts. Raises ParameterError."""
+    from .. import parameters
+
+    out, typed = dict(changes), {}
+    for key, text in changes.items():
+        if not isinstance(text, str) or key not in numeric:
+            continue
+        kind = "length"
+        if any(word in key for word in ("angle", "taper", "twist", "rotation")):
+            kind = "angle"
+        elif key in _COUNTS:
+            kind = "number"
+        got = parameters.read(doc, text, kind)
+        whole = kind == "number" and abs(got.value - round(got.value)) < 1e-9
+        out[key] = int(round(got.value)) if whole else got.value
+        if not got.plain and _names(doc, text):
+            typed[key] = (got.formula or text, out[key])
+    return out, typed
+
+
+def let_go(obj, keys):
+    """The sizes of a step an edit gives as numbers stop following their formulas: a formula
+    left on one put the old size back, and the edit answered that it had it already."""
+    from .. import parameters
+
+    rows = parameters._object_rows(obj, parameters.expressions_of(obj))
+    for key in keys:
+        for word in LABELS.get(key, ()) + (_bare(key),):
+            row = next((r for r in rows if word in (_bare(r["label"]), _bare(r["path"]))), None)
+            if row is not None:
+                if row["expression"]:
+                    parameters.set_expression(
+                        obj.Document.getObject(row["object"]), row["path"], None
+                    )
+                break
+
+
+# -- the answer -----------------------------------------------------------------------------------
+def left_text(left):
+    """The sentence for values that were worked out once and do not follow ("" for none)."""
+    if not left:
+        return ""
+    parts = ["%s (%s, now %.6g mm)" % (path, formula, value) for path, (formula, value) in left.items()]
+    return (
+        " NOT following its parameter: %s was worked out once and stays that number when the "
+        "parameter changes. To tie it: set_model_parameter or set_sketch_dimension with "
+        "expression (list_parameters with model: true lists the sizes)." % "; ".join(parts)
+    )

@@ -110,7 +110,10 @@ GEOMETRY_HELP = (
     "<name>.x, <name>.y (rectangles) or <name>.diameter, <name>.x, <name>.y (circles). Shapes "
     "inside each other make separate areas (a circle inside a rectangle makes a ring area and "
     "a disc area); extrude and revolve without regions use the outer areas with the shapes "
-    "inside them as holes (that rectangle with its circle extrudes as a plate with a hole)."
+    "inside them as holes (that rectangle with its circle extrudes as a plate with a hole). "
+    "A number may be a parameter or formula as a text (center_rect [0, 0, \"box_l\", \"box_w\"]): "
+    "the dimensions of rect, center_rect, circle and slot (<name>.width, .x, .y, .x2, .y2) then "
+    "follow it."
 )
 
 MORE_GEOMETRY_HELP = (
@@ -150,6 +153,7 @@ STEP_HELP = (
 )
 
 EXPRESSION_HELP = (
+    "A length given as a parameter's name or a formula follows it (\"distance\": \"width / 2\"). "
     "Value fields can follow a parameter: expressions {field: formula} (for example "
     '{"distance": "width / 2"}) keeps the field driven by that formula.'
 )
@@ -241,6 +245,11 @@ def array(items, description="", min_items=None, max_items=None):
 
 def numbers(n, description=""):
     return array(dict(_NUMBER), description, n, n)
+
+
+def lengths(n, description=""):
+    """n lengths, each a number of mm or a text (a parameter's name: ai/formulas.py)."""
+    return array({"type": ["number", "string"], "description": "mm"}, description, n, n)
 
 
 def point2(description="[x, y] in sketch coordinates (mm)"):
@@ -751,13 +760,17 @@ def lengths_take_text(schema_obj, name=None):
         lengths_take_text(schema_obj["items"])
 
 
-def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None):
+def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None, given=None):
     """`value` with every length given as a text ("1 1/2 in") made a number of mm by
-    `read(text)` (which raises ValueError with the reason). Returns (value, problems)."""
+    `read(text)` (which raises ValueError with the reason). Returns (value, problems).
+    given (a dict): gets {path: text} of the texts read (ai/formulas.py)."""
     problems = [] if problems is None else problems
     if isinstance(value, str) and isinstance(schema_obj, dict) and is_length(schema_obj, name):
         try:
-            return float(read(value)), problems
+            number_read = float(read(value))
+            if given is not None:
+                given[path] = value
+            return number_read, problems
         except Exception as exc:
             problems.append("%s: '%s' is not a length (%s)" % (path or "the value", value, exc))
             return value, problems
@@ -768,7 +781,7 @@ def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None
             sub = props.get(key)
             out[key], _ = (
                 lengths_from_text(
-                    sub, item, read, (path + "." if path else "") + key, problems, key
+                    sub, item, read, (path + "." if path else "") + key, problems, key, given
                 )
                 if sub is not None
                 else (item, problems)
@@ -778,7 +791,9 @@ def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None
         schema_obj.get("items"), dict
     ):
         return [
-            lengths_from_text(schema_obj["items"], item, read, "%s[%d]" % (path, i), problems)[0]
+            lengths_from_text(
+                schema_obj["items"], item, read, "%s[%d]" % (path, i), problems, None, given
+            )[0]
             for i, item in enumerate(value)
         ], problems
     return value, problems
