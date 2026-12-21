@@ -697,6 +697,7 @@ class _GuiObserver:
     def slotDeletedDocument(self, doc):
         try:
             _design_closing(doc.Document.Name)
+            _shown.pop(doc.Document.Name, None)
         except Exception as exc:
             warn("sketch mode: %s" % exc)
         try:
@@ -728,6 +729,9 @@ class _AppObserver:
     the display options and open the dimension box. Only schedules work."""
 
     def slotChangedObject(self, obj, prop):
+        if prop == "Visibility":
+            _note_shown(obj)
+            return
         session = _state["session"]
         if session is None or session.closed:
             return
@@ -762,12 +766,14 @@ class _AppObserver:
 
     def slotCommitTransaction(self, doc):
         self._settled(doc, "commit")
+        _note_all_shown(doc)
 
     def slotAbortTransaction(self, doc):
         self._settled(doc, "abort")
 
     def slotUndoDocument(self, doc):
         self._settled(doc, "undo")
+        _keep_shown(doc)
         _merge_recompute_step(doc, undo=True)
 
     def slotRedoDocument(self, doc):
@@ -813,6 +819,44 @@ def _glued_next(doc):
     if following in GLUED_STEPS:
         return True
     return following == AUTO_STEP and bool(doc.UndoNames)
+
+
+# While a sketch is open the steps after it are hidden; FreeCAD shows them again inside its
+# "Sketch recompute" step. Undoing that step hid them once more: a sketch opened, finished and
+# one Ctrl+Z left a window without a single body. What was on the screen before the Undo stays.
+_shown = {}  # design name -> {object name: shown}, from its last "Sketch recompute" on
+
+
+def _note_all_shown(doc):
+    """FreeCAD's "Sketch recompute" step closed: what is shown now."""
+    try:
+        if doc.UndoNames and doc.UndoNames[0] == RECOMPUTE_STEP:
+            _shown[doc.Name] = {o.Name: bool(o.Visibility) for o in doc.Objects}
+    except Exception as exc:
+        warn("sketch mode: %s" % exc)
+
+
+def _note_shown(obj):
+    """An eye was clicked (or a command showed something) since: that counts."""
+    try:
+        doc = obj.Document
+        if doc.Name in _shown and not doc.Transacting:
+            _shown[doc.Name][obj.Name] = bool(obj.Visibility)
+    except Exception:
+        pass
+
+
+def _keep_shown(doc):
+    """The step just undone was FreeCAD's "Sketch recompute": nothing disappears with it."""
+    try:
+        if not doc.RedoNames or doc.RedoNames[0] != RECOMPUTE_STEP:
+            return
+        for name, shown in list(_shown.get(doc.Name, {}).items()):
+            obj = doc.getObject(name)
+            if obj is not None and bool(obj.Visibility) != shown:
+                obj.Visibility = shown
+    except Exception as exc:
+        warn("undo: %s" % exc)
 
 
 def _merge_recompute_step(doc, undo):
