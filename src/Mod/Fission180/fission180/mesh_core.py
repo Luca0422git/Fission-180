@@ -574,6 +574,13 @@ def flip(facets, which=None):
 
 def signed_volume(points, facets):
     """Volume enclosed (negative when the facets face inwards)."""
+    if len(facets) >= MANY_FACETS:
+        import numpy as np
+
+        p = np.asarray(points, dtype=float)
+        f = np.asarray(facets, dtype=np.int64)
+        a, b, c = p[f[:, 0]], p[f[:, 1]], p[f[:, 2]]
+        return float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6.0)
     total = 0.0
     for a, b, c in facets:
         pa, pb, pc = points[a], points[b], points[c]
@@ -1002,6 +1009,8 @@ def offset_points(points, facets, distance):
     in), as a solid's offset does: on a flat face along its normal, at a box corner along
     the corner's diagonal by the right amount (moving along the averaged normal would make
     the walls of a hollowed box thinner than asked)."""
+    if len(facets) >= MANY_FACETS:
+        return _offset_many(points, facets, distance)
     around = [[] for _ in points]
     for facet in facets:
         n = facet_normal(points, facet)
@@ -1011,12 +1020,14 @@ def offset_points(points, facets, distance):
         unit_n = (n[0] / size, n[1] / size, n[2] / size)
         for i in facet:
             around[i].append((unit_n, size))
-    moved = []
+    return [_offset_point(p, normals, distance) for p, normals in zip(points, around)]
+
+
+def _offset_point(p, normals, distance):
+    """offset_points for one point: `normals`, the (unit normal, twice the area) of the faces
+    round it."""
     limit = 4.0 * abs(distance)
-    for p, normals in zip(points, around):
-        if not normals:
-            moved.append(p)
-            continue
+    if normals:
         total = sum(w for _n, w in normals)
         avg = (
             sum(n[0] * w for n, w in normals),
@@ -1026,8 +1037,7 @@ def offset_points(points, facets, distance):
         try:
             avg = unit(avg)
         except MeshError:
-            moved.append(p)
-            continue
+            return p
         reg = 1e-6 * total
         m = [[reg, 0.0, 0.0], [0.0, reg, 0.0], [0.0, 0.0, reg]]
         b = [reg * distance * avg[0], reg * distance * avg[1], reg * distance * avg[2]]
@@ -1045,8 +1055,69 @@ def offset_points(points, facets, distance):
         size = length(d)
         if size > limit > 0:
             d = scale(d, limit / size)
-        moved.append(add(p, d))
-    return moved
+        return add(p, d)
+    return p
+
+
+OFFSET_FACES = 12  # points with more faces round them are moved one by one (_offset_many)
+
+
+def _offset_many(points, facets, distance):
+    """offset_points with numpy, all the points of up to OFFSET_FACES faces at once."""
+    import numpy as np
+
+    p = np.asarray(points, dtype=float).reshape(-1, 3)
+    f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    n = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    size = np.linalg.norm(n, axis=1)
+    good = size > 1e-300
+    f, size = f[good], size[good]
+    n = n[good] / size[:, None]
+    corner = f.reshape(-1)
+    order = np.argsort(corner, kind="stable")  # the faces round each point, in their order
+    face = order // 3
+    count = np.bincount(corner, minlength=len(p))
+    start = np.cumsum(count) - count
+    moved = p.copy()
+    few = np.flatnonzero((count > 0) & (count <= OFFSET_FACES))
+    total = np.bincount(corner, np.repeat(size, 3), len(p))[few]
+    avg = np.stack(
+        [np.bincount(corner, np.repeat(size * n[:, k], 3), len(p))[few] for k in range(3)], axis=1
+    )
+    long = np.linalg.norm(avg, axis=1)
+    keep = long >= 1e-300
+    few, total, avg = few[keep], total[keep], avg[keep] / long[keep][:, None]
+    reg = 1e-6 * total
+    m = reg[:, None, None] * np.eye(3)
+    b = reg[:, None] * distance * avg
+    normal = np.zeros((OFFSET_FACES, len(few), 3))
+    used = np.zeros((OFFSET_FACES, len(few)), dtype=bool)
+    for slot in range(int(count[few].max()) if len(few) else 0):
+        here = np.flatnonzero(count[few] > slot)
+        mine = n[face[start[few[here]] + slot]]
+        # each direction once: many faces of one flat area must not outvote a corner's few
+        new = np.ones(len(here), dtype=bool)
+        for before in range(slot):
+            same = np.einsum("ij,ij->i", mine, normal[before, here]) > 0.9999
+            new &= ~(used[before, here] & same)
+        here, mine = here[new], mine[new]
+        normal[slot, here], used[slot, here] = mine, True
+        m[here] += total[here][:, None, None] * mine[:, :, None] * mine[:, None, :]
+        b[here] += (total[here] * distance)[:, None] * mine
+    singular = np.abs(np.linalg.det(m)) < 1e-18
+    m[singular] = np.eye(3)
+    d = np.linalg.solve(m, b[:, :, None])[:, :, 0]
+    d[singular] = avg[singular] * distance
+    limit = 4.0 * abs(distance)
+    size_d = np.linalg.norm(d, axis=1)
+    far = size_d > limit
+    d[far] *= (limit / size_d[far])[:, None]
+    moved[few] = p[few] + d
+    for i in np.flatnonzero(count > OFFSET_FACES).tolist():
+        faces_i = face[start[i] : start[i] + count[i]]
+        normals = list(zip(map(tuple, n[faces_i].tolist()), size[faces_i].tolist()))
+        moved[i] = _offset_point(tuple(p[i].tolist()), normals, distance)
+    return list(map(tuple, moved.tolist()))
 
 
 # ----------------------------------------------------------------------------- filling a hole

@@ -967,9 +967,8 @@ def _onto_surface(original, work, edge, closed):
     points, facets = _arrays(original)
     if not len(facets):
         return work
-    surface = distance.Surface(points[facets], max(0.5 * edge, 1e-6))
     mine, faces = _arrays(work)
-    moved = surface.closest(mine)
+    moved = distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6))
     faces_list = [tuple(f) for f in faces.tolist()]
     if closed:
         moved = core.keep_volume(moved.tolist(), faces_list, signed_volume(original))
