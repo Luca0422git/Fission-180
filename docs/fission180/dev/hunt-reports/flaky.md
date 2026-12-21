@@ -40,3 +40,36 @@ host), so everything here comes from the job logs and from runs in the sandbox.
 - **Cause:** `drawing_ui.show_design` looked for the tab whose title *begins* with the design's name.
 - **Fix:** the tab is found through the design's own 3D view.
 - **Check:** `files_open_similar_names` (new; 3 of its 7 checks failed before).
+
+### 4. extrude_cut_drag_live [while_dragged] (new; 1 of 3 under --stress in the sandbox)
+
+- **What went wrong:** nothing a person sees. The check wanted the *live* picture at every move of the
+  drag. When a move comes late the dialog takes it for a rest, builds the exact cut and shows its still
+  red picture instead, until the next move.
+- **Shown:** in every sample without the live picture (moves 11 and 37 in two more failing runs) the
+  still red picture was there.
+- **Fix (test):** the cut's picture, live or still, must show at every move, and the live one at more
+  than half of them. The colour is read at the first move from the 20th on that shows the live picture.
+
+## Found, not fixed
+
+### exchange_get_latest [l6_opened]: GitHub's failure is not explained yet
+
+- **The fix on develop did nothing, and its explanation was wrong.** `versions_ui._keep_in_front` (the
+  0.25 s window) starts by asking for the open menu and gives up when there is none. Qt has always
+  closed the menu before its entry runs (checked: exec and popup, click and Enter, a submenu), and the
+  browser runs the entry later still. So it returned at once, every time. It is taken out.
+- **Not the cause** (each forced on purpose, Wheel stayed in front): the window losing the keyboard
+  before, during or after Open and getting it back, in seven orders, with the keyboard in the browser
+  or in the 3D view; Wheel's tab having another title at that moment; the file opened once more while
+  loaded. Also 120 Opens from the menu with varied pauses (0 wrong), and 16 runs of the scenario.
+- **What is there now:** L6 notes every design and tab that comes to the front, when, and from which
+  line. The next failure on GitHub prints that list in its message: start there.
+
+## Not reproduced / already fixed
+
+- **surface4_presspull**, stuck for 360 s (runs 50391921285 and 50405194783, 2026-12-18): that was the
+  garbage collection deadlock, fixed the same night (`e9b9da0b`). 3 of 3 under --stress here.
+- **auto_operation_into [r1_in]** (run 50201012653): the scenario forces that order with its own clock
+  since. 3 of 3 under --stress here.
+- **cam_setup, 11 mm for 10** (headless): left to hunt/manufacture as asked. 0 failures in 2 runs here.
