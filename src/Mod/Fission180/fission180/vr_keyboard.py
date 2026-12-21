@@ -13,9 +13,9 @@ or is clicked with the laser, goes when the field goes (GRACE_S later: the laser
 never falls through to what is behind), and steps aside after Enter in a one-line field or Hide
 until the field is clicked again.
 
-Which field: Qt's focus widget when Fission's window is active (a PC); else (the Quest, where no
-window is ever active on screen; or another program in front on a PC) the focus widget of the
-window the laser last clicked in, of a dialog waiting for an answer (a modal one: it opened with
+Which field: Qt's focus widget when Fission's window is active (a PC); else (the Quest, where the
+main window has the keyboard from the start though its boxes are not all shown; or another program
+in front on a PC) the focus widget of the window the laser last clicked in, of the active one, of a dialog waiting for an answer (a modal one: it opened with
 its text field ready), or of the main window when its focus just moved to a text field (a tool
 opened its text box, the browser opened a rename box). A text field of the main window that
 already had the keyboard before (a search box at start) does not bring the keyboard by itself.
@@ -35,7 +35,7 @@ merge, merge/vr-round4). FreeCAD's own text editors (the Python console, a macro
 exception out: one log line, VR goes on.
 """
 
-from . import main_window
+from . import main_window, pointer
 from . import vr_keyboard_core as core
 from . import vr_look
 from . import vr_panels as vp
@@ -280,12 +280,15 @@ class Layer:
         """The text field to type into now, or None (see the module's text)."""
         focus = QtWidgets.QApplication.focusWidget()
         field = text_field(focus)
-        if field is not None:
+        if field is not None and not vp._on_the_quest():
             return field
         windows = []
         pressed = vp.STATE.get("press_widget")
         if vp.alive(pressed):
             windows.append(pressed.window())
+        front = QtWidgets.QApplication.activeWindow()
+        if front is not None:
+            windows.append(front)
         modal = QtWidgets.QApplication.activeModalWidget()  # (a dialog asking for something)
         if modal is not None:
             windows.append(modal)
@@ -513,6 +516,10 @@ class Layer:
     def _key(target, key, text, modifiers=QtCore.Qt.NoModifier):
         for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
             vp.send_later(target, QtGui.QKeyEvent(kind, key, modifiers, text))
+        if modifiers != QtCore.Qt.NoModifier:
+            # (Qt goes on taking a capital letter's Shift for held: the laser's next click would
+            # be a Shift-click)
+            vp.call_later(lambda: pointer.hold_only(QtCore.Qt.NoModifier))
 
     def close(self):
         self._closed = True

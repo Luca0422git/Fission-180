@@ -1,0 +1,279 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Quest mode, what the bug hunt of 2026-12-21 found (docs/fission180/dev/hunt-reports/vr-quest.md),
+driven through VR's own layers: the right hand aimed, its trigger, A and B, the left hand's Y and X.
+Steps for quest_mode_gui.py (after the Quest journey); on their own, in under a minute:
+
+    FISSION180_QUEST_ONLY=hunt tools/fission180/android/quest_mode_check.sh
+
+QH1  The sketch grid you see is the one the laser snaps to, at true size and zoomed in VR; a circle's
+     rim lands on its grid line (it was a pixel, half a millimetre, off).
+QH2  B with a menu open closes the menu and leaves the running tool alone (Qt never says a menu is
+     open on the Quest: B cancelled the tool and the menu stayed).
+QH3  A rectangle's sizes typed on the number pad: no Ctrl stays held afterwards, and the Line drawn
+     next is a chain of whole lines (it ended in a line 0.02 mm long).
+QH4  Extrude's distance typed on the number pad and OK pressed without Enter: the solid has it (Qt had
+     no active window, so the box never gave its value: "The distance must not be zero").
+QH5  A capital letter typed on VR's keyboard leaves no Shift held.
+"""
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets
+
+from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import quest_journey_steps as qj
+
+V = App.Vector
+H = {}
+
+
+# -- a person's hands ------------------------------------------------------------------------------
+def rest(frames=4):
+    """The hands' script has run, and VR has shown a few frames more."""
+    h.wait_for(lambda: qj.hands().done(), "the pretend hands' script")
+    start = qj.frames()
+    h.wait_for(lambda: qj.frames() >= start + frames, "%d VR frames" % frames)
+
+
+def on_design(point, button="trigger"):
+    """The laser onto a point of the design, a button pressed and let go there."""
+    qj.right_press(qj._right_on_design(tuple(point)), button)
+    rest()
+
+
+def hover(point):
+    qj.hands().then(6, right=qj._right_on_design(tuple(point)))
+    rest()
+
+
+def on_panel(panel, x, y, button="trigger"):
+    qj.right_press(qj._right_on_panel(panel, x / float(panel.w_px), y / float(panel.h_px)), button)
+    rest()
+
+
+def on_widget(widget, point=None, button="trigger"):
+    panel = qj.mirrored(widget)
+    if not h.check("QH VR shows %s" % h.describe(widget), panel is not None):
+        return
+    x, y = panel.panel_pixel(widget.mapTo(panel.widget, point or widget.rect().center()))
+    on_panel(panel, x, y, button)
+
+
+def keys(layer, labels):
+    for label in labels:
+        on_panel(layer.panel, *layer.key_pixel(label))
+
+
+def tap_b():
+    qj.hands().then(3, right=dict(secondary=True)).then(3, right=dict(secondary=False))
+    rest()
+
+
+def tool(label):
+    """Y, then the laser + trigger on a tool of the palette (its group fanned out when needed)."""
+    if qj.open_panel() != "y":
+        qj.left_tap("secondary")
+        h.wait_for(qj._palette_open(), "Y opened the palette")
+    rest(3)
+    target = qj.tool_target(label)
+    if target is None:
+        items = qj.menus().palette.items
+        group = next((i for i, item in enumerate(items) if any(c is not None and c.label == label for c in item)), None)
+        if not h.check("QH %s is on the palette" % label, group is not None):
+            return
+        qj.palette_click(("group", group))
+        rest(3)
+        target = qj.tool_target(label)
+    qj.palette_click(target)
+    rest()
+
+
+def new_design():
+    before = set(App.listDocuments())
+    qj.left_tap("menu")
+    h.wait_for(lambda: qj.open_panel() == "menu" and qj.menus().menu.shown, "≡ opened the menu")
+    qj.menu_click(("quick", "New"))
+    h.wait_for(lambda: set(App.listDocuments()) - before and qj.ctx().view is not None
+               and qj.vv().STATE.get("doc") == App.ActiveDocument.Name, "≡ New: a design VR shows")
+    rest()
+
+
+def sketch():
+    tool("Create Sketch")
+    h.wait_for(lambda: qj.picker() is not None, "Create Sketch's plane squares")
+    on_design(qj.picker().spot("XY_Plane", 0.6, 0.6))
+    h.wait_for(lambda: h.in_sketch() is not None, "a sketch open")
+
+
+def at(x, y):
+    return h.in_sketch().getGlobalPlacement().multVec(V(x, y, 0))
+
+
+def corners(first=0):
+    out = set()
+    for geo in h.in_sketch().Geometry[first:]:
+        if geo.TypeId == "Part::GeomLineSegment":
+            out |= {(round(p.x, 6) + 0.0, round(p.y, 6) + 0.0) for p in (geo.StartPoint, geo.EndPoint)}
+    return out
+
+
+def held_keys():
+    return QtWidgets.QApplication.keyboardModifiers()
+
+
+# -- the steps ---------------------------------------------------------------------------------------
+def qh_start():
+    from fission180 import sketch_infer, vr_settings
+
+    # Fusion's grid snap, as Fission has it (the harness turns it off for the older scenarios)
+    H["full"] = bool(sketch_infer.setting("GridSnapFull"))
+    App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnapFull", True)
+    H["smoothing"] = vr_settings.smoothing()
+    vr_settings.set_smoothing("off")
+    qj.ctx().apply_settings()
+    qj.J.setdefault("doc", None)
+    qj.hands()
+    new_design()
+    sketch()
+
+
+def qh1_grid():
+    from fission180 import pointer, vr_math
+
+    h.check("QH1 at true size the sketch's grid has a line every 10 mm", pointer.grid_step() == 10.0,
+            pointer.grid_step())
+    tool("2-Point Rectangle")
+    on_design(at(-31, -22))
+    on_design(at(-62, -43))
+    h.check("QH1 a rectangle drawn with the laser is on the grid lines nearest to it",
+            corners() == {(-30.0, -20.0), (-60.0, -20.0), (-60.0, -40.0), (-30.0, -40.0)}, corners())
+    tap_b()
+    tool("Center Diameter Circle")
+    on_design(at(30, 40))
+    on_design(at(57, 40))
+    circle = h.in_sketch().Geometry[-1]
+    h.check("QH1 a circle's rim lands on its grid line",
+            circle.TypeId == "Part::GeomCircle" and abs(circle.Radius - 30.0) < 1e-3, circle)
+    tap_b()
+    world = qj.ctx().world
+    vr_math.zoom_about(world, world.to_room((0.0, 0.0, 0.0)), 5.0)
+    rest()
+    h.check("QH1 zoomed in 5 times in VR the grid is finer", pointer.grid_step() == 2.0, pointer.grid_step())
+    count = h.in_sketch().GeometryCount
+    tool("2-Point Rectangle")
+    on_design(at(3.9, 4.2))
+    on_design(at(12.2, 9.7))
+    h.check("QH1 ... and the laser snaps to it", corners(count) == {(4.0, 4.0), (12.0, 4.0), (12.0, 10.0), (4.0, 10.0)},
+            corners(count))
+    tap_b()
+    vr_math.zoom_about(world, world.to_room((0.0, 0.0, 0.0)), 0.2)
+    rest()
+    h.check("QH1 ... back at true size it is 10 mm again", pointer.grid_step() == 10.0, pointer.grid_step())
+
+
+def qh2_menu():
+    count = h.in_sketch().GeometryCount
+    tool("2-Point Rectangle")
+    on_design(at(70, 10))
+    on_design(at(90, 60), "primary")
+    h.check("QH2 A opens the marking menu", len(qj._marking_menus()) == 1, len(qj._marking_menus()))
+    tap_b()
+    h.check("QH2 B closes the menu", not qj._marking_menus(), len(qj._marking_menus()))
+    on_design(at(90, 30))
+    h.check("QH2 ... and the rectangle being drawn goes on", h.in_sketch().GeometryCount == count + 4
+            and corners(count) == {(70.0, 10.0), (90.0, 10.0), (90.0, 30.0), (70.0, 30.0)}, corners(count))
+    tap_b()
+
+
+def qh3_typed():
+    from fission180 import vr_keypad_core as core
+
+    tool("2-Point Rectangle")
+    on_design(at(0, 60))
+    hover(at(40, 80))
+    keys(qj.keypad(), ["4", "2", core.NEXT, "2", "1", core.ENTER])
+    h.check("QH3 the sizes typed: 42 x 21", {(0.0, 60.0), (42.0, 81.0)} <= corners(), corners())
+    h.check("QH3 no key stays held after it", held_keys() == QtCore.Qt.NoModifier, held_keys())
+    count = h.in_sketch().GeometryCount
+    tool("Line")
+    for point in ((0, -60), (40, -60), (40, -90)):
+        on_design(at(*point))
+    lines = [geo.length() for geo in h.in_sketch().Geometry[count:]]
+    h.check("QH3 the Line drawn next: two whole lines, end to end", [round(n, 6) for n in lines] == [40.0, 30.0],
+            lines)
+    tap_b()
+    tap_b()
+
+
+def qh4_extrude():
+    new_design()
+    sketch()
+    tool("2-Point Rectangle")
+    on_design(at(0, 0))
+    on_design(at(60, 40))
+    tool("Finish Sketch")
+    h.wait_for(lambda: h.in_sketch() is None, "the sketch closed")
+    tool("Extrude")
+    h.wait_for(lambda: qj.task_name() == "ExtrudePanel" and qj._pad_on_view_box(), "Extrude, its box on the number pad")
+    keys(qj.keypad(), ["1", "5"])
+    on_widget(qj.ok_button())
+
+
+qh4_extrude.done = lambda: qj.task_panel() is None
+qh4_extrude.done_what = "OK, with the distance typed and no Enter, closed Extrude"
+
+
+def qh4_check():
+    h.check("QH4 15 typed on the number pad, then OK without Enter: the solid is 15 mm tall",
+            abs(qj.volume() - 36000.0) < 1e-3, qj.volume())
+    front = QtWidgets.QApplication.activeWindow()
+    h.check("QH4 Qt has an active window (Fission's main one)", front is not None and front is Gui.getMainWindow(), front)
+
+
+def qh5_dialog():
+    dialog = H["dialog"] = QtWidgets.QDialog(Gui.getMainWindow())
+    layout = QtWidgets.QVBoxLayout(dialog)
+    H["name"] = QtWidgets.QLineEdit()
+    H["taken"] = []
+    H["name"].editingFinished.connect(lambda: H["taken"].append(H["name"].text()))
+    H["other"] = QtWidgets.QPushButton("Other")
+    layout.addWidget(H["name"])
+    layout.addWidget(H["other"])
+    H["name"].setFocus()
+    dialog.show()
+
+
+qh5_dialog.done = lambda: qj.keyboard().visible() and qj.keyboard().field is H["name"]
+qh5_dialog.done_what = "the keyboard on a dialog's name field"
+
+
+def qh5_capital():
+    from fission180 import vr_keyboard_core as core
+
+    h.check("QH5 the dialog shown is Qt's active window", QtWidgets.QApplication.activeWindow() is H["dialog"],
+            QtWidgets.QApplication.activeWindow())
+    keys(qj.keyboard(), ["a", core.SHIFT, "b"])
+    h.check("QH5 typed: aB", H["name"].text() == "aB", H["name"].text())
+    h.check("QH5 no Shift stays held after a capital letter", held_keys() == QtCore.Qt.NoModifier, held_keys())
+    on_widget(H["other"])
+    h.check("QH5 a click elsewhere in the dialog: the field gives its text, as on a PC", H["taken"] == ["aB"], H["taken"])
+    H["dialog"].close()
+
+
+qh5_capital.done = lambda: QtWidgets.QApplication.activeWindow() is Gui.getMainWindow()
+qh5_capital.done_what = "the dialog closed: Fission's main window is Qt's active one again"
+
+
+def qh_end():
+    from fission180 import sketch_infer, vr_input, vr_settings
+
+    App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnapFull", H.get("full", False))
+    vr_settings.set_smoothing(H.get("smoothing") or "strong")
+    qj.ctx().apply_settings()
+    qj.hands().clear()
+    qj.J["hands"] = None
+    vr_input.TEST = None
+    h.check("QH ran to the end, VR still on", qj.vv().running())
+
+
+STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh_end]

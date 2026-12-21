@@ -2555,9 +2555,10 @@ class SketchSession:
         shows (the typed value, or where the pointer is) and the shape is drawn."""
         self._enter_follow = True
         try:
-            for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
-                event = QtGui.QKeyEvent(kind, QtCore.Qt.Key_Return, QtCore.Qt.ControlModifier, "\r")
-                QtWidgets.QApplication.sendEvent(field, event)
+            with pointer.keys_let_go():
+                for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+                    event = QtGui.QKeyEvent(kind, QtCore.Qt.Key_Return, QtCore.Qt.ControlModifier, "\r")
+                    QtWidgets.QApplication.sendEvent(field, event)
         finally:
             self._enter_follow = False
 

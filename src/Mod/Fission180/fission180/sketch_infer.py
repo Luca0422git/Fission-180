@@ -56,6 +56,7 @@ and counted from the clicks.
 Never lets an exception out of an event handler or timer (warn() and carry on).
 """
 
+import contextlib
 import math
 
 import FreeCAD as App
@@ -962,7 +963,8 @@ class Inference:
             )
             self.busy = True
             try:
-                QtWidgets.QApplication.sendEvent(obj, copy)
+                with _nudged(self.session.view, pos):
+                    QtWidgets.QApplication.sendEvent(obj, copy)
             finally:
                 self.busy = False
         finally:
@@ -2191,6 +2193,9 @@ def _grid_size(session):
             return None
         if not vp.GridAuto:
             return size
+        drawn = pointer.grid_step()
+        if drawn:  # (VR: the lines drawn; the view's camera is the laser's now, vr_grid.py)
+            return drawn
         view = session.view
         width_px, height_px = view.getSize()
         if width_px <= 0 or height_px <= 0:
@@ -2344,7 +2349,38 @@ class _ViewMap:
         _err, qx, qy = best
         if not (0 <= qx < self.gl.width() and 0 <= qy < self.height):
             return None
-        return QtCore.QPointF(qx, qy)
+        spot = _Spot(qx, qy)
+        if pointer.in_event():
+            off = core.sub(point, self._from_coin(self._coin(qx, qy)))
+            spot.nudge = self.inverse.inverse().Rotation.multVec(App.Vector(off[0], off[1], 0.0))
+        return spot
+
+
+class _Spot(QtCore.QPointF):
+    """A widget pixel, and for the VR laser how far (design mm, a vector) the point meant is off
+    what the pixel shows. A pixel of the laser's camera is over a millimetre at true size: a circle
+    on the 30 mm grid line got a radius of 29.39. The camera is moved by that much while FreeCAD
+    handles the event (_nudged), so the pixel shows the point meant exactly."""
+
+    nudge = None
+
+
+@contextlib.contextmanager
+def _nudged(view, pos):
+    """While the block runs, the VR laser's camera shows the exact point meant at `pos` (_Spot).
+    The mouse's pixels are left alone. (vr_pointer holds the camera's notifications during its
+    events: nothing redraws, and it puts the camera back.)"""
+    nudge = getattr(pos, "nudge", None)
+    if nudge is None or not pointer.in_event():
+        yield
+        return
+    node = view.getCameraNode()
+    before = node.position.getValue().getValue()
+    node.position.setValue(*(b + n for b, n in zip(before, tuple(nudge))))
+    try:
+        yield
+    finally:
+        node.position.setValue(*before)
 
 
 DOT_RIM = "#15181d"  # the snap dot: a white disc with a dark rim (seen on any background)

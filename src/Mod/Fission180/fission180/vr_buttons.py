@@ -89,7 +89,7 @@ def escape_target(ctx):
     """Where B's Esc goes (see the module's text; the order: vr_app_core.escape_route), or None
     (nothing to send it to)."""
     _QtCore, _QtGui, QtWidgets = _qt()
-    popup = QtWidgets.QApplication.activePopupWidget()
+    popup = _popup()
     field = typed_field(ctx) if popup is None else None
     modal = QtWidgets.QApplication.activeModalWidget() if popup is None and field is None else None
     route = vr_app_core.escape_route(popup is not None, field is not None, modal is not None,
@@ -110,14 +110,17 @@ def escape_target(ctx):
         return None
 
 
+def _popup():
+    """The pop-up open now (a menu, the marking menu, Select Other, a drop-down list), or None: on
+    the Quest too, where Qt does not say (vr_pointer.open_popup). Never raises."""
+    from . import vr_pointer
+
+    return vr_pointer.open_popup()
+
+
 def _popup_open():
-    """True while a Qt pop-up is open (a menu, the marking menu, Select Other, a drop-down list).
-    Never raises."""
-    try:
-        _QtCore, _QtGui, QtWidgets = _qt()
-        return QtWidgets.QApplication.activePopupWidget() is not None
-    except Exception:
-        return False
+    """True while a pop-up is open."""
+    return _popup() is not None
 
 
 def _in_view_workspace():
