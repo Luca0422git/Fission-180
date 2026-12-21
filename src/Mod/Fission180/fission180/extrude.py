@@ -1637,10 +1637,21 @@ class ExtrudeFeature:
                 faces, normal, spec, reach=[base.Shape] if has_base else [], wires=wires
             )
             self.tool = tool  # the extruded volume (body coordinates), for the cut preview
-            if operation == "Intersect":
-                result = base.Shape.common(tool)
-            elif operation == "Cut":
-                result = base.Shape.cut(tool)
+            if operation in ("Intersect", "Cut"):
+                from . import boolean_guard
+
+                # checked: a cut never adds material... (tried again, else refused)
+                try:
+                    result = boolean_guard.run(
+                        base.Shape,
+                        [tool],
+                        operation.lower(),
+                        what="Extrude",
+                        pieces=False,
+                        budget=boolean_guard.BUDGET // 2,
+                    )
+                except boolean_guard.BooleanRefused as exc:
+                    raise ExtrudeError(str(exc))
             elif has_base:
                 from .extrude_bodies import join_shape
 

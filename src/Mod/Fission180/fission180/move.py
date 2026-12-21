@@ -32,6 +32,12 @@ formula ("width", "width * 2") does follow it, as in Fusion: the formula is kept
 as an expression on a property of its own (FORMULA_PROPS), so FreeCAD recomputes the step
 when the parameter changes, and the step works its movement out again from the dialog's
 choices with the values the formulas give now (follow_formulas).
+
+Every value the move type uses has that property, a plain number too (since 2026-12-21):
+they are the step's model parameters (X Distance, Angle...: Change Parameters and the AI's
+set_model_parameter), and a value set there, a number or a formula, moves the bodies. A
+Move of several bodies is one Fusion feature: a value set on one of its steps is set on
+all of them (parameters.set_model).
 """
 
 import math
@@ -384,7 +390,8 @@ def copy_body(step):
 
 
 def _options_of(step):
-    """The dialog's choices a step was built with (its numbers as the formulas give them now)."""
+    """The dialog's choices a step was built with (its numbers as its value properties hold
+    them now: a formula's value, or a number set in Change Parameters)."""
     meta = bodies.load_meta(step, META)
     options = with_defaults({})
     for key in TEXTS + NUMBERS:
@@ -393,16 +400,33 @@ def _options_of(step):
     for key in POINTS:
         if meta.get(key) is not None:
             options[key] = list(meta[key])
-    options["expressions"] = {
-        k: v for k, v in dict(meta.get("expressions") or {}).items() if k in NUMBERS and v
-    }
-    for key, prop in formula_values(step).items():
+    typed = {k: v for k, v in dict(meta.get("expressions") or {}).items() if k in NUMBERS and v}
+    try:
+        engine = dict(step.ExpressionEngine)
+        names = step.PropertiesList
+    except Exception:
+        engine, names = {}, []
+    for key, (prop, _kind) in FORMULA_PROPS.items():
+        if prop not in names:
+            continue
+        if prop not in engine:
+            typed.pop(key, None)  # a number now (set in Change Parameters)
+        elif key not in typed:  # a formula set in Change Parameters: shown the person's way
+            try:
+                from . import parameters_core
+
+                typed[key] = parameters_core.from_freecad(engine[prop], step.Name)
+            except Exception:
+                typed[key] = engine[prop]
+    options["expressions"] = typed
+    for key, prop in held_values(step).items():
         options[key] = prop
     return options
 
 
-def formula_values(step):
-    """{value key: its value now} for the values of `step` that follow a parameter or formula."""
+def formula_values(step, every=False):
+    """{value key: its value now} for the values of `step` that follow a parameter or formula
+    (every=True: every value kept on a property of its own, a plain number too)."""
     found = {}
     try:
         engine = dict(step.ExpressionEngine)
@@ -410,40 +434,103 @@ def formula_values(step):
     except Exception:
         return found
     for key, (prop, _kind) in FORMULA_PROPS.items():
-        if prop in names and prop in engine:
+        if prop in names and (every or prop in engine):
             value = getattr(step, prop)
             found[key] = float(getattr(value, "Value", value))
     return found
 
 
+def values_on_properties(step):
+    """True for a Move/Copy step that keeps every value its type uses on a property of its
+    own (built since 2026-12-21: they are its model parameters); others keep only the values
+    that follow a formula there (a captured move of a component, a Move of faces)."""
+    try:
+        return bool(bodies.load_meta(step, META).get("props"))
+    except Exception:
+        return False
+
+
+def held_values(step):
+    """{value key: its value now} of the values the step's properties hold (formula_values;
+    every value on a step that keeps them all there)."""
+    return formula_values(step, every=values_on_properties(step))
+
+
+def keep_values_on_properties(step):
+    """A Move/Copy built before 2026-12-21 (its plain numbers kept in its meta only): every
+    value its type uses goes on its property, for each step of the Move, so they are model
+    parameters too. True when a step changed."""
+    if not is_move(step):
+        return False
+    changed = False
+    for s in steps_of(getattr(step, "MoveId", ""), step.Document) or [step]:
+        if values_on_properties(s):
+            continue
+        options = _options_of(s)
+        _bind_formulas(s, options, every=True)
+        bodies.save_meta(s, META, dict(bodies.load_meta(s, META), props=1))
+        changed = True
+    return changed
+
+
 def follow_formulas(obj):
-    """A step with a value that follows a parameter or formula: its movement worked out again
-    from the dialog's choices with the values the formulas give now (FreeCAD evaluated the
-    expressions just before this recompute). Nothing for a step of plain numbers."""
-    if not formula_values(obj):
+    """A step with a value that follows a parameter or formula (or, on a step that keeps all
+    its values on properties, any value): its movement worked out again from the dialog's
+    choices with the values the properties hold now (FreeCAD evaluated the expressions just
+    before this recompute). Nothing for a step of plain numbers kept in its meta only."""
+    if not held_values(obj):
         return
     place = transform(_options_of(obj))
     if not obj.Movement.isSame(place, 1e-12):
         obj.Movement = place
 
 
-def _bind_formulas(step, options):
+def _bind_formulas(step, options, every=False):
     """Each value typed as a parameter or formula goes on the step as an expression (on a
-    property of its own); a value that became a plain number loses its expression."""
+    property of its own); a value that became a plain number loses its expression.
+    every=True (a Move/Copy's steps): every value the move type uses goes on its property,
+    a plain number as the number (the step's model parameters); the values the type does not
+    use lose theirs."""
     from . import preview
 
     exprs = kept_formulas(options)
+    if not every:
+        engine = dict(step.ExpressionEngine)
+        for key, (prop, kind) in FORMULA_PROPS.items():
+            text = (exprs.get(key) or "").strip()
+            if text:
+                if prop not in step.PropertiesList:
+                    step.addProperty(
+                        kind, prop, "Move", "The %s value, following its formula" % key
+                    )
+                if prop not in engine:
+                    setattr(step, prop, float(options[key]))
+                preview.set_formula(step, prop, text)
+            elif prop in step.PropertiesList and prop in engine:
+                step.setExpression(prop, None)
+        return
+    used = USED.get(options.get("move_type"), ())
     engine = dict(step.ExpressionEngine)
     for key, (prop, kind) in FORMULA_PROPS.items():
         text = (exprs.get(key) or "").strip()
+        if key not in used:
+            if prop in step.PropertiesList:
+                if prop in engine:
+                    step.setExpression(prop, None)
+                step.removeProperty(prop)
+            continue
+        if prop not in step.PropertiesList:
+            step.addProperty(kind, prop, "Move", "The %s value (a number or a formula)" % key)
         if text:
-            if prop not in step.PropertiesList:
-                step.addProperty(kind, prop, "Move", "The %s value, following its formula" % key)
             if prop not in engine:
                 setattr(step, prop, float(options[key]))
             preview.set_formula(step, prop, text)
-        elif prop in step.PropertiesList and prop in engine:
+            continue
+        if prop in engine:
             step.setExpression(prop, None)
+        value = getattr(step, prop)
+        if abs(float(getattr(value, "Value", value)) - float(options[key])) > 1e-12:
+            setattr(step, prop, float(options[key]))
 
 
 def read(step):
@@ -451,13 +538,17 @@ def read(step):
     steps = steps_of(getattr(step, "MoveId", ""), step.Document) or [step]
     options = _options_of(step)
     options["copy"] = is_copy(step)
+    options["bodies"] = _bodies_of(steps)
+    return options, steps
+
+
+def _bodies_of(steps):
     found = []
     for s in steps:
         body = moved_body(s)
         if body is not None and body not in found:
             found.append(body)
-    options["bodies"] = found
-    return options, steps
+    return found
 
 
 def check(options):
@@ -524,8 +615,8 @@ def build(options, steps=None, move_id=None, name="Move"):
             step.Movement = place
         if step.MoveId != move_id:
             step.MoveId = move_id
-        bodies.save_meta(step, META, meta)
-        _bind_formulas(step, options)
+        bodies.save_meta(step, META, dict(meta, props=1))
+        _bind_formulas(step, options, every=True)
         result.append(step)
     return result
 
