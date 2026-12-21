@@ -470,7 +470,8 @@ class MarkerInserts:
             if order is not None:
                 by_name = {o.Name: o for o in group}
                 obj.Group = [by_name[n] for n in order]
-            rank_before_marker_step(doc, doc.getObject(added[0]))
+            if not rank_before_marker_step(doc, doc.getObject(added[0])):
+                rank_at_marker(doc, doc.getObject(added[0]))
         except Exception as exc:
             from . import _remember
 
@@ -495,6 +496,47 @@ def rank_before_marker_step(doc, new):
             {"name": obj.Name, "body": body.Name if body is not None else None, "key": _key(obj)}
         )
     keys = core.keys_to_go_before(rows, new.Name, note)
+    for name, key in keys.items():
+        target = doc.getObject(name)
+        if target is not None:
+            _add_prop(target, "App::PropertyFloat", RANK, "Place in the design timeline")
+            setattr(target, RANK, float(key))
+    return bool(keys)
+
+
+def rank_at_marker(doc, new):
+    """Fusion adds a new step at the history marker. A step added to one body while steps of
+    other bodies after the marker are rolled back (the marker before a Combine, say) went in
+    by its creation order, after them: shown after the marker yet built, and a Combine of
+    that body before it did not take it. It goes in right before the first of them. True
+    when keys changed."""
+    if new is None or not _is_step(new):
+        return False
+    own = body_of(new)
+    if own is None:
+        return False
+    rolled = set()
+    for body in bodies(doc):
+        if body is own:
+            continue
+        solids = [o for o in body.Group if _is_step(o) and _is_solid_step(o)]
+        tip = getattr(body, "Tip", None)
+        if tip is not None and tip not in solids:
+            continue
+        after = solids[solids.index(tip) + 1 :] if tip is not None else solids
+        rolled.update(o.Name for o in after)
+    if not rolled:
+        return False
+    rows = []
+    for obj, body in steps(doc):
+        rows.append(
+            {"name": obj.Name, "body": body.Name if body is not None else None, "key": _key(obj)}
+        )
+    order = [r["name"] for r in core.merge(rows)]
+    first = next((n for n in order if n in rolled), None)
+    if first is None or new.Name not in order or order.index(new.Name) < order.index(first):
+        return False
+    keys = core.keys_to_go_before(rows, new.Name, first)
     for name, key in keys.items():
         target = doc.getObject(name)
         if target is not None:

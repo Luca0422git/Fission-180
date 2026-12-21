@@ -30,7 +30,7 @@ def _print(ok, what):
 
 def main():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for case in (case_follow, case_booleans, case_wrong_answers):
+    for case in (case_follow, case_marker, case_booleans, case_wrong_answers):
         try:
             case()
         except Exception as exc:
@@ -114,6 +114,42 @@ def case_follow():
     )
     _print(_near(seed.Shape.Volume, 4000), "volume %.3f (4000)" % seed.Shape.Volume)
     _print(list(f.ToolBodies) == [], "no tool body by its name: %s" % list(f.ToolBodies))
+    App.closeDocument(doc.Name)
+
+
+def case_marker():
+    """The marker rolled to before the Combine, a step added to the tool body (the AI's
+    tools): it goes in at the marker, before the Combine, which takes it (it went in after
+    the Combine, by its creation order: built, yet shown after the marker)."""
+    from fission180 import timeline_ops
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, args):
+        answer = headless.call(tool, args, host)
+        if answer["is_error"]:
+            _print(False, "%s: %s" % (tool, answer["text"][:300]))
+
+    call("new_design", {})
+    box = {"kind": "box", "plane": "XY", "width": 10, "height": 10}
+    call("primitive", dict(box, length=20))
+    call("primitive", dict(box, x=10, length=20, operation="new_body"))
+    call("combine", {"target": "Primitive1", "tools": ["Primitive2"], "keep_tools": True})
+    call("roll_timeline", {"before": "Combine"})
+    call("primitive", dict(box, x=30, length=10, operation="join"))
+    doc = App.ActiveDocument
+    order = timeline_ops.step_order(doc)
+    _print(
+        order.index("Primitive3") < order.index("Combine"),
+        "a step added with the marker before the Combine goes in before it: %s" % order,
+    )
+    call("roll_timeline", {"to": "end"})
+    seed = doc.getObject("Primitive1").getParentGeoFeatureGroup()
+    _print(
+        _near(seed.Shape.Volume, 4000),
+        "the Combine takes it: %.3f (4000)" % seed.Shape.Volume,
+    )
     App.closeDocument(doc.Name)
 
 
