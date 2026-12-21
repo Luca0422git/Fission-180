@@ -21,6 +21,8 @@ G  A step that leaves the part as it is leaves it where it is, also when the par
 H  A mirror plane, direction, axis or path of another component that stands somewhere else:
    the copies of a body, of a feature and a joined mirror land where the design shows it;
    the parts moved afterwards, OK in the dialog, and put back: still there.
+I  Point at Edge and Plane: a circle that lies in the plane is refused (it gave some point of
+   the circle); one that crosses it gives the crossing.
 Prints "pc check OK|BAD <what>" per check and "pc check done <n>".
 """
 
@@ -198,6 +200,16 @@ def constructions():
         _print(
             points[0] is not None and (points[0] - move.multVec(V(5, 6, 10))).Length < 1e-6,
             "%s: the dialog reads the click where the part is now %s" % (holder, points),
+        )
+        datum = made["plane at an angle"][0]  # the part lies upside down now
+        ref = construct.read(datum)[1][0]
+        _middle_of, line, _length = construct.angle_line(ref)
+        axis = construct.turned_axis(datum, line)
+        turned = App.Rotation(axis, 30).multVec(construct.zero_normal(ref, line))
+        stands = datum.getGlobalPlacement().Rotation.multVec(V(0, 0, 1))
+        _print(
+            (turned - stands).Length < 1e-6,
+            "%s: the dialog's angle handle turns the way the plane does" % holder,
         )
         for what, (datum, point, normal) in made.items():
             key, refs, points, values, formulas = construct.read(datum)
@@ -605,10 +617,29 @@ def other_component():
     App.closeDocument(doc.Name)
 
 
+# -- I --------------------------------------------------------------------------------------------
+def curve_in_plane():
+    doc = App.newDocument("pcI")
+    body = _box(doc, "Block", 40, 30, 10)
+    sketch = _circle(body, 0, 0, 5, 0)
+    doc.recompute()
+    try:
+        construct.compute("PointEdgePlane", [(sketch, "Edge1"), (_origin(body, "XY_Plane"), "")])
+        said = ""
+    except construct.ConstructError as exc:
+        said = str(exc)
+    _print("lies in the plane" in said, "a circle in the plane is refused (%s)" % said)
+    place = construct.compute(
+        "PointEdgePlane", [(sketch, "Edge1"), (_origin(body, "XZ_Plane"), "")]
+    )
+    _print((place.Base - V(5, 0, 0)).Length < 1e-6, "a circle across it: %s" % place.Base)
+    App.closeDocument(doc.Name)
+
+
 def main():
     import traceback
 
-    for part in (constructions, signs, symmetric, copies, formulas, arcs, stays, other_component):
+    for part in (constructions, signs, symmetric, copies, formulas, arcs, stays, other_component, curve_in_plane):
         try:
             part()
         except Exception as exc:

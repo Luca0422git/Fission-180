@@ -1026,6 +1026,8 @@ def _c_PointEdgePlane(refs, points, values, spec):
             raise ConstructError("The line runs along the plane: they never cross.")
         t = (o - p).dot(n) / denom
         return App.Placement(p + d * t, App.Rotation())
+    if all(abs((q - o).dot(n)) < TOL for q in edge.discretize(9)):
+        raise ConstructError("The curve lies in the plane: they meet everywhere, not in a point.")
     import Part
 
     box = edge.BoundBox
