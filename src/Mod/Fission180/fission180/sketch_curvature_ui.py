@@ -19,12 +19,12 @@ Never lets an exception out (warn() and carry on).
 
 import FreeCADGui as Gui
 
-from . import log, ui_icon_path, warn
+from . import log, sketch_at_hand, ui_icon_path, warn
 from . import sketch_curvature as model
 from .compat import QtCore, QtWidgets
 
 BSPLINE = "Part::GeomBSplineCurve"
-_AT_HAND = {"sketch": None, "found": None}
+_AT_HAND = {"sketch": None, "found": None}  # "sketch": its sketch_at_hand.mark
 
 
 def _session():
@@ -79,7 +79,7 @@ def remember_at_hand(session, global_pos=None):
             if g is not None and 0 <= g < len(sketch.Geometry) and sketch.Geometry[g].TypeId == BSPLINE:
                 found = g
         _AT_HAND.update(
-            sketch=sketch.Name if found is not None else None,
+            sketch=sketch_at_hand.mark(sketch) if found is not None else None,
             found=_geometry_id(sketch, found) if found is not None else None,
         )
     except Exception as exc:
@@ -88,7 +88,7 @@ def remember_at_hand(session, global_pos=None):
 
 
 def at_hand(sketch):
-    if _AT_HAND["sketch"] != getattr(sketch, "Name", None) or _AT_HAND["found"] is None:
+    if _AT_HAND["found"] is None or not sketch_at_hand.holds(_AT_HAND["sketch"], sketch):
         return None
     return _index_of(sketch, _AT_HAND["found"])
 
@@ -401,6 +401,7 @@ class SketchCurvatureDisplay:
                 return
             sketch = session.sketch
             geo = at_hand(sketch)
+            _AT_HAND.update(sketch=None, found=None)  # (meant once)
             if geo is None:
                 geo = _selected_spline(sketch)
             if geo is None:

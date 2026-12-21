@@ -214,7 +214,9 @@ def _being_edited(sketch):
 
 def _stamp(sketch):
     try:
-        return sketch.Shape.hashCode()
+        from . import shape_id
+
+        return shape_id.of(sketch.Shape)
     except Exception:
         return None
 
@@ -239,6 +241,13 @@ def regions(sketch):
     return found
 
 
+def forget(doc_name):
+    """A design closed: what was kept of its sketches' areas goes (with the shapes held)."""
+    for store in (_EMPTY, _FACE_AREAS, _SLIVERS):
+        for key in [k for k in store if k[0] == doc_name]:
+            store.pop(key, None)
+
+
 _FACE_AREAS = {}  # (document, sketch) -> (shape stamp, {"InternalFaceN"})
 
 
@@ -248,8 +257,10 @@ def face_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _FACE_AREAS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
@@ -274,8 +285,10 @@ def sliver_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _SLIVERS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
@@ -374,21 +387,24 @@ WHOLE_FACES_KEPT = 8
 
 
 def _closed_by_a_hair(sketch):
-    """The sketch's outlines that miss closing by a hair, closed (sketch_regions.bridges)."""
+    """The sketch's outlines that miss closing by a hair, closed (sketch_regions.bridges),
+    placed as sketch.Shape is. Only its open lines are looked at: an outline that is closed
+    already is not made a second time when a loose line nearly touches it."""
     import Part
 
     from . import sketch_regions
 
     try:
-        edges = sketch_regions.sketch_edges(sketch)
+        back = sketch.Placement.inverse().toMatrix()
+        edges = [
+            e.transformed(back) for w in sketch.Shape.Wires if not w.isClosed() for e in w.Edges
+        ]
         closing = sketch_regions.bridges(edges)
         if not closing:
             return []
         chains = [Part.Wire(chain) for chain in Part.sortEdges(edges + closing)]
-        return [
-            w for w in chains
-            if w.isClosed() and any(e.distToShape(w)[0] < 1e-7 for e in closing)
-        ]  # fmt: skip
+        there = sketch.Placement.toMatrix()
+        return [w.transformed(there) for w in chains if w.isClosed()]
     except Exception:
         return []
 

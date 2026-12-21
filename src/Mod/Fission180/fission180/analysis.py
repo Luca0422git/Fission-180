@@ -21,7 +21,7 @@ try:
 except ImportError:
     App = V = None
 
-from . import labels  # noqa: E402
+from . import labels, mass_exact  # noqa: E402
 
 COM_KIND = "CenterOfMassAnalysis"
 INTERFERENCE_KIND = "InterferenceAnalysis"
@@ -162,8 +162,8 @@ def _targets(obj):
     found = []
     for o in bodies(obj.Document):
         try:
-            if o.ViewObject is not None and not o.ViewObject.Visibility:
-                continue
+            if o.ViewObject is not None and not body_tools.on_screen(o):
+                continue  # (its own eye or its component's: a body kept on for its sketch too)
             if body_tools.is_body(o) and not body_tools.has_solid(o):
                 # (no solid to weigh: the empty body that holds the design's Origin, an
                 # occurrence's copy of a part suppressed away, a body rolled back; every
@@ -459,7 +459,7 @@ def interference(named_shapes, include_coincident=False):
                 common = a.common(b)
             except Exception as exc:
                 raise AnalysisError("Could not compare %s and %s: %s" % (la, lb, exc))
-            volume = sum(s.Volume for s in common.Solids)
+            volume = mass_exact.volume(common)  # (exact, as Measure gives it)
             if volume > VOLUME_EPS:
                 found.append((la, lb, volume, common))
             elif include_coincident:
@@ -527,7 +527,7 @@ class InterferenceAnalysis:
                 obj.Overlap = Part.Shape()
             return
         _set(obj, "Problem", "")
-        obj.Results = ["%s|%s|%.9g" % (a, b, v) for a, b, v, _s in found]
+        obj.Results = ["%s|%s|%.9g" % (_kept(a), _kept(b), v) for a, b, v, _s in found]
         shapes = [s for _a, _b, _v, s in found]
         obj.Overlap = Part.Compound(shapes) if shapes else Part.Shape()
 
@@ -602,6 +602,15 @@ def create_bodies(obj, rows=None):
     return made
 
 
+BAR = "\ue07c"  # what stands for a "|" inside a body's name in Results (a private character)
+
+
+def _kept(name):
+    """A body's name as a line of Results holds it: a "|" of its own split the line in too
+    many parts, and the overlap of "Left|Right" was left out ("the bodies do not overlap")."""
+    return name.replace("|", BAR)
+
+
 def results(obj):
     """[(label 1, label 2, volume)] stored on an interference analysis."""
     out = []
@@ -609,7 +618,8 @@ def results(obj):
         parts = line.split("|")
         if len(parts) == 3:
             try:
-                out.append((parts[0], parts[1], float(parts[2])))
+                names = [name.replace(BAR, "|") for name in parts[:2]]
+                out.append((names[0], names[1], float(parts[2])))
             except ValueError:
                 continue
     return out

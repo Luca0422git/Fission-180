@@ -146,6 +146,21 @@ def aligned(sketch):
     return out
 
 
+def moving_group(sketch, objects):
+    """The curves `objects` and what belongs to them: helper curves (a spline's control and fit
+    points, an ellipse's axes), a conic's two guide lines, a spline's tangent handles. The lines
+    were left behind by Move/Copy and Scale, and the AI's move_copy left every helper behind (a
+    moved spline had no fit points any more; the bug hunt of 2026-12-21)."""
+    from . import sketch_build, sketch_spline_edit
+
+    ids = list(objects)
+    for geo in objects:
+        lines = sketch_build.conic_guides(sketch, geo)
+        lines += sorted(sketch_spline_edit.handle_lines(sketch, geo))
+        ids += [i for i in lines if i not in ids]
+    return core.with_helpers(ids, aligned(sketch))
+
+
 def internal_types(sketch):
     """{geo: role} of the helper curves ("BSplineControlPoint", "EllipseMajorDiameter"...)."""
     out = {}
@@ -453,7 +468,7 @@ class ObjectsTool(draw.DrawTool):
 
     def moving_ids(self):
         """The Objects and their helper curves (they go along)."""
-        return core.with_helpers(self.objects, aligned(self.sketch))
+        return moving_group(self.sketch, self.objects)
 
     # -- picks ---------------------------------------------------------------------------------
     def set_field(self, name):

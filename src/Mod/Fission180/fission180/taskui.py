@@ -782,7 +782,13 @@ def handle_size_at(view, point, pixels=None, lo=None, hi=None):
 
     pixels = arrow_box_core.ARROW_PIXELS if pixels is None else pixels
     lo = arrow_box_core.MIN_SIZE if lo is None else lo
-    return arrow_box_core.handle_size(mm_per_pixel(view, point), pixels, lo, hi)
+    return arrow_box_core.handle_size(drawn_mm_per_pixel(view, point), pixels, lo, hi)
+
+
+def drawn_mm_per_pixel(view, point):
+    """mm_per_pixel for something drawn at a size in millimetres: the headset's own while VR shows
+    the view (the hidden desktop camera's zoom says nothing there)."""
+    return pointer.drawn_pixel_mm(view, point) or mm_per_pixel(view, point)
 
 
 def on_top_root(coin, place):

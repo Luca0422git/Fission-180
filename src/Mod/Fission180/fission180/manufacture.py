@@ -1023,7 +1023,18 @@ def resolve(op, fr=None):
     else:  # slot, trace, engrave, 2D chamfer: the picks as they are
         if kind == "chamfer2d":
             _check_chamfer_edges(fr, chosen)
-        out["parts"] = [{"base": _group(chosen), "bottom": out["selection"]}] if chosen else []
+        if kind == "slot":
+            # FreeCAD's Slot reads only the first two picks (one: along it; two: from the
+            # middle of one to the middle of the other) and drops the rest: four edges of a
+            # loop gave one diagonal cut. Each pick is its own slot, along it
+            out["parts"] = [
+                {"base": _group([item]), "bottom": round(item[2].BoundBox.ZMin, 6)}
+                for item in chosen
+            ]
+        else:
+            out["parts"] = (
+                [{"base": _group(chosen), "bottom": out["selection"]}] if chosen else []
+            )
     return out
 
 
@@ -1124,6 +1135,7 @@ def _contour_parts(fr, chosen):
                     "base": [[index, [sub]]],
                     "side": "inside" if inside else "outside",
                     "bottom": round(z, 6),
+                    "closed": True,
                 }
             )
         elif sub.startswith("Edge"):
@@ -1149,14 +1161,21 @@ def _contour_parts(fr, chosen):
             edges = [e for _n, e in group]
             z = min(e.BoundBox.ZMin for e in edges)
             side = "outside"
+            closed = False
             try:
                 wire = Part.Wire(Part.__sortEdges__(edges))
-                if wire.isClosed() and _material_outside(shape, edges, z):
+                closed = wire.isClosed()
+                if closed and _material_outside(shape, edges, z):
                     side = "inside"
             except Exception:
                 pass
             parts.append(
-                {"base": [[index, [n for n, _e in group]]], "side": side, "bottom": round(z, 6)}
+                {
+                    "base": [[index, [n for n, _e in group]]],
+                    "side": side,
+                    "bottom": round(z, 6),
+                    "closed": closed,
+                }
             )
     return parts
 
@@ -1344,6 +1363,8 @@ def plan(op, fr=None):
                 )
     if kind == "drill":
         _check_drill_fits(tool, options, heights, resolved["parts"])
+    if kind == "contour2d":
+        _check_contour_sides(options, heights, resolved["parts"])
     depth = heights["top"] - heights["bottom"]
     if kind == "drill":
         start = core.drill_start(heights, fr.stock_box)
@@ -1412,6 +1433,36 @@ def plan(op, fr=None):
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
         _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
     return {"parts": core.engine_plan(kind, options, env), "heights": heights, "warnings": warnings}
+
+
+def _check_contour_sides(options, heights, parts):
+    """2D Contour: refused with why where FreeCAD would fail without a word a person can use,
+    or where the tool would run through the part.
+    - An open edge (not a whole loop) FreeCAD follows only from above it: with the Bottom Height
+      at the edge it said "Profile.ERROR: Check edge selection and Final Depth requirements".
+    - Machine the Other Side on a whole loop of the part puts the tool on the part's side of
+      it (Fission 180 finds the waste side from the solid): before, a 20 mm deep cut all round
+      the part's outline, or round a hole's wall."""
+    hs = options["heights"]
+    for part in parts:
+        if part.get("closed"):
+            continue
+        bottom = heights["bottom"]
+        if part.get("bottom") is not None and hs["bottom"]["from"] == "selection":
+            bottom = float(part["bottom"]) + float(hs["bottom"]["offset"])
+        if part.get("bottom") is not None and bottom > float(part["bottom"]) - 0.01:
+            raise CamError(
+                "The picked edges are not a whole loop, and FreeCAD's 2D Contour follows an "
+                "open edge only down from it: set the Bottom Height lower than the edge (Heights "
+                "tab: Selected contour(s) with an offset of, say, -2 mm), or pick the whole loop "
+                "(one click on an edge takes its loop)."
+            )
+    if options["geometry"].get("flip_side") and any(p.get("closed") for p in parts):
+        raise CamError(
+            "Machine the Other Side puts the tool on the part's side of the picked loop: it would "
+            "cut into the part. Fission 180 already keeps the tool on the waste side (outside an "
+            "outline, inside a hole or pocket): untick Machine the Other Side."
+        )
 
 
 def _check_drill_fits(tool, options, heights, parts):
@@ -1636,11 +1687,12 @@ ENGINE_VERSION = 2
 # chamfer2d 2: the chamfer mill's whole angle given to FreeCAD (it was driven as a 45 degree
 # mill: too deep). drill 2: the cycle starts over the stock when the Feed Height is inside it.
 # parallel 3: its heights found every d / 12 (d / 6 cut a dish's rim; manufacture_core
-# parallel_sample).
+# parallel_sample). slot 2: each pick its own slot (FreeCAD's Slot read the first two only).
 KIND_VERSIONS = {
     "chamfer2d": 2,
     "drill": 2,
     "parallel": 3,
+    "slot": 2,
     "contour3d": 2,
     "contour2d": 2,
     "bore": 2,
@@ -1692,8 +1744,9 @@ def segments(op):
     if not text:
         return []
     key = (op.Document.Name, op.Name)
-    # (the text itself, not when it was made: a toolpath made again within the same second,
-    # or a new operation given a deleted one's name, showed the old moves in Simulate)
+    # (the text itself: when it was generated is known to the second only, and a Face cut 1 mm
+    # deep has a text as long as one cut 2 mm deep: generated again within the second, the old
+    # moves were simulated and left 11 mm of stock for 10)
     stamp = (len(text), hash(text))
     found = _SEGMENTS.get(key)
     if found is not None and found[0] == stamp:
@@ -1705,7 +1758,7 @@ def segments(op):
     return made
 
 
-_SEGMENTS = {}  # (design, operation) -> (when generated, its moves): read once per toolpath
+_SEGMENTS = {}  # (design, operation) -> (its toolpath text's stamp, its moves): read once per toolpath
 
 
 def _engine_tool(options):
@@ -2478,6 +2531,34 @@ def delete_nc_program(obj):
 
 
 # -- simulate ----------------------------------------------------------------------------------
+# operations that cut into the part's edges on purpose (a chamfer, a line traced or engraved)
+INTENDED_CUTS = ("chamfer2d", "trace", "engrave")
+
+
+def part_heights(setup, stock):
+    """The part's top over a simulation's stock grid (setup coordinates), for comparing what
+    Simulate left with the part (ai/workspaces_core.model_heights)."""
+    from .ai import workspaces_core as wc
+
+    fr = frame(setup)
+    triangles = []
+    tolerance = max(0.01, 0.25 * stock.cell)
+    for shape in fr.shapes:
+        points, faces = shape.tessellate(tolerance)
+        triangles += [[tuple(points[i]) for i in face] for face in faces]
+    return wc.model_heights(stock.box, stock.cell, stock.nx, stock.ny, triangles)
+
+
+def compare_with_part(stock, model):
+    """What a simulation left against the part (ai/workspaces_core.compare_stock): gouges
+    (the tool cut into the part) and the stock left on it."""
+    from .ai import workspaces_core as wc
+
+    return wc.compare_stock(
+        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell)
+    )
+
+
 def playback(setup, ops=None, max_cells=None):
     """Fusion's Simulate for `setup` (or some of its operations): a manufacture_sim.Playback
     of their toolpaths against the setup's stock. Operations without an up-to-date toolpath

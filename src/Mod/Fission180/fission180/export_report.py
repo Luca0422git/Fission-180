@@ -803,7 +803,12 @@ def mesh_import_facts(path, mesh, unit=None):
         pass
     ext = os.path.splitext(path or "")[1].lower()
     try:
-        if ext == ".3mf":
+        from . import insert
+
+        known = insert.facts_of_3mf(path) if ext == ".3mf" else None
+        if known is not None:  # (read by Insert Mesh just now)
+            out.update({k: known[k] for k in ("objects", "colours", "file_unit")})
+        elif ext == ".3mf":
             import zipfile
 
             with zipfile.ZipFile(path) as archive:
@@ -824,7 +829,15 @@ def mesh_import_facts(path, mesh, unit=None):
 
 
 def mesh_import_items(path, mesh, unit=None):
-    return core.mesh_items(mesh_import_facts(path, mesh, unit))
+    found = core.mesh_items(mesh_import_facts(path, mesh, unit))
+    try:  # what read_mesh put right in this very file (corners that are no numbers, cut short)
+        from . import insert
+
+        if insert.READ_NOTE["text"] and insert.READ_NOTE.get("path") == path:
+            found.insert(0, {"key": "read", "count": 1, "text": insert.READ_NOTE["text"]})
+    except Exception as exc:
+        log("import report: %s" % exc)
+    return found
 
 
 def shape_notes(shape, notes):

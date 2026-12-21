@@ -1858,11 +1858,62 @@ def qu_seen_check():
     J.pop("qu_panel").destroy()
 
 
+def qu_zoomed_in():
+    """The desktop's camera, which nobody in the headset sees, zoomed far in: Create Sketch's
+    squares took their size from it (0.65 mm in a design never zoomed to fit)."""
+    camera = ctx().view.getCameraNode()
+    for name in ("height", "heightAngle"):
+        field = getattr(camera, name, None)
+        if field is not None:
+            J["qu_camera"] = (name, float(field.getValue()))
+            field.setValue(field.getValue() * 0.001)
+
+
+def _square_seen():
+    """(degrees, room metres) a plane square is across, from the head."""
+    p, c = picker(), ctx()
+    metres = p.size * c.world.scale * 0.001
+    away = math.dist(c.world.to_room(tuple(p.placement.Base)), c.frame.head[0])
+    return math.degrees(math.atan2(metres, away)), metres
+
+
+def _square_fits():
+    degrees, metres = _square_seen()
+    return 5.0 <= degrees <= 16.0 and 0.03 <= metres <= 0.26
+
+
+def qu_size_check():
+    from fission180 import taskui
+
+    h.check("QU a plane square is a comfortable size in the headset, whatever the desktop's camera shows",
+            _square_fits(), _square_seen())
+    size = taskui.handle_size_at(ctx().view, V(0, 0, QT_H), lo=0.0)
+    h.check("QU ... and so is a drag arrow sized in millimetres", 5.0 <= size <= 200.0, size)
+    ctx().world.scale = 0.2
+    mark()
+
+
+qu_size_check.ready = lambda: picker() is not None
+qu_size_check.ready_what = "Create Sketch's plane squares (the desktop's camera zoomed far in)"
+qu_size_check.done = lambda: _square_fits() or frames_since(120)()
+qu_size_check.done_what = "the squares sized again for the world zoomed out to a fifth"
+
+
+def qu_scaled_check():
+    h.check("QU ... also with the world zoomed out to a fifth", _square_fits(), _square_seen())
+    ctx().world.scale = 1.0
+    name, value = J.pop("qu_camera")
+    getattr(ctx().view.getCameraNode(), name).setValue(value)
+    mark()
+
+
+qu_scaled_check.done = lambda: _square_fits() or frames_since(120)()
+qu_scaled_check.done_what = "the squares sized again at true size"
+
+
 def qu_front():
     """A square standing in the air in front of the flat top face: the laser meets it first."""
     p = picker()
-    p._camera = p._camera_key()  # (its zoom timer leaves the size given here)
-    p.resize(140.0)
     J["qu_target"] = target = p.spot("XZ_Plane", 0.0, 0.0)
     world = ctx().world
     hands().then(6, right=_right_ray(world.to_room(tuple(target + V(60.0, -300.0, 150.0))),
@@ -1930,6 +1981,47 @@ qu_square_check.done_what = "the trigger on the square: a sketch, or 30 frames"
 def qu_sketch_check():
     h.check("QU the trigger on it opens a sketch on XY", _plane_name(_sketch_plane()) == "XY"
             and abs(_sketch_plane()[0].z) < 1e-6, (_sketch_plane(), task_name()))
+    # a square corner (100 mm sides) with the desktop's camera zoomed far in: its 90 degree mark
+    import Part
+    import Sketcher
+
+    camera = ctx().view.getCameraNode()
+    name = "height" if hasattr(camera, "height") else "heightAngle"
+    J["qu_camera"] = (name, float(getattr(camera, name).getValue()))
+    getattr(camera, name).setValue(J["qu_camera"][1] * 0.001)
+    sketch = h.in_sketch()
+    first = sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(100, 0, 0)), False)
+    second = sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(0, 100, 0)), False)
+    for what in (("Coincident", first, 1, second, 1), ("Horizontal", first), ("Vertical", second)):
+        sketch.addConstraint(Sketcher.Constraint(*what))
+    App.ActiveDocument.recompute()
+
+
+def _mark_mm():
+    """How far the sketch's right-angle mark reaches (mm), 0 with none drawn."""
+    from fission180 import sketch_mode
+
+    marks = sketch_mode.current().right_angles
+    points = [p.getValue() for p in marks.coords.point.getValues()] if marks.found else []
+    return max([max(abs(c) for c in p) for p in points] or [0.0])
+
+
+def qu_mark_check():
+    h.check("QU a sketch's right-angle mark can be seen in the headset, whatever the desktop's camera shows",
+            2.0 <= _mark_mm() <= 40.0, _mark_mm())
+    name, value = J.pop("qu_camera")
+    getattr(ctx().view.getCameraNode(), name).setValue(value)
+
+
+def _corner_found():
+    from fission180 import sketch_mode
+
+    session = sketch_mode.current()
+    return session is not None and bool(session.right_angles.found)
+
+
+qu_mark_check.ready = _corner_found
+qu_mark_check.ready_what = "the square corner's mark"
 
 
 def qu_broken():
@@ -1959,6 +2051,99 @@ def qu_broken_check():
             (pointer_now and pointer_now.depth, pointer_now and pointer_now.hit, said))
     if pointer_now is not None and not math.isfinite(pointer_now.depth or 0.0):
         pointer_now.depth = None  # (the later steps run also when this one failed)
+
+
+# -- QV: CONSTRUCT's arrow and Animation's Manual Explode arrows, tried with VR's own laser, the
+# desktop's camera (which nobody in the headset sees) zoomed far in ---------------------------
+def _hand_pixel(point):
+    from fission180 import pointer as shared
+
+    return shared.drawn_pixel_mm(ctx().view, point)
+
+
+def qv_offset():
+    from fission180 import construct_ui
+
+    qu_zoomed_in()
+    body = App.ActiveDocument.getObject("Body")
+    top = [i for i, f in enumerate(body.Tip.Shape.Faces, 1) if abs(f.CenterOfMass.z - QT_H) < 1e-6][0]
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(App.ActiveDocument.Name, body.Tip.Name, "Face%d" % top)
+    J["qv"] = construct_ui.start("OffsetPlane")
+    mark()
+
+
+qv_offset.done = lambda: J["qv"] is not None and J["qv"].handle is not None and frames_since(5)()
+qv_offset.done_what = "Offset Plane on the top face, its arrow drawn"
+
+
+def qv_drag():
+    """The trigger on the arrow's middle, pulled 40 mm up, let go."""
+    from fission180 import handle_look_core
+
+    panel = J["qv"]
+    J["qv_from"] = float(panel.values["distance"])
+    foot = panel.handle.base_point()
+    spot = foot + panel.handle.direction * (0.5 * handle_look_core.ARROW_PX * _hand_pixel(foot))
+    up = panel.handle.direction * 40.0
+    hands().then(5, right=_right_on_design(tuple(spot))).then(3, right={"trigger": 1.0})
+    for part in (0.25, 0.5, 0.75, 1.0):
+        hands().then(4, right=_right_on_design(tuple(spot + up * part)))
+    hands().then(4, right={"trigger": 0.0})
+
+
+qv_drag.done = lambda: hands().done()
+qv_drag.done_what = "Offset Plane's arrow dragged with the trigger"
+
+
+def qv_drag_check():
+    moved = float(J["qv"].values["distance"]) - J["qv_from"]
+    h.check("QV the laser takes Offset Plane's arrow where the headset draws it: 40 mm up", 30.0 < moved < 50.0, moved)
+    J.pop("qv").reject()
+
+
+def qv_explode():
+    from fission180 import animation_panels, components
+
+    doc = App.ActiveDocument
+    part = components.new_component(doc, "Lid")
+    body = doc.addObject("PartDesign::Body", "LidBody")
+    part.addObject(body)
+    box = body.newObject("PartDesign::AdditiveBox", "LidBox")
+    box.Length = box.Width = box.Height = 40.0
+    part.Placement = App.Placement(V(-20, -20, QT_H), App.Rotation())
+    doc.recompute()
+    J["qv"] = animation_panels.open_manual_explode(doc)
+    J["qv"].component_clicked(part)
+    mark()
+
+
+qv_explode.done = lambda: J["qv"] is not None and J["qv"].arrows is not None and frames_since(5)()
+qv_explode.done_what = "Manual Explode's arrows on the component"
+
+
+def qv_explode_check():
+    points, centre = J["qv"].arrow_points()
+    room = (points["Z+"] - centre).Length * ctx().world.scale * 0.001
+    away = math.dist(ctx().world.to_room(tuple(centre)), ctx().frame.head[0])
+    degrees = math.degrees(math.atan2(room, away))
+    h.check("QV Manual Explode's arrows are a size a hand can hit in the headset", 3.0 <= degrees <= 12.0,
+            (degrees, room))
+    right_press(_right_on_design(tuple(J["qv"].arrows.dots[[d[0] for d in J["qv"].arrows.dots].index("X+")][1])),
+                "trigger")
+    mark()
+
+
+qv_explode_check.done = lambda: hands().done() and (bool(J["qv"].axes) or frames_since(30)())
+qv_explode_check.done_what = "the trigger on the +X arrow: its axis taken, or 30 frames"
+
+
+def qv_axis_check():
+    axes = list(J["qv"].axes.values())
+    h.check("QV ... and the trigger on one takes its axis", axes == ["X+"], axes)
+    J.pop("qv").reject()
+    name, value = J.pop("qu_camera")
+    getattr(ctx().view.getCameraNode(), name).setValue(value)
 
 
 def qm_end():
@@ -2110,10 +2295,11 @@ STEPS = (
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qt_again, qt_again_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
-    + [qu_clear, qu_clear_check, qu_seen_check]
+    + [qu_clear, qu_clear_check, qu_seen_check, qu_zoomed_in]
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
-    + [qu_front, qu_front_check, qu_beside_check, qu_square, qu_square_check, qu_sketch_check]
+    + [qu_size_check, qu_scaled_check, qu_front, qu_front_check, qu_beside_check, qu_square, qu_square_check, qu_sketch_check, qu_mark_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + [qu_broken, qu_broken_check]
+    + [qv_offset, qv_drag, qv_drag_check, qv_explode, qv_explode_check, qv_axis_check]
     + [qm_end, qj_end]
 )

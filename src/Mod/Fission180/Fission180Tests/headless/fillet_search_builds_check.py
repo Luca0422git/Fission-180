@@ -29,11 +29,11 @@ Prints "[Fission 180] fillet search builds OK|BAD <what>" per check, and "... do
 """
 
 import os
-import time
 
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from fission180 import blend, fillet_robust, fillet_sets, value_limits
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -101,9 +101,9 @@ def _junction(shape):
 def _measured(what, run):
     """run() with the builds it makes counted: (its answer, [(route, size)], seconds)."""
     _COUNT["builds"] = []
-    start = time.time()
+    start = work_clock.start()
     out = run()
-    took = time.time() - start
+    took = work_clock.since(start)
     builds = list(_COUNT["builds"])
     print(
         "[Fission 180] fillet search builds: %s -> %r, %d builds in %.1f s %s"

@@ -556,6 +556,23 @@ def _close_left_transaction(title, failed):
         warn("AI: closing an undo step left open: %s" % exc)
 
 
+def settled_recompute(doc):
+    """Recompute after a change as the window shows it (timeline_ops.recompute): a red step
+    adds nothing and the steps after it still build. FreeCAD's own recompute stops at a red
+    step, so an edit or a new step after one changed nothing in the body (the answer's
+    volume and get_design were stale; without a window nothing settled it later)."""
+    try:
+        from .. import timeline_ops
+
+        timeline_ops.recompute(doc)
+    except Exception as exc:
+        warn("AI: settling the design after a change: %s" % exc)
+        try:
+            doc.recompute()
+        except Exception:
+            pass
+
+
 def _plain(exc):
     text = str(exc).strip() or exc.__class__.__name__
     for prefix in ("Exception: ", "<Exception> "):
@@ -669,6 +686,7 @@ class Context:
         doc.openTransaction(title)
         try:
             value = fn()
+            settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
             doc.commitTransaction()
             _close_left_transaction(title, False)
         except BaseException:
@@ -679,10 +697,6 @@ class Context:
             except Exception:
                 pass
             raise
-        try:
-            doc.recompute()
-        except Exception:
-            pass
         self.host.after_change(doc)
         log(title)
         return value
@@ -740,7 +754,6 @@ class Context:
             failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, False)
             if failed is not None:
                 return bridge_core.error_result("Not done (%s): %s" % (self.title, failed[0]))
-        doc.recompute()
         if builder.body is not None and _alive(builder.body):
             self.host.set_active_body(builder.body)
         self.host.after_change(doc)
@@ -787,6 +800,7 @@ class Context:
             self._follow_formulas(doc, builder, steps, step_id, names_before)
             if limited and self._changed_nothing(doc, before, shapes_before):
                 raise _NoChange(self.title)  # (a shell thicker than the part)
+            settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
             doc.commitTransaction()
             _close_left_transaction(self.title, False)
             return None

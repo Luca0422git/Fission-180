@@ -70,16 +70,31 @@ The question time-out was not tested (no app here that can show questions).
 
 ## For the parent
 
-- Make the AI docs again: first `FISSION180_DOCS_RECORD=1` with the docs runner (recorded answers of
-  get_sketch and set_parameter changed), then `tools/fission180/make_ai_docs.py`. Until then four
-  tests of `test_ai_docs_contract` and those two docs examples fail.
-- Two old checks changed because they were out of date: test_ai_providers used extrude's distance as
-  its "must be above 0" sample (chamfer's now), and design_tools renamed a body whose name the tool
-  used to drop.
+- develop already has every fix of this branch, and its AI docs were made again after that merge.
+- Old checks changed because they were out of date: test_ai_providers and test_recognize_core used a
+  zero or minus extrude distance as their invalid sample; design_tools renamed a body whose name the
+  tool used to drop; ai_sketch_open made a line horizontal that is now held level when drawn.
 
 ## Tests run
 
-TESTS_PLACEHOLDER
+On the last code commit, before the final merge of develop:
+
+- golden summary: {'pass': 720, 'xfail': 2}
+- headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing; agent summary: 81 checks, 0
+  failed; rebuild 178 checks, rebuild-mcp 15 checks, recognize 71 parts: 0 failed
+- docs summary: 259 items, 5 failed (answers whose text changed; the docs were not made again yet)
+- unit, part of it (AI, sketch, recognize, Press Pull): 683 tests, 6 failures: 5 of the AI docs, and
+  the Press Pull speed limit ("2.06 s (under 2 s)") with other suites running beside it. Alone it
+  passes: presspull complex done 266, none BAD
+- GUI: ai_sketch_open 54, ai_design_sketch 77, ai_undo_steps 17: PASS
+
+One commit earlier: all unit tests in two halves (6745 tests, 8 failures: the ones above, plus two
+since fixed) and 22 of 23 GUI scenarios (Pipe, Coil, Gear, parameters, timeline, AI); the 23rd is
+ai_sketch_open, fixed since.
+
+After the final merge of develop: ai agent check done 213, fillet tab done 364, presspull complex done
+266, none BAD; the AI unit tests 628 passed, 10 skipped (the FreeCAD ones: their checks were run
+directly). The golden, full headless and GUI suites were not run again on that merge.
 
 ## Change list
 

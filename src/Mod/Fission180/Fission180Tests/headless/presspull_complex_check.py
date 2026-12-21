@@ -9,11 +9,11 @@ for every failure and "presspull complex done <n>" at the end; "presspull comple
 1d2b2360): an error, a lip or step left in the result, or (100 rounded holes) 38 s."""
 
 import math
-import time
 
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from fission180 import presspull_blends, presspull_core as pp, presspull_local
 
 V = App.Vector
@@ -36,14 +36,14 @@ def _close(a, b, rel=1e-6):
 def _run(what, base, faces, distance, volume, nfaces=None, rel=1e-6, limit=None):
     """Press Pull `faces` of `base` by `distance`: valid, the volume worked out by hand, the
     number of faces, within `limit` seconds."""
-    start = time.time()
+    start = work_clock.start()
     try:
         notes = []
         result = pp.press_pull(base, faces, distance, report=notes)
     except Exception as exc:
         _print(False, "%s: %s" % (what, exc))
         return None
-    took = time.time() - start
+    took = work_clock.since(start)
     print("presspull complex time %s %.2f" % (what, took), flush=True)
     _print(result.isValid(), "%s: a valid solid" % what)
     _print(
@@ -285,13 +285,13 @@ def check_rounds():
     )
     _print(corner > 0, "round corner area")
     balls = [f for f in rounded.Faces if _kind(f) == "Sphere"]
-    start = time.time()
+    start = work_clock.start()
     try:
         pp.press_pull(rounded, balls, 1.0)
         _print(False, "corner balls alone: refused")
     except pp.PressPullError as exc:
         _print("corner" in str(exc), "corner balls alone: refused with why (%s)" % exc)
-    _print(time.time() - start < 1.0, "corner balls alone: refused at once")
+    _print(work_clock.since(start) < 1.0, "corner balls alone: refused at once")
 
 
 def check_many(limit_first=2.0, limit_again=0.9):

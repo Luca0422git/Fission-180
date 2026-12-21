@@ -429,7 +429,17 @@ def _screen_axes(view):
 def _trail_key(doc, board):
     names = tuple(board.get("trails", []))
     acts = tuple(
-        (a["id"], a["start"], a["end"], tuple(a["move"]), a["angle"], bool(a.get("trail_hidden")))
+        (
+            a["id"],
+            a["start"],
+            a["end"],
+            tuple(a["move"]),
+            a["angle"],
+            tuple(a["axis"]),
+            tuple(a["pivot"]),
+            a.get("order"),
+            bool(a.get("trail_hidden")),
+        )
         for a in board["actions"]
         if a["kind"] == "transform"
     )
