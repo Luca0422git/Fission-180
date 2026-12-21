@@ -87,8 +87,9 @@ rows 5, 6, 8).
   Simulation, Manufacture, DWG and video export, and the palette's VR item (VR is always on there).
   One line on the ≡ menu says "Drawings, Simulation and Manufacture are on the PC". A design that has
   a drawing, a study or a setup still opens and keeps them.
-- **No update check on the Quest** (section 20): the Quest app is updated from the PC with
-  `adb install -r`, and Check for Updates says exactly that. **No folder windows** either (the
+- **Updates on the Quest** (section 20; changed 2026-12-21, 0.1.0-beta.4.5.3): the app looks for a
+  newer release's `.apk` at start and on Check for Updates; **Update now** has the headset's browser
+  download it, and opening the download installs it over the app (no PC). **No folder windows** (the
   Quest has no file browser): "Open the folder afterwards" is gone, the message says where the file
   went, 3D Print just saves the file.
 - **Fixed: Fission would have crashed right after the first message box on the Quest** (section 19,
@@ -842,11 +843,17 @@ if it already is; on a PC it never runs and every hook keeps its PC default.
   ≡ menu's main page (under the workspaces) and the File page end with "Drawings, Simulation and
   Manufacture are on the PC". Nothing is deleted: a design with drawings, studies or setups opens
   and keeps them; Command Search still finds the left-out commands (open point below).
-- **Updates** (`update_ui` wrapped): `_start_if_due` logs once "Quest: the automatic update check
-  is off (the Quest app is updated from the PC with adb install -r)"; `start_check` never asks
-  GitHub, and a check a person asked for (Help > Check for Updates) answers "On the Quest, Fission
-  180 is updated from your PC: connect the headset with its USB cable and install the new APK with
-  adb install -r. Your designs and settings stay."
+- **Updates** (`update_ui` wrapped: `_start_if_due`, `start_check`, `install_now`; the same on a phone):
+  the check looks for a newer release's APK instead of the PC's files (`fission180/android_update.py`,
+  rules in `android_update_core.py`): at start once a day (Preferences > General > Updates) and on
+  Check for Updates, a worker thread asks GitHub; a newer release with an APK shows a box in VR
+  "Fission 180 X is out." (+ the release json's line of what changed) [Update now] [Later]. Update now
+  hands the APK's download address to the headset's browser (`QDesktopServices.openUrl`), and the box
+  says to open the download to install it over this app; Later keeps that version away at the next
+  starts. Nothing newer, no internet, GitHub limiting requests: one log line at start, one plain
+  line on Check for Updates. When no browser opens: `quest_shell_core.UPDATES_TEXT` (install the new
+  .apk from the release page in the headset's browser). Installing from inside the app needs the app
+  shell's install permission: next full release (`apk-releases.md`).
 - **Folders** (`export_ui.DESKTOP`): "Open the folder afterwards" (Export) and "Open the folder after
   saving" (3D Print) unticked and their rows hidden (`QFormLayout.setRowVisible`); `open_folder`
   logs where the files are (Export Everything; the export's own message names the folder). 3D

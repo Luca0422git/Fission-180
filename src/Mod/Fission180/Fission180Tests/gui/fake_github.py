@@ -97,22 +97,25 @@ class FakeGitHub:
     # -- what is published -----------------------------------------------------------------
     def publish(self, version, core="testcore", prerelease=True, module=True, installer=True,
                 bad_module_hash=False, manifest=True, extra_kb=0, notes_url="", appimage=False,
-                tag_prefix="fission180-v"):  # fmt: skip
-        """Add a release (newest first) with the files its fission180-release.json describes."""
+                tag_prefix="fission180-v", apk=False, summary=""):  # fmt: skip
+        """Add a release (newest first) with the files its fission180-release.json describes
+        (apk: the Android app too; summary: the json's line of what changed)."""
         tag = tag_prefix + version  # (fission180-exp-vr-v: the VR line)
         names = {
             "installer": "Fission180_v%s-Windows-x86_64-py311-installer.exe" % version,
             "module": "Fission180-quick-update-v%s.zip" % version,
             "appimage": "Fission180_v%s-Linux-x86_64-py311.AppImage" % version,
+            "apk": "Fission180_v%s-Android-arm64.apk" % version,
         }
         data = {
             "installer": b"MZ installer of " + version.encode() + os.urandom(150 * 1024),
             "module": module_zip(extra_kb),
             "appimage": b"\x7fELF AppImage of " + version.encode() + os.urandom((300 + extra_kb) * 1024),
+            "apk": b"PK the Android app of " + version.encode() + os.urandom(64 * 1024),
         }
-        wanted = {"installer": installer, "module": module, "appimage": appimage}
+        wanted = {"installer": installer, "module": module, "appimage": appimage, "apk": apk}
         assets, sha, roles = {}, {}, {}
-        for role in ("installer", "module", "appimage"):
+        for role in ("installer", "module", "appimage", "apk"):
             if not wanted[role]:
                 continue
             roles[role] = names[role]
@@ -127,6 +130,8 @@ class FakeGitHub:
                 "notes_url": notes_url or "https://github.com/%s/releases/tag/%s" % (REPO, tag),
                 "assets": roles, "sha256": sha,
             }  # fmt: skip
+            if summary:
+                record["summary"] = summary
             self.files["/dl/%s/fission180-release.json" % version] = json.dumps(record).encode()
             assets["fission180-release.json"] = self.base + "/dl/%s/fission180-release.json" % version
         entry = {

@@ -135,7 +135,7 @@ class Files(Fixture):
         self.assertIn("**Meta Quest, Android phones and tablets:** `%s`" % name, notes)
         self.assertIn("in the headset's browser", notes)  # (installed in the headset: no PC)
         self.assertNotIn("adb", notes)
-        self.assertIn("does not update itself yet", notes)
+        self.assertIn("**Update now** has the browser download the new `.apk`", notes)
         # what an installed Fission 180's updater reads of it: the roles it knows, the app left out
         read = uc.parse_manifest(made["fission180-release.json"].encode())
         self.assertEqual(sorted(read["assets"]), ["appimage", "installer", "module", "portable"])
@@ -200,7 +200,8 @@ class Built(Fixture):
     def test_the_json_has_the_briefs_shape_and_the_right_hashes(self):
         made = self.build()
         data = json.loads(made["fission180-release.json"])
-        self.assertEqual(list(data), ["version", "tag", "core", "date", "notes_url", "assets", "sha256"])
+        self.assertEqual(list(data), ["version", "tag", "core", "date", "notes_url", "assets", "sha256", "summary"])
+        self.assertEqual(data["summary"], "First public beta.")  # (the Android app's update box shows it)
         self.assertEqual(data["version"], "0.1.0-beta")
         self.assertEqual(data["tag"], "fission180-v0.1.0-beta")
         self.assertEqual(data["core"], "abc1234")
@@ -228,6 +229,22 @@ class Built(Fixture):
         self.assertEqual((same["kind"], same["asset"]), ("module", "Fission180-quick-update-0.1.0-beta.zip"))
         other = uc.plan({"version": "0.0.1", "core": "zzz"}, release, layout)
         self.assertEqual(other["kind"], "installer")
+
+    def test_the_summary_is_one_plain_line_of_what_changed(self):
+        line = self.tool.summary_line
+        self.assertEqual(line("**A VR patch for the Quest: the right-click menu.** All in Fission 180's own\nfiles."),
+                         "A VR patch for the Quest: the right-click menu.")
+        self.assertEqual(line("First public beta. More text\non two lines.\n\n### Sketching\n- Lines."), "First public beta.")
+        self.assertEqual(line("### Fixed\n- The thing that was `broken`.\n- Another."), "The thing that was broken.")
+        self.assertEqual(line("See [the docs](https://example.org) now."), "See the docs now.")
+        long = line("word " * 100)
+        self.assertLessEqual(len(long), 160)
+        self.assertTrue(long.endswith("..."))
+        self.assertEqual(line(""), "")
+        self.assertEqual(line(None), "")
+        # no summary: the key is left out (what older updaters read stays the same)
+        data = json.loads(self.tool.release_json("1.0", "fission180-v1.0", "c", "d", "o/r", {}, {}))
+        self.assertNotIn("summary", data)
 
     def test_sha256sums_is_the_sha256sum_format(self):
         lines = self.build()["SHA256SUMS.txt"].splitlines()

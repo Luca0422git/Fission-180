@@ -576,8 +576,10 @@ def i_hooks():
     h.check("I the phone's leave-out is in (flat mode's start), nothing of it missing",
             status["phone"] and not status["missing"] and not status["installed"], status)
     wanted = ("ribbon_ui.LEAVE_OUT", "search_ui.LEAVE_OUT", "preferences_ui.LEAVE_OUT", "export_ui.LEAVE_OUT",
-              "simulation_ui:enter_workspace", "manufacture_ui:enter_workspace")
-    h.check("I ... in the ribbon, the command search, the shortcuts, the Export dialog and both workspaces",
+              "simulation_ui:enter_workspace", "manufacture_ui:enter_workspace",
+              "update_ui:_start_if_due", "update_ui:start_check", "update_ui:install_now")
+    h.check("I ... in the ribbon, the command search, the shortcuts, the Export dialog, both workspaces and "
+            "the update check (a newer .apk offered: android_update)",
             all(w in status["done"] for w in wanted), status["done"])
     h.check("I ... the Quest's own shell is not (drawings stay on a phone)",
             "browser_core.DRAWINGS" not in status["done"] and "vr_menus.LEAVE_OUT" not in status["done"],
