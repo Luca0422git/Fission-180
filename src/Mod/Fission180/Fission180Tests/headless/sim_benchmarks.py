@@ -1789,6 +1789,131 @@ def check_contact_types(doc, out):
             out.append((text, ok, (force, bonded)))
 
 
+@engine_check("contacts: a body pulled off its contact")
+def check_pulled_off(doc, out):
+    """A bar fixed at its end and a second one held only by its Rough contact with it, pulled
+    away with 100 N: nothing holds it, so the study says so (before 2026-12-21 it "solved" as
+    if the two were glued, 100 N carried by the open contact; 1000 N blamed "two constraints").
+    Pushed on, it solves."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    a = make_body(doc, Part.makeBox(50, 10, 10), "A")
+    b = make_body(doc, Part.makeBox(50, 10, 10, App.Vector(50, 0, 0)), "B")
+    study = sim.create_study(doc)
+    sim.add_item(
+        study, "constraint", "fixed", [(a, one_face(a, lambda f: near(f.CenterOfMass.x, 0)))]
+    )
+    load = sim.add_item(
+        study,
+        "load",
+        "force",
+        [(b, one_face(b, lambda f: near(f.CenterOfMass.x, 100)))],
+        {"direction": "vector", "vector": [1, 0, 0], "magnitude": 100.0},
+    )
+    sim.set_contact(study, a, b, "rough")
+    job = sim.Job(study)
+    job.wait(120)
+    out.append(
+        (
+            "pulled with 100 N: refused with the contact named",
+            job.state == "failed" and "contact" in job.message,
+            (job.state, job.message),
+        )
+    )
+    sim.update_item(load, opts={"vector": [-1, 0, 0]})
+    job = sim.Job(study)
+    job.wait(120)
+    moved = job.summary["stats"]["displacement"]["max"] if job.state == "done" else 0.0
+    hand = 100.0 * 100.0 / (material(study, a)["youngs_mpa"] * 100.0)
+    out.append(
+        (
+            "pushed with 100 N: %.4g mm (hand: %.4g mm, within 6 %%)" % (moved, hand),
+            abs(moved - hand) <= 0.06 * hand,
+            (job.state, job.message),
+        )
+    )
+
+
+@engine_check("results of a load case made or deleted after the solve")
+def check_cases_after_solve(doc, out):
+    """A load case added after the solve has no results: the report shows the solved one (it
+    listed the new case's empty setup beside the other's numbers). One deleted after the solve
+    is not in the report any more (it was, under the name "2")."""
+    import tempfile
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_results as results
+
+    body, study = _cantilever(doc)
+    fixed = [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 0)))]
+    tip = [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 100)))]
+    sim.solve(study)
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180_report_"), "report.html")
+
+    def report():
+        results.write_report(study, path)
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+
+    second = sim.add_load_case(study, "Second")
+    out.append(("one case solved", sim.solved_cases(study) == ["1"], sim.solved_cases(study)))
+    text = report()
+    out.append(("a new case is not in the report", "Second" not in text, ""))
+    out.append(("the solved case's constraint is", "Fixed 1" in text, ""))
+    sim.add_item(study, "constraint", "fixed", fixed)
+    sim.add_item(
+        study,
+        "load",
+        "force",
+        tip,
+        {"direction": "vector", "vector": [0, 0, -1], "magnitude": 50.0},
+    )
+    sim.solve(study)
+    out.append(("both solved", sorted(sim.solved_cases(study)) == ["1", second], ""))
+    out.append(("both in the report", report().count("<h2>Results</h2>") == 2, ""))
+    sim.delete_load_case(study, second)
+    out.append(("deleted: one left", sim.solved_cases(study) == ["1"], sim.solved_cases(study)))
+    out.append(("deleted: one in the report", report().count("<h2>Results</h2>") == 1, ""))
+
+
+@engine_check("a body in two pieces")
+def check_two_pieces(doc, out):
+    """One body made of two blocks 20 mm apart, the first held: the pre-check says that a piece
+    of the body is held by nothing (it was green, and the solve then failed with "every body
+    must be held", which this body was). Held too, it solves."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    shape = Part.makeCompound(
+        [Part.makeBox(10, 10, 10), Part.makeBox(10, 10, 10, App.Vector(30, 0, 0))]
+    )
+    body = make_body(doc, shape)
+    study = sim.create_study(doc)
+    down = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0}
+    end = one_face(body, lambda f: near(f.CenterOfMass.x, 40))
+    sim.add_item(
+        study, "constraint", "fixed", [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 0)))]
+    )
+    sim.add_item(study, "load", "force", [(body, end)], down)
+    errors = [t for level, t in sim.precheck(study) if level == "error"]
+    out.append(
+        ("one piece held by nothing: said so", len(errors) == 1 and "piece" in errors[0], errors)
+    )
+    sim.add_item(
+        study, "constraint", "fixed", [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 30)))]
+    )
+    errors = [t for level, t in sim.precheck(study) if level == "error"]
+    out.append(("both held: no error", not errors, errors))
+    job = sim.Job(study)
+    job.wait(120)
+    out.append(("and it solves", job.state == "done", job.message))
+
+
 @engine_check("contacts: friction and the contact manager's settings")
 def check_contact_settings(doc, out):
     """A pair's own type wins over the study's automatic type; None goes back to it; an

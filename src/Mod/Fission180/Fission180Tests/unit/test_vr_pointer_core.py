@@ -390,6 +390,16 @@ def sample(t, degrees, origin=(0.0, 0.0, 0.0)):
     return (t, origin, (math.sin(a), math.cos(a), 0.0), 1.0)
 
 
+class RayMeetsBox(unittest.TestCase):
+    BOX = (-10.0, -10.0, -110.0, 10.0, 10.0, -100.0)
+
+    def test_reach(self):
+        ray = ((0.0, 0.0, 0.0), (0.0, 0.0, -1.0))
+        self.assertTrue(core.ray_meets_box(ray[0], ray[1], self.BOX))
+        self.assertTrue(core.ray_meets_box(ray[0], ray[1], self.BOX, 105.0))
+        self.assertFalse(core.ray_meets_box(ray[0], ray[1], self.BOX, 90.0))
+
+
 class RestBeforeAPanel(unittest.TestCase):
     """The laser goes from the 3D view onto a VR panel (the number pad on the left hand): the
     view gets back where the laser rested before the quick move there, not where that move left
@@ -427,6 +437,18 @@ class RestBeforeAPanel(unittest.TestCase):
         rest = trail[-1]
         trail += [sample((10 + i) / 72.0, 0.0, (40.0 * (i + 1), 0.0, 0.0)) for i in range(10)]  # mm
         self.assertIs(core.rest_sample(trail, mm_per_m=1000.0), rest)
+
+
+class PickReach(unittest.TestCase):
+    def test_goes_by_the_distance(self):
+        self.assertEqual(core.pick_reach(None, 0.006), 0.006)
+        self.assertAlmostEqual(core.pick_reach(0.25, 0.006), 0.003)
+        self.assertAlmostEqual(core.pick_reach(0.5, 0.006), 0.004)
+        self.assertAlmostEqual(core.pick_reach(1.0, 0.006), 0.008)
+        self.assertAlmostEqual(core.pick_reach(5.0, 0.006), 0.012)
+
+    def test_a_still_laser_keeps_its_reach(self):
+        self.assertEqual(core.pick_reach(0.6, 0.006), core.pick_reach(0.602, 0.006))
 
 
 if __name__ == "__main__":

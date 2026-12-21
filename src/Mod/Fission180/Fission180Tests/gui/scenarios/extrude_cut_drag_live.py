@@ -70,6 +70,8 @@ def setup():
 
 
 def drag():
+    from fission180 import cut_preview
+
     p = xpanel()
     if not h.check("E opens Extrude on the square", p is not None and len(p.profiles) == 1):
         return
@@ -84,9 +86,12 @@ def drag():
         live = q.__dict__.get("_live_view")
         shown = bool(live is not None and live.shown)
         held = bool(q.dragger and q.dragger.dragger.isActive.getValue())
-        row = {"i": i, "held": held, "op": q.operation.currentData(), "live": shown,
+        # (a move that comes late, on a slow machine, counts as a rest: the still picture
+        # takes the live one's place until the next move)
+        still = bool(cut_preview.find(name=cut_preview.NAME))
+        row = {"i": i, "held": held, "op": q.operation.currentData(), "live": shown, "still": still,
                "distance": round(q.distance.value(), 2)}
-        if held and shown and i in (20, 30) and "red" not in s:
+        if held and shown and i >= 20 and "red" not in s:
             red, found = reddish(MIDDLE)
             row["red"] = red
             s["red"] = (red, found)
@@ -108,8 +113,10 @@ def while_dragged():
     h.check("the arrow was held into the part", len(held) > 10, len(held))
     h.check("a Cut while the button is still down", bool(held) and all(x["op"] == "cut" for x in held),
             [(x["i"], x["op"]) for x in held][:8])
-    h.check("its live picture shows at every move", bool(held) and all(x["live"] for x in held),
-            [(x["i"], x["live"]) for x in held if not x["live"]][:8])
+    h.check("the cut's picture shows at every move", bool(held) and all(x["live"] or x["still"] for x in held),
+            [x["i"] for x in held if not (x["live"] or x["still"])][:8])
+    h.check("... nearly always the live one", sum(x["live"] for x in held) * 2 > len(held),
+            [x["i"] for x in held if not x["live"]])
     h.check("in the cut's red", (s.get("live_colors") or (None,))[0] == live_shapes.CUT_COLOR,
             s.get("live_colors"))
     red, found = s.get("red", (False, None))

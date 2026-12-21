@@ -68,7 +68,11 @@ function Wait-ForProcess($id) {
 
 function Start-Program($folder, $name) {
     $bin = Join-Path $folder "bin"
-    Start-Process -FilePath (Join-Path $bin $name) -WorkingDirectory $bin
+    # (.NET's own start: Start-Process takes [ ] in the working folder for a pattern)
+    $info = New-Object System.Diagnostics.ProcessStartInfo (Join-Path $bin $name)
+    $info.WorkingDirectory = $bin
+    $info.UseShellExecute = ($env:OS -eq "Windows_NT")
+    [void][System.Diagnostics.Process]::Start($info)
 }
 
 function Pick-Folder {
@@ -98,7 +102,7 @@ function Find-Installed {
                 Where-Object { $_.PSChildName -match '^Fission180\d*$' })
             foreach ($key in $keys) {
                 $dir = (Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue).'(default)'
-                if ($dir -and (Test-Path (Join-Path $dir "bin")) -and (Test-Path (Join-Path $dir "Mod")) -and
+                if ($dir -and (Test-Path -LiteralPath (Join-Path $dir "bin")) -and (Test-Path -LiteralPath (Join-Path $dir "Mod")) -and
                     ($found -notcontains $dir)) {
                     $found += $dir
                 }
@@ -111,9 +115,18 @@ function Find-Installed {
 function Program-Name($folder) {
     # The program inside: Fission180.exe since the branding pass, FreeCAD.exe before it.
     foreach ($name in @("Fission180.exe", "FreeCAD.exe", "freecad.exe")) {
-        if (Test-Path (Join-Path (Join-Path $folder "bin") $name)) { return $name }
+        if (Test-Path -LiteralPath (Join-Path (Join-Path $folder "bin") $name)) { return $name }
     }
     return ""
+}
+
+function Running-From($folder) {
+    # The processes whose program is inside $folder (not in a folder whose name only starts the
+    # same: C:\Fission180-beta next to C:\Fission180).
+    $inside = $folder.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    return @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        try { $_.Path -and $_.Path.StartsWith($inside, [System.StringComparison]::OrdinalIgnoreCase) } catch { $false }
+    })
 }
 
 function Update-AppsList($folder, $versionFile) {
@@ -249,7 +262,7 @@ try {
         Finish $true "The installer was started."
     }
     $source = Join-Path $here "Fission180"
-    if (-not (Test-Path (Join-Path $source "InitGui.py"))) {
+    if (-not (Test-Path -LiteralPath (Join-Path $source "InitGui.py"))) {
         Finish $false ("The 'Fission180' folder is not next to this script. Unzip the whole download first " +
             "(right-click the .zip > Extract All), then run install_update.cmd from the unzipped folder.")
     }
@@ -281,10 +294,10 @@ try {
 
     $mod = Join-Path $Target "Mod"
     $current = Join-Path $mod "Fission180"
-    if (-not (Test-Path (Join-Path $Target "bin"))) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Target "bin"))) {
         Finish $false "No 'bin' folder in $Target. Pick the Fission 180 folder itself (it contains 'bin' and 'Mod')."
     }
-    if (-not (Test-Path $mod)) { Finish $false "No 'Mod' folder in $Target." }
+    if (-not (Test-Path -LiteralPath $mod)) { Finish $false "No 'Mod' folder in $Target." }
     $program = Program-Name $Target
     if ($program -eq "") {
         Finish $false ("No Fission180.exe or FreeCAD.exe in $Target\bin. Pick the Fission 180 folder " +
@@ -292,9 +305,7 @@ try {
     }
     Write-Host "[Fission 180] program: bin\$program"
 
-    $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
-        try { $_.Path -and $_.Path.StartsWith($Target, [System.StringComparison]::OrdinalIgnoreCase) } catch { $false }
-    })
+    $running = @(Running-From $Target)
     # Fission 180's own python.exe running alone is the AI connector (fission180_mcp.py): Claude
     # Desktop, Gemini CLI or Claude Code start it and keep it while they run, Fission 180 closed
     # or not. Stopping it is harmless: the AI app starts it again when it is opened again.
@@ -311,9 +322,7 @@ try {
                 try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { }
             }
             Start-Sleep -Seconds 1
-            $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
-                try { $_.Path -and $_.Path.StartsWith($Target, [System.StringComparison]::OrdinalIgnoreCase) } catch { $false }
-            })
+            $running = @(Running-From $Target)
         }
     }
     if ($running.Count -gt 0) {
@@ -362,7 +371,7 @@ try {
         Finish $false $accessHelp
     }
 
-    if (Test-Path $current) {
+    if (Test-Path -LiteralPath $current) {
         # Keep a copy of the old version (copying works even when renaming the folder is blocked).
         $backups = Join-Path $Target "Fission180-backups"
         if (-not (Test-Path -LiteralPath $backups)) { New-Item -ItemType Directory -Path $backups -Force | Out-Null }
@@ -404,7 +413,7 @@ try {
     }
 
     $info = Join-Path $current "fission180\build_info.py"
-    if (Test-Path $info) { Get-Content $info | Select-String "COMMIT|DATE" | ForEach-Object { Write-Host "[Fission 180] $_" } }
+    if (Test-Path -LiteralPath $info) { Get-Content -LiteralPath $info | Select-String "COMMIT|DATE" | ForEach-Object { Write-Host "[Fission 180] $_" } }
     Update-AppsList $Target (Join-Path $current "VERSION")
     if ($Restart -and -not $Elevated) {
         try {

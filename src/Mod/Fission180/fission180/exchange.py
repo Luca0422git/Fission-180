@@ -17,7 +17,7 @@ import os
 
 import FreeCAD as App
 
-from . import bodies, components, export, insert, instances, log, warn
+from . import bodies, components, export, insert, instances, log, os_files, warn
 from . import exchange_core as core
 
 IGES_MODE = "write.iges.brep.mode"  # OpenCASCADE: 1 = solids (MSBO), 0 = faces only
@@ -305,7 +305,10 @@ def export_design(doc, path):
         doc.saveCopy(tmp)  # (None in FreeCAD 1.1.4; raises when it fails)
         if not os.path.isfile(tmp):
             raise core.ExchangeError("The design could not be written: %s" % path)
-        os.replace(tmp, path)
+        try:
+            os_files.replace_file(tmp, path)
+        except PermissionError as exc:
+            raise core.ExchangeError(os_files.problem(exc)) from exc
     finally:
         if os.path.isfile(tmp):
             try:

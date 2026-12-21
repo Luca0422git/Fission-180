@@ -16,7 +16,7 @@ import shutil
 import tempfile
 import zipfile
 
-from . import log, warn
+from . import log, os_files, warn
 
 
 class _LazyBodies:
@@ -120,7 +120,7 @@ def unit_factor(unit):
 def safe_name(text, fallback="design"):
     """A file name without the characters Windows and Linux refuse."""
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", (text or "").strip()).strip(". ")
-    return cleaned or fallback
+    return os_files.usable(cleaned) or fallback
 
 
 def with_extension(path, extension):
@@ -319,7 +319,13 @@ def _whole(path):
         yield part
         if not os.path.isfile(part) or os.path.getsize(part) == 0:
             raise ExportError("The file could not be written: nothing came out. Nothing was saved.")
-        os.replace(part, path)
+        try:
+            os_files.replace_file(part, path)
+        except PermissionError as exc:
+            # (the folder takes files, `part` was written there: it is the old file that is held)
+            if os.path.isfile(path):
+                raise ExportError(os_files.held_text(path)) from exc
+            raise
     except OSError as exc:
         raise ExportError(write_problem(exc)) from exc
     finally:

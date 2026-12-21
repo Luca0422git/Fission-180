@@ -139,6 +139,25 @@ class QuietUpdate(unittest.TestCase):
         time.sleep(0.5)
         self.assertFalse(os.path.exists(self.marker()), "a failed update must not restart Fission 180")
 
+    def test_brackets_in_the_name_and_another_fission180_next_door(self):
+        # [ ] are a pattern for PowerShell; ".../fake [new]-beta" starts like ".../fake [new]"
+        target = os.path.join(self.tmp, "fake [new] Pièce")
+        os.rename(self.fake, target)
+        beside = os.path.join(target + "-beta", "bin", "Fission180")
+        os.makedirs(os.path.dirname(beside))
+        shutil.copy(shutil.which("sleep"), beside)
+        other = subprocess.Popen([beside, "60"])
+        try:
+            code, out, _s = self.run_script("-Target", target, "-Restart", "-Quiet", "-NoDialog")
+            self.assertEqual(code, 0, out)
+            self.assertIsNone(other.poll(), "the other Fission 180 was stopped")
+        finally:
+            other.kill()
+            other.wait()
+        self.assertEqual(read(os.path.join(target, "Mod", "Fission180", "InitGui.py")), "new init\n")
+        self.fake = target
+        self.assertTrue(self.wait_for_marker(), "Fission 180 was not started again")
+
     def test_a_folder_that_is_not_fission180_changes_nothing(self):
         empty = os.path.join(self.tmp, "nothing")
         os.makedirs(empty)

@@ -23,8 +23,10 @@ Everything is one undo step.
 """
 import FreeCAD as App
 
+from . import transactions
 from . import bodies
 from . import merge_faces
+from . import parameters
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "DeleteFace"
@@ -343,6 +345,7 @@ def delete_steps(doc, steps):
         _relink_to_base(doc, step, gone)
         _reroute_users(doc, step, gone)
     _freeze_users(doc, gone)
+    parameters.keep_values_of(doc, gone)
     _keep_attached(doc, gone)
     _show_profiles(doc, gone)
     for body in extra:
@@ -386,6 +389,7 @@ def delete_bodies(doc, targets):
                     piece.Split = None  # the pieces keep their shape (the source is gone)
     _keep_attached(doc, gone)
     _freeze_users(doc, gone)
+    parameters.keep_values_of(doc, gone)
     from . import extrude_bodies, move
 
     # An extrude in a deleted body no longer changes the other bodies.
@@ -500,7 +504,7 @@ def _run(doc, found, title, heal):
 
         direct.bake_before_commit(doc)  # a design without history: into the bodies
     except Exception:
-        doc.abortTransaction()
+        transactions.close(doc, abort=True)
         timeline_ops.recompute(doc)
         raise
     doc.commitTransaction()

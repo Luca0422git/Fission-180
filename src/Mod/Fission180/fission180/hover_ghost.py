@@ -74,7 +74,9 @@ def _placed(obj, copied=True):
         return None, None  # the marker stands before its first step: nothing exists yet
     mesh = getattr(obj, "Mesh", None)
     if mesh is not None and obj.isDerivedFrom("Mesh::Feature"):
-        key = ("mesh", obj.Name, mesh.CountFacets, tuple(place.toMatrix().A))
+        # (the area: Smooth and Direct Edit's moves keep the number of faces)
+        size = (mesh.CountFacets, mesh.CountPoints, round(mesh.Area, 6))
+        key = ("mesh", obj.Name, size, tuple(place.toMatrix().A))
         if not copied:
             return None, key
         copy = mesh.copy()
@@ -84,7 +86,9 @@ def _placed(obj, copied=True):
     # counted, not listed: shape.Faces makes a list of every face
     if shape is None or shape.isNull() or not (shape.countElement("Face") or shape.Solids):
         return None, None
-    key = ("shape", obj.Name, shape.hashCode(), tuple(place.toMatrix().A))
+    from . import shape_id
+
+    key = ("shape", obj.Name, shape_id.of(shape), tuple(place.toMatrix().A))
     if not copied:
         return None, key
     copy = shape.copy()

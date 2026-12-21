@@ -662,13 +662,13 @@ def _gravity(sep, doc, direction):
 
 # -- drawing the study ---------------------------------------------------------------------------
 def _study_key(doc, study):
-    from . import simulation
+    from . import shape_id, simulation
 
     if study is None:
         return (doc.Name if doc else None,)
     parts = [doc.Name, study.Name, getattr(study, simulation.STUDY_PROP, "")]
     try:  # the bodies' shapes: an undo of a design step moves the glyphs too
-        parts.append(tuple((b.Name, b.Shape.hashCode()) for b in simulation.study_bodies(study)))
+        parts.append(tuple((b.Name, shape_id.of(b.Shape)) for b in simulation.study_bodies(study)))
     except Exception:
         pass
     parts.append(simulation.active_case(study))

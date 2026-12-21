@@ -71,7 +71,9 @@ SWEEP_KEYS = (
 def draw_curves(sketch, curves, where="curves", construction=False):
     """Add open curves and points ({"line": [x1, y1, x2, y2]}, {"arc": [cx, cy, r, a0, a1]},
     {"circle": [cx, cy, r]}, {"point": [x, y]}, {"polyline": [[x, y], ...]}) to a sketch;
-    the "sf_curves" step and the AI tool that draws in an existing sketch use it."""
+    the "sf_curves" step and the AI tool that draws in an existing sketch use it. Curves whose
+    ends meet are joined, level and upright lines kept so (core.join_curves)."""
+    first = len(sketch.Geometry)
     for item in curves:
         if "line" in item:
             x1, y1, x2, y2 = item["line"]
@@ -96,6 +98,9 @@ def draw_curves(sketch, curves, where="curves", construction=False):
             raise BuildError("%s: unknown curve %r" % (where, item))
         for geo in geometry:
             sketch.addGeometry(geo, construction)
+    from . import core
+
+    core.join_curves(sketch, first)
 
 
 def op_sf_curves(self, step):

@@ -33,6 +33,7 @@ POINT_TYPES = ("App::Point", "PartDesign::Point", "Part::DatumPoint")
 UNIT_MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
 PRECISIONS = ["0", "0.1", "0.12", "0.123", "0.1234", "0.12345", "0.123456", "0.1234567"]
 DEFAULT_PRECISION = 3
+PARALLEL = 1e-9  # the sine of the angle below which two directions are the same
 
 
 class MeasureError(ValueError):
@@ -441,28 +442,136 @@ def _shape(e, other):
     return Part.Vertex(e.point)
 
 
-def _plane_gap(e1, e2):
-    """Distance between two parallel endless planes, or None."""
-    if e1.kind != "plane" or e2.kind != "plane":
+def _endless(e1, e2):
+    """(distance, (p1, p2)) between two endless things (planes, axes), worked out from their
+    positions and directions; None when one of them is not endless. Never from finite
+    stand-ins: two planes 100 mm apart and half a degree out of parallel meet 11 m away,
+    past any stand-in, and the distance read 91 mm instead of 0."""
+    if e1.kind not in ("plane", "axis") or e2.kind not in ("plane", "axis"):
         return None
-    n1, n2 = V(e1.direction), V(e2.direction)
-    n1.normalize()
-    n2.normalize()
-    if n1.cross(n2).Length > 1e-9:
-        return 0.0
-    return abs((e2.point - e1.point).dot(n1))
+    p1, p2 = V(e1.point), V(e2.point)
+    d1, d2 = V(e1.direction), V(e2.direction)
+    d1.normalize()
+    d2.normalize()
+    if e1.kind == "plane" and e2.kind == "plane":
+        across = d1.cross(d2)
+        if across.Length <= PARALLEL:
+            gap = (p2 - p1).dot(d1)
+            return abs(gap), (p1, p1 + d1 * gap)
+        # the point of the line they meet in that is nearest to the first plane's origin
+        down = across.cross(d1)  # in the first plane, towards the second
+        met = p1 + down * ((p2 - p1).dot(d2) / down.dot(d2))
+        return 0.0, (met, V(met))
+    if e1.kind == "axis" and e2.kind == "axis":
+        across = d1.cross(d2)
+        if across.Length <= PARALLEL:
+            on2 = p2 + d2 * (p1 - p2).dot(d2)
+            return (on2 - p1).Length, (p1, on2)
+        k = across.dot(across)
+        on1 = p1 + d1 * ((p2 - p1).cross(d2).dot(across) / k)
+        on2 = p2 + d2 * ((p2 - p1).cross(d1).dot(across) / k)
+        gap = (on2 - on1).Length
+        return (0.0, (on1, V(on1))) if gap < 1e-9 else (gap, (on1, on2))
+    if e1.kind == "axis":
+        gap, (on2, on1) = _endless(e2, e1)
+        return gap, (on1, on2)
+    lean = d1.dot(d2)  # a plane and an axis
+    if abs(lean) <= PARALLEL:
+        gap = (p2 - p1).dot(d1)
+        return abs(gap), (p2 - d1 * gap, p2)
+    met = p2 + d2 * ((p1 - p2).dot(d1) / lean)
+    return 0.0, (met, V(met))
+
+
+# -- cones ---------------------------------------------------------------------------------------
+# OpenCASCADE's distToShape misses the nearest points of a cone's side now and then (about one
+# pose in fifty of a cone that runs to a point, up to 3 % too far: it answers with a corner or
+# the rim instead). Each cone's side is tried again: a grid of points on it against points of the
+# other shape, and from the nearest pairs back and forth between the two (the nearest point on
+# the other shape, the nearest on this one...), which only ever gets shorter.
+MAX_CONES = 24
+MAX_POINTS = 3000
+
+
+def _cone_faces(shape):
+    return [f for f in shape.Faces if _surface_name(f) == "Cone"]
+
+
+def _grid(face, around=24, along=8):
+    u0, u1, v0, v1 = face.ParameterRange
+    found = []
+    for i in range(around + 1):
+        for j in range(along + 1):
+            u, v = u0 + (u1 - u0) * i / around, v0 + (v1 - v0) * j / along
+            if face.isPartOfDomain(u, v):
+                found.append(face.valueAt(u, v))
+    return found
+
+
+def _points_of(shape):
+    """Points spread over a shape, to start from (never the answer itself)."""
+    if not shape.Faces:
+        found = [v.Point for v in shape.Vertexes]
+        for edge in shape.Edges:
+            if not edge.Degenerated and edge.Length > 1e-9:
+                found += list(edge.discretize(33))
+    else:
+        found = []
+        for face in shape.Faces:
+            flat = flat_faces.flat(face)
+            found += _grid(face, 6, 6) if flat else _grid(face, 16, 8)
+            for edge in face.Edges:
+                if not edge.Degenerated and edge.Length > 1e-9:
+                    found += list(edge.discretize(9))
+    step = len(found) // MAX_POINTS + 1
+    return found[::step]
+
+
+def _walk(face, other, start):
+    """(distance, (on the face, on the other)) going back and forth from a point of the
+    other shape until it gets no shorter."""
+    import Part
+
+    at, best, pair = start, None, None
+    for _ in range(400):
+        _d, near, _i = face.distToShape(Part.Vertex(at))
+        here = V(near[0][0])
+        dist, near, _i = other.distToShape(Part.Vertex(here))
+        at = V(near[0][0])
+        if best is not None and dist > best - 1e-11:
+            break
+        best, pair = dist, (here, at)
+    return best, pair
+
+
+def _nearer(s1, s2, dist, pts):
+    """(dist, pts) of distToShape, or a shorter one found on a cone's side."""
+    for face_side, other, swap in ((s1, s2, False), (s2, s1, True)):
+        cones = _cone_faces(face_side)
+        if not cones or len(cones) > MAX_CONES:
+            continue
+        spread = _points_of(other)
+        for cone in cones:
+            pairs = []
+            for p in _grid(cone):
+                q = min(spread, key=lambda x: (x - p).dot(x - p), default=None)
+                if q is not None:
+                    pairs.append(((q - p).Length, q))
+            pairs.sort(key=lambda x: x[0])
+            for _rough, start in pairs[:3]:
+                found, pair = _walk(cone, other, start)
+                if found is not None and found < dist - 1e-7:
+                    dist = found
+                    pts = (pair[1], pair[0]) if swap else pair
+    return dist, pts
 
 
 def relation(e1, e2):
     """{"distance", "angle" (or None), "dx", "dy", "dz", "points": (p1, p2)} for two
     entities: the minimum distance between them and where it is."""
-    gap = _plane_gap(e1, e2)
-    if gap is not None and gap > 0:
-        n = V(e1.direction)
-        n.normalize()
-        p1 = e1.point
-        p2 = p1 + n * ((e2.point - p1).dot(n))
-        dist, pts = gap, (p1, p2)
+    endless = _endless(e1, e2)
+    if endless is not None:
+        dist, pts = endless
     else:
         s1, s2 = _shape(e1, e2), _shape(e2, e1)
         try:
@@ -472,6 +581,8 @@ def relation(e1, e2):
         if not pairs:
             raise MeasureError("Could not measure between these.")
         pts = (V(pairs[0][0]), V(pairs[0][1]))
+        if dist > 1e-7:
+            dist, pts = _nearer(s1, s2, dist, pts)
     delta = pts[1] - pts[0]
     return {
         "distance": float(dist),
