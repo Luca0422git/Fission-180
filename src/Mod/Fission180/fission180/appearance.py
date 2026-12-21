@@ -381,14 +381,16 @@ def move_identity(place, tol=1e-12):
     return place.Base.Length < tol and abs(place.Rotation.Angle) < tol
 
 
-def copy_body_appearance(source, target):
-    """A body made from another (a copy, a split-off piece) looks the same, its faces too
-    (a copy's: a painted wheel's copies lost the paint of its faces)."""
+def copy_body_appearance(source, target, in_place=False):
+    """A body made from another (a copy, a split-off piece) looks the same, its faces too (a
+    painted wheel's copies lost the paint of its faces). in_place: it stands where the source
+    stood (a piece, a Combine's new body)."""
     data = get(source)
     try:
         from . import appearance_faces
 
-        data["faces"] = appearance_faces.for_copy(source)
+        make = appearance_faces.for_piece if in_place else appearance_faces.for_copy
+        data["faces"] = make(source)
     except Exception:
         data["faces"] = []
     if "mapping" not in data:

@@ -195,6 +195,19 @@ def for_copy(source):
     return out
 
 
+def for_piece(source):
+    """The entries for a body that stands where body `source` stood (a piece split off it, a
+    Combine's new body): the source's own, looked for on the source's steps first ("of")."""
+    from . import appearance
+
+    out = []
+    for entry in appearance.get(source)["faces"]:
+        new = {key: entry[key] for key in ("point", "normal", "frame", "look") if key in entry}
+        new.update(of=source.Name, inner=entry)
+        out.append(new)
+    return out
+
+
 def _of_copy(part, name):
     """The faces of the copy that are the original's face `name`."""
     found = set()
@@ -288,6 +301,23 @@ def _onward(steps, parts, found, j):
     return here
 
 
+def _of_source(entry, steps, part):
+    """The faces of a piece's first step that lie on the entry's face as the body it came
+    from had it, on the newest of that body's steps that still had it there."""
+    from . import bodies
+
+    source = steps[0][0].Document.getObject(entry["of"])
+    if not bodies.is_body(source) or source is bodies.body_of(steps[0][0]):
+        return set()
+    theirs = solid_steps(source)
+    there = covered(entry["inner"], theirs)
+    for (step, _m, _f), faces in zip(reversed(theirs), reversed(there)):
+        found = _next(_faces_of(step.Shape), faces, part, None) if faces else set()
+        if found:
+            return found
+    return set()
+
+
 def _covered_on_copy(entry, steps, parts):
     """covered() for an entry of for_copy(): found by name on the copy's first step."""
     found = [set() for _ in steps]
@@ -310,6 +340,11 @@ def covered(entry, steps):
 
     if entry.get("copied"):
         return _covered_on_copy(entry, steps, parts)
+    if entry.get("of") and steps:
+        found[0] = _of_source(entry, steps, parts[0]) or by_point(0)
+        for j in range(1, len(steps)):
+            found[j] = _onward(steps, parts, found, j) or by_point(j)
+        return found
     home = [k for k, (step, _m, _f) in enumerate(steps) if step.Name == entry.get("step")]
     if not home:  # an older entry, or its step was deleted
         return [by_point(k) for k in range(len(steps))]

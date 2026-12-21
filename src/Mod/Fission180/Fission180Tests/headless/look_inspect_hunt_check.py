@@ -31,7 +31,8 @@ J  The read-out at the corner of the view gives what Measure gives: a round side
    without the line where it closes on itself (82.832 for 62.832), two pointed cones' distance,
    the angle of a shaft against a slanted face.
 K  A painted face is painted on a copy too: a pasted occurrence of its component, a Create Copy
-   turned over, a copy of that copy; the original made taller: they follow.
+   turned over, a copy of that copy; the original made taller: they follow. A body split in
+   two: both pieces keep the paint, also made taller; a piece split again too.
 Prints "hunt check OK|BAD <what>" per check and "hunt check done <n>".
 """
 
@@ -544,8 +545,49 @@ def _k_copies():
         App.closeDocument(doc.Name)
 
 
+def _k_pieces():
+    from fission180 import appearance as looks
+    from fission180 import split
+
+    doc = App.newDocument("HuntPieces")
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 40, 30, 10
+        doc.recompute()
+        red = dict(looks.custom((1, 0, 0)), label="red")
+        looks.set_faces(body, box, [_face_at(box, 5, 5, 10)], red)
+
+        def cut_at(owner, x):
+            plane = owner.newObject("PartDesign::Plane", "Cut")
+            plane.Placement = App.Placement(V(x, 0, 0), App.Rotation(V(0, 1, 0), 90))
+            doc.recompute()
+            made = split.build({"body": owner, "tools": [(plane, "")]})
+            doc.recompute()
+            return split.piece_bodies(made)[0]
+
+        def left(owner):
+            return min(f.BoundBox.XMin for f in owner.Tip.Shape.Faces)
+
+        other = cut_at(body, 16)
+        for height in (10, 14):
+            box.Height = height
+            doc.recompute()
+            for owner in (body, other):
+                want = {(8, 15, height) if left(owner) < 1 else (28, 15, height): "red"}
+                got = _painted(owner, owner.Tip)
+                _print(got == want, "K a piece, %d high: %s" % (height, got))
+        half = body if left(body) > 1 else other
+        for owner in (half, cut_at(half, 30)):
+            want = {(23, 15, 14) if left(owner) < 20 else (35, 15, 14): "red"}
+            got = _painted(owner, owner.Tip)
+            _print(got == want, "K a piece split again: %s" % got)
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails, _f_decals, _g_face_looks, _h_density, _i_properties, _j_readout, _k_copies):
+    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails, _f_decals, _g_face_looks, _h_density, _i_properties, _j_readout, _k_copies, _k_pieces):
         try:
             part()
         except Exception as exc:

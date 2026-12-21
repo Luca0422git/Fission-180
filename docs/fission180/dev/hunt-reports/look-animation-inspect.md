@@ -72,7 +72,8 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
     Measure's own rules (pointed cones, slanted round parts). Check: J.
 24. **A copy lost the paint of its faces**: a pasted or patterned component, Create Copy, a body inserted
     from another design. The copy's faces are now found by FreeCAD's name of the original's and follow its
-    size. Check: K.
+    size. The same for a piece split off a body (its faces are looked for on the body it came from) and
+    the new body of a Combine. Check: K.
 
 ## Found, not fixed
 
@@ -80,11 +81,12 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
   (0.0002 mm on a 20 mm spline block). The exact measuring takes 1-2 s for a big free-form body, and this
   runs after every recompute, so it was left.
 
-- A piece split off a body, and the body a Combine makes with New Body, may still lose their painted faces
-  (their faces have new names); the body that was split keeps its own.
 - Painting the original after a copy was made does not paint the copies (in Fusion occurrences share their
   look). A change of behaviour, for Luca to decide.
 - A decal in an older design keeps its old picture (with the stray stripe) until its body is computed again.
+
+- Display Component Colors: deleting a component moves the colours of the ones made after it one on (the
+  colour comes from a component's place in the list). Read in the code, not changed.
 
 ## Not reproduced
 
@@ -111,4 +113,4 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 - Hidden bodies no longer count in Center of Mass or show stripes and component colours.
 - Properties gives the exact length, width and height of round and free-form bodies.
 - The selection read-out gives the same loop length, distance and angle as Measure.
-- Copies of a component or a body keep the colours of its painted faces.
+- Copies of a component or a body, and the pieces of a split one, keep the colours of painted faces.
