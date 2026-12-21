@@ -554,6 +554,12 @@ def theme_changed():
             except Exception as exc:
                 warn("sketch colours: %s" % exc)
     _state["neon_written"] = neon
+    try:
+        from . import sketch_line_look
+
+        sketch_line_look.repaint_all()
+    except Exception as exc:
+        warn("sketch colours: %s" % exc)
 
 
 def _save_and_apply(params):
@@ -710,6 +716,9 @@ class _AppObserver:
     the display options and open the dimension box. Only schedules work."""
 
     def slotChangedObject(self, obj, prop):
+        if prop == "Visibility":
+            _note_eye(obj)
+            return
         session = _state["session"]
         if session is None or session.closed:
             return
@@ -750,6 +759,7 @@ class _AppObserver:
 
     def slotUndoDocument(self, doc):
         self._settled(doc, "undo")
+        _keep_shown(doc)
         _merge_recompute_step(doc, undo=True)
 
     def slotRedoDocument(self, doc):
@@ -777,6 +787,75 @@ GLUED_STEPS = (RECOMPUTE_STEP, INFER_STEP)
 # the lines", with Fission 180's own inferred constraints glued in front of them).
 AUTO_STEP = "Add Auto-Constraints"
 _merging = {"busy": False}
+
+
+# While a sketch is open the part made from it is hidden (show_design_at). Finish Sketch shows
+# it again, and FreeCAD records that inside its "Sketch recompute" step: Ctrl+Z after Finish
+# Sketch took it back too, and the whole part was gone from the view, its eye closed
+# (2026-12-21). What is shown is no part of the sketch's change: it stays as it was.
+_eyes = {
+    "known": {},  # (design, object) -> shown, as FreeCAD last said
+    "flips": [],  # (design, object, shown before) since the last event
+    "armed": False,
+}
+
+
+def _note_eye(obj):
+    """Something was shown or hidden; what an Undo flips comes right before its signal."""
+    try:
+        key, shown = (obj.Document.Name, obj.Name), bool(obj.Visibility)
+        before = _eyes["known"].get(key)  # (FreeCAD also says "changed" to what it was)
+        _eyes["known"][key] = shown
+        if before is None or before == shown:
+            return
+        _eyes["flips"].append(key + (before,))
+        if not _eyes["armed"]:
+            _eyes["armed"] = True
+            QtCore.QTimer.singleShot(0, _forget_eyes)
+    except Exception:
+        pass
+
+
+def _forget_eyes():
+    _eyes["flips"], _eyes["armed"] = [], False
+    if len(_eyes["known"]) > 5000:  # (closed designs' objects)
+        open_now = set(App.listDocuments())
+        _eyes["known"] = {k: v for k, v in _eyes["known"].items() if k[0] in open_now}
+
+
+def _keep_shown(doc):
+    """After an Undo of the step FreeCAD records as a sketch closes: what it showed or hid is
+    shown again as before the Undo. (Only the first flip of an object counts: showing one step
+    of a body hides the one shown before.)"""
+    try:
+        if not doc.RedoNames or doc.RedoNames[0] != RECOMPUTE_STEP:
+            return
+        before = {}
+        for doc_name, name, shown in _eyes["flips"]:
+            if doc_name == doc.Name:
+                before.setdefault(name, shown)
+        _eyes["flips"] = []
+        if before:
+            doc_name = doc.Name
+            QtCore.QTimer.singleShot(0, lambda: _show_as_before(doc_name, before))
+    except Exception as exc:
+        warn("undo: %s" % exc)
+
+
+def _show_as_before(doc_name, before):
+    try:
+        if doc_name not in App.listDocuments():
+            return
+        doc = App.getDocument(doc_name)
+        for wanted in (False, True):  # (the hidden ones first: a body shows one step)
+            for name, shown in before.items():
+                obj = doc.getObject(name)
+                if shown is not wanted or obj is None or obj.ViewObject is None:
+                    continue
+                if bool(obj.ViewObject.Visibility) != shown:
+                    obj.ViewObject.Visibility = shown
+    except Exception as exc:
+        warn("undo: %s" % exc)
 
 
 def _count_splines(sketch):

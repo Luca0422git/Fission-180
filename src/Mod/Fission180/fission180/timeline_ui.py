@@ -933,6 +933,7 @@ class TimelineWidget(QtWidgets.QWidget):
             # the design is already as built: no rebuild, which took 15-23 s on big designs)
             if stale and not undo_fast.settle_without_rebuild(doc):
                 ops.recompute_kept(doc)
+            ops.remember_references(doc)  # (nothing was rebuilt: what the next edit starts from)
             ops.show_marker_state(doc)  # sketches/planes drawn as the marker says
             self.refresh(force=True)
         except Exception as exc:

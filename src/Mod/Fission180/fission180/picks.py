@@ -387,6 +387,42 @@ def refind(obj, props=None, exact=False):
     return bool(changed) or projected
 
 
+def reattach(doc):
+    """Sketches (a Hole's own point sketch too) that lost the face they lie on though it is
+    still there, in the very same place: put on it again. True when one was. A Delete or a
+    Suppress pauses the finding again (what they take away must stay lost), but it also renames
+    faces it does not touch: a plate joined to a pipe, the pipe deleted, and the plate's screw
+    holes hung on a name that was gone: the holes and the deleted pipe stayed in the part and
+    nothing said why (2026-12-21)."""
+    import json
+
+    from . import refind as finder
+
+    changed = False
+    for sketch in doc.findObjects("Sketcher::SketchObject"):
+        prop = "AttachmentSupport"
+        try:
+            picked = _picks(sketch, prop)
+            if not picked or PICKS not in sketch.PropertiesList or not _lost(picked):
+                continue
+            if not watched(sketch):
+                continue
+            rows = json.loads(getattr(sketch, PICKS, "") or "{}").get(prop) or []
+            there = True
+            for linked, sub in picked:
+                short = curves._element(sub)
+                if not (sub.startswith("?") or not curves._exists(linked, short)):
+                    continue
+                rec = next((r for n, s, r in rows if n == linked.Name and s == short), None)
+                found = finder.find_again(finder.pool_of(linked.Shape), rec) if rec else None
+                there = there and found is not None and found.why == "in the same place"
+            if there and curves.refind(sketch, [prop], memory=PICKS):
+                changed = True
+        except Exception as exc:
+            log("%s: could not look for its face: %s" % (sketch.Label, exc))
+    return changed
+
+
 def _refind_projected(sketch, exact=False):
     """The projected curves of `sketch` whose element FreeCAD lost, projected again from the
     element found again (refind.find_again); the constraints on each lost curve move to its

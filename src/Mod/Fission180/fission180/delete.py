@@ -474,6 +474,7 @@ def _run(doc, found, title, heal):
         raise DeleteError(found.get("refused") or "Select what to delete.")
     if not doc.UndoMode:
         doc.UndoMode = 1
+    timeline_ops.remember_references(doc)  # the steps after the gap keep their places (settle)
     doc.openTransaction(timeline_ops.transaction_title(title))  # (an AI call names it)
     made = []
     try:
