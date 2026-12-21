@@ -46,6 +46,8 @@ def main():
         case_a_taper_under_later_steps,
         case_undo_of_an_edit_that_moved_later_picks,
         case_a_thicker_plate_keeps_the_bevel_at_the_holes_mouth,
+        case_steps_switched_off_and_on_under_a_bevel,
+        case_a_hole_before_a_shell_deleted,
     ]
     for case in cases:
         try:
@@ -424,3 +426,74 @@ def case_a_thicker_plate_keeps_the_bevel_at_the_holes_mouth():
         call("edit_step", {"step": "Extrude1", "set": {"distance": z}})
         _print(height() == z, "the plate %d mm thick: the bevel at z = %s" % (z, height()))
     _print(_summary(doc) == plain, "... and the part as at first: %s" % _summary(doc))
+
+
+def case_steps_switched_off_and_on_under_a_bevel():
+    """A tray (a drafted box, shelled) with three holes through its floor, its bottom face pulled
+    1 mm, the holes bevelled at the bottom. Press Pull, then Shell, off and on again: the bevels
+    stay on the rims of the holes at the bottom. FreeCAD kept the names Edge25 to Edge27, by
+    then other edges (a rim inside, two straight edges), and the bevel stayed on those."""
+    from fission180 import timeline_ops as ops
+
+    call("new_design", {"name": "Tray"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 80, 50]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 20})
+    walls = {"along": [0, 0, 1], "type": "plane", "count": 4}
+    call("draft", {"plane": "XY", "faces": walls, "angle": 2})
+    call("shell", {"faces": TOP, "thickness": 2})
+    call("create_sketch", {"plane": "XY", "geometry": [{"circle": [15, 15, 2]}]})
+    call("extrude", {"profile": "Sketch2", "distance": 2, "operation": "cut"})
+    row = {"direction": "X", "quantity": 3, "distance": 20, "distribution": "spacing"}
+    call("rectangular_pattern", row | {"features": ["Extrude2"]})
+    low = {"axis": "z", "value": "min"}
+    call("press_pull", {"faces": {"normal": [0, 0, -1], "at": low, "count": 1}, "distance": 1})
+    rims = {"type": "circle", "radius": 2, "at": low, "count": 3}
+    text, error = call("chamfer", {"edges": rims, "distance": 0.3})
+    doc = App.ActiveDocument
+    plain = _summary(doc)
+    _print(not error, "a tray with three bevelled holes: %s" % text[:100])
+
+    def bevelled():
+        base, subs = doc.getObject("Chamfer1").Base
+        out = []
+        for sub in subs:
+            edge = base.Shape.getElement(sub.lstrip("?"))
+            centre = getattr(edge.Curve, "Center", None)
+            out.append(tuple(round(v, 6) for v in centre) if centre else "a straight edge")
+        return sorted(out, key=str)
+
+    for name, z in (("PressPull1", 0), ("Shell1", -1)):
+        ops.suppress(doc, [name])
+        off = [n for n, s in _summary(doc).items() if s[1]]
+        want = [(15, 15, z), (35, 15, z), (55, 15, z)]
+        _print(
+            off == [name] and bevelled() == want,
+            "%s off: the bevels at the bottom rims: %s (off: %s)" % (name, bevelled(), off),
+        )
+        ops.unsuppress(doc, [name])
+        _print(_summary(doc) == plain, "%s on: the tray as before: %s" % (name, bevelled()))
+
+
+def case_a_hole_before_a_shell_deleted():
+    """A drafted box shelled open at the top; a hole cut before the Shell, deleted again. The
+    watch that switches a broken shell to Fission 180's own (shell_rescue, on in the window)
+    came in the middle of the delete, with the Shell on a side face for a moment: a new Shell,
+    open at the side."""
+    from fission180 import shell_rescue, timeline_ops as ops
+
+    shell_rescue.install()
+    call("new_design", {"name": "Open"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 80, 50]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 20})
+    walls = {"along": [0, 0, 1], "type": "plane", "count": 4}
+    call("draft", {"plane": "XY", "faces": walls, "angle": 2})
+    text, error = call("shell", {"faces": TOP, "thickness": 2})
+    doc = App.ActiveDocument
+    plain = _summary(doc)
+    _print(not error, "a drafted box, open at the top: %s" % text[:100])
+    _roll_after(doc, "Draft1")
+    hole = {"kind": "cylinder", "plane": "XY", "x": 40, "y": 40, "diameter": 6, "height": 60}
+    call("primitive", hole | {"operation": "cut"})
+    call("roll_timeline", {"to": "end"})
+    ops.delete(doc, ["Primitive1"])
+    _print(_summary(doc) == plain, "a hole cut before the Shell, deleted: as before it: %s" % _summary(doc))

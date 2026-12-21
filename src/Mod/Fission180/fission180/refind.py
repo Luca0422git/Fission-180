@@ -47,6 +47,7 @@ RADIUS = 2.0  # a radius up to this many times smaller or bigger
 SIZE = 5.0  # an area or a length up to this many times smaller or bigger
 OTHERS = 400  # alike elements remembered with an element at most (beyond: counted only)
 VERSION = 2
+TOGETHER = "moved with the others like it"
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
@@ -422,6 +423,29 @@ class Found:
         return "Found(%r, %r)" % (self.name, self.why)
 
 
+def another_now(pool, name, rec):
+    """True when the element called `name` is not the one `rec` remembers but another: of
+    another kind or size, facing another way, between other faces; one of those like it, where that one was all
+    along; or anywhere else while one like it stands exactly where the remembered one was.
+    (A step that keeps no names of its own, a Press Pull, switched off or taken out before a
+    bevel: FreeCAD keeps "Edge25", by then another edge, and builds on it without a word.)"""
+    kind = kind_of(name)
+    if not kind or rec.get("k") != kind or "c" not in rec:
+        return False
+    index = int(name[len(kind) :])
+    here = pool.place_rec(kind, index)
+    scale = _scale(pool.box() or rec.get("b"))
+    if _same_place(rec, here, scale):
+        return False
+    alike = pool.alike(kind, rec)
+    if index not in alike:
+        return True
+    for o in rec.get("o") or []:
+        if _same_place({"c": o[:3], "s": o[3]}, here, scale):
+            return True
+    return any(_same_place(rec, pool.place_rec(kind, i), scale) for i in alike)
+
+
 def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
     """The name of the element the remembered one is when it and every other lost one like it
     moved the same way to the new ones (a plate made thicker lifts the mouth and the bottom
@@ -489,7 +513,7 @@ def find_again(pool, rec, taken=()):
         return Found(None, "gone: nothing like it is left")
     moved = _moved_together(pool, kind, rec, lost_others, alike, scale, taken)
     if moved is not None:
-        return Found(moved, "moved with the others like it", len(alike))
+        return Found(moved, TOGETHER, len(alike))
     if box_old and box_new:
         here = _where(rec["c"], box_old)
 

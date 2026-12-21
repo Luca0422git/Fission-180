@@ -1696,13 +1696,17 @@ def _picks_paused(fn):
         from . import picks
 
         name = doc.Name
+        if name in _REFS_HELD:
+            return fn(doc, *args, **kwargs)  # (a delete inside a delete: one operation)
         remember_references(doc)  # as they are before it: the steps after a gap keep them
+        picks.operation_begins(doc)
         _REFS_HELD.append(name)
         try:
             with picks.paused():
                 result = fn(doc, *args, **kwargs)
         finally:
             _REFS_HELD.remove(name)
+            picks.operation_ends(name)
         try:
             remember_references(doc)  # as the operation left the design
         except Exception:
@@ -1725,6 +1729,11 @@ def recompute_kept(doc):
         if not changed:
             break
         recompute(doc)
+    if picks.operating(doc):
+        from . import shell_rescue
+
+        shell_rescue.after_operation(doc)
+        picks.remember_now(doc)
 
 
 # -- suppress --------------------------------------------------------------------------

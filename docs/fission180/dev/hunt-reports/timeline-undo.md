@@ -5,8 +5,8 @@ part, many bodies, components, draft / shell / thread), does random timeline act
 steps, walks up and down the Undo list after them, and compares every step's volume, faces,
 centre, place, visibility, name, group and state with what it was; then saves, opens and rebuilds.
 A second script (`timeline-undo-edits.py`) edits early steps there and back. Permanent checks:
-`Fission180Tests/headless/timeline_undo_hunt_check.py` (54 checks, run by
-`unit/test_timeline_undo_hunt_freecad.py`) and the GUI scenario `timeline_undo_hunt` (69 checks).
+`Fission180Tests/headless/timeline_undo_hunt_check.py` (61 checks, run by
+`unit/test_timeline_undo_hunt_freecad.py`) and the GUI scenario `timeline_undo_hunt` (71 checks).
 
 ## Fixed
 
@@ -53,7 +53,18 @@ A second script (`timeline-undo-edits.py`) edits early steps there and back. Per
     step; after Undo / Redo a pick that is lost goes back where it was last good.
 16. **The hidden steps of component copies came on when a design was opened** and stayed in view with
     the copy's body switched off (`hidden_helpers`).
-17. Tests: two `run_tests.sh` started together no longer trip over each other's start script.
+17. **Switching a Press Pull (or a Shell) off and on again moved a bevel to other edges**, without a
+    word, and it stayed there. A tray with three holes bevelled underneath: with Press Pull off, the
+    bevel was on one rim inside and two straight edges. FreeCAD keeps the plain names of the edges
+    when the step before has none of its own. During a timeline operation what each step had picked
+    is written down first; a pick that is another element afterwards goes back to the right one
+    (`picks.operation_begins`, `_put_right`, `refind.another_now`).
+18. **Fillet and Chamfer ended by Ctrl+Z left their undo step open**: the next change was filed under
+    "Fillet". Refused or empty moves to a component, face deletes and AI derives close theirs too.
+19. **A hole cut before a Shell and deleted again left the Shell open at the side** (a new Shell step):
+    the watch that switches a broken shell to Fission's own came in the middle of the delete
+    (`shell_rescue`: it waits until the operation has settled).
+20. Tests: two `run_tests.sh` started together no longer trip over each other's start script.
 
 Each was seen failing first: the headless and scenario checks named above; 11 by
 `extrude_keeps_profile_check` E; 8 by a test in `unit/test_timeline_core.py`.
@@ -66,11 +77,9 @@ Each was seen failing first: the headless and scenario checks named above; 11 by
 - Dragging a sketch in the timeline rebuilds everything after it although no shape changes
   (5.5 s on 102 steps). Fission rebuilds each step once, so it is only slow, not wrong.
 - The AI's answer "Bodies now:" also lists a pattern's copies that the marker hides.
-- Handed over by the first session, not looked at one by one: `abortTransaction()` without closing the
-  step in `delete.py:503`, `design2_actions.py:618`, `sketch_constrain_tools.py:110`,
-  `manufacture_browser.py:59`, `parameters_ui.py:639`, `joints_ui.py:2904`, `animation.py:491`,
-  `components_ui.py:143,222`, `sketch_project_across.py:247`, `joints_drag.py:177`,
-  `sketch_mode.py:2335,2366` (`components.py` and `hardware.py` are done).
+- `sketch_mode.py` "Cancel Spline" takes an undo step back without closing it when removing the points
+  fails; it always has changes by then, so it does not stay open. The other places the first session
+  listed close theirs (looked at one by one) or are fixed (18).
 
 ## Not reproduced
 
@@ -95,7 +104,7 @@ TESTS_PLACEHOLDER
   several bodies or components.
 - Deleting a mirror, a pattern of bodies, or several things at once is one Undo step.
 - Later steps keep the right edges and faces when an early step is edited, tapered, suppressed or
-  deleted: a bevel stays at the mouth of its hole, a sketch stays on its face.
+  deleted, or switched off and on: a bevel stays at the mouth of its hole, a sketch on its face.
 - Undo after an edit that broke later steps brings them all back.
 - Undo after moving a step no longer turns a Shell upside down.
 - A step that failed and is repaired is built where it was.
