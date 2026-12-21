@@ -29,8 +29,8 @@ if [ -z "${MODE}" ] || [ -z "${DIR}" ] || [ -z "${OUT}" ]; then
     echo "usage: $0 --stock|--built DIR OUT" >&2
     exit 2
 fi
-# TEMPORARY (branch hunt/simulation): a run started by hand counts the crashes instead
-if [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then MODE="--lab"; fi
+# TEMPORARY: on the branch hunt/simulation only, a run started by hand counts the crashes instead
+if [ "${GITHUB_EVENT_NAME:-}:${GITHUB_REF_NAME:-}" = workflow_dispatch:hunt/simulation ]; then MODE="--lab"; fi
 case "${MODE}" in
     --stock | --built) ;;
     --lab) ;;  # (as --stock, but counts CalculiX's crashes: ccx_lab.py)
