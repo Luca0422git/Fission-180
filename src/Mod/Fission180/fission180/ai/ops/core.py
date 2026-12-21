@@ -31,6 +31,25 @@ import Sketcher
 from . import selectors, step_rules
 
 
+
+def _red_before(obj):
+    """True when a solid step before obj in its body is red (Invalid / Error)."""
+    try:
+        from ... import timeline_ops
+
+        body = timeline_ops.body_of(obj)
+        group = list(getattr(body, "Group", []) or [])
+        for other in group[: group.index(obj)] if obj in group else group:
+            if not timeline_ops._is_solid_step(other) or timeline_ops.is_suppressed(other):
+                continue
+            state = list(other.State)
+            if "Invalid" in state or "Error" in state:
+                return True
+    except Exception:
+        return False
+    return False
+
+
 class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
 
@@ -116,6 +135,13 @@ class Builder:
     def _recompute(self, step, obj):
         self.doc.recompute()
         state = list(getattr(obj, "State", []))
+        if "Touched" in state and _red_before(obj):
+            # FreeCAD skipped it: a red step earlier in the body stops its recompute. Fusion:
+            # the red step adds nothing and the steps after it build (as the window shows)
+            from ... import timeline_ops
+
+            timeline_ops.recompute(self.doc)
+            state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state or obj.Shape.isNull():
             # the step's own words (a Press Pull that goes through the part says so), not
             # FreeCAD's state list ("['Touched', 'Invalid']")

@@ -36,7 +36,7 @@ def main():
     import os
 
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    cases = [case_refused_edit_closes_its_tries]
+    cases = [case_refused_edit_closes_its_tries, case_after_a_broken_step]
     for case in cases:
         try:
             case()
@@ -90,3 +90,57 @@ def case_refused_edit_closes_its_tries():
         doc.getObject("Extrude1").Label != "Base" and doc.UndoNames[:1] == ["AI: Chamfer 1 mm"],
         "... and one Undo takes back only that change: %s" % doc.UndoNames[:2],
     )
+
+
+def _volume(doc, body="Body"):
+    shape = doc.getObject(body).Shape
+    return None if shape.isNull() else round(shape.Volume, 2)
+
+
+def _rebuilt_volume(doc):
+    """The body's volume after a full settled rebuild (what reopening the design shows)."""
+    from fission180 import timeline_ops
+
+    for obj in doc.Objects:
+        obj.touch()
+    timeline_ops.recompute(doc)
+    return _volume(doc)
+
+
+def case_after_a_broken_step():
+    """The first extrude's sketch deleted (Extrude1 red, Fusion: it adds nothing, the steps
+    after it still build). Editing the boss (Extrude2) to 30 mm answered "Done" but the
+    body kept the 15 mm boss (FreeCAD's recompute stops at the red step): the answer's
+    volume, the 3D view and get_design were stale until something rebuilt everything (an
+    Undo of a later rename changed the part). The same for a new step after it."""
+    import math
+
+    doc = _plate_with_boss()
+    text, error = call("delete_step", {"steps": ["Sketch1"]})
+    _print(not error and "now fail" in text, "Sketch1 deleted, Extrude1 fails: %s" % text[:160])
+    boss = math.pi * 36 * 15
+    _print(_volume(doc) is not None and abs(_volume(doc) - boss) < 1, "the boss alone is left")
+    text, error = call("edit_step", {"step": "Extrude2", "set": {"distance": 30}})
+    shown = _volume(doc)
+    _print(not error, "the boss edited to 30 mm: %s" % text[:120])
+    _print(
+        shown is not None and abs(shown - 2 * boss) < 1,
+        "... the body is the 30 mm boss right away (%s, expected %.2f)" % (shown, 2 * boss),
+    )
+    _print("%.1f" % (2 * boss) in text or "%.0f" % (2 * boss) in text, "... and the answer says so")
+    _print(_rebuilt_volume(doc) == shown, "... as a full rebuild gives")
+    text, error = call(
+        "create_sketch", {"plane": "XY", "offset": 40, "geometry": [{"circle": [20, 25, 3]}]}
+    )
+    import re
+
+    found = re.search(r"id is '([^']+)'", text)
+    text, error = call("extrude", {"profile": found.group(1) if found else "?", "distance": 5})
+    shown = _volume(doc)
+    pin = math.pi * 9 * 5
+    _print(not error, "a pin on top of it: %s" % text[:120])
+    _print(
+        shown is not None and abs(shown - (2 * boss + pin)) < 1,
+        "... is in the body right away (%s, expected %.2f)" % (shown, 2 * boss + pin),
+    )
+    _print(_rebuilt_volume(doc) == shown, "... as a full rebuild gives")
