@@ -97,7 +97,7 @@
     }
   ],
   "expect": {
-    "volume": 9075.1416,
+    "volume": 9072.5473,
     "bbox": [
       0.0,
       0.0,
@@ -107,9 +107,9 @@
       21.0
     ],
     "solids": 1,
-    "faces": 21,
+    "faces": 20,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4 (Trim To Bend: the dominant's bend stops where the other bend starts)",
+    "note": "by hand: floor 98 x 58, bends 3 pi / 4 a mm (58 + 98 long: Trim To Bend), walls 19 high (60 + 99 - 0.001 long, a gap of 0 leaves a hairline). 9075.1416 until 2026-12-21: the notch's floor ran on under the dominant's bend, a lump that kept the corner from being laid flat",
     "rel_tol": 1e-05,
     "abs_tol": 0.001
   }

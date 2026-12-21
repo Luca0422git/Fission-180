@@ -64,6 +64,18 @@ class Wrap(unittest.TestCase):
         self.assertEqual("".join(lines[1:]).replace(" ", ""), path.replace(" ", ""))
 
 
+class TellKind(unittest.TestCase):
+    def test_good_news_is_no_refusal(self):
+        for text in ("Saved Box (v1)", "Copied: paste it into the AI app.", "Exported part.step",
+                     "Compute All: 2 steps in 0.0 s, all computed."):
+            self.assertEqual(core.tell_kind(text), core.INFO, text)
+
+    def test_the_rest_is(self):
+        for text in ("Saved, but the version could not be recorded: x", "Compute All: 1 of 2 steps failed.",
+                     "Trim: click on a curve.", "The design could not be saved: x", "", None):
+            self.assertEqual(core.tell_kind(text), core.REFUSAL, text)
+
+
 class Durations(unittest.TestCase):
     def test_longer_text_longer_never_past_the_most(self):
         short, longer = core.show_seconds("Nothing to undo."), core.show_seconds(REFUSED)

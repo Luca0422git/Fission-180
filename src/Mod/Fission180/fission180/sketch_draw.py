@@ -581,6 +581,9 @@ CARET_COLOUR = "#111111"  # the box's text colour (BOX_STYLE)
 # with the arrow keys, which is where they went: Luca, 2026-11-02)
 CARET_KEYS = (QtCore.Qt.Key_Left, QtCore.Qt.Key_Right, QtCore.Qt.Key_Home, QtCore.Qt.Key_End)
 UP_DOWN = (QtCore.Qt.Key_Up, QtCore.Qt.Key_Down)
+# signs that go into a box once something is typed: 3", 1' 6", 45\u00b0, 2^3, max(w; 5) (the "
+# key did nothing: 3" typed in a millimetre design was 3 mm, 2026-12-21 hunt)
+UNIT_SIGNS = "_;\"'\u00b0^%"
 
 
 class ValueBox(QtWidgets.QLineEdit):
@@ -720,6 +723,8 @@ class Boxes:
         key = event.key()
         text = event.text()
         mods = event.modifiers() & ~(QtCore.Qt.KeypadModifier | QtCore.Qt.ShiftModifier)
+        if mods == QtCore.Qt.ControlModifier and key == QtCore.Qt.Key_V:
+            return self.paste()
         if mods != QtCore.Qt.NoModifier:
             return False
         if key == QtCore.Qt.Key_Tab or key == QtCore.Qt.Key_Backtab:
@@ -762,21 +767,55 @@ class Boxes:
         # (L, C, X...). Once something is typed, letters and _ go into the box (a unit, a
         # name), ";" separates arguments.
         value_char = text and (text.isdigit() or text in ".,-+*/()=")
-        unit_char = text and (text.isalpha() or text in "_;") and self.typing
+        unit_char = text and (text.isalpha() or text in UNIT_SIGNS) and self.typing
         if not value_char and not unit_char and self.starts_name(text):
             unit_char = True
         if value_char or unit_char or (text == " " and self.typing):
-            if self.typing is None:
-                self.typing = ""
-                self.caret = 0
-            self.caret = max(0, min(self.caret, len(self.typing)))
-            self.typing = self.typing[: self.caret] + text + self.typing[self.caret :]
-            self.caret += len(text)
-            self._bad(False)
-            self.refresh()
-            self.offer_names()
+            self._insert(text)
             return True
         return False
+
+    def _insert(self, text):
+        """`text` goes into the current box at the caret."""
+        if self.typing is None:
+            self.typing = ""
+            self.caret = 0
+        self.caret = max(0, min(self.caret, len(self.typing)))
+        self.typing = self.typing[: self.caret] + text + self.typing[self.caret :]
+        self.caret += len(text)
+        self._bad(False)
+        self.refresh()
+        self.offer_names()
+
+    def pasted(self):
+        """The copied text when it can go into the current box: anything on one line while a
+        value is typed, else only what is a value for it (FreeCAD's copied curves and other
+        text stay with the sketch's own Paste)."""
+        if not self.fields:
+            return ""
+        text = QtWidgets.QApplication.clipboard().text().strip()
+        if not text or len(text) > 200 or len(text.splitlines()) > 1:
+            return ""
+        if self.typing is not None:
+            return text
+        kind = self.fields[self.current].kind
+        try:
+            from . import parameters
+
+            parameters.read(
+                App.ActiveDocument, text, kind if kind in (LENGTH, ANGLE) else "number"
+            )
+            return text
+        except Exception:
+            return ""
+
+    def paste(self):
+        """Ctrl+V: the copied value goes into the box (it did nothing, 2026-12-21 hunt)."""
+        text = self.pasted()
+        if not text:
+            return False
+        self._insert(text)
+        return True
 
     # -- parameter names while typing (the list of parameters_complete.py) -------------------
     def starts_name(self, text):
@@ -1637,11 +1676,13 @@ class DrawTool:
             return self.boxes.typing is not None
         text = event.text()
         mods = event.modifiers() & ~(QtCore.Qt.KeypadModifier | QtCore.Qt.ShiftModifier)
+        if mods == QtCore.Qt.ControlModifier and key == QtCore.Qt.Key_V:
+            return bool(self.boxes.pasted())
         if mods != QtCore.Qt.NoModifier or not text:
             return False
         if text.isdigit() or text in ".,-+*/()=":
             return bool(self.boxes.fields)
-        if (text.isalpha() or text in "_; ") and self.boxes.typing:
+        if (text.isalpha() or text in UNIT_SIGNS + " ") and self.boxes.typing:
             return True  # a unit after a typed value ("12 mm"), a name after "="
         if self.wants_letter(text):
             return True
