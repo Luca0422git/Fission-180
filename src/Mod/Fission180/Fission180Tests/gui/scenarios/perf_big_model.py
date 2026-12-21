@@ -19,7 +19,9 @@ next one runs):
 Software OpenGL under xvfb draws slowly, so what matters is the CPU time Fission 180 and Coin
 add around the drawing; each measurement keeps the top of a cProfile for that reason.
 
-The report goes to perf-big-report.json / .md next to the other test output. Regression
+The report goes to perf-big-report.json / .md next to the other test output (the .json is
+written after every measurement, so a run that is stopped half way still says what it
+measured: "complete" is false in it until the end). Regression
 guard: with FISSION180_PERF_BASELINE set to a stored perf-big-report.json (or the default
 Fission180Tests/gui/perf_baseline.json when it exists) every measurement that is more than
 twice as slow as there is listed as a warning; FISSION180_PERF_STRICT=1 makes it a failure.
@@ -231,7 +233,22 @@ def record(label, **values):
     entry = {"label": label}
     entry.update(values)
     RESULTS.append(entry)
+    save()
     h.check("measured: %s" % label, "error" not in values, values.get("error", ""))
+
+
+def save(**more):
+    """perf-big-report.json as far as it goes: written after every measurement (whole or
+    not at all: a run killed while writing leaves the one before)."""
+    data = {"complete": False, "size": S.get("size"), "build_seconds": S.get("build"), "results": RESULTS}
+    data.update(more)
+    path = os.path.join(out_dir(), "perf-big-report.json")
+    try:
+        with open(path + ".part", "w") as f:
+            json.dump(data, f, indent=1)
+        os.replace(path + ".part", path)
+    except OSError as exc:
+        print("[Fission 180] perf_big_model: the report could not be written: %s" % exc, flush=True)
 
 
 def frames(label, fn, count):
@@ -470,6 +487,7 @@ def m_panels():
         once(label, lambda: [fn() for _ in range(10)], wait=0.0)
         RESULTS[-1]["change"] /= 10.0
         RESULTS[-1]["python"] /= 10.0
+        save()
 
     for name, widget in (("Timeline", timeline_ui.widget()), ("Browser", browser_ui.widget())):
         if widget is None:
@@ -583,9 +601,7 @@ def report():
         return "" if v is None else "%.1f" % (v * 1000.0)
 
     guard = perf_guard.compare(RESULTS, perf_guard.baseline_path())
-    data = {"size": S.get("size"), "build_seconds": S.get("build"), "results": RESULTS, "guard": guard}
-    with open(os.path.join(out_dir(), "perf-big-report.json"), "w") as f:
-        json.dump(data, f, indent=1)
+    save(complete=True, guard=guard)
     lines = [
         "# Fission 180 speed with a big design",
         "",
