@@ -47,8 +47,10 @@ class step:
         self.doc.openTransaction(self.name)
 
     def __exit__(self, *exc):
+        from fission180 import transactions
+
         self.doc.recompute()
-        self.doc.commitTransaction()
+        transactions.close(self.doc)  # (no name left pending: what comes after is no step)
 
 
 def pick(part, element="Face6", kind=None):
@@ -146,6 +148,33 @@ def listed_twice():
 
 
 # -- motion links and studies ----------------------------------------------------------------------
+def study_after_a_new_type():
+    """A studied Revolute made a Slider: its 60 degrees do not become 60 mm."""
+    from fission180 import joints
+
+    doc, (a, b) = boxes(2)
+    joint = joined(doc, "revolute", b, a)
+    study = joints.create_motion_study(
+        doc, {"joints": [joint.Name], "keys": {joint.Name: [[0, 0], [100, 60]]}}
+    )
+    joints.set_type(joint, "slider")
+    joints.align(joint)
+    joints.study_pose(doc, joints.study_data(study), 100)
+    check(
+        "study: a joint of a new type is not moved by its old angles",
+        abs(joints.value(joint)[1]) < 1e-6,
+        joints.value(joint),
+    )
+    joints.set_type(joint, "revolute")
+    joints.align(joint)
+    joints.study_pose(doc, joints.study_data(study), 100)
+    check(
+        "study: ...back to the old type they count again",
+        abs(joints.value(joint)[0] - 60) < 1e-3,
+        joints.value(joint),
+    )
+
+
 def linked_part_deleted():
     from fission180 import joints
 
@@ -666,7 +695,117 @@ def get_latest_brings_and_takes_bodies():
     shutil.rmtree(folder, ignore_errors=True)
 
 
+# -- the geometry under a joint changes ------------------------------------------------------------
+def settle(doc):
+    """What the window does after every rebuild (joints_ui's watch)."""
+    from fission180 import joints
+
+    joints.repair_references(doc)
+    joints.follow_geometry(doc)
+    return joints.solve(doc) if joints.needs_solve(doc) else 0
+
+
+def off(joint, wanted):
+    from fission180 import joints
+
+    return max(abs(a - b) for a, b in zip(joints.value(joint), wanted))
+
+
+def joints_keep_their_values():
+    """The base longer (its top a rectangle now, its centre elsewhere) or higher, the jointed
+    part longer: the part goes along, turned and slid as it was."""
+    from fission180 import joints
+
+    for kind in ("rigid", "revolute", "slider", "cylindrical", "pinslot", "planar", "ball"):
+        bad = []
+        for who in (0, 1):
+            for size in ("Length", "Height"):
+                doc = App.newDocument("AssemblyHunt")
+                made = [component(doc, "X", (0, 0, 0)), component(doc, "Y", (30, 0, 0))]
+                (x, bx), (y, by) = made
+                joint = joints.create_joint(
+                    doc, kind, *(body_pick(y, by, False) + body_pick(x, bx, True))
+                )
+                joints.align(joint, first=True)
+                if joints.has_angle(joint):
+                    joints.drive(joint, angle=30)
+                if joints.has_slide(joint):
+                    joints.drive(joint, slide=4)
+                was, turned = joints.value(joint), App.Rotation(y.Placement.Rotation)
+                box = [o for o in made[who][1].Group if o.isDerivedFrom("PartDesign::Box")][0]
+                setattr(box, size, 37)
+                doc.recompute()
+                code = settle(doc)
+                if (
+                    code
+                    or off(joint, was) > 1e-3
+                    or not y.Placement.Rotation.isSame(turned, 1e-9)
+                    or not x.Placement.isIdentity()
+                    or joints.positions_dirty(doc)
+                ):
+                    bad.append(("XY"[who], size, code, was, joints.value(joint), y.Placement))
+                App.closeDocument(doc.Name)
+        check("edit: a %s joint keeps its value when a part changes size" % kind, not bad, bad)
+
+
+def undo_of_an_edit_under_joints():
+    """X carries Y on a slider, Y carries Z on a hinge. X higher, undone, redone: both follow
+    each time (the window moves them after the edit's undo step closed)."""
+    from fission180 import joints
+
+    for remembered in (True, False):
+        doc = App.newDocument("AssemblyHunt")
+        doc.UndoMode = 1
+        (x, bx), (y, by), (z, bz) = [component(doc, n, (30 * i, 0, 0)) for i, n in enumerate("XYZ")]
+        with step(doc, "joints"):
+            slider = joints.create_joint(
+                doc, "slider", *(body_pick(y, by, False) + body_pick(x, bx, True))
+            )
+            joints.align(slider, first=True)
+            hinge = joints.create_joint(
+                doc, "revolute", *(body_pick(z, bz, False) + body_pick(y, by, True))
+            )
+            joints.align(hinge, first=True)
+            joints.drive(slider, slide=4)
+            joints.drive(hinge, angle=25)
+        if not remembered:  # a design made before joints remembered how they stood
+            for joint in (slider, hinge):
+                setattr(joint, joints.SEATED_PROP, "")
+                for key in ("snap1", "snap2"):
+                    record = joints._json(joint, joints.PROPS[key])
+                    record.pop("x", None)
+                    joints._set_json(joint, joints.PROPS[key], record)
+            settle(doc)
+        box = [o for o in bx.Group if o.isDerivedFrom("PartDesign::Box")][0]
+        how = "new" if remembered else "old design"
+        heights = []
+
+        def look(name, wanted):
+            settle(doc)
+            heights.append((name, y.Placement.Base.z, z.Placement.Base.z))
+            return (
+                abs(y.Placement.Base.z - wanted) < 1e-6
+                and abs(z.Placement.Base.z - wanted - 10) < 1e-6
+                and off(slider, (0, 4)) < 1e-3
+                and off(hinge, (25, 0)) < 1e-3
+            )
+
+        with step(doc, "higher"):
+            box.Height = 37
+        ok = look("edit", 41)
+        doc.undo()
+        doc.recompute()
+        ok = look("undo", 14) and ok
+        doc.redo()
+        doc.recompute()
+        ok = look("redo", 41) and ok
+        check("edit: a chain follows an edit, its Undo and its Redo (%s)" % how, ok, heights)
+
+
 CASES = (
+    joints_keep_their_values,
+    undo_of_an_edit_under_joints,
+    study_after_a_new_type,
     body_dragged_in_and_out,
     body_compared_once,
     break_link_keeps_joints,

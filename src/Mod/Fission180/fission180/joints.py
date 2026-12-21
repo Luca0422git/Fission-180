@@ -1165,6 +1165,23 @@ def _same_kind(shape, element, sig):
     return other.get("surface") == sig.get("surface") and other.get("curve") == sig.get("curve")
 
 
+def _counts(shape):
+    return [len(shape.Faces), len(shape.Edges), len(shape.Vertexes)]
+
+
+def _same_way(shape, element, sig):
+    """True when `element` faces (or runs) the way `sig` says, as well as being its kind."""
+    if not _same_kind(shape, element, sig):
+        return False
+    other = element_signature(shape, element) or {}
+    for key in ("normal", "axis", "dir"):
+        if key in sig and key in other:
+            dot = _vec(other[key]).dot(_vec(sig[key]))
+            if (dot if key == "normal" else abs(dot)) < ALIKE_DOT:
+                return False
+    return True
+
+
 def find_alike(shape, sig):
     """The element of `shape` most like what `sig` describes (likeness), or None, also when
     another one is about as alike (refind.clear_best: the joint then says its reference is
@@ -1345,6 +1362,11 @@ def repair_side(joint, index):
         mapped = int(getattr(shape, "ElementMapSize", 0) or 0) > 0
     except Exception:
         mapped = False
+    # a part with as many faces, edges and corners as before is the same part with other sizes:
+    # its elements kept their names (a primitive box has no history FreeCAD follows: made
+    # twice as high, its top face was "gone" and the joint on it lost)
+    counts = _counts(shape)
+    same_count = record.get("count") == counts
     for name in wanted:
         sig = sigs.get(name)
         lost = any(element_name(s) == "?" + name for s in subs)
@@ -1362,7 +1384,9 @@ def repair_side(joint, index):
         found = find_element(shape, sig)
         if found is None:
             if not lost and (
-                likeness(shape, name, sig) is not None or (mapped and _same_kind(shape, name, sig))
+                likeness(shape, name, sig) is not None
+                or (mapped and _same_kind(shape, name, sig))
+                or (same_count and _same_way(shape, name, sig))
             ):
                 # the same element, changed by an edit: FreeCAD kept its name (it follows
                 # the names through the body's history), or it still looks like itself.
@@ -1381,6 +1405,9 @@ def repair_side(joint, index):
         if found == name and not lost:
             continue
         rename[name] = found
+    if not gone and not same_count:
+        record["count"] = counts
+        changed = True
     if bool(record.get("lost")) != gone:
         if gone:
             record["lost"] = True
@@ -1720,7 +1747,13 @@ def local_placement(ref, record):
         # the X the joint was made with (keeps the component's heading): stored relative to
         # the object, the snap maths work in the shape's coordinates
         hint = to_local.inverse().Rotation.multVec(App.Vector(*record["x"]))
-    local = _frame_from(chosen["point"], chosen["z"], hint)
+    z = chosen["z"]
+    if record.get("z") and z is not None and element.startswith("Edge"):
+        # an edge's own direction is whichever way the kernel made it: the same rim of a
+        # rebuilt part can run the other way round, which turned its joint upside down
+        if z.dot(to_local.inverse().Rotation.multVec(App.Vector(*record["z"]))) < 0:
+            z = z * -1.0
+    local = _frame_from(chosen["point"], z, hint)
     return to_local * from_frame(local)
 
 
@@ -2011,6 +2044,8 @@ class JointProxy(_JointBase):
         # (note_lost) and finds the element again where it can (repair_references).
         if rolled_back(joint) or lost_reference(joint):
             return
+        if getattr(joint.Document, "Recomputing", False):
+            _keep_stand(joint)  # the geometry may have changed: how it stood before that
         _JointBase.execute(self, joint)
 
     def dumps(self):
@@ -2594,7 +2629,138 @@ def align(joint, first=False):
                 set_heading(joint, 1, core.axis_of(_plain(jcs1, joint)[1], 0))
                 refresh_placements(joint)
     sync_helper(joint)
+    mark_seated(joint)
     return solve(joint.Document)
+
+
+# -- a joint keeps its value when the geometry under it changes ------------------------------------
+# Fusion: a joint's value is part of the design. A plate made longer or higher takes along
+# what is jointed to it: the part turned 30 degrees stays at 30 degrees, a lid on a slider
+# stays as far from the face as it was. FreeCAD's solver only looks for the nearest place
+# that satisfies the joint: the part turned on the way (30 became 69 degrees), and a slider's
+# part did not move at all and ended inside the plate. So a joint remembers the two joint
+# origins (on their components) its parts were last put for; when a rebuild moved them, the
+# free component is put where it stands to the new ones as it stood to the old.
+SEATED_PROP = "Fission180Seated"  # JSON: {"key", "p1", "p2"}
+
+
+def _seat_key(joint):
+    """What the joint is made of (type, offsets, axes, components): a change of that is an
+    edit of the joint, which places its components itself."""
+    out = [fusion_type(joint)] + [getattr(joint, PROPS[k], "") for k in ("offset", "axes")]
+    for ref in (joint.Reference1, joint.Reference2):
+        if ref and ref[0] is not None:
+            sub = ref[1][0] if len(ref) > 1 and ref[1] else ""
+            out += [ref[0].Name, sub[: len(sub) - len(element_name(sub))]]
+    return "|".join(out)
+
+
+def mark_seated(joint):
+    """The joint's components stand for its joint origins as they are now."""
+    try:
+        bodies.add_prop(joint, "App::PropertyString", SEATED_PROP, "Fission180")
+        _set_json(
+            joint,
+            SEATED_PROP,
+            {
+                "key": _seat_key(joint),
+                "p1": _plc_list(joint.Placement1),
+                "p2": _plc_list(joint.Placement2),
+            },
+        )
+    except Exception as exc:
+        warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
+
+
+def _keep_stand(joint):
+    """Before a rebuild works the joint origins out on geometry that may have changed: a joint
+    without the memory of how it stood (made before 2026-12-21) gets it from the origins as
+    they still are. So does each side's Z (see local_placement) and X: on a flat face it was the direction of the longest
+    edge, and a plate made longer than it is wide turned its jointed part by 90 degrees."""
+    try:
+        if getattr(joint, PROPS["role"], ""):
+            return
+        if joint.Placement1.isIdentity() and joint.Placement2.isIdentity():
+            return  # (never worked out yet)
+        if not _json(joint, SEATED_PROP):
+            mark_seated(joint)
+        for index, key in ((0, PROPS["snap1"]), (1, PROPS["snap2"])):
+            record = _json(joint, key)
+            if not record or record.get("kind") in ("asbuilt", "origin"):
+                continue
+            if record.get("x") and record.get("z"):
+                continue
+            f = _plain(to_frame(joint.Placement1 if index == 0 else joint.Placement2), joint)
+            if index == 0:
+                f = core.own_frame(f, *_offset_args(joint))
+            record.setdefault("x", list(core.axis_of(f[1], 0)))
+            record.setdefault("z", list(core.axis_of(f[1], 2)))
+            _set_json(joint, key, record)
+    except Exception as exc:
+        warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
+
+
+def follow_geometry(doc, skip=None):
+    """After a rebuild: the free component of every joint whose joint origins moved on their
+    components goes along, the joint keeping its value (see above). `skip`: a joint left
+    alone (the one an open dialog edits). Joints in a closed loop are the solver's. Returns
+    the parts that moved."""
+    before = None
+    for joint in joints(doc):
+        try:
+            if joint is skip or getattr(joint, "Suppressed", False) or rolled_back(joint):
+                continue
+            if lost_reference(joint) or part1(joint) is None or part2(joint) is None:
+                continue
+            seat = _json(joint, SEATED_PROP)
+            if not seat or seat.get("key") != _seat_key(joint):
+                mark_seated(joint)
+                continue
+            old1, old2 = _plc_from_list(seat["p1"]), _plc_from_list(seat["p2"])
+            if same_place(old1, joint.Placement1, 1e-9) and same_place(
+                old2, joint.Placement2, 1e-9
+            ):
+                continue
+            side = None if in_loop(joint) else moving_side(joint)
+            if side is not None:
+                stood = core.relative(
+                    to_frame(_utils().getJcsGlobalPlc(old1, joint.Reference1)),
+                    to_frame(_utils().getJcsGlobalPlc(old2, joint.Reference2)),
+                )
+                jcs1, jcs2 = to_frame(jcs_global(joint, 0)), to_frame(jcs_global(joint, 1))
+                T = core.compose(core.compose(jcs2, stood), core.inverse(jcs1))
+                places = [(p, App.Placement(p.Placement)) for p in parts(doc)]
+                move_part(
+                    part1(joint) if side == 0 else part2(joint),
+                    from_frame(T if side == 0 else core.inverse(T)),
+                    joint,
+                )
+                if satisfied(joint):
+                    before = places if before is None else before
+                else:
+                    _put_back(places)  # (it did not hold before either: the solver's)
+            mark_seated(joint)
+        except Exception as exc:
+            warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
+    moved = [p for p, was in before or () if not same_place(p.Placement, was, 1e-9)]
+    if moved:
+        try:  # where a change of the model put a part is where it belongs (no pending move),
+            # unless it had been moved and not captured before
+            stored = last_positions(doc)
+            was = {p.Name: place for p, place in before}
+            accept_places(
+                doc,
+                [
+                    p
+                    for p in moved
+                    if p.Name in stored
+                    and was[p.Name].isSame(_plc_from_list(stored[p.Name]), 1e-6)
+                ],
+            )
+        except Exception as exc:
+            warn("joints: %s" % exc)
+        log("joints keep their values: %s moved along" % ", ".join(p.Label for p in moved))
+    return moved
 
 
 def _offset_args(joint):
@@ -4231,6 +4397,12 @@ def study_data(study):
     }
     if study is not None:
         data.update(_json(study, STUDY_PROP))
+        # a joint that turned when its key points were set and slides now (its Type changed):
+        # 60 degrees are not 60 mm. Its points are left out; back to the old Type, they count
+        for name, motion in (data.get("motions") or {}).items():
+            joint = study.Document.getObject(name)
+            if joint is not None and is_joint(joint) and default_motion(joint) != motion:
+                data["keys"] = dict(data["keys"], **{name: []})
     return data
 
 
@@ -4253,6 +4425,7 @@ def set_motion_study(study, data):
     clean["keys"] = {
         n: [[float(s), float(v)] for s, v in clean["keys"].get(n, [])] for n in clean["joints"]
     }
+    clean["motions"] = {n: default_motion(study.Document.getObject(n)) for n in clean["joints"]}
     _set_json(study, STUDY_PROP, clean)
 
 
@@ -4260,10 +4433,11 @@ def forget_in_studies(doc, name):
     """A joint is being deleted: every motion study forgets it and its keys (the same undo
     step). The next new joint can get its name, and the study drove that one instead."""
     for study in motion_studies(doc):
-        data = study_data(study)
+        data = dict(study_data(None), **_json(study, STUDY_PROP))
         if name in data["joints"] or name in data["keys"]:
             data["joints"] = [n for n in data["joints"] if n != name]
-            data["keys"] = {n: k for n, k in data["keys"].items() if n != name}
+            for part in ("keys", "motions"):
+                data[part] = {n: k for n, k in (data.get(part) or {}).items() if n != name}
             _set_json(study, STUDY_PROP, data)
             log("%s: the deleted joint is out of it" % study.Label)
 
@@ -4663,6 +4837,7 @@ def set_as_built(joint, fusion_type, part_a, part_b, origin_pick=None, origin_sn
     joint.Reference1, joint.Reference2 = refs
     refresh_placements(joint)
     sync_helper(joint)
+    mark_seated(joint)
     return joint
 
 

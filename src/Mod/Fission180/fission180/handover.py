@@ -205,6 +205,8 @@ def _carry_record(record, move):
         return
     if record.get("p"):
         record["p"] = list(move.multVec(App.Vector(*record["p"])))
+    if record.get("z"):
+        record["z"] = list(move.Rotation.multVec(App.Vector(*record["z"])))
     if record.get("loop"):
         from . import hole_snaps
 
