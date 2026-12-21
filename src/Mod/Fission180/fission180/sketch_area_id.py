@@ -443,10 +443,20 @@ def _write_link(obj, prop, pairs):
             if sub not in kept:  # two areas that became one are linked once
                 kept.append(sub)
         new.append((target, kept))
+    before = None
+    if prop == "Support" and obj.TypeId == "PartDesign::SubShapeBinder":
+        try:
+            before = [(o, tuple(subs)) for o, subs in obj.Support]
+        except Exception:
+            before = None
     if "List" in kind:
         setattr(obj, prop, new)
     else:
         setattr(obj, prop, (new[0][0], new[0][1]))
+    if before is not None:
+        from . import extrude
+
+        extrude.keep_copy_in_place(obj, before)
 
 
 def _write_metas(obj, sketch, mapping):
@@ -518,6 +528,14 @@ def follow(sketch):
         return report
     current, faces = signatures(sketch)
     for obj in users:
+        try:
+            if back_to_whole(obj, sketch, current):
+                report.append((obj, None, []))
+                continue
+        except Exception as exc:
+            from . import warn
+
+            warn("sketch areas of %s: %s whole again: %s" % (sketch.Label, obj.Label, exc))
         data = load(obj)
         dirty = False
         for prop, entries in list(data.items()):
@@ -618,35 +636,78 @@ def _curve_ids(sketch):
     return sorted(c.id for c in curves(sketch))
 
 
+def _closed(sketch):
+    """True when every profile curve of the sketch lies on a closed outline: the sketch is
+    drawn complete, not half way through a change (a side deleted, a line not closed yet)."""
+    try:
+        shape = sketch.Shape
+        wires = list(shape.Wires)
+        if not wires or sum(len(w.Edges) for w in wires) != len(shape.Edges):
+            return False
+        return all(w.isClosed() for w in wires)
+    except Exception:
+        return False
+
+
+def _whole_entry(sketch):
+    """{"curves", "areas"}: the areas the whole sketch covers now (holes left out, as the
+    Extrude dialog takes a selected sketch) and its curves; None when they cannot be told."""
+    from . import extrude
+
+    if extrude.is_text(sketch):
+        return None
+    areas = [sub for _o, sub in extrude.expand_whole([(sketch, "")]) if sub]
+    known, _faces = signatures(sketch)
+    notes = [known[name] for name in areas if name in known]
+    if notes and len(notes) == len(areas):
+        return {"curves": _curve_ids(sketch), "areas": notes}
+    return None
+
+
+def _set_whole(obj, data):
+    if WHOLE not in obj.PropertiesList:
+        if not data:
+            return
+        obj.addProperty(
+            "App::PropertyString", WHOLE, "Fission180",
+            "The sketch areas a whole-sketch profile covers (step rules 5)", 0,
+        )  # fmt: skip
+        obj.setEditorMode(WHOLE, 2)
+    text = json.dumps(data, sort_keys=True) if data else ""
+    if getattr(obj, WHOLE) != text:
+        setattr(obj, WHOLE, text)
+
+
 def note_whole(feature):
     """Note, on whatever links a sketch whole for `feature` (the step, its helper binder),
     the areas that whole sketch covers now (holes left out, as the Extrude dialog takes a
     selected sketch) and the sketch's curves: once the curves change, keep_whole() makes it
     take those areas. Returns how many sketches were noted."""
-    from . import extrude
-
     count = 0
     for obj in _holders(feature):
         data = {}
         for sketches in _whole_sketches(obj).values():
             for sketch in sketches:
-                if sketch.Name in data or extrude.is_text(sketch):
+                if sketch.Name in data:
                     continue
-                areas = [sub for _o, sub in extrude.expand_whole([(sketch, "")]) if sub]
-                known, _faces = signatures(sketch)
-                notes = [known[name] for name in areas if name in known]
-                if notes and len(notes) == len(areas):
-                    data[sketch.Name] = {"curves": _curve_ids(sketch), "areas": notes}
+                entry = _whole_entry(sketch)
+                if entry:
+                    data[sketch.Name] = entry
         if data:
-            if WHOLE not in obj.PropertiesList:
-                obj.addProperty(
-                    "App::PropertyString", WHOLE, "Fission180",
-                    "The sketch areas a whole-sketch profile covers (step rules 5)", 0,
-                )  # fmt: skip
-                obj.setEditorMode(WHOLE, 2)
-            setattr(obj, WHOLE, json.dumps(data, sort_keys=True))
+            _set_whole(obj, data)
             count += len(data)
     return count
+
+
+def forget_whole(feature):
+    """The step's profiles were picked again (the Extrude dialog): what it took as a whole
+    sketch no longer says what it is made from."""
+    for obj in _holders(feature):
+        try:
+            if WHOLE in obj.PropertiesList and getattr(obj, WHOLE):
+                setattr(obj, WHOLE, "")
+        except Exception:
+            continue
 
 
 def _whole_notes(obj):
@@ -662,8 +723,12 @@ def keep_whole(sketch):
     (note_whole) takes those areas instead, once the sketch's curves are no longer the ones
     noted (a line or a projected edge added, a curve deleted): the extrude stays as it was
     (Fusion keeps the profiles picked; FreeCAD's whole-sketch Pad broke on an open curve,
-    "Wire is not closed", and took a new circle in too). An area that is gone leaves the
-    step whole, as it was. Returns [(object, [areas])]."""
+    "Wire is not closed", and took a new circle in too). The areas are found by the curves
+    around them only. When they are not (the sketch emptied and drawn again, an outline
+    drawn anew), the step stays whole, and once the sketch is complete again (no open
+    curve) it takes the sketch as it is drawn now: an AI's Intersect extrude of a plan
+    sketch drawn again took the new outline as "Sketch40.InternalFace1" (2026-12-21).
+    Returns [(object, [areas] or None when it takes the sketch whole as drawn now)]."""
     report = []
     try:
         users = [o for o in sketch.InList if WHOLE in o.PropertiesList]
@@ -675,18 +740,30 @@ def keep_whole(sketch):
     for obj in users:
         data = _whole_notes(obj)
         note = data.get(sketch.Name)
-        if not note or note.get("curves") == now:
+        if not note or "taken" in note or note.get("curves") == now:
             continue
         current, faces = signatures(sketch)
-        found, lost = [], False
-        for signature_ in note.get("areas") or []:
-            names = core.match_all(signature_, current, _gaps(signature_, faces))
-            if not names:
-                lost = True
-                break
-            found += [n for n in names if n not in found]
+        areas = note.get("areas") or []
+        found, lost = [], not areas or core.redrawn(areas, now)
+        if not lost:
+            for signature_ in areas:
+                names = core.match_all(
+                    signature_, current, _gaps(signature_, faces), by_point=False
+                )
+                if not names:
+                    lost = True
+                    break
+                found += [n for n in names if n not in found]
         if lost or not found:
-            continue  # (a curve around it deleted: left whole, as before)
+            # (a curve around it deleted: left whole, as before; drawn again: whole, the
+            # areas as drawn now noted)
+            if current and _closed(sketch) and _whole_sketches(obj):
+                entry = _whole_entry(sketch)
+                if entry:
+                    data[sketch.Name] = entry
+                    _set_whole(obj, data)
+                    report.append((obj, None))
+            continue
         for prop, sketches in _whole_sketches(obj).items():
             if sketch not in sketches:
                 continue
@@ -700,10 +777,99 @@ def keep_whole(sketch):
                 _write_metas(target, sketch, {"": list(found)})
             except Exception:
                 continue
-        data.pop(sketch.Name, None)
-        setattr(obj, WHOLE, json.dumps(data, sort_keys=True) if data else "")
+        # (kept, marked taken: should the areas be lost to a sketch drawn again later, the
+        # step takes the whole sketch again, back_to_whole)
+        data[sketch.Name] = dict(note, taken=True)
+        _set_whole(obj, data)
         report.append((obj, found))
     return report
+
+
+def _metas_whole(obj, sketch, subs=()):
+    """The step's own notes of its profiles: this sketch's areas back to the whole sketch
+    (or to `subs`, the areas it covers now)."""
+    for name in METAS:
+        if name not in obj.PropertiesList:
+            continue
+        try:
+            meta = json.loads(getattr(obj, name) or "{}")
+        except Exception:
+            continue
+        profiles = meta.get("profiles")
+        if not profiles:
+            continue
+        kept, put = [], False
+        for entry in profiles:
+            try:
+                target = entry[0]
+            except Exception:
+                kept.append(entry)
+                continue
+            if target != sketch.Name:
+                kept.append(entry)
+            elif not put:
+                kept += [[target, sub] + list(entry[2:]) for sub in (list(subs) or [""])]
+                put = True
+        if kept != profiles:
+            meta["profiles"] = kept
+            setattr(obj, name, json.dumps(meta, sort_keys=True))
+
+
+def back_to_whole(obj, sketch, current):
+    """`obj` took the whole sketch, then its areas (keep_whole). When those areas are not
+    to be found any more because the sketch was drawn again (not one curve around them is
+    left), or they are lost while the sketch is complete (no open curve), it takes the
+    whole sketch again, as it was made: an extrude of a whole sketch keeps using the whole
+    sketch after any edit (2026-12-21: cuts of an edited sketch failed with "a sketch
+    profile it was made from is gone"). Returns True when the link was written."""
+    data = _whole_notes(obj)
+    note = data.get(sketch.Name)
+    if not note or "taken" not in note:
+        return False
+    notes = load(obj)
+    links = area_links(obj)
+    entries = []
+    for prop, pairs in links.items():
+        if any(x[2] is sketch for x in _area_subs(pairs)):
+            entries += [e[2] for e in notes.get(prop) or [] if e and e[0] == sketch.Name and e[2]]
+    if not entries:
+        return False
+    if not core.redrawn(entries, _curve_ids(sketch)):
+        if not (current and _closed(sketch)):
+            return False  # half way through a change: the areas may come back
+        _cur, faces = signatures(sketch)
+        if all(core.match_all(sig, current, _gaps(sig, faces)) for sig in entries):
+            return False  # (follow finds them)
+    if not current:
+        return False  # (an empty sketch: nothing to take yet)
+    # the whole sketch; with an open curve in it (the line that made it take its areas),
+    # the areas the whole sketch covers now, as keep_whole takes them
+    entry = _whole_entry(sketch)
+    subs = []
+    if entry and not _closed(sketch):
+        from . import extrude
+
+        subs = [sub for _o, sub in extrude.expand_whole([(sketch, "")]) if sub]
+    for prop, pairs in links.items():
+        changed = False
+        for pair in pairs:
+            if pair[0] is sketch and [x for x in pair[1] if x]:
+                pair[1] = list(subs)
+                changed = True
+        if changed:
+            _write_link(obj, prop, pairs)
+    for target in [obj] + list(obj.InList):
+        try:
+            _metas_whole(target, sketch, subs)
+        except Exception:
+            continue
+    _save(obj, notes_for(obj))
+    if entry:
+        data[sketch.Name] = dict(entry, taken=True) if subs else entry
+    else:
+        data[sketch.Name] = {k: v for k, v in note.items() if k != "taken"}
+    _set_whole(obj, data)
+    return True
 
 
 def adopt(doc):
@@ -788,12 +954,20 @@ class Follower:
             except Exception:
                 pass
         for user, areas in keep_whole(sketch):
+            if areas is None:
+                log("%s was drawn again: %s takes it whole, as drawn now" % (sketch.Label, user.Label))
+                continue
             log(
                 "%s has other curves now: %s keeps the areas it was made from (%s)"
                 % (sketch.Label, user.Label, ", ".join(areas))
             )
         for user, moved, lost in follow(sketch):
-            if moved:
+            if moved is None:
+                log(
+                    "%s was drawn again: %s takes the whole sketch again, as it was made"
+                    % (sketch.Label, user.Label)
+                )
+            elif moved:
                 log(
                     "sketch areas of %s renumbered: %s follows (%s)"
                     % (
