@@ -536,6 +536,14 @@ class Engine:
                 if not text.strip():
                     raise ValueError("the post processor wrote nothing")
                 out["gcode"] = text
+        except SystemExit:
+            # (a post that does not take one of its arguments stops with argparse's usage
+            # message and SystemExit: run in Fission 180's own process that ended the program)
+            out["error"] = (
+                "FreeCAD's %s post processor refused its options (%s)."
+                % (spec.get("post"), spec.get("args") or "")
+            )
+            out["trace"] = traceback.format_exc()[-1500:]
         except Exception as exc:
             out["error"] = str(exc).strip() or exc.__class__.__name__
             out["trace"] = traceback.format_exc()[-1500:]

@@ -144,6 +144,23 @@ def _vr_home_core(module):
 def _vr_menus(module):
     _hook(module, "QUICK", core.QUICK)
     _hook(module, "LEAVE_OUT", core)
+    _hook(module, "LEAVE_OUT_VIEW", core.CAMERA)
+
+
+def _marking(module):
+    _hook(module, "LEAVE_OUT", core.CAMERA)
+
+
+def _view_fit(module):
+    _hook(module, "IN_VR", _fit_in_vr)
+
+
+def _fit_in_vr(box):
+    """view_fit's Fit: the headset's world, not the 3D view's camera."""
+    vr_view = sys.modules.get("fission180.vr_view")
+    ctx = vr_view.context() if vr_view is not None else None
+    if ctx is not None:
+        ctx.fit_world(((box.XMin, box.YMin, box.ZMin), (box.XMax, box.YMax, box.ZMax)))
 
 
 # -- the browser ----------------------------------------------------------------------------------
@@ -242,6 +259,9 @@ HOOKS = {
     "fission180.vr_view": _vr_view,
     "fission180.vr_home_core": _vr_home_core,
     "fission180.vr_menus": _vr_menus,
+    "fission180.marking_menu": _marking,
+    "fission180.sketch_marking": _marking,
+    "fission180.view_fit": _view_fit,
     "fission180.browser_core": _browser_core,
     "fission180.update_ui": _update_ui,
     "fission180.export_ui": _export_ui,

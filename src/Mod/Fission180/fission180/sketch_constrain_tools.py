@@ -1625,7 +1625,9 @@ def _pole_circle(sketch, spline, index):
     g = sketch.Geometry[spline]
     if len(poles) != g.NbPoles:
         try:
-            sketch.exposeInternalGeometry(spline)
+            from . import sketch_spline_edit
+
+            sketch_spline_edit.expose(sketch, spline)
         except Exception as exc:
             warn("Curvature: %s" % exc)
         poles = build.conic_poles(sketch, spline)

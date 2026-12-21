@@ -39,9 +39,13 @@ if [ "${1:-}" = "--install" ]; then
     exit 1
 fi
 
-export FISSION180_XVFB_ARGS="-screen 0 1920x1200x24 -dpi 96 -nolisten tcp"
+# FISSION180_GUI_SCALE=1.5 (or 1.25): as on a Windows laptop scaled to 150 %, on a screen that
+# many times larger, so the window has the same size in Qt's own pixels. Not used on CI.
+_fission180_gui_env_scale="${FISSION180_GUI_SCALE:-1}"
+_fission180_gui_env_screen="$(awk -v s="${_fission180_gui_env_scale}" 'BEGIN { printf "%dx%d", 1920 * s, 1200 * s }')"
+export FISSION180_XVFB_ARGS="-screen 0 ${_fission180_gui_env_screen}x24 -dpi 96 -nolisten tcp"
 export QT_QPA_PLATFORM=xcb
-export QT_SCALE_FACTOR=1
+export QT_SCALE_FACTOR="${_fission180_gui_env_scale}"
 export QT_ENABLE_HIGHDPI_SCALING=0
 export QT_FONT_DPI=96
 export LIBGL_ALWAYS_SOFTWARE=1

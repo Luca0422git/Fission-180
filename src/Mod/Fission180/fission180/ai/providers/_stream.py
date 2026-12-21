@@ -23,7 +23,10 @@ Pure Python standard library: no FreeCAD, no Qt.
 """
 
 import json
+import os
+import queue
 import socket
+import threading
 import urllib.error
 import urllib.request
 
@@ -84,6 +87,54 @@ def _aborter(answer):
             pass
 
     return abort
+
+
+# Shutting the connection down wakes a thread that waits for its next line, except on Windows:
+# Stop in the AI panel waited there until the AI said something again (up to the timeout).
+SHUTDOWN_WAKES = os.name != "nt"
+
+
+class _LineThread:
+    """The lines of `answer`, read by a thread of their own, so waiting for the next one can be
+    given up. readline() looks every 0.1 s whether Stop was pressed. The thread closes the
+    answer when it ends: closing it under a waiting reader waits for that reader."""
+
+    def __init__(self, answer, should_stop):
+        self.answer = answer
+        self.should_stop = should_stop
+        self.lines = queue.Queue()
+        self.left = False  # nobody listens any more
+        threading.Thread(target=self._read, name="Fission 180 AI answer", daemon=True).start()
+
+    def _read(self):
+        try:
+            while not self.left:
+                line = self.answer.readline()
+                self.lines.put(line)
+                if not line:
+                    break
+        except Exception as exc:
+            self.lines.put(exc)
+        finally:
+            try:
+                self.answer.close()
+            except Exception:
+                pass
+
+    def readline(self):
+        while True:
+            try:
+                line = self.lines.get(timeout=0.1)
+            except queue.Empty:
+                if self.should_stop is not None and self.should_stop():
+                    raise ConnectionAbortedError("stopped")
+                continue
+            if isinstance(line, Exception):
+                raise line
+            return line
+
+    def leave(self):
+        self.left = True
 
 
 def read_events(answer, on_event, should_stop=None):
@@ -155,7 +206,8 @@ def post_stream(
             return exc.code, data, problem, False
         except (urllib.error.URLError, OSError) as exc:
             return 0, None, _common._problem(exc), False
-        with answer:
+        lines = None  # (the thread that reads the lines, and then closes the answer)
+        try:
             status = answer.status
             kind = (answer.headers.get("Content-Type") or "").lower()
             if "text/event-stream" not in kind:
@@ -163,12 +215,20 @@ def post_stream(
                 return status, data, problem, False
             if on_open is not None:
                 on_open(_aborter(answer))
+            if not SHUTDOWN_WAKES:
+                lines = _LineThread(answer, should_stop)
             try:
-                problem = read_events(answer, on_event, should_stop)
+                problem = read_events(lines or answer, on_event, should_stop)
             finally:
                 if on_open is not None:
                     on_open(None)
             return status, None, problem, True
+        finally:
+            if lines is None:
+                answer.close()
+            else:
+                lines.leave()
+                _aborter(answer)()  # (the connection ends now; the thread as soon as it sees it)
     except Exception as exc:  # a broken URL or anything else: still an answer
         return 0, None, "network: %s" % exc, False
 

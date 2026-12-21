@@ -211,9 +211,9 @@ def blend_shape(shape, names, kind, options):
                 made = shape.makeChamfer(d1, d2, edges)
     except Exception as exc:
         size = "radius" if kind == "surface_fillet" else "distance"
+        warn("%s: the kernel refused it: %s" % (kind, _text(exc)))
         raise SurfaceModifyError(
-            "The %s is too big for the faces around the edge (or the kernel failed: %s). "
-            "Try a smaller %s." % (size, _text(exc), size)
+            "The %s is too big for the faces around the edge. Try a smaller %s." % (size, size)
         )
     if made.isNull() or not made.Faces:
         raise SurfaceModifyError("The edges could not be rounded here. Try a smaller size.")

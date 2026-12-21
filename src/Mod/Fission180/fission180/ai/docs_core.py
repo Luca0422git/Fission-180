@@ -205,6 +205,8 @@ def call_blocks(text):
 
 CODE_WEIGHT = 0.25  # words in code blocks (calls, recorded answers) count a quarter
 LOW_WEIGHT = 0.3  # and the words of sections that only point elsewhere
+LOW_RANK = 0.6  # and such a section's score: with every word lighter it also counts as a
+# shorter one, which BM25 rewards, so lighter words alone hardly put it further down
 LOW_SECTIONS = ("see also", "contents")
 REPEATED = 3  # a section found word for word in this many documents is indexed once
 USER_WEIGHT = 0.6  # the words of user/ (Luca's documents, about the dialogs)
@@ -409,15 +411,16 @@ def op_tools():
 class _Unit:
     """One searchable piece: a section of a document, or one example."""
 
-    __slots__ = ("doc", "anchor", "title", "level", "body", "terms", "length", "extra")
+    __slots__ = ("doc", "anchor", "title", "level", "body", "terms", "length", "extra", "rank")
 
-    def __init__(self, doc, anchor, title, level, body, weighted, extra=None):
+    def __init__(self, doc, anchor, title, level, body, weighted, extra=None, rank=1.0):
         self.doc = doc
         self.anchor = anchor
         self.title = title
         self.level = level
         self.body = body
         self.extra = extra or {}
+        self.rank = rank  # its score is multiplied by this
         counts = {}
         for word, weight in weighted:
             counts[word] = counts.get(word, 0) + weight
@@ -457,7 +460,7 @@ class _Index:
                 norm = tf + self.K1 * (1 - self.B + self.B * unit.length / self.avg)
                 score += idf * tf * (self.K1 + 1) / norm
             if score > 0:
-                out.append((score, unit))
+                out.append((score * unit.rank, unit))
         out.sort(key=lambda item: (-item[0], item[1].doc, item[1].anchor))
         return out
 
@@ -553,7 +556,10 @@ class Library:
                     weighted += [(w, (LOW_WEIGHT if low else 1) * scale) for w in words(prose)]
                     weighted += [(w, CODE_WEIGHT * scale) for w in words(code)]
                     units.append(
-                        _Unit(doc.rel, sec["anchor"], sec["title"], sec["level"], body, weighted)
+                        _Unit(
+                            doc.rel, sec["anchor"], sec["title"], sec["level"], body, weighted,
+                            rank=LOW_RANK if low else 1.0,
+                        )
                     )
             self._doc_index = _Index(units)
         return self._doc_index

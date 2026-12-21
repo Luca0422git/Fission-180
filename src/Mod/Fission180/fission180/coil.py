@@ -414,6 +414,8 @@ def _update(feature, body, ref, options):
         if getattr(section, prop) != value:
             setattr(section, prop, value)
     turns, height, _pitch = resolved(options)
+    sizes = ("Diameter", "SectionSize", "Taper", "Rise", "Turns")
+    primitives.let_go(meta, options, section, sizes)
     for prop, value in (
         ("Diameter", float(options["diameter"])),
         ("SectionSize", float(options["section_size"])),

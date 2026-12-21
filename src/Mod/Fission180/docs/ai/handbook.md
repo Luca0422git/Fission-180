@@ -38,8 +38,8 @@ You call tools; each answers in plain sentences, often followed by JSON:
 - A tool that changes the design answers `Done: <what>. Its id is '<id>'. Bodies now: ...`
   with every solid body's volume and size, so you can check the change at once. When the
   change broke later steps it says `These steps now fail: ...`; when it changed no solid at
-  all it ends with `Warning: no solid changed ...` (a cut that pointed away from the part, a
-  wall thicker than the part).
+  all it ends with `Warning: no solid changed ...` (a hole drilled away from the part, a
+  wall thicker than the part; an extrude cut that reaches no body is refused instead).
 - A tool that fails changes nothing and says why in one sentence: `Not done (AI: Fillet
   30 mm): Radius 30 mm is too big here: ...`. Read it, fix the arguments, call again. When
   the reason is a size that does not fit (a fillet radius, chamfer distance, shell or wall
@@ -56,8 +56,11 @@ You call tools; each answers in plain sentences, often followed by JSON:
   `physical_properties`, the documentation tools...) never change anything; call them as often
   as you like.
 - In the Fission 180 window, the person is asked once per session whether an AI app may control
-  Fission 180, and every time a file would be overwritten. While a dialog, a sketch or a
-  question is open in Fission 180, changing calls answer that Fission 180 is busy.
+  Fission 180 (unanswered for 5 minutes counts as no, and the next call asks again). A file
+  that is already there is replaced only when the call gives `overwrite: true`; otherwise the
+  call is refused with the file's name, in the window and without it: no tool waits for a
+  person to answer. While a dialog, a sketch or a question is open in Fission 180, changing
+  calls answer that Fission 180 is busy.
 - Without the window (`fission180-cli`, the MCP server's `--headless` mode) the same tools run
   on designs opened there; the few that need the window (`screenshot`, `set_view`, `get_view`,
   PDF drawing export) say so, and `render` draws its pictures with Fission 180's own software
@@ -204,12 +207,14 @@ The three origin planes and their sketch coordinates:
 
 So an extrude from an XZ sketch goes toward +Y and on XZ a positive offset moves the sketch
 to positive Y, as Fusion's Front plane and Fission 180's dialogs count; a box, cylinder or
-coil height, a gear thickness and a rib's One Side go the same way. A sketch's own normal
-(`get_sketch`'s `placement.normal`) is FreeCAD's, -Y on XZ (x is X, y is Z, so the normal is
-X x Z); `extrudes_toward` says where a new extrude of it goes. Holes drill into the part
-whatever the normal. A sketch on a flat face of the part (`create_sketch` with `face`) has its own
-x / y axes; on a face that faces +Z (a top face) they are the design's X and Y, and
-`get_sketch` always tells (its `placement`: origin, normal, x axis).
+coil height, a gear thickness and a rib's One Side go the same way. `get_sketch`'s
+`placement.normal` is that plus side too (+Y on XZ), so it agrees with the sketch's origin and
+with `extrudes_toward`, which says where a new extrude of it goes (the other way only on a
+sketch an older step already extruded that way). On XZ the sketch is saved with FreeCAD's
+normal, -Y (x is X, y is Z, so X x Z): `get_sketch` gives it as `placement.own_normal`; holes
+drill into the part whatever the normal. A sketch on a flat face of the part (`create_sketch`
+with `face`) has its own x / y axes; on a face that faces +Z (a top face) they are the design's
+X and Y, and `get_sketch` always tells (its `placement`: origin, normal, x axis, y axis).
 
 ```json fission180-calls
 [
@@ -223,7 +228,8 @@ x / y axes; on a face that faces +Z (a top face) they are the design's X and Y, 
     "curves": [{"point": [0, 0]}]}},
   {"tool": "get_sketch", "args": {"sketch": "Sketch2"},
    "expect": {"json": {"placement.origin": [0.0, 10.0, 0.0],
-     "placement.normal": [0.0, -1.0, 0.0], "extrudes_toward": [0.0, 1.0, 0.0]}}},
+     "placement.normal": [0.0, 1.0, 0.0], "placement.own_normal": [0.0, -1.0, 0.0],
+     "extrudes_toward": [0.0, 1.0, 0.0]}}},
   {"tool": "create_sketch", "args": {"plane": "YZ", "geometry": [{"rect": [0, 0, 20, 10]}]}},
   {"tool": "extrude", "args": {"profile": "Sketch3", "distance": 5, "operation": "new_body"}},
   {"tool": "inspect_design", "args": {"bodies": ["Extrude2"]},

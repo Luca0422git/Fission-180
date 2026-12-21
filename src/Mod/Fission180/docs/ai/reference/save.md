@@ -13,6 +13,7 @@ Save the design. Without path it is saved where it is (a new design asks for a p
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `path` | string |  |  |  |  |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 

@@ -19,6 +19,7 @@ Render storyboards to a video file, frame by frame from the 3D view (Fusion's Pu
 | `width` | integer |  |  | >= 16, <= 8192 | pixels (default: the view's width) |
 | `height` | integer |  |  | >= 16, <= 8192 | pixels (default: the view's height) |
 | `fps` | integer |  | `24` | >= 1, <= 120 | frames a second |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 
