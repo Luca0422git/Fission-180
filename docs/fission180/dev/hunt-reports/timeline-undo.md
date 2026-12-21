@@ -6,7 +6,7 @@ steps, walks up and down the Undo list after them, and compares every step's vol
 centre, place, visibility, name, group and state with what it was; then saves, opens and rebuilds.
 A second script (`timeline-undo-edits.py`) edits early steps there and back. Permanent checks:
 `Fission180Tests/headless/timeline_undo_hunt_check.py` (61 checks, run by
-`unit/test_timeline_undo_hunt_freecad.py`) and the GUI scenario `timeline_undo_hunt` (81 checks).
+`unit/test_timeline_undo_hunt_freecad.py`) and the GUI scenario `timeline_undo_hunt` (80 checks).
 
 ## Fixed
 
@@ -97,7 +97,30 @@ rebuilds each step it changes exactly once.
 
 ## Tests run
 
-TESTS_PLACEHOLDER
+On 57afea4d (this branch merged into develop), three to five runs side by side on 4 cores:
+
+- Unit suite in three parts: `Ran 6592 tests ... FAILED (failures=1, skipped=24)`, `Ran 169 tests ...
+  FAILED (failures=1)`, `Ran 158 tests ... OK`. The two failures:
+  - `test_theme_identity`: caused by fix 10 (the Undo limit stood in the theme's settings table).
+    Fixed in fdcfe006: `Ran 2 tests ... OK`.
+  - `test_presspull_complex_freecad`, a time limit: "100 rounded holes +0.45 (next step): 0.92 s (under
+    0.9 s)" with nothing else running. Before the merges, develop missed the same limit under load
+    (1.27 s) and this branch too (0.97 s). Not run on develop alone, so not proven to be only the
+    sandbox's speed.
+- 159 window scenarios around the timeline, Undo, components, patterns, fillets, shells, drafts,
+  bodies and sketches: 158 passed. `draft_live` failed once and passed on its retry ("Two Side: no
+  exact rebuild between the moves [3]"); on fdcfe006 with nothing else running it passed twice
+  (125 checks). The cause of the one failure was not looked for.
+
+On fdcfe006 (develop up to 2a028ac6): `tl-undo check done 61`, none bad; `timeline_undo_hunt: PASS (80
+checks)`, `timeline_hunt_fixes: PASS (63 checks)`, `undo_fast: PASS (116 checks)`,
+`viewer_settings_restart: PASS (9 checks)`; `test_timeline_core` 88 and `test_refind` 16 tests OK.
+
+On earlier commits of this branch, not repeated after the last fixes (17, 19, 20): headless AI tools
+`1099 calls, 0 failed`, documentation `259 items, 0 failed`, agent `81 checks, 0 failed`, rebuild `177
+checks, 0 failed`, recognize `71 parts, 0 failed`; golden models `720 pass, 2 xfail`.
+
+The random runs: 0 differences on the last seeds, but for the sketch of fix 20 (seed 11), fixed after.
 
 ## Change list
 
