@@ -986,7 +986,11 @@ def to_fctb(t):
     if t["type"] == "bull":
         params["CornerRadius"] = mm(t["corner_radius"])
     if t["type"] == "chamfer":
-        params["CuttingEdgeAngle"] = "%.4f °" % t["taper_angle"]
+        # taper_angle is one side's angle from the axis (Fusion's Taper angle: 45 for a 90
+        # degree chamfer mill); FreeCAD's 2D Chamfer (Deburr) reads CuttingEdgeAngle as the
+        # whole angle between the sides (tan(angle / 2)). Given the side's angle it drove a
+        # 90 degree mill 0.7 mm too deep and too close: a chamfer three times as wide
+        params["CuttingEdgeAngle"] = "%.4f °" % (2.0 * float(t["taper_angle"]))
         params["TipDiameter"] = mm(t["tip_diameter"])
     return {
         "version": 2,
@@ -2013,6 +2017,7 @@ def engine_plan(kind, options, env):
         cycle = passes["cycle"]
         peck = passes.get("peck_depth")
         peck = float(peck) if peck is not None else d
+        start = drill_start(h, env.get("stock"))
         if cycle == "tapping":
             # FreeCAD's Tapping (G84; G98: back to where it began). The feed is one pitch a
             # turn: Fission 180 writes it onto the cycle after the engine (tap_feeds), as FreeCAD
@@ -2021,7 +2026,8 @@ def engine_plan(kind, options, env):
             for source in given:
                 part(
                     {
-                        "RetractHeight": h["feed"],
+                        "RetractHeight": start,
+                        "SafeHeight": start,
                         "ReturnLevel": "G98",
                         "DwellEnabled": False,
                         "ExtraOffset": "None",
@@ -2029,6 +2035,7 @@ def engine_plan(kind, options, env):
                     source,
                     module="Tapping",
                 )
+                parts[-1]["rapids_above"] = start
                 parts[-1]["tap"] = {
                     "pitch": float(t["pitch"]),
                     "feed": tap_feed(speed, t["pitch"]),  # mm/min
@@ -2044,7 +2051,8 @@ def engine_plan(kind, options, env):
                 # reaming: G85, the tool fed back out (FreeCAD's feedRetractEnabled)
                 "feedRetractEnabled": cycle == "reaming",
                 "DwellTime": float(passes.get("dwell") or 0.0),
-                "RetractHeight": h["feed"],
+                "RetractHeight": start,
+                "SafeHeight": start,  # (FreeCAD goes down to it at rapid speed before the cycle)
                 "RetractMode": "G98",
                 "ExtraOffset": "Drill Tip" if passes.get("tip_through") else "None",
                 "KeepToolDown": bool(linking.get("keep_down")),
@@ -2101,6 +2109,21 @@ def engine_plan(kind, options, env):
 #   1 mm grid left 0.99 mm, 0.25 mm left 0.24 (0.6 s), 0.1 mm left 0.09 (2.4 s; a round boss
 #   7 s). The tool's diameter / 24 (0.25 mm for a 6 mm tool), kept between 0.1 and 0.5 mm.
 WATERLINE_SAMPLE = (0.1, 0.5)
+
+
+DRILL_ABOVE_STOCK = 1.0  # mm: a drilling cycle starts this far over the stock it would be in
+
+
+def drill_start(heights, stock=None):
+    """The height a drilling cycle starts feeding from (its R plane): the Feed Height, or
+    just over the stock's top when the Feed Height is inside the stock. A canned cycle goes
+    down to R and from hole to hole at rapid speed: below the stock's top (a hole lower than
+    the part's top, under the stock still there) that was a rapid move into material. Never
+    above the Retract Height."""
+    start = float(heights["feed"])
+    if stock is not None and start < float(stock[5]) - EPS:
+        start = min(float(stock[5]) + DRILL_ABOVE_STOCK, float(heights["retract"]))
+    return start
 
 
 def waterline_margin(diameter):
@@ -2547,6 +2570,25 @@ def feeds_below(gcode, z, plunge, cut):
             feed = cut if sideways else plunge
             raw = "G1 F%.6f X%.6f Y%.6f Z%.6f" % (feed, pos[0], pos[1], pos[2])
             mode = "G1"
+        out.append(raw)
+    return "\n".join(out)
+
+
+def lift_rapids(gcode, z):
+    """A toolpath (FreeCAD's G-code) whose rapid moves (G0) that end below the height `z` end
+    at `z` instead. FreeCAD's Tapping goes to 3 mm over the hole's top at rapid speed, whatever
+    its Safe Height: under stock still there (a hole lower than the part's top) that was a
+    rapid move into material; the tapping cycle itself starts at its R plane."""
+    out = []
+    for raw in str(gcode).splitlines():
+        cmd = None
+        params = {}
+        for c, prm, _n in iter_gcode(raw):
+            params = prm
+            if c in MOTION or c in CYCLES:
+                cmd = c
+        if cmd == "G0" and "Z" in params and params["Z"] < z - 1e-9:
+            raw = re.sub(r"Z\s*-?[\d.]+(?:[eE][-+]?\d+)?", "Z%.6f" % z, raw, count=1)
         out.append(raw)
     return "\n".join(out)
 

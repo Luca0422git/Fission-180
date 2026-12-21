@@ -1,0 +1,258 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The Manufacture bug hunt of 2026-12-21 in real FreeCAD without a window (run by
+Fission180Tests/unit/test_manufacture_hunt_freecad.py): a plate with a pocket, a through hole,
+a blind hole, a dish and a boss on top (so the plate's top lies 6 mm under the part's top, under
+the stock), every operation as a beginner would make it, simulated and compared with the part
+column by column (the AI's cam_simulate comparison: no cut into the part, no rapid move into
+the stock). Prints "hunt check BAD <what>" for every failed check and "hunt check done <n>"."""
+
+import traceback
+
+import FreeCAD as App
+
+_count = [0]
+_bad = [0]
+
+
+def _print(ok, what, detail=""):
+    _count[0] += 1
+    if not ok:
+        _bad[0] += 1
+    print(
+        "hunt check %s %s%s"
+        % ("ok" if ok else "BAD", what, (" (%s)" % (detail,)) if not ok and detail != "" else ""),
+        flush=True,
+    )
+
+
+def main():
+    try:
+        _checks()
+    except Exception as exc:
+        traceback.print_exc()
+        _print(False, "raised %s" % exc)
+    print("hunt check done %d" % _count[0], flush=True)
+
+
+def part_shape():
+    import Part
+
+    V = App.Vector
+    s = Part.makeBox(80, 60, 20)
+    s = s.cut(Part.makeBox(25, 20, 8, V(10, 10, 12)))  # a pocket, its floor at 12
+    s = s.cut(Part.makeCylinder(4, 20, V(65, 45, 0)))  # a through hole, 8 mm
+    s = s.cut(Part.makeCylinder(3, 10, V(65, 15, 10)))  # a blind hole, 6 mm, 10 deep
+    s = s.cut(Part.makeSphere(8, V(30, 45, 20)))  # a dish
+    s = s.fuse(Part.makeCylinder(5, 6, V(50, 30, 20)))  # a boss on top, to 26
+    return s.removeSplitter()
+
+
+def make_doc(shape, name="HuntCheck"):
+    doc = App.newDocument(name)
+    body = doc.addObject("PartDesign::Body", "Body")
+    base = doc.addObject("Part::Feature", "Base")
+    base.Shape = shape
+    body.BaseFeature = base
+    doc.recompute()
+    return doc, body
+
+
+def faces(shape, pred):
+    return ["Face%d" % i for i, f in enumerate(shape.Faces, 1) if pred(f)]
+
+
+def simulate(cam, setup, ops):
+    """(statistics, playback, the comparison with the part: gouges and what is left)."""
+    from fission180.ai import workspaces_core as wc
+
+    play = cam.playback(setup, ops)
+    play.finish()
+    stock = play.stock
+    triangles = []
+    for shape in cam.frame(setup).shapes:
+        points, tris = shape.tessellate(max(0.01, 0.25 * stock.cell))
+        triangles += [[tuple(points[i]) for i in t] for t in tris]
+    model = wc.model_heights(stock.box, stock.cell, stock.nx, stock.ny, triangles)
+    compared = wc.compare_stock(
+        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell)
+    )
+    return play.statistics(), play, compared
+
+
+def _made(cam, setup, kind, refs, options, what):
+    op = cam.add_operation(setup, kind, refs, options)
+    errors = cam.generate([op])
+    _print(not errors, what + ": made", errors)
+    return op
+
+
+def _checks():
+    from fission180 import manufacture as cam
+    from fission180 import manufacture_core as core
+
+    doc, body = make_doc(part_shape())
+    shape = body.Shape
+    setup = cam.create_setup(doc, {"stock": {"mode": "relative", "side": 3, "top": 1, "bottom": 0}})
+    floor = faces(shape, lambda f: abs(f.BoundBox.ZMin - 12) < 1e-6 and f.BoundBox.ZLength < 1e-6)
+    holes = faces(
+        shape,
+        lambda f: f.Surface.__class__.__name__ == "Cylinder"
+        and f.BoundBox.XLength < 9
+        and f.BoundBox.XMin > 55,
+    )
+    _print(len(floor) == 1 and len(holes) == 2, "the part's floor and holes", (floor, holes))
+    hole_refs = [(body, h) for h in holes]
+
+    # -- 1. Drill under the stock: the cycle starts over the stock, with why ------------------
+    op = _made(cam, setup, "drill", hole_refs, {"tool": core.make_tool("drill", 5)}, "drill")
+    stats, play, compared = simulate(cam, setup, [op])
+    _print(stats["collisions"] == 0, "drill: no rapid move into the stock", play.collisions[:2])
+    _print(compared["gouges"]["cells"] == 0, "drill: nothing cut into the part", compared["gouges"])
+    warnings = (cam.result(op) or {}).get("warnings") or []
+    _print(
+        any("inside the stock" in w and "drilled from 1 mm" in w for w in warnings),
+        "drill: says the Feed Height is inside the stock",
+        warnings,
+    )
+    _print(
+        any("goes 27 mm deep into material" in w and "25 mm long" in w for w in warnings),
+        "drill: says its flutes are too short for the stock and the hole",
+        warnings,
+    )
+    cam.delete_operation(op)
+
+    # -- 2. Tapping: no rapid to 3 mm over the hole (FreeCAD's own) -----------------------------
+    op = _made(
+        cam,
+        setup,
+        "drill",
+        hole_refs,
+        {"tool": core.make_tool("tap", 6, pitch=1.0), "passes": {"cycle": "tapping"}},
+        "tapping",
+    )
+    stats, play, _c = simulate(cam, setup, [op])
+    _print(stats["collisions"] == 0, "tapping: no rapid move into the stock", play.collisions[:2])
+    cam.delete_operation(op)
+
+    # -- 3. a drill or a spot drill wider than the hole ----------------------------------------
+    for tool, expect in (
+        (core.make_tool("drill", 7), "The drill (7 mm) is wider than the 6 mm hole"),
+        (core.make_tool("spot", 10), "past its 5 mm point it cuts the hole 10 mm wide"),
+    ):
+        op = cam.add_operation(setup, "drill", hole_refs, {"tool": tool})
+        errors = cam.generate([op])
+        _print(expect in (errors.get(op.Name) or ""), "refused: " + expect, errors)
+        cam.delete_operation(op)
+    op = _made(
+        cam,
+        setup,
+        "drill",
+        hole_refs,
+        {
+            "tool": core.make_tool("spot", 10),
+            "heights": {"bottom": {"from": "hole_top", "offset": -2.0}},
+        },
+        "a wide spot drill 2 mm deep",
+    )
+    _s, _p, compared = simulate(cam, setup, [op])
+    _print(compared["gouges"]["cells"] == 0, "spot drill: the holes stay their size", compared)
+    cam.delete_operation(op)
+
+    # -- 3b. Simulate after a quick change: the new moves, not the old (same second, same
+    # length of text: Z-17 -> Z-18) ---------------------------------------------------------
+    blind = [h for h in holes if shape.getElement(h).BoundBox.ZMin > 5]
+    op = _made(cam, setup, "drill", [(body, blind[0])], {"tool": core.make_tool("drill", 5)}, "a")
+    before = min(p[2] for s_ in cam.segments(op) for p in s_["points"])
+    data = cam.operation_data(op)
+    options = core.merge(data["options"], {"heights": {"bottom": {"offset": -1.0}}})
+    cam.update_operation(op, options=options)
+    cam.generate([op])
+    after = min(p[2] for s_ in cam.segments(op) for p in s_["points"])
+    _print(
+        abs(after - (before - 1.0)) < 1e-6,
+        "Simulate's moves follow a toolpath made again at once",
+        (before, after),
+    )
+    cam.delete_operation(op)
+
+    # -- 4. 2D Chamfer: the mill's whole angle, and no chamfer of an inside corner -------------
+    top_edges = [
+        "Edge%d" % i
+        for i, e in enumerate(shape.Edges, 1)
+        if abs(e.BoundBox.ZMin - 20) < 1e-6
+        and e.BoundBox.ZLength < 1e-6
+        and 9 < e.BoundBox.XMin < 36
+        and e.BoundBox.YMax < 31
+    ]
+    _print(len(top_edges) == 4, "the pocket's top edges", top_edges)
+    op = _made(
+        cam,
+        setup,
+        "chamfer2d",
+        [(body, e) for e in top_edges],
+        {"tool": core.make_tool("chamfer", 6)},
+        "2D chamfer on the pocket's top edges",
+    )
+    _s, _p, compared = simulate(cam, setup, [op])
+    # (the chamfer cuts the edge on purpose: 0.5 mm wide, so no deeper than that)
+    deepest = compared["gouges"]["deepest_mm"]
+    _print(deepest < 0.3, "2D chamfer: no deeper than its 0.5 mm chamfer", compared["gouges"])
+    lows = [
+        float(c.Parameters["Z"])
+        for c in __import__("Path").Path(cam.toolpath(op)).Commands
+        if c.Name == "G1" and "Z" in c.Parameters
+    ]
+    fr = cam.frame(setup)
+    plate_top = fr.model_box[5] - 6.0  # (the boss stands 6 mm over the plate)
+    _print(
+        lows and abs(min(lows) - (plate_top - 1.0)) < 1e-3,
+        "2D chamfer: the tip 1 mm under the edge (0.5 width + 0.5 tip offset)",
+        (min(lows) if lows else None, plate_top),
+    )
+    cam.delete_operation(op)
+    op = cam.add_operation(
+        setup, "chamfer2d", [(body, f) for f in floor], {"tool": core.make_tool("chamfer", 6)}
+    )
+    errors = cam.generate([op])
+    _print(
+        "inside corner" in (errors.get(op.Name) or ""),
+        "2D chamfer of the pocket's floor: refused with why",
+        errors,
+    )
+    cam.delete_operation(op)
+    App.closeDocument(doc.Name)
+    _preceding_after_quick_change(cam, core)
+
+
+def _preceding_after_quick_change(cam, core):
+    """CI, intermittent (Fission180Tests/headless/workspace_tools.py): Setup2 "From preceding
+    setup" was sometimes 11 mm thick, not 10. Setup1's Face was simulated, the stock's top
+    raised from 1 to 2 mm and the Face made again: its new toolpath differs only in its Z
+    (the same length of text). Made within the same second as the first (a fast machine),
+    Simulate replayed the old 1 mm facing from its cache. Here the clock stands still."""
+    import Part
+
+    doc, body = make_doc(Part.makeBox(100, 60, 10), "HuntPreceding")
+    clock = cam.time.time
+    cam.time.time = lambda: 1000000.0
+    try:
+        s1 = cam.create_setup(
+            doc, {"stock": {"mode": "relative", "side": 2, "top": 1, "bottom": 0}}
+        )
+        face = _made(
+            cam, s1, "face", [], {"tool": core.make_tool("flat", 10)}, "Setup1's Face"
+        )
+        simulate(cam, s1, [face])  # (its moves are read and kept)
+        cam.update_setup(s1, {"stock": {"top": 2}})
+        errors = cam.generate(cam.needing(s1))
+        _print(not errors, "Setup1's Face made again", errors)
+        s2 = cam.create_setup(doc, {"stock": {"mode": "preceding"}, "wcs": {"flip_z": True}})
+        box = cam.frame(s2).stock_box
+        _print(
+            abs((box[5] - box[2]) - 10.0) < 1e-3,
+            "Setup2 from preceding setup: what Setup1's new Face leaves (10 mm, not 11)",
+            box,
+        )
+    finally:
+        cam.time.time = clock
+        App.closeDocument(doc.Name)
