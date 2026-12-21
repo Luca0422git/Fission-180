@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Press every command of the SOLID and SKETCH tabs once, the way a curious user
+"""Press every command of the SOLID, SKETCH and UTILITIES tabs once, the way a curious user
 would (nothing selected, a simple part on screen), and record what each does:
 errors, pop-ups, a task panel. An error or a pop-up is a FAIL. Also writes
 ribbon_sweep-report.json with one entry per command."""
@@ -13,7 +13,7 @@ from PySide import QtWidgets
 
 from Fission180Tests.gui import harness as h
 
-TABS = tuple((os.environ.get("SWEEP_TABS") or "solid,sketch").split(","))
+TABS = tuple((os.environ.get("SWEEP_TABS") or "solid,sketch,utilities").split(","))
 # Dialogs that are the command itself (Fusion opens a window for these too).
 INTENDED = {
     "Insert SVG": "Insert SVG",  # the file picker (insert_ui.TITLES)
@@ -31,6 +31,19 @@ INTENDED = {
     "Insert Derive": "Save",  # the source is kept relative to this design: saved first
     "3D Print": "3D Print",
     "Sheet Metal Rules": "Sheet Metal Rules",  # the rules window (sheetmetal_rules_ui)
+    "Export": "Export",
+    "Export Everything": "Export everything to",  # the folder picker
+    "Scripts and Add-Ins": "Scripts and Add-Ins",
+    # Fission 180's own question before the Add-on Manager's first start (never FreeCAD's
+    # "Addon Manager Warning")
+    "Add-on Manager": "Add-on Manager",
+    "Add an AI App": "Add an AI app",
+    "Preferences": "Preferences",
+    "Project and Recovery Settings": "Project and Recovery Settings",
+    "Save As": "Save As",
+    "Fission 180 Diagnostics": "Fission 180 Diagnostics",
+    "Report a Problem": "Report a Problem",
+    "Command Search": "CommandSearchDialog",
     "Properties": "Properties",  # the floating list of mass, volume... (properties_ui, wave 7)
 }
 report = []
@@ -77,6 +90,7 @@ def _make_part():
 
 
 def _cleanup():
+    h.close_menus()
     h.close_popups()
     try:
         from fission180 import taskui
@@ -138,8 +152,12 @@ def _step(tab, group, label, resolved):
             _cleanup()
 
         # a pop-up (modal: it runs its own loop inside the command) is looked at from inside
-        # it; with none, once the command has settled
-        watch = h.when(lambda: bool(h.popups()), look, "the command %s" % label)
+        # it, a menu too (FreeCAD Tools: it stays until it is closed); with none, once the
+        # command has settled
+        def waits():
+            return bool(h.popups()) or QtWidgets.QApplication.activePopupWidget() is not None
+
+        watch = h.when(waits, look, "the command %s" % label)
         try:
             ribbon_ui.run(resolved, label)
             QtWidgets.QApplication.processEvents()

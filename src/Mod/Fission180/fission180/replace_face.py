@@ -261,6 +261,14 @@ def replace(base, sources, target, refine=True, report=None):
     parallel = _as_press_pull(base, sources, target, refine, report)
     if parallel is not None:
         return parallel
+    if len(sources) == 1 and _at_right_angles(sources[0], target):
+        raise ReplaceFaceError(
+            "The target stands at a right angle to the face, so the face cannot be moved onto "
+            "it. Pick a target the face looks at, or turn the face less far."
+        )
+    turned = _turned(base, sources, target, refine)
+    if turned is not None:
+        return turned
     direction = _direction(sources, target)
     faces = _movable(sources, direction)
     if not faces:
@@ -279,6 +287,9 @@ def replace(base, sources, target, refine=True, report=None):
         )
     meet = center + direction * t
     region = _inner_region(surface, kind, meet - direction * 0.01, size, base, direction)
+    pulled = _pulled_and_cut(base, faces, surface, region, direction, size, refine)
+    if pulled is not None:
+        return pulled
     columns_out, columns_in = [], []
     for face in faces:
         columns_out.append(face.extrude(direction * size))
@@ -289,6 +300,11 @@ def replace(base, sources, target, refine=True, report=None):
         out = _fuse_all(columns_out)
         column = out.fuse(_fuse_all(columns_in))
         add = out.common(region)
+        if len(add.Solids) > 1:
+            # a target curved towards the part (a valley) is met twice: only what is up to
+            # the first meeting is added, not what lies beyond the cylinder or the ball
+            near = [s for s in add.Solids if any(s.distToShape(f)[0] < 1e-6 for f in faces)]
+            add = near[0] if len(near) == 1 else _compound(near)
         cut = column.cut(region)
         result = base
         if not add.isNull() and add.Volume > TOL:
@@ -302,6 +318,10 @@ def replace(base, sources, target, refine=True, report=None):
     steps = pp.step_faces(base, faces, columns_out + columns_in, result)
     if steps:
         healed = pp.extend_neighbours(result, steps, refine)
+        if healed is not None and not pp._near_steps(
+            result, healed, steps, max(s.BoundBox.DiagonalLength for s in steps)
+        ):
+            healed = None
         if healed is not None:
             result = healed
         elif report is not None:
@@ -358,6 +378,89 @@ def _as_press_pull(base, sources, target, refine, report):
         raise ReplaceFaceError(str(exc))
 
 
+def _pulled_and_cut(base, faces, surface, region, direction, size, refine):
+    """One flat face whose sides all stand square on it (a rod's end, the top of a box with
+    rounded corners): pulled straight out past the target, then cut back to it. The sides grow
+    in one piece; joined on from a column instead, they had to be merged where they end
+    slanted, and that merge came out broken. None when it does not apply."""
+    from . import presspull_planes
+
+    if len(faces) != 1 or type(faces[0].Surface).__name__ != "Plane":
+        return None
+    try:
+        baked, found = pp._baked(base, faces)
+        face = found[0]
+        if not presspull_planes.stands_alone(baked, face):
+            return None
+        column = face.extrude(direction * size)
+        add = column.common(region)
+        add = [s for s in add.Solids if s.distToShape(face)[0] < 1e-6]
+        origin = face.Vertexes[0].Point
+
+        def reach(shapes, way):
+            points = [p for s in shapes for p in s.tessellate(0.1)[0]]
+            return max([(p - origin).dot(way) for p in points] or [0.0])
+
+        out = reach(add, direction)
+        moved = baked
+        if out > TOL:
+            out += 0.01 * max(1.0, out)
+            moved = pp.press_pull(baked, [face], out, refine=True)
+        back = face.copy()
+        back.translate(direction * out)
+        whole = back.extrude(direction * -(out + size))
+        beyond = whole.cut(region)
+        beyond = [s for s in beyond.Solids if s.distToShape(back)[0] < 1e-6]
+        if len(beyond) != 1:
+            return None
+        result = moved.cut(beyond[0])
+        if refine:  # (the round target's seam can run across the new face)
+            result = merge_faces.refined(result)
+        if len(result.Solids) != 1 or not result.isValid() or not pp._clean(result):
+            return None
+        return result.Solids[0]
+    except Exception:
+        return None
+
+
+def _at_right_angles(face, target):
+    if any(type(f.Surface).__name__ != "Plane" for f in (face, target)):
+        return False
+    return abs(face.Surface.Axis.dot(target.Surface.Axis)) < 1e-6
+
+
+def _turned(base, sources, target, refine):
+    """One flat face onto a plane that leans: its plane is turned there, its neighbours carried
+    on or cut back exactly (presspull_planes.turn_plane). The columns below left steps at the
+    neighbours, or filled in a slanted one: a third of a set of random parts came out wrong, also
+    for a turn of one degree. None when a neighbour is curved."""
+    from . import presspull_planes
+
+    if len(sources) != 1 or type(target.Surface).__name__ != "Plane":
+        return None
+    face = sources[0]
+    if type(face.Surface).__name__ != "Plane":
+        return None
+    try:
+        old = pp.face_normal(face)
+        normal = App.Vector(target.Surface.Axis).normalize()
+        if normal.dot(old) < 0:
+            normal = -normal
+        baked, faces = pp._baked(base, [face])
+        level = normal.dot(target.Surface.Position)
+        out = presspull_planes.turn_plane(baked, faces[0], normal, level)
+        if out is not None and refine:
+            out = merge_faces.refined(out)
+        return out
+    except presspull_planes.FaceGone:
+        raise ReplaceFaceError(
+            "Nothing is left of the face there: the faces next to it meet before it gets to the "
+            "target. Move or turn it less far."
+        )
+    except Exception:
+        return None
+
+
 def _replace_open(base, sources, target):
     """Replace Face on a surface body (SURFACE > MODIFY, surface-4): surfmod.replace_open."""
     from . import surfmod
@@ -366,6 +469,12 @@ def _replace_open(base, sources, target):
         return surfmod.replace_open(base, sources, target)
     except surfmod.SurfaceModifyError as exc:
         raise ReplaceFaceError(str(exc))
+
+
+def _compound(shapes):
+    import Part
+
+    return Part.makeCompound(shapes)
 
 
 def _fuse_all(shapes):

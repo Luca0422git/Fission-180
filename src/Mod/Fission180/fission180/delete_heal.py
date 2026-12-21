@@ -18,8 +18,13 @@ Tried here, in order; the first that gives a valid closed solid without the face
    pocket's floor): the neighbours go on through the part, the floor's outline is cut through
    to the other side (G: Fusion opens a pocket through when its floor is deleted).
 
+5. **Run out**: one flat face among flat ones (a pyramid's cut-off tip): moved outward until its
+   neighbours meet and nothing is left of it (presspull_planes.run_out).
+
 None when none of these closes the gap: the caller refuses, with the reason.
 """
+
+from . import edge_faces
 
 TOL = 1e-6
 
@@ -30,7 +35,7 @@ def _kind(face):
 
 def heal(shape, faces):
     """The solid without `faces`, the gap closed one of the ways above, or None."""
-    for way in (_rounds, _flat_cap, _plane_cut, _through):
+    for way in (_rounds, _flat_cap, _plane_cut, _through, _run_out):
         try:
             healed = way(shape, faces)
         except Exception:
@@ -139,10 +144,11 @@ def _gap(shape, faces):
     rest = [f for f in shape.Faces if not any(f.isSame(g) for g in faces)]
     shell = Part.Shell(rest)
     free = []
+    sides = edge_faces.EdgeFaces(shell)
     for edge in shell.Edges:
         if edge.Length < TOL:
             continue
-        owners = shell.ancestorsOfType(edge, Part.Face)
+        owners = sides.faces(edge)
         if len(owners) != 1:
             continue
         if edge.isSeam(owners[0]):
@@ -230,11 +236,18 @@ def _plane_cut(shape, faces):
     return merge_faces.refined(shape.cut(box))
 
 
+def _run_out(shape, faces):
+    from . import merge_faces, presspull_planes
+
+    if len(faces) != 1 or _kind(faces[0]) != "Plane":
+        return None
+    out = presspull_planes.run_out(shape, faces[0])
+    return None if out is None else merge_faces.refined(out)
+
+
 def _through(shape, faces):
     """A flat face (or flat faces on one plane) whose neighbours are all square to it: the
     outline is cut straight through the part, away from the face's outside."""
-    import Part
-
     if not all(_kind(f) == "Plane" for f in faces):
         return None
     normal = faces[0].normalAt(*faces[0].Surface.parameter(faces[0].CenterOfMass))
@@ -243,9 +256,10 @@ def _through(shape, faces):
         if n.dot(normal) < 1.0 - 1e-9:
             return None
     gone = set(id(f) for f in faces)
+    sides = edge_faces.of(shape)
     for face in faces:
         for edge in face.Edges:
-            for other in shape.ancestorsOfType(edge, Part.Face):
+            for other in sides.faces(edge):
                 if id(other) in gone or any(other.isSame(f) for f in faces):
                     continue
                 # a neighbour runs straight back: along the normal at the shared edge

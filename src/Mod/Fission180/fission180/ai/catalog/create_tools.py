@@ -525,8 +525,11 @@ def _extra_pipe(args, problems):
             if set(path) != {"edges"}:
                 problems.append('path {"edges": selector} takes nothing else')
             kit.check_selector(path["edges"], "path.edges", "edges", problems)
-        elif "sketch" not in path or set(path) - {"sketch", "edge"}:
-            problems.append('path must be {"sketch": id, "edge": n} or {"edges": selector}')
+        elif "sketch" not in path or set(path) - {"sketch", "edge", "curve"}:
+            problems.append(
+                'path must be {"sketch": id, "curve": i}, {"sketch": id, "edge": n} or '
+                '{"edges": selector}'
+            )
     if args.get("hollow") and "thickness" not in args:
         problems.append("a hollow pipe needs thickness")
 
@@ -536,14 +539,17 @@ define(
     "Pipe",
     "create",
     "SOLID > CREATE > Pipe",
-    'Make a pipe along a path (Fusion\'s Pipe): path {"sketch": id, "edge": n} (the '
-    "sketch's n-th curve, 1 = first, with the curves chained to it when chain is true) or "
+    'Make a pipe along a path (Fusion\'s Pipe): path {"sketch": id, "curve": i} (get_sketch\'s '
+    'curve index, from 0) or {"sketch": id, "edge": n} (the sketch\'s n-th edge, from 1), with '
+    "the curves chained to it when chain is true, or "
     '{"edges": edge selector} (edges of the part). section circular | square | triangular, '
     "section_size (mm), hollow with thickness (mm), distance 0..1 (how far along the path). "
     "operation auto, join, cut, intersect, new_body. " + UNITS,
     schema(
         {
-            "path": kit.free_object('{"sketch": id, "edge": n} or {"edges": selector}'),
+            "path": kit.free_object(
+                '{"sketch": id, "curve": i}, {"sketch": id, "edge": n} or {"edges": selector}'
+            ),
             "chain": boolean("follow the curves joined to it", default=True),
             "section": enum(["circular", "square", "triangular"], default="circular"),
             "section_size": positive("mm", default=2),
@@ -751,8 +757,14 @@ define(
 def _extra_path(args, problems):
     _check_what(args, problems)
     path = args.get("path")
-    if not isinstance(path, dict) or "sketch" not in path or set(path) - {"sketch", "edge"}:
-        problems.append('path must be {"sketch": id} or {"sketch": id, "edge": n}')
+    if (
+        not isinstance(path, dict)
+        or "sketch" not in path
+        or set(path) - {"sketch", "edge", "curve"}
+    ):
+        problems.append(
+            'path must be {"sketch": id}, {"sketch": id, "curve": i} or {"sketch": id, "edge": n}'
+        )
 
 
 define(
@@ -761,14 +773,17 @@ define(
     "create",
     "SOLID > CREATE > Pattern > Pattern on Path",
     "Fusion's Pattern on Path: repeat features, faces or the body along a sketch curve. "
-    'path {"sketch": id} or {"sketch": id, "edge": n} (n-th curve, 1 = first); quantity; '
+    'path {"sketch": id}, {"sketch": id, "curve": i} (get_sketch\'s curve index, from 0) or '
+    '{"sketch": id, "edge": n} (the sketch\'s n-th edge, from 1); quantity; '
     "distance with distribution extent | spacing; direction_type one | symmetric; "
     "orientation identical (copies keep their direction) | path (they turn with the path); "
     "start_point 0..1 (where on the path it starts). " + UNITS,
     schema(
         dict(
             _WHAT,
-            path=kit.free_object('{"sketch": id} or {"sketch": id, "edge": n}'),
+            path=kit.free_object(
+                '{"sketch": id}, {"sketch": id, "curve": i} or {"sketch": id, "edge": n}'
+            ),
             quantity=integer(minimum=1, default=2),
             distance=length(default=20),
             distribution=enum(["extent", "spacing"], default="extent"),

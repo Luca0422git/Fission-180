@@ -239,8 +239,7 @@ def _beyond(edge, planes):
 def _goes_on(wider, start, keys, planes=None):
     """The edges of `wider` that the edges `start` (indexes) run on into smoothly, along the
     same two surfaces (`keys`), followed from vertex to vertex: indexes, `start` first."""
-    import Part
-    from . import blend
+    from . import blend, edge_faces
 
     every = wider.Edges
     chain, todo = list(start), list(start)
@@ -249,7 +248,7 @@ def _goes_on(wider, start, keys, planes=None):
         for vertex in current.Vertexes:
             here = _end_tangent(current, vertex.Point)
             try:
-                neighbours = wider.ancestorsOfType(vertex, Part.Edge)
+                neighbours = edge_faces.around(wider, vertex, "Edge")
             except Exception:
                 continue
             for other in neighbours:

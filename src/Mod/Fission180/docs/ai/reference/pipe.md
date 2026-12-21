@@ -7,13 +7,13 @@ It builds the design step(s) `sf_pipe` (the golden models' step language).
 
 ## What it does
 
-Make a pipe along a path (Fusion's Pipe): path {"sketch": id, "edge": n} (the sketch's n-th curve, 1 = first, with the curves chained to it when chain is true) or {"edges": edge selector} (edges of the part). section circular | square | triangular, section_size (mm), hollow with thickness (mm), distance 0..1 (how far along the path). operation auto, join, cut, intersect, new_body. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
+Make a pipe along a path (Fusion's Pipe): path {"sketch": id, "curve": i} (get_sketch's curve index, from 0) or {"sketch": id, "edge": n} (the sketch's n-th edge, from 1), with the curves chained to it when chain is true, or {"edges": edge selector} (edges of the part). section circular | square | triangular, section_size (mm), hollow with thickness (mm), distance 0..1 (how far along the path). operation auto, join, cut, intersect, new_body. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `path` (required) | object |  |  |  | {"sketch": id, "edge": n} or {"edges": selector} |
+| `path` (required) | object |  |  |  | {"sketch": id, "curve": i}, {"sketch": id, "edge": n} or {"edges": selector} |
 | `chain` | boolean |  | `true` |  | follow the curves joined to it |
 | `section` | `circular` \| `square` \| `triangular` |  | `"circular"` |  |  |
 | `section_size` | number or string |  | `2` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |

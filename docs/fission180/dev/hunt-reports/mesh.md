@@ -1,6 +1,7 @@
 # Mesh hunt (2026-12-21)
 
-Every fix below had a check that failed first. The checks: `Fission180Tests/headless/mesh_hunt2_check.py`
+Every bug below was reproduced before it was fixed. Most had their check written first and seen to fail; the speed fixes, `scan` and
+`once` were measured first and their checks written with the fix. The checks: `Fission180Tests/headless/mesh_hunt2_check.py`
 (run by `unit/test_mesh_hunt2_freecad.py`, one FreeCAD process per case), `unit/test_mesh_files_core.py`,
 and the window scenarios `mesh_careless` and `mesh_in_component`.
 
@@ -31,6 +32,8 @@ and the window scenarios `mesh_careless` and `mesh_in_component`.
 | There was no Scale for mesh bodies, and Move/Copy ignored a click on one without a word | MESH > MODIFY | New step **Scale Mesh** (Uniform / Non Uniform, what stays in place); SOLID > Scale opens it for a mesh body; Move/Copy says where a mesh body is moved | 68b679d7 | `scale`, `mesh_careless` |
 | OK after a Preview worked everything out a second time | Remesh of a million faces: 15 s again | Every touched step was computed again. Now only when its values or bodies changed | 5a5b2ef1 | `once` |
 | Repair of a flat sheet said "it can be printed or converted" | Two triangles, Close Holes | A sheet closed on itself counts as closed. It is said now, and Convert refuses it plainly | bb072c52 | `repair` |
+| **The whole program crashed** when a mesh tool was started with a Zebra (or another surface analysis) on the mesh body. In `develop` since 3b1c4160, not in a release | Zebra on a mesh, then Smooth | `mesh.facing` asked the empty mesh of a step just made for its first face | 991ebe10 | `empty`, scenario `meshinspect2_inspect` (crashed on `develop` too) |
+| A 3MF in micrometres came in 1000 times too big (a note said to scale it by hand) | a 3MF with unit="micron" | Unit Type has no micrometres; turned into mm as it is read now. The golden model `export_report_imports` expected the note: changed | bb072c52 | `test_mesh_files_core` |
 | Plane Cut a hair under the top made a second body of no volume | Split Body at 4.9999999 of 5 mm | The limit was finer than a mesh's own numbers | bb072c52 | `cut` |
 
 ## Speed
@@ -43,8 +46,8 @@ A ball of 1,001,112 faces (the sandbox, 4 cores, up to 3 runs side by side). Bef
 | Repair, Stitch and Remove | 25.7 | 2.1 |
 | Smooth | 8.6 | 3.1 |
 | Plane Cut, Split Body | 12.5 | 7.5 |
-| Remesh, Adaptive | 94 | about 15 |
-| Reduce, Tolerance 0.05 mm | 41 | about 15 |
+| Remesh, Adaptive | 94 | 17 |
+| Reduce, Tolerance 0.05 mm | 41 | 15 |
 | Shell | 14.7 | 11 |
 | Erase and Fill | 20 | 9 |
 | OK after a Preview | as long as the preview | no working out |
@@ -75,8 +78,9 @@ half of that is FreeCAD drawing it again (here without a graphics card).
 
 ## For the parent
 
-- Generated files to make again: `docs/fission180/parity-checklist.md` and `src/Mod/Fission180/docs/ai/`. Until then
-  `test_parity` (checklist) and `test_ai_docs_contract` (two tests) fail on this branch, and only those.
+- The documentation examples (headless) had 6 failures when last run here (2 merges of `develop` ago): `get_sketch`,
+  `sketch_constraint`, `sketch_dimension`, `set_parameter`, `cam_post` and `sketches.md`. None is about meshes: their answers
+  changed with other hunters' work and the pages want recording again.
 - `docs/fission180/parity/mesh.md` has the new rows (Scale Mesh, face groups, Repair's small pieces).
 - A lesson worth keeping: **FreeCAD's 3MF and OBJ readers drop things without a word** (copies, components, faces of more than
   four corners): count volume and faces against the file, not only "it opened".
@@ -85,7 +89,20 @@ half of that is FreeCAD drawing it again (here without a graphics card).
 
 ## Tests run
 
-TESTS
+On the branch with `origin/develop` merged (the last merge brought 42 commits; what ran after it is marked *):
+
+- * All unit tests that need no FreeCAD, 4 parts: `Ran 1417 / 1319 / 2198 / 1395 tests ... OK`.
+- Unit tests with FreeCAD (`test_mesh*`, `test_insert*`, 24 modules): all OK. `test_mesh_hunt2_freecad`: 14 cases, 97 checks.
+- `golden summary: {'pass': 720, 'xfail': 2}`, all passed (the first run failed on the micrometre note, see above).
+- `headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing`; `agent summary: 81 checks, 0 failed`; `rebuild summary: 6 parts,
+  178 checks, 0 failed`; `rebuild-mcp summary: 15 checks, 0 failed`; `recognize summary: 71 parts, 0 failed`.
+- `docs summary: 259 items, 6 failed` (see "For the parent").
+- Window scenarios, 32 of mesh, export, print and section: 31 passed and `meshinspect2_inspect` failed (the crash above); it passes
+  since the fix (85 checks). * `mesh_careless` (110), `mesh_in_component` (24) and `meshinspect2_inspect` (85) once more after the last merge.
+- Because Move and Scale were touched: `bodies_move`, `modify2_scale`, `move_pick_direction`, `components_move`, `shell_draft_scale`,
+  `surface4_move_mirror`, `body_pick_hover`: all passed.
+- `check_waits: fixed waits 0 (allowed 0)`.
+- Not run: the simulation benchmarks, the smoke test, and scenarios outside this area.
 
 ## Change list
 
@@ -100,5 +117,5 @@ TESTS
 - Smooth, Remesh, Reduce and Plane Cut keep a body's volume where they did not (coarse, thin-walled and inside-out bodies).
 - A Split Body or Separate that no longer works shows the whole body instead of old pieces.
 - Generate Face Groups (Accurate) makes one group of a hole or a ball, and no longer freezes.
-- Meshes of a million triangles: Repair 10 times as fast, Remesh 6 times, Smooth and Reduce about 3 times; OK after a preview is
+- Meshes of a million triangles: Repair 7 to 12 times as fast, Remesh 5 times, Smooth and Reduce about 3 times; OK after a preview is
   at once.

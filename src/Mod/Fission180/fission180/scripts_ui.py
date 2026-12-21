@@ -299,6 +299,38 @@ def add_existing(path):
 
 
 # -- the dialogs ---------------------------------------------------------------------------------
+ADDONS = "User parameter:BaseApp/Preferences/Addons"
+
+
+def addon_manager_allowed(parent=None):
+    """Before the Add-on Manager opens for the first time: what it does, and whether to go on.
+    FreeCAD's own window for this said "FreeCAD" and looked like nothing else in Fission 180;
+    this one asks the same and keeps the answer where FreeCAD's looks for it, so FreeCAD does
+    not ask again. True to go on."""
+    prefs = App.ParamGet(ADDONS)
+    if prefs.GetBool("readWarning2022", False):
+        return True
+    box = QtWidgets.QMessageBox(parent or Gui.getMainWindow())
+    box.setObjectName("Fission180AddonsQuestion")
+    box.setWindowTitle("Add-on Manager")
+    box.setIcon(QtWidgets.QMessageBox.Warning)
+    box.setText("Add-ons are made by other people, not by Fission 180.")
+    box.setInformativeText(
+        "The Add-on Manager goes online to list them, and an add-on you install runs its own "
+        "code on this computer. Nobody has checked that they are safe or that they work here. "
+        "Install only what you trust."
+    )
+    go = box.addButton("Open Add-on Manager", QtWidgets.QMessageBox.AcceptRole)
+    cancel = box.addButton("Cancel", QtWidgets.QMessageBox.RejectRole)
+    box.setDefaultButton(cancel)
+    box.setEscapeButton(cancel)
+    box.exec_()
+    if box.clickedButton() is not go:
+        return False
+    prefs.SetBool("readWarning2022", True)
+    return True
+
+
 class CreateDialog(QtWidgets.QDialog):
     """Fusion's Create New Script or Add-In: Script / Add-In, Name, Description."""
 
@@ -560,6 +592,8 @@ class ScriptsDialog(QtWidgets.QDialog):
 
     def _addon_manager(self):
         try:
+            if not addon_manager_allowed(self):
+                return
             Gui.runCommand("Std_AddonMgr")
         except Exception as exc:
             self.say("The Add-on Manager could not open: %s" % exc, False)

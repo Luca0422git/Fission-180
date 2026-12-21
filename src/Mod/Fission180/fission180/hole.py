@@ -293,11 +293,17 @@ def base_face_at(base, point, normal_hint=None, tol=1e-4, loose=PICK_TOL):
     point = App.Vector(point)
     vertex = Part.Vertex(point)
     found = []
-    for i, face in enumerate(base.Shape.Faces, start=1):
+    x, y, z = point.x, point.y, point.z
+    around = max(tol * 10, loose)
+    # (the boxes are remembered: Create Sketch looks up its face four times, 0.1 s each on a
+    # plate of 1700 faces)
+    for i, (face, box) in enumerate(shape_checks.face_boxes(base.Shape), start=1):
         try:
-            box = face.BoundBox
-            box.enlarge(max(tol * 10, loose))
-            if not box.isInside(point):
+            if not (
+                box.XMin - around <= x <= box.XMax + around
+                and box.YMin - around <= y <= box.YMax + around
+                and box.ZMin - around <= z <= box.ZMax + around
+            ):
                 continue
             gap = face.distToShape(vertex)[0]
         except Exception:

@@ -55,6 +55,78 @@ class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
 
 
+def sketch_edge(sketch, spec, what, default=""):
+    """The edge of `sketch` a tool names -> its element name ("Edge3"), or `default` when the
+    spec names none: {"curve": i} is get_sketch's curve index (from 0, as get_sketch lists
+    them); {"edge": n} the sketch's n-th edge (from 1). A number out of range, or a curve that
+    is no edge of the sketch (a construction curve, a point), is refused with why (it was
+    "the splitting tool no longer exists", AI report 2026-12-20 issue 7)."""
+    label = getattr(sketch, "Label", "the sketch")
+    edges = list(sketch.Shape.Edges) if not sketch.Shape.isNull() else []
+    if "curve" in spec:
+        try:
+            index = int(spec["curve"])
+        except (TypeError, ValueError):
+            raise BuildError("%s: curve must be a number (get_sketch's index)" % what)
+        count = sketch.GeometryCount
+        if not 0 <= index < count:
+            raise BuildError(
+                "%s: curve %d is out of range: %s has curves 0 to %d (get_sketch's indexes, "
+                "from 0)" % (what, index, label, count - 1)
+            )
+        if sketch.getConstruction(index):
+            raise BuildError(
+                "%s: curve %d of %s is a construction curve: it is no edge of the sketch's "
+                "shape" % (what, index, label)
+            )
+        geo = sketch.Geometry[index]
+        if isinstance(geo, Part.Point):
+            raise BuildError("%s: curve %d of %s is a point, not a curve" % (what, index, label))
+        name = _matching_edge(sketch, geo, edges)
+        if name is None:
+            raise BuildError(
+                "%s: curve %d of %s is not in the sketch's shape (is the sketch solved?)"
+                % (what, index, label)
+            )
+        return name
+    if "edge" in spec:
+        try:
+            number = int(spec["edge"])
+        except (TypeError, ValueError):
+            raise BuildError("%s: edge must be a number (from 1)" % what)
+        if not 1 <= number <= len(edges):
+            raise BuildError(
+                "%s: edge %d is out of range: %s has edges 1 to %d (edge counts from 1; to name "
+                "a curve by get_sketch's index, which starts at 0, give curve: n instead)"
+                % (what, number, label, len(edges))
+            )
+        return "Edge%d" % number
+    return default
+
+
+def _matching_edge(sketch, geo, edges):
+    """The name of the edge of the sketch's shape that is curve `geo` (the shape's edges are
+    sorted into wires, not in the curves' order): the one whose middle and length match."""
+    try:
+        own = geo.toShape()
+        own.Placement = sketch.Placement.multiply(own.Placement)
+        mid = own.valueAt((own.FirstParameter + own.LastParameter) / 2.0)
+        length = own.Length
+    except Exception:
+        return None
+    best, gap = None, None
+    for i, edge in enumerate(edges, start=1):
+        try:
+            if abs(edge.Length - length) > 1e-6 * max(1.0, length):
+                continue
+            far = edge.distToShape(Part.Vertex(mid))[0]
+        except Exception:
+            continue
+        if far < 1e-6 and (gap is None or far < gap):
+            best, gap = "Edge%d" % i, far
+    return best
+
+
 _PLANE_ROLE = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
 _AXIS_ROLE = {"X": "X_Axis", "Y": "Y_Axis", "Z": "Z_Axis"}
 

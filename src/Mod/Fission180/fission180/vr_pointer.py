@@ -1192,6 +1192,11 @@ class Layer:
             return False
         if popup is None:
             return False
+        clicks = getattr(self.pointer, "clicks", None)
+        if clicks is not None:
+            # (this press stands between the one before it and the next: those two are no double
+            # click. A pressed three times quickly opened the menu, closed it, and then nothing)
+            clicks.reset()
         try:
             popup.close()
         except Exception as exc:

@@ -164,11 +164,14 @@ def tangent_chain(shape, face_name):
         index[f.hashCode()] = i
     chain = [face_name]
     todo = [start]
+    from . import edge_faces
+
+    sides = edge_faces.of(shape)
     seen = {start.hashCode()}
     while todo:
         face = todo.pop()
         for edge in face.Edges:
-            for other in shape.ancestorsOfType(edge, _face_type()):
+            for other in sides.faces(edge):
                 if other.hashCode() in seen:
                     continue
                 if _tangent_along(face, other, edge):

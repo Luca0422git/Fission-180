@@ -21,6 +21,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
+from Fission180Tests.gui import beginner_input as user
 from Fission180Tests.gui import book_components_steps as k
 from Fission180Tests.gui import book_joints_steps as bj
 from Fission180Tests.gui import book_sketch_b_steps as b
@@ -372,6 +373,9 @@ def hole_steps(tag, centre, check=None):
         st.esc()
         Gui.Selection.clearSelection()
         S["circles"] = len(r.circles())
+        # (a size typed longer than the window is high puts the slot's end outside it: the
+        # sketch keeps its scale beside other parts. A person turns the wheel first.)
+        user.bring_out(st.g(centre()))
         h.press("c")
 
     def draw():

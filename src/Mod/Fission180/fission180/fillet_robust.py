@@ -1075,6 +1075,7 @@ def _cut_grooves(result, grooves):
 # part with its grooves cut is the part being blended (its volume). A step that adds
 # material only counts when it adds none where a groove was cut (it would be cut again).
 HISTORY = 40  # steps looked through
+SEAM_TURN = 17.0  # degrees
 
 
 def _history(shape):
@@ -1140,7 +1141,11 @@ def _drilled(step):
             head = None
         else:
             return []
-        solids.append(drill if head is None else drill.fuse(head))
+        whole = drill if head is None else drill.fuse(head)
+        # (turned about its axis: with its seam where Part puts it, the drill cut nothing out of
+        # the Pizza Cutter's revolved Wheel Bracket, and no error; turned by any angle, right)
+        whole.rotate(start, along, SEAM_TURN)
+        solids.append(whole)
     return solids
 
 
@@ -1227,7 +1232,8 @@ def _apply(step, move, work, tools):
     solids, again = found
     if pattern.is_subtractive(step):
         tools.extend(again)
-        return work.cut(solids)
+        left = work.cut(solids)
+        return left if left.Volume < work.Volume - 1e-9 else None
     for solid in solids:
         for one in tools:
             if _boxes_meet(solid.BoundBox, one.BoundBox, TOL) and solid.common(one).Volume > 1e-6:
@@ -1599,7 +1605,7 @@ def _inside_outside(shape, items):
 
 def _edges_at(shape, vertex):
     """Indexes (1-based) of the edges of `shape` that end at `vertex`."""
-    import Part
+    from . import edge_faces
 
     table = _table(shape)
     by_hash = table["by_hash"]
@@ -1607,7 +1613,7 @@ def _edges_at(shape, vertex):
         for i, candidate in enumerate(table["edges"], start=1):
             by_hash.setdefault(candidate.hashCode(), []).append((i, candidate))
     try:
-        around = shape.ancestorsOfType(vertex, Part.Edge)
+        around = edge_faces.around(shape, vertex, "Edge")
     except Exception:
         around = []
     found = []
@@ -2009,6 +2015,8 @@ def _tangent_ends(shape, items):
     smoothly (no corner left) although they meet at a corner along the edge: a tube that
     leaves a round housing at a tangent. A blend of one size cannot end there, and
     OpenCASCADE builds none on such an edge at any size."""
+    from . import edge_faces
+
     found = []
     for item in items:
         try:
@@ -2021,6 +2029,10 @@ def _tangent_ends(shape, items):
                 point = edge.valueAt(parameter)
                 normals = []
                 for face in faces:
+                    known = edge_faces.big(face)
+                    if known is not None:
+                        normals.append(known.normal(point))
+                        continue
                     u, v = face.Surface.parameter(point)
                     normals.append(face.normalAt(u, v))
                 if min(n.Length for n in normals) < 1e-9:

@@ -1491,14 +1491,13 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         that point exactly."""
         point = _sketch_point(self.session, pos)
         try:
-            pre = Gui.Selection.getPreselection()
-            if getattr(pre, "ObjectName", "") == self.sketch.Name:
-                for name in pre.SubElementNames:
-                    short = name.rsplit(".", 1)[-1]
-                    if short.startswith("Vertex"):
-                        geo, where = self.sketch.getGeoVertexIndex(int(short[6:]) - 1)
-                        p = self.sketch.getPoint(geo, where)
-                        return (p.x, p.y)
+            from . import sketch_select
+
+            for short in sketch_select.lit_names(self.sketch):
+                if short.startswith("Vertex"):
+                    geo, where = self.sketch.getGeoVertexIndex(int(short[6:]) - 1)
+                    p = self.sketch.getPoint(geo, where)
+                    return (p.x, p.y)
         except Exception:
             pass
         return point
@@ -1797,11 +1796,9 @@ def _read_value(doc, typed, unit):
 def _curve_under_mouse(sketch):
     """Index of the sketch curve FreeCAD lights up under the mouse, or None."""
     try:
-        pre = Gui.Selection.getPreselection()
-        if getattr(pre, "ObjectName", "") != sketch.Name:
-            return None
-        for name in pre.SubElementNames:
-            short = name.rsplit(".", 1)[-1]
+        from . import sketch_select
+
+        for short in sketch_select.lit_names(sketch):
             if short.startswith("Edge"):
                 return int(short[4:]) - 1
     except Exception:
