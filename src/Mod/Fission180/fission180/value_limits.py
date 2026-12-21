@@ -529,7 +529,9 @@ def frozen(value):
             pass
     if hasattr(value, "hashCode") and hasattr(value, "ShapeType"):
         try:
-            return ("shape", value.hashCode(), value.ShapeType)
+            from . import shape_id
+
+            return ("shape", shape_id.of(value), value.ShapeType)
         except Exception:
             pass
     if hasattr(value, "Name") and hasattr(value, "Document"):

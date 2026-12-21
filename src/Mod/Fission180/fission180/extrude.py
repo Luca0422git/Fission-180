@@ -214,7 +214,9 @@ def _being_edited(sketch):
 
 def _stamp(sketch):
     try:
-        return sketch.Shape.hashCode()
+        from . import shape_id
+
+        return shape_id.of(sketch.Shape)
     except Exception:
         return None
 
@@ -239,6 +241,13 @@ def regions(sketch):
     return found
 
 
+def forget(doc_name):
+    """A design closed: what was kept of its sketches' areas goes (with the shapes held)."""
+    for store in (_EMPTY, _FACE_AREAS, _SLIVERS):
+        for key in [k for k in store if k[0] == doc_name]:
+            store.pop(key, None)
+
+
 _FACE_AREAS = {}  # (document, sketch) -> (shape stamp, {"InternalFaceN"})
 
 
@@ -248,8 +257,10 @@ def face_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _FACE_AREAS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
@@ -274,8 +285,10 @@ def sliver_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _SLIVERS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]

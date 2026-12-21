@@ -238,6 +238,13 @@ class Watch:
             hover_ghost.forget(doc.Name)  # the browser's kept ghosts of its hidden bodies
         except Exception:
             pass
+        for name in ("extrude", "sketch_auto_project"):  # what they kept of its sketches
+            module = sys.modules.get("%s.%s" % (__package__, name))  # (only when it was used)
+            try:
+                if module is not None:
+                    module.forget(doc.Name)
+            except Exception:
+                pass
 
     def _run(self, name):
         self._pending.discard(name)

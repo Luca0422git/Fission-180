@@ -84,7 +84,9 @@ def _placed(obj, copied=True):
     # counted, not listed: shape.Faces makes a list of every face
     if shape is None or shape.isNull() or not (shape.countElement("Face") or shape.Solids):
         return None, None
-    key = ("shape", obj.Name, shape.hashCode(), tuple(place.toMatrix().A))
+    from . import shape_id
+
+    key = ("shape", obj.Name, shape_id.of(shape), tuple(place.toMatrix().A))
     if not copied:
         return None, key
     copy = shape.copy()
