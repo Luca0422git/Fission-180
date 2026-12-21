@@ -1489,18 +1489,20 @@ def segments(op):
     if not text:
         return []
     key = (op.Document.Name, op.Name)
-    stamp = (result(op).get("generated"), len(text))
+    # (the text itself: when it was generated is known to the second only, and a Face cut 1 mm
+    # deep has a text as long as one cut 2 mm deep: generated again within the second, the old
+    # moves were simulated and left 11 mm of stock for 10)
     found = _SEGMENTS.get(key)
-    if found is not None and found[0] == stamp:
+    if found is not None and found[0] == text:
         return found[1]
     made = core.moves(core.iter_gcode(text), feed_scale=60.0)  # (parsed as it is read)
     if len(_SEGMENTS) > 64:
         _SEGMENTS.clear()
-    _SEGMENTS[key] = (stamp, made)
+    _SEGMENTS[key] = (text, made)
     return made
 
 
-_SEGMENTS = {}  # (design, operation) -> (when generated, its moves): read once per toolpath
+_SEGMENTS = {}  # (design, operation) -> (its toolpath's text, its moves): read once per toolpath
 
 
 def _engine_tool(options):
