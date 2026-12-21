@@ -869,7 +869,7 @@ def edge_flange(shape, edge_names, rule, options=None):
             cuts.append(_relief(frame, a, b, made.bend_x, eff, eff["bend_relief_shape"]))
     size = 10.0 * (shape.BoundBox.DiagonalLength + length + 10.0 * T + 10.0)
     solids = [p.solid for p in pieces]
-    gap = eff["miter_gap"]
+    gap = core.seam_gap(eff["miter_gap"])
     for i, j, point, _ta, _tb, m in corners:
         solids[i] = _clean(solids[i].cut(_half_space(point + m * (gap / 2.0), m * -1.0, size)))
         solids[j] = _clean(solids[j].cut(_half_space(point - m * (gap / 2.0), m, size)))

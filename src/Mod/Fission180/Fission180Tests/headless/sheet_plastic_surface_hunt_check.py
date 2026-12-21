@@ -161,6 +161,46 @@ def plate_with_holes():
         _near("a 1 mm plate " + name, _shape(plate).Volume, want)
 
 
+def overlapped_corner():
+    """Corner Closure, Overlap: the floor of a notched corner ran on under the other flange's
+    bend, so the part held too much metal and could not be laid flat."""
+    for notch in (2, 5, 20):
+        for gap in (0, 0.5):
+            _call("new_design")
+            side = 60 - notch
+            plate = _call("flange", kind="base", profile=_sketch({"polyline": [
+                [0, 0], [100, 0], [100, side], [100 - notch, side], [100 - notch, 60], [0, 60]]}))
+            _call("flange", kind="edge", edges=[[100, 20, 1]], height=20)
+            _call("flange", kind="edge", edges=[[50, 60, 1]], height=20)
+            _call("corner_closure", dominant=[100, side, 12], submissive=[100 - notch, 60, 12],
+                  alignment="overlap", gap=gap, overlap=1)
+            # the floor to where both bends start; each bend (inside radius 1) to where the
+            # other starts; the long wall past the short one, which stops the gap short of it
+            ring = math.pi / 4 * (2 ** 2 - 1)
+            walls = 19 * (60 + 100 - 1 - max(gap, 0.001))  # (0: a hairline, never welded)
+            want = 98 * 58 + ring * (58 + 98) + walls
+            _near("notch %g, gap %g" % (notch, gap), _shape(plate).Volume, want)
+            made = _call("flat_pattern", face=BOTTOM)
+            allowance = math.pi / 2 * 1.44
+            _near("...laid flat", _data()["volume_mm3"] if made else None,
+                  98 * 58 + allowance * (58 + 98) + walls)
+
+
+def tray_without_a_gap():
+    """A rule with a Miter Gap of 0: the tray's walls grew together, its Round corner reliefs
+    were refused ("the bend's end at the corner was not found")."""
+    _plate()
+    _call("sheet_metal_rule", rule="Steel (mm)", set={"miter_gap": 0})
+    made = _call("flange", kind="edge", edges=TOP_EDGES, height=20, corner_shape="round")
+    _print(made is not None, "a tray with a miter gap of 0 is made: " + _state["text"][:120])
+    _call("flat_pattern", face=BOTTOM)
+    side = 2 * (math.pi / 2 * 1.44 + 19)  # each way: the bends laid flat and 19 of wall
+    size = [96 + side, 56 + side]
+    got = _data()["flat_size_mm"]
+    _print(all(abs(a - b) < 1e-3 for a, b in zip(got, size)),
+           "...and laid flat it is %s (by hand %s)" % (got, [round(x, 4) for x in size]))
+
+
 # -- PLASTIC -------------------------------------------------------------------------------------
 RIM = {"any_of": [{"type": "line", "count": 1, "at": [{"axis": "z", "value": "max"},
                                                       {"axis": axis, "value": end}]}
@@ -336,7 +376,7 @@ def sweep_round_a_tight_bend():
         _near("...the surface", _shape(skin).Area, 10 * math.pi * way)
 
 
-CASES = [faces_at_inside_corners, mitered_ruled_corners, sweep_round_a_tight_bend, rest_on_a_closed_box, groove_takes_the_wall, rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
+CASES = [tray_without_a_gap, overlapped_corner, faces_at_inside_corners, mitered_ruled_corners, sweep_round_a_tight_bend, rest_on_a_closed_box, groove_takes_the_wall, rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
          bend_without_length, contour_across_itself, plate_with_holes]
 
 

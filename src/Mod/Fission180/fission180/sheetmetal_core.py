@@ -266,6 +266,18 @@ def evaluated(rule):
     return out
 
 
+# -- gaps between two walls at a corner --------------------------------------------------------
+HAIRLINE = 0.001  # mm
+
+
+def seam_gap(gap):
+    """The gap left between two walls that meet at a corner: at least a hairline. Walls with
+    no gap at all (0 is a value a rule and Corner Closure take) grow together into one: the
+    flat pattern then came out a sheet thickness too long at that corner, and a tray's corner
+    reliefs found no bend end to cut at."""
+    return max(float(gap), HAIRLINE)
+
+
 # -- bend maths --------------------------------------------------------------------------------
 def neutral_radius(inner_radius, thickness, k_factor):
     """Radius of the neutral layer of a bend: inner radius + K * thickness."""
