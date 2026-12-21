@@ -38,6 +38,10 @@ Options (dict, see DEFAULTS):
                holes as they went before: FreeCAD's Pad tapers them "same as outer"); read()
                gives an old extrude "legacy", so editing it keeps its shape
   distance2 / extent2 / extent_object2 / taper2   the second side (two_sides)
+  signed_sides  True (the dialog): with Two Sides each distance has its own way, side one along
+               the normal, side two against it, a negative one the other way: 10 and -5 is the
+               slab from 5 to 10. False (scripts, the AI tools, an extrude made before
+               2026-12-21): side two always goes away from side one, whatever its sign
   flip         extent "all": go against the profile normal
   thin         Fusion's Thin Extrude: a wall along the profile's outline (closed areas,
                flat faces) or along open sketch curves, instead of the filled profile
@@ -113,6 +117,7 @@ DEFAULTS = {
     "taper": 0.0,
     "extent2": "distance",
     "distance2": 10.0,
+    "signed_sides": False,
     "extent_object2": None,
     "extend2": "",
     "object_offset2": 0.0,
@@ -1001,6 +1006,8 @@ def own_feature_needed(options):
         return True  # touching profiles tapered as one outline (tapers_as_one)
     if options.get("split_profiles"):
         return True  # a whole sketch whose own loops share a side (split_profiles)
+    if options.get("side2_within"):
+        return True  # what lies between the ends of two sides that go the same way
     if options.get("taper_holes"):
         return True  # holes against the outline's taper (tapers_holes): Pad cannot
     sides = [("extent", "taper", 1)]
@@ -1122,6 +1129,12 @@ def check_options(options):
             raise NeedsPick("Click the face, plane or body to extrude to%s." % where)
         if abs(float(options[taper])) >= 89.9:
             raise ExtrudeError("The taper angle%s must be between -89.9 and 89.9 degrees." % where)
+    if options["extent"] == "distance" and side_two_within(options):
+        if abs(float(options["distance"]) + float(options["distance2"])) < 1e-6:
+            raise ExtrudeError(
+                "Both sides end in the same place, so nothing is left between them. Change one "
+                "of the distances."
+            )
     if options.get("thin"):
         walls = [("wall_thickness", "")]
         if options["direction"] == "two_sides":
@@ -1223,6 +1236,29 @@ def side_of(ref, profiles, options):
             t = (plane.CenterOfMass - origin).dot(normal) / denom
             return 1.0 if t >= 0 else -1.0
     return 1.0 if (target - origin).dot(n) >= 0 else -1.0
+
+
+def side_two_within(options, sign=None):
+    """True when side two goes the same way as side one (signed_sides): the extrusion is then
+    what lies between their two ends. `sign`: side one's way, when it does not go a distance."""
+    if not options.get("signed_sides") or options["direction"] != "two_sides":
+        return False
+    if options["extent2"] != "distance":
+        return False
+    if sign is None:
+        sign = 1.0 if float(options["distance"]) >= 0 else -1.0
+    return float(options["distance2"]) * sign < 0
+
+
+def signed_sides(options):
+    """The options with each side's distance in its own way (the dialog's), whatever way they
+    were given or stored."""
+    if options.get("signed_sides"):
+        return options
+    options = dict(options, signed_sides=True)
+    if options["direction"] == "two_sides" and float(options["distance"]) < 0:
+        options["distance2"] = -abs(float(options["distance2"]))
+    return options
 
 
 def _sign1(profiles, options):
@@ -1457,6 +1493,7 @@ class ExtrudeFeature:
                 setattr(obj, "Extend" + suffix, ["Selected", "Adjacent", "Through"])
             add("App::PropertyDistance", "ObjectOffset" + suffix, "Offset past the object")
         add("App::PropertyBool", "Reversed", "Go against the profile's normal")
+        add("App::PropertyBool", "SideTwoWithin", "Side two goes the same way as side one")
         add("App::PropertyDistance", "StartOffset", "Start this far from the profile plane")
         if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
             obj.Refine = True
@@ -1548,6 +1585,7 @@ class ExtrudeFeature:
             "target2": target(obj.UpToFace2, "2"),
             "extend2": extend("2"),
             "offset2": offset("2"),
+            "within": bool(getattr(obj, "SideTwoWithin", False)),
             "holes": hole_rule(obj),
         }
         if thin:
@@ -2023,6 +2061,7 @@ def _apply(feature, body, profiles, options, refs):
         if feature.HoleTaper != rule:
             feature.HoleTaper = rule
         feature.Reversed = sign < 0
+        feature.SideTwoWithin = side_two_within(options, sign)
         feature.StartOffset = 0.0  # a start offset travels with the profile's binder
         _fp_side(
             feature,
@@ -2162,21 +2201,17 @@ def _expression_used(key, options):
     return True
 
 
-def _wrap(key, expr, options):
-    """The property's expression for a dialog value's formula: a negative distance is a
-    reversed extrude of the positive length, a symmetric half length is half of it."""
+def _factor(key, options):
+    """What the property holds of a dialog value (parameters_core.with_factor): a negative
+    distance is a reversed extrude of the positive length (-1), a symmetric half length is
+    half of it (2)."""
+    if key == "distance2":
+        return -1 if options.get("signed_sides") and float(options["distance2"]) < 0 else 1
     if key != "distance":
-        return expr
+        return 1
     if options["direction"] == "symmetric":
-        return "2 * (%s)" % expr if options["measurement"] == "half" else expr
-    return "-(%s)" % expr if float(options["distance"]) < 0 else expr
-
-
-def _unwrap(key, expr, options):
-    for head in ("2 * (", "-("):
-        if key == "distance" and expr.startswith(head) and expr.endswith(")"):
-            return expr[len(head) : -1]
-    return expr
+        return 2 if options["measurement"] == "half" else 1
+    return -1 if float(options["distance"]) < 0 else 1
 
 
 def _apply_expressions(feature, options):
@@ -2192,7 +2227,9 @@ def _apply_expressions(feature, options):
             continue
         text = (typed.get(key) or "").strip()
         if text and _expression_used(key, options):
-            expr = _wrap(key, parameters_core.to_freecad(text, names), options)
+            expr = parameters_core.with_factor(
+                parameters_core.to_freecad(text, names), _factor(key, options)
+            )
             if engine.get(prop) != expr:
                 feature.setExpression(prop, expr)
         elif prop in engine:
@@ -2333,6 +2370,7 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     options["merge_profiles"] = tapers_as_one(profiles, options)
     options["split_profiles"] = split_profiles(profiles)
     options["taper_holes"] = tapers_holes(profiles, options)
+    options["side2_within"] = side_two_within(options, _sign1(profiles, options))
     participants = participants_for(feature, profiles, options)
     if participants is not None and not participants:
         if options["operation"] == "join":
@@ -2590,6 +2628,7 @@ def _update(feature, body, profiles, options, hide=True):
             "helpers": [h.Name for h in helpers],
             "normal": list(body.getGlobalPlacement().Rotation.inverted().multVec(normal)),
             "hole_taper": options.get("hole_taper", "fusion"),
+            "signed_sides": bool(options.get("signed_sides")),
         }
     )
     if [list(p) for p in before_profiles or []] != meta["profiles"]:
@@ -2806,13 +2845,23 @@ def read(feature):
     else:
         options["distance"] = sign * length
     options["flip"] = False  # the sign of the distance already says which side
+    side2 = 1.0  # side two's way, as `sign` is side one's
     options["distance2"] = feature.Length2.Value
+    options["signed_sides"] = bool(meta.get("signed_sides"))
+    if options["signed_sides"]:
+        within = bool(getattr(feature, "SideTwoWithin", False))
+        side2 = sign * (-1.0 if within else 1.0)
+        options["distance2"] *= side2
     try:
         from . import parameters_core
 
         engine = dict(feature.ExpressionEngine)
+        # the ways it was built with (a parameter may have turned a length negative since)
+        built = dict(options, distance=sign, distance2=side2)
         options["expressions"] = {
-            key: _unwrap(key, parameters_core.from_freecad(engine[prop]), options)
+            key: parameters_core.without_factor(
+                parameters_core.from_freecad(engine[prop]), _factor(key, built)
+            )
             for key, prop in EXPRESSION_PROPS.items()
             if prop in engine
         }

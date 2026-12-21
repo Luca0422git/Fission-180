@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Extrude and Revolve edited again and again keep their formula and their shape, and Two Sides
+follows both arrows (the bug hunt of 2026-12-21, features-create). Real FreeCAD, no window; run
+by Fission180Tests/unit/test_extrude_formulas_sides_freecad.py. Prints "formulas check BAD
+<what>" for every failed check and "formulas check done <n>" at the end.
+
+An extrude by "-w" went to the other side of its sketch each time it was edited, one by
+"2 * (w + 2)" halved, a symmetric one by "w" doubled: the sign and the 2 that FreeCAD's Length
+needs were not taken off the formula again (FreeCAD drops the brackets they were written with).
+Two Sides, 10 and -5: the arrows showed 5 to 10, the part went from -5 to 10."""
+
+import FreeCAD as App
+import Part
+
+from fission180 import extrude, parameters, revolve
+
+_count = [0]
+
+
+def _print(ok, what):
+    _count[0] += 1
+    print("formulas check %s %s" % ("ok" if ok else "BAD", what), flush=True)
+
+
+def _design(name, x0=0.0):
+    doc = App.newDocument(name)
+    body = doc.addObject("PartDesign::Body", "Body")
+    sk = body.newObject("Sketcher::SketchObject", "Sketch")
+    pts = [App.Vector(x, y, 0) for x, y in ((x0, 0), (x0 + 40, 0), (x0 + 40, 30), (x0, 30))]
+    for i in range(4):
+        sk.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 4]), False)
+    parameters.add_user(doc, "w", "mm", "8")
+    parameters.add_user(doc, "a", "deg", "40")
+    doc.recompute()
+    return doc, body, sk
+
+
+def _ends(body, axis="Z"):
+    box = body.Shape.BoundBox
+    return round(getattr(box, axis + "Min"), 4), round(getattr(box, axis + "Max"), 4)
+
+
+def _options(**more):
+    # what the dialog gives (extrude_ui.ExtrudePanel)
+    return dict({"measurement": "half", "signed_sides": True, "operation": "new_body"}, **more)
+
+
+def formulas():
+    for text, value, direction, want in (
+        ("-w", -8, "one_side", (-8, 0)),
+        ("-(w + 2)", -10, "one_side", (-10, 0)),
+        ("w - 10", -2, "one_side", (-2, 0)),
+        ("-(w - 10)", 2, "one_side", (0, 2)),
+        ("2 * (w + 2)", 20, "one_side", (0, 20)),
+        ("w", 8, "symmetric", (-8, 8)),
+        ("2 * w", 16, "symmetric", (-16, 16)),
+        ("w + 1", 9, "symmetric", (-9, 9)),
+    ):
+        doc, body, sk = _design("formulas")
+        options = _options(
+            distance=float(value), direction=direction, expressions={"distance": text}
+        )
+        step = extrude.build([(sk, "")], options)
+        doc.recompute()
+        ends, shown = [_ends(body)], []
+        for _edit in range(3):  # opened in its dialog and OK
+            profiles, options = extrude.read(step)
+            shown.append(options["expressions"].get("distance"))
+            step = extrude.build(profiles, options, feature=step)
+            doc.recompute()
+            ends.append(_ends(body))
+        _print(ends == [want] * 4, "%s by '%s', edited 3 times: %s" % (direction, text, ends))
+        _print(len(set(shown)) == 1, "...the formula stays: %s" % shown)
+        App.closeDocument(doc.Name)
+
+
+def revolved():
+    for direction, angle in (("one_side", -40), ("symmetric", 40)):
+        doc, body, sk = _design("revolved", x0=5.0)
+        axis = body.newObject("PartDesign::Line", "Axis")
+        axis.Placement = App.Placement(App.Vector(), App.Rotation(App.Vector(1, 0, 0), -90))
+        doc.recompute()
+        text = "-a" if angle < 0 else "a"
+        options = {
+            "type": "angle",
+            "direction": direction,
+            "angle": float(angle),
+            "expressions": {"angle": text},
+        }
+        step = revolve.build([(sk, "")], (axis, ""), options)
+        doc.recompute()
+        first = _ends(body)
+        for _edit in range(3):
+            profiles, axis_ref, options = revolve.read(step)
+            step = revolve.build(profiles, axis_ref, options, feature=step)
+            doc.recompute()
+        _print(_ends(body) == first, "revolve %s by '%s', edited 3 times" % (direction, text))
+        _print(
+            revolve.read(step)[2]["expressions"].get("angle") == text,
+            "...the formula stays: %s" % revolve.read(step)[2]["expressions"],
+        )
+        App.closeDocument(doc.Name)
+
+
+def sides():
+    for one, two, want in (
+        (10, 5, (-5, 10)),
+        (10, -5, (5, 10)),
+        (10, -15, (10, 15)),
+        (-10, 5, (-10, -5)),
+        (-10, -5, (-10, 5)),
+    ):
+        doc, body, sk = _design("sides")
+        options = _options(direction="two_sides", distance=float(one), distance2=float(two))
+        step = extrude.build([(sk, "")], options)
+        doc.recompute()
+        volume = 1200.0 * (want[1] - want[0])
+        _print(
+            _ends(body) == want and abs(body.Shape.Volume - volume) < 1e-6,
+            "two sides %s and %s: %s" % (one, two, _ends(body)),
+        )
+        profiles, read = extrude.read(step)
+        _print(
+            (read["distance"], read["distance2"]) == (one, two),
+            "...read back: %s and %s" % (read["distance"], read["distance2"]),
+        )
+        App.closeDocument(doc.Name)
+    doc, body, sk = _design("same")
+    try:
+        extrude.build([(sk, "")], _options(direction="two_sides", distance=10.0, distance2=-10.0))
+        _print(False, "both sides ending in one place are refused")
+    except extrude.ExtrudeError as exc:
+        _print("same place" in str(exc), "both sides ending in one place: %s" % exc)
+    # the longer side's taper: the frustum from 0 to 10 without its part from 0 to 5
+    options = _options(direction="two_sides", distance=10.0, distance2=-5.0, taper=-10.0)
+    extrude.build([(sk, "")], options)
+    doc.recompute()
+    import math
+
+    t = 2.0 * math.tan(math.radians(10.0))
+
+    def frustum(z):  # the integral of (40 - t z)(30 - t z)
+        return 1200.0 * z - 35.0 * t * z * z + t * t * z**3 / 3.0
+
+    want = frustum(10.0) - frustum(5.0)
+    _print(abs(body.Shape.Volume - want) < 1e-4, "10 and -5 tapered: %.4f, %.4f" % (body.Shape.Volume, want))
+    App.closeDocument(doc.Name)
+
+
+def scripts_and_old_designs():
+    """Without signed_sides (a script, an AI's call, a design saved before) side two still goes
+    away from side one; its dialog shows the numbers that keep the shape."""
+    doc, body, sk = _design("old")
+    step = extrude.build(
+        [(sk, "")],
+        {"operation": "new_body", "direction": "two_sides", "distance": -10.0, "distance2": 5.0},
+    )
+    doc.recompute()
+    _print(_ends(body) == (-10, 5), "a script's -10 and 5: %s" % (_ends(body),))
+    profiles, options = extrude.read(step)
+    _print(options["distance2"] == 5.0, "...read back as given")
+    options = extrude.signed_sides(options)
+    _print(options["distance2"] == -5.0, "...the dialog shows -10 and -5")
+    extrude.build(profiles, options, feature=step)
+    doc.recompute()
+    _print(_ends(body) == (-10, 5), "...and OK keeps the shape: %s" % (_ends(body),))
+    App.closeDocument(doc.Name)
+
+
+def main():
+    for part in (formulas, revolved, sides, scripts_and_old_designs):
+        try:
+            part()
+        except Exception as exc:
+            import traceback
+
+            _print(False, "%s: %s %s" % (part.__name__, exc, traceback.format_exc()[-600:]))
+    print("formulas check done %d" % _count[0], flush=True)

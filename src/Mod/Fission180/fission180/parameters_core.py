@@ -1165,6 +1165,43 @@ def usable(value, text, kind=None):
     return value
 
 
+# A formula typed for a value whose FreeCAD property holds it with another sign or doubled (a
+# negative distance is a reversed extrude of the positive length, a symmetric one's Length is
+# twice the half typed): what stands before it in the property's expression.
+_FACTORS = {-1: "-", 2: "2 * ", -2: "-2 * "}
+
+
+def with_factor(formula, factor):
+    """The property's expression: `factor` (1, -1, 2 or -2) times the formula typed."""
+    return "%s(%s)" % (_FACTORS[factor], formula) if factor in _FACTORS else formula
+
+
+def without_factor(expression, factor):
+    """The formula typed, from what with_factor made of it, also as FreeCAD writes it again
+    without the brackets it does not need: "-(w)" comes back as "-w", "-(-w)" as "--w" and
+    "2 * (w)" as "2 * w" (the step then grew a factor with every edit: an extrude by "-w"
+    changed sides, a symmetric one doubled). An expression that is no such product any more
+    (changed by hand) gives a formula of the same value."""
+    head = _FACTORS.get(factor)
+    if head is None:
+        return expression
+    text = expression.strip()
+    if text.startswith(head):
+        inner = text[len(head) :].strip()
+        depth, whole, sum_ = 0, inner.startswith("("), False
+        for i, char in enumerate(inner):
+            depth += char == "("
+            depth -= char == ")"
+            if depth == 0 and i < len(inner) - 1:
+                whole = False  # "-(a) + (b)": the first bracket closes before the end
+                sum_ = sum_ or inner[i : i + 3] in (" + ", " - ")
+        if whole:
+            return inner[1:-1].strip()
+        if inner and not sum_:
+            return inner
+    return {-1: "-(%s)", 2: "(%s) / 2", -2: "-(%s) / 2"}[factor] % text
+
+
 def is_plain(text):
     """True for one number with or without a unit ('25', '-2,5 mm', '1 in', '30 deg')."""
     try:

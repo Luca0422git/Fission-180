@@ -1718,24 +1718,14 @@ def _formula_used(key, options):
     return True
 
 
-def _wrap(key, expr, options):
-    """The property's expression for a formula typed in the dialog: FreeCAD's Angle is the
-    whole positive turn (a symmetric revolve's is twice the angle of one side; a negative
-    angle is a reversed revolve of the positive one)."""
+def _factor(key, options):
+    """What the property holds of a dialog value (parameters_core.with_factor): FreeCAD's
+    Angle is the whole positive turn (a symmetric revolve's is twice the angle of one side; a
+    negative angle is a reversed revolve of the positive one)."""
     if key != "angle":
-        return expr
-    negative = float(options["angle"]) < 0
-    if options["direction"] == "symmetric":
-        return "%s * (%s)" % ("-2" if negative else "2", expr)
-    return "-(%s)" % expr if negative else expr
-
-
-def _unwrap(key, expr):
-    if key == "angle":
-        for head in ("-2 * (", "2 * (", "-("):
-            if expr.startswith(head) and expr.endswith(")"):
-                return expr[len(head) : -1]
-    return expr
+        return 1
+    factor = -1 if float(options.get("angle") or 0.0) < 0 else 1
+    return 2 * factor if options.get("direction") == "symmetric" else factor
 
 
 def _apply_expressions(feature, options):
@@ -1751,7 +1741,9 @@ def _apply_expressions(feature, options):
             continue
         text = (typed.get(key) or "").strip()
         if text and _formula_used(key, options):
-            expr = _wrap(key, parameters_core.to_freecad(text, names), options)
+            expr = parameters_core.with_factor(
+                parameters_core.to_freecad(text, names), _factor(key, options)
+            )
             if engine.get(prop) != expr:
                 feature.setExpression(prop, expr)
         elif prop in engine:
@@ -1767,11 +1759,14 @@ def formulas_of(feature):
     except Exception:
         return {}
     # The angle a Type To revolve gets from its helper is no formula the user typed.
-    helpers = load_meta(feature).get("helpers", [])
+    meta = load_meta(feature)
+    helpers = meta.get("helpers", [])
     found = {}
     for key, prop in FORMULAS.items():
         if prop in engine and not any(name in engine[prop] for name in helpers):
-            found[key] = _unwrap(key, parameters_core.from_freecad(engine[prop]))
+            found[key] = parameters_core.without_factor(
+                parameters_core.from_freecad(engine[prop]), _factor(key, meta)
+            )
     return found
 
 

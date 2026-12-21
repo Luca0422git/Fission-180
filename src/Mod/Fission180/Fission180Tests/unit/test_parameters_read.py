@@ -245,6 +245,38 @@ class Usable(unittest.TestCase):
         self.assertEqual(core.read("1000000", P, "mm", "length").value, 1e6)
 
 
+class Factors(unittest.TestCase):
+    """A formula kept on a property with a sign or doubled comes back as typed, whatever
+    brackets FreeCAD dropped (an extrude by "-w" changed sides with every edit)."""
+
+    def test_back_as_typed(self):
+        for factor, stored, typed in (
+            (-1, "-w", "w"),
+            (-1, "--w", "-w"),
+            (-1, "--(w + 2 mm)", "-(w + 2 mm)"),
+            (-1, "-(w - 10 mm)", "w - 10 mm"),
+            (-1, "-(-w * 2)", "-w * 2"),
+            (2, "2 * w", "w"),
+            (2, "2 * 2 * w", "2 * w"),
+            (2, "2 * (w + 1 mm)", "w + 1 mm"),
+            (-2, "-2 * (w + 1 deg)", "w + 1 deg"),
+            (1, "2 * (w + 2 mm)", "2 * (w + 2 mm)"),
+            (1, "-(w - 10 mm)", "-(w - 10 mm)"),
+        ):
+            self.assertEqual(core.without_factor(stored, factor), typed)
+
+    def test_there_and_back(self):
+        for factor in (1, -1, 2, -2):
+            for typed in ("w", "w + 1 mm", "(a + b) * (c - d)", "(a) + (b)"):
+                self.assertEqual(
+                    core.without_factor(core.with_factor(typed, factor), factor), typed
+                )
+
+    def test_changed_by_hand_keeps_its_value(self):
+        self.assertEqual(core.without_factor("-(a) + (b)", -1), "-(-(a) + (b))")
+        self.assertEqual(core.without_factor("w * 3", 2), "(w * 3) / 2")
+
+
 class Assignment(unittest.TestCase):
     def test_split(self):
         self.assertEqual(core.split_assignment("Thickness= -2.5 mm"), ("Thickness", "-2.5 mm"))

@@ -621,6 +621,7 @@ class ExtrudePanel(
         self.profiles = []
         self.options = dict(extrude.DEFAULTS)
         self.options["measurement"] = "half"  # Fusion's default for Symmetric
+        self.options["signed_sides"] = True  # each side's arrow and number have their own way
         if feature is None:
             # Fusion's Extrude starts at 0: nothing pops out before you drag the arrow or
             # type a distance (Luca, R5). extrude.DEFAULTS keeps 10 for scripts.
@@ -662,7 +663,7 @@ class ExtrudePanel(
             try:
                 self.profiles, read = extrude.read(feature)
                 self._read_bodies(read)
-                self.options.update(read)
+                self.options.update(extrude.signed_sides(read))
                 # A whole-sketch profile shows as its areas, each one can be dropped.
                 self.profiles = extrude.expand_whole(self.profiles)
             except Exception as exc:
@@ -2309,6 +2310,8 @@ class ExtrudePanel(
                 return None
         if o["start"] == "object" and not o.get("start_object"):
             return None
+        if extrude.side_two_within(o):
+            return None  # (both sides go the same way: the extrusion itself follows)
         return o
 
     def live_key(self):
