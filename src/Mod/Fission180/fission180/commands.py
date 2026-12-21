@@ -300,8 +300,11 @@ def _undo_would_leave_sketch():
         session = sketch_mode.current()
         if session is None or session.closed or session.undo_steps > 0:
             return False
-        if session.doc.HasPendingTransaction or not session.doc.UndoCount:
+        doc = session.doc
+        if not doc.UndoCount:
             return False
+        if doc.HasPendingTransaction and tuple(doc.UndoNames) != session._undo_names:
+            return False  # (a step begun in this sketch; its own "Create Sketch" may be open yet)
         tell(sketch_mode.NO_MORE_UNDO)
         return True
     except Exception as exc:

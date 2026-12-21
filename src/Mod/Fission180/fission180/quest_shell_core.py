@@ -49,6 +49,7 @@ LEFT_OUT_COMMANDS = frozenset((
     "Fission180_VR",  # VR is the only screen: it is on and cannot be ended (quest_mode)
     "Fission180_Sim",  # (the workspaces' own entry commands)
     "Fission180_Cam",
+    "Fission180_SelectOther",  # what is under the laser: picked from the palette, that is the palette
 ))
 LEFT_OUT_EXPORT_TYPES = ("DWG",)  # (the Export dialog's Type list: a DWG needs a PC program)
 LEFT_OUT_BROWSER = ("Create Drawing",)  # the browser's right-click entries

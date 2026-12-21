@@ -62,14 +62,21 @@ gave on develop 42c91b20.
     twice, "Plane Through T..." twice): two lines now. "SHEET MET..." on the ≡ menu fits its button.
 12. **"Saved Box (v1)" looked like a warning** (its colour and buzz) in VR's message line (QH8).
 
+13. **A pressed three times quickly opened, closed and then did nothing (QH12).** Within 0.4 s the third press
+    went out as a double click with the first, although the second (it only closed the menu) stood between
+    them. Before: 0 menus after three presses, one double click sent. The headset does the same to a quick
+    thumb; at a normal pace A was right already.
+14. **Select Other is not offered in the Y palette on the Quest**: the laser is on the palette then, so it could
+    only say "Nothing under the pointer".
+
 ## Found, not fixed
 
 - Dialog, menu and pointer panels that take the laser from behind the design: left to hunt/vr-laser.
 - After Enter on a slot's length the number pad goes until the laser is back on the sketch, and the width
   shown jumps while the laser crosses the gap. The slot comes out right.
-- ≡ > File > Home shows an empty world with the start card on the Quest (Home is a tab VR cannot show there).
+- ≡ > File > Home shows an empty world with the start card on the Quest (Home is a tab VR cannot show there). test_quest_shell_core
+  asks for Home on that page, so it stays.
 - Greyed tools in the palette (Joint with one component) do nothing and do not say why, as on the PC.
-- Select Other from the palette can only say "Nothing under the pointer": the laser is on the palette then.
 - The ground grid (not a sketch's) still takes its spacing from the desktop's camera. Nothing snaps to it.
 
 ## Not reproduced
@@ -98,14 +105,21 @@ On the branch with develop 20ace318 merged in:
 
 With develop 332e032e merged in: Quest check, fake: 376 checks, 0 failed. Units and scenarios were not run again.
 
-**Open: `quest_mode_check.sh --monado` (the real VR module at about 20 frames a second) fails**, 269 checks, 3
-failed: "QM 3 A press(es) on the design: 1 marking menu open" gives 0, QM 4 gives 1, then the wait after five
-presses runs out. The same three fail on develop 42c91b20, before this branch. Cause not looked for; the third A
-press opens nothing. It stops the run, so the steps after it never run there. On their own
-(`FISSION180_QUEST_ONLY=hunt`) this branch's 44 checks pass on Monado, twice in a row. Before that: QH7's Rename
-timed out in 1 of 2 runs, cause not found, and QH1's rectangle failed because the number pad came between the
-hand and its second point (the points moved to the right hand's side). That can happen to a person too: hunt/vr-laser's
-subject. One earlier Monado run also had an exception in j_tooltip_seen (no tooltip found); it did not come again.
+**`quest_mode_check.sh --monado` (the real VR module, about 20 frames a second)** failed three marking menu
+checks, on develop 42c91b20 too. Two causes, both fixed: the quick third press (13), and the journey left the
+≡ menu open on the left hand, which in some runs hung between the right hand and the design (the step now puts it
+away). A now opens and closes the menu five times in a row there, and the journey runs to its end on Monado for
+the first time. QH7's Rename clicked the menu before its picture had settled; it waits now.
+
+On develop a09d7045 with these changes: fake 380 checks, 0 failed; leave-exit 25, leave-again 16, 0 failed;
+hunt steps on Monado 45 checks, 0 failed, three times; vr_pointer and vr_menus pass; the VR and Quest unit tests
+pass (988). No full suites were run again.
+
+**Open: the whole Monado run is not reliably green.** Its last run stopped at qj6c_plane (240 checks, 1 failed): the
+laser on the XZ plane square after the extrude was answered "A sketch goes on a flat face or a plane: click one of
+those", so the click arrived but something else than the square was picked. Once in 7 Monado runs that got there.
+Cause not found. It may be the test (it takes the square's place the moment the squares appear, and they are sized for
+the headset now) or a real miss; it is near Luca's "straight through the 3 plane selectors". For hunt/vr-laser.
 
 For the parent: one push of this branch ended in a merge without `[skip ci]` (f17454a9) and started CI run 50900852357; it was cancelled. 6569b7f6 is a relabelled copy of develop's
 332e032e (same files).
@@ -123,4 +137,5 @@ For the parent: one push of this branch ended in a merge without `[skip ci]` (f1
 - Quest: Fit and Find in Window bring the design in front of you.
 - VR: long tool names in the Y palette are written in two lines.
 - VR: "Saved" no longer looks like a warning.
+- VR: the radial menu opens and closes on every press of A, however quickly you press.
 - A second click on a circle's centre no longer makes a circle of no size.

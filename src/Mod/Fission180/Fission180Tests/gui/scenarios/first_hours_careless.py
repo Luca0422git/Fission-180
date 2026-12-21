@@ -9,6 +9,7 @@ C  Edit Extrude: abc, Enter: refused in words; 10 typed next replaces it (it rea
 D  H (Hole) and Esc, F and Esc, Q and Esc: nothing made, nothing open, no undo step more.
 E  E with nothing left to extrude: the number typed is not lost and nothing is made. Then a face,
    and "10mm" and Enter typed while the program is busy: made (Enter came before the digits).
+   3 and Enter, let go of while the program computes (FreeCAD drops the release): made.
 F  The Undo button to the very beginning and past it, then Redo to the end: the same part.
 """
 
@@ -77,7 +78,7 @@ def b_zero():
     b.type_text("0\n")
     h.settle()
     h.check("B 0 is refused in words", "must not be zero" in b.said(), b.said())
-    b.type_text("-5\n")
+    b.finish_with("-5")
 
 
 def b_down():
@@ -88,7 +89,7 @@ def b_down():
     b.field(b.panel().distance.widget, "abc\n")
     h.settle()
     h.check("C abc is refused in words", "abc" in b.said(), b.said())
-    b.type_text("-10\n")
+    b.finish_with("-10")
 
 
 def c_replaced():
@@ -123,6 +124,16 @@ def e_typed_ahead():
     h.check("E 10mm and Enter typed ahead: made", b.panel() is None and b.near(b.volume(), 2 * s["volume"], 0.01),
             (b.volume(), s["volume"], b.said()))
     b.close_tool()
+    s["volume"] = b.volume()
+    b.key("e")
+    h.settle()
+    b.on_part(-20, 0, b.solids()[0][2].ZMax)
+    h.settle()
+    b.type_text("3")
+    b.lose_release_of("enter")
+    h.wait_for(lambda: b.panel() is None, "the dialog to close though Enter's release was lost")
+    h.settle()
+    h.check("E Enter let go of while the program computes: made", b.volume() > s["volume"], b.volume())
     s["volume"] = b.volume()
 
 

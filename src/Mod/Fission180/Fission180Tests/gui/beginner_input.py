@@ -61,9 +61,33 @@ def type_while_busy(text):
     x._pump(60)
 
 
-def finish_with(text):
-    """Type a value and Enter, and wait until the dialog has gone (a large round first looks
-    for the size that fits)."""
+class _LosesRelease(QtCore.QObject):
+    """Drops key releases, as FreeCAD's progress bar does while the design is computed
+    (Gui/ProgressBar.cpp: ProgressBar::eventFilter)."""
+
+    lost = 0
+
+    def eventFilter(self, _obj, event):
+        if event.type() == QtCore.QEvent.KeyRelease:
+            self.lost += 1
+            return True
+        return False
+
+
+def lose_release_of(name):
+    """Press and let go of a key while the program computes: only the press is seen."""
+    loses = _LosesRelease()
+    app = QtWidgets.QApplication.instance()
+    x.key(name, True)
+    app.installEventFilter(loses)
+    x.key(name, False)
+    app.removeEventFilter(loses)
+    h.check("the release of %s was lost" % name, loses.lost > 0, loses.lost)
+
+
+def finish_with(text=""):
+    """Type a value and Enter, and wait until the dialog has gone, as a person sees it go (a
+    large round first looks for the size that fits): a click before that is still the dialog's."""
     type_text(text + "\n")
     h.wait_for(lambda: panel() is None, "the dialog to close after %s and Enter" % text)
     h.settle()
@@ -214,6 +238,7 @@ def plane(role):
     point = pl.square_point(role + "_Plane")
     if h.check("the %s square shows" % role, point is not None):
         x.click(h.screen_point(point))
+        h.settle()  # (L pressed before the sketch is open does nothing)
 
 
 # -- what the screen says --------------------------------------------------------------------

@@ -2,6 +2,7 @@
 """The version stores, recovery entries, paths and the design summary (fission180/versions.py).
 No FreeCAD: a "design" here is any file called *.FCStd (a small zip with a Document.xml)."""
 
+import contextlib
 import json
 import os
 import shutil
@@ -731,16 +732,23 @@ class LinksFollowOrNothingMoves(Scratch):
         os.makedirs(self.sub)
         self.before = {p: v.read_design_xml(p) for p in self.users}
 
+    @contextlib.contextmanager
     def held(self, name):
-        """The file `name` cannot be replaced (another program holds it)."""
-        real = os.replace
+        """The file `name` cannot be replaced nor (tried next on Windows: os_files.replace_file)
+        written over: another program holds it."""
 
-        def replace(a, b):
-            if os.path.basename(b) == name:
-                raise PermissionError(13, "held by another program")
-            return real(a, b)
+        def refusing(real):
+            def one(a, b, *more, **options):
+                if os.path.basename(b) == name:
+                    raise PermissionError(13, "held by another program")
+                return real(a, b, *more, **options)
 
-        return mock.patch.object(v.os, "replace", replace)
+            return one
+
+        with mock.patch("os.replace", refusing(os.replace)), mock.patch(
+            "shutil.copyfile", refusing(shutil.copyfile)
+        ):
+            yield
 
     def untouched(self):
         self.assertTrue(os.path.isfile(self.wheel))

@@ -39,7 +39,7 @@ def a_cup():
     b.button("Finish Sketch")
     b.key("e")
     h.settle()
-    b.type_text("90\n")
+    b.finish_with("90")
 
 
 def a_hollow():
@@ -47,7 +47,7 @@ def a_hollow():
     h.settle()
     b.on_part(0, 0, 90)
     h.settle()
-    b.type_text("4\n")
+    b.finish_with("4")
 
 
 def a_made():
@@ -97,7 +97,7 @@ def c_lines():
         b.on_part(*spot)
         h.settle()
     h.check("C the three lines are the path", len(b.panel().path) == 3, b.panel().path)
-    b.key("enter")
+    b.finish_with()
 
 
 def c_two_bodies():
@@ -133,7 +133,7 @@ def d_combine():
     h.settle()
     b.on_part(60, -4, 45)
     h.settle()
-    b.key("enter")
+    b.finish_with()
 
 
 def d_one():

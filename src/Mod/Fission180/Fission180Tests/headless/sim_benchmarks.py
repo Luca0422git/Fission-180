@@ -1532,6 +1532,36 @@ def check_spooles_again(doc, out):
         )
     )
     out.append(("... after three tries", tries == 3, tries))
+    # Windows' crash (exit code 0xC0000005, which a script here cannot end with: put in its
+    # place) five times in a row: solved on the sixth try
+    folder = tempfile.mkdtemp(prefix="fission180_ccx_")
+    script = os.path.join(folder, "ccx")
+    count = os.path.join(folder, "count")
+    with open(script, "w", encoding="utf-8") as handle:
+        handle.write(
+            "#!/bin/sh\n"
+            'n=$(cat "%s" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "%s"\n'
+            'if [ $n -ge 6 ]; then exec "%s" "$@"; fi\n'
+            "exit 3\n" % (count, count, real("ccx"))
+        )
+    os.chmod(script, 0o755)
+    sim._binary = lambda name: script if name == "ccx" else real(name)
+    after = sim.Job._after_background
+
+    def crashed(job):
+        if job.stage == "solve" and job._returncode == 3:
+            job._returncode = 0xC0000005
+        return after(job)
+
+    sim.Job._after_background = crashed
+    try:
+        job = sim.Job(study)
+        job.wait(600)
+    finally:
+        sim._binary = real
+        sim.Job._after_background = after
+        shutil.rmtree(folder, ignore_errors=True)
+    out.append(("five Windows crashes, then solved", job.state == "done", job.message))
 
 
 @engine_check("adaptive mesh refinement")
