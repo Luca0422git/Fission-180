@@ -126,8 +126,11 @@ On the branch with `develop` merged in (d10cad3f), nothing changed while they ra
 - Known item 1, the plate of `limits_review` (36 holes, 25 bosses), one run after the other on a quiet
   machine: 33.6 s before, 7.4 s now, 2.99 mm both times. `shell_50`'s limit of 120 s is left as it is (CI is slower).
 - The search alone against the old code: 1656 walls and limits on 16 parts, 0 different. All of the
-  Shell changes against the old code: 162 refused walls built, 0 built walls refused, no other volume
-  (that run was made before the last change, which lets FreeCAD's own step make Rounded shells again).
+  Shell changes against the old code: 162 refused walls built, 0 built walls refused, no other volume,
+  23 largest walls changed, each of them larger (run on the final code).
+- After the last merge of `develop`: `shell_corners`, `hole_heads`, `fillet_thread_cuts`, `shell_kernel`, `shell_rim`,
+  `surface_hunt` passed; `limits_review`, `fillet_tapped_rim`, `shell_draft_qa_sharp`, `surface_thicken`, `hole_tapped`,
+  `fillet_limit_ok`, `shell_rounded_box` PASS.
 - Crash hunt: 20 shapes, 10 thicknesses, inside and outside, sharp and rounded, closed and open, each
   shape in a FreeCAD of its own: 0 crashes (the old code crashes on the half-round block and the mouse).
 - Draft: 480 drafts of six straight-sided shapes against volumes worked out from planes: no wrong solid, 38 refused
