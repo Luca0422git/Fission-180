@@ -145,6 +145,7 @@ class _CurveTool(draw.DrawTool):
             transactions.close(doc)
         else:
             transactions.close(doc, abort=True)
+            sketch.solve()  # (the solver may hold what was just taken back)
         self._applying = False
         self._geometry = None
         if changed:
@@ -226,7 +227,6 @@ class Trim(_CurveTool):
             self.sketch.solve()
             self.preview.clear()
             self.say("Trim: %s." % exc)
-            warn("Trim: %s" % exc)
             return
         except Exception as exc:
             warn("Trim: %s" % exc)
@@ -299,7 +299,7 @@ class Trim(_CurveTool):
                 trim_piece(self.sketch, geo, point)
             except TrimRefused as exc:
                 refused.append(str(exc))
-                raise
+                return False  # (taken back; said below: a refusal is no fault in the log)
             return True
 
         if self._edit("Trim", work):
