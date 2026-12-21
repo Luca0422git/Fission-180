@@ -27,7 +27,7 @@ apart (no tidy-up of faces in one plane: it would merge them again).
 
 import FreeCAD as App
 
-from . import bodies, curves, presspull_core
+from . import bodies, curves, presspull_core, seam_edges
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "SplitFace"
@@ -707,7 +707,7 @@ def _dividing(base, result):
             continue
         seen.append(edge)
         sides = result.ancestorsOfType(edge, Part.Face)
-        if len(sides) == 1 and not edge.isSeam(sides[0]):
+        if len(sides) == 1 and not seam_edges.is_seam(edge, sides[0]):
             loose = True
         elif sides:
             kept.append(edge)

@@ -35,7 +35,7 @@ import json
 import FreeCAD as App
 
 from . import drawing
-from . import log, warn
+from . import log, seam_edges, warn
 
 V = App.Vector
 TOLERANCE = 0.05  # mm (unscaled) a line of the section may lie off a line of the copy
@@ -227,11 +227,8 @@ def _smooth_join(shape, face, edge):
     with another piece of the same cylinder (a boolean leaves such joins)."""
     import Part
 
-    try:
-        if edge.isSeam(face):
-            return True
-    except Exception:
-        pass
+    if seam_edges.is_seam(edge, face):
+        return True
     try:
         faces = shape.ancestorsOfType(edge, Part.Face)
     except Exception:

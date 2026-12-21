@@ -16,7 +16,7 @@ different surfaces (a fillet's boundary, a cylinder running into a cone) and the
 Split Face drew (they divide a face on purpose: the Saturn V's black band).
 
 hidden(shape) is the set of edge numbers ("EdgeN": N) Fusion would not draw:
-  * a seam: an edge of one face only, which that face uses twice (edge.isSeam(face));
+  * a seam: an edge of one face only, which that face uses twice (is_seam());
   * a smooth join: an edge between two faces that lie on one surface (each one's points on
     the other's surface) and turn the same way at the edge, unless a Split Face drew it.
 
@@ -324,11 +324,28 @@ class _Numbers:
         return _number(self.known, edge)
 
 
-def _is_seam(edge, face):
+def is_seam(edge, face):
+    """True when `face` meets itself along `edge`: it has the edge twice. OpenCASCADE's own
+    answer (edge.isSeam) only says that the edge was a seam of the face's surface once: a
+    cylinder cut in half along its seam keeps that edge, a real one now with the cut's flat
+    face behind it, and isSeam still says True (2026-12-21). Never raises."""
     try:
-        return bool(edge.isSeam(face))
+        if not edge.isSeam(face):
+            return False
     except Exception:
         return False
+    try:
+        for wire in face.Wires:
+            edges = wire.Edges
+            if not any(edge.isSame(e) for e in edges):
+                continue
+            in_order = wire.OrderedEdges  # (a seam comes twice, there and back)
+            if len({e.hashCode() for e in in_order}) < len({e.hashCode() for e in edges}):
+                return True  # (the wire was not walked to its end: OpenCASCADE's answer stands)
+            return sum(1 for e in in_order if e.isSame(edge)) > 1
+    except Exception:
+        pass
+    return True
 
 
 def _degenerate(edge):
@@ -409,7 +426,7 @@ def hidden(shape, keep=None, many=MANY_EDGES):
         if kind != "Part::GeomPlane":
             try:
                 for edge in face.Edges:
-                    if not _degenerate(edge) and _is_seam(edge, face):
+                    if not _degenerate(edge) and is_seam(edge, face):
                         n = numbers.of(edge)
                         if n is not None:
                             found.add(n)
@@ -598,7 +615,7 @@ def _edge_hidden(obj, number):
             if not any(face.isSame(f) for f in faces):
                 faces.append(face)
         if len(faces) == 1:
-            return _is_seam(edge, faces[0])
+            return is_seam(edge, faces[0])
         if len(faces) != 2 or not one_surface(faces[0], faces[1], edge):
             return False
         lines = split_lines(obj, shape) if _split_stamp(obj) else None

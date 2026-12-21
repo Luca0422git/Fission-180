@@ -46,6 +46,7 @@ from .extrude import (
     global_faces,
     normalize,
     options_with_defaults,
+    side_two_within,
     owner_body,
     profile_normal,
     read,
@@ -1199,6 +1200,7 @@ def tool_prism(profiles, options, reach=()):
         "extend2": extend_of(options, 2),
         "offset2": float(options.get("object_offset2") or 0.0),
         "thin": thin_spec(options),
+        "within": side_two_within(options, sign),
         "holes": hole_mode(options),
     }
     try:
@@ -1412,6 +1414,9 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
             signs = (_sign1(profiles, options),)
         normal = profile_normal(profiles)
         offset = start_offset_of(profiles, options)
+        if options["extent"] == "distance" and side_two_within(options):
+            # both sides go the same way: the extrusion starts where the nearer one ends
+            offset += signs[0] * min(abs(float(options[k])) for k in ("distance", "distance2"))
         sides = []  # per side: (slices, points just past the profile)
         for sign in signs:
             pieces, points = [], []

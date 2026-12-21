@@ -1235,24 +1235,67 @@ def read(
     return out
 
 
-MOST_LENGTH = 1e9  # mm (1000 km): what a value box takes at most
+MOST_LENGTH = 1e9  # mm (1000 km), and degrees: what a value box takes at most
 
 
 def refuse_endless(text, value, kind=None):
     """Raise ParameterError when `value` is no finite number (2026-12-21 hunt: "1/0",
     "1e400" and "sqrt(-1)" were taken: the parameter became inf or nan, every step using it
-    failed without a word on why)."""
+    failed without a word on why, and an extrude by "10/0" never came back), or a length or an
+    angle past what a value box holds ("1e300" was kept as 1000)."""
     try:
-        finite = math.isfinite(float(value))
+        value = float(value)
     except (TypeError, ValueError):
         return
-    if finite and kind == "length" and abs(value) > MOST_LENGTH:
+    if not math.isfinite(value):
+        if "/" in text:
+            why = "a division by 0"
+        elif value != value:
+            why = "it cannot be worked out (the root of a negative number?)"
+        else:
+            why = "the number is too big"
+        raise ParameterError("'%s' has no finite value: %s." % (text, why))
+    if kind == "length" and abs(value) > MOST_LENGTH:
         raise ParameterError("'%s' is too big a length (more than 1000 km)." % text)
-    if not finite:
-        raise ParameterError(
-            "'%s' has no finite value (a division by 0, a number too big, or the root of a "
-            "negative number?)." % text
-        )
+    if kind == "angle" and abs(value) > MOST_LENGTH:
+        raise ParameterError("'%s' is too big an angle: check the number and its unit." % text)
+
+
+# A formula typed for a value whose FreeCAD property holds it with another sign or doubled (a
+# negative distance is a reversed extrude of the positive length, a symmetric one's Length is
+# twice the half typed): what stands before it in the property's expression.
+_FACTORS = {-1: "-", 2: "2 * ", -2: "-2 * "}
+
+
+def with_factor(formula, factor):
+    """The property's expression: `factor` (1, -1, 2 or -2) times the formula typed."""
+    return "%s(%s)" % (_FACTORS[factor], formula) if factor in _FACTORS else formula
+
+
+def without_factor(expression, factor):
+    """The formula typed, from what with_factor made of it, also as FreeCAD writes it again
+    without the brackets it does not need: "-(w)" comes back as "-w", "-(-w)" as "--w" and
+    "2 * (w)" as "2 * w" (the step then grew a factor with every edit: an extrude by "-w"
+    changed sides, a symmetric one doubled). An expression that is no such product any more
+    (changed by hand) gives a formula of the same value."""
+    head = _FACTORS.get(factor)
+    if head is None:
+        return expression
+    text = expression.strip()
+    if text.startswith(head):
+        inner = text[len(head) :].strip()
+        depth, whole, sum_ = 0, inner.startswith("("), False
+        for i, char in enumerate(inner):
+            depth += char == "("
+            depth -= char == ")"
+            if depth == 0 and i < len(inner) - 1:
+                whole = False  # "-(a) + (b)": the first bracket closes before the end
+                sum_ = sum_ or inner[i : i + 3] in (" + ", " - ")
+        if whole:
+            return inner[1:-1].strip()
+        if inner and not sum_:
+            return inner
+    return {-1: "-(%s)", 2: "(%s) / 2", -2: "-(%s) / 2"}[factor] % text
 
 
 def is_plain(text):

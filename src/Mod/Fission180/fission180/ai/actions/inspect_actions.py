@@ -81,7 +81,12 @@ def get_design(ctx, args):
     from .approach_actions import shown_workspace  # (wave 8, ai-behaviour: what the window shows)
 
     info["workspace"] = shown_workspace(ctx.host, doc)  # (None: no window)
-    solid = bodies.solid_bodies(doc)  # (listed once: the other bodies below are the rest)
+    from ... import timeline_ops
+
+    # (listed once: the other bodies below are the rest; without the copies of a pattern,
+    # mirror or paste the history marker stands before: they are not there at the marker)
+    present = timeline_ops.bodies_at_marker(doc, bodies.present_bodies(doc))
+    solid = [b for b in present if bodies.has_solid(b)]
     for body in solid:
         shape = body.Shape
         counts = geometry_facts.counts(shape)  # (wave 8: the numbers kept per shape)
@@ -110,12 +115,10 @@ def get_design(ctx, args):
         info["bodies"].append(row)
     solid_names = {b.Name for b in solid}
     # (a body a Combine used up is not in the design: solid_bodies and this leave it out)
-    others = [b for b in bodies.present_bodies(doc) if b.Name not in solid_names]
+    others = [b for b in present if b.Name not in solid_names]
     if others:
         info["empty_or_surface_bodies"] = [{"id": b.Name, "label": b.Label} for b in others]
     try:
-        from ... import timeline_ops
-
         tl = timeline_ops.timeline(doc)
         items = tl.items
         info["history_marker"] = tl.marker
@@ -259,12 +262,12 @@ def _entity_info(measuring, entity):
 
 
 def _chosen_bodies(ctx, args):
-    from ... import bodies
+    from ... import bodies, timeline_ops
 
     doc = ctx.need_doc()
     if args.get("bodies"):
         return [ctx.body_of(ident) for ident in args["bodies"]]
-    return bodies.solid_bodies(doc)
+    return timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc))
 
 
 @action("physical_properties")

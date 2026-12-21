@@ -24,7 +24,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, warn
+from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
 ASSEMBLY_LABEL = "Assembly"
@@ -709,7 +709,7 @@ def _face_keypoints(shape, face, snaps):
         for edge in face.Edges:
             if _closed(edge):
                 ghosts.update(_point_key(v.Point) for v in edge.Vertexes)
-            elif round_face and edge.isSeam(face):
+            elif round_face and seam_edges.is_seam(edge, face):
                 ghosts.update(_point_key(v.Point) for v in edge.Vertexes)
                 middle = 0.5 * (edge.FirstParameter + edge.LastParameter)
                 ghosts.add(_point_key(edge.valueAt(middle)))

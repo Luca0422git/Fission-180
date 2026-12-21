@@ -646,12 +646,40 @@ def check_path(path):
     return list(path)
 
 
+def check_bends(path, options):
+    """Raise PrimitiveError when the path bends tighter than the pipe is thick: the pipe would
+    run through itself (OpenCASCADE builds it folded over, and it was taken)."""
+    import Part
+
+    from . import curves
+    from . import sweep as sweeping
+
+    edges = [_global_edge(obj, sub) for obj, sub in path]
+    wire, start, tangent, reverse = ordered_path(edges)
+    up = up_vector(tangent, sketch_normal([o for o, _ in path]), wire)
+    run = trim(wire, start, reverse, float(options["distance"]))
+    outer = section_wires(dict(options, hollow=False))[0]
+    outer.Placement = section_frame(start, tangent, up)
+    try:
+        spine = curves.Path(run.Edges, start_near=start)
+        plain = dict(sweeping.DEFAULTS)
+        sweeping.check_bends([Part.Face(outer)], spine, plain, 0.0)
+    except sweeping.SweepError:
+        raise PrimitiveError(
+            "The path bends tighter than the pipe is thick, so the pipe would run through "
+            "itself. Make the section smaller or the bend wider."
+        )
+    except curves.CurveError:
+        pass  # (the sweep itself says what is wrong with the path)
+
+
 def build(path, options, feature=None, name="Pipe", body=None):
     """Create the pipe, or rebuild `feature`. `body`: where it goes when the path has no
     body of its own. Returns the step."""
     options = with_defaults(options)
     check(options)
     path = check_path(path)
+    check_bends(path, options)
     src = primitives.work_body(source_body(path) or body, options, path[0][0].Document)
     if src is None:
         raise PrimitiveError("The path must belong to a body. Use Create Sketch first.")
@@ -868,6 +896,23 @@ def _check_folds(edges, start, section):
         sweep_core.check_folds(spine, wires)
     except sweep_core.SweepError as exc:
         raise FoldError(str(exc).replace("profile", "pipe").replace("sweep", "pipe"))
+
+
+def folded(feature):
+    """Why a pipe that is there runs through itself now, or "": its path was made tighter, or
+    the pipe thicker by a parameter, in an earlier step (sweep.folded says the rest)."""
+    spine, section = feature.Spine, feature.Profile
+    spine = spine[0] if isinstance(spine, (tuple, list)) else spine
+    section = section[0] if isinstance(section, (tuple, list)) else section
+    if spine is None or section is None or not hasattr(spine, "Start"):
+        return ""
+    try:
+        _check_folds(list(spine.Shape.Edges), spine.Start, section.Shape)
+    except FoldError as exc:
+        return str(exc).replace("the pipe would run", "the pipe now runs")
+    except Exception:
+        return ""  # (what else is wrong is the step's own error)
+    return ""
 
 
 def tool_shape(path, options):

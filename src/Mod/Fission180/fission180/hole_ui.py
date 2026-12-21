@@ -213,6 +213,10 @@ PLAIN = (
         "This countersink does not fit the hole: make it wider or the hole deeper.",
     ),
     ("Diameter too small", "The diameter is too small."),
+    (
+        "Could not revolve sketch",
+        "The hole narrows to nothing before its end. Make it shallower or pick a bigger size.",
+    ),
     ("Invalid hole depth", "The depth must be more than 0."),
     ("Invalid drill point", "The drill point does not fit this hole."),
     (
@@ -299,6 +303,7 @@ class HolePanel(Panel):
         self.undo_guard = preview.UndoCancels(self)
         self.enter = preview.EnterFinishes(self)
         self.formula_error = ""  # a formula typed in a field that is no value
+        self.place_formulas = {}  # formulas of the hole's place (hole.POSITION_FORMULAS)
         self.target = feature
         self.editing = feature is not None
         self.body = hole.owner_body(feature) if feature is not None else commands.find_body()
@@ -335,6 +340,7 @@ class HolePanel(Panel):
                 pass
             try:
                 self.options.update(hole.read(feature))
+                self.place_formulas = hole.position_formulas(feature)
             except Exception as exc:
                 warn("could not read %s: %s" % (feature.Label, exc))
             if self.options["placement"] == "sketch":
@@ -510,10 +516,17 @@ class HolePanel(Panel):
             "drill_angle": self.drill_angle,
             "tap_depth": self.tap_depth,
         }
+        self.place_fields = {
+            "ref0": self.ref_fields[0],
+            "ref1": self.ref_fields[1],
+            "pos_x": self.pos_x,
+            "pos_y": self.pos_y,
+        }
+        boxes = dict(self.value_fields, **self.place_fields)
         self.formula_inputs = [
-            preview.FormulaInput(self, key, field) for key, field in self.value_fields.items()
+            preview.FormulaInput(self, key, field) for key, field in boxes.items()
         ]
-        for key, field in self.value_fields.items():
+        for key, field in boxes.items():
             edit = field.widget.findChild(QtWidgets.QLineEdit)
             if edit is not None:
                 edit.textEdited.connect(lambda text, key=key: self._text_edited(key, text))
@@ -993,6 +1006,7 @@ class HolePanel(Panel):
             else:
                 same = hole.placed_face(self.target) == (self.base, name)
                 refs = [(r, None) for r, _d in hole.references(self.target)] if same else []
+                self._drop_place_formulas()
                 hole.set_position(self.target, self.base, name, local, refs)
             self.error = ""
         except hole.HoleError as exc:
@@ -1042,6 +1056,7 @@ class HolePanel(Panel):
         point = hole.hole_point(self.target)
         if spot is None or point is None:
             return
+        self._drop_place_formulas()
         try:
             hole.set_position(
                 self.target,
@@ -1353,6 +1368,11 @@ class HolePanel(Panel):
     # -- formulas (preview.FormulaInput calls the three below) ----------------------------------
     def formula_typed(self, key, text, value):
         self.formula_error = ""
+        if key in self.place_fields:
+            self.place_formulas[key] = text
+            self._place_typed(key, value)
+            self.show_formulas()
+            return
         self.options.setdefault("expressions", {})[key] = text
         if key == "depth":
             self._depth_typed(value)
@@ -1373,6 +1393,11 @@ class HolePanel(Panel):
     def drop_formula(self, key):
         """A plain number typed or a handle dragged: the value no longer follows a formula."""
         self.formula_error = ""
+        if key in self.place_fields:
+            if self.place_formulas.pop(key, None) is not None:
+                self.show_formulas()
+                self._place_typed(key, self.place_fields[key].value())
+            return
         if self.options.setdefault("expressions", {}).pop(key, None) is not None:
             self.show_formulas()
             self._changed()
@@ -1399,10 +1424,17 @@ class HolePanel(Panel):
             "csink_angle": "Countersink Angle",
             "drill_angle": "Tip Angle",
             "tap_depth": "Tap Depth",
+            "ref0": "Distance 1",
+            "ref1": "Distance 2",
+            "pos_x": "X",
+            "pos_y": "Y",
         }
         rows = [
             "%s = %s" % (names.get(key, key), text)
-            for key, text in sorted((self.options.get("expressions") or {}).items())
+            for key, text in sorted(
+                list((self.options.get("expressions") or {}).items())
+                + list(self.place_formulas.items())
+            )
             if text
         ]
         try:
@@ -1427,7 +1459,33 @@ class HolePanel(Panel):
         self.dirty = True
         self.schedule()
 
+    def _place_typed(self, key, value):
+        """The hole moved by one of the boxes of its place (a number or a formula's value)."""
+        if key.startswith("ref"):
+            self._ref_typed(int(key[3:]), value)
+        else:
+            self._position_typed()
+
+    def _keep_place_formulas(self):
+        """The place's formulas on the hole's sketch, which a move makes anew."""
+        if self.target is None:
+            return
+        try:
+            hole.set_position_formulas(self.target, self.place_formulas)
+        except hole.HoleError as exc:
+            self.formula_error = str(exc)
+            self.message.setText("⚠ %s" % exc)
+            self.place_formulas = hole.position_formulas(self.target)
+            self.show_formulas()
+
+    def _drop_place_formulas(self):
+        """The hole placed by hand (a click, a drag, other edges): it follows no parameter."""
+        if self.place_formulas:
+            self.place_formulas = {}
+            self.show_formulas()
+
     def _geometry_changed(self):
+        self._keep_place_formulas()
         self.dirty = True
         self.schedule()
 
@@ -1650,6 +1708,7 @@ class HolePanel(Panel):
     def _centre_dragged(self, xy):
         if self.target is None:
             return
+        self._drop_place_formulas()
         try:
             if hole.on_flat_face(self.target):
                 hole.move_to(self.target, self._drag_xy(xy))

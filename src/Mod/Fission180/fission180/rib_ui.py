@@ -76,6 +76,15 @@ def selected():
     return curves.normalize(found)
 
 
+# Value box -> the property of the rib / web its formula drives
+FORMULA_PROPS = {
+    "thickness": "Thickness",
+    "depth": "Depth",
+    "draft": "DraftAngle",
+    "fillet": "FilletRadius",
+}
+
+
 class RibPanel(Panel):
     last = None
 
@@ -92,6 +101,7 @@ class RibPanel(Panel):
         self.editing = feature is not None
         self.body = commands.find_body() if feature is None else rib.owner_body(feature)
         self.refs = []
+        self.formulas = {}  # a parameter or formula typed in a value box: {box: text}
         self.options = dict(rib.DEFAULTS)
         self.options["kind"] = kind
         if feature is None:
@@ -112,6 +122,9 @@ class RibPanel(Panel):
             try:
                 self.refs, read = rib.read(feature)
                 self.options.update(read)
+                self.formulas = {
+                    key: preview.formula_of(feature, prop) for key, prop in FORMULA_PROPS.items()
+                }
             except Exception as exc:
                 warn("could not read %s: %s" % (feature.Label, exc))
             self._show_sketches()
@@ -212,7 +225,15 @@ class RibPanel(Panel):
         self.fillet = DistanceField(self.options["fillet"], on_change=self._value_typed)
         self.fillet.widget.setObjectName("Fission180Rib_fillet")
         form.addRow("Fillet Radius", self.fillet.widget)
+        self.formula_label = QtWidgets.QLabel("")  # values that follow a parameter
+        self.formula_label.setWordWrap(True)
+        self.formula_label.setStyleSheet("color: #b8c7d9;")
+        form.addRow(self.formula_label)
         self.finish_layout()
+        # Fusion takes a parameter or a formula in every value field; the rib then follows it.
+        self.formula_inputs = {
+            key: preview.FormulaInput(self, key, getattr(self, key)) for key in FORMULA_PROPS
+        }
         lines = self.message.fontMetrics().lineSpacing()
         self.message.setMinimumHeight(lines * 3 + 4)
         self.side.currentIndexChanged.connect(self._value_typed)
@@ -240,6 +261,42 @@ class RibPanel(Panel):
         finally:
             self._quiet = False
         self._update_visibility()
+        self._show_formulas()
+
+    # -- formulas (preview.FormulaInput calls these) ---------------------------------------------
+    def formula_typed(self, key, text, value):
+        self.formulas[key] = text
+        self._show_formulas()
+        self._changed(new_geometry=True)
+
+    def formula_cleared(self, key):
+        self._drop_formula(key)
+
+    def formula_failed(self, key, text):
+        self.message.setText("⚠ " + text)
+
+    def _drop_formula(self, key):
+        """A plain number typed or an arrow dragged: the value follows no formula any more."""
+        if self.formulas.pop(key, ""):
+            self._show_formulas()
+            self._changed(new_geometry=True)
+
+    def _show_formulas(self):
+        names = {
+            "thickness": "Thickness",
+            "depth": "Depth",
+            "draft": "Draft Angle",
+            "fillet": "Fillet Radius",
+        }
+        self.formula_label.setText(
+            "\n".join(
+                "%s = %s" % (names[k], self.formulas[k]) for k in names if self.formulas.get(k)
+            )
+        )
+
+    def _apply_formulas(self):
+        for key, prop in FORMULA_PROPS.items():
+            preview.set_formula(self.target, prop, self.formulas.get(key, ""))
 
     def _update_visibility(self):
         depth = self.depth_type.currentData() == "depth"
@@ -457,6 +514,7 @@ class RibPanel(Panel):
             return
         try:
             self.target = rib.build(self.refs, self.options, feature=self.target, hide=False)
+            self._apply_formulas()
             self.error = ""
         except (rib.RibError, curves.CurveError) as exc:
             self.error = str(exc)
@@ -577,19 +635,14 @@ class RibPanel(Panel):
     def _box_typed(self, key, text):
         if self._closed:
             return
-        field = getattr(self, key)
-        try:
-            value = field.parse(text.strip().lstrip("="))
-        except ValueError as exc:
-            self.message.setText("⚠ " + str(exc))
-            return
-        field.take(value)
+        self.formula_inputs[key].take(text)
 
     @safe
     def _thickness_dragged(self, distance):
         distance = abs(round(distance, 2))
         value = distance * 2.0 if self.options["thickness_side"] == "symmetric" else distance
         value = max(0.1, value)
+        self._drop_formula("thickness")
         self._quiet = True
         try:
             self.thickness.set_value(value)
@@ -600,6 +653,7 @@ class RibPanel(Panel):
     @safe
     def _depth_dragged(self, distance):
         value = max(0.1, abs(round(distance, 2)))
+        self._drop_formula("depth")
         self._quiet = True
         try:
             self.depth.set_value(value)

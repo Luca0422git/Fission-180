@@ -62,8 +62,6 @@ repeatable one).
 - **Lead 2 (Create Sketch and Text with a face selected make the sketch at once, Esc leaves it)**: kept.
   From what I know of Fusion it does the same: a planar face selected first starts the sketch at once,
   and Esc ends a tool, never the sketch. I had no Fusion and looked up no page for this.
-- The unit test `test_ai_docs_review...test_boilerplate_does_not_fill_the_results` fails; it fails
-  on `origin/develop` 20ace318 too.
 
 ## Not reproduced
 
@@ -87,7 +85,25 @@ repeatable one).
 
 ## Tests run
 
-(see the end of the hunt)
+On 356355ee (merged with `develop` 2aa714c2), 37 scenarios, three at a time: **36 passed, 1 failed**.
+
+- `sweep_no_design: FAIL (551 checks)`: a mistake in the test (Esc in a 3D view that is not there with
+  no design open). Fixed in 037c9a6251, then `sweep_no_design: PASS (551 checks)`.
+- Passed: every other scenario under "New lasting tests", the six checks of the fixes, and
+  `book_components_new`, `book_sketch_a_undo`, `components_basic`, `dialog_enter`, `look_unchanged`,
+  `modify_remove`, `neon_chrome`, `prefs_sweep`, `ribbon_sweep`, `sketch_sweep`, `tool_switch_any`.
+- All unit tests: `Ran 6983 tests in 2908.829s`, `FAILED (failures=3, skipped=24)`:
+  - `test_big_part_speed_freecad`: with the machine busy; passed alone on a quiet one, and so did
+    `test_presspull_complex_freecad`, which had missed its time limits in an earlier run.
+  - `test_dimension_double_click_quest` (failed on plain `develop` 2aa714c2 too) and
+    `test_shape_id_freecad` (`seam_edges` has no `_stamp`; not a file of this hunt).
+
+After merging `develop` 6db3bf26da (ff20be19cf) those last two, `test_ai_docs_review` (it failed
+earlier, on `develop` too), `test_neon_style` and `test_unknown_names`: `Ran 37 tests`, `OK`. The whole
+unit suite and the long sweeps were not run again after that merge. Scenarios run again on it:
+
+`find_in_window_plane` 7, `monkey_sketch` 171, `pick_after_body_selected` 4, `sketch_finish_undo` 21,
+`sketch_undo_too_far` 13, `sweep_menu_timeline` 52, `ucs_no_body` 12, `wrong_selection_remove` 9: all passed.
 
 ## Change list
 

@@ -1207,11 +1207,12 @@ def _in_design(obj):
 
 # -- what a change answers ------------------------------------------------------------------
 def summary(doc):
-    from .. import bodies
+    from .. import bodies, timeline_ops
 
     parts = []
     try:
-        found = bodies.solid_bodies(doc)
+        # (not the copies of a pattern, mirror or paste the history marker stands before)
+        found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc))
     except Exception:
         found = []
     unit, per = _design_unit(doc)

@@ -44,7 +44,7 @@ import json
 
 import FreeCAD as App
 
-from . import curves, extrude, loft_ends
+from . import curves, extrude, loft_ends, warn
 from . import merge_faces
 
 GUIDES = ("rails", "centerline")
@@ -277,6 +277,71 @@ def _coplanar(a, b):
     )
 
 
+def check_folds(sections, closed):
+    """Raise LoftError when the loft would come straight back through itself: profiles picked
+    out of order (0, 40, 20 mm up), or Closed on profiles that stand in one line. OpenCASCADE
+    builds it, inside out or overlapping. Coming back inside the way out (a cup) is fine."""
+    import Part
+
+    closed = closed and len(sections) > 2  # (two: tool_shape says what a closed loft needs)
+    order = list(sections) + (list(sections[:2]) if closed else [])
+    for a, b, c in zip(order, order[1:], order[2:]):
+        out, back = b.center - a.center, c.center - b.center
+        if out.Length < 1e-6 or back.Length < 1e-6:
+            continue
+        if out.dot(back) > -0.9999 * out.Length * back.Length:
+            continue
+        inside = False
+        if c.point is None:
+            try:
+                way = Part.makeLoft([_ends(a, 0), _ends(b, 0)], True, True, False)
+                inside = all(way.isInside(p, 1e-4, False) for p in c.wires[0].discretize(24))
+            except Exception:
+                pass
+        if not inside:
+            raise LoftError(
+                "The loft would come back through itself%s."
+                % (
+                    ": these profiles stand in one line, so it cannot be Closed"
+                    if closed and (c is sections[0] or c is sections[1] or b is sections[-1])
+                    else ". Pick the profiles in the order they stand"
+                )
+            )
+
+
+def check_sound(tool, sections, centerline=False):
+    """Raise LoftError when the lofted solid is broken, flat, or along a centerline does not
+    reach its profiles: a line that stopped at 20 mm made a loft of 20 mm between profiles 30 mm
+    apart (OpenCASCADE moves the profile to the line's end)."""
+    if tool.isNull() or not tool.isValid():
+        raise LoftError(
+            "The loft runs into itself. Pick the profiles in the order they stand, or move "
+            "them further apart."
+        )
+    size = tool.BoundBox.DiagonalLength
+    if tool.Volume < 1e-9 * tool.Area * size:
+        raise LoftError(
+            "The loft comes out flat, with nothing inside: "
+            + (
+                "the centerline must leave the profiles, not run along them."
+                if centerline
+                else "its profiles lie in one plane. Pick profiles that stand apart."
+            )
+        )
+    if not centerline:
+        return
+    for i, section in enumerate(sections):
+        if section.point is None:
+            points = section.wires[0].discretize(12)
+        else:
+            points = [section.point]
+        if max(tool.distToShape(_vertex(p))[0] for p in points) > max(1e-2, 1e-3 * size):
+            raise LoftError(
+                "The loft along this centerline does not reach profile %d: the centerline must "
+                "run from the first profile to the last." % (i + 1)
+            )
+
+
 def check_profiles(profiles):
     sections_of(profiles)
     return extrude.settle_whole(normalize(profiles))
@@ -321,9 +386,10 @@ def _thru(items, closed):
     try:
         shape = Part.makeLoft(items, True, False, closed)
     except Exception as exc:
+        warn("loft: %s" % (str(exc) or type(exc).__name__))
         raise LoftError(
-            "The profiles cannot be lofted (%s). Check that they face the same way and do not "
-            "cross each other." % (str(exc) or type(exc).__name__)
+            "The profiles cannot be lofted. Check that they stand apart, face the same way and "
+            "do not cross each other."
         )
     return _solid(shape)
 
@@ -733,7 +799,7 @@ class LoftFeature:
         if renamed:
             meta = load_meta(obj)
             meta["profiles"] = [
-                [name, renamed.get((name, sub), sub)] for name, sub in meta.get("profiles") or []
+                [name, renamed.get((name, sub.lstrip("?")), sub)] for name, sub in meta.get("profiles") or []
             ]
             _save_meta(obj, meta)
         tool = tool_shape(ordered_profiles(obj), _links(obj.Rails), _links(obj.Centerline), options)
@@ -954,7 +1020,10 @@ def build(profiles, rail_refs, centerline_refs, options, name="Loft", feature=No
         sync_followers,
     )
 
+    if not rail_refs and not centerline_refs:
+        check_folds(sections_of(profiles), options["closed"])
     tool = tool_shape(profiles, rail_refs, centerline_refs, options)  # fails early (reason)
+    check_sound(tool, sections_of(profiles), bool(centerline_refs))
     participants = participants_of(feature, profiles[0][0].Document, options, lambda: tool)
     if participants is not None and not participants:
         if options["operation"] != "join":

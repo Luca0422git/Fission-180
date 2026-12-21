@@ -24,7 +24,7 @@ Tried here, in order; the first that gives a valid closed solid without the face
 None when none of these closes the gap: the caller refuses, with the reason.
 """
 
-from . import edge_faces
+from . import edge_faces, seam_edges
 
 TOL = 1e-6
 
@@ -151,7 +151,7 @@ def _gap(shape, faces):
         owners = sides.faces(edge)
         if len(owners) != 1:
             continue
-        if edge.isSeam(owners[0]):
+        if seam_edges.is_seam(edge, owners[0]):
             continue  # a cylinder's seam: inside its own face, not round the gap
         free.append(edge)
     return rest, free
