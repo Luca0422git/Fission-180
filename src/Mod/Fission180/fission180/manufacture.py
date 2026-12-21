@@ -986,6 +986,7 @@ def resolve(op, fr=None):
     if heights:
         out["selection"] = round(min(heights), 6)
     if kind == "face":
+        _faces_up(kind, chosen)
         base = _group(chosen)
         if not base:
             base = _top_faces(fr)
@@ -993,6 +994,7 @@ def resolve(op, fr=None):
     elif kind == "contour2d":
         out["parts"] = _contour_parts(fr, chosen)
     elif kind in ("adaptive2d", "pocket2d", "pocket3d"):
+        _faces_up(kind, chosen)
         parts = {}
         for index, sub, element in chosen:
             if sub.startswith("Face"):
@@ -1168,6 +1170,48 @@ def holes_of(setup, fr=None):
     return out
 
 
+def _hole_open(fr, hole):
+    """True when nothing of the part closes the hole just over its top."""
+    x, y = hole["center"]
+    probe = V(x, y, float(hole["top"]) + 0.05)
+    try:
+        return not fr.shapes[hole["model"]].isInside(probe, 1e-7, False)
+    except Exception:
+        return True
+
+
+def _check_hole_open(fr, hole, sub):
+    """A hole is machined from its top: refused with why when its top is closed (a blind hole
+    that opens on the other side of the part: in a setup turned over, Drill went 20 mm through
+    the part to reach it)."""
+    if not _hole_open(fr, hole):
+        raise CamError(
+            "The %s mm hole (%s) opens on the other side of the part: from this setup's side "
+            "the tool would go through the part to reach it. Machine it in a setup from that "
+            "side (Setup > Flip Z)." % (core.fmt(hole["diameter"]), sub)
+        )
+
+
+def _faces_up(kind, chosen):
+    """Floors picked for a pocket must face the tool: refused with why when one faces away
+    (a pocket seen from below, in a setup turned over: the clearing cut 12 mm through the part
+    to reach it)."""
+    for _index, sub, element in chosen:
+        if not sub.startswith("Face") or _horizontal(element) is None:
+            continue
+        try:
+            u0, u1, v0, v1 = element.ParameterRange
+            up = element.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0).z
+        except Exception:
+            continue
+        if up < 0:
+            raise CamError(
+                "%s faces away from the tool (it is seen from below in this setup): %s cannot "
+                "reach it from this side. Pick a floor that faces up, or machine it in a setup "
+                "from the other side (Setup > Flip Z)." % (sub, core.op_title(kind))
+            )
+
+
 def _resolve_holes(kind, options, fr, chosen):
     found = holes_of(fr.setup, fr)
     picked = []
@@ -1193,12 +1237,14 @@ def _resolve_holes(kind, options, fr, chosen):
         if match is None:
             strangers += 1
         elif match not in picked:
+            _check_hole_open(fr, match, sub)
             picked.append(match)
     if options["geometry"].get("same_diameter") and picked:
         sizes = {round(h["diameter"], 3) for h in picked}
         for hole in found:
             if round(hole["diameter"], 3) in sizes and hole not in picked:
-                picked.append(hole)
+                if _hole_open(fr, hole):  # (one that opens on the other side is left)
+                    picked.append(hole)
     out = {
         "parts": [],
         "holes": picked,

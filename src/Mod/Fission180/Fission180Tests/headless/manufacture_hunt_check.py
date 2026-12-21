@@ -220,6 +220,37 @@ def _checks():
         errors,
     )
     cam.delete_operation(op)
+
+    # -- 5. a setup turned over: what opens on the other side is refused --------------------
+    flipped = cam.create_setup(
+        doc, {"wcs": {"flip_z": True}, "stock": {"side": 3, "top": 1, "bottom": 1}}
+    )
+    blind = [h for h in holes if shape.getElement(h).BoundBox.ZMin > 5]
+    through = [h for h in holes if h not in blind]
+    for refs, options, expect, what in (
+        ([(body, blind[0])], {}, "opens on the other side", "Drill of a blind hole from below"),
+        ([(body, floor[0])], None, "faces away from the tool", "2D Pocket of a floor seen from below"),
+    ):
+        kind = "drill" if options is not None else "pocket2d"
+        tool = core.make_tool("drill" if kind == "drill" else "flat", 5 if kind == "drill" else 6)
+        op = cam.add_operation(flipped, kind, refs, {"tool": tool})
+        errors = cam.generate([op])
+        _print(expect in (errors.get(op.Name) or ""), "refused: " + what, errors)
+        cam.delete_operation(op)
+    op = _made(
+        cam,
+        flipped,
+        "drill",
+        [(body, through[0])],
+        {"tool": core.make_tool("drill", 5), "geometry": {"same_diameter": True}},
+        "Drill of the through hole from below",
+    )
+    stats, play, compared = simulate(cam, flipped, [op])
+    _print(
+        compared["gouges"]["cells"] == 0 and stats["collisions"] == 0,
+        "the through hole from below: nothing cut into the part",
+        compared["gouges"],
+    )
     App.closeDocument(doc.Name)
     _preceding_after_quick_change(cam, core)
 
