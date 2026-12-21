@@ -107,19 +107,26 @@ def get_sketch(ctx, args):
     doc = sketch.Document
     doc.recompute()
     place = sketch.getGlobalPlacement()
-    normal = place.Rotation.multVec(App.Vector(0, 0, 1))
+    own = place.Rotation.multVec(App.Vector(0, 0, 1))
     # (the sketch's own normal is FreeCAD's, as saved: -Y on the Front plane, where x / y are
-    # X / Z. A new extrude of it goes the way Fusion's Front plane counts, +Y, as the dialog
-    # and the AI tools' extrude do: extrude.new_extrude_side)
-    toward = normal * extrude.new_extrude_side(sketch)
+    # X / Z. Its offset and a new extrude go the way Fusion's Front plane counts, +Y, as the
+    # dialogs and the AI tools do (step rules 6): that is the normal reported, so normal,
+    # origin and extrudes_toward agree (the 2026-12-20 report: "normal -Y, origin +0.8,
+    # extrudes_toward +Y"); the saved one is given beside it as own_normal)
+    normal = own * -1.0 if extrude.on_front_plane(sketch) else own
+    toward = own * extrude.new_extrude_side(sketch)
+    placement = {
+        "origin": [round(v, 6) + 0.0 for v in place.Base],
+        "normal": [round(v, 6) + 0.0 for v in normal],
+        "x_axis": [round(v, 6) + 0.0 for v in place.Rotation.multVec(App.Vector(1, 0, 0))],
+        "y_axis": [round(v, 6) + 0.0 for v in place.Rotation.multVec(App.Vector(0, 1, 0))],
+    }
+    if (normal - own).Length > 1e-9:
+        placement["own_normal"] = [round(v, 6) + 0.0 for v in own]
     info = {
         "id": sketch.Name,
         "label": sketch.Label,
-        "placement": {
-            "origin": [round(v, 6) for v in place.Base],
-            "normal": [round(v, 6) for v in normal],
-            "x_axis": [round(v, 6) for v in place.Rotation.multVec(App.Vector(1, 0, 0))],
-        },
+        "placement": placement,
         "extrudes_toward": [round(v, 6) + 0.0 for v in toward],
         "geometry": [_geometry_row(sketch, i, g) for i, g in enumerate(sketch.Geometry)],
         "constraints": [],

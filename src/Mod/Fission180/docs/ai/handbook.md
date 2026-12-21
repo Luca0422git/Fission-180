@@ -204,12 +204,14 @@ The three origin planes and their sketch coordinates:
 
 So an extrude from an XZ sketch goes toward +Y and on XZ a positive offset moves the sketch
 to positive Y, as Fusion's Front plane and Fission 180's dialogs count; a box, cylinder or
-coil height, a gear thickness and a rib's One Side go the same way. A sketch's own normal
-(`get_sketch`'s `placement.normal`) is FreeCAD's, -Y on XZ (x is X, y is Z, so the normal is
-X x Z); `extrudes_toward` says where a new extrude of it goes. Holes drill into the part
-whatever the normal. A sketch on a flat face of the part (`create_sketch` with `face`) has its own
-x / y axes; on a face that faces +Z (a top face) they are the design's X and Y, and
-`get_sketch` always tells (its `placement`: origin, normal, x axis).
+coil height, a gear thickness and a rib's One Side go the same way. `get_sketch`'s
+`placement.normal` is that plus side too (+Y on XZ), so it agrees with the sketch's origin and
+with `extrudes_toward`, which says where a new extrude of it goes (the other way only on a
+sketch an older step already extruded that way). On XZ the sketch is saved with FreeCAD's
+normal, -Y (x is X, y is Z, so X x Z): `get_sketch` gives it as `placement.own_normal`; holes
+drill into the part whatever the normal. A sketch on a flat face of the part (`create_sketch`
+with `face`) has its own x / y axes; on a face that faces +Z (a top face) they are the design's
+X and Y, and `get_sketch` always tells (its `placement`: origin, normal, x axis, y axis).
 
 ```json fission180-calls
 [

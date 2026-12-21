@@ -127,8 +127,10 @@ define(
     "Get sketch",
     "sketch",
     "BROWSER > Sketches (and the Sketch Palette)",
-    "Read a sketch: its plane and placement (its own normal; extrudes_toward: where a new "
-    "extrude's positive distance goes, +Y for a sketch on XZ), every curve by index (type, "
+    "Read a sketch: its plane and placement (origin, x_axis, y_axis and normal: the side its "
+    "offset counts, +Y for a sketch on XZ, as in Fusion; own_normal when the normal it is "
+    "saved with differs, -Y on XZ; extrudes_toward: where a new extrude's positive distance "
+    "goes, the normal unless an older extrude of it went the other way), every curve by index (type, "
     "points, radius, "
     "construction or not), every constraint by index (type, name, the curves it ties, its "
     "value for dimensions, driving or not), how many degrees of freedom are left (0: fully "
