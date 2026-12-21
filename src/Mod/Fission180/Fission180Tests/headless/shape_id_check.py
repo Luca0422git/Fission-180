@@ -98,11 +98,22 @@ def _keys():
 
     for what, key in (
         ("a value's limits (value_limits)", lambda s: value_limits.make_key(s)),
-        ("the hidden seams (seam_edges)", lambda s: seam_edges._stamp(s)),
         ("a surface analysis's stamp", lambda s: surface_analysis.stamp(owner(s))[0]),
         ("a sketch's areas (extrude)", lambda s: extrude._stamp(owner(s))),
     ):
         _case(what, small, big, key)
+    # (asked for the answer itself: a box has no seam, a cylinder has one)
+    _case(
+        "the hidden seams (seam_edges)",
+        small,
+        lambda: Part.makeCylinder(5, 10),
+        lambda s: frozenset(seam_edges.hidden_of(owner(s))),
+    )
+    # (the seams' memory holds its shapes, so the number never comes back above: the same
+    # object with another shape must get that shape's seams)
+    one, other = small(), Part.makeCylinder(5, 10)
+    seams = [len(seam_edges.hidden_of(owner(s))) for s in (one, other, one)]
+    _print(seams == [0, 1, 0], "an object's seams follow its shape: a box, a cylinder, the box", seams)
 
 
 def _shell():

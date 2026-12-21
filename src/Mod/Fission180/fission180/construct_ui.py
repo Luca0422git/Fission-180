@@ -638,7 +638,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 continue
             refs.append((pick[0], pick[1]))
             points.append(pick[2])
-        return refs, points
+        return construct.on_original(self.work_body, refs, points)
 
     # -- selection boxes (hole_common.SelectionField calls these) --------------------------
     @_safe

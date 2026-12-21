@@ -335,8 +335,10 @@ def sweep_and_loft():
 
 def curves_added_later():
     """A Sweep and a Loft of a sketch's only area; a line, then a circle drawn in the sketch
-    afterwards. FreeCAD's own Pipe / Loft fails on that: the timeline says what to do, and
-    building it again from its dialog's picks (OK) makes it right for good."""
+    afterwards: it keeps to its area (sketch_profile_keep; more in sketch_profile_keep_check).
+    One that lost its note fails, FreeCAD's own Pipe / Loft takes the whole sketch: the timeline
+    says what to do, and building it again from its dialog's picks (OK) makes it right for
+    good."""
     from fission180 import loft, sweep, timeline_ops
 
     for kind in ("sweep", "loft"):
@@ -359,6 +361,7 @@ def curves_added_later():
                               options, feature=step)
 
         step = build()
+        step.Fission180WholeAreas = ""
         doc.recompute()
         sketch.addGeometry(line(30, 0, 30, 9))
         doc.recompute()

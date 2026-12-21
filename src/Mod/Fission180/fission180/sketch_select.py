@@ -370,3 +370,23 @@ def selected_names(sketch):
     except Exception:
         pass
     return names
+
+
+def lit_names(sketch):
+    """The element names ("Vertex3", "Constraint2") of the open sketch FreeCAD has lit under
+    the pointer; [] when it lit nothing or something else. FreeCAD names them through what the
+    sketch is edited in: in a moved component the lit object is that component, never the
+    sketch (sketch_ui.open_sketch)."""
+    try:
+        pre = Gui.Selection.getPreselection()
+        owner = str(pre.ObjectName or "")  # (its Object can be one deleted since)
+        if not owner or pre.DocumentName != sketch.Document.Name:
+            return []
+        names = []
+        for path in pre.SubElementNames or []:
+            before, _dot, short = str(path).rpartition(".")
+            if short and (owner == sketch.Name or sketch.Name in before.split(".")):
+                names.append(short)
+        return names
+    except Exception:
+        return []

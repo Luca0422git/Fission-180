@@ -16,6 +16,8 @@ QH4  Extrude's distance typed on the number pad and OK pressed without Enter: th
 QH5  A capital letter typed on VR's keyboard leaves no Shift held.
 QH6  B closes a window that does not block the others (Properties) and New Component's panel.
      A menu open over Measure: B closes the menu, not Measure.
+QH12 A pressed three times quickly opens, closes and opens the marking menu (the third press went as a
+     double click with the first, and opened nothing).
 QH9  A wall 15 mm wide can be picked at true size (its edges, 7 mm away, won); the number pad's Next goes
      round a dialog's values (it left the dialog after the last one).
 QH10 ≡ > Navigation bar > Fit brings the design in front of you (it moved a camera nobody sees); Orbit, Pan,
@@ -391,6 +393,33 @@ def qh6_measure():
     h.check("QH6 B again cancels Measure", qj.task_panel() is None, qj.task_name())
 
 
+def qh12_quick():
+    """A three times in a row, faster than two clicks of a double click: open, closed, open."""
+    top = qj.body_solid().Shape.BoundBox
+    aimed = qj._right_on_design((top.Center.x, top.Center.y, top.ZMax))
+    qj.hands().then(30, right=aimed)
+    rest()
+    taps = []
+    kind, was = vr_pointer_button()
+    kind.button = lambda self, name, down: (taps.append((self.doubles, name, down)), was(self, name, down))[1]
+    try:
+        for _ in range(3):
+            qj.hands().then(4, right=dict(primary=True)).then(6, right=dict(primary=False))
+        rest(12)
+    finally:
+        kind.button = was
+    h.check("QH12 A three times quickly: the marking menu opened, closed and opened again", len(qj._marking_menus()) == 1,
+            (len(qj._marking_menus()), taps))
+    if qj._marking_menus():
+        tap_b()
+
+
+def vr_pointer_button():
+    from fission180 import vr_pointer
+
+    return vr_pointer.Pointer, vr_pointer.Pointer.button
+
+
 def qh9_faces():
     """The body of QH4: 60 x 15 x 40, its wall towards you 15 mm wide."""
     from fission180 import vr_keypad_core as core
@@ -442,6 +471,19 @@ def qh10_fit():
     h.check("QH10 back at true size", world.scale == 1.0, world.scale)
 
 
+def _menu_seen():
+    """The menu is open and VR's panel shows it as it is now, where it stays (as on_widget waits)."""
+    menu = _menu()
+    panel = qj.mirrored(menu) if menu is not None else None
+    if panel is None or panel.digest is None or panel.digest != panel.desktop_digest():
+        H["menu_at"] = None
+        return False
+    now = (panel.region_size(), panel.pose)
+    if (H.get("menu_at") or (None,))[0] != now:
+        H["menu_at"] = (now, qj.frames())
+    return qj.frames() >= H["menu_at"][1] + 8
+
+
 def qh7_menu():
     """(The browser's menu runs a loop of its own: the click is sent without waiting for it.)"""
     qj.left_tap("primary")
@@ -459,7 +501,7 @@ def _menu():
     return popup if isinstance(popup, QtWidgets.QMenu) else None
 
 
-qh7_menu.done = lambda: _menu() is not None and qj.mirrored(_menu()) is not None
+qh7_menu.done = _menu_seen
 qh7_menu.done_what = "A on the body's row: its menu, shown in VR"
 
 
@@ -530,6 +572,6 @@ def qh_end():
     h.check("QH ran to the end, VR still on", qj.vv().running())
 
 
-STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh11_dialog, qh11_press, qh6_windows, qh6_measure,
+STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh11_dialog, qh11_press, qh6_windows, qh6_measure, qh12_quick,
          qh9_faces, qh10_fit,
          qh7_menu, qh7_rename, qh7_type, qh7_elsewhere, qh7_check, qh8_close, qh8_check, qh_end]

@@ -255,17 +255,15 @@ class LineChain:
         line through it instead, and the next line then only sits on that line, a bit
         short of its end. The pointer is moved over the pixels around (within 3) until
         FreeCAD lights up a point; that pixel is clicked. Else the pixel itself."""
+        from . import sketch_select
+
         session = self.session
         gl = session.gl
         sketch = session.sketch
         none = QtCore.Qt.NoButton
 
         def point_lit():
-            pre = Gui.Selection.getPreselection()
-            if getattr(pre, "Object", None) is not sketch:
-                return False
-            names = getattr(pre, "SubElementNames", None) or ()
-            return any(n.rsplit(".", 1)[-1].startswith("Vertex") for n in names)
+            return any(n.startswith("Vertex") for n in sketch_select.lit_names(sketch))
 
         try:
             for radius in range(0, 4):

@@ -155,6 +155,7 @@ class PlanePicker:
         for role in self.objects:
             self.materials[role] = self._square(coin, role)
         self.hovered = None
+        self.face_under = None  # (feature, "FaceN"): the flat face the last click was on, or None
         view.getSceneGraph().addChild(self.root)
         self.callbacks = [
             ("SoMouseButtonEvent", view.addEventCallback("SoMouseButtonEvent", self._button)),
@@ -302,7 +303,10 @@ class PlanePicker:
             side = self._vr_side()
             if side is not None:
                 self._camera = self._camera_key()
-                if abs(side - self.size) > 0.25 * self.size:  # (a head never rests: no resize for a nod)
+                # A square under the laser holds still: sized again there (the head came nearer) it
+                # slipped out from under a resting laser, still lit, and the click went to the part
+                # behind it (7 of 20 clicks). And a head never rests: no resize for a nod.
+                if self.hovered is None and abs(side - self.size) > 0.25 * self.size:
                     self.resize(side)
                 return
             camera = self._camera_key()
@@ -538,6 +542,7 @@ class PlanePicker:
             if info.get("Button") != "BUTTON1" or info.get("State") != "DOWN":
                 return
             role = self.square_for_click(info["Position"])
+            self.face_under = self.flat_face_at(info["Position"]) if role is None else None
             if role is None and self._geometry_at(info["Position"]):
                 under = self.view.getObjectInfo(tuple(info["Position"])) or {}
                 if str(under.get("Component", "")).startswith(("Edge", "Vertex")):
@@ -751,8 +756,12 @@ def create_sketch(body, target):
     drawn went into the Nozzle). Fusion: a new sketch is "nested within the active
     component", whatever face it is put on. The sketch then hangs on a hidden reference to
     the face (components.reference_binder), which follows that part's changes."""
-    from . import components, sketch_auto_project, timeline_ops
+    from . import components, instances, sketch_auto_project, timeline_ops
 
+    found = instances.original(target[0], target[1], components.component_of(body))
+    if found[0] is not target[0]:
+        instances.tell_original(target[0])
+        target = found
     owner = timeline_ops.body_of(target[0])
     across = False
     # A face of a surface body (SURFACE tools, surface.py) hosts the sketch but not its
@@ -973,9 +982,42 @@ def open_sketch(sketch):
         warn("sketch: %s" % exc)
     _remember_saved(sketch)  # (before FreeCAD's edit marks the design as changed)
     _no_support_shown(sketch)
-    Gui.ActiveDocument.setEdit(sketch.Name)
+    _set_edit(sketch)
     show_design_at(sketch)  # (again from sketch_mode for sketches opened elsewhere)
     log("sketch %s opened" % sketch.Label)
+
+
+def _set_edit(sketch):
+    """FreeCAD's edit of the sketch, where the sketch stands. Told only the sketch, FreeCAD
+    edits it in its body's own axes: in a component (or body) moved or turned away from the
+    design's origin the sketch opened back at that origin, off the part, the camera looking
+    the wrong way and every click landing somewhere else. It is told the way through the
+    component then."""
+    top, path = _way_to(sketch)
+    if top is not None:
+        Gui.ActiveDocument.setEdit(top, 0, path)
+    else:
+        Gui.ActiveDocument.setEdit(sketch.Name)
+
+
+def _way_to(sketch):
+    """(outermost container, "Body.Sketch.") of a sketch whose containers are moved, else
+    (None, "")."""
+    top, path = None, sketch.Name + "."
+    try:
+        parent = sketch.getParentGeoFeatureGroup()
+        if parent is None or parent.getGlobalPlacement().isIdentity():
+            return None, ""
+        while parent is not None:
+            if top is not None:
+                path = "%s.%s" % (top.Name, path)
+            top, parent = parent, parent.getParentGeoFeatureGroup()
+        if top.getSubObject(path, retType=1) is not sketch:
+            return None, ""
+    except Exception as exc:
+        warn("sketch: %s" % exc)
+        return None, ""
+    return top, path
 
 
 def _no_support_shown(sketch):
@@ -1280,6 +1322,11 @@ class SketchPicker:
             warn("origin planes unavailable: %s" % exc)
         self.observer = None
         panel = self
+        # Nothing selected before can be sketched on (it would have opened the sketch), and a
+        # body or component left selected (its browser row) spoiled the first click: FreeCAD
+        # then takes a click on that part for its parent, the whole component, and the flat
+        # face was refused ("A sketch goes on a flat face or a plane").
+        Gui.Selection.clearSelection()
 
         class Observer:
             def addSelection(self, doc, obj, sub, pnt):
@@ -1309,6 +1356,12 @@ class SketchPicker:
             # Fusion only offers flat faces and planes; a curved face or an edge is not
             # taken (and does not stay selected), with the reason next to the mouse.
             Gui.Selection.clearSelection()
+            face = self.planes.face_under if self.planes is not None else None
+            if face is not None:
+                # the click was on a flat face, a hair from its edge: FreeCAD selects the edge
+                # there (it reaches further for one), and the click was refused
+                self._picked(face)
+                return
             commands.tell("A sketch goes on a flat face or a plane: click one of those.")
 
     def _picked(self, target):

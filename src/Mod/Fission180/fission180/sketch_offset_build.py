@@ -15,8 +15,15 @@ appear; editing the dimension moves the offset):
   each other (a slot, rounded corners) both offset curves end on the square line there;
 - an open chain's two ends stay square to the original's ends.
 
-So the offset is fully defined by its originals and the one dimension. Only the dimension
-is shown: the other constraints are put in FreeCAD's "virtual space" (they work, unseen;
+Splines, ellipses and conics: FreeCAD's sketch solver has no "at this distance from that
+curve" for them. The offset of a chain with one in it is made for the distance given, as a
+spline through points of the exact offset (fitted(): within 0.01 mm all along) beside lines and
+arcs, joined at the corners, and fixed in place (Block, as Fix/Unfix does). It has no dimension
+and does NOT follow when the original changes: it is deleted and made again then. Fusion's
+follows.
+
+So the offset of lines, arcs and circles is fully defined by its originals and the one
+dimension. Only the dimension is shown: the other constraints are put in FreeCAD's "virtual space" (they work, unseen;
 Fusion shows an offset as one glyph and one dimension). A constraint the solver still finds
 redundant is left out (one by one, so the others stay).
 """
@@ -27,11 +34,26 @@ import FreeCAD as App
 
 from . import log
 from . import sketch_offset_core as core
+from .sketch_offset_free import Free
 
 LINE_T = "Part::GeomLineSegment"
 ARC_T = "Part::GeomArcOfCircle"
 CIRCLE_T = "Part::GeomCircle"
-KINDS = (LINE_T, ARC_T, CIRCLE_T)
+SPLINE_T = "Part::GeomBSplineCurve"
+ELLIPSE_T = "Part::GeomEllipse"
+ELLIPSE_ARC_T = "Part::GeomArcOfEllipse"
+# the curves whose offset is a fitted spline, fixed in place
+SMOOTH_KINDS = (
+    SPLINE_T,
+    ELLIPSE_T,
+    ELLIPSE_ARC_T,
+    "Part::GeomArcOfParabola",
+    "Part::GeomArcOfHyperbola",
+)
+KINDS = (LINE_T, ARC_T, CIRCLE_T) + SMOOTH_KINDS
+FIT = 0.002  # mm: how near a fitted spline is brought to the exact offset
+FIT_AT_MOST = 0.01  # mm: ... and must be
+MOST_POINTS = 800
 
 
 def _v(p):
@@ -43,7 +65,7 @@ def _xy(v):
 
 
 def curve_of(geometry):
-    """A sketch curve as sketch_offset_core's tuple, or None (not a line, arc or circle)."""
+    """A sketch curve as sketch_offset_core's tuple, or None (a point)."""
     kind = geometry.TypeId
     if kind == LINE_T:
         return (core.LINE, _xy(geometry.StartPoint), _xy(geometry.EndPoint))
@@ -57,7 +79,81 @@ def curve_of(geometry):
         return (core.ARC, _xy(c), geometry.Radius, a1, a2)
     if kind == CIRCLE_T:
         return (core.CIRCLE, _xy(geometry.Center), geometry.Radius)
+    if kind in SMOOTH_KINDS:
+        return (core.FREE, _free(geometry))
     return None
+
+
+def _free(geometry):
+    """A spline, ellipse or conic as sketch_offset_free's curve."""
+    lo, hi = geometry.FirstParameter, geometry.LastParameter
+
+    def d1(u):
+        p, d = geometry.getD1(u)
+        return (p.x, p.y), (d.x, d.y)
+
+    def d2(u):
+        d = geometry.getD2(u)[2]
+        return d.x, d.y
+
+    marks = []
+    kinked = False
+    if geometry.TypeId == SPLINE_T:
+        marks = list(geometry.getKnots())
+        for u, many in zip(marks, geometry.getMultiplicities()):
+            if many >= geometry.Degree and lo < u < hi:
+                step = 1e-7 * (hi - lo)
+                kinked = kinked or not _same_way(d1(u - step)[1], d1(u + step)[1])
+    (p, d), (q, e) = d1(lo), d1(hi)
+    closed = math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-7 and _same_way(d, e)
+    around = 2 * math.pi if geometry.TypeId == ELLIPSE_ARC_T else None
+    return Free(d1, d2, lo, hi, marks=marks, closed=closed, around=around, kinked=kinked)
+
+
+def _same_way(a, b):
+    size = math.hypot(*a) * math.hypot(*b)
+    return size > 0 and (a[0] * b[0] + a[1] * b[1]) / size > 1.0 - 1e-6
+
+
+def fitted(shape):
+    """A spline through points of a Free (moved to its offset), as many as it takes to run within
+    FIT of it all along; it ends exactly where its neighbours do."""
+    import Part
+
+    apart = 1e-5 * (shape.b - shape.a)
+    edges = [shape.a]
+    for mark in [shape.lo] + shape.marks + [shape.hi]:
+        if edges[-1] + apart < mark < shape.b - apart:
+            edges.append(mark)
+    edges.append(shape.b)
+    count = max(2, int(math.ceil(12.0 / (len(edges) - 1))))
+    us = [a + (b - a) * k / count for a, b in zip(edges, edges[1:]) for k in range(count)]
+    us.append(shape.b)
+    while True:
+        points = [_v(shape.at(u)) for u in us]
+        for end, i in zip(shape.pins, (0, -1)):
+            if end is not None:
+                points[i] = _v(end)
+        curve = Part.BSplineCurve()
+        if shape.closed:
+            curve.interpolate(Points=points[:-1], PeriodicFlag=True, Parameters=us)
+        else:
+            curve.interpolate(Points=points, Parameters=us)
+        worst = 0.0
+        more = []
+        for a, b in zip(us, us[1:]):
+            off = max((curve.value(u) - _v(shape.at(u))).Length
+                      for u in (a + (b - a) * k / 4.0 for k in (1, 2, 3)))  # fmt: skip
+            worst = max(worst, off)
+            if off > FIT:
+                more.append((a + b) / 2.0)
+        if not more:
+            return curve
+        if len(us) + len(more) > MOST_POINTS:
+            if worst <= FIT_AT_MOST:
+                return curve
+            raise core.OffsetError("this curve is too detailed to offset by that distance.")
+        us = sorted(us + more)
 
 
 def part_geometry(curve):
@@ -67,6 +163,8 @@ def part_geometry(curve):
     kind = curve[0]
     if kind == core.LINE:
         return Part.LineSegment(_v(curve[1]), _v(curve[2]))
+    if kind == core.FREE:
+        return fitted(curve[1])
     circle = Part.Circle(_v(curve[1]), App.Vector(0, 0, 1), curve[2])
     if kind == core.ARC:
         return Part.ArcOfCircle(circle, curve[3], curve[4])
@@ -112,19 +210,26 @@ def add_offset(sketch, chains, curves, results, distance, construction=False):
     - a curve that starts at a corner, or a chain's first curve: a square line at its
       start, as long as the offset, ending on it (on its start, for an open chain);
     - an open chain's last end: a square line from the original's end to the offset's end;
-    - a lone circle: a level line from the circle to its offset, square to both."""
+    - a lone circle: a level line from the circle to its offset, square to both;
+    - a chain with a spline, ellipse or conic in it: only its corners, then every curve is
+      fixed (the top of this file); {"fixed": those curves}."""
     import Part
     import Sketcher
 
     new_curves = []
     helpers = []
     plans = []
-    for chain, moved in results:
-        ids = [sketch.addGeometry(part_geometry(c), bool(construction)) for c in moved]
-        new_curves += ids
-        plans.append((chain, ids, moved))
-
     joints, relations, ties, pins, equals = [], [], [], [], []
+    fixed = []
+    made = [[part_geometry(c) for c in moved] for _chain, moved in results]  # (or refused)
+    for (chain, moved), geometry in zip(results, made):
+        ids = [sketch.addGeometry(g, bool(construction)) for g in geometry]
+        new_curves += ids
+        if has_smooth(chain, curves):
+            joints += _corners(chain, ids)
+            fixed += ids
+        else:
+            plans.append((chain, ids, moved))
     state = {"leader": None}
 
     def helper(a, b):
@@ -218,12 +323,17 @@ def add_offset(sketch, chains, curves, results, distance, construction=False):
         ordered = _absolute(sketch, ordered, blocked)
     first_constraint = len(sketch.Constraints)
     dropped = add_clean(sketch, ordered)
+    if fixed:
+        # (after the corners: they are what a curve hangs on to once it is unfixed)
+        dropped += add_clean(sketch, [Sketcher.Constraint("Block", g) for g in fixed])
     added = list(range(first_constraint, len(sketch.Constraints)))
     if leader is not None and added:
-        last = sketch.Constraints[added[-1]]
-        if last.Type == "Distance" and last.First == leader:
-            dimension = added[-1]
-    hidden = [i for i in added if i != dimension]
+        for i in added:
+            c = sketch.Constraints[i]
+            if c.Type == "Distance" and c.First == leader:
+                dimension = i
+    # (a Block shows: it says why the curve does not move)
+    hidden = [i for i in added if i != dimension and sketch.Constraints[i].Type != "Block"]
     if hidden:
         try:
             # Fusion shows an offset as one dimension: the rest work unseen
@@ -250,7 +360,35 @@ def add_offset(sketch, chains, curves, results, distance, construction=False):
         "helpers": helpers,
         "dimension": dimension,
         "dropped": dropped,
+        "fixed": fixed,
     }
+
+
+def has_smooth(chain, curves):
+    """True for a chain with a spline, ellipse or conic in it (its offset is fixed)."""
+    return any(curves[k][0] == core.FREE for k in chain.keys())
+
+
+def _corners(chain, ids):
+    """The offset curves of a chain joined end to end."""
+    import Sketcher
+
+    n = len(ids)
+    if n == 1:
+        return []
+    out = []
+    for i in range(n if chain.closed else n - 1):
+        j = (i + 1) % n
+        out.append(
+            Sketcher.Constraint(
+                "Coincident",
+                ids[i],
+                _end_pos(chain.items[i][1]),
+                ids[j],
+                _start_pos(chain.items[j][1]),
+            )
+        )
+    return out
 
 
 def _blocked(sketch, keys):

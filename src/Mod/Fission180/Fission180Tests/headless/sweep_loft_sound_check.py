@@ -142,18 +142,18 @@ def sweeps():
         tapered(8 * math.pi, 3.0, 70.0, 1.0),
         tol=0.03,
     )
-    _case("twist round a corner", _sweep(rect, CORNER, twist=90.0), says="twist cannot go round")
+    _case("twist round a corner", _sweep(rect, CORNER, twist=90.0), says="by a twist")
     _case(
         "taper round a corner of a path with arcs",
         _sweep(rect, _bend(10) + _lines([(40, 40), (40, 70)]), taper=1.0),
-        says="taper cannot go round",
+        says="round a sharp corner",
     )
     _case("a wide bend", _sweep(rect, _bend(10)), 24.0 * (60 + 5 * math.pi), tol=1e-3)
     _case("a tight bend", _sweep(rect, _bend(2)), says="tighter than the profile is wide")
     _case(
         "Parallel along the profile's plane",
         _sweep(rect, CORNER, orientation="parallel"),
-        says="along the profile's own plane",
+        says="in the profile's own plane",
     )
     slope = _lines([(0, 0), (0, 40), (20, 60)])
     _case("Parallel up a slope", _sweep(rect, slope, orientation="parallel"), 24.0 * 60)

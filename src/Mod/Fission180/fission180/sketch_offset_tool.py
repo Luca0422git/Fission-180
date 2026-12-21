@@ -72,6 +72,12 @@ def set_chain_selection(on):
         warn("Offset: %s" % exc)
 
 
+STAYS = (
+    "The offset of a spline, an ellipse or a conic stays as it is made: it has no dimension and "
+    "does not follow when the original changes. Offset again then."
+)
+
+
 class SideField(Field):
     """The Distance box. As in Fusion a minus sign puts the offset on the other side of the
     curves (a beginner who wants it inside types -2, and was told "more than 0")."""
@@ -176,7 +182,7 @@ class SketchOffset(draw.DrawTool):
 
     # -- the picks ------------------------------------------------------------------------------
     def _usable(self, geo):
-        """A line, arc or circle of the sketch (or a projected one); not the axes."""
+        """A curve of the sketch (or a projected one); not the axes, not a point."""
         try:
             if geo in (-1, -2):
                 return False
@@ -230,11 +236,11 @@ class SketchOffset(draw.DrawTool):
             bad = [g for g in group if not self._usable(g)]
             if bad:
                 if len(group) == 1:
-                    self.say("only lines, arcs and circles can be offset.")
+                    self.say("only curves can be offset.")
                 else:
                     self.say(
-                        "that chain has a curve Offset cannot follow (a spline, ellipse or "
-                        "conic). Untick Chain Selection to pick its lines and arcs one by one."
+                        "that chain has something in it that cannot be offset. Untick Chain "
+                        "Selection to pick its curves one by one."
                     )
                 return
             self.curves += group
@@ -285,6 +291,12 @@ class SketchOffset(draw.DrawTool):
             order = [g for g in self.curves if g in curves]
             self._model = (curves, core.chains(curves, order=order))
         return self._model
+
+    def stays(self):
+        """What is said when the offset will not follow its original (a spline, an ellipse or a
+        conic is in the chain: sketch_offset_build), or ""."""
+        curves, found = self.model()
+        return STAYS if any(build.has_smooth(chain, curves) for chain in found) else ""
 
     # -- the distance ----------------------------------------------------------------------------
     def sides(self):
@@ -559,7 +571,7 @@ class SketchOffset(draw.DrawTool):
         if hit is not None:
             self.toggle(hit)
             return
-        self.say("click a line, an arc or a circle of the sketch.")
+        self.say("click a curve of the sketch.")
 
     # -- keys ------------------------------------------------------------------------------------
     def enter(self):
@@ -849,8 +861,9 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
                 if d is not None:
                     self.distance.set_value(d)
                     tool.panel_minus = False
-            self.message.setText(tool.note)
-            self.message.setVisible(bool(tool.note))
+            text = "\n".join(t for t in (tool.note, tool.stays()) if t)
+            self.message.setText(text)
+            self.message.setVisible(bool(text))
         except RuntimeError:
             pass  # the panel went with FreeCAD's sketch panel
         except Exception as exc:

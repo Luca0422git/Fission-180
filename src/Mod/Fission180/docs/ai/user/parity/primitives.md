@@ -146,7 +146,7 @@ uses FreeCAD's "height-turns-growth" mode with height 0.
 
 | Fusion | Fission 180 |
 |---|---|
-| Path: sketch curves or model edges; Chain Selection picks the curves that continue it | Same; click again to drop a curve |
+| Path: sketch curves or model edges; Chain Selection picks the sketch curves joined to it, sharp corners too (mitred), and the model edges that continue it smoothly | Same; click again to drop a curve |
 | Distance (0..1 of the path), with a blue handle at the pipe's end | Same |
 | Section Circular / Square / Triangular, Section Size | Same, with a size arrow |
 | Hollow + Section Thickness | Same; a wall too thick is explained |

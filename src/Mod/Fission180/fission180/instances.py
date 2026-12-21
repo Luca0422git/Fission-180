@@ -507,6 +507,43 @@ def source_body(body):
     return None
 
 
+def original(obj, sub, component):
+    """(object, element) on the original for a face, edge or corner of a linked copy of
+    `component` (the active one, or the one the new work goes into); what was given for
+    anything else. In Fusion the copies are that component: what is made on one is made on
+    all. Work that hung on the copy, which is itself made from the component, was a loop
+    FreeCAD never got out of ("the graph must be a DAG")."""
+    if component is None or not sub:
+        return obj, sub
+    try:
+        from . import timeline_ops
+
+        copy = timeline_ops.body_of(obj)
+        source = source_body(copy) if copy is not None else None
+        if source is None or components.component_of(source) is not component:
+            return obj, sub
+        here, there = obj.Shape.getElement(sub), source.Tip.Shape.getElement(sub)
+        for size in ("Area", "Length"):
+            a, b = getattr(here, size, 0.0), getattr(there, size, 0.0)
+            if abs(a - b) > 1e-6 * max(1.0, abs(a)):
+                return obj, sub  # (not worked out yet since a change)
+        return source.Tip, sub
+    except Exception as exc:
+        warn("the original of a copy: %s" % exc)
+        return obj, sub
+
+
+def tell_original(obj):
+    """Say that a pick on the linked copy `obj` belongs to counts on the original."""
+    from . import commands, timeline_ops
+
+    copy = timeline_ops.body_of(obj)
+    commands.tell(
+        "%s is a linked copy: this is done on the original, %s, and every copy gets it."
+        % (components.component_of(copy).Label, components.component_of(source_body(copy)).Label)
+    )
+
+
 def is_copy_body(body):
     base = getattr(body, "BaseFeature", None) if bodies.is_body(body) else None
     return base is not None and is_copy_feature(base)

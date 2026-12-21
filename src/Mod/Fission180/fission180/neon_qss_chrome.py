@@ -84,6 +84,7 @@ def qss(p, frames, fonts, translucent):
         radio=frames["radio"],
         radio_on=frames["radio_on"],
         arrow_down=frames["arrow_down"],
+        arrow_up=frames["arrow_up"],
         hover_fill=rgba(p["primary"], 0.16),
         selected_fill=rgba(p["primary"], 0.24),
         line_soft=rgba(p["primary"], 0.35),
@@ -171,6 +172,7 @@ QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{ background: transp
     width: 14px; }}
 QAbstractSpinBox::up-arrow, QAbstractSpinBox::down-arrow {{ width: 8px; height: 8px; }}
 QAbstractSpinBox::down-arrow {{ image: url({arrow_down}); }}
+QAbstractSpinBox::up-arrow {{ image: url({arrow_up}); }}
 QComboBox::drop-down {{ border: none; width: 16px; }}
 QComboBox::down-arrow {{ image: url({arrow_down}); width: 10px; height: 10px; }}
 QComboBox QAbstractItemView {{ background: {menu}; color: {text}; border: 1px solid {primary};

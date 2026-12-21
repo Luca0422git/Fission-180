@@ -260,6 +260,10 @@ class EscapeCancels:
         from .compat import QtCore, QtGui
 
         self.panel = panel
+        try:
+            panel._escape_guard = self  # (taskui.Panel gives a panel without one its own)
+        except Exception:
+            pass
         self.shortcut = QtGui.QShortcut(
             QtGui.QKeySequence(QtCore.Qt.Key_Escape), Gui.getMainWindow()
         )
@@ -462,6 +466,42 @@ def formula_of(obj, prop):
     return parameters_core.from_freecad(expr) if expr else ""
 
 
+class EnterKey:
+    """Enter over the 3D view, from Coin's key events: seen(info) is True for each of them, and
+    `act` is called once per press, as the key is let go. While the design is computed FreeCAD's
+    progress bar drops the letting go (Gui/ProgressBar.cpp): "2, Enter" in the box next to the
+    arrow took the 2 and left the dialog open on a slow PC (2026-12-21). When it has not come
+    after LOST_MS, the press alone is enough."""
+
+    LOST_MS = 500
+
+    def __init__(self, act):
+        self.act = act
+        self.down = False  # pressed, not yet acted on
+        self.late = False  # acted on without the letting go: when it comes after all, nothing
+
+    def seen(self, info):
+        from .compat import QtCore
+
+        if info.get("Key") not in ("RETURN", "PAD_ENTER", "ENTER"):
+            return False
+        if info.get("State") == "DOWN":
+            if not self.down and not self.late:  # (a held key repeats)
+                self.down = True
+                QtCore.QTimer.singleShot(self.LOST_MS, self._lost)
+        elif self.late:
+            self.late = False
+        else:
+            self.down = False
+            QtCore.QTimer.singleShot(0, self.act)
+        return True
+
+    def _lost(self):
+        if self.down:
+            self.down, self.late = False, True
+            self.act()
+
+
 class EnterFinishes:
     """Fusion: Enter finishes the command (OK), also with the mouse over the 3D view.
     FreeCAD's task panel only sees Enter while one of its fields has the keyboard focus
@@ -474,6 +514,7 @@ class EnterFinishes:
         self.panel = panel
         self.view = None
         self.callback = None
+        self.enter = EnterKey(self._ok)
         try:
             self.view = Gui.ActiveDocument.ActiveView
             self.callback = self.view.addEventCallback("SoKeyboardEvent", self._key)
@@ -481,14 +522,12 @@ class EnterFinishes:
             self.view = None
 
     def _key(self, info):
-        from .compat import QtCore, QtWidgets
+        from .compat import QtCore
 
         try:
-            if info.get("State") != "UP" or info.get("Key") not in ("RETURN", "PAD_ENTER", "ENTER"):
-                return
             if pointer.buttons() != QtCore.Qt.NoButton:
                 return  # never while a handle is being dragged
-            QtCore.QTimer.singleShot(0, self._ok)
+            self.enter.seen(info)
         except Exception as exc:
             from . import warn
 

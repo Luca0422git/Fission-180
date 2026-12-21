@@ -264,10 +264,6 @@ def _bad_seam(edge, before, edges, seen):
     if type(edge.Curve).__name__ != "BSplineCurve":
         return False
     if not seen:  # read once for the whole merge
-        seen["splines"] = [
-            e.BoundBox for e in before.Edges
-            if not _degenerated(e) and type(e.Curve).__name__ == "BSplineCurve"
-        ]
         seen["slanted"] = [
             v.Point for e in edges
             if not _degenerated(e)
@@ -276,6 +272,11 @@ def _bad_seam(edge, before, edges, seen):
         ]
     if not seen["slanted"]:
         return False
+    if "splines" not in seen:
+        seen["splines"] = [
+            e.BoundBox for e in before.Edges
+            if not _degenerated(e) and type(e.Curve).__name__ == "BSplineCurve"
+        ]
     box = edge.BoundBox
     box.enlarge(1e-3)
     if any(box.isInside(b) for b in seen["splines"]):

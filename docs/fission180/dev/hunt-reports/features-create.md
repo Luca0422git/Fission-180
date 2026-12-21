@@ -40,6 +40,9 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
    without a word (a 6 x 4 profile round an L, taper 2: 5099 mm^3 instead of 4570, not a valid solid;
    FreeCAD's sweep cannot do it). The taper is now built with its walls meeting on the corner's mitre;
    a twist, or a taper where the path also has arcs, says to round the corner.
+   (Another hunt made the same with guide rails too, on `develop` first: that one is kept, mine is out.
+   What is left of mine: a line between corners too short for the profile, and a last check that the
+   solid is sound.)
 8. **Sweep and Pipe round a bend tighter than they are thick ran through themselves.** Sweep says so;
    Pipe holds the size at the largest that fits.
 9. **Sweep, Parallel, along the profile's own plane** left that leg out silently. Now it says why.

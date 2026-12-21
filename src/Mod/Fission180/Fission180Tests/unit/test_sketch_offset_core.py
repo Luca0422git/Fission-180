@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from fission180 import sketch_offset_core as core  # noqa: E402
+from fission180 import sketch_offset_free as free  # noqa: E402
 
 
 def near(a, b, tol=1e-7):
@@ -261,6 +262,160 @@ class Defaults(unittest.TestCase):
         self.assertEqual(core.nice(1.1), 1.0)
         self.assertEqual(core.nice(0.3), 0.2)
         self.assertEqual(core.nice(14.0), 10.0)
+
+
+def ellipse(a=20.0, b=10.0, u1=0.0, u2=2 * math.pi):
+    """An ellipse about the origin (an arc of it between two angles)."""
+    whole = u2 - u1 > 2 * math.pi - 1e-9
+    return (
+        "free",
+        free.Free(
+            lambda u: ((a * math.cos(u), b * math.sin(u)), (-a * math.sin(u), b * math.cos(u))),
+            lambda u: (-a * math.cos(u), -b * math.sin(u)),
+            u1,
+            u2,
+            closed=whole,
+            around=None if whole else 2 * math.pi,
+        ),
+    )
+
+
+def wave(x0=0.0, x1=30.0, height=4.0, length=20.0):
+    """A spline-like curve: y = height sin(2 pi x / length)."""
+    w = 2 * math.pi / length
+    return (
+        "free",
+        free.Free(
+            lambda x: ((x, height * math.sin(w * x)), (1.0, height * w * math.cos(w * x))),
+            lambda x: (0.0, -height * w * w * math.sin(w * x)),
+            x0,
+            x1,
+        ),
+    )
+
+
+class Splines(unittest.TestCase):
+    """Splines, ellipses and conics: what the Offset tool refused (sketch-modify hunt, 2026-12)."""
+
+    def away(self, moved, original, d, tol=1e-6):
+        for p in core.points(moved):
+            self.assertAlmostEqual(core.nearest_on(original, p)[1], d, delta=tol)
+
+    def only(self, curves, d):
+        found = core.chains(curves)
+        self.assertEqual(len(found), 1)
+        return found[0], core.offset(found[0], curves, d)
+
+    def test_an_ellipse_both_ways(self):
+        for reverse in (False, True):
+            curve = ellipse(20.0, 10.0) if not reverse else ellipse(20.0, -10.0)  # runs clockwise
+            chain, (out,) = self.only({0: curve}, 3.0)
+            self.assertTrue(chain.closed)
+            xs = [p[0] for p in core.points(out)]
+            self.assertAlmostEqual(max(xs), 23.0, delta=1e-6)
+            self.away(out, curve, 3.0)
+            _chain, (inner,) = self.only({0: curve}, -3.0)
+            self.assertAlmostEqual(max(p[1] for p in core.points(inner)), 7.0, delta=1e-6)
+
+    def test_an_ellipse_stops_at_its_tightest_bend(self):
+        """Its ends bend with radius b^2 / a = 5: 5 mm inwards is the most."""
+        curves = {0: ellipse(20.0, 10.0)}
+        found = core.chains(curves)
+        self.assertFalse(core.works(found, curves, -5.01))
+        self.assertAlmostEqual(core.largest(found, curves, -1, 8.0), 5.0, delta=1e-4)
+        with self.assertRaisesRegex(core.OffsetError, "bends more tightly"):
+            core.offset(found[0], curves, -6.0)
+        self.assertTrue(core.works(found, curves, 100.0))
+
+    def test_an_open_curve_both_ways(self):
+        curve = wave()
+        for d in (1.0, -1.0):
+            _chain, (moved,) = self.only({0: curve}, d)
+            self.away(moved, curve, 1.0)
+            self.assertAlmostEqual(core._dist(core.ends(moved)[0], (0.0, 0.0)), 1.0, delta=1e-9)
+        # its tightest bend: 1 / (4 (2 pi / 20)^2) = 2.533, on both sides
+        found = core.chains({0: curve})
+        for side in (1, -1):
+            limit = core.largest(found, {0: curve}, side, 9.0)
+            self.assertAlmostEqual(limit, 2.533, delta=1e-3)
+
+    def test_a_loop_of_a_curve_and_lines(self):
+        """A wave closed by three lines: outside, all are extended to where they meet; inside,
+        cut there."""
+        curves = {0: wave(), 1: line((30.0, 0.0), (30.0, -20.0)),
+                  2: line((30.0, -20.0), (0.0, -20.0)), 3: line((0.0, -20.0), (0.0, 0.0))}  # fmt: skip
+        for d in (2.0, -2.0):
+            chain, moved = self.only(curves, d)
+            self.assertTrue(chain.closed)
+            for i, (_key, rev) in enumerate(chain.items):
+                end = core.travel_ends(moved[i], rev)[1]
+                j = (i + 1) % 4
+                start = core.travel_ends(moved[j], chain.items[j][1])[0]
+                self.assertTrue(near(end, start), (d, i, end, start))
+            x0, y0, x1, _y1 = box_of(moved)
+            self.assertTrue(near((x0, y0), (-d, -20.0 - d)) and abs(x1 - 30.0 - d) < 1e-6, (d, x0, y0, x1))
+
+    def test_two_curves_and_an_arc_of_an_ellipse(self):
+        """Two curves that meet in a corner, and an arc of an ellipse that goes on along it."""
+        half = ellipse(20.0, 10.0, 0.0, math.pi)
+        curves = {0: half, 1: line((-20.0, 0.0), (20.0, 0.0))}
+        for d, x in ((2.0, None), (-2.0, None)):
+            chain, moved = self.only(curves, d)
+            for (key, _rev), curve in zip(chain.items, moved):
+                if key == 0:
+                    shape = curve[1]
+                    self.assertAlmostEqual(core.ends(curve)[0][1], -d, delta=1e-9)
+                    self.assertEqual(shape.a < 0, d > 0)
+                    self.away(curve, ellipse(20.0, 10.0), 2.0)
+        curves = {0: wave(0.0, 15.0), 1: ellipse(20.0, 10.0, math.pi, 1.4 * math.pi)}
+        shift = curves[1][1]
+        first = shift.d1
+        shift.d1 = lambda u: ((first(u)[0][0] + 20.0, first(u)[0][1]), first(u)[1])
+        curves[1] = ("free", free.Free(shift.d1, shift.d2, shift.lo, shift.hi, around=2 * math.pi))
+        for d in (1.0, -1.0):
+            chain, moved = self.only(curves, d)
+            ends = [core.travel_ends(m, r) for m, (_k, r) in zip(moved, chain.items)]
+            self.assertTrue(near(ends[0][1], ends[1][0]), (d, ends))
+
+    def test_a_loop_that_closes_further_away(self):
+        """A horseshoe with a mouth narrower than its inside bends: the offset would cross
+        itself although no bend is too tight."""
+        gap = math.radians(6)
+        curve = (
+            "free",
+            free.Free(
+                lambda u: ((20 * math.cos(u), 20 * math.sin(u)), (-20 * math.sin(u), 20 * math.cos(u))),
+                lambda u: (-20 * math.cos(u), -20 * math.sin(u)),
+                gap,
+                2 * math.pi - gap,
+            ),
+        )
+        lips = {0: curve, 1: line((20 * math.cos(gap), 20 * math.sin(gap)), (60.0, 2.0)),
+                2: line((20 * math.cos(gap), -20 * math.sin(gap)), (60.0, -2.0))}  # fmt: skip
+        found = core.chains(lips)
+        self.assertTrue(core.works(found, lips, 1.5) and core.works(found, lips, -1.5))
+        self.assertNotEqual(core.works(found, lips, 3.0), core.works(found, lips, -3.0))
+
+    def test_what_cannot_be_offset(self):
+        kinked = wave()
+        kinked[1].kinked = True
+        with self.assertRaisesRegex(core.OffsetError, "sharp corner"):
+            core.offset(core.chains({0: kinked})[0], {0: kinked}, 1.0)
+        drop = ellipse(20.0, 10.0)
+        drop[1].closed = False  # (a loop with a corner where it closes)
+        with self.assertRaisesRegex(core.OffsetError, "Break it in two"):
+            core.offset(core.chains({0: drop})[0], {0: drop}, 1.0)
+
+    def test_the_pointer(self):
+        curves = {0: wave()}
+        found = core.chains(curves)
+        for y, side in ((6.0, -1), (2.0, 1)):
+            distance, got, _i = core.pointer(found, curves, (5.0, y))
+            self.assertEqual(got, side)
+            self.assertGreater(distance, 0.5)
+        closed = {0: ellipse()}
+        self.assertEqual(core.pointer(core.chains(closed), closed, (0.0, 7.0))[1], -1)
+        self.assertAlmostEqual(core.pointer(core.chains(closed), closed, (0.0, 13.0))[0], 3.0)
 
 
 if __name__ == "__main__":

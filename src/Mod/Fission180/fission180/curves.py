@@ -458,8 +458,31 @@ def _tangent(d1, d2):
 
 def chain(obj, sub, tangent=True):
     """Names of the edges of `obj` connected to edge `sub`: through tangent joints only
-    (Fusion's Chain Selection, tangent=True) or through any shared end (tangent=False).
-    A joint where three or more curves meet stops the chain."""
+    (tangent=True) or through any shared end (tangent=False). A joint where three or more
+    curves meet stops the chain; on a body, where three edges meet at every corner, it goes on
+    along the one edge that continues smoothly (a rounded plate's rim: it stopped after one
+    line)."""
+    return _chained(obj, sub, tangent, _on_body(obj))
+
+
+def path_chain(obj, sub):
+    """What one click takes for a path or rail with Chain Selection on, `sub` first, as in
+    Fusion: a sketch's curves joined end to end, round sharp corners too (the sweep is mitred
+    there); a body's edges as long as they continue smoothly. Where three or more meet it
+    goes on along the one that continues smoothly, if there is one."""
+    return _chained(obj, sub, _on_body(obj), True, first=True)
+
+
+def _on_body(obj):
+    try:
+        return bool(obj.Shape.Faces)
+    except Exception:
+        return False
+
+
+def _chained(obj, sub, tangent, through, first=False):
+    """chain / path_chain. through: a joint of three or more curves is passed along the only
+    curve that continues smoothly."""
     try:
         edges = list(obj.Shape.Edges)
     except Exception:
@@ -486,6 +509,8 @@ def chain(obj, sub, tangent=True):
         i = todo.pop()
         for _j, (p, d) in enumerate(ends[i]):
             at = [m for m in meeting(p) if m[0] != i]
+            if through and len(at) > 1:
+                at = [m for m in at if _tangent(d, m[2])]
             if len(at) != 1:
                 continue  # an open end or a branch: the chain stops here
             k, _jj, dk = at[0]
@@ -495,7 +520,52 @@ def chain(obj, sub, tangent=True):
                 continue
             taken.add(k)
             todo.append(k)
-    return ["Edge%d" % (i + 1) for i in sorted(taken)]
+    order = sorted(taken)
+    if first:
+        order = [start] + [i for i in order if i != start]
+    return ["Edge%d" % (i + 1) for i in order]
+
+
+def curved_corner(edges):
+    """True when two of `edges` meet in a sharp corner and one of them is curved there:
+    OpenCASCADE's sweep of a round profile past such a corner is broken (sweep._pipe)."""
+    return sharp_corner(edges, curved=True)
+
+
+def sharp_corner(edges, curved=False):
+    """True when two of `edges` meet in a sharp corner (curved: with a curve on a side)."""
+    ends = [(e, _ends(e)) for e in edges if e.Length > TOL]
+    for i, (one, pair) in enumerate(ends):
+        for other, pair2 in ends[i + 1 :]:
+            if curved and all(e.Curve.TypeId in LINES for e in (one, other)):
+                continue
+            for p, d in pair:
+                if any((p - q).Length < 1e-6 and not _tangent(d, d2) for q, d2 in pair2):
+                    return True
+    return False
+
+
+def legs(edges):
+    """`edges` (one after another, a curves.Path's) in runs without a sharp corner."""
+    found = []
+    for edge in edges:
+        if found and not sharp_corner([found[-1][-1], edge]):
+            found[-1].append(edge)
+        else:
+            found.append([edge])
+    return found
+
+
+def is_line(edge):
+    return edge.Curve.TypeId in LINES
+
+
+def end_tangent(edge):
+    """The way a forward edge (a curves.Path's) runs at its end."""
+    return edge.tangentAt(edge.LastParameter)
+
+
+LINES = ("Part::GeomLine", "Part::GeomLineSegment")
 
 
 # -- a connected curve with a direction -----------------------------------------------------

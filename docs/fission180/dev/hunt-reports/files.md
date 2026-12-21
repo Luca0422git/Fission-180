@@ -160,7 +160,16 @@ checks, 0 failed`, `rebuild summary: 6 parts, 178 checks, 0 failed`, `rebuild-mc
 set_parameter, cam_post, sketches.md line 112): their reference pages want recording again
 (FISSION180_DOCS_RECORD=1, then make_ai_docs.py).
 
-The unit suite on 7c52a0c5 was still running at this push.
+The unit suite on 7c52a0c5: `Ran 2377 tests ... OK (skipped=11)`, `Ran 2367 tests ... FAILED
+(failures=2, skipped=12)`, `Ran 2211 tests ... FAILED (failures=1, skipped=1)`. The three:
+
+- `test_insert_damaged_freecad`: this hunt's check wanted a cut-off STL refused; the mesh hunt reads its
+  whole triangles on purpose and says so. The check takes that now, only when it is said.
+- `test_presspull_complex_freecad`: 5.15 s for a limit of 4.5 s, with three suites running side by side.
+- `test_theme_identity`: `develop`'s, fixed there by fdcfe006.
+
+After the last merge of `develop` all three pass, run alone with the version, save, export and
+Windows file tests. The whole unit suite was not run again after that merge.
 
 ## Change list
 
