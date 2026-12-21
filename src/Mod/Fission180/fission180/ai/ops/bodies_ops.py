@@ -291,6 +291,12 @@ def op_body_tool_edit(self, step):
                     options[key] = changes[key]
                     # a number given for a value that followed a parameter: it is a number now
                     options.get("expressions", {}).pop(key, None)
+                    if isinstance(changes[key], str) and key in move.NUMBERS:
+                        _move_formula(self.doc, options, key, changes[key])
+            if "bodies" in changes:  # moved (or copied) bodies picked again
+                found = changes["bodies"]
+                found = found if isinstance(found, (list, tuple)) else [found]
+                options["bodies"] = [_edit_body(self, target, b) for b in found]
             for key in ("pivot", "from_point", "to_point"):
                 if key in changes:
                     options[key] = list(changes[key])
@@ -303,6 +309,21 @@ def op_body_tool_edit(self, step):
     self.doc.recompute()
     _check_state(step, [feature])
     return feature
+
+
+def _move_formula(doc, options, key, text):
+    """A Move value given as a text: a number with its unit, or a parameter / formula that
+    the value then follows (as typed in the dialog)."""
+    from fission180 import parameters, parameters_core
+
+    kind = "angle" if key in ("rx", "ry", "rz", "angle") else "length"
+    try:
+        value = parameters.read(doc, text, kind, unit="mm").value
+    except parameters_core.ParameterError as exc:
+        raise BuildError("body_tool_edit: %s = %r: %s" % (key, text, exc))
+    options[key] = value
+    if not parameters.is_plain_number(text):
+        options.setdefault("expressions", {})[key] = text.strip()
 
 
 def op_delete_bodies(self, step):

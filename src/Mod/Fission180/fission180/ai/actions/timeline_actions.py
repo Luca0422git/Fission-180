@@ -404,7 +404,8 @@ def _option_keys(obj, kind):
         "split_face": lambda o: list(split_face.read(o)) + list(refs),
         "silhouette_split": lambda o: list(silhouette.read(o)) + list(refs),
         "split_body": lambda o: ("tool", "extend"),
-        "move_bodies": lambda o: bodies_ops.MOVE_KEYS + ("pivot", "from_point", "to_point"),
+        "move_bodies": lambda o: bodies_ops.MOVE_KEYS
+        + ("pivot", "from_point", "to_point", "bodies"),
         "sf_hardware": lambda o: hardware_ops.HARDWARE_KEYS,
         "sf_scale": lambda o: ("factor", "factors"),
         "sf_scale_sketch": lambda o: ("factor",),
@@ -1044,6 +1045,15 @@ def delete_parameter(ctx, args):
     return bridge_core.result("Deleted the parameter %s." % args["name"])
 
 
+def _older_move(obj):
+    try:
+        from ... import move
+
+        return move.is_move(obj) and not move.values_on_properties(obj)
+    except Exception:
+        return False
+
+
 @action("set_model_parameter")
 def set_model_parameter(ctx, args):
     from ... import parameters, parameters_core
@@ -1051,6 +1061,12 @@ def set_model_parameter(ctx, args):
     doc = ctx.need_doc()
     obj = ctx.resolve(args["step"], "step")
     rows = [r for r in parameters.model_parameters(doc) if r["object"] == obj.Name]
+    if not rows and _older_move(obj):
+        from ... import move
+
+        # a Move made before its values were model parameters: they become ones now
+        ctx.change(lambda: move.keep_values_on_properties(obj))
+        rows = [r for r in parameters.model_parameters(doc) if r["object"] == obj.Name]
     found = [r for r in rows if r["label"] == args["label"]]
     if not found:
         found = [r for r in rows if r["label"].lower() == args["label"].lower()]

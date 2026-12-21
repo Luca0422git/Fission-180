@@ -458,7 +458,7 @@ define(
     "or a step added or moved before the Combine, flows into it; a step added to a tool body "
     "after it does not (roll_timeline before the Combine first, or move_step it there). A "
     "deleted tool body is kept as its shape (get_step: frozen); naming that body again in "
-    "edit_step replaces the kept shape, and set {\"frozen\": 0} drops the kept shapes. The "
+    'edit_step replaces the kept shape, and set {"frozen": 0} drops the kept shapes. The '
     "result is checked (a cut never adds material, a join keeps every body): a wrong one is "
     "tried again, else refused with the reason.",
     schema(
@@ -756,7 +756,11 @@ define(
     "rx ry rz about pivot), translate (dx, dy, dz), rotate (angle about axis X / Y / Z through "
     "pivot), point_to_point (from_point to to_point), point_to_position (from_point goes to "
     "px, py, pz). copy: move a copy (bodies). capture (components): record the move as a "
-    "timeline step (Capture Position). " + UNITS,
+    "timeline step (Capture Position). A Move of bodies is a step at its place in the "
+    "timeline, as in Fusion: steps added to a body after it are not moved or copied with it. "
+    "Its values are model parameters (X Distance, Y Distance, Z Distance, X/Y/Z Angle, Angle, "
+    "Distance...): set_model_parameter gives them a formula, and edit_step takes a formula "
+    'as a text (set {"dx": "gap * 2"}) or other bodies (set {"bodies": [...]}). ' + UNITS,
     schema(
         {
             "bodies": step_ids("the bodies"),

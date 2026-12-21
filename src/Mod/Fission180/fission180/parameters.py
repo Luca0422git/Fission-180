@@ -74,6 +74,21 @@ FISSION180_PROPS["ChamferSets"] = [
     )
 ]
 FISSION180_PROPS["Thread"] = [("Length", "Length"), ("Offset", "Offset")]
+# Move/Copy (move.py): the values its move type uses, by the dialog's names (the properties
+# are there only for the values its type uses)
+FISSION180_PROPS["MoveCopy"] = [
+    ("FormulaDx", "X Distance"),
+    ("FormulaDy", "Y Distance"),
+    ("FormulaDz", "Z Distance"),
+    ("FormulaDistance", "Distance"),
+    ("FormulaRx", "X Angle"),
+    ("FormulaRy", "Y Angle"),
+    ("FormulaRz", "Z Angle"),
+    ("FormulaAngle", "Angle"),
+    ("FormulaPx", "X Position"),
+    ("FormulaPy", "Y Position"),
+    ("FormulaPz", "Z Position"),
+]
 DIMENSION_TYPES = {"Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle"}
 # A coil's sizes as its dialog shows them (coil.py keeps each in more than one property and
 # works some out from the others: they are read and written through coil.read / coil.update)
@@ -1835,7 +1850,31 @@ def set_model(doc, row, text, unit="mm"):
     tools work in millimetres (the default); the Parameters dialog passes the design's
     unit, like every value box a person types in."""
     obj = doc.getObject(row["object"])
-    _set(obj, row["path"], text, user_names(doc), unit=unit)
+    names = user_names(doc)
+    if getattr(obj, "Fission180Type", "") == "MoveCopy":
+        from . import move
+
+        move.keep_values_on_properties(obj)  # (an older Move: a number set must move it too)
+    _set(obj, row["path"], text, names, unit=unit)
+    for other in _move_siblings(obj, row["path"]):
+        _set(other, row["path"], text, names, unit=unit)
+
+
+def _move_siblings(obj, path):
+    """The other steps of a Move of several bodies (one Fusion feature: a value set on one
+    of them is set on all)."""
+    try:
+        if getattr(obj, "Fission180Type", "") != "MoveCopy" or not getattr(obj, "MoveId", ""):
+            return []
+        from . import move
+
+        return [
+            o
+            for o in move.steps_of(obj.MoveId, obj.Document)
+            if o is not obj and path in o.PropertiesList
+        ]
+    except Exception:
+        return []
 
 
 def is_plain_number(text):
