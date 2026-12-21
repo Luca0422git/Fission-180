@@ -88,6 +88,10 @@ After merging origin/develop (44fd7e36):
   after the last check; not looked into. `test_parameters_freecad` runs the same file and is OK.
 - Random chains of constraints, dimensions, values, undo and redo (seeds 11 to 14): no problem.
 
+After a second merge (develop at 57afea4d): 12 of 12 scenarios around constraints and dimensions PASS
+(`sketch_foolproof`, `hunt_constraint_matrix` and the parameters hunt's two among them), 54 of 54 unit
+modules for sketches, parameters and dimensions OK.
+
 Before the merge: 119 of the wide sketch suite's 131 scenarios passed, none failed; it was stopped
 there for the merge and **not run again since**. `sketch_foolproof` failed on the code before the fixes.
 
