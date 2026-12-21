@@ -1205,11 +1205,14 @@ def read(
         if typed_unit is None or typed_unit in LENGTH_UNITS or typed_unit in ANGLE_UNITS:
             out.plain = True
             out.value = sign * float(number.text.replace(",", ".")) * per_unit(typed_unit)
-            refuse_endless(text, out.value)
+            refuse_endless(text, out.value, out.kind)
     return out
 
 
-def refuse_endless(text, value):
+MOST_LENGTH = 1e9  # mm (1000 km): what a value box takes at most
+
+
+def refuse_endless(text, value, kind=None):
     """Raise ParameterError when `value` is no finite number (2026-12-21 hunt: "1/0",
     "1e400" and "sqrt(-1)" were taken: the parameter became inf or nan, every step using it
     failed without a word on why)."""
@@ -1217,6 +1220,8 @@ def refuse_endless(text, value):
         finite = math.isfinite(float(value))
     except (TypeError, ValueError):
         return
+    if finite and kind == "length" and abs(value) > MOST_LENGTH:
+        raise ParameterError("'%s' is too big a length (more than 1000 km)." % text)
     if not finite:
         raise ParameterError(
             "'%s' has no finite value (a division by 0, a number too big, or the root of a "
