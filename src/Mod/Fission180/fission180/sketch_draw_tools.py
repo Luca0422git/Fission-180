@@ -15,6 +15,7 @@ from . import sketch_build as build
 from . import sketch_draw as draw
 from . import sketch_draw_core as core
 from . import sketch_infer_core as icore
+from . import warn
 from .compat import QtCore
 from .sketch_draw import ANGLE, COUNT, LENGTH, RATIO, Field, Snap
 
@@ -55,6 +56,17 @@ class _Directed(draw.DrawTool):
         if length_ is None and angle is None:
             return snap.point
         return core.direction_point(start, snap.point, length_, angle)
+
+    def takes_end(self, snap):
+        """accept() for the click that ends the direction: False, with the reason, when the
+        pointer does not show where the line goes (it was then drawn to the pointer, with
+        the typed length or angle left out)."""
+        start = self.snaps[0].point
+        if self.boxes.typed("length") is not None or self.boxes.typed("angle") is not None:
+            if self.end_from(start, snap) is None:
+                self.say("move the pointer the way it should go, then press Enter or click.")
+                return False
+        return core.dist(snap.point, start) > 1e-7
 
     def _update_direction_fields(self, start, end, anchor=None):
         f_len, f_ang = self.boxes.field("length"), self.boxes.field("angle")
@@ -112,7 +124,7 @@ class MidpointLine(_Directed):
 
     def accept(self, snap):
         if self.step == 1:
-            return core.dist(snap.point, self.snaps[0].point) > 1e-7
+            return self.takes_end(snap)
         return True
 
     def moved(self, snap):
@@ -191,7 +203,7 @@ class ThreePointRectangle(_Directed):
 
     def accept(self, snap):
         if self.step == 1:
-            return core.dist(snap.point, self.snaps[0].point) > 1e-7
+            return self.takes_end(snap)
         if self.step == 2:
             return self.corners(snap) is not None
         return True
@@ -268,7 +280,13 @@ class TwoPointCircle(draw.DrawTool):
         return _plain(snap, end)
 
     def accept(self, snap):
-        return self.step != 1 or core.dist(snap.point, self.snaps[0].point) > 1e-7
+        if self.step != 1:
+            return True
+        if core.dist(snap.point, self.snaps[0].point) > 1e-7:
+            return True
+        if self.boxes.typed("diameter") is not None:
+            self.say("move the pointer the way it should go, then press Enter or click.")
+        return False
 
     def moved(self, snap):
         guides, marks, points = self.hint_marks(snap)
@@ -510,7 +528,10 @@ class TangentArc(draw.DrawTool):
                 self.say("Tangent Arc: click the end point of a line or an arc.")
                 return False
             return True
-        return self.arc(snap) is not None
+        if self.arc(snap) is None:
+            self.say("move the pointer off the line it goes on from: that is the arc's side.")
+            return False
+        return True
 
     def arc(self, snap):
         start, tangent, prev = self._start(self.snaps[0])
@@ -591,6 +612,27 @@ class EdgePolygon(_Directed):
             return [f]
         return []
 
+    def _merge_twins(self, new):
+        """Drawn on the same spot again, every side goes (the polygon there has them): the new
+        corner circle goes with them, else it stays on top of the old one."""
+        super()._merge_twins(new)
+        sketch, first = self.sketch, min(new)
+        if len(sketch.Geometry) != first + 1:
+            return
+        if sketch.Geometry[first].TypeId != "Part::GeomCircle":
+            return
+        from . import sketch_mode, transactions
+
+        self._applying = True
+        try:
+            transactions.step(self.doc, sketch_mode.INFER_STEP, sketch.delGeometry, first)
+            sketch.solve()
+            self.say("that polygon is there already.")
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+        finally:
+            self._applying = False
+
     def current_sides(self):
         typed = self.boxes.typed("sides")
         return int(typed) if typed is not None else EdgePolygon.sides
@@ -603,7 +645,7 @@ class EdgePolygon(_Directed):
 
     def accept(self, snap):
         if self.step == 1:
-            return core.dist(snap.point, self.snaps[0].point) > 1e-7
+            return self.takes_end(snap)
         return True
 
     def extra_key(self, event):
@@ -721,7 +763,7 @@ class LinearSlot(_Directed):
 
     def accept(self, snap):
         if self.step == 1:
-            return core.dist(snap.point, self.snaps[0].point) > 1e-7
+            return self.takes_end(snap)
         if self.step == 2:
             w = self.width(snap)
             ok = w is not None and core.slot_centres(

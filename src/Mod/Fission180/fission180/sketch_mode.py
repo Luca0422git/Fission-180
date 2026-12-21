@@ -215,6 +215,32 @@ SPLINE_COMMANDS = (
 SPLINE_STEP = "Add Sketch B-Spline"
 ELLIPSE_STEP = "Add sketch ellipse"  # FreeCAD's Ellipse tool's undo step
 LINE_STEP = "Add sketch line"  # ...and its Line tool's
+ARC_SLOT_STEP = "Add sketch arc slot"  # ...and its Center Point Arc Slot tool's
+# FreeCAD's drawing tools an Undo or Redo starts again (SketchSession.restart_tool): the
+# polygons by Fission 180's own commands, the Line tool by its chain (sketch_infer.line_undone)
+RESTARTED = {
+    "Fission180_PolygonCircumscribed": lambda: start_polygon(True),
+    "Fission180_PolygonInscribed": lambda: start_polygon(False),
+    "Fission180_SketchFitSpline": lambda: Gui.runCommand("Sketcher_CreateBSplineByInterpolation"),
+}
+for _name in (
+    "Sketcher_CreateRectangle",
+    "Sketcher_CreateRectangle_Center",
+    "Sketcher_CreateOblong",
+    "Sketcher_CreateCircle",
+    "Sketcher_Create3PointCircle",
+    "Sketcher_CreateArc",
+    "Sketcher_Create3PointArc",
+    "Sketcher_CreateEllipseByCenter",
+    "Sketcher_CreateEllipseBy3Points",
+    "Sketcher_CreateSlot",
+    "Sketcher_CreateArcSlot",
+    "Sketcher_CreateBSpline",
+    "Sketcher_CreatePeriodicBSpline",
+    "Sketcher_CreateBSplineByInterpolation",
+    "Sketcher_CreatePeriodicBSplineByInterpolation",
+):
+    RESTARTED[_name] = lambda name=_name: Gui.runCommand(name)
 # the spline tools whose clicks are fit points (the curve goes through them)
 FIT_SPLINE_COMMANDS = (
     "Fission180_SketchFitSpline",
@@ -1419,8 +1445,10 @@ class SketchSession:
             QtCore.QTimer.singleShot(0, self._uses_now)
         if kind == "commit":
             self._typed_since_commit = False  # the next shape: nothing typed yet
+            self._typed = None  # (a new box can get the old one's address)
             QtCore.QTimer.singleShot(0, self._repair)
             QtCore.QTimer.singleShot(0, self._tidy_new)
+            self._refuse_misshapen()
             self.line.committed()
             self.fillet_watch.committed()
         if kind == "commit" and grew:
@@ -1433,6 +1461,87 @@ class SketchSession:
         if kind in ("undo", "redo") and self.tool is not None:
             tool = self.tool
             QtCore.QTimer.singleShot(0, lambda: _tool_undone(tool))
+        elif kind in ("undo", "redo"):
+            QtCore.QTimer.singleShot(0, self.restart_tool)
+
+    def restart_tool(self):
+        """Undo or Redo while one of FreeCAD's drawing tools runs: the tool keeps the shape
+        begun and what its clicks were on by number (a corner of the rectangle Undo has just
+        taken away). The next click then tied the new shape to whatever has that number now,
+        itself: a circle and a rectangle of no size in the sketch, and constraints nothing
+        could repair. The tool starts afresh, as Fission 180's own do (DrawTool.undone) and
+        the Line tool's chain does (sketch_infer.line_undone). From a timer."""
+        if self.closed or self.line.active or (self.tool is not None and self.tool.active):
+            return
+        try:
+            if not self.drawing_cursor():
+                return
+            from . import commands, recent
+
+            again = RESTARTED.get(recent.running_tool(commands.KEEPS_SKETCH_TOOL))
+            if again is None:
+                return  # (a tool that picks curves: nothing begun that Undo could break)
+            spline = self.spline_drawn()
+            Gui.runCommand("Sketcher_StopOperation")
+            if spline:
+                self._drop_spline()
+                # (Redo would bring its points back with no spline through them)
+                if list(self.doc.RedoNames)[:1] == [SPLINE_STEP]:
+                    _drop_redo(self.doc, self.sketch)
+            if self.infer is not None:
+                self.infer.reset()
+            self._typed_since_commit = False
+            self._typed = None  # (a new box can get the old one's address)
+            again()
+            log("sketch: the drawing tool started again after Undo / Redo")
+        except Exception as exc:
+            warn("sketch tool after undo: %s" % exc)
+
+    def _refuse_misshapen(self):
+        """A shape one of FreeCAD's tools just made that is no shape is taken back, and the
+        words say why. Its arc slot takes any width: as wide as the arc's radius allows and
+        more, the inner arc has no size, is left out, and the constraints made for it break
+        the whole sketch for good (Fission 180's own slots refuse such a width). Its ellipse
+        goes through the third click: straight beside the end of the first axis that is an
+        ellipse thousands of kilometres long. Only reads here (FreeCAD's signal)."""
+        try:
+            names = tuple(self.doc.UndoNames)
+            step = names[0] if names else ""
+            if step not in (ARC_SLOT_STEP, ELLIPSE_STEP):
+                return
+            new = self.sketch.Geometry[self._tidy_seen :]
+            if step == ARC_SLOT_STEP:
+                arcs = [g for g in new if g.TypeId == "Part::GeomArcOfCircle" and g.Radius > 1e-6]
+                if not new or len(arcs) >= 4:
+                    return
+                title = "Center Point Arc Slot"
+                said = (
+                    "the slot is too wide for its arc. Nothing was added: draw it again with a "
+                    "smaller width."
+                )
+            else:
+                ellipses = [g for g in new if g.TypeId == "Part::GeomEllipse"]
+                if not any(g.MajorRadius > 1e5 * g.MinorRadius for g in ellipses):
+                    return
+                title = "Ellipse"
+                said = (
+                    "no ellipse goes through that point. Nothing was added: draw it again and "
+                    "click the third point nearer the middle."
+                )
+            count = len(names)
+        except Exception as exc:
+            warn("sketch shape: %s" % exc)
+            return
+        QtCore.QTimer.singleShot(0, lambda: self._no_shape(step, count, said, title))
+
+    def _no_shape(self, step, count, said, title):
+        if self.closed:
+            return
+        self._take_back(step, count, said, title)
+        try:
+            _drop_redo(self.doc, self.sketch)
+        except Exception as exc:
+            warn("%s: %s" % (title, exc))
 
     def _dimension_uses(self):
         try:
@@ -1480,9 +1589,10 @@ class SketchSession:
         step, count = names[0], len(names)
         QtCore.QTimer.singleShot(0, lambda: self._take_back(step, count, said))
 
-    def _take_back(self, step, count, said):
+    def _take_back(self, step, count, said, title=None):
         """Undo the step `step` (the undo list had `count` steps with it) refused by
-        _taken_away, and the steps glued to it after it."""
+        _taken_away, and the steps glued to it after it. `title`: the tool's name for the
+        message (the step's when None)."""
         if self.closed:
             return
         from . import commands
@@ -1505,7 +1615,7 @@ class SketchSession:
         finally:
             _merging["busy"] = False
         self._uses = self._dimension_uses()
-        commands.tell("%s: %s" % (step, said))
+        commands.tell("%s: %s" % (title or step, said))
 
     def _count_undo(self, kind):
         """How many steps of the design's undo list were made in this sketch since it
@@ -2241,6 +2351,26 @@ class SketchSession:
         QtCore.QTimer.singleShot(0, add)
         return True
 
+    def spline_point_again(self, pos, pixels=3):
+        """A press on the point clicked last of the spline being drawn (a double-click, or a
+        point caught by the same snap point or grid crossing): it adds nothing. FreeCAD's fit
+        point tool cannot make a curve through a point twice in a row (the whole spline went),
+        and with one point it took the second click for "close the spline" and every click
+        after it failed."""
+        try:
+            if getattr(self, "_spline_from", None) is None or not self._spline_tool():
+                return False
+            points = self._spline_points()
+            if not points:
+                return False
+            g = self.sketch.Geometry[points[-1]]
+            at = App.Vector(g.X, g.Y, 0) if g.TypeId == "Part::GeomPoint" else App.Vector(g.Center)
+            pixel = self.line._pixel(at)
+            return pixel is not None and (pixel - QtCore.QPointF(pos)).manhattanLength() <= pixels
+        except Exception as exc:
+            warn("spline: %s" % exc)
+            return False
+
     def open_spline_step(self):
         """FreeCAD's spline tool adds a point (or control circle) to the sketch at each
         click, meant to be kept in its undo step "Add Sketch B-Spline"; but FreeCAD's
@@ -2270,6 +2400,19 @@ class SketchSession:
             return None
         sketch = self.sketch
         points = self._spline_points()
+        from . import sketch_spline
+
+        if sketch_spline.doubled(sketch, points):
+            # a point clicked twice (a double-click): FreeCAD cannot make a curve through it
+            # and lost the whole spline; Fission 180 makes it, each point once
+            made = self._own_spline(points)
+            if made is None:
+                self._drop_spline()
+                from . import commands
+
+                commands.tell("Spline: click at least two different points.")
+            self._spline_from = None
+            return made
         splines = _count_splines(sketch)
         before = len(sketch.Geometry)
         self.keys.pass_escape = True
@@ -2387,6 +2530,7 @@ class SketchSession:
         if self.closed or editing_sketch() is not self.sketch:
             return
         self._typed_since_commit = False
+        self._typed = None  # (a new box can get the old one's address)
         if self.tool is not None and self.tool.active:
             # Fission 180's own tool: what can be kept is made (the conic's rho step)
             tool, self.tool = self.tool, None
@@ -2424,6 +2568,7 @@ class SketchSession:
         if self.closed or editing_sketch() is not self.sketch:
             return
         self._typed_since_commit = False
+        self._typed = None  # (a new box can get the old one's address)
         self.names.close()
         self.stop_tool()  # Fission 180's own tool: the half-drawn shape goes with it
         self.line.stop()
@@ -2483,6 +2628,8 @@ class SketchSession:
 
     def field_key(self, field, event):
         """A key typed into an on-screen value field of a drawing tool."""
+        if self.names.take_key(event):
+            return True  # (the text box over it is open: the key is the text box's)
         key = event.key()
         if key == QtCore.Qt.Key_Escape:
             # Fusion: Esc stops the tool, also right after typing a value (FreeCAD keeps
@@ -2828,6 +2975,7 @@ class _ViewFilter(QtCore.QObject):
         self.right_pressed = None
         self.refused_release = False  # the release of a refused Project click
         self.chain_double = False  # a double-click's press on the line chain's end
+        self.spline_again = False  # the release of a click on the spline's last point
 
     def eventFilter(self, obj, event):
         try:
@@ -2906,6 +3054,7 @@ class _ViewFilter(QtCore.QObject):
                     QtCore.QTimer.singleShot(0, session.line.break_chain)
                 return True
             if kind in _PRESSES and event.button() == QtCore.Qt.LeftButton:
+                session.names.view_pressed()  # ("20 mm" typed for the shape, then a click)
                 if session.projection_refused(event.position().toPoint()):
                     self.refused_release = True
                     return True
@@ -2915,6 +3064,19 @@ class _ViewFilter(QtCore.QObject):
                 and self.refused_release
             ):
                 self.refused_release = False
+                return True
+            if kind in _PRESSES and event.button() == QtCore.Qt.LeftButton:
+                if session.spline_point_again(event.position()):
+                    self.spline_again = True
+                    return True
+            if (
+                kind == QtCore.QEvent.MouseButtonRelease
+                and event.button() == QtCore.Qt.LeftButton
+                and self.spline_again
+            ):
+                self.spline_again = False
+                if session.infer is not None:
+                    session.infer._spline_pending = None
                 return True
             if kind == QtCore.QEvent.MouseButtonPress and event.button() == QtCore.Qt.LeftButton:
                 session.open_spline_step()  # (FreeCAD's spline tool: the points' undo step)
@@ -3336,12 +3498,15 @@ def remove_stray_editors(gl, keep=None):
     return removed
 
 
-def _drop_redo(doc, sketch, step):
+def _drop_redo(doc, sketch, step=None):
     """Forget the Redo of a refused step (taken back with Undo: FreeCAD would offer it
     again). FreeCAD clears the Redo list when a step starts recording, so a throw-away step
     records one change (the sketch's description, put back by the abort). Only when the
-    refused step is all there is to Redo: the commit had cleared the rest already."""
-    if list(doc.RedoNames) != [step]:
+    refused step is all there is to Redo: the commit had cleared the rest already (`step`
+    None: the caller knows that everything there is came with the refused step)."""
+    if step is not None and list(doc.RedoNames) != [step]:
+        return
+    if not doc.RedoNames:
         return
     label = sketch.Label2
     doc.openTransaction("Fission 180")

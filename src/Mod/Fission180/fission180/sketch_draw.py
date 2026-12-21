@@ -472,6 +472,9 @@ def curve_points(sketch, geo, n=48):
 
 # -- value boxes --------------------------------------------------------------------------
 LENGTH, ANGLE, COUNT, RATIO = "length", "angle", "count", "ratio"
+# the longest length a box takes (mm: 1000 km). FreeCAD's curves cannot be made far beyond it:
+# 1e300 typed as a length took the shape being drawn away without a word
+LONGEST = 1e9
 
 
 class Field:
@@ -509,7 +512,13 @@ class Field:
             try:
                 value = float(text.replace(",", "."))
             except ValueError:
+                # "2*3", "1/3", a number parameter: read as every value box reads
+                from . import parameters
+
+                value = parameters.read(App.ActiveDocument, text, "number").value
+            if math.isnan(value):
                 raise ValueError("Not a number: %s" % text)
+            self._limits(value)  # (first: 1e999 is no whole number, int() raises on it)
             if self.kind == COUNT:
                 value = int(round(value))
         else:
@@ -534,6 +543,8 @@ class Field:
         or a ratio)."""
         if self.kind == LENGTH and value <= 1e-7:
             raise ValueError("The value must be more than 0.")
+        if self.kind == LENGTH and value > LONGEST:
+            raise ValueError("That is too long to draw: the most is %s." % _length_text(LONGEST))
         if self.low is not None and value < self.low:
             raise ValueError("The value must be at least %s." % _num(self.low))
         if self.high is not None and value > self.high:
@@ -627,6 +638,7 @@ class Boxes:
         self.fields = []
         self.current = 0
         self.typing = None  # text being typed into the current box (None: not typing)
+        self.refused = False  # that text was just refused: the next character starts over
         self.caret = 0  # where in `typing` the next character goes
         self.widgets = {}
         self._names = []  # the parameter names offered under the box being typed in
@@ -722,6 +734,7 @@ class Boxes:
         mods = event.modifiers() & ~(QtCore.Qt.KeypadModifier | QtCore.Qt.ShiftModifier)
         if mods != QtCore.Qt.NoModifier:
             return False
+        refused, self.refused = self.refused, False
         if key == QtCore.Qt.Key_Tab or key == QtCore.Qt.Key_Backtab:
             if key == QtCore.Qt.Key_Tab and self.fill_name():
                 return True  # (Tab filled the lit parameter name in: the box stays)
@@ -766,7 +779,9 @@ class Boxes:
         if not value_char and not unit_char and self.starts_name(text):
             unit_char = True
         if value_char or unit_char or (text == " " and self.typing):
-            if self.typing is None:
+            if self.typing is None or (refused and value_char):
+                # (the value typed after a refused one is a new one: "0", "20" was 020 and
+                # "5 kg", "20" was "5 kg20", refused again and again)
                 self.typing = ""
                 self.caret = 0
             self.caret = max(0, min(self.caret, len(self.typing)))
@@ -878,11 +893,24 @@ class Boxes:
         if self.typing is None:
             return True
         field = self.fields[self.current]
+        if not self.typing.strip():
+            # everything typed was taken out again: the pointer gives the value, as before (an
+            # empty box refused every click with "Type a value.")
+            self.typing = field.typed = field.formula = None
+            self.close_names()
+            self._bad(False)
+            self.refresh()
+            return True
         try:
             value = field.parse(self.typing)
-        except ValueError as exc:
+        except Exception as exc:
+            # (an error of another kind must not get out: Enter then ended the tool and the
+            # shape being drawn was gone)
+            if not isinstance(exc, ValueError):
+                warn("%s: %s" % (self.tool.title, exc))
             self._bad(True)
-            self.tool.say(str(exc))
+            self.refused = True
+            self.tool.say(str(exc) if isinstance(exc, ValueError) else "That cannot be used.")
             return False
         field.typed = value
         self.typing = None
@@ -916,6 +944,7 @@ class Boxes:
         self.widgets = {}
         self.fields = []
         self.typing = None
+        self.refused = False
         self.close_names()
 
 
@@ -966,6 +995,12 @@ class Hint(QtWidgets.QLabel):
     def warn_text(self, text):
         self._show(text, True)
         self._timer.start(2500)
+
+    def calm(self):
+        """A refusal is over (the next click was right): the prompt shows again."""
+        if self._timer.isActive():
+            self._timer.stop()
+            self._show(self.prompt, False)
 
     def _back(self):
         try:
@@ -1235,6 +1270,7 @@ class DrawTool:
         if self.step:
             self._enter_step(0)
             self.preview.clear()
+            self._tell()  # (the prompt still asked for the next point of the shape dropped)
 
     # -- steps ---------------------------------------------------------------------------------
     def _enter_step(self, step):
@@ -1246,6 +1282,7 @@ class DrawTool:
 
     def next_step(self):
         """The click of this step is done: on to the next one (or make the shape)."""
+        self._calm()
         if self.step + 1 >= self.steps():
             self.make()
             return
@@ -1266,6 +1303,14 @@ class DrawTool:
         try:
             if self.hint is not None:
                 self.hint.set_prompt("%s: %s" % (self.title, self.prompt()))
+        except Exception:
+            pass
+
+    def _calm(self):
+        """The refusal beside the pointer goes: what it was about is done right now."""
+        try:
+            if self.hint is not None:
+                self.hint.calm()
         except Exception:
             pass
 
@@ -1674,6 +1719,7 @@ class DrawTool:
     # -- making the shape ---------------------------------------------------------------------
     def make(self):
         """All clicks are in: add the shape (one undo step), then wait for the next one."""
+        self._calm()
         construction = False
         try:
             from . import sketch_mode
@@ -1710,6 +1756,8 @@ class DrawTool:
             warn("%s: could not add the shape: %s" % (self.title, exc))
             self._enter_step(0)
             self.preview.clear()
+            self._tell()
+            self.say("that shape could not be made. Nothing was added: try other points.")
             return
         transactions.close(doc)
         self._applying = False

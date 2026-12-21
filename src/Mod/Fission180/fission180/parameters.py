@@ -937,6 +937,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out.value = float(getattr(value, "Value", value))
     except Exception:
         raise core.ParameterError("'%s' is not a number." % typed)
+    core.finite(out.value, typed)  # (10/0 is "infinite", no error, to FreeCAD)
     return out
 
 

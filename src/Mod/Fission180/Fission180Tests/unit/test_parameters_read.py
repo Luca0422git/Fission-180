@@ -126,6 +126,13 @@ class PlainNumbers(unittest.TestCase):
             self.assertTrue(got.plain, text)
             self.assertAlmostEqual(got.value, value, msg=text)
 
+    def test_a_number_too_big_to_be_one(self):
+        # 1e999 is "infinite" to the computer: it went on into the shape, which then failed
+        for text in ("1e999", "-1e999 mm", "1e400 in"):
+            with self.assertRaises(core.ParameterError) as caught:
+                core.read(text, P, "mm", "length")
+            self.assertIn("too big", str(caught.exception))
+
     def test_is_plain(self):
         for text in ("25", "25 mm", "1.5 in", "30 deg", "-2,5", "5mm"):
             self.assertTrue(core.is_plain(text), text)

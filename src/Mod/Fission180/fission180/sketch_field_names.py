@@ -26,12 +26,15 @@ key switches tools before the first click, or after Esc.
 Never lets an exception out of an event handler (warn() and carry on).
 """
 
+import re
+
 from . import log, warn
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 
 NAME = "Fission180FieldName"
 ANGLE_UNITS = ("deg", "°", "rad")
+LONGEST = 1e9  # mm: the longest length taken (sketch_draw.LONGEST)
 
 
 class _Typed:
@@ -46,7 +49,7 @@ class _Typed:
 class NameBox(QtWidgets.QLineEdit):
     """The text box over one of FreeCAD's value boxes while a name or formula is typed."""
 
-    def __init__(self, owner, field, first):
+    def __init__(self, owner, field, first, behind=""):
         super().__init__(field.parentWidget())
         self.owner = owner
         self.field = field
@@ -61,7 +64,7 @@ class NameBox(QtWidgets.QLineEdit):
         )
         rect = field.geometry()
         self.setGeometry(rect.x(), rect.y(), max(rect.width(), 130), rect.height())
-        self.setText(first)
+        self.setText(first + behind)
         self.show()
         self.raise_()
         self.setFocus()
@@ -169,16 +172,31 @@ class FieldNames:
             if not sketch_mode._same(self.session._typed, field):
                 return None
             edit = field.findChild(QtWidgets.QLineEdit)
-            return edit.text() if edit is not None else None
+            # (the box keeps its own unit behind what is typed: "20 mm" with the caret after
+            # the 20; only what is in front of the caret was typed there)
+            return edit.text()[: edit.cursorPosition()] if edit is not None else None
         except Exception:
             return None
 
+    def typed_behind(self, field):
+        """What was typed behind the caret of FreeCAD's box `field` (its unit left out)."""
+        try:
+            edit = field.findChild(QtWidgets.QLineEdit)
+            return re.sub(r"\s*[^\W\d_]*[°\"']*$", "", edit.text()[edit.cursorPosition() :])
+        except Exception:
+            return ""
+
     def start(self, field, text):
         try:
-            typed = self.typed_so_far(field)
+            typed, behind = self.typed_so_far(field), ""
             if typed is not None:
-                text = typed + text
-            self.box = NameBox(self, field, "" if text == "=" else text)
+                text, behind = typed + text, self.typed_behind(field)
+            self.box = NameBox(self, field, "" if text == "=" else text, behind)
+            if not self.box.hasFocus():
+                # (a half formula, "2*", in FreeCAD's box: it puts its last number back as it
+                # loses the keyboard, and takes the keyboard again; the keys typed next, and
+                # Enter, went there: "2*W" made 2)
+                self.box.setFocus()
             log("drawing box: a parameter name or formula is being typed")
         except Exception as exc:
             self.box = None
@@ -208,12 +226,76 @@ class FieldNames:
             pass
 
     def dropped(self, box):
-        """The text box lost the keyboard (a click in the view)."""
+        """The text box lost the keyboard. To FreeCAD's tool: every move of the mouse gives
+        it to its own box again, so the hand resting on the mouse while "2 in" or a name was
+        typed threw the text away; the text box takes it back. To anything else (another
+        window's field): the text goes. (A click in the view: view_pressed, before this.)"""
         try:
-            if self.box is box and not box.hasFocus():
-                self._close(box)
+            if self.box is not box or box.hasFocus():
+                return
+            from . import sketch_mode
+
+            now = QtWidgets.QApplication.focusWidget()
+            session = self.session
+            ours = now is not None and (
+                session._is_field(now) or sketch_mode._same(now, session.viewer)
+            )
+            if ours and sketch_mode._is_valid(box.field) and box.field.isVisible():
+                box.setFocus()
+                return
+            self._close(box)
         except RuntimeError:
             self.box = None
+
+    def take_key(self, event):
+        """A key FreeCAD's box got while the text box is open over it (the tool had just given
+        its own box the keyboard, at a move of the mouse): it goes on into the text box. The
+        last letter of "12 mm" was lost there: 12 m."""
+        box = self.box
+        if box is None or self.feeding:
+            return False
+        copy = QtGui.QKeyEvent(
+            event.type(), event.key(), event.modifiers(), event.text(), event.isAutoRepeat()
+        )
+        box.setFocus()
+        QtWidgets.QApplication.sendEvent(box, copy)
+        return True
+
+    def view_pressed(self):
+        """The view is about to be clicked (sketch_mode's view filter) with a plain value in
+        the text box ("20 mm", "20,5"): it goes into FreeCAD's box, so that the click draws
+        with it, as with a number typed there. False when the text is anything else (a name,
+        half a formula: dropped)."""
+        box = self.box
+        if box is None or self.feeding:
+            return False
+        try:
+            from . import parameters
+
+            kind = field_kind(box.field)
+            got = parameters.read(self.session.doc, box.text(), kind)
+            if not got.plain:
+                raise ValueError("Press Enter to use '%s'." % box.text())
+            self._limits(kind)(got)
+        except Exception as exc:
+            # (said, not silent: the shape is drawn with the pointer's size, not this one)
+            text = str(exc) if isinstance(exc, ValueError) else "that cannot be used."
+            self._close(box)
+            try:
+                from . import commands
+
+                commands.tell("What was typed was left out: %s" % text)
+            except Exception:
+                pass
+            return False
+        try:
+            field = box.field
+            self._close(box)
+            self._feed(field, number_text(got.value, kind), None)
+            return True
+        except Exception as exc:
+            warn("value in a drawing box: %s" % exc)
+            return False
 
     def close(self):
         """The tool ended or the sketch closed."""
@@ -243,6 +325,7 @@ class FieldNames:
             value = got.value
         except Exception as exc:
             box.set_bad(True)
+            box.selectAll()  # (the next key typed starts over)
             try:
                 from . import commands
 
@@ -270,12 +353,15 @@ class FieldNames:
         def check(got):
             if kind == "length" and got.value <= 1e-7:
                 raise ValueError("The value must be more than 0.")
+            if kind == "length" and got.value > LONGEST:
+                raise ValueError("That is too long to draw.")
 
         return check
 
     def _feed(self, field, text, key):
         """Type `text` into FreeCAD's box as a keyboard would (it replaces what the box
-        shows), then hand on the Enter or Tab that ended the name."""
+        shows), then hand on the Enter or Tab that ended the name (`key` None: neither, the
+        view is being clicked)."""
         send = QtWidgets.QApplication.sendEvent
         field.setFocus()
         self.feeding = True
@@ -291,6 +377,8 @@ class FieldNames:
             self.session._typed_since_commit = True
         finally:
             self.feeding = False
+        if key is None:
+            return
         char = "\t" if key == QtCore.Qt.Key_Tab else "\r"
         for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
             send(field, QtGui.QKeyEvent(kind, key, QtCore.Qt.NoModifier, char))

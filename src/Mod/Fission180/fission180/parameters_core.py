@@ -15,6 +15,7 @@ parity report: the book's drone limits gave 0 mm).
 
 import difflib
 import keyword
+import math
 import re
 
 CONTAINER = "Parameters"
@@ -1074,6 +1075,16 @@ def fractions(text):
     return _FRACTION_UNIT.sub(simple, _MIXED.sub(mixed, text))
 
 
+def finite(value, text):
+    """`value` (worked out from the typed `text`) when it is a number a shape can have;
+    ParameterError for 1e999 (infinite to the computer) and for a division by 0."""
+    if math.isfinite(value):
+        return value
+    raise ParameterError(
+        "'%s' cannot be used: the number is too big, or something is divided by 0." % text
+    )
+
+
 def read(
     text,
     params=None,
@@ -1138,7 +1149,9 @@ def read(
             typed_unit = reader.unit_text(dim)
         if typed_unit is None or typed_unit in LENGTH_UNITS or typed_unit in ANGLE_UNITS:
             out.plain = True
-            out.value = sign * float(number.text.replace(",", ".")) * per_unit(typed_unit)
+            out.value = finite(
+                sign * float(number.text.replace(",", ".")) * per_unit(typed_unit), text
+            )
     return out
 
 

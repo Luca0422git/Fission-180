@@ -1012,6 +1012,11 @@ class Inference:
             if px and core.dist(at, target) > 3.0 * px:
                 return  # FreeCAD put it somewhere else (its own snap): left as it is
             if core.dist(at, target) > 1e-9:
+                # FreeCAD's tool does not solve after the second and later points, and
+                # moveGeometry writes back the curves as they were at the last solve: the
+                # point just clicked was not among them and went (a spline clicked onto an
+                # arc's end lost that point, or could not be made at all)
+                sketch.solve()
                 sketch.moveGeometry(i, pos, App.Vector(target[0], target[1], 0), False)
                 sketch.solve()
             if result.snap is not None:
