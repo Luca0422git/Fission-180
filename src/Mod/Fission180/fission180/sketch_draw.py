@@ -54,6 +54,7 @@ VERTEX_POSITIONS = {
     "Part::GeomBSplineCurve": (1, 2),
 }
 CROSS = QtCore.Qt.CrossCursor
+SAME_SPOT = 5  # pixels: Qt's own limit for the two presses of a double-click
 LINE_TYPE = "Part::GeomLineSegment"
 
 
@@ -63,6 +64,11 @@ def _xy(v):
 
 def _v(p):
     return App.Vector(p[0], p[1], 0)
+
+
+def same_spot(a, b):
+    """The two presses (widget positions) of a double-click are on one spot."""
+    return (QtCore.QPointF(a) - QtCore.QPointF(b)).manhattanLength() <= SAME_SPOT
 
 
 def _rgb(hex_color):
@@ -509,7 +515,13 @@ class Field:
             try:
                 value = float(text.replace(",", "."))
             except ValueError:
+                # "2*3", "1/3", a number parameter: read as every value box reads
+                from . import parameters
+
+                value = parameters.read(App.ActiveDocument, text, "number").value
+            if math.isnan(value):
                 raise ValueError("Not a number: %s" % text)
+            self._limits(value)  # (first: 1e999 is no whole number, int() raises on it)
             if self.kind == COUNT:
                 value = int(round(value))
         else:
@@ -630,6 +642,7 @@ class Boxes:
         self.fields = []
         self.current = 0
         self.typing = None  # text being typed into the current box (None: not typing)
+        self.refused = False  # that text was just refused: the next character starts over
         self.caret = 0  # where in `typing` the next character goes
         self.widgets = {}
         self._names = []  # the parameter names offered under the box being typed in
@@ -727,6 +740,7 @@ class Boxes:
             return self.paste()
         if mods != QtCore.Qt.NoModifier:
             return False
+        refused, self.refused = self.refused, False
         if key == QtCore.Qt.Key_Tab or key == QtCore.Qt.Key_Backtab:
             if key == QtCore.Qt.Key_Tab and self.fill_name():
                 return True  # (Tab filled the lit parameter name in: the box stays)
@@ -771,13 +785,15 @@ class Boxes:
         if not value_char and not unit_char and self.starts_name(text):
             unit_char = True
         if value_char or unit_char or (text == " " and self.typing):
-            self._insert(text)
+            self._insert(text, over=bool(refused and value_char))
             return True
         return False
 
-    def _insert(self, text):
-        """`text` goes into the current box at the caret."""
-        if self.typing is None:
+    def _insert(self, text, over=False):
+        """`text` goes into the current box at the caret. `over`: instead of what is there (the
+        value typed after a refused one is a new one: "0", "20" was 020 and "5 kg", "20" was
+        "5 kg20", refused again and again)."""
+        if self.typing is None or over:
             self.typing = ""
             self.caret = 0
         self.caret = max(0, min(self.caret, len(self.typing)))
@@ -917,11 +933,24 @@ class Boxes:
         if self.typing is None:
             return True
         field = self.fields[self.current]
+        if not self.typing.strip():
+            # everything typed was taken out again: the pointer gives the value, as before (an
+            # empty box refused every click with "Type a value.")
+            self.typing = field.typed = field.formula = None
+            self.close_names()
+            self._bad(False)
+            self.refresh()
+            return True
         try:
             value = field.parse(self.typing)
-        except ValueError as exc:
+        except Exception as exc:
+            # (an error of another kind must not get out: Enter then ended the tool and the
+            # shape being drawn was gone)
+            if not isinstance(exc, ValueError):
+                warn("%s: %s" % (self.tool.title, exc))
             self._bad(True)
-            self.tool.say(str(exc))
+            self.refused = True
+            self.tool.say(str(exc) if isinstance(exc, ValueError) else "That cannot be used.")
             return False
         field.typed = value
         self.typing = None
@@ -955,6 +984,7 @@ class Boxes:
         self.widgets = {}
         self.fields = []
         self.typing = None
+        self.refused = False
         self.close_names()
 
 
@@ -1005,6 +1035,12 @@ class Hint(QtWidgets.QLabel):
     def warn_text(self, text):
         self._show(text, True)
         self._timer.start(2500)
+
+    def calm(self):
+        """A refusal is over (the next click was right): the prompt shows again."""
+        if self._timer.isActive():
+            self._timer.stop()
+            self._show(self.prompt, False)
 
     def _back(self):
         try:
@@ -1106,6 +1142,9 @@ class DrawTool:
     # a click on an edge or corner of the model projects it into the sketch (Fusion's "Auto
     # project edges on reference", sketch_reference.py): the drawing and constraint tools
     references_model = False
+    # the second press of a double-click is no second click (the tools that draw a shape: a
+    # double-click by a hand not quite still made a circle of 0.3 mm that nobody sees)
+    one_click = False
 
     def __init__(self, session):
         self.session = session
@@ -1274,6 +1313,7 @@ class DrawTool:
         if self.step:
             self._enter_step(0)
             self.preview.clear()
+            self._tell()  # (the prompt still asked for the next point of the shape dropped)
 
     # -- steps ---------------------------------------------------------------------------------
     def _enter_step(self, step):
@@ -1285,6 +1325,7 @@ class DrawTool:
 
     def next_step(self):
         """The click of this step is done: on to the next one (or make the shape)."""
+        self._calm()
         if self.step + 1 >= self.steps():
             self.make()
             return
@@ -1305,6 +1346,14 @@ class DrawTool:
         try:
             if self.hint is not None:
                 self.hint.set_prompt("%s: %s" % (self.title, self.prompt()))
+        except Exception:
+            pass
+
+    def _calm(self):
+        """The refusal beside the pointer goes: what it was about is done right now."""
+        try:
+            if self.hint is not None:
+                self.hint.calm()
         except Exception:
             pass
 
@@ -1375,6 +1424,14 @@ class DrawTool:
         if kind in PRESSES:
             if event.button() != QtCore.Qt.LeftButton:
                 return False
+            if (
+                kind == QtCore.QEvent.MouseButtonDblClick
+                and self.one_click
+                and self.press_pos is not None
+                and same_spot(event.position(), self.press_pos)
+            ):
+                self._pressed = None  # (its release is no click either)
+                return True
             view = self._view(obj, event)
             self.press_pos = event.position()
             if view is None:
@@ -1593,7 +1650,9 @@ class DrawTool:
                 if result is not None:
                     result.start = start
                     return Snap(result.point, raw, curve=curve, result=result)
-            return Snap(project_on(self.sketch, on_curve[0], raw), raw, curve=on_curve[0])
+            point = project_on(self.sketch, on_curve[0], raw)
+            point = self._grid_along(on_curve[0], point, opt.grid, opt.grid_reach)
+            return Snap(point, raw, curve=on_curve[0])
         if enabled:
             keys = [k for k in self.acquired if k in geo.keyed]
             anchors = [s.point for s in self.snaps]
@@ -1609,6 +1668,26 @@ class DrawTool:
             point = held.point
         self._held_grid = [(axis, point[axis]) for axis in (0, 1) if point[axis] != raw[axis]] or None
         return Snap(point, raw)
+
+    def _grid_along(self, geo, point, grid, reach):
+        """A point on an axis or a level / upright line, at the grid line that crosses it
+        there (within the grid's reach), as FreeCAD's own tools put it: a circle from -20 to
+        20 on the X axis was 40.09 across. Any other curve: the point as it is."""
+        if not grid:
+            return point
+        for g, curve in self.geometry().hits:
+            if g != geo or curve[0] != "line":
+                continue
+            a, b = curve[1], curve[2]
+            for axis in (0, 1):
+                other = 1 - axis
+                if abs(a[other] - b[other]) > 1e-9:
+                    continue
+                at = icore.grid_snap(point[axis], grid, reach)
+                if geo not in (-1, -2) and not min(a[axis], b[axis]) <= at <= max(a[axis], b[axis]):
+                    return point
+                return (at, point[1]) if axis == 0 else (point[0], at)
+        return point
 
     def snap_point(self, raw, px, held=None):
         """The end, middle, centre, quadrant or crossing (sketch or projected curves) the
@@ -1715,6 +1794,7 @@ class DrawTool:
     # -- making the shape ---------------------------------------------------------------------
     def make(self):
         """All clicks are in: add the shape (one undo step), then wait for the next one."""
+        self._calm()
         construction = False
         try:
             from . import sketch_mode
@@ -1751,6 +1831,8 @@ class DrawTool:
             warn("%s: could not add the shape: %s" % (self.title, exc))
             self._enter_step(0)
             self.preview.clear()
+            self._tell()
+            self.say("that shape could not be made. Nothing was added: try other points.")
             return
         transactions.close(doc)
         self._applying = False
