@@ -84,3 +84,24 @@ merge of develop (3, 15).
 
 - (none)
 
+## Tests run
+
+@@TESTS@@
+
+## Change list
+
+- Ctrl+Z after changing a finished part's sketch no longer makes the part disappear.
+- A sketch whose outline is not closed can still be seen after Finish Sketch.
+- Press Pull, too, says when a sketch's outline is open, and shows where.
+- Typing a size before picking something no longer turns the view: the number waits in the dialog.
+- A number and Enter typed fast (or while the program is busy) are no longer lost or taken as shortcuts.
+- Deleting a step no longer moves holes and sketches it has nothing to do with.
+- A hole or cut that no longer touches the part is marked in the timeline, with the reason.
+- A step that could not be built (a pipe whose sketch was deleted) is marked red and says why.
+- New sketches on a face open the right way up, also on parts drawn on the Front or Right plane.
+- The origin planes can be clicked through a round wall, as on a mug.
+- The first dimension added to a part's sketch no longer shrinks the whole part.
+- Ctrl+S while sketching keeps you in the sketch.
+- One Enter is enough after a negative number; after a refused value, just type the next one.
+- Sketch Offset takes a negative distance: the offset goes to the other side.
+- Dialogs call sketches by the names the browser shows.
