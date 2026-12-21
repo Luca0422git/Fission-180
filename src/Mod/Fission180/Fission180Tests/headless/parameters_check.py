@@ -50,6 +50,12 @@ def holder(doc):
     return parameters.container(doc)
 
 
+def value(doc, name):
+    from fission180 import parameters
+
+    return [r["value"] for r in parameters.user_rows(doc) if r["name"] == name][0]
+
+
 def rectangle(doc, width=40.0, height=20.0):
     """A rectangle with an angled construction line and three dimensions after it."""
     import Part
@@ -536,6 +542,29 @@ def units_are_held(doc):
     expect(doc.UnitSystem == names[3] and design_units.remembered(doc) == 3, doc.UnitSystem)
     expect(design_units.hint(doc) == "Type a value (in), a parameter or a formula", "hint")
     expect(design_units.length_text(25.4, doc) == "1 in", design_units.length_text(25.4, doc))
+
+
+@case
+def no_endless_values(doc):
+    """(2026-12-21 hunt) "1/0", "1e400" and "sqrt(-1)" were taken: the parameter became inf
+    or nan. And a parameter another one divides by, set to 0, made that one infinite."""
+    from fission180 import parameters
+
+    parameters.add_user(doc, "w", "mm", "20")
+    parameters.add_user(doc, "k", "", "2")
+    parameters.add_user(doc, "h", "mm", "100 mm / k")
+    doc.recompute()
+    for text in ("1/0", "1e400", "sqrt(-1)", "1 mm / (k - k)"):
+        refused(lambda: parameters.set_user(doc, "w", text), "no finite value")
+        doc.recompute()
+        expect(near(value(doc, "w"), 20.0), "w after %r: %s" % (text, value(doc, "w")))
+    refused(lambda: parameters.set_user(doc, "k", "0"), "h would have no finite value")
+    doc.recompute()
+    expect(near(value(doc, "k"), 2.0) and near(value(doc, "h"), 50.0), (value(doc, "k"), value(doc, "h")))
+    refused(lambda: parameters.read(doc, "1/0", "length"), "no finite value")
+    parameters.set_user(doc, "k", "4")
+    doc.recompute()
+    expect(near(value(doc, "h"), 25.0), value(doc, "h"))
 
 
 def main():

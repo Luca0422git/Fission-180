@@ -8,6 +8,7 @@ Model parameters are the dimensions already in the design: feature values
 (extrude length, fillet radius, ...) and sketch dimensions.
 """
 
+import math
 import re
 
 import FreeCAD as App
@@ -589,9 +590,44 @@ def set_user(doc, name, text):
             "'%s' comes from another design (Derive): change it there and update the Derive." % name
         )
     obj = container(doc)
-    if obj is None or core.prop_name(name) not in obj.PropertiesList:
+    prop = core.prop_name(name)
+    if obj is None or prop not in obj.PropertiesList:
         raise core.ParameterError("There is no parameter named '%s'." % name)
-    _set(obj, core.prop_name(name), text, user_names(doc), unit=unit_of_parameter(doc, name))
+    before = _snapshot(obj, prop)
+    _set(obj, prop, text, user_names(doc), unit=unit_of_parameter(doc, name))
+    _refuse_endless(doc, obj, name, prop, before)
+
+
+def _refuse_endless(doc, obj, name, prop, before):
+    """(2026-12-21 hunt) A parameter that another one divides by set to 0 (`h = 100 mm / k`,
+    k = 0) made h infinite: every step using h then failed with no word on why. The
+    parameters are worked out again at once; one that is no finite number any more puts the
+    change back and is named."""
+    if not any(path.lstrip(".") != prop for path, _expr in obj.ExpressionEngine):
+        return
+    try:
+        obj.recompute()
+    except Exception:
+        return
+    bad = []
+    for other in user_names(doc):
+        try:
+            value = getattr(obj, core.prop_name(other))
+            if not math.isfinite(float(getattr(value, "Value", value))):
+                bad.append(other)
+        except Exception:
+            continue
+    if not bad:
+        return
+    _put_back(obj, prop, before)
+    try:
+        obj.recompute()
+    except Exception:
+        pass
+    raise core.ParameterError(
+        "With that value %s would have no finite value (a division by 0?): %s keeps its "
+        "value." % (", ".join(bad), name)
+    )
 
 
 # -- a sketch dimension's formula ----------------------------------------------------------------
@@ -937,6 +973,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out.value = float(getattr(value, "Value", value))
     except Exception:
         raise core.ParameterError("'%s' is not a number." % typed)
+    core.refuse_endless(typed, out.value)
     return out
 
 

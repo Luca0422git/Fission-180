@@ -14,6 +14,7 @@ parity report: the book's drone limits gave 0 mm).
 """
 
 import difflib
+import math
 import keyword
 import re
 
@@ -1139,7 +1140,23 @@ def read(
         if typed_unit is None or typed_unit in LENGTH_UNITS or typed_unit in ANGLE_UNITS:
             out.plain = True
             out.value = sign * float(number.text.replace(",", ".")) * per_unit(typed_unit)
+            refuse_endless(text, out.value)
     return out
+
+
+def refuse_endless(text, value):
+    """Raise ParameterError when `value` is no finite number (2026-12-21 hunt: "1/0",
+    "1e400" and "sqrt(-1)" were taken: the parameter became inf or nan, every step using it
+    failed without a word on why)."""
+    try:
+        finite = math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return
+    if not finite:
+        raise ParameterError(
+            "'%s' has no finite value (a division by 0, a number too big, or the root of a "
+            "negative number?)." % text
+        )
 
 
 def is_plain(text):
