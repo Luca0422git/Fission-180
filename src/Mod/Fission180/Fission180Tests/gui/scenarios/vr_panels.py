@@ -434,6 +434,53 @@ def mirror_buttons():
     tick(None)
 
 
+def old_picture():
+    """A window whose content changed after its last picture (a dialog closed, the next one in its
+    place; a slow machine makes few pictures): a press on the old picture never clicks what the
+    person has not seen yet. It brings the new picture, and the next click works as always."""
+    from fission180 import vr_panels
+
+    window = s["swap"] = QtWidgets.QWidget()
+    window.setProperty("fission180_vr_skip", True)
+    layout = QtWidgets.QVBoxLayout(window)
+    layout.setContentsMargins(0, 0, 0, 0)
+    clicks = []
+    buttons = []
+    for name in ("first", "second", "third"):
+        button = QtWidgets.QPushButton(name)
+        button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        button.clicked.connect(lambda *_, name=name: clicks.append(name))
+        button.setVisible(name == "first")
+        layout.addWidget(button)
+        buttons.append(button)
+    window.resize(300, 120)
+    window.show()
+    h.wait_for(lambda: buttons[0].width() > 100, "the first button is shown")
+    mirror = vr_panels.MirrorPanel("swap", window, 0.3, s["ctx"].room.left)
+    mirror.set_pose(((0.05, 0.12, -0.05), (0.0, 0.0, 0.0, 1.0)))
+    click(aim_widget(mirror, buttons[0]))
+    h.wait_for(lambda: clicks == ["first"], "a click on the picture clicks the button it shows")
+    for old, new, size, what in ((0, 1, None, "in the same place"), (1, 2, (300, 200), "and the window grew")):
+        tick(None, dt=20.0)
+        ray = aim_widget(mirror, buttons[old])
+        mirror._every = 10.0  # (a machine that needs long for a picture: the next one is not due yet)
+        buttons[old].hide()
+        buttons[new].show()
+        if size:
+            window.resize(*size)
+        h.wait_for(lambda: buttons[new].isVisible() and buttons[new].width() > 100, "the next button is shown")
+        del clicks[:]
+        click(ray)
+        h.settle()
+        h.check("a press on the old picture does not click the new button (%s)" % what, clicks == [], clicks)
+        h.check("... the new picture is there at once", mirror.digest == mirror.desktop_digest())
+        tick(None, dt=1.0)
+        click(aim_widget(mirror, buttons[new]))
+        h.wait_for(lambda: clicks == [buttons[new].text()], "... and the next click clicks it (%s)" % what)
+    mirror.destroy()
+    window.close()
+
+
 def x_panel_opens():
     from fission180 import browser_ui
 
@@ -1640,7 +1687,7 @@ def close_vr():
 
 h.run(
     "vr_panels",
-    [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
+    [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, old_picture, x_panel_opens, x_panel_select,
      x_panel_expand, x_panel_closes, double_click_list, home_screen, message_box, dialogs_side_by_side, combo_list,
      menu_popup, menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box,
      keypad_rename, keypad_password, keypad_parameters, extrude_pad, extrude_negative, sketch_pad_start, sketch_pad_plane,

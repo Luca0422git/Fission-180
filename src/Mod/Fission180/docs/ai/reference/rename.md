@@ -6,7 +6,7 @@ Fusion: TIMELINE / BROWSER > right-click > Rename. Category: Timeline (history).
 
 ## What it does
 
-Rename a timeline step, a body, a component, a sketch or a drawing (what the timeline and browser show). The id stays the same.
+Rename a timeline step, a body, a component, a sketch or a drawing (what the timeline and browser show; the id stays the same), or a user parameter (its formulas follow).
 
 ## Arguments
 

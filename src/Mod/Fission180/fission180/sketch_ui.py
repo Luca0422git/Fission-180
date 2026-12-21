@@ -14,7 +14,7 @@ Esc / Cancel leaves without creating anything.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import body_visibility, commands, flat_faces, log, taskui, ui_icon, warn
+from . import body_visibility, commands, flat_faces, log, pointer, taskui, ui_icon, warn
 from . import transactions
 from .compat import QtCore, QtWidgets
 
@@ -246,8 +246,13 @@ class PlanePicker:
         return None
 
     def _screen_side(self):
-        """origin_look.SCREEN_SIDE pixels in mm, at the origin, at the present zoom."""
+        """origin_look.SCREEN_SIDE pixels in mm, at the origin, at the present zoom (in VR as the
+        headset sees them, ~10 degrees: the hidden desktop camera made them 0.65 mm)."""
         from . import origin_look
+
+        side = self._vr_side()
+        if side is not None:
+            return side
 
         try:
             base = self.placement.Base
@@ -261,9 +266,17 @@ class PlanePicker:
             pass
         return origin_look.square_size(0.0, True)
 
+    def _vr_side(self):
+        from . import origin_look
+
+        return pointer.drawn_side(self.view, self.placement.Base, origin_look.SCREEN_SIDE, *origin_look.VR_SIDE_M)
+
     def _camera_key(self):
-        """Where the camera is and how it looks (changes with every zoom, pan or turn)."""
+        """Where the camera is and how it looks (changes with every zoom, pan or turn). In the
+        headset "vr": the desktop's camera does not count (VR ends: another key, sized again)."""
         try:
+            if self._vr_side() is not None:
+                return "vr"
             cam = self.view.getCameraNode()
             parts = [cam.position.getValue().getValue(), cam.orientation.getValue().getValue()]
             for name in ("height", "heightAngle"):
@@ -279,6 +292,12 @@ class PlanePicker:
         """Keep the squares their size on the screen when the view zooms (a timer)."""
         try:
             if not self.callbacks or not self._alive():
+                return
+            side = self._vr_side()
+            if side is not None:
+                self._camera = self._camera_key()
+                if abs(side - self.size) > 0.25 * self.size:  # (a head never rests: no resize for a nod)
+                    self.resize(side)
                 return
             camera = self._camera_key()
             if camera is not None and camera == getattr(self, "_camera", None):
@@ -367,6 +386,32 @@ class PlanePicker:
             return square is None or (spot - start).dot(direction) <= square[1] + 1e-6
         except Exception:
             return False
+
+    def square_for_click(self, position):
+        """Role of the origin square a click at `position` takes, or None (the part takes it, or
+        nothing is there). The part under the mouse wins over a square drawn over it, but only
+        with a flat face: its curved side or its rim cannot take a sketch, and on a cylinder as
+        big as furniture they took every click on the squares (Luca on the Quest, 2026-12-21:
+        "the pointer was going straight thorugh the 3 plane selectors"). With VR's laser a
+        square it meets first takes it: there one sees which is nearer."""
+        square = self._square_at(position)
+        if square is None:
+            return None
+        if not self._geometry_at(position):
+            return square[0]
+        under = self.view.getObjectInfo(tuple(position)) or {}
+        if not str(under.get("Component", "")).startswith(("Face", "Edge", "Vertex")):
+            return None  # (a construction plane in front of the square)
+        if self.flat_face_at(position) is None:
+            return square[0]
+        if pointer.in_event():
+            from .profile_pick import mouse_ray
+
+            start, direction = mouse_ray(self.view, position)
+            spot = App.Vector(float(under["x"]), float(under["y"]), float(under["z"]))
+            if square[1] < (spot - start).dot(direction) - (1e-3 + 0.02 * self.slack_half):
+                return square[0]
+        return None
 
     def _on_square(self, position, info, tolerance=1e-3):
         """True if the picked point of `info` lies in the plane of the origin square under
@@ -466,10 +511,7 @@ class PlanePicker:
         try:
             # the part under the mouse wins, also where a square is drawn over it (Luca
             # 2026-10-20: a face clicked through a square must be the face, like Fusion)
-            role = None
-            if not self._geometry_at(info["Position"]):
-                role = self.plane_at(info["Position"])
-            self.light(role)
+            self.light(self.square_for_click(info["Position"]))
         except Exception as exc:
             warn("plane hover: %s" % exc)
 
@@ -477,15 +519,15 @@ class PlanePicker:
         try:
             if info.get("Button") != "BUTTON1" or info.get("State") != "DOWN":
                 return
-            if self._geometry_at(info["Position"]):
+            role = self.square_for_click(info["Position"])
+            if role is None and self._geometry_at(info["Position"]):
                 under = self.view.getObjectInfo(tuple(info["Position"])) or {}
                 if str(under.get("Component", "")).startswith(("Edge", "Vertex")):
                     face = self.flat_face_at(info["Position"])
                     if face is not None and self.on_face is not None:
                         self.on_face(face)
                 return  # a face of the part: the selection observer takes it
-            # beside the part a square takes the click (drawn on top, never picked itself)
-            role = self.plane_at(info["Position"])
+            # (a square is drawn on top, never picked itself)
             if role is not None:
                 plane = self.objects[role]
                 QtCore.QTimer.singleShot(0, lambda: self._take_square(plane))

@@ -480,12 +480,15 @@ define(
 def _check_split_tool(spec, path, problems):
     if isinstance(spec, str):
         if spec not in kit.PLANES:
-            problems.append("%s must be XY, XZ, YZ or a tool object" % path)
+            problems.append(
+                '%s must be XY, XZ, YZ or a tool object (a construction plane: {"construct": '
+                '"%s"})' % (path, spec)
+            )
         return
-    if not isinstance(spec, dict) or len({"face", "body", "sketch"} & set(spec)) != 1:
+    if not isinstance(spec, dict) or len({"face", "body", "sketch", "construct"} & set(spec)) != 1:
         problems.append(
-            '%s must be a plane name, {"face": selector, "of": id}, {"body": id} '
-            'or {"sketch": id, "edge": n}' % path
+            '%s must be a plane name (XY, XZ, YZ), {"construct": id} (a construction plane), '
+            '{"face": selector, "of": id}, {"body": id} or {"sketch": id, "edge": n}' % path
         )
         return
     if "face" in spec:
@@ -507,7 +510,7 @@ define(
     "modify",
     "SOLID > MODIFY > Split Body",
     "Fusion's Split Body: cut a body into pieces (new bodies). body: the body (a step id); "
-    'tool: XY | XZ | YZ, {"face": selector, "of": step id} (a face, of another body with of), '
+    'tool: XY | XZ | YZ, {"construct": id} (a construction plane), {"face": selector, "of": step id} (a face, of another body with of), '
     '{"body": step id} or {"sketch": id, "edge": n} (a sketch curve, cut straight through); '
     "tools: several at once. extend (default true): the splitting face is extended.",
     schema(

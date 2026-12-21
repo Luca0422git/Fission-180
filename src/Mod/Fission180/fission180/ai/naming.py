@@ -17,6 +17,8 @@ from .. import log
 
 FREE_TOOLS = ("rename", "undo", "redo")  # what an AI may still call while names are owed
 _OWED = {}  # design name -> {object name: the label it was made with}
+_LATER = {}  # the same, of empty bodies: owed once they hold a solid (wait_for_solid)
+ASKED_BODY = ("new_body",)  # (made because the AI asked for one: named at once)
 from .catalog import NAMEABLE, SKETCH_TOOLS  # noqa: E402  (the tools that take a "name")
 FORCE = None  # a test of the rule itself: True turns it on whatever the environment says
 
@@ -96,7 +98,7 @@ def owed(doc):
 
 
 def _list(items):
-    return ", ".join("%s (a %s)" % (obj.Label, kind) for obj, kind in items)
+    return ", ".join("%s (a %s, id %s)" % (obj.Label, kind, obj.Name) for obj, kind in items)
 
 
 def refusal(items):
@@ -116,6 +118,49 @@ def made_since(doc, before):
         return sorted((o for o in _named_kinds(doc) if o.Name not in before), key=lambda o: o.ID)
     except Exception:
         return []
+
+
+def _filled(obj):
+    try:
+        return bool(obj.Shape.Solids)
+    except Exception:
+        return False
+
+
+def wait_for_solid(doc, tool, made):
+    """`made` without the empty bodies a call only needed to work in (a new design or
+    component, a sketch in an empty design), and with the ones of earlier calls that hold a solid now: their name is owed,
+    or given by the step's own "name", when they become something. (Hunt of 2026-12-21: extrude
+    with a name into that body dropped the name without a word: it "made" no body.)"""
+    if doc is None:
+        return made
+    table = _LATER.setdefault(doc.Name, {})
+    out = []
+    for obj in made:
+        table.pop(obj.Name, None)  # (left by a closed design of the same name)
+        if _kind(obj) == "body" and tool not in ASKED_BODY and not _filled(obj):
+            table[obj.Name] = obj.Label
+        else:
+            out.append(obj)
+    for name in list(table):
+        obj = doc.getObject(name) if _alive(doc, name) else None
+        if obj is None or obj.Label != table[name]:
+            table.pop(name)  # undone, or named already
+        elif _filled(obj):
+            table.pop(name)
+            out.append(obj)
+    return sorted(out, key=lambda o: o.ID)
+
+
+def unused_note(tool, name, made):
+    """The sentence for a "name" that named nothing (the step went into a body there was)."""
+    name = name.strip() if isinstance(name, str) else ""
+    if not name or tool not in NAMEABLE or made:
+        return ""
+    return (
+        " The name %r was not used: this made no new body or sketch (rename names the step or "
+        "the body)." % name
+    )
 
 
 def apply_name(tool, name, made):
@@ -160,8 +205,12 @@ def _default_label(obj):
     import re
 
     label = obj.Label or ""
-    return bool(re.fullmatch(r"(Body|Sketch) ?\d*", label)) or label == obj.Name
+    if re.fullmatch(r"(Body|Sketch) ?\d*", label):
+        return True
+    # (a sketch a step drew for itself is called what it is, "Boss1_points": 2026-12-21)
+    return label == obj.Name and _kind(obj) != "sketch"
 
 
 def forget(doc_name):
     _OWED.pop(doc_name, None)
+    _LATER.pop(doc_name, None)

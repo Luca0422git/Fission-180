@@ -310,6 +310,16 @@ def count_hint(found, wanted, element, all_ok=True):
     )
 
 
+MOST_NAMES = 12  # (a gear's rim: 82 names in a refusal told an agent nothing)
+
+
+def _shown(names):
+    """The picked elements' names, the first few of a long list."""
+    if len(names) <= MOST_NAMES:
+        return ", ".join(names)
+    return "%s and %d more" % (", ".join(names[:MOST_NAMES]), len(names) - MOST_NAMES)
+
+
 def grouped_reasons(failed, most=4):
     """[(element, reason)] in words, one reason once with the elements it stopped ("Edge1,
     Edge2 and 3 more: Extrude2 is made after this sketch..."), at most `most` reasons."""
@@ -338,7 +348,7 @@ def _check_count(spec, result, element, shape=None):
             len(result),
             element,
             spec["count"],
-            ", ".join(result) or "nothing",
+            _shown(result) or "nothing",
         )
         skipped = []
         if element == "edges" and shape is not None:
