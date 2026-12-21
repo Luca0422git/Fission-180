@@ -2477,6 +2477,34 @@ def delete_nc_program(obj):
 
 
 # -- simulate ----------------------------------------------------------------------------------
+# operations that cut into the part's edges on purpose (a chamfer, a line traced or engraved)
+INTENDED_CUTS = ("chamfer2d", "trace", "engrave")
+
+
+def part_heights(setup, stock):
+    """The part's top over a simulation's stock grid (setup coordinates), for comparing what
+    Simulate left with the part (ai/workspaces_core.model_heights)."""
+    from .ai import workspaces_core as wc
+
+    fr = frame(setup)
+    triangles = []
+    tolerance = max(0.01, 0.25 * stock.cell)
+    for shape in fr.shapes:
+        points, faces = shape.tessellate(tolerance)
+        triangles += [[tuple(points[i]) for i in face] for face in faces]
+    return wc.model_heights(stock.box, stock.cell, stock.nx, stock.ny, triangles)
+
+
+def compare_with_part(stock, model):
+    """What a simulation left against the part (ai/workspaces_core.compare_stock): gouges
+    (the tool cut into the part) and the stock left on it."""
+    from .ai import workspaces_core as wc
+
+    return wc.compare_stock(
+        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell)
+    )
+
+
 def playback(setup, ops=None, max_cells=None):
     """Fusion's Simulate for `setup` (or some of its operations): a manufacture_sim.Playback
     of their toolpaths against the setup's stock. Operations without an up-to-date toolpath
