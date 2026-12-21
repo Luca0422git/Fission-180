@@ -1048,9 +1048,11 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
                         spine, part, o["orientation"], o["scaling"], count
                     )
             else:
+                total = max(plan.side1 + plan.side2, 1e-9)
+                turn = float(o["twist"]) * spine.length / total * sign
+                if perpendicular:
+                    sweep_core.check_folds(spine, wires, turn)
                 if abs(float(o["twist"])) > 1e-9 and perpendicular:
-                    total = max(plan.side1 + plan.side2, 1e-9)
-                    turn = float(o["twist"]) * spine.length / total * sign
                     radius = max(1.0, bound_box(wires).DiagonalLength)
                     aux = curves.twist_guide(spine, turn, radius)
                 if abs(float(o["taper"])) > 1e-9 and perpendicular:
@@ -1730,12 +1732,16 @@ def ruled(items, ruled_type, distance, angle=0.0, direction=None, mitered=False)
         raise NeedsPick("Drag the arrow or type a distance.")
     faces = []
     ends = []  # one record per edge end: (point, ruling there, direction into that end)
+    rules = []
     for index, (edge, face, plane_normal, _alt) in enumerate(items):
         rule = _ruling(edge, face, plane_normal, ruled_type, angle, direction)
-        faces.append(_ruled_face(edge, rule, d))
+        rules.append(rule)
         a, b = edge.FirstParameter, edge.LastParameter
         ends.append((index, edge.valueAt(a), rule(a), unit(edge.tangentAt(a)) * -1.0))
         ends.append((index, edge.valueAt(b), rule(b), unit(edge.tangentAt(b))))
+    met = _inside_corners([item[0] for item in items], rules, ends, d)
+    for index, item in enumerate(items):
+        faces.append(met.get(index) or _ruled_face(item[0], rules[index], d))
     faces.extend(_corners(ends, d, mitered))
     return surface_result(sew(faces))
 
@@ -1794,6 +1800,48 @@ def _ruled_face(edge, rule, d):
         raise SurfaceError("The ruled surface cannot be built along that edge (%s)." % exc)
 
 
+def _is_line(edge):
+    return edge.Curve.TypeId in ("Part::GeomLine", "Part::GeomLineSegment")
+
+
+def _inside_corners(edges, rules, ends, d):
+    """{edge index: its band} for the straight edges that meet another one at an inside corner,
+    where the two bands run into each other: both stop on the line from the corner to where
+    their far sides meet (they crossed there and ran on through one another: a 5 mm Extend of
+    an open box's rim to its inside had every corner twice). A band with nothing left between
+    its two corners is refused."""
+    sign = 1.0 if d >= 0 else -1.0
+    far = {}  # (edge index, end 0 / 1) -> where the band's far corner goes
+    for i in range(len(ends)):
+        for j in range(i + 1, len(ends)):
+            ei, v, ra, ta = ends[i]
+            ej, w, rb, tb = ends[j]
+            if ei == ej or (v - w).Length > SAME:
+                continue
+            if (rb - ra).Length < 1e-6 or (rb - ra).dot(ta) * sign >= -1e-9:
+                continue  # (side by side, or an outside corner: _corners)
+            if not (_is_line(edges[ei]) and _is_line(edges[ej])):
+                continue
+            m = _meet(v + ra * d, ta, v + rb * d, tb, inside=True)
+            if m is not None:
+                far[(ei, i % 2)] = far[(ej, j % 2)] = m
+    bands = {}
+    for index in {key[0] for key in far}:
+        edge, rule = edges[index], rules[index]
+        a, b = edge.FirstParameter, edge.LastParameter
+        p0, p1 = edge.valueAt(a), edge.valueAt(b)
+        q0 = far.get((index, 0), p0 + rule(a) * d)
+        q1 = far.get((index, 1), p1 + rule(b) * d)
+        if (q1 - q0).dot(unit(p1 - p0)) < 1e-6:
+            raise SurfaceError(
+                "The new faces would run through each other at the inside corners: an edge "
+                "%.2f mm long is too short for %.2f mm. Use a smaller distance."
+                % (edge.Length, abs(d))
+            )
+        bands[index] = Part.Face(Part.makePolygon([p0, p1, q1, q0, p0]))
+    return bands
+
+
 def _corners(ends, d, mitered):
     """Faces closing the gap where two picked edges meet and their bands open apart (an
     outside corner): a rounded sector, or with Mitered Corners a sharp corner. `ends`:
@@ -1811,7 +1859,7 @@ def _corners(ends, d, mitered):
                 continue  # no gap, or an inside corner (the bands cross there)
             face = _corner_face(v, ra, rb, ta, tb, abs(d), mitered)
             if face is not None:
-                faces.append(face)
+                faces.extend(face.Faces)
     return faces
 
 
@@ -1821,7 +1869,13 @@ def _corner_face(v, ra, rb, ta, tb, d, mitered):
         if mitered:
             m = _meet(pa, ta, pb, tb)
             if m is not None:
-                return Part.Face(Part.makePolygon([v, pa, m, pb, v]))
+                if abs((pa - v).cross(m - v).dot(pb - v)) < 1e-6 * d**3:
+                    return Part.Face(Part.makePolygon([v, pa, m, pb, v]))
+                # bands at an angle: each carried on to the line where they meet (one face
+                # through the four points is not flat, so the corner was left open)
+                return compound(
+                    [Part.Face(Part.makePolygon([v, q, m, v])) for q in (pa, pb)]
+                )
         if ra.cross(rb).Length < 1e-9:
             return None
         mid = unit(ra + rb)
@@ -1834,9 +1888,9 @@ def _corner_face(v, ra, rb, ta, tb, d, mitered):
         return None
 
 
-def _meet(pa, ta, pb, tb):
-    """Where the lines pa + s*ta and pb + k*tb (s, k >= 0: both carried on past the corner)
-    meet, or None when they miss each other."""
+def _meet(pa, ta, pb, tb, inside=False):
+    """Where the lines pa + s*ta and pb + k*tb (s, k >= 0: both carried on past the corner;
+    inside: s, k <= 0, both cut short of it) meet, or None when they miss each other."""
     w = pa - pb
     a, b, c = ta.dot(ta), ta.dot(tb), tb.dot(tb)
     dd, e = ta.dot(w), tb.dot(w)
@@ -1846,6 +1900,8 @@ def _meet(pa, ta, pb, tb):
     s = (b * e - c * dd) / den
     k = (a * e - b * dd) / den
     x, y = pa + ta * s, pb + tb * k
+    if inside:
+        s, k = -s, -k
     if (x - y).Length > SAME * 10 or s < -SAME or k < -SAME:
         return None
     return (x + y) * 0.5
@@ -1866,7 +1922,10 @@ def offset_faces(faces, distance, offset_type="sharp"):
     out = []
     for piece in shells_or_faces(sew(faces)):
         try:
-            result = piece.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
+            if join == 2:
+                result = _sharp_offset(piece, d)
+            else:
+                result = piece.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
             if join == 2 and (result.isNull() or not result.Faces or not result.isValid()):
                 raise ValueError("the sharp corners do not close")
             if join == 2 and _runaway(piece, result, d):
@@ -1904,13 +1963,36 @@ def offset_faces(faces, distance, offset_type="sharp"):
     return surface_result(sew(out))
 
 
+def _sharp_offset(piece, d):
+    """OpenCASCADE's sharp offset of a face or shell. Every face of a body on which a curved
+    face meets a flat one along two edges (a half-round block) crashed FreeCAD there (6 mm: a
+    segfault in BRepOffset_Inter2d): such a closed shell is offset as Shell offsets its part,
+    its curved faces split, the result measured (shelling._offset). Raises where Shell
+    refuses it."""
+    from . import shelling
+    from .shell_solid import solid_of
+
+    if piece.ShapeType == "Shell" and piece.isClosed():
+        solid = solid_of(piece)
+        if shelling._meets_twice(solid):
+            out = piece.Volume > 0  # (its faces face out: d > 0 is outward)
+            depth = d if out else -d
+            made = shelling._offset(solid, depth, 2, "outside" if depth > 0 else "inside")
+            shell = Part.Shell(merge_faces.refined(made).Faces)
+            return shell if (shell.Volume > 0) == out else shell.reversed()
+    return piece.makeOffsetShape(d, 1e-6, False, False, 0, 2, False)
+
+
 OFFSET_PROBE = 0.01  # mm: the shortest offset asked, to tell the distance from the faces
 
 
 def _offsets_at(piece, d, join):
     """True when OpenCASCADE offsets `piece` by `d` with that join (a valid result)."""
     try:
-        result = piece.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
+        if join == 2:
+            result = _sharp_offset(piece, d)
+        else:
+            result = piece.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
         return not result.isNull() and bool(result.Faces) and result.isValid()
     except Exception:
         return False
@@ -1981,17 +2063,20 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
                     "would fold over itself. Use a smaller thickness." % radius
                 )
         try:
-            solid = _thick_sharp(piece, t, direction)
-            if thicken_type == "rounded":
-                solid = _round_corners(piece, solid, t, direction)
+            if piece.ShapeType == "Shell" and piece.isClosed():
+                solid = _thick_closed(piece, t, direction, thicken_type)
+            else:
+                solid = _thick_sharp(piece, t, direction)
+                if thicken_type == "rounded":
+                    solid = _round_corners(piece, solid, t, direction)
         except SurfaceError:
             raise
         except Exception as exc:
             raise SurfaceError(
-                "These faces cannot be thickened by %g mm (%s). Use a smaller thickness: a "
+                "These faces cannot be thickened by %g mm. Use a smaller thickness: a "
                 "curved face whose radius is smaller than the thickness cannot thicken "
-                "inwards." % (t, exc)
-            )
+                "inwards." % t
+            ) from exc
         for s in solid.Solids:
             if s.Volume < 0:
                 s = s.copy()
@@ -2038,6 +2123,25 @@ def folds_at(piece, depth, samples=5):
                         radius = 1.0 / abs(k)
                         worst = radius if worst is None else min(worst, radius)
     return worst
+
+
+def _thick_closed(piece, t, direction, thicken_type):
+    """Every face of a body thickened: the wall round (or inside) it, with the room left in
+    it. OpenCASCADE makes no solid between a closed shell and its offset ("no closed bounds",
+    on a plain box too), so it is Shell's hollow part, measured as Shell measures it."""
+    from . import shelling
+    from .shell_solid import solid_of
+
+    outward = (t > 0) == (piece.Volume > 0)
+    options = {
+        "direction": "both" if direction == "symmetric" else "outside" if outward else "inside",
+        "shell_type": "rounded" if thicken_type == "rounded" else "sharp",
+    }
+    options["inside"] = options["outside"] = abs(t) / (2.0 if direction == "symmetric" else 1.0)
+    try:
+        return shelling.build(solid_of(piece), [], options)
+    except shelling.ShellError as exc:
+        raise SurfaceError(str(exc).replace("Shell Type", "Thicken Type"))
 
 
 def _offset_solid(piece, depth):

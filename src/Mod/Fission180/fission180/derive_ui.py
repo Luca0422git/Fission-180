@@ -831,6 +831,10 @@ class _Watch:
 
     def slotStartSaveDocument(self, doc, filename):
         try:
+            from . import design_save
+
+            # (a stage or a recovery copy stands for the design: the path is kept from there)
+            filename = design_save.final_path(filename)
             for master in derive.masters(doc):
                 derive.set_relative(master, filename)
         except Exception as exc:

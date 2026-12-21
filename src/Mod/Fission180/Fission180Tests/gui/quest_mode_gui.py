@@ -162,6 +162,7 @@ import FreeCADGui as Gui  # noqa: E402
 from PySide import QtCore, QtWidgets  # noqa: E402
 
 from Fission180Tests.gui import harness as h  # noqa: E402
+from Fission180Tests.gui import quest_hunt_steps  # noqa: E402
 from Fission180Tests.gui import quest_journey_steps  # noqa: E402
 
 S = {"paints": 0, "xr": None}
@@ -1149,16 +1150,24 @@ def j_tooltip():
     QtWidgets.QToolTip.showText(main.mapToGlobal(QtCore.QPoint(60, 60)), "A Quest tooltip", main)
 
 
-j_tooltip.done = lambda: _tooltip() is not None and _drawn("A Quest tooltip") is not None
+def _tooltip_looked_at():
+    """Looked at while it is up: Qt may hide it before the next step (a busy machine)."""
+    tip = _tooltip()
+    if tip is not None and "tip" not in S:
+        S["tip"] = (_off(tip), _mirrored(tip))
+    return "tip" in S and _drawn("A Quest tooltip") is not None
+
+
+j_tooltip.done = _tooltip_looked_at
 j_tooltip.done_what = "Qt's tooltip shown, its text drawn in VR's message line"
 
 
 def j_tooltip_seen():
-    tip = _tooltip()
-    h.check("J a tooltip is off the screen too", _off(tip))
+    off, mirrored = S.pop("tip")
+    h.check("J a tooltip is off the screen too", off)
     # vr_windows leaves Qt.ToolTip windows out, on the PC too (vr-only-gaps.md gap 2): their text goes
     # to VR's message line instead (on the Quest only: there every tooltip was shown on purpose)
-    h.note("tooltip", "VR shows tooltip windows as panels: %s (their text: VR's message line)" % _mirrored(tip))
+    h.note("tooltip", "VR shows tooltip windows as panels: %s (their text: VR's message line)" % mirrored)
     h.check("J ... its text shows in VR's message line, in the warning colour",
             _drawn("A Quest tooltip") == "refusal", vm().drawn()[-3:])
     QtWidgets.QToolTip.hideText()
@@ -2594,5 +2603,8 @@ STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, n
          n_update_offline_said, n_export_open,
          n_export_seen, n_print_open, n_print_seen, n_print_saved, n_folders,
          n_folders_said]
-STEPS += quest_journey_steps.STEPS  # (last: the Quest journey, in a design of its own)
+STEPS += quest_journey_steps.STEPS  # (the Quest journey, in a design of its own)
+STEPS += quest_hunt_steps.STEPS  # (last: what the bug hunt of 2026-12-21 found)
+if os.environ.get("FISSION180_QUEST_ONLY") == "hunt":  # (while working on them)
+    STEPS = [c_vr] + quest_hunt_steps.STEPS
 h.run("quest_mode", STEPS, paced_by="state")

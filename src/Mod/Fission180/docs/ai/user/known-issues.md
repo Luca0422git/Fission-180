@@ -145,13 +145,12 @@ time you start it, but treat that as a safety net, not a plan.
 
 ## Where Fission 180 still works differently from Fusion
 
-- **One of the book's rounds cannot be built**: a small round on a face that ends at modeled
-  threads (the Pizza Cutter's Wheel Bracket), on the edges the threads run out through.
-  *Workaround:* leave the edges next to the threads out, or make the round before the threads.
-  (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.1.) One-face threads do not
-  change it: on the bracket the shank's thread is a Thread-tool thread, and the edge of the flat
-  on the shoulder where it runs out is refused alone, all the flat's edges together too, with
-  the old faces and the new alike (measured 2026-12-18); the tapped hole's thread is a Hole's.
+- **A round where a modeled thread runs out** (the Pizza Cutter's Wheel Bracket, the rim of a
+  modeled tapped hole) is built on the part as it is under the thread, and the grooves are cut
+  through it again, as if the round had been made first. It takes a few seconds. *Not possible*
+  when a later step added material where the grooves were cut, or a step between is a kind that
+  cannot be built again without the thread (a shell, a draft, a pattern of faces): make the
+  round before that step.
 - **A Hole's modeled thread has one face per turn** on each flank and on its root (a
   Thread-tool thread has one face per flank, root and crest, as in Fusion; one longer than 24
   turns has a few). So do threads saved before 0.1.0-beta.4.5.1; a thread rounded or chamfered

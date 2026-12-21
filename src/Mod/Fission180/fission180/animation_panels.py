@@ -19,6 +19,7 @@ import FreeCADGui as Gui
 
 from . import animation, animation_ui as ui, animation_view, commands, log, taskui, warn
 from . import animation_core as core
+from . import animation_video_core as video_core
 from .compat import QtCore, QtWidgets
 from . import pointer
 
@@ -1005,7 +1006,7 @@ class ManualExplodePanel(AnimPanel):
         centre = animation.global_centre(self.doc, self.current, local)
         if centre is None:
             return None
-        length = taskui.mm_per_pixel(self.view, centre) * 70.0
+        length = taskui.drawn_mm_per_pixel(self.view, centre) * 70.0
         return {key: centre + V(*vec) * length for key, vec in core.AXES.items()}, centre
 
     def _make_arrows(self):
@@ -1026,7 +1027,7 @@ class ManualExplodePanel(AnimPanel):
                 colour = AXIS_COLOURS[key[0]]
                 self.lines.line(centre, tip, colour, 3.0 if key == chosen else 1.5)
                 dots.append((key, tip, colour))
-            size = taskui.mm_per_pixel(self.view, centre) * 28.0
+            size = taskui.drawn_mm_per_pixel(self.view, centre) * 28.0
             self.arrows = handles3d.PointDots(self.view, dots, self._arrow_clicked, size)
         except Exception as exc:
             warn("Manual Explode: no arrows: %s" % exc)
@@ -1488,7 +1489,7 @@ class PublishPanel(AnimPanel):
         extension = self.video.EXTENSIONS.get(key, "avi")
         path = self.path.text().strip()
         if path:
-            self.path.setText(os.path.splitext(path)[0] + "." + extension)
+            self.path.setText(video_core.without_ending(path) + "." + extension)
         self._changed()
 
     def _browse(self):
@@ -1506,7 +1507,7 @@ class PublishPanel(AnimPanel):
                 "%s (*.%s)" % (self.format.currentText(), extension),
             )
         if chosen:
-            if not os.path.splitext(chosen)[1]:
+            if os.path.splitext(chosen)[1].lower() not in video_core.VIDEO_ENDINGS:
                 chosen += "." + extension
             self.path.setText(chosen)
 

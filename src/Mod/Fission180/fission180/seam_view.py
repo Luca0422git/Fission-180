@@ -107,15 +107,18 @@ def apply(obj, node=None, now=False):
         shape = obj.Shape
         if shape.isNull() or shape.countElement("Face") == 0:
             return 0
+        index = list(node.coordIndex.getValues())
+        if not any(n >= 0 for n in index):
+            # nothing is drawn (a step hidden since the design was opened: every step but the
+            # last): its lines come when it is shown, and the sensor hears them. Finding the
+            # seams of every step held the window 8 s after opening a design of 210 steps.
+            return 0
         edges = shape.countElement("Edge")
         if not now and edges > BIG and not seam_edges.known(obj, shape):
             later(obj)
             return 0
         hidden = seam_edges.hidden_of(obj, shape)
         if not hidden:
-            return 0
-        index = list(node.coordIndex.getValues())
-        if not index:
             return 0
         if seam_edges.count_lines(index) != edges:
             key = (obj.Document.Name, obj.Name)

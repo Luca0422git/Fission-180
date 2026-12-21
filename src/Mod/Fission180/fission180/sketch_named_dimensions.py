@@ -62,6 +62,15 @@ def remember(sketch, name):
         setattr(sketch, PROPERTY, known + [name])
 
 
+def renamed(doc, name, new):
+    """The user parameter `name` is called `new` now: the dimension that is it stays it
+    (2026-12-21 hunt: a number typed there afterwards unlinked it)."""
+    for sketch in doc.findObjects("Sketcher::SketchObject"):
+        known = names(sketch)
+        if name in known:
+            setattr(sketch, PROPERTY, [new if n == name else n for n in known])
+
+
 def formulas(sketch):
     """{constraint index: formula as a person writes it} of the sketch's dimensions."""
     from . import parameters, parameters_core
@@ -75,6 +84,11 @@ def formulas(sketch):
             index = int(short[len("Constraints[") : -1])
         except ValueError:
             continue
+        try:
+            if sketch.getDatum(index).Value < 0:
+                expr = parameters_core.without_minus(expr)  # (the minus is its direction)
+        except Exception:
+            pass
         found[index] = parameters_core.from_freecad(expr, sketch.Name)
     return found
 

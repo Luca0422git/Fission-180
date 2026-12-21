@@ -102,6 +102,9 @@ DEFAULTS = {
     # Pattern on Path: where along the path the distance is counted from, 0 (the path's
     # start) to 1 (its end); None = the point of the path nearest the objects
     "start_point": None,
+    # where a reference of another body or component stood, seen from the patterned body,
+    # when it was picked (see option_frame)
+    "frames": {},
 }
 
 
@@ -115,6 +118,7 @@ def with_defaults(options):
     merged.update(options or {})
     merged["expressions"] = dict(merged.get("expressions") or {})
     merged["objects"] = list(merged.get("objects") or [])
+    merged["frames"] = dict(merged.get("frames") or {})
     merged["suppressed"] = sorted({int(i) for i in (merged.get("suppressed") or [])})
     return merged
 
@@ -365,6 +369,105 @@ def plane_of(ref):
     raise PatternError("Pick a plane or a flat face to mirror across.")
 
 
+# -- references of another body or component ---------------------------------------------------
+# direction_of, axis_of, plane_of and path_edges read a reference in the coordinates of the body
+# it is in. For a reference of another body that stands somewhere else (another component's shaft,
+# a face of a part that was moved) those are not the patterned body's: a Mirror across another
+# part's face mirrored somewhere else, a Circular Pattern turned about the wrong place, without a
+# word (hunt of 2026-12-21). option_frame says where that body stood, seen from the patterned
+# one, when the reference was picked. It is kept with the pattern and not read again: parts that
+# are moved or jointed later do not change a pattern made before, as in Fusion (constructions do
+# the same: construct._freeze).
+REFERENCES = ("direction", "direction2", "axis", "plane", "path")
+
+
+def _frame_note(ref, place):
+    turn = place.Rotation.Q
+    return {
+        "of": [ref[0].Name, ref[1] or ""],
+        "base": [place.Base.x, place.Base.y, place.Base.z],
+        "turn": [turn[0], turn[1], turn[2], turn[3]],
+    }
+
+
+def option_frame(options, key, body=None):
+    """Where the body of the reference `key` stands, seen from the patterned body."""
+    ref = options.get(key)
+    if ref is None:
+        return App.Placement()
+    note = (options.get("frames") or {}).get(key)
+    if note and note.get("of") == [ref[0].Name, ref[1] or ""]:
+        return App.Placement(App.Vector(*note["base"]), App.Rotation(*note["turn"]))
+    if body is None:
+        body = target_body(options)
+    if body is None or owner_body(ref[0]) is body:
+        return App.Placement()
+    from . import component_pattern
+
+    try:
+        place = body.getGlobalPlacement().inverse().multiply(component_pattern.frame_of(ref[0]))
+    except Exception:
+        return App.Placement()
+    if place.Base.Length < 1e-9 and place.Rotation.isSame(App.Rotation(), 1e-12):
+        return App.Placement()
+    return place
+
+
+def _seen(found, frame):
+    point, vector = found
+    if frame.isIdentity():
+        return point, vector
+    return frame.multVec(point), frame.Rotation.multVec(vector)
+
+
+def option_direction(options, key, body=None):
+    """direction_of() the reference `key`, in the patterned body's coordinates."""
+    return _seen(direction_of(options[key]), option_frame(options, key, body))
+
+
+def option_axis(options, body=None):
+    return _seen(axis_of(options["axis"]), option_frame(options, "axis", body))
+
+
+def option_plane(options, body=None):
+    return _seen(plane_of(options["plane"]), option_frame(options, "plane", body))
+
+
+def option_path(options, body=None):
+    edges = path_edges(options["path"])
+    frame = option_frame(options, "path", body)
+    if frame.isIdentity():
+        return edges
+    return [_moved(edge, frame) for edge in edges]
+
+
+def _frames_now(options, body=None):
+    """The frames to keep with a pattern (those that are not the patterned body's own)."""
+    notes = {}
+    for key in REFERENCES:
+        frame = option_frame(options, key, body)
+        if not frame.isIdentity():
+            notes[key] = _frame_note(options[key], frame)
+    return notes
+
+
+def _frames_kept(obj, options):
+    """The frames of a pattern's references as they were kept (none kept: the body's own, as
+    every pattern made before 2026-12-21 was built)."""
+    kept = load_meta(obj).get("frames") or {}
+    notes = {}
+    for key in REFERENCES:
+        ref = options.get(key)
+        if ref is None:
+            continue
+        note = kept.get(key)
+        if note:
+            notes[key] = dict(note, of=[ref[0].Name, ref[1] or ""])
+        else:
+            notes[key] = _frame_note(ref, App.Placement())
+    return notes
+
+
 def native_axis_ref(ref):
     """FreeCAD's PolarPattern takes an axis or an edge, not a face: a round face is
     replaced by one of its circular edges (same axis)."""
@@ -460,6 +563,9 @@ def implementation(kind, options):
     kind_type = options["pattern_type"]
     if kind_type == "faces":
         return "engine"
+    used = {"rectangular": ("direction", "direction2"), "circular": ("axis",), "mirror": ("plane",)}
+    if any(not option_frame(options, key).isIdentity() for key in used.get(kind, ())):
+        return "engine"  # FreeCAD's own read another body's reference as if it were this one's
     if kind == "mirror" and _flat_not_plane(options.get("plane")):
         return "engine"  # FreeCAD's Mirrored takes only a Plane surface as its mirror face
     if kind == "rectangular" and any(
@@ -1163,6 +1269,7 @@ def _update(obj, kind, options):
         "orientation": options["orientation"],
         "expressions": {k: v for k, v in options["expressions"].items() if v},
         "compute": options.get("compute", "optimized"),
+        "frames": _frames_now(options, owner_body(obj)),
     }
     if options.get("start_point") is not None:
         meta["start_point"] = float(options["start_point"])
@@ -1233,6 +1340,18 @@ def _expr(obj, prop, expr):
         obj.setExpression(prop, None)
 
 
+def _signed(obj, prop, formula, backwards):
+    """Which way a pattern goes (FreeCAD's Reversed): the sign of the distance or angle, and
+    with a formula the sign it has now. FreeCAD's distances are never negative: a parameter
+    that went from 20 to -20 failed the pattern ("Pattern length too small"), and an angle
+    of -90 still turned the +90 way (hunt of 2026-12-21)."""
+    if formula:
+        _expr(obj, prop, "(%s) < 0" % formula)
+        return
+    _expr(obj, prop, "")
+    _set(obj, prop, bool(backwards))
+
+
 def _symmetric_list_expression(quantity, offset_prop):
     """The Spacings walk as an expression of Offset, so the copies follow a parameter."""
     terms = []
@@ -1262,10 +1381,10 @@ def _native_direction(obj, options, suffix):
     if not symmetric:
         mode = "Extent" if distribution == "extent" else "Spacing"
         _set(obj, "Mode" + suffix, mode)
-        _set(obj, "Reversed" + suffix, distance < 0)
+        _signed(obj, "Reversed" + suffix, formula, distance < 0)
         _set(obj, "Occurrences" + suffix, occurrences)
         size = abs(distance)
-        wrapped = ("-(%s)" % formula if distance < 0 else formula) if formula else ""
+        wrapped = "abs(%s)" % formula if formula else ""
         if mode == "Extent":
             _expr(obj, offset_prop, "")
             _set(obj, length_prop, size)
@@ -1280,7 +1399,7 @@ def _native_direction(obj, options, suffix):
     # Symmetric: a walk of gaps, 0, s, .. (n-1)s, then over to -(n-1)s and back up to -s.
     step = abs(core.step_of(quantity, distance, distribution))
     _set(obj, "Mode" + suffix, "Spacing")
-    _set(obj, "Reversed" + suffix, False)
+    _signed(obj, "Reversed" + suffix, "", False)
     _set(obj, "Occurrences" + suffix, occurrences)
     _expr(obj, length_prop, "")
     if quantity > 1:
@@ -1312,11 +1431,11 @@ def _native_circular(obj, options):
         _set(obj, "Mode", "Extent")
         _set(obj, "Occurrences", occurrences)
         if ctype == "full":
-            _set(obj, "Reversed", False)
+            _signed(obj, "Reversed", "", False)
             _expr(obj, "Angle", "")
             _set(obj, "Angle", 360.0)
         else:
-            _set(obj, "Reversed", angle < 0)
+            _signed(obj, "Reversed", formula, angle < 0)
             _set(obj, "Angle", min(abs(angle), 360.0))
             _expr(obj, "Angle", ("abs(%s)" % formula) if formula else "")
         _expr(obj, "Offset", "")
@@ -1325,7 +1444,7 @@ def _native_circular(obj, options):
         return
     step = abs(angle) / (quantity - 1) if quantity > 1 else 0.0
     _set(obj, "Mode", "Spacing")
-    _set(obj, "Reversed", False)
+    _signed(obj, "Reversed", "", False)
     _set(obj, "Occurrences", occurrences)
     _expr(obj, "Angle", "")
     if quantity > 1:
@@ -1399,11 +1518,12 @@ class PatternFeature:
                 setattr(obj, prop, labels)
         add("App::PropertyLinkSub", "Faces", "The faces that are patterned")
         add("App::PropertyLinkList", "Originals", "The features that are patterned")
-        add("App::PropertyLinkSub", "Direction", "Direction 1")
-        add("App::PropertyLinkSub", "Direction2", "Direction 2")
-        add("App::PropertyLinkSub", "Axis", "Axis of a circular pattern")
-        add("App::PropertyLinkSub", "MirrorPlane", "Mirror plane")
-        add("App::PropertyLinkSub", "Path", "Path of a pattern on path")
+        # (global: they may be in another component, see option_frame)
+        add("App::PropertyLinkSubGlobal", "Direction", "Direction 1")
+        add("App::PropertyLinkSubGlobal", "Direction2", "Direction 2")
+        add("App::PropertyLinkSubGlobal", "Axis", "Axis of a circular pattern")
+        add("App::PropertyLinkSubGlobal", "MirrorPlane", "Mirror plane")
+        add("App::PropertyLinkSubGlobal", "Path", "Path of a pattern on path")
         if add("App::PropertyInteger", "Quantity", "Instances (the original included)"):
             obj.Quantity = 2
         if add("App::PropertyInteger", "Quantity2", "Instances in direction 2"):
@@ -1438,14 +1558,14 @@ class PatternFeature:
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             raise PatternError("A pattern needs a solid before it in the timeline.")
         if orphaned(obj):  # every feature it repeated was deleted: it adds nothing
-            obj.Shape = base.Shape.copy()
+            obj.Shape = _baked(base.Shape)
             set_note(obj, ORPHAN_NOTE)
             return
         if getattr(obj, WARNING_PROP, "") == ORPHAN_NOTE:
             set_note(obj, "")
         kind = kind_of(obj)
         if is_light(obj):  # its dialog shows the copies as shaded faces; OK builds them
-            obj.Shape = base.Shape.copy()
+            obj.Shape = _baked(base.Shape)
             return
         try:
             options = read_engine(obj)
@@ -1461,7 +1581,10 @@ class PatternFeature:
                 )
             else:
                 shape = base.Shape.copy()  # only Split Faces are repeated
-            obj.Shape = repeat_splits(obj, shape, moves)
+            # (baked: FreeCAD drops the placement of a shape a step is given. With no copy to
+            # join or cut, quantity 1 or every copy left out, the shape is the one before it,
+            # placed as its box or cylinder is, and the whole part jumped to the origin)
+            obj.Shape = _baked(repeat_splits(obj, shape, moves))
         except PatternError:
             raise
         except Exception as exc:
@@ -1646,6 +1769,7 @@ def read_engine(obj):
     options["distance2"] = obj.Distance2.Value
     options["angle"] = obj.Angle.Value
     options["suppressed"] = list(getattr(obj, "SuppressedCopies", []) or [])
+    options["frames"] = _frames_kept(obj, options)
     if options["pattern_type"] == "faces" and obj.Faces:
         options["objects"] = [(obj.Faces[0], sub) for sub in obj.Faces[1]]
     elif options["pattern_type"] == "features":
@@ -1670,7 +1794,7 @@ def all_placements(kind, options, tools=None, center=None):
     """Every copy's transform, suppressed ones included (Suppression shows them as dots)."""
     core.check_total(total_instances(kind, options))
     if kind == "rectangular":
-        _p, u1 = direction_of(options["direction"])
+        _p, u1 = option_direction(options, "direction")
         offsets1 = core.linear_offsets(
             options["quantity"],
             options["distance"],
@@ -1680,7 +1804,7 @@ def all_placements(kind, options, tools=None, center=None):
         offsets2 = [0.0]
         u2 = App.Vector()
         if options["direction2"] is not None:
-            _p, u2 = direction_of(options["direction2"])
+            _p, u2 = option_direction(options, "direction2")
             offsets2 = core.linear_offsets(
                 options["quantity2"],
                 options["distance2"],
@@ -1692,13 +1816,13 @@ def all_placements(kind, options, tools=None, center=None):
             moves.append(App.Placement(u1 * a + u2 * b, App.Rotation()))
         return moves
     if kind == "circular":
-        point, axis = axis_of(options["axis"])
+        point, axis = option_axis(options)
         angles = core.circular_angles(
             options["quantity"], options["angle"], options["circular_type"]
         )
         return [App.Placement(App.Vector(), App.Rotation(axis, a), point) for a in angles[1:]]
     if kind == "mirror":
-        point, normal = plane_of(options["plane"])
+        point, normal = option_plane(options)
         return [("mirror", point, normal)]
     if kind == "path":
         return path_placements(options, tools, center)
@@ -2192,8 +2316,7 @@ class _Path:
         vertex = Part.Vertex(point)
         for edge, length in zip(self.edges, self.lengths):
             dist, pairs, _info = edge.distToShape(vertex)
-            param = edge.Curve.parameter(pairs[0][0])
-            param = min(max(param, edge.FirstParameter), edge.LastParameter)
+            param = _on_edge(edge, edge.Curve.parameter(pairs[0][0]))
             along = _length_between(edge, edge.FirstParameter, param)
             if self._flipped(edge):
                 along = length - along
@@ -2225,6 +2348,25 @@ class _Path:
         raise PatternError("The pattern runs off the end of the path.")
 
 
+def _on_edge(edge, param):
+    """A curve's parameter within its edge. A circle's comes back between 0 and one turn,
+    while an arc across its start runs from, say, 330 to 390 degrees: the point at 0 was
+    taken for the arc's start, and the pattern began there (hunt of 2026-12-21)."""
+    first, last = edge.FirstParameter, edge.LastParameter
+    if param < first or param > last:
+        try:
+            curve = edge.Curve
+            turn = curve.period() if curve.isPeriodic() else 0.0
+        except Exception:
+            turn = 0.0
+        if turn > 0:
+            for near in (param + turn, param - turn, param + 2 * turn, param - 2 * turn):
+                if first - 1e-9 <= near <= last + 1e-9:
+                    param = near
+                    break
+    return min(max(param, first), last)
+
+
 def _length_between(edge, a, b):
     if abs(b - a) < 1e-12:
         return 0.0
@@ -2236,7 +2378,7 @@ def _length_between(edge, a, b):
 
 
 def path_placements(options, tools, center=None):
-    path = _Path(path_edges(options["path"]))
+    path = _Path(option_path(options))
     if options.get("start_point") is not None:
         start = float(options["start_point"]) * path.total
     else:
@@ -2268,7 +2410,7 @@ def auto_start_point(options, base=None, center=None):
     theirs). None until objects and path are picked. ``base``: see objects_center."""
     if not options.get("path") or not options.get("objects"):
         return None
-    path = _Path(path_edges(options["path"]))
+    path = _Path(option_path(options))
     if path.total <= 0:
         return None
     if center is None:
@@ -2278,7 +2420,7 @@ def auto_start_point(options, base=None, center=None):
 
 def start_point_at(options, share):
     """(point, tangent) in body coordinates of the path at `share` (0..1) of its length."""
-    path = _Path(path_edges(options["path"]))
+    path = _Path(option_path(options))
     return path.at(max(0.0, min(1.0, float(share))) * path.total)
 
 
@@ -2323,22 +2465,10 @@ def read(feature):
         options["compute"] = meta.get("compute", "identical")
         if kind == "mirror" and options["pattern_type"] == "bodies":
             options["operation"] = "join"
-    options["expressions"] = {
-        k: v for k, v in (meta.get("expressions") or {}).items() if _still_formula(feature, k)
-    }
+    from . import pattern_sizes
+
+    options["expressions"] = pattern_sizes.formulas(feature, meta.get("expressions") or {})
     return kind, options
-
-
-def _still_formula(feature, key):
-    props = {
-        "distance": ("Length", "Offset", "Distance"),
-        "distance2": ("Length2", "Offset2", "Distance2"),
-        "angle": ("Angle", "Offset"),
-        "quantity": ("Quantity",),
-        "quantity2": ("Quantity2",),
-    }.get(key, ())
-    engine = dict(feature.ExpressionEngine)
-    return any(p in engine for p in props)
 
 
 def _read_native(obj, kind, meta):
@@ -2393,6 +2523,7 @@ def _read_native(obj, kind, meta):
     elif kind == "mirror":
         link = obj.MirrorPlane
         options["plane"] = (link[0], (list(link[1]) or [""])[0]) if link else None
+    options["frames"] = _frames_kept(obj, options)
     return options
 
 
@@ -3010,6 +3141,7 @@ def read_body_pattern(obj):
     options["distance2"] = obj.Distance2.Value
     options["angle"] = obj.Angle.Value
     options["suppressed"] = list(getattr(obj, "SuppressedCopies", []) or [])
+    options["frames"] = _frames_kept(obj, options)
     options["objects"] = [(b, "") for b in source_bodies(obj) if b is not None]
     return options
 
@@ -3344,6 +3476,7 @@ def _build_body_copies(kind, options, feature, name=None):
             "kind": kind,
             "pattern_type": "bodies",
             "operation": "new_body",
+            "frames": _frames_now(options, source),
             "expressions": {k: v for k, v in options["expressions"].items() if v},
         },
     )

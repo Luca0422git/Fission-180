@@ -5,7 +5,7 @@ rounds a later-added fillet put at the opening, a wall now thicker than the roun
 wall the kernel gives back unshelled).
 
 FreeCAD's Thickness computes in C++ with OpenCASCADE alone: it ends in error, or silently gives
-the part back unshelled, where Fission 180's shell builds the walls. The dialog picks the right
+the part back unshelled or half shelled, where Fission 180's shell builds the walls. The dialog picks the right
 step when the shell is made or edited (shelling.needs_own_feature), but an edit of an EARLIER
 step (a fillet inserted before the shell by rolling the marker back, a fillet's radius changed,
 the extrude made taller) only recomputes the shell. Fusion has one shell; so after such a
@@ -19,7 +19,7 @@ has stepped back (something to redo): Ctrl+Z after the switch gives the broken s
 Ctrl+Y the switch.
 """
 
-from . import log, warn
+from . import log, picks, warn
 from . import transactions
 
 _busy = set()  # document names being repaired (a repair recomputes)
@@ -27,7 +27,7 @@ _busy = set()  # document names being repaired (a repair recomputes)
 
 def broken_native(doc):
     """FreeCAD Thickness steps of `doc` that do not shell their part: in error, or the part
-    given back unshelled."""
+    given back unshelled, or half of its inside left solid."""
     from . import shelling
 
     found = []
@@ -48,9 +48,38 @@ def broken_native(doc):
             if base is not None and not shape.isNull() and not base.Shape.isNull():
                 if shelling._unchanged(shelling.solid_of(base.Shape), shape):
                     found.append(obj)
+                elif _half_made(obj, base.Shape, shape):
+                    found.append(obj)
         except Exception:
             continue
     return found
+
+
+_MEASURED = []  # [(part, shell, answer)]: the last few _half_made() looked at
+
+
+def _half_made(obj, part, shape):
+    """True when the Thickness step's result is sound but not the shell of `part`: a part of
+    the inside left solid (a flat cut on the upper half of a post before its shell: solid
+    above, nothing said). Only parts whose curved sides end at flat ones are measured
+    (shelling._corner_faces), once for each result."""
+    from . import shelling
+
+    for known, made, answer in _MEASURED:
+        if known.isSame(part) and made.isSame(shape):
+            return answer
+    answer = False
+    if shelling._corner_faces(part):
+        base, names, options, _formulas = shelling.read(obj)
+        solid = shelling.solid_of(part)
+        faces = [part.getElement(n.lstrip("?")) for n in names]
+        inside, outside = shelling.thicknesses(options)
+        offset = -inside if inside > 0 else outside
+        kept = shelling._kept(solid, faces)
+        answer = shelling.misplaced(solid, kept, shape, offset, False, faces) is not None
+    _MEASURED.insert(0, (part, shape, answer))
+    del _MEASURED[16:]
+    return answer
 
 
 def repair(doc):
@@ -118,6 +147,8 @@ class _Observer:
             name = doc.Name
             if name in _busy or _in_history(doc):
                 return
+            if picks.operating(doc):
+                return  # (a step is on another face for a moment: after_operation)
             if not broken_native(doc):
                 return
             if _pending(doc):
@@ -130,6 +161,13 @@ class _Observer:
             QtCore.QTimer.singleShot(0, lambda: _later(name))
         except Exception as exc:
             warn("shell check after recompute failed: %s" % exc)
+
+
+def after_operation(doc):
+    """A timeline operation has settled which faces its steps rest on (timeline_ops.
+    recompute_kept, in its undo step): a shell that is still broken is switched now."""
+    if _observer is not None and not _in_history(doc) and broken_native(doc):
+        repair(doc)
 
 
 def _pending(doc):

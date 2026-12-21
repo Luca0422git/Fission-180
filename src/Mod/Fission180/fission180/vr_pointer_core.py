@@ -371,10 +371,11 @@ def rest_sample(trail, fast_deg_s=FAST_DEG_S, fast_m_s=FAST_M_S, mm_per_m=1000.0
     return trail[0]
 
 
-def ray_meets_box(origin, direction, box):
+def ray_meets_box(origin, direction, box, reach=None):
     """True when the ray from `origin` along `direction` passes through the box
-    (xmin, ymin, zmin, xmax, ymax, zmax), in front of the origin (the slab test)."""
-    t_near, t_far = 0.0, float("inf")
+    (xmin, ymin, zmin, xmax, ymax, zmax), in front of the origin (the slab test), and begins to
+    within `reach` (None: however far; direction one unit long)."""
+    t_near, t_far = 0.0, float("inf") if reach is None else float(reach)
     for axis in range(3):
         o, d = float(origin[axis]), float(direction[axis])
         low, high = float(box[axis]), float(box[axis + 3])
@@ -389,3 +390,18 @@ def ray_meets_box(origin, direction, box):
         if t_near > t_far:
             return False
     return True
+
+
+# -- how far round the laser a pick reaches ------------------------------------------------------
+PICK_ANGLE = 0.008  # of the distance: about half a degree, what a hand's shake needs
+PICK_LEAST_M, PICK_MOST_M = 0.003, 0.012
+
+
+def pick_reach(hit_m, unknown):
+    """Metres round the laser a pick reaches, `hit_m` metres away (None: nothing was hit yet:
+    `unknown`). An edge within it wins over the face beside it: with 6 mm everywhere a face under
+    12 mm across, held near, could not be picked at all ("That is an edge."). In steps of a quarter
+    millimetre, so a laser held still keeps its reach."""
+    if hit_m is None:
+        return unknown
+    return round(min(max(hit_m * PICK_ANGLE, PICK_LEAST_M), PICK_MOST_M) * 4000.0) / 4000.0

@@ -44,6 +44,17 @@ PARKED_ALWAYS = (
     "Std_DockOverlayToggleRight",
     "Std_DockOverlayToggleTop",
     "Std_DockOverlayToggleBottom",
+    # 0-6 turn FreeCAD's view (3: from the right). In Fusion a digit is only ever part of a
+    # number: a size typed with no tool open (it was refused, or closed) threw the part a
+    # beginner was looking at off the screen (2026-12-21). The ViewCube turns the view.
+    "Std_ViewIsometric",
+    "Std_ViewFront",
+    "Std_ViewTop",
+    "Std_ViewGroup",
+    "Std_ViewRight",
+    "Std_ViewRear",
+    "Std_ViewBottom",
+    "Std_ViewLeft",
 )
 
 
@@ -116,6 +127,12 @@ def bound_keys():
 def _run(name):
     import FreeCADGui as Gui
 
+    from . import held_key
+
+    if name not in REPEATING:
+        if held_key.repeats():  # the key is still held (Qt took its repeat for a new press)
+            return
+        held_key.watch()
     try:
         cmd = Gui.Command.get(name)
         from . import commands
@@ -186,7 +203,8 @@ def apply():
         # A key held a moment too long repeats (the keyboard's auto-repeat): E held opened
         # Extrude again and again, each time dropping the dialog before and with it the face
         # selected for it ("Pick a profile first", hunt_undo). A tool opens once per press;
-        # only Undo and Redo go on while held, as everywhere.
+        # only Undo and Redo go on while held, as everywhere. (Qt misses some repeats on
+        # Linux: _run drops those, held_key.)
         shortcut.setAutoRepeat(name in REPEATING)
         shortcut.activated.connect(lambda n=name: _run(n))
         _bound[normalise(key)] = (name, shortcut)

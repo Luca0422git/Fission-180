@@ -8,8 +8,10 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -64,6 +66,7 @@ class NameAndPathTests(Scratch):
     def test_clean_name_removes_what_file_systems_refuse(self):
         self.assertEqual(v.clean_name(' Brac<ket>:"/\\|?* v2 . '), "Bracket v2")
         self.assertEqual(v.clean_name("CON"), "CON_")
+        self.assertEqual(v.clean_name("aux.v2"), "aux_.v2")
         self.assertEqual(v.clean_name("..."), "")
         self.assertEqual(v.clean_name(None), "")
 
@@ -248,6 +251,47 @@ class PlainStoreTests(Scratch):
 
 @unittest.skipUnless(v.git_available(), "git is not installed")
 class GitStoreTests(Scratch):
+    def _locked(self, age):
+        project = os.path.join(self.root, "proj")
+        path = make_design(os.path.join(project, "Arm.FCStd"))
+        store = v.store_for(path, project, use_git=True)
+        store.record("first")
+        lock = os.path.join(project, ".git", "index.lock")
+        with open(lock, "w"):
+            pass
+        stamp = time.time() - age
+        os.utime(lock, (stamp, stamp))
+        make_design(path, bodies=2)
+        return store, lock
+
+    def test_the_lock_a_dead_git_left_does_not_end_the_versions(self):
+        """git stopped half-way (a power cut, the time running out on a slow drive) leaves
+        index.lock: from then on no design of the project folder got a version (2026-12-21)."""
+        store, lock = self._locked(age=4 * 3600)
+        self.assertEqual(store.record("second").number, 2)
+        self.assertFalse(os.path.exists(lock))
+
+    def test_the_lock_of_a_git_at_work_is_left_alone(self):
+        store, lock = self._locked(age=5)
+        with self.assertRaises(v.StoreError):
+            store.record("second")
+        self.assertTrue(os.path.exists(lock))
+
+    def test_our_own_git_out_of_time_takes_its_lock_along(self):
+        store, lock = self._locked(age=4 * 3600)
+
+        def slow(args, cwd, **_more):
+            with open(lock, "w"):
+                pass
+            error = v.StoreError("git could not run: timed out")
+            error.timed_out = True
+            raise error
+
+        with mock.patch.object(v, "_run_git", slow), self.assertRaises(v.StoreError):
+            store.record("second")
+        self.assertFalse(os.path.exists(lock))
+        self.assertEqual(store.record("second").number, 2)
+
     def test_project_folder_becomes_a_repository_and_versions_are_commits(self):
         project = os.path.join(self.root, "proj")
         path = make_design(os.path.join(project, "robots", "Arm.FCStd"))
@@ -668,6 +712,64 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class LinksFollowOrNothingMoves(Scratch):
+    """Moving, renaming or copying a design when a file with a link cannot be rewritten: it said
+    "moved", and the link was broken without a word (2026-12-21)."""
+
+    LINK = '<Object name="L"><XLink file="%s" name="B"/></Object>'
+
+    def setUp(self):
+        super().setUp()
+        self.wheel = make_design(os.path.join(self.root, "Wheel.FCStd"))
+        self.users = []
+        for name in ("Cart", "Truck"):
+            path = os.path.join(self.root, name + ".FCStd")
+            make_design(path)
+            v.write_design_xml(path, self.LINK % "Wheel.FCStd")
+            self.users.append(path)
+        self.sub = os.path.join(self.root, "sub")
+        os.makedirs(self.sub)
+        self.before = {p: v.read_design_xml(p) for p in self.users}
+
+    def held(self, name):
+        """The file `name` cannot be replaced (another program holds it)."""
+        real = os.replace
+
+        def replace(a, b):
+            if os.path.basename(b) == name:
+                raise PermissionError(13, "held by another program")
+            return real(a, b)
+
+        return mock.patch.object(v.os, "replace", replace)
+
+    def untouched(self):
+        self.assertTrue(os.path.isfile(self.wheel))
+        self.assertEqual({p: v.read_design_xml(p) for p in self.users}, self.before)
+        self.assertEqual(os.listdir(self.sub), [])
+
+    def test_move(self):
+        with self.held("Truck.FCStd"), self.assertRaises(v.StoreError) as caught:
+            v.move_design(self.wheel, self.sub, self.root, False)
+        self.assertIn("Truck", str(caught.exception))
+        self.untouched()
+        new, updated = v.move_design(self.wheel, self.sub, self.root, False)
+        self.assertEqual(sorted(updated), sorted(self.users))
+        self.assertIn('file="sub/Wheel.FCStd"', v.read_design_xml(self.users[0]))
+
+    def test_rename(self):
+        with self.held("Truck.FCStd"), self.assertRaises(v.StoreError):
+            v.rename_design(self.wheel, "Rim", self.root, False)
+        self.untouched()
+
+    def test_its_own_links(self):
+        with mock.patch.object(v, "write_design_xml", side_effect=OSError(28, "full")):
+            with self.assertRaises(v.StoreError):
+                v.move_design(self.users[0], self.sub, self.root, False)
+            with self.assertRaises(v.StoreError):
+                v.copy_design(self.users[0], self.sub)
+        self.untouched()
+
+
 class UnfinishedSaveTests(Scratch):
     """FreeCAD's save left as "<design>.FCStd.<uuid>" when its last rename was refused
     (Google Drive backing up Luca's Documents folder)."""
@@ -693,6 +795,29 @@ class UnfinishedSaveTests(Scratch):
         self.assertEqual(found[os.path.join(self.root, "test.FCStd")], [new, old])
         self.assertEqual(found[os.path.join(self.root, "the THING.FCStd")], [other])
         self.assertEqual(len(found), 2)
+
+    def test_a_recovery_copy_that_broke_off_is_not_offered(self):
+        """FreeCAD writes a recovery copy as "<key>.tmp.FCStd" first: killed in the middle of
+        that, the half copy was offered beside the whole one (2026-12-21)."""
+        folder = os.path.join(self.root, "recovery")
+        make_design(os.path.join(folder, "unsaved-Lamp.FCStd"))
+        with open(os.path.join(folder, "unsaved-Lamp.tmp.FCStd"), "wb") as handle:
+            handle.write(b"PK half")
+        with open(os.path.join(folder, "unsaved-Cut.FCStd"), "wb") as handle:
+            handle.write(b"PK half")
+        found = {e["key"]: e["whole"] for e in v.list_recovery(folder)}
+        self.assertEqual(found, {"unsaved-Lamp": True, "unsaved-Cut": False})
+
+    def test_a_hole_in_the_file_is_an_error_in_words(self):
+        """zlib's own exception ended Compare and the lists that read a design (2026-12-21)."""
+        path = os.path.join(self.root, "Hole.FCStd")
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("Document.xml", "<x/>" * 999)
+        with open(path, "r+b") as handle:
+            handle.seek(45)
+            handle.write(b"\xff" * 12)
+        self.assertIn("error", v.summary(path))
+        self.assertIsNone(v.thumbnail_bytes(path))
 
     def test_the_newest_complete_save_becomes_the_design(self):
         old = self.temp("test", self.UUIDS[0], 1000)
@@ -720,3 +845,14 @@ class UnfinishedSaveTests(Scratch):
         os.utime(design, (3000, 3000))
         self.assertIsNone(v.finish_save(design, now=5000))  # the design is newer
         self.assertIsNone(v.finish_save(design, since=4000, now=5000))  # not this save
+
+    def test_a_copy_over_the_design_that_stopped_half_way(self):
+        """The copy made when the rename is refused broke off (a full disk): the broken design
+        is newer than the whole temporary save, which was then never used (2026-12-21)."""
+        self.temp("test", self.UUIDS[0], 2000)
+        design = os.path.join(self.root, "test.FCStd")
+        with open(design, "wb") as handle:
+            handle.write(b"PK half copied")
+        os.utime(design, (3000, 3000))
+        self.assertTrue(v.finish_save(design, now=5000))
+        self.assertTrue(v.complete_save(design))

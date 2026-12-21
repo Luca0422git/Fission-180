@@ -33,7 +33,9 @@ def letter_starts_name(text):
     return len(text) == 1 and (text.isalpha() or text == "_")
 
 
-FORMULA_GOES_ON = ("+", "-", "*", "/", "(")
+# signs typed after a number that FreeCAD's number boxes misread: a decimal comma, inches,
+# feet, degrees
+UNIT_SIGNS = (",", '"', "'", "°")
 
 
 def field_key_starts_name(text, typed):
@@ -45,11 +47,13 @@ def field_key_starts_name(text, typed):
     new one ("Width=5mm" makes it), whatever key the letter is elsewhere. Before, only a
     letter that starts an EXISTING parameter did, so the first `Width=5mm` of a design ran
     Width's letters as tool keys. `typed`: what was typed into the box so far (None or blank:
-    nothing). After a number a letter is its unit ("12 mm"), unless an operator comes before
-    it ("2 * W...": the formula goes on in the text box)."""
+    nothing). After a number a letter is its unit ("2 in") or a name ("2 * W"), "," a decimal
+    comma ("20,5"): the text box reads those too. FreeCAD's box does not: it kept its own unit
+    behind them and left out what it did not understand, so "2 in" made a line of 2 mm, "20 mm"
+    one of 20 in in a design in inches, and "20,5" one of 205 mm, without a word."""
     so_far = (typed or "").rstrip()
     if so_far:
-        return so_far.endswith(FORMULA_GOES_ON) and letter_starts_name(text)
+        return letter_starts_name(text) or (text or "") in UNIT_SIGNS
     return text == "=" or letter_starts_name(text)
 
 
@@ -114,13 +118,14 @@ def rotate(p, centre, angle):
 def direction_point(start, pointer, length_=None, angle=None):
     """The end of a line from `start` towards `pointer`; a typed `length_` (mm) or
     `angle` (radians from the sketch's X axis) wins over the pointer's own. None when the
-    pointer is on the start and nothing is typed."""
+    pointer shows no direction (it is on the start) or no length (square to a typed angle)."""
     d = sub(pointer, start)
     if angle is not None:
         u = (math.cos(angle), math.sin(angle))
         if length_ is None:
-            # the pointer's distance along the typed direction (never backwards)
-            length_ = max(dot(d, u), 0.0)
+            # the pointer's distance along the typed direction; behind the start too: the
+            # angle typed holds, whichever side the pointer is on
+            length_ = abs(dot(d, u))
     else:
         u = unit(d)
         if u is None:

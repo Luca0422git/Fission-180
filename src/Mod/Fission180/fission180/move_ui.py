@@ -1266,6 +1266,8 @@ class MovePanel(BodyPanel):
             return
         if self.active == "objects":
             body = bodies.body_of(obj)
+            if body is None:
+                _tell_mesh(obj)
             if body is None or self._is_copy_body(body):
                 return
             first = not self.options["bodies"]
@@ -2123,6 +2125,20 @@ def _ref_text(obj, sub):
     body = bodies.body_of(obj)
     where = body.Label if body is not None else obj.Label
     return "%s of %s" % (sub.rstrip("0123456789"), where)
+
+
+def _tell_mesh(obj):
+    """A click on a mesh body did nothing, without a word: say how a mesh body is moved."""
+    try:
+        from . import commands, mesh
+
+        if mesh.is_mesh(obj):
+            commands.tell(
+                "Move/Copy moves solid bodies. A mesh body moves in its Insert Mesh dialog: "
+                "double-click its Insert Mesh in the timeline and drag the arrows."
+            )
+    except Exception as exc:
+        warn("Move/Copy: %s" % exc)
 
 
 class MoveCommand:

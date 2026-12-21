@@ -361,6 +361,8 @@ def _enable():
     _safely(lambda: __import__("fission180.selection_ui").selection_ui.enable())
     # No seam lines on round faces (Fusion has none): not drawn, so not picked (seam_view).
     _safely(lambda: __import__("fission180.seam_view").seam_view.enable())
+    # A finished sketch's lines seen on the dark view, not FreeCAD's near-black.
+    _safely(lambda: __import__("fission180.sketch_line_look").sketch_line_look.enable())
     _safely(_sketch_mode_on)
     _safely(lambda: __import__("fission180.text_ui").text_ui.enable())  # sketch text
     # Drawings: the DRAWING ribbon while a drawing's tab is active, clicks on its sheet.
@@ -410,6 +412,7 @@ def _disable():
         lambda: __import__("fission180.versions_ui").versions_ui.disable(),
         lambda: __import__("fission180.selection_ui").selection_ui.disable(),
         lambda: __import__("fission180.seam_view").seam_view.disable(),
+        lambda: __import__("fission180.sketch_line_look").sketch_line_look.disable(),
         lambda: __import__("fission180.touchpad_ui").touchpad_ui.disable(),
         lambda: __import__("fission180.touch_ui").touch_ui.disable(),
         lambda: __import__("fission180.orbit_ui").orbit_ui.disable(),

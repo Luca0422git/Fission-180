@@ -17,7 +17,7 @@ or Esc ends Measure only. It also ends when the sketch is finished."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, handles3d, hole_common, log, marker_core, measure, preview, taskui
+from . import commands, handles3d, hole_common, log, marker_core, measure, pointer, preview, taskui
 from . import neon_qss_panels, sketch_panel_buttons, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .neon_scene_core import Live
@@ -86,7 +86,7 @@ class _EscCloses(QtCore.QObject):
                 and event.type() == QtCore.QEvent.KeyPress
                 and event.key() == QtCore.Qt.Key_Escape
                 and not event.isAutoRepeat()
-                and QtWidgets.QApplication.activePopupWidget() is None
+                and pointer.open_popup() is None
                 and QtWidgets.QApplication.activeModalWidget() is None
             ):
                 panel = self.panel
@@ -498,6 +498,21 @@ class MeasurePanel:
             return self.mode() == "body"
         return False
 
+    def _drop_whole(self, obj, short, _point):
+        """A click on a whole body or component that is picked already drops it, like a
+        picked edge clicked again: FreeCAD selects the face the click landed on beside the
+        picked body, so it looked like a new pick and nothing happened. True when dropped."""
+        if self.mode() == "component":
+            whole = measure.component_of(obj)
+        elif self.mode() == "body":
+            whole = measure.body_of(obj) or obj
+        else:
+            return False
+        kept = [e for e in self.entities if whole is None or e.obj is not whole or e.sub]
+        dropped = len(kept) != len(self.entities)
+        self.entities = kept
+        return dropped
+
     def _add(self, obj, short, point, quiet=False):
         if self.sketch is not None and str(short).startswith("Constraint"):
             return False  # a sketch dimension or constraint symbol: nothing to measure
@@ -561,9 +576,11 @@ class MeasurePanel:
                     before = len(self.entities)
                     self.entities = [e for e in self.entities if self._selection_key(e) not in gone]
                     changed = len(self.entities) != before
-            for (obj, short, point), key in zip(now, keys):
-                if key in self._shown:
-                    continue
+            new = [pick for pick, key in zip(now, keys) if key not in self._shown]
+            if len(new) == 1 and self._drop_whole(*new[0]):
+                changed = True
+                new = []
+            for obj, short, point in new:
                 if self._add(obj, short, point):
                     changed = True
             self._sync()
@@ -752,6 +769,9 @@ class MeasurePanel:
                 if not hole_common.alive(e.obj):
                     continue
                 try:
+                    if e.kind == "component":
+                        fresh.append(measure.component_entity(e.obj))
+                        continue
                     fresh.append(self.entity(e.obj, e.sub, e.point, whole_body=e.kind == "body"))
                 except measure.MeasureError:
                     continue

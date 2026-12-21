@@ -61,6 +61,7 @@ class Player(FocusBack, QtWidgets.QDialog):
         self.last_tick = None
         self.dragging = False
         self.gone = False  # its design was closed (design_gone)
+        self.compared = None  # what the finished simulation left against the part (once)
         layout = QtWidgets.QVBoxLayout(self)
         what = QtWidgets.QLabel("Operations: " + ", ".join(labels))
         what.setWordWrap(True)
@@ -250,6 +251,10 @@ class Player(FocusBack, QtWidgets.QDialog):
                     ", ".join(core.fmt(c, 1) for c in first["point"]),
                 )
             )
+        gouge = self.part_check() if play.done() else None
+        if gouge:
+            lines.append(gouge)
+        before = self.collisions.text()
         if lines:
             self.collisions.setStyleSheet("color: #ff8a80;")
             self.collisions.setText("\n".join(lines))
@@ -258,8 +263,45 @@ class Player(FocusBack, QtWidgets.QDialog):
             self.collisions.setText(
                 "No rapid move into the stock, and no shoulder, shaft or holder in it, so far."
                 if not play.done()
-                else "No rapid move went into the stock, and no shoulder, shaft or holder did."
+                else "No rapid move went into the stock, no shoulder, shaft or holder did, and "
+                "nothing was cut into the part."
             )
+        if self.collisions.text() != before:
+            # (a longer message: the player grows, the safety note under it is not cut off)
+            self.adjustSize()
+
+    def part_check(self):
+        """The sentence when the finished simulation cut into the part, or "" (worked out once:
+        Fusion's comparison with the model; before, only the AI's Simulate told it)."""
+        if self.compared is None:
+            self.compared = ""
+            try:
+                cam = _cam()
+                model = cam.part_heights(self.setup, self.playback.stock)
+                found = cam.compare_with_part(self.playback.stock, model)["gouges"]
+                if found["cells"]:
+                    kinds = set()
+                    for item in self.playback.operations:
+                        op = self.doc.getObject(item.get("name") or "")
+                        if op is not None and cam.is_op(op):
+                            kinds.add(cam.op_data(op)["kind"])
+                    self.compared = (
+                        "The tool cut into the part: up to %s mm deep over %s mm2, the deepest at "
+                        "(%s). Check the operations' picks, heights and stock to leave."
+                        % (
+                            core.fmt(found["deepest_mm"], 2),
+                            core.fmt(found["area_mm2"], 1),
+                            ", ".join(core.fmt(c, 1) for c in found["at"]),
+                        )
+                    )
+                    if kinds & set(cam.INTENDED_CUTS):
+                        self.compared += (
+                            " (2D Chamfer, Trace and Engrave cut the part's edges on purpose: "
+                            "that much of it is expected.)"
+                        )
+            except Exception as exc:
+                warn("simulate: comparing with the part: %s" % exc)
+        return self.compared
 
     def closeEvent(self, event):
         self._put_back()

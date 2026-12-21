@@ -5,12 +5,12 @@ clicked from below, then MODIFY > Shell. FreeCAD's Thickness with Join Intersect
 part back unshelled, "valid" and without an error (found by plastic-1). Inside Sharp: the part
 has no inside corner, so sharp inside walls are the rounded ones (shelling._thick, since the
 2026-12-17 bug hunt; it was refused with "choose Rounded"): built, by Fission 180's own step.
-Both Sharp: refused, the reason said (the outside wall's sharp corners), the preview keeps the
-inside wall, OK waits. Shell Type Rounded: the open half pipe (FreeCAD's Thickness, Join
+Both Sharp: built too since the 2026-12-21 bug hunt (it was refused with "choose Rounded"). Shell Type Rounded: the open half pipe (FreeCAD's Thickness, Join
 Arc); OK. Edited from the timeline to Sharp: the same walls, OK; Ctrl+Z (Rounded again),
 Ctrl+Z (the half pipe), Ctrl+Y.
   base: pi * 20^2 / 2 * 60
   inside rounded wall t: pi * (400 - (20 - t)^2) / 2 * (60 - 2t) + pi * 400 / 2 * t * 2
+  the sharp outside wall t: pi * (20 + t)^2 / 2 * (60 + 2t) less the base
 """
 import math
 
@@ -26,11 +26,15 @@ V = App.Vector
 s = {}
 BOTTOM = V(30, 5, 0)
 BASE = math.pi * 400 / 2 * 60
-SHARP = "Sharp corners cannot be built here"
 
 
 def rounded(t):
     return math.pi * (400 - (20 - t) ** 2) / 2 * (60 - 2 * t) + math.pi * 400 * t
+
+
+def both(t):
+    outer = math.pi * (20 + t) ** 2 / 2 * (60 + 2 * t)
+    return rounded(t) + outer - BASE
 
 
 def msg(p):
@@ -96,20 +100,15 @@ def sharp_inside():
         sd.choose(p.direction, "Both")
 
 
-def both_refused():
+def both_built():
+    """(refused until 2026-12-21: the kernel gives the half pipe up as it is, and builds both
+    walls with its round side split in two: shelling._by_splitting)"""
     p = sd.shell_panel()
-    h.check("Both Sharp: the dialog says why", SHARP in msg(p), msg(p))
-    h.check("and what to choose", "Rounded" in msg(p), msg(p))
+    h.check("Both Sharp: no complaint", msg(p) == "", msg(p))
     v = h.solid_volume()
-    h.check("Both Sharp: the preview keeps the inside wall", sd.close(v, rounded(1)), v)
-    h.task_button("OK")
-
-
-def ok_refused():
-    p = sd.shell_panel()
-    h.check("OK waits", p is not None and bool(Gui.Control.activeDialog()))
-    h.check("the reason is still shown", SHARP in msg(p), msg(p))
-    sd.no_popups("OK on Sharp")
+    h.check("Both Sharp: 1 mm inside and 1 mm outside", sd.close(v, both(1)), (v, both(1)))
+    h.check("Both Sharp: one valid solid", h.body().Shape.isValid())
+    h.shot("2-sharp-both")
     if p:
         sd.choose(p.direction, "Inside")
         sd.choose(p.shell_type, "Rounded")
@@ -192,8 +191,7 @@ h.run(
         pick_bottom,
         shell_with_bottom,
         sharp_inside,
-        both_refused,
-        ok_refused,
+        both_built,
         rounded_preview,
         made,
         edit_open,

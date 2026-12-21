@@ -49,14 +49,14 @@ function New-Fake($name) {
     $fake = Join-Path $root "fake"
     $payload = Join-Path $root "payload"
     New-Item -ItemType Directory -Path (Join-Path $fake "bin") -Force | Out-Null
-    Copy-Item $dummy (Join-Path $fake "bin\Fission180.exe")
+    Copy-Item -LiteralPath $dummy -Destination (Join-Path $fake "bin\Fission180.exe")
     Write-File (Join-Path $fake "Mod\Fission180\InitGui.py") "old init"
     Write-File (Join-Path $fake "Mod\Fission180\fission180\a_first.py") "OLD"
     Write-File (Join-Path $fake "Mod\Fission180\fission180\old_only.py") "only in the old version"
     Write-File (Join-Path $payload "Fission180\InitGui.py") "new init"
     Write-File (Join-Path $payload "Fission180\fission180\a_first.py") "NEW"
     Write-File (Join-Path $payload "Fission180\fission180\zz_last.py") "brand new"
-    Copy-Item $updateScript (Join-Path $payload "install_update.ps1")
+    Copy-Item -LiteralPath $updateScript -Destination (Join-Path $payload "install_update.ps1")
     return @{ Root = $root; Fake = $fake; Payload = $payload; Mod = (Join-Path $fake "Mod\Fission180") }
 }
 
@@ -152,6 +152,23 @@ try {
     Check ((Read-File (Join-Path $t.Mod "InitGui.py")) -eq "old init") "the module was not touched"
     $r = Run-Script $t.Payload @("-RunInstaller", (Join-Path $installerDir "missing.exe"), "-Quiet", "-NoDialog")
     Check ($r.Code -eq 1) "a missing installer is an error"
+
+    # 6. brackets and an accent in the folder's name; another Fission 180 open in a folder whose
+    # name starts the same (both stopped the update)
+    Write-Host "== a folder called [new] Pi$([char]0xE8)ce, and Fission 180 open in a neighbour folder"
+    $t = New-Fake "six [new] Pi$([char]0xE8)ce"
+    $neighbour = $t.Fake + "-beta"
+    New-Item -ItemType Directory -Path (Join-Path $neighbour "bin") -Force | Out-Null
+    $other = Join-Path $neighbour "bin\Fission180.exe"
+    Copy-Item -LiteralPath (Join-Path $env:SystemRoot "System32\PING.EXE") -Destination $other
+    $open = Start-Process -FilePath $other -ArgumentList "-n", "60", "127.0.0.1" -PassThru -WindowStyle Hidden
+    try {
+        $r = Run-Script $t.Payload @("-Target", $t.Fake, "-Restart", "-Quiet", "-NoDialog")
+        Check ($r.Code -eq 0) "exit code 0"
+        Check ((Read-File (Join-Path $t.Mod "InitGui.py")) -eq "new init") "the new version is in"
+        Check (Wait-ForFile (Join-Path $t.Fake "bin\restarted.txt")) "Fission180.exe was started again"
+        Check (-not $open.HasExited) "the Fission 180 next door still runs"
+    } finally { try { $open.Kill() } catch { } }
 }
 finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

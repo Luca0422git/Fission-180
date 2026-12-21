@@ -170,7 +170,7 @@ def elements(view):
     i = 0
     while i < 5000:
         try:
-            edge = view.getEdgeBySelection("Edge%d" % i)
+            edge = drawing.view_edge(view, "Edge%d" % i)
         except Exception:
             break
         if edge is None:
@@ -192,7 +192,7 @@ def elements(view):
     i = 0
     while i < 5000:
         try:
-            vertex = view.getVertexBySelection("Vertex%d" % i)
+            vertex = drawing.view_vertex(view, "Vertex%d" % i)
         except Exception:
             break
         if vertex is None:
@@ -371,7 +371,14 @@ def page_point(view, anchor):
     local = anchor.get("local") or anchor_point(anchor)
     if local is None:
         return None
-    return drawing.local_to_page(view, local)
+    return _shown_page_point(view, local)
+
+
+def _shown_page_point(view, local):
+    """A point of a view on the sheet, where its broken view shows it when it has one."""
+    from . import drawing_carry
+
+    return drawing.local_to_page(*drawing_carry.shown_at(view, local))
 
 
 def _tangent_on_page(view, anchor):
@@ -450,6 +457,8 @@ def prims_of(obj, data=None, page=None, spoken=False):
         f = drawing.local_to_page(view, centre_point(anchor))
         axis = data.get("axis", "x")
         value = ac.ordinate_value(o, f, axis, s)
+        o = _shown_page_point(view, centre_point(origin))
+        f = _shown_page_point(view, centre_point(anchor))
         return ac.ordinate(f, place, axis, value_text(page, value), standard)
     if kind == "arc":
         if view is None or not anchor:
@@ -504,11 +513,28 @@ def save(obj, data):
         drawing._add(obj, "App::PropertyString", "Fission180AnnoKind", data.get("kind", ""))
 
 
+def _note_sources(view, data):
+    """What part's edge each anchor is on, noted as the annotation is made: noted by the look
+    after it (follow), it went into the next command's undo step, and Ctrl+Z then took back
+    that note and nothing a person could see."""
+    if view is None or not drawing.has_geometry(view):
+        return
+    from . import drawing_track
+
+    elems = None
+    for key in ("anchor", "origin"):
+        anchor = data.get(key)
+        if isinstance(anchor, dict) and anchor.get("ref") and not anchor.get("src"):
+            elems = elements(view) if elems is None else elems
+            data[key] = drawing_track.follow_anchor(view, anchor, elems) or anchor
+
+
 def add_annotation(page, data, view=None):
     """A new annotation on a drawing's sheet (one TechDraw symbol)."""
     doc = page.Document
     data = dict(data)
     data["view"] = view.Name if view is not None else ""
+    _note_sources(view, data)
     obj = doc.addObject(drawing.SYMBOL, "Annotation")
     drawing._mark(obj, ANNOT_TYPE)
     if view is not None:
@@ -559,6 +585,34 @@ def update_annotation(obj, data):
     if obj.Label != label:
         obj.Label = label
     render(obj, data)
+
+
+MEASURED = ("ordinate", "arc", "holenote")  # what gives a number: not shown once its edge is gone
+
+
+def _show_measured(obj, data, view):
+    """An ordinate, arc length or hole note whose edge or hole is gone is hidden (its number would
+    be of nothing), and shown again when the edge is back (Undo). True when that changed."""
+    from . import drawing_track
+
+    if not drawing.has_geometry(view):
+        return False
+    if data.get("kind") == "holenote":
+        from . import drawing_holenote
+
+        if not data.get("hole3d"):
+            return False
+        gone = drawing_holenote.identify_again(view, data["hole3d"]) is None
+    else:
+        gone = any(drawing_track.anchor_gone(view, data.get(key)) for key in ("anchor", "origin"))
+    was = bool(drawing._get(obj, "Fission180EdgeGone", False))
+    if gone == was:
+        return False
+    drawing._add(obj, "App::PropertyBool", "Fission180EdgeGone", gone)
+    drawing._set_shown(obj, not gone)
+    if gone:
+        drawing_track.note_hidden(obj)
+    return True
 
 
 def follow(page, geometry=False):
@@ -612,12 +666,16 @@ def follow(page, geometry=False):
             if dirty:
                 save(obj, data)
             changed |= render(obj, data) or dirty
+            if geometry and data.get("kind") in MEASURED and view is not None:
+                changed |= _show_measured(obj, data, view)
         except Exception as exc:
             warn("annotation %s: %s" % (getattr(obj, "Label", "?"), exc))
     return changed
 
 
 def to_dxf(dxf, obj, spoken=False):
+    if not drawing._get(obj, "Visibility", True):
+        return
     data = annotation_data(obj)
     layer = DXF_LAYERS.get(data.get("kind"), "TEXT")
     dxf.layer("SYMBOLS", 5)

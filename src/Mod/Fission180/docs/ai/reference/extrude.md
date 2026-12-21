@@ -15,7 +15,7 @@ Extrude a sketch's areas into a solid (Fission 180's Extrude). distance goes alo
 |---|---|---|---|---|---|
 | `profile` | string |  |  |  | id of a create_sketch step |
 | `regions` | array of arrays |  |  | at least 1 item(s) |  |
-| `distance` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  |  |  | a minus goes the other way, as flip does (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `operation` | `join` \| `cut` \| `intersect` \| `new_body` |  | `"join"` |  | join adds to the current body, cut removes from it, intersect keeps only the overlap, new_body makes a separate body |
 | `direction` | `one_side` \| `symmetric` \| `two_sides` |  | `"one_side"` |  |  |
 | `distance2` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |

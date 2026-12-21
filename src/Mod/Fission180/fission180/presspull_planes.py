@@ -80,8 +80,11 @@ def _plausible(base, result, area, distance):
 
 def solid_offset(solid, distance):
     """Every face of `solid` moved by `distance`, sharp corners: the solid's offset."""
+    from . import shelling
+
     try:
-        out = solid.makeOffsetShape(distance, TOL, False, False, 0, 2, False)
+        # (through Shell's guard: some parts crash FreeCAD here, shelling._meets_twice)
+        out = shelling._kernel_offset(solid, distance, 2)
     except Exception:
         return None
     if out.isNull() or len(out.Solids) != 1:

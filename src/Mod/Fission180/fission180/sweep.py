@@ -184,15 +184,15 @@ def single(options):
 
 # -- profiles ---------------------------------------------------------------------------------
 def check_profiles(profiles):
-    profiles = normalize(profiles)
+    profiles = extrude.settle_whole(normalize(profiles))
     if not profiles:
         raise SweepError("Select a profile: click inside a sketch area or on a flat face.")
     for obj, sub in profiles:
         faces = extrude.local_faces(obj, sub)
         if not faces:
-            raise SweepError(
-                "%s has no closed area to sweep. Close the sketch's outline." % obj.Label
-            )
+            from .sketch_open_ends import no_area
+
+            raise SweepError(no_area(obj, "sweep"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
                 raise SweepError("Only flat faces can be swept. Pick a flat face or a sketch.")
@@ -525,6 +525,62 @@ def _straight_pair(path, rail):
     return path.is_straight() and rail.is_straight()
 
 
+def _turned(v, axis, angle):
+    """v turned about the unit axis by angle (radians)."""
+    c, s = math.cos(angle), math.sin(angle)
+    return v * c + axis.cross(v) * s + axis * (axis.dot(v) * (1.0 - c))
+
+
+def check_folds(spine, wires, turn=0.0):
+    """Raise SweepError when the profile, carried square to the path, runs backwards through
+    itself: the path bends round a centre that lies inside the profile (its radius smaller
+    than the profile reaches that way). OpenCASCADE builds that all the same, inside out: a
+    5 mm round swept round a 3 mm bend had -740 mm3 and the step said it was made. `spine`:
+    the curves.Path from the profile on; `wires`: the profile's curves; `turn`: the twist in
+    degrees over the whole path."""
+    start = spine.start
+    points = [p - start for w in wires for e in w.Edges for p in e.discretize(Number=40)]
+    done = 0.0
+    old = None
+    for edge in spine.wire().OrderedEdges:
+        a, b = edge.FirstParameter, edge.LastParameter
+        reverse = edge.Orientation == "Reversed"
+        line = edge.Curve.TypeId in ("Part::GeomLine", "Part::GeomLineSegment")
+        count = 1 if line else 32
+        for k in range(count + 1):
+            u = b - (b - a) * k / count if reverse else a + (b - a) * k / count
+            t = edge.tangentAt(u).normalize() * (-1.0 if reverse else 1.0)
+            if old is not None:
+                axis = old.cross(t)
+                if axis.Length > 1e-12:
+                    angle = math.atan2(axis.Length, old.dot(t))
+                    axis.normalize()
+                    points = [_turned(p, axis, angle) for p in points]
+            old = t
+            if line:
+                continue
+            try:
+                bend = edge.curvatureAt(u)
+                if bend < 1e-9:
+                    continue
+                inward = (edge.centerOfCurvatureAt(u) - edge.valueAt(u)).normalize()
+            except Exception:
+                continue
+            here = points
+            if abs(turn) > 1e-9:
+                share = (done + edge.Length * k / count) / max(spine.length, 1e-9)
+                here = [_turned(p, t, math.radians(turn) * share) for p in points]
+            reach = max(p.dot(inward) for p in here)
+            if reach * bend > 1.0 + 1e-3:
+                raise SweepError(
+                    "The path bends tighter than the profile is wide: its radius is %.2f mm "
+                    "there and the profile reaches %.2f mm to the inside of the bend, so the "
+                    "sweep would run through itself. Make the bend rounder or the profile "
+                    "smaller." % (1.0 / bend, reach)
+                )
+        done += edge.Length
+
+
 def _sweep_side(faces, spine, options, turn, rail=None, surface=None):
     """Solid of one side: `spine` starts at the profile."""
     orientation = options["orientation"]
@@ -568,8 +624,9 @@ def _fuse(solids):
     return result
 
 
-def tool_shape(profiles, path_refs, rail_refs, options):
-    """The swept solid (global coordinates), as the preview adds or removes it."""
+def tool_shape(profiles, path_refs, rail_refs, options, folds=False):
+    """The swept solid (global coordinates), as the preview adds or removes it. folds: True
+    builds a sweep that runs through itself too (a step of an older design keeps its shape)."""
     options = options_with_defaults(options)
     check_options(options)
     profiles = check_profiles(profiles)
@@ -592,6 +649,10 @@ def tool_shape(profiles, path_refs, rail_refs, options):
         if rail.closed != path.closed:
             raise SweepError("The guide rail must be open or closed like the path.")
     turn = options["twist"] if single(options) else 0.0
+    if not folds and single(options) and options["orientation"] == "perpendicular":
+        wires = [w for f in faces for w in _wires_of(f)[:1]]
+        for spine, sign in layout.side_paths():
+            check_folds(spine, wires, turn * sign * spine.length / (layout.side1 + layout.side2))
     split = abs(options["taper"]) > 1e-9 and single(options)
     split = split or (rail is not None and options["scaling"] != "none")
     if not layout.two_sides or not split:
@@ -801,7 +862,7 @@ class SweepFeature:
         profiles = _links(obj.Profiles)
         path = _links(obj.Path)
         rail = _links(obj.GuideRail)
-        tool = tool_shape(profiles, path, rail, options)
+        tool = tool_shape(profiles, path, rail, options, folds=True)
         body = owner_body(obj)
         if body is not None:
             inverse = body.getGlobalPlacement().inverse()
@@ -897,6 +958,8 @@ def _native_profile(profiles, body):
     if owner_body(obj) is not body or obj is body:
         return None
     if is_sketch(obj):
+        if extrude.has_open_line(obj):
+            return None  # (FreeCAD's Pipe takes the whole sketch and fails on the open line)
         try:
             whole = {k for k in (extrude.key(p) for p in extrude.expand_whole([(obj, "")]))}
             picked = {extrude.key(p) for p in extrude.expand_whole(profiles)}
@@ -1189,6 +1252,7 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         feature.Refine = True
         _apply_expressions(feature, options)
     meta = load_meta(feature)
+    before_profiles = meta.get("profiles")
     meta.update(
         {
             "v": 1,
@@ -1207,6 +1271,9 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         }
     )
     _save_meta(feature, meta)
+    from . import sketch_area_id
+
+    sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
     if hide:
         hide_sketches(profiles, path_refs, rail_refs)
 

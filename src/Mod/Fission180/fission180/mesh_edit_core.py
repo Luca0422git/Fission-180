@@ -139,6 +139,14 @@ def decode(text):
     return edit
 
 
+def moved(edit, point, vector):
+    """The edit on a body that was moved: `point` and `vector` move a place and a direction."""
+    edit = dict(edit, picks=[point(p) for p in edit.get("picks") or []])
+    if "vector" in edit:
+        edit["vector"] = list(vector(edit["vector"]))
+    return edit
+
+
 def describe(edit):
     """'Move: 12 faces, 0, 0, 2 mm' for the dialog's list of edits."""
     count = len(edit.get("picks") or [])
