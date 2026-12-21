@@ -1135,6 +1135,7 @@ def _contour_parts(fr, chosen):
                     "base": [[index, [sub]]],
                     "side": "inside" if inside else "outside",
                     "bottom": round(z, 6),
+                    "closed": True,
                 }
             )
         elif sub.startswith("Edge"):
@@ -1160,14 +1161,21 @@ def _contour_parts(fr, chosen):
             edges = [e for _n, e in group]
             z = min(e.BoundBox.ZMin for e in edges)
             side = "outside"
+            closed = False
             try:
                 wire = Part.Wire(Part.__sortEdges__(edges))
-                if wire.isClosed() and _material_outside(shape, edges, z):
+                closed = wire.isClosed()
+                if closed and _material_outside(shape, edges, z):
                     side = "inside"
             except Exception:
                 pass
             parts.append(
-                {"base": [[index, [n for n, _e in group]]], "side": side, "bottom": round(z, 6)}
+                {
+                    "base": [[index, [n for n, _e in group]]],
+                    "side": side,
+                    "bottom": round(z, 6),
+                    "closed": closed,
+                }
             )
     return parts
 
@@ -1355,6 +1363,8 @@ def plan(op, fr=None):
                 )
     if kind == "drill":
         _check_drill_fits(tool, options, heights, resolved["parts"])
+    if kind == "contour2d":
+        _check_contour_sides(options, heights, resolved["parts"])
     depth = heights["top"] - heights["bottom"]
     if kind == "drill":
         start = core.drill_start(heights, fr.stock_box)
@@ -1423,6 +1433,36 @@ def plan(op, fr=None):
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
         _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
     return {"parts": core.engine_plan(kind, options, env), "heights": heights, "warnings": warnings}
+
+
+def _check_contour_sides(options, heights, parts):
+    """2D Contour: refused with why where FreeCAD would fail without a word a person can use,
+    or where the tool would run through the part.
+    - An open edge (not a whole loop) FreeCAD follows only from above it: with the Bottom Height
+      at the edge it said "Profile.ERROR: Check edge selection and Final Depth requirements".
+    - Machine the Other Side on a whole loop of the part puts the tool on the part's side of
+      it (Fission 180 finds the waste side from the solid): before, a 20 mm deep cut all round
+      the part's outline, or round a hole's wall."""
+    hs = options["heights"]
+    for part in parts:
+        if part.get("closed"):
+            continue
+        bottom = heights["bottom"]
+        if part.get("bottom") is not None and hs["bottom"]["from"] == "selection":
+            bottom = float(part["bottom"]) + float(hs["bottom"]["offset"])
+        if part.get("bottom") is not None and bottom > float(part["bottom"]) - 0.01:
+            raise CamError(
+                "The picked edges are not a whole loop, and FreeCAD's 2D Contour follows an "
+                "open edge only down from it: set the Bottom Height lower than the edge (Heights "
+                "tab: Selected contour(s) with an offset of, say, -2 mm), or pick the whole loop "
+                "(one click on an edge takes its loop)."
+            )
+    if options["geometry"].get("flip_side") and any(p.get("closed") for p in parts):
+        raise CamError(
+            "Machine the Other Side puts the tool on the part's side of the picked loop: it would "
+            "cut into the part. Fission 180 already keeps the tool on the waste side (outside an "
+            "outline, inside a hole or pocket): untick Machine the Other Side."
+        )
 
 
 def _check_drill_fits(tool, options, heights, parts):

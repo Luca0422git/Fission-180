@@ -259,6 +259,50 @@ def _checks():
     _parallel_rim(cam, core)
     _picks_gone(cam, core)
     _slot_every_edge(cam, core)
+    _contour_sides(cam, core)
+
+
+def _contour_sides(cam, core):
+    """2D Contour: one edge of the outline (an open edge) with the Bottom at the edge: a plain
+    reason (before: FreeCAD's "Profile.ERROR: Check edge selection and Final Depth
+    requirements"); 2 mm lower it is cut on the waste side. Machine the Other Side on the
+    whole outline: refused (before: a 20 mm deep cut all round the part)."""
+    doc, body = make_doc(part_shape(), "HuntSides")
+    shape = body.Shape
+    one = [
+        "Edge%d" % i
+        for i, e in enumerate(shape.Edges, 1)
+        if abs(e.BoundBox.ZMin - 20) < 1e-6 and e.BoundBox.ZLength < 1e-6 and e.BoundBox.YMax < 1e-6
+    ]
+    bottom = faces(shape, lambda f: abs(f.BoundBox.ZMax) < 1e-6)
+    setup = cam.create_setup(doc, {"stock": {"side": 6, "top": 1}})
+    long_mill = core.make_tool(
+        "flat", 6, flute_length=30, shoulder_length=31, body_length=40, overall_length=60
+    )
+    for refs, options, expect, what in (
+        ([(body, one[0])], {}, "not a whole loop", "one edge, Bottom at the edge"),
+        (
+            [(body, bottom[0])],
+            {"geometry": {"flip_side": True}},
+            "Machine the Other Side",
+            "the outline with Machine the Other Side",
+        ),
+    ):
+        op = cam.add_operation(setup, "contour2d", refs, dict(options, tool=long_mill))
+        errors = cam.generate([op])
+        _print(expect in (errors.get(op.Name) or ""), "2D Contour refused: " + what, errors)
+        cam.delete_operation(op)
+    op = _made(
+        cam,
+        setup,
+        "contour2d",
+        [(body, one[0])],
+        {"tool": long_mill, "heights": {"bottom": {"from": "selection", "offset": -2.0}}},
+        "2D Contour of one edge, 2 mm down",
+    )
+    _s, _p, compared = simulate(cam, setup, [op])
+    _print(compared["gouges"]["cells"] == 0, "one edge: cut on the waste side", compared["gouges"])
+    App.closeDocument(doc.Name)
 
 
 def _slot_every_edge(cam, core):
