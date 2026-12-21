@@ -76,6 +76,22 @@ class Match(unittest.TestCase):
         self.assertEqual(core.match(LENS, current, {"InternalFace1": 0.0}), "InternalFace1")
         self.assertIsNone(core.match(LENS, current, {"InternalFace1": 4.0}))
 
+    def test_not_by_the_point_when_asked(self):
+        # a whole-sketch step (keep_whole): a sketch drawn again in the same place is not
+        # taken for the same areas (2026-12-20 report, issue 3)
+        other = sig([("g7", "l"), ("g8", "l"), ("g9", "l")], (6, 0), 90)
+        current = {"InternalFace1": other}
+        gaps = {"InternalFace1": 0.0}
+        self.assertIsNone(core.match(LENS, current, gaps, by_point=False))
+        self.assertEqual(core.match_all(LENS, current, gaps, by_point=False), [])
+        moved = {"InternalFace1": sig([("g1", "l"), ("g2", "l")], (9, 0), 80)}
+        self.assertEqual(core.match(LENS, moved, {}, by_point=False), "InternalFace1")
+
+    def test_redrawn(self):
+        self.assertTrue(core.redrawn([LEFT, LENS], ["g5", "g6"]))
+        self.assertFalse(core.redrawn([LEFT, LENS], ["g2", "g6"]))
+        self.assertFalse(core.redrawn([{"bounds": []}], ["g6"]))  # (nothing known: no)
+
     def test_no_bounds_remembered_goes_by_the_point_and_takes_the_smallest(self):
         old = {"bounds": [], "point": [1.0, 1.0], "area": 3.0}
         plate = sig([("g1", "l")], (0, 0), 400)
