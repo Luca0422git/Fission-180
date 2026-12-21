@@ -29,6 +29,9 @@ and "sketch modify hunt done <n>" at the end.
    longer equal (each was tied to that one).
 10. Mirror of a sloped slot, an arc slot or an ellipse did not hold the copy (1 to 3 degrees of
    freedom left), and a level slot's ties were partly redundant ("Delete one of them").
+11. A spline's or conic's own lines were left behind: Delete left a conic's two guide lines and a
+   spline's tangent handles lying there, Move/Copy and Scale did not take them along, and the AI's
+   move_copy left all of a spline's fit and control points where they were.
 """
 
 import FreeCAD as App
@@ -557,6 +560,70 @@ def case_mirror_holds_the_copy():
         )
         _print(_shape(sk)[0][: len(shape)] == shape, "Mirror of %s moves nothing" % name)
         _close()
+
+
+# -- 11: what belongs to a spline goes with it --------------------------------------------------
+def _with_handle(host):
+    """A fit point spline (curve 1) with a tangent handle at (20, 15)."""
+    from fission180 import sketch_spline_handle as handles
+
+    _call(host, "new_design", {"name": "HuntHandle"})
+    _call(host, "create_sketch", {"plane": "XY", "geometry": [{"line": [-10, -30, 60, -30]}]})
+    points = [[0, 0], [20, 15], [40, -5], [60, 20]]
+    _call(host, "sketch_draw", {"sketch": "Sketch1", "kind": "fit_point_spline", "points": points})
+    handles.activate(_sketch(), 1, (20, 15))
+    App.ActiveDocument.recompute()
+
+
+def _scale(sk, geo, factor):
+    from fission180 import sketch_scale_tool as scale
+    from fission180.ai.actions.sketch_actions import _tool
+
+    tool = _tool(scale.SketchScale, sk, objects=[geo], factor=factor, picked_base=(0, 0))
+    tool._polys, tool._geometry, tool._changed = {}, None, lambda *a: None
+    return scale.SketchScale.apply(tool)
+
+
+def case_what_belongs_to_a_spline_goes_with_it():
+    move = {"kind": "move_copy", "curves": [1], "dx": 10, "dy": 5}
+    for name in ("conic", "spline with a tangent handle"):
+        for what in ("Delete", "Move", "Copy", "Scale"):
+            host = _host()
+            if name == "conic":
+                _conic_design(host, "HuntBelongs")
+            else:
+                _with_handle(host)
+            sk = _sketch()
+            sk.solve()
+            dof, count = sk.DoF, len(sk.Geometry)
+            if what == "Scale":
+                _print(_scale(sk, 1, 2.0), "Scale of a %s is done" % name)
+            else:
+                tool = "sketch_delete" if what == "Delete" else "sketch_pattern"
+                args = {"curves": [1]} if what == "Delete" else dict(move, copy=what == "Copy")
+                r = _call(host, tool, dict(args, sketch="Sketch1"))
+                _print(not r["is_error"], "%s of a %s: %s" % (what, name, r["text"][:200]))
+            sk = _sketch()
+            sk.solve()
+            if what == "Delete":
+                _print(
+                    len(sk.Geometry) == 1,
+                    "Delete of a %s leaves only the line: %s" % (name, _shape(sk)[0]),
+                )
+            elif what == "Copy":
+                _print(
+                    len(sk.Geometry) == 2 * count - 1 and sk.DoF == 2 * dof - 4,
+                    "Copy of a %s has all its parts, tied as the original: %d curves -> %d, "
+                    "degrees of freedom %d -> %d" % (name, count, len(sk.Geometry), dof, sk.DoF),
+                )
+            else:
+                _print(
+                    sk.DoF == dof,
+                    "%s of a %s takes all of it along (degrees of freedom %d -> %d)"
+                    % (what, name, dof, sk.DoF),
+                )
+            _print(_flagged(sk) == [[], [], []], "%s of a %s: nothing flagged" % (what, name))
+            _close()
 
 
 def main():

@@ -1811,7 +1811,8 @@ def sketch_pattern(ctx, args):
             from ... import sketch_move_tool as tools
 
             tool = _tool(tools.SketchMove, sketch)
-            ids = [int(g) for g in args["curves"]]
+            # (with what belongs to them: a spline's points, an ellipse's axes...)
+            ids = tools.moving_group(sketch, [int(g) for g in args["curves"]])
             pivot = _xy2(args.get("about", (0.0, 0.0)))
             mover = tools.SketchMove._copy if args.get("copy") else tools.SketchMove._move
             try:
