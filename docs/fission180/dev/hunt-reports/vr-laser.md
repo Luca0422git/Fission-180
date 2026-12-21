@@ -64,6 +64,21 @@ way (circles of no size, a held Ctrl): see `vr-quest.md`, 3 and 10.
    the click waited for its window to become active, so on a busy machine it never came. Shown on plain
    `develop` with a window that is active 0.2 s late; VR itself never stops its frames.
 
+8. **A click on a lit plane square was lost when the head moved (round 4: the rare Monado failure at
+   qj6c_plane, vr-quest.md).** A real miss, not the test. A timer sizes the squares again as the head comes
+   nearer or goes away; it did so also under a resting laser, so the square slipped out from under it, still
+   lit, and the click went to the part behind or to nothing. With the head moving and the laser resting under
+   a second: 7 of 20 clicks lost; now 0 of 40. A square under the laser now holds still. The
+   same step's aim on its box, with the squares made smaller between aim and click, gives the very message
+   Monado gave. (Our own doing: the squares have changed size with the head only since round 2, so this is
+   not what Luca met.)
+   Check (failed before): QU "a lit square holds still under the laser while the head moves".
+9. **A click on a flat face close to its edge was refused** ("A sketch goes on a flat face or a plane"):
+   FreeCAD selects the edge there. On the 300 mm cylinder the last 0.6 mm inside the rim, now the last 0.2 mm.
+   This one is older than the hunt, and on a PC too by the code (tried in VR only). It can also be what
+   qj6c_plane met: it gives the same message without any resize.
+   Check (failed before): QU "a click on a flat face right beside its rim gives a sketch on the face".
+
 ## The given lead: a panel behind or inside the solid
 
 Not a fault. Panels are drawn over the design wherever they are (`vr_room_core.UI_DEPTH`; gl4es passes
@@ -96,7 +111,14 @@ says why. A panel holding the laser (4 above) is only in the log, not on that pa
 
 ## Tests run
 
-Round 3 (the last commit, a newer `origin/develop` merged in):
+Round 4 (the last commit, `origin/develop` 54c74cf6 merged in; no full suites):
+
+- `quest_mode_check: fake: 387 checks, 0 failed`; `leave-exit: 25 checks, 0 failed`;
+  `leave-again: 16 checks, 0 failed`; `passed`
+- `sketch_qa: PASS (461 checks)`, `view_origin_planes: PASS (56 checks)`, `origin_squares_small: PASS (23 checks)`
+- `--monado` was not run (it is not installed here): the head was moved in the pretend headset instead.
+
+Round 3 (a newer `origin/develop` merged in):
 
 - `quest_mode_check: fake: 379 checks, 0 failed`; `leave-exit: 25 checks, 0 failed`;
   `leave-again: 16 checks, 0 failed`; `passed`. The run before had `378 checks, 1 failed`: the tooltip step read
@@ -139,3 +161,5 @@ Not run: `xr_check.sh` (the real VR module with eye pictures; not built here), n
 - VR: Create Sketch's plane squares, joint and surface arrows and right-angle marks have a size you can see
   and hit, however the desktop's view was zoomed.
 - VR: a click never lands on a button that is not shown yet.
+- VR: a plane square under the laser holds still, so a click on it is never lost while you move your head.
+- Create Sketch: a click on a flat face right beside its edge is taken.

@@ -155,6 +155,7 @@ class PlanePicker:
         for role in self.objects:
             self.materials[role] = self._square(coin, role)
         self.hovered = None
+        self.face_under = None  # (feature, "FaceN"): the flat face the last click was on, or None
         view.getSceneGraph().addChild(self.root)
         self.callbacks = [
             ("SoMouseButtonEvent", view.addEventCallback("SoMouseButtonEvent", self._button)),
@@ -302,7 +303,10 @@ class PlanePicker:
             side = self._vr_side()
             if side is not None:
                 self._camera = self._camera_key()
-                if abs(side - self.size) > 0.25 * self.size:  # (a head never rests: no resize for a nod)
+                # A square under the laser holds still: sized again there (the head came nearer) it
+                # slipped out from under a resting laser, still lit, and the click went to the part
+                # behind it (7 of 20 clicks). And a head never rests: no resize for a nod.
+                if self.hovered is None and abs(side - self.size) > 0.25 * self.size:
                     self.resize(side)
                 return
             camera = self._camera_key()
@@ -538,6 +542,7 @@ class PlanePicker:
             if info.get("Button") != "BUTTON1" or info.get("State") != "DOWN":
                 return
             role = self.square_for_click(info["Position"])
+            self.face_under = self.flat_face_at(info["Position"]) if role is None else None
             if role is None and self._geometry_at(info["Position"]):
                 under = self.view.getObjectInfo(tuple(info["Position"])) or {}
                 if str(under.get("Component", "")).startswith(("Edge", "Vertex")):
@@ -1351,6 +1356,12 @@ class SketchPicker:
             # Fusion only offers flat faces and planes; a curved face or an edge is not
             # taken (and does not stay selected), with the reason next to the mouse.
             Gui.Selection.clearSelection()
+            face = self.planes.face_under if self.planes is not None else None
+            if face is not None:
+                # the click was on a flat face, a hair from its edge: FreeCAD selects the edge
+                # there (it reaches further for one), and the click was refused
+                self._picked(face)
+                return
             commands.tell("A sketch goes on a flat face or a plane: click one of those.")
 
     def _picked(self, target):
