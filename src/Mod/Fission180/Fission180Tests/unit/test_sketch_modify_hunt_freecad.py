@@ -12,7 +12,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-MINIMUM = 5  # checks that must have run (raise it as cases are added)
+MINIMUM = 100  # checks that must have run (raise it as cases are added)
 
 
 def _command():

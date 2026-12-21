@@ -24,6 +24,7 @@ from . import log, warn
 from . import transactions
 from . import sketch_build as build
 from . import sketch_draw as draw
+from . import sketch_equal_sides
 from . import sketch_infer_core as icore
 from . import sketch_trim_core as tcore
 
@@ -906,6 +907,7 @@ def _coincidences_to_partner(sketch, geo, pos):
             % (old.Type, old.Name or "#%d" % index))
 
 
+@sketch_equal_sides.kept
 def extend_end(sketch, geo, pos, point, other, increment):
     """End `pos` of line or arc `geo` grows to `point` ((x, y)) on curve `other` and is tied to
     it; `increment`: how far (mm, an arc: radians). Nothing else moves. What was joined to the
@@ -1170,6 +1172,7 @@ def _keep_twins_on(sketch, held, pieces):
         log("Trim: kept on the curve it lies along: %s" % ", ".join(made))
 
 
+@sketch_equal_sides.kept
 def trim_piece(sketch, geo, point):
     """_trim_piece, with a point held at the middle of the arc being cut let go first and
     held again only where it is still at the middle of what is left (sketch_arc_middle)."""

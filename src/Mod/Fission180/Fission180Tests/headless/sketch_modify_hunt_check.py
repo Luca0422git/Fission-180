@@ -23,6 +23,10 @@ and "sketch modify hunt done <n>" at the end.
 7. Extend of a side of a polygon or rectangle dragged the whole shape along (by up to 11 mm) or
    was refused over the side's length; a refused Extend left the curves half moved, also after
    Undo.
+8. Chamfer with two distances (or a distance and an angle) moved the rest of a shape that is not
+   fixed (a pentagon by 1.6 mm).
+9. Fillet, Chamfer, Trim, Extend and Break of a polygon's first side left the other sides no
+   longer equal (each was tied to that one).
 """
 
 import FreeCAD as App
@@ -443,6 +447,71 @@ def case_refused_extend_changes_nothing():
         App.ActiveDocument.recompute()
     _print(_shape(_sketch()) == before, "refused or undone, the slot is as it was: %s" % r["text"][:200])
     _close()
+
+
+# -- 8, 9: a polygon's side cut ------------------------------------------------------------------
+def case_polygon_side_cut():
+    modify, trim = "sketch_modify", "sketch_trim"
+    cuts = (
+        ("Fillet", modify, {"kind": "fillet", "points": [[20, 0]], "radius": 3}, (1, 2)),
+        ("Chamfer", modify, {"kind": "chamfer", "points": [[20, 0]], "distance": 3}, (1, 2)),
+        (
+            "Chamfer with two distances",
+            modify,
+            {"kind": "chamfer", "points": [[20, 0]], "distance": 9, "distance2": 4.5},
+            (1, 2),
+        ),
+        (
+            "Chamfer with an angle",
+            modify,
+            {"kind": "chamfer", "points": [[20, 0]], "distance": 9, "angle": 20},
+            (1, 2),
+        ),
+        ("Trim", trim, {"points": [[18, 0]]}, (1,)),
+        ("Extend", modify, {"kind": "extend", "points": [[19, 0]]}, (1,)),
+        ("Break", modify, {"kind": "break", "points": [[18, 0]]}, (1,)),
+    )
+    for name, tool, args, cut in cuts:
+        host = _host()
+        _call(host, "new_design", {"name": "HuntPolygon"})
+        lines = [{"line": [50, -20, 50, 30]}, {"line": [14, -5, 14, 5]}]
+        _call(host, "create_sketch", {"plane": "XY", "geometry": lines[:1]})
+        _call(
+            host,
+            "sketch_draw",
+            {
+                "sketch": "Sketch1",
+                "kind": "edge_polygon",
+                "points": [[0, 0], [20, 0], [10, 10]],
+                "sides": 5,
+            },
+        )
+        _call(host, "add_to_sketch", {"sketch": "Sketch1", "geometry": lines[1:]})
+        sk = _sketch()
+        rest = [i for i in range(1, 6) if i not in cut]
+        ids = [sk.getGeometryId(i) for i in rest]
+        before = [_lines(sk)[i] for i in rest]
+        r = _call(host, tool, dict(args, sketch="Sketch1"))
+        _print(not r["is_error"], "%s of a pentagon is done: %s" % (name, r["text"][:300]))
+        sk = _sketch()
+        now = {sk.getGeometryId(i): i for i in range(len(sk.Geometry))}
+        after = [
+            tuple(round(v, 5) for v in (g.StartPoint.x, g.StartPoint.y, g.EndPoint.x, g.EndPoint.y))
+            for g in (sk.Geometry[now[i]] for i in ids)
+        ]
+        off = max(abs(a - b) for x, y in zip(before, after) for a, b in zip(x, y))
+        _print(off < 1e-4, "%s: the other sides stay where they were: %.5f mm off" % (name, off))
+        group = {now[ids[0]]}
+        for _ in ids:
+            for c in sk.Constraints:
+                if c.Type == "Equal" and (c.First in group or c.Second in group):
+                    group |= {c.First, c.Second}
+        _print(
+            {now[i] for i in ids} <= group,
+            "%s: the other sides are still equal: %s of %s" % (name, group, [now[i] for i in ids]),
+        )
+        _print(_flagged(sk) == [[], [], []], "%s: nothing flagged: %s" % (name, _flagged(sk)))
+        _close()
 
 
 def main():

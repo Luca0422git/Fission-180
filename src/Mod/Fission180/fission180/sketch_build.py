@@ -17,6 +17,7 @@ import math
 import FreeCAD as App
 
 from . import sketch_draw_core as core
+from . import sketch_equal_sides
 from . import sketch_trim_core as tcore
 
 V = App.Vector
@@ -676,6 +677,7 @@ def _extend_curve(sketch, geo, plan):
 
 
 # -- Break ---------------------------------------------------------------------------------------
+@sketch_equal_sides.kept
 def break_curve(sketch, geo, point):
     """_break_curve, with a point held at the middle of the arc being broken let go first
     and held again only where it is still at a piece's middle (sketch_arc_middle)."""
