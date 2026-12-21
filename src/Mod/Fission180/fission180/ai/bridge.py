@@ -777,10 +777,19 @@ class _GuiHost:
         from .. import versions_ui
 
         if not path:
-            versions_ui._save_version(doc.Name, "Saved by an AI app")
-            return doc.FileName
-        versions_ui._first_save(doc.Name, path, save_as=bool(doc.FileName))
-        return path
+            why = versions_ui.must_ask(doc)
+            if why:
+                raise executor.UserError(
+                    "%s was not saved: %s. Save it under another path." % (doc.Label, why)
+                )
+            saved = versions_ui._save_version(doc.Name, "Saved by an AI app")
+        else:
+            saved = versions_ui._first_save(doc.Name, path, save_as=bool(doc.FileName))
+        if not saved:
+            raise executor.UserError(
+                "The design was not saved (Fission 180's window says why). It is still open."
+            )
+        return path or doc.FileName
 
     def open_design(self, path):
         from .. import versions_ui

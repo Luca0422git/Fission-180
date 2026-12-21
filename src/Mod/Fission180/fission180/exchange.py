@@ -281,10 +281,11 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
         scope = "bodies"
     tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
     try:
-        if kind == "iges":
-            _write_iges(tops, path)
-        else:
-            _writer().export(tops, path)
+        with export.whole(path, core.ExchangeError) as part:
+            if kind == "iges":
+                _write_iges(tops, part)
+            else:
+                _writer().export(tops, part)
     finally:
         _close(tmp, active)
     if not os.path.isfile(path):
@@ -302,9 +303,12 @@ def export_design(doc, path):
         path = os.path.splitext(path)[0] + ".FCStd"
     tmp = path[: -len(".FCStd")] + ".part.FCStd"
     try:
-        doc.saveCopy(tmp)  # (None in FreeCAD 1.1.4; raises when it fails)
-        if not os.path.isfile(tmp):
-            raise core.ExchangeError("The design could not be written: %s" % path)
+        from . import design_save
+
+        try:
+            design_save.write_copy(doc, tmp, path)
+        except design_save.SaveError as exc:  # (a full disk: FreeCAD itself says nothing)
+            raise core.ExchangeError("The design could not be exported: %s." % exc)
         try:
             os_files.replace_file(tmp, path)
         except PermissionError as exc:
@@ -471,13 +475,12 @@ def export_dxf(target, path):
         tmp.recompute()
         import importDXF
 
-        importDXF.export([feature], path)
+        with export.whole(path, core.ExchangeError) as part:
+            importDXF.export([feature], part)
+            if os.path.isfile(part) and not _set_insunits(part, code):
+                warn("export: %s says no unit (its numbers are in the design's units)" % path)
     finally:
         _close(tmp, active)
-    if not os.path.isfile(path):
-        raise core.ExchangeError("The DXF could not be written: %s" % path)
-    if not _set_insunits(path, code):
-        warn("export: %s says no unit (its numbers are in the design's units)" % path)
     log("export: %s (DXF of %s, $INSUNITS %d)" % (path, target[0].Label, code))
     return path
 

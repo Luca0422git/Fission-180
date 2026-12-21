@@ -606,9 +606,10 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         def works(value):
             trial = dict(options)
             trial[what] = value
-            shelling.trial(shape, names, trial)
+            # (only whether it fits: the refusals' words are not shown during the search)
+            shelling.trial(shape, names, trial, explain=False)
             for member_shape, member_names in members:
-                shelling.trial(member_shape, member_names, trial)
+                shelling.trial(member_shape, member_names, trial, explain=False)
             return True
 
         return works

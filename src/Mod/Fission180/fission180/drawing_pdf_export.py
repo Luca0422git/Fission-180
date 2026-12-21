@@ -20,6 +20,7 @@ fails for any reason, the PDF TechDraw printed is kept as it is and the reason i
 Export PDF always gives a file.
 """
 
+import errno
 import os
 
 import FreeCAD as App
@@ -465,6 +466,10 @@ def export(pages, path):
         if not os.path.isfile(whole) or os.path.getsize(whole) == 0:
             raise drawing.DrawingError("The PDF could not be written to %s." % path)
         improve(whole, pages, infos)
+        from . import export as files
+
+        if files.cut_off(whole):  # (a full disk: neither Qt nor TechDraw says so)
+            raise drawing.DrawingError(files.write_problem(OSError(errno.ENOSPC, "cut off")))
         try:
             os_files.replace_file(whole, path)
         except PermissionError as exc:
