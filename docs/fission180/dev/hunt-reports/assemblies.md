@@ -7,7 +7,7 @@ Branch `hunt/assemblies`. Every fix below has a check in
 ## Fixed
 
 The commits, in order: be2d9eba (1-5), 7f1419df (6-12), 22cab359 (13-16), dc7a118e (17-20),
-d542c2da and the one after it (follow-ups).
+d542c2da, a1d59d5e and c0739b23 (follow-ups; 19 is in the last).
 
 1. **Rigid Group: its first component deleted, the others came loose.** Every hidden lock was tied to
    the first member. The locks are made again between those that remain, in the same undo step.
@@ -68,7 +68,94 @@ d542c2da and the one after it (follow-ups).
 
 ## Tests run
 
-RESULTS_HERE
+On the final code (8b771c8521; `origin/develop` had nothing newer to merge):
+
+- GUI scenarios, 70 of them, each `all passed`:
+
+```
+book_joints_edit: PASS (105 checks)
+book_joints_survive: PASS (90 checks)
+book_library2_joint_follows: PASS (73 checks)
+exchange2_link: PASS (42 checks)
+exchange_get_latest: PASS (65 checks)
+joints2_modes: PASS (71 checks)
+joints2_motion: PASS (101 checks)
+joints2_nested: PASS (60 checks)
+joints_asbuilt_group: PASS (135 checks)
+joints_basic: PASS (86 checks)
+joints_components: PASS (47 checks)
+joints_delete: PASS (143 checks)
+joints_drive: PASS (110 checks)
+joints_hunt_context: PASS (120 checks)
+joints_limits_parameter: PASS (66 checks)
+joints_offset_parameter: PASS (71 checks)
+joints_ok_during_preview: PASS (27 checks)
+joints_types: PASS (230 checks)
+assembly_three_levels: PASS (45 checks)
+book_joints_ground: PASS (60 checks)
+book_joints_limits: PASS (71 checks)
+book_joints_motion: PASS (87 checks)
+book_joints_snap: PASS (41 checks)
+book_joints_study: PASS (57 checks)
+component_copy_part_joint: PASS (15 checks)
+components_handover: PASS (41 checks)
+fixdecal_components: PASS (134 checks)
+fixdecal_joints: PASS (89 checks)
+inspect_interference_joint_move: PASS (25 checks)
+joints2_drag: PASS (80 checks)
+joints2_slider: PASS (87 checks)
+joints_limits_drag: PASS (48 checks)
+joints_motion_hunt: PASS (88 checks)
+rebuild_qa_joints: PASS (81 checks)
+replay_14_strandbeest: PASS (255 checks)
+versions_link: PASS (25 checks)
+book_components_nested: PASS (28 checks)
+book_hardware_holes: PASS (56 checks)
+book_hardware_joint: PASS (26 checks)
+book_modifyc_mirror_assembly: PASS (40 checks)
+browser_ghost: PASS (35 checks)
+components2_pattern: PASS (278 checks)
+drawing_driven_assembly: PASS (27 checks)
+hardware_stack: PASS (76 checks)
+modify_align_nested: PASS (20 checks)
+replay_15_gear_train: PASS (158 checks)
+timeline_hunt_gaps: PASS (75 checks)
+timeline_hunt_round3: PASS (68 checks)
+vex_duplicate: PASS (52 checks)
+vex_insert_many: PASS (37 checks)
+vex_joint_hole: PASS (51 checks)
+vex_qa_real: PASS (74 checks)
+vex_qa_shaft2: PASS (68 checks)
+vex_shaft: PASS (41 checks)
+book_components_move: PASS (38 checks)
+book_modifyc_delete_component_steps: PASS (31 checks)
+component_copy_part_move: PASS (20 checks)
+components_move: PASS (219 checks)
+modify_align: PASS (256 checks)
+modify_align_points: PASS (224 checks)
+modify_align_split: PASS (48 checks)
+replay_16_robotic_hand: PASS (234 checks)
+component_mirror_edit: PASS (26 checks)
+components2_bodies: PASS (309 checks)
+components2_marker: PASS (209 checks)
+components2_move: PASS (349 checks)
+insert_reopen: PASS (25 checks)
+inspect_com_interference: PASS (79 checks)
+journey_vex: PASS (322 checks)
+vex_robot: PASS (13 checks)
+```
+
+- `--only headless`: `== [Fission 180] all passed`
+- `check_waits`: `fixed waits 0 (allowed 0)`, `timer paced scenarios 0 (allowed 0)`
+- `--only unit`: `Ran 6741 tests`, `FAILED (failures=3, skipped=16)`:
+  - `test_every_generated_file_is_current` and `test_generator_script_agrees`: `docs/ai` has to be made again
+    after this branch's changes to `parity/joints.md` and `parity/insert-export.md` (not committed, as the
+    brief says). Tried in a copy: both pass after `make_ai_docs.py`.
+  - `test_boilerplate_does_not_fill_the_results`: **fails on plain `origin/develop` (20ace31845) too**, not from
+    this branch: the search answers `reference/align.md` where the test wants `troubleshooting.md`. For the parent.
+
+Failures on the way, both fixed: `joints_asbuilt_group` (my own mistake in 10: an error when a rigid group
+is what cannot hold) and `rebuild_qa_joints` (19).
 
 ## Change list
 
