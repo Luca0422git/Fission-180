@@ -14,6 +14,10 @@ QH3  A rectangle's sizes typed on the number pad: no Ctrl stays held afterwards,
 QH4  Extrude's distance typed on the number pad and OK pressed without Enter: the solid has it (Qt had
      no active window, so the box never gave its value: "The distance must not be zero").
 QH5  A capital letter typed on VR's keyboard leaves no Shift held.
+QH6  B closes a window that does not block the others (Properties) and New Component's panel.
+QH7  Browser > Rename: a click elsewhere keeps the name typed (the field never heard it lost the keyboard).
+QH8  Saving says so as good news, not as a refusal; closing the last design brings no keyboard (Home's
+     search box, which the Quest does not show, had got the focus).
 """
 
 import FreeCAD as App
@@ -132,6 +136,7 @@ def qh_start():
     vr_settings.set_smoothing("off")
     qj.ctx().apply_settings()
     qj.J.setdefault("doc", None)
+    qj.J["hands"] = None  # (the journey put its hands away)
     qj.hands()
     new_design()
     sketch()
@@ -275,6 +280,114 @@ qh5_capital.done = lambda: QtWidgets.QApplication.activeWindow() is Gui.getMainW
 qh5_capital.done_what = "the dialog closed: Fission's main window is Qt's active one again"
 
 
+def _properties():
+    return next((w for w in QtWidgets.QApplication.topLevelWidgets()
+                 if w.isVisible() and type(w).__name__ == "PropertiesDialog"), None)
+
+
+def qh6_windows():
+    tool("Properties")
+    h.wait_for(lambda: _properties() is not None and qj.mirrored(_properties()) is not None, "Properties shown in VR")
+    tap_b()
+    h.check("QH6 B closes Properties", _properties() is None, _properties())
+    tool("New Component")
+    h.wait_for(lambda: qj.task_name() == "NewComponentPanel", "New Component's panel")
+    tap_b()
+    h.check("QH6 B cancels New Component", qj.task_panel() is None, qj.task_name())
+
+
+def _browser():
+    from fission180 import browser_ui
+
+    return browser_ui.widget()
+
+
+def _row(name):
+    tree = _browser()
+    label = next(text for text in tree.labels() if text.startswith(name))
+    return tree.visualItemRect(tree.row(label)).center()
+
+
+def _rename_field():
+    return next((e for e in _browser().findChildren(QtWidgets.QLineEdit, "Fission180Rename") if e.isVisible()), None)
+
+
+def qh7_menu():
+    """(The browser's menu runs a loop of its own: the click is sent without waiting for it.)"""
+    qj.left_tap("primary")
+    h.wait_for(lambda: qj.open_panel() == "x" and qj.mirrored(_browser()) is not None, "X shows the browser")
+    rest(8)
+    panel = qj.mirrored(_browser())
+    x, y = panel.panel_pixel(_browser().viewport().mapTo(panel.widget, _row("Body1")))
+    qj.right_press(qj._right_on_panel(panel, x / float(panel.w_px), y / float(panel.h_px)), "primary")
+
+
+def _menu():
+    from fission180 import vr_pointer
+
+    popup = vr_pointer.open_popup()
+    return popup if isinstance(popup, QtWidgets.QMenu) else None
+
+
+qh7_menu.done = lambda: _menu() is not None and qj.mirrored(_menu()) is not None
+qh7_menu.done_what = "A on the body's row: its menu, shown in VR"
+
+
+def qh7_rename():
+    menu = _menu()
+    action = next(a for a in menu.actions() if a.text() == "Rename")
+    panel = qj.mirrored(menu)
+    x, y = panel.panel_pixel(menu.actionGeometry(action).center())
+    qj.right_press(qj._right_on_panel(panel, x / float(panel.w_px), y / float(panel.h_px)), "trigger")
+    H["clock"] = QtCore.QElapsedTimer()
+
+
+qh7_rename.done = lambda: _rename_field() is not None and qj.keyboard().visible() and qj.keyboard().field is _rename_field()
+qh7_rename.done_what = "Rename: the name's field, the keyboard on it"
+
+
+def qh7_type():
+    H["clock"].start()
+    keys(qj.keyboard(), ["b", "o", "x"])
+
+
+qh7_type.done = lambda: H["clock"].elapsed() > 700  # (the field ignores a lost focus for 0.6 s: inline_edit.GRACE_MS)
+qh7_type.done_what = "the field's grace time over"
+
+
+def qh7_elsewhere():
+    on_widget(_browser().viewport(), _row("Origin"))
+
+
+qh7_elsewhere.done = lambda: _rename_field() is None
+qh7_elsewhere.done_what = "a click on another row closed the name's field"
+
+
+def qh7_check():
+    h.check("QH7 the name typed was kept", any(text.startswith("box") for text in _browser().labels()),
+            _browser().labels()[-4:])
+
+
+def qh8_close():
+    from fission180 import commands, vr_messages, vr_messages_core
+
+    commands.tell("Saved box (v1)")
+    kinds = [kind for _stamp, kind, text in vr_messages.history() if text == "Saved box (v1)"]
+    h.check("QH8 a save is no refusal in VR's message line", kinds and set(kinds) == {vr_messages_core.INFO}, kinds)
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+
+
+qh8_close.done = lambda: not App.listDocuments() and qj.vv().STATE.get("doc") is None
+qh8_close.done_what = "every design closed"
+
+
+def qh8_check():
+    rest(20)
+    h.check("QH8 no design in front: no keyboard for a box VR does not show", not qj.keyboard().visible(),
+            h.describe(qj.keyboard().field) if qj.keyboard().field is not None else None)
+
+
 def qh_end():
     from fission180 import sketch_infer, vr_input, vr_settings
 
@@ -287,4 +400,5 @@ def qh_end():
     h.check("QH ran to the end, VR still on", qj.vv().running())
 
 
-STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh_end]
+STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh6_windows,
+         qh7_menu, qh7_rename, qh7_type, qh7_elsewhere, qh7_check, qh8_close, qh8_check, qh_end]

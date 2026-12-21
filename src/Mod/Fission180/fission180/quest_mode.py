@@ -351,12 +351,16 @@ def _window_hidden(window):
 
 
 def _keep_one_active():
-    """No window is active: the main window is (at start, after the system took it away)."""
-    from . import main_window
+    """No window is active: the main window is (at start, after the system took it away). Never
+    raises (the watch that keeps VR running calls it)."""
+    try:
+        from . import main_window
 
-    _QtCore, QtWidgets = _qt()
-    if active() and QtWidgets.QApplication.activeWindow() is None:
-        return make_active(main_window())
+        _QtCore, QtWidgets = _qt()
+        if active() and QtWidgets.QApplication.activeWindow() is None:
+            return make_active(main_window())
+    except Exception as exc:
+        _warn_once("the active window", exc)
     return False
 
 

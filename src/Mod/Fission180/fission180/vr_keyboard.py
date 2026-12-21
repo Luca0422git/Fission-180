@@ -119,6 +119,24 @@ def text_field(widget):
     return field
 
 
+def _seen_in_vr(field):
+    """True when the headset shows this field of the main window: a panel mirrors it (the browser,
+    a dialog, the AI panel), or it is one of the 3D view's (a text box of a tool)."""
+    try:
+        for panel in vp.live():
+            widget = getattr(panel, "widget", None)
+            if widget is not None and panel.visible and vp.alive(widget) and widget.isAncestorOf(field):
+                return True
+        parent = field.parentWidget()
+        while parent is not None:
+            if parent.inherits("QOpenGLWidget"):
+                return True
+            parent = parent.parentWidget()
+    except RuntimeError:
+        pass
+    return False
+
+
 def _freecads_editor(box):
     """A text box of FreeCAD's own (the Python console, a macro editor: a "Gui::" class), which VR
     never shows."""
@@ -309,6 +327,12 @@ class Layer:
             moved = (key != main_key) if before is _UNSEEN else before != _ptr(child)
             seen[key] = _ptr(child)
             candidate = text_field(child)
+            if candidate is not None and key == main_key and not _seen_in_vr(candidate):
+                # (closing the last design gave the keyboard to Home's search box, which the Quest
+                # does not show: the keyboard came for nothing. Once VR shows it, it counts as new)
+                if before is not _UNSEEN:
+                    seen[key] = before
+                continue
             if found is None and candidate is not None and (
                     candidate is self.held or moved or self._clicked(candidate)):
                 found = candidate
