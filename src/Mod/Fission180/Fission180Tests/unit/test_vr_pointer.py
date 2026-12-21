@@ -10,6 +10,7 @@ import os
 import sys
 import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -1235,3 +1236,58 @@ class OffScreenPopUps(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BlindLaser(unittest.TestCase):
+    """A laser on the design that finds nothing for BLIND_S is said once, with why (Luca on the
+    Quest, 2026-12-21: "the pointer was going straight through" the faces and plane squares)."""
+
+    BOX = (-1000.0, -1000.0, -1000.0, 1000.0, 1000.0, 1000.0)  # (everything the laser meets)
+
+    def drive(self, blind, hit=None, box=BOX, seconds=3.0):
+        drv = Driver()
+        drv.layer = vp.Layer(make_pointer=drv._make, popup=lambda: None, design_box=lambda: box)
+        said = []
+        with mock.patch.object(vp, "warn", said.append), mock.patch.object(vp, "blind_report", lambda *a: "report"):
+            drv.frame()
+            drv.pointer.hit_mm = hit
+            drv.pointer.blind = blind
+            for k in range(int(seconds * 72)):
+                drv.frame(aim=turned_aim(0.2 * (k % 7)))  # (moving a little: a move every frame)
+        return drv, said
+
+    def test_busy_is_said_once(self):
+        drv, said = self.drive("busy")
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("still handling a click", said[0])
+        self.assertEqual(len(drv.made), 1)  # (a busy pointer is kept: its click is still running)
+
+    def test_a_lost_view_is_said_and_the_pointer_made_again(self):
+        drv, said = self.drive("no view")
+        self.assertTrue(said and "lost the 3D view" in said[0], said)
+        self.assertGreaterEqual(len(drv.made), 2)
+
+    def test_nothing_picked_on_the_design_is_said(self):
+        _drv, said = self.drive(None)
+        self.assertTrue(said and "pick finds nothing" in said[0], said)
+
+    def test_aimed_beside_the_design_is_quiet(self):
+        _drv, said = self.drive(None, box=(5000.0, 5000.0, 5000.0, 5001.0, 5001.0, 5001.0))
+        self.assertEqual(said, [])
+
+    def test_a_hit_is_quiet(self):
+        _drv, said = self.drive(None, hit=400.0)
+        self.assertEqual(said, [])
+
+    def test_short_blindness_is_quiet(self):
+        _drv, said = self.drive("busy", seconds=1.0)
+        self.assertEqual(said, [])
+
+
+class RayMeetsBox(unittest.TestCase):
+    def test_through_and_beside(self):
+        box = (0.0, 0.0, 0.0, 10.0, 10.0, 10.0)
+        self.assertTrue(core.ray_meets_box((5.0, 5.0, 50.0), (0.0, 0.0, -1.0), box))
+        self.assertFalse(core.ray_meets_box((50.0, 5.0, 50.0), (0.0, 0.0, -1.0), box))
+        self.assertFalse(core.ray_meets_box((5.0, 5.0, 50.0), (0.0, 0.0, 1.0), box))  # (behind)
+        self.assertTrue(core.ray_meets_box((5.0, 5.0, 5.0), (1.0, 0.0, 0.0), box))  # (from inside)

@@ -1625,6 +1625,108 @@ def qs_top_check():
     h.check("QS the trigger on the big cylinder's flat end (the side the laser sees) gives a sketch on it",
             on_cap, (plane, J.get("cap_spot"), _laser_state(), task_name()))
 
+# -- QT: Luca's steps on the Quest (2026-12-21): "I extruded the big circle. Then i tried
+# sketching on its top face. It went into sketch mode, my cursor was visible with the snap
+# points, but when i went to go click to sketch a circle, the snap cursor disapeared and no
+# circle was being sketched. and from that point i couldnt click on the sketch plane anymore.
+# i tried to make another sketch and select the xy plane but the pointer was going straight
+# thorugh the 3 plane selectors" ------------------------------------------------------------
+QT_R = 150.0
+QT_H = 30.0
+
+
+def qt_design():
+    import Part
+
+    doc = App.newDocument("QuestBigCircle")
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    xy = [f for f in body.Origin.OriginFeatures if getattr(f, "Role", "") == "XY_Plane"][0]
+    sketch.AttachmentSupport = [(xy, "")]
+    sketch.MapMode = "FlatFace"
+    sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), QT_R))
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sketch
+    pad.Length = QT_H
+    doc.recompute()
+    J["qt_doc"] = doc.Name
+
+
+qt_design.done = lambda: vv().STATE.get("doc") == J.get("qt_doc") and ctx().view is not None
+qt_design.done_what = "VR shows the big cylinder (a 300 mm circle extruded 30 mm)"
+
+
+def _qt_top(x, y):
+    return V(x, y, QT_H)
+
+
+def _laser_m():
+    laser = getattr(ctx(), "laser", None)
+    return getattr(laser, "distance", None) if laser is not None else None
+
+
+def qt_top_face():
+    mark()
+    right_press(_right_on_design(tuple(_qt_top(-60.0, -60.0))), "trigger")
+
+
+qt_top_face.ready = lambda: picker() is not None
+qt_top_face.ready_what = "Create Sketch's plane squares"
+qt_top_face.done = lambda: hands().done() and (h.in_sketch() is not None or frames_since(30)())
+qt_top_face.done_what = "VR's trigger on the top face: a sketch, or 30 frames"
+
+
+def qt_top_check():
+    plane = _sketch_plane()
+    h.check("QT VR's trigger on the big cylinder's top face opens a sketch on it",
+            plane is not None and abs(plane[0].z - QT_H) < 1e-6 and abs(abs(plane[1].z) - 1.0) < 1e-6,
+            (plane, _laser_state(), task_name()))
+
+
+def _qt_circles():
+    s = h.in_sketch()
+    return [geo for geo in s.Geometry if geo.TypeId == "Part::GeomCircle"] if s is not None else []
+
+
+def qt_circle():
+    h.note("journey", "QT before the circle's clicks: laser %s m, %s" % (_laser_m(), _laser_state()))
+    right_press(_right_on_design(tuple(_qt_top(20.0, 20.0))), "trigger")
+    hands().then(3, right=_right_on_design(tuple(_qt_top(50.0, 20.0))))
+    right_press(_right_on_design(tuple(_qt_top(60.0, 20.0))), "trigger")
+    mark()
+
+
+qt_circle.ready = lambda: h.in_sketch() is not None and _tool_running()
+qt_circle.ready_what = "the circle tool running in the sketch on the top face"
+qt_circle.done = lambda: hands().done() and (len(_qt_circles()) == 1 or frames_since(30)())
+qt_circle.done_what = "two trigger clicks on the top face: a circle, or 30 frames"
+
+
+def qt_circle_check():
+    circles = _qt_circles()
+    h.note("journey", "QT after the circle's clicks: laser %s m, %s, circles %s" % (
+        _laser_m(), _laser_state(), [(c.Center, c.Radius) for c in circles]))
+    h.check("QT two clicks of VR's trigger in the sketch on the top face draw a circle (40 mm across)",
+            len(circles) == 1 and abs(circles[0].Radius - 40.0) < 1.0, [(c.Center, c.Radius) for c in circles])
+
+
+def qt_again():
+    mark()
+    h.note("journey", "QT before Create Sketch's click again: laser %s m" % _laser_m())
+    right_press(_right_on_design(tuple(_qt_top(-70.0, 30.0))), "trigger")
+
+
+qt_again.ready = lambda: picker() is not None
+qt_again.ready_what = "Create Sketch's plane squares (again)"
+qt_again.done = lambda: hands().done() and (h.in_sketch() is not None or frames_since(30)())
+qt_again.done_what = "VR's trigger on the top face again: a sketch, or 30 frames"
+
+
+def qt_again_check():
+    plane = _sketch_plane()
+    h.check("QT ... and afterwards VR's trigger still reaches the design: another sketch on the top face",
+            plane is not None and abs(plane[0].z - QT_H) < 1e-6, (plane, _laser_state(), task_name(), _laser_m()))
+
 def qm_end():
     from fission180 import vr_settings
 
@@ -1764,6 +1866,15 @@ STEPS = (
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qs_top, qs_top_check]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + [qt_design]
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qt_top_face, qt_top_check]
+    + palette_tool("Center Diameter Circle", "sketch", _tool_running, "the circle tool running")
+    + [qt_circle, qt_circle_check]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qt_again, qt_again_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + [qm_end, qj_end]
 )

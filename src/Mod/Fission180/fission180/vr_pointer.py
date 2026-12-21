@@ -52,7 +52,7 @@ import time
 from . import pointer as shared
 from . import vr_input, vr_math, vr_scene
 from . import vr_pointer_core as core
-from . import warn
+from . import log, warn
 
 PICK_M = 0.006  # metres of the room the pick reaches round the laser where it hits (tunable)
 # A laser held still sends no move (a move and a full pick of the scene every frame made VR
@@ -392,6 +392,7 @@ class Pointer:
         self.frozen = None  # (camera, pixel) of the press while the laser holds still
         self.inside = False  # the view has had a move and no leave since
         self.busy = False  # an event is being handled (a VR frame inside it waits)
+        self.blind = None  # why the last move found nothing without looking ("busy", "no view")
         self.sent = 0  # events sent (tests)
         self.camera_moved = False  # the last event's handlers changed the pointer camera
         self.guard = RealMouseGuard()  # the real mouse kept out while a button is held
@@ -460,7 +461,10 @@ class Pointer:
         gl = self.widget()
         vp = self.viewport(gl)
         if vp is None or self.busy:
+            # (the layer's blind watch reads why the laser found nothing: Layer._watch_blind)
+            self.blind = "busy" if self.busy else "no view"
             return None
+        self.blind = None
         origin = tuple(float(c) for c in origin_mm)
         direction = vr_math.normalized(direction)
         depth = self.depth if self.depth is not None else core.default_depth(pick_mm)
@@ -799,6 +803,110 @@ def _off_screen_popup():
     return (top or found)[-1]
 
 
+BLIND_S = 2.0  # seconds of a laser on the design that finds nothing before it is said
+BLIND_WHY = {
+    "busy": "the 3D view is still handling a click: something it opened waits",
+    "no view": "the pointer lost the 3D view's drawing widget",
+    None: "the view's pick finds nothing there",
+}
+
+
+_BOX = {"key": None, "box": None}  # the last box worked out, for (design, its change count)
+
+
+def _design_box():
+    """(xmin, ymin, zmin, xmax, ymax, zmax) of the shown solids of the active design, or None.
+    Worked out again only after the design changed (doc_epoch): a big design's boxes take
+    time, and the Quest's frames must keep coming."""
+    import FreeCAD as App
+
+    doc = App.ActiveDocument
+    if doc is None:
+        return None
+    try:
+        from . import doc_epoch
+
+        key = (doc.Name, doc_epoch.value()) if doc_epoch.installed() else None
+    except Exception:
+        key = None
+    if key is not None and _BOX["key"] == key:
+        return _BOX["box"]
+    box = None
+    for obj in doc.Objects:
+        shape = getattr(obj, "Shape", None)
+        vobj = getattr(obj, "ViewObject", None)
+        if shape is None or vobj is None or not getattr(vobj, "Visibility", False):
+            continue
+        try:
+            if shape.isNull() or not shape.Solids:
+                continue
+            b = shape.BoundBox
+        except Exception:
+            continue
+        this = (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax)
+        box = this if box is None else tuple(min(box[i], this[i]) for i in range(3)) + tuple(
+            max(box[i], this[i]) for i in range(3, 6))
+    _BOX["key"], _BOX["box"] = key, box
+    return box
+
+
+def blind_report(pointer, popup=None):
+    """What the app is doing while the laser finds nothing (one line for the log): the windows
+    that wait (a modal dialog, a pop-up, other windows shown), the keyboard's widget, what is
+    in edit, and, while a click is still being handled, the Python stack under it."""
+    parts = []
+    try:
+        from .compat import QtWidgets
+
+        app = QtWidgets.QApplication.instance()
+        if app is not None:
+            modal = app.activeModalWidget()
+            parts.append("modal: %s" % (_widget_name(modal) if modal is not None else "none"))
+            try:
+                open_one = (popup or open_popup)()
+            except Exception:
+                open_one = None
+            parts.append("pop-up: %s" % (_widget_name(open_one) if open_one is not None else "none"))
+            main = None
+            try:
+                import FreeCADGui as Gui
+
+                main = Gui.getMainWindow()
+            except Exception:
+                pass
+            shown = [_widget_name(w) for w in app.topLevelWidgets()
+                     if w is not main and w.isVisible() and not w.objectName().startswith("Fission180VR")]
+            parts.append("windows: %s" % (", ".join(shown[:8]) or "none"))
+            focus = app.focusWidget()
+            parts.append("keyboard: %s" % (_widget_name(focus) if focus is not None else "none"))
+    except Exception as exc:
+        parts.append("windows: %s" % exc)
+    try:
+        import FreeCADGui as Gui
+
+        gdoc = Gui.ActiveDocument
+        edit = gdoc.getInEdit() if gdoc is not None else None
+        parts.append("in edit: %s" % (getattr(getattr(edit, "Object", None), "Name", None) or "nothing"))
+    except Exception:
+        pass
+    if pointer is not None and getattr(pointer, "busy", False):
+        import traceback
+
+        frames = traceback.extract_stack(limit=14)[:-3]
+        parts.append("under the click: %s" % " < ".join(
+            "%s:%d %s" % (f.filename.rsplit("/", 1)[-1], f.lineno, f.name) for f in reversed(frames)))
+    return "; ".join(parts)
+
+
+def _widget_name(widget):
+    try:
+        title = widget.windowTitle() if widget.isWindow() else ""
+        return "%s%s%s" % (type(widget).__name__, " " + widget.objectName() if widget.objectName() else "",
+                           " '%s'" % title if title else "")
+    except Exception:
+        return "?"
+
+
 def _same_view(a, b):
     """True when a and b are the same 3D view (FreeCAD may hand out a new Python wrapper of a
     view each time it is asked: equal, not the same object)."""
@@ -818,9 +926,11 @@ class Layer:
 
     name = "pointer"
 
-    def __init__(self, make_pointer=None, popup=None):
+    def __init__(self, make_pointer=None, popup=None, design_box=None):
         self._make = make_pointer or Pointer
         self._popup = popup or open_popup  # () -> the pop-up window open now, or None
+        self._design_box = design_box or _design_box  # () -> the shown design's box (mm), or None
+        self._blind = {"since": None, "told": False, "box": None, "box_at": None}
         self.pointer = None
         self.view = None
         self.inside = False  # the pointer has moved in the view and not left it since
@@ -915,6 +1025,7 @@ class Layer:
         else:
             hit_mm = self._sent[4]  # held still: the last hit stands
         self.inside = True
+        self._watch_blind(now, origin, direction, hit_mm)
         hit_m = hit_mm / mm_per_m if hit_mm is not None else None
         if hit_m is not None:
             laser.distance = hit_m
@@ -925,6 +1036,45 @@ class Layer:
                 self.held.discard(button)
             self.pointer.button(button, down)
         self._stick_zoom(ctx, right, laser, hit_m)
+
+    def _watch_blind(self, now, origin, direction, hit_mm):
+        """The laser aimed at the design but hitting nothing for BLIND_S: said once, with what
+        the app is doing (Luca on the Quest, 2026-12-21: after a click in a sketch on a big
+        cylinder's top face "the pointer was going straight through" the faces and the plane
+        squares; not seen on a PC). A pointer that lost its view is made again."""
+        watch = self._blind
+        reason = getattr(self.pointer, "blind", None)
+        if hit_mm is not None:
+            if watch["told"]:
+                log("VR pointer: the laser hits the design again")
+            watch["since"], watch["told"] = None, False
+            return
+        if reason is None and not self._aimed_at_design(now, origin, direction):
+            watch["since"] = None  # aimed beside the design: nothing to hit is right
+            return
+        if watch["since"] is None:
+            watch["since"] = now
+            return
+        if watch["told"] or not 0.0 <= now - watch["since"] >= BLIND_S:
+            return
+        watch["told"] = True
+        warn("VR pointer: the laser has found nothing on the design for %.0f s (%s): %s" % (
+            now - watch["since"], BLIND_WHY.get(reason, BLIND_WHY[None]), blind_report(self.pointer, self._popup)))
+        if reason == "no view":
+            self.pointer = None  # (made again for the view next frame)
+
+    def _aimed_at_design(self, now, origin, direction):
+        """True when the laser's line goes through the shown design's box (read at most once a
+        second: only while the laser finds nothing)."""
+        watch = self._blind
+        if watch["box_at"] is None or not 0.0 <= now - watch["box_at"] < 1.0:
+            watch["box_at"] = now
+            try:
+                watch["box"] = self._design_box()
+            except Exception:
+                watch["box"] = None
+        box = watch["box"]
+        return box is not None and core.ray_meets_box(origin, direction, box)
 
     def _hand_ray(self, world, right):
         """The pointer gets the hand's own aim this frame (the right aim pose, not the drawn

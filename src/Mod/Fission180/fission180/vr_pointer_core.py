@@ -369,3 +369,23 @@ def rest_sample(trail, fast_deg_s=FAST_DEG_S, fast_m_s=FAST_M_S, mm_per_m=1000.0
         if not _fast(trail[i - 1], trail[i], fast_deg_s, fast_m_s, mm_per_m):
             return trail[i]
     return trail[0]
+
+
+def ray_meets_box(origin, direction, box):
+    """True when the ray from `origin` along `direction` passes through the box
+    (xmin, ymin, zmin, xmax, ymax, zmax), in front of the origin (the slab test)."""
+    t_near, t_far = 0.0, float("inf")
+    for axis in range(3):
+        o, d = float(origin[axis]), float(direction[axis])
+        low, high = float(box[axis]), float(box[axis + 3])
+        if abs(d) < 1e-12:
+            if o < low or o > high:
+                return False
+            continue
+        t1, t2 = (low - o) / d, (high - o) / d
+        if t1 > t2:
+            t1, t2 = t2, t1
+        t_near, t_far = max(t_near, t1), min(t_far, t2)
+        if t_near > t_far:
+            return False
+    return True
