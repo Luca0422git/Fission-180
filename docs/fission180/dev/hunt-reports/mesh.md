@@ -27,6 +27,11 @@ and the window scenarios `mesh_careless` and `mesh_in_component`.
 | Generate Face Groups, Accurate: a hole in several strips, never a ball, and frozen for minutes on a fine ball | A 99,904-face ball | FreeCAD's cylinder search. New steps use Convert Mesh's fitting; saved steps keep their groups (`GroupsVersion`) | b26903d1 | `groups` |
 | Convert Mesh fell back to the slow sewing because of one region that was not quite flat | A 19,800-face ball: 26 s of sewing | Now that region stays triangles | e6fb90c7 | timed |
 | Insert Mesh said nothing about a mesh 0.02 mm or 20 m big | An STL made in metres | It now asks about the Unit Type | e6fb90c7 | `mesh_careless` |
+| Convert Mesh of a noisy scan gave up a big flat face because of a sliver beside it | A 22,434-triangle plate with 0.01 mm of noise: 13,482 faces, 67 s; now 2,577 faces, 11 s | An edge that could not be made blamed both its faces; now the smaller one | af6b35c1 | `scan` |
+| There was no Scale for mesh bodies, and Move/Copy ignored a click on one without a word | MESH > MODIFY | New step **Scale Mesh** (Uniform / Non Uniform, what stays in place); SOLID > Scale opens it for a mesh body; Move/Copy says where a mesh body is moved | 68b679d7 | `scale`, `mesh_careless` |
+| OK after a Preview worked everything out a second time | Remesh of a million faces: 15 s again | Every touched step was computed again. Now only when its values or bodies changed | 5a5b2ef1 | `once` |
+| Repair of a flat sheet said "it can be printed or converted" | Two triangles, Close Holes | A sheet closed on itself counts as closed. It is said now, and Convert refuses it plainly | bb072c52 | `repair` |
+| Plane Cut a hair under the top made a second body of no volume | Split Body at 4.9999999 of 5 mm | The limit was finer than a mesh's own numbers | bb072c52 | `cut` |
 
 ## Speed
 
@@ -41,7 +46,59 @@ A ball of 1,001,112 faces (the sandbox, 4 cores, up to 3 runs side by side). Bef
 | Remesh, Adaptive | 94 | about 15 |
 | Reduce, Tolerance 0.05 mm | 41 | about 15 |
 | Shell | 14.7 | 11 |
+| Erase and Fill | 20 | 9 |
+| OK after a Preview | as long as the preview | no working out |
 | Insert a 3MF (reading, unit, report) | 19.5 | 5 |
 | Insert an STL / OBJ | 0.4 / 1.2 | 0.4 / 3.4 (it looks for faces FreeCAD cannot read) |
 
-At 99,904 faces everything but Convert Mesh and Combine takes under 5 s.
+At 99,904 faces everything but Convert Mesh (Faceted: about 40 s) and Combine (about 10 s, with its
+bar and Cancel) takes under 5 s. In the window a click on a million-face body takes 3 to 8 s; about
+half of that is FreeCAD drawing it again (here without a graphics card).
+
+## Found, not fixed
+
+- **Convert Mesh, Faceted, of 100,000 triangles takes about 40 s**: OpenCASCADE making 100,000 faces. The
+  dialog warns first. Not something Python can speed up.
+- **Scans with heavy noise (0.03 mm at 0.7 mm triangles, 0.1 mm at 1.5 mm) still convert to flat
+  triangles** after about 20 s of trying: the noise folds the surface over itself and the fitted solid is not
+  valid. The result is right, only not smooth. Smooth or Remesh first helps.
+- **Move/Copy does not move mesh bodies** (Fusion's does). The arrows are in the Insert Mesh dialog; Move/Copy
+  now says so. A step of its own would be the next thing to build.
+- **The AI tools have no Scale Mesh yet** (they can insert at another unit).
+- Bambu / Prusa project files: modifier and "negative" parts come in as ordinary bodies (what they are is only in
+  the slicer's own settings file inside the 3MF).
+- Drawing a big mesh again (FreeCAD's C++): needs a full build.
+
+## Not reproduced
+
+- Nothing from the first hunter's list: all four bugs and the slowness were real and are fixed above.
+
+## For the parent
+
+- Generated files to make again: `docs/fission180/parity-checklist.md` and `src/Mod/Fission180/docs/ai/`. Until then
+  `test_parity` (checklist) and `test_ai_docs_contract` (two tests) fail on this branch, and only those.
+- `docs/fission180/parity/mesh.md` has the new rows (Scale Mesh, face groups, Repair's small pieces).
+- A lesson worth keeping: **FreeCAD's 3MF and OBJ readers drop things without a word** (copies, components, faces of more than
+  four corners): count volume and faces against the file, not only "it opened".
+- A lesson worth keeping: a mesh in a component needs `mesh.global_mesh` / `mesh.global_placement`; `obj.Placement` alone is
+  its place in the component.
+
+## Tests run
+
+TESTS
+
+## Change list
+
+- 3MF files come in complete: every copy on the plate, parts made of parts, each in its place.
+- OBJ files with many-sided faces (for example from Blender) come in without holes.
+- A broken or cut short STL brings in what is there and says what was wrong.
+- Insert Mesh asks about the Unit Type when a mesh is very small or very big, and puts the body into the active component.
+- New: MESH > MODIFY > Scale Mesh.
+- Mesh bodies in a moved component are cut, combined, converted, exported and printed where you see them.
+- Repair no longer deletes small parts beside big ones, and turns each part of a body the right way round.
+- Convert Mesh makes good solids of files with several parts, and keeps the big faces and holes of noisy scans.
+- Smooth, Remesh, Reduce and Plane Cut keep a body's volume where they did not (coarse, thin-walled and inside-out bodies).
+- A Split Body or Separate that no longer works shows the whole body instead of old pieces.
+- Generate Face Groups (Accurate) makes one group of a hole or a ball, and no longer freezes.
+- Meshes of a million triangles: Repair 10 times as fast, Remesh 6 times, Smooth and Reduce about 3 times; OK after a preview is
+  at once.
