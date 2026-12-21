@@ -98,14 +98,15 @@ if [ -x "${FREECAD_DIR}/squashfs-root/AppRun" ]; then
     # gui_env.sh's DejaVu-only fonts: until 2026-11-21 every machine drew the GUI tests with its
     # own fonts (the Claude sandbox with Inter, GitHub's runners with theirs), so pictures taken
     # in one place differed from the other (look_unchanged, CI #162). A copy of AppRun that keeps
-    # a FONTCONFIG_FILE already set starts FreeCAD instead.
+    # a FONTCONFIG_FILE already set starts FreeCAD instead. (Written under a name of this run's
+    # own: runs started side by side took it from each other, and the loser drew other fonts.)
     apprun="${FREECAD_DIR}/squashfs-root/AppRun"
     if grep -q '^export FONTCONFIG_FILE=' "${apprun}"; then
         tests_apprun="${FREECAD_DIR}/squashfs-root/AppRun-fission180-tests"
         sed -e 's|^export FONTCONFIG_FILE=\(.*\)$|export FONTCONFIG_FILE="${FONTCONFIG_FILE:-\1}"|' \
             -e 's|^export FONTCONFIG_PATH=\(.*\)$|export FONTCONFIG_PATH="${FONTCONFIG_PATH:-\1}"|' \
-            "${apprun}" > "${tests_apprun}.tmp" && chmod 755 "${tests_apprun}.tmp" \
-            && mv "${tests_apprun}.tmp" "${tests_apprun}" && apprun="${tests_apprun}"
+            "${apprun}" > "${tests_apprun}.$$" && chmod 755 "${tests_apprun}.$$" \
+            && mv -f "${tests_apprun}.$$" "${tests_apprun}" && apprun="${tests_apprun}"
     fi
     FC_CMD=("${apprun}" "${FC_CMD[@]:1}")
     FC_GUI=("${apprun}" "${FC_GUI[@]:1}")

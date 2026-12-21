@@ -572,6 +572,19 @@ def place_in_front(world, head_pose, size_mm):
     world.orientation = axis_angle((0.0, 1.0, 0.0), math.atan2(-fwd[0], -fwd[2]))
 
 
+FIT_SIZE_M = 0.45  # what Fit makes the design's longest side in the room
+
+
+def fit_in_front(world, head_pose, size_mm):
+    """Fit in VR: as place_in_front (the design's middle in front of you, facing you), but as big
+    as suits looking at it: its longest side FIT_SIZE_M, whatever its true size; true size when
+    that is about it (WorldGrab.snap)."""
+    size_mm = max(float(size_mm), 1e-6)
+    place_in_front(world, head_pose, 1000.0 * FIT_SIZE_M)
+    scale = 1000.0 * FIT_SIZE_M / size_mm
+    world.scale = WorldGrab.snap(min(max(scale, WorldGrab.MIN_SCALE), WorldGrab.MAX_SCALE))
+
+
 def floor_height(floor, head_pose):
     """The floor's height in the room: 0 when the headset knows it ("headset"), else a guess
     1.5 m under the head (info()["floor"] == "guess")."""

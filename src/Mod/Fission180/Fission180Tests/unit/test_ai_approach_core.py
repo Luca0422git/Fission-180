@@ -258,6 +258,35 @@ class Design(unittest.TestCase):
         self.assertNotIn("when", pattern)
         self.assertTrue(any("pattern" in a for a in r["avoid"]))
 
+    def test_a_part_described_without_a_verb(self):
+        # (the AI hunt of 2026-12-21: "one change: fillet", with nothing in the design)
+        text = "an L bracket 60 x 40 x 50 with filleted corners and 4 mounting holes on a pattern"
+        for facts in (NONE, EMPTY):
+            r = plan(text, facts)
+            self.assertEqual(goals(r), ["new_part"])
+            self.assertLess(route(r).index("extrude"), route(r).index("fillet"))
+        self.assertEqual(goals(plan("round the edges", PLATE_FACTS)), ["single"])
+
+    def test_one_word_does_not_make_a_moulded_part(self):
+        r = plan("a phone stand with a lip at the front", NONE)
+        self.assertEqual(goals(r), ["new_part"])
+        self.assertNotIn("plastic_rule", route(r))
+        self.assertEqual(goals(plan("a molded cover, 2 mm walls", NONE)), ["plastic"])
+        self.assertEqual(goals(plan("an enclosure with screw bosses", NONE)), ["plastic"])
+
+    def test_a_gear_with_a_keyway(self):
+        steps = route(plan("a spur gear with 24 teeth and a keyed shaft hole", NONE))
+        self.assertIn("gear", steps)
+        self.assertNotIn("revolve", steps)
+        self.assertLess(steps.index("gear"), steps.index("extrude"))  # (the keyway's cut)
+
+    def test_an_assembly_from_nothing_makes_its_parts_first(self):
+        r = plan("a two part assembly: a hinge with a pin, revolute joint", NONE)
+        self.assertEqual(goals(r), ["assembly"])
+        steps = route(r)
+        self.assertEqual(steps[0], "new_component")
+        self.assertLess(steps.index("extrude"), steps.index("joint"))
+
     def test_fix_a_failed_step(self):
         r = plan("fix the broken fillet", PLATE_FACTS)
         self.assertEqual(goals(r), ["fix"])

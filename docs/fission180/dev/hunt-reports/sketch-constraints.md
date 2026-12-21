@@ -26,7 +26,8 @@ Commit fbb4ba95 (all in `sketch_constrain_tools.py`, `sketch_mode.py`, `paramete
    line (the origin about an axis, a line's own end). It solved once, and failed at the next change.
    Every new constraint is now solved twice before it counts as fitting.
 7. **`1/0` and `1e400` said "syntax error"**, and a size of 1e15 mm was accepted. Refused in
-   plain words; the most a dimension in a sketch takes is 10 km.
+   plain words; the limit is the parameters hunt's 1000 km
+   (`parameters_core.refuse_endless`, the one rule after the merge).
 8. **"That value does not fit" for a value that does fit.** An arc's end 33 mm from a point, typed
    138.6: the solver does not find its way that far in one go. It is now taken there in steps
    (one second at most).
@@ -47,10 +48,15 @@ Last commit:
 14. **Fix refused the second corner of a rectangle** ("part of it is already said by..."), since the
     level line held half of it. Only the missing half is now added.
 
+With the merge of develop:
+
+15. **A driven dimension could leave a very tight sketch unsolved** (one random run, lines 0.001 mm
+    long, 16 dimensions). The curves are put back where they were, and when the sketch still does not
+    solve the dimension is not added and says so. No check of its own: the same random run is clean
+    now, but its steps ran differently, so it does not prove the fix.
+
 ## Found, not fixed
 
-- **Open, being worked on:** a driven dimension can leave a very tight sketch unsolved (one random run
-  in sixteen, seed 13: lines 0.001 mm long, 16 dimensions).
 - **Needs a full build:** a point on a spline can print "LProp_CLProps::CurvatureNotDefined" in the
   Report view (hidden from people). FreeCAD's drawing code works out the curvature a hair past the
   spline's end (`EditModeGeometryCoinConverter.cpp`). Harmless; the matrix ignores this one line.
@@ -63,7 +69,6 @@ Last commit:
 - **A parameter changed later** can still move a fixed curve that has a size following it.
 - **Two circles about one centre with a small gap:** typing a big diameter for the inner one can make it
   the outer one (gap 0.5, diameter 24.5 to 40). The gap stays right.
-- `5 inch` is not understood in a value box (`5 in` is).
 
 ## Not reproduced
 
@@ -72,10 +77,28 @@ Last commit:
 
 ## Tests run
 
-- `sketch_foolproof`: PASS with the fixes, FAIL on the code before them.
-- `hunt_constraint_matrix`: 127 problems before, none after the first commit (only FreeCAD's curvature
-  line was left, ignored since; the run with that line ignored is still to do).
-- Random chains of constraints, dimensions, values, undo and redo: 16 runs, 1 problem (above).
-- Unit test modules for sketches, parameters, dimensions: 52 of 52 OK after the first fixes. The whole
-  unit suite was stopped part way (slow): still to do.
-- The wide sketch suite (131 scenarios) is still running: 31 passed, none failed so far.
+After merging origin/develop (44fd7e36):
+
+- `sketch_foolproof`, `hunt_constraint_matrix`, `sketch_value_signs_paste`, `value_box_wrong_and_exact`,
+  `sketch_explain_box`, `book_sketch_c_names`, `book_sketch_c_dimension`, `book_sketch_b_dimension`,
+  `book_sketch_b_dimension_edge`: PASS. `hunt_constraint_matrix` had 127 problems before the fixes; it
+  leaves out FreeCAD's curvature line (above).
+- Whole unit suite, one process per module: 454 of 454 modules OK.
+- Headless `parameters_check`: 29 of 29 ok. Started by hand, FreeCAD crashed (SIGSEGV) while closing,
+  after the last check; not looked into. `test_parameters_freecad` runs the same file and is OK.
+- Random chains of constraints, dimensions, values, undo and redo (seeds 11 to 14): no problem.
+
+Before the merge: 119 of the wide sketch suite's 131 scenarios passed, none failed; it was stopped
+there for the merge and **not run again since**. `sketch_foolproof` failed on the code before the fixes.
+
+## Change list
+
+- An angle's box takes formulas and names (`Tilt = 60`).
+- A formula no longer turns a line that runs left or down to the other side; the box shows no minus.
+- A fixed curve stays where it is; what would move it is refused and names the Fix.
+- Constraints and values that would shrink a line to nothing are refused, by the line's name.
+- Symmetry no longer leaves a broken sketch, and works on an arc's two ends.
+- Fix works on the second corner of a rectangle.
+- A size that FreeCAD's solver could not reach in one go is set all the same.
+- Ctrl+Z no longer seems to do nothing after dragging something that cannot move.
+- Delete on a sketch's origin or axes says they are always there.

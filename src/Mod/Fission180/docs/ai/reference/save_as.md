@@ -13,6 +13,7 @@ Save the design under a new name (a full path ending in .FCStd); the design then
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `path` (required) | string |  |  |  | full path ending in .FCStd |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 

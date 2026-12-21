@@ -441,5 +441,27 @@ class WordsTest(unittest.TestCase):
                 self.assertNotIn(word, low, text)
 
 
+class CameraOnly(unittest.TestCase):
+    """What only moves the 3D view's camera is not offered in VR on the Quest; Fit is."""
+
+    def test_the_view_page(self):
+        from fission180 import vr_menus_core
+
+        entries = vr_menus_core.nav_entries(cfg.NAV_BAR, lambda entry, path: (True, False),
+                                            left_out=core.CAMERA.left_out_entry)
+        menu = vr_menus_core.ViewMenu(entries)
+        labels = [button.label for button in menu.buttons]
+        for gone in ("Constrained Orbit", "Look At", "Pan", "Zoom", "Zoom Window", "Multiple Views"):
+            self.assertNotIn(gone, labels)
+        for kept in ("Fit", "Display Settings", "Layout Grid", "Snap to Grid"):
+            self.assertIn(kept, labels)
+        fit = next(button for button in menu.buttons if button.label == "Fit")
+        self.assertEqual(cfg.NAV_BAR[fit.action[1][0]]["label"], "Fit")  # (its place in the bar is kept)
+
+    def test_the_marking_menu_s_list(self):
+        labels = [entry["label"] for entry in core.CAMERA.keep_items(cfg.MARKING_LIST, cfg.SEP) if entry is not cfg.SEP]
+        self.assertEqual(labels, ["Redo", "Fillet", "Measure", "Hide", "Show All", "Fit"])
+
+
 if __name__ == "__main__":
     unittest.main()

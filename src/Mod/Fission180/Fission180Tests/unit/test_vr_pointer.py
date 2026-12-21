@@ -459,6 +459,53 @@ class BackWhereItRested(unittest.TestCase):
         drv.frame(aim=turned_aim(45.0), claimed="panels")  # (no exception out of the layer)
 
 
+class GetsOverAnError(unittest.TestCase):
+    """2026-12-21: what the pointer remembered made every later frame fail; it is made again."""
+
+    def test_a_failing_pointer_is_made_again(self):
+        drv = Driver()
+        drv.frame()
+        broken = drv.pointer
+
+        def fail(*_args):
+            raise ValueError("cannot convert float NaN to integer")
+
+        broken.move = fail
+        with mock.patch.object(vp, "warn") as warn:
+            drv.frame(aim=turned_aim(5.0))
+            drv.frame(aim=turned_aim(10.0))
+        self.assertIsNot(drv.pointer, broken)
+        self.assertIn("move", drv.pointer.names())
+        self.assertEqual(warn.call_count, 1)
+
+
+class LitSquare(unittest.TestCase):
+    def test_the_laser_ends_on_the_lit_plane_square(self):
+        drv = Driver()
+        drv.layer._square = lambda _view, _origin, _direction: 250.0
+        laser = drv.frame().laser
+        self.assertAlmostEqual(laser.distance, 0.25)
+
+
+class PanelHoldsTheLaser(unittest.TestCase):
+    def run_for(self, box, frames=8):
+        drv = Driver()
+        drv.layer._design_box = lambda: box
+        with mock.patch.object(vp, "log") as log, mock.patch.object(vp, "blind_report", return_value=""):
+            for _ in range(frames):
+                drv.time += 0.5
+                drv.frame(claimed="panels")
+        return [call.args[0] for call in log.call_args_list]
+
+    def test_said_once_when_the_design_begins_nearer(self):
+        said = self.run_for((-1e5, -1e5, -1e5, 1e5, 1e5, 1e5), frames=16)
+        self.assertEqual(len(said), 1)
+        self.assertIn("'panels'", said[0])
+
+    def test_quiet_without_a_design_there(self):
+        self.assertEqual(self.run_for(None), [])
+
+
 def near(a, b, tol=1e-6):
     return all(abs(x - y) < tol for x, y in zip(a, b))
 

@@ -14,6 +14,7 @@ parity report: the book's drone limits gave 0 mm).
 """
 
 import difflib
+import math
 import keyword
 import re
 
@@ -99,6 +100,23 @@ FUNCTIONS = {
 UNIT_NAMES = {"nm", "um", "mm", "cm", "dm", "m", "km", "in", "ft", "thou", "mil", "yd", "mi"}
 UNIT_NAMES |= {"deg", "rad", "gon", "kg", "min", "Pa", "pi", "PI"}
 RESERVED = UNIT_NAMES | FUNCTIONS | {"ln", "None", "True", "true", "False", "false"}
+# What the object that holds the parameters is made of itself (its own properties and methods):
+# a parameter with one of these names would hide it (2026-12-21 hunt: one called Document or
+# addProperty left the design with no parameters that could be listed or changed).
+OBJECT_WORDS = set(
+    """Document ExpressionEngine FullName InList Label Label2 Name OutList PropertiesList Proxy State
+    TypeId ViewObject Visibility addExtension addProperty adjustRelativeLinks clearExpression
+    dumpContent dumpPropertyContent evalExpression getAllDerivedFrom getDocumentationOfProperty
+    getEditorMode getElementMapVersion getEnumerationsOfProperty getGroupOfProperty
+    getLinkedObject getParent getParentGeoFeatureGroup getParentGroup getPathsByOutList
+    getPlacementOf getPropertyByName getPropertyStatus getPropertyTouchList getStatusString
+    getSubObject getSubObjectList getSubObjects getTypeIdOfProperty getTypeOfProperty
+    hasChildElement hasExtension isAttachedToDocument isDerivedFrom isElementVisible isValid
+    purgeTouched recompute removeProperty renameProperty resolve resolveSubElement
+    restoreContent restorePropertyContent setDocumentationOfProperty setEditorMode
+    setElementVisible setExpression setGroupOfProperty setPropertyStatus supportedProperties
+    touch""".split()
+)
 
 
 class ParameterError(ValueError):
@@ -113,14 +131,22 @@ class UnknownName(ParameterError):
         self.name = name
 
 
+class UnknownSign(ParameterError):
+    """A sign no formula has, in FreeCAD's spelling either ("w!", "5 $")."""
+
+
 def check_name(name, existing=()):
     """Raise ParameterError unless `name` can be a parameter name."""
-    if not name or not _IDENT.fullmatch(name):
+    if not name:
+        raise ParameterError("Give the parameter a name.")
+    if not _IDENT.fullmatch(name):
         raise ParameterError(
             "'%s' is not a valid name: use letters, digits and _, starting with a letter." % name
         )
     if keyword.iskeyword(name) or name in RESERVED or name.startswith(MANGLE):
         raise ParameterError("'%s' is a unit or function name; pick another name." % name)
+    if name in OBJECT_WORDS or name.startswith(("__", "Fission180")):
+        raise ParameterError("'%s' is a word Fission 180 needs itself; pick another name." % name)
     if name in existing:
         raise ParameterError("A parameter named '%s' already exists." % name)
     return name
@@ -510,7 +536,9 @@ def _tokens(text):
                         "'=' can only start a formula or follow a new parameter's name "
                         "(Name = value)."
                     )
-                raise ParameterError("'%s' cannot be part of a value." % ch)
+                # ('#' is FreeCAD's: another design's object, Design#Pad.Length)
+                kind = ParameterError if ch == "#" else UnknownSign
+                raise kind("'%s' cannot be part of a value." % ch)
     return out
 
 
@@ -1076,8 +1104,49 @@ def _number(value):
     return text[:-2] if text.endswith(".0") else text
 
 
+# What a web page, a drawing or a phone's keyboard writes instead of the plain signs
+_SIGNS = {
+    "\u2212": "-", "\u2013": "-", "\u2014": "-", "\u00d7": "*", "\u00f7": "/", "\u00ba": "\u00b0",
+    "\u201c": '"', "\u201d": '"', "\u2033": '"', "\u2018": "'", "\u2019": "'", "\u2032": "'",
+    "\u00a0": " ", "\u2009": " ", "\u202f": " ", "\u03bc": "\u00b5",
+}  # fmt: skip
+_SIGNS = {ord(sign): plain for sign, plain in _SIGNS.items()}
+_FRACTION_SIGNS = {
+    "\u00bd": "1/2", "\u00bc": "1/4", "\u00be": "3/4", "\u2153": "1/3", "\u2154": "2/3",
+    "\u215b": "1/8", "\u215c": "3/8", "\u215d": "5/8", "\u215e": "7/8",
+}  # fmt: skip
+_FRACTION_SIGN = re.compile(r"(?<![\w.)])(\d*)\s*([%s])(?![\w(])" % "".join(_FRACTION_SIGNS))
+_UNIT_IN_WORDS = {
+    "inch": "in", "inches": "in", "foot": "ft", "feet": "ft", "degree": "deg", "degrees": "deg",
+    "millimeter": "mm", "millimeters": "mm", "millimetre": "mm", "millimetres": "mm",
+    "centimeter": "cm", "centimeters": "cm", "centimetre": "cm", "centimetres": "cm",
+}  # fmt: skip
+_WORDED = re.compile(
+    r"(?<![\w.])(\d+(?:[.,]\d*)?|[.,]\d+)(\s*)(%s)(?![A-Za-z0-9_])(?!\s*\()"
+    % "|".join(sorted(_UNIT_IN_WORDS, key=len, reverse=True))
+)
+_FEET_INCHES = re.compile(
+    r"""(?<![\w.)])(\d+(?:\.\d+)?)\s*(?:'|ft(?![A-Za-z0-9_]))\s*"""
+    r"""(\d+(?:\.\d+)?)\s*(?:"|in(?![A-Za-z0-9_]))"""
+)
+
+
+def _as_typed_by_people(text):
+    """The plain signs for the ones pasted from a web page or a drawing (a minus, a times, an
+    inch mark, "1\u00bd"), and a unit written out after a number ("5 inches")."""
+    text = text.translate(_SIGNS)
+
+    def fraction(match):
+        top, bottom = _FRACTION_SIGNS[match.group(2)].split("/")
+        return _number(int(match.group(1) or 0) + int(top) / float(bottom))
+
+    text = _FRACTION_SIGN.sub(fraction, text)
+    return _WORDED.sub(lambda m: m.group(1) + m.group(2) + _UNIT_IN_WORDS[m.group(3)], text)
+
+
 def fractions(text):
-    """Fractions as an inch design types them, made numbers: a mixed number ("1 1/2",
+    """What a person typed, its signs and unit words made plain (_as_typed_by_people), and
+    feet with inches ("5' 6 1/2\\"") one length in inches. Fractions as an inch design types them, made numbers: a mixed number ("1 1/2",
     "1 3/8 in") and a fraction with a unit after it ("3/4 in", where the unit belongs to the
     whole fraction, not to the 4). Other fractions ("1/2", "Width/2") stay divisions."""
 
@@ -1089,7 +1158,12 @@ def fractions(text):
         top, bottom = (int(g) for g in match.groups())
         return _number(top / float(bottom)) if bottom else match.group(0)
 
-    return _FRACTION_UNIT.sub(simple, _MIXED.sub(mixed, text))
+    if "<<" in text:  # (another object's label: left as it is)
+        return _FRACTION_UNIT.sub(simple, _MIXED.sub(mixed, text))
+    text = _FRACTION_UNIT.sub(simple, _MIXED.sub(mixed, _as_typed_by_people(text)))
+    return _FEET_INCHES.sub(
+        lambda m: _number(float(m.group(1)) * 12 + float(m.group(2))) + " in", text
+    )
 
 
 def read(
@@ -1157,7 +1231,28 @@ def read(
         if typed_unit is None or typed_unit in LENGTH_UNITS or typed_unit in ANGLE_UNITS:
             out.plain = True
             out.value = sign * float(number.text.replace(",", ".")) * per_unit(typed_unit)
+            refuse_endless(text, out.value, out.kind)
     return out
+
+
+MOST_LENGTH = 1e9  # mm (1000 km): what a value box takes at most
+
+
+def refuse_endless(text, value, kind=None):
+    """Raise ParameterError when `value` is no finite number (2026-12-21 hunt: "1/0",
+    "1e400" and "sqrt(-1)" were taken: the parameter became inf or nan, every step using it
+    failed without a word on why)."""
+    try:
+        finite = math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return
+    if finite and kind == "length" and abs(value) > MOST_LENGTH:
+        raise ParameterError("'%s' is too big a length (more than 1000 km)." % text)
+    if not finite:
+        raise ParameterError(
+            "'%s' has no finite value (a division by 0, a number too big, or the root of a "
+            "negative number?)." % text
+        )
 
 
 def is_plain(text):
