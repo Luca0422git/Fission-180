@@ -397,9 +397,13 @@ class FormulaInput:
             got = self._read(text)
             if got is None:
                 return
+            from . import taskui
+
             if got.plain:
                 panel.formula_cleared(self.key)
-                if abs(self.field.value() - got.value) > 1e-9:
+                if isinstance(self.field, taskui.DistanceField) and (
+                    abs(self.field.value() - got.value) > 1e-9
+                ):
                     # (FreeCAD's box reads its own rounded text again when the focus leaves
                     # it: "12.34567 mm" typed was kept as 12.35, 2026-12-21 hunt)
                     self.field.take(got.value)

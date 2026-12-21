@@ -35,6 +35,7 @@ import FreeCAD as App
 
 from . import bodies, log, warn
 from . import derive_core as core
+from . import parameters_core
 
 TYPE = "Derive"
 SOLID_TYPE = "DerivedSolid"
@@ -258,7 +259,7 @@ def read_doc(doc):
             {
                 "kind": "parameter",
                 "name": row["name"],
-                "label": row["name"],
+                "label": parameters_core.display_name(row["name"]),
                 "component": None,
                 "value_text": _value_text(row["value"], row["unit"]),
             }

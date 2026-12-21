@@ -648,6 +648,18 @@ def names_freecad_keeps(doc):
 
 
 @case
+def derive_lists_names_as_typed(doc):
+    """(2026-12-21 hunt) A parameter called W was offered as "F180_W" in the Derive dialog (the
+    name of its property: FreeCAD reads W as watts)."""
+    from fission180 import derive, parameters
+
+    parameters.add_user(doc, "W", "mm", "10")
+    doc.recompute()
+    rows = [r for r in derive.read_doc(doc)["rows"] if r["kind"] == "parameter"]
+    expect([r["label"] for r in rows] == ["W"], rows)
+
+
+@case
 def comment_undone(doc):
     """(2026-12-21 hunt) A parameter's comment was no part of the undo step: Cancel kept it,
     and Undo took back the step before it instead."""
@@ -706,6 +718,53 @@ def whole_quantities(doc):
     parameters.set_model(doc, row, "4")
     expect(pattern.Occurrences == 4, pattern.Occurrences)
 
+
+
+@case
+def renamed_dimension_stays_its_parameter(doc):
+    """(2026-12-21 hunt) `Width = 40` typed into a dimension makes the dimension that
+    parameter. Renamed in Change Parameters, the sketch still knew only the old name: a number
+    typed into the dimension later unlinked it instead of setting the parameter."""
+    from fission180 import parameters, sketch_named_dimensions as named
+
+    doc.UndoMode = 1
+    sk, w, _h, _pad = solid(doc)
+    parameters.add_user(doc, "Width", "mm", "40")
+    parameters.set_expression(sk, ".Constraints[%d]" % w, "Parameters.Width")
+    named.remember(sk, "Width")
+    expect(named.owned(sk, w) == "Width", named.owned(sk, w))
+    doc.openTransaction("Rename")
+    parameters.rename_user(doc, "Width", "Wide")
+    doc.commitTransaction()
+    expect(named.owned(sk, w) == "Wide", "after the rename: %s" % named.owned(sk, w))
+    doc.undo()
+    expect(named.owned(sk, w) == "Width", "after Undo: %s" % named.owned(sk, w))
+
+
+@case
+def deleted_step_leaves_values(doc):
+    """(2026-12-21 hunt) An Extrude deleted while a parameter and another sketch were worked
+    out from its size: their formulas named a step that was gone, the parameter was broken
+    for good. They keep the values they had, as plain numbers; Undo brings all of it back."""
+    from fission180 import delete, model_names, parameters
+
+    doc.UndoMode = 1
+    _sk, _w, _h, pad = solid(doc)
+    model_names.keep_all(doc)
+    parameters.add_user(doc, "twice", "mm", "d4 * 2")
+    parameters.add_user(doc, "more", "mm", "twice + 1")
+    doc.recompute()
+    expect(near(value(doc, "twice"), 20.0), parameters.user_rows(doc))
+    delete.run(doc, delete.plan([(pad, "")]))
+    expect(doc.getObject("Pad") is None, "the Extrude is still there")
+    rows = {r["name"]: r for r in parameters.user_rows(doc)}
+    expect(rows["twice"]["shown"] == "20 mm" and rows["more"]["shown"] == "twice + 1 mm", rows)
+    expect("Invalid" not in holder(doc).State, holder(doc).State)
+    expect(near(value(doc, "more"), 21.0), rows)
+    doc.undo()
+    doc.recompute()
+    rows = {r["name"]: r for r in parameters.user_rows(doc)}
+    expect(rows["twice"]["expression"] == "d4 * 2", rows)
 
 
 def main():

@@ -511,6 +511,9 @@ def rename_user(doc, name, new):
     obj.renameProperty(core.prop_name(name), core.prop_name(new))
     _remember(doc, ORDER_PROP, "App::PropertyStringList", [new if n == name else n for n in order])
     _forget(doc, name, new)
+    from . import sketch_named_dimensions
+
+    sketch_named_dimensions.renamed(doc, name, new)
 
 
 def set_unit(doc, name, unit):
@@ -608,6 +611,42 @@ def _construction_of(obj):
     except Exception:
         pass
     return obj
+
+
+def keep_values_of(doc, gone):
+    """The objects named `gone` are about to be deleted: every formula elsewhere that names a
+    size of theirs goes, and what it drove keeps the value it has, as a plain number
+    (2026-12-21 hunt: it went on naming a step that was gone and never worked again). Returns
+    how many. Never raises."""
+    count = 0
+    try:
+        words = []
+        for name in gone:
+            obj = doc.getObject(name)
+            if obj is not None:
+                words += [re.escape(name), re.escape("<<%s>>" % obj.Label)]
+        if not words:
+            return 0
+        named = re.compile(r"(?<![\w.])(?:%s)\." % "|".join(words))
+        for obj in doc.Objects:
+            if obj.Name in gone:
+                continue
+            for path, expr in obj.ExpressionEngine:
+                if not named.search(expr):
+                    continue
+                set_expression(obj, path, None)
+                count += 1
+                from . import log
+
+                log(
+                    "parameters: %s of %s was %s, whose step is deleted: it keeps its value"
+                    % (core.display_name(path.lstrip(".")), obj.Label, expr)
+                )
+    except Exception as exc:
+        from . import warn
+
+        warn("parameters: the formulas of a deleted step: %s" % exc)
+    return count
 
 
 def users_of(doc, name):
