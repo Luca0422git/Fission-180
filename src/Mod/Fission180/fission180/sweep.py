@@ -184,15 +184,15 @@ def single(options):
 
 # -- profiles ---------------------------------------------------------------------------------
 def check_profiles(profiles):
-    profiles = normalize(profiles)
+    profiles = extrude.settle_whole(normalize(profiles))
     if not profiles:
         raise SweepError("Select a profile: click inside a sketch area or on a flat face.")
     for obj, sub in profiles:
         faces = extrude.local_faces(obj, sub)
         if not faces:
-            raise SweepError(
-                "%s has no closed area to sweep. Close the sketch's outline." % obj.Label
-            )
+            from .sketch_open_ends import no_area
+
+            raise SweepError(no_area(obj, "sweep"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
                 raise SweepError("Only flat faces can be swept. Pick a flat face or a sketch.")
@@ -958,6 +958,8 @@ def _native_profile(profiles, body):
     if owner_body(obj) is not body or obj is body:
         return None
     if is_sketch(obj):
+        if extrude.has_open_line(obj):
+            return None  # (FreeCAD's Pipe takes the whole sketch and fails on the open line)
         try:
             whole = {k for k in (extrude.key(p) for p in extrude.expand_whole([(obj, "")]))}
             picked = {extrude.key(p) for p in extrude.expand_whole(profiles)}
@@ -1250,6 +1252,7 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         feature.Refine = True
         _apply_expressions(feature, options)
     meta = load_meta(feature)
+    before_profiles = meta.get("profiles")
     meta.update(
         {
             "v": 1,
@@ -1268,6 +1271,9 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         }
     )
     _save_meta(feature, meta)
+    from . import sketch_area_id
+
+    sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
     if hide:
         hide_sketches(profiles, path_refs, rail_refs)
 

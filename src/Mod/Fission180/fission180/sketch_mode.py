@@ -3931,6 +3931,9 @@ class ProfileShading:
         self.faces = coin.SoIndexedFaceSet()
         self.root.addChild(self.coords)
         self.root.addChild(self.faces)
+        from . import sketch_open_ends
+
+        self.rings = sketch_open_ends.Rings(self.root)  # a gap that is easily overlooked
         self.count = 0
         self.shaded = []
         self.attached = False
@@ -3985,6 +3988,9 @@ class ProfileShading:
         if points:
             self.coords.point.setValues(0, len(points), points)
             self.faces.coordIndex.setValues(0, len(index), index)
+        from . import sketch_open_ends
+
+        self.rings.show(sketch_open_ends.open_points(sketch, near_only=True))
         self._attach(self.visible)
 
     def remove(self):
