@@ -80,6 +80,11 @@ def build():
     s.update(body=body.Name, sketch=loose.Name, lid=lid.Name, part=part.Name)
     h.fit()
     h.settle("the sweep's design")
+    if s.get("workspace"):
+        from fission180 import ribbon_ui
+
+        ribbon_ui.switch_workspace(s["workspace"])
+        h.settle("the workspace")
     s["base"] = now()
 
 
@@ -424,7 +429,7 @@ def judge(label, what, ending, entry):
 
 
 def run(name, tabs, situations, endings=("esc in the view", "esc", "enter"), groups=None,
-        skip_groups=()):
+        skip_groups=(), workspace=None):
     only = [x for x in (os.environ.get("SWEEP_ONLY") or "").split(",") if x]
 
     def setup():
@@ -432,6 +437,7 @@ def run(name, tabs, situations, endings=("esc in the view", "esc", "enter"), gro
 
         Gui.activateWorkbench("Fission180Workbench")
         no_outside()
+        s["workspace"] = workspace
         build()
         available = set(Gui.listCommands())
         steps, seen = [], set()

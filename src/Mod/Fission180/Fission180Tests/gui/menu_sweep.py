@@ -207,13 +207,13 @@ def one(where, kind, key, label, entry, sub=None):
         # (what is built on a step that is deleted or suppressed says so: its row is yellow)
         if line["changed"].get("invalid") and entry not in ("Delete", "Suppress Features"):
             wrong.append("a broken step: %s" % line["changed"]["invalid"])
-        undone(doc, line, wrong)
+        undone(doc, entry, line, wrong)
     line["wrong"] = wrong
     print("[Fission 180] sweep case: %s -> %s" % (case, wrong or "ok"), flush=True)
     h.check(case, not wrong, wrong)
 
 
-def undone(doc, line, wrong):
+def undone(doc, entry, line, wrong):
     from fission180 import commands, taskui
 
     if taskui.current() is not None:
@@ -235,6 +235,10 @@ def undone(doc, line, wrong):
         h.settle("the undo")
     after = sweep.changed(s["base"], sweep.now())
     line["after undo"] = after
+    if entry.startswith(("Edit Sketch", "Edit Profile")):
+        # (FreeCAD's "Sketch recompute" step is undone together with the one before it:
+        # sketch_mode.GLUED_STEPS)
+        after.pop("undo steps", None)
     if after:
         wrong.append("Undo (%s) did not bring it all back: %s" % (line["undo names"], after))
     errors = h.new_errors()

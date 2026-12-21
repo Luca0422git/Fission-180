@@ -63,6 +63,11 @@ def buttons():
 def look_at(panel, case):
     form = panel.form if isinstance(panel.form, QtWidgets.QWidget) else panel.form[0]
     wrong = []
+    # (FreeCAD's panel squeezes a dialog's rows for a moment while it opens)
+    h.wait_for(
+        lambda: form.height() >= form.minimumSizeHint().height(), "%s to be laid out" % case
+    )
+    h.settle("the dialog to be laid out")
     shown = buttons()
     if not shown:
         wrong.append("no OK or Cancel")
