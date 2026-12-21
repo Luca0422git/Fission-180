@@ -1089,10 +1089,41 @@ def trim_piece(sketch, geo, point):
     held again only where it is still at the middle of what is left (sketch_arc_middle)."""
     from . import sketch_arc_middle
 
+    uses = _formula_uses(sketch)
     records = sketch_arc_middle.release(sketch, [geo])
     result = _trim_piece(sketch, geo, point)
     sketch_arc_middle.rehold(sketch, records)
+    _refuse_taken(sketch, uses)
     return result
+
+
+def _formula_uses(sketch):
+    """parameters.dimension_uses(sketch), the names kept first (none moves with the trim);
+    {} when it cannot be read."""
+    try:
+        from . import parameters, sketch_dimension_names
+
+        sketch_dimension_names.keep(sketch)
+        return parameters.dimension_uses(sketch)
+    except Exception as exc:
+        warn("Trim: dimensions in formulas: %s" % exc)
+        return {}
+
+
+def _refuse_taken(sketch, uses):
+    """Raise TrimRefused when the trim took away a dimension a formula uses (the hunt of
+    2026-12-21: a line's length named by another dimension's formula; trimming its end
+    dropped the length, the formula broke and the sketch went invalid: "sketch_trim left
+    'Sketch1' invalid"). Delete refuses the same with the same words. A used dimension
+    FreeCAD moved onto what is left keeps its name (parameters.carry_names)."""
+    if not uses:
+        return
+    from . import parameters
+
+    said = parameters.taken_away(sketch, uses)
+    if said:
+        raise TrimRefused("%s; nothing was changed" % said.rstrip("."))
+    parameters.carry_names(sketch, uses)
 
 
 def _trim_piece(sketch, geo, point):
