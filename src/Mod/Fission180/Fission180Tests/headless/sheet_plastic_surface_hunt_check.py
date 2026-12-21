@@ -161,7 +161,96 @@ def plate_with_holes():
         _near("a 1 mm plate " + name, _shape(plate).Volume, want)
 
 
-CASES = [rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
+# -- PLASTIC -------------------------------------------------------------------------------------
+RIM = {"any_of": [{"type": "line", "count": 1, "at": [{"axis": "z", "value": "max"},
+                                                      {"axis": axis, "value": end}]}
+                  for axis in "xy" for end in ("min", "max")]}
+
+
+def _box(z, height, open_side):
+    """A 60 x 40 box from z up, `height` high, 2 mm walls, open at one end."""
+    made = _call("extrude", profile=_sketch({"rect": [0, 0, 60, 40]}, offset=z),
+                 distance=height, operation="new_body")
+    _call("shell", faces={"type": "plane", "normal": [0, 0, open_side], "count": 1}, thickness=2)
+    return made
+
+
+def _hollow():
+    made = _call("extrude", profile=_sketch({"rect": [0, 0, 60, 40]}), distance=20,
+                 operation="new_body")
+    _call("extrude", profile=_sketch({"rect": [2, 2, 58, 38]}, offset=2), distance=16,
+          operation="cut")
+    return made
+
+
+def rest_on_a_closed_box():
+    """A Rest over a side wall of a closed hollow box ran its walls up through the whole box;
+    a drafted one ran 0.01 mm past the skin, out through the lid."""
+    hollow = 60 * 40 * 20 - 56 * 36 * 16
+    for name, rect, z, want in (
+        # 3 mm out of the floor: a 2 mm plate, 2 mm walls down to the floor's inside, the floor
+        # under it opened
+        ("under the floor", [20, 10, 40, 30], -3, hollow + 400 * 3 - 256 * (1 + 2)),
+        ("as big as the box", [0, 0, 60, 40], -3, hollow + 2400 * 3 - 56 * 36 * (1 + 2)),
+        ("on the floor itself", [20, 10, 40, 30], 0, hollow),
+    ):
+        _call("new_design")
+        box = _hollow()
+        _call("rest", rect=rect, plane="XY", offset=z, thickness=2, draft=0)
+        _near("a rest " + name, _shape(box).Volume, want)
+        _print(len(_shape(box).Solids) == 1, "...one solid")
+    _call("new_design")
+    box = _hollow()
+    _call("rest", rect=[0, 0, 60, 40], plane="XY", offset=-3, thickness=2.5, draft=1)
+    shape = _shape(box)
+    _print(len(shape.Solids) == 1, "a drafted one as big as the box, 2.5 thick: one solid")
+    _near("...under the lid", shape.optimalBoundingBox(False, False).ZMax, 20.0, 1e-4)
+    for z in (-10, 2, 10):
+        _call("new_design")
+        box = _hollow()
+        _call("rest", rect=[20, 10, 40, 30], plane="XY", offset=z, thickness=2, draft=1)
+        _near("a drafted rest at z %d stays under the lid" % z,
+              _shape(box).optimalBoundingBox(False, False).ZMax, 20.0, 1e-4)
+
+
+def groove_takes_the_wall():
+    """A Lip And Groove whose groove is as wide as the lid's wall, or deeper than the lid, cut
+    the lid's rim off and said Done (also when edited)."""
+    from fission180 import timeline_ops
+    import FreeCAD as App
+
+    def lip(**more):
+        _call("new_design")
+        box, lid = _box(0, 20, 1), _box(20, 10, -1)
+        options = dict(type="lip_and_groove", lip_width=1, lip_height=1, clearance=0.1,
+                       clearance_height=0.1, inner_draft=0, outer_draft=0)
+        options.update(more)
+        return lid, _call("lip", edges=RIM, of=box, mate=lid, **options)
+
+    whole = 60 * 40 * 10 - 56 * 36 * 8
+    for name, more in (("clearance 1", {"clearance": 1}), ("20 mm high", {"lip_height": 20})):
+        lid, made = lip(**more)
+        _print(made is None, "a lip with %s is refused (%s)" % (name, _state["text"][:110]))
+        _near("...and the lid is whole", _shape(lid).Volume, whole)
+    lid, made = lip()
+    ring = 60 * 40 - (60 - 2.2) * (40 - 2.2)  # the groove: 1 + 0.1 wide from the outside
+    _near("the lid with its 1.1 mm deep groove", _shape(lid).Volume, whole - ring * 1.1)
+    _print(_call("edit_step", step=made, set={"lip_height": 20}) is None,
+           "the same lip edited to 20 mm is refused")
+    _near("...and the lid is as it was", _shape(lid).Volume, whole - ring * 1.1)
+    # the lid made too low for its groove afterwards: the timeline says so on the Lip
+    _call("edit_step", step=made, set={"lip_height": 5})
+    _call("edit_step", step=lid, set={"distance": 4})
+    failed = [i.name for i in timeline_ops.timeline(App.ActiveDocument).items
+              if i.status == "error"]
+    _print(failed == [made], "a step that fails in another body shows it: %s" % failed)
+    _call("undo")
+    failed = [i.name for i in timeline_ops.timeline(App.ActiveDocument).items
+              if i.status == "error"]
+    _print(not failed, "...and Undo clears it: %s" % failed)
+
+
+CASES = [rest_on_a_closed_box, groove_takes_the_wall, rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
          bend_without_length, contour_across_itself, plate_with_holes]
 
 

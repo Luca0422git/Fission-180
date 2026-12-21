@@ -92,8 +92,11 @@ def _prism(face, direction, length, draft=0.0):
 
 def _depth_range(shape, origin, inward):
     lo, hi = None, None
-    for v in shape.Vertexes:
-        d = (v.Point - origin).dot(inward)
+    points = [v.Point for v in shape.Vertexes]
+    if any(f.Surface.TypeId != "Part::GeomPlane" for f in shape.Faces):
+        points += shape.tessellate(0.1)[0]  # (a dished wall is deepest away from its corners)
+    for p in points:
+        d = (p - origin).dot(inward)
         lo = d if lo is None else min(lo, d)
         hi = d if hi is None else max(hi, d)
     return lo, hi
@@ -118,6 +121,39 @@ def _first_layer(piece, origin, inward):
 def _face_normal(face):
     u0, u1, v0, v1 = face.ParameterRange
     return face.normalAt(0.5 * (u0 + u1), 0.5 * (v0 + v1))
+
+
+def _seen_from_plane(face, piece, origin, out):
+    """No material stands between the plane and this face (piece: what lies under the
+    profile). The underside of a closed box's lid faces the plane like the floor's outer skin
+    does, joined to it by the side walls under the profile: the rest's walls then ran up
+    through the whole box."""
+    import Part
+
+    points, triangles = face.tessellate(0.1)
+    for a, b, c in triangles:
+        point = (points[a] + points[b] + points[c]) / 3.0
+        depth = -(point - origin).dot(out)
+        if depth <= 2e-3:
+            return True  # (on the plane or out past it)
+        sight = Part.makeLine(point + out * 1e-3, point + out * depth)
+        inside = sight.common(piece)
+        if inside.isNull() or sum(e.Length for e in inside.Edges) < 1e-3:
+            return True
+    return False
+
+
+def _inner_skin(piece, origin, inward, limit):
+    """The faces of the wall's inside (they look on into the part) that start by `limit`."""
+    found = []
+    for face in piece.Faces:
+        try:
+            if _face_normal(face).dot(inward) > 0.05:
+                if _depth_range(face, origin, inward)[0] <= limit:
+                    found.append(face)
+        except Exception:
+            continue
+    return found
 
 
 def inward_direction(base, origin, normal, flip=False):
@@ -168,6 +204,8 @@ def rest_shape(base, faces, origin, normal, options):
             continue
         lo, hi = _depth_range(f, origin, inward)
         if n.dot(out) > 0.05:
+            if not _seen_from_plane(f, piece, origin, out):
+                continue
             outer_depth = hi if outer_depth is None else max(outer_depth, hi)
         elif n.dot(inward) > 0.05:
             inner.append((f, lo, hi))
@@ -182,8 +220,18 @@ def rest_shape(base, faces, origin, normal, options):
         depth = outer_depth + t
         add = [_prism(f, inward, depth, draft) for f in faces]
     else:
-        depth = max(hi for f, lo, hi in inner if lo <= outer_depth + 3.0 * t) + 0.01
+        depth = max(hi for f, lo, hi in inner if lo <= outer_depth + 3.0 * t)
         depth = max(depth, t + 0.01)
+        if draft > 1e-9:
+            # the drafted walls end wider than the profile: the skin under all of them stops
+            # them (they ran on past it there, out through the lid of a box)
+            wide = [
+                f.makeOffset2D(depth * math.tan(math.radians(draft)) + 0.01, 2) for f in faces
+            ]
+            under = base.common([w.extrude(inward * reach) for w in wide])
+            walls = _inner_skin(
+                _first_layer(under, origin, inward), origin, inward, outer_depth + 3.0 * t
+            )
         shadow = [f.extrude(inward * reach) for f in walls]
         shadow_shape = shadow[0].fuse(shadow[1:]) if len(shadow) > 1 else shadow[0]
         add = list(plate)
