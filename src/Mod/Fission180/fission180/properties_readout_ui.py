@@ -54,21 +54,6 @@ def _unit(doc):
         return "mm"
 
 
-def _direction(shape):
-    """The direction a flat face looks along or a straight edge runs along, or None."""
-    try:
-        kind = shape.ShapeType
-        if kind == "Face" and shape.Surface.TypeId == "Part::GeomPlane":
-            axis = shape.Surface.Axis
-            return (axis.x, axis.y, axis.z), "face"
-        if kind == "Edge" and shape.Curve.TypeId == "Part::GeomLine":
-            d = shape.Curve.Direction
-            return (d.x, d.y, d.z), "edge"
-    except Exception:
-        pass
-    return None, None
-
-
 def _body_item(target, shape):
     """{"kind": "body", volume, area} of a body's solid, measured once per shape: every step
     of a body selected in the timeline is the same body (the Geocache's 14 steps measured it
@@ -109,8 +94,11 @@ def _item(obj, short):
         return None, None
     try:
         if short.startswith("Face"):
-            loop = shape.OuterWire.Length if shape.Wires else 0.0
-            from . import mass_exact
+            from . import mass_exact, measure as rules
+
+            # (Measure's own rule: the line where a round side closes on itself is no outline;
+            # a shaft of radius 5 and height 10 read 82.832 here and 62.832 in Measure)
+            loop = rules.perimeter(shape) if shape.Wires else 0.0
 
             return {"kind": "face", "area": mass_exact.area(shape), "loop": loop}, shape
         if short.startswith("Edge"):
@@ -139,20 +127,20 @@ def measure(picks, doc):
         shapes.append(shape)
     distance = angle = None
     if len(items) == 2:
+        from . import measure as rules
+
+        # the same answers as the Measure command's
+        pair = [
+            rules.Entity("point" if item["kind"] == "vertex" else item["kind"], shape=shape)
+            for item, shape in zip(items, shapes)
+        ]
         try:
-            distance = shapes[0].distToShape(shapes[1])[0]
+            found = rules.relation(*pair)
+            distance = found["distance"]
+            if found["angle"] is not None and found["angle"] > 1e-6:
+                angle = found["angle"]
         except Exception:
             distance = None
-        (a, kind_a), (b, kind_b) = _direction(shapes[0]), _direction(shapes[1])
-        if a is not None and b is not None:
-            found = core.angle_between(a, b)
-            if found is not None:
-                if kind_a != kind_b:  # a face's direction is across it: an edge in it is at 0
-                    found = abs(90.0 - found)
-                elif found > 90.0:
-                    found = 180.0 - found
-                if found > 1e-6:
-                    angle = found
     return core.readout(items, _unit(doc), distance, angle)
 
 

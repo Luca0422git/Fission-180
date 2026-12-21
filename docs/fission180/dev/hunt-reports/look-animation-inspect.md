@@ -52,7 +52,8 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
     now followed: found on the step it was given on by FreeCAD's own name for it, then from step to step
     (`appearance_faces.py`, new; also about 30 times faster on a part of 150 faces with 60 painted). Looks
     stored before still work, and take the fix when the face is painted again. Check:
-    `look_inspect_hunt_check` G (24 lines; old code: 14 wrong or not run).
+    `look_inspect_hunt_check` G. (The old code cannot run that check, it has no such module; asked directly it lost the red
+    top after a hole through its middle, a pocket there, 10 to 14 mm taller and 40 to 15 mm shorter.)
 18. **Section Analysis drew the cut faces in the wrong place for a component that was moved**: where the
     part was modelled, not where it stands. Check: scenario `hunt_section_components` A, B, C, E.
 19. **"From Body" section colour stayed grey** on a body with an Appearance or a material. Check: D.
@@ -62,6 +63,12 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
     body kept its stripes. Check: `hunt_inspect_components` F.
 21. **A material's density could be "nan" or endless** (a body then had no mass). Refused now, and more
     than 1000 g/cm3 too; "0,5" is taken as 0.5 when a copy is made. Check: H.
+22. **Properties gave the wrong size for round bodies**: a cylinder of 20 mm read 19.85 mm wide once the
+    window had drawn it, a ring 54.12 instead of 50, a spline wall 21.93 instead of 18.17. Cause: the box of
+    the triangles on the screen, or of the curves' control points. Check: I (6 lines failed before).
+23. **The read-out at the corner of the view disagreed with Measure**: a round side's Loop Length counted
+    the line where it closes on itself twice (82.832 for 62.832 mm); distances and angles now come from
+    Measure's own rules (pointed cones, slanted round parts). Check: J.
 
 ## Found, not fixed
 
@@ -92,3 +99,5 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 - A painted face keeps its colour when you drill through it, cut it in two or change the part's size.
 - Section Analysis shows cut faces in the right place on moved components, in the body's own colour.
 - Hidden bodies no longer count in Center of Mass or show stripes and component colours.
+- Properties gives the exact length, width and height of round and free-form bodies.
+- The selection read-out gives the same loop length, distance and angle as Measure.

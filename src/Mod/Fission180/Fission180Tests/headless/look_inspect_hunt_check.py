@@ -25,6 +25,11 @@ G  A look on a face stays on it, as in Fusion: a hole drilled through its middle
    look, taken away again; the whole face cut off: no other face takes it; the same after a
    save and open; undone and redone; a look stored before (a point only) is still found.
 H  A material's density typed as "nan", "inf" or 1e400 is refused; "0,5" is 0.5.
+I  Properties: the bounding box of round and spline bodies is the body's, also once the window
+   has shown it (a cylinder of 20 mm read 19.85 wide: the box of its display triangles).
+J  The read-out at the corner of the view gives what Measure gives: a round side's Loop Length
+   without the line where it closes on itself (82.832 for 62.832), two pointed cones' distance,
+   the angle of a shaft against a slanted face.
 Prints "hunt check OK|BAD <what>" per check and "hunt check done <n>".
 """
 
@@ -435,8 +440,69 @@ def _h_density():
     _is(material._checked_density("0,5"), 0.5, "H 0,5")
 
 
+def _i_properties():
+    import MeshPart
+
+    from fission180 import properties_core, properties_ui
+
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(0, 0, 0), V(10, 14, 0), V(20, 3, 0), V(30, 16, 0), V(40, 0, 0)])
+    last = curve.LastParameter
+    top = max(curve.value(last * i / 20000.0).y for i in range(20001))
+    wall = Part.Wire([curve.toShape(), Part.makeLine(V(40, 0, 0), V(0, 0, 0))])
+    for name, shape, want in (
+        ("cylinder", Part.makeCylinder(10, 30), (20.0, 20.0, 30.0)),
+        ("ball", Part.makeSphere(10), (20.0, 20.0, 20.0)),
+        ("ring", Part.makeTorus(20, 5), (50.0, 50.0, 10.0)),
+        ("spline wall", Part.Face(wall).extrude(V(0, 0, 5)), (40.0, top, 5.0)),
+    ):
+        doc = App.newDocument("HuntProperties")
+        try:
+            body = _body(doc, name, shape)
+            for when in ("as made", "once shown"):
+                if when == "once shown":  # the triangles the window draws, on the shape
+                    MeshPart.meshFromShape(
+                        Shape=body.Shape, LinearDeflection=0.2, AngularDeflection=0.5
+                    )
+                size = properties_core.combine(properties_ui.measure(body))["size"]
+                worst = max(abs(a - b) for a, b in zip(size, want))
+                _is(worst, 0.0, "I %s %s: size %s, off by" % (name, when, size), 1e-4)
+        finally:
+            App.closeDocument(doc.Name)
+
+
+def _j_readout():
+    from fission180 import measure as m
+    from fission180 import properties_readout_ui as readout
+
+    doc = App.newDocument("HuntReadout")
+    try:
+        shaft = _body(doc, "Shaft", Part.makeCylinder(5, 10))
+        side = [
+            "Face%d" % i
+            for i, f in enumerate(shaft.Shape.Faces, 1)
+            if type(f.Surface).__name__ == "Cylinder"
+        ][0]
+        shown = dict(readout.measure([(shaft, side)], doc))
+        _print(shown.get("Loop Length") == "62.8319 mm", "J a round side: %r" % (shown,))
+        place = App.Placement(V(40, 0, 0), App.Rotation(V(0, 1, 0), 30))
+        slanted = Part.makeBox(10, 10, 10).transformed(place.toMatrix(), True)
+        block = _body(doc, "Block", slanted)
+        for i, face in enumerate(block.Shape.Faces, 1):
+            name = "Face%d" % i
+            two = [m.entity(shaft, side), m.entity(block, name)]
+            want = m.relation(*two)
+            shown = dict(readout.measure([(shaft, side), (block, name)], doc))
+            angle = float(shown.get("Angle", "0 deg").split()[0])
+            distance = float(shown["Distance"].split()[0])
+            _is(angle, want["angle"], "J the shaft and %s, angle" % name, 1e-3)
+            _is(distance, want["distance"], "J the shaft and %s, distance" % name, 1e-3)
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails, _f_decals, _g_face_looks, _h_density):
+    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails, _f_decals, _g_face_looks, _h_density, _i_properties, _j_readout):
         try:
             part()
         except Exception as exc:
