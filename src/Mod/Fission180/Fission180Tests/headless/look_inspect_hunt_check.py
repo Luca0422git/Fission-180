@@ -15,6 +15,10 @@ D  Draft Analysis with the range N .. N on a block drafted exactly N degrees, tu
    pull: every wall has enough draft (half of them were red); a wall 0.01 degree short is red.
 E  The trail line of a turn is drawn again when only its axis, its centre or its order changes
    (what the view compares left them out: the old arc stayed on the screen).
+F  Decal: what is drawn covers the picture's own area, once. On a round side of radius 20 at
+   every 30 degrees (a thin stripe of the picture was on the far side too), moved round by any
+   X Distance (it was cut off at the far side and gone at 90 mm), turned, flipped, almost all
+   the way round, on a hole's wall; on top of a box rounded all over (it was on the bottom too).
 Prints "hunt check OK|BAD <what>" per check and "hunt check done <n>".
 """
 
@@ -208,8 +212,85 @@ def _e_trails():
         _print(after == animation_view._trail_key(None, board), "E ...and is kept otherwise")
 
 
+def _red_picture(folder):
+    import os
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return (
+            struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        )
+
+    rows = b"".join(b"\0" + b"\xff\0\0" * 40 for _ in range(20))
+    path = os.path.join(folder, "red.png")
+    with open(path, "wb") as handle:
+        handle.write(
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", 40, 20, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows))
+            + chunk(b"IEND", b"")
+        )
+    return path
+
+
+def _f_decals():
+    import tempfile
+
+    from fission180 import decal
+
+    folder = tempfile.mkdtemp()
+    picture = _red_picture(folder)
+
+    def lay(name, shape, wanted, at):
+        body = _body(App.newDocument(name), name, shape)
+        faces = [i for i, f in enumerate(body.Shape.Faces, 1) if wanted(f)]
+        return body, "Face%d" % faces[0], decal.make(body, "Face%d" % faces[0], at, picture, (40, 20))
+
+    def covers(obj, what):
+        obj.recompute()
+        want = obj.BaseWidth * obj.ScaleX * obj.BaseHeight * obj.ScaleY
+        _is(decal.covered_area(obj) / want, 1.0, "F %s: drawn / the picture's area" % what, 2e-3)
+
+    def is_round(face):
+        return type(face.Surface).__name__ == "Cylinder"
+
+    try:
+        body, name, obj = lay("Shaft", Part.makeCylinder(20, 60), is_round, V(20, 0, 30))
+        for degrees in range(0, 360, 30):
+            a = math.radians(degrees + 0.7)
+            at = V(20 * math.cos(a), 20 * math.sin(a), 30)
+            covers(decal.make(body, name, at, picture, (40, 20)), "on a shaft at %d" % degrees)
+        for dx in (30, 55, 62.8, 90, 126, -50):
+            decal.set_options(obj, dx=dx)
+            covers(obj, "moved round by %g" % dx)
+        decal.set_options(obj, dx=0, angle=30, flip_h=True)
+        covers(obj, "turned and flipped")
+        decal.set_options(obj, dx=20, angle=0, scale_x=0.99 * 2 * math.pi * 20 / obj.BaseWidth)
+        covers(obj, "almost all the way round")
+        bored = Part.makeBox(80, 80, 60).cut(Part.makeCylinder(20, 60, V(40, 40, 0)))
+        covers(lay("Bored", bored, is_round, V(60, 40, 30))[2], "on a hole's wall")
+        block = Part.makeBox(80, 80, 60)
+        block = block.makeFillet(5, block.Edges)
+        _body_, _name, obj = lay(
+            "Rounded",
+            block,
+            lambda f: f.CenterOfMass.z > 59.99 and type(f.Surface).__name__ == "Plane",
+            V(40, 40, 60),
+        )
+        covers(obj, "on top of a box rounded all over")
+        decal.set_options(obj, scale_x=3, scale_y=3)
+        obj.recompute()
+        low = min(p.z for p in obj.MeshPoints)
+        _print(low > 54.9, "F a picture bigger than that box stays on what faces it: %.3f" % low)
+    finally:
+        for doc_name in ("Shaft", "Bored", "Rounded"):
+            if doc_name in App.listDocuments():
+                App.closeDocument(doc_name)
+
+
 def main():
-    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails):
+    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails, _f_decals):
         try:
             part()
         except Exception as exc:

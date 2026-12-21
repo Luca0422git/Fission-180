@@ -39,6 +39,14 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
     `look_inspect_hunt_check` E.
 14. **Test runner:** two `run_tests.sh` started together lost each other's font set-up, and `neon_switch`
     then failed for its fonts only (`run_tests.sh`, a file name per run).
+15. **Decals on round sides.** A thin stripe of the whole picture was also drawn on the far side of a
+    shaft (every decal on a full cylinder: 1.6 % too much area), and a decal moved round it was cut off
+    past the far side and gone at 90 mm on a 40 mm shaft. The unrolled cylinder was cut opposite the
+    decal's first place and triangles across that cut stretched over the picture
+    (`decal_core.round_uvs`). Check: `look_inspect_hunt_check` F.
+16. **A decal on top of a box rounded all over was on its bottom too** (Chain Faces is on by itself, and
+    the picture was laid straight through the part). Only faces that look the picture's way get it. An
+    older design's decal takes the fix when it is next computed. Check: F.
 
 ## Found, not fixed
 
@@ -64,3 +72,5 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 - Publish Video: names with a dot ("Arm v1.2") get their .mp4 ending; the video shows the very last moment.
 - Animation: moving a part while it is turning leaves it where you put it; Restore Home always brings it home.
 - Animation: Reverse keeps hidden parts hidden; trail lines follow a changed axis.
+- Decals on round parts: no stray stripe on the far side, and they can be moved all the way round.
+- Decals on parts rounded all over no longer show on the underside as well.
