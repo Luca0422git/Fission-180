@@ -106,7 +106,18 @@ Smaller things:
 
 ## Tests run
 
-TESTS_HERE
+On cb12d895 (this branch with `origin/develop` merged):
+
+    sim summary: 256 checks, 0 failed
+    simqa summary: 228 checks, 0 failed
+    43 scenarios (sim_*, simres_*, journey_*sim*, ai_workspace_simulate): all passed
+    check_waits: 0; check_install: all 5140 Fission 180 files are installed
+
+The whole unit suite, on 67ec4ad5 with `develop` of an hour earlier merged, beside other suites:
+`Ran 6979 tests in 2656.813s, FAILED (failures=3, skipped=24)`. The three, none in simulation files:
+test_presspull_complex_freecad (2.32 s, limit 2 s) and test_insert_damaged_freecad (a time limit), missed
+on the busy machine; test_shape_id_freecad (`seam_edges` has no `_stamp`), gone with the newer
+`develop`. Each passes when run alone on cb12d895. The whole suite was not run again on cb12d895.
 
 ## Change list
 
