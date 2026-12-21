@@ -1718,6 +1718,10 @@ class _Watch:
 
     def slotFinishSaveDocument(self, doc, filename):
         try:
+            from . import design_save
+
+            if design_save.is_stage(filename):
+                return  # (only on its way to the design)
             path = str(filename or doc.FileName)
             QtCore.QTimer.singleShot(0, lambda: _saved(path))
         except Exception as exc:

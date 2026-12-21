@@ -8,8 +8,10 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -248,6 +250,47 @@ class PlainStoreTests(Scratch):
 
 @unittest.skipUnless(v.git_available(), "git is not installed")
 class GitStoreTests(Scratch):
+    def _locked(self, age):
+        project = os.path.join(self.root, "proj")
+        path = make_design(os.path.join(project, "Arm.FCStd"))
+        store = v.store_for(path, project, use_git=True)
+        store.record("first")
+        lock = os.path.join(project, ".git", "index.lock")
+        with open(lock, "w"):
+            pass
+        stamp = time.time() - age
+        os.utime(lock, (stamp, stamp))
+        make_design(path, bodies=2)
+        return store, lock
+
+    def test_the_lock_a_dead_git_left_does_not_end_the_versions(self):
+        """git stopped half-way (a power cut, the time running out on a slow drive) leaves
+        index.lock: from then on no design of the project folder got a version (2026-12-21)."""
+        store, lock = self._locked(age=4 * 3600)
+        self.assertEqual(store.record("second").number, 2)
+        self.assertFalse(os.path.exists(lock))
+
+    def test_the_lock_of_a_git_at_work_is_left_alone(self):
+        store, lock = self._locked(age=5)
+        with self.assertRaises(v.StoreError):
+            store.record("second")
+        self.assertTrue(os.path.exists(lock))
+
+    def test_our_own_git_out_of_time_takes_its_lock_along(self):
+        store, lock = self._locked(age=4 * 3600)
+
+        def slow(args, cwd, **_more):
+            with open(lock, "w"):
+                pass
+            error = v.StoreError("git could not run: timed out")
+            error.timed_out = True
+            raise error
+
+        with mock.patch.object(v, "_run_git", slow), self.assertRaises(v.StoreError):
+            store.record("second")
+        self.assertFalse(os.path.exists(lock))
+        self.assertEqual(store.record("second").number, 2)
+
     def test_project_folder_becomes_a_repository_and_versions_are_commits(self):
         project = os.path.join(self.root, "proj")
         path = make_design(os.path.join(project, "robots", "Arm.FCStd"))
@@ -720,3 +763,14 @@ class UnfinishedSaveTests(Scratch):
         os.utime(design, (3000, 3000))
         self.assertIsNone(v.finish_save(design, now=5000))  # the design is newer
         self.assertIsNone(v.finish_save(design, since=4000, now=5000))  # not this save
+
+    def test_a_copy_over_the_design_that_stopped_half_way(self):
+        """The copy made when the rename is refused broke off (a full disk): the broken design
+        is newer than the whole temporary save, which was then never used (2026-12-21)."""
+        self.temp("test", self.UUIDS[0], 2000)
+        design = os.path.join(self.root, "test.FCStd")
+        with open(design, "wb") as handle:
+            handle.write(b"PK half copied")
+        os.utime(design, (3000, 3000))
+        self.assertTrue(v.finish_save(design, now=5000))
+        self.assertTrue(v.complete_save(design))

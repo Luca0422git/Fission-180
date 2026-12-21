@@ -137,11 +137,12 @@ class _ConsoleTap:
         App.Console.PrintWarning = self._on_warning
 
     def _on_error(self, msg):
-        self.lines.append("ERROR " + str(msg).strip())
+        if not any(p.search(str(msg)) for p in IGNORED_ERRORS):
+            self.lines.append("ERROR " + str(msg).strip())
         self._error(msg)
 
     def _on_warning(self, msg):
-        if "[Fission 180]" in str(msg):
+        if "[Fission 180]" in str(msg) and not any(p.search(str(msg)) for p in IGNORED_ERRORS):
             self.lines.append("WARNING " + str(msg).strip())
         self._warning(msg)
 

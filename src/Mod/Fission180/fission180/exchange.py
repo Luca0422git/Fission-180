@@ -302,9 +302,12 @@ def export_design(doc, path):
         path = os.path.splitext(path)[0] + ".FCStd"
     tmp = path[: -len(".FCStd")] + ".part.FCStd"
     try:
-        doc.saveCopy(tmp)  # (None in FreeCAD 1.1.4; raises when it fails)
-        if not os.path.isfile(tmp):
-            raise core.ExchangeError("The design could not be written: %s" % path)
+        from . import design_save
+
+        try:
+            design_save.write_copy(doc, tmp, path)
+        except design_save.SaveError as exc:  # (a full disk: FreeCAD itself says nothing)
+            raise core.ExchangeError("The design could not be exported: %s." % exc)
         os.replace(tmp, path)
     finally:
         if os.path.isfile(tmp):

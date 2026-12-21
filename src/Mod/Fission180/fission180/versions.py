@@ -56,6 +56,8 @@ AUTO_CLOSE_DESCRIPTION = "Automatic version on close"
 class StoreError(Exception):
     """A version operation that could not be done (the message is for the user)."""
 
+    timed_out = False  # git was stopped because it took too long
+
 
 # -- names and paths -------------------------------------------------------------------
 def design_name(path):
@@ -138,7 +140,11 @@ def finish_save(design, since=None, settle=0.0, now=None):
         break
     if newest is None:
         return None
-    if os.path.exists(design) and _mtime_or_zero(design) >= _mtime_or_zero(newest):
+    if (
+        os.path.exists(design)
+        and _mtime_or_zero(design) >= _mtime_or_zero(newest)
+        and complete_save(design)  # (a copy over it that stopped half-way is newer, and broken)
+    ):
         return None  # the design is newer: that temporary file is an older, finished save
     try:
         os.replace(newest, design)
@@ -304,14 +310,20 @@ def atomic_write_text(path, text):
         raise
 
 
-def atomic_copy(src, dst):
-    """Copy a file so the target is either the old file or the whole new one, never half."""
+def atomic_copy(src, dst, report=None):
+    """Copy a file so the target is either the old file or the whole new one, never half.
+    report(done, total): how far it is."""
     folder = os.path.dirname(dst) or "."
     os.makedirs(folder, exist_ok=True)
     handle, tmp = tempfile.mkstemp(prefix=".sf-", suffix=".tmp", dir=folder)
     os.close(handle)
     try:
-        shutil.copyfile(src, tmp)
+        if report is None:
+            shutil.copyfile(src, tmp)
+        else:
+            from . import design_save
+
+            design_save.copy_in_pieces(src, tmp, report)
         os.replace(tmp, dst)
     except Exception:
         try:
@@ -475,17 +487,22 @@ class PlainStore:
         return len(self.read_index()["versions"])
 
     # changes
-    def record(self, description="", when=None, milestone=False):
+    def record(
+        self, description="", when=None, milestone=False, source=None, sha1=None, report=None
+    ):
         """Keep the design file as it is now as the next version. A file identical to the
         newest version is not copied twice (the new entry points at the same copy).
-        milestone: the version is a milestone (the Save dialog's Milestone box)."""
+        milestone: the version is a milestone (the Save dialog's Milestone box). source: a
+        file on this computer with the same bytes (its SHA-1 `sha1`), read instead of the
+        design on a network drive; report(done, total): how far the copy is."""
         if not os.path.isfile(self.design):
             raise StoreError("The design file %s is not there to be versioned." % self.design)
         data = self.read_index()
         entries = data["versions"]
         number = max([e.get("number", 0) for e in entries] + [0]) + 1
-        size = os.path.getsize(self.design)
-        sha = file_sha1(self.design)
+        origin = source if source and os.path.isfile(source) else self.design
+        size = os.path.getsize(origin)
+        sha = sha1 if sha1 and origin == source else file_sha1(origin)
         file_name = "v%04d%s" % (number, DESIGN_SUFFIX)
         last = entries[-1] if entries else None
         if (
@@ -495,7 +512,7 @@ class PlainStore:
         ):
             file_name = last["file"]
         else:
-            atomic_copy(self.design, os.path.join(self.folder, file_name))
+            atomic_copy(origin, os.path.join(self.folder, file_name), report)
         entry = {
             "number": number,
             "time": when or now_iso(),
@@ -559,13 +576,13 @@ def _user():
 
 
 # -- the git store: one repository per project folder --------------------------------------
-def _run_git(args, cwd, binary=False, stdin_text=None):
+def _run_git(args, cwd, binary=False, stdin_text=None, timeout=None):
     """git with the arguments, in cwd; stdout (text unless binary). Raises StoreError with
     git's own words when it fails. No console window on Windows."""
     git = git_program()
     if not git:
         raise StoreError("The git program is not installed.")
-    kwargs = {"cwd": cwd, "timeout": GIT_TIMEOUT}
+    kwargs = {"cwd": cwd, "timeout": timeout or GIT_TIMEOUT}
     if stdin_text is not None:
         kwargs["input"] = stdin_text.encode("utf-8")
     else:
@@ -581,7 +598,9 @@ def _run_git(args, cwd, binary=False, stdin_text=None):
             **kwargs,
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        raise StoreError("git could not run: %s" % exc)
+        error = StoreError("git could not run: %s" % exc)
+        error.timed_out = isinstance(exc, subprocess.TimeoutExpired)
+        raise error
     if result.returncode != 0:
         err = result.stderr.decode("utf-8", "replace").strip()
         raise StoreError("git %s failed: %s" % (args[0], err or "unknown error"))
@@ -624,6 +643,25 @@ def init_repo(folder):
     if not os.path.isfile(ignore):
         atomic_write_text(ignore, GIT_IGNORE)
     return folder
+
+
+STALE_LOCK_S = 1800  # a lock this old belongs to a git that is gone (a crash, a power cut)
+
+
+def drop_stale_lock(root, since=None, now=None):
+    """Remove the repository's index.lock when no git can be working with it any more: older
+    than STALE_LOCK_S, or (since) made after the call of ours that was just stopped. True
+    when one was removed."""
+    lock = os.path.join(root, ".git", "index.lock")
+    try:
+        made = os.path.getmtime(lock)
+        now = time.time() if now is None else now
+        if now - made > STALE_LOCK_S or (since is not None and made >= since - 1.0):
+            os.remove(lock)
+            return True
+    except OSError:
+        pass
+    return False
 
 
 def _identity_args():
@@ -756,10 +794,27 @@ class GitStore:
                 pass  # not marked: nothing to take off
         return True
 
-    def record(self, description="", when=None, milestone=False):
+    def record(
+        self, description="", when=None, milestone=False, source=None, sha1=None, report=None
+    ):
+        """The design's file committed (source, sha1 and report are the plain store's)."""
         if not os.path.isfile(self.design):
             raise StoreError("The design file %s is not there to be versioned." % self.design)
-        _run_git(["add", "--", self.rel], self.root)
+        # a big design on a slow drive takes git longer (reckoned at 200 KB a second)
+        timeout = GIT_TIMEOUT + os.path.getsize(self.design) / 200e3
+        drop_stale_lock(self.root)
+        started = time.time()
+        try:
+            return self._commit(description, milestone, timeout)
+        except StoreError as exc:
+            # git stopped half-way (out of time) leaves its lock, and refused every later
+            # version of every design of the project folder
+            if exc.timed_out:
+                drop_stale_lock(self.root, since=started)
+            raise
+
+    def _commit(self, description, milestone, timeout):
+        _run_git(["add", "--", self.rel], self.root, timeout=timeout)
         message = description.strip() if description else ""
         if not message:
             message = "Save"
@@ -767,6 +822,7 @@ class GitStore:
             _identity_args()
             + ["commit", "-q", "--allow-empty", "-m", message, "--only", "--", self.rel],
             self.root,
+            timeout=timeout,
         )
         versions = self.versions()
         if not versions:
