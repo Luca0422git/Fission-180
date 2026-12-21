@@ -171,6 +171,12 @@ def section_face(segs, s0, s1, plane):
         raise FormError("the sheet's cross-section could not be made (%s)" % exc)
     if not wire.isClosed() or face.Area < TOL:
         raise FormError("the sheet's cross-section does not close")
+    if not face.isValid():
+        # (the band's outline crosses itself: the solid made of it is broken, yet has a volume)
+        raise FormError(
+            "The sheet would run into itself: draw a profile that does not cross itself, with "
+            "room for the sheet's thickness between its walls."
+        )
     return face
 
 

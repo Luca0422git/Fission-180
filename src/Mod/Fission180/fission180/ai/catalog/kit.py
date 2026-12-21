@@ -725,9 +725,15 @@ LENGTH_NAMES = frozenset(
 )
 
 
+RULE_VALUE_WORDS = "expression in Thickness"
+
+
 def is_length(schema_obj, name=None):
     """A number the catalogue counts in millimetres (its description says mm, or it is one
-    of LENGTH_NAMES)."""
+    of LENGTH_NAMES). A field of a sheet metal or plastic rule is not: it is in the rule's own
+    units or an expression in Thickness (sheetmetal_core.rule_text reads it)."""
+    if RULE_VALUE_WORDS in (schema_obj.get("description") or ""):
+        return False
     kinds = schema_obj.get("type")
     kinds = kinds if isinstance(kinds, list) else [kinds]
     if "number" not in kinds:

@@ -15,6 +15,7 @@ sheet metal tool. Add to it; never rename or remove.
 import ast
 import math
 import operator
+import re
 
 # Bend relief at the ends of a bend that does not run the whole edge (Fusion's
 # BendReliefShapes: Straight, Tear, Round).
@@ -152,6 +153,22 @@ def parse_length(text, units):
             break
     evaluate_expression(text, 1.0)  # raises ValueError with a reason
     return text
+
+
+def rule_text(value, units, read):
+    """A rule's length given by an AI tool, as the rule stores it: an expression in Thickness
+    as written; any other text ("1/8 in", "3 mm", "1 1/2"; no unit: the rule's own) read by
+    `read(text)` -> mm and put in the rule's units. Raises ValueError with a reason."""
+    text = str(value).strip()
+    if "thickness" in text.lower():
+        return parse_length(text, units)
+    try:
+        return repr(float(text))
+    except ValueError:
+        pass
+    if not re.search(r"[a-zA-Z\"']", text):
+        text = "%s %s" % (text, units)
+    return repr(round(float(read(text)) / MM_PER_UNIT[units], 9))
 
 
 # -- expressions -------------------------------------------------------------------------------

@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The bug hunt of 2026-12-21 in SHEET METAL, PLASTIC and SURFACE, in real FreeCAD without a
+window (Fission180Tests/unit/test_sheet_plastic_surface_hunt_freecad.py runs it). Every case
+builds its part with the AI tools (the dialogs' own code) and compares it with sizes worked
+out here by hand. docs/fission180/dev/hunt-reports/sheet-plastic-surface.md tells the bugs.
+
+Prints "sps hunt OK|BAD <what>" and "sps hunt done <n>"."""
+
+import json
+import math
+import os
+import tempfile
+import traceback
+
+os.environ.setdefault("FISSION180_AI_NAMES", "off")
+
+BOTTOM = {"type": "plane", "normal": [0, 0, -1], "at": {"axis": "z", "value": "min"}, "count": 1}
+TOP_EDGES = {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}
+_state = {"n": 0, "run": None, "text": ""}
+
+
+def _print(ok, what):
+    _state["n"] += 1
+    print("sps hunt %s %s" % ("OK" if ok else "BAD", what), flush=True)
+
+
+def _near(what, got, want, tol=1e-3):
+    ok = got is not None and abs(got - want) <= tol
+    _print(ok, "%s: %s (by hand %.5f)" % (what, got if got is None else round(got, 5), want))
+
+
+def _call(tool, **args):
+    """The id the tool made (True without one), None when it refused."""
+    from fission180.ai import headless
+    from Fission180Tests.headless import runner
+
+    answer = headless.call(tool, args, _state["run"].host)
+    _state["text"] = answer["text"]
+    return None if answer["is_error"] else (runner._ids_from(answer) or True)
+
+
+def _data():
+    return json.loads(_state["text"][_state["text"].find("{"):])
+
+
+def _shape(ident):
+    from fission180 import bodies
+
+    obj = _state["run"].obj(ident)
+    return (obj if bodies.is_body(obj) else bodies.body_of(obj)).Shape
+
+
+def _sketch(*geometry, **where):
+    return _call("create_sketch", plane=where.get("plane", "XY"),
+                 offset=where.get("offset", 0), geometry=list(geometry))
+
+
+def _plate():
+    return _call("flange", kind="base", profile=_sketch({"rect": [0, 0, 100, 60]}))
+
+
+# -- SHEET METAL ---------------------------------------------------------------------------------
+def rule_values():
+    """A rule's length: an expression in Thickness was refused ("no parameter named
+    'Thickness'"), and "1/8 in" in a rule in inches became 3.175 inches."""
+    _plate()
+
+    def rule(tool, name, key, value):
+        ok = _call(tool, rule=name, set={key: value})
+        return _data()["rule"][key] if ok else _state["text"][:120]
+
+    for value, want in (("Thickness*3", "Thickness*3"), ("3 mm", "3.0"), ("1/8 in", "3.175")):
+        got = rule("sheet_metal_rule", "Steel (mm)", "bend_radius", value)
+        _print(got == want, "a mm rule's bend radius %r is kept as %s" % (value, got))
+    for value, want in (("1/8 in", "0.125"), ("3.175 mm", "0.125"), ("1/8", "0.125")):
+        got = rule("sheet_metal_rule", "Steel (in)", "bend_radius", value)
+        _print(got == want, "an inch rule's bend radius %r is kept as %s" % (value, got))
+    for value, want in (("Thickness*3", "Thickness*3"), ("1/8 in", "0.125"), (25.4, "1.0")):
+        got = rule("plastic_rule", "Default (in)", "nominal_radius", value)
+        _print(got == want, "an inch plastic rule's radius %r is kept as %s" % (value, got))
+
+
+def library_rule_changed():
+    """Changing a library rule the design does not use yet made a rule of that name with the
+    default values (Aluminum (mm) became 1 mm thick)."""
+    _call("sheet_metal_rule", rule="Aluminum (mm)", set={"k_factor": 0.4})
+    rule = _data()["rule"]
+    _print((rule["thickness"], rule["k_factor"]) == ("1.5", "0.4"),
+           "Aluminum (mm) changed: still 1.5 thick, K 0.4 (%s, %s)"
+           % (rule["thickness"], rule["k_factor"]))
+
+
+def scraps_are_no_bends():
+    """A Round corner relief placed Tangent leaves scraps of the bends on the walls: each had
+    bend lines of its own (10 degrees) on the flat pattern."""
+    _plate()
+    _call("flange", kind="edge", edges=TOP_EDGES, height=20, corner_shape="round",
+          corner_placement="tangent")
+    _call("flat_pattern", face=BOTTOM)
+    angles = [round(b["angle_deg"], 3) for b in _data()["bends"]]
+    _print(angles == [90.0] * 4, "a tray with Tangent reliefs has its 4 bends: %s" % angles)
+
+
+def short_bends_stay():
+    """...while two real bends of different angles on one line both keep their lines."""
+    notched = {"polyline": [[0, 0], [100, 0], [100, 20], [90, 20], [90, 40], [100, 40],
+                            [100, 60], [0, 60]]}
+    for name, kind in (("rolled hems", "rolled"), ("flanges", None)):
+        _call("new_design")
+        _call("flange", kind="base", profile=_sketch(notched))
+        for y, angle in ((10, 270 if kind else 90), (50, 180 if kind else 45)):
+            if kind:
+                _call("hem", edges=[[100, y, 1]], type=kind, angle=angle)
+            else:
+                _call("flange", kind="edge", edges=[[100, y, 1]], height=20, angle=angle)
+        _call("flat_pattern", face=BOTTOM)
+        angles = sorted(round(b["angle_deg"]) for b in _data()["bends"])
+        want = [180, 270] if kind else [45, 90]
+        _print(angles == want, "two %s of different angles: bends %s" % (name, angles))
+
+
+def bend_without_length():
+    """Bend radius 0 with K factor 0: the flat said "Standard_ConstructionError"."""
+    import FreeCAD as App
+
+    _plate()
+    _call("flange", kind="edge", edges=[[100, 30, 1]], height=20)
+    flat = App.ActiveDocument.getObject(_call("flat_pattern", face=BOTTOM) or "FlatPattern1")
+    _call("sheet_metal_rule", rule="Steel (mm)", set={"bend_radius": 0, "k_factor": 0})
+    said = flat.getStatusString()
+    _print("K factor" in said and "Standard_" not in said, "the reason names the K factor: " + said)
+    _call("sheet_metal_rule", rule="Steel (mm)", set={"k_factor": 0.44})
+    _print(flat.isValid(), "with a K factor the flat pattern is back")
+
+
+def contour_across_itself():
+    """A contour flange whose line crosses itself made a broken solid and said Done."""
+    for name, points in (
+        ("crosses itself", [[0, 0], [50, 0], [50, 30], [25, 30], [25, -10]]),
+        ("ends in its own sheet", [[0, 0], [50, 0], [50, 30], [1, 30], [1, 0.5]]),
+    ):
+        _call("new_design")
+        line = _call("create_curve_sketch", plane="XZ", curves=[{"polyline": points}])
+        made = _call("flange", kind="contour", profile=line, distance=40)
+        _print(made is None and "run into itself" in _state["text"],
+               "a contour that %s is refused (%s)" % (name, _state["text"][:90]))
+
+
+def plate_with_holes():
+    """A base flange of a whole sketch filled the holes drawn in it."""
+    disc = {"circle": [25, 25, 10]}
+    square = {"rect": [0, 0, 50, 50]}
+    for name, drawn, want in (
+        ("with a hole", [square, disc], 2500 - 100 * math.pi),
+        ("with a hole cut in two by a line", [square, disc, {"line": [15, 25, 35, 25]}],
+         2500 - 100 * math.pi),
+        ("of two squares side by side", [square, {"rect": [50, 0, 90, 50]}], 4500),
+    ):
+        _call("new_design")
+        plate = _call("flange", kind="base", profile=_sketch(*drawn))
+        _near("a 1 mm plate " + name, _shape(plate).Volume, want)
+
+
+CASES = [rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
+         bend_without_length, contour_across_itself, plate_with_holes]
+
+
+def main():
+    from Fission180Tests.headless import runner
+
+    _state["run"] = runner.Run(tempfile.mkdtemp(prefix="sps_hunt_"))
+    only = [n for n in os.environ.get("SPS_HUNT_CASES", "").split(",") if n]
+    for case in CASES:
+        if only and case.__name__ not in only:
+            continue
+        try:
+            _call("new_design")
+            case()
+        except Exception:
+            _print(False, "%s raised: %s" % (case.__name__, traceback.format_exc()[-400:]))
+    print("sps hunt done %d" % _state["n"], flush=True)
