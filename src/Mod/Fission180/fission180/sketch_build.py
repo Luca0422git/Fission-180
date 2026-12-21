@@ -459,6 +459,59 @@ def overlaps(a, b, tol=1e-6):
     return False
 
 
+ON = 1e-6  # mm: a point this near a curve lies on it (the solver's own accuracy is finer)
+
+
+def _lies_on(g, p, tol=ON):
+    """(the point of curve `g` at `p`) when `p` lies on it, else None."""
+    try:
+        q = g.value(g.parameter(p))
+    except Exception:
+        return None
+    return q if (q - p).Length < tol else None
+
+
+def _open_ends(g):
+    if _is_closed(g) or not hasattr(g, "StartPoint"):
+        return []
+    return [g.StartPoint, g.EndPoint]
+
+
+def _same_place(a, b, first, second):
+    """Points a and b, both on curves `first` and `second`, are one meeting of them: equal,
+    or the two run along each other from a to b (they touch there: the crossing found lies a
+    little way off the end)."""
+    d = (a - b).Length
+    if d < ON:
+        return True
+    if d > 1e-2:
+        return False
+    middle = _lies_on(first, (a + b) * 0.5, d)
+    return middle is not None and _lies_on(second, middle, 1e-7) is not None
+
+
+def meetings(target, other):
+    """Where curve `other` meets curve `target` (App.Vectors on them): where they cross, and
+    the ends of `other` lying on `target`. OpenCASCADE's crossings alone miss a curve that
+    ends exactly on the other one about every second time, as the last digit of its end falls
+    (a line drawn from side to side of a rectangle: Trim took the whole side, Break found
+    nothing there, Extend ran on past it; the bug hunt of 2026-12-21)."""
+    out = []
+    for end in _open_ends(other):
+        if _lies_on(target, end) is not None:
+            out.append(V(end.x, end.y, 0))
+    ends = list(out)
+    try:
+        crossings = target.intersectCC(other)
+    except Exception:
+        crossings = []  # overlapping curves and the like: no single points
+    for p in crossings:
+        q = V(p.X, p.Y, 0)
+        if not any(_same_place(q, e, target, other) for e in ends):
+            out.append(q)
+    return out
+
+
 def intersections(sketch, geo):
     """The parameters (on curve `geo`) where it meets the sketch's other curves (drawn,
     construction and projected), sorted, without repeats. A curve lying along `geo`
@@ -466,23 +519,25 @@ def intersections(sketch, geo):
     target = sketch.Geometry[geo]
     params = []
     guides = conic_guides(sketch, geo)
+    own = _open_ends(target)
     for other, g in curves(sketch):
         if other == geo or other in guides or overlaps(target, g):
             continue
-        try:
-            points = target.intersectCC(g)
-        except Exception:
-            continue  # overlapping curves and the like: no single points
-        for p in points:
+        for p in meetings(target, g):
+            if any(_same_place(p, e, target, g) for e in own):
+                continue  # (at an end of `geo` itself: no cut)
             try:
-                params.append(target.parameter(V(p.X, p.Y, 0)))
+                params.append(target.parameter(p))
             except Exception:
                 pass
     params.sort()
     out = []
-    for t in params:
-        if not out or abs(t - out[-1]) > 1e-9:
+    for t in params:  # (two curves meeting there: one cut)
+        if not out or (target.value(t) - target.value(out[-1])).Length > ON:
             out.append(t)
+    if len(out) > 1 and _is_closed(target):
+        if (target.value(out[0]) - target.value(out[-1])).Length <= ON:
+            out.pop()
     return out
 
 
@@ -550,16 +605,11 @@ def extend_plan(sketch, geo, point):
         ray = Part.LineSegment(tip + direction * 1e-6, tip + direction * 1e6)
         best = None
         for other, curve in curves(sketch):
-            if other == geo:
+            if other == geo or overlaps(ray, curve):
                 continue
-            try:
-                hits = ray.intersectCC(curve)
-            except Exception:
-                continue
-            for p in hits:
-                q = V(p.X, p.Y, 0)
+            for q in meetings(ray, curve):
                 d = (q - tip).Length
-                if d > 1e-7 and (best is None or d < best[0]):
+                if d > ON and (best is None or d < best[0]):
                     best = (d, q, other)
         if best is None:
             return None
@@ -571,14 +621,11 @@ def extend_plan(sketch, geo, point):
         start, end = g.FirstParameter, g.LastParameter
         best = None
         for other, curve in curves(sketch):
-            if other == geo:
+            if other == geo or overlaps(circle, curve):
                 continue
-            try:
-                hits = circle.intersectCC(curve)
-            except Exception:
-                continue
-            for p in hits:
-                q = V(p.X, p.Y, 0)
+            for q in meetings(circle, curve):
+                if (q - (a if pos == START else b)).Length <= ON:
+                    continue
                 angle = math.atan2(q.y - g.Center.y, q.x - g.Center.x)
                 if pos == END:
                     grow = (angle - end) % (2.0 * math.pi)
@@ -647,6 +694,28 @@ def break_curve(sketch, geo, point):
     return cuts
 
 
+def open_at(sketch, geo, point):
+    """Closed curve `geo` opened at `point`: one arc all the way round (FreeCAD's split). At
+    some angles FreeCAD rounds the full turn away and leaves an arc of no length, and the
+    second cut failed ("Geom_TrimmedCurve::U1 == U2": Trim and Break of a circle did nothing,
+    the bug hunt of 2026-12-21): the arc gets its turn."""
+    import Part
+
+    from . import sketch_geometry
+
+    whole = sketch.Geometry[geo].copy()
+    sketch.split(geo, point)
+    kinds = {
+        "Part::GeomCircle": Part.ArcOfCircle,
+        "Part::GeomEllipse": Part.ArcOfEllipse,
+    }
+    arc = sketch.Geometry[geo]
+    if whole.TypeId in kinds and arc.LastParameter - arc.FirstParameter < math.pi:
+        at = whole.parameter(point)
+        full = kinds[whole.TypeId](whole, at, at + 2.0 * math.pi)
+        sketch_geometry.set_geometry(sketch, {geo: full})
+
+
 def _break_curve(sketch, geo, point):
     """Fusion's Break: split curve `geo` at the intersections nearest to `point` on each
     side (2 or 3 pieces; on a closed curve two arcs). The pieces stay joined (FreeCAD's
@@ -666,7 +735,7 @@ def _break_curve(sketch, geo, point):
             cut_points.append(V(p.x, p.y, 0))
     if closed:
         start_cut = cut_points[0]
-        sketch.split(geo, start_cut)  # the circle opens there (one arc)
+        open_at(sketch, geo, start_cut)  # one arc
         sketch.split(geo, cut_points[1])
         # FreeCAD's split joins the second cut and makes the arcs concentric, but leaves
         # the circle's own seam (the first cut) open. Fusion's pieces are separate curves
@@ -717,28 +786,38 @@ def standard_form(g):
 
 
 def exact_pieces(sketch, whole, pieces, last=False):
-    """The pieces (indices) a cut left of rational B-spline `whole` (a conic) get exactly its
-    shape again: FreeCAD's split and trim solve the sketch, and the solver is free to change
-    the weights of a curve whose control points are not held (end weights 0.91 and 0.70
-    instead of 1: Break moved a conic by up to 0.9 mm, and its second cut then found no curve
-    there; the bug hunt of 2026-12-21). `last`: no cut follows, in standard_form. Not solved
-    here."""
-    if whole.TypeId != "Part::GeomBSplineCurve" or not whole.isRational():
-        return
+    """The pieces (indices) a cut left of B-spline `whole` get exactly its shape again:
+    FreeCAD's split and trim solve the sketch, and so does showing a piece's control points,
+    and the solver moves them on the way: a conic's weights (end weights 0.91 and 0.70
+    instead of 1: Break moved it by up to 0.9 mm, and its second cut then found no curve
+    there), a fit point spline's control points (up to 0.06 mm; the bug hunt of 2026-12-21).
+    `last`: no cut follows, in standard_form. Returns {index: its exact shape}; the
+    sketch is not solved here."""
+    if whole.TypeId != "Part::GeomBSplineCurve":
+        return {}
     from . import sketch_geometry
 
     changes = {}
     for i in pieces:
         now = sketch.Geometry[i]
-        if now.TypeId != whole.TypeId:
+        if now.TypeId != whole.TypeId or now.isPeriodic():
             continue
         exact = whole.copy()
-        exact.segment(now.FirstParameter, now.LastParameter)
-        ends = ((exact.StartPoint, now.StartPoint), (exact.EndPoint, now.EndPoint))
-        if all((a - b).Length < 1e-4 for a, b in ends):  # (it is that stretch of it)
+        try:
+            exact.segment(now.FirstParameter, now.LastParameter)
+        except Exception:
+            continue
+        a, b = now.FirstParameter, now.LastParameter
+        c, d = exact.FirstParameter, exact.LastParameter
+        near = 1e-3 + 0.05 * exact.length()
+        if all(  # (it is that stretch of it)
+            (now.value(a + (b - a) * f) - exact.value(c + (d - c) * f)).Length < near
+            for f in (0.0, 0.5, 1.0)
+        ):
             changes[i] = standard_form(exact) if last else exact
     if changes:
         sketch_geometry.set_geometry(sketch, changes)
+    return changes
 
 
 def _holding(sketch, candidates, p):

@@ -14,6 +14,12 @@ and "sketch modify hunt done <n>" at the end.
    weights of a rational spline's pieces), cut it at one of its two crossings, cut a bit of
    0.0001 mm off where its own guide line touches its end, and left the whole conic's three
    control circles and two guide lines lying there.
+3. A curve that ends exactly on another one (a line drawn from side to side) was missed as a
+   crossing about every second time: Trim took the whole side, Break found nothing there,
+   Extend ran on past it.
+4. Trim and Break of a circle did nothing at some angles ("Geom_TrimmedCurve::U1 == U2").
+5. Break and Trim of a fit point spline moved it by up to 0.06 mm.
+6. Trim of an ellipse arc left a sliver beside the end of the ellipse's own axis.
 """
 
 import FreeCAD as App
@@ -191,6 +197,148 @@ def case_conic_break_and_trim():
             % (name, worst, r["text"][:200]),
         )
         _close()
+
+
+# -- 3 to 6: curves ending on the curve cut -----------------------------------------------------
+def _on_side(kind):
+    """The curve cut in cases 3 to 6."""
+    if kind == "circle":
+        return Part.Circle(V(3.1, 3.3, 0), V(0, 0, 1), 17.013)
+    if kind == "arc":
+        return Part.ArcOfCircle(Part.Circle(V(3.1, 3.3, 0), V(0, 0, 1), 17.013), 0.3, 5.0)
+    if kind == "line":
+        return Part.LineSegment(V(-3.3, 1.7, 0), V(31.1, 7.9, 0))
+    if kind == "ellipse":
+        return Part.Ellipse(V(3.1, 1, 0), 17.3, 8.7)
+    if kind == "ellipse arc":
+        return Part.ArcOfEllipse(Part.Ellipse(V(3.1, 1, 0), 17.3, 8.7), 0.3, 5.0)
+    g = Part.BSplineCurve()
+    if kind == "closed spline":
+        points = [V(0, 0, 0), V(20, -5.3, 0), V(30, 20, 0), V(5, 25, 0)]
+        g.interpolate(points, PeriodicFlag=True)
+    else:
+        g.interpolate([V(0, 0, 0), V(10, 6.7, 0), V(20, -3, 0), V(30, 4.4, 0)])
+    return g
+
+
+def _spoked(doc, kind, at):
+    """A sketch with the curve and a short line ending on it at each fraction in `at`:
+    (sketch, the curve, its parameters there)."""
+    import math
+
+    sk = doc.addObject("Sketcher::SketchObject", "Cut")
+    sk.addGeometry(_on_side(kind), False)
+    if kind not in ("circle", "arc", "line"):
+        sk.exposeInternalGeometry(0)
+        sk.solve()
+    g = sk.Geometry[0].copy()
+    span = g.LastParameter - g.FirstParameter
+    params = [g.FirstParameter + span * f for f in at]
+    for k, t in enumerate(params):
+        p = g.value(t)
+        way = g.tangent(t)[0]
+        turn = math.atan2(way.y, way.x) + math.pi / 2 + 0.2 * k
+        sk.addGeometry(Part.LineSegment(p, p + V(math.cos(turn), math.sin(turn), 0) * 0.7), False)
+    sk.solve()
+    return sk, g, params
+
+
+def _main_parts(sk, kind):
+    helpers = {c.First for c in sk.Constraints if c.Type == "InternalAlignment"}
+    out = []
+    for i, g in enumerate(sk.Geometry):
+        if i in helpers or g.TypeId == "Part::GeomPoint":
+            continue
+        if g.TypeId == "Part::GeomLineSegment" and (kind != "line" or g.length() < 0.71):
+            continue
+        out.append(i)
+    return out
+
+
+def case_curves_ending_on_the_cut_curve():
+    from fission180 import sketch_build as build
+    from fission180 import sketch_modify_tools as mt
+
+    doc = App.newDocument("HuntCuts")
+    kinds = ("circle", "arc", "line", "ellipse", "ellipse arc", "spline", "closed spline")
+    for kind in kinds:
+        missed, failed, wrong, off = [], [], [], 0.0
+        for n in range(12):
+            at = (0.137 + 0.031 * n, 0.487 + 0.029 * n)
+            for tool in ("trim", "break"):
+                sk, g, params = _spoked(doc, kind, at)
+                found = build.intersections(sk, 0)
+                if len(found) != 2:
+                    missed.append((n, len(found)))
+                middle = g.value(sum(params) / 2)
+                try:
+                    if tool == "trim":
+                        mt.trim_at(sk, (middle.x, middle.y))
+                    else:
+                        build.break_curve(sk, 0, (middle.x, middle.y))
+                except Exception as exc:
+                    failed.append((n, tool, str(exc)[:80]))
+                    doc.removeObject(sk.Name)
+                    continue
+                sk.solve()
+                parts = _main_parts(sk, kind)
+                closed = kind in ("circle", "ellipse", "closed spline")
+                want = {"trim": 1 if closed else 2, "break": 2 if closed else 3}[tool]
+                length = sum(sk.Geometry[i].length() for i in parts)
+                piece = g.length(params[0], params[1])
+                full = g.length() - (piece if tool == "trim" else 0.0)
+                if len(parts) != want or abs(length - full) > 1e-3:
+                    wrong.append((n, tool, len(parts), round(length - full, 4)))
+                off = max(off, _worst(sk, g, parts))
+                doc.removeObject(sk.Name)
+        _print(not missed, "lines ending on a %s cut it: missed at %s" % (kind, missed))
+        _print(not failed, "Trim and Break of a %s are done: %s" % (kind, failed))
+        _print(not wrong, "Trim and Break of a %s leave the right pieces: %s" % (kind, wrong))
+        _print(off < 1e-5, "a %s keeps its shape: %.6f mm off" % (kind, off))
+    _close()
+
+
+def case_circle_opened_at_an_angle_freecad_rounds():
+    from fission180 import sketch_build as build
+
+    doc = App.newDocument("HuntCircle")
+    flat = []
+    for n in range(120):
+        sk = doc.addObject("Sketcher::SketchObject", "Circle")
+        sk.addGeometry(_on_side("circle"), False)
+        g = sk.Geometry[0]
+        build.open_at(sk, 0, g.value(0.0123 + n * 0.0517))
+        if abs(sk.Geometry[0].length() - g.length()) > 1e-6:
+            flat.append(n)
+        doc.removeObject(sk.Name)
+    _print(not flat, "a circle opened at 120 places is one arc all the way round: not at %s" % flat)
+    _close()
+
+
+def case_extend_to_a_curve_ending_there():
+    from fission180 import sketch_build as build
+
+    doc = App.newDocument("HuntExtend")
+    past = []
+    for n in range(24):
+        sk = doc.addObject("Sketcher::SketchObject", "Extend")
+        a, b = V(0.3, 0.7, 0), V(7.1, 1.9 + 0.13 * n, 0)
+        stop = a + (b - a) * 1.7
+        far = a + (b - a) * 3.0
+        sk.addGeometry(
+            [
+                Part.LineSegment(a, b),
+                Part.LineSegment(stop, stop + V(1, 4, 0)),  # (ends on the line's way)
+                Part.LineSegment(far - V(0, 9, 0), far + V(0, 9, 0)),
+            ],
+            False,
+        )
+        plan = build.extend_plan(sk, 0, (b.x, b.y))
+        if plan is None or plan[2] != 1:
+            past.append(n)
+        doc.removeObject(sk.Name)
+    _print(not past, "Extend stops at a line ending on its way: ran past at %s" % past)
+    _close()
 
 
 def main():

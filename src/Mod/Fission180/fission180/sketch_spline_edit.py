@@ -123,6 +123,8 @@ def extend_plan(sketch, geo, point, others):
     meets, (factor, parameter) for extend) for the end nearest `point`, or None (a closed
     spline, nothing ahead). `others`: [(index, Part curve)] of the curves that can be met
     (sketch_build.curves)."""
+    from . import sketch_build
+
     g = sketch.Geometry[geo]
     if not open_spline(g):
         return None
@@ -146,12 +148,7 @@ def extend_plan(sketch, geo, point, others):
         for other, curve in others:
             if other == geo:
                 continue
-            try:
-                hits = piece.intersectCC(curve)
-            except Exception:
-                continue
-            for h in hits:
-                q = V(h.X, h.Y, 0)
+            for q in sketch_build.meetings(piece, curve):
                 if (q - tip).Length <= 1e-7:
                     continue
                 u = n.parameter(q)

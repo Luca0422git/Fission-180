@@ -910,7 +910,7 @@ def _trim_exact(sketch, geo, g, found):
     if closed:
         # a full circle: split at p0 makes one arc from p0 round to p0; split at p1 then
         # gives [p0, p1] (the piece, at `geo`) and [p1, p0] (kept)
-        sketch.split(geo, p0)
+        build.open_at(sketch, geo, p0)
         sketch.split(geo, p1)
         rest = sketch.Geometry[sketch.GeometryCount - 1].Tag
         sketch.delGeometries([geo])
@@ -1400,7 +1400,10 @@ def _helpers_after(sketch, before, pieces):
         loose = {}
         # (a conic's pieces: exactly its shape, held so before the next solve)
         cut = [i for i in (_index_by_id(sketch, g) for g in pieces) if i is not None]
-        build.exact_pieces(sketch, before["curve"], cut, last=True)
+        exact = {
+            _geometry_id(sketch, i): shape
+            for i, shape in build.exact_pieces(sketch, before["curve"], cut, last=True).items()
+        }
         helpers = build.internal_geometry(sketch)
         for role, gids in before["old"].items():
             at = [i for i in (_index_by_id(sketch, g) for g in gids) if i is not None]
@@ -1419,6 +1422,8 @@ def _helpers_after(sketch, before, pieces):
             if _show_helpers(sketch, at, before["roles"]) and ties:
                 _restore_helper_ties(sketch, at, ties)
                 ties = []  # (one piece takes them: the first left)
+            if gid in exact:  # (showing its helpers solved the sketch and moved it)
+                _exact_again(sketch, at, exact[gid])
             _hold_weights(sketch, at)
             if sketch.Geometry[at].TypeId == "Part::GeomBSplineCurve":
                 splines.append(_geometry_id(sketch, at))
@@ -1431,14 +1436,35 @@ def _helpers_after(sketch, before, pieces):
         warn("helpers of the cut curve's pieces not restored: %s" % exc)
 
 
+def _exact_again(sketch, geo, shape):
+    """Piece `geo` of a cut spline back on its exact `shape`, its control points with it, each
+    circle's radius its weight: FreeCAD shows new ones with another radius, and the solver,
+    putting that right, moved the curve by up to 0.06 mm (the bug hunt of 2026-12-21)."""
+    from . import sketch_draw_helpers as dh
+    from . import sketch_geometry, sketch_spline_edit
+
+    try:
+        sketch_spline_edit.reshape(sketch, geo, shape)
+    except sketch_spline_edit.SplineEditError:
+        sketch_geometry.set_geometry(sketch, {geo: shape})
+    left = list(zip(shape.getPoles(), shape.getWeights()))
+    changes = {}
+    for i in dh.aligned_to(sketch, geo).get("BSplineControlPoint", []):
+        circle = sketch.Geometry[i].copy()
+        k = min(range(len(left)), key=lambda j: (left[j][0] - circle.Center).Length)
+        _pole, circle.Radius = left.pop(k)
+        changes[i] = circle
+    if changes:
+        sketch_geometry.set_geometry(sketch, changes)
+
+
 def _hold_weights(sketch, geo):
     """Each control point's weight of a cut rational spline (a conic's piece) held by a Weight
     constraint, not drawn, where nothing holds it: FreeCAD's solver changes a free weight, and
-    the curve's shape with it (build.exact_pieces)."""
+    the curve's shape with it."""
     import Sketcher
 
     from . import sketch_draw_helpers as dh
-    from . import sketch_geometry
 
     if not build.is_rational(sketch, geo):
         return
@@ -1446,19 +1472,12 @@ def _hold_weights(sketch, geo):
     for c in sketch.Constraints:
         if c.Type in ("Weight", "Equal"):
             held |= {c.First, c.Second}
-    g = sketch.Geometry[geo]
-    left = list(zip(g.getPoles(), g.getWeights()))
-    changes = {}
-    for i in dh.aligned_to(sketch, geo).get("BSplineControlPoint", []):
-        circle = sketch.Geometry[i].copy()
-        k = min(range(len(left)), key=lambda j: (left[j][0] - circle.Center).Length)
-        _pole, circle.Radius = left.pop(k)  # (its radius is the weight)
-        if i not in held:
-            changes[i] = circle
-    if changes:
-        sketch_geometry.set_geometry(sketch, changes)
+    free = [
+        i for i in dh.aligned_to(sketch, geo).get("BSplineControlPoint", []) if i not in held
+    ]
+    if free:
         made = sketch.addConstraint(
-            [Sketcher.Constraint("Weight", i, c.Radius) for i, c in sorted(changes.items())]
+            [Sketcher.Constraint("Weight", i, sketch.Geometry[i].Radius) for i in free]
         )
         dh.hide_constraints(sketch, made)
 
@@ -1637,6 +1656,17 @@ def _trim_freecad(sketch, geo, g, point, piece):
         # quarters of it (the sketch bug hunt, 2026-12-18)
         sketch.delGeometries([geo])
         return
+    if g.TypeId in ("Part::GeomEllipse", "Part::GeomArcOfEllipse"):
+        # its axes go first (FreeCAD's trim deletes them anyway, _helpers_after gives them
+        # back): the trim stopped at an axis's end, and a sliver of up to 1/48 of the piece
+        # there was left, or the next trim failed (the bug hunt of 2026-12-21)
+        from . import sketch_draw_helpers as dh
+
+        own = sorted({i for ids in dh.aligned_to(sketch, geo).values() for i in ids})
+        if own:
+            gid = _geometry_id(sketch, geo)
+            sketch.delGeometries(own)
+            geo = _index_by_id(sketch, gid)
     sketch.trim(geo, App.Vector(point[0], point[1], 0))
     if piece is None:
         return  # a whole closed curve: FreeCAD's trim deletes it
