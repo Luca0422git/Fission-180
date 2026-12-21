@@ -190,9 +190,9 @@ def check_profiles(profiles):
     for obj, sub in profiles:
         faces = extrude.local_faces(obj, sub)
         if not faces:
-            raise SweepError(
-                "%s has no closed area to sweep. Close the sketch's outline." % obj.Label
-            )
+            from .sketch_open_ends import no_area
+
+            raise SweepError(no_area(obj, "sweep"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
                 raise SweepError("Only flat faces can be swept. Pick a flat face or a sketch.")

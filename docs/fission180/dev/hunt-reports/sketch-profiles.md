@@ -1,77 +1,84 @@
-# Hunt report: sketch profiles (detection and picking), 2026-12-21
+# Hunt report: sketch profiles (finding, showing and picking a sketch's areas), 2026-12-21
 
-Status: **WIP, handed over.** The code changes below are committed but **no test suite has run
-on them yet**, and no check was written that fails first and then passes. The next session
-should write that check (see "Next steps"), run it before and after these changes, then run the
-nearby suites.
+Taken over from an earlier hunter's untested work in progress; everything it claimed was checked
+again, two of its changes were corrected, and every fix below has a check that failed first.
+New modules and checks: `fission180/sketch_open_ends.py`, headless `sketch_profiles_check`
+(213 checks) and `whole_note_check` (24), scenarios `sketch_open_outline` and
+`sketch_area_follow`, a new case "cut" in `sketch_area_id_check`.
 
-## How the areas work (for the next session)
-- `fission180/sketch_regions.py` `regions()`: Fission 180's own area finder (a big sheet cut by
-  every curve with OpenCASCADE's generalFuse; pieces not touching the sheet's border are areas).
-  The sketch shading and picking use it.
-- Extrude, Revolve and the others use FreeCAD's `InternalFaceN` (the sketch's InternalShape).
-  `fission180/sketch_area_fill.py` runs after each sketch compute and adds the areas FreeCAD
-  left out, so the shading and the extrude agree.
+## Fixed
 
-## Bugs found (probe: plain sketches, headless FreeCAD 1.1.4)
-1. **A gap a hair wide gives no area.** Draw a rectangle whose last line ends 0.00001 mm (or
-   0.005 mm) short of the first corner: no shading, nothing to extrude. The same happens with an
-   arc that is almost a full circle, and with a line that stops a hair short of another line
-   (a T). The brief asks for Fusion's behaviour: what looks closed is closed.
-   *Change (WIP):* `sketch_regions.bridges()` adds short closing lines between a free curve end
-   and the nearest other free end, or the middle of a curve. Limits: 0.1 % of the sketch's
-   size (at least 0.0001 mm, at most 0.05 mm), and less than 5 % of the length of the curves it
-   joins. Can be turned off with `regions(..., close_gaps=False)`.
-2. **A circle touching another from inside gives the wrong area.** A circle of r 5 and one of
-   r 3 touching it inside: FreeCAD's areas are the small disc and the *whole* big disc (78.5
-   mm2, lying over the small one), not the crescent (50.3 mm2). Clicking the crescent and
-   extruding makes the full disc.
-3. **Two circles touching from outside give each area twice.** FreeCAD makes 4 areas
-   (each disc twice); the shading shows 2.
-   *Change for 2 and 3 (WIP):* `sketch_area_fill.corrected_areas()` mends FreeCAD's list: an
-   area that is right keeps its number; a wrong one that is exactly made of Fission 180's areas
-   is replaced in its place (the crescent), or dropped when it is a copy; areas FreeCAD left out
-   come after. An area of FreeCAD's that is not made of Fission 180's areas is kept as it is
-   (doubt). `complete()` uses it; `missing_areas()` was removed (it had no other user).
-4. **A spline that crosses itself.** OpenCASCADE does not cut a curve where it crosses itself,
-   so the shading of a figure-eight spline found one bogus sliver (3.2 mm2) instead of the two
-   lobes, and the fill added that sliver to the extrude areas.
-   *Change (WIP):* `sketch_regions.split_self_crossing()` cuts spline, Bezier and offset curves
-   into 8 pieces before the split. Side effect: areas made by Fission 180 from a spline have
-   8 edges instead of 1 (FreeCAD's own right areas are kept, so this only shows on areas FreeCAD
-   could not make).
+1. **A line drawn across an extruded area could make most of the extrude vanish, silently.**
+   Extrude a circle, edit the sketch, draw four lines that cross in it: 500 mm3 of 6283 were
+   left, without a word. The same when one line crossed two picked areas next to each other, or
+   when a line was drawn and a circle moved in the same edit. Cause: the pieces were guessed from
+   the curves around them and had to add up to the old area; a neighbour's piece spoiled the sum,
+   and then only one piece was kept. Now the area is found in the sketch *without the curves drawn
+   since* (each note keeps the newest curve's number), and what lies in it is kept. A circle drawn
+   inside an area is still a hole. `sketch_area_id._cut_since`. Checks: `sketch_area_id_check`
+   "cut" (4 failed before), scenario `sketch_area_follow`.
+2. **A Sweep or Loft of an area failed when its sketch also had a loose line** ("A fatal error
+   occurred when making the pipe"). FreeCAD's own Pipe / Loft ignores which area was picked and
+   takes the whole sketch. Such a sketch now gets Fission 180's own sweep / loft.
+   Check: `sketch_profiles_check` `sweep_and_loft` (8 failed before).
+3. **Revolve, Sweep and Loft did not clear the "whole sketch" note** when a person picked other
+   profiles: after the sketch was drawn again, the step silently took every area.
+   `sketch_area_id.picked_again`, used by all four. Check: `whole_note_check` (6 failed before).
+4. **A gap a hair wide made no area** (a side 0.000001 to 0.005 mm short, an arc almost a full
+   circle, a line that stops short of another). Closed now up to 0.1 % of the sketch's size, at
+   most 0.05 mm. Two lines a hair apart, or a line a hair too long, make no false area.
+5. **An open outline: nobody said so.** Extrude opened empty; OK said "click inside a sketch
+   area", and there was none. Now each open end has a red ring, and Extrude and Revolve say which
+   sketch is open and what to do (also: only construction lines; empty sketch). In the open sketch
+   an end that narrowly misses another curve gets a ring. A script or AI model gets the
+   coordinates of the open ends in the refusal. Scenario `sketch_open_outline`.
+6. **A circle touching another from inside gave the whole disc instead of the crescent**, two
+   circles touching from outside gave each area twice, and an island touching the outline in a
+   corner was not cut out. `sketch_area_fill.corrected_areas`.
+7. **A spline that crosses itself** gave one stray sliver instead of its loops. It is now cut only
+   where it crosses itself, small loops included.
+8. **A whole sketch (the AI tools) with an open line, or closed but for a hair, failed** in Extrude
+   and Revolve. It is taken as the areas it covers. `extrude.settle_whole`.
+9. **A loft whose area a line was drawn across** lofted from one piece to the other (a wrong shape,
+   no word). The pieces are one section. `loft._joined_areas`.
+10. Areas FreeCAD gets wrong are mended in sketches of up to 1000 curves (400 before; measured
+    0.6 s at 1600).
 
-Probe results after the changes: rectangle, both gaps, the short T, bowtie, overlapping and
-touching circles, nested loops, doubled lines, construction lines, squares touching at a corner,
-a square inside a square, ellipse, ellipse cut by a line, a closed spline, the figure-eight
-spline, the almost-closed arc, a slot and a lone point: the shading and FreeCAD's areas agree
-(same count, same areas).
+## Found, not fixed
 
-Seen and not changed: a square of 0.0001 mm sides makes no area (areas under 1e-7 mm2 are
-ignored). That is probably fine.
+- **A Sweep / Loft of a sketch's only area breaks when a line or shape is drawn in that sketch
+  later.** While the sketch holds nothing else the step is FreeCAD's own Pipe / Loft, and that
+  one always takes the whole sketch. Now the timeline says what to do (double-click it, OK: it is
+  rebuilt as Fission 180's own step and stays right from then on; checked). Not repaired by
+  itself: either every sweep / loft of a picked area becomes Fission 180's own step, which
+  `sweep_loft_sweep` and `sweep_loft_qa_loft` (P3) forbid by name, or the step is swapped inside a
+  recompute, which changes its name (tried: it builds, but AI tools hold on to step names). Needs
+  a decision. The AI's sweeps and lofts (step rules 5) break the same way.
+- **An old design whose extrude took the wrong full disc of fix 6** becomes the crescent (what was
+  clicked) the next time its sketch is edited. Opening it changes nothing.
+- After E in a sketch that was opened in an empty design, the camera goes back to where it was
+  before the sketch, which can be very close (seen in the test's pictures only).
 
-## Not looked at yet
-Text, projected geometry, very large sketches (more than 400 curves are skipped by the fill),
-picking by click (inside, on a boundary, through an island), the area highlight, Show Profile,
-and GUI scenarios.
+## Not reproduced
 
-## Next steps
-1. A headless check (`Fission180Tests/headless/`, plus a `unit/test_*_freecad.py` runner, like
-   `extrude_whole_sketches_check.py`) over the cases above. Each case should compare the shading
-   areas, the InternalFace areas, and the volume of a Pad of the area picked by a point. Run it
-   on origin/develop first (it must fail for bugs 1 to 4), then on this branch.
-2. Run `--only unit`, `--only golden` and `--only headless`, plus the scenarios `sketch_areas*`,
-   `sketch_projected_profiles`, `sketch_line_through_circle`, `extrude_presspull_regions` and
-   `book_extrude_areas`. Also run `sketch_area_id_check`: mending areas in place changes
-   InternalFace numbers, and that module should follow them.
-3. Check speed: `bridges()` runs on every redraw of the shading.
+- Very small and very large areas: 0.02 mm squares, a 0.05 mm hole in a 2 m plate, 100 m
+  rectangles, circles 10 m from the origin: shaded, offered and extruded right. A 0.0001 mm square
+  makes no area (under 1e-7 mm2): left so.
+- Islands in islands, construction lines, points, doubled lines and circles, shapes meeting in one
+  point, six curves in one point, a 10 x 10 grid: right before and after.
+- Text and projected edges: only the existing scenarios were run (green), nothing new was tried.
 
 ## Tests run
-None on the changes yet (only the ad-hoc probe scripts).
 
-## CHANGELOG lines (when finished)
-- A sketch outline whose ends miss each other by a hair now counts as closed: it is shaded and
-  can be extruded.
-- A circle touching another circle (inside or outside) now makes the right areas: the crescent
-  extrudes as a crescent, and no area appears twice.
-- A spline that crosses itself now makes its real areas instead of a stray sliver.
+@@TESTS@@
+
+## Change list
+
+- Drawing lines across a sketch area you have extruded no longer makes parts of the solid vanish.
+- Sweep and Loft work when the profile's sketch also has other, loose lines in it.
+- An outline that misses closing by a hair counts as closed.
+- If a sketch's outline is open, red rings show where, and Extrude and Revolve tell you.
+- Touching circles give the right areas: a crescent extrudes as a crescent.
+- A spline that crosses itself gives its real areas.
+- Revolve, Sweep and Loft keep to the profiles you picked when the sketch is drawn again.
+- A loft keeps its shape when a line is drawn across one of its profiles.

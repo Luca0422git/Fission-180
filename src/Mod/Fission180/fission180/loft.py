@@ -171,9 +171,9 @@ class Section:
         else:
             faces = [extrude._to_global(f, obj) for f in extrude.local_faces(obj, sub)]
         if not faces:
-            raise LoftError(
-                "%s has no closed area to loft. Close the sketch's outline." % obj.Label
-            )
+            from .sketch_open_ends import no_area
+
+            raise LoftError(no_area(obj, "loft"))
         if len(faces) > 1:
             raise LoftError(
                 "%s has %d separate areas; a loft goes through one area per profile. Pick the "

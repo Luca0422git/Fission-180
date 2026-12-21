@@ -346,9 +346,9 @@ def check_profiles(profiles):
     for obj, sub in profiles:
         faces = local_faces(obj, sub)
         if not faces:
-            raise RevolveError(
-                "%s has no closed area to revolve. Close the sketch's outline." % obj.Label
-            )
+            from .sketch_open_ends import no_area
+
+            raise RevolveError(no_area(obj, "revolve"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
                 raise RevolveError("Only flat faces can be revolved. Pick a flat face or a sketch.")

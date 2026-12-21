@@ -851,9 +851,9 @@ def check_profiles(profiles, thin=False):
             continue
         faces = local_faces(obj, sub)
         if not faces:
-            raise ExtrudeError(
-                "%s has no closed area to extrude. Close the sketch's outline." % obj.Label
-            )
+            from .sketch_open_ends import no_area
+
+            raise ExtrudeError(no_area(obj, "extrude"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
                 raise ExtrudeError("Only flat faces can be extruded. Pick a flat face or a sketch.")

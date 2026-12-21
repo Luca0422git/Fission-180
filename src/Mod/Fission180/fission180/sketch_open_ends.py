@@ -97,6 +97,24 @@ def unused(sketches):
     return found
 
 
+def no_area(sketch, verb):
+    """The refusal of a whole sketch without an area, with where it is open ("at (0, 0.5)"):
+    a script or an AI model has no red rings to look at."""
+    from .timeline_ops import shown_label
+
+    text = "%s has no closed area to %s. Close the sketch's outline." % (
+        shown_label(sketch), verb,
+    )  # fmt: skip
+    try:
+        points = open_points(sketch)
+        if points:
+            named = ", ".join("(%.6g, %.6g)" % (p.x + 0.0, p.y + 0.0) for p in points[:6])
+            text += " It is open at %s%s." % (named, ", ..." if len(points) > 6 else "")
+    except Exception:
+        pass
+    return text
+
+
 def why_nothing(sketches, thin=False):
     """Why none of the sketches has an area to pick, in words ("" when one has, or when
     there is no sketch). thin: the dialog has a Thin kind that takes open lines."""

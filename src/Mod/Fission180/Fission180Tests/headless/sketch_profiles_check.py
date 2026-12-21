@@ -378,6 +378,20 @@ def curves_added_later():
         App.closeDocument(doc.Name)
 
 
+def says_where_open():
+    """The refusal of a sketch without an area says where it is open."""
+    from fission180 import extrude
+
+    doc, _body, sketch = _new("open", poly((0, 0), (40, 0), (40, 20), (0, 20), (0, 0.5), close=False))
+    try:
+        extrude.build([(sketch, "")], {"distance": 5.0})
+        _print(False, "an open outline is refused")
+    except extrude.ExtrudeError as exc:
+        _print("no closed area" in str(exc) and "open at (0, 0), (0, 0.5)." in str(exc),
+               "an open outline is refused, with where it is open: %s" % exc)
+    App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import sketch_area_fill
 
@@ -393,4 +407,5 @@ def main():
     whole_sketches()
     sweep_and_loft()
     curves_added_later()
+    says_where_open()
     print("profiles check done %d" % _count[0], flush=True)
