@@ -3453,15 +3453,17 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         if name is None:
             return
         try:
+            # (every digit: "%g" showed 1234.5678 mm as 1234.57, 2026-12-21 hunt)
+            from .parameters import value_text
+
             q = self.sketch.getDatum(self.index)
             if self.is_angle():
-                now = "%g deg" % round(abs(q.getValueAs("deg").Value), 6)
+                now = value_text(abs(q.getValueAs("deg").Value), "deg")
             else:
                 from . import browser_core
 
                 unit = browser_core.doc_length_unit(self.sketch.Document)
-                per = browser_core.MM_PER_UNIT.get(unit, 1.0)
-                now = "%g %s" % (round(abs(q.getValueAs("mm").Value) / per, 6), unit)
+                now = value_text(abs(q.getValueAs("mm").Value), unit)
             self.hint.setText(
                 "%s = %s. This dimension is %s: type a number to change %s."
                 % (name, now, name, name)
@@ -3523,6 +3525,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
     def _current_text(self):
         try:
             from . import parameters
+            from .parameters import value_text
 
             expressions = parameters.expressions_of(self.sketch)
             path = ".Constraints[%d]" % self.index
@@ -3534,13 +3537,12 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 return parameters_core.from_freecad(expressions[path], self.sketch.Name)
             q = self.sketch.getDatum(self.index)
             if self.is_angle():
-                return "%g deg" % round(q.getValueAs("deg").Value, 6)
+                return value_text(q.getValueAs("deg").Value, "deg")
             # in the design's units, like Fusion (an inch design showed mm: beta 3 VEX QA)
             from . import browser_core
 
             unit = browser_core.doc_length_unit(self.sketch.Document)
-            per = browser_core.MM_PER_UNIT.get(unit, 1.0)
-            return "%g %s" % (round(q.getValueAs("mm").Value / per, 6), unit)
+            return value_text(q.getValueAs("mm").Value, unit)
         except Exception:
             return ""
 
@@ -3679,6 +3681,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
             return False
         from . import sketch_explain as explain
         from . import sketch_explain_core as explain_core
+        from .design_units import in_design_units
 
         culprits = []
         scaled = False
@@ -3712,8 +3715,11 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 got = self.sketch.getDatum(self.index).getValueAs("mm").Value
                 if kind != "Angle" and explain_core.bad_size(kind, got):
                     raise ValueError(
-                        "The value must be more than 0 (%s would be %s mm)."
-                        % (owner, explain_core._number(got))
+                        in_design_units(
+                            "The value must be more than 0 (%s would be %s mm)."
+                            % (owner, explain_core._number(got)),
+                            doc,
+                        )
                     )
                 log("dimension: %s is now %s" % (owner, text.strip()))
             elif expression is not None:
@@ -3744,8 +3750,11 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 got = self.sketch.getDatum(self.index).getValueAs("mm").Value
                 if kind != "Angle" and explain_core.bad_size(kind, got):
                     raise ValueError(
-                        "The value must be more than 0 (the formula gives %s mm)."
-                        % explain_core._number(got)
+                        in_design_units(
+                            "The value must be more than 0 (the formula gives %s mm)."
+                            % explain_core._number(got),
+                            doc,
+                        )
                     )
             else:
                 from . import parameters
@@ -3777,7 +3786,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 pass
             if culprits:
                 text, _count = explain.words(self.sketch, culprits)
-                self._error(explain_core.value_conflict(text))
+                self._error(in_design_units(explain_core.value_conflict(text), doc))
                 log("dimension: %s: conflicts with %s" % (_short(exc), text))
                 explain.highlight(self.sketch, culprits)
             else:

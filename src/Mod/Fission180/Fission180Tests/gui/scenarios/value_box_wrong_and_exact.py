@@ -18,6 +18,8 @@ D  2 typed, then the Up key: the box shows 3 and the part is 3 in higher (the bo
    plain number again (the box showed the stepped number, the step stayed at w). Then 1/2 and Enter: 1/2 in higher.
 E  A fillet's box (its own kind): "7 5" leaves the 0.02 in from before (each key had been
    previewed), 0.01 typed and the Up key counts from what was typed.
+F  Move (M) the body: "7 5" and Enter in X Distance: refused, the dialog stays (that Enter was
+   also its OK, and the dialog went with the reason). 1/2 and Enter: moved half an inch.
 """
 
 import FreeCAD as App
@@ -225,10 +227,38 @@ def e_wrong():
     p.reject()
 
 
+def f_open():
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(h.body())
+    h.press("m")
+
+
+def f_wrong():
+    p = panel()
+    if not h.check("F: the Move dialog", p is not None and hasattr(p, "distance_fields"), p):
+        return
+    field = p.distance_fields[0]
+    type_in(field, "7 5", QtCore.Qt.Key_Return)
+    h.check("F: Enter on '7 5' keeps the dialog open", panel() is p)
+    h.check("F: nothing moved", abs(field.value()) < 1e-9, field.value())
+    h.check("F: and the box says why", "not a value" in field.refused, field.refused)
+    if panel() is p:
+        type_in(field, "1/2", QtCore.Qt.Key_Return)
+
+
+f_wrong.done = lambda: panel() is None
+f_wrong.done_what = "Move finished"
+
+
+def f_moved():
+    x = h.body().Shape.optimalBoundingBox(False, False).XMin
+    h.check("F: the body moved half an inch", abs(x - IN / 2) < 1e-6, x)
+
+
 h.run(
     "value_box_wrong_and_exact",
     [setup, a_open, a_through, a_same, b_pick, b_open, b_exact, b_part]
     + [wrong(t) for t in ("7 5", "45 deg", "3/4 in foo", "nope", "1/0")]
-    + [b_part, d_step, d_part, d_formula, d_formula_part, c_right, c_part, e_pick, e_open, e_wrong],
+    + [b_part, d_step, d_part, d_formula, d_formula_part, c_right, c_part, e_pick, e_open, e_wrong, f_open, f_wrong, f_moved],
     paced_by="state",
 )

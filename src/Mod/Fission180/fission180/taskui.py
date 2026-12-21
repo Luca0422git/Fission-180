@@ -285,6 +285,12 @@ class _FractionEnter(QtCore.QObject):
                     field._again = False
                     return False
                 key, mods = event.key(), event.modifiers()
+                if field.unreadable():
+                    # what is no value is refused and the dialog stays open, as in Fusion: this
+                    # Enter was also its OK, and the dialog went with the reason (2026-12-21
+                    # hunt)
+                    field.settle_typed()
+                    return True
                 if field._settle_fraction():
                     # this Enter would only make FreeCAD's box rewrite the text: the same
                     # Enter again, now that the box holds a plain value, goes to the dialog
@@ -413,6 +419,24 @@ class DistanceField:
         finish = getattr(self.formula_input, "_finished", None)
         if finish is not None:
             finish()
+
+    def unreadable(self):
+        """True when what is typed now is no value for this box ("7 5", "nope", "45 deg" for a
+        length). `Name = value` is left to the dialog (it makes the parameter)."""
+        typed = self._typed
+        if not typed or not typed.strip("= ") or _BARE_NUMBER.match(typed):
+            return False
+        from .parameters_core import split_assignment
+
+        if split_assignment(typed)[0] is not None:
+            return False
+        try:
+            self._read(typed)
+            return False
+        except ValueError:
+            return True
+        except Exception:
+            return False
 
     def before_typing(self):
         """The value the box held before what is typed in it now (None: not known)."""
