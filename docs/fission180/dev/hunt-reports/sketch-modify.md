@@ -120,7 +120,7 @@ before in the session). Same cause as 5. Fix: `sketch_spline_edit.expose`. In th
 tool draws these splines, so there it only touched splines made by Fission itself (the AI, patterns,
 tangent handles, a spline FreeCAD's tool did not make).
 
-### 14. Break of a line that had been offset turned the sketch red (the commit after 2d46f682)
+### 14. Break of a line that had been offset turned the sketch red (c8f8b402)
 
 FreeCAD's split copies Parallel and Perpendicular to both pieces, once too often. The AI refused the
 Break; the window has no such check and left the redundant constraint. Fix:
@@ -155,6 +155,39 @@ here; "partly redundant" was not counted.)
 - Trim, Break and Extend at projected edges (a body's face projected, 48 calls, five trims in a row, the
   body then made narrower): all right, the trimmed line follows the body.
 - Newly drawn fit point splines: 40 random ones went exactly through their points.
+
+## Tests run
+
+On 93f1a136 (this branch merged with develop):
+
+- Sketch window scenarios (sketch_*, book_sketch_*, fixsketch_*, sketch2_*, sketch3d_*, fixpattern_*, the AI's sketch
+  ones), in three parts: 48 of 48, 47 of 47, 47 of 47, each part "all passed".
+- `sketch_modify_hunt_check`: 174 checks, none BAD.
+- Every unit test file, four at a time: 472 files, 6966 tests, 470 files passed. The two that failed:
+  - `test_insert_damaged_freecad`: ".stl: cut near its start: nothing comes in 6". Not this area; develop has a newer
+    commit about it (33cb180e), not run here.
+  - `test_presspull_complex_freecad`: a time limit (4.79 s, limit 4.5 s). Alone, a smaller limit there fails now and
+    then ("next step" 0.90 to 0.93 s, limit 0.9 s): once in 3 runs on 93f1a136, once in 2 on this branch without the
+    others' work, once in 2 on the code before the hunt (42c91b20). Not from these changes: the limit is too near.
+- `test_edge_kinds_freecad` failed once in an earlier run that was stopped by its time limit (2f9b0769), and passed
+  all 5 times on 93f1a136. The cause was not found.
+
+## Change list
+
+- Trim, Break and Extend now see a line that ends exactly on another curve: Trim takes only the piece you click,
+  not the whole side.
+- Trimming a circle keeps its diameter.
+- Extend moves only the end you extend; the rest of the shape stays where it is.
+- Trim and Break of a circle work at every angle.
+- Trim and Break keep the exact shape of splines and conic curves, and leave nothing behind.
+- Trim of an ellipse arc no longer leaves a sliver.
+- Trim, Extend and Break no longer break a formula: they say which formula uses the dimension.
+- Chamfer with two distances no longer moves the rest of the shape.
+- A polygon's other sides stay equal when you cut one of them.
+- Mirrored slots and ellipses follow the original fully, without a "partly redundant" warning.
+- Deleting, moving or scaling a conic or a spline takes its guide lines and tangent handles along.
+- A new control point spline goes exactly where its points were put.
+- Break of a line that has been offset no longer turns the sketch red.
 
 ## Checked and found working
 
