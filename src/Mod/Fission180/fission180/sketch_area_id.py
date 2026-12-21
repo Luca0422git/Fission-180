@@ -205,7 +205,106 @@ def signature(face, sketch_curves):
             if curve.holds(on, tol):
                 bounds.append((curve.id, curve.side(on, inner)))
     point = _inner_point(face)
-    return core.normalised(bounds, (point.x, point.y), face.Area)
+    found = core.normalised(bounds, (point.x, point.y), face.Area)
+    found["newest"] = _newest(sketch_curves)
+    return found
+
+
+def _newest(sketch_curves):
+    """[the highest id of the sketch's own curves, of its projected ones]: a curve with a
+    higher id later was drawn after the area was noted (FreeCAD counts the ids up)."""
+    return [
+        max([int(c.id[1:]) for c in sketch_curves if c.id[0] == kind] or [0]) for kind in "gx"
+    ]
+
+
+def _cut_since(sketch, signature_, faces):
+    """The areas (names, in the sketch's order) that make up the noted area now that curves
+    drawn since cut it: the sketch without the new curves still has the area (the same
+    bounds), wherever its curves were moved in the same edit, and each area lying in it is a
+    piece. [] when no curve was drawn since or the area is not found that way."""
+    from . import sketch_regions
+
+    newest = signature_.get("newest")
+    wanted = core.bounds_key(signature_)
+    if not newest or not wanted:
+        return []
+    now = curves(sketch)
+    old = [c for c in now if int(c.id[1:]) <= newest["gx".index(c.id[0])]]
+    if len(old) == len(now) or len(now) > MAX_CUT_CURVES:
+        return []
+    if not {c for c, _s in wanted} <= {c.id for c in old}:
+        return []  # (a curve around it is gone)
+    before = [f for f in _regions_of(sketch, old) if core.bounds_key(signature(f, old)) == wanted]
+    if not before:
+        return []
+    if len(before) > 1:  # (several with the same bounds: the one the noted point is nearest to)
+        gaps = _gaps(signature_, dict(enumerate(before)))
+        before.sort(key=lambda f: gaps[next(i for i, b in enumerate(before) if b is f)])
+    whole = before[0]
+    inside = {}
+    for name, face in faces.items():
+        point = sketch_regions.inner_point(face)
+        if point is not None and whole.isInside(point, 1e-7, True):
+            inside[name] = face
+    return _without_islands(inside, now, {c for c, _s in wanted})
+
+
+def _without_islands(pieces, sketch_curves, around):
+    """The pieces' names without the areas inside a loop that touches nothing of the area's
+    outline (`around`: its curves), directly or through other curves: a circle drawn inside
+    an area is a hole in it, a line across cuts it."""
+    outlines, loops = {}, []
+    for name, face in pieces.items():
+        outer = face.OuterWire
+        for wire in face.Wires:
+            ids = set()
+            for edge in wire.Edges:
+                on = edge.valueAt(sum(edge.ParameterRange) / 2.0)
+                tol = max(TOL, 1e-7 * max(1.0, abs(on.x), abs(on.y)))
+                ids |= {c.id for c in sketch_curves if c.holds(on, tol)}
+            loops.append(ids)
+            if wire.isSame(outer):
+                outlines[name] = ids
+    joined, grew = set(around), True
+    while grew:
+        grew = False
+        for ids in loops:
+            if ids & joined and not ids <= joined:
+                joined |= ids
+                grew = True
+    return [name for name in pieces if outlines.get(name, set()) & joined]
+
+
+MAX_CUT_CURVES = 1000  # (time)
+_BEFORE = {}  # (document, sketch) -> (what it was made from, the areas of the older curves)
+
+
+def _regions_of(sketch, old):
+    """The areas the curves `old` make by themselves (the last answer is kept: every area of
+    every step asks for the same)."""
+    from . import sketch_regions
+
+    key = (sketch.Document.Name, sketch.Name)
+    mark = (_fingerprint(sketch), tuple(c.id for c in old))
+    kept = _BEFORE.get(key)
+    if kept is None or mark[0] is None or kept[0] != mark:
+        kept = _BEFORE[key] = (mark, sketch_regions.regions([c.shape() for c in old]))
+    return kept[1]
+
+
+def _find(sketch, signature_, current, faces, by_point=True):
+    """[the names of the areas that are the noted area now] (core.match_all, after the exact
+    answer for an area cut by curves drawn since)."""
+    wanted = core.bounds_key(signature_)
+    if wanted and not any(core.bounds_key(s) == wanted for s in current.values()):
+        try:
+            cut = _cut_since(sketch, signature_, faces)
+        except Exception:
+            cut = []
+        if cut:
+            return cut
+    return core.match_all(signature_, current, _gaps(signature_, faces), by_point)
 
 
 _CACHE = {}  # (document, sketch) -> (fingerprint, {name: signature}, {name: face})
@@ -560,7 +659,7 @@ def follow(sketch):
                 if not missing and _still(name, signature_, current):
                     found = [name]
                 else:
-                    found = core.match_all(signature_, current, _gaps(signature_, faces))
+                    found = _find(sketch, signature_, current, faces)
                 if not found:
                     lost.append(entry[1])
                     continue
@@ -757,9 +856,7 @@ def keep_whole(sketch):
         found, lost = [], not areas or core.redrawn(areas, now)
         if not lost:
             for signature_ in areas:
-                names = core.match_all(
-                    signature_, current, _gaps(signature_, faces), by_point=False
-                )
+                names = _find(sketch, signature_, current, faces, by_point=False)
                 if not names:
                     lost = True
                     break
@@ -854,7 +951,7 @@ def back_to_whole(obj, sketch, current):
         if not (current and _closed(sketch)):
             return False  # half way through a change: the areas may come back
         _cur, faces = signatures(sketch)
-        if all(core.match_all(sig, current, _gaps(sig, faces)) for sig in entries):
+        if all(_find(sketch, sig, current, faces) for sig in entries):
             return False  # (follow finds them)
     if not current:
         return False  # (an empty sketch: nothing to take yet)
@@ -929,6 +1026,8 @@ def forget(doc_name):
         _MEMORY.pop(key, None)
     for key in [k for k in _CACHE if k[0] == doc_name]:
         _CACHE.pop(key, None)
+    for key in [k for k in _BEFORE if k[0] == doc_name]:
+        _BEFORE.pop(key, None)
     for key in [k for k in _LINKS if k[0] == doc_name]:
         _LINKS.pop(key, None)
 
