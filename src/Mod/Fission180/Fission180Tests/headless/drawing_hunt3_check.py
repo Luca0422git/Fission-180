@@ -1,0 +1,396 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Drawings bug hunt, round 3 (2026-12-21), in real FreeCAD without a window; run by
+Fission180Tests/unit/test_drawing_hunt3_freecad.py. Prints "drawing hunt3 check BAD <what>"
+for every failed check and "drawing hunt3 check done <n>" at the end.
+
+What is on a drawing keeps to its own edge of the part when the design changes. The plate
+(drawing_fixtures.plate, 80 x 50 x 10, holes 10 mm across at (20, 15) and (60, 35), a corner of
+R8) in a Top view at 1:1 has a diameter on each hole, its length and its height, a centre mark
+on the hole at (60, 35) and one on the corner's arc, an ordinate and a leader on that hole.
+Then the design is changed in one way per case; before the fixes:
+
+1 boss: a 6 mm boss added gave the hole's dimension 6 (it took the boss's edge number)
+2 notch: a notch in the bottom edge made the length 80 into 10 and the height 50 into 0
+3 deleted: the hole deleted: its dimension stayed broken ("2d reference is a Line" at every
+  update), its centre mark went onto the other hole; Undo brings all of it back
+4 bigger: the hole made 14 mm and the plate 100 long: the centre mark went to the other hole
+5 trimmed, moved, counterbored: still right
+6 body gone: nothing left behind that reports errors
+"""
+
+import math
+
+import FreeCAD as App
+
+from Fission180Tests.gui import drawing_fixtures as fx
+from fission180 import delete, drawing, drawing_annot, drawing_track
+
+V = App.Vector
+_count = [0]
+
+
+def _print(ok, what, detail=""):
+    _count[0] += 1
+    line = "drawing hunt3 check %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail)
+    print(line.encode("ascii", "backslashreplace").decode(), flush=True)
+
+
+def round_edge(view, center=None, radius=None):
+    for name, info in drawing_annot.elements(view):
+        if info["kind"] not in ("circle", "arc"):
+            continue
+        c = info["center"]
+        if center and math.hypot(c[0] - center[0], c[1] - center[1]) > 1e-3:
+            continue
+        if radius and abs(info["radius"] - radius) > 1e-3:
+            continue
+        return name
+    return None
+
+
+def line_edge(view, a, b):
+    from fission180 import drawing_track_core as core
+
+    names = core.find(drawing_annot.elements(view), {"kind": "line", "p1": a, "p2": b})
+    return names[0] if names else None
+
+
+class Plate:
+    """The plate on its drawing, with everything the cases look at."""
+
+    def __init__(self, name):
+        self.doc = App.newDocument(name)
+        self.body = fx.plate(self.doc)
+        self.page = drawing.create_drawing(self.doc, [self.body], label=name)
+        view = drawing.add_base_view(
+            self.page, [self.body], 150.0, 170.0, orientation="Top", scale=1.0
+        )
+        self.view = view
+        self.doc.recompute()
+        hole = round_edge(view, (20, 10))
+        self.dims = {
+            "hole": drawing.add_dimension(view, [hole], "Diameter", (200, 200)),
+            "other": drawing.add_dimension(view, [round_edge(view, (-20, -10))], "Diameter", (90, 150)),
+            "length": drawing.add_dimension(
+                view, [line_edge(view, (-40, -25), (40, -25))], "DistanceX", (150, 120)
+            ),
+            "height": drawing.add_dimension(
+                view, [line_edge(view, (-40, -25), (-40, 25))], "DistanceY", (95, 170)
+            ),
+        }
+        drawing.add_center_mark(view, hole)
+        drawing.add_center_mark(view, round_edge(view, radius=8))
+        corner = drawing_annot.vertex_at(view, (-40, -25))
+        corner = corner if isinstance(corner, str) else corner[0]
+        self.ordinate = drawing_annot.add_ordinate(
+            view,
+            drawing_annot.make_anchor(view, corner, (-40, -25)),
+            drawing_annot.make_anchor(view, hole, (25, 10)),
+            "x",
+            (170, 215),
+        )
+        self.leader = drawing_annot.add_annotation(
+            self.page,
+            {
+                "kind": "leader",
+                "anchor": drawing_annot.make_anchor(view, hole, (20, 15)),
+                "off": [60.0, 40.0],
+                "lines": ["REAM"],
+            },
+            view,
+        )
+        self.settle()
+
+    def settle(self):
+        self.doc.recompute()
+        drawing.refresh(self.page)
+        self.doc.recompute()
+
+    def add(self, kind, name, pos, **sizes):
+        step = self.body.newObject(kind, name)
+        for key, value in sizes.items():
+            setattr(step, key, value)
+        step.Placement.Base = V(*pos)
+        self.body.Tip = step
+        self.settle()
+        return step
+
+    def says(self):
+        return {k: drawing.dimension_text(d) for k, d in self.dims.items()}
+
+    def shown(self, key):
+        return bool(self.dims[key].Visibility)
+
+    def marks(self):
+        return sorted(
+            (round(m["c"][0], 3), round(m["c"][1], 3), round(m["r"], 3))
+            for m in drawing.center_marks(self.view)
+        )
+
+    def arrow(self):
+        return drawing_annot.annotation_data(self.leader)["anchor"]["sig"][:2]
+
+    def healthy(self):
+        """No drawing object that could not be worked out."""
+        return [o.Name for o in self.page.Views if "Invalid" in o.State]
+
+    def close(self):
+        drawing.wait_for_detail_cuts()
+        App.closeDocument(self.doc.Name)
+
+
+HOLE, OTHER = "\u230010", "\u230010"
+
+
+def _case(name):
+    def wrap(fn):
+        def run():
+            plate = Plate("Hunt3" + name)
+            try:
+                fn(plate)
+            finally:
+                plate.close()
+
+        run.case = name
+        CASES.append(run)
+        return run
+
+    return wrap
+
+
+CASES = []
+
+
+@_case("Start")
+def start(p):
+    _print(
+        p.says() == {"hole": HOLE, "other": OTHER, "length": "80", "height": "50"},
+        "the dimensions before any change", p.says(),
+    )
+    _print(p.marks() == [(20, 10, 5), (32, 17, 8)], "a centre mark on an arc stays on it", p.marks())
+
+
+@_case("Boss")
+def boss(p):
+    p.add("PartDesign::AdditiveCylinder", "Boss", (40, 25, 10), Radius=3, Height=6)
+    _print(
+        p.says() == {"hole": HOLE, "other": OTHER, "length": "80", "height": "50"},
+        "a boss added changes no dimension", p.says(),
+    )
+    _print(p.marks() == [(20, 10, 5), (32, 17, 8)], "nor a centre mark", p.marks())
+    _print(drawing_annot.ordinate_value(p.ordinate) == 60.0, "nor an ordinate",
+           drawing_annot.ordinate_value(p.ordinate))
+
+
+@_case("Notch")
+def notch(p):
+    p.add("PartDesign::SubtractiveBox", "Notch", (35, 0, 0), Length=10, Width=10, Height=10)
+    _print(
+        p.says() == {"hole": HOLE, "other": OTHER, "length": "80", "height": "50"},
+        "a notch in the bottom edge leaves the length 80 and the height 50", p.says(),
+    )
+    p.doc.Box.Length = 90
+    p.settle()
+    _print(p.says()["length"] == "90", "and the length still follows the plate", p.says())
+    delete.delete_steps(p.doc, [p.doc.Notch])
+    p.settle()
+    refs = [s for _v, s in p.dims["length"].References2D]
+    _print(
+        p.says()["length"] == "90" and len(refs) == 1,
+        "the notch deleted: the length is on its edge again", (p.says(), refs),
+    )
+
+
+@_case("Deleted")
+def deleted(p):
+    p.doc.UndoMode = 1
+    p.doc.openTransaction("Delete hole")
+    delete.delete_steps(p.doc, [p.doc.Hole2])
+    p.doc.recompute()
+    p.doc.commitTransaction()
+    p.settle()
+    says = p.says()
+    _print(not p.shown("hole") and says["hole"] == "", "the deleted hole's dimension is hidden",
+           (p.shown("hole"), says))
+    _print((says["other"], says["length"], says["height"]) == (OTHER, "80", "50"),
+           "the others are right", says)
+    _print(p.healthy() == [], "no drawing object is broken", p.healthy())
+    _print(p.marks() == [(32, 17, 8)], "its centre mark went with it, onto no other hole", p.marks())
+    _print(not p.ordinate.Visibility, "its ordinate is hidden", drawing_annot.ordinate_value(p.ordinate))
+    _print([round(v) for v in p.arrow()] == [20, 10], "a leader stays where it was", p.arrow())
+    text = _dxf(p.page)
+    _print(text.count("%%c10") + text.count(HOLE) <= 1, "the DXF has one 10 mm hole", text.count(HOLE))
+    p.doc.undo()
+    p.settle()
+    _print(p.says()["hole"] == HOLE and p.shown("hole"), "Undo brings the dimension back",
+           (p.says(), p.shown("hole")))
+    _print(p.marks() == [(20, 10, 5), (32, 17, 8)], "and the centre mark", p.marks())
+    _print(bool(p.ordinate.Visibility) and drawing_annot.ordinate_value(p.ordinate) == 60.0,
+           "and the ordinate", (p.ordinate.Visibility, drawing_annot.ordinate_value(p.ordinate)))
+
+
+@_case("Bigger")
+def bigger(p):
+    p.doc.Hole2.Radius = 7
+    p.doc.Box.Length = 100
+    p.settle()
+    _print(
+        p.says() == {"hole": "\u230014", "other": OTHER, "length": "100", "height": "50"},
+        "a bigger hole in a longer plate", p.says(),
+    )
+    _print((10.0, 10.0, 7.0) in p.marks() and len(p.marks()) == 2, "its centre mark is on it", p.marks())
+
+
+@_case("Moved")
+def moved(p):
+    p.doc.Hole2.Placement.Base = V(22, 38, 0)  # (now nearer to where the other hole is)
+    p.settle()
+    _print((-18.0, 13.0, 5.0) in p.marks(), "a moved hole takes its centre mark along", p.marks())
+    _print(drawing_annot.ordinate_value(p.ordinate) == 22.0, "and its ordinate",
+           drawing_annot.ordinate_value(p.ordinate))
+
+
+@_case("Counterbored")
+def counterbored(p):
+    p.add("PartDesign::SubtractiveCylinder", "Bore", (60, 35, 6), Radius=9, Height=4)
+    _print(p.says()["hole"] == HOLE, "a counterbored hole keeps its own diameter", p.says())
+
+
+@_case("Trimmed")
+def trimmed(p):
+    old = p.body.Tip
+    step = p.body.newObject("PartDesign::Fillet", "Round")
+    name = next(
+        "Edge%d" % (i + 1)
+        for i, e in enumerate(old.Shape.Edges)
+        if all(abs(v.Point.x) < 1e-6 and abs(v.Point.y) < 1e-6 for v in e.Vertexes)
+    )
+    step.Base = (old, [name])
+    step.Radius = 4
+    p.body.Tip = step
+    p.settle()
+    says = p.says()
+    _print((says["hole"], says["other"]) == (HOLE, OTHER), "a rounded corner: the holes stay", says)
+    _print((says["length"], says["height"]) == ("76", "46"), "the edges it shortened are measured", says)
+
+
+@_case("BodyGone")
+def body_gone(p):
+    delete.delete_bodies(p.doc, [p.body])
+    p.settle()
+    p.settle()
+    _print(p.healthy() == [], "the part deleted: nothing on the sheet is broken", p.healthy())
+
+
+def _refused(fn, *words):
+    """The reason a wrong pick is refused with ("" when it was taken)."""
+    try:
+        fn()
+    except drawing.DrawingError as exc:
+        return all(w in str(exc) for w in words)
+    return False
+
+
+@_case("Lines")
+def lines(p):
+    """A centreline, a centre mark pattern and an edge extension: gone with their edges, back
+    with Undo, and never on others."""
+    from fission180 import drawing_tools
+
+    v = p.view
+    p.add("PartDesign::SubtractiveBox", "Notch", (35, 0, 0), Length=10, Width=10, Height=10)
+    sides = [line_edge(v, (x, -25), (x, -15)) for x in (-5, 5)]
+    drawing.add_centerline(v, *sides)
+    drawing_tools.add_mark_pattern(v, [round_edge(v, (20, 10)), round_edge(v, (-20, -10))])
+    drawing.add_edge_extension(v, line_edge(v, (-40, 25), (32, 25)), line_edge(v, (40, 17), (40, -25)))
+    p.settle()
+
+    def state():
+        return (
+            len(drawing.centerlines_of(v)),
+            len(drawing_tools.mark_patterns(v)),
+            [[round(c, 3) for c in i["point"]] for i in drawing.extensions_of(v)],
+            len(v.CenterLines),
+        )
+
+    whole = (1, 1, [[40.0, 25.0]], 1)
+    _print(state() == whole, "a centreline, a pattern and an extension", state())
+    _print(
+        _refused(lambda: drawing.add_centerline(v, sides[0], sides[0]), "two different"),
+        "a centreline of one edge twice is refused",
+    )
+    bottom = [line_edge(v, (-40, -25), (-5, -25)), line_edge(v, (5, -25), (40, -25))]
+    _print(
+        _refused(lambda: drawing.add_centerline(v, *bottom), "same line"),
+        "a centreline of two edges on one line is refused",
+    )
+    p.doc.UndoMode = 1
+    p.doc.openTransaction("Delete")
+    delete.delete_steps(p.doc, [p.doc.Hole2, p.doc.Notch])
+    p.doc.recompute()
+    p.doc.commitTransaction()
+    p.settle()
+    _print(state() == (0, 0, [[40.0, 25.0]], 0), "their edges deleted: gone, the extension stays", state())
+    p.doc.undo()
+    p.settle()
+    p.settle()
+    _print(state() == whole, "Undo brings them back", state())
+    p.doc.Fillet.Radius = 6
+    p.doc.Box.Length = 90
+    p.settle()
+    _print(state()[2] == [[45.0, 25.0]], "the extension's corner follows the plate", state())
+
+
+@_case("Refused")
+def refused(p):
+    """What the dialogs prevent, asked for directly (the AI, a macro): a reason, no broken
+    object on the sheet."""
+    before = len(p.page.Views)
+    v = p.view
+    edge = line_edge(v, (-40, -25), (40, -25))
+    for what, fn, words in (
+        ("an edge that is not there",
+         lambda: drawing.add_dimension(v, ["Edge999"], "DistanceX", (0, 0)), ["not on the view"]),
+        ("the same edge twice",
+         lambda: drawing.add_dimension(v, [edge, edge], "Distance", (0, 0)), ["two different"]),
+        ("the diameter of a line",
+         lambda: drawing.add_dimension(v, [edge], "Diameter", (0, 0)), ["circle"]),
+        ("a note of size 0", lambda: drawing.add_text(p.page, ["A"], (50, 50), size=0.0), ["size"]),
+        ("a note of size -3", lambda: drawing.add_text(p.page, ["A"], (50, 50), size=-3.0), ["size"]),
+        ("a view at scale 0", lambda: drawing.set_scale(v, 0.0), ["scale"]),
+        ("a view at scale -1", lambda: drawing.set_scale(v, -1.0), ["scale"]),
+        ("a detail of radius 0",
+         lambda: drawing.add_detail(v, (0, 0), 0.0, (300, 100)), ["circle"]),
+        ("a section line of no length",
+         lambda: drawing.add_section(v, (0, 0), (0, 0), 1, (300, 100)), ["line"]),
+    ):
+        _print(_refused(fn, *words), "%s is refused with the reason" % what)
+        extra = len(p.page.Views) - before
+        _print(extra == 0, "%s leaves nothing on the sheet" % what, extra)
+        before = len(p.page.Views)
+    _print(p.healthy() == [], "nothing is broken", p.healthy())
+
+
+def _dxf(page):
+    import os
+    import tempfile
+
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180_hunt3_"), "hunt3.dxf")
+    drawing.export_dxf(page, path)
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        return handle.read()
+
+
+def main(only=None):
+    drawing_track.enable()
+    for run in CASES:
+        if only and run.case not in only:
+            continue
+        try:
+            run()
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            _print(False, "%s ran through" % run.case, exc)
+    print("drawing hunt3 check done %d" % _count[0], flush=True)

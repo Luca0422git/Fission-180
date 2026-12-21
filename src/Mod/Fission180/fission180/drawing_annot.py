@@ -561,6 +561,30 @@ def update_annotation(obj, data):
     render(obj, data)
 
 
+MEASURED = ("ordinate", "arc")  # what gives a number: not shown once its edge is gone
+
+
+def _show_measured(obj, data, view):
+    """An ordinate or arc length whose edge is gone from the part is hidden (its number would
+    be of nothing), and shown again when the edge is back (Undo). True when that changed."""
+    from . import drawing_track
+
+    if not drawing.has_geometry(view):
+        return False
+    gone = any(drawing_track.anchor_gone(view, data.get(key)) for key in ("anchor", "origin"))
+    was = bool(drawing._get(obj, "Fission180EdgeGone", False))
+    if gone == was:
+        return False
+    drawing._add(obj, "App::PropertyBool", "Fission180EdgeGone", gone)
+    drawing._set_shown(obj, not gone)
+    if gone:
+        warn(
+            "drawing %s: what %s measured is gone from the part, so it is hidden. It comes "
+            "back if you undo the change." % (getattr(drawing.page_of(obj), "Label", ""), obj.Label)
+        )
+    return True
+
+
 def follow(page, geometry=False):
     """Keep every annotation of a drawing where it belongs: with its view (always), on
     its edge after the design changed (geometry=True), and its text where a person
@@ -612,12 +636,16 @@ def follow(page, geometry=False):
             if dirty:
                 save(obj, data)
             changed |= render(obj, data) or dirty
+            if geometry and data.get("kind") in MEASURED and view is not None:
+                changed |= _show_measured(obj, data, view)
         except Exception as exc:
             warn("annotation %s: %s" % (getattr(obj, "Label", "?"), exc))
     return changed
 
 
 def to_dxf(dxf, obj, spoken=False):
+    if not drawing._get(obj, "Visibility", True):
+        return
     data = annotation_data(obj)
     layer = DXF_LAYERS.get(data.get("kind"), "TEXT")
     dxf.layer("SYMBOLS", 5)

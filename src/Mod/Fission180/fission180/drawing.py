@@ -1012,6 +1012,8 @@ def set_view_style(view, style, tangent=None):
 def set_scale(view, scale):
     """Scale of a view; its projected views follow, except those whose scale was set on
     them (Fusion's Drawing View dialog has Scale for a projected view too)."""
+    if not scale > 0:
+        raise DrawingError("The scale of a view must be more than 0.")
     _set_own(view, OWN_SCALE)
     for target in _family(view, OWN_SCALE):
         target.ScaleType = "Custom"
@@ -1817,8 +1819,22 @@ def _all_vertexes(view):
 
 
 # ------------------------------------------------------------------ dimensions
+def _check_picks(view, refs, dim_type):
+    """Refuse (DrawingError) what cannot be measured, before anything is made: TechDraw keeps
+    such a dimension on the sheet and reports an error on it at every update."""
+    infos = [edge_info(view, name) for name in refs]
+    if not infos or None in infos:
+        raise DrawingError("That edge or point is not on the view any more: click it again.")
+    if len(set(refs)) != len(refs):
+        raise DrawingError("Click two different edges or points: that was the same one twice.")
+    if dim_type in ("Radius", "Diameter") and infos[0]["kind"] not in ("circle", "arc"):
+        raise DrawingError("A radius or a diameter is measured on a circle or an arc.")
+
+
 def add_dimension(view, refs, dim_type, position):
     """A dimension of the picked elements of one view, its text at a page position."""
+    refs = list(refs)
+    _check_picks(view, refs, dim_type)
     page = page_of(view)
     doc = view.Document
     dim = doc.addObject(DIMENSION, "Dimension")
@@ -1846,6 +1862,8 @@ def place_dimension(dim, position):
 
 
 def dimension_value(dim):
+    if not dim.References2D and not list(_get(dim, "References3D", []) or []):
+        return None  # (put aside, what it measured is gone: drawing_track)
     try:
         return float(dim.getRawValue())
     except Exception:
@@ -1883,16 +1901,36 @@ def add_center_mark(view, edge_name):
     return _make_mark(view, info["center"], info["radius"])
 
 
-def _make_mark(view, center, radius):
+def _mark_lines(view, center, radius):
+    """The two lines of a centre mark, drawn on the view: their tags."""
     s = scale_of(view) or 1.0
     reach = radius + CENTER_EXTENSION / s
     cx, cy = center
-    tags = [
+    return [
         view.makeCosmeticLine(V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18),
         view.makeCosmeticLine(V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18),
     ]
+
+
+def _mark_source(view, center, radius, elems=None):
+    """The round edge of the part a centre mark is on (drawing_track), or ""."""
+    from . import drawing_annot, drawing_track
+
+    elems = drawing_annot.elements(view) if elems is None else elems
+    for shape in ("circle", "arc"):
+        info = {"kind": shape, "center": tuple(center), "radius": radius}
+        text = drawing_track.edge_at(view, info, elems)
+        if text:
+            return text
+    return ""
+
+
+def _make_mark(view, center, radius):
+    cx, cy = center
+    source = _mark_source(view, center, radius)  # (looked for before its own lines are there)
+    tags = _mark_lines(view, center, radius)
     marks = center_marks(view)
-    marks.append({"tags": tags, "c": [cx, cy], "r": radius})
+    marks.append({"tags": tags, "c": [cx, cy], "r": radius, "src": source})
     _save_marks(view, marks)
     return tags
 
@@ -1941,44 +1979,95 @@ def circles_of(view):
     return found
 
 
+LOST_MARKS = "Fission180LostMarks"  # the marks whose circle is gone, for when it is back (Undo)
+
+
+def _erase(view, tags):
+    for tag in tags or []:
+        try:
+            view.removeCosmeticEdge(tag)
+        except Exception:
+            pass
+
+
+def _lost_marks(view):
+    try:
+        return [json.loads(t) for t in _get(view, LOST_MARKS, []) or []]
+    except ValueError:
+        return []
+
+
 def follow_center_marks(view):
-    """After the design changed: a centre mark whose circle moved goes with it (to the
-    nearest circle of the same size); one whose circle is gone is removed."""
-    marks = center_marks(view)
-    if not marks:
+    """After the design changed: a centre mark goes with its own circle or arc of the part
+    (drawing_track); one whose circle is gone goes too, and is drawn again when the circle
+    is back (Undo). It never goes to another hole's circle. A mark that knows no circle of
+    the part (a section's, an exploded view's, or from before 2026-12-21) follows the nearest
+    free circle of its size, as before."""
+    from . import drawing_annot, drawing_track
+
+    marks, lost = center_marks(view), _lost_marks(view)
+    if not marks and not lost:
         return False
-    circles = circles_of(view)
-    if not circles and not has_geometry(view):
+    if not has_geometry(view):
         return False
-    changed = False
-    keep = []
-    for mark in marks:
-        cx, cy = mark["c"]
-        r = mark["r"]
-        same = [c for c in circles if abs(c[1] - r) < 1e-4]
-        if any(math.hypot(c[0][0] - cx, c[0][1] - cy) < 1e-4 for c in same):
+    elems = drawing_annot.elements(view)
+    round_ones = [i for _n, i in elems if i["kind"] in ("circle", "arc")]
+    changed = noted = False
+    keep, gone, guess = [], [], []
+
+    def put(mark, info, source):
+        nonlocal changed, noted
+        (cx, cy), r = info["center"], info["radius"]
+        at = mark["tags"] and math.hypot(mark["c"][0] - cx, mark["c"][1] - cy) < 1e-4
+        if not at or abs(mark["r"] - r) > 1e-4:
+            _erase(view, mark["tags"])
+            mark = dict(mark, tags=_mark_lines(view, (cx, cy), r), c=[cx, cy], r=r)
+            changed = True
+        if mark.get("src") != source:
+            mark = dict(mark, src=source)
+            noted = True
+        keep.append(mark)
+
+    for mark in marks + lost:
+        if not mark.get("src"):
+            guess.append(mark)
+            continue
+        info, source = drawing_track.now(view, mark["src"], elems)
+        if info is not None:
+            put(mark, info, source)
+        elif mark["tags"] and source == drawing_track.LATER:
             keep.append(mark)
-            continue
-        candidates = same or [c for c in circles if abs(c[1] - r) < max(1.0, 0.5 * r)]
-        for tag in mark["tags"]:
-            try:
-                view.removeCosmeticEdge(tag)
-            except Exception:
-                pass
-        changed = True
-        if not candidates:
-            continue
-        best = min(candidates, key=lambda c: math.hypot(c[0][0] - cx, c[0][1] - cy))
-        s = scale_of(view) or 1.0
-        reach = best[1] + CENTER_EXTENSION / s
-        bx, by = best[0]
-        tags = [
-            view.makeCosmeticLine(V(bx - reach, by, 0), V(bx + reach, by, 0), LINE_DASHDOT, 0.18),
-            view.makeCosmeticLine(V(bx, by - reach, 0), V(bx, by + reach, 0), LINE_DASHDOT, 0.18),
+        else:
+            if mark["tags"]:
+                _erase(view, mark["tags"])
+                changed = True
+            gone.append(dict(mark, tags=[]))
+    for mark in guess:
+        (cx, cy), r = mark["c"], mark["r"]
+        free = [
+            i
+            for i in round_ones
+            if not any(
+                math.hypot(i["center"][0] - k["c"][0], i["center"][1] - k["c"][1]) < 1e-4
+                for k in keep
+            )
         ]
-        keep.append({"tags": tags, "c": [bx, by], "r": best[1]})
-    if changed:
+        here = [i for i in free if abs(i["radius"] - r) < 1e-4]
+        there = [i for i in here if math.hypot(i["center"][0] - cx, i["center"][1] - cy) < 1e-4]
+        pool = there or [i for i in here if i["kind"] == "circle"]
+        pool = pool or [
+            i for i in free if i["kind"] == "circle" and abs(i["radius"] - r) < max(1.0, 0.5 * r)
+        ]
+        if not pool:
+            _erase(view, mark["tags"])
+            changed = True
+            continue
+        best = min(pool, key=lambda i: math.hypot(i["center"][0] - cx, i["center"][1] - cy))
+        put(mark, best, _mark_source(view, best["center"], best["radius"], elems))
+    if changed or noted or len(gone) != len(lost):
         _save_marks(view, keep)
+        _add(view, "App::PropertyStringList", LOST_MARKS, [json.dumps(m) for m in gone])
+    if changed:
         try:
             # TechDraw draws a view's cosmetic lines from its last recompute: without one
             # the sheet kept showing the mark where the hole was
@@ -2001,6 +2090,14 @@ def add_centerline(view, first, second):
         raise DrawingError(
             "These edges are not parallel: a centreline goes between two edges that run "
             "side by side."
+        )
+    if first == second:
+        raise DrawingError("Click two different edges: that was the same edge twice.")
+    apart = da[0] * (b["p1"][1] - a["p1"][1]) - da[1] * (b["p1"][0] - a["p1"][0])
+    if abs(apart) / math.hypot(*da) < 1e-6:
+        raise DrawingError(
+            "These two edges lie on the same line, so there is no middle between them: click "
+            "two edges that run side by side."
         )
     if abs(da[0]) < 1e-9:
         mode = 0  # vertical
@@ -2055,6 +2152,16 @@ def centerlines_of(view):
         return []
 
 
+LOST_LINES = "Fission180LostCenterlines"  # (centrelines whose edges are gone)
+
+
+def _lost_centerlines(view):
+    try:
+        return json.loads(_get(view, LOST_LINES, "") or "[]")
+    except ValueError:
+        return []
+
+
 def _save_centerlines(view, lines):
     _add(view, "App::PropertyString", "Fission180Centerlines", json.dumps(lines, sort_keys=True))
 
@@ -2066,27 +2173,30 @@ def follow_centerlines(view):
     hunt 2, 2026-12-18). Edges found again (by their 3D source, else the most alike
     line) give it its new names; one whose edge is gone is removed. True when something
     changed."""
-    lines = centerlines_of(view)
-    if not lines or not has_geometry(view):
+    lines, lost = centerlines_of(view), _lost_centerlines(view)
+    if not (lines or lost) or not has_geometry(view):
         return False
     from . import drawing_annot, drawing_track
 
     elems = drawing_annot.elements(view)
     by_name = dict(elems)
     changed = False
-    keep = []
-    for line in lines:
+    keep, gone = [], []
+    for line in lines + lost:
         try:
-            current = view.getCenterLine(line["tag"])
+            current = view.getCenterLine(line["tag"]) if line["tag"] else None
         except Exception:
             current = None
-        if current is None:
+        if current is None and line["tag"]:
             changed = True  # (deleted by a person: forget it)
             continue
         anchors = []
         for anchor in line["edges"]:
             # (by its 3D source when it was known when the line was made: noted now, it
             # would be the source of whatever edge has the name after the change)
+            if anchor.get("src") and drawing_track.anchor_gone(view, anchor):
+                anchors.append(None)
+                continue
             new = drawing_track.follow_anchor(view, anchor, elems) if anchor.get("src") else None
             if new is None:
                 new, _moved = drawing_annot.resolve_anchor(anchor, elems)
@@ -2099,25 +2209,30 @@ def follow_centerlines(view):
                 new = None  # (its edge is gone)
             anchors.append(new)
         if None in anchors:
-            try:
-                view.removeCenterLine(line["tag"])
-            except Exception:
-                pass
-            changed = True
+            if line["tag"]:
+                try:
+                    view.removeCenterLine(line["tag"])
+                except Exception:
+                    pass
+                changed = True
+            if all(anchor.get("src") for anchor in line["edges"]):
+                gone.append(dict(line, tag=""))  # (drawn again when its edges are back: Undo)
             continue
         names = [a["ref"] for a in anchors]
         if anchors != line["edges"]:
             changed = True
-        if list(current.Edges) != names:
-            try:
-                view.removeCenterLine(line["tag"])
-            except Exception:
-                pass
+        if current is None or list(current.Edges) != names:
+            if current is not None:
+                try:
+                    view.removeCenterLine(line["tag"])
+                except Exception:
+                    pass
             line = dict(line, tag=_make_centerline(view, names, line.get("mode", 2)))
             changed = True
         keep.append(dict(line, edges=anchors))
     if changed:
         _save_centerlines(view, keep)
+        _add(view, "App::PropertyString", LOST_LINES, json.dumps(gone, sort_keys=True))
         try:
             view.recompute()
         except Exception as exc:
@@ -2369,6 +2484,7 @@ def _extension_cosmetics(view, item):
         "a": a,
         "b": b,
         "edges": item.get("edges", []),
+        "srcs": item.get("srcs", []),
         "tags": tags,
         "vertex": vertex,
         "point": [point[0], point[1]],
@@ -2402,45 +2518,85 @@ def add_edge_extension(view, first, second):
         )
     if not has_geometry(view):
         raise DrawingError("The view is still being drawn: try again in a moment.")
-    item = _extension_cosmetics(view, {"a": sig_a, "b": sig_b, "edges": [first, second]})
+    from . import drawing_track
+
+    srcs = [drawing_track.source_of(view, name) for name in (first, second)]
+    item = _extension_cosmetics(
+        view, {"a": sig_a, "b": sig_b, "edges": [first, second], "srcs": srcs}
+    )
     items = extensions_of(view)
     items.append(item)
     _save_extensions(view, items)
     return item
 
 
+LOST_EXTENSIONS = "Fission180LostExtensions"  # (extensions of edges that are gone)
+
+
 def refresh_extensions(view):
     """Edge extensions follow their edges after the design changed."""
     items = extensions_of(view)
-    if not items or not has_geometry(view):
+    try:
+        lost = [json.loads(t) for t in _get(view, LOST_EXTENSIONS, []) or []]
+    except ValueError:
+        lost = []
+    if not (items or lost) or not has_geometry(view):
         return False
-    from . import drawing_annot
+    from . import drawing_annot, drawing_track
 
-    elems = None
-    changed = False
-    keep = []
-    for item in items:
-        if elems is None:
-            elems = drawing_annot.elements(view)
-        moved = False
-        sigs = []
-        for key in ("a", "b"):
-            anchor = {"ref": "?", "kind": "line", "sig": item[key], "t": 0.5}
-            new, did = drawing_annot.resolve_anchor(anchor, elems)
-            moved |= did
-            sigs.append(new["sig"])
+    elems = drawing_annot.elements(view)
+    changed = noted = False
+    keep, gone = [], []
+    for item in items + lost:
+        drawn = "vertex" in item
+        moved = not drawn
+        sigs, srcs, missing, later = [], [], False, False
+        old = item.get("srcs") or ["", ""]
+        for key, src in zip(("a", "b"), old):
+            if src:
+                info, text = drawing_track.now(view, src, elems)
+                if info is None:
+                    missing |= text == drawing_track.GONE
+                    later |= text == drawing_track.LATER
+                    info, text = {"kind": "line", "p1": item[key][:2], "p2": item[key][2:]}, src
+                sig = drawing_annot._sig(info)
+                moved |= not drawing_annot._same_sig(sig, item[key])
+                if drawing_annot._same_sig(sig, item[key]):
+                    sig = item[key]
+            else:
+                anchor = {"ref": "?", "kind": "line", "sig": item[key], "t": 0.5}
+                new, did = drawing_annot.resolve_anchor(anchor, elems)
+                moved |= did
+                sig = new["sig"]
+                info = {"kind": "line", "p1": tuple(sig[:2]), "p2": tuple(sig[2:])}
+                text = drawing_track.edge_at(view, info, elems)  # (made before 2026-12-21)
+            sigs.append(sig)
+            srcs.append(text)
+        if missing or (later and not drawn):
+            # an edge is gone from the part: so is the corner (until it is back: Undo)
+            if drawn:
+                _remove_extension(view, item)
+                changed = True
+            gone.append({"a": sigs[0], "b": sigs[1], "edges": item.get("edges", []), "srcs": old})
+            continue
         if not moved:
+            if srcs != old:
+                item = dict(item, srcs=srcs)
+                noted = True
             keep.append(item)
             continue
-        _remove_extension(view, item)
+        if drawn:
+            _remove_extension(view, item)
         made = _extension_cosmetics(
-            view, {"a": sigs[0], "b": sigs[1], "edges": item.get("edges", [])}
+            view, {"a": sigs[0], "b": sigs[1], "edges": item.get("edges", []), "srcs": srcs}
         )
         if made is not None:
             keep.append(made)
         changed = True
-    if changed:
+    if changed or noted:
         _save_extensions(view, keep)
+        _add(view, "App::PropertyStringList", LOST_EXTENSIONS, [json.dumps(i) for i in gone])
+    if changed:
         try:
             view.recompute()
         except Exception as exc:
@@ -2455,6 +2611,8 @@ def add_text(page, lines, position, size=3.5, width=None):
     lines = [str(line) for line in (lines or [])]
     if not "".join(lines).strip():
         raise DrawingError("Type some text: a text note cannot be empty.")
+    if not size > 0:
+        raise DrawingError("The text size must be more than 0.")
     doc = page.Document
     note = doc.addObject(ANNOTATION, "Text")
     note.Text = lines
@@ -3356,6 +3514,11 @@ def refresh(page):
     """After the design changed: the bodies a Full Assembly drawing shows, title block,
     parts list, centre marks. True when anything changed."""
     changed = False
+    if not App.GuiUp:
+        # (with the window drawing_ui does it once TechDraw has drawn the views)
+        from . import drawing_track
+
+        changed |= drawing_track.follow_page(page)
     try:
         changed |= follow_assembly(page)
     except Exception as exc:
