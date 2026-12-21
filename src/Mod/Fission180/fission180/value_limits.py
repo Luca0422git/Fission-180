@@ -27,6 +27,8 @@ import re
 import time
 from collections import OrderedDict
 
+from . import gc_main_thread
+
 # The search ends by itself: it halves the gap between a value that works and one that does
 # not until the gap is under the box's step (0.01 mm: about 12 builds from 30 mm), so a slow
 # computer finds the same number as a fast one. Seconds are only a last-resort guard, far
@@ -409,6 +411,7 @@ def search_steps(
             return works(value)
         finally:
             slowest[0] = max(slowest[0], clock() - t0)
+            gc_main_thread.during_long_work()  # (each refused size leaves a loop with its shapes)
 
     def room():
         return not strict or clock() - begun + slowest[0] <= budget
