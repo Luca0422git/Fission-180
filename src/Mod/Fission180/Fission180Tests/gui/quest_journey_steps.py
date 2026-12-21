@@ -1954,6 +1954,7 @@ def qu_broken_check():
     pointer_now = slot("pointer").pointer
     h.check("QU the pointer gets over a bad number by itself: the laser is on the design again",
             pointer_now is not None and pointer_now.hit is not None and len(said) <= 1
+            and (V(*pointer_now.hit) - _qt_top(-50.0, 40.0)).Length < 2.0  # (not the hit from before)
             and all("VR pointer" in line for line in said),
             (pointer_now and pointer_now.depth, pointer_now and pointer_now.hit, said))
     if pointer_now is not None and not math.isfinite(pointer_now.depth or 0.0):
