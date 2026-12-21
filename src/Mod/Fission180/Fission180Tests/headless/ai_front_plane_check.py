@@ -491,8 +491,70 @@ def construct_extrude():
     _close(doc)
 
 
+def tool_calls():
+    """The AI tools themselves (the 2026-12-20 report: "create_sketch XZ offset 0.8 put the
+    sketch at Y +0.8 and the extrude went +Y, but get_sketch said normal -Y"): the sketch at
+    y 0.8, a 5 mm extrude from y 0.8 to 5.8, and get_sketch's normal, its origin and
+    extrudes_toward all on +Y (the saved -Y given as own_normal)."""
+    import json
+
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost(allow_overwrite=False)
+
+    def call(tool, args):
+        got = headless.call(tool, args, host)
+        if not got.get("ok", True) or got["text"].startswith("Not done"):
+            raise RuntimeError("%s: %s" % (tool, got["text"][:300]))
+        return got["text"]
+
+    call("new_design", {"name": "front_ai_tools"})
+    call(
+        "create_sketch",
+        {"plane": "XZ", "offset": 0.8, "geometry": [{"rect": [0, 0, 10, 10]}], "name": "Front"},
+    )
+    text = call("get_sketch", {"sketch": "Front"})
+    data = json.loads(text[text.find("{") :])
+    place = data["placement"]
+    _print(place["origin"][1] == 0.8, "create_sketch XZ offset 0.8: origin %s" % place["origin"])
+    _print(
+        place["normal"] == [0.0, 1.0, 0.0] == data["extrudes_toward"],
+        "get_sketch on XZ: normal %s, extrudes_toward %s (both +Y)"
+        % (place["normal"], data["extrudes_toward"]),
+    )
+    _print(
+        place.get("own_normal") == [0.0, -1.0, 0.0] and place.get("y_axis") == [0.0, 0.0, 1.0],
+        "get_sketch on XZ: own_normal %s, y_axis %s"
+        % (place.get("own_normal"), place.get("y_axis")),
+    )
+    call("extrude", {"profile": "Front", "distance": 5, "operation": "new_body", "name": "Slab"})
+    doc = App.ActiveDocument
+    shape = [o for o in doc.Objects if o.TypeId == "PartDesign::Body" and o.Shape.Volume > 1][0]
+    _print(
+        _box(shape.Shape)[1::3] == [0.8, 5.8],
+        "extrude 5 of the XZ sketch at 0.8: y %s" % (_box(shape.Shape)[1::3],),
+    )
+    text = call("get_sketch", {"sketch": "Front"})
+    data = json.loads(text[text.find("{") :])
+    _print(
+        data["placement"]["normal"] == data["extrudes_toward"] == [0.0, 1.0, 0.0],
+        "get_sketch after the extrude: normal %s, extrudes_toward %s"
+        % (data["placement"]["normal"], data["extrudes_toward"]),
+    )
+    text = call(
+        "create_sketch", {"plane": "XY", "geometry": [{"circle": [0, 0, 2]}], "name": "Top"}
+    )
+    text = call("get_sketch", {"sketch": "Top"})
+    data = json.loads(text[text.find("{") :])
+    _print(
+        data["placement"]["normal"] == [0.0, 0.0, 1.0] and "own_normal" not in data["placement"],
+        "get_sketch on XY: normal %s, no own_normal" % (data["placement"]["normal"],),
+    )
+    _close(doc)
+
+
 def main():
-    for check in (extrudes, offsets, shapes, ribs, plastic, construct_extrude):
+    for check in (extrudes, offsets, shapes, ribs, plastic, construct_extrude, tool_calls):
         try:
             check()
         except Exception as exc:

@@ -14,6 +14,7 @@ Write a setup's Setup Sheet (Fusion's): one HTML page for the person at the mach
 |---|---|---|---|---|---|
 | `setup` | string |  |  |  | the setup's id or name (default: the newest setup) |
 | `path` (required) | string |  |  |  | the HTML file to write, or its folder (a full path) |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 
