@@ -33,7 +33,7 @@ import tempfile
 
 import FreeCAD as App
 
-from . import animation, animation_view, log, warn
+from . import animation, animation_view, log, os_files, warn
 from . import animation_core as core
 from . import animation_video_core as video
 from .compat import QtCore, QtGui
@@ -178,11 +178,9 @@ def check(doc, settings):
     if not path:
         raise core.AnimationError("Say where to save the video (Save As).")
     path = os.path.abspath(os.path.expanduser(path))
-    root, ext = os.path.splitext(path)
-    if not ext:
-        path += "." + EXTENSIONS[kind]
-    elif kind != "png" and ext.lower() in (".avi", ".mp4") and ext.lower() != "." + kind:
-        path = root + "." + EXTENSIONS[kind]  # (a .avi name for an MP4: the name follows the type)
+    if os.path.splitext(path)[1].lower() != "." + EXTENSIONS[kind]:
+        # (a .avi name for an MP4: the name follows the type)
+        path = video.without_ending(path) + "." + EXTENSIONS[kind]
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
         raise core.AnimationError('The folder "%s" does not exist.' % folder)
@@ -236,7 +234,9 @@ class Job:
         # PNG pictures too go into a part folder that takes the name when every one is there
         # (an older folder of pictures of that name stays until then); a file or folder that
         # cannot be made (a full disk, a folder that cannot be written) is said in plain words
-        self.final = settings["path"] if kind != "png" else os.path.splitext(settings["path"])[0]
+        self.final = settings["path"]
+        if kind == "png":
+            self.final = video.without_ending(self.final)
         self.part = part_path(self.final)
         try:
             if kind == "avi":
@@ -371,9 +371,19 @@ class Job:
         if s["format"] in ("avi", "mp4"):
             self.writer.close()
         try:
-            if s["format"] == "png" and os.path.isdir(self.final):
-                shutil.rmtree(self.final)  # (the older pictures of that name: replaced whole)
-            os.replace(self.part, self.final)  # complete: it takes its name
+            if s["format"] == "png":
+                video.put_pictures(self.part, self.final, os_files.move_path)
+                self._end(path=self.final)
+                return
+            try:
+                os_files.move_path(self.part, self.final)  # complete: it takes its name
+            except PermissionError:
+                # (the older video of that name plays in another program: a long recording is
+                # not thrown away for it)
+                if not os.path.isfile(self.final):
+                    raise
+                self.final = os_files.free_name(self.final)
+                os_files.move_path(self.part, self.final)
         except OSError as exc:
             self._end(error=plain_error(exc))
             return

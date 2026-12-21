@@ -12,15 +12,30 @@ collector's weak-reference callbacks).
 
 The usual cure for Qt applications in Python (pyqtgraph's GarbageCollector does the same):
 automatic collection off, and the window's thread collects on a timer, generation by
-generation as Python would have. Loops of references made during a long step on the window's
-thread wait for the next tick (a second after it ends); everything else is freed at once by
+generation as Python would have. Everything that is no loop of references is freed at once by
 reference counting, as before.
+
+A long step on the window's thread keeps the timer waiting, and its loops with it: every size
+the kernel refuses leaves one (the refusal holds the frames it came through, and they hold the
+part's shapes: the AI's searches for the largest size kept 36 MB more in 10 s, hunt
+2026-12-21). So long work asks for a look itself, on the same thread and no more often than
+the timer (during_long_work: after each recomputed object, after each size a search builds).
 """
 
 import gc
+import threading
+import time
 
 INTERVAL_MS = 1000
-_state = {"timer": None, "threshold": None, "collections": 0, "re_disabled": 0}
+_state = {
+    "timer": None,
+    "threshold": None,
+    "collections": 0,
+    "re_disabled": 0,
+    "thread": None,  # the window's thread (its number)
+    "last": 0.0,  # when it was last looked
+    "observer": None,
+}
 
 
 def check(collector=None):
@@ -47,9 +62,32 @@ def check(collector=None):
 
 def _tick():
     try:
+        _state["last"] = time.monotonic()
         check()
     except Exception:  # never out of a timer
         pass
+
+
+def during_long_work():
+    """Called again and again by work that keeps the window's thread (and the timer) busy:
+    looks as the timer would, when that was INTERVAL_MS ago. Nothing on another thread, nor
+    while Python collects by itself (no window). Cheap; never raises. True when it looked."""
+    try:
+        if _state["timer"] is None or threading.get_ident() != _state["thread"]:
+            return False
+        if time.monotonic() - _state["last"] < INTERVAL_MS / 1000.0:
+            return False
+    except Exception:
+        return False
+    _tick()
+    return True
+
+
+class _Recomputes:
+    """A recompute of a big design runs for minutes without the timer."""
+
+    def slotRecomputedObject(self, _obj):
+        during_long_work()
 
 
 def install():
@@ -70,8 +108,8 @@ def install():
         timer.timeout.connect(_tick)
         timer.start(INTERVAL_MS)
         _state["timer"] = timer
+        _state["thread"] = threading.get_ident()
         gc.disable()
-        return True
     except Exception as exc:
         try:
             from . import log
@@ -80,6 +118,14 @@ def install():
         except Exception:
             pass
         return False
+    try:
+        import FreeCAD as App
+
+        _state["observer"] = _Recomputes()
+        App.addDocumentObserver(_state["observer"])
+    except Exception:
+        _state["observer"] = None  # (the timer alone)
+    return True
 
 
 def installed():

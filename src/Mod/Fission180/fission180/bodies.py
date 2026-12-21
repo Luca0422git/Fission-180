@@ -400,7 +400,10 @@ def set_shown(obj, shown):
 
 # -- shapes ----------------------------------------------------------------------------------
 def baked(shape):
-    """A copy of `shape` with its Placement built into the geometry."""
+    """A copy of `shape` with its Placement built into the geometry. What a step that changes
+    nothing gives as its own shape: FreeCAD drops the placement of a shape set while a step
+    is computed, and a part that starts with a box or cylinder placed off the origin
+    jumped to the origin (hunt of 2026-12-21)."""
     out = shape.copy()
     place = shape.Placement
     if not place.isIdentity():
@@ -543,7 +546,7 @@ def pass_through(obj):
 
         base = getattr(obj, "BaseFeature", None)
         if base is not None and not base.Shape.isNull():
-            obj.Shape = base.Shape.copy()
+            obj.Shape = baked(base.Shape)
         else:
             obj.Shape = Part.Shape()
     except Exception:

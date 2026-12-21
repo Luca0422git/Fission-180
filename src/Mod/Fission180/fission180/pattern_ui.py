@@ -1856,7 +1856,7 @@ class PatternPanel(Panel):
         """Fusion offers the second direction at right angles to the first, in the floor plane
         (an origin axis or an edge of the part that runs that way)."""
         try:
-            _p, d1 = pattern.direction_of(ref)
+            _p, d1 = pattern.option_direction({"direction": ref}, "direction", self.body)
         except PatternError:
             return None
         up = App.Vector(0, 0, 1)
@@ -1900,7 +1900,7 @@ class PatternPanel(Panel):
 
     def _size_along(self, ref):
         try:
-            _p, d = pattern.direction_of(ref)
+            _p, d = pattern.option_direction({"direction": ref}, "direction", self.body)
             _c, box = self._objects_center()
             if box is None:
                 return 10.0
@@ -1962,10 +1962,22 @@ class PatternPanel(Panel):
     def _instance_points(self):
         """Global position of every copy (suppressed ones too), at the objects' centre."""
         center, box = self._objects_center()
+        if self.options["pattern_type"] == "components":  # (moves in design coordinates)
+            return self._component_points(center, box)
         moves = pattern.all_placements(self.kind, self.options, center=center)
         if box is not None:  # on top of what is patterned, like the arrows
             center = App.Vector(center.x, center.y, box.ZMax)
         return [pattern.to_global(self.body, move.multVec(center)) for move in moves]
+
+    def _component_points(self, center, box):
+        from . import component_pattern
+
+        source = self.options["objects"][0][0]
+        if box is not None:
+            center = App.Vector(center.x, center.y, box.ZMax)
+        here = pattern.to_global(self.body, center)
+        moves = component_pattern.all_moves(self.kind, self.options, source, self._seed_shift())
+        return [move.multVec(here) for move in moves]
 
     def _update_dots(self):
         if self.dots is not None:
@@ -2385,7 +2397,7 @@ class PatternPanel(Panel):
                     continue
                 try:
                     if name == "path":
-                        for edge in pattern.path_edges(ref):
+                        for edge in pattern.option_path(self.options, self.body):
                             pts = edge.discretize(24)
                             for a, b in zip(pts, pts[1:]):
                                 lines.append(
@@ -2395,7 +2407,10 @@ class PatternPanel(Panel):
                                     )
                                 )
                         continue
-                    point, d = pattern.axis_of(ref) if name == "axis" else pattern.direction_of(ref)
+                    if name == "axis":
+                        point, d = pattern.option_axis(self.options, self.body)
+                    else:
+                        point, d = pattern.option_direction(self.options, name, self.body)
                     if name != "axis":
                         center, _box = self._objects_center()
                         if self.options["objects"]:
@@ -2500,7 +2515,9 @@ class PatternPanel(Panel):
                     key = "distance" + suffix
                     if key not in wanted:
                         continue
-                    _p, d = pattern.direction_of(self.options["direction" + suffix])
+                    _p, d = pattern.option_direction(
+                        self.options, "direction" + suffix, self.body
+                    )
                     origin = pattern.to_global(self.body, center)
                     direction = pattern.to_global(self.body, vector=d)
                     self.handles[key] = ArrowDragger(
@@ -2516,7 +2533,7 @@ class PatternPanel(Panel):
                     self.handles[key].direction = direction
                     self._attach_box(key)
             elif self.kind == "path":
-                path = pattern._Path(pattern.path_edges(self.options["path"]))
+                path = pattern._Path(pattern.option_path(self.options, self.body))
                 start = path.locate(center)
                 point, tangent = path.at(start)
                 origin = pattern.to_global(self.body, point)
@@ -2534,7 +2551,7 @@ class PatternPanel(Panel):
                 self.handles["distance"].direction = direction
                 self._attach_box("distance")
             elif self.kind == "circular":
-                point, axis = pattern.axis_of(self.options["axis"])
+                point, axis = pattern.option_axis(self.options, self.body)
                 offset = center - point
                 radial = offset - axis * offset.dot(axis)
                 if radial.Length < 1e-6:

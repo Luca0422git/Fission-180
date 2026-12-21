@@ -1198,6 +1198,7 @@ class _JointsPanel(BodyPanel):
             joints.forget_marker(self.doc)
             joints.repair_references(self.doc)
             joints.note_lost(self.doc)
+            joints.follow_geometry(self.doc)
             if joints.needs_solve(self.doc):
                 joints.solve(self.doc)
         except Exception as exc:
@@ -3264,8 +3265,11 @@ class Watch:
                 tidy = False
             if tidy:
                 doc.openTransaction("Remove joints of deleted components")
-                removed = joints.tidy(doc)
-                _close_step(doc, abort=not removed)
+                removed = 0
+                try:
+                    removed = joints.tidy(doc)
+                finally:  # (also when it fails: the step stayed open)
+                    _close_step(doc, abort=not removed)
                 if removed:
                     preview.recompute(doc)
             for origin in joints.joint_origins(doc):
@@ -3288,7 +3292,9 @@ class Watch:
                     preview.recompute(doc)
             # a geometry change moved a joint origin (an edited face, a moved body): the
             # parts follow their joints, as in Fusion (FreeCAD's own solve on recompute is
-            # off: see theme.VIEWER_SETTINGS)
+            # off: see theme.VIEWER_SETTINGS), each joint keeping its value
+            if calm:
+                joints.follow_geometry(doc, skip=_dialog_joint())
             if calm and joints.needs_solve(doc):
                 joints.solve(doc)
         except Exception as exc:

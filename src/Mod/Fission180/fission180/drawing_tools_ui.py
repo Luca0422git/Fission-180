@@ -222,7 +222,8 @@ class RotatePanel(_PickPanel):
             if view.Name not in self.start:
                 self.start.update(drawing_tools.rotations_of([view]))
         live = {v.Name: self.start[v.Name] for v in self.picked if v.Name in self.start}
-        drawing_tools.rotate_to(self.doc, live, self.angle.value())
+        hidden = drawing_tools.rotate_to(self.doc, live, self.angle.value())
+        self.message.setText(drawing.turn_message(hidden))
         self.schedule()
 
     def accept(self):

@@ -67,7 +67,10 @@ class _FollowWatch:
 
     def slotChangedObject(self, obj, prop):
         try:
-            if prop == "Visibility" and analysis.body_of(obj) is obj:
+            # (a hidden body whose sketch shows stays on: its solid, a step, goes off)
+            if prop == "Visibility" and (
+                obj.TypeId == "App::Part" or analysis.body_of(obj) is not None
+            ):
                 _follow_later(obj.Document)
         except Exception:
             pass

@@ -408,7 +408,7 @@ def _create(options, name):
             body.ShapeMaterial = target.ShapeMaterial
             from . import appearance
 
-            appearance.copy_body_appearance(target, body)
+            appearance.copy_body_appearance(target, body, in_place=True)
         except Exception:
             pass
     elif options["new_body"]:
@@ -418,7 +418,7 @@ def _create(options, name):
             body.ShapeMaterial = target.ShapeMaterial
             from . import appearance
 
-            appearance.copy_body_appearance(target, body)
+            appearance.copy_body_appearance(target, body, in_place=True)
         except Exception:
             pass
     else:
