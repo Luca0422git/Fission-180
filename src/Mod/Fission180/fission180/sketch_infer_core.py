@@ -380,7 +380,9 @@ def grid_capped(raw, grid, reach):
         return None
     mine = (grid_snap(raw[0], grid, reach), grid_snap(raw[1], grid, reach))
     theirs = (grid_snap(raw[0], grid), grid_snap(raw[1], grid))
-    if mine == theirs:
+    # (right at the end of FreeCAD's fifth its answer hangs on the last digit: the point is given then)
+    edge = any(abs(abs(value - grid_line(value, grid)) - grid / 5.0) < 1e-4 * grid for value in raw)
+    if mine == theirs and not edge:
         return None
     result = Result(mine)
     result.grid = [(axis, mine[axis]) for axis in (0, 1) if mine[axis] != raw[axis]]

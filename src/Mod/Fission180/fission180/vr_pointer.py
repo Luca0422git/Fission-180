@@ -54,7 +54,12 @@ from . import vr_input, vr_math, vr_scene
 from . import vr_pointer_core as core
 from . import log, warn
 
-PICK_M = 0.006  # metres of the room the pick reaches round the laser where it hits (tunable)
+# metres of the room the pick reaches round the laser until it has hit something; then it goes by
+# how far away that is (vr_pointer_core.pick_reach)
+PICK_M = 0.006
+# ... at most while a sketch tool places points: a snap reaches up to twice as far, and with PICK_M
+# it pulled a point on one line of the sketch's grid onto the next (vr_grid draws them 1 cm apart)
+DRAW_PICK_M = 0.004
 # A laser held still sends no move (a move and a full pick of the scene every frame made VR
 # stutter): still = its start moved less than STILL_M of the room and it turned less than
 # STILL_DEG; it is sent anyway every REFRESH_S (the design may change under it) and before a
@@ -746,6 +751,23 @@ def _qt_button(name):
     return QtCore.Qt.LeftButton if name == "left" else QtCore.Qt.RightButton
 
 
+def _placing_points():
+    """True while a sketch tool that draws waits for a point (not for a curve to pick)."""
+    sketch_mode = sys.modules.get(__package__ + ".sketch_mode")
+    session = sketch_mode.current() if sketch_mode is not None else None
+    if session is None:
+        return False
+    try:
+        from . import sketch_draw
+
+        tool = sketch_draw.current_tool()
+        if tool is None:
+            return bool(session.infer.tool_on)  # (FreeCAD's own drawing tools)
+        return type(tool).__module__.endswith(".sketch_draw_tools") and tool.step not in tool.pick_steps
+    except Exception:
+        return False
+
+
 def _double_click_s():
     """Qt's double-click time in seconds (the system's; 0.4 when Qt does not say)."""
     try:
@@ -954,6 +976,7 @@ class Layer:
         self.held = set()  # the buttons this layer pressed ("left", "right")
         self._zoom = None  # (target scale, scale it was set to) while the stick zooms
         self._error = None
+        self._hit_m = None  # how far away (metres) the laser last hit the design (the pick's reach)
         self._sent = None  # (origin mm, direction, pick mm, time, hit mm) of the last move sent
         self._trail = collections.deque()  # (time, origin mm, direction, pick mm) in the view
         self._now = 0.0  # the VR frame's time (the pointer's clock: _frame_time)
@@ -1027,7 +1050,8 @@ class Layer:
         mm_per_m = world.mm_per_m()
         origin = world.to_design(laser.origin)
         direction = world.dir_to_design(laser.direction)
-        pick_mm = PICK_M * mm_per_m
+        reach_m = core.pick_reach(self._hit_m, PICK_M)
+        pick_mm = (min(reach_m, DRAW_PICK_M) if _placing_points() else reach_m) * mm_per_m
         right = ctx.frame.hands[1]
         self._hand_ray(world, right)
         changes = []  # (button, down) to send this frame
@@ -1057,7 +1081,7 @@ class Layer:
         self._watch_blind(now, origin, direction, hit_mm)
         hit_m = hit_mm / mm_per_m if hit_mm is not None else None
         if hit_m is not None:
-            laser.distance = hit_m
+            laser.distance = self._hit_m = hit_m
         for button, down in changes:
             if down:
                 self.held.add(button)
@@ -1186,8 +1210,8 @@ class Layer:
         last_origin, last_direction, last_pick, last_time, _hit = sent
         if not 0.0 <= now - last_time < REFRESH_S:
             return False
-        if abs(pick_mm - last_pick) > 1e-9 * max(pick_mm, 1.0):
-            return False
+        if not last_pick / 3.0 < pick_mm < last_pick * 3.0:
+            return False  # (a reach a little off, once the first hit said how far away it is, waits)
         if vr_math.length(vr_math.sub(origin, last_origin)) > STILL_M * mm_per_m:
             return False
         return vr_math.dot(direction, last_direction) >= math.cos(math.radians(STILL_DEG))

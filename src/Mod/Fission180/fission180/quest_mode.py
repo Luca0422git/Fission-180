@@ -32,8 +32,12 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
 - Fission is the workbench FreeCAD opens in (start_in), Qt's own file dialogs are used;
 - when the application is asked to quit, FreeCAD's main window is closed first, its own way (Qt
   closes only windows that are on a screen: _quit_asked);
-- a pop-up that closes lets the keyboard focus go (Qt gives it back only to an active window,
-  and none ever is on the Quest: _popup_hidden);
+- one window is Qt's active one, as on a PC (make_active: the window shown last, or the one the
+  laser clicked, else the main window). Qt takes that from the system, and the system never
+  activates a window that is not on a screen: with none active, no widget had the keyboard, a
+  field was never told it lost it, and a value typed for Extrude was dropped when OK was pressed
+  without Enter (the desktop's field takes its value when it loses the keyboard);
+- a pop-up that closes gives the keyboard focus back to the active window (_popup_hidden);
 - a message box that closes is no longer QApplication.activeModalWidget() (Qt's off-screen
   message box hide skips that step, and once the box was deleted the next look at Qt's list of
   modal windows crashed Fission: _modal_hidden). If Qt's hideModalWindow cannot be found, a
@@ -137,6 +141,7 @@ STATE = {
     "cache_freed": None,  # (files, characters) emptied from linecache
     "freezes": core.Freezes(),  # when long-lived objects are set aside from Python's collector
     "frozen": None,  # {objects, times, ms} of the last set_aside
+    "activated": 0,  # times a window was made Qt's active one (make_active)
     "focus_freed": 0,  # pop-ups hidden with the keyboard focus still in them (_popup_hidden)
     "modal_freed": 0,  # closed message boxes taken off Qt's list of modal windows (_modal_hidden)
     "boxes": core.Boxes(),  # message boxes up now, not modal to Qt (_box_shown: no hideModalWindow)
@@ -250,6 +255,8 @@ class _Hook:
                         kind = event.type()
                         if kind == show or kind == resize:
                             if is_widget(obj):
+                                if kind == show and obj.isWindow():
+                                    _window_shown(obj)
                                 if obj.inherits("QOpenGLWidget"):
                                     return _gl_event(obj, kind == show)
                                 if kind == show and obj.isWindow():
@@ -258,6 +265,7 @@ class _Hook:
                                     _off_screen(obj)
                         elif kind == hide:
                             if is_widget(obj) and obj.isWindow():
+                                _window_hidden(obj)
                                 if obj.windowType() == popup:
                                     _popup_hidden(obj)
                                 else:
@@ -285,15 +293,84 @@ def _off_screen(widget):
     return True
 
 
+def _takes_keyboard(window):
+    """Windows the system would make active when shown (not a pop-up, a tooltip, a splash screen,
+    or one that asks not to be)."""
+    QtCore, _QtWidgets = _qt()
+    if window.windowType() in (QtCore.Qt.Popup, QtCore.Qt.ToolTip, QtCore.Qt.SplashScreen, QtCore.Qt.Desktop):
+        return False
+    return not (window.testAttribute(QtCore.Qt.WA_ShowWithoutActivating)
+                or window.windowFlags() & QtCore.Qt.WindowDoesNotAcceptFocus)
+
+
+def make_active(window):
+    """`window` is Qt's active window from now on (see the module's text), as the system makes one
+    active on a PC: its focus widget gets the keyboard, the one that had it is told it lost it.
+    A dialog that blocks `window` stays the active one. True when it was changed. Never raises."""
+    try:
+        import shiboken6
+
+        if not active() or window is None or not shiboken6.isValid(window):
+            return False
+        _QtCore, QtWidgets = _qt()
+        window = window.window()
+        if not window.isVisible() or not _takes_keyboard(window):
+            return False
+        modal = modal_box() or QtWidgets.QApplication.activeModalWidget()
+        if modal is not None and modal.isVisible() and modal is not window and not modal.isAncestorOf(window):
+            window = modal
+        if QtWidgets.QApplication.activeWindow() is window:
+            return False
+        QtWidgets.QApplication.setActiveWindow(window)
+        STATE["activated"] += 1
+        return True
+    except Exception as exc:
+        _warn_once("the active window", exc)
+        return False
+
+
+def _window_shown(window):
+    """A window is being shown: the active one once it is (this is before Qt shows it)."""
+    QtCore, _QtWidgets = _qt()
+    if _takes_keyboard(window):
+        QtCore.QTimer.singleShot(0, window, lambda: make_active(window))
+
+
+def _window_hidden(window):
+    """The active window was hidden: the one it was opened from is active again, else a dialog
+    still up, else the main window."""
+    _QtCore, QtWidgets = _qt()
+    if QtWidgets.QApplication.activeWindow() is not window:
+        return
+    QtWidgets.QApplication.setActiveWindow(None)  # (never a window that is about to go)
+    parent = window.parentWidget()
+    while parent is not None and not (parent.window().isVisible() and _takes_keyboard(parent.window())):
+        parent = parent.window().parentWidget()
+    if parent is None or not make_active(parent):
+        _keep_one_active()
+
+
+def _keep_one_active():
+    """No window is active: the main window is (at start, after the system took it away). Never
+    raises (the watch that keeps VR running calls it)."""
+    try:
+        from . import main_window
+
+        _QtCore, QtWidgets = _qt()
+        if active() and QtWidgets.QApplication.activeWindow() is None:
+            return make_active(main_window())
+    except Exception as exc:
+        _warn_once("the active window", exc)
+    return False
+
+
 def _popup_hidden(popup):
     """A pop-up (a menu, a combo box's list) was hidden. Qt gave it the keyboard focus when it
-    opened (a pop-up counts as active) and, when it closes, gives the focus back only to the
-    active window: on the Quest none is ever active (no window is on a screen), so the focus
-    stayed in the hidden pop-up, and VR's number pad, which looks for the window the laser
-    clicked only while no widget has the focus (vr_keypad.focus_field), never came for a
-    number field after the first drop-down list (seen in quest_mode_gui.py, step G). The focus
-    is let go here instead: no widget has it, as with no active window. True when it was."""
-    _QtCore, QtWidgets = _qt()
+    opened (a pop-up counts as active) and, when it closes, gives it back to the active window
+    only for the pop-ups it lists, those on a screen: the focus stayed in the hidden pop-up,
+    and VR's number pad never came for a number field after the first drop-down list (seen in
+    quest_mode_gui.py, step G). It goes back here instead. True when it did."""
+    QtCore, QtWidgets = _qt()
     focus = QtWidgets.QApplication.focusWidget()
     if focus is None or not (focus is popup or popup.isAncestorOf(focus)):
         return False
@@ -301,6 +378,10 @@ def _popup_hidden(popup):
     if other is not None and other is not popup:
         return False  # (a menu above it still open: Qt's own focus handling holds)
     focus.clearFocus()
+    window = QtWidgets.QApplication.activeWindow()
+    back = window.focusWidget() if window is not None else None
+    if back is not None and back.isVisible():
+        back.setFocus(QtCore.Qt.PopupFocusReason)
     STATE["focus_freed"] += 1
     return True
 
@@ -898,6 +979,7 @@ def _launch():
         ("VR started", try_start),
         ("the watch", _start_watch),
         ("the OpenGL guard", _guard_scenes),
+        ("the active window", _keep_one_active),
         ("the parts VR never shows quiet", quiet_unseen_parts),
         ("the source cache", lambda: _empty_cache_when_settled(0)),
     ]
@@ -954,6 +1036,7 @@ def _watch():
     try:
         if STATE["quitting"] or STATE["leaving"]:
             return
+        _keep_one_active()
         _guard_scenes()  # (a design opened since: the OpenGL guard on its scene too)
         _set_aside_after_open()  # (a design opened since: its objects set aside once it settled)
         vr_view = _vr()
