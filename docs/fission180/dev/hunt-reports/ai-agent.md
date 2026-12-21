@@ -1,64 +1,94 @@
-# Hunt report: ai-agent (branch hunt/ai-agent), handed over unfinished
+# Hunt report: ai-agent (branch hunt/ai-agent)
 
-I acted as an outside AI agent and drove Fission 180 only through its AI tools, using the
-in-process headless executor (`fission180.ai.headless.call`, the same path as
-`fission180-cli mcp --headless`). I was stopped early by the parent session. Of the planned
-parts, only the phone stand was started (sketch made, constraints and dimensions added). Nothing
-was extruded yet, and the enclosure, gear, bracket, sheet-metal part and assembly were not built.
+I was an outside AI agent and built parts only through `fission180-cli mcp --headless` (a real MCP
+session over stdin / stdout). Built end to end, then changed by parameters and by editing the first
+sketch: an electronics enclosure (shell, posts, vents, holes, lid in its own component, a split
+case), a two-shell housing round a body with the clearance as a parameter, a gear on a keyed shaft
+with its key, an L bracket with patterned holes and fillets, two sheet metal trays (flanges,
+cutouts, flat pattern, DXF, unfold / refold), a base and shaft with a revolute joint; also a swept
+pipe, a coil and an inch design.
 
-## Fixed (in the WIP commit; NOT yet covered by a test, no suite run)
+The check for all of it is `Fission180Tests/headless/ai_agent_check.py` (213 checks, volumes worked
+out by hand; run by `unit/test_ai_agent_freecad.py`). On develop before this branch over 40 of its
+checks failed. Commits: 7d504fda and the ones after it on this branch.
 
-1. **set_parameter ignored `unit` on an existing parameter.** To reproduce: `set_parameter
-   {"name":"angle","value":70}` (makes it mm), then `{"name":"angle","value":70,"unit":"deg"}`.
-   The answer said "Done", but list_parameters still showed `"unit": "mm"`. Fix
-   (`fission180/ai/ops/core.py` op_parameter): a given unit that differs is applied first
-   with `parameters.set_unit`.
-2. **set_parameter refused "70 deg"** ("'70 deg' is an angle, not a length") for a parameter
-   that was mm. Now, when no unit is given, the unit is taken from the typed value
-   (`_unit_typed`: mm, cm, m, in, ft, deg, rad, °).
-3. **set_parameter never said the unit**, so a 70 mm "angle" went unnoticed. The answer now
-   says "angle is in degrees" / "is in mm" / "is a plain number". When a name looks like an
-   angle (angle, tilt, taper, draft, slope, lean...) but the unit isn't an angle, it adds: give
-   unit "deg".
-4. **get_sketch listed a fake third item `{"curve": -2000}`** on every two-item constraint
-   (FreeCAD's "no curve" marker leaked out: the check was `< -2000` and should be `<= -2000`).
-   Fixed in `fission180/ai/actions/sketch_actions.py`.
+## Fixed
 
-Still to do for these fixes: a headless check (copy the style of
-`Fission180Tests/headless/ai_hunt2_check.py`) for each one, run `--only unit` and `--only
-headless`, then make_ai_docs.py / parity.py --check (the answer texts changed).
+1. **A parameter's name given as a value was worked out once and never followed.** `extrude
+   {"distance": "box_h"}` said "Done: Extrude 30 mm"; box_h = 40 changed nothing, without a word.
+   Cause: `kit.lengths_from_text` turned the text into a number and dropped it. Now
+   `fission180/ai/formulas.py` ties the new step's size to the formula in the same Undo step:
+   extrude, shell, hole, fillet, chamfer, press_pull, move_copy, patterns, gears, primitives,
+   coils, pipes, flanges, a sketch's offset, and rect / center_rect / circle / slot in a sketch.
+   Angles and counts too (they were refused: "must be a number"). What cannot be tied (a
+   cylinder's x) is said in the answer: "NOT following its parameter".
+2. **edit_step told an untruth.** On a value that followed a parameter, `{"distance": 25}` answered
+   "No change: already has these values" and left it at 10. A number now replaces the formula; a
+   formula is taken too (it was "could not convert string to float").
+3. **Pipe, Coil and Gear, also in their dialogs: a number typed over a formula was ignored** (the
+   hidden section was recomputed with the old formula). `primitives.let_go`. I checked the
+   update code the dialogs call, not the dialogs by hand.
+4. **Outlines fell apart or tilted at the first dimension.** A polyline had only its corners joined:
+   the L bracket's thickness 5 -> 8 tilted every side. Outlines of `segments`, paths and slots were
+   not joined at all, and the extrude or pipe failed. Now they are joined (smoothly where they are
+   smooth), level / upright sides stay so, a corner on the origin stays there, and a slot has
+   dimensions (`.width .x .y .x2 .y2`).
+5. **A pipe whose path broke looked fine**: the timeline said ok, the answer said nothing. The step
+   is now shown as failed, for a person as well (`timeline_ops._helper_problems`).
+6. **A Pipe was read and edited as a Sweep** by get_step / edit_step.
+7. **Names were dropped**: of the first sketch of a new design, and of an extrude into an empty body.
+   "Bodies now" used the old name. An empty body is now owed a name only once it holds a solid (it
+   blocked the next call right after new_design and new_component); the refusal gives the id.
+8. **Every call was slow once a gear was there**: all bodies were measured exactly, twice, to see
+   whether they changed. A key beside a gear: 3.1 s before, 0.2 s now. The check counts the
+   measurings, not seconds.
+9. **set_parameter**: ignored `unit` on an existing parameter, refused "70 deg"; it now also says
+   when nothing uses the parameter. "100 mm" leaves a parameter in inches in inches.
+10. **Misleading or thin answers**: a joint that turned a part upside down said "now at [0, 0, 0]"; a
+    sketch dimension did not say what is still free; a refusal listed 82 edges; unknown plastic /
+    sheet metal rules did not list the rules; get_sketch listed a curve -2000; a lip's two outlines.
+11. **Missing options**: extrude with a minus, split_body at a construction plane, renaming a
+    parameter, get_help for one tool, "did you mean" for the one missing argument.
+12. **plan_approach**: "an L bracket with filleted corners" was "one change: fillet" in an empty
+    design; the word "lip" alone made a moulded part; "molded" was unknown; no keyway for a keyed
+    gear; an assembly from nothing had no step to make its parts.
 
-## Found, not fixed (plan_approach advice: `fission180/ai/approach_core.py`)
+The three merged fix branches (Front plane, Offset, overwrite, waiting, Join, Combine, Move, Split
+Body, redrawn profiles, Offset Face, Shell): used after the merge, one or two calls each, all right.
+The question time-out was not tested (no app here that can show questions).
 
-5. **plan_approach {"goal": ...}**: the error says "request is missing; goal is not a known
-   argument" but doesn't suggest `request`. Idea: in `catalog/kit.py` close_name, when no
-   name is close and exactly one required argument is missing, suggest that one.
-6. **A phone stand "with a lip at the front" gets the plastic moulded-part route**
-   (plastic_rule, shell, lip, boss, snap_fit, draft) and no new-part route. The single word
-   "lip" (likewise "boss", "enclosure", "housing") counts as a moulding word (`_detect`). Idea:
-   those weak words should count only together with another moulding word.
-7. **"molded" / "molding" (US spelling) are not moulding words.**
-8. **"an L bracket with filleted corners and 4 mounting holes on a pattern"** with nothing
-   open gets "one change: fillet". new_part needs a verb (make/create/...). Idea: with no
-   solids in the design, a request that describes a part is a new part.
-9. **"a spur gear with 24 teeth and a keyed shaft hole"** gets "a single step: just call gear",
-   with nothing about the keyway. Under new_part, "shaft" would also pick revolve before gear
-   (`_route_new_part` checks revolve first).
-10. **"a two part assembly: a hinge with a pin ... revolute joint"** with nothing open gets
-    ground -> joint only, with no step to model the two parts first (`_route_assembly`).
-11. **get_help {"tool": "create_sketch"}** is refused: get_help takes only `topic`. An agent
-    expects per-tool help there.
-12. **sketch_constraint / sketch_dimension answers don't say how many degrees of freedom are
-    left**, and get_sketch says `degrees_of_freedom: 1` without saying which curve or point is
-    still free. An agent can't tell what to dimension next.
+## Found, not fixed
+
+- A Box, Cylinder, Sphere or Torus has no rows in Change Parameters / list_parameters. Adding them
+  renumbers d1, d2... of designs that exist: a decision for the parent. edit_step works on them.
+- Sheet metal with four flanges takes 3 to 4 s a change: 2.8 s of it is the corner reliefs' cuts
+  (`sheetmetal_relief.cut_corners`).
+- A taper that closes a square block exactly to a point is refused (the kernel); 44.9 degrees works.
+- A hole from a sketch at a fixed offset (z = 5) stays there when the plate grows to 8, and leaves a
+  closed hole inside. That is what was asked for, but check_design does not warn.
+- Hole positions (`at`) and polyline / line points take no parameter: refused, not frozen.
+
+## For the parent
+
+- Make the AI docs again: first `FISSION180_DOCS_RECORD=1` with the docs runner (recorded answers of
+  get_sketch and set_parameter changed), then `tools/fission180/make_ai_docs.py`. Until then four
+  tests of `test_ai_docs_contract` and those two docs examples fail.
+- Two old checks changed because they were out of date: test_ai_providers used extrude's distance as
+  its "must be above 0" sample (chamfer's now), and design_tools renamed a body whose name the tool
+  used to drop.
 
 ## Tests run
 
-None yet: the fixes above were checked by hand through the headless tools only (the outputs
-are quoted in items 1-4).
+TESTS_PLACEHOLDER
 
-## CHANGELOG lines (once tested)
+## Change list
 
-- The AI's Set Parameter keeps the unit you ask for: an "angle" given in degrees is in degrees,
-  "70 deg" is taken as typed, and the answer says the unit.
-- The AI's sketch description no longer lists a phantom extra item in each constraint.
+- AI: a size given as a parameter follows that parameter; before, it was silently frozen.
+- AI: editing a size that followed a parameter works, with a number or a formula.
+- Pipe, Coil and Gear: a number typed over a formula is taken.
+- AI sketches hold together: outlines, slots and paths keep their shape when a dimension changes.
+- A pipe whose path came apart is shown as failed in the timeline.
+- AI: parts get the names it gives them, from the first sketch on.
+- AI: much faster in designs with gears and other free-form parts.
+- AI: extrude downwards with a minus, split at a construction plane, rename parameters.
+- AI: clearer answers (what is still free in a sketch, when a joint turns a part over).
