@@ -8,6 +8,7 @@ Model parameters are the dimensions already in the design: feature values
 (extrude length, fillet radius, ...) and sketch dimensions.
 """
 
+import math
 import re
 
 import FreeCAD as App
@@ -906,6 +907,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out.freecad, out.formula = expr, core.from_freecad(expr)
     out.created = None
     if out.plain:
+        _finite(out.value, typed)
         return out
     try:
         value = compute(doc, out.freecad)
@@ -937,6 +939,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out.value = float(getattr(value, "Value", value))
     except Exception:
         raise core.ParameterError("'%s' is not a number." % typed)
+    _finite(out.value, typed)
     return out
 
 
@@ -1113,6 +1116,12 @@ def _reason(exc):
     if "division by zero" in low or "divide by zero" in low:
         return "it divides by zero."
     return text
+
+
+def _finite(value, typed):
+    """1/0 and 1e400 are infinite: no size (FreeCAD answered "syntax error" later on)."""
+    if value is not None and not math.isfinite(value):
+        raise core.ParameterError("'%s' is not a size: it divides by zero or is too large." % typed)
 
 
 def value_of(doc, text, expect=None):

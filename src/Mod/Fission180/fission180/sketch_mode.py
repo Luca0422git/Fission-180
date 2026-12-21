@@ -36,6 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, theme, warn
+from . import sketch_geometry
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -3531,18 +3532,96 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 # FreeCAD's "=Parameters.Arm_Length": book parity report, Drone)
                 from . import parameters_core
 
-                return parameters_core.from_freecad(expressions[path], self.sketch.Name)
+                formula = expressions[path]
+                if self._sign() < 0:  # (the minus _bound() put there is the direction's)
+                    formula = parameters_core.without_minus(formula)
+                return parameters_core.from_freecad(formula, self.sketch.Name)
             q = self.sketch.getDatum(self.index)
             if self.is_angle():
-                return "%g deg" % round(q.getValueAs("deg").Value, 6)
+                return "%g deg" % round(abs(q.getValueAs("deg").Value), 6)
             # in the design's units, like Fusion (an inch design showed mm: beta 3 VEX QA)
             from . import browser_core
 
             unit = browser_core.doc_length_unit(self.sketch.Document)
             per = browser_core.MM_PER_UNIT.get(unit, 1.0)
-            return "%g %s" % (round(q.getValueAs("mm").Value / per, 6), unit)
+            return "%g %s" % (round(abs(q.getValueAs("mm").Value) / per, 6), unit)
         except Exception:
             return ""
+
+    def _sign(self):
+        """-1 for a dimension FreeCAD holds as a negative number (it measures leftwards,
+        downwards or clockwise: the sign is its direction), else 1. The box shows and takes
+        the size; the direction stays."""
+        try:
+            if self._constraint().Type in ("DistanceX", "DistanceY", "Angle"):
+                return -1 if self.sketch.getDatum(self.index).Value < 0 else 1
+        except Exception:
+            pass
+        return 1
+
+    def _check_formula(self, sign, words):
+        """A formula's value is checked like a typed one: no size of 0 or less (measured in
+        the dimension's direction `sign`), no angle of a whole turn, nothing beyond what a
+        sketch can hold. `words`: "the formula gives %s"."""
+        q = self.sketch.getDatum(self.index)
+        if self.is_angle():
+            got = sign * q.getValueAs("deg").Value
+            shown = words % ("%g deg" % round(got, 6))
+            if got <= 1e-7:
+                raise ValueError("The angle must be more than 0 (%s)." % shown)
+            if got >= 360.0:
+                raise ValueError("The angle must be less than 360 deg (%s)." % shown)
+            return
+        from . import sketch_explain_core as explain_core
+
+        got = sign * q.getValueAs("mm").Value
+        shown = words % ("%s mm" % explain_core._number(got))
+        if got <= 1e-7:
+            raise ValueError("The value must be more than 0 (%s)." % shown)
+        if got > LARGEST:
+            raise ValueError("%s (%s)." % (TOO_LARGE, shown))
+
+    def _walk(self, target):
+        """Set the dimension to `target` (FreeCAD's units) in small steps: FreeCAD's solver
+        does not find its way when a value jumps far (an arc's end 33 mm from a point, typed
+        138: "no solution", though there is one). True when it got there."""
+        sketch = self.sketch
+        old = sketch.getDatum(self.index)
+        start, unit = old.Value, old.Unit
+        geometry = sketch_geometry.snapshot(sketch)
+        began = time.time()
+        for steps in (8, 40):
+            try:
+                for k in range(1, steps + 1):
+                    if time.time() - began > WALK_SECONDS:
+                        return False
+                    value = target if k == steps else start + (target - start) * k / steps
+                    sketch.setDatum(self.index, App.Units.Quantity(value, unit))
+                    if sketch.solve() != 0:
+                        raise ValueError(CONFLICT)
+                return True
+            except Exception:
+                sketch_geometry.restore(sketch, geometry)
+                try:
+                    sketch.setDatum(self.index, old)
+                except Exception:
+                    return False
+        return False
+
+    def _set_number(self, q):
+        """setDatum, in steps when the solver does not get there in one."""
+        sketch = self.sketch
+        geometry = sketch_geometry.snapshot(sketch)
+        try:
+            sketch.setDatum(self.index, q)
+            if sketch.solve() != 0:
+                raise ValueError(CONFLICT)
+        except Exception:
+            if list(sketch.ConflictingConstraints):
+                raise  # (it does conflict: the words name what with)
+            sketch_geometry.restore(sketch, geometry)
+            if not self._walk(q.Value):
+                raise
 
     def key(self, event):
         """A key pressed on the 3D view while the box is open: it goes into the box.
@@ -3602,13 +3681,9 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
             )
         if angle and value >= 360.0:
             raise ValueError("The angle must be less than 360 deg.")
-        try:
-            current = self.sketch.getDatum(self.index).Value
-        except Exception:
-            current = 1.0
-        if current < 0 and self._constraint().Type in ("DistanceX", "DistanceY", "Angle"):
-            # FreeCAD keeps the direction in the sign; the user types the size.
-            value = -value
+        if not angle and value > LARGEST:
+            raise ValueError("%s." % TOO_LARGE)
+        value *= self._sign()  # FreeCAD keeps the direction in the sign; a person types the size
         return App.Units.Quantity("%r %s" % (value, "deg" if angle else "mm")), None
 
     def keyPressEvent(self, event):
@@ -3677,6 +3752,8 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 "A driven dimension only shows the size: change the dimensions that set it."
             )
             return False
+        from . import preview
+        from . import sketch_constrain_tools as ctools
         from . import sketch_explain as explain
         from . import sketch_explain_core as explain_core
 
@@ -3689,6 +3766,12 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
 
             if parameters_core.split_assignment(expression)[0] is not None:
                 owner = None  # `Other = value`: the dimension gets a new name, as typed
+        sign = self._sign()
+        before = self.sketch.getDatum(self.index)
+        geometry = sketch_geometry.snapshot(self.sketch)
+        sizes = ctools._sizes(self.sketch)
+        silence = preview.quiet()  # FreeCAD's own report of a value that does not fit: the box
+        silence.__enter__()  # says what it means
         doc.openTransaction("Edit Dimension")
         try:
             if owner is not None:
@@ -3708,13 +3791,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 if holder is not None:
                     holder.recompute()
                 self.sketch.recompute()
-                kind = self._constraint().Type
-                got = self.sketch.getDatum(self.index).getValueAs("mm").Value
-                if kind != "Angle" and explain_core.bad_size(kind, got):
-                    raise ValueError(
-                        "The value must be more than 0 (%s would be %s mm)."
-                        % (owner, explain_core._number(got))
-                    )
+                self._check_formula(sign, "%s would be %%s" % owner)
                 log("dimension: %s is now %s" % (owner, text.strip()))
             elif expression is not None:
                 from . import parameters
@@ -3737,16 +3814,24 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                     scaled = self._scale_at_first(App.Units.Quantity("%r mm" % float(made.value)))
                 # (bound the way FreeCAD renumbers it when a constraint before it is
                 # deleted: parameters.set_expression, bug 3 of the book parity report)
-                parameters.set_expression(self.sketch, ".Constraints[%d]" % self.index, formula)
+                if sign < 0:
+                    # (the dimension measures leftwards, downwards or clockwise: it keeps its
+                    # direction, as with a typed number; the curve used to flip over)
+                    formula = "-(%s)" % formula
+                path = ".Constraints[%d]" % self.index
+                parameters.set_expression(self.sketch, path, formula)
                 self.sketch.recompute()
-                # a formula is checked like a typed value: no size of 0 or less
-                kind = self._constraint().Type
-                got = self.sketch.getDatum(self.index).getValueAs("mm").Value
-                if kind != "Angle" and explain_core.bad_size(kind, got):
-                    raise ValueError(
-                        "The value must be more than 0 (the formula gives %s mm)."
-                        % explain_core._number(got)
-                    )
+                self._check_formula(sign, "the formula gives %s")
+                q_new = self.sketch.getDatum(self.index)
+                if self.sketch.solve() != 0 and not list(self.sketch.ConflictingConstraints):
+                    # too far for the solver in one go: there in steps, then the formula again
+                    parameters.set_expression(self.sketch, path, None)
+                    sketch_geometry.restore(self.sketch, geometry)
+                    self.sketch.setDatum(self.index, before)
+                    if not self._walk(q_new.Value):
+                        raise ValueError(CONFLICT)
+                    parameters.set_expression(self.sketch, path, formula)
+                    self.sketch.recompute()
             else:
                 from . import parameters
 
@@ -3757,14 +3842,26 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                     # and the next recompute put the parameter's value back)
                     parameters.set_expression(self.sketch, path, None)
                 scaled = self._scale_at_first(q)
-                self.sketch.setDatum(self.index, q)
+                self._set_number(q)
             if self.sketch.solve() != 0:
                 raise ValueError(CONFLICT)
+            if not scaled:
+                held = ctools.fixes_moved(self.sketch, geometry)
+                if held:
+                    raise _InTheWay(CONFLICT, held)
+                gone = ctools.vanished(self.sketch, sizes)
+                if gone:
+                    raise _InTheWay(
+                        "That value does not fit: %s." % ctools.shrink_words(self.sketch, gone)
+                    )
         except Exception as exc:
             # FreeCAD's failed solve still knows what fought the value (the value itself is
             # already put back): read it before the step is taken back
             try:
-                culprits = explain.conflict_culprits(self.sketch, [self.index])
+                if isinstance(exc, _InTheWay):
+                    culprits = exc.culprits
+                else:
+                    culprits = explain.conflict_culprits(self.sketch, [self.index])
             except Exception:
                 culprits = []
             transactions.close(doc, abort=True)
@@ -3783,6 +3880,8 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
             else:
                 self._error(_plain(exc))
             return False
+        finally:
+            silence.__exit__(None, None, None)
         transactions.close(doc)
         log("dimension set to %s" % text.strip())
         if scaled:
@@ -3797,6 +3896,14 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         self.edit.selectAll()
 
 
+class _InTheWay(ValueError):
+    """The value solves, but not as the sketch means it; `culprits`: what is in the way."""
+
+    def __init__(self, text, culprits=()):
+        ValueError.__init__(self, text)
+        self.culprits = list(culprits)
+
+
 def _broken_state(obj):
     return bool({"Invalid", "Error"} & set(obj.State))
 
@@ -3806,6 +3913,9 @@ def _short(exc):
     return text[:160]
 
 
+LARGEST = 1e7  # mm (10 km): past this FreeCAD's curves are no longer exact
+TOO_LARGE = "That is too large for a sketch (at most 10 km)"
+WALK_SECONDS = 1.0  # at most, to reach a value in small steps (each is a solve)
 CONFLICT = "That value does not fit the other dimensions and constraints of the sketch."
 
 # FreeCAD's solver texts, said the way a Fusion user needs them. FreeCAD 1.1.4's setDatum says

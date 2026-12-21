@@ -75,6 +75,11 @@ def formulas(sketch):
             index = int(short[len("Constraints[") : -1])
         except ValueError:
             continue
+        try:
+            if sketch.getDatum(index).Value < 0:
+                expr = parameters_core.without_minus(expr)  # (the minus is its direction)
+        except Exception:
+            pass
         found[index] = parameters_core.from_freecad(expr, sketch.Name)
     return found
 

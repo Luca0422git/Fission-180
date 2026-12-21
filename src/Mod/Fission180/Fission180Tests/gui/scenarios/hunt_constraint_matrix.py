@@ -48,6 +48,7 @@ def reference():
     App.ActiveDocument.recompute()
     s["kinds"] = {i: g.TypeId for i, g in enumerate(sk.Geometry)}
     b.clean("the reference sketch")
+    s["curves"], s["constraints"] = sk.Geometry, sk.Constraints
     b.watch_modals()
 
 
@@ -184,8 +185,8 @@ def run_tool(command, label):
             if k < len(picks) - 1 and tool.complete(picks[: k + 1]):
                 ok = False  # (complete earlier: a one-pick H/V; tried as its own combo)
                 break
-        if not ok:
-            continue
+        if not ok or not tool.complete(picks):
+            continue  # (one point is not a whole Horizontal/Vertical: a click waits for more)
         tried += 1
         before_undo = doc.UndoCount
         try:
@@ -259,8 +260,10 @@ def rebuild(base):
     """Put the reference sketch back after an Undo that did not (so the next tries are fair)."""
     sk = b.sk()
     App.Console.PrintMessage("[Fission 180] MATRIX rebuilding the sketch\n")
-    while sk.Constraints and len(sk.Constraints) > len(base[1]):
-        sk.delConstraint(len(sk.Constraints) - 1)
+    if len(sk.Geometry) == len(s["curves"]):
+        sk.Constraints = s["constraints"]
+        sk.Geometry = s["curves"]
+        sk.solve()
 
 
 def make_step(command, label):
