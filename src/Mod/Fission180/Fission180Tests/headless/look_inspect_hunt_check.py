@@ -30,6 +30,8 @@ I  Properties: the bounding box of round and spline bodies is the body's, also o
 J  The read-out at the corner of the view gives what Measure gives: a round side's Loop Length
    without the line where it closes on itself (82.832 for 62.832), two pointed cones' distance,
    the angle of a shaft against a slanted face.
+K  A painted face is painted on a copy too: a pasted occurrence of its component, a Create Copy
+   turned over, a copy of that copy; the original made taller: they follow.
 Prints "hunt check OK|BAD <what>" per check and "hunt check done <n>".
 """
 
@@ -501,8 +503,49 @@ def _j_readout():
         App.closeDocument(doc.Name)
 
 
+def _k_copies():
+    from fission180 import appearance as looks
+    from fission180 import components, instances, move
+
+    doc = App.newDocument("HuntCopies")
+    try:
+        wheel = components.new_component(doc, "Wheel")
+        body = components.new_body_in(doc, wheel, "Body1")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 40, 30, 10
+        hole = body.newObject("PartDesign::SubtractiveCylinder", "Hole")
+        hole.Radius, hole.Height, hole.Placement.Base = 4, 60, V(20, 15, -5)
+        body.Tip = hole
+        doc.recompute()
+        red = dict(looks.custom((1, 0, 0)), label="red")
+        looks.set_faces(body, hole, [_face_at(hole, 5, 5, 10)], red)
+        pasted = instances.make_instance(
+            wheel, placement=App.Placement(V(100, 0, 0), App.Rotation(V(0, 0, 1), 90))
+        )
+        turned = move._copy(body, "Copy")
+        turned.Movement = App.Placement(V(0, 0, 50), App.Rotation(V(1, 0, 0), 180))
+        doc.recompute()
+        again = move._copy(move.copy_body(turned), "Copy")
+        doc.recompute()
+        copies = [
+            ("a pasted occurrence", instances.copy_features(pasted)[0][1]),
+            ("a copy turned over", move.copy_body(turned)),
+            ("a copy of the copy", move.copy_body(again)),
+        ]
+        for height in (10, 14):
+            box.Height = height
+            doc.recompute()
+            for what, copy in copies:
+                top = 50 - height if "over" in what or "of the" in what else height
+                y = -15 if top != height else 15
+                got = _painted(copy, copy.Tip)
+                _print(got == {(20, y, top): "red"}, "K %s, %d high: %s" % (what, height, got))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails, _f_decals, _g_face_looks, _h_density, _i_properties, _j_readout):
+    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails, _f_decals, _g_face_looks, _h_density, _i_properties, _j_readout, _k_copies):
         try:
             part()
         except Exception as exc:

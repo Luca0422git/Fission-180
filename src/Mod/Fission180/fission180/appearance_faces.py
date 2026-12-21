@@ -167,6 +167,44 @@ def remember(step, name):
     return out
 
 
+def for_copy(source):
+    """The entries for a copy of body `source` (Create Copy, an occurrence, a pattern): each
+    face of it with a look of its own, by FreeCAD's name of it at the end of the body. The
+    same face of the copy has that name with the copy's own ending, wherever the copy stands
+    and whatever size the original gets ("copied"; the point is the original's)."""
+    from . import appearance
+
+    entries = appearance.get(source)["faces"]
+    steps = solid_steps(source) if entries else []
+    if not steps:
+        return []
+    last = steps[-1][0]
+    for k, (step, _m, _f) in enumerate(steps):
+        if step is source.Tip:
+            last, steps = step, steps[: k + 1]
+            break
+    out = []
+    for entry in entries:
+        for i in sorted(covered(entry, steps)[-1]):
+            name = "Face%d" % (i + 1)
+            new = appearance.face_entry(last, name, entry.get("look"))
+            for key in ("step", "name", "was"):
+                new.pop(key, None)
+            new["copied"] = _mapped_name(last.Shape, name) or name
+            out.append(new)
+    return out
+
+
+def _of_copy(part, name):
+    """The faces of the copy that are the original's face `name`."""
+    found = set()
+    for i in range(len(part.faces)):
+        mapped = _mapped_name(part.shape, "Face%d" % (i + 1))
+        if mapped == name or mapped.startswith(name + ";"):
+            found.add(i)
+    return found
+
+
 def _mapped_name(shape, name):
     """FreeCAD's name of the face in the step's history, "" when it has none."""
     try:
@@ -241,6 +279,25 @@ def solid_steps(body):
     return out
 
 
+def _onward(steps, parts, found, j):
+    """The faces on step j of the ones `found` on the step before it."""
+    way = steps[j][1]
+    here = _next(parts[j - 1], found[j - 1], parts[j], way)
+    if not here and way is None:
+        here = _became(parts[j - 1], found[j - 1], parts[j])
+    return here
+
+
+def _covered_on_copy(entry, steps, parts):
+    """covered() for an entry of for_copy(): found by name on the copy's first step."""
+    found = [set() for _ in steps]
+    if steps:
+        found[0] = _of_copy(parts[0], entry["copied"])
+    for j in range(1, len(steps)):
+        found[j] = _onward(steps, parts, found, j)
+    return found
+
+
 def covered(entry, steps):
     """[set of face indices (0..)] of the entry on each of solid_steps()."""
     from . import appearance
@@ -251,18 +308,15 @@ def covered(entry, steps):
     def by_point(k):
         return _at_point(parts[k], entry, appearance._shift(steps[k][2], entry))
 
+    if entry.get("copied"):
+        return _covered_on_copy(entry, steps, parts)
     home = [k for k, (step, _m, _f) in enumerate(steps) if step.Name == entry.get("step")]
     if not home:  # an older entry, or its step was deleted
         return [by_point(k) for k in range(len(steps))]
     k = home[0]
     found[k] = _at_home(parts[k], entry, appearance._shift(steps[k][2], entry))
     for j in range(k + 1, len(steps)):
-        way = steps[j][1]
-        found[j] = _next(parts[j - 1], found[j - 1], parts[j], way)
-        if not found[j] and way is None:
-            found[j] = _became(parts[j - 1], found[j - 1], parts[j])
-        if not found[j]:
-            found[j] = by_point(j)
+        found[j] = _onward(steps, parts, found, j) or by_point(j)
     for j in range(k - 1, -1, -1):
         way = steps[j + 1][1]
         found[j] = _next(parts[j + 1], found[j + 1], parts[j], way.inverse() if way else None)

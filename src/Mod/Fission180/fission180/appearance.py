@@ -382,9 +382,15 @@ def move_identity(place, tol=1e-12):
 
 
 def copy_body_appearance(source, target):
-    """A body made from another (a copy, a split-off piece) looks the same."""
+    """A body made from another (a copy, a split-off piece) looks the same, its faces too
+    (a copy's: a painted wheel's copies lost the paint of its faces)."""
     data = get(source)
-    data["faces"] = []
+    try:
+        from . import appearance_faces
+
+        data["faces"] = appearance_faces.for_copy(source)
+    except Exception:
+        data["faces"] = []
     if "mapping" not in data:
         data["mapping"] = None  # (drawn as the source is: the first arithmetic)
     _put(target, data)

@@ -54,6 +54,7 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
     stored before still work, and take the fix when the face is painted again. Check:
     `look_inspect_hunt_check` G. (The old code cannot run that check, it has no such module; asked directly it lost the red
     top after a hole through its middle, a pocket there, 10 to 14 mm taller and 40 to 15 mm shorter.)
+    On the screen: scenario `hunt_face_looks` (5 of its 15 lines failed on the old code).
 18. **Section Analysis drew the cut faces in the wrong place for a component that was moved**: where the
     part was modelled, not where it stands. Check: scenario `hunt_section_components` A, B, C, E.
 19. **"From Body" section colour stayed grey** on a body with an Appearance or a material. Check: D.
@@ -69,12 +70,21 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 23. **The read-out at the corner of the view disagreed with Measure**: a round side's Loop Length counted
     the line where it closes on itself twice (82.832 for 62.832 mm); distances and angles now come from
     Measure's own rules (pointed cones, slanted round parts). Check: J.
+24. **A copy lost the paint of its faces**: a pasted or patterned component, Create Copy, a body inserted
+    from another design. The copy's faces are now found by FreeCAD's name of the original's and follow its
+    size. Check: K.
 
 ## Found, not fixed
 
 - Center of Mass uses OpenCASCADE's own centre for free-form bodies: about 2e-5 of the part's size off
   (0.0002 mm on a 20 mm spline block). The exact measuring takes 1-2 s for a big free-form body, and this
   runs after every recompute, so it was left.
+
+- A piece split off a body, and the body a Combine makes with New Body, may still lose their painted faces
+  (their faces have new names); the body that was split keeps its own.
+- Painting the original after a copy was made does not paint the copies (in Fusion occurrences share their
+  look). A change of behaviour, for Luca to decide.
+- A decal in an older design keeps its old picture (with the stray stripe) until its body is computed again.
 
 ## Not reproduced
 
@@ -101,3 +111,4 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 - Hidden bodies no longer count in Center of Mass or show stripes and component colours.
 - Properties gives the exact length, width and height of round and free-form bodies.
 - The selection read-out gives the same loop length, distance and angle as Measure.
+- Copies of a component or a body keep the colours of its painted faces.
