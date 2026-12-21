@@ -78,6 +78,7 @@ The answer:
    "taper": 0.0,
    "extent2": "distance",
    "distance2": 10.0,
+   "signed_sides": false,
    "extent_object2": null,
    "extend2": "",
    "object_offset2": 0.0,

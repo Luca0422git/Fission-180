@@ -48,7 +48,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Horizontal constraint, constraint 0 of Sketch1. No solid body yet.
+Done: AI: Horizontal constraint, constraint 3 of Sketch1. Sketch1 has 2 degrees of freedom left (curves still free: 0, 1). No solid body yet.
 ```
 
 ## More argument examples
