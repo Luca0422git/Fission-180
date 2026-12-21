@@ -10,6 +10,10 @@ and "sketch modify hunt done <n>" at the end.
    done: sketch_trim left 'Sketch1' invalid: []"; in the window the trim was done and then
    taken back). Trim now refuses it with the reason, as Delete does, and a used dimension
    FreeCAD moves onto what is left keeps its name.
+2. Break and Trim of a conic changed its shape (up to 0.9 mm: FreeCAD's solver changes the
+   weights of a rational spline's pieces), cut it at one of its two crossings, cut a bit of
+   0.0001 mm off where its own guide line touches its end, and left the whole conic's three
+   control circles and two guide lines lying there.
 """
 
 import FreeCAD as App
@@ -117,6 +121,76 @@ def case_trim_used_dimension():
     _print("Invalid" not in sk.State, "the sketch is valid: %s" % sk.State)
     _print(_flagged(sk) == [[], [], []], "nothing flagged: %s" % _flagged(sk))
     _close()
+
+
+# -- 2: Break and Trim of a conic -------------------------------------------------------------
+def _worst(sk, whole, parts):
+    """How far the curves `parts` of the sketch are from curve `whole` (mm)."""
+    edge = whole.toShape()
+    out = 0.0
+    for i in parts:
+        g = sk.Geometry[i]
+        for k in range(21):
+            p = g.value(g.FirstParameter + (g.LastParameter - g.FirstParameter) * k / 20.0)
+            out = max(out, edge.distToShape(Part.Vertex(p))[0])
+    return out
+
+
+def _splines(sk):
+    return [i for i, g in enumerate(sk.Geometry) if g.TypeId == "Part::GeomBSplineCurve"]
+
+
+def _loose_helpers(sk):
+    """Construction circles and lines that belong to no curve."""
+    helpers = {c.First for c in sk.Constraints if c.Type == "InternalAlignment"}
+    return [i for i in range(len(sk.Geometry)) if sk.getConstruction(i) and i not in helpers]
+
+
+def _conic_design(host, name):
+    _call(host, "new_design", {"name": name})
+    _call(host, "create_sketch", {"plane": "XY", "geometry": [{"line": [-10, 5, 50, 5]}]})
+    r = _call(
+        host,
+        "sketch_draw",
+        {"sketch": "Sketch1", "kind": "conic", "points": [[0, 0], [40, 0], [20, 30]], "rho": 0.4},
+    )
+    _print(not r["is_error"], "a conic across a line is drawn: %s" % r["text"][:200])
+    sk = _sketch()
+    return sk.Geometry[_splines(sk)[0]].copy()
+
+
+def case_conic_break_and_trim():
+    for name, tool, args, count in (
+        ("Break of the middle", "sketch_modify", {"kind": "break", "points": [[20, 11.98]]}, 3),
+        ("Break near an end", "sketch_modify", {"kind": "break", "points": [[39.454, 0.7944]]}, 2),
+        ("Trim of the middle", "sketch_trim", {"points": [[20, 11.98]]}, 2),
+        ("Trim of an end", "sketch_trim", {"points": [[0.5458, 0.7944]]}, 1),
+    ):
+        host = _host()
+        whole = _conic_design(host, "HuntConic")
+        point = whole.value(whole.parameter(V(*args["points"][0])))
+        args = dict(args, sketch="Sketch1", points=[[point.x, point.y]])
+        r = _call(host, tool, args)
+        sk = _sketch()
+        parts = _splines(sk)
+        _print(not r["is_error"], "%s of a conic is done: %s" % (name, r["text"][:300]))
+        _print(len(parts) == count, "%s: %d piece(s): %s" % (name, count, parts))
+        worst = _worst(sk, whole, parts)
+        _print(worst < 1e-5, "%s: the pieces lie on the conic (%.6f mm off)" % (name, worst))
+        _print(
+            _loose_helpers(sk) == [],
+            "%s: nothing of the whole conic is left lying there: %s" % (name, _loose_helpers(sk)),
+        )
+        _print(_flagged(sk) == [[], [], []], "%s: nothing flagged: %s" % (name, _flagged(sk)))
+        # a line ending on a piece, then trimmed there: the pieces stay as they are
+        r = _call(host, "sketch_trim", {"sketch": "Sketch1", "points": [[-5, 5]]})
+        worst = _worst(_sketch(), whole, _splines(_sketch()))
+        _print(
+            not r["is_error"] and worst < 1e-5,
+            "%s, then Trim of the line at a piece: the pieces stay (%.6f mm off) %s"
+            % (name, worst, r["text"][:200]),
+        )
+        _close()
 
 
 def main():

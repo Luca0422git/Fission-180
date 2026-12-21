@@ -346,6 +346,36 @@ def conic_weight_constraint(sketch, geo):
     return None
 
 
+def is_rational(sketch, geo):
+    """A B-spline whose control points have different weights (a conic, a piece of one)."""
+    g = sketch.Geometry[geo]
+    return g.TypeId == "Part::GeomBSplineCurve" and bool(g.isRational())
+
+
+def conic_guides(sketch, geo):
+    """The two construction lines from the ends of conic `geo` to its apex (add_conic): each
+    joined by both ends to the conic's control points. They belong to the conic: they never
+    cut it (they touch it all along its ends: Break cut a bit of 0.0001 mm off there) and they
+    go when it is cut, as its control points do (the bug hunt of 2026-12-21)."""
+    if geo < 0 or not is_conic(sketch, geo):
+        return []
+    poles = set(conic_poles(sketch, geo))
+    joined = {}
+    for c in sketch.Constraints:
+        if c.Type != "Coincident":
+            continue
+        for a, pa, b in ((c.First, c.FirstPos, c.Second), (c.Second, c.SecondPos, c.First)):
+            if a >= 0 and b in poles:
+                joined.setdefault(a, set()).add(int(pa))
+    return [
+        i
+        for i, ends in sorted(joined.items())
+        if {START, END} <= ends
+        and sketch.Geometry[i].TypeId == "Part::GeomLineSegment"
+        and sketch.getConstruction(i)
+    ]
+
+
 # -- the curves a click can hit; intersections ---------------------------------------------
 def internal_geometry(sketch):
     """The curves FreeCAD keeps as helpers of another curve (InternalAlignment): a
@@ -435,8 +465,9 @@ def intersections(sketch, geo):
     (overlaps: a twin) does not cut it."""
     target = sketch.Geometry[geo]
     params = []
+    guides = conic_guides(sketch, geo)
     for other, g in curves(sketch):
-        if other == geo or overlaps(target, g):
+        if other == geo or other in guides or overlaps(target, g):
             continue
         try:
             points = target.intersectCC(g)
@@ -627,6 +658,7 @@ def _break_curve(sketch, geo, point):
         return 0
     t0, t1, closed = found
     first, last = g.FirstParameter, g.LastParameter
+    whole = g.copy()
     cut_points = []
     for t in (t0, t1):
         if closed or first + 1e-9 < t < last - 1e-9:
@@ -659,8 +691,54 @@ def _break_curve(sketch, geo, point):
         if target is None:
             continue
         sketch.split(target, p)
+        exact_pieces(sketch, whole, [geo, sketch.GeometryCount - 1])
         count += 1
     return count
+
+
+def standard_form(g):
+    """Conic (one-span rational spline) `g` with the end weights 1 and 1, the same shape: a
+    piece of a conic has others, and FreeCAD's solver moved such a curve (weight 1 at one end,
+    0.92 at the other: up to 1.8 mm) as soon as a point was tied to it. w[i] * c^i draws the
+    same curve at another pace. Any other curve: as it is."""
+    import Part
+
+    weights = g.getWeights()
+    if g.isPeriodic() or len(g.getKnots()) != 2 or abs(weights[0] - weights[-1]) < 1e-12:
+        return g
+    n = len(weights) - 1
+    c = (weights[0] / weights[-1]) ** (1.0 / n)
+    new = Part.BSplineCurve()
+    new.buildFromPolesMultsKnots(
+        g.getPoles(), [n + 1, n + 1], [0.0, 1.0], False, n,
+        [1.0 if i in (0, n) else w * c ** i / weights[0] for i, w in enumerate(weights)],
+    )
+    return new
+
+
+def exact_pieces(sketch, whole, pieces, last=False):
+    """The pieces (indices) a cut left of rational B-spline `whole` (a conic) get exactly its
+    shape again: FreeCAD's split and trim solve the sketch, and the solver is free to change
+    the weights of a curve whose control points are not held (end weights 0.91 and 0.70
+    instead of 1: Break moved a conic by up to 0.9 mm, and its second cut then found no curve
+    there; the bug hunt of 2026-12-21). `last`: no cut follows, in standard_form. Not solved
+    here."""
+    if whole.TypeId != "Part::GeomBSplineCurve" or not whole.isRational():
+        return
+    from . import sketch_geometry
+
+    changes = {}
+    for i in pieces:
+        now = sketch.Geometry[i]
+        if now.TypeId != whole.TypeId:
+            continue
+        exact = whole.copy()
+        exact.segment(now.FirstParameter, now.LastParameter)
+        ends = ((exact.StartPoint, now.StartPoint), (exact.EndPoint, now.EndPoint))
+        if all((a - b).Length < 1e-4 for a, b in ends):  # (it is that stretch of it)
+            changes[i] = standard_form(exact) if last else exact
+    if changes:
+        sketch_geometry.set_geometry(sketch, changes)
 
 
 def _holding(sketch, candidates, p):

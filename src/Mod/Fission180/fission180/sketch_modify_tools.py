@@ -1362,9 +1362,15 @@ def _helpers_before(sketch, geo):
     from . import sketch_spline_edit
 
     out = {"roles": _helper_roles(sketch, geo), "ties": [], "old": {}, "handles": []}
+    out["curve"] = sketch.Geometry[geo].copy()
+    if not out["roles"] and build.is_rational(sketch, geo):
+        out["roles"] = {"BSplineControlPoint": True}  # (its pieces' weights: _hold_weights)
     found = sketch_spline_edit.handle_lines(sketch, geo)
     out["handle_lines"] = set(found)
     out["handles"] = [(_geometry_id(sketch, line), p) for line, p in found.items()]
+    guides = build.conic_guides(sketch, geo)  # (a conic's: they go with its apex point)
+    out["handle_lines"] |= set(guides)
+    out["guides"] = [_geometry_id(sketch, line) for line in guides]
     if out["roles"]:
         out["ties"] = _helper_ties(sketch, geo)
         try:
@@ -1392,6 +1398,9 @@ def _helpers_after(sketch, before, pieces):
         ties = before["ties"]
         splines = []
         loose = {}
+        # (a conic's pieces: exactly its shape, held so before the next solve)
+        cut = [i for i in (_index_by_id(sketch, g) for g in pieces) if i is not None]
+        build.exact_pieces(sketch, before["curve"], cut, last=True)
         helpers = build.internal_geometry(sketch)
         for role, gids in before["old"].items():
             at = [i for i in (_index_by_id(sketch, g) for g in gids) if i is not None]
@@ -1410,19 +1419,65 @@ def _helpers_after(sketch, before, pieces):
             if _show_helpers(sketch, at, before["roles"]) and ties:
                 _restore_helper_ties(sketch, at, ties)
                 ties = []  # (one piece takes them: the first left)
+            _hold_weights(sketch, at)
             if sketch.Geometry[at].TypeId == "Part::GeomBSplineCurve":
                 splines.append(_geometry_id(sketch, at))
         if before.get("handles"):
             # the tangent handles go back on the poles beside their fit points (FreeCAD's trim
             # deleted the poles they were joined to); one whose fit point went goes too
             sketch_spline_edit.attach_handles(sketch, before["handles"], splines)
-        if loose:
-            warn(
-                "%d helper curve(s) of the cut curve left loose"
-                % sum(len(v) for v in loose.values())
-            )
+        _drop_old_helpers(sketch, before)
     except Exception as exc:
         warn("helpers of the cut curve's pieces not restored: %s" % exc)
+
+
+def _hold_weights(sketch, geo):
+    """Each control point's weight of a cut rational spline (a conic's piece) held by a Weight
+    constraint, not drawn, where nothing holds it: FreeCAD's solver changes a free weight, and
+    the curve's shape with it (build.exact_pieces)."""
+    import Sketcher
+
+    from . import sketch_draw_helpers as dh
+    from . import sketch_geometry
+
+    if not build.is_rational(sketch, geo):
+        return
+    held = set()
+    for c in sketch.Constraints:
+        if c.Type in ("Weight", "Equal"):
+            held |= {c.First, c.Second}
+    g = sketch.Geometry[geo]
+    left = list(zip(g.getPoles(), g.getWeights()))
+    changes = {}
+    for i in dh.aligned_to(sketch, geo).get("BSplineControlPoint", []):
+        circle = sketch.Geometry[i].copy()
+        k = min(range(len(left)), key=lambda j: (left[j][0] - circle.Center).Length)
+        _pole, circle.Radius = left.pop(k)  # (its radius is the weight)
+        if i not in held:
+            changes[i] = circle
+    if changes:
+        sketch_geometry.set_geometry(sketch, changes)
+        made = sketch.addConstraint(
+            [Sketcher.Constraint("Weight", i, c.Radius) for i, c in sorted(changes.items())]
+        )
+        dh.hide_constraints(sketch, made)
+
+
+def _drop_old_helpers(sketch, before):
+    """The helpers the curve had before the cut that belong to nothing now go: FreeCAD keeps
+    those another constraint names (a conic's three control points, joined to its two guide
+    lines), so Break and Trim of a conic left three circles and two lines of the whole conic
+    lying there (the bug hunt of 2026-12-21). The pieces have helpers of their own."""
+    helpers = build.internal_geometry(sketch)
+    gone = set()
+    for gids in list(before["old"].values()) + [before.get("guides") or []]:
+        for gid in gids:
+            at = _index_by_id(sketch, gid)
+            if at is not None and at not in helpers:
+                gone.add(at)
+    if gone:
+        sketch.delGeometries(sorted(gone))
+        log("%d helper curve(s) of the curve as it was before the cut removed" % len(gone))
 
 
 def _align_again(sketch, geo, loose):
