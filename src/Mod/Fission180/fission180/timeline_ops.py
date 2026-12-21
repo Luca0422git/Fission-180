@@ -15,6 +15,7 @@ import json
 
 import FreeCAD as App
 
+from . import shape_id
 from . import timeline_core as core
 from . import transactions
 
@@ -2885,7 +2886,7 @@ def remember_references(doc):
                 shape = base.Shape
                 if shape.isNull():
                     continue
-                key = (base.Name, tuple(subs), shape.hashCode())
+                key = (base.Name, tuple(subs), shape_id.of(shape))
             except Exception:
                 continue
             old = memo.get(obj.Name)
@@ -2939,7 +2940,7 @@ def repair_references(doc):
             shape = base.Shape
             if shape.isNull():
                 continue
-            base_changed = moved or shape.hashCode() != key[2]
+            base_changed = moved or shape_id.of(shape) != key[2]
             if not (lost or moved or (broken and base_changed)):
                 continue  # nothing changed under it (a too-big radius is not ours to fix)
             # The same edges/faces still there, by place and size? (When an edit
@@ -2953,7 +2954,7 @@ def repair_references(doc):
         # Setting the same names again refreshes FreeCAD's internal element names (a
         # stale one can fail although the short name is right), but once is enough: a
         # step that still fails then fails for another reason (a radius too big...).
-        attempt = (base.Name, shape.hashCode(), tuple(names))
+        attempt = (base.Name, shape_id.of(shape), tuple(names))
         tried = _TRIED.setdefault(doc.Name, {})
         if linked is base and list(names) == list(subs) and tried.get(name) == attempt:
             continue

@@ -1006,7 +1006,9 @@ def _per_face(body, step, shape, data, frame, faces_text):
     """[look or None] per face of the step, or None when no face has a look of its own
     there. The matching is remembered until the step's solid or the faces' looks change."""
     key = (body.Document.Name, step.Name)
-    stamp = (shape.hashCode(), len(shape.Faces), faces_text, tuple(_save(frame)))
+    from . import shape_id
+
+    stamp = (shape_id.of(shape), len(shape.Faces), faces_text, tuple(_save(frame)))
     cached = _FACES.get(key)
     if cached is not None and cached[0] == stamp:
         per_face = cached[1]
@@ -1156,7 +1158,7 @@ def _cleared(material, transparency):
 
 
 def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old=False):
-    from . import appearance_draw
+    from . import appearance_draw, shape_id
 
     try:
         shown = bool(vobj.Visibility)
@@ -1166,7 +1168,7 @@ def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old=
         appearance_draw.update(step, [], "")
         return
     groups, text = _patterns(whole, per_face, mapped, see_through, old)
-    appearance_draw.update(step, groups, (shape.hashCode(), len(shape.Faces), text))
+    appearance_draw.update(step, groups, (shape_id.of(shape), len(shape.Faces), text))
 
 
 def sync(doc):
