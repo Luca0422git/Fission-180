@@ -15,6 +15,8 @@ hand, never with the code under test.
 6  The straight edge a round part gets where it is cut in half is an edge like any other: drawn,
    measured, joined to, closed by Delete Face. A round face's own seam still is none.
 7  check_design warns of a closed space inside a body, with its place and the step that made it.
+8  The corner reliefs of a plate with four flanges: the part of before (2026-12-21's volumes and
+   faces), without lofting the corners again when only the flanges' height changes.
 
 Prints "left geometry OK|BAD <what>" per check and "left geometry done <n>".
 """
@@ -475,6 +477,67 @@ def closed_spaces():
     App.closeDocument(doc.Name)
 
 
+# -- 8 --------------------------------------------------------------------------------------------
+def _is(face, kind):
+    return kind in face.Surface.TypeId
+
+
+def corner_reliefs():
+    from fission180 import sheetmetal_relief as relief
+    from Fission180Tests.golden.builder import Builder
+
+    lofts, tools = [], []
+    real_piece, real_tools = relief._bend_piece, relief.corner_tools
+
+    def piece(*args):
+        lofts.append(1)
+        return real_piece(*args)
+
+    def corner(*args):
+        tools.append(real_tools(*args))
+        return tools[-1]
+
+    relief._bend_piece, relief.corner_tools = piece, corner
+    relief._KEPT.clear()
+    edges = [[120, 40, 1], [60, 80, 1], [0, 40, 1], [60, 0, 1]]
+    square = {"override_corner_relief": True, "corner_shape": "square", "corner_size": 4.0}
+    tight = {"override_bend_radius": True, "bend_radius": 0.05}
+    try:
+        for what, options, volume, faces, made in (
+            ("round", {"height": 20}, 17116.5582, 66, 8),
+            ("round, higher flanges", {"height": 25}, 19068.2739, 66, 0),
+            ("square", dict(square, height=20), 17106.3428, 62, 8),
+            ("round, a bend radius of 0.05", dict(tight, height=20), 17279.7441, 50, 8),
+        ):
+            del lofts[:], tools[:]
+            part = App.newDocument("lgFlange")
+            other = Builder(part)
+            other.run(
+                {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 120, 80]}]}
+            )
+            other.run({"op": "sf_flange", "id": "f1", "kind": "base", "profile": "s1"})
+            other.run(
+                {"op": "sf_flange", "id": "f2", "kind": "edge", "edges": edges, "options": options}
+            )
+            shape = other.shape()
+            got = (round(shape.Volume, 3), len(shape.Faces), shape.isValid(), len(lofts))
+            _print(
+                abs(shape.Volume - volume) < 0.002 and got[1:] == (faces, True, made),
+                "%s: volume, faces, valid, bends lofted %r" % (what, got),
+            )
+            App.closeDocument(part.Name)
+        curved = [
+            t for all_of in tools for t in all_of if any(_is(f, "BSpline") for f in t.Faces)
+        ]
+        _print(
+            len(curved) == 8
+            and all(sum(_is(f, "Cylinder") for f in t.Faces) == 2 for t in curved),
+            "the bends' pieces are cylinders inside and outside: %d of them" % len(curved),
+        )
+    finally:
+        relief._bend_piece, relief.corner_tools = real_piece, real_tools
+
+
 CASES = [
     tighter_paths,
     copies_that_go,
@@ -483,6 +546,7 @@ CASES = [
     bodies_at_the_marker,
     half_round_edges,
     closed_spaces,
+    corner_reliefs,
 ]
 
 
