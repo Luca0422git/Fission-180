@@ -414,9 +414,15 @@ class MirrorFollower(_Follower):
         if not link or link[0] is None:
             raise FollowerError("the mirror plane is missing")
         ref = (link[0], (list(link[1]) or [""])[0])
-        point, normal = pattern.plane_of(ref)
-        point = point_between(point, ref[0], obj)
-        normal = vector_between(normal, ref[0], obj)
+        if (pattern.load_meta(lead).get("frames") or {}).get("plane"):
+            # a plane of another component: where it stood when it was picked, as the lead
+            point, normal = pattern.option_plane(pattern.read(lead)[1], pattern.owner_body(lead))
+            source = lead
+        else:
+            point, normal = pattern.plane_of(ref)
+            source = ref[0]
+        point = point_between(point, source, obj)
+        normal = vector_between(normal, source, obj)
         return base_shape.fuse(base_shape.mirror(point, normal))
 
 

@@ -18,6 +18,9 @@ F  Pattern on Path on an arc that crosses the start of its circle starts at the 
 G  A step that leaves the part as it is leaves it where it is, also when the part starts with a
    box placed off the origin: a pattern of quantity 1, one with every copy left out, its
    preview, a Remove step, a failed step.
+H  A mirror plane, direction, axis or path of another component that stands somewhere else:
+   the copies of a body, of a feature and a joined mirror land where the design shows it;
+   the parts moved afterwards, OK in the dialog, and put back: still there.
 Prints "pc check OK|BAD <what>" per check and "pc check done <n>".
 """
 
@@ -516,10 +519,96 @@ def _remove_step(step):
     remove.RemoveFeature(step)
 
 
+# -- H --------------------------------------------------------------------------------------------
+def _middle(shape):
+    total, at = 0.0, V()
+    for solid in shape.Solids:
+        at += solid.CenterOfMass * solid.Volume
+        total += solid.Volume
+    return at * (1.0 / total)
+
+
+def other_component():
+    from fission180 import bodies
+
+    here = App.Placement(V(5, 6, 7), App.Rotation(V(0, 0, 1), 30))
+    there = App.Placement(V(80, 0, 0), App.Rotation(V(0, 0, 1), 90))
+    away = App.Placement(V(-9, 2, 3), App.Rotation(V(1, 1, 0), 45))
+    doc = App.newDocument("pcH")
+    parts = []
+    for name, place in (("A", here), ("Z", there)):
+        part = doc.addObject("App::Part", name)
+        body = _box(doc, name + "Body", 10, 10, 10)
+        part.addObject(body)
+        part.Placement = place
+        parts.append((part, body))
+    (part, body), (other, far) = parts
+    sketch = _circle(body, 3, 3, 1, 10)
+    boss = body.newObject("PartDesign::Pad", "Boss")
+    boss.Profile = sketch
+    boss.Length = 2
+    path = far.newObject("Sketcher::SketchObject", "Path")
+    path.addGeometry(Part.LineSegment(V(0, 0, 0), V(50, 0, 0)))
+    doc.recompute()
+    middle, top = _middle(bodies.global_shape(body)), here.multVec(V(3, 3, 11))
+    # the other component's own axes, in the design: its X runs along Y, its YZ plane is y = 0
+    wall = _face(far.Tip.Shape, lambda f: abs(f.CenterOfMass.x) < 1e-6)
+    up = {"quantity": 2, "distance": 30.0, "distribution": "spacing"}
+    cases = (
+        ("mirror", "plane", (_origin(far, "YZ_Plane"), ""), lambda p: V(p.x, -p.y, p.z)),
+        ("mirror", "plane", (far.Tip, wall), lambda p: V(p.x, -p.y, p.z)),
+        ("rectangular", "direction", (_origin(far, "X_Axis"), ""), lambda p: p + V(0, 30, 0)),
+        ("circular", "axis", (_origin(far, "Z_Axis"), ""), lambda p: V(160 - p.x, -p.y, p.z)),
+        ("path", "path", (path, "Edge1"), lambda p: p + V(0, 30, 0)),
+    )
+
+    def recompute():
+        for obj in doc.Objects:
+            obj.touch()
+        doc.recompute()
+
+    for kind, key, ref, move in cases:
+        for how in ("bodies", "features", "join") if kind == "mirror" else ("bodies", "features"):
+            options = dict(up, **{key: ref})
+            options["pattern_type"] = "features" if how == "features" else "bodies"
+            options["operation"] = "join" if how == "join" else "new_body"
+            options["objects"] = [(boss if how == "features" else body, "")]
+            feature = pattern.build(kind, options)
+            doc.recompute()
+
+            def right():
+                if how == "bodies":
+                    made = _middle(bodies.global_shape(pattern.copy_bodies(feature)[0]))
+                    return (made - move(middle)).Length < 1e-4
+                want = move(top)
+                return any(
+                    math.hypot(f.Surface.Center.x - want.x, f.Surface.Center.y - want.y) < 1e-4
+                    for f in bodies.global_shape(body).Faces
+                    if _round(1)(f)
+                )
+
+            first = right()
+            part.Placement, other.Placement = away, here
+            recompute()
+            _kind, options = pattern.read(feature)
+            feature = pattern.build(kind, options, feature)
+            doc.recompute()
+            part.Placement, other.Placement = here, there
+            recompute()
+            _print(
+                first and right(),
+                "%s of %s by another component's %s: made %s, after moves %s"
+                % (kind, how, ref[0].Name, first, right()),
+            )
+            pattern.remove(feature)
+            doc.recompute()
+    App.closeDocument(doc.Name)
+
+
 def main():
     import traceback
 
-    for part in (constructions, signs, symmetric, copies, formulas, arcs, stays):
+    for part in (constructions, signs, symmetric, copies, formulas, arcs, stays, other_component):
         try:
             part()
         except Exception as exc:
