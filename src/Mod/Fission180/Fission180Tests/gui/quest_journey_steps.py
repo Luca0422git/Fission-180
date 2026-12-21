@@ -1426,6 +1426,21 @@ BIG_R = 100.0
 BIG_H = 30.0
 
 
+def qs_menu():
+    qj1_menu()
+
+
+qs_menu.done, qs_menu.done_what = qj1_menu.done, qj1_menu.done_what
+
+
+def qs_new():
+    qj1_new()
+
+
+qs_new.done = _new_in_front
+qs_new.done_what = "≡ New: a design of its own for Luca's case, shown in VR"
+
+
 def qs_plane():
     p = picker()
     right_press(_right_on_design(tuple(p.spot("XY_Plane", 0.6, 0.6))), "trigger")
@@ -1456,8 +1471,10 @@ qs_circle.done_what = "a circle after two laser clicks"
 
 def qs_circle_check():
     c = _circles()
-    h.check("QS a circle of 200 mm round the origin", len(c) == 1 and abs(c[0].Radius - BIG_R) < 1.0,
-            [(geo.Center, geo.Radius) for geo in c])
+    plane = _sketch_plane()
+    h.check("QS a circle of 200 mm round the origin, on XY", len(c) == 1 and abs(c[0].Radius - BIG_R) < 1.0
+            and plane is not None and abs(plane[0].z) < 1e-6 and abs(abs(plane[1].z) - 1.0) < 1e-6,
+            ([(geo.Center, geo.Radius) for geo in c], plane))
 
 
 def qs_distance():
@@ -1485,7 +1502,7 @@ qs_ok.done, qs_ok.done_what = qj_ok.done, qj_ok.done_what
 
 def _big_solid():
     tops = []
-    for o in doc().Objects:
+    for o in App.ActiveDocument.Objects:  # (the journey's design was closed and opened again: QJ11)
         shape = getattr(o, "Shape", None)
         if o.TypeId == "PartDesign::Body" and shape is not None and not shape.isNull() and shape.Solids:
             tops.append(o)
@@ -1672,6 +1689,7 @@ STEPS = (
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qm_plane]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + [qs_menu, qs_new]
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qs_plane]
     + palette_tool("Center Diameter Circle", "sketch", _tool_running, "the circle tool running")
