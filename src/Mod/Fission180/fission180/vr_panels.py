@@ -433,6 +433,8 @@ class _PaintWatch(QtCore.QObject):
         try:
             kind = event.type()
             panel = self.panel
+            if kind == QtCore.QEvent.Show and not panel._grabbing:
+                panel._unseen.add(_cpp(obj))  # (until the next picture)
             if kind in _PaintWatch.PAINTED:
                 if not panel._grabbing:
                     panel._dirty = True
@@ -575,6 +577,7 @@ class MirrorPanel(Panel):
         self._grabbing = False
         self._rescan = True
         self._watch = None
+        self._unseen = set()  # widgets shown since the last picture (their keys)
         self._watched = {}  # widgets told to say when they repaint: key -> widget
         self._under = None  # the widget under the laser (it was sent Enter)
         self._grabber = None  # the widget a held button was pressed on
@@ -643,7 +646,7 @@ class MirrorPanel(Panel):
         self._now = now
         self._flush()
         if self._rescan and self.usable():
-            self._watch_tree()
+            self._watch_tree_new()
 
     def _watch_tree(self):
         """Every widget of the mirrored one says when it repaints (a picture is grabbed only
@@ -682,6 +685,7 @@ class MirrorPanel(Panel):
             return False
         self._grabbed_at = now
         self._dirty = False
+        self._unseen.clear()
         try:
             started = time.perf_counter()
             rect = self._region()
@@ -930,6 +934,27 @@ class MirrorPanel(Panel):
         except Exception as exc:
             _warn_once("hover on %s" % self.name, exc)
 
+    def _picture_is_old(self, x, y):
+        """True when what is at panel pixel x, y now is not what the picture shows: no picture yet,
+        another part shown, or a widget that came after it (a dialog closed and the next one is in
+        its place). The second press of a double click never asks."""
+        last = self._clicks._last
+        if last is not None and 0.0 <= self._now - last[0] <= QtWidgets.QApplication.doubleClickInterval() / 1000.0:
+            return False
+        if self._digest is None or self._region() != self._rect:
+            return True
+        if self._rescan:
+            self._watch_tree_new()
+        if not self._unseen:
+            return False
+        return any(_cpp(widget) in self._unseen for widget in self._chain(self._target_at(self._local(x, y))))
+
+    def _watch_tree_new(self):
+        """The widgets added since the last look: watched from now on, and not seen yet."""
+        before = set(self._watched)
+        self._watch_tree()
+        self._unseen.update(set(self._watched) - before)
+
     def _press(self, button, x, y):
         try:
             if not self.usable():
@@ -949,6 +974,11 @@ class MirrorPanel(Panel):
                 # (as on the desktop: a click outside an open menu, or on the see-through part
                 # round the marking menu's ring, closes it and goes no further)
                 popup.close()
+                return
+            if not self._held and self._picture_is_old(x, y):
+                # nobody aims at what they have not seen: the new picture at once, no click (a
+                # press on the last dialog's OK clicked the next one's button there)
+                self.refresh(self._now)
                 return
             qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
             interval = QtWidgets.QApplication.doubleClickInterval() / 1000.0

@@ -39,6 +39,7 @@ _STATE = {
     "recent": None,  # (view, seen()) of the VR pointer's last event while it is in a view, or None
     "pixel": None,  # VR: function(view, point) -> mm one handle pixel covers there as VR draws it
     "grid": None,  # VR: the spacing (mm) of the open sketch's adaptive grid as VR draws it (vr_grid)
+    "flat": None,  # VR: function(view, point, pixels, lo_m, hi_m) -> mm (set_flat_side)
     "shift": False,  # VR: the left trigger held as Shift (vr_view, vr_app_core.shift_held)
 }
 
@@ -184,6 +185,34 @@ def grid_step():
     """The spacing (mm) of the open sketch's adaptive grid while VR draws it, else None (FreeCAD's
     own, worked out from the 3D view's camera)."""
     return _STATE["grid"]
+
+
+def drawn_pixel_mm(view, point):
+    """The millimetres one handle pixel covers at `point` while the headset shows `view`, in a
+    pointer event or not: for what is drawn at a size worked out in millimetres (the hidden
+    desktop camera's zoom says nothing in VR). None on the desktop."""
+    return _asked("pixel", view, point)
+
+
+def set_flat_side(fn):
+    """vr_scene: fn(view, point, pixels, lo_m, hi_m) (vr_scene_core.flat_side), None: VR is off."""
+    _STATE["flat"] = fn
+
+
+def drawn_side(view, point, pixels, lo_m, hi_m):
+    """The side (mm) of something flat `pixels` handle pixels across at `point` in the headset,
+    between lo_m and hi_m metres of the room. None on the desktop."""
+    return _asked("flat", view, point, pixels, lo_m, hi_m)
+
+
+def _asked(name, *args):
+    fn = _STATE.get(name)
+    if fn is None:
+        return None
+    try:
+        return fn(*args) or None
+    except Exception:
+        return None
 
 
 def buttons():

@@ -246,8 +246,13 @@ class PlanePicker:
         return None
 
     def _screen_side(self):
-        """origin_look.SCREEN_SIDE pixels in mm, at the origin, at the present zoom."""
+        """origin_look.SCREEN_SIDE pixels in mm, at the origin, at the present zoom (in VR as the
+        headset sees them, ~10 degrees: the hidden desktop camera made them 0.65 mm)."""
         from . import origin_look
+
+        side = self._vr_side()
+        if side is not None:
+            return side
 
         try:
             base = self.placement.Base
@@ -261,9 +266,17 @@ class PlanePicker:
             pass
         return origin_look.square_size(0.0, True)
 
+    def _vr_side(self):
+        from . import origin_look
+
+        return pointer.drawn_side(self.view, self.placement.Base, origin_look.SCREEN_SIDE, *origin_look.VR_SIDE_M)
+
     def _camera_key(self):
-        """Where the camera is and how it looks (changes with every zoom, pan or turn)."""
+        """Where the camera is and how it looks (changes with every zoom, pan or turn). In the
+        headset "vr": the desktop's camera does not count (VR ends: another key, sized again)."""
         try:
+            if self._vr_side() is not None:
+                return "vr"
             cam = self.view.getCameraNode()
             parts = [cam.position.getValue().getValue(), cam.orientation.getValue().getValue()]
             for name in ("height", "heightAngle"):
@@ -279,6 +292,12 @@ class PlanePicker:
         """Keep the squares their size on the screen when the view zooms (a timer)."""
         try:
             if not self.callbacks or not self._alive():
+                return
+            side = self._vr_side()
+            if side is not None:
+                self._camera = self._camera_key()
+                if abs(side - self.size) > 0.25 * self.size:  # (a head never rests: no resize for a nod)
+                    self.resize(side)
                 return
             camera = self._camera_key()
             if camera is not None and camera == getattr(self, "_camera", None):
