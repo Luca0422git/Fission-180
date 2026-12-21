@@ -1295,6 +1295,25 @@ def _compound(solids):
     return Part.makeCompound(solids)
 
 
+def _rim_of(shape, item, blank):
+    """The item of `blank` for a picked edge a groove made on the rim of a hole or a shaft's
+    end: the one edge of `blank` that every other edge of that rim lies on (the same loop of the
+    face round it), or None when there is no such single edge."""
+    edge, found = _edge(shape, item[0]), set()
+    every = _table(shape)["edges"]
+    for face in blend.faces_of(shape, edge):
+        for wire in face.Wires:
+            loop = wire.Edges
+            if not any(edge.isSame(one) for one in loop):
+                continue
+            for one in loop:
+                index = next((i for i, e in enumerate(every, 1) if e.isSame(one)), 0)
+                carried = _carry_item(shape, (index, item[1], item[2]), blank) if index else None
+                if carried is not None and _edge(blank, carried[0]).isClosed():
+                    found.add(carried)
+    return found.pop() if len(found) == 1 else None
+
+
 def _under_threads(kind, shape, items, tag, once):
     """The blend of `items` on a part with modeled threads and other steps after them (or a
     modeled tapped hole), built on the part without the grooves, which are cut again. None
@@ -1313,7 +1332,7 @@ def _under_threads(kind, shape, items, tag, once):
     if found is None:
         return None
     blank, tools = found
-    carried = []
+    carried, lost = [], []
     for item in items:
         one = _carry_item(shape, item, blank)
         if one is not None:
@@ -1332,6 +1351,11 @@ def _under_threads(kind, shape, items, tag, once):
         near = [t for t in tools if _boxes_meet(t.BoundBox, middle.BoundBox, ON_TOL * 10)]
         if not any(tool.distToShape(middle)[0] <= ON_TOL * 10 for tool in near):
             return None
+        lost.append(item)
+    if not carried:
+        # (a click on the rim of a tapped hole can land on a groove's edge alone: a person sees
+        # one rim)
+        carried = [one for one in (_rim_of(shape, item, blank) for item in lost) if one]
     return _blend_then_groove(kind, shape, blank, _compound(tools), _merge(carried), tag, once, True)
 
 
@@ -2142,6 +2166,12 @@ def _first(kind, shape, items, tag, once):
         # (group by group, the groups that were in the way a moment ago first)
         return _retry(kind, shape, items, tag, once, "command not done", ran=False)
     if any(key[0] == shape_key and key[1] == kind for key in _STATE["suspects"]):
+        # (a size too big for a thread's end was refused a moment ago: through the thread first
+        # all the same, or every smaller size was refused too, "No smaller radius fits either")
+        result = _through_thread(kind, shape, items, tag, once)
+        if result is not None:
+            _STATE["used"] = "thread"
+            return result
         for part in groups(shape, items):
             if not _suspect(shape_key, kind, part):
                 continue

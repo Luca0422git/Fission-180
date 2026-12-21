@@ -11,7 +11,7 @@ Branch `hunt/features-modify`. Fillet, Chamfer, Draft, Shell, Scale, Thicken.
    face of such a block picked (6 mm). Cause: OpenCASCADE's sharp offset ends in a segfault
    (`BRepOffset_Inter2d`) when a curved face meets one other face along two edges. Such a part
    is never offset as it is now, only with the curved face split in two
-   (`shelling._meets_twice`, `surface_geom._uncrossed`). Check: `shell_corners_check.py`,
+   (`shelling._meets_twice`, `surface_geom._sharp_offset`). Check: `shell_corners_check.py`,
    `case_crashes`, `case_surfaces` (the old code ends in the crash).
 2. **A Shell came out half solid and nothing said so.** A round post (radius 10) with a flat cut on
    its upper half, 1 mm inside: hollow below, solid above (7091 mm3 of walls instead of

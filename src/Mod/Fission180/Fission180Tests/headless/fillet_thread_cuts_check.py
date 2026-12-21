@@ -280,7 +280,34 @@ def case_tapped_rim():
                 len(rim),
             )
             _blend(name, body, kind, amount, rim, plain, wanted, points)
+        wanted = plain.makeChamfer(0.7, circle)
+        for name in rim if size == "8" else ():
+            length = shape.getElement(name).Length
+            title = "H: chamfer 0.7, one edge of the rim picked (%s, %.2f long)" % (name, length)
+            _blend(title, body, "chamfer", 0.7, [name], plain, wanted, points)
+        _after_refusal(name="H: M%s" % size, base=body.Tip, rim=rim[:1])
         App.closeDocument(doc.Name)
+
+
+def _after_refusal(name, base, rim):
+    """A size that fits builds after one far too big was refused (the dialog's search for the
+    largest that fits begins so): each kind asked as the dialog asks."""
+    from fission180 import blend, fillet_robust
+
+    info = blend.ShapeInfo(base.Shape)
+    for kind, word in (("fillet", "radius"), ("chamfer", "distance")):
+        said = []
+        for amount in (40.0, 0.2, 1.0, 40.0, 0.6):
+            options = dict(blend.default_options(kind))
+            options[word] = amount
+            try:
+                with fillet_robust.source(base):
+                    blend.check_build(kind, info, rim, options)
+                said.append(True)
+            except blend.BlendError:
+                said.append(False)
+        good = said == [False, True, True, False, True]
+        _print(good, "%s: %s 40, 0.2, 1, 40, 0.6 in turn: %s" % (name, kind, said))
 
 
 def case_patterned():
@@ -350,6 +377,7 @@ def case_rod():
     slotted = blank.cut(Part.makeBox(12, 3, 12, V(-6, -1.5, 0))).Solids[0]
     _print(len(halves) == 2 and body.Tip.Shape.isValid(), "R: a threaded rod, a slot in its end")
     end = [e for e in slotted.Edges if e.BoundBox.ZMin > 30 - 1e-6]
+    _after_refusal("R", body.Tip, [top])
     points = _points(V(0, 0, 29.4), (5.1, 5.1, 0.6), 7, 700)
     for kind, amount in (("chamfer", 1.0), ("fillet", 0.8)):
         make = "makeFillet" if kind == "fillet" else "makeChamfer"

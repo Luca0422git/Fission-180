@@ -85,11 +85,18 @@ def main():
            "a box, 6 mm inside: still too thick (%s)" % why)
     shelled = shelling.build(box, [], {"inside": 2.0, "direction": "inside"})
     _print(abs(shelled.Volume - (1000 - 216)) < 1e-6, "a box, 2 mm inside: hollowed (%.3f)" % shelled.Volume)
+    moved = surface_geom.offset_faces(list(part.Faces), -0.5)
+    inner = Part.Solid(Part.Shell(moved.Faces))
+    walls = shelling.build(part, [], {"inside": 0.5, "direction": "inside"}).Volume
+    _print(
+        abs(part.Volume - abs(inner.Volume) - walls) < 1e-3 * walls,
+        "Offset surface of every face of the cut cylinder, 0.5 mm in: what Shell leaves inside",
+    )
     try:
-        surface_geom.offset_faces(list(part.Faces), -0.5)
+        surface_geom.offset_faces(list(post.Faces), 0.5)
         why = ""
     except Exception as exc:
         why = str(exc)
     _print("kernel cannot offset these faces" in why,
-           "Offset surface of every face of the cut cylinder: says the kernel gives up (%s)" % why)
+           "Offset surface of every face of the post with two flats: says the kernel gives up (%s)" % why)
     print("shell kernel done %d checks, %d bad" % (len(CHECKS), CHECKS.count(False)), flush=True)

@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 LIMIT = 900
-CASES = {"case_bracket": 7, "case_tapped_rim": 16, "case_patterned": 3, "case_rod": 5, "case_collar": 2}  # case: the least number of its checks
+CASES = {"case_bracket": 7, "case_tapped_rim": 30, "case_patterned": 3, "case_rod": 7, "case_collar": 2}  # case: the least number of its checks
 
 
 def _command():
