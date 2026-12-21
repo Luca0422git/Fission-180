@@ -368,8 +368,6 @@ def looks(body, entries, steps=None):
     solid or the entries change."""
     import json
 
-    from . import shape_id
-
     steps = solid_steps(body) if steps is None else steps
     key = (body.Document.Name, body.Name)
     stamp = (
