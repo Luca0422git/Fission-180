@@ -17,7 +17,7 @@ or Esc ends Measure only. It also ends when the sketch is finished."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, handles3d, hole_common, log, marker_core, measure, preview, taskui
+from . import commands, handles3d, hole_common, log, marker_core, measure, pointer, preview, taskui
 from . import neon_qss_panels, sketch_panel_buttons, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .neon_scene_core import Live
@@ -86,7 +86,7 @@ class _EscCloses(QtCore.QObject):
                 and event.type() == QtCore.QEvent.KeyPress
                 and event.key() == QtCore.Qt.Key_Escape
                 and not event.isAutoRepeat()
-                and QtWidgets.QApplication.activePopupWidget() is None
+                and pointer.open_popup() is None
                 and QtWidgets.QApplication.activeModalWidget() is None
             ):
                 panel = self.panel

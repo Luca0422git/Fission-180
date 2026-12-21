@@ -27,6 +27,7 @@ import FreeCAD as App
 
 from . import bodies, log, sheetmetal_bend as sb, sheetmetal_bend_core as core
 from . import merge_faces
+from . import sheetmetal_core as sheet_core
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -202,7 +203,7 @@ def closure_shape(
     if fd["side"].isSame(fs["side"]):
         raise sb.SheetMetalError("Both edges are on the same flange end; pick one on each flange.")
     gap = options.get("gap")
-    gap = miter_gap if gap is None else float(gap)
+    gap = sheet_core.seam_gap(miter_gap if gap is None else gap)
     alignment = options.get("alignment", "symmetric")
     if options.get("flip_overlap") and alignment == "overlap":
         fd, fs = fs, fd
@@ -266,7 +267,9 @@ def closure_shape(
             keep = sb.frame_box(
                 origin, fr["out"], ydir, sb.unit(zdir), -big, 0.0, -big, big, -big, big
             )
-            pieces.append(prism.common(keep))
+            piece = prism.common(keep)
+            other = fs if fr is fd else fd
+            pieces.append(_without_floor(shape, piece, fr, other, corner, thickness, big))
     else:
         raise sb.SheetMetalError("Alignment must be Symmetric Gap or Overlap.")
     pieces = [p for p in pieces if not p.isNull() and p.Volume > 1e-9]
@@ -333,10 +336,28 @@ def closure_shape(
     return closed
 
 
-def _bend_wedge(shape, frame, corner, thickness):
+def _without_floor(shape, piece, own, other, corner, thickness, big):
+    """An Overlap end piece without the floor it carries under the other flange's bend. In a
+    notched corner a flange's end lies in one plane with the notch's side, so the floor goes on
+    with the flange: that fills the notch, and must stop where the other bend starts. It ran on
+    under that bend, a lump of metal in the folded part that made it overlap itself on the flat
+    (no flat pattern of an overlapped corner)."""
+    if piece.isNull() or piece.Volume < 1e-9:
+        return piece
+    try:
+        zone = _bend_wedge(shape, other, corner, thickness, big).cut(
+            _bend_wedge(shape, own, corner, thickness, big)
+        )
+        # (what lies past the bend's start in the floor's own layer; the wall above it stays)
+        return piece.cut(zone)
+    except sb.SheetMetalError:
+        return piece  # (no bend at an end: no floor under one)
+
+
+def _bend_wedge(shape, frame, corner, thickness, along=None):
     """The zone of the flange's bend nearest the corner, as a solid: the sector between the
     bend's start and end planes (both through its axis), out to three times the bend's outer
-    radius and as far along the axis either side of the corner."""
+    radius and as far (or `along`) along the axis either side of the corner."""
     import Part
 
     best = None
@@ -360,14 +381,15 @@ def _bend_wedge(shape, frame, corner, thickness):
     axis = sb.unit(surf.Axis)
     u0, u1, v0, _v1 = face.ParameterRange
     reach = 3.0 * (surf.Radius + thickness)
-    foot = surf.Center + axis * (corner - surf.Center).dot(axis) - axis * reach
+    along = along or reach
+    foot = surf.Center + axis * (corner - surf.Center).dot(axis) - axis * along
     rays = []
     for u in (u0, 0.5 * (u0 + u1), u1):
         rel = surf.value(u, v0) - surf.Center
         rays.append(sb.unit(rel - axis * rel.dot(axis)))
     points = [foot] + [foot + ray * reach for ray in rays]
     sector = Part.Face(Part.makePolygon(points + points[:1]))
-    return sector.extrude(axis * (2.0 * reach))
+    return sector.extrude(axis * (2.0 * along))
 
 
 def trim_to_bend(solid, fd, fs, corner, thickness):

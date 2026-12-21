@@ -273,11 +273,43 @@ def keep_active(name):
         warn("could not make %s the active design again: %s" % (name, exc))
 
 
-def get_latest(component):
+def sync_bodies(component, other):
+    """A linked component holds the bodies its design has now: one made there since comes in,
+    one that is gone (deleted, used up by a Combine) goes, its joints with it. A body the
+    person deleted here stays deleted. Returns True when a body came or went."""
+    doc = component.Document
+    features = copy_features(component)
+    now = source_bodies(other)
+    if not now:
+        return False  # (an empty design: the component keeps what it shows)
+    names = {b.Name for b in now}
+    changed = False
+    for feature in features:
+        source = feature.Source
+        if source is not None and bodies.alive(source) and source.Name in names:
+            continue
+        old = copy_body(feature)
+        label = old.Label if old is not None else feature.Label
+        if old is not None:
+            bodies.remove_body(old)
+        doc.removeObject(feature.Name)
+        log("%s: %s is no longer in %s" % (component.Label, label, design_name(other.FileName)))
+        changed = True
+    have = {f.Source.Name for f in copy_features(component)}
+    for source in now:
+        if source.Name not in have:
+            _add_copy(doc, component, source)
+            log("%s: %s came in" % (component.Label, source.Label))
+            changed = True
+    return changed
+
+
+def get_latest(component, undo=True):
     """Fusion's Get Latest: bring a linked component up to date with the other design's saved
     file (read again from the file: changed by another program or another Fission 180), with
     the other components of this design that take the same file. Their copies are worked out
-    again. Returns True when `component`'s bodies changed. Raises ValueError with the reason
+    again, and bodies made or deleted there come and go here (sync_bodies). One undo step, unless
+    not `undo` (a design just opened). Returns True when `component`'s bodies changed. Raises ValueError with the reason
     when the design is not found or open with unsaved changes."""
     if not is_linked(component):
         raise ValueError("%s is not linked to another design." % component.Label)
@@ -294,18 +326,28 @@ def get_latest(component):
     before = [_volume(copy_body(f)) for f in copy_features(component)]
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     try:
-        _open_source(path)
+        other = _open_source(path)
     finally:
         keep_active(active)  # (reading the other design again makes it the active one)
     taking = same_source(component)
-    for comp in taking:
-        for feature in copy_features(comp):
-            if feature.Source is None or not bodies.alive(feature.Source):
-                _relink(doc, comp, feature)
-            feature.touch()
-    doc.recompute()
-    for comp in taking:
-        _set_stamp(comp, stamp(path))
+
+    def follow():
+        for comp in taking:
+            for feature in copy_features(comp):
+                if feature.Source is None or not bodies.alive(feature.Source):
+                    _relink(doc, comp, feature)
+                feature.touch()
+            sync_bodies(comp, other)
+        doc.recompute()
+        for comp in taking:
+            _set_stamp(comp, stamp(path))
+
+    if undo:
+        from . import transactions
+
+        transactions.step(doc, "Get Latest", follow)
+    else:
+        follow()
     after = [_volume(copy_body(f)) for f in copy_features(component)]
     changed = any(abs(a - b) > 1e-6 for a, b in zip(before, after)) or len(before) != len(after)
     log(
@@ -335,7 +377,7 @@ def on_opened(doc):
                     _set_stamp(comp, stamp(path))  # from now on its changes are told
                 continue
             if out_of_date(comp):
-                get_latest(comp)  # (and the others that take the same file)
+                get_latest(comp, undo=False)  # (and the others that take the same file)
                 updated += [c.Label for c in same_source(comp) if c.Label not in updated]
         except ValueError as exc:
             warn("linked %s: %s" % (comp.Label, exc))
@@ -592,7 +634,10 @@ def break_link(component):
             "The design %s is not found, so its features cannot be copied in. Put it back "
             "in the project folder first." % getattr(component, LINKED_FILE)
         )
+    from . import handover
+
     made = []
+    mapping = {}  # the name of what goes -> what stands for it from now on
     for feature, source in zip(features, sources):
         old = copy_body(feature)
         label = old.Label if old is not None else source.Label
@@ -617,12 +662,26 @@ def break_link(component):
         except Exception:
             pass
         if old is not None:
+            mapping[old.Name] = copied
+            for step in old.Group:
+                if step.TypeId == "PartDesign::FeatureBase" and copied.Tip is not None:
+                    mapping[step.Name] = copied.Tip
+        made.append(copied)
+    # its joints, sketches on its faces, drawings... go over to the body copied in, before the
+    # linked copy goes (deleting a body deletes its joints: Break Link took them all)
+    going = {o.Name for f in features for o in [f, copy_body(f)] if o is not None}
+    going |= set(mapping)
+    ties = handover.plan_ties(doc, mapping, {component.Name})
+    handover.retie(doc, ties, mapping)
+    handover.relink(doc, mapping, skip=going | {component.Name} | {b.Name for b in made})
+    for feature in features:
+        old = copy_body(feature)
+        if old is not None:
             bodies.remove_body(old)
         try:
             doc.removeObject(feature.Name)
         except Exception:
             pass
-        made.append(copied)
     component.removeProperty(LINKED_FILE)
     if LINKED_STAMP in component.PropertiesList:
         component.removeProperty(LINKED_STAMP)

@@ -195,6 +195,9 @@ class ProfilePicker:
     a face further on ends the extrusion there; a picked region is dropped by a click
     where it can be seen).
 
+    open_ends (Extrude, Revolve): sketches whose open ends get a red ring when there is not
+    one region to pick.
+
     A click that misses every region by a few pixels (NEAR_PIXELS) takes the region next
     to it, when no face of a part is under the mouse: a thin slot or a small hole is only a
     few pixels wide in a fitted view."""
@@ -210,6 +213,7 @@ class ProfilePicker:
         clicks_through=False,
         on_curve=None,
         through=False,
+        open_ends=(),
     ):
         from pivy import coin
 
@@ -294,6 +298,9 @@ class ProfilePicker:
                 if clicks_through:
                     self._let_clicks_through(obj)
         self.hovered = None
+        self.open_rings = None  # red rings where the sketches' outlines are open
+        if open_ends and not self.regions:
+            self._ring_open_ends(open_ends)
         if self.ghost_root is not None:
             self.root.addChild(self.ghost_root)
         view.getSceneGraph().addChild(self.root)
@@ -301,6 +308,17 @@ class ProfilePicker:
             ("SoMouseButtonEvent", view.addEventCallback("SoMouseButtonEvent", self._button)),
             ("SoLocation2Event", view.addEventCallback("SoLocation2Event", self._moved)),
         ]
+
+    def _ring_open_ends(self, sketches):
+        """No area at all to pick: the open ends of `sketches` are ringed in red
+        (sketch_open_ends.py), so the person sees where the outline is open."""
+        try:
+            from . import sketch_open_ends
+
+            self.open_rings = sketch_open_ends.Rings(self.root)
+            self.open_rings.show(sketch_open_ends.global_points(sketches))
+        except Exception as exc:
+            warn("open ends: %s" % exc)
 
     def _let_clicks_through(self, sketch):
         """The sketch's own drawing cannot be picked while the picker is on (a Coin pick

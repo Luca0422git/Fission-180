@@ -20,7 +20,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, flatpattern, log, sheetmetal_flat, taskui, ui_icon_path, warn
+from . import commands, flatpattern, log, os_files, sheetmetal_flat, taskui, ui_icon_path, warn
 from . import transactions
 from . import flatpattern_dxf as fdxf
 from . import sheetmetal_unfold as unfolder
@@ -509,7 +509,7 @@ class ExportPanel(taskui.Panel):
         try:
             self.written = flatpattern.export_dxf(self.fp, path, self.options())
         except Exception as exc:
-            self.message.setText("⚠ The DXF could not be written: %s" % exc)
+            self.message.setText("⚠ The DXF could not be written: %s" % os_files.problem(exc))
             return False
         commands.tell("Flat pattern saved as %s" % os.path.basename(self.written))
         return super().accept()
@@ -565,7 +565,7 @@ class ExportStepPanel(taskui.Panel):
         try:
             self.written = flatpattern.export_step(self.fp, target)
         except Exception as exc:
-            self.message.setText("⚠ The STEP file could not be written: %s" % exc)
+            self.message.setText("⚠ The STEP file could not be written: %s" % os_files.problem(exc))
             return False
         commands.tell("Flat pattern saved as %s" % os.path.basename(self.written))
         return super().accept()

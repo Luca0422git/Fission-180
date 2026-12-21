@@ -24,7 +24,7 @@ import subprocess
 import tempfile
 import time
 
-from . import log
+from . import log, os_files
 
 BIG_FACES = 1000  # faces from which a call goes outside (isValid of 1,700 faces: 5 s)
 TIMEOUT_S = 3600.0
@@ -107,6 +107,7 @@ def _outside(op, shapes, what, fuzzy=0.0):
             stdout=out,
             stderr=subprocess.STDOUT,
             cwd=folder,
+            **os_files.no_window(),
         )
         STATE["runs"] += 1
         done = os.path.join(folder, "done.json")

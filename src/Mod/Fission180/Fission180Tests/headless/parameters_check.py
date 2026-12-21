@@ -50,6 +50,12 @@ def holder(doc):
     return parameters.container(doc)
 
 
+def value(doc, name):
+    from fission180 import parameters
+
+    return [r["value"] for r in parameters.user_rows(doc) if r["name"] == name][0]
+
+
 def rectangle(doc, width=40.0, height=20.0):
     """A rectangle with an angled construction line and three dimensions after it."""
     import Part
@@ -536,6 +542,233 @@ def units_are_held(doc):
     expect(doc.UnitSystem == names[3] and design_units.remembered(doc) == 3, doc.UnitSystem)
     expect(design_units.hint(doc) == "Type a value (in), a parameter or a formula", "hint")
     expect(design_units.length_text(25.4, doc) == "1 in", design_units.length_text(25.4, doc))
+
+
+@case
+def no_endless_values(doc):
+    """(2026-12-21 hunt) "1/0", "1e400" and "sqrt(-1)" were taken: the parameter became inf
+    or nan. And a parameter another one divides by, set to 0, made that one infinite."""
+    from fission180 import parameters
+
+    parameters.add_user(doc, "w", "mm", "20")
+    parameters.add_user(doc, "k", "", "2")
+    parameters.add_user(doc, "h", "mm", "100 mm / k")
+    doc.recompute()
+    for text in ("1/0", "1e400", "sqrt(-1)", "1 mm / (k - k)"):
+        refused(lambda: parameters.set_user(doc, "w", text), "no finite value")
+        doc.recompute()
+        expect(near(value(doc, "w"), 20.0), "w after %r: %s" % (text, value(doc, "w")))
+    refused(lambda: parameters.set_user(doc, "w", "w + 1"), "from itself")
+    refused(lambda: parameters.set_user(doc, "w", "w +"), "it ends too early")
+    refused(lambda: parameters.set_user(doc, "k", "0"), "h would have no finite value")
+    doc.recompute()
+    expect(near(value(doc, "k"), 2.0) and near(value(doc, "h"), 50.0), (value(doc, "k"), value(doc, "h")))
+    refused(lambda: parameters.read(doc, "1/0", "length"), "no finite value")
+    parameters.set_user(doc, "k", "4")
+    doc.recompute()
+    expect(near(value(doc, "h"), 25.0), value(doc, "h"))
+
+def solid(doc, inch=False):
+    """The rectangle extruded 10 mm, in a millimetre or an inch design: (sketch, w, h, pad)."""
+    from fission180 import design_units
+
+    if inch:
+        design_units.set_units(doc, 3)
+    body = doc.addObject("PartDesign::Body", "Body")
+    sk, _angle, w, h, _extra = rectangle(doc)
+    body.addObject(sk)
+    pad = doc.addObject("PartDesign::Pad", "Pad")
+    body.addObject(pad)
+    pad.Profile = sk
+    pad.Length = 10
+    doc.recompute()
+    return sk, w, h, pad
+
+
+def change(doc, name, text):
+    """A user parameter changed the way Change Parameters does it: "" or why it was refused."""
+    from fission180 import parameters, parameters_core
+
+    return parameters.change_checked(
+        doc,
+        holder(doc),
+        parameters_core.prop_name(name),
+        lambda: parameters.set_user(doc, name, text),
+        "%s = %s" % (name, text),
+    )
+
+
+@case
+def inch_value_is_not_read_as_mm(doc):
+    """(2026-12-21 hunt) An inch design, a side "W - 0.5": W = 2 was refused ("its dimension
+    d2 would be -10.7 mm"): the check read the 2 typed as 2 mm. And the reason of a real
+    refusal was in millimetres."""
+    from fission180 import parameters
+
+    sk, w, _h, _pad = solid(doc, inch=True)
+    parameters.add_user(doc, "W", "in", "3")
+    row = [r for r in parameters.model_parameters(doc) if r["path"] == ".Constraints[%d]" % w][0]
+    parameters.set_model(doc, row, "W - 0.5", unit="in")
+    doc.recompute()
+    expect(change(doc, "W", "2") == "", "W = 2 in refused")
+    expect(near(size(sk)[0], 1.5 * 25.4, 1e-6), size(sk))
+    said = change(doc, "W", "0.25")
+    expect("-0.25 in" in said and "mm" not in said, said)
+    expect(near(value(doc, "W"), 50.8), value(doc, "W"))
+
+
+@case
+def words_that_are_no_value(doc):
+    """(2026-12-21 hunt) "Label", "Shape", "Group", "None" typed in a value box named a
+    property of whatever object came first in the design: a raw TypeError, or a value from
+    nowhere ("Visibility" was 1 mm). They are refused like any unknown name."""
+    from fission180 import parameters
+
+    solid(doc)
+    for _round in range(2):  # without, then with, user parameters in the design
+        for text in ("Label", "Visibility", "Shape", "Group", "Tip * 2", "None"):
+            refused(lambda: parameters.read(doc, text, "length"), "There is no parameter named")
+        for text in ("str(5)", "list(1;2)", "Pad.Label", "Pad.Shape"):
+            refused(lambda: parameters.read(doc, text, "length"), "'%s' is not" % text)
+        parameters.add_user(doc, "w", "mm", "20") if _round == 0 else None
+    # (FreeCAD's reader leaves out a sign it does not know: "w!" and "5 $" were w and 5)
+    for text in ("w!", "!w", "5 $", "w ~", "5 @"):
+        refused(lambda: parameters.read(doc, text, "length"), "cannot be part of a value")
+    refused(lambda: parameters.read(doc, "w % 0", "length"), "divides by zero")
+
+
+@case
+def names_freecad_keeps(doc):
+    """(2026-12-21 hunt) A parameter called Document or addProperty hid the design's own
+    working: no parameter could be listed or changed any more. Label gave FreeCAD's raw
+    "Property ... already exists". Refused, and nothing is left behind."""
+    from fission180 import parameters
+
+    parameters.add_user(doc, "w", "mm", "20")
+    for name in ("Document", "Label", "Name", "Visibility", "addProperty", "Fission180Units"):
+        refused(lambda: parameters.add_user(doc, name, "mm", "5"), "pick another name")
+        refused(lambda: parameters.rename_user(doc, "w", name), "pick another name")
+    expect([r["name"] for r in parameters.user_rows(doc)] == ["w"], parameters.user_rows(doc))
+
+
+@case
+def derive_lists_names_as_typed(doc):
+    """(2026-12-21 hunt) A parameter called W was offered as "F180_W" in the Derive dialog (the
+    name of its property: FreeCAD reads W as watts)."""
+    from fission180 import derive, parameters
+
+    parameters.add_user(doc, "W", "mm", "10")
+    doc.recompute()
+    rows = [r for r in derive.read_doc(doc)["rows"] if r["kind"] == "parameter"]
+    expect([r["label"] for r in rows] == ["W"], rows)
+
+
+@case
+def comment_undone(doc):
+    """(2026-12-21 hunt) A parameter's comment was no part of the undo step: Cancel kept it,
+    and Undo took back the step before it instead."""
+    from fission180 import parameters
+
+    doc.UndoMode = 1
+    parameters.add_user(doc, "w", "mm", "20", "first")
+    comment = lambda: parameters.user_rows(doc)[0]["comment"]
+    doc.openTransaction("Comment")
+    parameters.set_comment(doc, "w", 'h\u00e9 "<&>" \'')
+    doc.commitTransaction()
+    expect(comment() == 'h\u00e9 "<&>" \'', comment())
+    doc.undo()
+    expect(comment() == "first", "after Undo: %r" % comment())
+    doc.redo()
+    expect(comment() == 'h\u00e9 "<&>" \'', "after Redo: %r" % comment())
+    parameters.rename_user(doc, "w", "Width")
+    expect(comment() == 'h\u00e9 "<&>" \'', "after a rename: %r" % comment())
+    doc.openTransaction("Comment")
+    parameters.set_comment(doc, "Width", "")
+    doc.abortTransaction()
+    expect(comment() == 'h\u00e9 "<&>" \'', "after Cancel: %r" % comment())
+    path = os.path.join(tempfile.mkdtemp(), "comment.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    try:
+        got = parameters.user_rows(doc)[0]["comment"]
+        expect(got == 'h\u00e9 "<&>" \'', "opened again: %r" % got)
+        parameters.remove_user(doc, "Width")
+        parameters.add_user(doc, "Width", "mm", "1", "new")
+        expect(parameters.user_rows(doc)[0]["comment"] == "new", "an old comment came back")
+    finally:
+        App.closeDocument(doc.Name)
+    return "closed"
+
+
+@case
+def whole_quantities(doc):
+    """(2026-12-21 hunt) A pattern's quantity typed as 0, -2 or 2.6 became 1, 1 and 3 without
+    a word."""
+    from fission180 import parameters
+
+    solid(doc)
+    pattern = doc.addObject("PartDesign::LinearPattern", "Pattern")
+    doc.Body.addObject(pattern)
+    pattern.Originals = [doc.Pad]
+    pattern.Direction = (doc.Body.Origin.OriginFeatures[0], [""])
+    pattern.Length = 100
+    pattern.Occurrences = 3
+    doc.recompute()
+    row = [r for r in parameters.model_parameters(doc) if r["path"] == "Occurrences"][0]
+    for text in ("2.6", "0", "-2"):
+        refused(lambda: parameters.set_model(doc, row, text), "whole number")
+        expect(pattern.Occurrences == 3, "%s: %s" % (text, pattern.Occurrences))
+    parameters.set_model(doc, row, "4")
+    expect(pattern.Occurrences == 4, pattern.Occurrences)
+
+
+
+@case
+def renamed_dimension_stays_its_parameter(doc):
+    """(2026-12-21 hunt) `Width = 40` typed into a dimension makes the dimension that
+    parameter. Renamed in Change Parameters, the sketch still knew only the old name: a number
+    typed into the dimension later unlinked it instead of setting the parameter."""
+    from fission180 import parameters, sketch_named_dimensions as named
+
+    doc.UndoMode = 1
+    sk, w, _h, _pad = solid(doc)
+    parameters.add_user(doc, "Width", "mm", "40")
+    parameters.set_expression(sk, ".Constraints[%d]" % w, "Parameters.Width")
+    named.remember(sk, "Width")
+    expect(named.owned(sk, w) == "Width", named.owned(sk, w))
+    doc.openTransaction("Rename")
+    parameters.rename_user(doc, "Width", "Wide")
+    doc.commitTransaction()
+    expect(named.owned(sk, w) == "Wide", "after the rename: %s" % named.owned(sk, w))
+    doc.undo()
+    expect(named.owned(sk, w) == "Width", "after Undo: %s" % named.owned(sk, w))
+
+
+@case
+def deleted_step_leaves_values(doc):
+    """(2026-12-21 hunt) An Extrude deleted while a parameter and another sketch were worked
+    out from its size: their formulas named a step that was gone, the parameter was broken
+    for good. They keep the values they had, as plain numbers; Undo brings all of it back."""
+    from fission180 import delete, model_names, parameters
+
+    doc.UndoMode = 1
+    _sk, _w, _h, pad = solid(doc)
+    model_names.keep_all(doc)
+    parameters.add_user(doc, "twice", "mm", "d4 * 2")
+    parameters.add_user(doc, "more", "mm", "twice + 1")
+    doc.recompute()
+    expect(near(value(doc, "twice"), 20.0), parameters.user_rows(doc))
+    delete.run(doc, delete.plan([(pad, "")]))
+    expect(doc.getObject("Pad") is None, "the Extrude is still there")
+    rows = {r["name"]: r for r in parameters.user_rows(doc)}
+    expect(rows["twice"]["shown"] == "20 mm" and rows["more"]["shown"] == "twice + 1 mm", rows)
+    expect("Invalid" not in holder(doc).State, holder(doc).State)
+    expect(near(value(doc, "more"), 21.0), rows)
+    doc.undo()
+    doc.recompute()
+    rows = {r["name"]: r for r in parameters.user_rows(doc)}
+    expect(rows["twice"]["expression"] == "d4 * 2", rows)
 
 
 def main():
