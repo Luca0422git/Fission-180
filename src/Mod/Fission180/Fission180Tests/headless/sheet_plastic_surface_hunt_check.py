@@ -376,7 +376,18 @@ def sweep_round_a_tight_bend():
         _near("...the surface", _shape(skin).Area, 10 * math.pi * way)
 
 
-CASES = [tray_without_a_gap, overlapped_corner, faces_at_inside_corners, mitered_ruled_corners, sweep_round_a_tight_bend, rest_on_a_closed_box, groove_takes_the_wall, rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
+def trim_with_a_sketch_in_the_same_body():
+    """A patch, then a circle drawn on it (the sketch goes into the patch's body): Trim with
+    the whole sketch said it "does not cut this surface into pieces"."""
+    plate = _surface("patch", [{"sketch": _curves(SQUARE)}])
+    circle = _curves({"circle": [5, 10, 2]})
+    made = _call("surface", kind="trim", refs=[{"sketch": circle}],
+                 remove=[{"step": plate, "at": [5, 10, 0]}])
+    _print(made is not None, "the circle trims the patch: " + _state["text"][:110])
+    _near("...a hole of radius 2 in it", _shape(plate).Area, 600 - 4 * math.pi)
+
+
+CASES = [trim_with_a_sketch_in_the_same_body, tray_without_a_gap, overlapped_corner, faces_at_inside_corners, mitered_ruled_corners, sweep_round_a_tight_bend, rest_on_a_closed_box, groove_takes_the_wall, rule_values, library_rule_changed, scraps_are_no_bends, short_bends_stay,
          bend_without_length, contour_across_itself, plate_with_holes]
 
 
