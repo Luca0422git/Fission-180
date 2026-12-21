@@ -83,6 +83,19 @@ def finish():
 finish.done = lambda: h.in_sketch() is None
 
 
+def on_a_face_selected_first():
+    """The face selected before Create Sketch: the sketch opens at once, its own step still open
+    (FreeCAD closes it with the next one); Ctrl+Z then."""
+    s["closed"] = 0
+    Gui.Selection.clearSelection()
+    lid = t.doc().getObject(sweep.s["lid"])
+    Gui.Selection.addSelection(lid.Tip, "Face6")
+    h.ribbon("Create Sketch")
+
+
+on_a_face_selected_first.done = lambda: h.in_sketch() is not None
+
+
 def whole():
     doc = t.doc()
     for key in ("body", "lid"):
@@ -90,8 +103,22 @@ def whole():
         h.check("%s shows" % key, body.ViewObject.Visibility and body.Tip.ViewObject.Visibility)
 
 
+def again(fn, name):
+    def step():
+        fn()
+
+    step.__name__ = name
+    step.done = getattr(fn, "done", lambda: True)
+    return step
+
+
+def whole_again():
+    whole()
+
+
 h.run(
     "sketch_undo_too_far",
-    [setup, start, pick, undo_three, draw, undo_circle, finish, whole],
+    [setup, start, pick, undo_three, draw, undo_circle, finish, whole]
+    + [on_a_face_selected_first, again(undo_three, "undo_three_again"), again(finish, "finish_again"), whole_again],
     paced_by="state",
 )
