@@ -263,8 +263,8 @@ def replace(base, sources, target, refine=True, report=None):
         return parallel
     if len(sources) == 1 and _at_right_angles(sources[0], target):
         raise ReplaceFaceError(
-            "The target stands at a right angle to the face, so the face cannot be moved onto "
-            "it. Pick a target the face looks at, or turn the face less far."
+            "The target stands at a right angle to the face: it does not lie in front of or "
+            "behind it. Pick a target the face looks at, or turn the face less far."
         )
     turned = _turned(base, sources, target, refine)
     if turned is not None:
