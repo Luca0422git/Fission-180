@@ -7,7 +7,7 @@ folded: tool settings, solver messages, constraint and element lists). FreeCAD's
 beside it says what FreeCAD's solver line said (left to define, fully constrained, and
 conflicting, broken, redundant or partly redundant constraints numbered from 0, as the AI
 tools and the timeline number them; a click shows them, or selects what can still move), so
-that line, which counts from 1, is hidden (SOLVER_LINE).
+the box with that line, which counts from 1, is hidden (SOLVER_LINE).
 
 Rows (Fusion's order): Linetype (construction), Look At, Sketch Grid, Snap, Slice,
 Show Profile, Show Points, Show Dimensions, Show Constraints, Show Projected
@@ -62,11 +62,12 @@ STYLE = STYLE.replace("CHECK", ui_icon_path("palette_check").replace("\\", "/"))
 HIDDEN_SECTIONS = ("SketcherGui::TaskSketcherConstraints", "SketcherGui::TaskSketcherElements")
 # FreeCAD's solver line in its "Sketch Edit" box ("Redundant constraints: (34)", counted from 1)
 # and its link: the palette's note says the same, counted from 0 as get_sketch and the timeline
-# count (2026-12-16: both were on screen, "(34)" next to "#33"). Hidden while the palette is
-# there; the box's Update and settings buttons (Auto-update, grid and snap size, rendering
-# order: the palette has none of them) stay.
+# count (2026-12-16: both were on screen, "(34)" next to "#33"). Without that line the box was
+# two bare icons that mean nothing to a beginner, under the palette all the time (2026-12-21):
+# the whole box is hidden while the palette is there. (Its buttons: Update, which Fission does by
+# itself, and FreeCAD's settings; the grid's size is in the navigation bar's Grid Settings.)
 SOLVER_LINE = "SketcherGui::TaskSketcherMessages"
-SOLVER_LINE_LABELS = ("labelStatus", "labelStatusLink")
+SOLVER_LINE_LABEL = "labelStatus"
 
 
 class Palette(theme.OwnBackground, QtWidgets.QFrame):
@@ -417,7 +418,7 @@ def _solver_line():
         main = Gui.getMainWindow()
         for box in main.findChildren(QtWidgets.QWidget):
             if box.metaObject().className() == SOLVER_LINE:
-                return box.findChild(QtWidgets.QLabel, SOLVER_LINE_LABELS[0])
+                return box.findChild(QtWidgets.QLabel, SOLVER_LINE_LABEL)
     except Exception:
         pass
     return None
@@ -680,13 +681,11 @@ def install(session):
                     control.setVisible(False)
                     palette.hidden.append(control)
             elif name == SOLVER_LINE:
-                # its solver line counts from 1; the palette's note says it all from 0
-                for label_name in SOLVER_LINE_LABELS:
-                    label = control.findChild(QtWidgets.QWidget, label_name)
-                    if label is not None and not label.isHidden():
-                        label.setVisible(False)
-                        palette.hidden.append(label)
-                palette.solver_label = control.findChild(QtWidgets.QLabel, SOLVER_LINE_LABELS[0])
+                # the palette's note says all it said
+                if not control.isHidden():
+                    control.setVisible(False)
+                    palette.hidden.append(control)
+                palette.solver_label = control.findChild(QtWidgets.QLabel, SOLVER_LINE_LABEL)
     except Exception:
         pass
     return palette
