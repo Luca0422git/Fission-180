@@ -467,10 +467,70 @@ def check_scale():
         App.closeDocument(doc.Name)
 
 
+def check_once():
+    """A step asked again with nothing changed is not worked out again (OK after a preview took
+    as long as the preview); whatever did change is."""
+    import FreeCAD as App
+
+    print("mesh hunt start once", flush=True)
+    doc = App.newDocument("OnceHunt")
+    doc.UndoMode = 1
+    times = [0]
+    real = mesh.compute
+
+    def counted(*args):
+        times[0] += 1
+        return real(*args)
+
+    def again():
+        times[0] = 0
+        for o in (step, after):
+            o.touch()
+        doc.recompute()
+        return times[0], round(mesh.volume(mesh.global_mesh(after)), 1)
+
+    mesh.compute = counted
+    try:
+        body = doc.addObject("Mesh::Feature", "Box")
+        body.Mesh = Mesh.createBox(10, 10, 10)
+        tool = doc.addObject("Mesh::Feature", "Tool")
+        tool.Mesh = Mesh.createBox(4, 4, 4)
+        step = mesh.new_step(doc, "MeshScale", body)
+        step.Factor = 2
+        after = mesh.new_step(doc, "MeshCombine", step)
+        after.Tools = [tool]
+        after.Operation = "Cut"
+        doc.recompute()
+        _print(again() == (0, 7936.0), "nothing changed: not worked out again")
+        doc.openTransaction("factor")
+        step.Factor = 1
+        doc.commitTransaction()
+        got = again()
+        _print(got == (2, 936.0), "its value changed: (steps worked out, mm3) %s" % (got,))
+        doc.undo()
+        got = again()
+        _print(got == (2, 7936.0), "undone: %s" % (got,))
+        doc.redo()
+        got = again()
+        _print(got == (2, 936.0), "redone: %s" % (got,))
+        tool.Mesh = Mesh.createBox(2, 2, 2)
+        got = again()
+        _print(got == (1, 992.0), "the tool body's mesh changed: %s" % (got,))
+        tool.Placement = App.Placement(App.Vector(5, 0, 0), App.Rotation())
+        got = again()
+        _print(got == (1, 996.0), "the tool body moved: %s" % (got,))
+        step.Mesh = Mesh.createBox(1, 1, 1)
+        got = again()
+        _print(got[1] == 996.0, "a step's own mesh spoiled: worked out again: %s" % (got,))
+    finally:
+        mesh.compute = real
+        App.closeDocument(doc.Name)
+
+
 CASES = {"read": check_read, "files": check_files, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
          "remesh": check_remesh, "convert": check_convert, "groups": check_groups,
          "pieces": check_pieces, "components": check_components,
-         "scale": check_scale}
+         "scale": check_scale, "once": check_once}
 
 
 def main(names=None):

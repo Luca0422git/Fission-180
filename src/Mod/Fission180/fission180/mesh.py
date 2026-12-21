@@ -381,8 +381,11 @@ class _HealthWatch:
             name = doc.Name
             for key in [k for k in _HEALTH if k[0] == name]:
                 _HEALTH.pop(key, None)
+            _COUNTER[0] += 1
+            _CHANGES[name] = _COUNTER[0]
         except Exception:
             _HEALTH.clear()
+            _CHANGES.clear()
 
     def slotCreatedDocument(self, doc):
         self._forget_document(doc)
@@ -400,8 +403,24 @@ class _HealthWatch:
         self._forget_document(doc)
 
 
+# (document, object) -> a number that is new each time that object's mesh changes, and document
+# -> one that is new when it undoes, redoes, opens or closes (MeshStep.execute, _same_as_done)
+_CHANGES = {}
+_COUNTER = [0]
+
+
 def _forget_note(doc_name, name):
     _HEALTH.pop((doc_name, name), None)
+    _COUNTER[0] += 1
+    _CHANGES[(doc_name, name)] = _COUNTER[0]
+
+
+def _mesh_state(obj):
+    """What tells one state of an object's mesh from another in this session, or None."""
+    if not _health_watched():
+        return None
+    doc = obj.Document.Name
+    return _CHANGES.get(doc, 0), _CHANGES.get((doc, obj.Name), 0)
 
 
 def _health_watched():
@@ -2386,12 +2405,18 @@ class MeshStep:
         step_kind = kind(obj)
         try:
             rebase(obj)
+            asked = _asked(obj, step_kind)
+            if asked is not None and _cache(obj).get("done") == (asked, _mesh_state(obj)):
+                return  # (OK after a preview, or a step touched for nothing: as it is)
+            _cache(obj).pop("done", None)
             result, groups, info = compute(obj, step_kind)
             _set_result(obj, result)
             _set_groups(obj, groups)
             _note(obj, "")
             if obj.StepInfo != (info or ""):
                 obj.StepInfo = info or ""
+            if asked is not None:
+                _cache(obj)["done"] = (asked, _mesh_state(obj))
         except MeshError as exc:
             _pass_through(obj)
             _note(obj, str(exc))
@@ -2399,6 +2424,58 @@ class MeshStep:
             warn("%s: %s" % (obj.Label, exc))
             _pass_through(obj)
             _note(obj, "This step could not be computed (%s)." % exc)
+
+
+# what a step writes itself, and what has no part in its result
+_NOT_ASKED = {
+    "Mesh", "FaceGroups", "FaceColors", "StepInfo", "Label", "Label2", "Visibility", "Proxy",
+    "ExpressionEngine", STEP_LABEL, WARNING, "Source", "Tools", "Plane",
+}
+
+
+def _asked(obj, step_kind):
+    """Everything a step's result comes from: its values, the bodies it reads (which mesh, where,
+    their face groups) and where its component stands. The same again: the same result. None:
+    always worked out (a solid's Tessellate, a piece, which only copies)."""
+    if step_kind in ("Tessellate", PIECE):
+        return None
+
+    def plain(value):
+        if hasattr(value, "toMatrix"):
+            return tuple(value.toMatrix().A)
+        if hasattr(value, "Value"):
+            return float(value.Value)
+        if isinstance(value, (list, tuple)):
+            return tuple(plain(v) for v in value)
+        if hasattr(value, "x") and hasattr(value, "z"):
+            return (value.x, value.y, value.z)
+        return value if isinstance(value, (str, int, float, bool, type(None))) else repr(value)
+
+    def body(source):
+        state = _mesh_state(source)
+        if state is None:
+            raise LookupError("meshes are not watched")
+        groups = tuple(getattr(source, "FaceGroups", []) or [])
+        return source.Name, state, plain(global_placement(source)), hash(groups), len(groups)
+
+    try:
+        values = tuple(
+            (name, plain(getattr(obj, name)))
+            for name in sorted(obj.PropertiesList)
+            if name not in _NOT_ASKED
+        )
+        read = [obj.Source] + (list(obj.Tools) if step_kind == "MeshCombine" else [])
+        return (
+            values,
+            tuple(body(o) for o in read),
+            cut_plane(obj) if step_kind == "MeshPlaneCut" else None,
+            plain(container_placement(obj)),
+            bool(bodies.is_suppressed(obj)),
+            held(obj),
+            repr(pending(obj)),
+        )
+    except Exception:
+        return None
 
 
 def _note(obj, text):
