@@ -757,15 +757,21 @@ class Manipulator:
                 faces.numVertices.setValues(0, 1, [4])
 
     def plane_at(self, pos):
-        """The manipulator plane under widget pixel `pos`, or None."""
+        """The manipulator plane under widget pixel `pos`, or None. Seen from some sides the
+        squares overlap on the screen: the one whose middle is nearest is meant (always
+        taking the first, a click right in the middle of ZX drew on XY)."""
         if not self.corners:
             return None
         v = View3D(self.session)
+        best = None
         for plane in core.PLANES:
             poly = [v.screen(p) for p in self.corners[plane]]
             if core.point_in_polygon(pos.x(), pos.y(), poly):
-                return plane
-        return None
+                x, y = (sum(c[i] for c in poly) / len(poly) for i in (0, 1))
+                d = math.hypot(x - pos.x(), y - pos.y())
+                if best is None or d < best[0]:
+                    best = (d, plane)
+        return best[1] if best else None
 
     def remove(self):
         try:

@@ -11,6 +11,8 @@ A sketch on XY seen from a corner, 3D Sketch on.
      8, then 0 typed: back where it was ("more than 0" was said)
   C  Ctrl+Z takes the line away: the arrows go with its point
   D  Ctrl+Z until nothing is left to undo: the sketch stays open, still in 3D Sketch
+  E  L, seen from a side where the manipulator's squares overlap on the screen: a click in the
+     middle of its ZX square draws on ZX (it drew on XY)
 """
 
 import FreeCAD as App
@@ -156,6 +158,17 @@ def d_check():
     h.check("D ...still in 3D Sketch", layer() is not None and layer().on)
 
 
+def e_line():
+    h.view().setViewDirection((-0.2, 1.0, -1.0))
+    h.view_still()
+    h.press("l")
+
+
+def e_check():
+    h.check("E the ZX plane is taken", layer().plane == "ZX", layer().plane)
+    h.press(QtCore.Qt.Key_Escape)
+
+
 def finish():
     h.ribbon("Finish Sketch")
 
@@ -192,6 +205,9 @@ h.run(
             undo,
             undo,
             d_check,
+            e_line,
+            zx_plane,
+            e_check,
             finish,
         ]
     ),
