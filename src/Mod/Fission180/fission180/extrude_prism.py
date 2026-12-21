@@ -976,7 +976,8 @@ def _moved(shapes, vec):
 def build(faces, normal, spec, reach=(), wires=()):
     """The full prism. spec keys: side_type ("One side" | "Two sides" | "Symmetric"),
     reversed, start_offset, type, length, taper, target, extend, offset, type2, length2,
-    taper2, target2, extend2, offset2, holes (HOLES; "legacy" when not given), and for a thin
+    taper2, target2, extend2, offset2, within (Two sides that go the same way: what lies between
+    their ends, with the taper and the wall of the side that goes further), holes (HOLES; "legacy" when not given), and for a thin
     extrude "thin": {"location", "thickness", "location2", "thickness2"} (`wires`: the open
     curves of a thin extrude's profile)."""
     normal = App.Vector(normal).normalize()
@@ -1003,6 +1004,8 @@ def build(faces, normal, spec, reach=(), wires=()):
 
     direction = normal * (-1.0 if spec.get("reversed") else 1.0)
     side_type = spec.get("side_type", "One side")
+    if side_type == "Two sides" and spec.get("within"):
+        return _between(sections, direction, spec, reach, holes)
     parts = []
     if side_type == "Symmetric":
         half = float(spec.get("length", 0.0)) / 2.0
@@ -1058,3 +1061,52 @@ def build(faces, normal, spec, reach=(), wires=()):
     if prism.isNull() or prism.Volume < TOL:
         raise PrismError("The extrusion has no volume.")
     return prism
+
+
+def _between(sections, direction, spec, reach, holes):
+    """Two Sides that go the same way (Fusion: 10 and -5): the longer one's prism without its
+    start, up to where the shorter one ends."""
+    second = float(spec.get("length2", 0.0))
+    first = float(spec.get("length", 0.0))
+    by_length = spec.get("type", "Length") == "Length"
+    if by_length and abs(first - second) < TOL:
+        raise PrismError("Both sides end in the same place, so nothing is left between them.")
+    if by_length and second > first:
+        faces, near = sections(second=True), first
+        whole = side(faces, direction, "Length", second, spec.get("taper2", 0.0), holes=holes)
+    else:
+        faces, near = sections(), second
+        whole = side(
+            faces,
+            direction,
+            spec.get("type", "Length"),
+            first,
+            spec.get("taper", 0.0),
+            spec.get("target"),
+            reach,
+            spec.get("extend", ""),
+            spec.get("offset", 0.0),
+            holes,
+        )
+    start = _section_faces(faces)[0].CenterOfMass
+    size = whole.BoundBox.DiagonalLength * 2.0 + near + 10.0
+    u, v = _across(direction)
+    corner = start + direction * near - (u + v) * size
+    square = Part.makePolygon(
+        [corner, corner + u * 2 * size, corner + (u + v) * 2 * size, corner + v * 2 * size, corner]
+    )
+    kept = whole.cut(Part.Face(square).extrude(direction * -(near + size)))
+    if kept.isNull() or kept.Volume < TOL:
+        raise PrismError("Side one ends before the end of side two: nothing is left between them.")
+    try:
+        kept = merge_faces.refined(kept)
+    except Exception:
+        pass
+    return kept
+
+
+def _across(direction):
+    """Two directions square to `direction` and to each other."""
+    helper = App.Vector(1, 0, 0) if abs(direction.x) < 0.9 else App.Vector(0, 1, 0)
+    u = direction.cross(helper).normalize()
+    return u, direction.cross(u).normalize()

@@ -488,7 +488,19 @@ class RatioBox(QtWidgets.QDoubleSpinBox):
             # A formula is being typed: let it be (FormulaInput reads it when typing ends;
             # the box itself keeps its last number).
             return (QtGui.QValidator.Intermediate, text, pos)
+        if self.formulas and self._outside(text):
+            # "2", "-1": typed as it is and refused with the reason (RatioField.refuses). The
+            # box let only some of the keys through ("5 mm" came out as "mm", "-1" as "-").
+            return (QtGui.QValidator.Intermediate, text, pos)
         return super().validate(text.replace(",", "."), pos)
+
+    def _outside(self, text):
+        if text.strip() == "-":
+            return True
+        try:
+            return not self.minimum() <= float(text.replace(",", ".")) <= self.maximum()
+        except ValueError:
+            return False
 
     def valueFromText(self, text):
         try:
@@ -505,6 +517,12 @@ class RatioField:
 
     def __init__(self, box):
         self.widget = box
+
+    def refuses(self, value):
+        """Why the box cannot hold a number, or ''."""
+        if self.widget.minimum() <= value <= self.widget.maximum():
+            return ""
+        return "The distance is a share of the path: type a number from 0 to 1 (1 is all of it)."
 
     def parse(self, text):
         try:

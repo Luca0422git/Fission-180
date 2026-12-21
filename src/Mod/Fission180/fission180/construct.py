@@ -1680,19 +1680,9 @@ def read(datum):
 def _unturned(text):
     """The formula as typed, from "-(formula)" (what a plane that counts Fusion's way on
     the Front plane keeps on its offset)."""
-    stripped = text.strip()
-    if stripped.startswith("-"):
-        inner = stripped[1:].strip()
-        if inner.startswith("(") and inner.endswith(")"):
-            depth = 0
-            for i, char in enumerate(inner):
-                depth += char == "("
-                depth -= char == ")"
-                if depth == 0 and i < len(inner) - 1:
-                    break  # "-(a) + (b)": the first bracket closes before the end
-            else:
-                return inner[1:-1].strip()
-    return "-(%s)" % stripped  # (changed by hand since: still the same value)
+    from .parameters_core import without_factor
+
+    return without_factor(text, -1)
 
 
 def guess_key(datum):

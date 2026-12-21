@@ -358,9 +358,10 @@ class FormulaInput:
             if got.plain:
                 self.field.take(got.value)
                 panel.formula_cleared(self.key)
-                return True
-            self.field.set_value(got.value)
-            panel.formula_typed(self.key, got.formula, got.value)
+            else:
+                self.field.set_value(got.value)
+                panel.formula_typed(self.key, got.formula, got.value)
+            self._taken()
             return True
         except Exception as exc:
             from . import warn
@@ -368,24 +369,42 @@ class FormulaInput:
             warn("value %r: %s" % (text, exc))
             return False
 
-    def _read(self, text):
+    def _hold(self, value):
+        """The box keeps a value typed in another unit than it shows exactly: "10 mm" in a
+        design in inches is shown "0.39 in", and FreeCAD's box read that back as 9.906 mm."""
+        hold = getattr(self.field, "hold", None)
+        if hold is not None:
+            hold(value)
+
+    def _taken(self):
+        from . import taskui
+
+        taskui.value_taken(self.field)
+
+    def _read(self, text, typed_here=False):
         """What was typed, understood the one way every value box does (parameters.read: a
         number in the design's units, a parameter, a formula with Fusion's unit rules, or
         `Name = value`, which makes the user parameter inside the dialog's undo step). None
         when it is no value: the panel was told why."""
-        from . import parameters, parameters_core
+        from . import parameters, parameters_core, taskui
 
         panel = self.panel
         try:
             # (the dialog remembers what its boxes made: parameters.dialog_ended)
-            return parameters.read_in_dialog(panel.doc, text, self.unit, box=self)
+            got = parameters.read_in_dialog(panel.doc, text, self.unit, box=self)
+            refuses = getattr(self.field, "refuses", None)  # (a box with a range of its own)
+            why = refuses(got.value) if refuses is not None else ""
+            if why:
+                raise parameters_core.ParameterError(why)
+            return got
         except parameters_core.ParameterError as exc:
             put_back = getattr(self.field, "put_back", None)
-            if put_back is not None and self.raw is None:
+            if put_back is not None and typed_here:
                 # (first: the dialog takes the old value again, then it is told why. "45 deg"
                 # typed for a distance was refused and yet made it 45 mm, 2026-12-21 hunt)
                 put_back()
             panel.formula_failed(self.key, str(exc))
+            taskui.value_refused(self.field, str(exc))
             return None
 
     def _finished(self):
@@ -397,23 +416,18 @@ class FormulaInput:
         try:
             if not text.strip("= "):
                 panel.formula_cleared(self.key)
+                self._taken()
                 return
-            got = self._read(text)
+            got = self._read(text, typed_here=True)
             if got is None:
                 return
-            from . import taskui
-
             if got.plain:
+                self._hold(got.value)
                 panel.formula_cleared(self.key)
-                if isinstance(self.field, taskui.DistanceField) and (
-                    abs(self.field.value() - got.value) > 1e-9
-                ):
-                    # (FreeCAD's box reads its own rounded text again when the focus leaves
-                    # it: "12.34567 mm" typed was kept as 12.35, 2026-12-21 hunt)
-                    self.field.take(got.value)
-                return
-            self.field.set_value(got.value)
-            panel.formula_typed(self.key, got.formula, got.value)
+            else:
+                self.field.set_value(got.value)
+                panel.formula_typed(self.key, got.formula, got.value)
+            self._taken()
         except Exception as exc:
             from . import warn
 

@@ -529,7 +529,7 @@ def thread_circles(view):
         for feature in _holes_of(body):
             try:
                 specs = hole.cosmetic_threads(feature)
-                through = feature.DepthType == "ThroughAll"
+                through = hole.goes_through(feature)
             except Exception:
                 continue
             for spec in specs:

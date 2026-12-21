@@ -621,6 +621,7 @@ class ExtrudePanel(
         self.profiles = []
         self.options = dict(extrude.DEFAULTS)
         self.options["measurement"] = "half"  # Fusion's default for Symmetric
+        self.options["signed_sides"] = True  # each side's arrow and number have their own way
         if feature is None:
             # Fusion's Extrude starts at 0: nothing pops out before you drag the arrow or
             # type a distance (Luca, R5). extrude.DEFAULTS keeps 10 for scripts.
@@ -662,7 +663,7 @@ class ExtrudePanel(
             try:
                 self.profiles, read = extrude.read(feature)
                 self._read_bodies(read)
-                self.options.update(read)
+                self.options.update(extrude.signed_sides(read))
                 # A whole-sketch profile shows as its areas, each one can be dropped.
                 self.profiles = extrude.expand_whole(self.profiles)
             except Exception as exc:
@@ -752,7 +753,6 @@ class ExtrudePanel(
         self.wall_location_label = QtWidgets.QLabel("Wall Location")
         form.addRow(self.wall_location_label, self.wall_location)
         self.wall_thickness = DistanceField(self.options["wall_thickness"], on_change=self._typed)
-        self.wall_thickness.widget.setProperty("minimum", 0.0)
         self.wall_thickness_label = QtWidgets.QLabel("Wall Thickness")
         form.addRow(self.wall_thickness_label, self.wall_thickness.widget)
         self.side2_label = QtWidgets.QLabel("<b>Side Two</b>")
@@ -782,7 +782,6 @@ class ExtrudePanel(
         self.wall_location2_label = QtWidgets.QLabel("Wall Location")
         form.addRow(self.wall_location2_label, self.wall_location2)
         self.wall_thickness2 = DistanceField(self.options["wall_thickness2"], on_change=self._typed)
-        self.wall_thickness2.widget.setProperty("minimum", 0.0)
         self.wall_thickness2_label = QtWidgets.QLabel("Wall Thickness")
         form.addRow(self.wall_thickness2_label, self.wall_thickness2.widget)
         self.operation = _combo(OPERATION_LABELS, self.options["operation"])
@@ -802,6 +801,7 @@ class ExtrudePanel(
         self.formula_inputs = [
             preview.FormulaInput(self, key, field)
             for key, field in (
+                ("start_offset", self.start_offset),
                 ("distance", self.distance),
                 ("distance2", self.distance2),
                 ("taper", self.taper),
@@ -1145,6 +1145,7 @@ class ExtrudePanel(
         "wall_thickness2": "Wall Thickness (side two)",
         "object_offset": "Offset",
         "object_offset2": "Offset (side two)",
+        "start_offset": "Start Offset",
     }
 
     def show_formulas(self):
@@ -1172,6 +1173,7 @@ class ExtrudePanel(
             "distance": self._distance_typed,
             "distance2": self._distance2_typed,
             "taper": self._taper_typed,
+            "start_offset": self._offset_typed,
         }.get(key, self._typed)
         handler(value)
         self.show_formulas()
@@ -2131,7 +2133,7 @@ class ExtrudePanel(
         again = self._again("distance2", value, released)
         self.drop_formula("distance2")
         snap = self._drag_snap("distance2")
-        value = snap[0] if snap is not None else round(max(value, 0.0), 2)
+        value = snap[0] if snap is not None else round(value, 2)  # (below 0: side one's way)
         if self._snapped("distance2", self.distance2, value, snap) and not again:
             self._changed(live=True)
         elif again and not self._timer.isActive():
@@ -2165,6 +2167,7 @@ class ExtrudePanel(
         return not (same and held and snap is not None)
 
     def _offset_dragged(self, value):
+        self.drop_formula("start_offset")
         self._quiet = True
         try:
             self.start_offset.set_value(round(value, 2))
@@ -2349,6 +2352,8 @@ class ExtrudePanel(
                 return None
         if o["start"] == "object" and not o.get("start_object"):
             return None
+        if extrude.side_two_within(o):
+            return None  # (both sides go the same way: the extrusion itself follows)
         return o
 
     def live_key(self):
@@ -3294,17 +3299,10 @@ class ExtrudePanel(
         dialog's field (numbers with units, parameters, formulas)."""
         if self._closed:
             return
-        formulas = {f.key: f for f in self.formula_inputs}
-        if key in formulas:
-            formulas[key].take(text)
-            return
-        # The start offset: a value (its field takes no formula either).
-        try:
-            value = self.start_offset.parse(text.strip().lstrip("="))
-        except ValueError as exc:
-            self.message.setText("⚠ " + str(exc))
-            return
-        self.start_offset.take(value)
+        key = self.BOX_FIELDS.get(key, key)
+        for formula in self.formula_inputs:
+            if formula.key == key:
+                formula.take(text)
 
     def _discard_value_boxes(self):
         self.value_boxes.discard()
@@ -3601,6 +3599,15 @@ PLAIN = (
         "flip the direction.",
     ),
     ("not a solid", "Nothing is left: the extrusion does not touch the body here."),
+    (
+        "No face selected",
+        "The face, plane or body the extrusion ends on is gone. Pick another one, or use Distance.",
+    ),
+    (
+        "No faces found in this direction",
+        "The part does not go on past the profile this way, so All reaches nothing. Flip the "
+        "direction or use Distance.",
+    ),
 )
 
 

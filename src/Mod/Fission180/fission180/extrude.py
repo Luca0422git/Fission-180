@@ -38,6 +38,10 @@ Options (dict, see DEFAULTS):
                holes as they went before: FreeCAD's Pad tapers them "same as outer"); read()
                gives an old extrude "legacy", so editing it keeps its shape
   distance2 / extent2 / extent_object2 / taper2   the second side (two_sides)
+  signed_sides  True (the dialog): with Two Sides each distance has its own way, side one along
+               the normal, side two against it, a negative one the other way: 10 and -5 is the
+               slab from 5 to 10. False (scripts, the AI tools, an extrude made before
+               2026-12-21): side two always goes away from side one, whatever its sign
   flip         extent "all": go against the profile normal
   thin         Fusion's Thin Extrude: a wall along the profile's outline (closed areas,
                flat faces) or along open sketch curves, instead of the filled profile
@@ -113,6 +117,7 @@ DEFAULTS = {
     "taper": 0.0,
     "extent2": "distance",
     "distance2": 10.0,
+    "signed_sides": False,
     "extent_object2": None,
     "extend2": "",
     "object_offset2": 0.0,
@@ -386,6 +391,111 @@ _WHOLE_FACES = {}  # (document, sketch) -> (sketch shape, its faces): the last f
 WHOLE_FACES_KEPT = 8
 
 
+def _faces_of_loops(wires):
+    """The faces of a whole sketch's closed loops: a loop inside another is a hole in it, and so
+    on (FreeCAD's Bullseye face maker, as its Pad does). Loops that cross are one area together
+    (two overlapping squares): Bullseye takes the second for a hole of the first when it starts
+    inside it, and an extrude of them was empty."""
+    import Part
+
+    right = _crossing_areas(wires)
+    if right is not None:
+        return right
+    return list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
+
+
+def _crossing_areas(wires):
+    """The faces of loops that cross where Bullseye gets them wrong, else None."""
+    import Part
+
+    if len(wires) < 2:
+        return None
+    groups = _crossing_groups(wires)
+    if len(groups) == len(wires):
+        return None
+    right = _nested_areas(groups)
+    try:
+        made = Part.makeFace(wires, "Part::FaceMakerBullseye").Faces
+        area = (made[0].multiFuse(made[1:]) if len(made) > 1 else made[0]).Area
+        if abs(area - sum(f.Area for f in right)) < 1e-6 * max(1.0, area):
+            return None
+    except Exception:
+        pass
+    return right
+
+
+def _crossing_groups(wires):
+    """The loops in groups: those that cross each other (also through others) together."""
+    import Part
+
+    group = list(range(len(wires)))
+    boxes = [w.BoundBox for w in wires]
+    faces, points = {}, {}
+
+    def sides(i, j):
+        """(some of loop i is inside loop j, some is outside)"""
+        if j not in faces:
+            faces[j] = Part.Face(wires[j])
+        if i not in points:
+            points[i] = [p for e in wires[i].Edges for p in e.discretize(25)]
+        inside = outside = False
+        for p in points[i]:
+            if faces[j].isInside(p, 1e-6, True):
+                # (a point on the other loop, a shared side, is neither)
+                inside = inside or Part.Vertex(p).distToShape(wires[j])[0] > 1e-5
+            else:
+                outside = outside or Part.Vertex(p).distToShape(wires[j])[0] > 1e-5
+            if inside and outside:
+                break
+        return inside, outside
+
+    for i in range(len(wires)):
+        for j in range(i):
+            if group[i] == group[j] or not boxes[i].intersect(boxes[j]):
+                continue
+            try:
+                if wires[i].distToShape(wires[j])[0] > 1e-6:
+                    continue
+                if all(sides(i, j)) or all(sides(j, i)):
+                    old, new = group[i], group[j]
+                    group = [new if g == old else g for g in group]
+            except Exception:
+                continue
+    return [[w for w, g in zip(wires, group) if g == k] for k in dict.fromkeys(group)]
+
+
+def _nested_areas(groups):
+    """The faces of groups of loops (_crossing_groups): each group's loops as one area, the
+    groups inside it holes in it, the ones inside those areas again."""
+    import Part
+
+    areas = []
+    for loops in groups:
+        area = Part.Face(loops[0])
+        if len(loops) > 1:
+            area = merge_faces.refined(area.multiFuse([Part.Face(w) for w in loops[1:]]))
+        areas.append(area)
+    probes = [interior_point(max(a.Faces, key=lambda f: f.Area)) for a in areas]
+
+    def holds(j, i):
+        return areas[j].Area > areas[i].Area and any(
+            f.isInside(probes[i], 1e-6, False) for f in areas[j].Faces
+        )
+
+    around = [{j for j in range(len(areas)) if holds(j, i)} for i in range(len(areas))]
+    found = []
+    for i, area in enumerate(areas):
+        if len(around[i]) % 2:
+            continue
+        holes = [
+            areas[k]
+            for k in range(len(areas))
+            if i in around[k] and len(around[k]) == len(around[i]) + 1
+        ]
+        found += (area.cut(holes) if holes else area).Faces
+    return found
+
+
 def _closed_by_a_hair(sketch):
     """The sketch's outlines that miss closing by a hair, closed (sketch_regions.bridges),
     placed as sketch.Shape is. Only its open lines are looked at: an outline that is closed
@@ -440,8 +550,6 @@ def _whole_sketch_faces(sketch):
     sketch shape: many tools ask again for the same sketch (a preview at every change), and
     making them takes seconds at a few hundred holes. Handed out as copies, as new as
     before (a caller may move them)."""
-    import Part
-
     shape = sketch.Shape
     try:
         key = (sketch.Document.Name, sketch.Name)
@@ -455,7 +563,7 @@ def _whole_sketch_faces(sketch):
         wires += _closed_by_a_hair(sketch)
     if not wires:
         return []
-    faces = list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
+    faces = _faces_of_loops(wires)
     if key is not None:
         _WHOLE_FACES.pop(key, None)
         while len(_WHOLE_FACES) >= WHOLE_FACES_KEPT:
@@ -481,13 +589,11 @@ def local_faces(obj, sub):
 
 def _binder_faces(shape):
     """The faces of a profile binder that carries its sketches' own lines (MakeFace off,
-    _binder): made from its closed wires as FreeCAD's Pad makes them (Bullseye)."""
-    import Part
-
+    _binder): made from its closed wires as a whole sketch's are."""
     wires = [w for w in shape.Wires if w.isClosed()]
     if not wires:
         return []
-    return list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
+    return _faces_of_loops(wires)
 
 
 def _to_global(shape, obj):
@@ -900,7 +1006,12 @@ def expand_whole(profiles):
             found.append((obj, sub))
             continue
         try:
-            whole = [_to_global(f, obj) for f in _whole_sketch_faces(obj)]
+            from . import extrude_prism
+
+            # (areas that share a side in one outline: a point in one of them read as outside,
+            # and only one of two squares side by side was taken)
+            whole = extrude_prism.unpinched(_whole_sketch_faces(obj))
+            whole = [_to_global(f, obj) for f in whole]
             boxes = []  # (looked at first: isInside of every face for every area took longer)
             for w in whole:
                 box = w.BoundBox
@@ -1081,6 +1192,8 @@ def own_feature_needed(options):
         return True  # touching profiles tapered as one outline (tapers_as_one)
     if options.get("split_profiles"):
         return True  # a whole sketch whose own loops share a side (split_profiles)
+    if options.get("side2_within"):
+        return True  # what lies between the ends of two sides that go the same way
     if options.get("taper_holes"):
         return True  # holes against the outline's taper (tapers_holes): Pad cannot
     sides = [("extent", "taper", 1)]
@@ -1155,6 +1268,9 @@ def split_profiles(profiles):
                 continue
             if extrude_prism.unpinch_changes(_whole_sketch_faces(obj)):
                 return True
+            loops = [w for w in obj.Shape.Wires if w.isClosed()]
+            if _crossing_areas(loops) is not None:
+                return True  # loops that cross (_faces_of_loops): Pad would take a wrong area
     except Exception:
         return False
     return False
@@ -1202,6 +1318,12 @@ def check_options(options):
             raise NeedsPick("Click the face, plane or body to extrude to%s." % where)
         if abs(float(options[taper])) >= 89.9:
             raise ExtrudeError("The taper angle%s must be between -89.9 and 89.9 degrees." % where)
+    if options["extent"] == "distance" and side_two_within(options):
+        if abs(float(options["distance"]) + float(options["distance2"])) < 1e-6:
+            raise ExtrudeError(
+                "Both sides end in the same place, so nothing is left between them. Change one "
+                "of the distances."
+            )
     if options.get("thin"):
         walls = [("wall_thickness", "")]
         if options["direction"] == "two_sides":
@@ -1305,6 +1427,29 @@ def side_of(ref, profiles, options):
     return 1.0 if (target - origin).dot(n) >= 0 else -1.0
 
 
+def side_two_within(options, sign=None):
+    """True when side two goes the same way as side one (signed_sides): the extrusion is then
+    what lies between their two ends. `sign`: side one's way, when it does not go a distance."""
+    if not options.get("signed_sides") or options["direction"] != "two_sides":
+        return False
+    if options["extent2"] != "distance":
+        return False
+    if sign is None:
+        sign = 1.0 if float(options["distance"]) >= 0 else -1.0
+    return float(options["distance2"]) * sign < 0
+
+
+def signed_sides(options):
+    """The options with each side's distance in its own way (the dialog's), whatever way they
+    were given or stored."""
+    if options.get("signed_sides"):
+        return options
+    options = dict(options, signed_sides=True)
+    if options["direction"] == "two_sides" and float(options["distance"]) < 0:
+        options["distance2"] = -abs(float(options["distance2"]))
+    return options
+
+
 def _sign1(profiles, options):
     if options["direction"] == "symmetric":
         return 1.0
@@ -1388,7 +1533,8 @@ class ExtrudeStart:
     step moves that face or plane. The start offset is the profile's binder's placement
     (_binder); this hidden helper (in the body, just before the binder) measures the offset
     from the profile to the object on every recompute, and the binder's Placement is an
-    expression on its Shift. Saved documents store "fission180.extrude.ExtrudeStart": keep the
+    expression on its Shift. A Start: Offset typed as a formula uses it too, without an object:
+    its Typed property carries the formula. Saved documents store "fission180.extrude.ExtrudeStart": keep the
     name and the properties."""
 
     def __init__(self, obj):
@@ -1407,6 +1553,7 @@ class ExtrudeStart:
         )
         add("App::PropertyDistance", "Offset", "From the profile to the object (worked out)")
         add("App::PropertyPlacement", "Shift", "The profile moved onto the object (body coords)")
+        add("App::PropertyDistance", "Typed", "Start: Offset that follows a formula")
         for name in ("Offset", "Shift"):
             try:
                 obj.setPropertyStatus(name, "Output")
@@ -1424,10 +1571,13 @@ class ExtrudeStart:
             for sub in subs or [""]:
                 profiles.append((linked, sub))
         link = obj.StartObject
-        if not profiles or not link or link[0] is None:
-            raise ExtrudeError("The extrusion's start object is gone. Edit it and pick one.")
-        ref = (link[0], (list(link[1]) or [""])[0])
-        offset = start_offset_of(profiles, {"start": "object", "start_object": ref})
+        if profiles and follows_typed(obj):
+            offset = obj.Typed.Value
+        else:
+            if not profiles or not link or link[0] is None:
+                raise ExtrudeError("The extrusion's start object is gone. Edit it and pick one.")
+            ref = (link[0], (list(link[1]) or [""])[0])
+            offset = start_offset_of(profiles, {"start": "object", "start_object": ref})
         if abs(obj.Offset.Value - offset) > 1e-12:
             obj.Offset = offset
         body = owner_body(obj)
@@ -1450,8 +1600,14 @@ class ExtrudeStart:
     __setstate__ = loads
 
 
-def _start_helper(body, feature, binder, profiles, ref, existing=None):
-    """The ExtrudeStart helper that keeps `binder` on the start object (made or updated)."""
+def follows_typed(helper):
+    """True for an ExtrudeStart that carries a Start: Offset's formula (no object)."""
+    return "Typed" in dict(helper.ExpressionEngine)
+
+
+def _start_helper(body, feature, binder, profiles, ref, existing=None, typed=None):
+    """The ExtrudeStart helper that keeps `binder` on the start object (made or updated), or
+    without one (`ref` None) at `typed`: (offset, its formula in FreeCAD's spelling)."""
     helper = existing
     if helper is None:
         helper = body.Document.addObject(START_TYPE, "ExtrudeStart")
@@ -1474,7 +1630,12 @@ def _start_helper(body, feature, binder, profiles, ref, existing=None):
         if sub:
             links[obj.Name][1].append(sub)
     helper.Profiles = [(links[n][0], links[n][1] or [""]) for n in order]
-    helper.StartObject = (ref[0], [ref[1]] if ref[1] else [])
+    helper.StartObject = (ref[0], [ref[1]] if ref[1] else []) if ref else None
+    if typed is not None:
+        helper.Typed = typed[0]
+        helper.setExpression("Typed", typed[1])
+    elif follows_typed(helper):
+        helper.setExpression("Typed", None)
     helper.Label = "%s start" % feature.Label
     helper.recompute()
     expr = "%s.Shift" % helper.Name
@@ -1537,6 +1698,7 @@ class ExtrudeFeature:
                 setattr(obj, "Extend" + suffix, ["Selected", "Adjacent", "Through"])
             add("App::PropertyDistance", "ObjectOffset" + suffix, "Offset past the object")
         add("App::PropertyBool", "Reversed", "Go against the profile's normal")
+        add("App::PropertyBool", "SideTwoWithin", "Side two goes the same way as side one")
         add("App::PropertyDistance", "StartOffset", "Start this far from the profile plane")
         if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
             obj.Refine = True
@@ -1628,6 +1790,7 @@ class ExtrudeFeature:
             "target2": target(obj.UpToFace2, "2"),
             "extend2": extend("2"),
             "offset2": offset("2"),
+            "within": bool(getattr(obj, "SideTwoWithin", False)),
             "holes": hole_rule(obj),
         }
         if thin:
@@ -2114,6 +2277,7 @@ def _apply(feature, body, profiles, options, refs):
         if feature.HoleTaper != rule:
             feature.HoleTaper = rule
         feature.Reversed = sign < 0
+        feature.SideTwoWithin = side_two_within(options, sign)
         feature.StartOffset = 0.0  # a start offset travels with the profile's binder
         _fp_side(
             feature,
@@ -2253,21 +2417,18 @@ def _expression_used(key, options):
     return True
 
 
-def _wrap(key, expr, options):
-    """The property's expression for a dialog value's formula: a negative distance is a
-    reversed extrude of the positive length, a symmetric half length is half of it."""
+def _factor(key, options):
+    """What the property holds of a dialog value (parameters_core.with_factor): a negative
+    distance is a reversed extrude of the positive length (-1), a symmetric half length is
+    half of it (2)."""
+    if key == "distance2":
+        return -1 if options.get("signed_sides") and float(options["distance2"]) < 0 else 1
     if key != "distance":
-        return expr
+        return 1
     if options["direction"] == "symmetric":
-        return "2 * (%s)" % expr if options["measurement"] == "half" else expr
-    return "-(%s)" % expr if float(options["distance"]) < 0 else expr
-
-
-def _unwrap(key, expr, options):
-    for head in ("2 * (", "-("):
-        if key == "distance" and expr.startswith(head) and expr.endswith(")"):
-            return expr[len(head) : -1]
-    return expr
+        factor = 2 if options["measurement"] == "half" else 1
+        return -factor if float(options["distance"]) < 0 else factor
+    return -1 if float(options["distance"]) < 0 else 1
 
 
 def _apply_expressions(feature, options):
@@ -2283,7 +2444,9 @@ def _apply_expressions(feature, options):
             continue
         text = (typed.get(key) or "").strip()
         if text and _expression_used(key, options):
-            expr = _wrap(key, parameters_core.to_freecad(text, names), options)
+            expr = parameters_core.with_factor(
+                parameters_core.to_freecad(text, names), _factor(key, options)
+            )
             if engine.get(prop) != expr:
                 feature.setExpression(prop, expr)
         elif prop in engine:
@@ -2424,6 +2587,7 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     options["merge_profiles"] = tapers_as_one(profiles, options)
     options["split_profiles"] = split_profiles(profiles)
     options["taper_holes"] = tapers_holes(profiles, options)
+    options["side2_within"] = side_two_within(options, _sign1(profiles, options))
     participants = participants_for(feature, profiles, options)
     if participants is not None and not participants:
         if options["operation"] == "join":
@@ -2638,6 +2802,22 @@ def _update(feature, body, profiles, options, hide=True):
                     old_start[0] if old_start else None,
                 )
             )
+        formula = (options.get("expressions") or {}).get("start_offset")
+        if options["start"] == "offset" and same_body and formula:
+            from . import parameters, parameters_core
+
+            text = parameters_core.to_freecad(formula, parameters.user_names(doc))
+            helpers.append(
+                _start_helper(
+                    body,
+                    feature,
+                    binder,
+                    profiles,
+                    None,
+                    old_start[0] if old_start else None,
+                    typed=(offset, text),
+                )
+            )
     else:
         link = _direct_profile(profiles)
         fp_profiles = list(profiles)
@@ -2681,6 +2861,8 @@ def _update(feature, body, profiles, options, hide=True):
             "helpers": [h.Name for h in helpers],
             "normal": list(body.getGlobalPlacement().Rotation.inverted().multVec(normal)),
             "hole_taper": options.get("hole_taper", "fusion"),
+            "signed_sides": bool(options.get("signed_sides")),
+            "negative": float(options["distance"]) < 0,
         }
     )
     from . import sketch_area_id
@@ -2889,22 +3071,41 @@ def read(feature):
     except Exception:
         pass
     if options["direction"] == "symmetric":
-        options["distance"] = length if options["measurement"] == "whole" else length / 2.0
+        sign = -1.0 if meta.get("negative") else 1.0
+        options["distance"] = sign * (length if options["measurement"] == "whole" else length / 2.0)
     else:
         options["distance"] = sign * length
     options["flip"] = False  # the sign of the distance already says which side
+    side2 = 1.0  # side two's way, as `sign` is side one's
     options["distance2"] = feature.Length2.Value
+    options["signed_sides"] = bool(meta.get("signed_sides"))
+    if options["signed_sides"]:
+        within = bool(getattr(feature, "SideTwoWithin", False))
+        side2 = sign * (-1.0 if within else 1.0)
+        options["distance2"] *= side2
     try:
         from . import parameters_core
 
         engine = dict(feature.ExpressionEngine)
+        # the ways it was built with (a parameter may have turned a length negative since)
+        built = dict(options, distance=sign, distance2=side2)
         options["expressions"] = {
-            key: _unwrap(key, parameters_core.from_freecad(engine[prop]), options)
+            key: parameters_core.without_factor(
+                parameters_core.from_freecad(engine[prop]), _factor(key, built)
+            )
             for key, prop in EXPRESSION_PROPS.items()
             if prop in engine
         }
     except Exception:
         options["expressions"] = {}
+    if options["start"] == "offset":
+        for helper in (doc.getObject(n) for n in meta.get("helpers", [])):
+            if helper is None or getattr(helper, ROLE, "") != START_ROLE:
+                continue
+            text = dict(helper.ExpressionEngine).get("Typed", "")
+            if text:
+                options["start_offset"] = helper.Typed.Value  # (its parameter may have moved)
+                options["expressions"]["start_offset"] = parameters_core.from_freecad(text)
     from .extrude_bodies import stored_bodies
 
     options["bodies"] = stored_bodies(feature)

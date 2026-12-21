@@ -335,14 +335,20 @@ class PipePanel(Panel, value_limits.LimitedValues):
         for widget in (self.thickness.widget, self.thickness_label):
             widget.setVisible(self.hollow.isChecked())
 
+    def _size_of(self, key, field):
+        """A size without its sign; a formula's stays (the step would keep the formula, whose
+        value it cannot be: refused, "must be larger than 0")."""
+        value = field.value()
+        return value if self.options.get("expressions", {}).get(key) else abs(value)
+
     def _collect(self):
         o = self.options
         o["chain"] = self.chain.isChecked()
         o["distance"] = self.distance.value()
         o["section"] = self.section.currentData()
-        o["section_size"] = abs(self.size.value())
+        o["section_size"] = self._size_of("section_size", self.size)
         o["hollow"] = self.hollow.isChecked()
-        o["thickness"] = abs(self.thickness.value())
+        o["thickness"] = self._size_of("thickness", self.thickness)
         o["operation"] = self.operation.currentData()
         self._hold_collected()
 
@@ -371,16 +377,21 @@ class PipePanel(Panel, value_limits.LimitedValues):
                         pass
 
     def limit_key(self, what):
-        options = {k: v for k, v in self.options.items() if k not in (what, "distance")}
-        return value_limits.make_key("pipe", options, what)
+        options = {k: v for k, v in self.options.items() if k != what}
+        path = [(obj.Name, sub, obj.Shape) for obj, sub in self.path]
+        return value_limits.make_key("pipe", options, what, path)
 
     def limit_works(self, what):
         options = dict(self.options)
+        path = list(self.path)
 
         def works(value):
             trial = dict(options)
             trial[what] = value
-            pipe.check(pipe.with_defaults(trial))
+            trial = pipe.with_defaults(trial)
+            pipe.check(trial)
+            if path:
+                pipe.check_bends(path, trial)  # (a bend tighter than the pipe is thick)
             return True
 
         return works
