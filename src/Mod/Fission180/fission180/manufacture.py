@@ -2217,6 +2217,9 @@ def post_groups(
     post = post or core.DEFAULT_POST
     if post not in core.POSTS:
         raise CamError("Unknown post processor %r." % (post,))
+    refused = core.units_refusal(post, units)
+    if refused:
+        raise CamError(refused)
     groups = [(setup, list(ops)) for setup, ops in groups if ops]
     if not groups:
         raise CamError("There is no operation to post: pick at least one.")
@@ -2278,6 +2281,12 @@ def post_groups(
             _engine_sentence(run.posted, "The %s post processor failed" % core.post_title(post))
         )
     gcode = run.posted["gcode"]
+    if post in core.NO_TOOL_CHANGE_POSTS:
+        names = {}
+        for o in chosen:
+            t = core.tool(op_data(o)["options"]["tool"])
+            names.setdefault(int(t["number"]), t.get("name") or core.tool_size_name(t))
+        gcode = core.tool_change_stops(gcode, names)
     if comp:
         gcode = manufacture_leads.fix_posted(gcode)  # (G1 and the D register on G41 / G42)
     if taps and post == "linuxcnc":

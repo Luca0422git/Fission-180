@@ -139,3 +139,71 @@ class ImpossibleValues(unittest.TestCase):
     def test_a_tool_number_of_infinity(self):
         with self.assertRaises(core.CamError):
             core.tool({"number": float("inf")})
+
+
+class SameNameClash(unittest.TestCase):
+    """Before: "T2 is the 6 mm flat end mill (2D Pocket1) and the 6 mm flat end mill (2D
+    Contour1)": two cutters of one name, nothing telling them apart."""
+
+    def test_what_differs_is_said(self):
+        a = core.make_tool("flat", 6, number=2)
+        b = core.make_tool("flat", 6, number=2, flute_length=30)
+        said = core.tool_number_clashes([(a, "2D Pocket1"), (b, "2D Contour1")])
+        self.assertEqual(len(said), 1)
+        self.assertIn("flute length 18 mm (2D Pocket1)", said[0])
+        self.assertIn("flute length 30 mm (2D Contour1)", said[0])
+
+    def test_different_names_stay_short(self):
+        a = core.make_tool("flat", 6, number=2)
+        said = core.tool_number_clashes([(a, "P"), (core.make_tool("drill", 5, number=2), "D")])
+        self.assertEqual(said[0].count(","), 0, said)
+
+
+class MetricOnlyPosts(unittest.TestCase):
+    """FreeCAD's Marlin and RepRapFirmware posts write mm only; given --inches they stopped
+    with SystemExit (in Fission 180's own process: the end of the program)."""
+
+    def test_inches_refused_with_why(self):
+        for post in ("marlin", "rrf"):
+            self.assertIn("millimetres only", core.units_refusal(post, "in"))
+            self.assertIsNone(core.units_refusal(post, "mm"))
+        self.assertIsNone(core.units_refusal("grbl", "in"))
+
+    def test_an_nc_program_says_so(self):
+        with self.assertRaises(core.CamError):
+            core.nc_options({"post": "marlin", "units": "in"})
+        self.assertEqual(core.nc_options({"post": "grbl", "units": "in"})["units"], "in")
+
+
+class ToolChangeStops(unittest.TestCase):
+    """FreeCAD's Grbl and Marlin posts write a tool change as a comment only: the machine went
+    on with the cutter it had (a 50 mm face mill into a 25 x 20 mm pocket)."""
+
+    GRBL = "\n".join(
+        [
+            "( M6 T1 )",
+            "M3 S1270",
+            "G1 X0 Y0 Z-1 F400",
+            "G0 Z15.000",
+            "(Begin toolchange)",
+            "( M6 T2 )",
+            "M3 S10610",
+            "G1 X1 Y1 Z-5 F400",
+        ]
+    )
+
+    def test_a_stop_at_each_change_after_the_first(self):
+        lines = core.tool_change_stops(self.GRBL, {2: "6 mm flat end mill"}).splitlines()
+        self.assertEqual(lines[0], "( M6 T1 )")  # (the first tool goes in before the start)
+        at = lines.index("M0")
+        self.assertEqual(lines[at - 2], "M5")
+        self.assertEqual(lines[at - 1], "(Tool change: put in T2 6 mm flat end mill, then Cycle Start)")
+        self.assertEqual(lines[at + 1], "M3 S10610")  # (the post's own spindle start)
+        self.assertNotIn("( M6 T2 )", lines)
+
+    def test_marlin_spelling(self):
+        text = "(M6 T1.0)\nM3 S1\n(M6 T3.0)\nM3 S2"
+        self.assertIn("M0", core.tool_change_stops(text).splitlines())
+
+    def test_only_those_posts(self):
+        self.assertEqual(core.NO_TOOL_CHANGE_POSTS, ("grbl", "marlin"))

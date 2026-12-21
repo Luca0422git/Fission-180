@@ -251,9 +251,65 @@ def _checks():
         "the through hole from below: nothing cut into the part",
         compared["gouges"],
     )
+    _metric_posts(cam, core, flipped)
+    _tool_change_stop(cam, core, setup, body, floor)
     App.closeDocument(doc.Name)
     _preceding_after_quick_change(cam, core)
     _tool_library(core)
+
+
+def _metric_posts(cam, core, setup):
+    """Post Process with Marlin or RepRapFirmware in inches: FreeCAD's posts write mm only and
+    stop on --inches with argparse's SystemExit, which (in Fission 180's own process, as the AI
+    tools post) ended the program."""
+    for post in core.METRIC_ONLY_POSTS:
+        try:
+            cam.post_process(setup, post, "in")
+            said = "posted"
+        except cam.CamError as exc:
+            said = str(exc)
+        _print("millimetres only" in said, "%s in inches: refused with why" % post, said)
+    refuse = core.units_refusal
+    core.units_refusal = lambda post, units: None  # (as if the check were not there)
+    try:
+        try:
+            cam.post_process(setup, "marlin", "in")
+            said = "posted"
+        except cam.CamError as exc:
+            said = str(exc)
+        except SystemExit:
+            said = "SystemExit"
+        _print("refused its options" in said, "a post that exits: an error, not the end", said)
+    finally:
+        core.units_refusal = refuse
+    post = cam.post_process(setup, "marlin", "mm")
+    _print(not post["check"].get("problems"), "Marlin in millimetres still posts", post["check"])
+
+
+def _tool_change_stop(cam, core, setup, body, floor):
+    """Grbl: a program with two tools stops for the second (before: the change was only the
+    comment "( M6 T2 )" and the face mill went on into the pocket)."""
+    face = _made(cam, setup, "face", [], {"tool": core.make_tool("face", 50, number=1)}, "T1 Face")
+    pocket = _made(
+        cam,
+        setup,
+        "pocket2d",
+        [(body, f) for f in floor],
+        {"tool": core.make_tool("flat", 6, number=2)},
+        "T2 2D Pocket",
+    )
+    lines = cam.post_process(setup, "grbl", "mm", ops=[face, pocket])["gcode"].splitlines()
+    stops = [i for i, line in enumerate(lines) if line.strip() == "M0"]
+    _print(
+        len(stops) == 1
+        and lines[stops[0] - 2] == "M5"
+        and "put in T2 6 mm flat end mill" in lines[stops[0] - 1]
+        and lines[stops[0] + 1].startswith("M3"),
+        "Grbl: the program stops for T2 and starts the spindle again",
+        lines[stops[0] - 3 : stops[0] + 2] if stops else "no M0",
+    )
+    cam.delete_operation(face)
+    cam.delete_operation(pocket)
 
 
 def _tool_library(core):

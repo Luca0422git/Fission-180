@@ -712,17 +712,41 @@ def tool_number_clashes(uses):
         cutters = list(seen[number].values())
         if len(cutters) < 2:
             continue
+        names = [t.get("name") or tool_size_name(t) for t, _labels in cutters]
+        if len(set(names)) < len(names):
+            # two cutters of one name ("the 6 mm flat end mill and the 6 mm flat end mill"):
+            # say what tells them apart
+            differ = [
+                k
+                for k in TOOL_SHAPE
+                if k != "type" and len({str(t.get(k)) for t, _l in cutters}) > 1
+            ]
+            if differ:
+                key = differ[0]
+                names = [
+                    "%s, %s %s" % (n, key.replace("_", " "), _shape_value(t, key))
+                    for n, (t, _l) in zip(names, cutters)
+                ]
         out.append(
             "T%d is %s: give each its own number (Tool Library > Edit > Post Processor)."
             % (
                 number,
                 " and ".join(
-                    "the %s (%s)" % (t.get("name") or tool_size_name(t), ", ".join(labels))
-                    for t, labels in cutters
+                    "the %s (%s)" % (name, ", ".join(labels))
+                    for name, (_t, labels) in zip(names, cutters)
                 ),
             )
         )
     return out
+
+
+def _shape_value(t, key):
+    value = t.get(key)
+    if key in ("flutes",) or not isinstance(value, (int, float)):
+        return str(value)
+    if key.endswith("angle"):
+        return "%s°" % fmt(value)
+    return length_text(value, t.get("unit", "mm"))
 
 
 def cutting_data(tool_type, diameter, flutes=2, material="Carbide", pitch=0.0):
@@ -2624,6 +2648,55 @@ TAP_REFUSED = {
 }
 
 
+# FreeCAD 1.1.4's posts that write millimetres only (no --inches: given it, the post stops
+# with a usage message and, in this process, ends the program: argparse's SystemExit)
+METRIC_ONLY_POSTS = ("marlin", "rrf")
+
+
+def units_refusal(post, units):
+    """Why `post` cannot write the program in `units` (None when it can)."""
+    if units == "in" and post in METRIC_ONLY_POSTS:
+        return (
+            "FreeCAD's %s post writes millimetres only (G21): pick Millimeters, or another post "
+            "for inches." % post_title(post)
+        )
+    return None
+
+
+# FreeCAD 1.1.4's posts for controllers without a tool changer, which write the tool change
+# as a comment only ("( M6 T2 )"): the machine went on with the cutter it had (a 50 mm face
+# mill into a 20 mm pocket). Each tool change after the first is made a stop instead.
+NO_TOOL_CHANGE_POSTS = ("grbl", "marlin")
+_TOOL_CHANGE_COMMENT = re.compile(r"^\s*\(\s*M0?6\s+T\s*(\d+)(?:\.0*)?\s*\)\s*$", re.IGNORECASE)
+
+
+def tool_change_stops(gcode, names=None):
+    """A posted program whose tool changes written as comments ("( M6 T2 )") stop the machine:
+    the spindle off (M5), what to put in, M0 (wait for Cycle Start); the post's own M3 that
+    follows starts the spindle again. The first tool is the one put in before the program
+    starts, as on any machine. `names`: {number: "6 mm flat end mill"}."""
+    out = []
+    first = True
+    for line in str(gcode).splitlines():
+        found = _TOOL_CHANGE_COMMENT.match(line)
+        if not found:
+            out.append(line)
+            continue
+        if first:
+            first = False
+            out.append(line)
+            continue
+        number = int(found.group(1))
+        what = (names or {}).get(number)
+        out.append("M5")
+        out.append(
+            "(Tool change: put in T%d%s, then Cycle Start)"
+            % (number, (" " + "".join(c for c in what if c not in "()")) if what else "")
+        )
+        out.append("M0")
+    return "\n".join(out) + ("\n" if str(gcode).endswith("\n") else "")
+
+
 def tap_refusal(post):
     """Why the post `post` is not given a tapping cycle (None when it is)."""
     if post in TAP_POSTS:
@@ -2991,6 +3064,9 @@ def nc_options(given=None):
         raise CamError("Unknown post processor %r." % (out["post"],))
     if out["units"] not in ("mm", "in"):
         raise CamError("The unit is mm or in.")
+    refused = units_refusal(out["post"], out["units"])
+    if refused:
+        raise CamError(refused)
     out["operations"] = [str(n) for n in out.get("operations") or []]
     out["file"] = str(out.get("file") or "").strip()
     out["folder"] = str(out.get("folder") or "").strip()
