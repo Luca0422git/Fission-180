@@ -15,7 +15,7 @@ before; so is an entry stored before this (no "step").
 
 import FreeCAD as App
 
-from . import refind
+from . import refind, shape_id
 
 NEAR = 1e-5  # mm: a point is on a face
 SAME_WAY = 0.999
