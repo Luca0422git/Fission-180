@@ -1647,11 +1647,12 @@ ENGINE_VERSION = 2
 # chamfer2d 2: the chamfer mill's whole angle given to FreeCAD (it was driven as a 45 degree
 # mill: too deep). drill 2: the cycle starts over the stock when the Feed Height is inside it.
 # parallel 3: its heights found every d / 12 (d / 6 cut a dish's rim; manufacture_core
-# parallel_sample).
+# parallel_sample). slot 2: each pick its own slot (FreeCAD's Slot read the first two only).
 KIND_VERSIONS = {
     "chamfer2d": 2,
     "drill": 2,
     "parallel": 3,
+    "slot": 2,
     "contour3d": 2,
     "contour2d": 2,
     "bore": 2,
