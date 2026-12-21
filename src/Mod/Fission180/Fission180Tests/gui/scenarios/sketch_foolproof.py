@@ -225,6 +225,20 @@ def own_mirror():
         b.clean("own mirror")
 
 
+def mirrored_arc():
+    clear()
+    arc = b.add(Part.ArcOfCircle(Part.Circle(V(-40, 50, 0), V(0, 0, 1), 10), 0.3, 2.5))
+    for axis in (-1, -2):
+        added, said = constrain("Symmetry", [(arc, 1), (arc, 2), (axis, 0)])
+        g = b.sk().Geometry[arc]
+        off = g.Center.y if axis == -1 else g.Center.x
+        h.check("an arc's two ends mirror about an axis", added, said)
+        h.check("...the arc keeps its size, centred on it", abs(off) < 1e-6 and abs(g.Radius - 10) < 1e-6, g)
+        b.clean("mirrored arc")
+        st.undo()
+        b.sk().solve()
+
+
 def fixed_line():
     clear()
     leg = line((0, 0), (30, 20))
@@ -237,6 +251,11 @@ def fixed_line():
     i = dimension([(leg, 0)], (14, 12))
     h.check("a fixed line's length is a driven dimension", not b.sk().Constraints[i].Driving)
     h.check("...with no value box", st.session().editor is None)
+    from fission180 import sketch_dimension_tool
+
+    said = sketch_dimension_tool.toggle_driven(b.sk(), [i])
+    h.check("...Toggle Driven leaves it driven", not b.sk().Constraints[i].Driving, said)
+    h.check("...and says why", "the Fix on Line 1" in said, said)
     added, said = constrain("Parallel", [(leg, 0), (other, 0)])
     h.check("a free line still turns to a fixed one", added, said)
     h.check("...the fixed one stayed", all(abs(p - q) < 1e-6 for p, q in zip(shape(), before[:4])))
@@ -252,6 +271,61 @@ def fixed_after():
     said = change(i, "50")
     h.check("a value that would move a fixed line names the Fix", "the Fix on Line 1" in said, said)
     h.check("...and the line stays", same(before), shape())
+
+
+def drag_nothing():
+    clear()
+    line((10, 10), (40, 30))
+    constrain("Fix", [(0, 0)])
+    App.ActiveDocument.recompute()
+    h.view_drawn()
+    s["steps"] = b.undo_names()
+    s["before"] = shape()
+    st.hover(V(40, 30, 0))
+    st.press(V(40, 30, 0))
+    st.release(st.drag_to(V(60, 40, 0)))
+
+
+def dragged_nothing():
+    h.check("a fixed line cannot be dragged", same(s["before"]), shape())
+    h.check("...and there is no step to undo", b.undo_names() == s["steps"], b.undo_names()[:3])
+    h.check("...nor to redo", not App.ActiveDocument.RedoNames, App.ActiveDocument.RedoNames)
+    clear()
+    line((10, 10), (40, 30))
+    App.ActiveDocument.recompute()
+    h.view_drawn()
+    s["steps"] = b.undo_names()
+    st.hover(V(40, 30, 0))
+    st.press(V(40, 30, 0))
+    st.release(st.drag_to(V(60, 40, 0)))
+
+
+def dragged():
+    end = b.sk().Geometry[0].EndPoint
+    h.check("a free line's end is dragged", (end - V(60, 40, 0)).Length < 1.0, end)
+    h.check("...one step to undo", len(b.undo_names()) == len(s["steps"]) + 1, b.undo_names()[:3])
+    st.undo()
+
+
+def drag_undone():
+    end = b.sk().Geometry[0].EndPoint
+    h.check("...undone", (end - V(40, 30, 0)).Length < 1e-6, end)
+
+
+def delete_origin():
+    import FreeCADGui as Gui
+
+    from fission180 import commands, sketch_mode
+
+    s["steps"] = b.undo_names()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(App.ActiveDocument.Name, b.sk().Name, "RootPoint")
+    commands._TOLD["msg"] = ""
+    sketch_mode.delete_in_sketch()
+    told = commands._TOLD["msg"]
+    h.check("Delete on the origin says it is always there", "always there" in told, told)
+    h.check("...with no undo step", b.undo_names() == s["steps"], b.undo_names()[:3])
+    Gui.Selection.clearSelection()
 
 
 def far_value():
@@ -282,8 +356,14 @@ h.run(
         shrinking,
         flat_rectangle,
         own_mirror,
+        mirrored_arc,
         fixed_line,
         fixed_after,
+        drag_nothing,
+        dragged_nothing,
+        dragged,
+        drag_undone,
+        delete_origin,
         far_value,
         end,
     ],

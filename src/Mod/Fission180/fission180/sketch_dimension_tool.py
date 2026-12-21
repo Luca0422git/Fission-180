@@ -754,6 +754,11 @@ def toggle_driven(sketch, indices):
                 sketch.solve()
                 changed += 1
                 continue
+            held = ctools._all_fixed(sketch, [c])
+            if held:
+                text, _count = explain.words(sketch, held)
+                said.append("It stays driven: that size is already set by %s." % text)
+                continue
             with preview.quiet():
                 before = ctools.read_state(sketch)
                 sketch.setDriving(index, True)

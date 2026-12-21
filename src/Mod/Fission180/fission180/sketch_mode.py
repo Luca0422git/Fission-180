@@ -184,6 +184,7 @@ PALETTE_DEFAULTS = {
     "projected": True,
 }
 
+DRAG_STEPS = ("Drag Curve", "Drag Point", "Drag geometries")  # FreeCAD's undo steps
 DIMENSIONAL = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle")
 # Tools where Enter after one typed value draws the shape (the pointer gives the rest).
 ENTER_FINISHES = {
@@ -1233,6 +1234,7 @@ class SketchSession:
         self.view = Gui.ActiveDocument.ActiveView
         self.gl = gl_widget()
         self.constraint_count = len(sketch.Constraints)
+        self.drag_from = None  # the curves as a press found them (_empty_drag)
         self.editor = None
         self.palette = None
         self.last_press = None
@@ -1420,6 +1422,7 @@ class SketchSession:
             QtCore.QTimer.singleShot(0, self._uses_now)
         if kind == "commit":
             self._typed_since_commit = False  # the next shape: nothing typed yet
+            QtCore.QTimer.singleShot(0, self._empty_drag)
             QtCore.QTimer.singleShot(0, self._repair)
             QtCore.QTimer.singleShot(0, self._tidy_new)
             self.line.committed()
@@ -1661,6 +1664,23 @@ class SketchSession:
                 "Undo changed the sketch while the dimension box was open: the value "
                 "was not set."
             )
+
+    def _empty_drag(self):
+        """A drag that left every curve where it was (a fixed or fully constrained one, a
+        circle dragged to no size) is no step: FreeCAD makes one all the same, and the next
+        Ctrl+Z seemed to do nothing."""
+        before, self.drag_from = self.drag_from, None
+        if self.closed or before is None:
+            return
+        try:
+            doc, sketch = self.doc, self.sketch
+            step = (doc.UndoNames or [""])[0]
+            if step not in DRAG_STEPS or sketch_geometry.moved(sketch, before):
+                return
+            doc.undo()
+            _drop_redo(doc, sketch, step)
+        except Exception as exc:
+            warn("sketch drag: %s" % exc)
 
     def _repair(self):
         """FreeCAD's trim can leave an invalid constraint behind (sketch_fix.py)."""
@@ -2945,6 +2965,9 @@ class _ViewFilter(QtCore.QObject):
                 # (a double-click whose release never came: Qt's test clicks send none)
                 session.select.swallow_release = False
                 if event.button() == QtCore.Qt.LeftButton:
+                    session.drag_from = None
+                    if not session.tool_running():  # (a drag may begin: _empty_drag)
+                        session.drag_from = sketch_geometry.snapshot(session.sketch)
                     # (before the value box closes: that click is not a pick)
                     session.areas.pressed(event.position().toPoint(), event.modifiers())
                     if session.editor is None and not session.tool_running():
@@ -3123,6 +3146,11 @@ def delete_in_sketch():
         if _delete_projected():
             return  # (only projected curves were selected: done)
         _whole_arc_middles()
+        if _only_the_origin():
+            from . import commands
+
+            commands.tell("Delete: the origin and the axes of a sketch are always there.")
+            return
         refused = _dimensions_in_use()
         if refused:
             from . import commands
@@ -3132,6 +3160,18 @@ def delete_in_sketch():
         Gui.runCommand("Std_Delete")
     except Exception as exc:
         warn("Delete: %s" % exc)
+
+
+def _only_the_origin():
+    """Nothing but the sketch's origin and axes is selected: FreeCAD's Delete made an undo
+    step of doing nothing."""
+    sketch = editing_sketch()
+    names = []
+    for sel in Gui.Selection.getSelectionEx():
+        if sel.Object is not sketch:
+            return False
+        names += [n.rsplit(".", 1)[-1] for n in sel.SubElementNames]
+    return bool(names) and set(names) <= {"RootPoint", "H_Axis", "V_Axis"}
 
 
 def _dimensions_in_use():

@@ -1528,8 +1528,41 @@ class Symmetry(PickConstraint):
         ends = [_con("Symmetric", ga, 1, gb, 2, m), _con("Symmetric", ga, 2, gb, 1, m)]
         return [ends + [_con("Equal", ga, gb)], ends, [centres, _con("Equal", ga, gb)]]
 
+    def _centre_first(self, picks):
+        """The two ends of one arc about a line: the arc is first moved and turned, whole, to
+        where they do mirror each other (its centre and its middle on that line). From
+        elsewhere the solver finds the other answer: both ends on one spot."""
+        a, b, mirror = picks
+        if a[0] != b[0] or a[0] < 0 or mirror[1] != 0 or {a[1], b[1]} != {1, 2}:
+            return
+        g = self.sketch.Geometry[a[0]]
+        if g.TypeId != "Part::GeomArcOfCircle" or a[0] in fixes(self.sketch):
+            return
+        import FreeCAD as App
+
+        origin, d = _line_frame(self.sketch, mirror[0])
+        n2 = d[0] * d[0] + d[1] * d[1]
+        if n2 < 1e-18:
+            return
+        c = g.Center
+        k = ((c.x - origin[0]) * d[0] + (c.y - origin[1]) * d[1]) / n2
+        middle = (g.FirstParameter + g.LastParameter) / 2.0
+        half = (g.LastParameter - g.FirstParameter) / 2.0
+        along = math.atan2(d[1], d[0])
+        along += math.pi * round((middle - along) / math.pi)  # the way of the line nearest it
+        import Part
+
+        centre = App.Vector(origin[0] + k * d[0], origin[1] + k * d[1], 0)
+        circle = Part.Circle(centre, App.Vector(0, 0, 1), g.Radius)
+        arc = Part.ArcOfCircle(circle, along - half, along + half)
+        sketch_geometry.set_geometry(self.sketch, {a[0]: arc})
+
     def constrain_one(self, picks):
+        before = sketch_geometry.snapshot(self.sketch)
+        self._centre_first(picks)
         outcome = PickConstraint.constrain_one(self, picks)
+        if not outcome.ok and sketch_geometry.moved(self.sketch, before):
+            sketch_geometry.restore(self.sketch, before)
         a, b, mirror = picks
         if outcome.ok and a[1] != 0 and mirror[1] == 0:
             p, q = point_of(self.sketch, a), point_of(self.sketch, b)

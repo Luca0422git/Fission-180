@@ -14,7 +14,7 @@ Driven through the running tool's own pick handling (tool.fits / why_not / apply
 code a click reaches, so thousands of combinations run in a few minutes."""
 
 import itertools
-import math
+import re
 
 import FreeCAD as App
 
@@ -299,6 +299,11 @@ def verdict():
     )
     b.no_modal("the whole matrix")
 
+
+# FreeCAD's own drawing of a spline works out its curvature at the very end of it, which
+# rounding can put a hair past the end (EditModeGeometryCoinConverter.cpp: "just a
+# visualisation matter"): a line in the Report view that only its C++ can keep out.
+h.IGNORED_ERRORS += (re.compile(r"LProp_CLProps::CurvatureNotDefined"),)
 
 h.run(
     "hunt_constraint_matrix",
