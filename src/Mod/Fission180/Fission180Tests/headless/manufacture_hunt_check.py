@@ -258,6 +258,40 @@ def _checks():
     _tool_library(core)
     _parallel_rim(cam, core)
     _picks_gone(cam, core)
+    _slot_every_edge(cam, core)
+
+
+def _slot_every_edge(cam, core):
+    """Slot along the four top edges of a pocket: every edge is followed (before: FreeCAD's
+    Slot read the first two picks only, from the middle of one to the other: a diagonal)."""
+    doc, body = make_doc(part_shape(), "HuntSlot")
+    shape = body.Shape
+    edges = [
+        "Edge%d" % i
+        for i, e in enumerate(shape.Edges, 1)
+        if abs(e.BoundBox.ZMin - 20) < 1e-6
+        and e.BoundBox.ZLength < 1e-6
+        and 9 < e.BoundBox.XMin < 36
+        and e.BoundBox.YMax < 31
+    ]
+    setup = cam.create_setup(doc, {"stock": {"side": 3, "top": 1}})
+    op = _made(cam, setup, "slot", [(body, e) for e in edges], {"tool": core.make_tool("flat", 3)}, "slot")
+    cuts = [p for sg in cam.segments(op) if sg["kind"] != "rapid" for p in sg["points"]]
+    xs = [p[0] for p in cuts]
+    ys = [p[1] for p in cuts]
+    fr = cam.frame(setup)
+    lo = fr.placement.inverse().multVec(App.Vector(10, 10, 0))
+    hi = fr.placement.inverse().multVec(App.Vector(35, 30, 0))
+    _print(
+        len(edges) == 4
+        and abs(min(xs) - min(lo.x, hi.x)) < 1e-3
+        and abs(max(xs) - max(lo.x, hi.x)) < 1e-3
+        and abs(min(ys) - min(lo.y, hi.y)) < 1e-3
+        and abs(max(ys) - max(lo.y, hi.y)) < 1e-3,
+        "Slot follows each of the four picked edges",
+        (edges, min(xs), max(xs), min(ys), max(ys)),
+    )
+    App.closeDocument(doc.Name)
 
 
 def _picks_gone(cam, core):

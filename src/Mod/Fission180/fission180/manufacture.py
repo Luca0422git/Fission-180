@@ -1023,7 +1023,18 @@ def resolve(op, fr=None):
     else:  # slot, trace, engrave, 2D chamfer: the picks as they are
         if kind == "chamfer2d":
             _check_chamfer_edges(fr, chosen)
-        out["parts"] = [{"base": _group(chosen), "bottom": out["selection"]}] if chosen else []
+        if kind == "slot":
+            # FreeCAD's Slot reads only the first two picks (one: along it; two: from the
+            # middle of one to the middle of the other) and drops the rest: four edges of a
+            # loop gave one diagonal cut. Each pick is its own slot, along it
+            out["parts"] = [
+                {"base": _group([item]), "bottom": round(item[2].BoundBox.ZMin, 6)}
+                for item in chosen
+            ]
+        else:
+            out["parts"] = (
+                [{"base": _group(chosen), "bottom": out["selection"]}] if chosen else []
+            )
     return out
 
 
