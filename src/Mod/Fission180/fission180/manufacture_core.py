@@ -2199,13 +2199,13 @@ def engine_plan(kind, options, env):
                     "LayerMode": "Multi-pass" if passes.get("multiple_depths") else "Single-pass",
                     "StepDown": down,
                     "DepthOffset": axial,
-                    "SampleInterval": max(0.2, min(1.0, d / 6.0)),
+                    "SampleInterval": parallel_sample(d),
                     "LinearDeflection": tol,
                     "CutMode": "Climb" if climb else "Conventional",
                 },
                 source,
             )
-            parts[-1]["wall_steps"] = max(0.2, min(1.0, d / 6.0))
+            parts[-1]["wall_steps"] = parallel_sample(d)
     elif kind == "contour3d":
         for source in given:
             part(
@@ -2252,6 +2252,15 @@ def drill_start(heights, stock=None):
     if stock is not None and start < float(stock[5]) - EPS:
         start = min(float(stock[5]) + DRILL_ABOVE_STOCK, float(heights["retract"]))
     return start
+
+
+def parallel_sample(diameter):
+    """How far apart Parallel (FreeCAD's 3D Surface, a drop cutter) finds the cutter's height
+    along a pass (mm). The cut goes straight from one height to the next: where the cutter
+    drops over a sharp convex edge (a dish's rim) that straight line cut the corner. At d / 6
+    (1 mm for a 6 mm tool) a flat or bull nose mill cut 0.09 mm into a dish's rim; at d / 12
+    nothing measurable, in the same time."""
+    return max(0.1, min(0.5, float(diameter) / 12.0))
 
 
 def waterline_margin(diameter):

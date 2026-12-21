@@ -256,6 +256,39 @@ def _checks():
     App.closeDocument(doc.Name)
     _preceding_after_quick_change(cam, core)
     _tool_library(core)
+    _parallel_rim(cam, core)
+
+
+def _parallel_rim(cam, core):
+    """Parallel with a flat or bull nose mill over a dish: the straight cut between two of the
+    drop cutter's heights went 0.09 mm into the dish's sharp rim (heights every d / 6)."""
+    import Part
+
+    V = App.Vector
+    shape = Part.makeBox(60, 40, 20)
+    wedge = Part.Face(
+        Part.makePolygon([V(-1, -1, 20), V(25, -1, 20), V(-1, -1, 8), V(-1, -1, 20)])
+    ).extrude(V(0, 42, 0))
+    shape = shape.cut(wedge).cut(Part.makeSphere(10, V(42, 20, 26))).removeSplitter()
+    doc, _body = make_doc(shape, "HuntRim")
+    setup = cam.create_setup(doc, {"stock": {"side": 2, "top": 1}})
+    for tool, angle in (("flat", 45.0), ("bull", 0.0), ("bull", 45.0)):
+        op = _made(
+            cam,
+            setup,
+            "parallel",
+            [],
+            {"tool": core.make_tool(tool, 6), "passes": {"pass_angle": angle}},
+            "Parallel %s %g degrees" % (tool, angle),
+        )
+        _s, _p, compared = simulate(cam, setup, [op])
+        _print(
+            compared["gouges"]["cells"] == 0,
+            "Parallel %s %g degrees: nothing cut into the dish's rim" % (tool, angle),
+            compared["gouges"],
+        )
+        cam.delete_operation(op)
+    App.closeDocument(doc.Name)
 
 
 def _metric_posts(cam, core, setup):
