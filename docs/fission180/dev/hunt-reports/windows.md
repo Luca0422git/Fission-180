@@ -98,6 +98,9 @@ Linux, on the merged branch:
 - "Windows unit tests: 445 files, 6772 tests, 1 files failed, 0 of them known" (the same runner on
   Linux; the one is develop's `test_ai_docs_review`). `check_waits`: 0. `check_install`: all installed.
 - `test_install_update_ps1.py` with PowerShell 7.4.6: 10 passed (the old script: 1 failed, 9 passed).
+- Headless, all passed: "headless summary: 1103 calls, 0 failed, 224 tools called, 0 missing", "docs
+  summary: 259 items, 0 failed", "agent summary: 81 checks, 0 failed", "rebuild summary: 6 parts, 178
+  checks, 0 failed", "rebuild-mcp summary: 15 checks, 0 failed", "recognize summary: 71 parts, 0 failed".
 - Scenarios, all PASS: ai_chat_stream, ai_workspace_manufacture, ai_workspace_plastic,
   book_library2_big_pattern, drawing2_sheets, drawing_export, drawing_pdf_archival,
   drawing_pdf_layers, exchange2_export, export_everything, export_formats, export_print,
