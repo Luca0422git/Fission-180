@@ -105,8 +105,8 @@ N  the Quest's shell (fission180/quest_shell.py): with no design in front a star
    Home tab); one line says "Drawings, Simulation and Manufacture are on the PC"; the File page
    has no New Drawing. The Recent page lists a design saved and closed, and a click on it opens
    it: VR shows it. The Y palette's UTILITIES tab has no VR item. No automatic update check
-   (said in the report view), and Check for Updates says the Quest app is updated from the PC
-   with adb install -r (a box VR shows; closed with a laser click on its OK). Export offers no
+   (said in the report view), and Check for Updates says the Quest app is updated with its new
+   .apk installed in the headset (a box VR shows; closed with a laser click on its OK). Export offers no
    DWG and its "Open the folder afterwards" is unticked and out of sight; 3D Print saves a file
    only (no slicer rows, no folder box) and OK saves it; opening a folder (an export's, Show in
    Folder, Open File Location) says where it is instead. The browser lists no drawings.
@@ -1784,7 +1784,7 @@ def n_updates_said():
 
     h.check("N ... the report view says why there is no automatic check", _reported(core.AUTO_CHECK_OFF))
     box = S["update_box"]
-    h.check("N Check for Updates says the Quest app is updated from the PC with adb install -r",
+    h.check("N Check for Updates says the Quest app is updated with its new .apk, in the headset",
             box.text() == core.UPDATES_TEXT, box.text())
     h.check("N ... and asked nobody", not update_ui._state["busy"])
     _laser_click(box.buttons()[0])

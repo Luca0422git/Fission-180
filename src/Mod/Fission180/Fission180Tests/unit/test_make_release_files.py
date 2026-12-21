@@ -133,7 +133,8 @@ class Files(Fixture):
         self.assertIn(name, made["SHA256SUMS.txt"])
         notes = made["release-notes.md"]
         self.assertIn("**Meta Quest, Android phones and tablets:** `%s`" % name, notes)
-        self.assertIn("adb install -r %s" % name, notes)
+        self.assertIn("in the headset's browser", notes)  # (installed in the headset: no PC)
+        self.assertNotIn("adb", notes)
         self.assertIn("does not update itself yet", notes)
         # what an installed Fission 180's updater reads of it: the roles it knows, the app left out
         read = uc.parse_manifest(made["fission180-release.json"].encode())

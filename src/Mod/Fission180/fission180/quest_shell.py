@@ -18,7 +18,7 @@ is loaded early for this), or at once when it already is:
   "Drawings, Simulation and Manufacture are on the PC";
 - the browser (browser_core): no Drawings folder, no Create Drawing (a design's drawings are kept);
 - updates (update_ui): no automatic check (one log line says why), and Check for Updates (and
-  any other start of a check) says that the Quest app is updated from the PC with adb install -r;
+  any other start of a check) says how the Quest app is updated (its new .apk installed in the headset);
   GitHub is never asked: nothing published there fits a Quest;
 - folders (export_ui): the "Open the folder" boxes unticked and hidden, 3D Print and Save As Mesh
   save a file only, no DWG in the Export dialog; "Show in Folder" (versions_ui, home_ui) and
@@ -152,7 +152,7 @@ def _browser_core(module):
 def _update_ui(module):
     def make_due(original):
         def _start_if_due():
-            """Quest mode: no automatic update check (the Quest app is updated from the PC)."""
+            """Quest mode: no automatic update check (the Quest app is updated with its new .apk)."""
             _once("auto check", core.AUTO_CHECK_OFF)
 
         return _start_if_due

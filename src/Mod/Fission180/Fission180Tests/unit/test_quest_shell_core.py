@@ -417,9 +417,11 @@ class CardTest(unittest.TestCase):
 
 class WordsTest(unittest.TestCase):
     def test_updates(self):
-        self.assertIn("adb install -r", core.UPDATES_TEXT)
-        self.assertIn("PC", core.UPDATES_TEXT)
-        self.assertIn("adb install -r", core.AUTO_CHECK_OFF)
+        # (installed in the headset, never from a PC: Luca, 2026-12-21)
+        self.assertIn(".apk", core.UPDATES_TEXT)
+        self.assertIn(core.RELEASES_PAGE, core.UPDATES_TEXT)
+        self.assertNotIn("adb", core.UPDATES_TEXT + core.AUTO_CHECK_OFF)
+        self.assertNotIn("PC", core.UPDATES_TEXT + core.AUTO_CHECK_OFF)
 
     def test_folders(self):
         self.assertIn("/sdcard/Documents/Fission 180 Designs", core.where_text("/sdcard/Documents/Fission 180 Designs"))

@@ -190,10 +190,10 @@ def release_notes(version, tag, section, smartscreen, names, hashes, repo=DEFAUL
         )
     if "apk" in names:
         parts.append(
-            "- **Meta Quest, Android phones and tablets:** `%s`. On the Quest, from a PC with the "
-            "headset on USB: `adb install -r %s`. On a phone or tablet: open the file and allow "
-            "installing it. It installs over an earlier Fission 180 app and keeps your designs."
-            % (names["apk"], names["apk"])
+            "- **Meta Quest, Android phones and tablets:** `%s`. Download it on the device itself "
+            "(on the Quest, in the headset's browser) and open it; allow installing it if asked. "
+            "It installs over an earlier Fission 180 app and keeps your designs."
+            % names["apk"]
         )
     parts.append(
         "- You do not need the other files: `fission180-release.json` and the quick update"
