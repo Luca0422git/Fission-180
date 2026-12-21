@@ -139,10 +139,19 @@ def get_sketch(ctx, args):
                 (s[0], list(s[1]) if isinstance(s[1], (list, tuple)) else [s[1]]) for s in support
             ]
         ]
+    try:
+        from ... import sketch_dimension_names
+
+        dimension_names = sketch_dimension_names.names(sketch)
+    except Exception:
+        dimension_names = {}
     for i, c in enumerate(sketch.Constraints):
         row = {"index": i, "type": c.Type}
         if c.Name:
             row["name"] = c.Name
+        elif dimension_names.get(i):
+            # the name Change Parameters shows (d7): formulas and set_sketch_dimension take it
+            row["parameter"] = dimension_names[i]
         items = []
         for geo, pos in ((c.First, c.FirstPos), (c.Second, c.SecondPos), (c.Third, c.ThirdPos)):
             if geo is None or geo < -2000:
@@ -914,6 +923,15 @@ def set_sketch_dimension(ctx, args):
     if "constraint" in args:
         found = [i for i, c in enumerate(sketch.Constraints) if c.Name == args["constraint"]]
         if not found:
+            # (also the name Change Parameters shows for an unnamed one: d7)
+            from ... import sketch_dimension_names
+
+            found = [
+                i
+                for i, name in sorted(sketch_dimension_names.names(sketch).items())
+                if name == args["constraint"]
+            ]
+        if not found:
             names = [c.Name for c in sketch.Constraints if c.Name]
             raise UserError(
                 "%s has no dimension called %r (named ones: %s)."
@@ -932,8 +950,30 @@ def set_sketch_dimension(ctx, args):
     from ... import sketch_explain_core
 
     offset = sketch_explain_core.is_offset(c.Type, c.First, c.Second)
-    if "value" in args and sketch_explain_core.bad_size(c.Type, float(args["value"]), offset):
-        raise UserError("The value must be more than 0.")
+    wanted = None
+    if "value" in args:
+        wanted = float(args["value"])
+    elif args["expression"].strip():
+        try:
+            # (a formula is checked as a typed number is: the report's negative expression
+            # on an offset's dimension left the sketch failing to solve)
+            kind = "angle" if c.Type == "Angle" else "length"
+            wanted = parameters.read(doc, args["expression"], kind, unit="mm").value
+        except Exception:
+            wanted = None  # (parameters._set says what is wrong with it)
+    if wanted is not None and sketch_explain_core.bad_size(c.Type, wanted, offset):
+        if _offset_dimension(sketch, c):
+            raise UserError(
+                "Dimension %d is the distance of an offset: it must be more than 0 (this "
+                "gives %g mm). To put the offset on the other side, delete its curves "
+                "(sketch_delete) and offset again with the distance of the other sign."
+                % (index, wanted)
+            )
+        if "value" in args:
+            raise UserError("The value must be more than 0.")
+        raise UserError(
+            "The value must be more than 0 (%s gives %g)." % (args["expression"].strip(), wanted)
+        )
 
     def conflict():
         """The value does not fit: name what it fights (FreeCAD's failed solve still knows),
@@ -972,7 +1012,11 @@ def set_sketch_dimension(ctx, args):
     before = _broken(doc)
     ctx.change(work)
     return ctx.done(
-        "Done: %s = %s." % (c.Name or "dimension %d" % index, sketch.getDatum(index).UserString),
+        "Done: %s = %s."
+        % (
+            c.Name or _dimension_name(sketch, index) or "dimension %d" % index,
+            sketch.getDatum(index).UserString,
+        ),
         doc,
         before,
     )
@@ -1646,6 +1690,9 @@ def _offset(sketch, args, construction):
         # curve; here such a curve was left out without a word, and an open loop was made
         # (a loop of lines with a spline side: the sketch bug hunt, 2026-12-18)
         bad = [g for g in tool.curves if not tools.SketchOffset._usable(tool, g)]
+        if bad and all(_smooth_curve(sketch, g) for g in bad):
+            # a spline or an ellipse in the chain: offset as one fixed shape (_offset_fixed)
+            return _offset_fixed(sketch, list(tool.curves), d, args.get("both_sides"))
         if bad:
             raise UserError(
                 "offset: only lines, arcs and circles can be offset (curve%s %s %s not); "
@@ -1666,7 +1713,132 @@ def _offset(sketch, args, construction):
     finally:
         tools.SketchOffset.direction = last
     made = tool.made or {}
-    return "offset curves %s" % made.get("curves")
+    words = "offset curves %s" % made.get("curves")
+    dimension = made.get("dimension")
+    if dimension is not None:
+        # (the 2026-12-20 report: "the offset step does not say what its driving dimension
+        # is called; I had to provoke an error to learn 'd169'")
+        name = _dimension_name(sketch, dimension)
+        words += "; its distance (%g mm) is dimension %d%s (set_sketch_dimension index %d%s)" % (
+            abs(d),
+            dimension,
+            (", %s" % name) if name else "",
+            dimension,
+            ("; a formula can use %s" % name) if name else "",
+        )
+    return words
+
+
+SMOOTH_TYPES = (
+    "Part::GeomBSplineCurve",
+    "Part::GeomEllipse",
+    "Part::GeomArcOfEllipse",
+    "Part::GeomArcOfParabola",
+    "Part::GeomArcOfHyperbola",
+)
+
+
+def _smooth_curve(sketch, geo):
+    """True for a spline or a conic of the sketch's own (not a projected curve)."""
+    try:
+        return 0 <= geo < len(sketch.Geometry) and sketch.Geometry[geo].TypeId in SMOOTH_TYPES
+    except Exception:
+        return False
+
+
+def _offset_fixed(sketch, picks, d, both_sides):
+    """Offset of a chain with a spline or an ellipse in it (the 2026-12-20 report: "splines
+    cannot be offset at all"): FreeCAD's sketch solver has no "this curve at a distance from
+    that spline", so the offset is made once by OCC's 2D offset of the chain (sharp corners
+    where lines and arcs meet, as Fusion's), every new curve fixed in place: it does not follow
+    later edits of the original and has no dimension. Same sides as the Offset tool: + outside
+    a closed chain, on an open one on the right going along the first picked curve."""
+    import Part
+    import Sketcher
+
+    edges = [sketch.Geometry[g].toShape() for g in picks]
+    groups = Part.sortEdges(edges)
+    if len(groups) != 1:
+        raise UserError(
+            "offset: the picked curves with a spline must make one chain (they make %d)."
+            % len(groups)
+        )
+    wire = Part.Wire(groups[0])
+    first = sketch.Geometry[picks[0]].toShape()
+    mid = first.valueAt(0.5 * (first.FirstParameter + first.LastParameter))
+    tangent = first.tangentAt(0.5 * (first.FirstParameter + first.LastParameter))
+    right = App.Vector(tangent.y, -tangent.x, 0)
+    closed = wire.isClosed()
+    face = Part.Face(wire) if closed else None
+
+    def side(result):
+        """+1 when `result` lies on the + side (outside / on the right), else -1."""
+        foot = result.distToShape(Part.Vertex(mid))[1][0][0]
+        if closed:
+            return -1 if face.isInside(foot, 1e-7, True) else 1
+        return 1 if (foot - mid).dot(right) > 0 else -1
+
+    results = []
+    for sign in (1, -1) if both_sides else (1 if d > 0 else -1,):
+        try:
+            got = wire.makeOffset2D(abs(d), 2, False, not closed, False)
+            if side(got) != sign:
+                got = wire.makeOffset2D(-abs(d), 2, False, not closed, False)
+        except Exception as exc:
+            raise UserError("offset: the chain cannot be offset by %g mm (%s)." % (abs(d), exc))
+        if not got.Edges or side(got) != sign:
+            raise UserError("offset: the chain cannot be offset by %g mm to that side." % abs(d))
+        results.append(got)
+    new = []
+    for got in results:
+        for edge in got.Edges:
+            curve = edge.Curve
+            if isinstance(curve, Part.Line):
+                geo = Part.LineSegment(edge.Vertexes[0].Point, edge.Vertexes[-1].Point)
+            elif isinstance(curve, Part.Circle):
+                if edge.isClosed():
+                    geo = Part.Circle(curve.Center, App.Vector(0, 0, 1), curve.Radius)
+                else:
+                    ends = (edge.Vertexes[0].Point, edge.Vertexes[-1].Point)
+                    middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+                    geo = Part.ArcOfCircle(ends[0], middle, ends[1])
+                    if geo.Axis.z < 0:  # (a sketch's arcs run anticlockwise)
+                        geo = Part.ArcOfCircle(ends[1], middle, ends[0])
+            else:
+                geo = edge.toNurbs().Edges[0].Curve
+            new.append(sketch.addGeometry(geo, False))
+    sketch.addConstraint([Sketcher.Constraint("Block", g) for g in new])
+    return (
+        "offset curves %s, fixed in place: with a spline in the chain the offset does not "
+        "follow later edits of the original and has no dimension (FreeCAD's sketch cannot tie "
+        "a curve at a distance from a spline); delete and offset again after changing it" % new
+    )
+
+
+def _dimension_name(sketch, index):
+    """The name Change Parameters gives dimension `index` of `sketch` (d7, or the name it was
+    given), or ""."""
+    try:
+        from ... import sketch_dimension_names
+
+        return sketch_dimension_names.name_of(sketch, index) or ""
+    except Exception:
+        return ""
+
+
+def _offset_dimension(sketch, c):
+    """True when constraint `c` is the distance of a sketch Offset: the length of one of the
+    offset's square helper lines (sketch_offset_build), which work unseen."""
+    try:
+        from ... import sketch_helpers
+
+        return (
+            c.Type == "Distance"
+            and c.Second in (None, -2000)
+            and c.First in sketch_helpers.hidden(sketch)
+        )
+    except Exception:
+        return False
 
 
 @action("sketch_modify")

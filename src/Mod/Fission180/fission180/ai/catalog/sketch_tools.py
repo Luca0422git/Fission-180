@@ -130,11 +130,11 @@ define(
     "Read a sketch: its plane and placement (origin, x_axis, y_axis and normal: the side its "
     "offset counts, +Y for a sketch on XZ, as in Fusion; own_normal when the normal it is "
     "saved with differs, -Y on XZ; extrudes_toward: where a new extrude's positive distance "
-    "goes, the normal unless an older extrude of it went the other way), every curve by index (type, "
-    "points, radius, "
-    "construction or not), every constraint by index (type, name, the curves it ties, its "
-    "value for dimensions, driving or not), how many degrees of freedom are left (0: fully "
-    "constrained, Fusion's padlock), the constraints that conflict or are redundant, and its "
+    "goes, the normal unless an older extrude of it went the other way), every curve by "
+    "index (type, points, radius, construction or not), every constraint by index (type, "
+    "name, the curves it ties, its value for dimensions, driving or not, and for an unnamed "
+    "dimension its parameter: the name Change Parameters and formulas use, d7), how many "
+    "degrees of freedom are left (0: fully constrained, Fusion's padlock), the constraints that conflict or are redundant, and its "
     "closed areas (with a point inside each, for regions). Use the indexes in "
     "sketch_constraint, sketch_dimension, set_sketch_dimension and sketch_delete. Indexes "
     "count from 0; a sketch's message in get_timeline / get_design names its bad constraints "
@@ -323,13 +323,14 @@ define(
     "SKETCH > double-click a dimension (or MODIFY > Change Parameters, Model Parameters)",
     "Change a sketch dimension: by its name (rectangles made by create_sketch with a name "
     "have <name>.width, <name>.height, <name>.x, <name>.y; circles <name>.diameter, "
-    "<name>.x, <name>.y) or by its index (get_sketch). value in mm / degrees, or expression "
+    "<name>.x, <name>.y; any dimension also by the name Change Parameters gives it, d7, "
+    "get_sketch's parameter) or by its index (get_sketch). value in mm / degrees, or expression "
     "(a formula with parameters; an empty expression removes the formula). Everything built "
     "from the sketch updates; steps that break are named in the answer.",
     schema(
         {
             "sketch": kit.step_id("the sketch"),
-            "constraint": string("the dimension's name, e.g. base.width"),
+            "constraint": string("the dimension's name, e.g. base.width or d7"),
             "index": integer("the constraint's index (get_sketch)", minimum=0),
             "value": number("mm or degrees"),
             "expression": string("a formula, e.g. width * 2"),
@@ -730,8 +731,11 @@ define(
     "(degrees) for unequal sides), each a dimension; extend: points on curves near the end "
     "to grow until it meets another curve; break: points on the pieces to split at their "
     "nearest crossings (trim removes a piece: sketch_trim); offset: curves (a chain of "
-    "indexes), distance (mm; + on the side the chain turns to, - the other side), "
-    "both_sides; toggle_construction: curves become construction (or back). Indexes after "
+    "indexes), distance (mm; + outside a closed chain, whichever way it was drawn; on an "
+    "open chain + is on the right going along the first picked curve from its start to its "
+    "end; - the other side), both_sides; the answer names the offset's dimension (its index "
+    "and its name, d7); its value stays above 0: for the other side, offset again with the "
+    "other sign; toggle_construction: curves become construction (or back). Indexes after "
     "the change can move: get_sketch again.",
     schema(
         {

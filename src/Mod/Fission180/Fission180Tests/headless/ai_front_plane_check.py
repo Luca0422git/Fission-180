@@ -524,7 +524,8 @@ def tool_calls():
     )
     _print(
         place.get("own_normal") == [0.0, -1.0, 0.0] and place.get("y_axis") == [0.0, 0.0, 1.0],
-        "get_sketch on XZ: own_normal %s, y_axis %s" % (place.get("own_normal"), place.get("y_axis")),
+        "get_sketch on XZ: own_normal %s, y_axis %s"
+        % (place.get("own_normal"), place.get("y_axis")),
     )
     call("extrude", {"profile": "Front", "distance": 5, "operation": "new_body", "name": "Slab"})
     doc = App.ActiveDocument
@@ -540,7 +541,9 @@ def tool_calls():
         "get_sketch after the extrude: normal %s, extrudes_toward %s"
         % (data["placement"]["normal"], data["extrudes_toward"]),
     )
-    text = call("create_sketch", {"plane": "XY", "geometry": [{"circle": [0, 0, 2]}], "name": "Top"})
+    text = call(
+        "create_sketch", {"plane": "XY", "geometry": [{"circle": [0, 0, 2]}], "name": "Top"}
+    )
     text = call("get_sketch", {"sketch": "Top"})
     data = json.loads(text[text.find("{") :])
     _print(
