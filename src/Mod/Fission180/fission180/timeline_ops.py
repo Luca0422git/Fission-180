@@ -996,6 +996,10 @@ def snapshot(doc, deps=True):
         from . import extrude_bodies
     except Exception:
         extrude_bodies = None
+    try:
+        from . import modify_bodies
+    except Exception:
+        modify_bodies = None
     explain = []  # sketch_explain, imported at the first sketch (as before)
     features = []
     for obj, body in steps(doc):
@@ -1006,7 +1010,7 @@ def snapshot(doc, deps=True):
         kind, reason = ("", "") if (off or component) else problem(obj)
         if not off and not kind and not component:
             # A multi-body extrude is one step: a problem in another body shows on it.
-            kind, reason = _follower_problem(obj, extrude_bodies)
+            kind, reason = _follower_problem(obj, extrude_bodies, modify_bodies)
         # (assembly context) the component whose timeline lists the step: the one active
         # when it was made, also for a step on a body of another component
         container = components.step_home(obj, body)
@@ -1082,8 +1086,17 @@ def followers(doc, names):
 _IMPORT = object()  # _follower_problem: import extrude_bodies itself
 
 
-def _follower_problem(obj, extrude_bodies=_IMPORT):
-    """extrude_bodies: the module when the caller imported it (None: its import failed)."""
+def _follower_problem(obj, extrude_bodies=_IMPORT, modify_bodies=_IMPORT):
+    """extrude_bodies, modify_bodies: the modules when the caller imported them (None: the
+    import failed)."""
+    try:
+        # a Shell, Draft, Scale, Lip, Snap Fit... acting on several bodies
+        if modify_bodies is _IMPORT:
+            from . import modify_bodies
+        if modify_bodies is not None and modify_bodies.followers_of(obj):
+            return modify_bodies.follower_problem(obj)
+    except Exception:
+        pass
     try:
         if extrude_bodies is _IMPORT:
             from . import extrude_bodies

@@ -385,6 +385,38 @@ def check_fit(rim, options):
     )
 
 
+def groove_trouble(shape, rim, options, groove, sign):
+    """The refusal text when the groove would take the whole wall of `shape` away (the body it
+    is cut in), or "": nothing of the wall left beside its mouth (the lip and the clearance
+    together as wide as the wall), or nothing under its bottom (deeper than the part). The cut
+    then left a lid without its rim, and the step said it was made."""
+    into = rim.normal * (0.05 * sign)
+    try:
+        if groove.common(shape).Volume < 1e-9:
+            return ""  # (they do not touch any more: nothing is cut)
+        beside = rim.band(*(core.groove_section(options)[0][1] + d for d in (0.0, 0.05)))
+        left = beside.extrude(into).common(shape).Volume
+        ahead = groove.copy()
+        ahead.translate(into)
+        under = ahead.cut(groove).common(shape).Volume
+    except Exception:
+        return ""  # (no band beside it: the lip's own checks speak)
+    alone = options["type"] == "groove"
+    if left < 1e-9:
+        if alone:
+            return ""  # (check_fit's words)
+        return (
+            "The groove is as wide as the other body's wall (Lip Width and Clearance, %.2f mm "
+            "together): make one of them smaller."
+            % (options["lip_width"] + options["clearance"])
+        )
+    if under < 1e-9:
+        return "The groove would go right through the %s: make %s smaller." % (
+            ("part", "Groove Depth") if alone else ("other body", "Lip Height")
+        )
+    return ""
+
+
 def inner_loop(shape, name):
     """["EdgeN", ...] of the inside edge of the flat face `name` (its one inner loop: a rim's
     inside edge), or None when it is not flat or has no single inner loop."""
@@ -715,6 +747,10 @@ def apply(shape, rim, options, made, own):
         )
         if not mine:
             continue
+        if role == "groove":
+            refusal = groove_trouble(shape, rim, options, solid, sign)
+            if refusal:
+                raise LipError(refusal)
         result = result.fuse(solid) if role == "lip" else result.cut(solid)
         note = extra or note
         roles.append(role)
@@ -876,7 +912,7 @@ def preflight(source, names, options, mate=None):
     refusal = check_fit(rim, opts)
     if refusal:
         raise LipError(refusal)
-    pull_of(rim, opts)
+    pull = pull_of(rim, opts)
     if opts["type"] == "lip_and_groove" and mate is None:
         mate = find_mate(source.Document, body, rim, opts)
         if mate is None:
@@ -884,7 +920,22 @@ def preflight(source, names, options, mate=None):
                 "Lip And Groove needs the other half touching the rim along the selected "
                 "edges: no body touches it there (or use Lip alone)."
             )
+    _check_groove(shape, mate, rim, opts, pull)
     return rim, mate, opts
+
+
+def _check_groove(own, mate, rim, options, pull):
+    """Raise LipError when the groove would take the wall it is cut in away (own: the picked
+    body's shape before the lip; mate: the touching body, or the step before the groove)."""
+    if options["type"] == "lip":
+        return
+    solid, sign, _note_text = tools(rim, options, pull, lean_of(rim, options))["groove"]
+    if sign > 0 and mate is None:
+        return
+    cut_in = own if sign < 0 else bodies.global_shape(mate)
+    refusal = groove_trouble(cut_in, rim, options, solid, sign)
+    if refusal:
+        raise LipError(refusal)
 
 
 def make(source, names, options=None, mate=None, name="Lip"):
@@ -932,10 +983,14 @@ def update(feature, names=None, options=None, mate=False):
     refusal = check_fit(rim, merged)
     if refusal:
         raise LipError(refusal)
-    pull_of(rim, merged)
-    write_options(feature, merged)
+    pull = pull_of(rim, merged)
     if mate is False:
         mate = mate_of(feature)
+    _check_groove(
+        bodies.global_shape(feature.BaseFeature),
+        _before(feature, mate) if mate is not None else None, rim, merged, pull,
+    )
+    write_options(feature, merged)
     if mate is None and merged["type"] == "lip_and_groove":
         try:
             mate = find_mate(

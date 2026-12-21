@@ -33,6 +33,30 @@ def _sketch(builder, name, where):
     return sketch
 
 
+def _whole_sketch(found):
+    """The areas a whole sketch stands for, as Extrude takes one: an outline drawn inside
+    another is a hole in it, one inside that hole is material again. (All the areas filled
+    the holes: a plate drawn with its hole came out without it.)"""
+    import Part
+
+    outlines = [Part.Face(face.OuterWire) for _sub, face in found]
+    kept = []
+    for i, (sub, face) in enumerate(found):
+        points, triangles = face.tessellate(0.01)
+        point = max(
+            (((points[a] + points[b] + points[c]) / 3.0,
+              (points[b] - points[a]).cross(points[c] - points[a]).Length)
+             for a, b, c in triangles),
+            key=lambda spot: spot[1],
+        )[0]  # (the middle of its largest triangle: on the area whatever its shape)
+        around = sum(
+            1 for j, whole in enumerate(outlines) if j != i and whole.isInside(point, 1e-6, False)
+        )
+        if around % 2 == 0:
+            kept.append(sub)
+    return kept
+
+
 def _profile_refs(builder, step, where):
     from fission180 import extrude
 
@@ -52,7 +76,7 @@ def _profile_refs(builder, step, where):
             return picked
         if not found:
             raise BuildError("%s: the sketch has no closed profile" % where)
-        return [(sketch, sub) for sub, _face in found]
+        return [(sketch, sub) for sub in _whole_sketch(found)]
     edges = list(sketch.Shape.Edges)
     if "at" in step:
         import Part
@@ -115,22 +139,40 @@ def _target(builder, spec, where):
     return (plane, "Face1")
 
 
+def _read_length(doc):
+    """A length typed as a text with its unit -> mm (what a person's value box does)."""
+    from fission180 import parameters
+
+    return lambda text: parameters.read(doc, text, "length").value
+
+
 def op_sf_sheet_rule(self, step):
     from fission180 import sheetmetal
     from fission180 import sheetmetal_core as core
+    from fission180 import sheetmetal_rules as rules
 
     where = "sf_sheet_rule %r" % step["name"]
     start = step.get("from")
     if start:
-        rule = sheetmetal.find_rule(self.doc, start) or core.library_rule(start)
+        rule = sheetmetal.find_rule(self.doc, start) or rules.find_library_rule(start)
         if rule is None:
             raise BuildError("%s: no rule named %r" % (where, start))
     else:
-        rule = sheetmetal.find_rule(self.doc, step["name"]) or core.make_rule(step["name"])
+        # (a library rule's name: a copy of that rule, as the dialog's Edit makes, not a new
+        # rule of that name with the default values)
+        rule = (
+            sheetmetal.find_rule(self.doc, step["name"])
+            or rules.find_library_rule(step["name"])
+            or core.make_rule(step["name"])
+        )
     rule = dict(rule, name=step["name"])
-    for key, value in (step.get("set") or {}).items():
-        rule[key] = value if isinstance(value, str) else repr(float(value))
+    changes = dict(step.get("set") or {})
+    rule["units"] = changes.pop("units", rule["units"])  # (first: the lengths are in them)
     try:
+        for key, value in changes.items():
+            if key in core.LENGTH_FIELDS:
+                value = core.rule_text(value, rule["units"], _read_length(self.doc))
+            rule[key] = value if isinstance(value, str) else repr(float(value))
         sheetmetal.save_rule(self.doc, rule)
     except ValueError as exc:
         raise BuildError("%s: %s" % (where, exc))
