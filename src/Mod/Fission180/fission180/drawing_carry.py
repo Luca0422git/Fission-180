@@ -268,9 +268,7 @@ def at_new_scale(dim, half, ratio):
 
 
 def drawing_elements(view):
-    from . import drawing_annot
-
-    return drawing_annot.elements(view)
+    return track._all_elements(view)
 
 
 def give_back(dim):

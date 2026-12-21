@@ -24,12 +24,26 @@ def _place(obj):
     return [p.Base.x, p.Base.y, p.Base.z] + list(p.Rotation.Q)
 
 
+KEPT = 6  # shapes, and views, whose worked out facts are kept (a sheet of 150 dimensions asks
+# 150 times for the same part: copied and counted each time, a look at it took a minute)
+_PLACED_SHAPES = []  # [(a part's shape, its place, the shape there)], the last few
+
+
 def _global_shape(obj):
-    """The object's shape where it is in the design (its components' placements too)."""
-    shape = obj.Shape.copy()
+    """The object's shape where it is in the design (its components' placements too); the same
+    one while the part and its place are."""
+    import Part
+
+    now, place = obj.Shape, _place(obj)
+    for kept, where, placed in _PLACED_SHAPES:
+        if where == place and kept.isSame(now):
+            return placed
+    placed = Part.Shape(now)
     parent = obj.getGlobalPlacement().multiply(obj.Placement.inverse())
-    shape.Placement = parent.multiply(obj.Shape.Placement)
-    return shape
+    placed.Placement = parent.multiply(now.Placement)
+    _PLACED_SHAPES.append((now, place, placed))
+    del _PLACED_SHAPES[:-KEPT]
+    return placed
 
 
 def _sources(view):
@@ -121,6 +135,27 @@ def _seen(view, name):
     return info
 
 
+_SEEN_AS = []  # [(document and view, its way, shape, kind, centre, [(name, sub, seen as)])]
+
+
+def _projections(view, shape, kind, centre):
+    """[(name, element, how the view shows it)] of a placed part's elements of a kind."""
+    kind = "vertex" if kind == "vertex" else "edge"
+    way = (view.Document.Name, view.Name, tuple(view.Direction), tuple(view.XDirection))
+    at = tuple(centre)
+    for kept_way, kept_shape, kept_kind, kept_at, found in _SEEN_AS:
+        if kept_way == way and kept_shape is shape and kept_kind == kind and kept_at == at:
+            return found
+    found = []
+    for element, sub in _elements_of(shape, kind):
+        seen = projected(view, sub, centre)
+        if seen is not None and not core.degenerate(seen):
+            found.append((element, sub, seen))
+    _SEEN_AS.append((way, shape, kind, at, found))
+    del _SEEN_AS[:-KEPT]
+    return found
+
+
 def source_of(view, name):
     """The stored source (drawing_track_core.encode) of view element `name`, or ""."""
     info = _seen(view, name)
@@ -132,9 +167,8 @@ def source_of(view, name):
             shape = _global_shape(obj)
         except Exception:
             continue
-        for element, sub in _elements_of(shape, info["kind"]):
-            seen = projected(view, sub, centre)
-            if seen is None or core.degenerate(seen) or not core.same(info, seen):
+        for element, sub, seen in _projections(view, shape, info["kind"], centre):
+            if not core.same(info, seen):
                 continue
             size = sub.Length if sub.ShapeType == "Edge" else None
             flip = core.flipped(info, seen)
@@ -146,7 +180,6 @@ def source_of(view, name):
 
 # -- the same element of the part, whatever number it has now ---------------------------------
 _OWN = []  # [(a part's shape, the same where it was modelled)], the last few
-OWN_KEPT = 6
 
 
 def _own_shape(obj):
@@ -161,7 +194,7 @@ def _own_shape(obj):
     own = Part.Shape(now)  # (obj.Shape itself cannot be changed)
     own.Placement = App.Placement()
     _OWN.append((now, own))
-    del _OWN[:-OWN_KEPT]
+    del _OWN[:-KEPT]
     return own
 
 
@@ -176,14 +209,43 @@ def _geo(sub):
     return [round(c, 7) for p in points for c in (p.x, p.y, p.z)]
 
 
+_COUNTS = []  # [(a shape of _own_shape, its count)]
+
+
 def _count(shape):
-    return [len(shape.Faces), len(shape.Edges), len(shape.Vertexes)]
+    """How many faces, edges and vertices a part (_own_shape) has."""
+    for kept, count in _COUNTS:
+        if kept is shape:
+            return count
+    count = [len(shape.Faces), len(shape.Edges), len(shape.Vertexes)]
+    _COUNTS.append((shape, count))
+    del _COUNTS[:-KEPT]
+    return count
 
 
-def _roots(shape, kind):
-    total = len(shape.Vertexes if kind == "Vertex" else shape.Edges)
-    names = ["%s%d" % (kind, i + 1) for i in range(total)]
-    return {n: core.root(shape.getElementMappedName(n)) for n in names}
+_ROOTS = []  # [(a shape of _own_shape, kind, {name: root}, {place: name})]
+
+
+def _names(shape, kind):
+    """({name: its history name's root}, {its place: name}) of a part's elements of a kind."""
+    for kept, kept_kind, roots, places in _ROOTS:
+        if kept is shape and kept_kind == kind:
+            return roots, places
+    roots, places = {}, {}
+    for i, sub in enumerate(shape.Vertexes if kind == "Vertex" else shape.Edges):
+        name = "%s%d" % (kind, i + 1)
+        roots[name] = core.root(shape.getElementMappedName(name))
+        try:
+            places.setdefault(_place_key(_geo(sub)), name)
+        except Exception:  # (a degenerated edge)
+            continue
+    _ROOTS.append((shape, kind, roots, places))
+    del _ROOTS[:-KEPT]
+    return roots, places
+
+
+def _place_key(geo):
+    return tuple(round(c, 5) + 0.0 for c in geo)
 
 
 OTHERS_KEPT = 40  # alike elements noted with a source (refind), beyond that only counted
@@ -230,17 +292,10 @@ def locate(obj, src):
         return element if here is not None else None
     if core.same_numbers(here, geo):
         return element
-    roots = _roots(shape, kind)
-    found = core.by_root(src.get("root"), roots)
+    roots, places = _names(shape, kind)
+    found = core.by_root(src.get("root"), roots) or places.get(_place_key(geo))
     if found:
         return found
-    subs = shape.Vertexes if kind == "Vertex" else shape.Edges
-    for i, sub in enumerate(subs):
-        try:
-            if core.same_numbers(_geo(sub), geo):
-                return "%s%d" % (kind, i + 1)
-        except Exception:  # (a degenerated edge)
-            continue
     named = src.get("root") and any(roots.values())
     if here is not None and not named and src.get("count") == _count(shape):
         return element  # (a part without history names, the same elements elsewhere)
@@ -305,10 +360,19 @@ def _flat(refs):
     return out
 
 
+_LOOK = {"elements": None}  # view name -> its elements, while one sheet is looked at
+
+
 def _all_elements(view):
     from . import drawing_annot
 
-    return drawing_annot.elements(view)
+    known = _LOOK["elements"]
+    if known is None:
+        return drawing_annot.elements(view)
+    key = (view.Document.Name, view.Name)
+    if key not in known:
+        known[key] = drawing_annot.elements(view)
+    return known[key]
 
 
 def _instead(view, src, elems):
@@ -729,7 +793,7 @@ def follow_page(page):
     from . import drawing_carry
 
     changed = False
-    drawing_carry._KNOWN["page"] = {}
+    drawing_carry._KNOWN["page"], _LOOK["elements"] = {}, {}
     try:
         for obj in list(getattr(page, "Views", [])):
             if obj.TypeId != drawing.DIMENSION:
@@ -742,7 +806,7 @@ def follow_page(page):
             except Exception as exc:
                 warn("dimension %s: %s" % (getattr(obj, "Label", "?"), exc))
     finally:
-        drawing_carry._KNOWN["page"] = None
+        drawing_carry._KNOWN["page"] = _LOOK["elements"] = None
     return changed
 
 

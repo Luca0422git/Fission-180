@@ -13,7 +13,8 @@ on hole 2.
   C  Break View over the middle: the dimensions are still on the sheet, on the broken view, and in
      the PDF (they vanished with the hidden view); the break deleted with the Delete key: they
      are on the view again, where they were
-  D  Centerline: the same edge clicked twice is refused with the reason"""
+  D  Centerline: the same edge clicked twice is refused with the reason
+  E  Dimension: a double click on an edge measures the edge (not the 0 from it to itself)"""
 
 import os
 import shutil
@@ -252,6 +253,52 @@ def e_ended():
     h.check("ended", d.panel() is None)
 
 
+# -- E -------------------------------------------------------------------------------------------
+def f_start():
+    state["dims"] = len(w.dims())
+    d.click_at(380, 250)
+    d.key("d")
+
+
+def f_first():
+    w.click(*EDGE)
+
+
+def f_again():
+    w.click(*EDGE)
+
+
+def f_kept():
+    p = d.panel_of("DimensionPanel")
+    h.check("a double click on an edge keeps it picked, with a word",
+            p is not None and len(p.picks) == 1 and "Move away" in p.message.text(),
+            p and (p.picks, p.message.text()))
+    w.click(0.0, -50.0)
+
+
+def f_placed():
+    h.check("one dimension more, 80", len(w.dims()) == state["dims"] + 1, w.dims())
+    from fission180 import drawing
+
+    h.check("80", drawing.dimension_text(w.dims()[-1]) == "80", w.dims()[-1])
+
+
+def g_start():
+    state["undo"] = list(App.ActiveDocument.UndoNames)
+    d.click_at(380, 250)
+    d.key("d")
+
+
+def g_pick():
+    w.click(*EDGE)
+    w.move(0.0, -60.0)
+
+
+def g_left():
+    names = list(App.ActiveDocument.UndoNames)
+    h.check("a dimension picked and not placed leaves no undo step", names == state["undo"], names[:3])
+
+
 h.run(
     "drawing_deleted_hole",
     [w.new_design("Gone")]
@@ -262,6 +309,8 @@ h.run(
     + [a_command, a_mark, escape, a_ready, a_delete, a_gone, a_undo, a_back, a_again, a_last]
     + [b_open, b_scale, b_ok, b_scaled, b_undone]
     + [c_command, c_view, c_from, c_to, c_ok, c_broken, c_delete, c_deleted]
-    + [e_command, e_first, e_second, e_refused, escape, e_ended],
+    + [e_command, e_first, e_second, e_refused, escape, e_ended]
+    + [f_start, f_first, f_again, f_kept, f_placed, escape]
+    + [g_start, g_pick, escape, escape, g_left],
     paced_by="state",
 )

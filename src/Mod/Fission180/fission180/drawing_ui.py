@@ -1996,6 +1996,8 @@ class ProjectedPanel(DrawingPanel):
 
     def accept(self):
         self._drop_preview()
+        if not self.placed:  # (as in DimensionPanel: no undo step that undoes nothing)
+            taskui._end_transaction(self.doc, abort=True)
         return super().accept()
 
 
@@ -2601,6 +2603,7 @@ class DetailPanel(DrawingPanel):
 
     def _parent(self, view):
         self.parent = view
+        self.message.setText("")
         self.say("Click the centre of the detail circle.")
 
     def on_press(self, point, event):
@@ -2616,6 +2619,7 @@ class DetailPanel(DrawingPanel):
         local = drawing.page_to_local(self.parent, point)
         if self.centre is None:
             self.centre = snap_point(self.parent, local, self.tolerance())
+            self.message.setText("")
             self.say("Move out and click to set the size of the circle.")
             return True
         if self.radius is None:
@@ -2731,6 +2735,7 @@ class BreakPanel(DrawingPanel):
                 self.message.setText("Pick a base, projected or section view.")
                 return True
             self.view = view
+            self.message.setText("")
             self.say("Click where the break starts.")
             return True
         local = drawing.page_to_local(self.view, point)
@@ -2908,6 +2913,10 @@ class DimensionPanel(DrawingPanel):
             and len(self.picks) < 2
         ):
             info = drawing.edge_info(view, name)
+            if self.picks and name == self.picks[0][1]:
+                # (a double click on an edge: it read 0, the distance from it to itself)
+                self.message.setText("Move away from the edge, then click to place the dimension.")
+                return True
             if info is not None:
                 self._pick(view, name, info, point)
                 return True
@@ -3013,6 +3022,7 @@ class DimensionPanel(DrawingPanel):
         self.made.append(self.dim.Name)
         self.dim = None
         self.picks = []
+        self.message.setText("")
         Gui.Selection.clearSelection()
         taskui._end_transaction(self.doc)
         self.doc.openTransaction("Dimension")
@@ -3044,6 +3054,10 @@ class DimensionPanel(DrawingPanel):
 
     def accept(self):
         self._drop_dim()
+        # Each dimension placed is a finished undo step of its own: what is open now only made
+        # and dropped the one that followed the mouse. Kept, it was an undo step that did
+        # nothing, and the next Ctrl+Z seemed not to work.
+        taskui._end_transaction(self.doc, abort=True)
         return super().accept()
 
 
