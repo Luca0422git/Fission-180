@@ -76,7 +76,7 @@ def a_sizes():
     b.finish()
     b.key("e")
     h.settle()
-    b.type_text("30\n")
+    b.finish_with("30")
 
 
 def a_hollow():
@@ -85,7 +85,7 @@ def a_hollow():
     c = box().Center
     b.on_part(c.x, c.y, 30)
     h.settle()
-    b.type_text("2\n")
+    b.finish_with("2")
 
 
 def b_lid_sketch():
@@ -101,7 +101,7 @@ def b_lid_sketch():
     b.finish()
     b.key("e")
     h.settle()
-    b.type_text("3\n")
+    b.finish_with("3")
 
 
 def b_joined():
@@ -110,7 +110,7 @@ def b_joined():
     b.key("e")
     h.settle()
     b.choice("New Body")
-    b.type_text("3\n")
+    b.finish_with("3")
 
 
 def b_lid():
@@ -164,7 +164,7 @@ def c_lip():
         b.on_part(box().Center.x + 5, box().Center.y + 5, 30)
         h.settle()
     h.check("C one area is picked", len(b.panel().profiles) == 1, b.said())
-    b.type_text("3\n")
+    b.finish_with("3")
 
 
 def c_made():
