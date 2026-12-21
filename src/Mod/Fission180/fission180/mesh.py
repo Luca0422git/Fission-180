@@ -142,11 +142,29 @@ def mesh_bodies(doc, include_hidden=True):
     return found
 
 
+def container_placement(obj):
+    """Where the component a mesh body is in stands in the design (the identity: none)."""
+    import FreeCAD as App
+
+    try:
+        parent = obj.getParentGeoFeatureGroup()
+        if parent is not None:
+            return parent.getGlobalPlacement()
+    except Exception:
+        pass
+    return App.Placement()
+
+
+def global_placement(obj):
+    """Where a mesh body stands in the design: its own placement in its component's."""
+    return container_placement(obj).multiply(obj.Placement)
+
+
 def global_mesh(obj):
-    """A copy of a mesh body's triangles where they are in the design (its placement built
-    in), with no placement of its own."""
+    """A copy of a mesh body's triangles where they are in the design (its placement and its
+    component's built in), with no placement of its own."""
     mesh = insert.kernel_copy(obj)
-    placement = obj.Placement
+    placement = global_placement(obj)
     if not placement.isIdentity():
         mesh.transform(placement.toMatrix())
     return mesh
@@ -2092,6 +2110,8 @@ def ensure_properties(obj, step_kind):
         "The step's own name in the timeline",
         hidden=True,
     )
+    _add(obj, "App::PropertyPlacement", CONTAINER_AT, "Base",
+         "Where the step's component stood when its picks and plane were set", hidden=True)
     if step_kind == "Tessellate":
         _add(obj, "App::PropertyLink", "Source", group, "The solid body it is made from")
     else:
@@ -2322,6 +2342,7 @@ class MeshStep:
     def execute(self, obj):
         step_kind = kind(obj)
         try:
+            rebase(obj)
             result, groups, info = compute(obj, step_kind)
             _set_result(obj, result)
             _set_groups(obj, groups)
@@ -2352,9 +2373,47 @@ def problem(obj):
     return getattr(obj, WARNING, "") if obj is not None else ""
 
 
+CONTAINER_AT = "ContainerAt"
+
+
+def rebase(obj):
+    """Every step works in design coordinates: the body where its component stands, the picked
+    faces and the cut's plane where they were picked. When the component has moved since
+    (ContainerAt: where it stood), they move with it: picks, edits and the plane of a step stay
+    on the body. (A step of an older file has no ContainerAt: its numbers count in the
+    component, as if it had never moved.)"""
+    if not is_step(obj) or CONTAINER_AT not in obj.PropertiesList:
+        return
+    now, then = container_placement(obj), getattr(obj, CONTAINER_AT)
+    if now.isSame(then, 1e-9):
+        return
+    move = now.multiply(then.inverse())
+    if "Picks" in obj.PropertiesList and len(obj.Picks):
+        obj.Picks = [move.multVec(p) for p in obj.Picks]
+    if "PlaneFrame" in obj.PropertiesList:
+        obj.PlaneFrame = move.multiply(obj.PlaneFrame)
+    if "Edits" in obj.PropertiesList and len(obj.Edits):
+        import FreeCAD as App
+
+        set_direct_edits(obj, [
+            edit_core.moved(
+                edit,
+                lambda p: tuple(move.multVec(App.Vector(*p))),
+                lambda v: tuple(move.Rotation.multVec(App.Vector(*v))),
+            )
+            for edit in direct_edits(obj)
+        ])
+    setattr(obj, CONTAINER_AT, now)
+
+
 def _set_result(obj, mesh):
+    """The step's triangles, worked out in design coordinates, as its component has them."""
     import FreeCAD as App
 
+    container = container_placement(obj)
+    if not container.isIdentity():
+        mesh = mesh.copy()
+        mesh.transform(container.inverse().toMatrix())
     placement = App.Placement(obj.Placement)
     obj.Mesh = mesh
     if not placement.isIdentity():
@@ -2477,10 +2536,12 @@ def compute(obj, step_kind):
         )
         cache = _cache(obj)
         cache["pieces"] = [kept, other] if other is not None else []
+        cache["pieces_at"] = container_placement(obj)
         return kept, groups, "%d -> %d faces" % (before, kept.CountFacets)
     if step_kind == "MeshSeparate":
         parts = separate_mesh(source, obj.SeparateType, _source_groups(obj), list(obj.Groups))
         _cache(obj)["pieces"] = parts
+        _cache(obj)["pieces_at"] = container_placement(obj)
         return parts[0], None, "%d bodies" % len(parts)
     if step_kind == "MeshCombine":
         tools = [global_mesh(t) for t in obj.Tools if is_mesh(t)]
@@ -2733,7 +2794,8 @@ def _piece(obj):
         # the step cannot be done: the body whole, as it was before it (the old halves stayed)
         import Mesh
 
-        return (step.Mesh.copy() if int(obj.Index) == 0 else Mesh.Mesh()), None, ""
+        whole = int(obj.Index) == 0
+        return (global_mesh(step.Source) if whole else Mesh.Mesh()), None, ""
     pieces = _cache(step).get("pieces")
     if pieces is None:
         try:
@@ -2746,7 +2808,11 @@ def _piece(obj):
         import Mesh
 
         return Mesh.Mesh(), None, "Its step makes no such piece any more."
-    return pieces[index].copy(), None, "%d faces" % pieces[index].CountFacets
+    piece = pieces[index].copy()
+    now, then = container_placement(step), _cache(step).get("pieces_at")
+    if then is not None and not now.isSame(then, 1e-9):  # (the component moved since)
+        piece.transform(now.multiply(then.inverse()).toMatrix())
+    return piece, None, "%d faces" % piece.CountFacets
 
 
 def _tessellate(obj):
@@ -2965,6 +3031,7 @@ def new_step(doc, step_kind, source, label=None):
             container.addObject(obj)
         except Exception:
             pass
+    setattr(obj, CONTAINER_AT, container_placement(obj))
     _copy_look(source, obj)
     place_at_marker(obj)
     if App.GuiUp:

@@ -624,7 +624,11 @@ class InsertMeshPanel(_InsertPanel):
             self.read_note = insert.READ_NOTE["text"]
             # (a 3MF names its unit: it starts there; STL / OBJ at the design's unit)
             unit = insert.mesh_file_unit(path) or insert.design_unit(doc)
-            self.obj = insert.make_mesh_body(doc, mesh, path, unit=unit)
+            from . import components
+
+            self.obj = insert.make_mesh_body(
+                doc, mesh, path, unit=unit, component=components.active_component(doc)
+            )
             self.obj.Placement = App.Placement()
             self.source = (path, mesh)
         else:
@@ -805,7 +809,14 @@ class InsertMeshPanel(_InsertPanel):
 
     def _centre(self):
         (x0, y0, z0), (x1, y1, z1) = insert.placed_bounds(self.obj)
-        return App.Vector((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
+        middle = App.Vector((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
+        return self._component().multVec(middle)
+
+    def _component(self):
+        """Where the component the mesh body is in stands (the fields count in it)."""
+        from . import mesh
+
+        return mesh.container_placement(self.obj)
 
     def _place_triad(self):
         if self.triad is not None and not self.triad.dragging():
@@ -820,6 +831,8 @@ class InsertMeshPanel(_InsertPanel):
                 self._start = (App.Placement(self.obj.Placement), self._centre())
             start, centre = self._start
             axis = [App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)][index]
+            back = self._component().inverse()
+            axis, centre = back.Rotation.multVec(axis), back.multVec(centre)
             if kind == "move":
                 placement = App.Placement(start.Base + axis * value, start.Rotation)
             else:

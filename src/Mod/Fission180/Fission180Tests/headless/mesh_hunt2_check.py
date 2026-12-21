@@ -340,9 +340,89 @@ def check_pieces():
         App.closeDocument(doc.Name)
 
 
+def check_components():
+    """Mesh bodies in a component that was moved: the export, Combine with a body outside,
+    Plane Cut, Erase and Fill and Convert Mesh took them where the component had not moved."""
+    import FreeCAD as App
+
+    from fission180 import bodies, export
+
+    print("mesh hunt start components", flush=True)
+    doc = App.newDocument("ComponentsHunt")
+    box = Mesh.createBox(10, 10, 10)
+    turn = App.Placement(App.Vector(0, 0, 50), App.Rotation(App.Vector(0, 0, 1), 90))
+
+    def box_of(m):
+        b = m.BoundBox
+        return tuple(round(x, 3) for x in (b.XMin, b.XMax, b.ZMin, b.ZMax))
+
+    def where(o):
+        return box_of(mesh.global_mesh(o))
+
+    try:
+        part = doc.addObject("App::Part", "Holder")
+        part.Placement = turn
+        inside = doc.addObject("Mesh::Feature", "Inside")
+        inside.Mesh = _moved(box, 20, 0, 0)  # (turned a quarter: at y = 20)
+        part.addObject(inside)
+        outside = doc.addObject("Mesh::Feature", "Outside")
+        outside.Mesh = _moved(box, 0, 25, 50)
+        doc.recompute()
+        path = os.path.join(tempfile.mkdtemp(), "out.stl")
+        export.export_mesh_files(doc, [inside], "STL (Binary)", path)
+        got = box_of(insert.read_mesh(path))
+        _print(got == (-5, 5, 45, 55), "exported where it stands: %s" % (got,))
+        body, step = insert.convert_mesh(inside)
+        doc.recompute()
+        got = box_of(bodies.global_shape(body))
+        _print(got == (-5, 5, 45, 55), "converted where it stands: %s" % (got,))
+        doc.removeObject(step.Name)
+        doc.removeObject(body.Name)
+        cut = mesh.new_step(doc, "MeshPlaneCut", inside)
+        cut.PlaneFrame = App.Placement(App.Vector(0, 0, 52), App.Rotation())
+        doc.recompute()
+        _print(mesh.problem(cut) == "" and where(cut) == (-5, 5, 45, 52),
+               "cut at the plane: %s %s" % (where(cut), mesh.problem(cut)))
+        part.Placement = App.Placement(App.Vector(0, 0, 100), App.Rotation())
+        cut.touch()
+        doc.recompute()
+        _print(mesh.problem(cut) == "" and where(cut)[2:] == (95, 102),
+               "the component moved: its cut goes with it: %s %s" % (where(cut), mesh.problem(cut)))
+        part.Placement = turn
+        erase = mesh.new_step(doc, "MeshDeleteFaces", cut)
+        points, facets = mesh.topology(mesh.global_mesh(cut))
+        erase.Picks = [App.Vector(*mesh.core.centroid(points, facets[0]))]
+        doc.recompute()
+        count = cut.Mesh.CountFacets - 1
+        first = erase.Mesh.CountFacets == count
+        part.Placement = App.Placement(App.Vector(3, 0, 100), App.Rotation())
+        erase.touch()
+        doc.recompute()
+        _print(first and erase.Mesh.CountFacets == count and not mesh.problem(erase),
+               "a picked face is found, and again after the component moved: %s, %d of %d %s"
+               % (first, erase.Mesh.CountFacets, count, mesh.problem(erase)))
+        part.Placement = turn
+        doc.removeObject(erase.Name)
+        mesh.rebase(cut)  # (as its dialog does when it opens)
+        cut.PlaneFrame = App.Placement(App.Vector(0, 0, 54), App.Rotation())
+        doc.recompute()
+        for name, target, tool in (("in it", cut, outside), ("outside", outside, cut)):
+            both = mesh.new_step(doc, "MeshCombine", target)
+            both.Tools = [tool]
+            both.Operation = "Intersect"
+            doc.recompute()
+            volume = mesh.volume(mesh.global_mesh(both))
+            _print(abs(volume - 10 * 5 * 9) < 1e-3 and where(both)[2:] == (45, 54),
+                   "Combine, the target %s: %.2f of 450 mm3 at %s %s"
+                   % (name, volume, where(both), mesh.problem(both)))
+            doc.removeObject(both.Name)
+    finally:
+        App.closeDocument(doc.Name)
+
+
 CASES = {"read": check_read, "files": check_files, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
          "remesh": check_remesh, "convert": check_convert, "groups": check_groups,
-         "pieces": check_pieces}
+         "pieces": check_pieces, "components": check_components}
 
 
 def main(names=None):

@@ -123,6 +123,7 @@ class MeshPanel(insert_ui._InsertPanel):
         Gui.Selection.addObserver(self.observer)
         if feature is not None:
             self.body = getattr(feature, "Source", None)
+            mesh.rebase(feature)  # (its component moved since: the picks are where it is now)
             self.load(feature)
             if self.body is not None:
                 self.fields["body"].set_text(self.body.Label)

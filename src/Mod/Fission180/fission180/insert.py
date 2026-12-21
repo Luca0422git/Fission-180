@@ -446,12 +446,15 @@ def _mesh_props(obj):
     bodies.add_prop(obj, "App::PropertyFloat", "UnitScale", "Insert", "mm per file unit")
 
 
-def make_mesh_body(doc, mesh, path, unit="Millimeter", flip=False, label=None):
+def make_mesh_body(doc, mesh, path, unit="Millimeter", flip=False, label=None, component=None):
     """The mesh body of Insert Mesh: a Mesh::Feature holding the file's triangles in design
-    units, named after the file. Its Placement is the position / rotation of the dialog."""
+    units, named after the file. Its Placement is the position / rotation of the dialog.
+    `component`: the component it goes into (Fusion: the active one)."""
     scale = unit_scale(unit)
     obj = doc.addObject(MESH_TYPE, "MeshBody")
     obj.Label = label or _mesh_label(doc, path)
+    if component is not None:
+        component.addObject(obj)
     obj.Mesh = transformed_mesh(mesh, scale, flip)
     bodies.mark(obj, TYPE_MESH)
     _mesh_props(obj)
@@ -880,7 +883,9 @@ class ConvertMeshFeature:
             obj.Method == "Prismatic" and bool(getattr(obj, "FitRound", True))
         )
         solid = solid_from_mesh(kernel_copy(source), obj.Method, tolerance, fit=fit)
-        solid.Placement = source.Placement.multiply(solid.Placement)
+        from . import mesh as mesh_steps
+
+        solid.Placement = mesh_steps.global_placement(source).multiply(solid.Placement)
         body = bodies.body_of(obj)
         obj.Shape = bodies.to_local(solid, body) if body is not None else solid
 
@@ -898,7 +903,8 @@ def convert_mesh(mesh_obj, method="Prismatic", parametric=True, label=None):
     """Convert Mesh: a new body whose first step builds a solid from the mesh body. Returns
     (body, step). The mesh body is hidden, as the solid takes its place in the view."""
     doc = mesh_obj.Document
-    body = bodies.new_body(doc, label=label or mesh_obj.Label + " (solid)")
+    # (in the mesh body's own component)
+    body = bodies.new_body(doc, label=label or mesh_obj.Label + " (solid)", like=mesh_obj)
     step = bodies.insert_after_tip(body, CONVERT_TYPE, "ConvertMesh")
     ConvertMeshFeature(step)
     step.Source = mesh_obj
