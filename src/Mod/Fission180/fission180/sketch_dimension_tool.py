@@ -34,7 +34,7 @@ Never lets an exception out of an event handler (warn() and carry on).
 
 import math
 
-from . import log, warn
+from . import log, sketch_at_hand, warn
 from . import sketch_build as build
 from . import sketch_constrain_core as ccore
 from . import sketch_constrain_tools as ctools
@@ -788,24 +788,19 @@ def toggle_driven(sketch, indices):
     return " ".join(said)
 
 
-_AT_HAND = {"sketch": None, "indices": [], "when": 0.0}
-AT_HAND_S = 60.0  # how long the dimension a menu opened on stays "the one meant"
+_AT_HAND = {"sketch": None, "indices": []}  # "sketch": its sketch_at_hand.mark
 
 
 def remember_at_hand(sketch):
     """The right-click menu opens: the dimensions selected or under the pointer now are the
     ones its Toggle Driven means (the pointer is over the menu by the time it is clicked)."""
-    import time
-
     found = dimensions_at_hand(sketch)
-    _AT_HAND.update(sketch=sketch.Name if found else None, indices=found, when=time.time())
+    _AT_HAND.update(sketch=sketch_at_hand.mark(sketch) if found else None, indices=found)
     return found
 
 
 def remembered(sketch):
-    import time
-
-    if _AT_HAND["sketch"] != sketch.Name or time.time() - _AT_HAND["when"] > AT_HAND_S:
+    if not sketch_at_hand.holds(_AT_HAND["sketch"], sketch):
         return []
     count = len(sketch.Constraints)
     return [i for i in _AT_HAND["indices"] if 0 <= i < count]
