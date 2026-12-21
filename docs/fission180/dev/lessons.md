@@ -818,6 +818,41 @@ test there only checks that the border is asked for.
   Confirmed on a full build (run 50120258000, 2026-12-17): 2558 of 2600 hits (98.4 %), Windows
   38 minutes instead of 3 h 27 min.
 
+## The big bug hunt (2026-12-21, 29 cloud sessions for 0.1.0-beta.4.5.3)
+
+- **`[skip ci]` anywhere in a commit message skips the tests**, also in a sentence about it. Look that a run
+  really started after a push that should have one.
+- **Merging many branches: the same bug fixed twice in two ways is worse than a conflict**, because git joins
+  both without a word (two rules for "parts stay shown after Undo"). After a merge look for the second way
+  and keep one. `test_unknown_names` finds what a merge left out: a name used that nothing defines.
+- **Let the branch's own author merge the newest develop into it** when more than two files clash: they know
+  why each line is there.
+- **A cache key made of a time in seconds, a count, or `hashCode()` alone is a bug waiting for a fast
+  computer** (addresses are used again at once): hold the thing itself (`shape_id.of`, the text). A check that
+  fails "now and then" on CI: hold the clock still and look (`work_clock` in the tests).
+- **`edge.isSeam(face)` says True for the straight edge of a half cylinder.** A seam is an edge the face has
+  twice.
+- **X11 key repeats carry the same time in both halves**: a release and a press with one time stamp is the
+  key still held down, not a second press.
+- **Windows:** `open()` needs `encoding=` every time; closing a socket does not wake a thread reading from it
+  (shut the connection from a timer, or read with a time limit); a file another program looks at cannot be
+  replaced: `os_files.replace_file` / `move_path`; start programs with `**os_files.no_window()`.
+- **Never leave a QTimer call waiting when there is no window** (headless runs): FreeCAD crashed as it closed.
+- **Do not name a scratch script like a Python package** (`h2.py`): FreeCAD imports it instead.
+- **FreeCAD's save and its STL, 3MF, OBJ and DXF writers say nothing on a full disk.** After any writer of
+  FreeCAD's, check the file (`design_save.whole`, `export.cut_off`), never the return value. A full disk in a
+  test: `resource.setrlimit(RLIMIT_FSIZE)` with SIGXFSZ ignored, no root needed.
+- **`doc.saveAs` sets the design's file and name before it writes**, and leaves them when it fails.
+- **FreeCAD works a link's relative path out only while the design's own file exists**, and not again on
+  Save As: `design_save.links_follow`.
+- **`slotFinishSaveDocument` comes for every file FreeCAD writes**, recovery copies too: compare the name with
+  `doc.FileName` first.
+- **A Hole's countersink is changed by FreeCAD while a design opens** (`hole_heads.py` puts it back): compare
+  a design opened again with the one saved, not only its picture.
+- **A script that types 1 mm beside a point clicks on that point when the view is zoomed out**, and a sketch
+  beside other parts keeps its scale after the first size: bring the spot into view first
+  (`beginner_input.bring_out`).
+
 ## Building for the Quest (Android) (2026-12-14)
 
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
