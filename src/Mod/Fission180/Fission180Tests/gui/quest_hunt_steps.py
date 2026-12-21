@@ -165,10 +165,12 @@ def qh1_grid():
     h.check("QH1 at true size the sketch's grid has a line every 10 mm", pointer.grid_step() == 10.0,
             pointer.grid_step())
     tool("2-Point Rectangle")
-    on_design(at(-31, -22))
-    on_design(at(-62, -43))
+    # (on the right: the number pad comes on the left hand with the first click, and stood in front of
+    # points on the left with Monado's headset)
+    on_design(at(31, -22))
+    on_design(at(62, -43))
     h.check("QH1 a rectangle drawn with the laser is on the grid lines nearest to it",
-            corners() == {(-30.0, -20.0), (-60.0, -20.0), (-60.0, -40.0), (-30.0, -40.0)}, corners())
+            corners() == {(30.0, -20.0), (60.0, -20.0), (60.0, -40.0), (30.0, -40.0)}, corners())
     tap_b()
     tool("Center Diameter Circle")
     on_design(at(30, 40))
