@@ -8,6 +8,8 @@ Chain Faces on a face with 400 holes: 0.9 s). EdgeFaces reads the shape's faces 
 edges once and answers each edge from that.
 """
 
+import bisect
+
 
 class EdgeFaces:
     """faces(edge) -> the shape's faces bounded by `edge` (each once, as shape.Faces gives
@@ -183,6 +185,55 @@ def big(face):
     _BIG.insert(0, made)
     del _BIG[BIG_KEPT:]
     return made
+
+
+_NUMBERS = []  # [(a shape, {hash: [(N, edge)]})] of the last shapes, newest first
+
+
+def edge_number(shape, edge):
+    """N of "EdgeN" for `edge` of `shape`, or None. The numbers of the last shapes are
+    remembered: a loop over the 1,684 edges of a plate's face went through all 5,124 edges of the
+    plate for each (Project on such a face: minutes)."""
+    numbers = next((n for known, n in _NUMBERS if known.isSame(shape)), None)
+    if numbers is None:
+        numbers = {}
+        for number, own in enumerate(shape.Edges, start=1):
+            numbers.setdefault(own.hashCode(), []).append((number, own))
+        _NUMBERS.insert(0, (shape, numbers))
+        del _NUMBERS[KEPT:]
+    for number, own in numbers.get(edge.hashCode(), ()):
+        if own.isSame(edge):
+            return number
+    return None
+
+
+class Near:
+    """Some edges, by where they are: near(point) gives those whose boxes (a little bigger than
+    the edges) hold the point, in their order; no other edge can touch it."""
+
+    def __init__(self, edges):
+        self.edges = list(edges)
+        self._boxes = []
+        for i, edge in enumerate(self.edges):
+            b = edge.BoundBox
+            more = 1e-3 + 0.02 * b.DiagonalLength
+            self._boxes.append(
+                (b.XMin - more, b.XMax + more, b.YMin - more, b.YMax + more, b.ZMin - more, b.ZMax + more, i)
+            )
+        self._boxes.sort()
+        self._starts = [b[0] for b in self._boxes]
+        self._widest = max((b[1] - b[0] for b in self._boxes), default=0.0)
+
+    def near(self, point):
+        x, y, z = point.x, point.y, point.z
+        first = bisect.bisect_left(self._starts, x - self._widest - 1e-9 * (1.0 + abs(x)))
+        last = bisect.bisect_right(self._starts, x)
+        found = [
+            b[6]
+            for b in self._boxes[first:last]
+            if x <= b[1] and b[2] <= y <= b[3] and b[4] <= z <= b[5]
+        ]
+        return [self.edges[i] for i in sorted(found)]
 
 
 def normal_function(face):

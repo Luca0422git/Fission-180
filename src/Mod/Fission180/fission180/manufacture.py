@@ -35,7 +35,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, warn
+from . import bodies, edge_faces, log, warn
 from . import manufacture_core as core
 from . import manufacture_leads
 from . import merge_faces
@@ -835,10 +835,9 @@ def find_holes(shape):
             for candidate in face.Edges:
                 curve = candidate.Curve
                 if curve.TypeId == "Part::GeomCircle" and abs(curve.Radius - r) < 1e-4:
-                    for i, other in enumerate(shape.Edges, 1):
-                        if other.isSame(candidate):
-                            edge = "Edge%d" % i
-                            break
+                    number = edge_faces.edge_number(shape, candidate)
+                    if number is not None:
+                        edge = "Edge%d" % number
                 if edge:
                     break
             if edge:

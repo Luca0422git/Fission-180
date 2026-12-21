@@ -24,7 +24,7 @@ Saved documents store "fission180.plastic_lip.LipFeature" and
 
 import FreeCAD as App
 
-from . import bodies, log, modify_bodies, plastic
+from . import bodies, edge_faces, log, modify_bodies, plastic
 from . import plastic_lip_core as core
 from .plastic_snap import assign_shape, follower_execute
 from . import merge_faces
@@ -398,10 +398,9 @@ def inner_loop(shape, name):
             return None
         names = []
         for edge in inner[0].Edges:
-            for i, candidate in enumerate(shape.Edges, start=1):
-                if candidate.isSame(edge):
-                    names.append("Edge%d" % i)
-                    break
+            number = edge_faces.edge_number(shape, edge)
+            if number is not None:
+                names.append("Edge%d" % number)
         return names or None
     except Exception:
         return None

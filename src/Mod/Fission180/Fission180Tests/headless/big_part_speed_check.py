@@ -11,6 +11,7 @@ the plain, slow way of finding it on small solids, then asks for it on a big pla
 - a point inside an area, and the areas of a whole sketch (the Extrude dialog, 3 s for 130);
 - an area's triangles kept between two looks at a sketch;
 - the edges a step picked found again after an earlier step was edited (minutes for 192 rounds);
+- which edges of a face a sketch has already (Project, P: minutes on a face of 1,700 edges);
 - whether a round or bevel has room on the face beside it (26 s before a chamfer of 320 edges);
 - a solid built a second time is known as the one just checked, any other is not.
 
@@ -356,6 +357,73 @@ def found_again():
     check("every rim followed", len(names) == 176 and None not in names, len(names))
 
 
+# -- Project ---------------------------------------------------------------------------------------
+def slow_missing(sketch, obj, sub):
+    """sketch_auto_project.missing_edges, every edge compared with every edge."""
+    from fission180 import sketch_auto_project as sap
+
+    shape, names = obj.Shape, []
+    wanted = shape.getElement(sub).Edges if sub.startswith("Face") else [shape.getElement(sub)]
+    for edge in wanted:
+        names.append("Edge%d" % next(i for i, e in enumerate(shape.Edges, 1) if e.isSame(edge)))
+    known = []
+    for ref, subs in sketch.ExternalGeometry:
+        for name in subs:
+            element = ref.Shape.getElement(name)
+            known += list(element.Edges) if name.startswith("Face") else [element]
+    missing = []
+    for name in names:
+        edge = shape.getElement(name)
+        first, last = edge.ParameterRange
+        points = [edge.valueAt(first + (last - first) * k) for k in (0.0, 0.5, 1.0)]
+        if not all(sap._on(known, p) for p in points):
+            missing.append(name)
+    return missing, len(names) - len(missing)
+
+
+def project(big):
+    from fission180 import edge_faces, sketch_auto_project
+
+    small = drilled_plate(3, 2)
+    for index, edge in enumerate(small.Edges, start=1):
+        check("the number of Edge%d" % index, edge_faces.edge_number(small, edge) == index)
+    check("no number for another part's edge", edge_faces.edge_number(small, big.Edges[0]) is None)
+    doc = App.newDocument("Project")
+    try:
+        part = doc.addObject("Part::Feature", "Plate")
+        part.Shape = small
+        earlier = doc.addObject("Part::Feature", "Earlier")  # the same plate before two holes
+        earlier.Shape = drilled_plate(3, 2, skip={(1, 1), (2, 0)})
+        doc.recompute()
+        faces = [i for i, f in enumerate(small.Faces, 1) if len(f.Edges) > 4]
+        for refs in ([], [(earlier, "Face")], [(part, "Edge1")]):
+            sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+            for ref, name in refs:
+                if name == "Face":
+                    flat = max(range(len(ref.Shape.Faces)), key=lambda i: len(ref.Shape.Faces[i].Edges))
+                    name = "Face%d" % (flat + 1)
+                sketch.addExternal(ref.Name, name, True, False)
+            doc.recompute()
+            for sub in ["Face%d" % i for i in faces] + ["Edge%d" % i for i in range(1, 12)]:
+                got = sketch_auto_project.missing_edges(sketch, part, sub)
+                want = slow_missing(sketch, part, sub)
+                check("%s: the edges still to project (%d links)" % (sub, len(refs)), got == want, (got, want))
+        part.Shape = big
+        doc.recompute()
+        top = max(range(len(big.Faces)), key=lambda i: len(big.Faces[i].Edges)) + 1
+        sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+        sketch.addExternal(part.Name, "Face%d" % top, True, False)
+        doc.recompute()
+        found = timed(
+            "a face with 1,060 edges projected already",
+            20,
+            lambda: sketch_auto_project.missing_edges(sketch, part, "Face%d" % top),
+        )
+        check("all of them are there", found == ([], len(big.Faces[top - 1].Edges)), (len(found[0]), found[1]))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 # -- a blend with nowhere to land ------------------------------------------------------------------
 def landing():
     from fission180 import fillet_section
@@ -401,6 +469,7 @@ def main():
         ("seams", lambda: seams(parts, big)),
         ("areas", areas),
         ("found again", found_again),
+        ("project", lambda: project(big)),
         ("landing", landing),
         ("twins", lambda: twins(parts)),
     ):

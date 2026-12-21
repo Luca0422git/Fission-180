@@ -136,16 +136,17 @@ def missing_edges(sketch, obj, sub):
     (Auto project took the face from an earlier step, sketch_ui._earliest: the same edges
     under other names).
     ([], 0) for anything else."""
+    from . import edge_faces
+
     try:
         shape = obj.Shape
         if sub.startswith("Face"):
             names = []
             element = shape.getElement(sub)
             for edge in element.Edges:
-                for i, e in enumerate(shape.Edges, start=1):
-                    if e.isSame(edge):
-                        names.append("Edge%d" % i)
-                        break
+                number = edge_faces.edge_number(shape, edge)
+                if number is not None:
+                    names.append("Edge%d" % number)
         elif sub.startswith("Edge"):
             names = [sub]
         else:
@@ -163,11 +164,12 @@ def missing_edges(sketch, obj, sub):
                 elif ref.startswith("Edge"):
                     known.append(ref_obj.Shape.getElement(ref))
         missing = []
+        known = edge_faces.Near(known)
         for name in names:
             edge = shape.getElement(name)
             first, last = edge.ParameterRange
             points = [edge.valueAt(first + (last - first) * k) for k in (0.0, 0.5, 1.0)]
-            if not all(_on(known, p) for p in points):
+            if not all(_on(known.near(p), p) for p in points):
                 missing.append(name)
         return missing, len(names) - len(missing)
     except Exception:
@@ -519,7 +521,7 @@ def split_link(sketch, ref):
     (no face, the face is gone, an edge without a curve of its own): then nothing changed."""
     import Sketcher
 
-    from . import sketch_external
+    from . import edge_faces, sketch_external
 
     obj = sketch.Document.getObject(ref.split(".", 1)[0])
     if obj is None:
@@ -530,10 +532,9 @@ def split_link(sketch, ref):
     shape = obj.Shape
     names = []
     for edge in shape.getElement(sub).Edges:
-        for k, e in enumerate(shape.Edges, start=1):
-            if e.isSame(edge):
-                names.append("Edge%d" % k)
-                break
+        number = edge_faces.edge_number(shape, edge)
+        if number is not None:
+            names.append("Edge%d" % number)
     geos = list(sketch.ExternalGeo)
     old, defining = {}, True  # geo id -> (Id, curve)
     for index, ident, r in _rows(sketch):
