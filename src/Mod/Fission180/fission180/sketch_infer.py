@@ -1110,6 +1110,9 @@ class Inference:
         try:
             if session.closed or not self._drawing() or self._tool() != "line":
                 return
+            own = getattr(session, "tool", None)
+            if own is not None and own.active:
+                return  # (the 3D Line: FreeCAD's flat one took its place at every undo)
             from . import commands
 
             sketch = session.sketch

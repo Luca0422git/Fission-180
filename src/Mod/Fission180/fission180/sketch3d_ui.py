@@ -220,6 +220,25 @@ class Layer(QtCore.QObject):
                 best = (d, i, p)
         return (best[1], best[2]) if best else None
 
+    def undone(self):
+        """Undo or Redo: the triad goes with its point (the arrows and the distance stayed
+        where the undone move had put them, also when the point itself was gone); it stays
+        only on a point that is still there. From a Qt timer: nothing gets out."""
+        try:
+            triad = self.triad
+            if triad is None:
+                return
+            obj = self.curves()
+            points = sketch3d.resolved_points(obj, self.session.sketch) if obj is not None else []
+            if len(points) != triad.count:
+                self.drop_triad()
+                return
+            triad.drag = triad.typing = None
+            triad.draw()
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
+            self.drop_triad()
+
     def drop_triad(self):
         triad, self.triad = self.triad, None
         if triad is not None:
@@ -430,7 +449,8 @@ class Triad:
         self.drag = None  # {"axis", "t0", "moved"}
         self.typing = None
         obj = layer_.curves()
-        self.start = sketch3d.resolved_points(obj, self.session.sketch)[index]
+        points = sketch3d.resolved_points(obj, self.session.sketch)
+        self.start, self.count = points[index], len(points)
         # Drawn like every Fission 180 handle (handle_look: Fusion's arrows, over the part,
         # TRIAD_PX long on the screen whatever the zoom), in the axis colours.
         self.root = handle_look.top_root(coin)
@@ -646,6 +666,11 @@ def _signed(field, text):
     """A typed distance that may be negative (the other way along the arrow)."""
     text = (text or "").strip()
     negative = text.startswith("-")
+    try:
+        if float(text.replace(",", ".")) == 0.0:
+            return 0.0  # back to where it was (a field's own rule: a length is above 0)
+    except ValueError:
+        pass
     value = field.parse(text[1:] if negative else text)
     return -value if negative else value
 

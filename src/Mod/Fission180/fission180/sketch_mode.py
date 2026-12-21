@@ -1337,7 +1337,8 @@ class SketchSession:
         try:
             from . import sketch3d_ui
 
-            if sketch3d_ui.starts_on(sketch):  # a sketch with 3D curves opens in 3D
+            again = _state.pop("in_3d", None) == (sketch.Document.Name, sketch.Name)
+            if again or sketch3d_ui.starts_on(sketch):  # a sketch with 3D curves opens in 3D
                 sketch3d_ui.layer(self).set_on(True, quiet=True)
         except Exception as exc:
             warn("3D Sketch: %s" % exc)
@@ -1430,6 +1431,8 @@ class SketchSession:
             QtCore.QTimer.singleShot(0, lambda: self._check_added(before, kind))
         if kind in ("undo", "redo") and self.editor is not None:
             QtCore.QTimer.singleShot(0, self._close_editor_after_undo)
+        if kind in ("undo", "redo") and self.sketch3d is not None:
+            QtCore.QTimer.singleShot(0, self.sketch3d.undone)
         if kind in ("undo", "redo") and self.tool is not None:
             tool = self.tool
             QtCore.QTimer.singleShot(0, lambda: _tool_undone(tool))
@@ -1528,6 +1531,8 @@ class SketchSession:
             self.undo_steps -= 1
             if self.undo_steps < 0:
                 doc_name, name = self.doc_name, self.name
+                if self.sketch3d is not None and self.sketch3d.on:
+                    _state["in_3d"] = (doc_name, name)  # (opened again: still in 3D)
                 QtCore.QTimer.singleShot(0, lambda: _back_into_sketch(doc_name, name))
 
     def _tidy_new(self):
