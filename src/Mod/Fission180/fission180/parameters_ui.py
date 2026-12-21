@@ -536,9 +536,8 @@ class ParametersDialog(QtWidgets.QDialog):
         elif column == 2:
             self._set_user(name, item.text())
         elif column == 4:
-            obj = parameters.container(self.doc)
             text = item.text()
-            self._apply(lambda: obj.setDocumentationOfProperty(core.prop_name(name), text))
+            self._apply(lambda: parameters.set_comment(self.doc, name, text))
 
     def _model_changed(self, item, column):
         if self._loading:
