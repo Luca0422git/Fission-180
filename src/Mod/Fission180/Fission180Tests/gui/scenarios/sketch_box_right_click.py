@@ -10,6 +10,8 @@ An open sketch with a rectangle 40 x 30 and a circle.
   B  a crossing box over the rectangle's right side then selects that line
   C  Esc while a box is dragged: nothing is selected, the sketch stays open; the next box works
   D  a right-click with no drag still opens the sketch's menu
+  E  the same in the model, no sketch open: no menu opens, the box is given up (another button
+     always did that there), and the next box selects the block's faces
 """
 
 import FreeCAD as App
@@ -121,6 +123,47 @@ def finish():
     h.ribbon("Finish Sketch")
 
 
+def e_block():
+    from fission180 import extrude
+
+    extrude.make(s["sketch"].getParentGeoFeatureGroup(), s["sketch"], {"distance": 20.0})
+    App.ActiveDocument.recompute()
+    h.fit()
+    h.click_empty()
+
+
+def corners():
+    """Two opposite pixels of the view round the whole block."""
+    box = h.body().Shape.BoundBox
+    spots = [h.screen_point(box.getPoint(i)) for i in range(8)]
+    xs, ys = [p.x() for p in spots], [p.y() for p in spots]
+    return QtCore.QPoint(min(xs) - 15, min(ys) - 15), QtCore.QPoint(max(xs) + 15, max(ys) + 15)
+
+
+def e_disturbed():
+    start, end = corners()
+    xi.move_to(start)
+    button(True)
+    xi.move_to(QtCore.QPoint((start.x() + end.x()) // 2, (start.y() + end.y()) // 2))
+    button(True, 3)
+    button(False, 3)
+    h.check("E no menu in the middle of a box", not menu())
+    xi.move_to(end)
+    button(False)
+
+
+def picked():
+    return [n for sel in Gui.Selection.getSelectionEx() for n in sel.SubElementNames]
+
+
+def e_next():
+    xi.press_drag_release(*corners())
+
+
+def e_check():
+    h.check("E the next box: the block's faces", any("Face" in n for n in picked()), picked())
+
+
 h.run(
     "sketch_box_right_click",
     [
@@ -136,6 +179,10 @@ h.run(
         d_menu,
         d_check,
         finish,
+        e_block,
+        e_disturbed,
+        e_next,
+        e_check,
     ],
     paced_by="state",
 )

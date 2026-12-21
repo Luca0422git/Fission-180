@@ -13,6 +13,8 @@ about X and moved, and the block's sketch.
   D  two faces selected: onto the first; both stay selected
   E  the body selected (nothing to look at in it): Look At waits for a click and says so; a
      click on an edge of the top face, as a hand that misses the face: onto a face there
+  G  Look At with nothing selected, then Create Sketch, then a click on the block's top: the
+     sketch opens on it (Look At kept waiting and took the click: no sketch came)
   F  in the open sketch with a line, then a corner, selected: the sketch stays squarely in view
 """
 
@@ -152,6 +154,31 @@ def e_check():
     h.check("E ...and Look At is done", not look_at_ui.waiting())
 
 
+def g_look():
+    turn_away()
+    Gui.runCommand("Fission180_LookAt")
+
+
+def g_create():
+    from fission180 import look_at_ui
+
+    h.check("G Look At waits", look_at_ui.waiting())
+    h.ribbon("Create Sketch")
+    h.check("G Create Sketch: Look At gives up", not look_at_ui.waiting())
+
+
+def g_face():
+    h.click(s["body"].Placement.multVec(V(35, 5, 20)))
+
+
+def g_check():
+    made = h.in_sketch()
+    h.check("G the sketch opens on the face clicked", made is not None)
+    if made is not None:
+        base = made.getGlobalPlacement().Base - s["body"].Placement.multVec(V(35, 5, 20))
+        h.check("G ...lies on it", abs(base.dot(turned(V(0, 0, 1)))) < 1e-6, base)
+
+
 def f_open():
     from fission180 import sketch_ui
 
@@ -188,6 +215,11 @@ h.run(
         e_waits,
         e_click,
         e_check,
+        g_look,
+        g_create,
+        g_face,
+        g_check,
+        f_leave,
         f_open,
         look(own("Edge1")),
         f_check,

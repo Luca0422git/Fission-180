@@ -539,6 +539,10 @@ class _RightClickFilter(QtCore.QObject):
             if kind == _RELEASE and event.button() == QtCore.Qt.RightButton:
                 start, self.pressed_at = self.pressed_at, None
                 pos = event.globalPosition().toPoint()
+                if event.buttons() & QtCore.Qt.LeftButton:
+                    # in the middle of a selection box: the menu took the left button's
+                    # release, and the next box selected nothing
+                    return True
                 if start is not None and (pos - start).manhattanLength() <= CLICK_SLOP:
                     _open_for_state(pos, obj)
                 return True
