@@ -2131,6 +2131,8 @@ def delete(doc, names):
         if rolling:
             _follow_root_steps(doc)
         recompute_kept(doc)
+        if not at_end:
+            show_marker_state(doc)  # (the sketch of a deleted, rolled-back step stays hidden)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)

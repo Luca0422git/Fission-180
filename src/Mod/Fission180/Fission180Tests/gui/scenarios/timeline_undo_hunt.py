@@ -4,7 +4,9 @@ in the window. The designs are set up through the AI tools; what is tested is re
 
   M  Two bodies; Roll History Marker Here on Extrude 1, then Create Sketch on XY: the new
      sketch goes in at the marker, right after Extrude 1 (it went in after the second body's
-     step, among the rolled-back ones, and disappeared). Undo takes it away.
+     step, among the rolled-back ones, and disappeared).
+  H  The marker before an extrude's sketch, the extrude deleted: its sketch stays hidden until
+     the marker passes it (Fusion shows the sketch of a deleted extrude; it showed at once).
   D  A box and its Mirror (a second body): Delete on Mirror 1 takes both away as one undo step
      (the copy went a moment later, as an undo step of its own); one Undo brings both back.
   C  Two components; the marker before the second, active one: the design itself takes new
@@ -127,6 +129,44 @@ def m_made():
 
 m_made.done = lambda: all(state == "done" for _n, state in row())
 m_made.done_what = "the marker at the end"
+
+
+# -- H -------------------------------------------------------------------------------------------
+def h_setup():
+    ai("new_design", name="UndoHuntHidden")
+    box(0)
+    ai("create_sketch", plane="XY", offset=10, geometry=[{"circle": [5, 5, 2]}])
+    ai("extrude", profile="Sketch1", distance=5, operation="join")
+    h.fit()
+
+
+def h_roll():
+    t.menu("Box 1", "Roll History Marker Here")
+
+
+h_roll.done = lambda: ("Extrude 1", "rolled_back") in row()
+h_roll.done_what = "Extrude 1 rolled back"
+
+
+def h_delete():
+    t.menu("Extrude 1", "Delete")
+
+
+h_delete.done = lambda: "Extrude 1" not in t.titles()
+h_delete.done_what = "Extrude 1 deleted"
+
+
+def h_deleted():
+    h.check("H its sketch, after the marker, stays hidden", not t.shown(t.obj("Sketch 1")))
+    t.drag_marker(to_end=True)
+
+
+h_deleted.done = lambda: row()[-1] == ("Sketch 1", "done")
+h_deleted.done_what = "the marker at the end"
+
+
+def h_shown():
+    h.check("H ...and shows once the marker passes it", t.shown(t.obj("Sketch 1")))
 
 
 # -- D -------------------------------------------------------------------------------------------
@@ -466,6 +506,7 @@ def l_undone():
 
 
 steps = [m_setup, m_roll, m_sketch, m_plane, m_draw, m_finish, m_made]
+steps += [h_setup, h_roll, h_delete, h_deleted, h_shown]
 steps += [d_setup, d_delete, d_deleted, d_undone]
 steps += [c_setup, c_roll, c_rolled, c_forward, c_body]
 steps += [o_save, o_open, o_opened, o_select, o_delete, o_deleted]

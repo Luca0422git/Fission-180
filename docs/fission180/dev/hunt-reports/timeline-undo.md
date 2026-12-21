@@ -6,7 +6,7 @@ steps, walks up and down the Undo list after them, and compares every step's vol
 centre, place, visibility, name, group and state with what it was; then saves, opens and rebuilds.
 A second script (`timeline-undo-edits.py`) edits early steps there and back. Permanent checks:
 `Fission180Tests/headless/timeline_undo_hunt_check.py` (61 checks, run by
-`unit/test_timeline_undo_hunt_freecad.py`) and the GUI scenario `timeline_undo_hunt` (71 checks).
+`unit/test_timeline_undo_hunt_freecad.py`) and the GUI scenario `timeline_undo_hunt` (81 checks).
 
 ## Fixed
 
@@ -64,7 +64,9 @@ A second script (`timeline-undo-edits.py`) edits early steps there and back. Per
 19. **A hole cut before a Shell and deleted again left the Shell open at the side** (a new Shell step):
     the watch that switches a broken shell to Fission's own came in the middle of the delete
     (`shell_rescue`: it waits until the operation has settled).
-20. Tests: two `run_tests.sh` started together no longer trip over each other's start script.
+20. **The sketch of a deleted, rolled-back step showed at once**, although it is after the marker itself
+    (`timeline_ops.delete`).
+21. Tests: two `run_tests.sh` started together no longer trip over each other's start script.
 
 Each was seen failing first: the headless and scenario checks named above; 11 by
 `extrude_keeps_profile_check` E; 8 by a test in `unit/test_timeline_core.py`.
