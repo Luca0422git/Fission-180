@@ -11,7 +11,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, export, log, slicer_core, ui_icon, ui_icon_path, warn
+from . import bodies, commands, export, log, os_files, slicer_core, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 # Tests replace these: the folder opener, the slicer starter, the file / folder / program
@@ -78,7 +78,21 @@ def start_program(command):
     """Start the slicer with the file (detached, so Fission 180 goes on)."""
     if START_PROGRAM is not None:
         return START_PROGRAM(command)
-    ok = QtCore.QProcess.startDetached(command[0], list(command[1:]))
+    program, args = command[0], [str(a) for a in command[1:]]
+    if slicer_core.opened_by_windows(program, sys.platform):
+        try:
+            os.startfile(program, "open", slicer_core.windows_arguments(args))
+        except OSError as exc:
+            raise export.ExportError("The slicer could not be started: %s (%s)" % (program, exc))
+        return True
+    process = QtCore.QProcess()
+    process.setProgram(program)
+    process.setArguments(args)
+    environment = QtCore.QProcessEnvironment()
+    for name, value in os_files.program_environment(os.environ).items():
+        environment.insert(name, value)
+    process.setProcessEnvironment(environment)
+    ok = process.startDetached()
     if isinstance(ok, tuple):  # some PySide versions also give the process id
         ok = ok[0]
     if not ok:
@@ -978,7 +992,9 @@ class PrintDialog(_MeshDialog):
                     shutil.copyfile(file_path, copy)
                     self.last_copy = copy
                     log("3D print: a copy saved as %s" % copy)
-                exe, args = slicer_core.launch_command(program, [file_path], sys.platform)
+                exe, args = slicer_core.launch_command(
+                    program, [os.path.normpath(file_path)], sys.platform
+                )
                 start_program([exe] + args)
                 log("3D print: sent to %s (%s)" % (name, program))
                 commands.tell("Sent to %s: %s" % (name, os.path.basename(file_path)))

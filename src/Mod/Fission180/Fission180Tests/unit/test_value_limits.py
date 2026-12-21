@@ -1257,7 +1257,7 @@ class NoClash(unittest.TestCase):
         import glob
 
         here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        source = open(os.path.join(here, "fission180", "value_limits.py")).read()
+        source = open(os.path.join(here, "fission180", "value_limits.py"), encoding="utf-8").read()
         names = set()
         for node in ast.walk(ast.parse(source)):
             if isinstance(node, ast.FunctionDef) and node.name == "limit_init":
@@ -1267,7 +1267,7 @@ class NoClash(unittest.TestCase):
         self.assertIn("limit_shower", names)
         classes = []
         for path in glob.glob(os.path.join(here, "fission180", "**", "*.py"), recursive=True):
-            tree = ast.parse(open(path).read())
+            tree = ast.parse(open(path, encoding="utf-8").read())
             classes += [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
 
         def base_names(cls):
@@ -1297,7 +1297,7 @@ class NoClash(unittest.TestCase):
         import glob
 
         here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        source = open(os.path.join(here, "fission180", "value_limits.py")).read()
+        source = open(os.path.join(here, "fission180", "value_limits.py"), encoding="utf-8").read()
         methods = set()
         for node in ast.walk(ast.parse(source)):
             if isinstance(node, ast.ClassDef) and node.name == "LimitedValues":
@@ -1305,7 +1305,7 @@ class NoClash(unittest.TestCase):
         self.assertIn("limit_refused_soon", methods)
         classes = []
         for path in glob.glob(os.path.join(here, "fission180", "**", "*.py"), recursive=True):
-            tree = ast.parse(open(path).read())
+            tree = ast.parse(open(path, encoding="utf-8").read())
             classes += [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
         by_name = {}
         for cls in classes:

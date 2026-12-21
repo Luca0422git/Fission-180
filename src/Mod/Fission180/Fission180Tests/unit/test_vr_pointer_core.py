@@ -439,5 +439,17 @@ class RestBeforeAPanel(unittest.TestCase):
         self.assertIs(core.rest_sample(trail, mm_per_m=1000.0), rest)
 
 
+class PickReach(unittest.TestCase):
+    def test_goes_by_the_distance(self):
+        self.assertEqual(core.pick_reach(None, 0.006), 0.006)
+        self.assertAlmostEqual(core.pick_reach(0.25, 0.006), 0.003)
+        self.assertAlmostEqual(core.pick_reach(0.5, 0.006), 0.004)
+        self.assertAlmostEqual(core.pick_reach(1.0, 0.006), 0.008)
+        self.assertAlmostEqual(core.pick_reach(5.0, 0.006), 0.012)
+
+    def test_a_still_laser_keeps_its_reach(self):
+        self.assertEqual(core.pick_reach(0.6, 0.006), core.pick_reach(0.602, 0.006))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -39,6 +39,7 @@ _STATE = {
     "recent": None,  # (view, seen()) of the VR pointer's last event while it is in a view, or None
     "pixel": None,  # VR: function(view, point) -> mm one handle pixel covers there as VR draws it
     "flat": None,  # VR: function(view, point, pixels, lo_m, hi_m) -> mm (set_flat_side)
+    "grid": None,  # VR: the spacing (mm) of the open sketch's adaptive grid as VR draws it (vr_grid)
     "shift": False,  # VR: the left trigger held as Shift (vr_view, vr_app_core.shift_held)
 }
 
@@ -186,6 +187,34 @@ def _asked(name, *args):
         return None
 
 
+def open_popup():
+    """The pop-up window open now (a menu, the marking menu, a drop-down list), or None: Qt's
+    activePopupWidget(), which on the Quest never says (vr_pointer.open_popup)."""
+    from .compat import QtWidgets
+
+    popup = QtWidgets.QApplication.activePopupWidget()
+    if popup is not None:
+        return popup
+    from . import quest_mode
+
+    if not quest_mode.active():
+        return None
+    from . import vr_pointer
+
+    return vr_pointer.open_popup()
+
+
+def set_grid_step(step):
+    """vr_grid: the spacing (mm) of the open sketch's adaptive grid as VR draws it, or None."""
+    _STATE["grid"] = step
+
+
+def grid_step():
+    """The spacing (mm) of the open sketch's adaptive grid while VR draws it, else None (FreeCAD's
+    own, worked out from the 3D view's camera)."""
+    return _STATE["grid"]
+
+
 def buttons():
     """The mouse buttons held: Qt's (QApplication.mouseButtons()) and the VR pointer's."""
     from .compat import QtWidgets
@@ -247,6 +276,32 @@ def modifiers():
     if _STATE["shift"]:
         held = held | QtCore.Qt.ShiftModifier
     return held
+
+
+@contextlib.contextmanager
+def keys_let_go():
+    """Round key events sent by code: Qt takes the Ctrl or Shift of the last key press it handled
+    for held (keyboardModifiers()). The desk's next mouse move puts that right; VR's events carry
+    what Qt says is held, so a Ctrl + Enter sent for a typed rectangle stayed down: no snap, no
+    guide and no grid for whatever was drawn next. After the block, what was held before it."""
+    from .compat import QtWidgets
+
+    before = QtWidgets.QApplication.keyboardModifiers()
+    try:
+        yield
+    finally:
+        hold_only(before)
+
+
+def hold_only(modifiers):
+    """Qt takes exactly these keyboard modifiers for held: a press of no key, with them, for a
+    widget made for it (only a key press tells Qt, never a release)."""
+    from .compat import QtCore, QtGui, QtWidgets
+
+    if QtWidgets.QApplication.keyboardModifiers() != modifiers:
+        nobody = QtWidgets.QWidget()
+        QtWidgets.QApplication.sendEvent(
+            nobody, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_unknown, modifiers))
 
 
 def set_vr_shift(on):

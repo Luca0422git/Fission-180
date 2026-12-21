@@ -27,7 +27,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, neon_qss_panels, theme, ui_icon, warn
+from . import commands, log, neon_qss_panels, os_files, theme, ui_icon, warn
 from . import data_panel_core as dp
 from . import versions as core
 from . import versions_ui as vui
@@ -1825,7 +1825,9 @@ class DataPanel(QtWidgets.QWidget):
             refusal = dp.name_refusal(parent, new, old)
         else:
             refusal = dp.name_refusal(parent, new)
-            if not refusal and os.path.exists(core.design_path(parent, new)):
+            there = core.design_path(parent, new)
+            # (Windows: "bracket" is there already when "Bracket" is renamed so: the same file)
+            if not refusal and os.path.exists(there) and not core.same_path(there, path):
                 refusal = "A design called %s is there already. Choose another name." % new
         if refusal:
             self.status.setText(refusal)
@@ -1841,7 +1843,7 @@ class DataPanel(QtWidgets.QWidget):
                         "Close %s first: a design of this folder is open." % ", ".join(opened)
                     )
                 target = os.path.join(parent, new)
-                os.replace(path, target)
+                os_files.rename_folder(path, target)
                 if core.inside(path, self.folder):  # (the folder shown, or one above it)
                     self.folder = os.path.normpath(
                         os.path.join(target, os.path.relpath(self.folder, path))
@@ -1891,7 +1893,7 @@ class DataPanel(QtWidgets.QWidget):
             try:
                 if core.is_cad_file(path):
                     target = dp.upload_target(folder, path)
-                    os.replace(path, target)
+                    os_files.move_path(path, target)
                     log("moved %s to %s" % (path, target))
                     moved.append(target)
                 else:
