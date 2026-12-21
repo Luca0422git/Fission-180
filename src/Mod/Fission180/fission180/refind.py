@@ -33,6 +33,7 @@ memory survives saving and reopening; records made before 2026-12-18 (no count o
 alike elements) are read as "the only one like it, or clearly the nearest".
 """
 
+import itertools
 import math
 
 from . import log
@@ -146,6 +147,7 @@ class Pool:
         self._place_recs = {}
         self._edge_faces = None
         self._neighbours = {}
+        self._spots = {}  # (kind, scale) -> {cell: [index]}: spot()'s
         self._alike = {}  # what an element is like (no size) -> the indices of that kind alike
 
     def box(self):
@@ -232,6 +234,30 @@ class Pool:
                 found.append(i)
             self._alike[key] = found
         return [i for i in found if _size_alike(rec, self.place_rec(kind, i))]
+
+    def spot(self, kind, rec, scale, among, but=()):
+        """The first element of `among` (indices, rising) in the same place as `rec` and of
+        its size (_same_place), not one of `but`; None when there is none. The elements lie in
+        a grid of cells by their centres, so only those near by are compared: each of the 319
+        other holes' edges was compared with every edge like it, for each of 320 edges (54 s
+        after one edit)."""
+        if "c" not in rec:
+            return None
+        cell = 1e-3 * scale
+        spots = self._spots.get((kind, scale))
+        if spots is None:
+            spots = self._spots[(kind, scale)] = {}
+            for i in range(1, self.count(kind) + 1):
+                c = self.place_rec(kind, i).get("c")
+                if c is not None:
+                    spots.setdefault(tuple(int(x // cell) for x in c), []).append(i)
+        reach = 1e-6 * scale * 1.001
+        sides = [range(int((x - reach) // cell), int((x + reach) // cell) + 1) for x in rec["c"]]
+        near = [i for key in itertools.product(*sides) for i in spots.get(key, ())]
+        for i in sorted(near):
+            if i in among and i not in but and _same_place(rec, self.place_rec(kind, i), scale):
+                return i
+        return None
 
     def record(self, kind, index):
         """The full record of an element (as remembered)."""
@@ -412,25 +438,18 @@ def find_again(pool, rec, taken=()):
     scale = _scale(box_new or box_old)
     taken = set(taken or ())
     alike = pool.alike(kind, rec)
-    for i in alike:
-        if _same_place(rec, pool.place_rec(kind, i), scale):
-            if "%s%d" % (kind, i) in taken:
-                return Found(None, "not sure: another pick of the step is there", len(alike))
-            return Found("%s%d" % (kind, i), "in the same place", len(alike))
+    among = set(alike)
+    i = pool.spot(kind, rec, scale, among)
+    if i is not None:
+        if "%s%d" % (kind, i) in taken:
+            return Found(None, "not sure: another pick of the step is there", len(alike))
+        return Found("%s%d" % (kind, i), "in the same place", len(alike))
     others = rec.get("o")
     lost_others = []
     if others is not None:
         kept = set()
         for o in others:
-            spot = {"c": o[:3], "s": o[3]}
-            hit = next(
-                (
-                    i
-                    for i in alike
-                    if i not in kept and _same_place(spot, pool.place_rec(kind, i), scale)
-                ),
-                None,
-            )
+            hit = pool.spot(kind, {"c": o[:3], "s": o[3]}, scale, among, kept)
             if hit is None:
                 lost_others.append(o[:3])
             else:

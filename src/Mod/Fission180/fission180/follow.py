@@ -116,35 +116,80 @@ def same(a, b, tol=TOL):
     return (_center(a) - _center(b)).Length < tol * max(1.0, size**0.5) * 10
 
 
+class _Listing:
+    """The faces, edges or corners of a shape with what find() compares, each worked out once:
+    a step with 192 edges looks for every one of them on the same new shape, and each time
+    every element's surface, size and centre were read again (45 s after one edit)."""
+
+    def __init__(self, shape, kind):
+        self.shape, self.kind = shape, kind
+        self.elements = _elements(shape, kind)
+        count = len(self.elements)
+        self._surfaces, self._sizes, self._centers = [None] * count, [None] * count, [None] * count
+        self._directions = {}
+
+    def surface(self, i):
+        if self._surfaces[i] is None:
+            self._surfaces[i] = _surface(self.elements[i])
+        return self._surfaces[i]
+
+    def size(self, i):
+        if self._sizes[i] is None:
+            self._sizes[i] = _size(self.elements[i])
+        return self._sizes[i]
+
+    def center(self, i):
+        if self._centers[i] is None:
+            self._centers[i] = _center(self.elements[i])
+        return self._centers[i]
+
+    def direction(self, i):
+        if i not in self._directions:
+            self._directions[i] = _direction_of(self.elements[i], self.kind, self.surface(i))
+        return self._directions[i]
+
+
+_LISTINGS = []  # [_Listing] of the last shapes asked for, newest first
+LISTINGS_KEPT = 3
+
+
+def _listing(shape, kind):
+    for known in _LISTINGS:
+        if known.kind == kind and known.shape.isSame(shape):
+            if known.shape.Orientation == shape.Orientation:  # (a flat face's normal)
+                return known
+    made = _Listing(shape, kind)
+    _LISTINGS.insert(0, made)
+    del _LISTINGS[LISTINGS_KEPT:]
+    return made
+
+
 def find(shape, element, fuzzy=True):
     """Name ("Face3") of the element of `shape` that is `element`: the one in the same
     place, else (fuzzy) the same kind facing the same way nearest to it. None if none."""
     kind = _kind(element)
-    candidates = _elements(shape, kind)
+    listing = _listing(shape, kind)
     # same(element, other) for each candidate, with the lost element's own values (each an
-    # integral or a surface look-up) worked out once, and each candidate's surface name kept
-    # for the second pass. The surface name is compared before the size: both must match,
-    # so the same candidate is found.
+    # integral or a surface look-up) worked out once. The surface name is compared before the
+    # size: both must match, so the same candidate is found.
     size = surface = center = None
-    surfaces = [None] * len(candidates)
-    for i, other in enumerate(candidates, start=1):
+    for i, other in enumerate(listing.elements):
         try:
             if element.isSame(other):
-                return "%s%d" % (_prefix(kind), i)
+                return "%s%d" % (_prefix(kind), i + 1)
         except Exception:
             pass
         if size is None:
             size, surface = _size(element), _surface(element)
-        surfaces[i - 1] = _surface(other)
-        if surfaces[i - 1] != surface:
+        if listing.surface(i) != surface:
             continue
         scale = max(1.0, abs(size))
-        if abs(size - _size(other)) > TOL * scale * 10:
+        if abs(size - listing.size(i)) > TOL * scale * 10:
             continue
         if center is None:
             center = _center(element)
-        if (center - _center(other)).Length < TOL * max(1.0, scale**0.5) * 10:
-            return "%s%d" % (_prefix(kind), i)
+        if (center - listing.center(i)).Length < TOL * max(1.0, scale**0.5) * 10:
+            return "%s%d" % (_prefix(kind), i + 1)
     if not fuzzy:
         return None
     if size is None:
@@ -153,11 +198,11 @@ def find(shape, element, fuzzy=True):
     if center is None:
         center = _center(element)
     best = None
-    for i, other in enumerate(candidates, start=1):
-        if surfaces[i - 1] != surface:
+    for i in range(len(listing.elements)):
+        if listing.surface(i) != surface:
             continue
         if direction is not None:
-            other_dir = _direction_of(other, kind, surface)
+            other_dir = listing.direction(i)
             if other_dir is None:
                 continue
             dot = direction.dot(other_dir)
@@ -167,12 +212,12 @@ def find(shape, element, fuzzy=True):
             elif abs(dot) < 1.0 - 1e-6:
                 continue
         if size > 0:
-            ratio = _size(other) / size
+            ratio = listing.size(i) / size
             if ratio < 0.2 or ratio > 5.0:
                 continue
-        distance = (_center(other) - center).Length
+        distance = (listing.center(i) - center).Length
         if best is None or distance < best[0] - 1e-9:
-            best = (distance, i)
+            best = (distance, i + 1)
     return "%s%d" % (_prefix(kind), best[1]) if best is not None else None
 
 

@@ -10,6 +10,8 @@ the plain, slow way of finding it on small solids, then asks for it on a big pla
 - the edges Fusion draws no line for (after every change of a part);
 - a point inside an area, and the areas of a whole sketch (the Extrude dialog, 3 s for 130);
 - an area's triangles kept between two looks at a sketch;
+- the edges a step picked found again after an earlier step was edited (minutes for 192 rounds);
+- whether a round or bevel has room on the face beside it (26 s before a chamfer of 320 edges);
 - a solid built a second time is known as the one just checked, any other is not.
 
 The limits on time are wide: the old ways took minutes. Prints "big part check BAD <what>" for a
@@ -275,6 +277,104 @@ def areas():
         App.closeDocument(doc.Name)
 
 
+# -- picked elements found again after an edit -----------------------------------------------------
+def drilled_plate(nx, ny, radius=2.0, height=8.0, skip=(), shift=0.0):
+    box = Part.makeBox(12 * nx + 8, 12 * ny + 8, height)
+    holes = [
+        Part.makeCylinder(radius, height, V(10 + shift + 12 * i, 10 + 12 * j, 0))
+        for i in range(nx)
+        for j in range(ny)
+        if (i, j) not in skip
+    ]
+    return box.cut(Part.makeCompound(holes)).Solids[0]
+
+
+def slow_spot(pool, kind, rec, scale, among, but=()):
+    """refind.Pool.spot by comparing with every element."""
+    from fission180 import refind
+
+    for i in sorted(among):
+        if i not in but and refind._same_place(rec, pool.place_rec(kind, i), scale):
+            return i
+    return None
+
+
+def slow_find(shape, element):
+    """follow.find(fuzzy=False) by comparing with every element."""
+    from fission180 import follow
+
+    for i, other in enumerate(follow._elements(shape, element.ShapeType), start=1):
+        if follow.same(element, other):
+            return "%s%d" % (element.ShapeType, i)
+    return None
+
+
+def found_again():
+    from fission180 import follow, refind
+
+    before = drilled_plate(5, 4)
+    edits = {
+        "nothing": drilled_plate(5, 4),
+        "taller": drilled_plate(5, 4, height=9.0),
+        "wider holes": drilled_plate(5, 4, radius=2.5),
+        "a hole less": drilled_plate(5, 4, skip={(2, 2)}),
+        "moved holes": drilled_plate(5, 4, shift=1.0),
+    }
+    spot = refind.Pool.spot
+    for name, after in edits.items():
+        for kind, count in (("Edge", len(before.Edges)), ("Face", len(before.Faces))):
+            for index in range(1, count + 1, 5):
+                rec = refind.describe(refind.pool_of(before), "%s%d" % (kind, index))
+                quick = refind.find_again(refind.Pool(after), rec)
+                refind.Pool.spot = slow_spot
+                try:
+                    slow = refind.find_again(refind.Pool(after), rec)
+                finally:
+                    refind.Pool.spot = spot
+                same = (quick.name, quick.why, quick.alike) == (slow.name, slow.why, slow.alike)
+                check("%s%d after the edit %s" % (kind, index, name), same, (quick, slow))
+                element = before.getElement("%s%d" % (kind, index)).copy()
+                got, want = follow.find(after, element, fuzzy=False), slow_find(after, element)
+                check("%s%d followed, %s" % (kind, index, name), got == want, (got, want))
+    # every rim of 176 holes after the plate got thicker (a fillet of them all: minutes)
+    old, new = drilled_plate(16, 11), drilled_plate(16, 11, height=9.0)
+    rims = [i for i, e in enumerate(old.Edges, 1) if e.isClosed() and e.CenterOfMass.z > 7.9]
+    pool = refind.pool_of(old)
+    records = [refind.describe(pool, "Edge%d" % i) for i in rims]
+
+    def again():
+        taken = set()
+        for rec in records:
+            name = refind.find_again(refind.pool_of(new), rec, taken).name
+            if name:
+                taken.add(name)
+        return taken
+
+    timed("the rims of 176 holes found again", 25, again)
+    copies = [old.getElement("Edge%d" % i).copy() for i in rims]
+    names = timed("the same rims followed", 25, lambda: [follow.find(new, e) for e in copies])
+    check("every rim followed", len(names) == 176 and None not in names, len(names))
+
+
+# -- a blend with nowhere to land ------------------------------------------------------------------
+def landing():
+    from fission180 import fillet_section
+
+    plate_ = drilled_plate(6, 5)  # (holes 12 mm apart, 4 mm wide: 8 mm between two rims)
+    every = plate_.Edges
+    quick = fillet_section._clearly_on
+    for index in range(1, len(every) + 1, 3):
+        for kind in ("fillet", "chamfer"):
+            for size in (0.5, 3.9, 4.5, 7.9, 8.1, 9.0):
+                got = fillet_section.misses(kind, plate_, (index, size, size), every)
+                fillet_section._clearly_on = lambda *_: False
+                try:
+                    want = fillet_section.misses(kind, plate_, (index, size, size), every)
+                finally:
+                    fillet_section._clearly_on = quick
+                check("a %s of %g mm on Edge%d" % (kind, size, index), got == want, (got, want))
+
+
 # -- a solid made twice ---------------------------------------------------------------------------
 def twins(parts):
     from fission180 import shape_checks
@@ -300,6 +400,8 @@ def main():
         ("around", lambda: around(parts)),
         ("seams", lambda: seams(parts, big)),
         ("areas", areas),
+        ("found again", found_again),
+        ("landing", landing),
         ("twins", lambda: twins(parts)),
     ):
         t0 = time.perf_counter()

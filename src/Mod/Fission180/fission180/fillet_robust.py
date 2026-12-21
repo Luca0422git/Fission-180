@@ -1683,6 +1683,8 @@ def _tangent_ends(shape, items):
     smoothly (no corner left) although they meet at a corner along the edge: a tube that
     leaves a round housing at a tangent. A blend of one size cannot end there, and
     OpenCASCADE builds none on such an edge at any size."""
+    from . import edge_faces
+
     found = []
     for item in items:
         try:
@@ -1695,6 +1697,10 @@ def _tangent_ends(shape, items):
                 point = edge.valueAt(parameter)
                 normals = []
                 for face in faces:
+                    known = edge_faces.big(face)
+                    if known is not None:
+                        normals.append(known.normal(point))
+                        continue
                     u, v = face.Surface.parameter(point)
                     normals.append(face.normalAt(u, v))
                 if min(n.Length for n in normals) < 1e-9:

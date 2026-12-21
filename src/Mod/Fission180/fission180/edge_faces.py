@@ -128,6 +128,63 @@ def around(shape, element, big):
     return list(shape.ancestorsOfType(element, getattr(Part, big)))
 
 
+MANY = 48  # a face with so many edges is asked through _BigFace
+_BIG = []  # [_BigFace] of the last ones asked about, newest first
+BIG_KEPT = 8
+
+
+class _BigFace:
+    """What is asked again and again of a face with hundreds of edges (the top of a plate full
+    of holes): FreeCAD goes over all of them for each answer."""
+
+    def __init__(self, face):
+        self.face = face
+        self.edges = face.Edges
+        self.surface = face.Surface
+        self.normal = normal_function(face)
+        self._runs = None
+        self._boxes = None
+
+    def runs(self, edge):
+        """How `edge` runs in the face's boundary, or None (blend.orientation_in)."""
+        if self._runs is None:
+            self._runs = {}
+            for own in self.edges:
+                self._runs.setdefault(own.hashCode(), []).append((own, own.Orientation))
+        for own, way in self._runs.get(edge.hashCode(), ()):
+            if own.isSame(edge):
+                return way
+        return None
+
+    def boxes(self):
+        """[(edge, (x0, x1, y0, y1, z0, z1))], each box a little bigger than its edge."""
+        if self._boxes is None:
+            self._boxes = []
+            for edge in self.edges:
+                b = edge.BoundBox
+                more = 1e-3 + 0.02 * b.DiagonalLength
+                self._boxes.append(
+                    (
+                        edge,
+                        (b.XMin - more, b.XMax + more, b.YMin - more, b.YMax + more, b.ZMin - more, b.ZMax + more),
+                    )
+                )
+        return self._boxes
+
+
+def big(face):
+    """The _BigFace of `face`, remembered for the last ones; None for a face of few edges."""
+    for known in _BIG:
+        if known.face.isSame(face) and known.face.Orientation == face.Orientation:
+            return known
+    if face.countElement("Edge") < MANY:
+        return None
+    made = _BigFace(face)
+    _BIG.insert(0, made)
+    del _BIG[BIG_KEPT:]
+    return made
+
+
 def normal_function(face):
     """point (App.Vector) -> the face's outward normal there (face.normalAt at the point's
     parameters). The face's surface is read once: `face.Surface` and `face.normalAt` go over

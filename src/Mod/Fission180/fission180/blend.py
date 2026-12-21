@@ -130,6 +130,9 @@ def _into_face_slow(face, point, tangent, normal):
 
 def orientation_in(face, edge):
     """ "Forward"/"Reversed": how `edge` runs in `face`'s boundary, or None."""
+    known = edge_faces.big(face)
+    if known is not None:
+        return known.runs(edge)
     for candidate in face.Edges:
         if candidate.isSame(edge):
             return candidate.Orientation
@@ -173,8 +176,12 @@ def frame(shape, edge, faces=None, orientations=None):
     normals = []
     for face in faces:
         try:
-            u, v = face.Surface.parameter(point)
-            normal = face.normalAt(u, v)  # already points out of the solid (feature guide #4)
+            known = edge_faces.big(face)
+            if known is not None:
+                normal = known.normal(point)
+            else:
+                u, v = face.Surface.parameter(point)
+                normal = face.normalAt(u, v)  # already points out of the solid (feature guide #4)
         except Exception:
             return None
         if normal.Length < TOL:
