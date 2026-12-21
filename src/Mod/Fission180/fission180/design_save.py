@@ -25,6 +25,7 @@ import datetime
 import errno
 import hashlib
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -90,6 +91,39 @@ def whole(path):
         return True
     except Exception:  # (zipfile raises many kinds for a damaged file)
         return False
+
+
+_PARTS = re.compile(r'\bfile="([^"/\\]+\.(?:brp|bin|bms))"')
+
+
+def damage(path, full=True):
+    """What is wrong with a design file, in words for a person, or "" when it is whole. FreeCAD
+    opens a file that was cut off or has a hole without a word, with the parts it could not
+    read empty. full: every part is read and its check number compared (seconds for a big
+    file; not over a network)."""
+    try:
+        if not os.path.exists(path):
+            return "it is not there any more"
+        if os.path.getsize(path) == 0:
+            return "it is empty (0 bytes)"
+    except OSError as exc:
+        return "it could not be read (%s)" % words(exc)
+    if not whole(path):
+        return "a part of it is missing: it was cut off, or it is no design"
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = set(archive.namelist())
+            text = archive.read("Document.xml").decode("utf-8", "replace")
+            lost = sorted({name for name in _PARTS.findall(text) if name not in names})
+            if lost:
+                return "%d of its shapes are missing" % len(lost)
+            if full and archive.testzip() is not None:
+                return "a part of it cannot be read"
+    except OSError as exc:
+        return "it could not be read (%s)" % words(exc)
+    except Exception:  # (zlib, zipfile: a hole in the file)
+        return "a part of it cannot be read"
+    return ""
 
 
 def words(exc, folder=""):

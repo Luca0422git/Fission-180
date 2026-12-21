@@ -59,7 +59,20 @@ class NamingTests(unittest.TestCase):
         self.assertEqual(export.safe_name("   "), "design")
         self.assertEqual(export.safe_name("..hidden.."), "hidden")
 
+    def test_names_a_computer_refuses(self):
+        """2026-12-21: Windows' devices and names over 255 characters (design names had the
+        first, export names neither)."""
+        self.assertEqual(export.safe_name("con"), "con_")
+        self.assertEqual(export.safe_name("COM1"), "COM1_")
+        self.assertEqual(export.safe_name("NUL.v2"), "NUL_.v2")
+        self.assertEqual(export.safe_name("Console"), "Console")
+        self.assertLessEqual(len(export.safe_name("é" * 400).encode("utf-8")), 200)
+        for path in export.body_file_names(["é" * 300, "é" * 300], "/out", "b" * 150, ".step"):
+            self.assertLessEqual(len(path.split("/")[-1].encode("utf-8")), 255)
+
     def test_with_extension(self):
+        self.assertEqual(export.with_extension("/a/part.", ".stl"), "/a/part.stl")
+        self.assertEqual(export.with_extension("/a.b/c", ".stl"), "/a.b/c.stl")
         self.assertEqual(export.with_extension("/a/b", ".stl"), "/a/b.stl")
         self.assertEqual(export.with_extension("/a/b.STL", ".stl"), "/a/b.STL")
         self.assertEqual(export.with_extension("/a/b.step", ".stl"), "/a/b.step.stl")

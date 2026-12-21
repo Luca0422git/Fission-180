@@ -70,6 +70,7 @@ _pending_milestone = {}  # document name -> True when that version is a mileston
 _record_now = set()  # documents whose save records its version itself (closing, quitting)
 _version_docs = {}  # document name -> (design file, version number): an older version open
 _recovered = {}  # document name -> recovery key of the copy it was opened from
+_damaged = {}  # document name -> what is wrong with the file it was opened from
 _dialogs = {}  # open dialogs by key (one Save dialog per design, one history per file)
 
 
@@ -732,6 +733,118 @@ class OlderVersionDialog(QtWidgets.QDialog):
         self.accept()
 
 
+# -- damaged files ----
+class DamagedDialog(QtWidgets.QDialog):
+    """A design file that is damaged. FreeCAD opened it without a word, some parts empty, and the
+    next save (or the automatic version on close) put that over the file."""
+
+    def __init__(self, path, what, opened, versions):
+        super().__init__(_main())
+        self.setObjectName("Fission180DamagedDialog")
+        self.setWindowTitle("Damaged design")
+        self.setModal(True)
+        self.setMinimumWidth(460)
+        self.choice = None
+        words = ["%s is damaged: %s." % (core.design_name(path), what), ""]
+        if opened:
+            words.append(
+                "What could be read is open, but parts of the design may be missing or empty. "
+                "The file is left as it is: saving asks for a new name."
+            )
+        else:
+            words.append("It could not be opened. The file is left as it is.")
+        if versions:
+            words += ["", "Version History has %d saved version%s of it." % (versions, "" if versions == 1 else "s")]
+        layout = QtWidgets.QVBoxLayout(self)
+        text = QtWidgets.QLabel("\n".join(words))
+        text.setWordWrap(True)
+        layout.addWidget(text)
+        buttons = QtWidgets.QDialogButtonBox()
+        ok = buttons.addButton(QtWidgets.QDialogButtonBox.Close)
+        buttons.rejected.connect(self.reject)
+        self.history = None
+        if versions:
+            self.history = buttons.addButton("Version History", QtWidgets.QDialogButtonBox.ActionRole)
+            self.history.setObjectName("Fission180DamagedHistory")
+            self.history.clicked.connect(self._history)
+        layout.addWidget(buttons)
+        _enter_button(self.history or ok)
+
+    def _history(self):
+        self.choice = "history"
+        self.accept()
+
+
+def _say_damaged(path, what, opened):
+    warn("%s is damaged: %s" % (path, what))
+    try:
+        count = len(store_of(path).versions())
+    except Exception:
+        count = 0
+    dialog = DamagedDialog(path, what, opened, count)
+    dialog.accepted.connect(lambda: show_history(path) if dialog.choice == "history" else None)
+    _show(dialog, "damaged:" + path)
+
+
+_health = {}  # document name -> the check of its file: {"path", "what" once known}
+
+
+def _check_health(doc):
+    """(doc_opened) The file of a design just opened is looked over on a worker thread; a
+    damaged one is said, and never saved over."""
+    try:
+        name, path = doc.Name, doc.FileName
+        if not path or name in _version_docs or _health.get(name, {}).get("path") == path:
+            return
+        if core.inside(recovery_folder(), path):
+            return
+        from . import locations_ui
+
+        check = _health[name] = {"path": path}
+        full = not locations_ui.is_remote(path)  # (60 MB are not read twice over a network)
+
+        def look():
+            check["what"] = design_save.damage(path, full)
+
+        import threading
+
+        threading.Thread(target=look, name="Fission180Health", daemon=True).start()
+        QtCore.QTimer.singleShot(50, lambda: _health_known(name, check))
+    except Exception as exc:
+        warn("looking over %s: %s" % (getattr(doc, "Label", "?"), exc))
+
+
+def _health_known(name, check):
+    try:
+        doc = _document(name)
+        if doc is None or _health.get(name) is not check:
+            return
+        if "what" not in check:
+            QtCore.QTimer.singleShot(200, lambda: _health_known(name, check))
+            return
+        if check["what"] and core.same_path(doc.FileName, check["path"]):
+            _damaged[name] = check["what"]
+            if _has_views(doc):
+                _say_damaged(check["path"], check["what"], True)
+            else:
+                warn("%s is damaged: %s" % (check["path"], check["what"]))
+    except Exception as exc:
+        warn("a damaged design: %s" % exc)
+
+
+def must_ask(doc):
+    """Why this design's file may not be written without asking the person, or ""."""
+    from . import locations_ui
+
+    if doc.Name in _damaged:
+        return "it was opened from a damaged file"
+    if locations_ui.is_read_only(doc):
+        return "it was opened read-only"
+    if locations_ui.changed_elsewhere(doc):
+        return "its file was saved by somebody else since it was opened"
+    return ""
+
+
 # -- saving ----
 def save_design(doc, after=None):
     """Fusion's Save for `doc`: Name + Location for a design without a file, the Version
@@ -753,6 +866,12 @@ def save_design(doc, after=None):
 
         dialog.accepted.connect(chosen)
         _show(dialog, "save:" + doc.Name)
+        return
+    if doc.Name in _damaged:
+        commands.tell(
+            "%s was opened from a damaged file: it is saved as a new design." % doc.Label
+        )
+        save_design_as(doc, after)
         return
     from . import locations_ui
 
@@ -1107,6 +1226,7 @@ def _free_now(doc_name):
     from . import locations_ui
 
     locations_ui._read_only.discard(doc_name)
+    _damaged.pop(doc_name, None)
 
 
 class _Watch:
@@ -1150,6 +1270,8 @@ class _Watch:
             _pending.pop(doc.Name, None)
             _pending_milestone.pop(doc.Name, None)
             _version_docs.pop(doc.Name, None)
+            _damaged.pop(doc.Name, None)
+            _health.pop(doc.Name, None)
             recovery = _state["recovery"]
             if recovery is not None:
                 recovery.clear_for(doc)
@@ -1952,7 +2074,20 @@ class Recovery:
                 core.discard_recovery(self.folder, key)
 
     def leftovers(self):
-        return core.list_recovery(self.folder, other_than_session=self.session)
+        """The copies other sessions left. entry["live"]: that session's program still runs (a
+        second Fission 180 window): its copies are not unsaved work of a crash. The second
+        window offered them for recovering, and for deleting (files bug hunt, 2026-12-21)."""
+        from . import crashlog_core
+
+        found = core.list_recovery(self.folder, other_than_session=self.session)
+        for entry in found:
+            pid = entry["session"].split("-")[0]
+            entry["live"] = pid.isdigit() and crashlog_core.pid_alive(pid)
+        return found
+
+    def crashed(self):
+        """The leftovers of sessions that are gone."""
+        return [entry for entry in self.leftovers() if not entry["live"]]
 
     def clear_session(self):
         if self.kept:
@@ -2000,11 +2135,15 @@ class RecoverDialog(QtWidgets.QDialog):
         self.list.setObjectName("Fission180RecoverList")
         for entry in entries:
             where = entry["file_name"] or "never saved"
+            if entry.get("live"):
+                where += "; open in another Fission 180 window now"
+            if not entry.get("whole", True):
+                where += "; damaged, only a part can be read"
             item = QtWidgets.QListWidgetItem(
                 "%s    (%s, %s)" % (entry["label"], core.pretty_time(entry["saved"]), where)
             )
             item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
-            item.setCheckState(QtCore.Qt.Checked)
+            item.setCheckState(QtCore.Qt.Unchecked if entry.get("live") else QtCore.Qt.Checked)
             item.setData(QtCore.Qt.UserRole, entry["key"])
             item.setToolTip(entry.get("copy", ""))
             self.list.addItem(item)
@@ -2089,7 +2228,7 @@ def startup_check():
     recovery = _state["recovery"]
     if recovery is None:
         return False
-    entries = recovery.leftovers()
+    entries = recovery.crashed()
     if not entries:
         log("no unsaved work to recover")
         return False
@@ -2803,7 +2942,16 @@ def open_design(path):
                 except Exception:
                     pass
             return existing
-        doc = App.openDocument(path)
+        from . import save_progress
+
+        try:
+            big = os.path.getsize(path) > save_progress.BIG
+        except OSError:
+            big = False
+        # (FreeCAD reads it on the window's own thread: a big design on a network drive took
+        # minutes in which nothing was seen to happen)
+        with save_progress.Window("Opening %s" % core.design_name(path), big, stop=False):
+            doc = App.openDocument(path)
         try:
             Gui.SendMsgToActiveView("ViewFit")
         except Exception:
@@ -2811,8 +2959,12 @@ def open_design(path):
         log("opened %s" % path)
         return doc
     except Exception as exc:
-        warn("could not open %s: %s" % (path, exc))
-        commands.tell("The design could not be opened: %s" % exc)
+        what = design_save.damage(path)
+        if what:
+            _say_damaged(path, what, False)
+        else:
+            warn("could not open %s: %s" % (path, exc))
+            commands.tell("The design could not be opened: %s" % exc)
         return None
 
 
@@ -3215,10 +3367,13 @@ class CloseDialog(QtWidgets.QDialog):
         self.doc_name = doc.Name
         older = version_of(doc)
         self.kind = "older" if older else ("saved" if doc.FileName else "new")
-        if self.kind == "saved" and _others_file(doc):
+        if self.kind == "saved" and must_ask(doc):
             from . import locations_ui
 
-            self.kind = "read_only" if locations_ui.is_read_only(doc) else "changed"
+            # (the automatic version on close wrote over other people's work, and over a file
+            # opened read-only: files bug hunt, 2026-12-21)
+            new_only = doc.Name in _damaged or locations_ui.is_read_only(doc)
+            self.kind = "read_only" if new_only else "changed"
         layout = QtWidgets.QVBoxLayout(self)
         if self.kind == "older":
             words = (
@@ -3228,8 +3383,8 @@ class CloseDialog(QtWidgets.QDialog):
             )
         elif self.kind == "read_only":
             words = (
-                "%s was opened read-only, and it was changed here. Save your changes as a new "
-                "design before it closes?" % doc.Label
+                "%s was changed here, but %s. Save your changes as a new design before it "
+                "closes?" % (doc.Label, must_ask(doc))
             )
         elif self.kind == "changed":
             words = (
@@ -3339,20 +3494,11 @@ def closing(doc):
     first (CloseDialog; the close is done by its answer)."""
     if not is_modified(doc):
         return True
-    if not version_of(doc) and doc.FileName and version_on_close() and not _others_file(doc):
+    if not version_of(doc) and doc.FileName and version_on_close() and not must_ask(doc):
         if save_version_now(doc, core.AUTO_CLOSE_DESCRIPTION):
             log("automatic version on close of %s" % doc.Label)
             return True
     return False
-
-
-def _others_file(doc):
-    """The design's file must not be written without a question: it was opened read-only, or
-    somebody else saved it since it was opened here (the automatic version on close wrote over
-    their work: files bug hunt, 2026-12-21)."""
-    from . import locations_ui
-
-    return locations_ui.is_read_only(doc) or locations_ui.changed_elsewhere(doc)
 
 
 def ask_before_close(doc, after=None):
@@ -3839,6 +3985,9 @@ def enable():
     if _state["watch"] is None:
         _state["watch"] = _Watch()
     App.addDocumentObserver(_state["watch"])
+    from . import doc_opened
+
+    doc_opened.on_opened(_check_health)  # (adds it once)
     if _state["recovery"] is None:
         _state["recovery"] = Recovery()
     _state["recovery"].start()

@@ -777,6 +777,11 @@ class _GuiHost:
         from .. import versions_ui
 
         if not path:
+            why = versions_ui.must_ask(doc)
+            if why:
+                raise executor.UserError(
+                    "%s was not saved: %s. Save it under another path." % (doc.Label, why)
+                )
             saved = versions_ui._save_version(doc.Name, "Saved by an AI app")
         else:
             saved = versions_ui._first_save(doc.Name, path, save_as=bool(doc.FileName))

@@ -441,9 +441,18 @@ def print_sheet(page, path):
 
 
 def export(pages, path):
-    """Fusion's Export PDF: `pages` (one per sheet, in order) in one PDF at `path`."""
+    """Fusion's Export PDF: `pages` (one per sheet, in order) in one PDF at `path`, written
+    whole or not at all (an older PDF of that name stays until then)."""
     if not pages:
         raise drawing.DrawingError("There is no sheet to export.")
+    from . import export as files
+
+    with files.whole(path, drawing.DrawingError) as part:
+        _export(pages, part)
+    return path
+
+
+def _export(pages, path):
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)

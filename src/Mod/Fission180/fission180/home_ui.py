@@ -1543,7 +1543,7 @@ def _leftovers():
     from . import versions_ui
 
     recovery = versions_ui.recovery()
-    return recovery.leftovers() if recovery is not None else []
+    return recovery.crashed() if recovery is not None else []
 
 
 def _recover():

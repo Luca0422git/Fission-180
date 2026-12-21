@@ -17,6 +17,8 @@
      version, the close asks.
   7. A design opened read-only (open on another computer) and changed is closed: its file is
      not touched.
+  8. Another Fission 180 window that still runs: its recovery copies are not offered as a
+     crash's (and not ticked for Delete).
 """
 
 import contextlib
@@ -281,6 +283,28 @@ def read_only():
 def read_only_kept():
     h.check("7 the close of a read-only design asks", s["may_close"] is False, s["may_close"])
     h.check("7 its file is untouched", sha(s["shared"]) == s["theirs"])
+    other_window()
+
+
+def other_window():
+    """8: the recovery copy of another window that still runs (this program's parent stands in
+    for it) and one of a program that is gone."""
+    from fission180 import versions, versions_ui
+
+    folder = versions_ui.recovery().folder
+    for key, pid in (("unsaved-Running", os.getppid()), ("unsaved-Gone", 2**22 + 5)):
+        copy, _side = versions.recovery_paths(folder, key)
+        shutil.copyfile(s["path"], copy)
+        versions.write_recovery_sidecar(folder, key, key, "", "%d-abc123" % pid)
+    offered = [e["key"] for e in versions_ui.recovery().crashed()]
+    h.check("8 only the crashed one is offered at the start", offered == ["unsaved-Gone"], offered)
+    dialog = versions_ui.recover_documents()
+    ticked = [e["key"] for e in dialog.ticked()]
+    h.check("8 File > Recover Documents ticks only it", ticked == ["unsaved-Gone"], ticked)
+    h.check("8 ... and lists both", dialog.list.count() == 2, dialog.list.count())
+    dialog.reject()
+    for key in ("unsaved-Running", "unsaved-Gone"):
+        versions.discard_recovery(folder, key)
     close_all()
     App.newDocument("Scratch")
     shutil.rmtree(s["project"], ignore_errors=True)

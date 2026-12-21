@@ -192,6 +192,35 @@ class Saving(unittest.TestCase):
                 handle.write(bad)
             self.assertFalse(ds.whole(path), name)
 
+    def test_damage(self):
+        def made(name, xml, data=b"x" * 3000, method=zipfile.ZIP_STORED):
+            path = os.path.join(self.root, name)
+            with zipfile.ZipFile(path, "w", method) as archive:
+                archive.writestr("Document.xml", xml)
+                archive.writestr("Box.Shape.brp", data)
+            return path
+
+        part = '<Part file="Box.Shape.brp"/><XLink file="../Other.FCStd"/><Part file=""/>'
+        good = made("good.FCStd", part)
+        self.assertEqual(ds.damage(good), "")
+        self.assertEqual(ds.damage(self.design), "")
+        self.assertIn("missing", ds.damage(made("lost.FCStd", part + '<Part file="A.Shape.brp"/>')))
+        self.assertIn("not there", ds.damage(os.path.join(self.root, "none.FCStd")))
+        with open(good, "rb") as handle:
+            data = handle.read()
+        hole = data.replace(b"x" * 200, b"\0" * 200, 1)
+        for name, bad, words in (
+            ("empty.FCStd", b"", "empty"),
+            ("cut.FCStd", data[: len(data) // 2], "cut off"),
+            ("text.FCStd", b"hello", "no design"),
+            ("hole.FCStd", hole, "cannot be read"),
+        ):
+            path = os.path.join(self.root, name)
+            with open(path, "wb") as handle:
+                handle.write(bad)
+            self.assertIn(words, ds.damage(path), name)
+        self.assertEqual(ds.damage(os.path.join(self.root, "hole.FCStd"), full=False), "")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -32,7 +32,8 @@ class ExportWhole(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"export whole check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 11, self.output[-2000:])
+        least = 11 if os.name == "nt" else 41  # (5: a limit Windows does not have)
+        self.assertGreaterEqual(int(done.group(1)), least, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"export whole check BAD (.*)", self.output), [])

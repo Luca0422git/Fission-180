@@ -281,10 +281,11 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
         scope = "bodies"
     tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
     try:
-        if kind == "iges":
-            _write_iges(tops, path)
-        else:
-            _writer().export(tops, path)
+        with export.whole(path, core.ExchangeError) as part:
+            if kind == "iges":
+                _write_iges(tops, part)
+            else:
+                _writer().export(tops, part)
     finally:
         _close(tmp, active)
     if not os.path.isfile(path):
@@ -471,13 +472,12 @@ def export_dxf(target, path):
         tmp.recompute()
         import importDXF
 
-        importDXF.export([feature], path)
+        with export.whole(path, core.ExchangeError) as part:
+            importDXF.export([feature], part)
+            if os.path.isfile(part) and not _set_insunits(part, code):
+                warn("export: %s says no unit (its numbers are in the design's units)" % path)
     finally:
         _close(tmp, active)
-    if not os.path.isfile(path):
-        raise core.ExchangeError("The DXF could not be written: %s" % path)
-    if not _set_insunits(path, code):
-        warn("export: %s says no unit (its numbers are in the design's units)" % path)
     log("export: %s (DXF of %s, $INSUNITS %d)" % (path, target[0].Label, code))
     return path
 

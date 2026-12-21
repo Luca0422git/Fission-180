@@ -202,8 +202,20 @@ def clean_name(text):
     left (the caller then asks for a name)."""
     text = _BAD_CHARS.sub("", str(text or ""))
     text = re.sub(r"\s+", " ", text).strip(" .")
-    if text.upper() in {"CON", "PRN", "AUX", "NUL"} or re.match(r"^(COM|LPT)\d$", text.upper()):
-        text += "_"
+    return usable_name(text)
+
+
+NAME_BYTES = 200  # of the 255 a file system takes: the rest is for endings, dates, numbers
+_DEVICES = re.compile(r"^(CON|PRN|AUX|NUL|COM\d|LPT\d)(?=$|[. ]*\.)", re.IGNORECASE)
+
+
+def usable_name(text):
+    """A cleaned name that Windows does not take for a device (CON, COM1, also "CON.v2") and
+    that is not too long for a file (NAME_BYTES, never cut inside a letter)."""
+    text = _DEVICES.sub(lambda match: match.group(1) + "_", text)
+    raw = text.encode("utf-8", "ignore")
+    if len(raw) > NAME_BYTES:
+        text = raw[:NAME_BYTES].decode("utf-8", "ignore").strip(" .")
     return text
 
 
@@ -1013,6 +1025,8 @@ def list_recovery(folder, other_than_session=None):
         if not name.lower().endswith(DESIGN_SUFFIX.lower()):
             continue
         key = name[: -len(DESIGN_SUFFIX)]
+        if key.endswith(".tmp"):
+            continue  # (a copy being written, or one a crash broke off: the one before it counts)
         copy, side = recovery_paths(folder, key)
         entry = {
             "key": key,
@@ -1034,6 +1048,7 @@ def list_recovery(folder, other_than_session=None):
             continue
         try:
             entry["size"] = os.path.getsize(copy)
+            entry["whole"] = complete_save(copy)
             if not entry["saved"]:
                 entry["saved"] = time.strftime(
                     "%Y-%m-%dT%H:%M:%S", time.localtime(os.path.getmtime(copy))
@@ -1105,7 +1120,7 @@ def summary(design_file):
         with zipfile.ZipFile(design_file) as zf:
             xml = zf.read("Document.xml").decode("utf-8", "replace")
             result["thumbnail"] = "thumbnails/Thumbnail.png" in zf.namelist()
-    except (OSError, zipfile.BadZipFile, KeyError) as exc:
+    except Exception as exc:  # (a damaged file: zipfile and zlib raise many kinds)
         result["error"] = str(exc)
         return result
     types = {}
@@ -1173,7 +1188,7 @@ def thumbnail_bytes(design_file):
     try:
         with zipfile.ZipFile(design_file) as zf:
             return zf.read("thumbnails/Thumbnail.png")
-    except (OSError, zipfile.BadZipFile, KeyError):
+    except Exception:  # (none, or a damaged file)
         return None
 
 

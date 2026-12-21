@@ -35,7 +35,8 @@ def megabytes(done, total):
 class Window:
     """with Window("Saving Bracket", big=True) as window: design_save.save(..., window.run)"""
 
-    def __init__(self, text, big=False):
+    def __init__(self, text, big=False, stop=True):
+        self.stop = stop  # (False: no Stop button, FreeCAD's own reading cannot be stopped)
         self.text = text
         self.big = big
         self.dialog = None
@@ -76,7 +77,7 @@ class Window:
             dialog.setObjectName("Fission180SaveProgress")
             dialog.setWindowTitle("Fission 180")
             dialog.setLabelText(self.text + "...")
-            dialog.setCancelButtonText("Stop")
+            dialog.setCancelButtonText("Stop" if self.stop else "")
             dialog.setRange(0, 0)
             dialog.setWindowModality(QtCore.Qt.ApplicationModal)
             dialog.setMinimumDuration(0)

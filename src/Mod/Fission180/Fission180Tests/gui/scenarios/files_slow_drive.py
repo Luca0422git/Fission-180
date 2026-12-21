@@ -14,6 +14,7 @@ the test, not by time: the worker waits until the progress window is up.
      back later, the design on the drive still is as it was.
   4. A design with another one inserted, saved there for the first time: the link is kept
      relative to the design, and opens again.
+  5. Opening a big design says so in a window while FreeCAD reads it.
 """
 
 import os
@@ -289,6 +290,26 @@ def link_kept():
     App.openDocument(s["moved"])
 
 
+def open_big():
+    """A big design says that it is being opened (here every design is big)."""
+    from fission180 import save_progress, versions_ui
+
+    for name in list(App.listDocuments()):
+        Gui.getDocument(name).Modified = False
+        App.closeDocument(name)
+    big, save_progress.BIG = save_progress.BIG, 0
+    seen = []
+    save_progress.ON_SHOW = lambda dialog: seen.append(dialog.labelText())
+    try:
+        versions_ui.open_design(s["moved"])
+    finally:
+        save_progress.BIG = big
+        save_progress.ON_SHOW = None
+    h.check("5 a window says it is being opened", seen == ["Opening Cart Copy..."], seen)
+    h.check("5 the window is gone", save_progress.STATE["open"] is None)
+    h.check("5 the design is open", App.ActiveDocument.FileName == s["moved"])
+
+
 def link_opens():
     from fission180 import design_insert
 
@@ -322,6 +343,7 @@ h.run(
         unharmed,
         with_a_link,
         link_kept,
+        open_big,
         link_opens,
     ],
     paced_by="state",

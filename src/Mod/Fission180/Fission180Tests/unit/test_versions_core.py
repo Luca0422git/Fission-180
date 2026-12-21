@@ -66,6 +66,8 @@ class NameAndPathTests(Scratch):
     def test_clean_name_removes_what_file_systems_refuse(self):
         self.assertEqual(v.clean_name(' Brac<ket>:"/\\|?* v2 . '), "Bracket v2")
         self.assertEqual(v.clean_name("CON"), "CON_")
+        self.assertEqual(v.clean_name("aux.v2"), "aux_.v2")
+        self.assertLessEqual(len(v.clean_name("é" * 300).encode("utf-8")), v.NAME_BYTES)
         self.assertEqual(v.clean_name("..."), "")
         self.assertEqual(v.clean_name(None), "")
 
@@ -736,6 +738,29 @@ class UnfinishedSaveTests(Scratch):
         self.assertEqual(found[os.path.join(self.root, "test.FCStd")], [new, old])
         self.assertEqual(found[os.path.join(self.root, "the THING.FCStd")], [other])
         self.assertEqual(len(found), 2)
+
+    def test_a_recovery_copy_that_broke_off_is_not_offered(self):
+        """FreeCAD writes a recovery copy as "<key>.tmp.FCStd" first: killed in the middle of
+        that, the half copy was offered beside the whole one (2026-12-21)."""
+        folder = os.path.join(self.root, "recovery")
+        make_design(os.path.join(folder, "unsaved-Lamp.FCStd"))
+        with open(os.path.join(folder, "unsaved-Lamp.tmp.FCStd"), "wb") as handle:
+            handle.write(b"PK half")
+        with open(os.path.join(folder, "unsaved-Cut.FCStd"), "wb") as handle:
+            handle.write(b"PK half")
+        found = {e["key"]: e["whole"] for e in v.list_recovery(folder)}
+        self.assertEqual(found, {"unsaved-Lamp": True, "unsaved-Cut": False})
+
+    def test_a_hole_in_the_file_is_an_error_in_words(self):
+        """zlib's own exception ended Compare and the lists that read a design (2026-12-21)."""
+        path = os.path.join(self.root, "Hole.FCStd")
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("Document.xml", "<x/>" * 999)
+        with open(path, "r+b") as handle:
+            handle.seek(45)
+            handle.write(b"\xff" * 12)
+        self.assertIn("error", v.summary(path))
+        self.assertIsNone(v.thumbnail_bytes(path))
 
     def test_the_newest_complete_save_becomes_the_design(self):
         old = self.temp("test", self.UUIDS[0], 1000)
