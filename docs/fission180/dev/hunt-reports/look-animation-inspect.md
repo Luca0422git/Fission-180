@@ -95,6 +95,23 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 
 ## Tests run
 
+On this branch merged with `origin/develop` (42c91b20 and the 9 commits after it):
+
+- The area's suites, 78 scenarios (6977 checks), in three parts: `== [Fission 180] all passed` three times.
+  This was before the last fix (24, pieces and Combine); after it the scenarios it can touch, 12 (1141
+  checks: bodies_combine, bodies_split, split_preview, modify_align_split, regress_bodies_combine,
+  combine_used_up_browser, book_modify_combine_undo, book_modify_split_pattern, book_looks_faces,
+  book_looks_kept, hunt_face_looks, replay_02_saturn_v): `== [Fission 180] all passed` twice.
+- `[Fission 180] golden summary: {'pass': 720, 'xfail': 2}`, after the last fix.
+- `hunt check done 133`, no BAD (`test_look_inspect_hunt_freecad`).
+- UNIT_LINE
+- `check_waits: fixed waits 0 (allowed 0)`.
+- Not run: `--only headless` (the AI tools), `--stress`, `xr_check.sh`.
+- Before any change, `neon_switch` failed twice (fonts: fix 14) and passed after it.
+
+New: `appearance_faces.py`; scenarios `hunt_inspect_components`, `hunt_section_components`,
+`hunt_look_careless`, `hunt_face_looks`; `headless/look_inspect_hunt_check.py` with its unit test.
+
 ## Change list
 
 - Measure: planes and axes that meet far away now show distance 0.
