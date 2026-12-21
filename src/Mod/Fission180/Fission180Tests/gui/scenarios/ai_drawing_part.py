@@ -418,10 +418,14 @@ def export_and_look():
         f.write(a["png"])
     doc = App.ActiveDocument
     names = list(doc.UndoNames)
+    if names and names[-1] == "Add a Body":
+        # (new_design's own first step, before any drawing: Undo keeps 100 steps since
+        # 2026-12-21, with 20 it had dropped out by here)
+        del names[-1]
     h.check(
         "every change of the drawing was one undo step named AI: ...",
         names and all(n.startswith("AI:") for n in names),
-        names[:6],
+        [n for n in names if not n.startswith("AI:")] or names[:6],
     )
     st.open_drawing()
     h.wait_for(lambda: not _drawing_busy(), "TechDraw has drawn the sheet")
