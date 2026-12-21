@@ -20,6 +20,7 @@ nothing proves that either is what happened on his Quest.
    Cause: `sketch_ui.PlanePicker._geometry_at` / `_button`; `square_for_click` is new.
    Checks (failed before): journey QU "a plane square under the laser lights up ...", "the drawn
    laser ends on it", "the trigger on it opens a sketch on XY".
+   (The check "a square in front of a flat face lights" was written with the fix, not seen failing.)
 2. **Invisible parts of VR's panels took the laser.** The task panel is a see-through 19 x 30 cm
    rectangle for some frames after Create Sketch's click (its picture is taken before its content is
    there); the Y palette's rectangle is 75 % see-through. The laser stopped there, the 3D view was
@@ -62,15 +63,35 @@ wrong (2 above).
 
 ## If Luca sees it again
 
-A photo of ≡ > Messages: "VR pointer: ..." there says which of these it was.
+A photo of ≡ > Messages: a line "VR pointer: ..." there means the pointer failed or found nothing, and
+says why. A panel holding the laser (4 above) is only in the log, not on that page.
 
-TESTS
+## Tests run
+
+After merging `origin/develop` (20ace318):
+
+- `quest_mode_check: fake: 329 checks, 0 failed`; `leave-exit: 25 checks, 0 failed`;
+  `leave-again: 16 checks, 0 failed`; `passed`
+- `sketch_qa: PASS (461 checks)`, `view_origin_planes: PASS (56 checks)`, `vr_app: PASS (439 checks)`,
+  `vr_menus: PASS (309 checks)`, `vr_panels: PASS (155 checks)`, `vr_pointer: PASS (42 checks)`, `all passed`
+- unit: test_vr_pointer 93, test_vr_panels_core 40, test_vr_pointer_core 49, all OK
+
+Before that merge, on the same fixes:
+
+- `modeling2_bodies: PASS (57 checks)`, `patterns_circ: PASS (68 checks)`, `sweep_loft_loft: PASS (72 checks)`,
+  `sweep_loft_qa_loft: PASS (255 checks)`, `sketch_face_reshaped: PASS (55 checks)`,
+  `revolve_basic: PASS (76 checks)`, `vr_beta: PASS (25 checks)`, `vr_controls: PASS (27 checks)`
+- every unit file, run in parts (the last few finished during or after the merge).
+  `test_presspull_complex_freecad` failed three times on its time limits (0.91 s for 0.9 s; 4.75 s for
+  4.5 s) while other tests ran beside it. On an idle machine it passes, on this branch and on `develop`:
+  its limits are tight.
+
+Not run: `xr_check.sh` (the real VR module with eye pictures; not built here), nothing on a real Quest.
 
 ## Change list
 
 - VR: Create Sketch's plane squares can be picked with a big part round them; they light up and the
   laser stops on them.
-- Create Sketch: a click on a plane square is no longer lost when a curved side is behind or in front
-  of it.
+- Create Sketch: a click on a plane square is no longer lost to a curved side of the part.
 - VR: the laser no longer stops at empty, invisible parts of a panel.
 - VR: the laser recovers by itself after an error instead of going through everything.
