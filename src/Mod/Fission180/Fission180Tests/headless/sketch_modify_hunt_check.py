@@ -35,6 +35,7 @@ and "sketch modify hunt done <n>" at the end.
 12. Trim of a circle lost its diameter dimension (it stayed on the half that went).
 13. A control point spline did not always go where it was put: a few had their control points up to
    0.35 mm off (the first show of a spline's control points moved it).
+14. Break of a line that had been offset left a redundant constraint (the sketch went red).
 """
 
 import FreeCAD as App
@@ -685,6 +686,35 @@ def case_new_spline_is_exact():
             off.append((n, round(worst, 4)))
     _print(not off, "150 control point splines have their points where they were put: %s" % off)
     _close()
+
+
+# -- 14: Break of an offset line ---------------------------------------------------------------
+def case_break_of_an_offset_line():
+    from fission180 import sketch_build
+
+    for which in ("the line", "its offset"):
+        host = _host()
+        _call(host, "new_design", {"name": "HuntBreakOffset"})
+        lines = [{"line": [5, 12, 45, 12]}, {"line": [25, -90, 25, 60]}]
+        _call(host, "create_sketch", {"plane": "XY", "geometry": lines})
+        args = {"sketch": "Sketch1", "kind": "offset", "curves": [0], "distance": 4}
+        _call(host, "sketch_modify", args)
+        sk = _sketch()
+        geo = 0 if which == "the line" else 2
+        g = sk.Geometry[geo]
+        cuts = sketch_build.break_curve(sk, geo, (15, g.StartPoint.y))
+        code = sk.solve()
+        _print(
+            cuts == 1 and code == 0 and _flagged(sk) == [[], [], []],
+            "Break of %s after an offset: %d cut, nothing flagged: %s" % (which, cuts, _flagged(sk)),
+        )
+        level = [
+            g
+            for i, g in enumerate(sk.Geometry)
+            if g.TypeId == "Part::GeomLineSegment" and abs(g.StartPoint.y - g.EndPoint.y) < 1e-7
+        ]
+        _print(len(level) == 3, "the pieces and the other line are level: %d" % len(level))
+        _close()
 
 
 def main():

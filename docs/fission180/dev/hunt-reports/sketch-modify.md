@@ -113,14 +113,28 @@ Draw a 16 mm circle, a line across it, Trim the upper half: the arc left had no 
 word (its Equal and Tangent went too). FreeCAD's split leaves them on the half that goes. Now the circle
 itself becomes the arc.
 
-### 13. A few new splines were not where they were put (the last commit)
+### 13. A few new splines were not where they were put (2d46f682)
 
 A control point spline's points could land up to 0.35 mm off (2 of 150 here; it hangs on what was solved
 before in the session). Same cause as 5. Fix: `sketch_spline_edit.expose`. In the window FreeCAD's own
 tool draws these splines, so there it only touched splines made by Fission itself (the AI, patterns,
 tangent handles, a spline FreeCAD's tool did not make).
 
+### 14. Break of a line that had been offset turned the sketch red (the commit after 2d46f682)
+
+FreeCAD's split copies Parallel and Perpendicular to both pieces, once too often. The AI refused the
+Break; the window has no such check and left the redundant constraint. Fix:
+`sketch_build._drop_said_twice`.
+
+After these fixes: about 900 random chains of 8 tools on one sketch (trim, break, extend, fillet,
+chamfer, offset, mirror, patterns, move, copy, construction, delete), each step checked, then the whole
+chain undone and redone: no step moved something it should not, left the sketch unsolved or left a
+second undo step.
+
 ## Found, not fixed
+
+- Where three ends meet in one corner, a constraint on it may name another of the two joined ends after
+  Undo than before (the same point: nothing changes on screen).
 
 - Esc in the middle of a Trim drag keeps the pieces already taken, as one undo step (Ctrl+Z brings them
   back). Fusion may do otherwise: not known.

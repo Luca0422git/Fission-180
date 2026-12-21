@@ -684,13 +684,35 @@ def break_curve(sketch, geo, point):
     from . import sketch_arc_middle
     from . import sketch_modify_tools
 
+    sketch.solve()
+    flagged = len(sketch.RedundantConstraints)
     records = sketch_arc_middle.release(sketch, [geo])
     # (a spline's or ellipse's pieces keep its fit points, control points or axes)
     cuts = sketch_modify_tools.keeping_helpers(
         sketch, geo, lambda: _break_curve(sketch, geo, point)
     )
+    _drop_said_twice(sketch, flagged)
     sketch_arc_middle.rehold(sketch, records)
     return cuts
+
+
+SAID_TWICE = ("Parallel", "Perpendicular", "Tangent", "Equal", "Horizontal", "Vertical")
+
+
+def _drop_said_twice(sketch, flagged):
+    """After a split: the constraints FreeCAD's solver calls redundant beyond the `flagged` ones
+    there were go, one by one, as long as they are of the kinds the split copies to each piece
+    (SAID_TWICE): Break of a line that had been offset left it Parallel and Perpendicular twice
+    over, and the sketch red (the bug hunt of 2026-12-21). They say nothing the others do not."""
+    for _ in range(50):
+        sketch.solve()
+        redundant = sorted(sketch.RedundantConstraints)
+        if len(redundant) <= flagged:
+            return
+        extra = [i - 1 for i in redundant if sketch.Constraints[i - 1].Type in SAID_TWICE]
+        if not extra:
+            return
+        sketch.delConstraint(extra[-1], True)
 
 
 def open_at(sketch, geo, point):
