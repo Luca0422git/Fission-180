@@ -96,7 +96,64 @@ Each was shown on the old code first (a check that failed, or the measurement gi
 
 ## Tests run
 
-Still running on the merged branch when this was pushed; the results follow in the next commit.
+GUI scenarios on the merged branch (7c52a0c5), 42 of 42 passed:
+
+    ai_bridge: PASS (44 checks)
+    book_cam_program: PASS (106 checks)
+    dialog_enter: PASS (83 checks)
+    drawing_export: PASS (84 checks)
+    exchange2_link: PASS (42 checks)
+    exchange_get_latest: PASS (65 checks)
+    export_print: PASS (44 checks)
+    files_open_mesh: PASS (22 checks)
+    files_partly_read: PASS (9 checks)
+    files_save_safe: PASS (26 checks)
+    files_two_windows: PASS (16 checks)
+    insert_reopen: PASS (25 checks)
+    nas_offline: PASS (12 checks)
+    versions_data_panel: PASS (30 checks)
+    data_panel_fusion: PASS (61 checks)
+    drawing_pdf_archival: PASS (42 checks)
+    export_formats: PASS (54 checks)
+    files_recovery_crash_copy: PASS (11 checks)
+    files_slow_drive: PASS (28 checks)
+    flatpattern_step_export: PASS (16 checks)
+    home_screen: PASS (76 checks)
+    jobs_close_hunt: PASS (17 checks)
+    polish2_versions: PASS (67 checks)
+    regress_save_reopen: PASS (37 checks)
+    seam_lines: PASS (39 checks)
+    unfinished_save: PASS (14 checks)
+    versions_link: PASS (25 checks)
+    versions_save: PASS (69 checks)
+    book_drawings_export: PASS (83 checks)
+    cloud_place: PASS (46 checks)
+    delete_designs: PASS (36 checks)
+    exchange2_export: PASS (89 checks)
+    export_everything: PASS (27 checks)
+    files_crash_recover: PASS (28 checks)
+    files_damaged: PASS (14 checks)
+    files_open_old_designs: PASS (30 checks)
+    flatpattern_u_channel_dxf: PASS (50 checks)
+    polish2_data_panel: PASS (39 checks)
+    polish2_derive: PASS (55 checks)
+    save_enter: PASS (88 checks)
+    seam_point_picks: PASS (18 checks)
+    versions_recovery: PASS (55 checks)
+
+Again on 58419bfa (after the second merge):
+
+    files_slow_drive: PASS (29 checks)
+    files_save_safe: PASS (26 checks)
+    files_partly_read: PASS (9 checks)
+
+Unit suite before the merges (4be62c0a): `Ran 2268 tests ... OK (skipped=7)`, `Ran 2281 tests ... OK
+(skipped=9)`, `Ran 2208 tests ... FAILED (failures=1)`: the `test_ai_docs_review` failure above, which
+`develop` had too.
+
+Headless on 7c52a0c5: `headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing`.
+
+The unit suite and the rest of the headless suite on 7c52a0c5 were still running at this push.
 
 ## Change list
 
