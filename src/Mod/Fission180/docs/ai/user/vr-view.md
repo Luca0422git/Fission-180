@@ -121,7 +121,9 @@ starts: **Start VR** starts it (the box does not come again), **Cancel** starts 
 - The laser has **weight** too: while your hand is nearly still it is heavy, so your hand's
   small shake does not make it (or a sketch point it places) twitch; when you swing the
   controller quickly it gets light and follows at once, so big moves do not lag (**Smoothing**
-  sets how heavy, for the workspace too). What it lights up and what the trigger picks is always the laser as you see it. Whether
+  sets how heavy, for the workspace too). In a sketch, a point that snapped to an end, a middle,
+  a centre or a grid line stays snapped while your hand rests near it, until you clearly move
+  away; a laser swept across a snap does not stick to it. What it lights up and what the trigger picks is always the laser as you see it. Whether
   a press is a click or a drag goes by your hand, not by the laser: press as soon as your hand
   stops, while the laser is still catching up, and it is a click (the 2 degrees above are your
   hand's).

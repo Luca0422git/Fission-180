@@ -1088,6 +1088,11 @@ class DrawTool:
         self._busy = False
         self._applying = False
         self.hint = None  # the prompt beside the pointer (Hint)
+        # the snap point and the grid lines the point sat on at the event before: with the VR
+        # laser they hold against a small wobble (sketch_infer_core.sticky_snap, grid_held;
+        # Luca on the Quest); never for the mouse (pointer.in_event)
+        self._held_snap = None
+        self._held_grid = None
 
     # -- life cycle --------------------------------------------------------------------------
     def start(self):
@@ -1368,6 +1373,8 @@ class DrawTool:
                 return True
             view = self._view(obj, event)
             snap = self.snap_for(view, event) if view is not None else pressed[1]
+            # (the click is placed: the next point is caught afresh, never held on this one)
+            self._held_snap = self._held_grid = None
             moved = (event.position() - pressed[0]).manhattanLength() if view is not None else 0
             if double and moved <= 4 and self.chain_double_click():
                 return True
@@ -1500,11 +1507,18 @@ class DrawTool:
         """Where a point at `raw` goes (Snap)."""
         from . import sketch_infer
 
+        held_snap, held_grid = None, None
+        reach = snap_pixels(getattr(self, "_ratio", 1.0)) * px
+        moving = icore.moving_on(raw, getattr(self, "_last_raw", None), reach)
+        self._last_raw = raw
+        if pointer.in_event() and not moving:  # (the VR laser at rest: sketch_infer's hold)
+            held_snap, held_grid = getattr(self, "_held_snap", None), getattr(self, "_held_grid", None)
+        self._held_snap = self._held_grid = None
         if ctrl and sketch_infer.setting("CtrlFree"):
             return Snap(raw, raw, free=True)
         geo = self.geometry()
         pick = pick_pixels() * px
-        hit = self.snap_point(raw, px)
+        hit = self._held_snap = self.snap_point(raw, px, held=held_snap)
         if hit is not None:
             if hit.kind in icore.VERTEX_KINDS:
                 self._acquire(hit.key)
@@ -1549,17 +1563,25 @@ class DrawTool:
             if result is not None:
                 return Snap(result.point, raw, result=result)
         grid, reach = opt.grid, opt.grid_reach
-        return Snap(
-            (icore.grid_snap(raw[0], grid, reach), icore.grid_snap(raw[1], grid, reach)), raw
-        )
+        point = (icore.grid_snap(raw[0], grid, reach), icore.grid_snap(raw[1], grid, reach))
+        margin = icore.grid_hold_margin(grid, reach, snap_pixels(getattr(self, "_ratio", 1.0)) * px)
+        held = icore.grid_held(raw, held_grid, grid, reach, margin)
+        if held is not None:
+            point = held.point
+        self._held_grid = [(axis, point[axis]) for axis in (0, 1) if point[axis] != raw[axis]] or None
+        return Snap(point, raw)
 
-    def snap_point(self, raw, px):
+    def snap_point(self, raw, px, held=None):
         """The end, middle, centre, quadrant or crossing (sketch or projected curves) the
-        pointer is on, within the snap radius (sketch_infer_core.SnapPoint), or None."""
+        pointer is on, within the snap radius (sketch_infer_core.SnapPoint), or None. held:
+        the one it sat on at the event before, which holds against a small wobble
+        (sketch_infer_core.sticky_snap)."""
         geo = self.geometry()
         tol = snap_pixels(getattr(self, "_ratio", 1.0)) * px
-        points = geo.snaps + icore.crossings(raw, geo.items, tol)
-        return icore.nearest_snap(raw, points, tol)
+        wide = tol * icore.RELEASE if held is not None else tol
+        points = geo.snaps + icore.crossings(raw, geo.items, wide)
+        found = icore.nearest_snap(raw, points, tol)
+        return icore.sticky_snap(raw, held, found, points, tol) if held is not None else found
 
     def _acquire(self, key):
         """Hovering a point acquires it for guides (Fusion keeps the last 3)."""
