@@ -27,6 +27,7 @@ from .compat import QtCore
 
 DOT_PICK_PX = 9  # a press this near a handle's dot takes it
 HANDLE_PX = 45  # an inactive handle reaches this far on each side of its fit point (pixels)
+SAME_SPOT = 1e-5  # mm: sketch points this close lie on one spot
 HANDLE_RGB = (0.20, 0.55, 0.95)
 _AT_HAND = {"sketch": None, "found": None}  # "sketch": its sketch_at_hand.mark
 
@@ -67,6 +68,9 @@ def _fit_points_all(sketch):
 
 
 def _selected_point(sketch):
+    """(spline, (x, y)) of the fit point selected, or None. At a spline's end several sketch
+    points lie on one spot (the fit point, the curve's own end, its first pole, the end of a
+    curve joined there) and a click selects any of them: each means the fit point there."""
     for sel in Gui.Selection.getSelectionEx():
         if sel.Object is not sketch:
             continue
@@ -74,13 +78,19 @@ def _selected_point(sketch):
             short = name.rsplit(".", 1)[-1]
             if short.startswith("Vertex"):
                 try:
-                    geo, _pos = sketch.getGeoVertexIndex(int(short[6:]) - 1)
+                    geo, pos = sketch.getGeoVertexIndex(int(short[6:]) - 1)
+                    at = sketch.getPoint(geo, pos)
                 except Exception:
                     continue
-                spline = model.spline_of_point(sketch, geo)
-                if spline is not None:
-                    g = sketch.Geometry[geo]
-                    return spline, (g.X, g.Y)
+                there = [
+                    (spline, p)
+                    for spline, _geo, p in _fit_points_all(sketch)
+                    if math.hypot(p[0] - at.x, p[1] - at.y) < SAME_SPOT
+                ]
+                own = (geo, model.spline_of_point(sketch, geo))
+                there.sort(key=lambda found: found[0] not in own)  # (two splines joined there)
+                if there:
+                    return there[0]
     return None
 
 

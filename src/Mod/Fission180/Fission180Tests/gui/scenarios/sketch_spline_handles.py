@@ -19,7 +19,9 @@ Enter.
      other scenarios): the spline runs level through (10, 0); Horizontal works the same way
   G  the end fit point (-30, 0), right-click > Tangent Handle: the handle is centred on the
      fit point (Fusion; it ran from the end along the first pole leg), the tangent along it
-  F  save, close, reopen: the three handles and the angle are there, the sketch solves
+  H  the other end (30, 10) clicked, then the command itself (no right-click): a handle there.
+     Several sketch points lie on that spot, and the click selects another one than the fit point
+  F  save, close, reopen: the four handles and the angle are there, the sketch solves
 """
 
 import math
@@ -300,6 +302,26 @@ def g_made():
     st.sketch_ok("G with the end handle")
 
 
+# -- H ------------------------------------------------------------------------------------
+def h_pick():
+    st.esc()
+    Gui.Selection.clearSelection()
+    s["other"] = min(fits(), key=lambda p: math.hypot(p[0] - 30, p[1] - 10))
+    st.click(V(s["other"][0], s["other"][1], 0))
+
+
+def h_command():
+    sel = [n for o in Gui.Selection.getSelectionEx() for n in o.SubElementNames]
+    h.check("H a point is selected", any(n.startswith("Vertex") for n in sel), sel)
+    Gui.runCommand("Fission180_SketchTangentHandle")
+
+
+def h_made():
+    found = [l for p, l in handle_lines() if near(p, s["other"], 1e-6)]
+    h.check("H the command made a handle at the spline's end", len(found) == 1, handle_lines())
+    st.sketch_ok("H with a handle at each end")
+
+
 # -- F ------------------------------------------------------------------------------------
 def f_finish():
     st.esc()
@@ -318,7 +340,7 @@ def f_reopen():
 
 
 def f_check():
-    h.check("F the three handles are there after reopening", len(handle_lines()) == 3, handle_lines())
+    h.check("F the four handles are there after reopening", len(handle_lines()) == 4, handle_lines())
     h.check("F the angle is there", any(c.Type == "Angle" for c in sk().Constraints))
     h.check("F the sketch solves", sk().solve() == 0, sk().solve())
 
@@ -327,6 +349,7 @@ h.run(
     "sketch_spline_handles",
     st.start_steps("SplineHandles")
     + [start] + click_steps() + [finish_spline, a_check, b_select, b_shown, c_drag, c_check]
-    + [d_undo, d_undone, d_redone, e_pick, e_menu, e_choose, e_made, g_pick, g_menu, e_choose, g_made, f_finish, f_reopen, f_check],
+    + [d_undo, d_undone, d_redone, e_pick, e_menu, e_choose, e_made, g_pick, g_menu, e_choose, g_made]
+    + [h_pick, h_command, h_made, f_finish, f_reopen, f_check],
     paced_by="state",
 )
