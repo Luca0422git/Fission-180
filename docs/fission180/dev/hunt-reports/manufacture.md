@@ -76,19 +76,83 @@ and text values.
   (`manufacture_core._numbers_of`).
 - Commit: a033ba9a.
 
+### 7. A setup turned over cut through the part to reach the other side
+- **Reproduce:** a second setup with Flip Z (machining the underside). Drill the blind hole (it
+  opens on the top): the drill went 20 mm through solid material to reach it. 2D Pocket (or 2D
+  Adaptive, Pocket Clearing, Face) of the pocket's floor, seen from below: 12 mm through the part.
+- **Fix:** refused with why and what to do ("opens on the other side of the part ... Machine it in
+  a setup from that side"; "faces away from the tool"). Same Diameter leaves such holes out.
+- Commit: 0f26ddd1.
+
+### 8. Tool Library import of odd files said nothing; names lost their letters
+- **Reproduce:** Tool Library > Import a .fctl whose entries are not tools, an exported library
+  with something else in its tool list, or a tool bit whose parameters are a list: nothing happened
+  (an AttributeError went only to the log). New Library "Fräsen für Alu" became "Frsen fr Alu"; a
+  Japanese name was refused, and so was importing a file named in Japanese.
+- **Fix:** a plain reason ("... holds no tool Fission 180 can read"); letters of every language
+  are kept in library names, only what a file name cannot hold is taken out.
+- Commit: df7a1871.
+
+### 9. Grbl and Marlin programs never stopped for a tool change
+- **Reproduce:** Face with a 50 mm face mill (T1), 2D Pocket with a 6 mm mill (T2), Post Process
+  with Grbl. The tool change is only the comment "( M6 T2 )": the machine goes straight on and
+  plunges the face mill into the 25 x 20 mm pocket.
+- **Fix:** each change after the first is "M5", "(Tool change: put in T2 6 mm flat end mill, then
+  Cycle Start)", "M0"; the post's own M3 then starts the spindle again (Grbl and Marlin only:
+  Smoothieware writes M6 and RepRapFirmware T2, which run the machine's own macros).
+- Commit: 7d43dc35.
+
+### 10. Marlin or RepRapFirmware in inches ended Fission 180
+- **Reproduce:** Post Process with Marlin (or RepRapFirmware), Unit Inches, as the AI tools post
+  (in Fission 180's own process). FreeCAD's post does not know `--inches`, prints its usage and
+  raises SystemExit, which ends the program.
+- **Fix:** inches refused with why for those two posts (Post Process and NC Program); the engine
+  turns a post that exits into an error message.
+- Commit: 7d43dc35. Also there: two cutters with one number and the same name are told apart by
+  what differs ("flute length 18 mm" / "30 mm") instead of "the 6 mm flat end mill and the 6 mm flat
+  end mill".
+
+### 11. Parallel cut up to 0.1 mm into a sharp rim
+- **Reproduce:** a plate with a dish, Parallel with a 6 mm flat or bull nose mill (0 or 45
+  degrees). Simulate against the part: 4 to 12 spots up to 0.1 mm deep on the dish's rim.
+- **Why:** the drop cutter's heights were found every d / 6 (1 mm) and cut straight between: where
+  the mill drops over a convex edge, the straight line cuts the corner.
+- **Fix:** every d / 12, at most 0.5 mm (`manufacture_core.parallel_sample`); generating took the
+  same time on the test part. Old Parallel toolpaths show out of date.
+- Commit: 63901d62.
+
+### 12. "Nothing is selected" after a design change took the picks away
+- **Reproduce:** 2D Pocket on a floor, then change the design so that face is gone; Generate:
+  "Nothing is selected: click a face", though the person had picked one.
+- **Fix:** "What was picked for this operation is gone (the design changed): pick again on the
+  Geometry tab". For hole operations the "N of the picks are gone" warning was overwritten; kept now.
+- Commit: 15e84d54.
+
 ## Tests added
 - `Fission180Tests/unit/test_manufacture_hunt.py` (no FreeCAD): the chamfer angle, the drill's
   start height (cycle, safe height, tapping), Tapping's lifted rapid, the impossible numbers.
   7 of its first 8 tests failed on the code before the fixes.
+  Later: tool-number clashes of one name, metric-only posts, the tool-change stops (16 tests).
 - `Fission180Tests/headless/manufacture_hunt_check.py`, run by
-  `Fission180Tests/unit/test_manufacture_hunt_freecad.py` (real FreeCAD 1.1.4, no window): 22
-  checks: every bug above made, simulated and compared with the part; the stale-moves checks and
-  the preceding-setup check fail on the old code.
+  `Fission180Tests/unit/test_manufacture_hunt_freecad.py` (real FreeCAD 1.1.4, no window): 47
+  checks: every bug above made, simulated and compared with the part. Run on the old code (the
+  fix taken out): the stale-moves, preceding-setup and dish-rim checks fail.
+- `Fission180Tests/gui/scenarios/book_cam_program.py`: its Grbl program now has one named tool and
+  two tool-change stops (was: three "M6 T" comments).
 
 ## Suites run
-- `manufacture_hunt_check`: hunt check done 22, no BAD.
+- `manufacture_hunt_check`: hunt check done 47, no BAD.
+- GUI scenarios (xvfb): ai_workspace_manufacture 45, book_cam_book_projects 69, book_cam_feeds 77,
+  book_cam_operations 88, book_cam_orientation 35, book_cam_refusals 50, book_cam_setup 62,
+  cam_contour_tabs_comp 41, replay_manufacture 97: PASS; book_cam_program failed on its old count
+  of "M6 T" (see above), updated: PASS 106 (with book_cam_refusals 50 and book_cam_operations 88
+  again on the final code).
+- `check_waits.py`: 0 fixed waits. `parity.py --check` and `make_ai_docs.py --check`: up to date.
+- Every post (9) in mm and inches on a 5-tool program: read back clean by the checker (Centroid,
+  Marlin, RRF: "no end word" note, as before).
 - `manufacture_leads_check` (the existing Manufacture check): leads check done 220, no BAD.
-- Unit tests for manufacture / cam (`pytest -k "manufacture or cam"`): 179 passed, 6 skipped.
+- Unit tests for manufacture / cam / workspace (`pytest -k "manufacture or cam or workspace"`):
+  245 passed, 6 skipped.
 - The full unit suite (`run_tests.sh --only unit`) ran 5,344 tests OK before the run's 30-minute
   limit in this sandbox stopped it; its only failure was the new check's own case count (fixed).
 - Headless AI tools and documentation examples: see the end of this file.
@@ -103,6 +167,11 @@ and text values.
   `CuttingEdgeAngle` as the side's angle; FreeCAD's own 2D Chamfer reads it as the whole angle.
   Which FreeCAD means is not settled in FreeCAD itself; left as it was.
 
+- Smoothieware (M6 T2) and RepRapFirmware (T2) tool changes run the machine's own macros; not
+  changed. Centroid's, Marlin's and RRF's programs have no end word (M2 / M30): the checker notes it.
+- Tool changes stop at the Clearance Height (15 mm over the part by default); a person may want to
+  raise it to change a tool by hand.
+
 ## CHANGELOG lines
 - Manufacture Drill: holes lower than the part's top (under stock) are drilled from over the stock,
   no longer with a rapid move into material; Tapping too. A warning says why, and when the drill is
@@ -116,3 +185,13 @@ and text values.
   showed the old one; "From preceding setup" could start from the wrong stock).
 - Manufacture: impossible numbers (a ramp angle of 0, a negative peck depth, a pitch of 0, a
   tolerance of 0 ...) get a plain reason instead of being changed without a word.
+- Manufacture: a setup turned over refuses a blind hole or a pocket floor that opens on the other
+  side, instead of cutting through the part to reach it.
+- Manufacture Tool Library: importing a file that is not quite a tool library says why; library
+  names keep accented and non-English letters.
+- Manufacture Post Process: Grbl and Marlin programs stop for each tool change (before, the machine
+  went on with the old tool); Marlin and RepRapFirmware in inches are refused with why (before,
+  posting from the AI closed Fission 180).
+- Manufacture Parallel: no longer cuts a little into sharp rims (a dish's edge).
+- Manufacture: after a design change takes the picked faces away, Generate says so ("pick again")
+  instead of "Nothing is selected".
