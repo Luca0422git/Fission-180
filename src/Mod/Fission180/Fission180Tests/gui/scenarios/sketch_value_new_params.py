@@ -362,6 +362,14 @@ def d_move2():
 
 
 def d_formula():
+    from fission180 import sketch_mode
+
+    # What happened by chance (1 run in 5 passed, the hunt of 2026-12-21): this circle's value
+    # box stands at the address of the first one's, deleted since, and Fission 180 took it for
+    # the box "Dia=12" was typed into: the formula was dropped. Here it always does.
+    session = sketch_mode.current()
+    if session._typed is None:
+        session._typed = QtWidgets.QApplication.focusWidget()
     type_chars("=Dia + 3\n")
 
 

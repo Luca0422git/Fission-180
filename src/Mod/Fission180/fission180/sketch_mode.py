@@ -1119,6 +1119,9 @@ def view_widget(gl=None):
     return gl
 
 
+TYPED_IN = "Fission180TypedIn"  # (SketchSession.typed_in)
+
+
 def _same(a, b):
     """The same Qt object (Python wrappers of one widget are not always the same)."""
     if a is None or b is None:
@@ -2481,10 +2484,21 @@ class SketchSession:
             new.installEventFilter(self.keys)  # Qt keeps one copy; it runs first
             self._fields = [f for f in self._fields if _is_valid(f) and not _same(f, new)]
             self._fields.append(new)
-            if self._typed is not None and not _same(self._typed, new):
+            if self._typed is not None and not self.typed_in(new):
                 self._typed = None  # another field: nothing typed into it yet
         except Exception as exc:
             warn("sketch value field: %s" % exc)
+
+    def note_typed(self, field):
+        """The person types a value into FreeCAD's value box `field`."""
+        self._typed = field
+        field.setProperty(TYPED_IN, True)
+
+    def typed_in(self, field):
+        """True when the person typed into this value box. Told by a mark on the box too: the
+        next shape's box is often made at the address of the one before, just deleted, and
+        was taken for it (a formula typed for the next circle was then dropped)."""
+        return _same(self._typed, field) and bool(field.property(TYPED_IN))
 
     def _is_field(self, widget):
         """One of FreeCAD's on-screen value fields of this 3D view."""
@@ -2530,7 +2544,7 @@ class SketchSession:
             self.names.start(field, event.text()[:1])
             return True
         if _is_value_key(event) or key in (QtCore.Qt.Key_Backspace, QtCore.Qt.Key_Delete):
-            self._typed = field  # the user is typing a value here
+            self.note_typed(field)  # the user is typing a value here
             self._typed_since_commit = True
             return False
         mods = event.modifiers() & ~(QtCore.Qt.ShiftModifier | QtCore.Qt.KeypadModifier)
@@ -2540,11 +2554,11 @@ class SketchSession:
                 event.text()[:1],
                 (
                     "after a value typed here, kept in the field"
-                    if _same(self._typed, field)
+                    if self.typed_in(field)
                     else ("held down" if event.isAutoRepeat() else "a tool key?")
                 ),
             )
-        if letter and not event.isAutoRepeat() and not _same(self._typed, field):
+        if letter and not event.isAutoRepeat() and not self.typed_in(field):
             # Fusion: a tool's key switches tools at any time. FreeCAD would type the
             # letter into the field for two seconds after any value or Enter (a unit);
             # here only after a value typed into this field.

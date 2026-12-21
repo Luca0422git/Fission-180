@@ -164,9 +164,7 @@ class FieldNames:
     def typed_so_far(self, field):
         """What the person typed into FreeCAD's box `field` so far, or None."""
         try:
-            from . import sketch_mode
-
-            if not sketch_mode._same(self.session._typed, field):
+            if not self.session.typed_in(field):
                 return None
             edit = field.findChild(QtWidgets.QLineEdit)
             return edit.text() if edit is not None else None
@@ -287,7 +285,7 @@ class FieldNames:
                 code = QtGui.QKeySequence(ch)[0].key() if ch.strip() else QtCore.Qt.Key_Space
                 for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
                     send(field, QtGui.QKeyEvent(kind, code, QtCore.Qt.NoModifier, ch))
-            self.session._typed = field
+            self.session.note_typed(field)
             self.session._typed_since_commit = True
         finally:
             self.feeding = False
