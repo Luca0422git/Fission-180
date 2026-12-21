@@ -339,6 +339,20 @@ def plan(profiles, path_refs, options):
     return Plan(path, s_p, options)
 
 
+def check_path(profiles, path_refs, options):
+    """Raise SweepError when the path bends too tightly for the profile (check_bends)."""
+    if not single(options):
+        return  # (a guide turns the profile its own way: check_sound)
+    faces = profile_faces(profiles)
+    path = make_path(path_refs)
+    s_p, _point = station(path, faces)
+    layout = Plan(path, s_p, options)
+    sides = layout.side_paths()
+    total = sum(spine.length for spine, _sign in sides)
+    for spine, _sign in sides:
+        check_bends(faces, spine, options, options["twist"] * spine.length / total)
+
+
 # -- sweeping ---------------------------------------------------------------------------------
 def _solid(shape):
     """The solid of a MakePipeShell result, outward facing."""
@@ -464,6 +478,15 @@ def _face_sweep(face, spine, orientation, aux=None, sections_for=None):
     return solid
 
 
+def _face_ruled(face, sections_for):
+    """As _face_sweep, ruled between the sections of each closed curve of the face."""
+    outer, inner = _wires_of(face)
+    solid = _ruled(sections_for(outer))
+    for wire in inner:
+        solid = solid.cut(_ruled(sections_for(wire)))
+    return solid
+
+
 def _twist_aux(spine, turn, faces):
     radius = max(1.0, max(f.BoundBox.DiagonalLength for f in faces))
     return curves.twist_guide(spine, turn, radius)
@@ -477,6 +500,169 @@ def _taper_sections(spine, orientation, aux, factor_end, start_point):
         return [wire, _scaled(end, end_point, factor_end)]
 
     return sections
+
+
+def _is_line(edge):
+    return edge.Curve.TypeId in ("Part::GeomLine", "Part::GeomLineSegment")
+
+
+def _corner(before, after):
+    """True where a path turns sharply from the unit direction `before` to `after`."""
+    return before.dot(after) < math.cos(math.radians(0.5))
+
+
+def _has_corners(spine):
+    ends = [
+        (App.Vector(e.tangentAt(e.FirstParameter)), App.Vector(e.tangentAt(e.LastParameter)))
+        for e in spine.edges
+    ]
+    pairs = list(zip(ends, ends[1:])) + ([(ends[-1], ends[0])] if spine.closed else [])
+    return any(_corner(a[1].normalize(), b[0].normalize()) for a, b in pairs)
+
+
+def _mitre(point, before, after):
+    """A function that moves a point along `before` onto the plane halfway between the two
+    directions at a path's corner `point`: where the two legs' walls meet."""
+    n = before + after
+    along = n.dot(before)
+    if along < 1e-3:
+        raise SweepError("The path turns straight back on itself. Draw a wider turn.")
+    return lambda q: q - before * (n.dot(q - point) / along)
+
+
+def _mitred_sections(spine, factor_end, orientation):
+    """The sections of a taper round the sharp corners of a path of straight lines: at each
+    corner the profile, grown as far as it is there, on the plane where the legs meet. The
+    solid is ruled between them. (OpenCASCADE's sweep gives broken solids there: its walls do
+    not meet when the profile changes size at a corner.)"""
+    parallel = orientation == "parallel"
+    points = [e.valueAt(e.FirstParameter) for e in spine.edges] + [spine.end]
+    ways = [(b - a).normalize() for a, b in zip(points, points[1:])]
+
+    def matrix(place):
+        """The matrix of the affine map `place` (of points)."""
+        zero = place(App.Vector())
+        m = App.Matrix()
+        for j, axis in enumerate((App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1))):
+            column = place(axis) - zero
+            for i in range(3):
+                _set(m, i, j, column[i])
+        m.A14, m.A24, m.A34 = zero.x, zero.y, zero.z
+        return m
+
+    places = [lambda p: p]
+    turn, start = App.Rotation(), points[0]
+    for k in range(1, len(points)):
+        center = points[k]
+        factor = 1.0 + (factor_end - 1.0) * (spine.starts + [spine.length])[k] / spine.length
+        last = k == len(points) - 1
+        if parallel or last:
+            onto = lambda q: q  # noqa: E731
+        else:
+            onto = _mitre(center, ways[k - 1], ways[k])
+        places.append(
+            lambda p, c=center, f=factor, r=turn, o=onto: o(c + r.multVec((p - start) * f))
+        )
+        if not parallel and not last:
+            turn = App.Rotation(ways[k - 1], ways[k]).multiply(turn)
+    matrices = [matrix(place) for place in places]
+    return lambda wire: [wire.transformGeometry(m) for m in matrices]
+
+
+def _ruled(sections):
+    import Part
+
+    try:
+        return _solid(Part.makeLoft(sections, True, True, False))
+    except SweepError:
+        raise
+    except Exception as exc:
+        raise SweepError("The profile cannot follow this path (%s)." % exc)
+
+
+CURVE_SAMPLES = 24  # places along a curved piece of the path where its bend is looked at
+
+
+def _outline(face):
+    """Points of the face's outline: every corner, and its curves closely."""
+    points = []
+    for edge in face.OuterWire.Edges:
+        points += edge.discretize(2 if _is_line(edge) else 145)
+    return points
+
+
+def check_bends(faces, spine, options, turn, margin=0.0):
+    """Raise SweepError when the sweep would run through itself: a bend or a corner tighter
+    than the profile is wide there (its inner side would run backwards), or a piece of the
+    path along the plane of a profile that keeps its direction (Parallel), which sweeps
+    nothing. OpenCASCADE builds both, as broken or folded solids. `margin`: the least share of
+    the path's own way the inner side must go (0: it may stand still in a bend's middle).
+    Vectors only."""
+    parallel = options["orientation"] == "parallel"
+    normal = _profile_normal(faces[0])
+    factor_end = 1.0
+    if abs(options["taper"]) > 1e-9:
+        tan = math.tan(math.radians(options["taper"]))
+        factor_end += spine.length * tan / _inradius(faces[0], spine.start)
+    stops = []  # (point, direction before, direction after, length from the start, edge)
+    for i, edge in enumerate(spine.edges):
+        first, last = edge.FirstParameter, edge.LastParameter
+        count = 1 if _is_line(edge) else CURVE_SAMPLES
+        for k in range(count + 1):
+            u = first + (last - first) * k / float(count)
+            way = App.Vector(edge.tangentAt(u)).normalize()
+            at = spine.starts[i] + spine.lengths[i] * k / float(count)
+            if k == 0 and stops:
+                stops[-1] = (stops[-1][0], stops[-1][1], way, at, i)
+            else:
+                stops.append((edge.valueAt(u), way, way, at, i))
+    if parallel:
+        for a, b in zip(stops, stops[1:]):
+            if abs((b[0] - a[0]).normalize().dot(normal)) < 1e-3 and (b[0] - a[0]).Length > 1e-3:
+                raise SweepError(
+                    "With Parallel the profile keeps its direction, and a part of the path runs "
+                    "along the profile's own plane: nothing would be swept there. Use "
+                    "Perpendicular."
+                )
+        return
+    start = stops[0][0]
+    outline = [p - start for f in faces for p in _outline(f)]
+    size = max(p.Length for p in outline) * max(1.0, factor_end)
+    rotation = App.Rotation()
+    before = None
+    for k, (center, came, goes, at, _edge) in enumerate(stops):
+        if k:
+            rotation = App.Rotation(stops[k - 1][2], came).multiply(rotation)
+        factor = 1.0 + (factor_end - 1.0) * at / spine.length
+        spin = App.Rotation(came, turn * at / spine.length) if abs(turn) > 1e-9 else None
+        placed = []
+        for p in outline:
+            q = rotation.multVec(p * factor)
+            placed.append(center + (spin.multVec(q) if spin is not None else q))
+        if _corner(came, goes) and 0 < k < len(stops) - 1:
+            placed = [_mitre(center, came, goes)(q) for q in placed]
+            rotation = App.Rotation(came, goes).multiply(rotation)
+        if before is not None:
+            way = center - stops[k - 1][0]
+            if way.Length > 1e-9:
+                way.normalize()
+                least = margin * (center - stops[k - 1][0]).Length - 1e-6 * (1.0 + size)
+                if min((b - a).dot(way) for a, b in zip(before, placed)) < least:
+                    raise SweepError(
+                        "The path turns tighter than the profile is wide, so the sweep would run "
+                        "through itself. Make the bend wider or the profile smaller."
+                    )
+        before = placed
+
+
+def check_sound(tool):
+    """Raise SweepError when the swept solid is broken (it was taken, and the steps after it
+    then failed or gave wrong volumes)."""
+    if tool.isNull() or not tool.isValid():
+        raise SweepError(
+            "The sweep runs into itself or does not close. Round the path's corners (Fillet in "
+            "its sketch), or make the profile smaller."
+        )
 
 
 def _rail_sections(spine, rail, orientation, mode, count):
@@ -540,6 +726,11 @@ def _sweep_side(faces, spine, options, turn, rail=None, surface=None):
             sections_for = _rail_sections(spine, rail, orientation, options["scaling"], count)
     else:
         if abs(turn) > 1e-9 and orientation == "perpendicular":
+            if _has_corners(spine):
+                raise SweepError(
+                    "A twist cannot go round a sharp corner of the path. Round the corner "
+                    "(Fillet in the path's sketch), or set the twist to 0."
+                )
             aux = _twist_aux(spine, turn, faces)
         if abs(options["taper"]) > 1e-9:
             tan = math.tan(math.radians(options["taper"]))
@@ -550,6 +741,15 @@ def _sweep_side(faces, spine, options, turn, rail=None, surface=None):
                     "The taper angle shrinks the profile to nothing before the end of the path. "
                     "Use a smaller angle or a shorter distance."
                 )
+            if _has_corners(spine):
+                if spine.closed or not all(_is_line(e) for e in spine.edges):
+                    raise SweepError(
+                        "A taper cannot go round the sharp corners of this path. Round them "
+                        "(Fillet in the path's sketch), or set the taper to 0."
+                    )
+                if aux is None:
+                    ruled = _mitred_sections(spine, factor, orientation)
+                    return _fuse([_face_ruled(face, ruled) for face in faces])
             sections_for = _taper_sections(spine, orientation, aux, factor, spine.start)
     solids = [_face_sweep(face, spine.wire(), orientation, aux, sections_for) for face in faces]
     return _fuse(solids)
@@ -1049,7 +1249,9 @@ def build(profiles, path_refs, rail_refs, options, name="Sweep", feature=None, h
     )
 
     # Fails early with the reason (no path, path in pieces, ...): nothing is built then.
+    check_path(profiles, path_refs, options)
     tool = tool_shape(profiles, path_refs, rail_refs, options)
+    check_sound(tool)
     participants = participants_of(feature, profiles[0][0].Document, options, lambda: tool)
     if participants is not None and not participants:
         if options["operation"] != "join":

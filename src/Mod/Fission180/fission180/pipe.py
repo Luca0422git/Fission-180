@@ -608,12 +608,40 @@ def check_path(path):
     return list(path)
 
 
+def check_bends(path, options):
+    """Raise PrimitiveError when the path turns tighter than the pipe is thick: the pipe would
+    run through itself (OpenCASCADE builds it folded over, and it was taken)."""
+    import Part
+
+    from . import curves
+    from . import sweep as sweeping
+
+    edges = [_global_edge(obj, sub) for obj, sub in path]
+    wire, start, tangent, reverse = ordered_path(edges)
+    up = up_vector(tangent, sketch_normal([o for o, _ in path]), wire)
+    run = trim(wire, start, reverse, float(options["distance"]))
+    outer = section_wires(dict(options, hollow=False))[0]
+    outer.Placement = section_frame(start, tangent, up)
+    try:
+        spine = curves.Path(run.Edges, start_near=start)
+        plain = dict(sweeping.DEFAULTS)
+        sweeping.check_bends([Part.Face(outer)], spine, plain, 0.0, margin=1e-3)
+    except sweeping.SweepError:
+        raise PrimitiveError(
+            "The path turns tighter than the pipe is thick, so the pipe would run through "
+            "itself. Make the section smaller or the bend wider."
+        )
+    except curves.CurveError:
+        pass  # (the sweep itself says what is wrong with the path)
+
+
 def build(path, options, feature=None, name="Pipe", body=None):
     """Create the pipe, or rebuild `feature`. `body`: where it goes when the path has no
     body of its own. Returns the step."""
     options = with_defaults(options)
     check(options)
     path = check_path(path)
+    check_bends(path, options)
     src = primitives.work_body(source_body(path) or body, options, path[0][0].Document)
     if src is None:
         raise PrimitiveError("The path must belong to a body. Use Create Sketch first.")

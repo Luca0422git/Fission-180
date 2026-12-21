@@ -36,6 +36,19 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
    Check for 5 and 6: `headless/extrude_formulas_sides_check.py` (36 checks; 20 fail without the fix),
    run by the unit tests.
 
+7. **Sweep with a taper or twist round a sharp corner made a broken solid of the wrong size**, taken
+   without a word (a 6 x 4 profile round an L, taper 2: 5099 mm^3 instead of 4570, not a valid solid;
+   FreeCAD's sweep cannot do it). The taper is now built with its walls meeting on the corner's mitre;
+   a twist, or a taper where the path also has arcs, says to round the corner.
+8. **Sweep and Pipe round a bend tighter than they are thick ran through themselves.** Sweep says so;
+   Pipe holds the size at the largest that fits ("6 mm does not fit: limited to 3.99 mm").
+9. **Sweep, Parallel, along the profile's own plane** left that leg out silently. Now it says why.
+10. **Loft with the profiles picked out of order was built inside out** (volume -1760 mm^3) and a Closed
+    loft of profiles in one line ran through itself (or said "Failed to create shell"). Both say why.
+
+    Check for 7 to 10: `headless/sweep_loft_sound_check.py` (27 checks), run by the unit tests. Limits
+    are checked only when a dialog, script or AI builds the step: a saved design still opens as it was.
+
 ## Found, not fixed
 
 ## Not reproduced
@@ -53,6 +66,11 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
   book_extrude_direction, book_extrude2_planes, book_extrude_operation, auto_operation_into,
   extrude_taper_picture.
 
+- `sweep_loft_sound_check`: 27 of 27. Golden models twice: 720 pass, 2 expected failures. Scenarios, all
+  PASS: the sweep_loft_* of sweep and loft, gaps_loft_ends, gaps_sweep_guide_surface,
+  modeling2_sweep_formula, primitives_pipe, primitives_qa_pipe, primitives_qa_paths, replay_03, 05, 11, 17,
+  book_extrude_loft, surface2_solid_loft, construction_coil_reopen, limits_primitives.
+
 ## Change list
 
 - Typing a division by zero (`10/0`) in a size box no longer freezes Fission.
@@ -61,3 +79,6 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
   its size or side.
 - Extrude, Two Sides: a negative distance goes the other way, as its arrow shows (10 and -5 is the slab
   from 5 to 10).
+- Sweep: a taper round a sharp corner is right; what cannot be swept says why instead of making a broken
+  part. Pipe stops at the largest size its bends take.
+- Loft: profiles picked out of order, or a Closed loft that would run through itself, say so.

@@ -233,6 +233,38 @@ def _coplanar(a, b):
     )
 
 
+def check_folds(sections, closed):
+    """Raise LoftError when the loft would come straight back through itself: profiles picked
+    out of order (0, 40, 20 mm up), or Closed on profiles that stand in one line. OpenCASCADE
+    builds it, inside out or overlapping. Coming back inside the way out (a cup) is fine."""
+    import Part
+
+    closed = closed and len(sections) > 2  # (two: tool_shape says what a closed loft needs)
+    order = list(sections) + (list(sections[:2]) if closed else [])
+    for a, b, c in zip(order, order[1:], order[2:]):
+        out, back = b.center - a.center, c.center - b.center
+        if out.Length < 1e-6 or back.Length < 1e-6:
+            continue
+        if out.dot(back) > -0.9999 * out.Length * back.Length:
+            continue
+        inside = False
+        if c.point is None:
+            try:
+                way = Part.makeLoft([_ends(a, 0), _ends(b, 0)], True, True, False)
+                inside = all(way.isInside(p, 1e-4, False) for p in c.wires[0].discretize(24))
+            except Exception:
+                pass
+        if not inside:
+            raise LoftError(
+                "The loft would come back through itself%s."
+                % (
+                    ": these profiles stand in one line, so it cannot be Closed"
+                    if closed and (c is sections[0] or c is sections[1] or b is sections[-1])
+                    else ". Pick the profiles in the order they stand"
+                )
+            )
+
+
 def check_profiles(profiles):
     sections_of(profiles)
     return normalize(profiles)
@@ -908,7 +940,14 @@ def build(profiles, rail_refs, centerline_refs, options, name="Loft", feature=No
         sync_followers,
     )
 
+    if not rail_refs and not centerline_refs:
+        check_folds(sections_of(profiles), options["closed"])
     tool = tool_shape(profiles, rail_refs, centerline_refs, options)  # fails early (reason)
+    if tool.isNull() or not tool.isValid():
+        raise LoftError(
+            "The loft runs into itself. Pick the profiles in the order they stand, or move "
+            "them further apart."
+        )
     participants = participants_of(feature, profiles[0][0].Document, options, lambda: tool)
     if participants is not None and not participants:
         if options["operation"] != "join":

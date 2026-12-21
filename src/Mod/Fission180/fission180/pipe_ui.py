@@ -362,16 +362,21 @@ class PipePanel(Panel, value_limits.LimitedValues):
                         pass
 
     def limit_key(self, what):
-        options = {k: v for k, v in self.options.items() if k not in (what, "distance")}
-        return value_limits.make_key("pipe", options, what)
+        options = {k: v for k, v in self.options.items() if k != what}
+        path = [(obj.Name, sub, obj.Shape) for obj, sub in self.path]
+        return value_limits.make_key("pipe", options, what, path)
 
     def limit_works(self, what):
         options = dict(self.options)
+        path = list(self.path)
 
         def works(value):
             trial = dict(options)
             trial[what] = value
-            pipe.check(pipe.with_defaults(trial))
+            trial = pipe.with_defaults(trial)
+            pipe.check(trial)
+            if path:
+                pipe.check_bends(path, trial)  # (a bend tighter than the pipe is thick)
             return True
 
         return works
