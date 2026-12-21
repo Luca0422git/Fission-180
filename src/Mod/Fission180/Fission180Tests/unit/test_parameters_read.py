@@ -227,6 +227,63 @@ class Refusals(unittest.TestCase):
         self.refused("5 $", words="cannot be part of a value")
 
 
+class Usable(unittest.TestCase):
+    """A value no design can use is refused with the reason (an extrude by "10/0" never came
+    back)."""
+
+    def refused(self, value, text, kind="length"):
+        with self.assertRaises(core.ParameterError) as caught:
+            core.refuse_endless(text, value, kind)
+        return str(caught.exception)
+
+    def test_division_by_zero(self):
+        self.assertIn("division by 0", self.refused(float("inf"), "10/0"))
+        self.assertIn("division by 0", self.refused(float("nan"), "0/0", "number"))
+
+    def test_no_number(self):
+        self.assertIn("cannot be worked out", self.refused(float("nan"), "sqrt(-1)"))
+
+    def test_too_big(self):
+        with self.assertRaises(core.ParameterError):
+            core.read("1e300", P, "mm", "length")
+        with self.assertRaises(core.ParameterError):
+            core.read("-1e10", P, "mm", "deg")
+        self.assertEqual(core.read("1e12", P, "mm", "number").value, 1e12)
+        self.assertEqual(core.read("1000000", P, "mm", "length").value, 1e6)
+
+
+class Factors(unittest.TestCase):
+    """A formula kept on a property with a sign or doubled comes back as typed, whatever
+    brackets FreeCAD dropped (an extrude by "-w" changed sides with every edit)."""
+
+    def test_back_as_typed(self):
+        for factor, stored, typed in (
+            (-1, "-w", "w"),
+            (-1, "--w", "-w"),
+            (-1, "--(w + 2 mm)", "-(w + 2 mm)"),
+            (-1, "-(w - 10 mm)", "w - 10 mm"),
+            (-1, "-(-w * 2)", "-w * 2"),
+            (2, "2 * w", "w"),
+            (2, "2 * 2 * w", "2 * w"),
+            (2, "2 * (w + 1 mm)", "w + 1 mm"),
+            (-2, "-2 * (w + 1 deg)", "w + 1 deg"),
+            (1, "2 * (w + 2 mm)", "2 * (w + 2 mm)"),
+            (1, "-(w - 10 mm)", "-(w - 10 mm)"),
+        ):
+            self.assertEqual(core.without_factor(stored, factor), typed)
+
+    def test_there_and_back(self):
+        for factor in (1, -1, 2, -2):
+            for typed in ("w", "w + 1 mm", "(a + b) * (c - d)", "(a) + (b)"):
+                self.assertEqual(
+                    core.without_factor(core.with_factor(typed, factor), factor), typed
+                )
+
+    def test_changed_by_hand_keeps_its_value(self):
+        self.assertEqual(core.without_factor("-(a) + (b)", -1), "-(-(a) + (b))")
+        self.assertEqual(core.without_factor("w * 3", 2), "(w * 3) / 2")
+
+
 class Assignment(unittest.TestCase):
     def test_split(self):
         self.assertEqual(core.split_assignment("Thickness= -2.5 mm"), ("Thickness", "-2.5 mm"))
