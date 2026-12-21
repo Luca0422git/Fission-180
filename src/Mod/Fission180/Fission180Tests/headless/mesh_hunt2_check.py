@@ -527,10 +527,36 @@ def check_once():
         App.closeDocument(doc.Name)
 
 
+def check_scan():
+    """Convert Mesh of a noisy scan: an edge that could not be made beside a flat sliver of two
+    triangles gave back the plane of 7,296 triangles on its other side as well (13,482 faces, 67 s)."""
+    import random
+
+    import FreeCAD as App
+    import MeshPart
+    import Part
+
+    print("mesh hunt start scan", flush=True)
+    plate = Part.makeBox(40, 30, 8)
+    for x, r in ((12, 5), (30, 3)):
+        plate = plate.cut(Part.makeCylinder(r, 8, App.Vector(x, 15, 0)))
+    points, facets = mesh.topology(MeshPart.meshFromShape(Shape=plate, MaxLength=0.7))
+    chance = random.Random(4)
+    scan = mesh.from_topology(
+        [tuple(c + chance.gauss(0, 0.01) for c in p) for p in points], facets
+    )
+    solid, exc = _try(lambda: insert.solid_from_mesh(scan, "Prismatic"))
+    faces = len(solid.Faces) if solid is not None else None
+    _print(solid is not None and solid.isValid() and faces < 5000
+           and abs(solid.Volume - mesh.volume(scan)) < 0.005 * solid.Volume,
+           "a plate of %d triangles with 0.01 mm of noise: %s faces %s"
+           % (scan.CountFacets, faces, exc or ""))
+
+
 CASES = {"read": check_read, "files": check_files, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
          "remesh": check_remesh, "convert": check_convert, "groups": check_groups,
          "pieces": check_pieces, "components": check_components,
-         "scale": check_scale, "once": check_once}
+         "scale": check_scale, "once": check_once, "scan": check_scan}
 
 
 def main(names=None):

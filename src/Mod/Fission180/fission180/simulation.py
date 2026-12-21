@@ -1411,6 +1411,100 @@ def _twice(study, case="active"):
     return out
 
 
+def _held_loads(study, case="active"):
+    """[label] of the loads that act only on faces a Fixed constraint holds in X, Y and Z."""
+
+    def picked(item):
+        return [(obj.Name, sub.split(".")[-1]) for obj, sub in _picks(item.References)]
+
+    held = set()
+    for item in items(study, "constraint", case):
+        d = item_data(item)
+        if item.Suppressed or d["kind"] != "fixed":
+            continue
+        opts = core.options("constraint", "fixed", d["options"])
+        if opts["x"] and opts["y"] and opts["z"]:
+            held.update(p for p in picked(item) if p[1].startswith("Face"))
+    out = []
+    for item in items(study, "load", case):
+        on = picked(item)
+        if on and not item.Suppressed and all(p in held for p in on):
+            out.append(item.Label)
+    return out
+
+
+def _loose_pieces(study, found, case="active"):
+    """[(body label, pieces, pieces held by nothing)] of the bodies made of several solids that
+    a constraint holds in part only (a study of one body: with several, a piece may rest on
+    another body, which the solve finds out)."""
+    if len(found) != 1:
+        return []
+    body = found[0]
+    solids = body.Shape.Solids
+    if len(solids) < 2:
+        return []
+    held = []
+    for item in items(study, "constraint", case):
+        if not item.Suppressed:
+            for obj, sub in _picks(item.References):
+                if obj == body or bodies.body_of(obj) == body:
+                    held.append(obj.Shape.getElement(sub.split(".")[-1]))
+    loose = 0
+    for i, solid in enumerate(solids):
+        near = [e for e in held if e.distToShape(solid)[0] <= 1e-6]
+        touches = any(
+            solid.distToShape(other)[0] <= 1e-6 for k, other in enumerate(solids) if k != i
+        )
+        loose += not near and not touches
+    return [(body.Label, len(solids), loose)] if held and loose else []
+
+
+def _expected_nodes(study, found):
+    """About how many nodes the study's mesh gets (0 when it is far from being too many: the
+    boxes of the bodies tell that without their volumes)."""
+    try:
+        opts = settings(study)["mesh"]
+        shapes = {body.Name: bodies.global_shape(body, copy=False) for body in found}
+        if not shapes:
+            return 0.0
+        size_of = lambda box: core.element_size(  # noqa: E731
+            (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax),
+            opts["size_pct"],
+            opts["size_mm"],
+        )
+        whole = App.BoundBox()
+        for shape in shapes.values():
+            whole.add(shape.BoundBox)
+        sizes = {
+            name: size_of(shape.BoundBox if opts["scale_per_part"] else whole)
+            for name, shape in shapes.items()
+        }
+        layers = []  # (a finer layer on picked faces, one element deep: at least that many)
+        for item in items(study, "mesh"):
+            if item.Suppressed:
+                continue
+            size = float(core.options("mesh", "local", item_data(item)["options"])["size"])
+            for obj, sub in _picks(item.References):
+                body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+                if body is None or body.Name not in shapes:
+                    continue
+                if not sub:
+                    sizes[body.Name] = min(sizes[body.Name], size)
+                elif sub.split(".")[-1].startswith("Face"):
+                    layers.append((obj.Shape.getElement(sub.split(".")[-1]).Area * size, size))
+        order = opts["order"]
+        box_parts = [
+            (s.BoundBox.XLength * s.BoundBox.YLength * s.BoundBox.ZLength, sizes[n])
+            for n, s in shapes.items()
+        ]
+        if core.mesh_nodes(box_parts + layers, order) <= core.MANY_NODES:
+            return 0.0
+        return core.mesh_nodes([(s.Volume, sizes[n]) for n, s in shapes.items()] + layers, order)
+    except Exception as exc:
+        warn("simulation pre-check (mesh size): %s" % exc)
+        return 0.0
+
+
 # -- held enough? -------------------------------------------------------------------------------
 def _sample_points(element):
     """Points spread over a picked face, edge or corner (design coordinates)."""
@@ -1652,7 +1746,7 @@ def not_held(study, touching=None, case="active"):
     hold (at least one constraint on them) but not completely: they could still slide or turn
     as a whole, and the solve would fail or give nonsense (Fusion's rigid body motion)."""
     return [
-        (piece, [core.describe_free_mode(m, size) for m in modes])
+        (piece, core.describe_free_modes(modes, size))
         for piece, _centre, size, held, modes in _piece_motions(study, touching, case)
         if held and modes  # (held by nothing: loose_bodies / Remove rigid body modes)
     ]
@@ -1686,12 +1780,14 @@ def precheck(study, case="active"):
         "materials": {},
         "constraints": [],
         "loads": [],
-        "gravity": bool(opts["gravity"]["on"]),
+        "gravity": bool(opts["gravity"]["on"]) and bool(opts["gravity"]["g"]),
         "safety_basis": opts["safety_basis"],
         "lost": [i.Label for i in lost_items(study)],
         "remove_rigid": bool(opts["remove_rigid"]),
         "twice": _twice(study, case),
         "order": opts["mesh"]["order"],
+        "held_loads": _held_loads(study, case),
+        "mesh_nodes": _expected_nodes(study, found),
     }
     for body in found:
         name, props, _source = study_material(study, body)
@@ -1773,6 +1869,19 @@ def precheck(study, case="active"):
             )
     except Exception as exc:
         warn("simulation pre-check (held enough): %s" % exc)
+    try:
+        pieces = [] if opts["remove_rigid"] else _loose_pieces(study, found, case)
+        for label, count, loose in pieces:
+            checks.append(
+                (
+                    "error",
+                    "%s is made of %d separate pieces, and %s held by nothing: it would fly "
+                    "away. Add a constraint on it, or join the pieces."
+                    % (label, count, "one of them is" if loose == 1 else "%d of them are" % loose),
+                )
+            )
+    except Exception as exc:
+        warn("simulation pre-check (separate pieces): %s" % exc)
     for a, b, kind in slight:
         checks.append(
             (
@@ -3790,7 +3899,8 @@ class Job:
             errors = [
                 text
                 for level, text in checks
-                if level == "error" and ("no solid body" in text or "lost what" in text)
+                if level == "error"
+                and ("no solid body" in text or "lost what" in text or "The mesh would" in text)
             ]
         else:
             errors = [text for level, text in checks if level == "error"]
@@ -4191,6 +4301,8 @@ class Job:
             extra["model"] += "\n".join(lines) + "\n"
             extra["nonlinear"] = nonlinear
             if nonlinear:
+                extra["static"] = "1.0,1.0,%g,1.0" % core.CONTACT_MIN_STEP
+            if nonlinear:
                 # (contact pressure: Fusion's Contact Pressure result)
                 extra["contact_output"] = "*CONTACT FILE\nCDIS, CSTR\n"
             yield
@@ -4445,6 +4557,14 @@ class Job:
                 moved = float(arrays["lengths"].max()) if len(arrays["lengths"]) else 0.0
             except Exception:
                 moved = 0.0
+            if moved > size and core.bends_that_far(moved, _largest(arrays["strain"]), size):
+                raise SimulationError(
+                    "%s%s"
+                    % (
+                        "%s: " % case_label(self.study, case) if many else "",
+                        core.OVERLOADED % core.fmt(moved),
+                    )
+                )
             if not (moved == moved) or moved > size:
                 # CalculiX does not always notice a model that can still move: its numbers
                 # are then nonsense (it "moved" by more than its own size)
@@ -4630,6 +4750,15 @@ MESH_ADVICE = (
     "Size, or a Local Mesh Control on the thin faces; also look for tiny gaps, slivers and very "
     "short edges in the model."
 )
+
+
+def _largest(values):
+    """The largest size of the finite numbers of an array (0.0 when there is none)."""
+    import numpy as np
+
+    a = np.abs(np.asarray(values, dtype=float))
+    a = a[np.isfinite(a)]
+    return float(a.max()) if a.size else 0.0
 
 
 def _stress_arrays(res_obj):
@@ -5027,6 +5156,23 @@ def summary(study, case=None):
     out.update(per_case[case])
     out["case"] = case
     return out
+
+
+def solved_cases(study):
+    """[load case id] the last solve has results of and the study still has, in the study's
+    order: a case made after the solve has none, one deleted since is gone."""
+    done = bodies.load_meta(study, RESULT_PROP)
+    if not done:
+        return []
+    ids = [c["id"] for c in load_cases(study)]
+    solved = set(done.get("by_case") or ())
+    if not solved:
+        run = run_of(study)
+        for obj in run.Group if run is not None else ():
+            if obj.isDerivedFrom("Fem::FemResultObject"):
+                solved.add(getattr(obj, CASE_PROP, FIRST_CASE) or FIRST_CASE)
+        solved = solved or {ids[0]}  # (the results were not kept in the file)
+    return [i for i in ids if i in solved]
 
 
 def signature(study):

@@ -135,13 +135,15 @@ def _native_breaks(shape, names, options):
     """True when OpenCASCADE's thick solid (what FreeCAD's Thickness computes) does not give
     a sound shell of `shape` with faces `names` taken away (build() then cuts the walls out
     another way, which only Fission 180's own shell step does)."""
+    from . import shape_id
+
     opts = with_defaults(options)
     inside, outside = thicknesses(opts)
     offset = -inside if opts["direction"] == "inside" else outside
     try:
         solid = solid_of(shape)
         key = (
-            solid.hashCode(),
+            shape_id.of(solid),
             round(solid.Volume, 9),
             tuple(names),
             round(offset, 9),
@@ -1358,6 +1360,8 @@ def _no_thickness_works(shape, solid, faces, names, opts, join):
     envelope (spline sides cut by flat faces) was refused as "too thick: the walls run into
     each other" at every thickness, the AI told "tried down to 0.01 mm" (2026-12-20, issue
     4): OpenCASCADE's offset gives up on such a part whatever the thickness."""
+    from . import shape_id
+
     inside, outside = thicknesses(opts)
     probe = dict(opts)
     if inside > 0:
@@ -1368,7 +1372,7 @@ def _no_thickness_works(shape, solid, faces, names, opts, join):
     if not thinnest:
         return
     try:
-        key = (shape.hashCode(), tuple(names), join, thicknesses(probe))
+        key = (shape_id.of(shape), tuple(names), join, thicknesses(probe))
     except Exception:
         return
     cannot = _PROBED.get(key)

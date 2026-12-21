@@ -140,11 +140,11 @@ def move_objects(doc, objs, target, transaction=True):
         ops.recompute(doc)
     except Exception:
         if transaction:
-            doc.abortTransaction()
+            ops.end_transaction(doc, abort=True)
             ops.recompute(doc)
         raise
     if transaction:
-        doc.commitTransaction()
+        ops.end_transaction(doc)  # (closed also when nothing had to move)
     # The active component stays what it was (the active body may have moved away).
     body = components.active_body(doc)
     if body is not None and components.container_of(body) is not active:
@@ -219,10 +219,10 @@ def create_from_bodies(doc, bodies, parent=components.KEEP, label=None, activate
         components.keep_root_origin(doc)  # (the root's last body became a component)
         ops.recompute(doc)
     except Exception:
-        doc.abortTransaction()
+        ops.end_transaction(doc, abort=True)
         ops.recompute(doc)
         raise
-    doc.commitTransaction()
+    ops.end_transaction(doc)
     if activate_new and parts:
         components.set_active(parts[-1], doc)
     else:
@@ -234,14 +234,21 @@ def create_from_bodies(doc, bodies, parent=components.KEEP, label=None, activate
 
 
 def delete_components(doc, parts):
-    """Delete components with everything inside them (one undo step each)."""
-    for part in parts:
-        if not components.is_component(part):
-            continue
-        for names in ISOLATED.values():
-            if part.Name in names:
-                names.remove(part.Name)
-        components.remove(doc, part)
+    """Delete components with everything inside them, one undo step for all of them."""
+    from . import timeline_ops
+
+    names = [p.Name for p in parts if components.is_component(p)]
+    if names:
+        title = "Delete %s" % ", ".join(doc.getObject(n).Label for n in names[:3])
+        with timeline_ops.joined(doc, title):
+            for name in names:
+                part = doc.getObject(name)  # (None: it was in one deleted before it)
+                if part is None:
+                    continue
+                for isolated in ISOLATED.values():
+                    if name in isolated:
+                        isolated.remove(name)
+                components.remove(doc, part)
     refresh_panels()
 
 

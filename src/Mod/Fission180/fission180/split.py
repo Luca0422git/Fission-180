@@ -579,7 +579,7 @@ def _copy_look(source, body):
     try:
         from . import appearance
 
-        appearance.copy_body_appearance(source, body)
+        appearance.copy_body_appearance(source, body, in_place=True)
     except Exception:
         pass
 

@@ -409,11 +409,19 @@ def label_number(label, name):
     return int(m.group(1)) if m else 0
 
 
+def _ai_named(label):
+    """True for the AI tools' names (Sketch1, Sketch12: ai/ops/core.py), a series of its own
+    beside FreeCAD's (Sketch, Sketch001, Sketch002): their numbers say nothing about which of
+    the two was made first."""
+    return re.search(r"(?<!\d)[1-9]\d?$", label or "") is not None
+
+
 def _numbers(rows, kinds):
     """Fusion's step numbers ("Extrude 3"): steps of a kind are numbered in the order
     they were made (``created``: FreeCAD's object ID), so moving a step or adding one at
     the rolled-back marker renames nothing. A step rebuilt as another kind is a new
-    object; among default labels of one kind the label order decides (it is kept)."""
+    object; among default labels of one kind and series the label order decides (it is
+    kept)."""
     bases = [title_base(f["type_id"], k) for f, k in zip(rows, kinds)]
     groups = {}
     for i in range(len(rows)):
@@ -428,7 +436,7 @@ def _numbers(rows, kinds):
             label = rows[i].get("label", rows[i]["name"])
             n = label_number(label, rows[i]["name"])
             if n is not None:
-                stems.setdefault(_strip(label), []).append((pos, n, i))
+                stems.setdefault((_strip(label), _ai_named(label)), []).append((pos, n, i))
         for entries in stems.values():
             positions = [pos for pos, _n, _i in entries]
             by_label = sorted(entries, key=lambda e: (e[1], e[0]))
