@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A shell or an offset that OpenCASCADE cannot make at any thickness says so (report
+2026-12-20, issue 4), in real FreeCAD without a window: run by
+Fission180Tests/unit/test_shell_kernel_freecad.py. Each check prints "shell kernel OK|BAD
+<what>", the last line "shell kernel done <n> checks, <m> bad".
+
+A display-stack envelope (spline sides, cut by the flat faces of an Intersect) was refused
+"A 0.2 mm inside wall is too thick for this part: the walls run into each other" at every
+thickness, closed or opened, inside or outside, and the AI was told "Fission 180 tried down to
+0.01 mm". The walls did not run into each other: OpenCASCADE's offset gives up on the part
+whatever the thickness (measured: a cylinder whose end a slanted plane cuts part way, so two
+flat faces meet the round side at one corner, gives "Null shape" at 0.01 mm). The refusal now
+says that, and it is no "too thick" refusal (no thinner value is looked for). A wall really
+too thick for a box is still refused as too thick."""
+
+import FreeCAD as App
+import Part
+
+V = App.Vector
+CHECKS = []
+
+
+def _print(ok, what):
+    CHECKS.append(bool(ok))
+    print("shell kernel %s %s" % ("OK" if ok else "BAD", what), flush=True)
+
+
+def _cut_cylinder():
+    """A cylinder (r 10, 40 long along Y) whose y = 0 end a slanted plane cuts part way."""
+    cylinder = Part.makeCylinder(10, 40, V(0, 0, 0), V(0, 1, 0))
+    normal = V(0.3, -1, 0)
+    normal.normalize()
+    half = Part.makeBox(200, 200, 200, V(-100, -100, 0))
+    half.Placement = App.Placement(V(0, 1, 0), App.Rotation(V(0, 0, 1), normal))
+    return cylinder.cut(half).Solids[0]
+
+
+def _refusal(shape, names, options):
+    from fission180 import shelling
+
+    try:
+        shelling.build(shape, names, options)
+        return None
+    except shelling.ShellError as exc:
+        return str(exc)
+
+
+def main():
+    from fission180 import shelling, surface_geom, value_limits
+
+    part = _cut_cylinder()
+    _print(part.isValid() and len(part.Faces) == 4, "the cut cylinder: a valid part of 4 faces")
+    cap = [i for i, f in enumerate(part.Faces) if f.Surface.TypeId == "Part::GeomPlane"
+           and abs(f.CenterOfMass.y - 40) < 1e-6]
+    for what, names, options in (
+        ("closed, 1 mm inside", [], {"inside": 1.0, "direction": "inside"}),
+        ("closed, 0.2 mm outside", [], {"outside": 0.2, "direction": "outside"}),
+        ("its far end open, 1 mm inside", ["Face%d" % (cap[0] + 1)], {"inside": 1.0, "direction": "inside"}),
+        ("closed, 0.5 mm inside, rounded", [], {"inside": 0.5, "direction": "inside", "shell_type": "rounded"}),
+    ):
+        why = _refusal(part, names, options) or ""
+        _print("kernel cannot offset" in why and "run into each other" not in why,
+               "%s: refused in words that say the kernel gives up at any thickness: %s" % (what, why))
+        _print(why and not value_limits.is_limit_error(why),
+               "%s: no too-thick refusal (no thinner wall is looked for)" % what)
+    box = Part.makeBox(10, 10, 10)
+    why = _refusal(box, [], {"inside": 6.0, "direction": "inside"}) or ""
+    _print("run into each other" in why and value_limits.is_limit_error(why),
+           "a box, 6 mm inside: still too thick (%s)" % why)
+    shelled = shelling.build(box, [], {"inside": 2.0, "direction": "inside"})
+    _print(abs(shelled.Volume - (1000 - 216)) < 1e-6, "a box, 2 mm inside: hollowed (%.3f)" % shelled.Volume)
+    try:
+        surface_geom.offset_faces(list(part.Faces), -0.5)
+        why = ""
+    except Exception as exc:
+        why = str(exc)
+    _print("kernel cannot offset these faces" in why,
+           "Offset surface of every face of the cut cylinder: says the kernel gives up (%s)" % why)
+    print("shell kernel done %d checks, %d bad" % (len(CHECKS), CHECKS.count(False)), flush=True)

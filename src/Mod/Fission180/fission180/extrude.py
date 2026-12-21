@@ -1804,22 +1804,52 @@ def _frozen_placement(binder, support, container_placement, shift):
     """The binder placement for a non-relative copy: frame * start shift * where the copied
     shapes sit in the profile's container. FreeCAD copies several shapes in their object's
     parent's coordinates, a single one with its own placement stripped."""
-    import Part
-
     frame = getattr(binder, FRAME)
-    obj, subs = support[0]
-    shapes = sum(max(1, len(s)) for _, s in support)
+    obj = support[0][0]
     own = obj.getGlobalPlacement().multiply(obj.Placement.inverse())  # obj's parent, global
-    if shapes == 1:
-        # FreeCAD strips the copied shape's own placement (a sketch's, a face's): put it back
-        try:
-            strip = Part.getShape(obj, subs[0] if subs else "", needSubElement=True).Placement
-        except Exception:
-            strip = obj.Placement
-        own = own.multiply(strip)
+    # FreeCAD strips a single copied shape's own placement (a sketch's, a face's): put it back
+    own = own.multiply(copied_strip(support))
     local = container_placement.inverse().multiply(own)  # copy -> container coordinates
     local_shift = container_placement.Rotation.inverted().multVec(shift)
     return frame.multiply(App.Placement(local_shift, App.Rotation()).multiply(local))
+
+
+def copied_strip(support):
+    """The placement a non-relative SubShapeBinder takes off what it copies: the own
+    placement of a single shape (a whole sketch's, one sketch area's); several shapes are
+    copied in their objects' parents' coordinates, nothing taken off."""
+    import Part
+
+    if not support or sum(max(1, len(subs)) for _obj, subs in support) != 1:
+        return App.Placement()
+    obj, subs = support[0]
+    try:
+        return Part.getShape(obj, subs[0] if subs else "", needSubElement=True).Placement
+    except Exception:
+        return obj.Placement
+
+
+def keep_copy_in_place(binder, old_support):
+    """A frozen profile binder (another body's sketch, _freeze_frame) whose Support was just
+    written again by someone else (sketch_area_id: a whole sketch taken as its areas, areas
+    renumbered): its placement was made for the old Support, and FreeCAD copies one shape
+    and several shapes in different coordinates. Keep the copy where it was: a whole XZ
+    sketch taken as its two areas came out turned 90 degrees about X (2026-12-21)."""
+    try:
+        if FRAME not in binder.PropertiesList or getattr(binder, "Relative", True):
+            return False
+        new_support = [(o, tuple(s)) for o, s in binder.Support]
+        old = copied_strip(old_support)
+        new = copied_strip(new_support)
+        if old.isSame(new, 1e-12):
+            return False
+        binder.Placement = binder.Placement.multiply(old.inverse()).multiply(new)
+        return True
+    except Exception as exc:
+        from . import warn
+
+        warn("profile copy of %s: %s" % (getattr(binder, "Label", "?"), exc))
+        return False
 
 
 def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"):
@@ -2486,6 +2516,7 @@ def _keep_timeline_place(new, old):
 
 def _update(feature, body, profiles, options, hide=True):
     meta = load_meta(feature)
+    before_profiles = meta.get("profiles")
     doc = feature.Document
     old_helpers = [doc.getObject(n) for n in meta.get("helpers", [])]
     old_helpers = [h for h in old_helpers if h is not None]
@@ -2561,6 +2592,14 @@ def _update(feature, body, profiles, options, hide=True):
             "hole_taper": options.get("hole_taper", "fusion"),
         }
     )
+    if [list(p) for p in before_profiles or []] != meta["profiles"]:
+        try:
+            from . import sketch_area_id
+
+            # (picked again: what it took as a whole sketch no longer says what it is)
+            sketch_area_id.forget_whole(feature)
+        except Exception:
+            pass
     _save_meta(feature, meta)
     if hide:
         hide_sketches(profiles)

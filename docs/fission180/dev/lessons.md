@@ -591,6 +591,14 @@ test there only checks that the border is asked for.
   window's thread held the GIL and waited for Qt's lock to make a QLabel. Python threads that
   "never touch Qt" still can, through the collector. Cure: `fission180/gc_main_thread.py`
   (automatic collection off, the window's thread collects on a timer).
+- **A guessed fix for a flaky test is worse than the flaky test.** 2026-12-21: hunt_undo's "E held
+  down" failed once on CI. The guess (Qt takes a held key's repeats for new presses) was never shown
+  to be the cause; the guard built on it ignored the same tool key pressed twice within 0.6 s and
+  broke sketch_glyphs, sketch_offset_dialog, sketch_infer_undo and tool_switch_any. The same day a
+  rounding tolerance "fixed" a stock height of 11 mm for 10 that CI went on showing. "It passes
+  now" proves nothing when it also passed before: make it fail first, for the reason you think.
+- **Every push to any branch starts the full test run on GitHub** (`on: push`, no branch filter; 75
+  minutes, 14 jobs). Helpers on their own branches put `[skip ci]` in every commit message.
 
 ## Changing files
 
