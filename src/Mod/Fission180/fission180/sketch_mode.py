@@ -215,6 +215,8 @@ SPLINE_COMMANDS = (
 SPLINE_STEP = "Add Sketch B-Spline"
 ELLIPSE_STEP = "Add sketch ellipse"  # FreeCAD's Ellipse tool's undo step
 LINE_STEP = "Add sketch line"  # ...and its Line tool's
+RECTANGLE_STEP = "Add sketch box"  # ...and its rectangle tools'
+SLIVER_PIXELS = 2.5  # a rectangle thinner than this on the screen, not typed so, is none
 ARC_SLOT_STEP = "Add sketch arc slot"  # ...and its Center Point Arc Slot tool's
 # FreeCAD's drawing tools an Undo or Redo starts again (SketchSession.restart_tool): the
 # polygons by Fission 180's own commands, the Line tool by its chain (sketch_infer.line_undone)
@@ -1428,6 +1430,7 @@ class SketchSession:
         grew = count > before
         self.constraint_count = count
         self._count_undo(kind)
+        typed = self._typed_since_commit
         if self.infer is not None:
             try:
                 self.infer.commit_signal(kind)
@@ -1448,7 +1451,7 @@ class SketchSession:
             self._typed = None  # (a new box can get the old one's address)
             QtCore.QTimer.singleShot(0, self._repair)
             QtCore.QTimer.singleShot(0, self._tidy_new)
-            self._refuse_misshapen()
+            self._refuse_misshapen(typed)
             self.line.committed()
             self.fillet_watch.committed()
         if kind == "commit" and grew:
@@ -1497,7 +1500,7 @@ class SketchSession:
         except Exception as exc:
             warn("sketch tool after undo: %s" % exc)
 
-    def _refuse_misshapen(self):
+    def _refuse_misshapen(self, typed):
         """A shape one of FreeCAD's tools just made that is no shape is taken back, and the
         words say why. Its arc slot takes any width: as wide as the arc's radius allows and
         more, the inner arc has no size, is left out, and the constraints made for it break
@@ -1507,6 +1510,9 @@ class SketchSession:
         try:
             names = tuple(self.doc.UndoNames)
             step = names[0] if names else ""
+            if step == RECTANGLE_STEP:
+                self._refuse_sliver(step, len(names), typed)
+                return
             if step not in (ARC_SLOT_STEP, ELLIPSE_STEP):
                 return
             new = self.sketch.Geometry[self._tidy_seen :]
@@ -1532,7 +1538,51 @@ class SketchSession:
         except Exception as exc:
             warn("sketch shape: %s" % exc)
             return
+        if self.infer is not None:
+            self.infer.pending = []  # (nothing to make exact in a shape taken back)
         QtCore.QTimer.singleShot(0, lambda: self._no_shape(step, count, said, title))
+
+    def _refuse_sliver(self, step, count, typed):
+        """FreeCAD's rectangle a pixel or two high (the second corner level with the first, or
+        a shaky double-click): nobody sees it, and it is in the profiles all the same. Fusion
+        makes none. One typed that thin is meant."""
+        lines = [
+            g
+            for g in self.sketch.Geometry[self._tidy_seen :]
+            if g.TypeId == "Part::GeomLineSegment"
+        ]
+        if len(lines) != 4:
+            return
+        thin = min(g.length() for g in lines)
+        if thin >= SLIVER_PIXELS * self._mm_per_pixel():
+            return
+        said = (
+            "it would have no height or no width. Nothing was added: click the second corner "
+            "further up or down, and further to the side."
+        )
+
+        def later():
+            if self.closed:
+                return
+            for c in self.sketch.Constraints:  # (a typed size's dimension: there by now)
+                if c.Type in ("Distance", "DistanceX", "DistanceY"):
+                    if abs(abs(c.Value) - thin) < 1e-6:
+                        return
+            self._no_shape(step, count, said, "Rectangle")
+
+        if not typed and self.infer is not None:
+            self.infer.pending = []  # (nothing to make exact in a shape taken back)
+        QtCore.QTimer.singleShot(0, later)
+
+    def _mm_per_pixel(self):
+        """Sketch millimetres per screen pixel near the sketch's origin."""
+        place = self.sketch.getGlobalPlacement()
+        a = self.view.getPointOnViewport(place.multVec(App.Vector(0, 0, 0)))
+        b = self.view.getPointOnViewport(place.multVec(App.Vector(10, 0, 0)))
+        pixels = ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 / (
+            self.gl.devicePixelRatioF() or 1.0
+        )
+        return 10.0 / pixels if pixels > 1e-9 else 0.0
 
     def _no_shape(self, step, count, said, title):
         if self.closed:
@@ -2086,6 +2136,12 @@ class SketchSession:
             sketch_pick_ui.stop_waiting()
         except Exception as exc:
             warn("sketch tool: %s" % exc)
+        try:
+            from . import text_ui
+
+            text_ui.give_way(self)
+        except Exception as exc:
+            warn("text: %s" % exc)
         if (
             not self.tool_running()
             and not self._spline_in_progress()

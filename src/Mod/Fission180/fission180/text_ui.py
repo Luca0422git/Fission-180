@@ -835,6 +835,18 @@ def current_layer():
     return layer
 
 
+def give_way(session):
+    """Another sketch tool starts with the Text panel open: a text that is ready is made (as
+    when the sketch closes), anything less goes. The panel stayed and took the new tool's
+    clicks: Line was picked, and its two clicks drew the text's frame."""
+    layer = current_layer()
+    dialog = getattr(layer, "dialog", None)
+    if dialog is None or dialog.closed or dialog.session is not session:
+        return
+    dialog.settle()
+    layer.refresh(now=True)
+
+
 def area_entries(session):
     """For sketch_areas.AreaPicker: [(text object, points, triangles)] of the open
     sketch's texts (the whole text is one area: Fusion picks a text as one profile)."""

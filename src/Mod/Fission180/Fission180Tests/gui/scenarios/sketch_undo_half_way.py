@@ -97,7 +97,8 @@ def tool_steps(name, clicks, wanted):
 
     def click(i):
         def step():
-            st.click(CLICKS[i])
+            # (the fourth point is no ellipse's: straight beside the end of its first axis)
+            st.click(V(30, -28, 0) if name == "Ellipse" and i == 2 else CLICKS[i])
 
         step.__name__ = "click_%d" % (i + 1)
         return step
