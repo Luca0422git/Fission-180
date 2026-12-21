@@ -111,7 +111,7 @@ def c_close_it():
     b.key("e")
     h.settle()
     h.check("C the shape is picked, by the name the timeline shows", "1 profile of Sketch 1" in b.said(), b.said())
-    b.type_text("50\n")
+    b.finish_with("50")
 
 
 def c_made():
@@ -127,7 +127,7 @@ def d_round():
     h.settle()
     b.key("f")
     h.settle()
-    b.type_text("5\n")
+    b.finish_with("5")
 
 
 def d_rounded():

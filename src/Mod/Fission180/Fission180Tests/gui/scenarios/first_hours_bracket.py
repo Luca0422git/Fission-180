@@ -44,7 +44,7 @@ def a_draw():
     b.key("e")
     h.settle()
     b.choice("Symmetric")
-    b.type_text("40\n")
+    b.finish_with("40")
 
 
 def a_made():
@@ -64,7 +64,7 @@ def b_size_first():
     b.on_part(30, -20, 10)
     h.settle()
     b.choice("All")
-    b.key("enter")
+    b.finish_with()
 
 
 def b_second():
@@ -73,7 +73,7 @@ def b_second():
     h.settle()
     b.on_part(30, 20, 10)
     h.settle()
-    b.key("enter")
+    b.finish_with()
 
 
 def b_both():
@@ -122,7 +122,7 @@ def e_too_big():
     h.settle()
     b.key("f")
     h.settle()
-    b.type_text("100\n")
+    b.finish_with("100")
 
 
 def e_held():
@@ -134,7 +134,7 @@ def e_held():
     h.settle()
     b.key("f")
     h.settle()
-    b.type_text("5\n")
+    b.finish_with("5")
 
 
 def e_round():
