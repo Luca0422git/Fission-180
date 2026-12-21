@@ -56,7 +56,8 @@ fail (the other two, "not a number" and "infinite" as a distance, hang it for go
     second merger, UnifySameDomain, is not tried on such parts: it can hang for good.
 19. A distance that is not a number hung Press Pull for good. Refused.
 
-Commits: the four on this branch before this report, and the one with it.
+Commits: e209bf15 (1-4), be3daeb3 (5-7), 8ddd8b22 (8, 9, 14-18), 590a4a6f (13, the checks),
+c56682d6 (10-12, 19), 4ac9d26d (wording and speed).
 
 ## Found, not fixed
 
@@ -80,7 +81,7 @@ Commits: the four on this branch before this report, and the one with it.
 
 ## Not reproduced
 
-- None of the three open questions was left unreproduced.
+Nothing: all three open questions showed as described.
 
 ## Speed
 
@@ -89,7 +90,31 @@ the top pushed down on 100 square pockets (1.2 s before, 2.2 to 2.6 s now).
 
 ## Tests run
 
-TESTS
+On the final code, after merging `develop`:
+
+- GUI scenarios, "all passed": bodies_delete, direct_edit_chamfers (new, 160 checks),
+  direct_step_box, limits_presspull, limits_notes, modify2_move_face, modify_replace_face,
+  modify_split_face, patterns_qa_features, extrude_presspull_presspull, _qa3, _qa4, _qa7,
+  presspull_complex_drag, regress_presspull_shell, surface4_move_faces, surface4_replace_face,
+  surface4_split_face, surface4_delete_merge, surface4_presspull, surface4_presspull_faces.
+- `golden summary: {'pass': 720, 'xfail': 2}` (the two known ones).
+- Seven unit test files of the area (direct_edit, presspull_complex, presspull_speed, delete_heal,
+  merge_faces, split_face_speed, no_raw_removesplitter): `Ran 14 tests in 125.970s OK`.
+
+One merge of `develop` earlier (small changes since, covered by the runs above):
+
+- All unit tests: `Ran 6969 tests in 2644.128s FAILED (failures=2, skipped=24)`.
+  - `test_insert_damaged_freecad` (two damaged .stl files are read): the same two checks fail on
+    `develop` without this branch. Not my area, not looked into.
+  - `test_presspull_complex_freecad`: two time limits missed while three suites ran at once (2.08 s
+    for 2 s, 0.91 s for 0.9 s). Made a little quicker since; passes. Alone, the next step of a
+    drag took 0.84 to 0.86 s (`develop`: 0.80), so there is little room under its 0.9 s limit.
+- GUI, passed: live_shapes, live_past_limit, fillet_qa, move_speed, modify_remove, surface4_misc,
+  patterns_rect, patterns_qa_more, book_modify_split_pattern, book_modifyb_thread_offset.
+  modify_replace_face failed on the wording of a new message; the wording was put right.
+
+Not run: `--only headless` (the AI tools) and the scenarios outside the area. Split Face Along
+Vector is checked without a window only.
 
 ## Change list
 
