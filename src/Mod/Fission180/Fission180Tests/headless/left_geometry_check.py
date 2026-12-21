@@ -5,6 +5,10 @@ hand, never with the code under test.
 
 1  A sweep or a pipe whose path is made tighter by a later change of its sketch runs through
    itself: the timeline's yellow note says so, and goes when the path is round enough again.
+2  A step on a pattern's copy (a fillet, a sketch, constructions, one more step in between)
+   stays with that copy: with fewer copies it says that what it was on is gone (it jumped to
+   another copy), and it is back on its own when the count is. With another spacing, and in a
+   design saved and opened again, it goes along; a face picked again is the one picked.
 
 Prints "left geometry OK|BAD <what>" per check and "left geometry done <n>".
 """
@@ -76,10 +80,213 @@ def tighter_paths():
         App.closeDocument(doc.Name)
 
 
-CASES = [tighter_paths]
+# -- 2 --------------------------------------------------------------------------------------------
+def _role(body, role):
+    return next(f for f in body.Origin.OriginFeatures if getattr(f, "Role", "") == role)
+
+
+def _plate(name, how):
+    """A 240 x 240 x 10 plate about the origin with a round boss (radius 5, 8 high) at (30, 0)
+    repeated 4 times: every 20 mm along X, or round the middle. `how` it is repeated decides
+    which code repeats it: FreeCAD's own steps ("row", "ring"), Fission 180's ("formula",
+    "faces")."""
+    from fission180 import parameters, pattern
+
+    doc = App.newDocument(name)
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 240, 240, 10
+    box.Placement.Base = V(-120, -120, 0)
+    boss = body.newObject("PartDesign::Pad", "Boss")
+    boss.Profile = _disc(body, 30, 0, 5, 10)
+    boss.Length = 8
+    doc.recompute()
+    kind, options = "rectangular", {
+        "objects": [(boss, "")],
+        "direction": (_role(body, "X_Axis"), ""),
+        "distance": 20.0,
+        "quantity": 4,
+        "distribution": "spacing",
+    }
+    if how == "ring":
+        kind = "circular"
+        options = {"objects": [(boss, "")], "axis": (_role(body, "Z_Axis"), ""), "quantity": 4}
+    elif how == "formula":
+        parameters.add_user(doc, "n", "", "4")
+        options["expressions"] = {"quantity": "n"}
+    elif how == "faces":
+        options["pattern_type"] = "faces"
+        options["objects"] = [
+            (boss, "Face%d" % i)
+            for i, f in enumerate(boss.Shape.Faces, 1)
+            if f.CenterOfMass.z > 11
+        ]
+    pattern.build(kind, options)
+    doc.recompute()
+    return doc, body
+
+
+def _disc(body, x, y, r, z):
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.Placement = App.Placement(V(0, 0, z), App.Rotation())
+    sketch.addGeometry(Part.Circle(V(x, y, 0), V(0, 0, 1), r))
+    return sketch
+
+
+def _pattern(doc):
+    from fission180 import pattern
+
+    return next(o for o in doc.Objects if pattern.is_pattern(o))
+
+
+def _set(doc, how, **values):
+    """The dialog's OK with other values, or the parameter the count follows."""
+    from fission180 import parameters, pattern
+
+    if how == "formula" and "quantity" in values:
+        parameters.set_user(doc, "n", str(values.pop("quantity")))
+    if values:
+        kind, options = pattern.read(_pattern(doc))
+        options.update(values)
+        pattern.build(kind, options, _pattern(doc))
+    doc.recompute()
+
+
+def _copy(how, count, k, step=20.0):
+    if how == "ring":
+        turn = 2 * math.pi * k / count
+        return V(30 * math.cos(turn), 30 * math.sin(turn), 0)
+    return V(30 + step * k, 0, 0)
+
+
+def _named(shape, kind, test):
+    elements = shape.Faces if kind == "Face" else shape.Edges
+    return next("%s%d" % (kind, i) for i, e in enumerate(elements, 1) if test(e))
+
+
+def _rim(at):
+    return lambda e: e.Curve.TypeId == "Part::GeomCircle" and (e.Curve.Center - at).Length < 1e-6
+
+
+def _wall(at):
+    return lambda f: (
+        f.Surface.TypeId == "Part::GeomCylinder"
+        and (f.Surface.Center - at).cross(V(0, 0, 1)).Length < 1e-6
+    )
+
+
+def _top(at):
+    return lambda f: f.Surface.TypeId == "Part::GeomPlane" and (f.CenterOfMass - at).Length < 1e-6
+
+
+def _on_copy(doc, body, what, at):
+    """A step on the boss that stands at `at`."""
+    from fission180 import construct
+
+    step = body.Tip
+    if what == "axis after a step":
+        step = body.newObject("PartDesign::Pad", "Side")
+        step.Profile = _disc(body, -80, -80, 4, 10)
+        step.Length = 3
+        doc.recompute()
+    on = step if what != "point on the body" else body
+    top = at + V(0, 0, 18)
+    if what == "fillet":
+        made = body.newObject("PartDesign::Fillet", "Round")
+        made.Base = (step, [_named(step.Shape, "Edge", _rim(top))])
+        made.Radius = 1
+    elif what == "sketch":
+        made = body.newObject("Sketcher::SketchObject", "OnTop")
+        made.AttachmentSupport = [(step, _named(step.Shape, "Face", _top(top)))]
+        made.MapMode = "FlatFace"
+        made.addGeometry(Part.Circle(V(), V(0, 0, 1), 2))
+    elif what.startswith("axis"):
+        made = construct.make(body, "AxisCylinder", [(on, _named(step.Shape, "Face", _wall(at)))])
+    else:
+        made = construct.make(body, "PointCenter", [(on, _named(step.Shape, "Edge", _rim(top)))])
+    doc.recompute()
+    return made
+
+
+def _stands(step):
+    """The middle of the boss the step is on now, None when it says its reference is gone."""
+    from fission180 import timeline_ops
+
+    lost = bool(timeline_ops.problem(step)[0])
+    if step.TypeId in ("PartDesign::Line", "PartDesign::Point"):
+        at = step.Placement.Base
+        return None if lost else V(at.x, at.y, 0)
+    linked, name = step.Base if step.TypeId == "PartDesign::Fillet" else step.AttachmentSupport[0]
+    name = name if isinstance(name, str) else name[0]
+    if lost or name.startswith("?"):
+        return None if lost else V(0, 0, -1)
+    at = linked.Shape.getElement(name).BoundBox.Center
+    return V(at.x, at.y, 0)
+
+
+def _there(got, want):
+    if got is None or want is None:
+        return got is want
+    return (got - want).Length < 1e-5
+
+
+def copies_that_go():
+    for how in ("row", "formula", "ring", "faces"):
+        for what, k in (
+            ("fillet", 2),
+            ("sketch", 2),
+            ("sketch", 1),
+            ("axis", 3),
+            ("axis after a step", 2),
+            ("point on the body", 2),
+        ):
+            doc, body = _plate("lgCopies", how)
+            made = _on_copy(doc, body, what, _copy(how, 4, k))
+            wrong = [] if _there(_stands(made), _copy(how, 4, k)) else ["at first"]
+            for count in (3, 2, 4, 1, 4):
+                _set(doc, how, quantity=count)
+                want = _copy(how, count, k) if k < count else None
+                if not _there(_stands(made), want):
+                    wrong.append("%d copies: %s, not %s" % (count, _stands(made), want))
+            _print(not wrong, "%s: %s on copy %d follows it: %s" % (how, what, k, wrong or "yes"))
+            App.closeDocument(doc.Name)
+
+
+def copies_that_move():
+    import os
+    import tempfile
+
+    doc, body = _plate("lgMoves", "row")
+    made = [_on_copy(doc, body, what, V(70, 0, 0)) for what in ("sketch", "axis")]
+    _set(doc, "row", distance=40.0)
+    _print(all(_there(_stands(m), V(110, 0, 0)) for m in made), "20 to 40 mm apart: they go along")
+    path = os.path.join(tempfile.mkdtemp(), "copies.FCStd")
+    names = [m.Name for m in made]
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    made = [doc.getObject(name) for name in names]
+    _set(doc, "row", quantity=2)
+    _print(all(_stands(m) is None for m in made), "saved, opened, 2 copies: both say it is gone")
+    # picked again on the copy that is left (the dialog's OK)
+    step = _pattern(doc)
+    sketch = made[0]
+    sketch.AttachmentSupport = [(step, _named(step.Shape, "Face", _top(V(70, 0, 18))))]
+    doc.recompute()
+    _print(_there(_stands(sketch), V(70, 0, 0)), "picked again on copy 1: %s" % _stands(sketch))
+    _set(doc, "row", quantity=4)
+    _print(_there(_stands(sketch), V(70, 0, 0)), "...and it stays there with 4 copies")
+    App.closeDocument(doc.Name)
+
+
+CASES = [tighter_paths, copies_that_go, copies_that_move]
 
 
 def main():
+    from fission180 import picks
+
+    picks.install()  # (the window does)
     for case in CASES:
         try:
             case()

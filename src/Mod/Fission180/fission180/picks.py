@@ -29,7 +29,7 @@ the watcher too.
 
 import FreeCAD as App
 
-from . import curves, log
+from . import curves, log, pattern_copies
 
 PICKS = "Fission180Picks"
 PROJECTED = "Fission180PickedCurves"  # a sketch's projected curves: their FreeCAD references
@@ -387,6 +387,17 @@ def refind(obj, props=None, exact=False):
     return bool(changed) or projected
 
 
+def follow_copies(obj):
+    """A pattern before `obj` was computed: its picks on that pattern's copies stay with their
+    copy, or are lost with it (pattern_copies.py), before `obj` itself is computed. FreeCAD
+    names another copy's face in their place without marking anything lost. (A sketch's
+    projected curves cannot be renamed: what is lost of them is projected again, refind.)"""
+    if _PAUSED[0] > 0 or not watched(obj):
+        return False
+    props = [p for p in _link_props(obj) if p != "ExternalGeometry" and _picks(obj, p)]
+    return bool(props and curves.refind(obj, props, memory=PICKS, copies=True))
+
+
 def reattach(doc):
     """Sketches (a Hole's own point sketch too) that lost the face they lie on though it is
     still there, in the very same place: put on it again. True when one was. A Delete or a
@@ -503,13 +514,21 @@ class Keeper:
 
     def __init__(self):
         self._pending = set()  # (document, object, property) marked lost
+        self._patterned = set()  # documents a pattern was computed in, in this recompute
+
+    def slotBeforeChangeObject(self, obj, prop):
+        if prop == "Shape":
+            pattern_copies.shape_changes(obj)
 
     def slotChangedObject(self, obj, prop):
+        if prop == "Shape":
+            pattern_copies.shape_changed(obj)
         if prop in NOT_PICKS:
             return
         try:
             if not obj.getTypeIdOfProperty(prop).startswith("App::PropertyLinkSub"):
                 return
+            pattern_copies.pick_changed(obj, prop)
             if _busy(obj.Document) or PICKS not in obj.PropertiesList:
                 return
             if _lost(_picks(obj, prop)):
@@ -522,6 +541,10 @@ class Keeper:
             doc = obj.Document
             if self._pending:
                 self._fix(doc, obj)
+            if pattern_copies.repeats(obj):
+                self._patterned.add(doc.Name)
+            if doc.Name in self._patterned:
+                self._follow(doc, obj)
             remember(obj)
         except Exception as exc:
             from . import _remember
@@ -531,6 +554,8 @@ class Keeper:
     def slotRecomputedDocument(self, doc):
         try:
             self._pending = {p for p in self._pending if p[0] != doc.Name}
+            self._patterned.discard(doc.Name)
+            pattern_copies.settled(doc.Name)
         except Exception:
             pass
 
@@ -540,8 +565,17 @@ class Keeper:
             from . import refind as finder
 
             finder.forget(doc.Name)
+            pattern_copies.forget(doc.Name)
         except Exception:
             pass
+
+    @staticmethod
+    def _follow(doc, just_computed):
+        if _busy(doc):
+            return
+        for user in {user.Name: user for user in just_computed.InList}.values():
+            if '"p":' in getattr(user, PICKS, ""):
+                follow_copies(user)
 
     def _fix(self, doc, just_computed=None):
         mine = [p for p in self._pending if p[0] == doc.Name]

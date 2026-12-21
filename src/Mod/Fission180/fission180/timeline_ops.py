@@ -1098,6 +1098,12 @@ def _friendly(obj, text):
         )
     if "edge link" in low or "face link" in low or "missing element" in low:
         return "Some edges or faces it was applied to no longer exist. Edit it and pick them again."
+    if "attachengine" in low and "not found" in low:
+        # (a sketch on a pattern's copy that is no longer made, on a boss that was deleted)
+        return (
+            "What it was placed on is gone (a face or an edge an earlier step no longer makes). "
+            "Bring that back, or delete this step and draw it on another face."
+        )
     if "base feature's toposhape is invalid" in low or "no base" in low:
         return "There is no solid before it to build on."
     if "multiple solids" in low:

@@ -733,7 +733,7 @@ class LoftFeature:
         if renamed:
             meta = load_meta(obj)
             meta["profiles"] = [
-                [name, renamed.get((name, sub), sub)] for name, sub in meta.get("profiles") or []
+                [name, renamed.get((name, sub.lstrip("?")), sub)] for name, sub in meta.get("profiles") or []
             ]
             _save_meta(obj, meta)
         tool = tool_shape(ordered_profiles(obj), _links(obj.Rails), _links(obj.Centerline), options)

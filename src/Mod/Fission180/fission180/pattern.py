@@ -767,8 +767,9 @@ def build(kind, options, feature=None, name=None):
         # edges, another pattern of it) move over to the new one; FreeCAD would just drop
         # those references when the old one is deleted.
         relink_dependents(feature, new)
-        from . import modify_bodies
+        from . import modify_bodies, pattern_copies
 
+        pattern_copies.renamed(feature, new)
         modify_bodies.move_followers(feature, new)  # (they are synced to `new` below)
         _delete(feature)
         new.Label = label
