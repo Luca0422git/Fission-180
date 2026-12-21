@@ -620,7 +620,7 @@ def tool(given=None):
     try:
         out["number"] = int(out["number"])
         out["flutes"] = int(out["flutes"])
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise CamError("The tool number and the number of flutes are whole numbers.")
     out["unit"] = "in" if str(out.get("unit")) in ("in", "inch", "inches") else "mm"
     if not out["name"]:
@@ -1417,7 +1417,8 @@ def tolerance(kind, options):
     """The operation's Tolerance in mm, or None when its engine has none to set."""
     if kind not in TOLERANCE_KINDS:
         return None
-    return float(options["passes"].get("tolerance") or 0.01)
+    value = options["passes"].get("tolerance")
+    return float(value) if value is not None else 0.01  # (0 is refused, not taken as 0.01)
 
 
 def own_leads(kind, options):
@@ -1506,6 +1507,8 @@ def op_title(kind):
 def tab_points(value):
     """Tab positions as a list of [x, y, z] (design coordinates), or CamError."""
     out = []
+    if value and not isinstance(value, (list, tuple)):
+        raise CamError("Tab positions are a list of points [x, y, z].")
     for point in value or []:
         try:
             xyz = [float(c) for c in point]
@@ -1519,11 +1522,54 @@ def tab_points(value):
     return out
 
 
+# the fields that may be left empty (None: the tool's own value), each a number when given
+_OPTIONAL_NUMBERS = (
+    "stepover",
+    "optimal_load",
+    "stepdown",
+    "peck_depth",
+    "pitch",
+    "lead_radius",
+    "lead_linear",
+    "helix_diameter",
+)
+_WHOLE_NUMBERS = ("finishing_passes", "count")
+
+
+def _numbers_of(values, base):
+    """Each number field of an options group (`base`: its defaults) as a number, or CamError
+    naming the field: an AI's JSON or an old file can carry text, NaN or a list there (before:
+    a ValueError or TypeError deep in the plan)."""
+    for key, default in base.items():
+        if key not in values or isinstance(default, (bool, dict, list, str)):
+            continue
+        value = values[key]
+        if value is None and (default is None or key in _OPTIONAL_NUMBERS):
+            continue
+        if default is None and key not in _OPTIONAL_NUMBERS:
+            continue
+        if isinstance(value, bool):
+            raise CamError("%s needs a number." % key.replace("_", " ").capitalize())
+        number = _number(value, key)
+        if key in _WHOLE_NUMBERS:
+            if number != int(number):
+                raise CamError("%s is a whole number." % key.replace("_", " ").capitalize())
+            number = int(number)
+        values[key] = number
+
+
 def op_options(kind, given=None):
     """An operation's options, complete: OP_DEFAULTS, the kind's own defaults, `given`."""
     op_info(kind)
     out = merge(merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind)), given)
     tabs = out["geometry"]["tabs"]
+    defaults = merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind))
+    for group, given_group, base in (
+        ("passes", out["passes"], defaults["passes"]),
+        ("linking", out["linking"], defaults["linking"]),
+        ("tabs", tabs, defaults["geometry"]["tabs"]),
+    ):
+        _numbers_of(given_group, base)
     tabs["points"] = tab_points(tabs.get("points"))
     out["linking"]["entry_points"] = tab_points(out["linking"].get("entry_points"))
     if tabs.get("positioning") not in [k for k, _t in TAB_POSITIONING]:
@@ -1668,6 +1714,61 @@ def op_problems(kind, options, picks=None):
                 out.append("A tap does not go through the bottom: untick Drill Tip Through Bottom.")
         out += lead_problems(kind, options)
         out += comp_problems(kind, options)
+        out += value_problems(kind, options)
+    return out
+
+
+def value_problems(kind, options):
+    """The numbers this operation uses that cannot be made (before: a ramp angle of 0 became
+    2 degrees, a peck depth of -1 a 0.05 mm peck, a Bore pitch of 0 a 0.05 mm helix, without a
+    word)."""
+    passes, linking = options["passes"], options["linking"]
+    d = float((options.get("tool") or {}).get("diameter") or 0.0)
+    out = []
+    if kind in HELIX_KINDS or (kind in RAMP_KINDS and linking.get("ramp", "plunge") != "plunge"):
+        angle = float(linking.get("ramp_angle") if linking.get("ramp_angle") is not None else 2.0)
+        if not 0.5 - EPS <= angle <= 89.0 + EPS:
+            out.append("The Ramp Angle is between 0.5 and 89 degrees (Linking tab).")
+        helix = linking.get("helix_diameter")
+        uses_helix = kind in HELIX_KINDS or linking.get("ramp") == "helix"
+        if uses_helix and helix is not None and float(helix) <= 0.0 and kind not in HELIX_KINDS:
+            out.append("The Ramp Diameter must be more than 0 (Linking tab).")
+        if uses_helix and helix is not None and float(helix) < 0.0 and kind in HELIX_KINDS:
+            out.append("The Maximum Ramp Diameter cannot be less than 0 (0: no limit).")
+    if kind in HELIX_KINDS:
+        load = optimal_load(options)
+        if load <= 0.0 or load > d + EPS:
+            out.append(
+                "The Optimal Load is between 0 and the tool's diameter (%s mm)." % fmt(d)
+            )
+    if kind == "contour2d":
+        finishing = passes.get("finishing_passes") or 0
+        if finishing < 0:
+            out.append("The number of finishing passes cannot be less than 0.")
+        elif finishing > 0 and not (0.0 < float(passes.get("finishing_stepover") or 0.0) <= d):
+            out.append(
+                "The Finishing Stepover is between 0 and the tool's diameter (%s mm)." % fmt(d)
+            )
+    if kind == "chamfer2d":
+        if float(passes.get("chamfer_width") or 0.0) <= 0.0:
+            out.append("The Chamfer Width must be more than 0.")
+        if float(passes.get("chamfer_tip_offset") or 0.0) < 0.0:
+            out.append("The Chamfer Tip Offset cannot be less than 0.")
+    if kind in ("bore", "circular"):
+        pitch = passes.get("pitch")
+        if pitch is not None and float(pitch) <= 0.0:
+            out.append("The Pitch (how far down each turn) must be more than 0.")
+    if kind == "drill":
+        cycle = passes.get("cycle")
+        peck = passes.get("peck_depth")
+        if cycle in ("chip_breaking", "deep_drilling") and peck is not None and float(peck) <= 0:
+            out.append("The Pecking Depth must be more than 0.")
+        if cycle == "counterboring" and float(passes.get("dwell") or 0.0) < 0.0:
+            out.append("The Dwelling Period cannot be less than 0 seconds.")
+        if passes.get("tip_through") and float(passes.get("break_through") or 0.0) < 0.0:
+            out.append("The Break-Through Depth cannot be less than 0.")
+    if kind == "face" and float(passes.get("pass_extension") or 0.0) < 0.0:
+        out.append("The Pass Extension cannot be less than 0: the stock's edge would be left.")
     return out
 
 

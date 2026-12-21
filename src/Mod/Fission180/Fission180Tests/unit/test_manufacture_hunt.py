@@ -69,3 +69,73 @@ class TappingRapids(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _problems(kind, tool, **groups):
+    given = {"tool": tool}
+    given.update(groups)
+    try:
+        options = core.op_options(kind, given)
+    except core.CamError as exc:
+        return [str(exc)]
+    return core.op_problems(kind, options, {"faces": 1, "edges": 1, "holes": 1})
+
+
+class ImpossibleValues(unittest.TestCase):
+    """Before: these were taken without a word (a ramp angle of 0 became 2 degrees, a peck
+    depth of -1 a 0.05 mm peck, a Bore pitch of 0 a 0.05 mm helix, a Tolerance of 0 became
+    0.01) or raised a Python error deep in the plan (text from an AI's JSON or an old file)."""
+
+    FLAT = core.make_tool("flat", 6)
+
+    def assertRefused(self, words, problems):
+        self.assertTrue(any(words in p for p in problems), problems)
+
+    def test_numbers_the_operation_uses(self):
+        drill = core.make_tool("drill", 5)
+        self.assertRefused(
+            "Pecking Depth",
+            _problems("drill", drill, passes={"cycle": "deep_drilling", "peck_depth": -1}),
+        )
+        self.assertRefused(
+            "Dwelling Period",
+            _problems("drill", drill, passes={"cycle": "counterboring", "dwell": -1}),
+        )
+        self.assertRefused("Pitch", _problems("bore", self.FLAT, passes={"pitch": 0}))
+        self.assertRefused(
+            "Ramp Angle",
+            _problems("pocket2d", self.FLAT, linking={"ramp": "helix", "ramp_angle": 0}),
+        )
+        self.assertRefused("Ramp Angle", _problems("adaptive2d", self.FLAT, linking={"ramp_angle": 95}))
+        self.assertRefused("Optimal Load", _problems("adaptive2d", self.FLAT, passes={"optimal_load": 0}))
+        self.assertRefused("Tolerance", _problems("pocket2d", self.FLAT, passes={"tolerance": 0}))
+        self.assertRefused(
+            "Chamfer Width",
+            _problems("chamfer2d", core.make_tool("chamfer", 6), passes={"chamfer_width": 0}),
+        )
+        self.assertRefused(
+            "finishing passes", _problems("contour2d", self.FLAT, passes={"finishing_passes": -1})
+        )
+        self.assertRefused("Pass Extension", _problems("face", self.FLAT, passes={"pass_extension": -2}))
+
+    def test_fields_another_operation_uses_are_left_alone(self):
+        self.assertEqual(_problems("face", self.FLAT, passes={"peck_depth": -1, "pitch": 0}), [])
+        self.assertEqual(
+            _problems("pocket2d", self.FLAT, linking={"ramp": "plunge", "ramp_angle": 0}), []
+        )
+
+    def test_text_and_nan_are_named(self):
+        for groups in (
+            {"passes": {"stepover": "abc"}},
+            {"passes": {"tolerance": float("nan")}},
+            {"passes": {"finishing_passes": 1.5}},
+            {"linking": {"lead_radius": [1]}},
+            {"linking": {"entry_points": 3}},
+            {"geometry": {"tabs": {"count": "four"}}},
+        ):
+            problems = _problems("contour2d", self.FLAT, **groups)
+            self.assertTrue(problems, groups)
+
+    def test_a_tool_number_of_infinity(self):
+        with self.assertRaises(core.CamError):
+            core.tool({"number": float("inf")})
