@@ -1768,6 +1768,8 @@ def _picks_paused(fn):
         try:
             with picks.paused():
                 result = fn(doc, *args, **kwargs)
+            # (what was computed after recompute_kept settled the picks: _rescue_blends)
+            picks.remember_now(doc)
         finally:
             _REFS_HELD.remove(name)
             picks.operation_ends(name)
