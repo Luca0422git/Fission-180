@@ -5,11 +5,11 @@ shape and faces again (delete._heal_for_step). Real FreeCAD, no window; run by
 Fission180Tests/unit/test_delete_heal_freecad.py. Prints "heal check BAD <what>" for every failed
 check, "heal check done <n>" at the end and "heal check time ..." for the record."""
 
-import time
 
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from fission180 import delete
 
 V = App.Vector
@@ -127,9 +127,9 @@ def time_them():
                     shape, faces, refine
                 )
             try:
-                start = time.perf_counter()
+                start = work_clock.start()
                 delete.run(doc, delete.plan([(obj, name)]))
-                return faces, (time.perf_counter() - start) * 1000.0
+                return faces, work_clock.since(start) * 1000.0
             finally:
                 delete._heal_for_step = kept
         finally:

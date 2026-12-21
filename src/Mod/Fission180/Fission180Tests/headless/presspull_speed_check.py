@@ -9,11 +9,11 @@ a pull. Prints "presspull check BAD <what>" for every difference and "presspull 
 at the end; "presspull check time <what> old <ms> new <ms>" for the record."""
 
 import math
-import time
 
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from fission180 import presspull_core as pp
 
 V = App.Vector
@@ -176,9 +176,9 @@ def stepped_block():
 def _ms(fn, runs=3):
     best = None
     for _ in range(runs):
-        start = time.perf_counter()
+        start = work_clock.start()
         fn()
-        took = (time.perf_counter() - start) * 1000.0
+        took = work_clock.since(start) * 1000.0
         best = took if best is None else min(best, took)
     return best
 

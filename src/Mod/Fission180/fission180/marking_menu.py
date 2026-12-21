@@ -30,6 +30,9 @@ _last_menu = {"widget": None}
 # Entries for what is under the mouse, added under the list by other areas: fn(global QPoint)
 # -> [ribbon_config items] (rebuild_ui: a body's "Rebuild with Timeline (AI)...", beta 3)
 CONTEXT_ITEMS = []
+# QUEST HOOK (fission180/quest_shell.py sets it; None on a PC): what the list leaves out (what only moves
+# the 3D view's camera: nobody in the headset sees it)
+LEAVE_OUT = None
 
 
 class MarkingMenu(QtWidgets.QWidget):
@@ -60,6 +63,8 @@ class MarkingMenu(QtWidgets.QWidget):
                 entries += extra(center) or []
             except Exception as exc:
                 warn("marking menu: %s" % exc)
+        if LEAVE_OUT is not None:
+            entries = LEAVE_OUT.keep_items(entries, cfg.SEP)
         listing = build_menu(self, entries, available)
         self.list = QtWidgets.QListWidget(self)
         self.list.setObjectName("Fission180MarkingList")

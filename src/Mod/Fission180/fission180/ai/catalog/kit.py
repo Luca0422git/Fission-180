@@ -91,9 +91,10 @@ SKETCH_HELP = (
     "the sketch that way, and a positive extrude distance, box / cylinder / coil height, gear "
     "thickness, rib One Side or plane offset goes that way too (on a sketch an older step "
     "already extruded the other way, the extrude keeps that way, as in the dialog; "
-    "get_sketch's extrudes_toward tells). A sketch's own normal (get_sketch placement) is "
-    "FreeCAD's: -Y on XZ; holes drill into the part, and the tools that cut or split with a "
-    "plane, or grow a boss's sides from it, use that normal, as their dialogs do. Instead "
+    "get_sketch's extrudes_toward tells). get_sketch's placement normal is that plus side "
+    "(+Y on XZ); own_normal, given when it differs, is the normal the sketch is saved with "
+    "(FreeCAD's, -Y on XZ): holes drill into the part, and the tools that cut or split with a "
+    "plane, or grow a boss's sides from it, use that saved normal, as their dialogs do. Instead "
     "of a plane you can give face, a selector that picks exactly one flat "
     "face of the part; the sketch's x/y axes are then the ones Fission 180 gives that face. "
     "Sketch on the face when the sketch must follow it (holes in a top face whose height may "
@@ -110,7 +111,10 @@ GEOMETRY_HELP = (
     "<name>.x, <name>.y (rectangles) or <name>.diameter, <name>.x, <name>.y (circles). Shapes "
     "inside each other make separate areas (a circle inside a rectangle makes a ring area and "
     "a disc area); extrude and revolve without regions use the outer areas with the shapes "
-    "inside them as holes (that rectangle with its circle extrudes as a plate with a hole)."
+    "inside them as holes (that rectangle with its circle extrudes as a plate with a hole). "
+    "A number may be a parameter or formula as a text (center_rect [0, 0, \"box_l\", \"box_w\"]): "
+    "the dimensions of rect, center_rect, circle and slot (<name>.width, .x, .y, .x2, .y2) then "
+    "follow it."
 )
 
 MORE_GEOMETRY_HELP = (
@@ -150,6 +154,8 @@ STEP_HELP = (
 )
 
 EXPRESSION_HELP = (
+    "A length, angle or count given as a parameter's name or a formula follows it (\"distance\": "
+    "\"width / 2\"). "
     "Value fields can follow a parameter: expressions {field: formula} (for example "
     '{"distance": "width / 2"}) keeps the field driven by that formula.'
 )
@@ -241,6 +247,11 @@ def array(items, description="", min_items=None, max_items=None):
 
 def numbers(n, description=""):
     return array(dict(_NUMBER), description, n, n)
+
+
+def lengths(n, description=""):
+    """n lengths, each a number of mm or a text (a parameter's name: ai/formulas.py)."""
+    return array({"type": ["number", "string"], "description": "mm"}, description, n, n)
 
 
 def point2(description="[x, y] in sketch coordinates (mm)"):
@@ -481,9 +492,16 @@ def check(schema_obj, value, path, problems):
                 check(props[key], item, prefix + key, problems)
             elif schema_obj.get("additionalProperties") is False:
                 where = (" in %s" % path) if path else ""
-                problems.append(
-                    "%s is not a known argument%s%s" % (key, where, close_name(key, props, value))
-                )
+                meant = close_name(key, props, value) or _only_missing(schema_obj, value)
+                problems.append("%s is not a known argument%s%s" % (key, where, meant))
+
+
+def _only_missing(schema_obj, given):
+    """" (did you mean request?)" for an unknown argument when the one argument the tool needs
+    is missing: {"goal": ...} for plan_approach's request."""
+    missing = [k for k in schema_obj.get("required", []) if k not in given]
+    unknown = [k for k in given if k not in schema_obj.get("properties", {})]
+    return " (did you mean %s?)" % missing[0] if len(missing) == len(unknown) == 1 else ""
 
 
 def close_name(key, props, given):
@@ -725,9 +743,15 @@ LENGTH_NAMES = frozenset(
 )
 
 
+RULE_VALUE_WORDS = "expression in Thickness"
+
+
 def is_length(schema_obj, name=None):
     """A number the catalogue counts in millimetres (its description says mm, or it is one
-    of LENGTH_NAMES)."""
+    of LENGTH_NAMES). A field of a sheet metal or plastic rule is not: it is in the rule's own
+    units or an expression in Thickness (sheetmetal_core.rule_text reads it)."""
+    if RULE_VALUE_WORDS in (schema_obj.get("description") or ""):
+        return False
     kinds = schema_obj.get("type")
     kinds = kinds if isinstance(kinds, list) else [kinds]
     if "number" not in kinds:
@@ -751,15 +775,54 @@ def lengths_take_text(schema_obj, name=None):
         lengths_take_text(schema_obj["items"])
 
 
-def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None):
+_ANGLE_WORD = re.compile(r"\bdegrees?\b")
+
+
+def other_kind(schema_obj, name=None):
+    """"angle" or "count" for a number that is one of those (a parameter's name is taken for it
+    too: ai/formulas.py), else None."""
+    kinds = schema_obj.get("type")
+    kinds = kinds if isinstance(kinds, list) else [kinds]
+    if "string" in kinds or "enum" in schema_obj:
+        return None
+    if "integer" in kinds:
+        return "count"
+    if "number" in kinds:
+        words = schema_obj.get("description") or ""
+        if name in ("angle", "angle2", "taper", "taper2", "twist") or _ANGLE_WORD.search(words):
+            return "angle"
+    return None
+
+
+def lengths_from_text(
+    schema_obj, value, read, path="", problems=None, name=None, given=None, other=None
+):
     """`value` with every length given as a text ("1 1/2 in") made a number of mm by
-    `read(text)` (which raises ValueError with the reason). Returns (value, problems)."""
+    `read(text)` (which raises ValueError with the reason). Returns (value, problems).
+    given (a dict): gets {path: (text, kind)} of the texts read (ai/formulas.py).
+    other(text, kind): reads an angle or a count given as a text (without it they are left)."""
     problems = [] if problems is None else problems
     if isinstance(value, str) and isinstance(schema_obj, dict) and is_length(schema_obj, name):
         try:
-            return float(read(value)), problems
+            number_read = float(read(value))
+            if given is not None:
+                given[path] = (value, "length")
+            return number_read, problems
         except Exception as exc:
             problems.append("%s: '%s' is not a length (%s)" % (path or "the value", value, exc))
+            return value, problems
+    if isinstance(value, str) and other is not None and isinstance(schema_obj, dict):
+        kind = other_kind(schema_obj, name)
+        if kind is None:
+            return value, problems
+        try:
+            got = other(value, kind)
+            if given is not None:
+                given[path] = (value, kind)
+            return got, problems
+        except Exception as exc:
+            what = "an angle" if kind == "angle" else "a whole number"
+            problems.append("%s: '%s' is not %s (%s)" % (path or "the value", value, what, exc))
             return value, problems
     if isinstance(value, dict) and isinstance(schema_obj, dict):
         props = schema_obj.get("properties") or {}
@@ -768,7 +831,8 @@ def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None
             sub = props.get(key)
             out[key], _ = (
                 lengths_from_text(
-                    sub, item, read, (path + "." if path else "") + key, problems, key
+                    sub, item, read, (path + "." if path else "") + key, problems, key, given,
+                    other,
                 )
                 if sub is not None
                 else (item, problems)
@@ -778,7 +842,9 @@ def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None
         schema_obj.get("items"), dict
     ):
         return [
-            lengths_from_text(schema_obj["items"], item, read, "%s[%d]" % (path, i), problems)[0]
+            lengths_from_text(
+                schema_obj["items"], item, read, "%s[%d]" % (path, i), problems, None, given, other
+            )[0]
             for i, item in enumerate(value)
         ], problems
     return value, problems

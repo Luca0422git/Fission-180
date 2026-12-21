@@ -849,7 +849,7 @@ def problem(obj, broken_before=None):
             text = obj.getStatusString()
         except Exception:
             text = ""
-        return "error", _friendly(obj, text)
+        return "error", _more_in_profile(obj) or _friendly(obj, text)
     note = getattr(obj, WARNING, "")
     if note:
         return "warning", note
@@ -921,6 +921,33 @@ def _helper_failure(obj):
                     return "The face it was on is gone. Edit it and click its place again."
                 return _friendly(helper, helper.getStatusString())
             waiting += helper.OutList
+    except Exception:
+        pass
+    return ""
+
+
+def _more_in_profile(obj):
+    """Why FreeCAD's own Pipe / Loft fails once more curves were drawn in a profile sketch
+    it takes whole (FreeCAD: "A fatal error occurred when making the pipe"), or ""."""
+    kinds = {"Pipe": "sweep", "Loft": "loft"}
+    kind = next((kinds[k] for k in kinds if obj.TypeId.startswith("PartDesign::")
+                 and obj.TypeId.endswith(k)), None)  # fmt: skip
+    if kind is None:
+        return ""
+    try:
+        from . import extrude
+
+        linked = [obj.Profile[0]]
+        if kind == "loft":
+            linked += [entry[0] for entry in obj.Sections]
+        for sketch in linked:
+            if sketch.isDerivedFrom("Sketcher::SketchObject"):
+                if extrude.has_open_line(sketch) or len(extrude._whole_sketch_faces(sketch)) > 1:
+                    return (
+                        "%s has more curves now than the %s was made from. Double-click the "
+                        "%s and press OK: it then keeps to its own area."
+                        % (shown_label(sketch), kind, kind)
+                    )
     except Exception:
         pass
     return ""
@@ -1092,6 +1119,26 @@ def display_names(doc, objs):
     return core.display_names(rows)
 
 
+def _helper_problems(doc):
+    """{step name: reason} of the steps whose hidden helper is in error (a Pipe's path or
+    section): the step keeps its last shape and FreeCAD calls it valid, so a pipe whose path
+    came apart looked fine in the timeline and to an AI (2026-12-21)."""
+    from . import primitives
+
+    found = {}
+    for obj in doc.Objects:
+        try:
+            if obj.isValid() or not getattr(obj, primitives.ROLE, ""):
+                continue
+            reason = _friendly(obj, obj.getStatusString())
+            for user in obj.InList:
+                if not getattr(user, primitives.ROLE, "") and _is_step(user):
+                    found.setdefault(user.Name, reason)
+        except Exception:
+            continue
+    return found
+
+
 def shown_label(obj):
     """The name the browser and the timeline show for `obj` ("Sketch 4" for the sketch
     FreeCAD calls Sketch003, "Plane 2" for Plane001, "Origin" for the origin point): a
@@ -1115,7 +1162,12 @@ def snapshot(doc, deps=True):
         from . import extrude_bodies
     except Exception:
         extrude_bodies = None
+    try:
+        from . import modify_bodies
+    except Exception:
+        modify_bodies = None
     explain = []  # sketch_explain, imported at the first sketch (as before)
+    helped = _helper_problems(doc)
     features = []
     for obj, body in steps(doc):
         off = is_suppressed(obj)
@@ -1125,7 +1177,9 @@ def snapshot(doc, deps=True):
         kind, reason = ("", "") if (off or component) else problem(obj)
         if not off and not kind and not component:
             # A multi-body extrude is one step: a problem in another body shows on it.
-            kind, reason = _follower_problem(obj, extrude_bodies)
+            kind, reason = _follower_problem(obj, extrude_bodies, modify_bodies)
+        if not off and not kind and obj.Name in helped:
+            kind, reason = "error", helped[obj.Name]
         # (assembly context) the component whose timeline lists the step: the one active
         # when it was made, also for a step on a body of another component
         container = components.step_home(obj, body)
@@ -1201,8 +1255,17 @@ def followers(doc, names):
 _IMPORT = object()  # _follower_problem: import extrude_bodies itself
 
 
-def _follower_problem(obj, extrude_bodies=_IMPORT):
-    """extrude_bodies: the module when the caller imported it (None: its import failed)."""
+def _follower_problem(obj, extrude_bodies=_IMPORT, modify_bodies=_IMPORT):
+    """extrude_bodies, modify_bodies: the modules when the caller imported them (None: the
+    import failed)."""
+    try:
+        # a Shell, Draft, Scale, Lip, Snap Fit... acting on several bodies
+        if modify_bodies is _IMPORT:
+            from . import modify_bodies
+        if modify_bodies is not None and modify_bodies.followers_of(obj):
+            return modify_bodies.follower_problem(obj)
+    except Exception:
+        pass
     try:
         if extrude_bodies is _IMPORT:
             from . import extrude_bodies

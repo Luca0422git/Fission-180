@@ -311,6 +311,26 @@ class XPanel(unittest.TestCase):
         self.assertTrue(near(local[1], (0.0, 0.0, 0.0, 1.0)))
 
 
+class Seen(unittest.TestCase):
+    """The laser stops only at what is seen of a panel."""
+
+    @staticmethod
+    def half(u, _v):  # (the left half painted, the right half see-through)
+        return 255 if u < 0.5 else 0
+
+    def test_the_painted_part(self):
+        self.assertTrue(core.seen_near(self.half, 0.2, 0.5, 0.2, 0.2))
+
+    def test_the_see_through_part(self):
+        self.assertFalse(core.seen_near(self.half, 0.9, 0.5, 0.2, 0.2))
+
+    def test_a_few_millimetres_beside_it(self):
+        self.assertTrue(core.seen_near(self.half, 0.52, 0.5, 0.2, 0.2))  # (4 mm)
+
+    def test_nothing_painted(self):
+        self.assertFalse(core.seen_near(lambda _u, _v: 0, 0.5, 0.5, 0.2, 0.3))
+
+
 class Typing(unittest.TestCase):
     def test_note(self):
         self.assertTrue(core.needs_typed_name("save_file"))

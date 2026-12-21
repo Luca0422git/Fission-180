@@ -247,6 +247,15 @@ def _exact_text(value, unit):
     return "%.12g" % value
 
 
+# The keys that step a value box's number up and down (as the wheel does)
+_STEP_KEYS = (
+    QtCore.Qt.Key_Up,
+    QtCore.Qt.Key_Down,
+    QtCore.Qt.Key_PageUp,
+    QtCore.Qt.Key_PageDown,
+)
+
+
 class _FractionEnter(QtCore.QObject):
     """Enter after a fraction ("3/4 in", "1 1/2") or a sum ("1/2", "10/2") finishes the
     command at once, as in Fusion. FreeCAD's box spends the first Enter after an expression
@@ -257,8 +266,17 @@ class _FractionEnter(QtCore.QObject):
         super().__init__()
         self.field = field
 
+    def _stepped(self):
+        self.field._stepping = False
+
     def eventFilter(self, obj, event):
         try:
+            if event.type() == QtCore.QEvent.Wheel or (
+                event.type() == QtCore.QEvent.KeyPress and event.key() in _STEP_KEYS
+            ):
+                self.field.settle_typed()
+                self.field._stepping = True
+                QtCore.QTimer.singleShot(0, self._stepped)
             if event.type() == QtCore.QEvent.KeyPress and event.key() in (
                 QtCore.Qt.Key_Return,
                 QtCore.Qt.Key_Enter,
@@ -268,6 +286,15 @@ class _FractionEnter(QtCore.QObject):
                     field._again = False
                     return False
                 key, mods = event.key(), event.modifiers()
+                if field.unreadable():
+                    # what is no value is refused and the dialog stays open, as in Fusion: this
+                    # Enter was also its OK, and the dialog went with the reason (2026-12-21
+                    # hunt)
+                    field.settle_typed()
+                    from .extrude_finish import typed_again
+
+                    typed_again()  # (the next number replaces the value put back)
+                    return True
                 if field._settle_fraction():
                     # this Enter would only make FreeCAD's box rewrite the text: the same
                     # Enter again, now that the box holds a plain value, goes to the dialog
@@ -300,6 +327,9 @@ def _press_again(widget, key, modifiers, field=None):
         field._again = False  # (not sent: the next Enter is a person's again)
 
 
+MOST = 1e9  # the largest number a value box takes (a length: 1000 km)
+
+
 class DistanceField:
     """A plain number typed in the box is in the design's units (mm, inches...; degrees for
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
@@ -309,10 +339,11 @@ class DistanceField:
     def __init__(self, value=0.0, unit="mm", on_change=None):
         self.unit = unit
         self._again = False  # (_FractionEnter: an Enter it sends again)
+        self._stepping = False  # (_FractionEnter: an arrow key or the wheel is being handled)
         self.widget = Gui.UiLoader().createWidget("Gui::QuantitySpinBox")
         self.widget.setProperty("unit", unit)
-        self.widget.setProperty("minimum", -1e9)
-        self.widget.setProperty("maximum", 1e9)
+        self.widget.setProperty("minimum", -MOST)
+        self.widget.setProperty("maximum", MOST)
         self.widget.setProperty("rawValue", float(value))
         # autoNormalize stays on: switched off, the box re-read its own rounded text when
         # it lost the focus ("12.57 mm" for 4*pi), a silent loss of precision. The cost: the
@@ -364,9 +395,89 @@ class DistanceField:
         self._typed = None
         self._quiet = True
         try:
+            self._own_unit()
             self.widget.setProperty("rawValue", float(value))
+            low, high = (float(self.widget.property(p)) for p in ("minimum", "maximum"))
+            if low <= value <= high:
+                # FreeCAD's box reads the text it has just written ("12.35 mm" for 12.34567,
+                # "0.06 in" for 1/16 in) and keeps that: once more, now that the text does not
+                # change, keeps the value itself (2026-12-21 hunt).
+                self.widget.setProperty("rawValue", float(value))
         finally:
             self._quiet = False
+
+    def _own_unit(self):
+        """FreeCAD's box takes on the unit of whatever is typed: after "45 deg" (refused) a
+        length box went on showing its millimetres as "3.00°" (2026-12-21 hunt)."""
+        try:
+            held = self.widget.property("value")
+            if held is not None and held.Unit != App.Units.Quantity("1 " + self.unit).Unit:
+                self.widget.setProperty("unit", self.unit)
+        except Exception:
+            pass
+
+    def settle_typed(self):
+        """The box is about to step (an arrow key, the wheel): what was typed counts first.
+        "5" and the Up key showed 6 and went on giving the dialog 5 (2026-12-21 hunt)."""
+        if self._typed is None:
+            return
+        self._settle()
+        finish = getattr(self.formula_input, "_finished", None)
+        if finish is not None:
+            finish()
+
+    def unreadable(self):
+        """True when what is typed now is no value for this box ("7 5", "nope", "45 deg" for a
+        length). `Name = value` is left to the dialog (it makes the parameter)."""
+        typed = self._typed
+        if not typed or not typed.strip("= ") or _BARE_NUMBER.match(typed):
+            return False
+        from .parameters_core import split_assignment
+
+        if split_assignment(typed)[0] is not None:
+            return False
+        try:
+            self._read(typed)
+            return False
+        except ValueError:
+            return True
+        except Exception:
+            return False
+
+    def before_typing(self):
+        """The value the box held before what is typed in it now (None: not known)."""
+        return self._before if self._typed is not None else self.value()
+
+    def put_back(self):
+        """What was typed is no value: the value from before the typing again. FreeCAD's box
+        had read part of it as a number ("7 5" as 7, "45 deg" as 45 mm) and the dialog's
+        preview had followed (2026-12-21 hunt)."""
+        before = self._before
+        if before is None:
+            return
+        try:
+            shown = float(self.widget.property("rawValue"))
+            self.set_value(before)
+        except RuntimeError:
+            return  # the box went with its dialog
+        owner = getattr(self._on_change, "__self__", None)
+        if (
+            self._on_change is not None
+            and not getattr(owner, "_closed", False)
+            and abs(before - shown) > 1e-12
+        ):
+            self._on_change(before)
+
+    def _refuse(self, reason):
+        """No value: the one from before is put back and the reason said next to the mouse."""
+        self.refused = str(reason)
+        self.put_back()
+        try:
+            from . import commands
+
+            commands.tell(self.refused)
+        except Exception:
+            pass
 
     def _bare(self):
         if self._typed is None or not _BARE_NUMBER.match(self._typed):
@@ -413,17 +524,7 @@ class DistanceField:
         try:
             value = self._read(raw).value
         except ValueError as exc:
-            self.refused = str(exc)
-            before = self._before if self._before is not None else shown
-            self.set_value(before)
-            if alive and abs(before - shown) > 1e-12:
-                self._on_change(before)  # FreeCAD's box had read part of it as a number
-            try:
-                from . import commands
-
-                commands.tell(self.refused)
-            except Exception:
-                pass
+            self._refuse(exc)
             return
         if abs(shown - value) <= 1e-12:
             return
@@ -438,6 +539,7 @@ class DistanceField:
         was taken)."""
         if self._settle_fraction():
             return
+        raw_text = self._typed or ""
         raw = self._typed if self._formula_typed() else None
         typed, self._typed = self._bare(), None
         if raw is not None:
@@ -455,6 +557,10 @@ class DistanceField:
                 return
         except RuntimeError:
             return  # the box went with its dialog
+        if abs(typed) > MOST:
+            # (FreeCAD's box made 1e30 mm "1000.00 mm", 2026-12-21 hunt)
+            self._refuse("%s is too big a value." % raw_text.strip())
+            return
         try:
             self.set_value(typed)
             owner = getattr(self._on_change, "__self__", None)
@@ -492,12 +598,22 @@ class DistanceField:
                 self._on_change(value)
         except RuntimeError:
             pass  # (the box went with its dialog)
+        except ValueError as exc:
+            if self.formula_input is None:  # (else the dialog says why, as for any formula)
+                self._refuse(exc)
+            else:
+                self.refused = str(exc)
+                self.put_back()
         except Exception as exc:
             self.refused = str(exc)
             warn("value box: %s" % exc)
         return True
 
     def _changed(self, *_):
+        if self._stepping and not self._quiet:
+            stepped = getattr(self.formula_input, "stepped", None)
+            if stepped is not None:
+                stepped()
         if not self._quiet and self._on_change:
             self._on_change(self.value())
 
@@ -672,7 +788,8 @@ def handle_size_at(view, point, pixels=None, lo=None, hi=None):
 
     pixels = arrow_box_core.ARROW_PIXELS if pixels is None else pixels
     lo = arrow_box_core.MIN_SIZE if lo is None else lo
-    return arrow_box_core.handle_size(mm_per_pixel(view, point), pixels, lo, hi)
+    scale = pointer.drawn_pixel_mm(view, point) or mm_per_pixel(view, point)  # (VR's own size there)
+    return arrow_box_core.handle_size(scale, pixels, lo, hi)
 
 
 def on_top_root(coin, place):
@@ -1362,6 +1479,7 @@ class TypeOverView:
     def __init__(self, panel):
         self.panel = panel
         self.last = (None, 0.0)
+        self.on_their_way = 0  # keys _filter took that _type has not put in the field yet
         self.targets = []
         self.window = None
         self.filter = _GuardFilter(self)  # a class made once (E8-01, see _MoveFilter)
@@ -1401,7 +1519,11 @@ class TypeOverView:
             panel = self.panel
             if panel is None or getattr(panel, "_closed", True):
                 return False
-            if not isinstance(event, QtGui.QKeyEvent) or not is_value_key(event):
+            if not isinstance(event, QtGui.QKeyEvent):
+                return False
+            if self.on_their_way:
+                return self._follow(event)
+            if not is_value_key(event):
                 return False
             text = event.text()
             if not text or _typing_somewhere() or sketch_open() or _shortcut_key(text):
@@ -1422,12 +1544,34 @@ class TypeOverView:
                 now = time.time()
                 fresh = self.last[0] is not target or now - self.last[1] > self.BURST
                 self.last = (target, now)
-                key = event.key()
-                QtCore.QTimer.singleShot(0, lambda: self._type(target, key, text, fresh))
+                self._send(target, event.key(), text, fresh)
             return True
         except Exception as exc:
             warn("typing over the view: %s" % exc)
             return False
+
+    def _follow(self, event):
+        """A key typed right behind a digit that has not reached its field yet (the program was
+        busy, or a quick hand): it goes the same way, after it. The Enter of "10 Enter" was
+        taken first and refused an empty 0, the m of "10mm" opened Move (2026-12-21)."""
+        if event.modifiers() & (
+            QtCore.Qt.ControlModifier | QtCore.Qt.AltModifier | QtCore.Qt.MetaModifier
+        ):
+            return False
+        event.accept()
+        if event.type() == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
+            self.last = (self.last[0], time.time())
+            self._send(self.last[0], event.key(), event.text(), False)
+        return True
+
+    def _send(self, target, key, text, fresh):
+        self.on_their_way += 1
+
+        def go():
+            self.on_their_way -= 1
+            self._type(target, key, text, fresh)
+
+        QtCore.QTimer.singleShot(0, go)
 
     def _type(self, target, key, text, fresh):
         try:
@@ -1437,8 +1581,9 @@ class TypeOverView:
                 edit = target if _alive(target) else None
                 if edit is None or not edit.isVisible():
                     return
-                edit.setFocus(QtCore.Qt.OtherFocusReason)
-                edit.selectAll()  # the first key replaces the value, like Fusion's box
+                if fresh or not edit.hasFocus():
+                    edit.setFocus(QtCore.Qt.OtherFocusReason)
+                    edit.selectAll()  # the first key replaces the value, like Fusion's box
             else:
                 edit = target.widget.findChild(QtWidgets.QLineEdit)
                 if edit is None:

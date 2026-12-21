@@ -17,10 +17,10 @@ part that was in view vanished.
 2. **A shape that is not closed was invisible after Finish Sketch**: FreeCAD's near-black lines on
    the dark view. They are drawn blue (white when fully constrained), as in the open sketch
    (`sketch_line_look.py`; only what is drawn, the file is untouched). `first_hours_phone_stand` A.
-3. **Nobody said that the shape is not closed.** Extrude asked to click "sketch areas (shaded blue)"
-   when there was none. Extrude, Revolve and Press Pull now say "The shape in Sketch 1 is not closed:
-   its two ends are 10 mm apart. Double-click Sketch 1 in the timeline ..." (`open_outline.py`).
-   `first_hours_phone_stand` B, unit `test_open_outline`.
+3. **Nobody said that the shape is not closed.** Also found and fixed by the `sketch-profiles` hunter
+   with red rings at the open ends: at the merge theirs was kept and mine taken out. Added on top:
+   Press Pull shows the rings and says it too, and Extrude goes on saying it while a distance is typed.
+   `first_hours_phone_stand` B.
 4. **A size typed before anything was picked spun the view away** (FreeCAD's keys 0-6: "3" is the view
    from the right). It goes into the tool's value field now; also when the keyboard was still on the
    Tasks panel after a dialog closed, where the typed size missed every tool's box. With no tool open
@@ -52,9 +52,15 @@ part that was in view vanished.
     `first_hours_careless` B, C.
 14. **Sketch Offset refused -2** ("more than 0"): a minus puts the offset on the other side, as in
     Fusion. `first_hours_box_lid` C.
-15. Dialogs named a sketch by FreeCAD's name ("Sketch001") where the browser says "Sketch 2".
+15. **A number typed fast, or while the program was busy, was lost.** "10mm" and Enter over the 3D
+    view: Enter was taken before the digits (they reach the value box a moment later) and refused
+    an empty 0, and the m opened Move. Keys typed behind a digit now follow it in order
+    (`taskui.TypeOverView._follow`). `first_hours_careless` E; found because `first_hours_cable_clip`
+    and `first_hours_knob` failed at times with three programs side by side.
+16. Dialogs named a sketch by FreeCAD's name ("Sketch001") where the browser says "Sketch 2".
 
-Commits: see `git log origin/develop..hunt/first-hours`.
+Commits: 361e8a55 (1, 2, 3, 4, 6, 9, 10, 14, 16), ef809f29 (5, 7, 8), 6977d3d7 (11, 12, 13), and the
+merge of develop (3, 15).
 
 ## For the merge
 

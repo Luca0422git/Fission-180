@@ -49,6 +49,26 @@ def type_text(text):
             x.tap(_NAMES.get(ch, ch))
 
 
+def type_while_busy(text):
+    """The keys all wait at the X server and reach the program together, as when it is still
+    working (a slow PC) or somebody types fast. Plain keys only, "\n" is Enter."""
+    names = [x.KEYS.get(_NAMES.get(ch, ch)) or x._x11.XStringToKeysym(_NAMES.get(ch, ch).encode()) for ch in text]
+    for sym in names:
+        code = x._x11.XKeysymToKeycode(x._display, sym)
+        for down in (1, 0):
+            x._xtst.XTestFakeKeyEvent(x._display, code, down, 15)  # (ms after the one before)
+    x._x11.XSync(x._display, 0)  # (returns when the last one was played)
+    x._pump(60)
+
+
+def finish_with(text):
+    """Type a value and Enter, and wait until the dialog has gone (a large round first looks
+    for the size that fits)."""
+    type_text(text + "\n")
+    h.wait_for(lambda: panel() is None, "the dialog to close after %s and Enter" % text)
+    h.settle()
+
+
 def key(name, *held):
     """One key: "e", "escape", "delete"; key("z", "ctrl") is Ctrl+Z."""
     x.tap(name, held=held)
@@ -92,8 +112,13 @@ def click_widget(widget, pos=None, twice=False):
     """The real pointer to a widget (its middle, or widget pixel `pos`) and a click. Another
     window over it gets the click, as from a person's mouse: that is a failed check."""
     h.settle()  # (a tab that has just got its name is still moving its x)
-    at_ = widget.mapToGlobal(pos if pos is not None else widget.rect().center())
-    x.move_global(at_)
+    for _i in range(10):
+        at_ = widget.mapToGlobal(pos if pos is not None else widget.rect().center())
+        x.move_global(at_)
+        # moved meanwhile (the palette's note above Finish Sketch got a second line): aim again,
+        # as a person's hand does
+        if widget.mapToGlobal(pos if pos is not None else widget.rect().center()) == at_:
+            break
     top = QtWidgets.QApplication.widgetAt(at_)
     walk = top
     while walk is not None and walk is not widget:

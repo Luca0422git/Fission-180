@@ -399,6 +399,96 @@ class BusyFission180(unittest.TestCase):
         self.assertEqual(bridge.calls, ["get_timeline", "get_timeline"])
 
 
+class LongCallBridge:
+    """Fission 180 working on one long call (a 66 MB save: over 2 minutes, the 2026-12-20
+    report): /call answers after `delay` seconds; meanwhile /status says it works on that
+    call (its call_id) when `says_working`, else on nothing."""
+
+    def __init__(self, key, delay, says_working=True):
+        self.key = key
+        self.calls = []
+        self.current = None
+        owner = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                data = self.rfile.read(length)
+                if self.path.startswith(bridge_core.STATUS_PATH):
+                    status = None
+                    if says_working and owner.current is not None:
+                        status = {"tool": owner.current[0], "call_id": owner.current[1]}
+                    body = json.dumps(bridge_core.status_answer(status)).encode("utf-8")
+                else:
+                    tool, _args, call_id = bridge_core.decode_call(data)
+                    owner.calls.append(tool)
+                    owner.current = (tool, call_id)
+                    time.sleep(delay)
+                    owner.current = None
+                    body = bridge_core.encode_result(bridge_core.result("answered %s" % tool))
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:
+                    pass
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class LongCalls(unittest.TestCase):
+    """A call that takes longer than the time-out is waited for while Fission 180 says it is
+    still working on that very call (the 2026-12-20 report: "save of the 66 MB design took
+    more than 120 s, so the tool reported 'answer lost' even though the save finished")."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bridge_file = bridge_core.bridge_path(self.tmp.name)
+
+    def client(self, **kwargs):
+        key = bridge_core.make_key()
+        bridge = LongCallBridge(key, **kwargs)
+        self.addCleanup(bridge.close)
+        bridge_core.write_bridge_file(self.bridge_file, bridge_core.bridge_info(bridge.port, key))
+        client = fission180_mcp.BridgeClient(self.bridge_file, timeout=0.5, retry_wait=0.01)
+        client.still_every = 0.2
+        return client, bridge
+
+    def test_a_long_call_still_worked_on_is_answered(self):
+        client, bridge = self.client(delay=2.0)
+        answer = client.call_tool("save", {}, call_id="s-1")
+        self.assertFalse(answer["is_error"], answer)
+        self.assertEqual(answer["text"], "answered save")
+        self.assertEqual(bridge.calls, ["save"])
+
+    def test_patience_has_an_end(self):
+        client, bridge = self.client(delay=3.0)
+        client.patience = 1.0
+        answer = client.call_tool("save", {}, call_id="s-2")
+        self.assertTrue(answer["is_error"])
+        self.assertIn("may or may not have been applied", answer["text"])
+
+    def test_without_word_from_fission180_it_is_lost_as_before(self):
+        client, bridge = self.client(delay=2.0, says_working=False)
+        answer = client.call_tool("save", {}, call_id="s-3")
+        self.assertTrue(answer["is_error"])
+        self.assertIn("may or may not have been applied", answer["text"])
+        self.assertEqual(bridge.calls, ["save"])
+
+
 class FrozenBridge:
     """Fission 180 with its window's thread stuck holding all of its Python (a hang inside a
     graphics driver: even the bridge's own thread cannot answer): requests are taken (the

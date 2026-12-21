@@ -44,6 +44,18 @@ ERROR = "error"  # something failed (a step of the design in a recompute)
 PROMPT = "prompt"  # the sketch tool's prompt (steady)
 READOUT = "readout"  # the selection read-out (steady)
 WARN_KINDS = (REFUSAL, WARNING, ERROR)  # shown in the warning colour (and a short buzz)
+# What commands.tell says when something WAS done ("Saved Box (v1)"): most of what it says is why
+# nothing happened, so everything else counts as a refusal
+_DONE = re.compile(r"(Saved |Exported |Copied\b|Video saved|Flat pattern saved|Compute All: .*all computed"
+                   r"|Project: |Intersect: |Base feature: )")
+
+
+def tell_kind(text):
+    """The kind of a commands.tell message: INFO for good news (a save looked like a warning, with
+    its buzz), else REFUSAL."""
+    return INFO if _DONE.match(text or "") else REFUSAL
+
+
 _RANK = {INFO: 0, PROMPT: 0, READOUT: 0, REFUSAL: 1, WARNING: 2, ERROR: 3}
 
 # how long a message shows (seconds): BASE_S and PER_CHAR_S a character (reading time), at least

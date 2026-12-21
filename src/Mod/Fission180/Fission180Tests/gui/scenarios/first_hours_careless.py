@@ -7,7 +7,8 @@ A  Ctrl+S in the middle of a sketch: the Save window; Save, and the sketch is op
 B  E, 0, Enter: refused; -5 typed next replaces the 0 (it read "0-5"): 5 down.
 C  Edit Extrude: abc, Enter: refused in words; 10 typed next replaces it (it read "abc10").
 D  H (Hole) and Esc, F and Esc, Q and Esc: nothing made, nothing open, no undo step more.
-E  E with nothing left to extrude: the number typed is not lost and nothing is made.
+E  E with nothing left to extrude: the number typed is not lost and nothing is made. Then a face,
+   and "10mm" and Enter typed while the program is busy: made (Enter came before the digits).
 F  The Undo button to the very beginning and past it, then Redo to the end: the same part.
 """
 
@@ -110,6 +111,21 @@ def c_replaced():
     b.close_tool()
 
 
+def e_typed_ahead():
+    """E, a face, "10mm" and Enter typed while the program was still busy: Enter was taken
+    before the digits (which reach the value box a moment later), and refused the empty 0."""
+    b.key("e")
+    h.settle()
+    b.on_part(-20, 0, 0)
+    h.settle()
+    b.type_while_busy("10mm\n")
+    h.settle()
+    h.check("E 10mm and Enter typed ahead: made", b.panel() is None and b.near(b.volume(), 2 * s["volume"], 0.01),
+            (b.volume(), s["volume"], b.said()))
+    b.close_tool()
+    s["volume"] = b.volume()
+
+
 def f_to_the_start():
     for _i in range(40):
         if not App.ActiveDocument.UndoNames:
@@ -131,6 +147,6 @@ def f_to_the_start():
 
 h.run(
     "first_hours_careless",
-    [a_sketch, a_back, b_zero, b_down, c_replaced, f_to_the_start],
+    [a_sketch, a_back, b_zero, b_down, c_replaced, e_typed_ahead, f_to_the_start],
     paced_by="state",
 )

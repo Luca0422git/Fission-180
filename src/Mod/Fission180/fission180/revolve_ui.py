@@ -703,11 +703,13 @@ class _RegionPicker(profile_pick.ProfilePicker):
     """Extrude's profile picker, except that a click on a line (an axis line or a sketch
     line / part edge under the mouse) is left to the axis: in Revolve those are axes."""
 
-    def __init__(self, view, sketches, on_pick, occluder=None, on_line=None, paused=None):
+    def __init__(self, view, sketches, on_pick, occluder=None, on_line=None, paused=None,
+                 open_ends=()):  # fmt: skip
         self._on_line = on_line
         self._paused = paused  # () -> True while another box (Type To's object) waits
         # through: a shown sketch's profile wins over the body in front of it (Fusion)
-        super().__init__(view, sketches, on_pick, occluder=occluder, through=True)
+        super().__init__(view, sketches, on_pick, occluder=occluder, through=True,
+                         open_ends=open_ends)  # fmt: skip
 
     def _is_paused(self):
         try:
@@ -1398,10 +1400,10 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
             self._recompute()
         elif self.profiles:
             self._check_picks()
-        elif not self.editing:
-            from . import open_outline
-
-            self.message.setText(open_outline.hint(self.doc))
+        else:
+            why = self._why_nothing()
+            if why:
+                self.message.setText("⚠ " + why)
 
     def _next_field(self):
         """Fusion moves on to the box that still needs a pick."""
@@ -1465,9 +1467,28 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
                 occluder=self._occluder,
                 on_line=self._line_under_mouse,
                 paused=lambda: self._picking_to() or self.active == "bodies",
+                open_ends=self._offered_sketches(sketches),
             )
         except Exception as exc:
             warn("profile shading unavailable: %s" % exc)
+
+    def _offered_sketches(self, sketches=None):
+        """The sketches a new revolve is meant for (as ExtrudePanel._offered_sketches)."""
+        from . import sketch_open_ends
+
+        if self.from_sketch is not None:
+            return [self.from_sketch]
+        if sketches is None:
+            sketches = profile_pick.candidate_sketches(self.body)
+        return sketch_open_ends.unused(sketches)
+
+    def _why_nothing(self):
+        """Why there is no area to pick (an open outline...), or ""."""
+        from . import sketch_open_ends
+
+        if self.editing:
+            return ""
+        return sketch_open_ends.why_nothing(self._offered_sketches())
 
     def _axis_length(self, sketches):
         """Half the length of the drawn origin axes: past the part and the sketches."""
@@ -2494,9 +2515,7 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
             return False
         if self.target is None:
             if not self.profiles:
-                from . import open_outline
-
-                text = open_outline.hint(self.doc) or (
+                text = self._why_nothing() or (
                     "Pick a profile first: click inside a sketch area or on a flat face."
                 )
             elif self.axis is None:

@@ -25,7 +25,7 @@ import json
 import os
 import time
 
-from . import versions
+from . import os_files, versions
 
 VERSION = 1
 CAP = 50  # designs remembered (pinned ones always stay)
@@ -344,7 +344,7 @@ def load_thumbnail(path, key, cache_dir, stat=os.stat, sidecar=None):
         temp = target + ".tmp"
         with open(temp, "wb") as handle:
             handle.write(data)
-        os.replace(temp, target)
+        os_files.replace_file(temp, target)
     except OSError:
         pass  # (no cache: the picture is still shown)
     return status, mtime, data

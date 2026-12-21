@@ -5,7 +5,7 @@ first-hours). Real mouse and keyboard, a new install's settings.
 A  XZ, L, six lines of the side, Esc: 10 mm are missing at the back. Finish Sketch: the sketch
    can still be seen (its lines are blue, not FreeCAD's near-black on the dark view); the
    file's own LineColor is untouched and Undo has nothing new.
-B  E: Extrude says the shape in Sketch 1 is not closed, how far its ends are apart and what to
+B  E: Extrude says the shape in Sketch 1 is open, where (the red rings) and what to
    do; OK and a number typed keep saying it. Revolve and Press Pull say it too.
 C  The sketch opened again from the timeline, the missing line drawn, Finish Sketch, E, 50:
    the stand.
@@ -62,8 +62,8 @@ def a_seen():
 def says_open(where):
     text = b.said()
     h.check("B %s says the shape is open and what to do" % where,
-            "The shape in Sketch 1 is not closed: its two ends are 10 mm apart" in text
-            and "Double-click Sketch 1 in the timeline" in text, text)
+            "Sketch 1 has no closed area: its outline is open at the 2 red rings" in text
+            and "Edit the sketch and join the ends there" in text, text)
 
 
 def escape():

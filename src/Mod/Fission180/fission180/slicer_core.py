@@ -17,6 +17,8 @@ import ntpath
 import posixpath
 import re
 
+from . import os_files
+
 OTHER = "other"  # "Other... (pick the program)": Fusion's Custom print utility
 FILE_ONLY = "file"  # "Save file only": Fusion's Export (no utility)
 OTHER_LABEL = "Other... (pick the program)"
@@ -264,8 +266,8 @@ def check_program(program, is_file, is_dir=None):
 
 def launch_command(program, files, platform):
     """(program, arguments) that open the files in the slicer. A macOS .app goes through
-    `open -a`; a Windows shortcut (.lnk) or batch file through `cmd /c start`, which is what
-    a double click does; anything else gets the files as its arguments."""
+    `open -a`; anything else gets the files as its arguments (a Windows shortcut or batch
+    file too, but Windows opens it: opened_by_windows)."""
     program = (program or "").strip()
     if not program:
         raise ValueError(NO_PROGRAM)
@@ -274,9 +276,21 @@ def launch_command(program, files, platform):
     lower = program.lower()
     if key == "mac" and lower.endswith(".app"):
         return "open", ["-a", program] + files
-    if key == "win" and lower.endswith((".lnk", ".bat", ".cmd")):
-        return "cmd", ["/c", "start", "", program] + files
     return program, files
+
+
+def opened_by_windows(program, platform):
+    """A Windows shortcut (.lnk) or batch file is no program of its own: Windows' shell opens it
+    (os.startfile), as a double click does. (`cmd /c start` cut the command in two at an "&" in
+    the file's name and flashed a console window.)"""
+    return platform_key(platform) == "win" and (program or "").strip().lower().endswith(
+        (".lnk", ".bat", ".cmd")
+    )
+
+
+def windows_arguments(files):
+    """The files as one text of quoted arguments for os.startfile."""
+    return " ".join('"%s"' % f for f in files)
 
 
 def slicer_name(target, found, other_program=""):
@@ -302,7 +316,7 @@ def print_name(design, labels):
     """The print file's name: the body's name for one body, the design's for several."""
     name = labels[0] if len(labels) == 1 else design
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", (name or "").strip()).strip(". ")
-    return cleaned or "part"
+    return os_files.usable(cleaned) or "part"
 
 
 def free_path(path, exists):

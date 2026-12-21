@@ -98,8 +98,7 @@ def edge(size):
     h.settle()
     b.key("f")
     h.settle()
-    b.type_text("%d\n" % size)
-    h.settle()
+    b.finish_with("%d" % size)
 
 
 def d_held():

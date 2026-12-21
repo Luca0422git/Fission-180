@@ -23,7 +23,7 @@ import platform
 import sys
 import time
 
-from . import RECENT, __version__, commands, log, warn
+from . import RECENT, __version__, commands, log, os_files, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 from . import report_core as core
@@ -399,7 +399,7 @@ class ReportDialog(QtWidgets.QDialog):
             self.say("Saved: %s" % path)
         except Exception as exc:
             warn("report: save: %s" % exc)
-            self.say("Could not save the report: %s" % exc)
+            self.say("Could not save the report: %s" % os_files.problem(exc))
 
     def on_open(self):
         try:

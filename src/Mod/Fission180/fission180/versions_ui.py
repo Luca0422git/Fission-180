@@ -33,7 +33,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, dialog_enter, log, theme, ui_icon, versions as core, warn
+from . import commands, dialog_enter, log, os_files, theme, ui_icon, versions as core, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 
@@ -544,7 +544,7 @@ class SaveDialog(QtWidgets.QDialog):
                     self.message.setText(refusal)
                     return
                 target = os.path.join(os.path.dirname(path), new)
-                os.replace(path, target)
+                os_files.rename_folder(path, target)
                 item.setText(0, new)
                 item.setData(0, QtCore.Qt.UserRole, target)
                 log("renamed the folder %s to %s" % (path, target))
@@ -630,6 +630,10 @@ class SaveDialog(QtWidgets.QDialog):
                 self.message.setText(
                     "The folder %s cannot be written. Choose another one." % folder
                 )
+                return
+            long = os_files.too_long(folder, name, core.DESIGN_SUFFIX)
+            if long:
+                self.message.setText(long)
                 return
             path = core.design_path(folder, name)
             doc = App.getDocument(self.doc_name) if self.doc_name in App.listDocuments() else None
@@ -1767,7 +1771,7 @@ class Recovery:
                 self._own_moves += doc_epoch.value() - before
             if not os.path.isfile(tmp):
                 raise RuntimeError("FreeCAD wrote no copy")
-            os.replace(tmp, copy)
+            os_files.replace_file(tmp, copy)
             core.write_recovery_sidecar(self.folder, key, doc.Label, doc.FileName, self.session)
             self.written += 1
             try:
@@ -2316,7 +2320,7 @@ def move_folder(folder, target_parent):
             _new, changed = core.move_design(design, there, project_folder(), use_git(), fallback)
             updated += [c for c in changed if c not in updated]
         for source, target in plan["files"]:
-            os.replace(source, target)
+            os_files.move_path(source, target)
         _remove_empty_tree(folder)
         log("moved the folder %s to %s" % (folder, plan["root"]))
         where = os.path.basename(os.path.normpath(target_parent)) or target_parent
@@ -2446,7 +2450,7 @@ def delete_folder(folder, root=None, parent=None):
             trash_root = root if core.inside(root, folder) else os.path.dirname(folder)
             trash = os.path.join(trash_root, core.TRASH_FOLDER)
             os.makedirs(trash, exist_ok=True)
-            os.replace(folder, os.path.join(trash, core.unique_name(trash, name)))
+            os_files.move_path(folder, os.path.join(trash, core.unique_name(trash, name)))
             where = "the trash folder (%s)" % trash
         log("deleted the folder %s: moved to %s" % (folder, where))
         try:
@@ -2491,7 +2495,7 @@ def keep_conflict_copy(copy, original, root=None):
                 raise core.StoreError("Close %s first." % core.design_name(path))
         if os.path.exists(original):
             core.trash_design(original, root or project_folder())
-        os.replace(copy, original)
+        os_files.replace_file(copy, original)
         log("kept %s as %s (the other one is in the trash folder)" % (copy, original))
         commands.tell(
             "%s is the design now; the other one is in the %s folder."
@@ -2540,86 +2544,6 @@ def _to_front(name):
         warn("could not bring %s to the front: %s" % (name, exc))
 
 
-KEEP_FRONT_MS = 1500  # how long after an Open the menu's late focus return is looked for
-MENU_RETURN_S = 0.25  # a tab coming in front this soon after the menu closed: the menu's doing
-_keep = {"slot": None}
-
-
-def _keep_in_front(name):
-    """The menu that asked for Open (the browser's row menu) gives the keyboard back to the tab
-    it came from when it closes, and on CI that came after the singleShot(0) above: Cart took
-    the active design back from Wheel (exchange_get_latest L6, 2026-12-21). So for a moment, a
-    tab of another design that comes in front within MENU_RETURN_S of that menu closing gives
-    way to the design just opened. A tab chosen later (a click, the person's own switch) is
-    left alone. Nothing happens when no menu asked. Never raises."""
-    try:
-        import time
-
-        from .compat import QtCore, QtWidgets
-
-        menu = QtWidgets.QApplication.activePopupWidget()
-        mdi = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
-        if menu is None or mdi is None:
-            return
-        _stop_keeping()
-        state = {"hidden": None, "left": 1}
-
-        class _Hidden(QtCore.QObject):
-            # (its state is an attribute, never a name of this function: a Qt class whose
-            # methods use them is a reference loop PySide never frees, E8-01)
-            state = None
-
-            def eventFilter(self, obj, event):
-                try:
-                    if event.type() == QtCore.QEvent.Hide and self.state is not None:
-                        self.state["hidden"] = time.monotonic()
-                except Exception:
-                    pass
-                return False
-
-        watcher = _Hidden()
-        watcher.state = state
-        menu.installEventFilter(watcher)
-
-        def activated(sub):
-            try:
-                hidden = state["hidden"]
-                if sub is None or hidden is None or state["left"] <= 0 or name not in App.listDocuments():
-                    return
-                active = App.ActiveDocument
-                if active is None or active.Name == name:
-                    return
-                if time.monotonic() - hidden <= MENU_RETURN_S:
-                    state["left"] -= 1
-                    QtCore.QTimer.singleShot(0, lambda: _to_front(name))
-                else:
-                    _stop_keeping()  # (switched by hand: left alone)
-            except Exception as exc:
-                warn("keeping %s in front: %s" % (name, exc))
-
-        mdi.subWindowActivated.connect(activated)
-        _keep["slot"] = (mdi, activated, menu, watcher)
-        QtCore.QTimer.singleShot(KEEP_FRONT_MS, lambda: _stop_keeping(activated))
-    except Exception as exc:
-        warn("keeping %s in front: %s" % (name, exc))
-
-
-def _stop_keeping(slot=None):
-    held = _keep.get("slot")
-    if held is None or (slot is not None and held[1] is not slot):
-        return
-    _keep["slot"] = None
-    mdi, activated, menu, watcher = held
-    try:
-        mdi.subWindowActivated.disconnect(activated)
-    except Exception:
-        pass
-    try:
-        menu.removeEventFilter(watcher)
-    except Exception:
-        pass
-
-
 def open_design(path):
     """Open a design from the Data Panel (bring it to the front if it is open already). A
     STEP / IGES file opens as a new design with its components (Fusion opens an uploaded
@@ -2646,7 +2570,6 @@ def open_design(path):
                 QtCore.QTimer.singleShot(0, lambda name=existing.Name: _to_front(name))
             except Exception:
                 pass
-            _keep_in_front(existing.Name)
             gd = gui_doc(existing)
             if gd is not None and gd.ActiveView is not None:
                 try:
