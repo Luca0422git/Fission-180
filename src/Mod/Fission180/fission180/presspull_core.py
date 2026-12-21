@@ -347,6 +347,26 @@ def _moving(base, faces, distance, refine, report, pieces):
         check_result(base, rerounded, distance)
         return rerounded
 
+    # flat faces of an all-flat part (or every face of the part): their planes moved, the
+    # neighbours carried on to meet them (presspull_planes.py; the slabs below left a step
+    # along every edge of a polyhedron offset all over, and filled in a slanted neighbour)
+    from . import presspull_planes
+
+    try:
+        flat = presspull_planes.press_pull(base, faces, distance)
+        if flat is not None and refine:
+            flat = merge_faces.refined(flat)
+        if flat is not None:
+            check_result(base, flat, distance)
+            if pieces is not None:  # the material moved, for the dialog's red preview
+                slabs = [slab(face, distance) for face in faces]
+                pieces.append(slabs[0] if len(slabs) == 1 else slabs[0].multiFuse(slabs[1:]))
+            return flat
+    except PressPullError:
+        pass
+    except Exception:
+        pass
+
     # many faces in separate places: piece by piece (presspull_local.py; a piece that needs a
     # note or cannot be done sends the whole part the plain way)
     from . import presspull_local

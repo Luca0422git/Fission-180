@@ -1880,6 +1880,17 @@ def offset_faces(faces, distance, offset_type="sharp"):
         except SurfaceError:
             raise
         except Exception as exc:
+            probe = math.copysign(min(OFFSET_PROBE, abs(d) / 2.0), d)
+            if not _offsets_at(piece, probe, join) and not _offsets_at(piece, probe, 2 - join):
+                # (not the distance: OpenCASCADE gives up on these faces at any distance, a
+                # display-stack envelope's spline sides cut by flat faces, 2026-12-20)
+                raise SurfaceError(
+                    "FreeCAD's geometry kernel cannot offset these faces: it gives up even at "
+                    "%g mm, with sharp or rounded corners, so no distance works here. It "
+                    "happens where flat faces meet a curved face at a corner, as an Intersect "
+                    "or a cut across a curved side leaves them. Offset the faces before that "
+                    "step, or a few faces at a time." % abs(probe)
+                )
             if join == 2:
                 raise SurfaceError(
                     "These faces cannot be offset by %g mm with sharp corners (%s). Try "
@@ -1891,6 +1902,18 @@ def offset_faces(faces, distance, offset_type="sharp"):
             )
         out.extend(result.Faces)
     return surface_result(sew(out))
+
+
+OFFSET_PROBE = 0.01  # mm: the shortest offset asked, to tell the distance from the faces
+
+
+def _offsets_at(piece, d, join):
+    """True when OpenCASCADE offsets `piece` by `d` with that join (a valid result)."""
+    try:
+        result = piece.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
+        return not result.isNull() and bool(result.Faces) and result.isValid()
+    except Exception:
+        return False
 
 
 def _folded(piece, result, d):

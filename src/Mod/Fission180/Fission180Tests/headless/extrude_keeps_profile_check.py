@@ -20,6 +20,14 @@ C  An extrude of one picked area (the dialog's way): a line across another area,
    says the profile is gone, in words.
 D  Saved and opened again: the AI's extrude still keeps its areas; an old whole-sketch
    extrude builds the same as before.
+E  A sketch drawn again (2026-12-21 report, issues 3 and 13): an AI Intersect extrude of a
+   plan sketch whose curves were all deleted and drawn anew keeps the whole sketch (before:
+   it became "Sketch2.InternalFace1"); a cut that took its areas (a line drawn beside) and
+   whose rectangle was then drawn again elsewhere takes the whole sketch again (before: "a
+   sketch profile it was made from is gone"; the line beside is open, so: the area the whole
+   sketch covers now); an XZ sketch of two areas in another body,
+   taken as its areas, leaves the new bodies where they were (before: turned 90 degrees
+   about X and moved).
 """
 
 import math
@@ -39,7 +47,8 @@ def _print(ok, what):
 def main():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
     for case in (case_ai_sketch, case_ai_projected, case_ai_revolve, case_old_rules,
-                 case_picked_area, case_reopened):
+                 case_picked_area, case_reopened, case_redrawn_intersect, case_redrawn_cut,
+                 case_other_body_areas):
         try:
             case()
         except Exception as exc:
@@ -256,3 +265,68 @@ def case_reopened():
     _print(same(body_volume(), old) and not failing() and profile_subs(feature) in ([], [""]),
            "D an old whole-sketch extrude opens and rebuilds the same (%.3f, was %.3f; profile %s)"
            % (body_volume(), old, profile_subs(feature)))
+
+
+# -- E ---------------------------------------------------------------------------------------------
+def _box(name="Body"):
+    box = doc().getObject(name).Shape.BoundBox
+    return tuple(round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax))
+
+
+def _all_curves(sketch):
+    return list(range(len(doc().getObject(sketch).Geometry)))
+
+
+def case_redrawn_intersect():
+    call("new_design", {"name": "Envelope"})
+    call("create_sketch", {"plane": "XZ", "geometry": [{"rect": [0, 0, 40, 20]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 30, "operation": "new_body"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"polyline": [[5, 5], [35, 5], [35, 25], [5, 25]]}]})
+    text, error = call("extrude", {"profile": "Sketch2", "distance": 50, "operation": "intersect",
+                                   "direction": "symmetric"})
+    _print(not error and same(body_volume(), 12000.0), "E an Intersect of a plan sketch: %s" % text[:100])
+    call("sketch_delete", {"sketch": "Sketch2", "curves": _all_curves("Sketch2")})
+    call("add_to_sketch", {"sketch": "Sketch2", "geometry": [
+        {"polyline": [[10, 2], [30, 2], [30, 28], [10, 28]]}]})
+    feature = doc().getObject("Extrude2")
+    subs = [s for _o, sub in feature.Profiles for s in (sub or [""])]
+    _print(subs == [""], "E ... its curves deleted and drawn anew: it keeps the whole sketch: %s" % subs)
+    _print(not failing() and _box() == (10, 2, 0, 30, 28, 20) and same(body_volume(), 10400.0),
+           "E ... and takes the new outline, in place: %s %.1f (failing %s)"
+           % (_box(), body_volume(), failing()))
+
+
+def case_redrawn_cut():
+    call("new_design", {"name": "Cut"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 40, 20]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 10})
+    call("create_sketch", {"plane": "XY", "offset": 10, "geometry": [{"rect": [5, 5, 15, 15]}]})
+    text, error = call("extrude", {"profile": "Sketch2", "distance": 4, "operation": "cut", "flip": True})
+    _print(not error and same(body_volume(), 8000.0 - 400.0), "E a pocket cut: %s" % text[:100])
+    call("add_to_sketch", {"sketch": "Sketch2", "curves": [{"line": [30, 0, 30, 20]}]})
+    feature = doc().getObject("Extrude2")
+    _print(profile_subs(feature) not in ([], [""]) and same(body_volume(), 7600.0),
+           "E ... a line drawn beside: it takes its area (%s)" % profile_subs(feature))
+    rect = [i for i, g in enumerate(doc().getObject("Sketch2").Geometry) if abs(g.StartPoint.x - 30) > 1e-6]
+    call("sketch_delete", {"sketch": "Sketch2", "curves": rect})
+    call("add_to_sketch", {"sketch": "Sketch2", "geometry": [{"rect": [22, 5, 28, 15]}]})
+    _print(not failing() and len(profile_subs(feature)) == 1,
+           "E ... the pocket drawn again elsewhere: the cut takes what the whole sketch covers"
+           " again (the line beside is open: its area): %s (failing %s)" % (profile_subs(feature), failing()))
+    _print(same(body_volume(), 8000.0 - 240.0), "E ... and cuts the new pocket: %.1f" % body_volume())
+
+
+def case_other_body_areas():
+    call("new_design", {"name": "Pods"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 5, 5]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 5, "operation": "new_body"})
+    call("create_sketch", {"plane": "XZ", "offset": -10, "geometry": [
+        {"rect": [0, 0, 40, 20]}, {"rect": [50, 0, 60, 20]}]})
+    call("extrude", {"profile": "Sketch2", "distance": 30, "operation": "new_body"})
+    made = [o.Name for o in doc().Objects if o.TypeId == "PartDesign::Body"][1:]
+    before = [_box(name) for name in made]
+    call("add_to_sketch", {"sketch": "Sketch2", "curves": [{"line": [70, 0, 70, 30]}]})
+    after = [_box(name) for name in made]
+    _print(len(made) == 2 and after == before and not failing(),
+           "E two areas of another body's XZ sketch: the new bodies stay where they were: %s (was %s)"
+           % (after, before))
