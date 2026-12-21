@@ -19,7 +19,8 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
-from fission180 import data_panel_core, export, export_usd, os_files, slicer_core, update_core  # noqa: E402
+from fission180 import data_panel_core, export, export_usd, os_files  # noqa: E402
+from fission180 import scripts_core, slicer_core, update_core  # noqa: E402
 from fission180 import versions as v  # noqa: E402
 
 REAL_REPLACE = os.replace
@@ -195,6 +196,20 @@ class HeldFiles(Scratch):
         design = self.write("Part.FCStd", "design")
         with self.assertRaises(v.StoreError):
             v.rename_design(design, "a" * 240)
+
+
+    def test_scripts_saved_by_windows_editors(self):
+        code = "word = 'Pièce'\n"
+        for name, data in (
+            ("plain.py", code.encode("utf-8")),
+            ("notepad.py", b"\xef\xbb\xbf" + code.replace("\n", "\r\n").encode("utf-8")),
+            ("ansi.py", ("# -*- coding: cp1252 -*-\n" + code).encode("cp1252")),
+        ):
+            with open(self.path(name), "wb") as handle:
+                handle.write(data)
+            space = {}
+            exec(scripts_core.program_code(self.path(name)), space)
+            self.assertEqual(space["word"], "Pièce", name)
 
 
 class ReservedNames(unittest.TestCase):

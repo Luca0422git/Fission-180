@@ -3552,7 +3552,8 @@ def _default_folder(doc):
             return os.path.dirname(doc.FileName)
     except Exception:
         pass
-    docs = os.path.join(os.path.expanduser("~"), "Documents")
+    # (as the system names it: on Windows OneDrive often holds Documents, not the home folder)
+    docs = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DocumentsLocation)
     return docs if os.path.isdir(docs) else os.path.expanduser("~")
 
 
