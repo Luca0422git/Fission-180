@@ -590,7 +590,8 @@ TIPS = {
     "Fission180_SketchOffset": {
         "summary": "Draw a copy of curves at a set distance, inside or outside.",
         "what": "Makes a parallel copy of a chain of curves a set distance away, keeping sharp "
-        "corners sharp. Use it for walls, gaskets and rims. The distance stays a dimension.",
+        "corners sharp. Use it for walls, gaskets and rims. The distance stays a dimension "
+        "(for lines, arcs and circles).",
         "steps": [
             "Click the curves to offset (Chain Selection takes the joined ones).",
             "Drag, or type the distance.",
@@ -598,7 +599,8 @@ TIPS = {
             "Click OK.",
         ],
         "tips": [
-            "Lines, arcs and circles only; untick Chain Selection to leave a spline out.",
+            "The offset of a spline or an ellipse stays as made: change the original, then "
+            "offset it again.",
         ],
         "picture": "sketch_offset.png",
     },

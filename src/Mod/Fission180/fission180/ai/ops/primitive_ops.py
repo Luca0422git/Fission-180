@@ -196,17 +196,18 @@ def _path(builder, step):
 
     spec = step["path"]
     chain = step.get("chain", True)
+    corners = step_rules.chains_corners(step)
     if "edges" in spec:
         tip = builder._tip()
         names = selectors.select(tip.Shape, spec["edges"], "edges")
         if not names:
             raise BuildError("sf_pipe %r: the edge selector picked nothing" % step["id"])
-        return pipe.expand([(tip, n) for n in names], chain)
+        return pipe.expand([(tip, n) for n in names], chain, corners)
     sketch = builder.objects.get(spec["sketch"])
     if sketch is None or builder.ops.get(spec["sketch"]) != "sketch":
         raise BuildError("sf_pipe %r: 'sketch' must name a sketch step" % step["id"])
     edge = sketch_edge(sketch, spec, "sf_pipe %r" % step["id"], "Edge1")
-    return pipe.expand([(sketch, edge)], chain)
+    return pipe.expand([(sketch, edge)], chain, corners)
 
 
 def op_sf_pipe(self, step):
