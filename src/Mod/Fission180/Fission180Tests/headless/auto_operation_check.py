@@ -721,6 +721,18 @@ def ai_extrude_bodies():
         not got["is_error"] and count == 3 and "reached no shown body" in got["text"],
         "join in the air: a new body, said (%d bodies): %s" % (count, got["text"][:300]),
     )
+    # the first solid of an empty body (new_body) goes into it, even touching B
+    call("new_body", {})
+    empty = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][-1]
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [40, 0, 45, 10]}]})
+    got = call("extrude", {"profile": doc.Objects[-1].Name, "distance": 5})
+    _print(
+        not got["is_error"]
+        and abs(empty.Shape.Volume - 250.0) < 1e-6
+        and abs(b.Shape.Volume - 690.0) < 1e-6,
+        "an empty body's first extrude touching B fills it: %.1f mm3 (250), B %.1f (690)"
+        % (empty.Shape.Volume, b.Shape.Volume),
+    )
     App.closeDocument(doc.Name)
 
 

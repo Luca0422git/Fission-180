@@ -158,13 +158,26 @@ FreeCAD's way; edited in its dialog it keeps its side (the scenario's last three
 older box on the Front plane lies from -10 to 0, its arrow points to -Y, a new height of 15
 gives -15 to 0).
 
+**The AI's extrude acts on what it reaches** (step rules 7, 0.1.0-beta.4.5.4): a join, cut
+or intersect that names no bodies acts on the shown bodies the extrusion passes through (a
+Join: or touches), as the dialog's Bodies to Cut / Join row starts and as Fusion's Extrude
+does; a Join keeps to the bodies of the component the AI works in (rule 4) and makes a new
+body, said in the answer, when it reaches none. Before, it acted on the profile's own body
+only: the 2026-12-20 report's Join drawn into body B while body A was active made a new body
+("Body8") and the answer then asked for that body to be named. Checked:
+`auto_operation_check.ai_extrude_bodies` (B grows by the overlap, a cut through B with A
+active cuts B, a join in the air is a new body with the reason).
+
 **The AI tools** count the Front plane as the dialogs do since 2026-12-18 (Luca: "Yes match
 the dialogs"): their calls are built with the step language's rules 6
 (`ai/ops/step_rules.py`): a sketch's or plane's offset from XZ, an extrude of a sketch on XZ
 (the sketch marked as the Extrude dialog marks it), a Box, Cylinder or Coil height (the
 `"front"` note; the call's x / y stay X / Z), a Gear thickness and a Rib's One Side go to +Y.
-`get_sketch` reports a sketch's own normal as saved (FreeCAD's, -Y on XZ) and, beside it,
-`extrudes_toward`: where a new extrude goes. Auto Timeline hands out plans in the same way
+`get_sketch` reports as a sketch's normal the side its offset and a new extrude count (+Y on
+XZ; since 0.1.0-beta.4.5.4, before it was the normal as saved, -Y, which the 2026-12-20 report
+found contradicting the sketch's origin and `extrudes_toward`), the saved one as `own_normal`
+when it differs, and `extrudes_toward`: where a new extrude goes. Auto Timeline hands out
+plans in the same way
 (`recognize_core.front_plan`). A step that does not say which rules it follows (every golden
 model, every step list written before) still counts along FreeCAD's normal, -Y, so it builds
 what it always built (`_along_plane_normal` keeps turning its options on a marked sketch).

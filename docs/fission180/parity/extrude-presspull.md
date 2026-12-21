@@ -174,7 +174,8 @@ the dialogs"): their calls are built with the step language's rules 6
 `get_sketch` reports as a sketch's normal the side its offset and a new extrude count (+Y on
 XZ; since 0.1.0-beta.4.5.4, before it was the normal as saved, -Y, which the 2026-12-20 report
 found contradicting the sketch's origin and `extrudes_toward`), the saved one as `own_normal`
-when it differs, and `extrudes_toward`: where a new extrude goes. Auto Timeline hands out plans in the same way
+when it differs, and `extrudes_toward`: where a new extrude goes. Auto Timeline hands out
+plans in the same way
 (`recognize_core.front_plan`). A step that does not say which rules it follows (every golden
 model, every step list written before) still counts along FreeCAD's normal, -Y, so it builds
 what it always built (`_along_plane_normal` keeps turning its options on a marked sketch).

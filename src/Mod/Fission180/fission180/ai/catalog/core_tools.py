@@ -963,7 +963,8 @@ define(
     "Thin Extrude: a wall along the profile; with curves it extrudes open sketch curves), "
     "bodies (Bodies to Cut / Join: auto or step ids; left out, a join, cut or intersect acts "
     "on the shown bodies it reaches, a join only on those of the component you work in, "
-    "whichever body is active; a join that reaches none makes a new body), extend / "
+    "whichever body is active; a join that reaches none makes a new body, the first solid "
+    "of an empty body goes into it; a cut that reaches none is refused), extend / "
     "object_offset (To Object). " + UNITS,
     schema(
         {
@@ -1436,7 +1437,8 @@ define(
     "File > Export",
     "Export the design's bodies to a file: format step (.step / .stp), stl "
     "or 3mf (for 3D printing). path is a full path; a file that is already there is "
-    "replaced only with overwrite true (else refused, naming it; nobody is asked). Also: iges (.igs), stl_ascii, obj, brep, and dxf "
+    "replaced only with overwrite true (else refused, naming it; nobody is asked). Also: "
+    "iges (.igs), stl_ascii, obj, brep, and dxf "
     "(one sketch, or one flat face, as 2D curves: give sketch or face). bodies: step ids of "
     "the bodies to write (default every visible body); mesh formats take refinement Low | "
     "Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and "

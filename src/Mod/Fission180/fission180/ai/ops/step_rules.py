@@ -51,7 +51,8 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
      extrusion passes through (a Join: also those it touches), as the Extrude dialog's
      Bodies to Cut / Join row starts and as Fusion's Extrude does; a Join keeps to the
      bodies of the component it works in (rule 4) and makes a new body when it reaches none
-     of them (said in the answer). Rules 6 and before acted on the profile's own body only:
+     of them (said in the answer); the first solid of an empty body (new_body, a rebuild)
+     still goes into that body. Rules 6 and before acted on the profile's own body only:
      with body A active, a Join drawn into body B made a new body (the 2026-12-20 report).
 
 Needs FreeCAD only inside the functions that measure.
@@ -402,19 +403,25 @@ def extrude_bodies(builder, step, profile, options):
     from fission180 import extrude
     from fission180 import extrude_bodies as bodies_of
 
+    home = getattr(builder, "body", None)
     try:
-        found = bodies_of.touched_bodies(
-            extrude.normalize(profile), extrude.options_with_defaults(options)
-        )
+        profiles = extrude.normalize(profile)
+        own = extrude.owner_body(profiles[0][0]) or home
+    except Exception:
+        profiles, own = None, home
+    if operation == "join" and not _has_solid(own):
+        return  # the first solid of an empty body (new_body, a rebuild) goes into it
+    try:
+        found = bodies_of.touched_bodies(profiles, extrude.options_with_defaults(options))
     except Exception:
         found = None
     if found is None:
         return
-    home = getattr(builder, "body", None)
     if operation == "join" and home is not None and own_component(step):
         found = [b for b in found if same_component(b, home)]
-    options["bodies"] = list(found)
     if operation == "join" and not found:
+        # the profile's own body, as before: it touches none of it, so a new body
+        # (extrude.build), said in the answer
         try:
             builder.notes.append(
                 "The Join reached no shown body of this component, so it made a new body "
@@ -423,3 +430,12 @@ def extrude_bodies(builder, step, profile, options):
             )
         except Exception:
             pass
+        return
+    options["bodies"] = list(found)
+
+
+def _has_solid(body):
+    try:
+        return body is not None and not body.Shape.isNull() and bool(body.Shape.Solids)
+    except Exception:
+        return False

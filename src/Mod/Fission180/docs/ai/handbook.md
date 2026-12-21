@@ -38,8 +38,8 @@ You call tools; each answers in plain sentences, often followed by JSON:
 - A tool that changes the design answers `Done: <what>. Its id is '<id>'. Bodies now: ...`
   with every solid body's volume and size, so you can check the change at once. When the
   change broke later steps it says `These steps now fail: ...`; when it changed no solid at
-  all it ends with `Warning: no solid changed ...` (a cut that pointed away from the part, a
-  wall thicker than the part).
+  all it ends with `Warning: no solid changed ...` (a hole drilled away from the part, a
+  wall thicker than the part; an extrude cut that reaches no body is refused instead).
 - A tool that fails changes nothing and says why in one sentence: `Not done (AI: Fillet
   30 mm): Radius 30 mm is too big here: ...`. Read it, fix the arguments, call again. When
   the reason is a size that does not fit (a fillet radius, chamfer distance, shell or wall
@@ -228,7 +228,8 @@ X and Y, and `get_sketch` always tells (its `placement`: origin, normal, x axis,
     "curves": [{"point": [0, 0]}]}},
   {"tool": "get_sketch", "args": {"sketch": "Sketch2"},
    "expect": {"json": {"placement.origin": [0.0, 10.0, 0.0],
-     "placement.normal": [0.0, -1.0, 0.0], "extrudes_toward": [0.0, 1.0, 0.0]}}},
+     "placement.normal": [0.0, 1.0, 0.0], "placement.own_normal": [0.0, -1.0, 0.0],
+     "extrudes_toward": [0.0, 1.0, 0.0]}}},
   {"tool": "create_sketch", "args": {"plane": "YZ", "geometry": [{"rect": [0, 0, 20, 10]}]}},
   {"tool": "extrude", "args": {"profile": "Sketch3", "distance": 5, "operation": "new_body"}},
   {"tool": "inspect_design", "args": {"bodies": ["Extrude2"]},
