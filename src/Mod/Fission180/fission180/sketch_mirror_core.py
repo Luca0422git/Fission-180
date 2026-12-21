@@ -15,6 +15,8 @@ ARCS = (
     "Part::GeomArcOfHyperbola",
     "Part::GeomArcOfParabola",
 )
+ARC = "Part::GeomArcOfCircle"
+ELLIPSES = (ELLIPSE, "Part::GeomArcOfEllipse")
 POINT = "Part::GeomPoint"
 START, END, MID = 1, 2, 3
 
@@ -307,6 +309,38 @@ def landed_text(landed, words, numbers=False):
 
 
 KEPT = ("InternalAlignment", "Coincident")
+# what a copy may say among its own curves: still true mirrored (a Horizontal need not be)
+OWN = ("Tangent", "Perpendicular", "Parallel", "Equal", "PointOnObject")
+
+
+def says_itself(refs, kind, new_ids):
+    """The copied constraint `kind` on the curves `refs` is about the copies alone."""
+    return kind in OWN and all(g in new_ids for g in refs)
+
+
+def full_ties(pairs, axes, turned=(), joined=()):
+    """Ties (as `ties` gives them) tried first where the usual ones do not hold the copies, or
+    say something twice (sketch_mirror_link.choose). pairs: [(kind, orig, copy)]; axes:
+    {ellipse: (long axis line, short axis line)}; turned: the ellipses whose copy's long axis
+    line runs the other way; joined: the copies that say something among themselves (an arc on
+    its own is held best by its two ends: the usual ties). The centres; an ellipse by its centre, one
+    end of its long axis and the length of its short one (Equal of two ellipses says nothing
+    about their direction); the radii. (Half a circle's Equal radius says nothing the solver
+    can use beside its two ends: its centre does.)"""
+    out, radii = [], []
+    for kind, orig, new in pairs:
+        if kind in ARCS and new not in joined:
+            continue
+        if kind in (CIRCLE, ELLIPSE) or kind in ARCS:
+            out.append(("Symmetric", orig, MID, new, MID))
+        if kind in (CIRCLE, ARC):
+            radii.append(("Equal", orig, 0, new, 0))
+    for kind, orig, new in pairs:
+        if orig in axes and new in axes:
+            end = START if orig in turned else END
+            out.append(("Symmetric", axes[orig][0], END, axes[new][0], end))
+            out.append(("Equal", axes[orig][1], 0, axes[new][1], 0))
+    return out + radii
 
 
 def copied_constraints(before, after_types, new_ids):

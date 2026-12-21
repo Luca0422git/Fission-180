@@ -27,6 +27,8 @@ and "sketch modify hunt done <n>" at the end.
    fixed (a pentagon by 1.6 mm).
 9. Fillet, Chamfer, Trim, Extend and Break of a polygon's first side left the other sides no
    longer equal (each was tied to that one).
+10. Mirror of a sloped slot, an arc slot or an ellipse did not hold the copy (1 to 3 degrees of
+   freedom left), and a level slot's ties were partly redundant ("Delete one of them").
 """
 
 import FreeCAD as App
@@ -511,6 +513,49 @@ def case_polygon_side_cut():
             "%s: the other sides are still equal: %s of %s" % (name, group, [now[i] for i in ids]),
         )
         _print(_flagged(sk) == [[], [], []], "%s: nothing flagged: %s" % (name, _flagged(sk)))
+        _close()
+
+
+# -- 10: Mirror ties the copy fully ---------------------------------------------------------------
+def case_mirror_holds_the_copy():
+    slot = "slot_center_to_center"
+    shapes = (
+        ("a level slot", {"kind": slot, "points": [[0, 30], [30, 30]], "width": 8}, 0),
+        ("a sloped slot", {"kind": slot, "points": [[0, 30], [30, 41]], "width": 8}, 0),
+        # (one is left: no tie of FreeCAD's holds the last cap without a redundancy)
+        ("an arc slot", {"kind": "arc_slot", "points": [[0, 30], [15, 41], [40, 30]], "width": 8}, 1),
+        ("an ellipse", {"kind": "ellipse", "points": [[20, 40], [38, 46], [18, 46]]}, 0),
+        ("a polygon", {"kind": "edge_polygon", "points": [[0, 20], [10, 20], [5, 30]], "sides": 6}, 0),
+    )
+    for name, args, most in shapes:
+        host = _host()
+        _call(host, "new_design", {"name": "HuntMirror"})
+        _call(host, "create_sketch", {"plane": "XY", "geometry": [{"line": [-20, 0, 60, 3]}]})
+        _call(host, "sketch_draw", dict(args, sketch="Sketch1"))
+        sk = _sketch()
+        sk.solve()
+        dof = sk.DoF
+        helpers = {c.First for c in sk.Constraints if c.Type == "InternalAlignment"}
+        curves = [
+            i
+            for i, g in enumerate(sk.Geometry)
+            if i and i not in helpers and g.TypeId != "Part::GeomPoint"
+        ]
+        shape = _shape(sk)[0]
+        r = _call(
+            host,
+            "sketch_pattern",
+            {"sketch": "Sketch1", "kind": "mirror", "curves": curves, "line": 0},
+        )
+        _print(not r["is_error"], "Mirror of %s is done: %s" % (name, r["text"][:200]))
+        sk = _sketch()
+        flagged = _flagged(sk) + [list(sk.PartiallyRedundantConstraints)]
+        _print(flagged == [[]] * 4, "Mirror of %s says nothing twice: %s" % (name, flagged))
+        _print(
+            sk.DoF - dof <= most,
+            "Mirror of %s: the copy is held (degrees of freedom %d -> %d)" % (name, dof, sk.DoF),
+        )
+        _print(_shape(sk)[0][: len(shape)] == shape, "Mirror of %s moves nothing" % name)
         _close()
 
 
