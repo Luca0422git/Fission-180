@@ -99,7 +99,10 @@ class NameBox(QtWidgets.QLineEdit):
     def focusOutEvent(self, event):
         super().focusOutEvent(event)
         try:
-            # a click in the view goes on drawing: the half-typed name is dropped
+            # a click in the view goes on drawing: the half-typed name is dropped (dropped()
+            # says when it is not: the pointer only moved, or another window came in front)
+            if event.reason() in (QtCore.Qt.ActiveWindowFocusReason, QtCore.Qt.PopupFocusReason):
+                return
             if self.owner.box is self and not self.owner.feeding:
                 QtCore.QTimer.singleShot(0, lambda: self.owner.dropped(self))
         except Exception:
@@ -277,40 +280,68 @@ class FieldNames:
             pass
 
     def dropped(self, box):
-        """The text box lost the keyboard. To FreeCAD's tool: every move of the mouse gives
-        it to its own box again, so the hand resting on the mouse while "2 in" or a name was
-        typed threw the text away; the text box takes it back. To anything else (another
-        window's field): the text goes. (A click in the view: view_pressed, before this.)"""
+        """The text box lost the keyboard. When the pointer only moves, FreeCAD gives the
+        keyboard to its own value box (or the view) at every move: the text box takes it back
+        (a nudge of the mouse in the middle of "=Dia + 3" or "2 in" threw it away and nothing
+        was drawn, 2026-12-21). To anything else (another window's field): the text goes. (A
+        click in the view: view_pressed, before this.)"""
         try:
             if self.box is not box or box.hasFocus():
                 return
             from . import sketch_mode
 
             now = QtWidgets.QApplication.focusWidget()
-            session = self.session
-            ours = now is not None and (
-                session._is_field(now) or sketch_mode._same(now, session.viewer)
+            ours = (
+                now is None
+                or self.session._is_field(now)
+                or sketch_mode._same(now, self.session.viewer)
             )
-            if ours and sketch_mode._is_valid(box.field) and box.field.isVisible():
+            if ours and self._field_shows(box):
                 box.setFocus()
                 return
             self._close(box)
         except RuntimeError:
             self.box = None
 
-    def take_key(self, event):
-        """A key FreeCAD's box got while the text box is open over it (the tool had just given
-        its own box the keyboard, at a move of the mouse): it goes on into the text box. The
-        last letter of "12 mm" was lost there: 12 m."""
+    def window_back(self):
+        """The keyboard came back to the window (another program was in front): to the text
+        box, when one is open, so the half-typed formula goes on."""
+        box = self.box
+        if box is not None and not self.feeding:
+            QtCore.QTimer.singleShot(0, lambda: self._take_back(box))
+
+    def _take_back(self, box):
+        try:
+            if self.box is box and not box.hasFocus() and self._field_shows(box):
+                box.setFocus()
+        except RuntimeError:
+            self.box = None
+
+    @staticmethod
+    def _field_shows(box):
+        """FreeCAD's value box under the text box is still there (its tool still asks)."""
+        try:
+            return box.field.isVisible()
+        except RuntimeError:  # (deleted: the shape was finished by a click)
+            return False
+
+    def passed_on(self, field, event):
+        """A key that reached FreeCAD's box while the text box on it is open (typed just after
+        the pointer moved, see dropped()) goes to the text box. True when it did."""
         box = self.box
         if box is None or self.feeding:
             return False
-        copy = QtGui.QKeyEvent(
-            event.type(), event.key(), event.modifiers(), event.text(), event.isAutoRepeat()
-        )
-        box.setFocus()
-        QtWidgets.QApplication.sendEvent(box, copy)
-        return True
+        try:
+            from . import sketch_mode
+
+            if not sketch_mode._same(box.field, field):
+                return False
+            box.setFocus()
+            QtWidgets.QApplication.sendEvent(box, event)
+            return True
+        except RuntimeError:
+            self.box = None
+            return False
 
     def view_pressed(self):
         """The view is about to be clicked (sketch_mode's view filter) with a plain value in

@@ -1161,6 +1161,16 @@ def _same(a, b):
         return a is b
 
 
+def _address(widget):
+    """Where a Qt object is in memory, or None once it is deleted."""
+    try:
+        import shiboken6
+
+        return shiboken6.getCppPointer(widget)[0]
+    except Exception:
+        return None
+
+
 def _is_valid(widget):
     try:
         import shiboken6
@@ -1451,7 +1461,6 @@ class SketchSession:
             QtCore.QTimer.singleShot(0, self._uses_now)
         if kind == "commit":
             self._typed_since_commit = False  # the next shape: nothing typed yet
-            self._typed = None  # (a new box can get the old one's address)
             QtCore.QTimer.singleShot(0, self._empty_drag)
             QtCore.QTimer.singleShot(0, self._repair)
             QtCore.QTimer.singleShot(0, self._tidy_new)
@@ -1498,7 +1507,6 @@ class SketchSession:
             if self.infer is not None:
                 self.infer.reset()
             self._typed_since_commit = False
-            self._typed = None  # (a new box can get the old one's address)
             again()
             log("sketch: the drawing tool started again after Undo / Redo")
         except Exception as exc:
@@ -2629,7 +2637,6 @@ class SketchSession:
         if self.closed or editing_sketch() is not self.sketch:
             return
         self._typed_since_commit = False
-        self._typed = None  # (a new box can get the old one's address)
         if self.tool is not None and self.tool.active:
             # Fission 180's own tool: what can be kept is made (the conic's rho step)
             tool, self.tool = self.tool, None
@@ -2667,7 +2674,6 @@ class SketchSession:
         if self.closed or editing_sketch() is not self.sketch:
             return
         self._typed_since_commit = False
-        self._typed = None  # (a new box can get the old one's address)
         self.names.close()
         self.stop_tool()  # Fission 180's own tool: the half-drawn shape goes with it
         self.line.stop()
@@ -2699,15 +2705,33 @@ class SketchSession:
         """A drawing tool's on-screen value field took the keyboard: Enter and Esc typed
         there must work as in Fusion too (FreeCAD keeps those keys in the field)."""
         try:
+            if old is None and not self.closed:
+                self.names.window_back()
             if self.closed or not isinstance(new, QtWidgets.QAbstractSpinBox):
                 return
             if not self._is_field(new):
                 return
             new.installEventFilter(self.keys)  # Qt keeps one copy; it runs first
+            if not any(_same(f, new) for f in self._fields):
+                # Forgotten when it goes: FreeCAD makes new boxes for every shape, often at the
+                # address of one just deleted, and _same (which compares addresses) took such
+                # a box for the last shape's, "already typed into": the next "=Dia + 3" went
+                # into FreeCAD's number box and nothing was drawn (2026-12-21)
+                at = _address(new)
+                new.destroyed.connect(lambda *_: self._field_gone(at))
             self._fields = [f for f in self._fields if _is_valid(f) and not _same(f, new)]
             self._fields.append(new)
             if self._typed is not None and not _same(self._typed, new):
                 self._typed = None  # another field: nothing typed into it yet
+        except Exception as exc:
+            warn("sketch value field: %s" % exc)
+
+    def _field_gone(self, at):
+        """FreeCAD deleted the value box that was at this address."""
+        try:
+            self._fields = [f for f in self._fields if _address(f) not in (at, None)]
+            if self._typed is not None and _address(self._typed) in (at, None):
+                self._typed = None
         except Exception as exc:
             warn("sketch value field: %s" % exc)
 
@@ -2727,8 +2751,8 @@ class SketchSession:
 
     def field_key(self, field, event):
         """A key typed into an on-screen value field of a drawing tool."""
-        if self.names.take_key(event):
-            return True  # (the text box over it is open: the key is the text box's)
+        if self.names.passed_on(field, event):
+            return True
         key = event.key()
         if key == QtCore.Qt.Key_Escape:
             # Fusion: Esc stops the tool, also right after typing a value (FreeCAD keeps
