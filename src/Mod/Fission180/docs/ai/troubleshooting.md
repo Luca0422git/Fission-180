@@ -84,8 +84,9 @@ it like any other size that does not fit.
 ## It points the wrong way (nothing changed)
 
 An extrude goes along its sketch's normal; a cut from a sketch on the top face (XY with
-offset 10) goes up into empty space unless `flip` is true, and the answer ends with
-`Warning: no solid changed`. A hole is different: it drills into the part from its sketch,
+offset 10) goes up into empty space unless `flip` is true, and it is refused, as in the
+Extrude dialog and in Fusion: "The cut does not go through any body. Flip it, change the
+distance or the direction." A hole is different: it drills into the part from its sketch,
 so from a sketch on the bottom plane (XY, z = 0) it goes up into the part by itself.
 `flip: true` makes a hole go along its sketch's normal (up, from a sketch on XY), which
 drills into empty space from a sketch on the top face.
@@ -95,8 +96,7 @@ drills into empty space from a sketch on the top face.
   {"tool": "create_sketch", "args": {"plane": "XY", "offset": 10,
     "geometry": [{"circle": [30, 20, 5]}]}},
   {"tool": "extrude", "args": {"profile": "Sketch2", "distance": 4, "operation": "cut"},
-   "expect": {"contains": ["24000 mm3", "Warning: no solid changed"]}},
-  {"tool": "undo", "args": {}},
+   "expect": {"error": true, "contains": ["The cut does not go through any body"]}},
   {"tool": "extrude", "args": {"profile": "Sketch2", "distance": 4, "operation": "cut",
     "flip": true}, "expect": {"contains": ["23685.8 mm3"], "not_contains": ["Warning"]}},
   {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"circle": [10, 10, 2]}]}},
@@ -217,8 +217,10 @@ that need it answer: "This needs the Fission 180 window, and Fission 180 is runn
 
 ## Files
 
-Headless Fission 180 never replaces a file unless it was started with `--allow-overwrite`
-(the window asks the person instead); paths must end in the format's extension; `save` on a
+A file that is already there is replaced only when the call gives `overwrite: true` (or
+headless Fission 180 was started with `--allow-overwrite`); otherwise the call is refused
+with the file's name, and nobody is asked (until 0.1.0-beta.4.5.4 the window asked the
+person, and an unattended run waited for the answer all night); paths must end in the format's extension; `save` on a
 design that was never saved needs `path` (or use `save_as`).
 
 An export answers what the file does not keep of this design, after the file written: `Not

@@ -103,13 +103,14 @@ class Host:
         else:
             what = "%s already exists" % path
         if self.overwrite_option != Host.overwrite_option:  # (fission180-cli: --force)
-            return "%s: add %s to the command to replace it, or pick another path." % (
-                what,
-                self.overwrite_option,
+            return (
+                "%s: give overwrite true (or add %s to the command) to replace it, or pick "
+                "another path." % (what, self.overwrite_option)
             )
         return (
-            "%s. Headless Fission 180 never replaces files unless it was started with %s; pick "
-            "another path." % (what, self.overwrite_option)
+            "%s. Headless Fission 180 replaces a file only when the call gives overwrite true "
+            "(or it was started with %s); give overwrite true or pick another path."
+            % (what, self.overwrite_option)
         )
 
     def save(self, doc, path=None):

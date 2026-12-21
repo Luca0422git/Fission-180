@@ -18,6 +18,7 @@ Fusion's 3D Print: the bodies as one mesh file for 3D printing. send_to file (de
 | `format` | `3MF` \| `STL (Binary)` \| `STL (ASCII)` \| `OBJ` |  | `"3MF"` |  | the file type |
 | `unit` | `Millimeter` \| `Centimeter` \| `Meter` \| `Inch` \| `Foot` |  | `"Millimeter"` |  | send_to file: the unit the file counts in |
 | `refinement` | `Low` \| `Medium` \| `High` |  | `"Medium"` |  | how fine the triangles are |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 
