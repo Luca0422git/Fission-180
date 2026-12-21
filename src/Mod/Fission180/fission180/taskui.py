@@ -429,8 +429,6 @@ class DistanceField:
         text, and is kept as it is."""
         for _again in range(2):
             self.widget.setProperty("rawValue", value)
-            if abs(float(self.widget.property("rawValue")) - value) <= 1e-12 * max(1.0, abs(value)):
-                return
 
     def _own_unit(self):
         """FreeCAD's box takes on the unit of whatever is typed: after "45 deg" (refused) a

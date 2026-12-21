@@ -237,8 +237,8 @@ class Usable(unittest.TestCase):
         return str(caught.exception)
 
     def test_division_by_zero(self):
-        self.assertIn("divides by zero", self.refused(float("inf"), "10/0"))
-        self.assertIn("divides by zero", self.refused(float("nan"), "0/0", "number"))
+        self.assertIn("division by 0", self.refused(float("inf"), "10/0"))
+        self.assertIn("division by 0", self.refused(float("nan"), "0/0", "number"))
 
     def test_no_number(self):
         self.assertIn("cannot be worked out", self.refused(float("nan"), "sqrt(-1)"))

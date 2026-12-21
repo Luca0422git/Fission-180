@@ -1249,7 +1249,7 @@ def refuse_endless(text, value, kind=None):
         return
     if not math.isfinite(value):
         if "/" in text:
-            why = "it divides by zero"
+            why = "a division by 0"
         elif value != value:
             why = "it cannot be worked out (the root of a negative number?)"
         else:

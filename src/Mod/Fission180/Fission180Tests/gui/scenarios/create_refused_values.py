@@ -168,7 +168,7 @@ def r5_divide():
 
 
 def r5_said():
-    h.check("R5 10/0 is refused", "divides by zero" in words(), words())
+    h.check("R5 10/0 is refused", "division by 0" in words(), words())
     h.check("R5 the distance is 10 again", dialog().distance.value() == 10.0)
     h.check("R5 the part is as it was", st.near(st.volume(), 12000.0), st.volume())
     ui.type_into(dialog().distance.widget, "12")
