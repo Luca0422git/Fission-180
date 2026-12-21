@@ -52,6 +52,15 @@ Branch `hunt/features-modify`. Fillet, Chamfer, Draft, Shell, Scale, Thicken.
     the thread's own route not asked again. Found by the new scenario (40 mm typed). Check:
     `_after_refusal` in `fillet_thread_cuts_check.py`.
 
+12. **Opening a saved design changed some tapped holes** (outside my area). A 1/4-20 tapped hole with a
+    6.35 mm countersink of 90 degrees: saved right, opened as 12.07 mm of 82 degrees, and the next
+    recompute cut that into the part without a word. The same for a counterbore narrower than FreeCAD
+    likes, M8 with an 8 mm countersink, modeled or not. Cause: FreeCAD's Hole sets its properties one
+    by one while a file opens and replaces a head it thinks too narrow for the thread. The head is
+    measured on the saved cut and put back before anything is computed (`hole_heads.py`, installed
+    from `Init.py`). A design that was already recomputed and saved with the wrong head keeps
+    it: only the person knows the right size. Check: `hole_heads_check.py` (20 of 41 fail without it).
+
 ## Found, not fixed
 
 - **A part scaled by different factors reports a wrong volume** when it has round faces: a cylinder
@@ -88,6 +97,7 @@ TESTS_PLACEHOLDER
 
 ## Change list
 
+- Tapped holes keep their countersink and counterbore size when a design is opened again.
 - Shell no longer crashes on half-round and mouse shapes when the wall is too thick.
 - Shell builds half-round blocks, lens and mouse shapes, posts with a flat, and spline sides closed by a flat.
 - Shell no longer leaves part of the inside solid without saying so.

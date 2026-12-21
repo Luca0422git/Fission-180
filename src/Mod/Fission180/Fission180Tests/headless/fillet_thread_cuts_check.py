@@ -158,14 +158,30 @@ def _tapped(body, face, at, **more):
 
 
 # -- W: the Wheel Bracket -----------------------------------------------------------------------
+def _revolved():
+    """The bracket's shank, body and round end as the book makes them: one profile on the
+    Front plane, revolved. The plain drill of the tapped hole, its seam where Part puts it, cut
+    nothing out of this one (the replay found it; the bracket made of primitives did not)."""
+    points = [(3.75, 0), (3.75, 0.125), (4.25, 0.125), (4.25, 0.5), (6.0, 0.5)]
+    points = [V(x * IN, 0, z * IN) for x, z in points]
+    edges = [Part.makeLine(a, b) for a, b in zip(points, points[1:])]
+    middle = V((6 + 0.5 * math.cos(math.pi / 4)) * IN, 0, 0.5 * math.sin(math.pi / 4) * IN)
+    edges.append(Part.Arc(points[-1], middle, V(6.5 * IN, 0, 0)).toShape())
+    edges.append(Part.makeLine(V(6.5 * IN, 0, 0), points[0]))
+    made = Part.Face(Part.Wire(edges)).revolve(V(0, 0, 0), V(1, 0, 0), 360).Solids[0]
+    if made.Volume < 0:
+        made.reverse()
+    return made
+
+
 def _bracket(threads):
+    if threads:
+        return _revolved()
     shank = Part.makeCylinder(0.125 * IN, 0.5 * IN, V(3.75 * IN, 0, 0), V(1, 0, 0))
     round_part = Part.makeCylinder(0.5 * IN, 1.75 * IN, V(4.25 * IN, 0, 0), V(1, 0, 0)).fuse(
         Part.makeSphere(0.5 * IN, V(6 * IN, 0, 0))
     )
     solid = shank.fuse(round_part).removeSplitter().Solids[0]
-    if threads:
-        return solid
     end = [
         e
         for e in solid.Edges
