@@ -108,6 +108,7 @@ class ValueField:
         self.unit = unit
         self.formula = ""  # bare-name formula driving the value ('' = a plain number)
         self.raw = None  # text typed since the box was last settled
+        self._before = None  # (value, formula) before that typing began
         self.field = DistanceField(value, unit=unit, on_change=self._spun)
         self.widget = self.field.widget
         if minimum is not None:
@@ -160,6 +161,8 @@ class ValueField:
 
     def _edited(self, text):
         try:
+            if self.raw is None:  # (a new typing begins: what a refusal puts back)
+                self._before = (self.field.before_typing(), self.formula)
             self.raw = text
             number = parse_number(text, self.unit)
             if number is not None and self.formula and self._alive():
@@ -223,7 +226,7 @@ class ValueField:
                 # dialog's: typed again it takes the new value; parameters.dialog_ended)
                 got = parameters.read_in_dialog(self.panel.doc, text, self.unit, box=self)
             except Exception as exc:
-                self.set_value(self.panel.options.get(self.key, self.value()))
+                self._put_back()
                 self.panel._formula_failed(self.key, str(exc))
                 return
             value = got.value
@@ -237,9 +240,26 @@ class ValueField:
             warn("%s value: %s" % (self.key, exc))
 
 
+    def _put_back(self):
+        """What was typed is no value: the size (and its formula) from before the typing. Each
+        key had been previewed ("7 5" as 7), and that stayed (2026-12-21 hunt)."""
+        before, self._before = self._before, None
+        if before is None or before[0] is None:
+            self.set_value(self.panel.options.get(self.key, self.value()))
+            return
+        value, formula = before
+        now = self.panel.options.get(self.key, None)
+        self.set_value(value)
+        if formula != self.formula:
+            self.formula = formula
+            self.panel._formula_changed(self.key)
+        if now is None or abs(float(now) - value) > 1e-12:
+            self.panel._typed(self.key, value)
+
+
 class _Steps(QtCore.QObject):
-    """Up/Down, Page Up/Down and the wheel step the box's own value: what was typed before
-    no longer counts (else leaving the box put the typed value back). A class made once,
+    """Up/Down, Page Up/Down and the wheel step the box's own value from what was typed, which
+    is settled first (else leaving the box put the typed value back). A class made once,
     with its ValueField as an attribute: one made inside ValueField.__init__ (it used to be)
     kept every field and its dialog alive for the rest of the session, as PySide never
     frees a reference loop that goes through a Qt class made in a function (E8-01)."""
@@ -261,7 +281,7 @@ class _Steps(QtCore.QObject):
             if kind == QtCore.QEvent.Wheel or (
                 kind == QtCore.QEvent.KeyPress and event.key() in self.KEYS
             ):
-                self.field.raw = None
+                self.field.settle()
         except Exception:
             pass
         return False
