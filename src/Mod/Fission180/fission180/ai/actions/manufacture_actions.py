@@ -668,13 +668,7 @@ def _model_heights(setup, stock):
     from .. import workspaces_core as wc
 
     try:
-        fr = _cam().frame(setup)
-        triangles = []
-        tolerance = max(0.01, 0.25 * stock.cell)
-        for shape in fr.shapes:
-            points, faces = shape.tessellate(tolerance)
-            triangles += [[tuple(points[i]) for i in face] for face in faces]
-        return wc.model_heights(stock.box, stock.cell, stock.nx, stock.ny, triangles)
+        return _cam().part_heights(setup, stock)
     except Exception as exc:
         from ... import warn
 
@@ -683,11 +677,7 @@ def _model_heights(setup, stock):
 
 
 def _compare(stock, model):
-    from .. import workspaces_core as wc
-
-    return wc.compare_stock(
-        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell)
-    )
+    return _cam().compare_with_part(stock, model)
 
 
 @action("cam_setup_sheet")

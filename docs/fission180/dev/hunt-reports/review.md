@@ -15,7 +15,8 @@ Each has a check that failed on the old code for the reason given.
    toolpath was simulated (12 - 1 = 11). With the clock held still, the headless session gives the very CI message
    every time; with the text itself as the key it gives 10. This could also hide a collision in Simulate.
    `8a02e64ace`'s tolerance was not the cause (Setup2 does not go through that code); it is harmless and stays,
-   its comment no longer claims it. Check: `manufacture_moves_check`.
+   hunt/manufacture found the same cause on its own; its cure (`develop`'s) is the one kept. Check:
+   `manufacture_moves_check`.
 2. **Answers remembered for a shape that is gone** (`c97b0696ed`). FreeCAD's `hashCode()` is an address in memory,
    and the next shape often gets a freed one's. Measured: bare shapes 200 of 200; a design with undo off (the AI
    without a window) 75 edits in a row; with undo on 1 to 2 in 300. Twelve places used the number alone: a body's
@@ -79,6 +80,9 @@ Each has a check that failed on the old code for the reason given.
 - The 11 mm by rounding: the simulation shifted by 1e-9 and 1e-7 mm in x, y and the tool's radius gave 10 each time.
 
 ## Tests run
+
+After the later merge with the twelve hunts (conflicts in manufacture.py and manufacture_core.py settled for
+`develop`'s version): manufacture_moves, manufacture_hunt, shape_id, drawing_track_undo and mesh_stamp checks pass.
 
 On `e8a6c98117` (this branch with `origin/develop` merged):
 

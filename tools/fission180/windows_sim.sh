@@ -9,6 +9,10 @@
 #   tools/fission180/windows_sim.sh --built DIR OUT
 #       a Fission 180 build unpacked in DIR (Fission 180 built in, bin/Fission180Cmd.exe)
 #
+#   tools/fission180/windows_sim.sh --lab DIR OUT
+#       (as --stock) counts how often ccx.exe crashes on the hand calculations' inputs, started
+#       in different ways (tools/fission180/ccx_lab.py): a diagnosis, not a check
+#
 # Writes OUT/sim-benchmarks.json / .md and OUT/sim-accuracy-qa.json / .md; exit 1 when a
 # check fails.
 #
@@ -25,10 +29,15 @@ if [ -z "${MODE}" ] || [ -z "${DIR}" ] || [ -z "${OUT}" ]; then
     echo "usage: $0 --stock|--built DIR OUT" >&2
     exit 2
 fi
+# TEMPORARY (branch hunt/simulation): a run started by hand counts the crashes instead
+if [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then MODE="--lab"; fi
 case "${MODE}" in
     --stock | --built) ;;
-    *) echo "the first argument must be --stock or --built" >&2; exit 2 ;;
+    --lab) ;;  # (as --stock, but counts CalculiX's crashes: ccx_lab.py)
+    *) echo "the first argument must be --stock, --built or --lab" >&2; exit 2 ;;
 esac
+LAB=0
+if [ "${MODE}" = "--lab" ]; then MODE="--stock"; LAB=1; fi
 
 if [ "${MODE}" = "--stock" ] && ! ls "${DIR}"/*/bin/freecadcmd.exe >/dev/null 2>&1; then
     NAME="FreeCAD_${VERSION}-Windows-x86_64-py311.7z"
@@ -59,6 +68,36 @@ mkdir -p "${OUT}"
 export FREECAD_USER_HOME="$(cygpath -w "${profile}")"
 export FISSION180_HEADLESS_OUT="$(cygpath -w "$(cd "${OUT}" && pwd)")"
 rm -f "${OUT}/sim-benchmarks.json" "${OUT}/sim-accuracy-qa.json"
+
+if [ "${LAB}" = 1 ]; then
+    out="$(cd "${OUT}" && pwd)"
+    mkdir -p "${out}/dumps"
+    export FISSION180_LAB_OUT="$(cygpath -w "${out}")"
+    export MSYS_NO_PATHCONV=1  # (reg's /v is not a path)
+    key='HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\ccx.exe'
+    reg add "${key}" /v DumpFolder /t REG_EXPAND_SZ /d "$(cygpath -w "${out}/dumps")" /f
+    reg add "${key}" /v DumpType /t REG_DWORD /d 1 /f
+    reg add "${key}" /v DumpCount /t REG_DWORD /d 40 /f
+    unset MSYS_NO_PATHCONV
+    lab="$(cygpath -m "${REPO}/tools/fission180/ccx_lab.py")"
+    load="import runpy; lab = runpy.run_path('${lab}')"
+    "${exe}" -c "${load}; lab['capture']()" > "${out}/capture.log" 2>&1 || true
+    grep -aE "\[Fission 180\] (lab|sim FAIL|sim summary)" "${out}/capture.log" || tail -30 "${out}/capture.log"
+    FISSION180_LAB_PARENT=python python "${lab}" > "${out}/replay-python.log" 2>&1 &
+    FISSION180_LAB_PARENT=freecad "${exe}" -c "${load}; lab['replay']()" \
+        > "${out}/replay-freecad.log" 2>&1 || true
+    wait
+    grep -ahE "\[Fission 180\] lab" "${out}"/replay-*.log || tail -30 "${out}"/replay-*.log
+    ls -la "${out}/dumps"
+    cdb="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe"
+    for dump in "${out}"/dumps/*.dmp; do
+        if [ -f "${dump}" ] && [ -f "${cdb}" ]; then
+            "${cdb}" -z "$(cygpath -w "${dump}")" -c ".ecxr; kv 30; !teb; ~* k 6; lm; q" \
+                > "${dump%.dmp}.txt" 2>&1 || true
+        fi
+    done
+    exit 0
+fi
 
 failed=0
 # run NAME MODULE REPORT PREFIX: one runner; its [Fission 180] lines go to the job log, the

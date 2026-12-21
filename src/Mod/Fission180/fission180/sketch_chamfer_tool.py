@@ -50,7 +50,7 @@ import math
 
 import FreeCAD as App
 
-from . import handle_look_core, log, sketch_used_up, value_limits, warn
+from . import handle_look_core, log, sketch_equal_sides, sketch_used_up, value_limits, warn
 from . import sketch_chamfer_core as core
 from . import sketch_draw as draw
 from . import sketch_modify_tools as cut_tools  # (Trim's re-add: name, state, formula)
@@ -771,9 +771,11 @@ class SketchChamfer(draw.DrawTool):
         if self.active:
             self.say("the sketch did not take the chamfer (the report says why).")
 
+    @sketch_equal_sides.kept
     def build(self, construction):
         if self.arc_mode():
             return self._build_arc(construction)
+        import Part
         import Sketcher
 
         sketch = self.sketch
@@ -837,6 +839,18 @@ class SketchChamfer(draw.DrawTool):
                 corner = follow(corner, 1)[0]
                 line = follow(line)[0]
                 first_line = follow(l1)[0] if l1 not in legs else None
+        elif s1 != s2:
+            # the two ends where the values say (both were cut back by the smaller one): the
+            # solver, left to pull one there, moved the rest of a shape that is not fixed (a
+            # pentagon by 1.6 mm; the bug hunt of 2026-12-21)
+            q1, q2 = (App.Vector(q[0], q[1], 0) for q in core.points(point, u1, u2, s1, s2))
+            changes = {}
+            for geo, pos, q in ((l1, pos1, q1), (l2, pos2, q2)):
+                g = sketch.Geometry[geo]
+                ends = (q, g.EndPoint) if pos == 1 else (g.StartPoint, q)
+                changes[geo] = Part.LineSegment(*ends)
+            changes[line] = Part.LineSegment(*((q1, q2) if first_end == 1 else (q2, q1)))
+            set_geometry(sketch, changes)
         added = [
             sketch.addConstraint(Sketcher.Constraint("Distance", corner, 1, to1[0], to1[1], s1))
         ]

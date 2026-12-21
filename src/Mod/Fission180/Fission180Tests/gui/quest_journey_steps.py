@@ -1858,11 +1858,62 @@ def qu_seen_check():
     J.pop("qu_panel").destroy()
 
 
+def qu_zoomed_in():
+    """The desktop's camera, which nobody in the headset sees, zoomed far in: Create Sketch's
+    squares took their size from it (0.65 mm in a design never zoomed to fit)."""
+    camera = ctx().view.getCameraNode()
+    for name in ("height", "heightAngle"):
+        field = getattr(camera, name, None)
+        if field is not None:
+            J["qu_camera"] = (name, float(field.getValue()))
+            field.setValue(field.getValue() * 0.001)
+
+
+def _square_seen():
+    """(degrees, room metres) a plane square is across, from the head."""
+    p, c = picker(), ctx()
+    metres = p.size * c.world.scale * 0.001
+    away = math.dist(c.world.to_room(tuple(p.placement.Base)), c.frame.head[0])
+    return math.degrees(math.atan2(metres, away)), metres
+
+
+def _square_fits():
+    degrees, metres = _square_seen()
+    return 5.0 <= degrees <= 16.0 and 0.03 <= metres <= 0.26
+
+
+def qu_size_check():
+    from fission180 import taskui
+
+    h.check("QU a plane square is a comfortable size in the headset, whatever the desktop's camera shows",
+            _square_fits(), _square_seen())
+    size = taskui.handle_size_at(ctx().view, V(0, 0, QT_H), lo=0.0)
+    h.check("QU ... and so is a drag arrow sized in millimetres", 5.0 <= size <= 200.0, size)
+    ctx().world.scale = 0.2
+    mark()
+
+
+qu_size_check.ready = lambda: picker() is not None
+qu_size_check.ready_what = "Create Sketch's plane squares (the desktop's camera zoomed far in)"
+qu_size_check.done = lambda: _square_fits() or frames_since(120)()
+qu_size_check.done_what = "the squares sized again for the world zoomed out to a fifth"
+
+
+def qu_scaled_check():
+    h.check("QU ... also with the world zoomed out to a fifth", _square_fits(), _square_seen())
+    ctx().world.scale = 1.0
+    name, value = J.pop("qu_camera")
+    getattr(ctx().view.getCameraNode(), name).setValue(value)
+    mark()
+
+
+qu_scaled_check.done = lambda: _square_fits() or frames_since(120)()
+qu_scaled_check.done_what = "the squares sized again at true size"
+
+
 def qu_front():
     """A square standing in the air in front of the flat top face: the laser meets it first."""
     p = picker()
-    p._camera = p._camera_key()  # (its zoom timer leaves the size given here)
-    p.resize(140.0)
     J["qu_target"] = target = p.spot("XZ_Plane", 0.0, 0.0)
     world = ctx().world
     hands().then(6, right=_right_ray(world.to_room(tuple(target + V(60.0, -300.0, 150.0))),
@@ -1930,6 +1981,47 @@ qu_square_check.done_what = "the trigger on the square: a sketch, or 30 frames"
 def qu_sketch_check():
     h.check("QU the trigger on it opens a sketch on XY", _plane_name(_sketch_plane()) == "XY"
             and abs(_sketch_plane()[0].z) < 1e-6, (_sketch_plane(), task_name()))
+    # a square corner (100 mm sides) with the desktop's camera zoomed far in: its 90 degree mark
+    import Part
+    import Sketcher
+
+    camera = ctx().view.getCameraNode()
+    name = "height" if hasattr(camera, "height") else "heightAngle"
+    J["qu_camera"] = (name, float(getattr(camera, name).getValue()))
+    getattr(camera, name).setValue(J["qu_camera"][1] * 0.001)
+    sketch = h.in_sketch()
+    first = sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(100, 0, 0)), False)
+    second = sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(0, 100, 0)), False)
+    for what in (("Coincident", first, 1, second, 1), ("Horizontal", first), ("Vertical", second)):
+        sketch.addConstraint(Sketcher.Constraint(*what))
+    App.ActiveDocument.recompute()
+
+
+def _mark_mm():
+    """How far the sketch's right-angle mark reaches (mm), 0 with none drawn."""
+    from fission180 import sketch_mode
+
+    marks = sketch_mode.current().right_angles
+    points = [p.getValue() for p in marks.coords.point.getValues()] if marks.found else []
+    return max([max(abs(c) for c in p) for p in points] or [0.0])
+
+
+def qu_mark_check():
+    h.check("QU a sketch's right-angle mark can be seen in the headset, whatever the desktop's camera shows",
+            2.0 <= _mark_mm() <= 40.0, _mark_mm())
+    name, value = J.pop("qu_camera")
+    getattr(ctx().view.getCameraNode(), name).setValue(value)
+
+
+def _corner_found():
+    from fission180 import sketch_mode
+
+    session = sketch_mode.current()
+    return session is not None and bool(session.right_angles.found)
+
+
+qu_mark_check.ready = _corner_found
+qu_mark_check.ready_what = "the square corner's mark"
 
 
 def qu_broken():
@@ -2110,9 +2202,9 @@ STEPS = (
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
     + [qt_again, qt_again_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
-    + [qu_clear, qu_clear_check, qu_seen_check]
+    + [qu_clear, qu_clear_check, qu_seen_check, qu_zoomed_in]
     + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
-    + [qu_front, qu_front_check, qu_beside_check, qu_square, qu_square_check, qu_sketch_check]
+    + [qu_size_check, qu_scaled_check, qu_front, qu_front_check, qu_beside_check, qu_square, qu_square_check, qu_sketch_check, qu_mark_check]
     + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
     + [qu_broken, qu_broken_check]
     + [qm_end, qj_end]

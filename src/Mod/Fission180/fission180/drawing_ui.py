@@ -533,6 +533,10 @@ def refresh_drawings(doc_name, again=True, gen=None):
 
             log("drawing looks failed:\n%s" % traceback.format_exc())
             warn("drawing looks: %s" % exc)
+    if not again:
+        from . import drawing_track
+
+        drawing_track.tell_hidden(doc_name)  # (dimensions whose edges are gone)
     if any(d == doc_name for d, _n in drawing_exploded.STALE):
         recompute_stale(doc_name)
 
@@ -1061,7 +1065,7 @@ def _edges_of(view):
     i = 0
     while i < 5000:
         try:
-            edge = view.getEdgeBySelection("Edge%d" % i)
+            edge = drawing.view_edge(view, "Edge%d" % i)
         except Exception:
             break
         if edge is None:
@@ -1077,7 +1081,7 @@ def _vertexes_of(view):
     i = 0
     while i < 5000:
         try:
-            vertex = view.getVertexBySelection("Vertex%d" % i)
+            vertex = drawing.view_vertex(view, "Vertex%d" % i)
         except Exception:
             break
         if vertex is None:
@@ -1226,7 +1230,7 @@ def _visible_signatures(view):
     found = set()
     try:
         for edge in view.getVisibleEdges(True):
-            found.add(_signature(edge, 1.0))
+            found.add(_signature(drawing.unturned(view, edge), 1.0))
     except Exception:
         pass
     return found
@@ -2016,6 +2020,8 @@ class ProjectedPanel(DrawingPanel):
 
     def accept(self):
         self._drop_preview()
+        if not self.placed:  # (as in DimensionPanel: no undo step that undoes nothing)
+            taskui._end_transaction(self.doc, abort=True)
         return super().accept()
 
 
@@ -2621,6 +2627,7 @@ class DetailPanel(DrawingPanel):
 
     def _parent(self, view):
         self.parent = view
+        self.message.setText("")
         self.say("Click the centre of the detail circle.")
 
     def on_press(self, point, event):
@@ -2636,6 +2643,7 @@ class DetailPanel(DrawingPanel):
         local = drawing.page_to_local(self.parent, point)
         if self.centre is None:
             self.centre = snap_point(self.parent, local, self.tolerance())
+            self.message.setText("")
             self.say("Move out and click to set the size of the circle.")
             return True
         if self.radius is None:
@@ -2751,6 +2759,7 @@ class BreakPanel(DrawingPanel):
                 self.message.setText("Pick a base, projected or section view.")
                 return True
             self.view = view
+            self.message.setText("")
             self.say("Click where the break starts.")
             return True
         local = drawing.page_to_local(self.view, point)
@@ -2761,8 +2770,13 @@ class BreakPanel(DrawingPanel):
         try:
             self.broken = drawing.add_break(self.view, self.a, local, self.gap.mm())
         except drawing.DrawingError as exc:
+            # (both ends are clicked again: a first one off the part refused every second one)
+            self.a = None
+            self.clear_overlay()
             self.message.setText(str(exc))
+            self.say("Click where the break starts.")
             return True
+        self.message.setText("")
         self.clear_overlay()
         self.say("Change the gap, then OK.")
         self.schedule()
@@ -2923,6 +2937,10 @@ class DimensionPanel(DrawingPanel):
             and len(self.picks) < 2
         ):
             info = drawing.edge_info(view, name)
+            if self.picks and name == self.picks[0][1]:
+                # (a double click on an edge: it read 0, the distance from it to itself)
+                self.message.setText("Move away from the edge, then click to place the dimension.")
+                return True
             if info is not None:
                 self._pick(view, name, info, point)
                 return True
@@ -2943,7 +2961,11 @@ class DimensionPanel(DrawingPanel):
         self._rebuild(point)
 
     def _infer(self, place_local=None):
-        infos = [p[2] for p in self.picks]
+        # (horizontal and vertical are the paper's: as the picks lie on a turned view)
+        turn = drawing.rotation_of(self.picks[0][0]) if self.picks else 0.0
+        infos = [core.turned_info(p[2], turn) for p in self.picks]
+        if place_local is not None:
+            place_local = core.turned(place_local, turn)
         result = core.infer_dimension(infos, place_local)
         if "type" in result and self.forced:
             allowed = self.FORCED[self.forced]
@@ -3024,6 +3046,7 @@ class DimensionPanel(DrawingPanel):
         self.made.append(self.dim.Name)
         self.dim = None
         self.picks = []
+        self.message.setText("")
         Gui.Selection.clearSelection()
         taskui._end_transaction(self.doc)
         self.doc.openTransaction("Dimension")
@@ -3055,6 +3078,10 @@ class DimensionPanel(DrawingPanel):
 
     def accept(self):
         self._drop_dim()
+        # Each dimension placed is a finished undo step of its own: what is open now only made
+        # and dropped the one that followed the mouse. Kept, it was an undo step that did
+        # nothing, and the next Ctrl+Z seemed not to work.
+        taskui._end_transaction(self.doc, abort=True)
         return super().accept()
 
 

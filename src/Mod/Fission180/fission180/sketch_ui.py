@@ -246,8 +246,13 @@ class PlanePicker:
         return None
 
     def _screen_side(self):
-        """origin_look.SCREEN_SIDE pixels in mm, at the origin, at the present zoom."""
+        """origin_look.SCREEN_SIDE pixels in mm, at the origin, at the present zoom (in VR as the
+        headset sees them, ~10 degrees: the hidden desktop camera made them 0.65 mm)."""
         from . import origin_look
+
+        side = self._vr_side()
+        if side is not None:
+            return side
 
         try:
             base = self.placement.Base
@@ -261,9 +266,17 @@ class PlanePicker:
             pass
         return origin_look.square_size(0.0, True)
 
+    def _vr_side(self):
+        from . import origin_look
+
+        return pointer.drawn_side(self.view, self.placement.Base, origin_look.SCREEN_SIDE, *origin_look.VR_SIDE_M)
+
     def _camera_key(self):
-        """Where the camera is and how it looks (changes with every zoom, pan or turn)."""
+        """Where the camera is and how it looks (changes with every zoom, pan or turn). In the
+        headset "vr": the desktop's camera does not count (VR ends: another key, sized again)."""
         try:
+            if self._vr_side() is not None:
+                return "vr"
             cam = self.view.getCameraNode()
             parts = [cam.position.getValue().getValue(), cam.orientation.getValue().getValue()]
             for name in ("height", "heightAngle"):
@@ -279,6 +292,12 @@ class PlanePicker:
         """Keep the squares their size on the screen when the view zooms (a timer)."""
         try:
             if not self.callbacks or not self._alive():
+                return
+            side = self._vr_side()
+            if side is not None:
+                self._camera = self._camera_key()
+                if abs(side - self.size) > 0.25 * self.size:  # (a head never rests: no resize for a nod)
+                    self.resize(side)
                 return
             camera = self._camera_key()
             if camera is not None and camera == getattr(self, "_camera", None):
@@ -374,7 +393,9 @@ class PlanePicker:
         with a flat face: its curved side or its rim cannot take a sketch, and on a cylinder as
         big as furniture they took every click on the squares (Luca on the Quest, 2026-12-21:
         "the pointer was going straight thorugh the 3 plane selectors"). With VR's laser a
-        square it meets first takes it: there one sees which is nearer."""
+        square it meets first also wins over a flat face much bigger than the square (there is
+        plenty of that face beside it); a small part's top face, which the square stands in front
+        of from edge to edge, stays the face's."""
         square = self._square_at(position)
         if square is None:
             return None
@@ -383,9 +404,10 @@ class PlanePicker:
         under = self.view.getObjectInfo(tuple(position)) or {}
         if not str(under.get("Component", "")).startswith(("Face", "Edge", "Vertex")):
             return None  # (a construction plane in front of the square)
-        if self.flat_face_at(position) is None:
+        face = self.flat_face_at(position)
+        if face is None:
             return square[0]
-        if pointer.in_event():
+        if pointer.in_event() and self._much_bigger(face):
             from .profile_pick import mouse_ray
 
             start, direction = mouse_ray(self.view, position)
@@ -393,6 +415,13 @@ class PlanePicker:
             if square[1] < (spot - start).dot(direction) - (1e-3 + 0.02 * self.slack_half):
                 return square[0]
         return None
+
+    def _much_bigger(self, face):
+        """True when the flat face (feature, "FaceN") is over three squares across."""
+        try:
+            return face[0].Shape.getElement(face[1]).BoundBox.DiagonalLength > 3.0 * self.size
+        except Exception:
+            return False
 
     def _on_square(self, position, info, tolerance=1e-3):
         """True if the picked point of `info` lies in the plane of the origin square under

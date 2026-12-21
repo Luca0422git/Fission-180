@@ -387,21 +387,24 @@ WHOLE_FACES_KEPT = 8
 
 
 def _closed_by_a_hair(sketch):
-    """The sketch's outlines that miss closing by a hair, closed (sketch_regions.bridges)."""
+    """The sketch's outlines that miss closing by a hair, closed (sketch_regions.bridges),
+    placed as sketch.Shape is. Only its open lines are looked at: an outline that is closed
+    already is not made a second time when a loose line nearly touches it."""
     import Part
 
     from . import sketch_regions
 
     try:
-        edges = sketch_regions.sketch_edges(sketch)
+        back = sketch.Placement.inverse().toMatrix()
+        edges = [
+            e.transformed(back) for w in sketch.Shape.Wires if not w.isClosed() for e in w.Edges
+        ]
         closing = sketch_regions.bridges(edges)
         if not closing:
             return []
         chains = [Part.Wire(chain) for chain in Part.sortEdges(edges + closing)]
-        return [
-            w for w in chains
-            if w.isClosed() and any(e.distToShape(w)[0] < 1e-7 for e in closing)
-        ]  # fmt: skip
+        there = sketch.Placement.toMatrix()
+        return [w.transformed(there) for w in chains if w.isClosed()]
     except Exception:
         return []
 

@@ -185,6 +185,10 @@ def op_pattern_edit(self, step):
     kind, options = pattern.read(target)
     for key, value in step.get("set", {}).items():
         options["circular_type" if key == "type" else key] = value
+    given = step.get("set", {})
+    for key in ("quantity", "quantity2", "distance", "distance2", "angle"):
+        if key in given and key not in (given.get("expressions") or {}):
+            options["expressions"].pop(key, None)  # a plain number replaces the formula
     try:
         feature = pattern.build(kind, options, feature=target)
     except pattern.PatternError as exc:
