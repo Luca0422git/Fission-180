@@ -102,9 +102,11 @@ def _packed(hex_colour, alpha=0xFF):
 def sketch_hex(p):
     """{sketch_mode colour name: hex} in Neon Lights. Under-constrained curves glow in the
     primary, fully constrained ones are near white, construction is the alert colour, the
-    selection is the secondary (as on bodies)."""
+    selection is the secondary (as on bodies). DONE: an under-constrained sketch that is not
+    open (sketch_line_look): paler than the primary, which the bodies' outlines have."""
     return {
         "BLUE": p["primary"],
+        "DONE": _np.mix(p["primary"], WHITE, 0.45),
         "WHITE": _np.mix(p["text"], WHITE, 0.3),
         "ORANGE": p["alert"],
         "PURPLE": _np.mix(p["secondary"], p["primary"], 0.5),

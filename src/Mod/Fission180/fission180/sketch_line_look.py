@@ -5,7 +5,9 @@ FreeCAD draws a sketch that is not open in its near-black part edge colour. On F
 dark background a closed shape still showed by its blue area, but one that is not closed (a
 beginner's first mistake) was simply gone after Finish Sketch (2026-12-21). Its lines are drawn
 in the colours they have in the open sketch: blue while something can still move, white when it
-is fully constrained.
+is fully constrained. In Neon Lights the blue's place is taken by a paler shade of the primary:
+the primary itself is the colour of the bodies' outlines, and a sketch on a part must not look
+like the part's edges.
 
 Only what is drawn changes (the colour of Coin's LineMaterial / PointMaterial nodes): the
 sketch's own LineColor, the file and Undo are not touched, and a colour somebody chose (light
@@ -23,14 +25,17 @@ _STATE = {"on": False, "observer": None, "gui_observer": None, "sensors": {}, "p
 
 def colour_of(sketch):
     """(r, g, b) this sketch's lines are drawn with, or None: FreeCAD's own colour stays."""
-    from . import sketch_mode, theme
+    from . import neon_scene_core, sketch_mode, theme
 
     if not _STATE["on"] or theme.is_light():
         return None
     if max(sketch.ViewObject.LineColor[:3]) > DARK:
         return None
     full = bool(getattr(sketch, "FullyConstrained", False)) and sketch.GeometryCount > 0
-    text = sketch_mode.look(sketch_mode.WHITE if full else sketch_mode.BLUE).lstrip("#")
+    if not full and neon_scene_core.neon_live():
+        text = neon_scene_core.sketch_hex(theme.palette())["DONE"].lstrip("#")
+    else:
+        text = sketch_mode.look(sketch_mode.WHITE if full else sketch_mode.BLUE).lstrip("#")
     return tuple(int(text[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
 
 
