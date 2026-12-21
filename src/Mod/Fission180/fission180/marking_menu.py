@@ -107,10 +107,14 @@ class MarkingMenu(QtWidgets.QWidget):
                 last = recent.last()
                 label = "Repeat " + last[2] if last else "Repeat"
                 resolved = (last[0], last[1]) if last else None
+                # (the command is remembered under its own name: run as "Repeat Measure", the
+                # next menu said "Repeat Repeat Measure", Luca's Quest photo 2026-12-21)
+                run_label = last[2] if last else label
             else:
                 resolved = resolve(entry["command"], available)
+                run_label = label
             enabled = resolved is not None
-            button.clicked.connect(lambda _=False, r=resolved, l=label: self._run(r, l))
+            button.clicked.connect(lambda _=False, r=resolved, l=run_label: self._run(r, l))
         button.setText(label)
         button.setIcon(ui_icon(entry["icon"]))
         button.setIconSize(QtCore.QSize(20, 20))
