@@ -80,6 +80,7 @@ def build():
     s.update(body=body.Name, sketch=loose.Name, lid=lid.Name, part=part.Name)
     h.fit()
     h.settle("the sweep's design")
+    doc.clearUndos()  # (half the design is not in undo steps: none of it is undone)
     if s.get("workspace"):
         from fission180 import ribbon_ui
 
@@ -319,11 +320,30 @@ def _main_window_active():
 def watched(in_modal, label):
     """A window that holds the program (its own loop inside the command) is answered from
     inside it."""
-    watch = h.when(_modal, in_modal, "the command %s" % label, timeout_s=100)
+    with each_time(_modal, in_modal, "the command %s" % label):
+        yield
+
+
+@contextlib.contextmanager
+def each_time(condition, action, what):
+    """action() every time condition() comes true while the block runs (h.when: once; a command
+    can open one window after another)."""
+    box = {"watch": None, "over": False}
+
+    def arm():
+        box["watch"] = h.when(condition, act, what, timeout_s=100)
+
+    def act():
+        action()
+        if not box["over"]:
+            arm()
+
+    arm()
     try:
         yield
     finally:
-        watch["cancelled"] = True
+        box["over"] = True
+        box["watch"]["cancelled"] = True
 
 
 def one(tab, label, resolved, what, ending):

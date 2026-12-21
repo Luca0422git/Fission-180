@@ -175,12 +175,9 @@ class Monkey:
             wait = lambda: QtWidgets.QApplication.activeModalWidget() is not None
         else:
             wait = sweep._modal
-        watch = h.when(wait, in_modal, "the monkey's action", timeout_s=100)
-        try:
+        with sweep.each_time(wait, in_modal, "the monkey's action"):
             what()
             h.settle("the action")
-        finally:
-            watch["cancelled"] = True
         for window in list(h.popups()):
             h.close_popups()
         sweep._main_window_active()

@@ -277,6 +277,61 @@ def _would_ask(name):
         return False
 
 
+# FreeCAD's own commands that stop with windows of their own ("Active Body Required", "There is
+# no active body") when no body is the active one: a new design, a base feature
+NEEDS_BODY = ("PartDesign_CoordinateSystem",)
+
+
+def _body_for(name):
+    """The body such a command puts its result in, made active (and made, in an empty design),
+    after what is open has ended. A body made for it goes again when the command is cancelled.
+    False when there is still something open that cannot end."""
+    try:
+        if Gui.Control.activeDialog() and not finish_open_dialog():
+            return False
+        if _in_sketch():
+            leave_edit()
+        body = ensure_body()
+        if body is None:
+            return True  # (FreeCAD says why)
+        made = _MADE_BODY.get(body.Document.Name)
+        if made:
+            _drop_body_after_edit(body.Document.Name)
+    except Exception as exc:
+        warn("a body for %s: %s" % (name, exc))
+    return True
+
+
+def _drop_body_after_edit(doc_name):
+    """Once FreeCAD's dialog (opened just after this) has closed: the body made for it goes when
+    nothing was put in it."""
+    from .compat import QtCore
+    from .edit_rollback import _EditEndWatch
+
+    state = {"over": False}
+
+    def look():
+        if state["over"] or Gui.Control.activeDialog():
+            return
+        state["over"] = True
+        watch.remove()
+        if doc_name in App.listDocuments():
+            drop_made_body(App.getDocument(doc_name))
+
+    watch = _EditEndWatch(lambda: QtCore.QTimer.singleShot(0, begun))
+    first = {"seen": False}
+
+    def begun():  # (what happens while the command still starts does not count)
+        if first["seen"]:
+            look()
+
+    def started():
+        first["seen"] = True
+        look()
+
+    QtCore.QTimer.singleShot(0, started)
+
+
 def make_way_for(name):
     """Fusion: any command replaces the one running. FreeCAD's own commands refuse to start
     while another command's panel is open (or, in a sketch, while a drawing tool runs), and a
@@ -300,6 +355,8 @@ def make_way_for(name):
         cmd = None
     if cmd is None:
         return True
+    if name in NEEDS_BODY and not _body_for(name):
+        return False
     if name == "Std_AddonMgr":
         from . import scripts_ui
 
@@ -399,6 +456,7 @@ def ensure_body():
     # Plane, a new component active): it runs with nothing selected, the selection is put
     # back for the command that asked (Create Sketch reads it afterwards)
     held = _hold_selection()
+    steps = doc.UndoCount
     try:
         Gui.runCommand("PartDesign_Body")
         body = active_body()
@@ -423,7 +481,10 @@ def ensure_body():
     components.activate_body(body)
     try:  # (wave 7, components-2) for drop_made_body: the body, and the undo step it is in
         active = App.getActiveTransaction()
-        _MADE_BODY[doc.Name] = (body.Name, active[0] if active else "")
+        step = active[0] if active else ""
+        if not step and doc.UndoCount > steps:
+            step = doc.UndoNames[0]  # (run from the ribbon FreeCAD closed the step at once)
+        _MADE_BODY[doc.Name] = (body.Name, step)
     except Exception:
         pass
     return body

@@ -68,6 +68,7 @@ def build():
     tree = t.tree()
     tree.expandAll()
     t.tl().refresh(True)
+    doc.clearUndos()
     s["base"] = sweep.now()
 
 
