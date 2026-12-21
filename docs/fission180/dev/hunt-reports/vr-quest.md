@@ -1,9 +1,16 @@
 # Hunt report: vr-quest (branch hunt/vr-quest)
 
 VR and the Quest app, driven through the pretend headset the way a person in it can: the right hand aimed,
-trigger, A, B, Y, X, ≡, the number pad, the keyboard. Every tool of the sketch tab's CREATE, MODIFY and
-CONSTRAINTS groups I could aim at was used with the laser; every tool of the SOLID, SURFACE, MESH, SHEET
-METAL, PLASTIC and UTILITIES tabs, the File page and the Navigation bar page was opened and closed with B.
+trigger, A, B, Y, X, ≡, the number pad, the keyboard. What was used with the laser: the sketch tools for
+lines, rectangles, circles, arcs, polygons, the ellipse, slots, splines and the conic; Trim, Break, Fillet and
+Offset; Project; Coincident, Parallel, Equal, Horizontal/Vertical, Fix and Midpoint; Sketch Dimension; dragging points;
+Extrude, Fillet, Box, Measure, the selection tools, Save, Rename, the timeline's Edit Feature, Undo and Redo.
+Every tool of the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs and every entry of the File
+page was opened and closed with B (opened only, not used for a part).
+
+Opened only, not worked in: Intersect, Include 3D Geometry, Text, the sketch's patterns, Mirror and Sketch
+Scale; the Animation and View workspaces; the AI panel; the skybox and passthrough page. The
+update box has its own steps in quest_mode_gui.py (they pass); I did not go further there.
 
 An earlier hunter ran the check only (no fixes); their three leads on the laser are answered under
 "Not reproduced".
@@ -47,9 +54,13 @@ gave on develop 42c91b20.
    move the 3D view's camera, which nobody in the headset sees. Fit (≡, the marking menu, Find in Window)
    brings the design in front of you, about 45 cm long; the camera-only entries and the split views are not
    offered on the Quest.
-10. **Readability.** Long names in the Y palette's fans were cut to the same words ("Axis Through Tw..."
+10. **Small circles came out with no size (QH1).** On develop, circles drawn with the laser round (60, 20) and
+    (-30, 40) had a radius of 0.0, 0.29 or 0.7 mm: nothing to see, though the tool had "worked". Mostly (1);
+    besides, a rim clicked back on the centre now makes no circle, says so and waits for the next click
+    (on a PC too).
+11. **Readability.** Long names in the Y palette's fans were cut to the same words ("Axis Through Tw..."
     twice, "Plane Through T..." twice): two lines now. "SHEET MET..." on the ≡ menu fits its button.
-11. **"Saved Box (v1)" looked like a warning** (its colour and buzz) in VR's message line (QH8).
+12. **"Saved Box (v1)" looked like a warning** (its colour and buzz) in VR's message line (QH8).
 
 ## Found, not fixed
 
@@ -63,13 +74,28 @@ gave on develop 42c91b20.
 
 ## Not reproduced
 
-- **Luca's "the laser goes straight through everything"** after the first click of a circle on a big
-  cylinder's top. His steps pass here before and after these fixes, with the circle and the extrude typed on
-  the pad as well. Two of the faults above look like the first half of his report and are gone: with the
-  wrong grid (1) both clicks of a small circle can land on one point, which makes no circle, and a held Ctrl
-  (3) takes the snap dot away. I did not get either from his exact steps, so this is a lead, not the cause.
+- **The second half of Luca's report: the laser goes straight through faces and plane squares** and stays
+  like that. His steps pass here on develop and on this branch, with the sizes typed on the pad as well.
+  The first half ("the snap cursor disappeared and no circle was being sketched") I did get on develop: see
+  10 (circles of no size) and 3 (a held Ctrl takes the snap dot away). Whether that is what he saw, only the
+  headset can tell. Choosing Orbit, Pan or Zoom from ≡ also left the laser picking nothing until B (9), which
+  looks like the second half; he did not mention doing that.
 - The earlier hunter's lead 1 (a click's handler that never returns): nothing I opened from a sketch click did
   that. The laser's own report line (`_watch_blind`) stays the way to catch it on the headset.
 - Dragging sketch points with the laser first looked broken here; that was my script pressing again within
   FreeCAD's double-click time. At a person's speed corners, rims and centres drag, and Undo takes it back.
 
+## Change list
+
+- VR sketching: the laser snaps to the grid lines you see, and the grid gets finer as you zoom in.
+- VR sketching: circles and other shapes get exactly the size the grid shows; small circles no longer vanish.
+- VR: snapping keeps working after you type a size on the number pad.
+- Quest: a value typed on the number pad counts when you press OK, without Enter first.
+- Quest: B closes an open menu, and windows such as Properties and the Material Browser; it cancels New Component.
+- Quest: renaming in the browser keeps the name when you click somewhere else.
+- Quest: small faces can be picked at true size.
+- Quest: Next on the number pad goes round a dialog's values.
+- Quest: Fit and Find in Window bring the design in front of you.
+- VR: long tool names in the Y palette are written in two lines.
+- VR: "Saved" no longer looks like a warning.
+- A second click on a circle's centre no longer makes a circle of no size.
