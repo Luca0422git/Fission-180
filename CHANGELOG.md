@@ -21,6 +21,8 @@ install the new `.apk` from this page (the Quest app does not update itself yet)
   buttons and the list show, and clicking the empty space around the ring closes the menu, as on
   the computer.
 - **The menu's Repeat button** says "Repeat Measure", not "Repeat Repeat Measure".
+- **Open on a linked component** (right-click in the browser) keeps that design in front: on a
+  slow computer the menu, closing late, could hand the front back to the design you came from.
 
 ### Being looked into
 
