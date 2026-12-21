@@ -4,8 +4,8 @@ Pipe dialog (pipe_ui.py) and the golden-model builder both call this module.
 
 The path: edges the user clicked, a list of (object, "EdgeN") of sketches (sketch lines,
 arcs, splines) or of bodies (model edges). Chain Selection adds the sketch curves joined to a
-clicked one, round corners too, and the model edges that continue it smoothly, like Fusion. The pipe starts at the end of the
-path nearest the start of the first clicked edge.
+clicked one, round corners too, and the model edges that continue it smoothly, like Fusion.
+The pipe starts at the end of the path nearest the start of the first clicked edge.
 
 Options (dict, see DEFAULTS):
   distance      how far along the path the pipe goes, 0..1 (1 = the whole path)

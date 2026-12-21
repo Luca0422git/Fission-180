@@ -149,6 +149,7 @@ here; "partly redundant" was not counted.)
   constraint that holds it without a redundancy).
 - Mirror within 0.005 mm of the mirror line: the copy lands on the original (the solver's choice).
 - Offset takes lines, arcs and circles only, and says so; Fusion also offsets splines and ellipses.
+  Done 2026-12-21 (`sketch_offset_free.py`): made, fixed in place; it does not follow its original.
 
 ## Not reproduced
 
