@@ -1038,6 +1038,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
                 value = compute(doc, out.freecad)
             except Exception:  # (a text, a list, a shape: "None", "str(5)")
                 raise core.ParameterError("'%s' is not a number." % typed)
+            found = expect  # (it is one now: 1e300 was no length, and passed a length's limit)
         else:
             raise core.ParameterError(
                 "'%s' is %s, not %s. Type %s, for example %s."
