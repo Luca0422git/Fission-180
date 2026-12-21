@@ -305,6 +305,7 @@ class Builder:
                 sketch = self.objects[step["profile"]]
                 curves += [self._region(step, [sketch], p) for p in step["regions"]]
             options = self._plane_side(step, curves, options)
+            step_rules.extrude_bodies(self, step, curves, options)
             try:
                 feature = extrude.make(self.body, curves, options, step["id"])
             except extrude.ExtrudeError as exc:
@@ -326,6 +327,7 @@ class Builder:
             else:
                 profile = sketches[0]
             options = self._plane_side(step, sketches, options)
+        step_rules.extrude_bodies(self, step, profile, options)  # (rules 7: what it reaches)
         try:
             feature = extrude.make(self.body, profile, options, step["id"])
         except extrude.ExtrudeError as exc:

@@ -18,6 +18,7 @@ Write a flat pattern as DXF for a laser or water-jet cutter (Fusion's Export DXF
 | `extent_lines` | boolean |  | `true` |  |  |
 | `splines_to_polylines` | boolean |  | `false` |  |  |
 | `tolerance` | number or string |  | `0.1` | > 0 | splines_to_polylines: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 
