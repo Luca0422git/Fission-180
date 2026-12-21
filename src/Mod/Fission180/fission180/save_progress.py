@@ -77,7 +77,10 @@ class Window:
             dialog.setObjectName("Fission180SaveProgress")
             dialog.setWindowTitle("Fission 180")
             dialog.setLabelText(self.text + "...")
-            dialog.setCancelButtonText("Stop" if self.stop else "")
+            if self.stop:
+                dialog.setCancelButtonText("Stop")
+            else:
+                dialog.setCancelButton(None)  # (an empty text leaves an empty button)
             dialog.setRange(0, 0)
             dialog.setWindowModality(QtCore.Qt.ApplicationModal)
             dialog.setMinimumDuration(0)

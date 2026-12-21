@@ -26,6 +26,7 @@ import threading
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
+from PySide import QtWidgets
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import versions_input as vi
@@ -299,13 +300,20 @@ def open_big():
         App.closeDocument(name)
     big, save_progress.BIG = save_progress.BIG, 0
     seen = []
-    save_progress.ON_SHOW = lambda dialog: seen.append(dialog.labelText())
+    buttons = []
+
+    def shown(dialog):
+        seen.append(dialog.labelText())
+        buttons.extend(b.text() for b in dialog.findChildren(QtWidgets.QPushButton))
+
+    save_progress.ON_SHOW = shown
     try:
         versions_ui.open_design(s["moved"])
     finally:
         save_progress.BIG = big
         save_progress.ON_SHOW = None
     h.check("5 a window says it is being opened", seen == ["Opening Cart Copy..."], seen)
+    h.check("5 with no button (it cannot be stopped)", buttons == [], buttons)
     h.check("5 the window is gone", save_progress.STATE["open"] is None)
     h.check("5 the design is open", App.ActiveDocument.FileName == s["moved"])
 
