@@ -210,14 +210,12 @@ def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
     p = p - centre
     u = f.reshape(-1)
     v = np.roll(f, -1, axis=1).reshape(-1)
-    edges = np.unique(np.sort(np.stack([u, v], axis=1), axis=1), axis=0)
-    a, b = edges[:, 0], edges[:, 1]
+    key = np.minimum(u, v) * len(p) + np.maximum(u, v)
+    _keys, counts = np.unique(key, return_counts=True)
+    a, b = _keys // len(p), _keys % len(p)  # each edge once
     degree = np.bincount(np.concatenate([a, b]), minlength=len(p)).astype(float)
     degree[degree == 0] = 1.0
     # points on an open edge (an edge of one facet only) stay: the body's rim keeps its place
-    directed = np.stack([u, v], axis=1)
-    key = np.minimum(directed[:, 0], directed[:, 1]) * len(p) + np.maximum(directed[:, 0], directed[:, 1])
-    _keys, counts = np.unique(key, return_counts=True)
     open_keys = _keys[counts == 1]
     fixed = np.zeros(len(p), dtype=bool)
     if len(open_keys):
@@ -225,9 +223,9 @@ def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
         fixed[open_keys % len(p)] = True
 
     def laplace(q):
-        total = np.zeros_like(q)
-        np.add.at(total, a, q[b])
-        np.add.at(total, b, q[a])
+        total = np.empty_like(q)
+        for k in range(3):  # (bincount: np.add.at's sums, ten times as fast)
+            total[:, k] = np.bincount(a, q[b, k], len(q)) + np.bincount(b, q[a, k], len(q))
         move = total / degree[:, None] - q
         move[fixed] = 0.0
         return move
@@ -306,7 +304,8 @@ def _put_volume_back(p, f, before, fixed, rounds=2):
             break
         normals = np.zeros_like(p)
         for k in range(3):
-            np.add.at(normals, f[:, k], n)
+            for axis in range(3):
+                normals[:, axis] += np.bincount(f[:, k], n[:, axis], len(p))
         length = np.linalg.norm(normals, axis=1)
         length[length == 0] = 1.0
         normals /= length[:, None]
@@ -347,8 +346,39 @@ def edge_facets(facets):
     return found
 
 
+MANY_FACETS = 5000  # from here on the edges are counted with numpy (the same answers, faster)
+
+
+def _edge_counts(facets):
+    """(corner, next corner, index of each edge's first place, how many facets are on it) of
+    all the facets' edges, the edges in the order they are met."""
+    import numpy as np
+
+    f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    u, v = f.reshape(-1), np.roll(f, -1, axis=1).reshape(-1)
+    key = np.minimum(u, v) * (int(f.max()) + 1) + np.maximum(u, v)
+    _keys, first, counts = np.unique(key, return_index=True, return_counts=True)
+    order = np.argsort(first, kind="stable")
+    return u, v, first[order], counts[order]
+
+
+def _open_and_crowded(facets):
+    """open_and_non_manifold_edges with numpy."""
+    import numpy as np
+
+    u, v, first, counts = _edge_counts(facets)
+    one, many = first[counts == 1], first[counts > 2]
+    a, b = u[many], v[many]
+    return (
+        list(zip(u[one].tolist(), v[one].tolist())),
+        list(zip(np.minimum(a, b).tolist(), np.maximum(a, b).tolist())),
+    )
+
+
 def boundary_edges(facets):
     """The open edges (on one facet only) as (u, v) in that facet's winding."""
+    if len(facets) >= MANY_FACETS:
+        return _open_and_crowded(facets)[0]
     count = {}
     directed = {}
     for a, b, c in facets:
@@ -363,6 +393,8 @@ def open_and_non_manifold_edges(facets):
     """(boundary_edges(facets), non_manifold_edges(facets)) from one pass over the edges:
     the open edges in the same order and winding, the edges with more than two facets in
     the same order (mesh.analyze walked every edge three times for them)."""
+    if len(facets) >= MANY_FACETS:
+        return _open_and_crowded(facets)
     count = {}
     directed = {}
     for a, b, c in facets:
@@ -467,6 +499,18 @@ def components(facets):
 
 def compact(points, facets):
     """(points, facets) with the points no facet uses left out."""
+    if len(facets) >= MANY_FACETS:
+        import numpy as np
+
+        f = np.asarray(facets, dtype=np.int64)
+        kept, first, back = np.unique(f.reshape(-1), return_index=True, return_inverse=True)
+        order = np.argsort(first, kind="stable")  # (in the order the facets use them)
+        place = np.empty(len(kept), dtype=np.int64)
+        place[order] = np.arange(len(kept))
+        return (
+            [points[i] for i in kept[order].tolist()],
+            list(map(tuple, place[back.reshape(-1)].reshape(-1, 3).tolist())),
+        )
     used = {}
     new_points = []
     new_facets = []
@@ -482,8 +526,31 @@ def compact(points, facets):
     return new_points, new_facets
 
 
+def _good_facets(f):
+    """The indices of the facets (numpy, (n, 3)) that use three different points, the first
+    of each set of doubles."""
+    import numpy as np
+
+    right = np.flatnonzero((f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2]))
+    if not len(right):
+        return right
+    g = np.sort(f[right], axis=1)
+    count = int(g.max()) + 1
+    _pairs, pair = np.unique(g[:, 0] * count + g[:, 1], return_inverse=True)
+    _keys, first = np.unique(pair.reshape(-1) * count + g[:, 2], return_index=True)
+    return right[first]
+
+
 def drop_degenerate(facets):
     """Facets that use a point twice, and second copies of a facet, left out."""
+    if len(facets) >= MANY_FACETS:
+        import numpy as np
+
+        f = np.asarray(facets, dtype=np.int64)
+        kept = _good_facets(f)
+        if len(kept) == len(f) and isinstance(facets, list):
+            return list(facets)
+        return list(map(tuple, f[np.sort(kept)].tolist()))
     seen = set()
     out = []
     for a, b, c in facets:

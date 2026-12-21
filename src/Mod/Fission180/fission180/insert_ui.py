@@ -618,8 +618,10 @@ class InsertMeshPanel(_InsertPanel):
         self._start = None
         self.value_boxes = taskui.ValueBoxes(self)
         self.source = None  # (path, the file's triangles) for the import report
+        self.read_note = ""  # what was put right in the file (insert.READ_NOTE)
         if feature is None:
             mesh = insert.read_mesh(path)
+            self.read_note = insert.READ_NOTE["text"]
             # (a 3MF names its unit: it starts there; STL / OBJ at the design's unit)
             unit = insert.mesh_file_unit(path) or insert.design_unit(doc)
             self.obj = insert.make_mesh_body(doc, mesh, path, unit=unit)
@@ -680,6 +682,9 @@ class InsertMeshPanel(_InsertPanel):
                 _length(size[2]),
                 "" if info["solid"] else "; the mesh is not watertight (open edges)",
             )
+            for more in (self.read_note, insert.size_hint(size)):
+                if more:
+                    text += "\n" + more
             self.say(text)
         except Exception:
             pass

@@ -184,7 +184,7 @@ def angles_of(placement):
 # -- meshes ----------------------------------------------------------------------------------
 # What read_mesh had to put right in the file it read last ("" when nothing): the Insert Mesh
 # dialog and the AI tools say it.
-READ_NOTE = {"text": ""}
+READ_NOTE = {"text": "", "path": None}
 
 
 def read_mesh(path):
@@ -193,7 +193,7 @@ def read_mesh(path):
     broke off) gives the whole triangles in it: READ_NOTE says so."""
     import Mesh
 
-    READ_NOTE["text"] = ""
+    READ_NOTE.update(text="", path=path)
     if not path or not os.path.isfile(path):
         raise InsertError("The file was not found: %s" % (path or "(no file)"))
     ext = os.path.splitext(path)[1].lower()
@@ -351,6 +351,21 @@ def mesh_info(mesh):
         "solid": bool(mesh.isSolid()),
         "size": (x1 - x0, y1 - y0, z1 - z0),
     }
+
+
+# mm: a mesh smaller or bigger than this was most likely made in another unit
+ODD_SIZES = (1.0, 5000.0)
+
+
+def size_hint(size):
+    """What the Insert Mesh dialog says of a mesh so small or so big (mm) that its file most
+    likely counts in another unit (an STL does not say which), else ""."""
+    longest = max(size)
+    if 0 < longest < ODD_SIZES[0]:
+        return "That is very small: if it should be bigger, choose another Unit Type."
+    if longest > ODD_SIZES[1]:
+        return "That is very big: if it should be smaller, choose another Unit Type."
+    return ""
 
 
 def transformed_mesh(mesh, scale=1.0, flip=False):
@@ -610,7 +625,29 @@ def _fitted_solid(mesh, organic=False):
     return solid
 
 
+class _NotFlat(ValueError):
+    """Regions OpenCASCADE finds not flat enough for one flat face: `facets`, their
+    triangles."""
+
+    def __init__(self, facets):
+        super().__init__("%d triangles in regions that are not flat enough" % len(facets))
+        self.facets = facets
+
+
 def _solid_from_regions(mesh, prismatic, tolerance):
+    """_solid_from_faces; regions that are flat within the tolerance but not flat enough for
+    OpenCASCADE stay triangles. (One such region of a fine ball sent the whole mesh to the
+    sewing: 26 s for 19,800 triangles.)"""
+    apart = set()
+    for _ in range(4):
+        try:
+            return _solid_from_faces(mesh, prismatic, tolerance, apart)
+        except _NotFlat as exc:
+            apart |= exc.facets
+    raise ValueError("the regions are not flat enough")
+
+
+def _solid_from_faces(mesh, prismatic, tolerance, apart):
     """The solid of mesh_convert_core.faces: one OpenCASCADE vertex per mesh point and one
     edge per outline edge, shared by the two faces on it, so the shell is closed as built.
     Raises when it is not (the caller sews instead)."""
@@ -624,7 +661,7 @@ def _solid_from_regions(mesh, prismatic, tolerance):
     facets = [tuple(f) for f in facets_t]
     if not mesh_convert_core.closed_two_manifold(facets):
         raise ValueError("the mesh is not a closed two-manifold")
-    found, _stats = mesh_convert_core.faces(points, facets, prismatic, tolerance)
+    found, stats = mesh_convert_core.faces(points, facets, prismatic, tolerance, apart)
     vertices = {}
     edges = {}
 
@@ -643,12 +680,19 @@ def _solid_from_regions(mesh, prismatic, tolerance):
         return e if a < b else e.reversed()
 
     made = []
-    for loops, normal in found:
+    not_flat = set()
+    for (loops, normal), members in zip(found, stats["members"]):
         wires = [
             Part.Wire([edge(a, b) for a, b in zip(loop, loop[1:] + loop[:1])]) for loop in loops
         ]
         if len(wires) == 1:
-            face = Part.Face(wires[0])
+            try:
+                face = Part.Face(wires[0])
+            except Exception:
+                if len(members) < 2:
+                    raise
+                not_flat.update(members)
+                continue
             u0, u1, v0, v1 = face.ParameterRange
             if face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0).dot(App.Vector(*normal)) < 0:
                 face.reverse()
@@ -660,6 +704,8 @@ def _solid_from_regions(mesh, prismatic, tolerance):
             face = Part.Face(plane, wires[0])
             face = face.cutHoles(wires[1:]) or face
         made.append(face)
+    if not_flat:
+        raise _NotFlat(not_flat)
     if all(len(loops) == 1 for loops, _normal in found):
         shells = [Part.Shell(made)]
     else:

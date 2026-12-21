@@ -183,9 +183,12 @@ def volume_and_area(mesh):
     # builds the whole Topology, a second for a million faces)
     if not hasattr(type(mesh), "Topology") and not hasattr(mesh, "Topology"):
         return float(mesh.Volume), float(getattr(mesh, "Area", 0.0))
-    points, facets = mesh.Topology
-    p = np.array([(v.x, v.y, v.z) for v in points], dtype=float).reshape(-1, 3)
-    f = np.array(facets, dtype=np.int64).reshape(-1, 3)
+    return _volume_and_area(*_arrays(mesh))
+
+
+def _volume_and_area(p, f):
+    import numpy as np
+
     p = p - 0.5 * (p.min(axis=0) + p.max(axis=0))
     a, b, c = p[f[:, 0]], p[f[:, 1]], p[f[:, 2]]
     cross = np.cross(b - a, c - a)
@@ -254,9 +257,11 @@ def _inside_out(mesh, info):
 
 
 def _analyze_big(mesh, info):
-    """The same analysis from FreeCAD's own checks only, for a big mesh (the full one takes
-    about 11 s for a million faces, this one 2 s): holes counted from the boundary wires,
-    edges with more than two faces only found (True), doubled and empty faces not counted."""
+    """The same analysis from FreeCAD's own checks and numpy, for a big mesh (the full one
+    takes about 11 s for a million faces, this one 2 s): holes counted from the boundary wires,
+    edges with more than two faces only found (True)."""
+    import numpy as np
+
     solid = mesh.isSolid()
     holes = 0
     if not solid:
@@ -274,10 +279,18 @@ def _analyze_big(mesh, info):
     except Exception:
         info["flipped"] = 0
     info["shells"] = int(mesh.countComponents())
-    info["duplicated"] = 0
-    info["degenerate"] = 0
+    points, facets = _arrays(mesh)
+    empty = np.count_nonzero(
+        (facets[:, 0] == facets[:, 1])
+        | (facets[:, 1] == facets[:, 2])
+        | (facets[:, 0] == facets[:, 2])
+    )
+    info["duplicated"] = int(len(facets) - empty - len(core._good_facets(facets)))
+    a, b, c = (points[facets[:, k]] for k in range(3))
+    twice = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    info["degenerate"] = int(np.count_nonzero(0.5 * twice <= 1e-12))
     info["closed"] = solid and not info["non_manifold"] and info["flipped"] == 0
-    info["volume"] = signed_volume(mesh) if info["closed"] else None
+    info["volume"] = _volume_and_area(points, facets)[0] if info["closed"] else None
     _inside_out(mesh, info)
     return info
 
@@ -542,6 +555,8 @@ def lumps(mesh):
 
 def _fill_holes(mesh, max_area=0.0):
     """Close every hole; returns how many were filled."""
+    if mesh.isSolid():
+        return 0
     before = len(core.boundary_loops(topology(mesh)[1]))
     if not before:
         return 0
@@ -652,6 +667,17 @@ def _drop_inner_shells(mesh):
 NOTHING_LEFT = "Nothing is left after %s: this mesh cannot be repaired."
 
 
+def _nothing_to_repair(info):
+    """A closed body of one shell facing out, no face doubled or empty."""
+    return bool(
+        info.get("closed")
+        and info.get("shells") == 1
+        and not info.get("inside_out")
+        and not info.get("degenerate")
+        and not info.get("duplicated")
+    )
+
+
 def repair_mesh(
     mesh,
     repair_type=core.DEFAULT_REPAIR,
@@ -675,6 +701,10 @@ def repair_mesh(
     work = mesh.copy()
     level = core.REPAIR_TYPES.index(repair_type)
     report = {"before": before}
+    if level <= 1 and _nothing_to_repair(before):
+        # (12-25 s for a million good faces, to change nothing)
+        report.update(filled=0, after=before, advice=core.repair_advice(before, repair_type))
+        return work, report
     if repair_type == "Rebuild":
         _orient_outward(work)
         points, facets = topology(work)
@@ -690,10 +720,13 @@ def repair_mesh(
         if level >= 1:  # Stitch and Remove
             work.removeDuplicatedPoints()
             work.removeDuplicatedFacets()
-            points, facets = topology(work)
-            welded, merged = core.weld_open_edges(points, facets, 1e-4 * max(size_of(work), 1.0))
-            if merged:
-                work = from_topology(*core.compact(points, welded))
+            merged = 0
+            if not work.isSolid():  # (else it has no open edge)
+                points, facets = topology(work)
+                near = 1e-4 * max(size_of(work), 1.0)
+                welded, merged = core.weld_open_edges(points, facets, near)
+                if merged:
+                    work = from_topology(*core.compact(points, welded))
             report["stitched"] = merged
             work.fixDegenerations(1e-6)
             if work.CountFacets == 0:  # (an empty mesh crashes the next checks)
@@ -1059,18 +1092,6 @@ def _untangle(points, facets):
     return [tuple(p) for p in found[0].tolist()], [tuple(f) for f in found[1].tolist()]
 
 
-def _plane_side_counts(points, origin, normal):
-    above = below = 0
-    eps = 1e-9 * max(1.0, core.diagonal(points)) if points else 1e-9
-    for p in points:
-        d = core.dot(core.sub(p, origin), normal)
-        if d > eps:
-            above += 1
-        elif d < -eps:
-            below += 1
-    return above, below
-
-
 def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL, flip=False):
     """Plane Cut. `normal` points to the side Trim removes (Flip removes the other side).
     Returns (kept mesh, other half or None, face groups or None). An inside-out body is cut
@@ -1086,14 +1107,16 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
                         half.flipNormals()
             return kept, other, groups
     import FreeCAD as App
+    import numpy as np
 
     origin = tuple(origin)
     normal = core.unit(tuple(normal))
     if flip:
         normal = core.scale(normal, -1.0)
-    points = [(p.x, p.y, p.z) for p in mesh.Topology[0]]
-    above, below = _plane_side_counts(points, origin, normal)
-    if not above or not below:
+    points, facets = _arrays(mesh)
+    height = (points - np.array(origin)) @ np.array(normal)  # above (+) or below the plane
+    eps = 1e-9 * max(1.0, mesh.BoundBox.DiagonalLength)
+    if not (height > eps).any() or not (height < -eps).any():
         raise MeshError(
             "The plane does not cut the body: it lies wholly on one side. Move the plane "
             "onto the body (drag the arrow or type a Distance)."
@@ -1105,11 +1128,11 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
     # points (an edge in the plane: a 0/0 split, a sliver to (0, 0, 0) and points a little
     # off the plane; a 44,700-face ball cut at its equator stayed open). There the halves are
     # trimmed here instead (_trim: points on the plane used as they are).
-    on_plane = _points_on_plane(points, origin, normal, size_of(mesh))
-    if on_plane:
-        facets = [tuple(f) for f in mesh.Topology[1]]
-        kept = _trim(points, facets, origin, normal, on_plane)
-        other = _trim(points, facets, origin, core.scale(normal, -1.0), on_plane)
+    near = 1e-9 * max(size_of(mesh), 1e-9)  # a point this near the plane counts as on it
+    if (np.abs(height) <= near).any():
+        height[np.abs(height) <= near] = 0.0
+        kept = _trim(points, facets, height)
+        other = _trim(points, facets, -height)
     else:
         kept = mesh.copy()
         kept.trimByPlane(base, away)  # keeps the side the normal points away from
@@ -1133,26 +1156,18 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
 CUT_STATE = {"minimal_fallbacks": 0}  # (tests: the Minimal net was needed this often)
 
 
-def _points_on_plane(points, origin, normal, size):
-    """The distance within which a point counts as on the plane (a billionth of the body's
-    size) when some of the mesh's points lie on it, else 0."""
-    near = 1e-9 * max(size, 1e-9)
-    for p in points:
-        if abs(core.dot(core.sub(p, origin), normal)) <= near:
-            return near
-    return 0.0
+def _trim(points, facets, side):
+    """The part of the mesh (numpy points and facets) below the plane, cut at it. `side`: each
+    point's height over the plane, 0 for a point on it, which is used as it is; an edge
+    across it gets one new point, shared by both its facets; facets in the plane are left out
+    (the cut's fill closes it). (FreeCAD's trimByPlane where points lie on the plane: see
+    plane_cut_mesh.)"""
+    import numpy as np
 
-
-def _trim(points, facets, origin, normal, near):
-    """The part of the mesh on the side `normal` points away from, cut at the plane: points
-    within `near` of it count as on it and are used as they are; an edge across it gets one
-    new point, shared by both its facets; facets in the plane are left out (the cut's fill
-    closes it). (FreeCAD's trimByPlane where points lie on the plane: see plane_cut_mesh.)"""
-    side = []
-    for p in points:
-        d = core.dot(core.sub(p, origin), normal)
-        side.append(0.0 if abs(d) <= near else d)
-    out_points = list(points)
+    s = side[facets]
+    whole = (s <= 0).all(axis=1) & (s < 0).any(axis=1)
+    cut = (s < 0).any(axis=1) & (s > 0).any(axis=1)
+    out_points = list(map(tuple, points.tolist()))
     made = {}
 
     def crossing(a, b):
@@ -1160,31 +1175,29 @@ def _trim(points, facets, origin, normal, near):
         found = made.get(key)
         if found is None:
             t = side[a] / (side[a] - side[b])
-            pa, pb = points[a], points[b]
-            out_points.append(tuple(pa[k] + t * (pb[k] - pa[k]) for k in range(3)))
+            pa, pb = out_points[a], out_points[b]
+            out_points.append(tuple(float(pa[k] + t * (pb[k] - pa[k])) for k in range(3)))
             found = made[key] = len(out_points) - 1
         return found
 
-    out = []
-    for tri in facets:
-        s = [side[i] for i in tri]
-        if all(x <= 0 for x in s):
-            if any(x < 0 for x in s):
-                out.append(tuple(tri))
-            continue  # (all three on the plane: left out)
-        if all(x >= 0 for x in s):
-            continue
+    pieces, places = [], []  # the cut facets' parts, and the facet each comes from
+    for index in np.flatnonzero(cut).tolist():
+        tri = facets[index].tolist()
         poly = []
         for k in range(3):
             a, b = tri[k], tri[(k + 1) % 3]
             if side[a] <= 0:
                 poly.append(a)
-            if (side[a] < 0 < side[b]) or (side[b] < 0 < side[a]):
+            if side[a] * side[b] < 0:
                 poly.append(crossing(a, b))
         for k in range(1, len(poly) - 1):
-            out.append((poly[0], poly[k], poly[k + 1]))
-    out_points, out = core.compact(out_points, core.drop_degenerate(out))
-    return from_topology(out_points, out)
+            pieces.append((poly[0], poly[k], poly[k + 1]))
+            places.append(index)
+    out = np.concatenate([facets[whole], np.array(pieces, dtype=np.int64).reshape(-1, 3)])
+    order = np.argsort(np.concatenate([np.flatnonzero(whole), np.array(places, dtype=np.int64)]),
+                       kind="stable")
+    out = list(map(tuple, out[order].tolist()))
+    return from_topology(*core.compact(out_points, core.drop_degenerate(out)))
 
 
 def _capped(half, origin, normal, fill, closed):
@@ -2358,6 +2371,9 @@ def compute(obj, step_kind):
             source, obj.RepairType, obj.RebuildType, obj.Density, float(obj.Offset)
         )
         info = "%d -> %d faces. %s" % (before, result.CountFacets, report["advice"])
+        gone = report.get("tiny_shells") or 0
+        if gone:
+            info += " %d tiny loose piece%s removed." % (gone, "" if gone == 1 else "s")
         return result, None, info
     if step_kind == "MeshRemesh":
         result = remesh_mesh(

@@ -824,7 +824,15 @@ def mesh_import_facts(path, mesh, unit=None):
 
 
 def mesh_import_items(path, mesh, unit=None):
-    return core.mesh_items(mesh_import_facts(path, mesh, unit))
+    found = core.mesh_items(mesh_import_facts(path, mesh, unit))
+    try:  # what read_mesh put right in this very file (corners that are no numbers, cut short)
+        from . import insert
+
+        if insert.READ_NOTE["text"] and insert.READ_NOTE.get("path") == path:
+            found.insert(0, {"key": "read", "count": 1, "text": insert.READ_NOTE["text"]})
+    except Exception as exc:
+        log("import report: %s" % exc)
+    return found
 
 
 def shape_notes(shape, notes):
