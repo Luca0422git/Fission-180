@@ -6,7 +6,7 @@ Fusion: SKETCH > CREATE > Sketch Dimension (D). Category: Sketch. Changes the de
 
 ## What it does
 
-Add a driving dimension to a sketch, like Fusion's Sketch Dimension: distance (between two points, a point and a line, or one line's length), distance_x / distance_y (horizontal / vertical), radius, diameter, angle (between two lines, or of one line to the x axis). value in mm or degrees, or expression: a formula with parameters ("width / 2"). name names it for set_sketch_dimension and expressions. A dimension that over-constrains the sketch is refused with the constraints it conflicts with.
+Add a driving dimension to a sketch, like Fusion's Sketch Dimension: distance (between two points, a point and a line, or one line's length), distance_x / distance_y (horizontal / vertical), radius, diameter, angle (between two lines, or of one line to the x axis). value in mm or degrees, or expression: a formula with parameters ("width / 2"). name names it for set_sketch_dimension; a name without a dot (slot_width) can be used in other formulas too, one with a dot (slot.width) cannot: drive both from a parameter (set_parameter). An arc's angle is how far it goes round. A dimension that over-constrains the sketch is refused with the constraints it conflicts with.
 
 ## Arguments
 
@@ -17,7 +17,7 @@ Add a driving dimension to a sketch, like Fusion's Sketch Dimension: distance (b
 | `items` (required) | array of objects |  |  | at least 1 item(s), at most 2 item(s) | the curves / points measured |
 | `value` | number or string |  |  |  | mm (lengths) or degrees (angles) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `expression` | string |  |  |  | a formula instead of value, e.g. width / 2 |
-| `name` | string |  |  |  | a name, e.g. slot.width |
+| `name` | string |  |  |  | a name, e.g. slot_width (formulas cannot use one with a dot) |
 
 ## Answer
 

@@ -49,6 +49,9 @@ class Shape:
     def hashCode(self):
         return self.code
 
+    def isSame(self, other):
+        return self is other
+
     def copy(self):
         Shape.copies += 1
         return Shape(self.faces, self.code)

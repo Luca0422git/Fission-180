@@ -426,12 +426,14 @@ def build(found, mesh_points, tolerance=0.0):
 
     edges = []
     failed = set()
+    broken = set()  # regions with an edge that could not be made: they wait for the next try
     for ch in found["chains"]:
         try:
             edges.append(_chain_edges(ch, pos, vertex))
         except Exception:
             edges.append(None)
-            failed.update(ch["faces"])
+            failed.update(_smaller(ch["faces"], found))
+            broken.update(ch["faces"])
     faces, regions = [], []
     for r in sorted(found["faces"]):
         f = found["faces"][r]
@@ -452,7 +454,8 @@ def build(found, mesh_points, tolerance=0.0):
             if face.isNull():
                 raise ValueError("no face")
         except Exception:
-            failed.add(r)
+            if r not in broken:
+                failed.add(r)
             continue
         faces.append(face)
         regions.append(r)
@@ -467,6 +470,17 @@ def build(found, mesh_points, tolerance=0.0):
         joined = Part.Compound(faces)
         joined.sewShape(max(1e-6, share * tolerance))
     return faces, regions, joined, failed
+
+
+def _smaller(pair, found):
+    """The region to give back as triangles for an edge two regions share that could not be
+    made: the smaller fitted one (a scan's plane of 7,286 triangles went back for a plane of 2
+    beside it, and with it every chance of a good solid)."""
+    fitted = [r for r in pair if found["faces"].get(r, {}).get("exact")]
+    if len(fitted) < 2:
+        return set(pair)
+    areas = found.get("areas") or {}
+    return {min(fitted, key=lambda r: areas.get(r, 0.0))}
 
 
 def _narrow(bad, faces, regions, found):
@@ -605,13 +619,13 @@ def _assemble(found, points, m, tol, mesh):
 
     from . import mesh_fit_core as fc
 
+    areas = fc.region_areas(m, found)
+    found["areas"] = areas
     faces, regions, joined, failed = build(found, points, tol)
     if failed:
         return None, failed, "%d face(s) could not be made" % len(failed)
     # each fitted face must cover what its triangles cover (a face made on the wrong side of
     # its outline, or a sliver squeezed between two surfaces, does not)
-    areas = fc.region_areas(m, found)
-    found["areas"] = areas
     chords = fc.chord_slack(found)
     off = set()
     for face, r in zip(faces, regions):

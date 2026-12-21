@@ -24,7 +24,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import analysis_core as core
-from . import bodypick, commands, construct, hole_common, log, pickpanel, preview, warn
+from . import bodies, bodypick, commands, construct, hole_common, log, pickpanel, preview, warn
 from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
@@ -415,6 +415,12 @@ def _displays(owner):
     return found
 
 
+def shown_targets(obj):
+    """sa.targets(obj) that are on the screen: a body hidden with its eye (or its component's)
+    shows no stripes and no colours, as in Fusion (they stayed, floating where it was)."""
+    return [(owner, names) for owner, names in sa.targets(obj) if bodies.on_screen(owner)]
+
+
 def analysed_owners(doc):
     """Names of the bodies a shown shaded analysis of `doc` covers."""
     try:
@@ -433,7 +439,7 @@ def analysed_owners(doc):
                 continue
         except Exception:
             continue
-        for owner, _names in sa.targets(obj):
+        for owner, _names in shown_targets(obj):
             found.add(owner.Name)
     return found
 
@@ -665,13 +671,14 @@ class ViewProviderSurfaceAnalysis:
         if obj.Problem:
             return
         kind = obj.Fission180Type
-        entries = sa.targets(obj)
+        entries = shown_targets(obj)
         if not entries:
             return
         from pivy import coin
 
         if kind in (sa.COMB, sa.ISOCURVE):
             data = sa.comb_data(obj) if kind == sa.COMB else sa.iso_data(obj)
+            data = [(owner, curves) for owner, curves in data if bodies.on_screen(owner)]
             self.curves = data  # what is drawn (the scenarios count the teeth)
             for owner, curves in data:
                 group = group_for(coin, owner)
@@ -717,7 +724,7 @@ class ViewProviderSurfaceAnalysis:
         sharp = False
         try:
             kind = obj.Fission180Type
-            entries = sa.targets(obj)
+            entries = shown_targets(obj)
             if entries:
                 need_curvature = kind in (sa.CURVATURE_MAP, sa.MIN_RADIUS)
                 quality = bool(getattr(obj, "HighQuality", False))

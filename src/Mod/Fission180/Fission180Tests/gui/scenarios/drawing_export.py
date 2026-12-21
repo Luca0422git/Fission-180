@@ -228,6 +228,47 @@ def a_written():
         h.check("the PDF has SECTION A-A", "SECTION A-A" in text, text)
 
 
+# -- A2: again while a viewer holds the PDF (Windows) ---------------------------------------------
+def a2_held():
+    """Windows refuses the new file the name of one that is open in a viewer (acted here:
+    os.replace refuses that name). "Exported" was said with the old PDF still there."""
+    dlg = dialog()
+    if not h.check("the Export PDF dialog again", dlg is not None):
+        return
+    path = os.path.join(OUT, "exp_sheet.pdf")
+    with open(path, "wb") as handle:
+        handle.write(b"%PDF- the old one")
+    d.type_into(dlg.name, "exp_sheet")
+    d.type_into(dlg.folder, OUT)
+    real = os.replace
+
+    def replace(src, dst):
+        if dst == path:
+            raise PermissionError(13, "Access is denied", src, None, dst)
+        real(src, dst)
+
+    os.replace = replace
+    try:
+        click(dlg.export_button)
+    finally:
+        os.replace = real
+    said = dlg.message.text() if dialog() is not None else ""
+    h.check("it says the PDF is open in another program", "open in another program" in said, said)
+    with open(path, "rb") as handle:
+        h.check("the old PDF is as it was", handle.read() == b"%PDF- the old one")
+    left = [f for f in os.listdir(OUT) if ".tmp" in f or f.endswith(".part")]
+    h.check("nothing half made is left", not left, left)
+    if dialog() is not None:
+        click(dlg.export_button)  # (closed in the viewer: the same dialog writes it)
+
+
+def a2_written():
+    h.check("then it is written and the dialog closes", dialog() is None)
+    h.check("it was opened only now", len(state["opened"]) == 2, state["opened"])
+    del state["opened"][1:]  # (B looks at A's)
+    h.check("a whole PDF", os.path.getsize(os.path.join(OUT, "exp_sheet.pdf")) > 1000)
+
+
 # -- B ------------------------------------------------------------------------------------------
 def b_command():
     h.ribbon("Export DXF")
@@ -394,7 +435,7 @@ h.run(
     [new_design]
     + d.drawing_steps("sheet", base_at=BASE, scale="1:1", orientation="Top", style="Visible Edges")
     + [dim_start, dim_pick, dim_place, dim_end, mark_start, mark_pick, mark_end, scripted]
-    + [a_command, a_dialog, a_written, b_command, b_dialog, b_written]
+    + [a_command, a_dialog, a_written, a_command, a2_held, a2_written, b_command, b_dialog, b_written]
     + [c_command, c_empty, c_says, c_nothing]
     + d.drawing_steps(
         "inches",

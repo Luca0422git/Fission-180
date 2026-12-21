@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -1123,6 +1124,25 @@ class OverHttp(unittest.TestCase):
         held.set()
         self.assertEqual((problem, streamed), ("stopped", True))
         self.assertLess(took, 5, "Stop waited for the server")
+
+    def test_the_same_where_only_the_reading_can_be_given_up(self):
+        # Windows: the shutdown does not wake the reading thread (acted here: it does nothing);
+        # Stop waited until the server spoke again
+        with mock.patch.object(_stream, "SHUTDOWN_WAKES", False), mock.patch.object(
+            _stream, "_aborter", lambda answer: lambda: None
+        ):
+            self.test_stop_closes_the_connection_at_once()
+
+    def test_everything_works_with_the_reading_thread(self):
+        with mock.patch.object(_stream, "SHUTDOWN_WAKES", False):
+            for name in sorted(dir(self)):
+                if name.startswith("test_") and name not in (
+                    "test_everything_works_with_the_reading_thread",
+                    "test_the_same_where_only_the_reading_can_be_given_up",
+                ):
+                    del _SSEServer.log[:], _SSEServer.plans[:]
+                    with self.subTest(name):
+                        getattr(self, name)()
 
     def test_a_dropped_connection(self):
         plan = {"events": claude_events(["Half ", "an answer"]), "drop_after": 4}

@@ -238,6 +238,13 @@ class Watch:
             hover_ghost.forget(doc.Name)  # the browser's kept ghosts of its hidden bodies
         except Exception:
             pass
+        for name in ("extrude", "sketch_auto_project"):  # what they kept of its sketches
+            module = sys.modules.get("%s.%s" % (__package__, name))  # (only when it was used)
+            try:
+                if module is not None:
+                    module.forget(doc.Name)
+            except Exception:
+                pass
 
     def _run(self, name):
         self._pending.discard(name)
@@ -260,7 +267,7 @@ class Watch:
 SHOWN_TYPES = (bodies.BODY, "Mesh::Feature", "Mesh::FeaturePython")
 
 
-def keep_used_up_hidden(name, tries=0):
+def keep_used_up_hidden(name):
     """The used-up bodies of document `name` hidden again (bodies.keep_hidden), once nothing
     is being recomputed and no dialog is open: a dialog shows and hides the bodies it works on
     itself (a body tool's, a mesh tool's) and puts them right when it closes."""
@@ -269,8 +276,8 @@ def keep_used_up_hidden(name, tries=0):
     doc = App.getDocument(name)
     busy = getattr(doc, "Recomputing", False) or getattr(doc, "Restoring", False)
     if busy:
-        if tries < 50:
-            QtCore.QTimer.singleShot(100, lambda: _keep_hidden_safely(name, tries + 1))
+        # (however long it takes: a limit of a few seconds left big designs half set up)
+        QtCore.QTimer.singleShot(100, lambda: _keep_hidden_safely(name))
         return []
     try:
         if Gui.Control.activeDialog():
@@ -283,9 +290,9 @@ def keep_used_up_hidden(name, tries=0):
     return hidden
 
 
-def _keep_hidden_safely(name, tries=0):
+def _keep_hidden_safely(name):
     try:
-        keep_used_up_hidden(name, tries)
+        keep_used_up_hidden(name)
     except Exception as exc:
         warn("body tools: %s" % exc)
 
@@ -321,7 +328,7 @@ def freeze_for(obj):
             combine.freeze_tools(user, {obj.Name})
 
 
-def _opened(name, tries=0):
+def _opened(name):
     """A design just created or opened: the bodies used up in it are recorded as they are
     (nothing else is shown or hidden; a used-up body saved on show is hidden), and the
     active body is not a used-up one."""
@@ -330,8 +337,8 @@ def _opened(name, tries=0):
             return
         doc = App.getDocument(name)
         if getattr(doc, "Restoring", False) or getattr(doc, "Recomputing", False):
-            if tries < 50:
-                QtCore.QTimer.singleShot(100, lambda: _opened(name, tries + 1))
+            # (however long it takes: a limit of a few seconds left big designs half set up)
+            QtCore.QTimer.singleShot(100, lambda: _opened(name))
             return
         bodies.forget(name)
         bodies.sync_consumed(doc, initial=True)

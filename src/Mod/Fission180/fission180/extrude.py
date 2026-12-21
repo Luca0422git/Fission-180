@@ -214,7 +214,9 @@ def _being_edited(sketch):
 
 def _stamp(sketch):
     try:
-        return sketch.Shape.hashCode()
+        from . import shape_id
+
+        return shape_id.of(sketch.Shape)
     except Exception:
         return None
 
@@ -239,6 +241,13 @@ def regions(sketch):
     return found
 
 
+def forget(doc_name):
+    """A design closed: what was kept of its sketches' areas goes (with the shapes held)."""
+    for store in (_EMPTY, _FACE_AREAS, _SLIVERS):
+        for key in [k for k in store if k[0] == doc_name]:
+            store.pop(key, None)
+
+
 _FACE_AREAS = {}  # (document, sketch) -> (shape stamp, {"InternalFaceN"})
 
 
@@ -248,8 +257,10 @@ def face_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _FACE_AREAS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
@@ -274,8 +285,10 @@ def sliver_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _SLIVERS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
@@ -888,12 +901,16 @@ def expand_whole(profiles):
 
 
 def profile_label(profiles):
+    """What is picked, by the names the browser and the timeline show ("Sketch 2", not
+    FreeCAD's "Sketch001")."""
+    from .timeline_ops import shown_label
+
     profiles = normalize(profiles)
     if not profiles:
         return "Nothing selected"
     curves = [p for p in profiles if is_curve(p)]
     if curves:
-        names = sorted({obj.Label for obj, _ in profiles})
+        names = sorted({shown_label(obj) for obj, _ in profiles})
         areas = len(profiles) - len(curves)
         text = "%d curve%s" % (len(curves), "" if len(curves) == 1 else "s")
         if areas:
@@ -902,11 +919,11 @@ def profile_label(profiles):
     if len(profiles) == 1:
         obj, sub = profiles[0]
         if is_sketch(obj):
-            return "%s (whole sketch)" % obj.Label if not sub else "1 profile of %s" % obj.Label
+            return "%s (whole sketch)" % shown_label(obj) if not sub else "1 profile of %s" % shown_label(obj)
         if is_text(obj):
-            return "%s (text)" % obj.Label
-        return "1 face of %s" % obj.Label
-    names = sorted({obj.Label for obj, _ in profiles})
+            return "%s (text)" % shown_label(obj)
+        return "1 face of %s" % shown_label(obj)
+    names = sorted({shown_label(obj) for obj, _ in profiles})
     return "%d profiles (%s)" % (len(profiles), ", ".join(names))
 
 

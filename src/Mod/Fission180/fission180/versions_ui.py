@@ -33,7 +33,8 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, dialog_enter, log, theme, ui_icon, versions as core, warn
+from . import commands, design_save, dialog_enter, log, os_files, theme, ui_icon, warn
+from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 
@@ -70,6 +71,7 @@ _pending_milestone = {}  # document name -> True when that version is a mileston
 _record_now = set()  # documents whose save records its version itself (closing, quitting)
 _version_docs = {}  # document name -> (design file, version number): an older version open
 _recovered = {}  # document name -> recovery key of the copy it was opened from
+_damaged = {}  # document name -> what is wrong with the file it was opened from
 _dialogs = {}  # open dialogs by key (one Save dialog per design, one history per file)
 
 
@@ -544,7 +546,7 @@ class SaveDialog(QtWidgets.QDialog):
                     self.message.setText(refusal)
                     return
                 target = os.path.join(os.path.dirname(path), new)
-                os.replace(path, target)
+                os_files.rename_folder(path, target)
                 item.setText(0, new)
                 item.setData(0, QtCore.Qt.UserRole, target)
                 log("renamed the folder %s to %s" % (path, target))
@@ -630,6 +632,10 @@ class SaveDialog(QtWidgets.QDialog):
                 self.message.setText(
                     "The folder %s cannot be written. Choose another one." % folder
                 )
+                return
+            long = os_files.too_long(folder, name, core.DESIGN_SUFFIX)
+            if long:
+                self.message.setText(long)
                 return
             path = core.design_path(folder, name)
             doc = App.getDocument(self.doc_name) if self.doc_name in App.listDocuments() else None
@@ -732,6 +738,118 @@ class OlderVersionDialog(QtWidgets.QDialog):
         self.accept()
 
 
+# -- damaged files ----
+class DamagedDialog(QtWidgets.QDialog):
+    """A design file that is damaged. FreeCAD opened it without a word, some parts empty, and the
+    next save (or the automatic version on close) put that over the file."""
+
+    def __init__(self, path, what, opened, versions):
+        super().__init__(_main())
+        self.setObjectName("Fission180DamagedDialog")
+        self.setWindowTitle("Damaged design")
+        self.setModal(True)
+        self.setMinimumWidth(460)
+        self.choice = None
+        words = ["%s is damaged: %s." % (core.design_name(path), what), ""]
+        if opened:
+            words.append(
+                "What could be read is open, but parts of the design may be missing or empty. "
+                "The file is left as it is: saving asks for a new name."
+            )
+        else:
+            words.append("It could not be opened. The file is left as it is.")
+        if versions:
+            words += ["", "Version History has %d saved version%s of it." % (versions, "" if versions == 1 else "s")]
+        layout = QtWidgets.QVBoxLayout(self)
+        text = QtWidgets.QLabel("\n".join(words))
+        text.setWordWrap(True)
+        layout.addWidget(text)
+        buttons = QtWidgets.QDialogButtonBox()
+        ok = buttons.addButton(QtWidgets.QDialogButtonBox.Close)
+        buttons.rejected.connect(self.reject)
+        self.history = None
+        if versions:
+            self.history = buttons.addButton("Version History", QtWidgets.QDialogButtonBox.ActionRole)
+            self.history.setObjectName("Fission180DamagedHistory")
+            self.history.clicked.connect(self._history)
+        layout.addWidget(buttons)
+        _enter_button(self.history or ok)
+
+    def _history(self):
+        self.choice = "history"
+        self.accept()
+
+
+def _say_damaged(path, what, opened):
+    warn("%s is damaged: %s" % (path, what))
+    try:
+        count = len(store_of(path).versions())
+    except Exception:
+        count = 0
+    dialog = DamagedDialog(path, what, opened, count)
+    dialog.accepted.connect(lambda: show_history(path) if dialog.choice == "history" else None)
+    _show(dialog, "damaged:" + path)
+
+
+_health = {}  # document name -> the check of its file: {"path", "what" once known}
+
+
+def _check_health(doc):
+    """(doc_opened) The file of a design just opened is looked over on a worker thread; a
+    damaged one is said, and never saved over."""
+    try:
+        name, path = doc.Name, doc.FileName
+        if not path or name in _version_docs or _health.get(name, {}).get("path") == path:
+            return
+        if core.inside(recovery_folder(), path):
+            return
+        from . import locations_ui
+
+        check = _health[name] = {"path": path}
+        full = not locations_ui.is_remote(path)  # (60 MB are not read twice over a network)
+
+        def look():
+            check["what"] = design_save.damage(path, full)
+
+        import threading
+
+        threading.Thread(target=look, name="Fission180Health", daemon=True).start()
+        QtCore.QTimer.singleShot(50, lambda: _health_known(name, check))
+    except Exception as exc:
+        warn("looking over %s: %s" % (getattr(doc, "Label", "?"), exc))
+
+
+def _health_known(name, check):
+    try:
+        doc = _document(name)
+        if doc is None or _health.get(name) is not check:
+            return
+        if "what" not in check:
+            QtCore.QTimer.singleShot(200, lambda: _health_known(name, check))
+            return
+        if check["what"] and core.same_path(doc.FileName, check["path"]):
+            _damaged[name] = check["what"]
+            if _has_views(doc):
+                _say_damaged(check["path"], check["what"], True)
+            else:
+                warn("%s is damaged: %s" % (check["path"], check["what"]))
+    except Exception as exc:
+        warn("a damaged design: %s" % exc)
+
+
+def must_ask(doc):
+    """Why this design's file may not be written without asking the person, or ""."""
+    from . import locations_ui
+
+    if doc.Name in _damaged:
+        return "it was opened from a damaged file"
+    if locations_ui.is_read_only(doc):
+        return "it was opened read-only"
+    if locations_ui.changed_elsewhere(doc):
+        return "its file was saved by somebody else since it was opened"
+    return ""
+
+
 # -- saving ----
 def save_design(doc, after=None):
     """Fusion's Save for `doc`: Name + Location for a design without a file, the Version
@@ -754,9 +872,15 @@ def save_design(doc, after=None):
         dialog.accepted.connect(chosen)
         _show(dialog, "save:" + doc.Name)
         return
+    if doc.Name in _damaged:
+        commands.tell(
+            "%s was opened from a damaged file: it is saved as a new design." % doc.Label
+        )
+        save_design_as(doc, after)
+        return
     from . import locations_ui
 
-    if not locations_ui.before_save(doc, lambda: save_design(doc, after)):
+    if not locations_ui.before_save(doc, lambda: save_design(doc, after), after):
         return  # (changed on another computer: its question saves, or not)
     # The document's name is taken now: the design may be closed while the dialog is open
     # (the lambda then read `doc.Name` from a deleted object: ReferenceError), and
@@ -778,14 +902,14 @@ def save_design(doc, after=None):
         _save_version(name, "", after)
 
 
-def save_design_as(doc):
+def save_design_as(doc, after=None):
     """Save As: a new design (v1) in the chosen folder; the open design becomes that file."""
     if doc is None:
         commands.tell("Nothing to save: no design is open.")
         return
     name = doc.Name  # taken now: the design may be closed while the dialog is open
     dialog = SaveDialog(doc, save_as=True)
-    dialog.accepted.connect(lambda: _first_save(name, dialog.result_path, None, save_as=True))
+    dialog.accepted.connect(lambda: _first_save(name, dialog.result_path, after, save_as=True))
     _show(dialog, "saveas:" + name)
 
 
@@ -843,32 +967,151 @@ def _renames_refused(folder):
     return key in _direct
 
 
-def _freecad_save(save, path, note=None):
-    """FreeCAD's save; in a folder where renames are refused, with FreeCAD's
-    "BackupPolicy" off for it: FreeCAD then writes the design file itself, with no
-    temporary file to rename. In VR the headset first shows `note` ("Saving a version of
-    Bracket…"): its picture stands still while FreeCAD writes (vr_feedback.busy)."""
-    from . import vr_feedback
+def _write_design(doc, path=None, note=None):
+    """Save `doc` where it is or as `path`: whole or not at all (design_save), a big or slow
+    one with its progress window; then Fission 180's listeners are told. The finished save
+    (Saved: its local copy is for the version's record). Raises design_save.SaveError. In VR
+    the headset first shows `note` ("Saving a version of Bracket…"): its picture stands still
+    while FreeCAD writes (vr_feedback.busy)."""
+    from . import locations_ui, save_progress, vr_feedback
 
-    folder = os.path.dirname(os.path.abspath(path))
+    target = path or doc.FileName
+    folder = os.path.dirname(os.path.abspath(target))
+    note = note or "Saving %s…" % core.design_name(target)
+    remote = locations_ui.is_remote(folder)
     if os.path.isdir(folder):
         _renames_refused(folder)
-    note = note or "Saving %s…" % core.design_name(path)
-    if _folder_key(path) not in _direct:
-        with vr_feedback.busy(note):
-            return save()
-    group = App.ParamGet(DOC_PARAMS)
-    had = "BackupPolicy" in group.GetBools()
-    old = group.GetBool("BackupPolicy", True)
-    group.SetBool("BackupPolicy", False)
     try:
-        with vr_feedback.busy(note):
-            return save()
-    finally:
-        if had:
-            group.SetBool("BackupPolicy", old)
-        else:
-            group.RemBool("BackupPolicy")
+        big = os.path.getsize(doc.FileName) > save_progress.BIG
+    except OSError:
+        big = False
+    text = "Saving %s to %s" % (core.design_name(target), folder)
+    changed = is_modified(doc)
+    with vr_feedback.busy(note), save_progress.Window(text, big) as window:
+
+        def runner(work):
+            set_modified(doc, False)  # (what is being saved now has every change)
+            return window.run(work)
+
+        try:
+            saved = design_save.save(
+                doc,
+                path,
+                remote=remote,
+                direct=_folder_key(target) in _direct,
+                scratch=os.path.join(user_dir(), "Fission180", "saving"),
+                runner=runner,
+            )
+        except Exception:
+            set_modified(doc, changed)
+            _save_broke_off(doc, target)
+            raise
+    # changed while the save was copied to a slow drive (by an AI, say: a person cannot, the
+    # window is modal): that change is not in the file, so the design stays marked
+    meanwhile = is_modified(doc)
+    if saved.source:
+        _finished[_file_key(saved.path)] = saved
+    _saved_by_fission180(doc, saved.path)
+    set_modified(doc, meanwhile)
+    return saved
+
+
+def _save_broke_off(doc, path):
+    """FreeCAD tells its listeners when a save starts, but not when it fails: those that show
+    the design another way while it is written (Neon Lights' normal look for the preview
+    picture, an open flat pattern) stayed that way. (Told twice, they do nothing.)"""
+    from . import flatpattern_ui, neon_scene, neon_view
+
+    for watch in (
+        neon_view._state.get("observer"),
+        neon_scene._state.get("observer"),
+        flatpattern_ui._WATCH.get("obj"),
+    ):
+        try:
+            if watch is not None:
+                watch.slotFinishSaveDocument(doc, path)
+        except Exception as exc:
+            warn("after a save that failed: %s" % exc)
+
+
+# design file -> its finished save, until its version is recorded
+_finished = {}
+
+
+def _file_key(path):
+    return os.path.normcase(os.path.abspath(path))
+
+
+class SaveFailedDialog(QtWidgets.QDialog):
+    """The design was not saved: said in a window that stays (it was a tip beside the mouse,
+    gone in seconds, while the person went on believing it was saved)."""
+
+    def __init__(self, label, path, reason, kept=False):
+        super().__init__(_main())
+        self.setObjectName("Fission180SaveFailedDialog")
+        self.setWindowTitle("Not saved")
+        self.setModal(True)
+        self.setMinimumWidth(460)
+        self.choice = None
+        layout = QtWidgets.QVBoxLayout(self)
+        words = [
+            "%s was NOT saved: %s." % (label, str(reason).rstrip(". ")),
+            "",
+            "Place: %s" % path,
+            "",
+            "Nothing is lost: your work is still open here"
+            + (", and Fission 180 kept a recovery copy of it on this computer" if kept else "")
+            + ". What was saved there before is unchanged. Make room or check the place and try "
+            "again, or save somewhere else.",
+        ]
+        text = QtWidgets.QLabel("\n".join(words))
+        text.setObjectName("Fission180SaveFailedText")
+        text.setWordWrap(True)
+        layout.addWidget(text)
+        buttons = QtWidgets.QDialogButtonBox()
+        again = buttons.addButton("Try Again", QtWidgets.QDialogButtonBox.AcceptRole)
+        again.setObjectName("Fission180SaveFailedAgain")
+        again.clicked.connect(lambda: self._pick("again"))
+        other = buttons.addButton("Save Somewhere Else...", QtWidgets.QDialogButtonBox.ActionRole)
+        other.setObjectName("Fission180SaveFailedElsewhere")
+        other.clicked.connect(lambda: self._pick("elsewhere"))
+        buttons.addButton(QtWidgets.QDialogButtonBox.Close)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        _enter_button(again)
+
+    def _pick(self, choice):
+        self.choice = choice
+        self.accept()
+
+
+def _not_saved(doc, path, exc, again=None, after=None):
+    """A save failed: the reason in a window, the whole copy the failed save left on this
+    computer kept as the design's recovery copy. again(): the same save once more."""
+    name, label = doc.Name, doc.Label
+    warn("save failed: %s: %s" % (path, exc))
+    kept = False
+    stage = getattr(exc, "stage", None)
+    try:
+        recovery = _state["recovery"]
+        if stage and recovery is not None:
+            kept = recovery.adopt(doc, stage)
+    except Exception as problem:
+        warn("keeping the copy of a failed save: %s" % problem)
+    design_save.drop_stage(stage)
+    dialog = SaveFailedDialog(label, path, exc, kept)
+
+    def chosen():
+        target = _document(name)
+        if target is None:
+            return
+        if dialog.choice == "again" and again is not None:
+            again()
+        elif dialog.choice == "elsewhere":
+            save_design_as(target, after)
+
+    dialog.accepted.connect(chosen)
+    _show(dialog, "failed:" + name)
 
 
 def _finish_interrupted(doc, path, started, tries=40):
@@ -898,7 +1141,10 @@ def _saved_by_fission180(doc, path):
     """What FreeCAD's "save finished" tells its observers, for a save Fission 180 finished."""
     from . import home_ui, locations_ui
 
-    for watch in (_Watch(), home_ui._Watch(), locations_ui._Watch()):
+    from . import derive_ui
+
+    # (derive_ui: the designs that derive this one look at it again, now that it is there)
+    for watch in (_Watch(), home_ui._Watch(), locations_ui._Watch(), derive_ui._Watch()):
         try:
             watch.slotFinishSaveDocument(doc, path)
         except Exception as exc:
@@ -906,77 +1152,54 @@ def _saved_by_fission180(doc, path):
 
 
 def _first_save(doc_name, path, after=None, save_as=False):
+    """Save as the design `path` (its v1, or the next version of a file it replaces). True
+    when it was saved."""
     doc = _document(doc_name)
     if doc is None or not path:
         commands.tell("The design was closed before it could be saved.")
-        return
+        return False
+    was_version = _version_docs.pop(doc_name, None)
     try:
-        was_version = _version_docs.pop(doc_name, None)
         _pending[doc_name] = (
             "Saved as a new design from %s" % core.design_name(was_version[0])
             if was_version
             else ""
         )
-        started = time.time()
-        try:
-            _freecad_save(lambda: doc.saveAs(path), path, "Saving %s…" % doc.Label)  # None (1.1.4); raises on failure
-            failed = None
-        except Exception as exc:
-            failed = exc
-        if failed is not None or not os.path.isfile(path):
-            if not _finish_interrupted(doc, path, started):
-                _pending.pop(doc_name, None)
-                commands.tell(
-                    "The design could not be saved to %s%s."
-                    % (path, ": %s" % failed if failed else "")
-                )
-                return
-        set_modified(doc, False)
+        _write_design(doc, path, "Saving %s…" % doc.Label)
+        _free_now(doc_name)
         _recovered.pop(doc_name, None)
         log("%s %s" % ("saved as a copy:" if save_as else "saved:", path))
         if after is not None:
             QtCore.QTimer.singleShot(0, after)
+        return True
     except Exception as exc:
         _pending.pop(doc_name, None)
-        warn("save failed: %s" % exc)
-        commands.tell("The design could not be saved: %s" % exc)
+        if was_version:
+            _version_docs[doc_name] = was_version
+        _not_saved(doc, path, exc, lambda: _first_save(doc_name, path, after, save_as), after)
+        return False
 
 
 def _save_version(doc_name, description, after=None, milestone=False):
+    """Save a design where it is, as its next version. True when it was saved."""
     doc = _document(doc_name)
     if doc is None:
         commands.tell("The design was closed before it could be saved.")
-        return
+        return False
+    path = doc.FileName
     try:
         _pending[doc_name] = description or ""
         _pending_milestone[doc_name] = bool(milestone)
-        before = _mtime(doc.FileName)
-        started = time.time()
-        # FreeCAD's save() returns None (1.1.4) and raises when it fails: the file tells.
-        try:
-            _freecad_save(doc.save, doc.FileName, "Saving a version of %s…" % doc.Label)
-            failed = None
-        except Exception as exc:
-            failed = exc
-        if failed is not None or not os.path.isfile(doc.FileName) or _mtime(doc.FileName) < before:
-            if not _finish_interrupted(doc, doc.FileName, started):
-                _pending.pop(doc_name, None)
-                _pending_milestone.pop(doc_name, None)
-                commands.tell(
-                    "The design could not be saved to %s%s."
-                    % (doc.FileName, ": %s" % failed if failed else "")
-                )
-                return
-        # FreeCAD's own Save command clears its "changed" mark after saving; a save from
-        # Python does not, so the title kept its star. Done here.
-        set_modified(doc, False)
+        _write_design(doc, None, "Saving a version of %s…" % doc.Label)
         if after is not None:
             QtCore.QTimer.singleShot(0, after)
+        return True
     except Exception as exc:
         _pending.pop(doc_name, None)
         _pending_milestone.pop(doc_name, None)
-        warn("save failed: %s" % exc)
-        commands.tell("The design could not be saved: %s" % exc)
+        again = lambda: _save_version(doc_name, description, after, milestone)  # noqa: E731
+        _not_saved(doc, path, exc, again, after)
+        return False
 
 
 def save_version_now(doc, description=""):
@@ -990,23 +1213,9 @@ def save_version_now(doc, description=""):
     _record_now.add(name)
     _pending[name] = description or ""
     try:
-        before = _mtime(path)
-        started = time.time()
-        try:
-            _freecad_save(doc.save, path, "Saving a version of %s…" % doc.Label)
-            failed = None
-        except Exception as exc:
-            failed = exc
-        if failed is not None or not os.path.isfile(path) or _mtime(path) < before:
-            # (finished here; the version is recorded below: the listeners skip it while it
-            # is in _record_now)
-            if not _finish_interrupted(doc, path, started):
-                commands.tell("The design could not be saved to %s." % path)
-                return False
-        set_modified(doc, False)
+        _write_design(doc, None, "Saving a version of %s…" % doc.Label)
     except Exception as exc:
-        warn("save failed: %s" % exc)
-        commands.tell("The design could not be saved: %s" % exc)
+        _not_saved(doc, path, exc, lambda: save_design(_document(name)))
         return False
     finally:
         _record_now.discard(name)
@@ -1014,6 +1223,15 @@ def save_version_now(doc, description=""):
         _pending_milestone.pop(name, None)
     _record(name, doc.Label, path, description or "")
     return True
+
+
+def _free_now(doc_name):
+    """The design is a file of its own now: no longer the older version, the read-only or the
+    damaged file it was opened from."""
+    from . import locations_ui
+
+    locations_ui._read_only.discard(doc_name)
+    _damaged.pop(doc_name, None)
 
 
 class _Watch:
@@ -1028,6 +1246,16 @@ class _Watch:
                 return
             if doc.Name in _version_docs:
                 return  # FreeCAD's own Save on a read-only copy: no version of that
+            if not design_save.whole(filename):
+                # (FreeCAD's own Save on a full disk: a cut-off file, and no word about it)
+                set_modified(doc, True)
+                _not_saved(
+                    doc,
+                    filename,
+                    design_save.SaveError("the file was cut off (is the disk full?)"),
+                    lambda name=doc.Name: save_design(_document(name)),
+                )
+                return
             recovery = _state["recovery"]
             if recovery is not None:
                 recovery.clear_for(doc)
@@ -1047,6 +1275,8 @@ class _Watch:
             _pending.pop(doc.Name, None)
             _pending_milestone.pop(doc.Name, None)
             _version_docs.pop(doc.Name, None)
+            _damaged.pop(doc.Name, None)
+            _health.pop(doc.Name, None)
             recovery = _state["recovery"]
             if recovery is not None:
                 recovery.clear_for(doc)
@@ -1064,6 +1294,7 @@ class _Watch:
 
 def _record(doc_name, label, path, description, milestone=False):
     """Record the version of a design just saved to `path` (a moment after the save)."""
+    saved = _finished.pop(_file_key(path), None)
     try:
         if description == RECOVERED_DESCRIPTION or doc_name in _recovered:
             key = _recovered.pop(doc_name, None)
@@ -1072,13 +1303,13 @@ def _record(doc_name, label, path, description, milestone=False):
             description = description or RECOVERED_DESCRIPTION
         store = store_of(path)
         try:
-            info = store.record(description, milestone=milestone)
+            info = _record_in(store, label, path, description, milestone, saved)
         except core.StoreError as exc:
             if store.backend != "git":
                 raise
             warn("git could not record the version (%s); kept as a copy instead" % exc)
             store = core.PlainStore(path, os.path.join(user_dir(), "Fission180", "versions"))
-            info = store.record(description, milestone=milestone)
+            info = _record_in(store, label, path, description, milestone, saved)
         log(
             "saved %s as %s%s%s (%s)"
             % (
@@ -1094,6 +1325,24 @@ def _record(doc_name, label, path, description, milestone=False):
     except Exception as exc:
         warn("the save worked but its version could not be recorded: %s" % exc)
         commands.tell("Saved, but the version could not be recorded: %s" % exc)
+    finally:
+        if saved is not None:
+            saved.done()
+
+
+def _record_in(store, label, path, description, milestone, saved):
+    """The version in its store, a slow one (a big design on a network drive) with the save's
+    progress window. The bytes come from the save's copy on this computer where there is one."""
+    from . import save_progress
+
+    source = saved.source if saved is not None else None
+    sha1 = saved.sha1 if saved is not None else None
+    with save_progress.Window("Keeping this version of %s" % label) as window:
+        return window.run(
+            lambda report, _stopped: store.record(
+                description, milestone=milestone, source=source, sha1=sha1, report=report
+            )
+        )
 
 
 def _refresh_views(path=None):
@@ -1242,7 +1491,8 @@ class HistoryDialog(QtWidgets.QDialog):
             if keep is None or not self.select_version(keep.number):
                 self.table.selectRow(0)
             self.note.setText(
-                "%d version(s), %d milestone(s). %s" % (len(self.all_versions), marked, where)
+                "%d version(s), %d milestone(s). %s%s"
+                % (len(self.all_versions), marked, where, self._also_kept(store))
             )
         elif self.all_versions:
             self.note.setText(
@@ -1252,6 +1502,18 @@ class HistoryDialog(QtWidgets.QDialog):
         else:
             self.note.setText("No versions yet: the first save makes v1. %s" % where)
         self._selection_changed()
+
+    def _also_kept(self, store):
+        """Versions git could not take were kept as copies beside the design: say where."""
+        if store.backend != "git":
+            return ""
+        copies = core.PlainStore(self.path)
+        found = copies.count() if os.path.isdir(copies.folder) else 0
+        return (
+            (" %d more, that git could not take, are copies in %s." % (found, copies.folder))
+            if found
+            else ""
+        )
 
     def selected(self):
         rows = {i.row() for i in self.table.selectedIndexes()}
@@ -1665,6 +1927,8 @@ class Recovery:
 
             if Gui.Control.activeDialog() and not sketch_mode.sketch_edited_anywhere():
                 return True
+            if design_save.saving():
+                return True
             from .ai import progress  # (wave 8, ai-speed: nor in the middle of an AI call)
 
             if progress.working():
@@ -1696,7 +1960,7 @@ class Recovery:
         count = 0
         for name in list(App.listDocuments()):
             doc = App.getDocument(name)
-            if doc is None or name in _version_docs:
+            if doc is None or name in _version_docs or getattr(doc, "Partial", False):
                 continue
             if not forced and not is_modified(doc):
                 continue
@@ -1761,13 +2025,11 @@ class Recovery:
 
             before = doc_epoch.value()
             try:
-                doc.saveCopy(tmp)  # returns None in FreeCAD 1.1.4, raises when it fails
+                design_save.write_copy(doc, tmp, doc.FileName)  # (whole, or it raises)
             finally:
                 # (nothing in a design changes while FreeCAD writes it: only its save signals)
                 self._own_moves += doc_epoch.value() - before
-            if not os.path.isfile(tmp):
-                raise RuntimeError("FreeCAD wrote no copy")
-            os.replace(tmp, copy)
+            os_files.replace_file(tmp, copy)
             core.write_recovery_sidecar(self.folder, key, doc.Label, doc.FileName, self.session)
             self.written += 1
             try:
@@ -1782,6 +2044,20 @@ class Recovery:
                 os.remove(tmp)
             except OSError:
                 pass
+            return False
+
+    def adopt(self, doc, stage):
+        """The whole copy a failed save left on this computer (design_save.SaveError.stage)
+        becomes the design's recovery copy. True when it did."""
+        key = self.copy_key(doc)
+        copy, _side = core.recovery_paths(self.folder, key)
+        try:
+            os.makedirs(self.folder, exist_ok=True)
+            core.atomic_copy(stage, copy)
+            core.write_recovery_sidecar(self.folder, key, doc.Label, doc.FileName, self.session)
+            return True
+        except OSError as exc:
+            warn("recovery copy of %s failed: %s" % (doc.Label, exc))
             return False
 
     def clear_for(self, doc):
@@ -1803,7 +2079,20 @@ class Recovery:
                 core.discard_recovery(self.folder, key)
 
     def leftovers(self):
-        return core.list_recovery(self.folder, other_than_session=self.session)
+        """The copies other sessions left. entry["live"]: that session's program still runs (a
+        second Fission 180 window): its copies are not unsaved work of a crash. The second
+        window offered them for recovering, and for deleting (files bug hunt, 2026-12-21)."""
+        from . import crashlog_core
+
+        found = core.list_recovery(self.folder, other_than_session=self.session)
+        for entry in found:
+            pid = entry["session"].split("-")[0]
+            entry["live"] = pid.isdigit() and crashlog_core.pid_alive(pid)
+        return found
+
+    def crashed(self):
+        """The leftovers of sessions that are gone."""
+        return [entry for entry in self.leftovers() if not entry["live"]]
 
     def clear_session(self):
         if self.kept:
@@ -1851,11 +2140,15 @@ class RecoverDialog(QtWidgets.QDialog):
         self.list.setObjectName("Fission180RecoverList")
         for entry in entries:
             where = entry["file_name"] or "never saved"
+            if entry.get("live"):
+                where += "; open in another Fission 180 window now"
+            if not entry.get("whole", True):
+                where += "; damaged, only a part can be read"
             item = QtWidgets.QListWidgetItem(
                 "%s    (%s, %s)" % (entry["label"], core.pretty_time(entry["saved"]), where)
             )
             item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
-            item.setCheckState(QtCore.Qt.Checked)
+            item.setCheckState(QtCore.Qt.Unchecked if entry.get("live") else QtCore.Qt.Checked)
             item.setData(QtCore.Qt.UserRole, entry["key"])
             item.setToolTip(entry.get("copy", ""))
             self.list.addItem(item)
@@ -1940,7 +2233,7 @@ def startup_check():
     recovery = _state["recovery"]
     if recovery is None:
         return False
-    entries = recovery.leftovers()
+    entries = recovery.crashed()
     if not entries:
         log("no unsaved work to recover")
         return False
@@ -2316,7 +2609,7 @@ def move_folder(folder, target_parent):
             _new, changed = core.move_design(design, there, project_folder(), use_git(), fallback)
             updated += [c for c in changed if c not in updated]
         for source, target in plan["files"]:
-            os.replace(source, target)
+            os_files.move_path(source, target)
         _remove_empty_tree(folder)
         log("moved the folder %s to %s" % (folder, plan["root"]))
         where = os.path.basename(os.path.normpath(target_parent)) or target_parent
@@ -2446,7 +2739,7 @@ def delete_folder(folder, root=None, parent=None):
             trash_root = root if core.inside(root, folder) else os.path.dirname(folder)
             trash = os.path.join(trash_root, core.TRASH_FOLDER)
             os.makedirs(trash, exist_ok=True)
-            os.replace(folder, os.path.join(trash, core.unique_name(trash, name)))
+            os_files.move_path(folder, os.path.join(trash, core.unique_name(trash, name)))
             where = "the trash folder (%s)" % trash
         log("deleted the folder %s: moved to %s" % (folder, where))
         try:
@@ -2491,7 +2784,7 @@ def keep_conflict_copy(copy, original, root=None):
                 raise core.StoreError("Close %s first." % core.design_name(path))
         if os.path.exists(original):
             core.trash_design(original, root or project_folder())
-        os.replace(copy, original)
+        os_files.replace_file(copy, original)
         log("kept %s as %s (the other one is in the trash folder)" % (copy, original))
         commands.tell(
             "%s is the design now; the other one is in the %s folder."
@@ -2540,86 +2833,6 @@ def _to_front(name):
         warn("could not bring %s to the front: %s" % (name, exc))
 
 
-KEEP_FRONT_MS = 1500  # how long after an Open the menu's late focus return is looked for
-MENU_RETURN_S = 0.25  # a tab coming in front this soon after the menu closed: the menu's doing
-_keep = {"slot": None}
-
-
-def _keep_in_front(name):
-    """The menu that asked for Open (the browser's row menu) gives the keyboard back to the tab
-    it came from when it closes, and on CI that came after the singleShot(0) above: Cart took
-    the active design back from Wheel (exchange_get_latest L6, 2026-12-21). So for a moment, a
-    tab of another design that comes in front within MENU_RETURN_S of that menu closing gives
-    way to the design just opened. A tab chosen later (a click, the person's own switch) is
-    left alone. Nothing happens when no menu asked. Never raises."""
-    try:
-        import time
-
-        from .compat import QtCore, QtWidgets
-
-        menu = QtWidgets.QApplication.activePopupWidget()
-        mdi = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
-        if menu is None or mdi is None:
-            return
-        _stop_keeping()
-        state = {"hidden": None, "left": 1}
-
-        class _Hidden(QtCore.QObject):
-            # (its state is an attribute, never a name of this function: a Qt class whose
-            # methods use them is a reference loop PySide never frees, E8-01)
-            state = None
-
-            def eventFilter(self, obj, event):
-                try:
-                    if event.type() == QtCore.QEvent.Hide and self.state is not None:
-                        self.state["hidden"] = time.monotonic()
-                except Exception:
-                    pass
-                return False
-
-        watcher = _Hidden()
-        watcher.state = state
-        menu.installEventFilter(watcher)
-
-        def activated(sub):
-            try:
-                hidden = state["hidden"]
-                if sub is None or hidden is None or state["left"] <= 0 or name not in App.listDocuments():
-                    return
-                active = App.ActiveDocument
-                if active is None or active.Name == name:
-                    return
-                if time.monotonic() - hidden <= MENU_RETURN_S:
-                    state["left"] -= 1
-                    QtCore.QTimer.singleShot(0, lambda: _to_front(name))
-                else:
-                    _stop_keeping()  # (switched by hand: left alone)
-            except Exception as exc:
-                warn("keeping %s in front: %s" % (name, exc))
-
-        mdi.subWindowActivated.connect(activated)
-        _keep["slot"] = (mdi, activated, menu, watcher)
-        QtCore.QTimer.singleShot(KEEP_FRONT_MS, lambda: _stop_keeping(activated))
-    except Exception as exc:
-        warn("keeping %s in front: %s" % (name, exc))
-
-
-def _stop_keeping(slot=None):
-    held = _keep.get("slot")
-    if held is None or (slot is not None and held[1] is not slot):
-        return
-    _keep["slot"] = None
-    mdi, activated, menu, watcher = held
-    try:
-        mdi.subWindowActivated.disconnect(activated)
-    except Exception:
-        pass
-    try:
-        menu.removeEventFilter(watcher)
-    except Exception:
-        pass
-
-
 def open_design(path):
     """Open a design from the Data Panel (bring it to the front if it is open already). A
     STEP / IGES file opens as a new design with its components (Fusion opens an uploaded
@@ -2637,7 +2850,8 @@ def open_design(path):
         return None
     try:
         existing = doc_for_file(path)
-        if existing is not None:
+        # (one read only in part for a design that has it inserted is read whole below)
+        if existing is not None and not getattr(existing, "Partial", False):
             _to_front(existing.Name)
             try:  # once more after the menu that asked has closed and given the keyboard
                 # back to the tab it came from (which would take the active design back)
@@ -2646,7 +2860,6 @@ def open_design(path):
                 QtCore.QTimer.singleShot(0, lambda name=existing.Name: _to_front(name))
             except Exception:
                 pass
-            _keep_in_front(existing.Name)
             gd = gui_doc(existing)
             if gd is not None and gd.ActiveView is not None:
                 try:
@@ -2654,7 +2867,16 @@ def open_design(path):
                 except Exception:
                     pass
             return existing
-        doc = App.openDocument(path)
+        from . import save_progress
+
+        try:
+            big = os.path.getsize(path) > save_progress.BIG
+        except OSError:
+            big = False
+        # (FreeCAD reads it on the window's own thread: a big design on a network drive took
+        # minutes in which nothing was seen to happen)
+        with save_progress.Window("Opening %s" % core.design_name(path), big, stop=False):
+            doc = App.openDocument(path)
         try:
             Gui.SendMsgToActiveView("ViewFit")
         except Exception:
@@ -2662,8 +2884,12 @@ def open_design(path):
         log("opened %s" % path)
         return doc
     except Exception as exc:
-        warn("could not open %s: %s" % (path, exc))
-        commands.tell("The design could not be opened: %s" % exc)
+        what = design_save.damage(path)
+        if what:
+            _say_damaged(path, what, False)
+        else:
+            warn("could not open %s: %s" % (path, exc))
+            commands.tell("The design could not be opened: %s" % exc)
         return None
 
 
@@ -2908,8 +3134,10 @@ def insert_design(path=None):
             if core.same_path(App.getDocument(name).FileName, path):
                 other = App.getDocument(name)
                 break
-        if other is None:
-            other = App.openDocument(path, True)  # hidden: no tab of its own
+        if other is None or getattr(other, "Partial", False):
+            # hidden: no tab of its own (one FreeCAD read in part, only the objects another
+            # design links, is read whole)
+            other = App.openDocument(path, True)
             _restore_active(doc.Name)
         # Fusion inserts the design as one linked component (help "Insert designs"), then
         # its Initial Position dialog places it.
@@ -2992,8 +3220,10 @@ def insert_copy(path, doc=None, parent=ACTIVE, place=True):
                     other = App.getDocument(name)
                     opened = False
                     break
-        if other is None:
-            other = App.openDocument(path, True)  # hidden: no tab of its own
+        if other is None or getattr(other, "Partial", False):
+            # hidden: no tab of its own (one FreeCAD read in part, only the objects another
+            # design links, is read whole)
+            other = App.openDocument(path, True)
             _restore_active(doc.Name)
         from . import components, design_insert, exchange_ui
 
@@ -3066,12 +3296,30 @@ class CloseDialog(QtWidgets.QDialog):
         self.doc_name = doc.Name
         older = version_of(doc)
         self.kind = "older" if older else ("saved" if doc.FileName else "new")
+        if self.kind == "saved" and must_ask(doc):
+            from . import locations_ui
+
+            # (the automatic version on close wrote over other people's work, and over a file
+            # opened read-only: files bug hunt, 2026-12-21)
+            new_only = doc.Name in _damaged or locations_ui.is_read_only(doc)
+            self.kind = "read_only" if new_only else "changed"
         layout = QtWidgets.QVBoxLayout(self)
         if self.kind == "older":
             words = (
                 "This is v%d of %s, opened read-only, and it was changed. The changes are "
                 "lost when it closes; to keep them, Cancel and press Save (Save As Latest or "
                 "Save As New Design)." % (older[1], core.design_name(older[0]))
+            )
+        elif self.kind == "read_only":
+            words = (
+                "%s was changed here, but %s. Save your changes as a new design before it "
+                "closes?" % (doc.Label, must_ask(doc))
+            )
+        elif self.kind == "changed":
+            words = (
+                "%s has changes that are not saved, and its file was saved by somebody else (or "
+                "another window) since you opened it. Save yours before it closes? You are asked "
+                "how." % doc.Label
             )
         elif self.kind == "saved":
             words = (
@@ -3175,7 +3423,7 @@ def closing(doc):
     first (CloseDialog; the close is done by its answer)."""
     if not is_modified(doc):
         return True
-    if not version_of(doc) and doc.FileName and version_on_close():
+    if not version_of(doc) and doc.FileName and version_on_close() and not must_ask(doc):
         if save_version_now(doc, core.AUTO_CLOSE_DESCRIPTION):
             log("automatic version on close of %s" % doc.Label)
             return True
@@ -3204,7 +3452,8 @@ def ask_before_close(doc, after=None):
             else:
                 done(False)
         elif choice == "save":
-            save_design(target, after=lambda: (_close_saved(name), done(_document(name) is None)))
+            save = save_design_as if dialog.kind == "read_only" else save_design
+            save(target, after=lambda: (_close_saved(name), done(_document(name) is None)))
         else:
             done(False)
 
@@ -3231,6 +3480,9 @@ class _CloseWatch(QtCore.QObject):
         try:
             if event.type() != QtCore.QEvent.Close or not _state["on"]:
                 return False
+            if design_save.saving():
+                event.ignore()  # (a save is being copied to a slow drive: not under it)
+                return True
             if obj is _main():
                 return self._quitting(event)
             doc = _doc_of_view(obj)
@@ -3662,6 +3914,9 @@ def enable():
     if _state["watch"] is None:
         _state["watch"] = _Watch()
     App.addDocumentObserver(_state["watch"])
+    from . import doc_opened
+
+    doc_opened.on_opened(_check_health)  # (adds it once)
     if _state["recovery"] is None:
         _state["recovery"] = Recovery()
     _state["recovery"].start()
@@ -3764,9 +4019,49 @@ class SaveCommand(_Command):
         if doc is None:
             commands.tell("Nothing to save: no design is open.")
             return
+        back = _back_to_sketch()
         if not commands.finish_open_dialog():
             return
-        save_design(doc)
+        save_design(doc, after=back)
+        dialog = _dialogs.get("save:" + doc.Name)
+        if back is not None and dialog is not None:
+            dialog.rejected.connect(lambda: QtCore.QTimer.singleShot(0, back))
+
+
+def _back_to_sketch():
+    """What opens the sketch being edited again once the save is done or cancelled, looked at as
+    before; None outside a sketch. The design is saved with its sketch closed (the file would
+    keep the part hidden as it is while a sketch is open), but Ctrl+S is no Finish Sketch: the
+    next line was drawn into nothing (2026-12-21)."""
+    from . import sketch_mode
+
+    sketch = sketch_mode.editing_sketch()
+    if sketch is None:
+        return None
+    doc_name, name = sketch.Document.Name, sketch.Name
+    camera = None
+    try:
+        camera = Gui.ActiveDocument.ActiveView.getCamera()
+    except Exception:
+        pass
+
+    def back():
+        try:
+            doc = _document(doc_name)
+            again = doc.getObject(name) if doc is not None else None
+            if again is None or App.ActiveDocument is not doc or Gui.Control.activeDialog():
+                return
+            if sketch_mode.editing_sketch() is not None:
+                return
+            from . import sketch_ui
+
+            sketch_ui.edit_sketch(again)
+            if camera is not None:
+                Gui.ActiveDocument.ActiveView.setCamera(camera)
+        except Exception as exc:
+            warn("back to the sketch after saving: %s" % exc)
+
+    return back
 
 
 class SaveAsCommand(_Command):

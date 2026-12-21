@@ -19,7 +19,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, warn
+from . import commands, log, os_files, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items, transactions
@@ -238,7 +238,7 @@ class PostDialog(FocusBack, QtWidgets.QDialog):
             return None
         except Exception as exc:
             warn("post process: %s" % exc)
-            self._say("It could not be written: %s" % exc, error=True)
+            self._say("It could not be written: %s" % os_files.problem(exc), error=True)
             return None
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
@@ -550,7 +550,7 @@ class NCProgramDialog(FocusBack, QtWidgets.QDialog):
             return None
         except Exception as exc:
             warn("NC program: %s" % exc)
-            self._say("It could not be written: %s" % exc, error=True)
+            self._say("It could not be written: %s" % os_files.problem(exc), error=True)
             return None
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()

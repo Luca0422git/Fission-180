@@ -137,11 +137,12 @@ class _ConsoleTap:
         App.Console.PrintWarning = self._on_warning
 
     def _on_error(self, msg):
-        self.lines.append("ERROR " + str(msg).strip())
+        if not any(p.search(str(msg)) for p in IGNORED_ERRORS):
+            self.lines.append("ERROR " + str(msg).strip())
         self._error(msg)
 
     def _on_warning(self, msg):
-        if "[Fission 180]" in str(msg):
+        if "[Fission 180]" in str(msg) and not any(p.search(str(msg)) for p in IGNORED_ERRORS):
             self.lines.append("WARNING " + str(msg).strip())
         self._warning(msg)
 
@@ -869,6 +870,12 @@ def _panels_behind():
         if palette is not None and timer is not None and timer.isActive():
             if palette._mode != sketch_mode.construction_mode():
                 found.append("sketch palette")
+            # ...and its "2 left to define" note: read right after a click it still said what
+            # was true before it (sketch_explain on GitHub, run 50878752766)
+            elif not getattr(palette, "_freedom_off", False) and (
+                palette.freedom.text() != palette._freedom_now()[0]
+            ):
+                found.append("sketch palette's note")
         # The sketch's floating check (it ends a line chain) follows the chain's end on a
         # 100 ms poll: after a zoom it is where the end was until then (polish2_sketch_check).
         from fission180 import sketch_check

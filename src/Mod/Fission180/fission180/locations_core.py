@@ -280,6 +280,8 @@ def changed_since(before, path, stat=os.stat, sha1=versions.file_sha1):
         return False  # gone: saving puts it back
     if info.st_size == before["size"] and info.st_mtime == before["mtime"]:
         return False
+    if not before["sha1"] or info.st_size != before["size"]:
+        return True  # (not read when it was opened: a network drive; or plainly another file)
     try:
         return sha1(path) != before["sha1"]
     except OSError:

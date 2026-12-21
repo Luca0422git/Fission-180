@@ -118,6 +118,20 @@ def end_joins(constraints, points, kind):
     return out
 
 
+def once(places, tol=1e-6):
+    """The indices of `places` ((x, y) of the fit points in click order) without those on the
+    point clicked just before (a double-click): no curve goes through a point twice in a
+    row."""
+    out = []
+    for i, (x, y) in enumerate(places):
+        if out:
+            px, py = places[out[-1]]
+            if abs(x - px) <= tol and abs(y - py) <= tol:
+                continue
+        out.append(i)
+    return out
+
+
 def degree_for(count):
     """FreeCAD's spline tool: degree 3, lower for fewer control points."""
     return max(1, min(3, count - 1))
@@ -149,6 +163,17 @@ def points_of(sketch, start=None):
     return pending(geometry, aligned, start, constraints)
 
 
+def doubled(sketch, points):
+    """True when a fit point of the spline being drawn lies on the one before it."""
+    try:
+        geos = [sketch.Geometry[i] for i in points]
+        if any(g.TypeId != POINT for g in geos):
+            return False
+        return len(once([(g.X, g.Y) for g in geos])) < len(geos)
+    except Exception:
+        return False
+
+
 def plan(sketch, points):
     """What the spline from these loose points is: {"kind", "where" (the points' places, in
     click order), "joins" (end_joins)}, or None. Read before FreeCAD's tool is stopped
@@ -161,6 +186,9 @@ def plan(sketch, points):
         return None
     if kind == "fit":
         where = [App.Vector(sketch.Geometry[i].X, sketch.Geometry[i].Y, 0) for i in points]
+        where = [where[i] for i in once([(p.x, p.y) for p in where])]
+        if len(where) < 2:
+            return None
     else:
         where = [App.Vector(sketch.Geometry[i].Center) for i in points]
     joins = end_joins(constraints, points, kind)
@@ -229,7 +257,9 @@ def build(sketch, made, remove=(), construction=False):
     if added:
         sketch.addConstraint(added)
     try:
-        sketch.exposeInternalGeometry(new)
+        from . import sketch_spline_edit
+
+        sketch_spline_edit.expose(sketch, new)
     except Exception as exc:
         warn("spline: control points not shown: %s" % exc)
     sketch.solve()

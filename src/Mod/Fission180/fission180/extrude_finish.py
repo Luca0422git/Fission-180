@@ -62,6 +62,25 @@ def activate_result(body, operation):
         return False
 
 
+def typed_again():
+    """OK was refused with the keyboard in a value field: what stands there is selected, so the
+    number typed next replaces it ("abc" refused, then 10 typed gave "abc10"; a refused 0, then
+    -5 gave "0-5"; 2026-12-21)."""
+    from .compat import QtCore, QtWidgets
+
+    def select():
+        try:
+            field = QtWidgets.QApplication.focusWidget()
+            if isinstance(field, QtWidgets.QAbstractSpinBox):
+                field.selectAll()
+            elif isinstance(field, QtWidgets.QLineEdit):
+                field.selectAll()
+        except Exception:
+            pass
+
+    QtCore.QTimer.singleShot(0, select)
+
+
 def speaking(accept):
     """Decorator for a dialog's accept(): when OK is refused (accept returns False) the
     reason the dialog shows is also said next to the mouse, so the click is answered. For
@@ -74,6 +93,7 @@ def speaking(accept):
                 self._say(not_finished(self._what(), self.message.text()))
             except Exception:
                 pass
+            typed_again()
         return result
 
     wrapped.__name__ = getattr(accept, "__name__", "accept")
@@ -92,6 +112,8 @@ class SaysWhy:
         except Exception:
             pass
         self._say(not_finished(self._what(), text))
+        if not getattr(self, "_ending_for_another", False):
+            typed_again()
         return False
 
     def worth_saying(self):

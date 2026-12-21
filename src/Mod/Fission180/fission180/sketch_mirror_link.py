@@ -251,5 +251,85 @@ def link(sketch, line, primary, secondary=()):
     return out
 
 
+MOST_CURVES = 150  # (choose() tries ties one by one, a solve each: not for a huge mirror)
+
+
+def choose(sketch, ties, own, more, target):
+    """The constraints that tie the copies fully to their originals: `ties` (FreeCAD's own
+    choice, sketch_mirror_core.ties) when they hold the copies and say nothing twice, else
+    `own` (what the copies say among themselves: a slot's tangents, copied) and then of `more`
+    and `ties` each one the solver takes without a redundancy, until the sketch has no more
+    degrees of freedom than before the mirror (`target`). A sloped slot's copy kept 2 degrees
+    of freedom, an arc slot's 3, an ellipse's 1, so a drag pulled them out of symmetry; a level
+    slot's ties were partly redundant, and the palette asked to delete one (the bug hunt of
+    2026-12-21). The sketch is left as it was. Never raises: `ties` then."""
+    from . import sketch_explain, sketch_geometry
+
+    first = len(sketch.Constraints)
+    shape = sketch_geometry.snapshot(sketch)
+
+    def clear():
+        extra = list(range(first, len(sketch.Constraints)))
+        if extra:
+            sketch.delConstraints(extra, False, True)
+        if sketch_geometry.moved(sketch, shape):
+            sketch_geometry.restore(sketch, shape)
+
+    try:
+        start = _state(sketch)
+        sketch.addConstraint(ties)
+        every = _state(sketch)
+        clear()
+        if every[0] == 0 and len(every[1]) <= len(start[1]) and every[2] <= target:
+            return ties
+        now = _state(sketch)
+        if own:
+            sketch.addConstraint(own)
+            after = _state(sketch)
+            if after[0] == 0 and len(after[1]) <= len(now[1]):
+                now = after
+            else:
+                clear()
+                own = []
+        kept = list(own)
+        # (the ends before the radii: half a circle's Equal says nothing beside its ends)
+        for tie in list(more) + sorted(ties, key=lambda c: c.Type == "Equal"):
+            if now[2] <= target:
+                break
+            index = sketch.addConstraint(tie)
+            after = _state(sketch)
+            if _fits(now, after, index):
+                kept.append(tie)
+                now = after
+            else:
+                sketch.delConstraint(index, True)
+        moved = sketch_geometry.moved(sketch, shape, 1e-6)
+        clear()
+        if moved:
+            return ties
+        if now[2] > target:  # (not all of it: only when better than the usual way)
+            sketch_explain.add_checked(sketch, ties)
+            usual = _state(sketch)
+            clear()
+            twice = len(usual[1]) > len(start[1])  # (they say something twice)
+            if usual[2] < now[2] or (usual[2] == now[2] and not twice):
+                return ties
+        log("Mirror: %d tie(s) chosen that hold the copies without saying anything twice "
+            "(degrees of freedom %d, %d before the mirror)" % (len(kept), now[2], target))
+        return kept
+    except Exception as exc:
+        log("Mirror: ties not chosen (%s): the usual ones" % exc)
+        try:
+            clear()
+        except Exception:
+            pass
+        return ties
+    finally:
+        try:
+            sketch.solve()
+        except Exception:
+            pass
+
+
 def _kind(spec):
     return "PointOnObject" if spec[0] == core.ON_LINE else spec[0]

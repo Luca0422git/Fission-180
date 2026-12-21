@@ -624,6 +624,13 @@ VIEWER_SETTINGS = [
     ("User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "Float", "TolSizeAdjust", 0.7),
 ]
 
+# Kept and given back like VIEWER_SETTINGS, but no part of the look (theme_identity compares
+# that list). Undo goes back a whole session's work, as in Fusion: FreeCAD keeps 20 steps, a
+# small part's worth (a design takes the number when it is made or opened).
+DOCUMENT_SETTINGS = [
+    ("User parameter:BaseApp/Preferences/Document", "Int", "MaxUndoSize", 100),
+]
+
 _saved_qss = None
 
 # The user's own values of VIEWER_SETTINGS, kept until Fission 180 is switched off. In
@@ -982,6 +989,7 @@ def apply():
     try:
         _view_background_entry()
         keep_and_set(VIEWER_SETTINGS)
+        keep_and_set(DOCUMENT_SETTINGS)
     except Exception as exc:
         warn("theme: could not apply viewer settings: %s" % exc)
     try:
@@ -1021,5 +1029,6 @@ def restore():
         warn("theme: could not restore stylesheet: %s" % exc)
     try:
         give_back(VIEWER_SETTINGS)
+        give_back(DOCUMENT_SETTINGS)
     except Exception as exc:
         warn("theme: could not restore viewer settings: %s" % exc)
