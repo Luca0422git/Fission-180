@@ -23,6 +23,7 @@ import FreeCADGui as Gui
 
 from . import warn
 
+ENDLESS = 1e9  # mm: a box larger than this is a shape without an end
 EMPTY = 60.0  # mm each way from the origin: what an empty design or sketch shows
 ORIGIN_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
 SLACK = 1.15  # room round what is framed
@@ -104,7 +105,9 @@ def object_box(obj):
             _add(total, obj.Mesh.BoundBox, _outer_placement(obj))
             return total
         shape = getattr(obj, "Shape", None)
-        if shape is not None and not shape.isNull():
+        # (a construction plane's or axis's shape has no end, 1e100 mm: what is drawn of it is
+        # framed; Find in Window on one only gave a warning)
+        if shape is not None and not shape.isNull() and shape.BoundBox.DiagonalLength < ENDLESS:
             _add(total, shape.BoundBox, _outer_placement(obj))
             return total
         if obj.TypeId == "PartDesign::Body":

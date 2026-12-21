@@ -3255,6 +3255,10 @@ class UnitsPanel:
         self.default.setObjectName("Fission180UnitDefault")
         layout.addRow(self.default)
         taskui.set_current(self)
+        from . import preview
+
+        # Esc and Enter also with the focus in the 3D view, as in every other dialog
+        self.guards = [preview.EscapeCancels(self), preview.EnterFinishes(self)]
 
     def getStandardButtons(self):
         buttons = QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
@@ -3279,6 +3283,9 @@ class UnitsPanel:
         from . import taskui
 
         self._closed = True
+        guards, self.guards = self.guards, []
+        for guard in guards:
+            guard.remove()
         if taskui._OPEN["dialog"] is self:
             taskui._OPEN["dialog"] = None
         Gui.Control.closeDialog()
