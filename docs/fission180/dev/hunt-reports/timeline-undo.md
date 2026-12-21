@@ -116,9 +116,32 @@ On fdcfe006 (develop up to 2a028ac6): `tl-undo check done 61`, none bad; `timeli
 checks)`, `timeline_hunt_fixes: PASS (63 checks)`, `undo_fast: PASS (116 checks)`,
 `viewer_settings_restart: PASS (9 checks)`; `test_timeline_core` 88 and `test_refind` 16 tests OK.
 
-On earlier commits of this branch, not repeated after the last fixes (17, 19, 20): headless AI tools
-`1099 calls, 0 failed`, documentation `259 items, 0 failed`, agent `81 checks, 0 failed`, rebuild `177
-checks, 0 failed`, recognize `71 parts, 0 failed`; golden models `720 pass, 2 xfail`.
+Headless AI tools and golden models on fdcfe006:
+
+    [Fission 180] golden summary: {'pass': 719, 'error': 1, 'xfail': 2}
+    == [Fission 180] FAILED: golden
+    [Fission 180] headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing
+    [Fission 180] docs FAIL example get_sketch#1 the answer differs from its reference page (line 101 was '    },', is now '    }'): record again with FISSION180_DOCS_RECORD=1, then run tools/fission180/make_ai_docs.py
+    [Fission 180] docs FAIL example sketch_constraint#1 the answer differs from its reference page (line 1 was 'Done: AI: Horizontal constraint, constraint 0 of Sketch1. No solid body yet.', is now 'Done: AI: Horizontal constraint, constraint 3 of Sketch
+    [Fission 180] docs FAIL example sketch_dimension#1 the answer differs from its reference page (line 1 was 'Done: AI: Distance dimension, constraint 0 of Sketch1 = 50.00 mm. No solid body yet.', is now 'Done: AI: Distance dimension, constraint 3 of Sk
+    [Fission 180] docs FAIL example set_parameter#1 the answer differs from its reference page (line 1 was 'Done: AI: Parameter thickness = 12. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.', is now 'Done: AI: Parameter thickness = 12. Bodies now: Body1
+    [Fission 180] docs FAIL example cam_post#1 the answer differs from its reference page (the number 106 is now 108): record again with FISSION180_DOCS_RECORD=1, then run tools/fission180/make_ai_docs.py
+    [Fission 180] docs FAIL doc sketches.md line 112, sketch_dimension: the answer lacks 'constraint 1 of Sketch1 = 50.00 mm': Done: AI: Distance dimension, constraint 2 of Sketch1 = 50.00 mm. Sketch1 is fully constrained now. No solid body yet.; line 11
+    [Fission 180] docs summary: 259 items, 6 failed, 1964 calls
+    [Fission 180] agent summary: 81 checks, 0 failed
+    [Fission 180] rebuild summary: 6 parts, 178 checks, 0 failed
+    [Fission 180] rebuild-mcp summary: 15 checks, 0 failed
+    [Fission 180] recognize summary: 71 parts, 0 failed
+    == [Fission 180] FAILED: docs examples
+
+The red ones are in areas other hunts changed, not this one (not looked into further; both suites
+passed on this branch before develop was merged in):
+
+- golden `export_report_imports`: "import_report_expect tetra_micron.3mf: got {}, expected {'unit':
+  1}" (3MF import).
+- documentation: the reference answers of `get_sketch`, `sketch_constraint`, `sketch_dimension`,
+  `set_parameter`, `cam_post` and `sketches.md` line 112 differ from what the tools say now: to be
+  recorded again if the new answers are meant (a constraint's number in them went from 0 to 3).
 
 The random runs: 0 differences on the last seeds, but for the sketch of fix 20 (seed 11), fixed after.
 
