@@ -54,7 +54,9 @@ repeatable one).
   2026-11-20 that Dark and Light must not change, and `look_unchanged` holds them to that. **Worth
   asking him**; the change is three style rules and new baseline pictures.
 - **User Coordinate System is FreeCAD's own dialog** ("Attachment mode", "Reference2"...), and OK with
-  nothing picked asks FreeCAD's question. A Fission dialog for it is new work.
+  nothing picked asks FreeCAD's question. OK with picks that do not go together keeps a coordinate
+  system that prints "AttachEngine::getInertialPropsOfShape: provided shapes are incompatible" at every
+  later rebuild (`monkey_solid`, seed 11). A Fission dialog for it is new work.
 - **Tessellate, Move/Copy, Combine and Split Body take the body of a selected sketch.** Their dialogs
   show what they took and wait for OK, so nothing is lost; left as it is.
 - **Lead 2 (Create Sketch and Text with a face selected make the sketch at once, Esc leaves it)**: kept.
