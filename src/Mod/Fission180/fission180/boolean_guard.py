@@ -14,6 +14,14 @@ run() does the boolean and checks the answer against what any correct one must b
   never in more pieces than its inputs, and keeps every input (an input that reaches past the
   result's box is checked for real: what of it lies outside the result);
 - an intersect is never bigger than its smallest input;
+- a few points just inside each body (PROBES: the middle of some of its faces, moved a
+  little inwards, confirmed inside it and not near a surface) say what the answer must hold:
+  after a join every point of every body is in it and each of its own points is in some
+  body; after a cut a point of a tool that lies in the target is gone, a point of the target
+  outside every tool stays, and each of its own points lies in the target and in no tool;
+  after an intersect each of its own points lies in every body, and a point of the target
+  inside every tool is in it. This finds a body left out, or a tool not taken away, inside
+  the others' box, where volumes and boxes alone do not tell;
 - a cut that falls into many more pieces than it had is suspect (it is tried again; when no
   way gives an answer without that, the pieces are real: the answer in the fewest is kept).
 
@@ -33,6 +41,11 @@ REL = 1e-4  # volumes agree when within this share of the biggest one (OpenCASCA
 # volume of a curved body is an integration: never trusted to the last digits)
 PIECES = 4  # a cut into more than this many times its inputs' pieces is suspect...
 MIN_PIECES = 8  # ...and into more than this many
+
+PROBES = 6  # points per body: a fixed number, so a body of 2000 faces costs no more
+NEAR = 2e-4  # mm: a point closer than this to a surface is not used (twice the biggest fuzzy)
+ON = 1e-6  # mm: the tolerance a point of the answer is classified with
+BUDGET = 8000  # faces classified against, at most, per answer judged (4 points on 2000 faces)
 
 _COUNTS = {"retried": 0, "refused": 0}  # (tests read them)
 
@@ -55,15 +68,20 @@ def _solids(shape):
         return []
 
 
-def _volume(shape):
-    """The volume of the shape's solids (each counted on its own, unsigned)."""
-    total = 0.0
+def _volumes(shape):
+    """The signed volume of each of the shape's solids (an inside-out solid's is negative)."""
+    found = []
     for solid in _solids(shape):
         try:
-            total += abs(solid.Volume)
+            found.append(solid.Volume)
         except Exception:
-            pass
-    return total
+            found.append(0.0)
+    return found
+
+
+def _volume(shape, volumes=None):
+    """The volume of the shape's solids (each counted on its own, unsigned)."""
+    return sum(abs(v) for v in (_volumes(shape) if volumes is None else volumes))
 
 
 class _Facts:
@@ -72,10 +90,245 @@ class _Facts:
     def __init__(self, base, tools):
         self.base = base
         self.tools = list(tools)
-        self.vb = _volume(base)
-        self.vt = [_volume(t) for t in self.tools]
+        self.signs = [_volumes(base)] + [_volumes(t) for t in self.tools]
+        self.vb = _volume(base, self.signs[0])
+        self.vt = [_volume(t, v) for t, v in zip(self.tools, self.signs[1:])]
         self.pieces = len(_solids(base)) + sum(max(1, len(_solids(t))) for t in self.tools)
         self.eps = max(1e-6, REL * max([self.vb] + self.vt + [sum(self.vt)]))
+        self._points = None
+
+    def points(self):
+        """[probes of the target, probes of each tool] (worked out once for every way)."""
+        if self._points is None:
+            shapes = [self.base] + self.tools
+            self._points = [probes(sh, volumes=v) for sh, v in zip(shapes, self.signs)]
+        return self._points
+
+
+def _clear_path(face, faces, boxes, start, end):
+    """True when no face of `faces` but `face` comes within NEAR of the segment start-end."""
+    import Part
+
+    box = App.BoundBox(start, end)
+    box.enlarge(NEAR)
+    segment = None
+    for other, other_box in zip(faces, boxes):
+        if not other_box.intersect(box) or other.isSame(face):
+            continue
+        if segment is None:
+            segment = Part.LineSegment(start, end).toShape()
+        try:
+            if other.distToShape(segment)[0] < NEAR:
+                return False
+        except Exception:
+            return False
+    return True
+
+
+def _under(solid, face, depths, faces, boxes, outward):
+    """A point just under the middle of `face`, inside `solid` and at least NEAR from every
+    surface; None when there is none (a face with a hole in its middle, a wall thinner than
+    the depths). Found without classifying against the whole solid (44 ms a point on a body
+    of 2000 faces): going inwards from the middle of a face, the point stays inside as long
+    as the way there comes near no other face."""
+    try:
+        u0, u1, v0, v1 = face.ParameterRange
+        u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+        on = face.valueAt(u, v)
+        if not face.isInside(on, 1e-7, True):
+            return None
+        normal = face.normalAt(u, v)  # (outward for a solid's face, its orientation counted)
+        if normal.Length < 1e-12:
+            return None
+        normal.normalize()
+    except Exception:
+        return None
+    for depth in depths:
+        point = on - normal * (outward * depth)
+        try:
+            if _clear_path(face, faces, boxes, on, point):
+                return point
+        except Exception:
+            return None
+    return None
+
+
+def probes(shape, count=PROBES, volumes=None):
+    """Up to `count` points inside `shape`'s solids, each just under the middle of one of its
+    faces (faces taken evenly over the shape: the same few on a big body)."""
+    points = []
+    solids = _solids(shape)
+    if not solids:
+        return points
+    try:
+        diag = shape.BoundBox.DiagonalLength
+    except Exception:
+        return points
+    depths = []
+    for depth in (1e-3 * diag, 1e-4 * diag, 1e-3):
+        depth = max(depth, 5 * NEAR)
+        if depth not in depths:
+            depths.append(depth)
+    per = max(1, -(-count // len(solids)))
+    if volumes is None or len(volumes) != len(solids):
+        volumes = _volumes(shape)
+    for solid, volume in zip(solids, volumes):
+        try:
+            outward = 1.0 if volume >= 0 else -1.0  # (an inside-out solid: reversed)
+            faces = list(solid.Faces)
+            boxes = [f.BoundBox for f in faces]
+        except Exception:
+            continue
+        stride = max(1, len(faces) // (2 * per))  # at most twice `per` faces looked at
+        found = 0
+        for face in faces[::stride]:
+            if found >= per or len(points) >= count:
+                break
+            point = _under(solid, face, depths, faces, boxes, outward)
+            if point is not None:
+                points.append(point)
+                found += 1
+    return points
+
+
+class _Budget:
+    """How much classifying a judge may do: a point classified against a solid costs its
+    number of faces (44 ms for 2000 faces). Spent, the remaining points are not looked at.
+    Each shape's solids, their boxes and face counts are read once."""
+
+    def __init__(self, faces=BUDGET):
+        self.left = faces
+        self._known = {}
+
+    def solids(self, shape):
+        """[(solid, its box, its number of faces)] of `shape`."""
+        key = id(shape)
+        found = self._known.get(key)
+        if found is None:
+            found = []
+            for solid in _solids(shape):
+                try:
+                    found.append((solid, solid.BoundBox, solid.countElement("Face")))
+                except Exception:
+                    continue
+            self._known[key] = (shape, found)  # (the shape kept: its id stays its own)
+            return found
+        return found[1]
+
+    def take(self, cost):
+        if cost > self.left:
+            return False
+        self.left -= cost
+        return True
+
+
+def _holds(shape, point, budget, tol=ON):
+    """True when `point` lies in one of `shape`'s solids (on its surface counts, within
+    `tol`); None when the budget is spent before that is known."""
+    for solid, box, cost in budget.solids(shape):
+        try:
+            if not (
+                box.XMin - tol <= point.x <= box.XMax + tol
+                and box.YMin - tol <= point.y <= box.YMax + tol
+                and box.ZMin - tol <= point.z <= box.ZMax + tol
+            ):
+                continue
+            if not budget.take(cost):
+                return None
+            if solid.isInside(point, tol, True):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _deep_in(shape, point, budget):
+    """True when `point` lies in `shape` at least NEAR from its surface (None: not known)."""
+    for solid, box, cost in budget.solids(shape):
+        try:
+            if not box.isInside(point):
+                continue
+            if not budget.take(cost):
+                return None
+            if solid.isInside(point, NEAR, False):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _what(i):
+    return "the target body" if i == 0 else "tool body %d" % i
+
+
+def _rounds(points):
+    """(body index, point) taking one point of each body in turn: when the budget runs out,
+    every body has had its first points looked at."""
+    out = []
+    for k in range(max([len(p) for p in points] + [0])):
+        for i, pts in enumerate(points):
+            if k < len(pts):
+                out.append((i, pts[k]))
+    return out
+
+
+def _by_points(result, facts, operation, budget=None, volumes=None):
+    """What the probes say is wrong with `result` ([] when nothing). A check whose answer
+    the budget does not reach is left out (taken as fine)."""
+    budget = budget or _Budget()
+    points = facts.points()
+    inputs = [facts.base] + facts.tools
+    own = probes(result, max(2, PROBES // 2), volumes)
+    wrong = []
+    if operation == "join":
+        lost = set()
+        for i, p in _rounds(points):
+            if i not in lost and _holds(result, p, budget) is False:
+                lost.add(i)
+        if lost:
+            wrong.append("the join left out part of %s" % ", ".join(_what(i) for i in sorted(lost)))
+        for p in own:
+            found = [_holds(b, p, budget, NEAR) for b in inputs]
+            if None not in found and not any(found):
+                wrong.append("the join holds material none of its bodies had")
+                break
+    elif operation == "cut":
+        kept = set()
+        for i, p in _rounds(points[1:]):  # a tool's points in the target: gone
+            if i + 1 in kept:
+                continue
+            if _deep_in(facts.base, p, budget) and _holds(result, p, budget):
+                kept.add(i + 1)
+        if kept:
+            wrong.append(
+                "the cut left in place what %s should take away"
+                % ", ".join(_what(i) for i in sorted(kept))
+            )
+        for p in points[0]:  # the target's points outside every tool: kept
+            clear = [_holds(t, p, budget, NEAR) for t in facts.tools]
+            if None in clear or any(clear):
+                continue
+            if _holds(result, p, budget) is False:
+                wrong.append("the cut took away material no tool body covers")
+                break
+        for p in own:
+            if _holds(facts.base, p, budget, NEAR) is False:
+                wrong.append("the cut holds material outside the target body")
+                break
+    else:
+        for p in own:
+            found = [_holds(b, p, budget, NEAR) for b in inputs]
+            if False in found:
+                wrong.append("the intersection holds material outside one of its bodies")
+                break
+        for p in points[0]:
+            inside = [_deep_in(t, p, budget) for t in facts.tools]
+            if None in inside or not all(inside):
+                continue
+            if _holds(result, p, budget) is False:
+                wrong.append("the intersection left out material every body shares")
+                break
+    return wrong
 
 
 def _do(base, tools, operation, fuzzy=0.0, one_by_one=False):
@@ -120,14 +373,15 @@ def _lost(result, shape):
         return 0.0  # cannot tell: not taken as lost
 
 
-def judge(result, facts, operation, pieces=True):
+def judge(result, facts, operation, pieces=True, budget=None):
     """(hard, soft) lists of what is wrong with `result`; hard: no correct boolean gives
     that; soft: suspect (tried again; kept when every way agrees)."""
     hard, soft = [], []
     if result is None:
         return ["it gave no shape"], soft
-    v = _volume(result)
-    n = len(_solids(result))
+    volumes = _volumes(result)
+    v = _volume(result, volumes)
+    n = len(volumes)
     eps = facts.eps
     if operation == "cut":
         if v > facts.vb + eps:
@@ -180,6 +434,8 @@ def judge(result, facts, operation, pieces=True):
                 "the intersection came out bigger (%.1f mm3) than its smallest body (%.1f mm3)"
                 % (v, smallest)
             )
+    if not hard:
+        hard.extend(_by_points(result, facts, operation, _Budget(budget or BUDGET), volumes))
     return hard, soft
 
 
@@ -194,11 +450,12 @@ def _ways(operation, count):
     return ways
 
 
-def run(base, tools, operation, what="", check=True, pieces=True):
+def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET):
     """`base` combined with `tools` (operation join | cut | intersect) -> the result shape,
     checked (module doc). Raises BooleanRefused when no way gives a correct answer, or the
     error of the first way when every way raised. pieces=False: a cut into many pieces is
-    not suspect (an extrude's one tool)."""
+    not suspect (an extrude's one tool). budget: how many faces its points are classified
+    against (BUDGET; an extrude, recomputed often, gives half)."""
     if operation not in OPERATIONS:
         raise ValueError("Unknown operation %r." % operation)
     tools = list(tools)
@@ -217,7 +474,7 @@ def run(base, tools, operation, what="", check=True, pieces=True):
                 first_error = exc
             seen.append((how, None, ["it failed: %s" % exc], []))
             continue
-        hard, soft = judge(result, facts, operation, pieces)
+        hard, soft = judge(result, facts, operation, pieces, budget)
         if not hard and not soft:
             if seen:
                 _COUNTS["retried"] += 1

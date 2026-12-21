@@ -14,6 +14,10 @@ for every failed check and "combine follow done <n>" at the end.
   then OpenCASCADE made to answer wrongly (two copies left out of the join; a cut that adds
   material and falls into 128 pieces): the Combine tries again and gets it right, or refuses
   with a plain reason when every way is wrong.
+- judge: answers wrong only inside the others' box (a join that left out the middle body, a
+  cut that skipped one hole or did nothing, an intersect of the right volume elsewhere) are
+  found by points just inside each body; the right answers pass.
+- marker: rolled to before the Combine, a step added to the tool body goes in before it.
 """
 
 import os
@@ -30,7 +34,7 @@ def _print(ok, what):
 
 def main():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for case in (case_follow, case_marker, case_booleans, case_wrong_answers):
+    for case in (case_follow, case_marker, case_booleans, case_wrong_answers, case_judge):
         try:
             case()
         except Exception as exc:
@@ -253,3 +257,44 @@ def case_wrong_answers():
     far = Part.makeBox(1, 1, 1, App.Vector(50, 50, 50))
     solids = combine.combine_shapes(cube, [far], "cut")
     _print(_near(sum(s.Volume for s in solids), 1000), "a cut that misses: the cube stays")
+
+
+def case_judge():
+    """Silent wrong answers inside the others' box (judge() looked at volumes and boxes
+    only): a join that left out the middle body, a cut that skipped one of two holes or did
+    nothing, an intersect with extra material. Right answers pass."""
+    import Part
+
+    from fission180 import boolean_guard as g
+
+    V = App.Vector
+
+    def problems(result, base, tools, operation):
+        hard, soft = g.judge(result, g._Facts(base, tools), operation)
+        return hard + soft
+
+    left, right = Part.makeBox(10, 10, 10), Part.makeBox(10, 10, 10, V(20, 0, 0))
+    middle = Part.makeBox(10, 10, 10, V(10, 0, 0))
+    wrong = left.fuse(right)  # the middle box left out: 2000 mm3, inside the others' box
+    found = problems(wrong, left, [right, middle], "join")
+    _print(bool(found), "a join that left out the middle body is wrong: %s" % found)
+    found = problems(left.fuse([right, middle]), left, [right, middle], "join")
+    _print(not found, "the right join passes: %s" % found)
+
+    plate = Part.makeBox(30, 10, 10)
+    hole_a = Part.makeCylinder(1, 10, V(5, 5, 0))
+    hole_b = Part.makeCylinder(1, 10, V(25, 5, 0))
+    found = problems(plate.cut(hole_a), plate, [hole_a, hole_b], "cut")
+    _print(bool(found), "a cut that skipped one hole is wrong: %s" % found)
+    found = problems(plate.copy(), plate, [hole_a, hole_b], "cut")
+    _print(bool(found), "a cut that did nothing is wrong: %s" % found)
+    found = problems(plate.cut([hole_a, hole_b]), plate, [hole_a, hole_b], "cut")
+    _print(not found, "the right cut passes: %s" % found)
+
+    big = Part.makeBox(20, 20, 20)
+    small = Part.makeBox(10, 10, 10, V(5, 5, 5))
+    elsewhere = Part.makeBox(10, 10, 10, V(-30, -30, -30))  # the right volume, elsewhere
+    found = problems(elsewhere, big, [small], "intersect")
+    _print(bool(found), "an intersect of material outside its bodies is wrong: %s" % found)
+    found = problems(big.common(small), big, [small], "intersect")
+    _print(not found, "the right intersect passes: %s" % found)

@@ -1573,7 +1573,12 @@ class ExtrudeFeature:
                 # checked: a cut never adds material... (tried again, else refused)
                 try:
                     result = boolean_guard.run(
-                        base.Shape, [tool], operation.lower(), what="Extrude", pieces=False
+                        base.Shape,
+                        [tool],
+                        operation.lower(),
+                        what="Extrude",
+                        pieces=False,
+                        budget=boolean_guard.BUDGET // 2,
                     )
                 except boolean_guard.BooleanRefused as exc:
                     raise ExtrudeError(str(exc))
