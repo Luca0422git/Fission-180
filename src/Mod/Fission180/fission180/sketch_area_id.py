@@ -828,12 +828,18 @@ def back_to_whole(obj, sketch, current):
         return False
     notes = load(obj)
     links = area_links(obj)
-    entries = []
+    entries, still = [], True
     for prop, pairs in links.items():
-        if any(x[2] is sketch for x in _area_subs(pairs)):
-            entries += [e[2] for e in notes.get(prop) or [] if e and e[0] == sketch.Name and e[2]]
-    if not entries:
-        return False
+        flat = _area_subs(pairs)
+        noted = notes.get(prop) or []
+        if len(flat) != len(noted):
+            continue
+        for (_i, _j, target, name, missing), entry in zip(flat, noted):
+            if target is sketch and entry and entry[0] == sketch.Name and entry[2]:
+                entries.append(entry[2])
+                still = still and not missing and _still(name, entry[2], current)
+    if not entries or still:
+        return False  # (nothing of its areas changed: the usual case, said at once)
     if not core.redrawn(entries, _curve_ids(sketch)):
         if not (current and _closed(sketch)):
             return False  # half way through a change: the areas may come back
