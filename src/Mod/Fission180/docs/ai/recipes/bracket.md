@@ -55,7 +55,7 @@ r = 4. The outside corner (y = 0, z = 0) gets a 2 mm chamfer, which removes 2 x 
 
 ## 3. Holes in the base and in the upright
 
-A hole drills against its sketch's normal, into the face the sketch lies on. The base's top
+A hole drills into the part, through the face the sketch lies on. The base's top
 face is at z = 5, so its hole sketch is the XY plane with offset 5. The upright's outside
 face is the XZ plane itself (y = 0, normal -Y), so a hole sketched on XZ drills along +Y
 into the upright; on XZ, sketch x is X and sketch y is Z. Each 6.5 mm hole through 5 mm

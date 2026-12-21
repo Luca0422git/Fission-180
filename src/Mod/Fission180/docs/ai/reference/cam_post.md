@@ -20,6 +20,7 @@ Write a setup's toolpaths as a G-code program for a controller (Fusion's Post Pr
 | `program` | string |  |  |  | the program's name or number (default: the setup's) |
 | `comment` | string |  |  |  | the program's comment (default: the setup's) |
 | `operations` | array of strings |  |  | at least 1 item(s) | only these operations (ids or names) |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 
