@@ -1837,6 +1837,48 @@ def check_pulled_off(doc, out):
     )
 
 
+@engine_check("results of a load case made or deleted after the solve")
+def check_cases_after_solve(doc, out):
+    """A load case added after the solve has no results: the report shows the solved one (it
+    listed the new case's empty setup beside the other's numbers). One deleted after the solve
+    is not in the report any more (it was, under the name "2")."""
+    import tempfile
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_results as results
+
+    body, study = _cantilever(doc)
+    fixed = [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 0)))]
+    tip = [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 100)))]
+    sim.solve(study)
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180_report_"), "report.html")
+
+    def report():
+        results.write_report(study, path)
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+
+    second = sim.add_load_case(study, "Second")
+    out.append(("one case solved", sim.solved_cases(study) == ["1"], sim.solved_cases(study)))
+    text = report()
+    out.append(("a new case is not in the report", "Second" not in text, ""))
+    out.append(("the solved case's constraint is", "Fixed 1" in text, ""))
+    sim.add_item(study, "constraint", "fixed", fixed)
+    sim.add_item(
+        study,
+        "load",
+        "force",
+        tip,
+        {"direction": "vector", "vector": [0, 0, -1], "magnitude": 50.0},
+    )
+    sim.solve(study)
+    out.append(("both solved", sorted(sim.solved_cases(study)) == ["1", second], ""))
+    out.append(("both in the report", report().count("<h2>Results</h2>") == 2, ""))
+    sim.delete_load_case(study, second)
+    out.append(("deleted: one left", sim.solved_cases(study) == ["1"], sim.solved_cases(study)))
+    out.append(("deleted: one in the report", report().count("<h2>Results</h2>") == 1, ""))
+
+
 @engine_check("a body in two pieces")
 def check_two_pieces(doc, out):
     """One body made of two blocks 20 mm apart, the first held: the pre-check says that a piece

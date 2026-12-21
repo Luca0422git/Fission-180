@@ -104,8 +104,8 @@ if [ -x "${FREECAD_DIR}/squashfs-root/AppRun" ]; then
         tests_apprun="${FREECAD_DIR}/squashfs-root/AppRun-fission180-tests"
         sed -e 's|^export FONTCONFIG_FILE=\(.*\)$|export FONTCONFIG_FILE="${FONTCONFIG_FILE:-\1}"|' \
             -e 's|^export FONTCONFIG_PATH=\(.*\)$|export FONTCONFIG_PATH="${FONTCONFIG_PATH:-\1}"|' \
-            "${apprun}" > "${tests_apprun}.tmp" && chmod 755 "${tests_apprun}.tmp" \
-            && mv "${tests_apprun}.tmp" "${tests_apprun}" && apprun="${tests_apprun}"
+            "${apprun}" > "${tests_apprun}.$$.tmp" && chmod 755 "${tests_apprun}.$$.tmp" \
+            && mv "${tests_apprun}.$$.tmp" "${tests_apprun}" && apprun="${tests_apprun}"
     fi
     FC_CMD=("${apprun}" "${FC_CMD[@]:1}")
     FC_GUI=("${apprun}" "${FC_GUI[@]:1}")

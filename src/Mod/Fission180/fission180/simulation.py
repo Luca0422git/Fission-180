@@ -5158,6 +5158,23 @@ def summary(study, case=None):
     return out
 
 
+def solved_cases(study):
+    """[load case id] the last solve has results of and the study still has, in the study's
+    order: a case made after the solve has none, one deleted since is gone."""
+    done = bodies.load_meta(study, RESULT_PROP)
+    if not done:
+        return []
+    ids = [c["id"] for c in load_cases(study)]
+    solved = set(done.get("by_case") or ())
+    if not solved:
+        run = run_of(study)
+        for obj in run.Group if run is not None else ():
+            if obj.isDerivedFrom("Fem::FemResultObject"):
+                solved.add(getattr(obj, CASE_PROP, FIRST_CASE) or FIRST_CASE)
+        solved = solved or {ids[0]}  # (the results were not kept in the file)
+    return [i for i in ids if i in solved]
+
+
 def signature(study):
     """A fingerprint of everything a solve depends on: the bodies' shapes and places, the
     study's settings and materials, and its items. A study whose fingerprint differs from the
