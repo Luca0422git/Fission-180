@@ -1450,14 +1450,14 @@ class PatternFeature:
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             raise PatternError("A pattern needs a solid before it in the timeline.")
         if orphaned(obj):  # every feature it repeated was deleted: it adds nothing
-            obj.Shape = base.Shape.copy()
+            obj.Shape = _baked(base.Shape)
             set_note(obj, ORPHAN_NOTE)
             return
         if getattr(obj, WARNING_PROP, "") == ORPHAN_NOTE:
             set_note(obj, "")
         kind = kind_of(obj)
         if is_light(obj):  # its dialog shows the copies as shaded faces; OK builds them
-            obj.Shape = base.Shape.copy()
+            obj.Shape = _baked(base.Shape)
             return
         try:
             options = read_engine(obj)
@@ -1473,7 +1473,10 @@ class PatternFeature:
                 )
             else:
                 shape = base.Shape.copy()  # only Split Faces are repeated
-            obj.Shape = repeat_splits(obj, shape, moves)
+            # (baked: FreeCAD drops the placement of a shape a step is given. With no copy to
+            # join or cut, quantity 1 or every copy left out, the shape is the one before it,
+            # placed as its box or cylinder is, and the whole part jumped to the origin)
+            obj.Shape = _baked(repeat_splits(obj, shape, moves))
         except PatternError:
             raise
         except Exception as exc:

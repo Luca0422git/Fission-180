@@ -62,7 +62,11 @@ class RemoveFeature:
         # hand their base on): a deep copy cost ~1.5 MB and ~40 ms per Remove step of a
         # 486-face part on every recompute (efficiency sweep S10-10); the element names keep
         # the same form either way
-        obj.Shape = base.Shape
+        # (one that starts with a box or cylinder placed off the origin: bodies.baked)
+        from . import bodies
+
+        placed = not base.Shape.Placement.isIdentity()
+        obj.Shape = bodies.baked(base.Shape) if placed else base.Shape
 
     def dumps(self):
         return None

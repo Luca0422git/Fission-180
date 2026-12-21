@@ -15,6 +15,9 @@ D  A pattern of bodies and one of components get the number of copies typed ther
 E  A formula changed there, or whose parameter was renamed, is what the dialog shows, and OK
    in the dialog keeps it working.
 F  Pattern on Path on an arc that crosses the start of its circle starts at the object.
+G  A step that leaves the part as it is leaves it where it is, also when the part starts with a
+   box placed off the origin: a pattern of quantity 1, one with every copy left out, its
+   preview, a Remove step, a failed step.
 Prints "pc check OK|BAD <what>" per check and "pc check done <n>".
 """
 
@@ -459,10 +462,64 @@ def arcs():
         App.closeDocument(doc.Name)
 
 
+# -- G --------------------------------------------------------------------------------------------
+class _Fails:
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        from fission180 import bodies
+
+        bodies.pass_through(obj)
+        raise ValueError("a step that cannot be built")
+
+
+def stays():
+    doc, body, hole = _plate("pcG")
+
+    def there(shape):
+        box = shape.BoundBox
+        return abs(box.XMin + 100) < 1e-6 and abs(box.YMin + 50) < 1e-6 and _centers(body) == [(0.0, 10.0)]
+
+    parameters.add_user(doc, "n", "", "2")
+    feature = _linear(body, hole, expressions={"quantity": "n"})
+    parameters.set_user(doc, "n", "1")
+    doc.recompute()
+    _print(there(body.Shape), "a pattern of 1 leaves the part in its place %s" % body.Shape.BoundBox)
+    _kind, options = pattern.read(feature)
+    options.update(quantity=3, suppressed=[0, 1], expressions={})
+    feature = pattern.build("rectangular", options, feature)
+    doc.recompute()
+    _print(there(body.Shape), "every copy left out: the part in its place")
+    options["suppressed"] = [0]
+    feature = pattern.build("rectangular", options, feature)
+    pattern.set_light(feature, True)
+    feature.touch()
+    doc.recompute()
+    _print(there(body.Shape), "the preview: the part in its place")
+    pattern.set_light(feature, False)
+    pattern.remove(feature)
+    for name, make in (("Remove", _remove_step), ("a failed step", _Fails)):
+        step = body.newObject("PartDesign::FeaturePython", "Step")
+        make(step)
+        doc.recompute()
+        box = step.Shape.BoundBox
+        _print(abs(box.XMin + 100) < 1e-6 and abs(box.YMin + 50) < 1e-6, "%s in its place %s" % (name, box))
+        body.removeObject(step)
+        doc.removeObject(step.Name)
+    App.closeDocument(doc.Name)
+
+
+def _remove_step(step):
+    from fission180 import remove
+
+    remove.RemoveFeature(step)
+
+
 def main():
     import traceback
 
-    for part in (constructions, signs, symmetric, copies, formulas, arcs):
+    for part in (constructions, signs, symmetric, copies, formulas, arcs, stays):
         try:
             part()
         except Exception as exc:
