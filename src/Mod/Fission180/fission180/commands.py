@@ -171,7 +171,8 @@ def leave_edit():
     if gdoc is None or gdoc.getInEdit() is None:
         return
     obj = gdoc.getInEdit().Object
-    if obj is not None and obj.TypeId == "Sketcher::SketchObject":
+    sketch = obj if obj is not None and obj.TypeId == "Sketcher::SketchObject" else None
+    if sketch is not None:
         try:
             from . import sketch_mode
 
@@ -187,6 +188,10 @@ def leave_edit():
         gdoc.resetEdit()
     if App.ActiveDocument is not None:
         App.ActiveDocument.recompute()
+    if sketch is not None:
+        from . import view_fit
+
+        view_fit.after_sketch(sketch)
 
 
 def finish_open_dialog():
