@@ -66,11 +66,13 @@ def _nearest(candidates, gaps):
     return best[1] if best is not None else None
 
 
-def match(signature, current, gaps):
+def match(signature, current, gaps, by_point=True):
     """The name of the area in `current` ({name: signature}, in the sketch's order) that is
     the area `signature` remembered, or None when it is gone.
 
     gaps: {name: distance from the remembered point to that area, 0 when inside it}.
+    by_point=False: only by what bounds it (rules 1 and 2): a sketch drawn again in the same
+    place is not taken for the same areas.
 
     1. the same bounds (the usual case: the curves moved, the area is the same one); several
        with the same bounds (lobes between a wavy curve and a line): the one the remembered
@@ -88,6 +90,8 @@ def match(signature, current, gaps):
         top = max([s for s, _n in scored] or [0.0])
         if top >= ENOUGH:
             return _nearest([n for s, n in scored if abs(s - top) < 1e-12], gaps)
+    if not by_point:
+        return None
     inside = [n for n in names if gaps.get(n, float("inf")) <= 1e-9]
     if inside:
         # the smallest area the point lies in (a hole's disc inside a plate)
@@ -130,16 +134,30 @@ def pieces(signature, current, gaps):
     return found
 
 
-def match_all(signature, current, gaps):
+def match_all(signature, current, gaps, by_point=True):
     """[the names of the areas in `current` that are the remembered area now]: one (match),
-    the pieces it was split into (pieces), or [] when it is gone."""
+    the pieces it was split into (pieces), or [] when it is gone (by_point: see match)."""
     wanted = bounds_key(signature)
     if wanted and not any(bounds_key(current[n]) == wanted for n in current):
         split = pieces(signature, current, gaps)
         if split:
             return split
-    one = match(signature, current, gaps)
+    one = match(signature, current, gaps, by_point)
     return [one] if one is not None else []
+
+
+def curve_ids(signature):
+    """The ids of the curves that bound the remembered area."""
+    return {c for c, _s in bounds_key(signature)}
+
+
+def redrawn(signatures, ids_now):
+    """True when not one curve that bounded the remembered areas is in the sketch any more
+    (`ids_now`): the sketch was drawn again, nothing of it is the same."""
+    old = set()
+    for signature in signatures:
+        old |= curve_ids(signature)
+    return bool(old) and not (old & set(ids_now))
 
 
 def rewire(stored, current, gaps_of):

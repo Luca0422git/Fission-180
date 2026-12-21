@@ -113,9 +113,40 @@ def bound_keys():
     return {key: name for key, (name, _) in _bound.items()}
 
 
+HELD_S = 0.6  # the same tool key again this soon: the key still held (see held_again)
+_last_run = {"name": None, "at": None}
+
+
+def held_again(name, now, last=None, dialog_open=True):
+    """True when this press of `name`'s key is the key still held: the same tool key again
+    within HELD_S of its last press while the dialog it opened is still open (each one held
+    off keeps the hold going; E, Esc, E opens Extrude again at once). Qt marks a held
+    key's repeats and setAutoRepeat(False) drops them, but on a slow machine Qt sometimes cannot
+    tell them from new presses (CI's X server, hunt_undo 2026-12-21: Extrude opened again and
+    lost the face picked for it). Undo and Redo go on while held."""
+    last = _last_run if last is None else last
+    again = (
+        dialog_open
+        and name not in REPEATING
+        and last.get("name") == name
+        and last.get("at") is not None
+        and 0.0 <= now - last["at"] < HELD_S
+    )
+    last["name"], last["at"] = name, now
+    return again
+
+
 def _run(name):
+    import time
+
     import FreeCADGui as Gui
 
+    try:
+        dialog_open = Gui.Control.activeDialog()
+    except Exception:
+        dialog_open = False
+    if held_again(name, time.monotonic(), dialog_open=bool(dialog_open)):
+        return
     try:
         cmd = Gui.Command.get(name)
         from . import commands

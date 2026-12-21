@@ -18,8 +18,9 @@ size it snaps to exactly 1:1.
 
 WEIGHT (Luca, 2026-12-13: "Instead of the controllers being smoothed, the workspace should lag
 behind the movement of the controller. Same thing with the pointer. The pointer should have
-weight to it"): the world (WorldGrab) and the laser's direction (WeightedDirection) follow the
-hands with a weight, a time in seconds. What is left of the way closes as exp(-t / weight) (a
+weight to it"): the world (WorldGrab) and the laser's direction (SteadyDirection, whose weight
+falls as the hand turns faster; WeightedDirection before 2026-12-21) follow the hands with a
+weight, a time in seconds. What is left of the way closes as exp(-t / weight) (a
 first-order lag, follow_part): never past where it is going, a held target reached on the same
 path at 72, 90 or 120 frames a second, and behind a hand moving steadily it trails by the hand's
 speed times the weight. Once what is left is too small to see it is closed at once, so it
@@ -339,6 +340,62 @@ class WeightedDirection:
             self.direction = normalized(target)
         else:
             self.direction = follow_direction(self.direction, target, follow_part(dt, weight))
+        return self.direction
+
+
+# -- the steady laser: a weight that falls as the hand speeds up -------------------------------
+# Luca on the Quest (2026-12-21): "sketching is a bit twitchy ... any slight movement of the
+# pointer makes it twitch around". A fixed weight lets a still hand's tremor through (cut only
+# 5 to 7 times) and a heavier one would drag behind every real move. SteadyDirection is the One
+# Euro filter (Casiez, Roussel and Vogel, CHI 2012) on a direction: its weight is `weight`
+# (seconds) while the hand is still and falls as the hand turns faster, so a still hand's
+# tremor is cut hard and a quick sweep is followed at once.
+STEADY_BETA = 5.0  # how fast the weight falls: its cut-off frequency rises this many Hz per radian a second
+STEADY_SPEED_HZ = 1.0  # the cut-off of the hand's own speed as the filter reads it (Hz)
+
+
+def steady_weight(weight, speed):
+    """The weight (seconds) of a SteadyDirection of rest weight `weight` behind a hand turning at
+    `speed` (radians a second): the One Euro filter's cut-off, 1 / (2 pi weight) at rest, rises by
+    STEADY_BETA Hz per radian a second. No weight: none at any speed."""
+    if weight <= 0.0:
+        return 0.0
+    cutoff = 1.0 / (2.0 * math.pi * weight) + STEADY_BETA * max(float(speed), 0.0)
+    return 1.0 / (2.0 * math.pi * cutoff)
+
+
+class SteadyDirection:
+    """A direction that follows another with a weight that falls as the other turns faster (the
+    One Euro filter, see steady_weight): update(target, dt, weight) -> the direction now (unit),
+    weight being the rest weight (seconds; 0: exactly the target). It starts exactly at the first
+    target, and again after a None (nothing to follow: the laser was gone). dt is the frame's
+    time (never the wall clock); dt 0 changes nothing. `speed`: the hand's turning speed as the
+    filter reads it (radians a second, smoothed at STEADY_SPEED_HZ)."""
+
+    def __init__(self):
+        self.direction = None
+        self.speed = 0.0
+        self._aim = None  # the last target (unit)
+        self._turn = (0.0, 0.0, 0.0)  # its smoothed change a second (a vector square to it)
+
+    def update(self, target, dt, weight):
+        if target is None:
+            self.direction = self._aim = None
+            self._turn, self.speed = (0.0, 0.0, 0.0), 0.0
+            return None
+        aim = normalized(target)
+        if self.direction is None or weight <= 0.0:
+            self.direction = self._aim = aim
+            self._turn, self.speed = (0.0, 0.0, 0.0), 0.0
+            return self.direction
+        if dt <= 0.0:
+            return self.direction
+        turn = mul(sub(aim, self._aim), 1.0 / dt)
+        part = follow_part(dt, 1.0 / (2.0 * math.pi * STEADY_SPEED_HZ))
+        self._turn = add(self._turn, mul(sub(turn, self._turn), part))
+        self._aim = aim
+        self.speed = length(self._turn)
+        self.direction = follow_direction(self.direction, target, follow_part(dt, steady_weight(weight, self.speed)))
         return self.direction
 
 

@@ -336,7 +336,9 @@ def stock_box(model_box, stock):
         if step > EPS:  # the size rounded up, the extra shared between both sides
             for axis in range(3):
                 size = out[axis + 3] - out[axis]
-                want = math.ceil(size / step - 1e-9) * step
+                # (a size a hair over a whole step is that step: the part's box can come 1e-7 mm
+                # too big, and a 10 mm part got 11 mm of stock on CI, headless cam_setup 2026-12-21)
+                want = math.ceil(size / step - 1e-6) * step
                 grow = (want - size) / 2.0
                 if axis == 2:  # (the extra height goes on top: the bottom stays on the table)
                     out[5] += want - size

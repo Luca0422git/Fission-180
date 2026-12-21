@@ -927,3 +927,112 @@ class ApartFromTheStart(unittest.TestCase):
 
     def test_no_grid(self):
         self.assertIsNone(core.crossing_apart((1.0, 1.0), None, (0.0, 0.0)))
+
+
+class StickySnap(unittest.TestCase):
+    """A snap holds against a small wobble (Luca on the Quest, 2026-12-21: "The shapes snap,
+    but any slight movement of the pointer makes it twitch around"): once caught, it stays
+    until the pointer is RELEASE times its reach away (sketch_infer_core.sticky_snap)."""
+
+    TOL = 1.0
+    CORNER = core.SnapPoint(core.END, (0.0, 0.0), key=(0, 1))
+    OTHER = core.SnapPoint(core.END, (3.0, 0.0), key=(1, 1))
+    MIDDLE = core.SnapPoint(core.MIDDLE, (0.0, 5.0), geo=2)
+
+    def pick(self, raw, held, points=None):
+        points = [self.CORNER, self.OTHER, self.MIDDLE] if points is None else points
+        found = core.nearest_snap(raw, points, self.TOL)
+        return core.sticky_snap(raw, held, found, points, self.TOL)
+
+    def test_a_wobble_across_the_edge_of_the_reach_stays_snapped(self):
+        held = None
+        shown = []
+        for i in range(40):  # the pointer shakes about the edge of the corner's reach
+            raw = (0.0, self.TOL + (-0.3 if i % 2 else 0.3))
+            held = self.pick(raw, held)
+            shown.append(held)
+        self.assertIs(shown[0], None, "it starts outside the reach: free")
+        caught = shown.index(self.CORNER)
+        self.assertTrue(all(s is self.CORNER for s in shown[caught:]), "caught once, held: no flicker")
+        fresh = [core.nearest_snap((0.0, self.TOL + (-0.3 if i % 2 else 0.3)), [self.CORNER], self.TOL)
+                 for i in range(40)]
+        self.assertGreater(sum(1 for a, b in zip(fresh, fresh[1:]) if a is not b), 30, "(without: a flip every event)")
+
+    def test_it_lets_go_past_the_release_reach(self):
+        self.assertIs(self.pick((0.0, 1.7), self.CORNER), self.CORNER)
+        self.assertIsNone(self.pick((0.0, 1.9), self.CORNER))
+        self.assertIsNone(self.pick((0.0, 1.7), None), "never caught there afresh")
+
+    def test_a_quick_move_away_lets_go_at_once(self):
+        self.assertIsNone(self.pick((0.0, -20.0), self.CORNER))
+
+    def test_a_middle_holds_by_its_own_reach(self):
+        reach = self.TOL * core.MIDDLE_REACH
+        self.assertIs(self.pick((0.0, 5.0 + 1.7 * reach), self.MIDDLE), self.MIDDLE)
+        self.assertIsNone(self.pick((0.0, 5.0 + 1.9 * reach), self.MIDDLE))
+
+    def test_another_point_takes_over_once_the_held_ones_reach_is_left(self):
+        # (between the two: still the held one; on the other: the other)
+        self.assertIs(self.pick((1.5, 0.0), self.OTHER), self.OTHER)
+        near = core.SnapPoint(core.END, (1.2, 0.0), key=(1, 1))
+        points = [self.CORNER, near]
+        self.assertIs(self.pick((0.7, 0.0), self.CORNER, points), self.CORNER, "within its own reach: held")
+        self.assertIs(self.pick((1.1, 0.0), self.CORNER, points), near, "out of its own reach: the other")
+        self.assertIs(self.pick((1.15, 0.0), self.CORNER, points), near)
+
+    def test_a_much_nearer_point_wins_inside_the_reach(self):
+        near = core.SnapPoint(core.END, (0.8, 0.0), key=(1, 1))
+        points = [self.CORNER, near]
+        self.assertIs(self.pick((0.45, 0.0), self.CORNER, points), self.CORNER, "about half way: held")
+        self.assertIs(self.pick((0.78, 0.0), self.CORNER, points), near, "on the other one: it")
+
+    def test_a_held_point_that_is_gone_is_let_go(self):
+        moved = core.SnapPoint(core.END, (0.5, 0.0), key=(0, 1))  # (the curve was changed)
+        self.assertIsNone(self.pick((0.0, 1.5), moved))
+        self.assertTrue(core.same_snap(self.CORNER, core.SnapPoint(core.END, (0.0, 0.0), key=(0, 1))))
+        self.assertFalse(core.same_snap(self.CORNER, None))
+
+
+class MovingOn(unittest.TestCase):
+    """A laser swept across a snap does not stick to it: only a pointer at rest holds."""
+
+    def test_a_shake_rests_a_sweep_moves_on(self):
+        self.assertTrue(core.moving_on((0.0, 0.0), None, 2.0), "no event before: nothing to hold")
+        self.assertFalse(core.moving_on((0.3, 0.2), (0.0, 0.0), 2.0), "a shake")
+        self.assertTrue(core.moving_on((10.0, 0.0), (0.0, 0.0), 9.6), "the Quest journey's QT sweep")
+        self.assertFalse(core.moving_on((1.0, 0.0), (0.0, 0.0), 2.0), "half the reach: still at rest")
+        self.assertTrue(core.moving_on((1.01, 0.0), (0.0, 0.0), 2.0))
+
+
+class GridHeld(unittest.TestCase):
+    """A free point on a grid line stays on it against a small wobble (grid_held)."""
+
+    def test_full_grid_snap_holds_a_crossing_past_the_half_way_line(self):
+        grid, reach = 10.0, core.FULL
+        margin = core.grid_hold_margin(grid, reach, 2.0)
+        self.assertAlmostEqual(margin, 0.8 * 2.0, 9, "the snap reach on the screen, not half the spacing")
+        held = [(0, 10.0), (1, 20.0)]
+        got = core.grid_held((15.5, 20.2), held, grid, reach, margin)
+        self.assertEqual(got.point, (10.0, 20.0))
+        self.assertEqual(got.grid, [(0, 10.0), (1, 20.0)])
+        self.assertIsNone(core.grid_held((17.0, 20.2), held, grid, reach, margin), "far past it: the next line")
+        self.assertIsNone(core.grid_held((12.0, 20.2), held, grid, reach, margin), "nothing to hold: no difference")
+
+    def test_a_screen_reach_holds_up_to_its_release(self):
+        grid, reach = 10.0, 1.0
+        margin = core.grid_hold_margin(grid, reach, 1.0)
+        self.assertAlmostEqual(margin, 0.8, 9)
+        got = core.grid_held((11.5, 23.0), [(0, 10.0)], grid, reach, margin)
+        self.assertEqual(got.point, (10.0, 23.0))
+        self.assertEqual(got.grid, [(0, 10.0)])
+        self.assertIsNone(core.grid_held((11.9, 23.0), [(0, 10.0)], grid, reach, margin))
+
+    def test_a_line_of_another_grid_is_not_held(self):
+        # (held on the 10 mm grid's line 20, the grid is now 100 mm: 20 is no line of it)
+        self.assertIsNone(core.grid_held((45.0, 0.0), [(0, 20.0)], 100.0, core.FULL, 1.0))
+
+    def test_nothing_held_no_grid(self):
+        self.assertIsNone(core.grid_held((1.0, 1.0), None, 10.0, core.FULL, 1.0))
+        self.assertIsNone(core.grid_held((1.0, 1.0), [(0, 0.0)], None, core.FULL, 1.0))
+        self.assertIsNone(core.grid_held((1.0, 1.0), [(0, 0.0)], 10.0, None, 1.0))
+        self.assertEqual(core.grid_hold_margin(None, core.FULL, 1.0), 0.0)

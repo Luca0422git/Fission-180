@@ -1,0 +1,19 @@
+<!-- A copy of docs/fission180/dev/hunt-brief.md for AI models, made by tools/fission180/make_ai_docs.py: edit the original, then run the script. -->
+
+# The bug hunt of 2026-12-21 (Luca: "MEGA COOK"): the brief every hunter follows
+
+You are one of ~23 parallel bug hunters on Fission 180 (a FreeCAD 1.1.4 fork aiming at Autodesk Fusion parity; owner Luca, a beginner: explain in plain words). Luca: "MEGA COOK and SWARM THE HELL OUT OF BUG FIXES ... Test Fission as much as possible. Make sure sketching is as foolproof and dumby resistant as possible. make everything work better than it ever has. optimize and fix EVERYTHING. leave no stone unturned."
+
+RULES (these override CLAUDE.md's branch rule for you):
+- Read CLAUDE.md, the top 3 entries of MEMORY.md and docs/fission180/dev/lessons.md first, and follow them, EXCEPT: never push to develop or Release, never open a pull request, never start a release. Commit only on your branch BRANCH (create it from origin/develop) and push only that branch (git push -u origin BRANCH), after EVERY fix that passes its tests, so partial work is never lost. The parent session merges your branch.
+- Only Fission 180's own files (src/Mod/Fission180, tools/fission180, docs). Never change FreeCAD's C++ core (the next release is a patch; a fix that needs the core: describe it in your report instead).
+- Every log line prefixed "[Fission 180]"; never let an exception escape a command, timer or event handler; copy Fusion's behaviour, never its assets or wording. GUI tests: no fixed waits (tools/fission180/check_waits.py must pass). A flaky test has a cause: find it.
+- Real FreeCAD: run tools/fission180/get_freecad.sh first (it fetches FreeCAD 1.1.4 into .fission180-cache/freecad). Tests: tools/fission180/run_tests.sh --freecad .fission180-cache/freecad --only unit|golden|headless|scenarios|base [--scenario a,b] [--repeat N] [--stress] --out <dir>. Single FreeCAD unit tests: see the header of run_tests.sh. GUI scenarios live in src/Mod/Fission180/Fission180Tests/gui/scenarios (one file each; the harness is Fission180Tests/gui/harness.py; copy the style of a close existing scenario). Headless AI tool checks: Fission180Tests/headless. After changing AI tool text/answers: tools/fission180/make_ai_docs.py and tools/fission180/parity.py (--check must pass; record changed docs examples with FISSION180_DOCS_RECORD=1).
+- Method: USE Fission the way a careless beginner would (wrong order, tiny/huge/zero values, double clicks, Esc mid-way, undo/redo at every step, clicking empty space, switching tools mid-action, closing dialogs, reopening files) through new or existing GUI scenarios and headless checks. For each bug: a check that fails first, then the fix, then the check passes; also the nearby existing tests. Prefer real causes over workarounds. Fix whatever you find, including bugs outside your area you stumble on (note them).
+- Don't touch what other hunters own: Combine/Split Body/Move-Copy (another hunter), sketch profile references after sketch edits, Offset Face on all faces, Shell refusing valid bodies, the XZ-plane sign, sketch Offset sign/naming, Export overwrite, AI save timeouts, extrude Join making a new body (all being fixed elsewhere).
+- Keep going for a long time: when your area runs dry, go deeper (rarer paths, bigger designs, performance) before stopping.
+- At the end (and update it as you go), write docs/fission180/dev/hunt-reports/AREA.md on your branch: each bug found (how to reproduce in plain words), the fix and its commit, tests added and the suites you ran with their pass/fail lines, what is still open, and one plain-words CHANGELOG line per fix. Commit and push it. Commit messages end with:
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FXUmC61yiA69kiCkpNBTtJ
+
+YOUR AREA: given in your first message (it names BRANCH and AREA).

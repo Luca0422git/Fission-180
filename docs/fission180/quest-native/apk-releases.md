@@ -14,12 +14,16 @@ of the release:
    with the PC files. A patch release (Fission's own files only) puts the new Fission files into the
    last full release's APK, gives it the new version number and signs it again, in minutes, the
    same way it does for the PC files; your home server checks it before it goes out.
-3. **How you install it:** the same as before: on the Quest `adb install -r <file>` from the PC; on a
-   phone or tablet, open the file. It installs over the earlier app and keeps your designs, because
-   every APK is signed with the same key.
-4. **Later:** Fission's own update check on the headset and the phone offers the new APK ("Update
-   now"); Android then asks you to confirm the install (it does that for every app that is not from a
-   store). Until then the app's Check for Updates says to install the new APK by hand.
+3. **How you install it:** in the headset (or on the phone or tablet) itself: its browser downloads
+   the `.apk` from the release page, you open the download and Android installs it over the earlier
+   app and keeps your designs, because every APK is signed with the same key. No PC, no cable.
+4. **Updates (from 0.1.0-beta.4.5.3 on):** the app looks for a newer release when it starts (once a
+   day) and on Check for Updates, like the PC version. When one with an APK is out, a box in VR says
+   "Fission 180 X is out." with one line of what changed, and **Update now** / **Later**. Update now
+   has the headset's browser download the new APK; open the download and Android installs it over
+   the app. Later: no box at the next starts until a newer version comes (Check for Updates still
+   offers it). **Later still:** with the next full release the app installs the APK itself (Android
+   then only asks you to confirm, as it does for every app that is not from a store).
 
 ## The steps, and where each stands
 
@@ -34,7 +38,8 @@ of the release:
 | `tested_build.py` and the release from a tested build take the APK (its artifact Fission180-Android-*, renamed; a failed `android` job refuses the build) | Claude | done |
 | The patch release puts the new module into the base release's APK (`tools/fission180/android/patch_apk.sh` + `app/repack_apk.py`: new `fission.zip` laid out as `stage.py` lays it out, a new install-plan stamp so the app unpacks the new files at its next start, versionCode and versionName raised in the compiled manifest, `zipalign`, `apksigner`), then `check_apk.sh` and the qemu runs on Android 14 and 10, on the home server (job `android` of `fission180-patch-release.yml`; the APK's checks and emulator roots are there). No APK on the base release: a green full build's APK with the same core; none: the patch goes out without one | Claude | done 2026-12-17: on 0.1.0-beta.4.5.0's APK here, the repacked `fission.zip` is byte for byte the full build's from the same module; repacked as 4.5.1: check_apk passed, qemu 46/46 on Android 14 and 10 |
 | Changes to the app shell or its libraries (`tools/fission180/android/`) reach the APK only with a full release (a patch changes Fission's module only) | - | rule |
-| The update check on Android offers the APK (`update_core` layout `android`, the app's install intent: `REQUEST_INSTALL_PACKAGES`, a `FileProvider`) | Claude, then a headset test by Luca | later |
+| The update check on Android offers the APK: at start (once a day) and on Check for Updates, the newest newer release with an APK (`fission180/android_update_core.py` + `android_update.py`, put in `update_ui`'s place by `quest_shell`, Quest and phone); a box "Fission 180 X is out." (+ the json's new `summary` line, `make_release_files.summary_line`) [Update now] [Later]; Update now hands the APK's address to the browser (`QDesktopServices.openUrl`, Android's ACTION_VIEW), which downloads it; Later keeps that version away until a newer one. Python only: ships in a patch | Claude, then a headset test by Luca | done 2026-12-21 (0.1.0-beta.4.5.3): unit tests, quest_mode_check.sh (N: fake GitHub, laser clicks), PC update scenarios unchanged |
+| The app installs the APK itself (download in the app, then the install intent: `REQUEST_INSTALL_PACKAGES` in the manifest, a `FileProvider` and the intent in `FissionActivity`): the app shell changes, so a full release | Claude, then a headset test by Luca | next full release |
 
 ## The Meta Horizon Store (later; Luca has a developer account)
 
@@ -103,4 +108,7 @@ a pull request):
 - Name in a release: `Fission180_v<version>-Android-arm64.apk` (`make_release_files.classify`: a
   `Fission180*.apk` is role `apk`; installed updaters read only the roles they know, so the new role
   is safe for every Fission 180 out there: test_make_release_files).
-- The headset's update check stays off until the in-app update exists (`quest_shell._update_ui`).
+- The update check on Android: `quest_shell._android_updates` wraps `update_ui._start_if_due`,
+  `start_check` and `install_now` (Quest and phone); the PC's check never runs there. The address
+  handed to the browser must be the asset's `browser_download_url` (https); Quest mode intercepts
+  only folder opens (`_show_in_folder`, `_open_folder`, `open_location`), never `openUrl` itself.

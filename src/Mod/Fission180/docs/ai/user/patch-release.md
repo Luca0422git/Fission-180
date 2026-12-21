@@ -91,8 +91,8 @@ then failed at its last step).
   (a few hundred MB), is checked, and replaces the old file when Fission 180 closes; Fission 180
   starts again. An AppImage older than 0.1.0-beta.3.3.6, or one in a folder Fission 180 cannot
   change, opens the Releases page instead: download the new one there.
-- **Quest and Android:** install the new `.apk` from the patch's page over the app
-  (`adb install -r` from a PC on the Quest; open it on a phone or tablet). It keeps your
+- **Quest and Android:** download the new `.apk` from the patch's page on the device itself (on
+  the Quest, in the headset's browser) and open it: it installs over the app and keeps your
   designs and settings. The app does not update itself yet.
 - **New people:** the downloads on the patch's page already contain the fix.
 

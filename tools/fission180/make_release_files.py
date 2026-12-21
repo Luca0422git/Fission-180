@@ -3,7 +3,8 @@
 """Makes the three generated files of a Fission 180 release (brief beta-release.md, R3):
 
   fission180-release.json  what the update check reads: version, tag, core id, date, the release
-                         notes' address, the files by role and every file's SHA-256
+                         notes' address, the files by role, every file's SHA-256 and one
+                         line of what changed (the Android app's update box shows it)
   SHA256SUMS.txt         the same hashes in the format `sha256sum -c` reads
   release-notes.md       the GitHub release's text: this version's section of CHANGELOG.md, which
                          file to download, the fixed "Windows protected your PC" text
@@ -122,6 +123,33 @@ def changelog_section(text, version):
     return result or None
 
 
+def summary_line(section, limit=160):
+    """One plain line of what changed (fission180-release.json's "summary": the Android app's update
+    box shows it): the section's first paragraph's bold lead (**...**), else its first sentence,
+    without Markdown; "" when the section has no text."""
+    paragraph = []
+    for line in (section or "").replace("\r\n", "\n").split("\n"):
+        text = line.strip()
+        if not text:
+            if paragraph:
+                break
+            continue
+        if text.startswith("#") and not paragraph:
+            continue
+        paragraph.append(text)
+    text = " ".join(paragraph)
+    bold = re.match(r"^\*\*(.+?)\*\*", text)
+    if bold:
+        text = bold.group(1)
+    else:
+        text = re.sub(r"^[-*+]\s+", "", text)
+        text = re.split(r"(?<=[.!?])\s", text, maxsplit=1)[0]
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text).replace("**", "").replace("`", "").strip()
+    if len(text) > limit:
+        text = (text[: limit - 3].rsplit(" ", 1)[0] or text[: limit - 3]) + "..."
+    return text
+
+
 def smartscreen_block(text):
     """The fixed Windows SmartScreen text as a section: its own first-line title becomes a "##"
     heading (any level), or "## Windows protected your PC" is added when it has none."""
@@ -134,8 +162,10 @@ def smartscreen_block(text):
 
 
 # -- the generated files ---------------------------------------------------------------------
-def release_json(version, tag, core, date, repo, names, hashes):
-    """fission180-release.json's text. ``names``: {role: file name}; ``hashes``: {file name: hex}."""
+def release_json(version, tag, core, date, repo, names, hashes, summary=""):
+    """fission180-release.json's text. ``names``: {role: file name}; ``hashes``: {file name: hex};
+    ``summary``: one line of what changed (left out when empty; updaters that do not know it
+    ignore it)."""
     data = {
         "version": version,
         "tag": tag,
@@ -145,6 +175,8 @@ def release_json(version, tag, core, date, repo, names, hashes):
         "assets": {role: names[role] for role in ROLES if role in names},
         "sha256": {name: hashes[name] for name in sorted(hashes)},
     }
+    if summary:
+        data["summary"] = summary
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -190,10 +222,10 @@ def release_notes(version, tag, section, smartscreen, names, hashes, repo=DEFAUL
         )
     if "apk" in names:
         parts.append(
-            "- **Meta Quest, Android phones and tablets:** `%s`. On the Quest, from a PC with the "
-            "headset on USB: `adb install -r %s`. On a phone or tablet: open the file and allow "
-            "installing it. It installs over an earlier Fission 180 app and keeps your designs."
-            % (names["apk"], names["apk"])
+            "- **Meta Quest, Android phones and tablets:** `%s`. Download it on the device itself "
+            "(on the Quest, in the headset's browser) and open it; allow installing it if asked. "
+            "It installs over an earlier Fission 180 app and keeps your designs."
+            % names["apk"]
         )
     parts.append(
         "- You do not need the other files: `fission180-release.json` and the quick update"
@@ -212,8 +244,10 @@ def release_notes(version, tag, section, smartscreen, names, hashes, repo=DEFAUL
     ]
     if "apk" in names:
         parts += [
-            "The Quest and Android app does not update itself yet: install the new `.apk` from this "
-            "page the same way as the first time.",
+            "The Quest and Android app looks for a new version too (from 0.1.0-beta.4.5.3 on): "
+            "**Update now** has the browser download the new `.apk`; open the download and it installs "
+            "over the app, keeping your designs. Or install the new `.apk` from this page the same way "
+            "as the first time.",
             "",
         ]
     if "module" in names:
@@ -269,7 +303,9 @@ def build_all(tag, core, date, repo, files, changelog, smartscreen, require_all=
     names = {role: os.path.basename(path) for role, path in files.items()}
     hashes = {names[role]: sha256_file(path) for role, path in files.items()}
     return {
-        "fission180-release.json": release_json(version, tag, core, date, repo, names, hashes),
+        "fission180-release.json": release_json(
+            version, tag, core, date, repo, names, hashes, summary_line(section)
+        ),
         "SHA256SUMS.txt": checksums_text(hashes),
         "release-notes.md": release_notes(
             version, tag, section, smartscreen, names, hashes, repo, patch_of=patch_of
