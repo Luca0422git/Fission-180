@@ -12,13 +12,15 @@ defeaturing extended the other neighbours over the slanted face). Here instead:
   * every face of the solid, one distance: OpenCASCADE's offset of the whole solid with
     sharp corners (BRepOffsetAPI_MakeOffsetShape, join Intersection): the same faces, moved;
   * flat faces whose neighbours are flat too (straight edges; the rest of the part may be
-    anything): each corner of a moved face goes where the planes of its faces meet once
-    moved (a corner of three faces, or of more whose planes still meet in one point); the
-    faces with a moved corner are made again through their corners, and all are sewn.
+    anything, and round holes or bosses may stand in the moved face): the planes travel, the
+    corners go along, a corner of four faces comes apart, faces with no room left go (_Net);
+  * a face turned onto a plane that leans: the same net, its plane turned (turn_plane; Move of
+    faces, Replace Face);
+  * a face deleted: moved out until its neighbours meet and it is gone (run_out; Delete Face).
 
-None (the general way then) when that does not apply: a curved face or edge, a corner whose
-planes no longer meet in one point (a pyramid's top), a face turned over or a solid that is
-not valid (the distance is larger than a face). No GUI; needs FreeCAD's Part module.
+None (the general way then) when that does not apply: a curved neighbour that does not stand
+square on the face, two faces folding onto each other. FaceGone when nothing is left of the
+moved faces before the distance is reached. No GUI; needs FreeCAD's Part module.
 """
 
 import math
@@ -156,10 +158,12 @@ def turn_plane(solid, face, normal, level):
         from . import merge_faces
 
         whole = merge_faces.refined(solid.fuse(plugs))
-        point = ends and _face_middle(face)
+        point = _face_middle(face)
         twins = [f for f in whole.Faces if f.Surface.TypeId == "Part::GeomPlane"
                  and _outward(f).dot(old) > 1 - 1e-9 and f.isInside(point, 1e-6, True)]
-        if len(whole.Solids) != 1 or len(twins) != 1 or len(twins[0].Wires) != len(face.Wires) - len(holes):
+        if len(whole.Solids) != 1 or len(twins) != 1:
+            return None
+        if len(twins[0].Wires) != len(face.Wires) - len(holes):
             return None
         turned = turn_plane(whole, twins[0], normal, level)
         if turned is None:
@@ -791,7 +795,7 @@ class _Net:
     def _in_the_way(self):
         """False when it is sure that nothing of the part stands in the room the moved faces
         sweep, or touches it: no face reaches the room's box but the moved face's neighbours,
-        and the room lies on one side of their planes. (Checking the whole solid for crossing faces took
+        and the room lies on one side of their planes. (Checking the whole solid for it took
         1 s on a plate with 100 pockets.)"""
         if self.blocked is None:
             boxes = [f.BoundBox for f in self.faces]
@@ -1034,5 +1038,7 @@ def _winding(points):
     """The polygon's normal times twice its area (Newell): which way round it runs."""
     n = App.Vector()
     for a, b in zip(points, points[1:] + points[:1]):
-        n += App.Vector((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))
+        n += App.Vector(
+            (a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)
+        )
     return n

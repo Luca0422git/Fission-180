@@ -9,7 +9,7 @@ without a window; run by Fission180Tests/unit/test_direct_edit_freecad.py.
            solid without a word (a chamfer filled in, a step left).
   named    what a person meets: chamfered boxes, with a hole or a boss; a pocket's floor pushed
            into a slot; a spline wall next to flat ones; tilted ends of rods and rounded boxes;
-           a target curved the other way; Split Face's kinds of tool.
+           a target curved the other way; holes, pockets and bosses moved; Split Face's kinds of tool.
 
 Every result must have the volume and the number of faces it should have, be valid, and pass
 OpenCASCADE's check for faces that cross. Prints "[Fission 180] direct edit OK|BAD <what>" per
@@ -243,6 +243,9 @@ def presses():
         result("a pocket's floor by %g over a slot" % d,
                lambda: press(part, [face(part, (0, 0, 1), (20, 12, 10))], d), wanted.Volume)
 
+    for d in (float("nan"), float("inf")):
+        result("a box's top by %r" % d, lambda: press(box, [face(box, (0, 0, 1))], d), None)
+
     # a wavy wall between two flat ones, pulled out
     curve = Part.BSplineCurve()
     curve.interpolate([V(0, 0, 0), V(10, 5, 0), V(20, -3, 0), V(30, 0, 0)])
@@ -295,6 +298,39 @@ def targets():
     wanted = Part.makeBox(40, 40, 60).common(hill)
     result("a box's top onto a ball", lambda: replaced(box, [top(box, (20, 20, 20))], hill.Faces[0]),
            wanted.Volume, 6)
+
+
+def moves():
+    """Move/Copy with Move Object Faces: all the faces of a hole, a pocket, a boss."""
+    box = Part.makeBox(40, 40, 20)
+
+    def inside(shape):
+        rim = App.BoundBox(5, 5, -1, 35, 35, 99)
+        flat = [f for f in shape.Faces if rim.isInside(f.BoundBox)]
+        return [f for f in flat if f.BoundBox.ZLength > 1 or f.Area < 200]
+
+    def move(shape, by, axis=(0, 0, 1), angle=0, at=(20, 20, 10)):
+        place = App.Placement(V(*by), App.Rotation(V(*axis), angle), V(*at))
+        return lambda: move_face.move_faces(shape, inside(shape), place)
+
+    hole = box.cut(Part.makeCylinder(5, 60, V(20, 20, -9)))
+    through = 32000 - 500 * PI
+    result("a hole moved over", move(hole, (5, 0, 0)), through, 7)
+    result("a hole moved along itself", move(hole, (0, 0, 5)), through, 7)
+    result("a hole tilted", move(hole, (0, 0, 0), (1, 0, 0), 10),
+           32000 - 500 * PI / math.cos(math.radians(10)), 7)
+    pocket = box.cut(Part.makeBox(10, 10, 10, V(15, 15, 10)))
+    result("a pocket moved over", move(pocket, (5, 0, 0)), 31000, 11)
+    result("a pocket moved down", move(pocket, (0, 0, -5)), 30500, 11)
+    result("a pocket moved up", move(pocket, (0, 0, 5)), 31500, 11)
+    boss = box.fuse(Part.makeBox(10, 10, 10, V(15, 15, 20))).removeSplitter()
+    result("a boss moved over", move(boss, (8, 0, 0)), 33000, 11)
+    result("a boss moved up", move(boss, (0, 0, 5)), 33500, 11)
+    result("a boss moved down", move(boss, (0, 0, -5)), 32500, 11)
+    result("a boss turned", move(boss, (0, 0, 0), (0, 0, 1), 30), 33000, 11)
+    top = face(box, (0, 0, 1))
+    side = App.Placement(V(), App.Rotation(V(1, 0, 0), 90), V(20, 20, 20))
+    result("a top turned square to itself", lambda: move_face.move_faces(box, [top], side), None)
 
 
 def splits():
@@ -357,7 +393,7 @@ def splits():
 
 def main():
     for part in (lambda: random_presses(45), lambda: random_turns(30), lambda: random_deletes(60),
-                 presses, targets, splits):
+                 presses, targets, moves, splits):
         try:
             part()
         except Exception as exc:

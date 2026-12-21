@@ -304,6 +304,8 @@ def _press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     gets the material added or taken away (the slabs fused into one solid)."""
     if not faces:
         raise PressPullError("Select one or more faces to push or pull.")
+    if not math.isfinite(distance):  # (OpenCASCADE never came back from "not a number")
+        raise PressPullError("The distance is not a number.")
     if abs(distance) < TOL:
         out = base.copy()
         place = out.Placement

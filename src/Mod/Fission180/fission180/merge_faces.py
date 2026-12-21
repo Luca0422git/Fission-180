@@ -12,8 +12,9 @@ refined(shape) is removeSplitter's result when its merge is one (_kept), else Un
 under the same check, else the shape as it was (split faces, but the right solid). Where
 removeSplitter was right (nearly always) nothing changes. A merge is one when it has the same
 number of solids and shells, no more faces than before, makes no new edge shorter than
-MICRO (a sliver like the one above) and no seam that lies off its wall (_bad_seam), and keeps every crease (an edge between two faces on
-different surfaces: a merge only takes away edges between faces on one surface), each found
+MICRO (a sliver like the one above) and no seam that lies off its wall (_bad_seam: such faces
+stay apart), and keeps every crease (an edge between two faces on different surfaces: a merge
+only takes away edges between faces on one surface), each found
 by its middle point among the merged edges (a merge can join a crease with the next piece of
 the same line into one edge), their boxes first. Only the edges whose middle is gone from the
 merged shape are looked at, and each face's surface key is made once: about 13 ms a merge on
@@ -258,7 +259,8 @@ def _bad_seam(edge, before, edges, seen):
     a round wall that ends slanted (a rod made longer, its end tilted): removeSplitter's comes
     out off the wall there, and OpenCASCADE's check of booleans fails on it. The faces
     then stay apart: UnifySameDomain made a straight line of the seams on some such parts and
-    never came back on others (an endless loop in IntUnifyFaces, 2026-12-21). (Between two circles removeSplitter's is right.)"""
+    never came back on others (an endless loop in IntUnifyFaces, 2026-12-21). Between two
+    circles removeSplitter's seam is right."""
     if type(edge.Curve).__name__ != "BSplineCurve":
         return False
     if not seen:  # read once for the whole merge

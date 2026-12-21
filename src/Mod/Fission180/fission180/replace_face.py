@@ -261,6 +261,11 @@ def replace(base, sources, target, refine=True, report=None):
     parallel = _as_press_pull(base, sources, target, refine, report)
     if parallel is not None:
         return parallel
+    if len(sources) == 1 and _at_right_angles(sources[0], target):
+        raise ReplaceFaceError(
+            "The target stands at a right angle to the face, so the face cannot be moved onto "
+            "it. Pick a target the face looks at, or turn the face less far."
+        )
     turned = _turned(base, sources, target, refine)
     if turned is not None:
         return turned
@@ -418,6 +423,12 @@ def _pulled_and_cut(base, faces, surface, region, direction, size, refine):
         return None
 
 
+def _at_right_angles(face, target):
+    if any(type(f.Surface).__name__ != "Plane" for f in (face, target)):
+        return False
+    return abs(face.Surface.Axis.dot(target.Surface.Axis)) < 1e-6
+
+
 def _turned(base, sources, target, refine):
     """One flat face onto a plane that leans: its plane is turned there, its neighbours carried
     on or cut back exactly (presspull_planes.turn_plane). The columns below left steps at the
@@ -436,7 +447,8 @@ def _turned(base, sources, target, refine):
         if normal.dot(old) < 0:
             normal = -normal
         baked, faces = pp._baked(base, [face])
-        out = presspull_planes.turn_plane(baked, faces[0], normal, normal.dot(target.Surface.Position))
+        level = normal.dot(target.Surface.Position)
+        out = presspull_planes.turn_plane(baked, faces[0], normal, level)
         if out is not None and refine:
             out = merge_faces.refined(out)
         return out
