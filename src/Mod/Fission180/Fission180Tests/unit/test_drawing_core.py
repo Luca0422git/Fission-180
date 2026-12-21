@@ -22,6 +22,26 @@ def vclose(a, b, tol=1e-9):
     return all(abs(x - y) <= tol for x, y in zip(a, b))
 
 
+class DxfTexts(unittest.TestCase):
+    """An R12 DXF holds plain ASCII: other programs read it in a code page of their own, and
+    showed a diameter sign written as UTF-8 as three strange letters (2026-12-21)."""
+
+    WORDS = ["\u230010", "90\u00b0", "20 \u00b10.1", "Pi\u00e8ce \u6f22", "50 % off", "C:\\U+0041"]
+
+    def test_signs_and_letters_are_written_so_that_every_program_reads_them(self):
+        dxf = core.DxfWriter()
+        for word in self.WORDS:
+            dxf.text(0, 0, 3.5, word)
+        dxf.text(0, 0, 3.5, "a\rb\tc\u2028d")
+        text = dxf.to_text()
+        text.encode("ascii")
+        for want in ("%%c10", "90%%d", "20 %%p0.1", "Pi\\U+00E8ce \\U+6F22"):
+            self.assertIn(want, text)
+        said = [codes[1][0] for kind, codes in core.read_dxf_entities(text)]
+        self.assertEqual(said[:5], self.WORDS[:5])  # (read back as they were)
+        self.assertEqual(said[-1], "a b c d")
+
+
 class NewScaleAndAngles(unittest.TestCase):
     """Drawings bug hunt 2026-12-21."""
 

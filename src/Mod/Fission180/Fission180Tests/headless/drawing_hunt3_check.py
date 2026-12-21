@@ -691,6 +691,46 @@ def ai(p):
            "get_drawing: the deleted hole's centre mark is gone", text[:1500])
 
 
+@_case("Emptied")
+def emptied(p):
+    """The part a drawing shows is deleted: its views do not go on showing it (TechDraw keeps
+    the lines it had), in the DXF neither; Undo brings them back. A section whose cut line is
+    off the part now says so under it."""
+    v = p.view
+    right = drawing.add_projected(v, "Right", 260, 170)
+    section = drawing.add_section(v, (-50, 10), (50, 10), (0, -30), (150, 80))
+    p.settle()
+
+    def shown():
+        return [bool(x.Visibility) for x in (v, right, section)]
+
+    def lines():
+        return len([1 for k, c in _entities(p.page) if c[8][0] in ("VISIBLE", "HATCH")])
+
+    before = lines()
+    _print(shown() == [True] * 3 and before > 20, "three views", (shown(), before))
+    p.doc.UndoMode = 1
+    p.doc.openTransaction("Delete")
+    delete.delete_bodies(p.doc, [p.body])
+    p.doc.recompute()
+    p.doc.commitTransaction()
+    p.settle()
+    _print(shown() == [False] * 3 and lines() == 0, "the part deleted: nothing of it is drawn",
+           (shown(), lines()))
+    p.doc.undo()
+    p.settle()
+    p.settle()
+    _print(shown() == [True] * 3 and lines() == before, "Undo: the views are back", (shown(), lines()))
+    p.doc.Hole2.Placement.Base = V(60, 20, 0)
+    p.doc.Box.Width = 30
+    p.settle()
+    _print("off the part" in section.Caption, "a cut line off the part is said under the section",
+           section.Caption)
+    p.doc.Box.Width = 50
+    p.settle()
+    _print(section.Caption == "SECTION A-A", "and no more once it cuts again", section.Caption)
+
+
 def _dxf(page):
     import os
     import tempfile

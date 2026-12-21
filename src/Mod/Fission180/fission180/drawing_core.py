@@ -1497,6 +1497,40 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
 
 
 # ------------------------------------------------------------------ DXF (R12) writer
+# The signs every CAD program knows by a code of its own in a DXF's texts.
+DXF_SIGNS = (("\u2300", "%%c"), ("\u00b0", "%%d"), ("\u00b1", "%%p"))
+
+
+def dxf_string(text):
+    """A text as an R12 DXF holds it: plain ASCII, on one line. (The file says no code page and
+    each program assumes its own: UTF-8 letters came out as strange signs, "\u230010" too.)"""
+    out = "".join(c if c.isprintable() else " " for c in str(text))
+    for sign, code in DXF_SIGNS:
+        out = out.replace(sign, code)
+    return "".join(
+        c if ord(c) < 128 else "".join("\\U+%04X" % unit for unit in _utf16(c)) for c in out
+    )
+
+
+def _utf16(char):
+    data = char.encode("utf-16-be")
+    return [data[i] * 256 + data[i + 1] for i in range(0, len(data), 2)]
+
+
+def dxf_words(text):
+    """What a DXF's text says (dxf_string() read back)."""
+
+    def letters(match):
+        units = [int(u, 16) for u in re.findall(r"\\U\+([0-9A-Fa-f]{4})", match.group(0))]
+        data = b"".join(bytes((u >> 8, u & 255)) for u in units)
+        return data.decode("utf-16-be", "replace")
+
+    out = re.sub(r"(?:\\U\+[0-9A-Fa-f]{4})+", letters, text)
+    for sign, code in DXF_SIGNS:
+        out = out.replace(code, sign)
+    return out
+
+
 class DxfWriter:
     """A small DXF writer (AutoCAD R12 / AC1009: no handles, read by every CAD program).
     Units are millimetres."""
@@ -1550,7 +1584,7 @@ class DxfWriter:
 
     def text(self, x, y, height, value, layer="0", align="left", rotation=0.0):
         self.layer(layer)
-        value = str(value).replace("\n", " ")
+        value = dxf_string(value)
         codes = [(8, layer), (10, x), (20, y), (30, 0.0), (40, height), (1, value)]
         if rotation:
             codes.append((50, rotation))
@@ -1694,7 +1728,7 @@ def read_dxf_entities(text):
                 continue
             current = (value, {})
         elif current is not None:
-            current[1].setdefault(code, []).append(value)
+            current[1].setdefault(code, []).append(dxf_words(value) if code == 1 else value)
     if current is not None:
         entities.append(current)
     return entities

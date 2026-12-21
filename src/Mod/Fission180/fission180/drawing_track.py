@@ -460,13 +460,35 @@ def note_hidden(obj):
     log("drawing %s: what %s measured is gone from the part: hidden" % (label, obj.Label))
 
 
+_EMPTIED = {}  # document -> {view: the drawing's label}: hidden, its part deleted
+
+
+def note_emptied(view):
+    from . import drawing
+
+    label = getattr(drawing.page_of(view), "Label", "")
+    _EMPTIED.setdefault(view.Document.Name, {})[view.Name] = label
+    log("drawing %s: the part %s showed is deleted: hidden" % (label, view.Label))
+
+
 def tell_hidden(doc_name):
     """One plain sentence about what note_hidden collected (with the window next to the mouse)."""
-    hidden = _HIDDEN.pop(doc_name, None)
-    if not hidden:
+    hidden, views = _HIDDEN.pop(doc_name, None), _EMPTIED.pop(doc_name, None)
+    if not (hidden or views):
         return ""
-    sheets = sorted(set(hidden.values()))
-    many = len(hidden) > 1
+    sheets = sorted(set((views or hidden).values()))
+    many = len(views or hidden) > 1
+    if views:  # (their dimensions went with them)
+        return _tell(
+            "%s on %s %s hidden: the part %s showed was deleted. Undo brings %s back."
+            % (
+                "%d views" % len(views) if many else "A view",
+                ", ".join(sheets),
+                "are" if many else "is",
+                "they" if many else "it",
+                "them" if many else "it",
+            )
+        )
     text = "%s on %s %s hidden: what %s measured is gone from the part. Undo brings %s back." % (
         "%d dimensions" % len(hidden) if many else "A dimension",
         ", ".join(sheets),
@@ -474,6 +496,10 @@ def tell_hidden(doc_name):
         "they" if many else "it",
         "them" if many else "it",
     )
+    return _tell(text)
+
+
+def _tell(text):
     if App.GuiUp:
         from . import commands
 

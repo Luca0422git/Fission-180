@@ -2741,8 +2741,13 @@ class BreakPanel(DrawingPanel):
         try:
             self.broken = drawing.add_break(self.view, self.a, local, self.gap.mm())
         except drawing.DrawingError as exc:
+            # (both ends are clicked again: a first one off the part refused every second one)
+            self.a = None
+            self.clear_overlay()
             self.message.setText(str(exc))
+            self.say("Click where the break starts.")
             return True
+        self.message.setText("")
         self.clear_overlay()
         self.say("Change the gap, then OK.")
         self.schedule()

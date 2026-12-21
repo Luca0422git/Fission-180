@@ -353,9 +353,14 @@ def annotations(page):
     return [o for o in getattr(page, "Views", []) if not is_view(o) and o.TypeId != GROUP]
 
 
+EMPTIED = "Fission180Emptied"  # (on a view: every part it showed is deleted, so it is hidden)
+
+
 def base_views(page):
     """The drawing's base views (Fusion: the first view placed of the design)."""
-    return [v for v in all_views(page) if kind(v) == "BaseView"]
+    return [
+        v for v in all_views(page) if kind(v) == "BaseView" and not _get(v, EMPTIED, False)
+    ]
 
 
 def parent_of(view):
@@ -1813,8 +1818,13 @@ def set_view_label(view, text=None, shown=None):
     apply_caption(view)
 
 
+CUT_OFF = "Fission180CutOff"  # (on a section: its cut line lies off the part now)
+
+
 def apply_caption(view):
     want = view_label(view) if label_shown(view) else ""
+    if _get(view, CUT_OFF, False):
+        want = "%s (cut line off the part)" % view_label(view)
     if _get(view, "Caption", None) != want:
         view.Caption = want
 
@@ -3790,6 +3800,66 @@ def follow_placements(page):
     return [v.Name for v in again]
 
 
+def _has_part(view):
+    """False when nothing a view draws has a shape any more."""
+    for source in list(_view_sources(view)):
+        try:
+            if not source.Shape.isNull() and source.Shape.Edges:
+                return True
+        except Exception:
+            return True  # (cannot tell)
+    return False
+
+
+def _show_with_design(view):
+    """TechDraw keeps the last lines it drew when a view has nothing left to draw: the sheet
+    and its PDF went on showing a part that was deleted. Such a view is hidden, and shown
+    again when its part is back (Undo). A straight section whose cut line no longer crosses
+    the part keeps its last picture too: that is written under it. True when this changed."""
+    from . import drawing_carry, drawing_track
+
+    changed = False
+    empty = not _has_part(view)
+    if empty != bool(_get(view, EMPTIED, False)):
+        _add(view, "App::PropertyBool", EMPTIED, empty)
+        _set_shown(view, not empty and drawing_carry.stand_in(view) is None)
+        if empty:
+            drawing_track.note_emptied(view)
+        changed = True
+    if view.TypeId == SECTION and not empty:
+        off = not _plane_cuts(view)
+        if off != bool(_get(view, CUT_OFF, False)):
+            _add(view, "App::PropertyBool", CUT_OFF, off)
+            apply_caption(view)
+            changed = True
+    return changed
+
+
+def _plane_cuts(section):
+    """True when a straight section's plane goes through one of the parts it shows."""
+    import Part
+
+    from . import bodies
+
+    origin, normal = V(section.SectionOrigin), V(section.SectionNormal)
+    if normal.Length < 1e-9:
+        return True
+    turn = App.Rotation(normal, V(0, 0, 1))
+    for source in _view_sources(section):
+        try:
+            shape = Part.Shape(bodies.global_shape(source))
+            shape.Placement = App.Placement(turn.multVec(origin) * -1.0, turn).multiply(
+                shape.Placement
+            )
+            box = shape.BoundBox
+            if box.ZMin < -1e-6 and box.ZMax > 1e-6:
+                return True
+        except Exception as exc:
+            log("section %s: %s" % (section.Label, exc))
+            return True
+    return False
+
+
 def refresh(page):
     """After the design changed: the bodies a Full Assembly drawing shows, title block,
     parts list, centre marks. True when anything changed."""
@@ -3807,6 +3877,11 @@ def refresh(page):
         changed |= follow_assembly(page)
     except Exception as exc:
         warn("drawing contents: %s" % exc)
+    for view in all_views(page):
+        try:
+            changed |= _show_with_design(view)
+        except Exception as exc:
+            warn("view %s: %s" % (view.Label, exc))
     redrawing = []
     try:
         redrawing = follow_placements(page)
