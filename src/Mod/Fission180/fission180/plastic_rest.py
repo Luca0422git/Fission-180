@@ -133,6 +133,10 @@ def _seen_from_plane(face, piece, origin, out):
     points, triangles = face.tessellate(0.1)
     for a, b, c in triangles:
         point = (points[a] + points[b] + points[c]) / 3.0
+        try:  # (onto the face itself: a mesh point of a round face lies in the material)
+            point = face.Surface.value(*face.Surface.parameter(point))
+        except Exception:
+            pass
         depth = -(point - origin).dot(out)
         if depth <= 2e-3:
             return True  # (on the plane or out past it)
