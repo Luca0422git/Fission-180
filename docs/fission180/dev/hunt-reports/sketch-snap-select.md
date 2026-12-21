@@ -24,7 +24,7 @@ on the old code too and failed there for the reason given.
    `sketch_moved_component`. (This may be part of "I could not sketch" reports with moved parts.)
 4. **In such a sketch a double-click on a dimension did nothing** (and the Line's end point, Text and the
    areas did not see what was under the pointer): `sketch_select.lit_names`. Commit a99708b3d9; found by
-   running 200 sketch scenarios with every sketch opened that way (see Tests run).
+   running the sketch scenarios with every sketch opened that way (see Tests run).
 5. **A sketch on a face of a linked copy (Copy, Paste) of the component being edited made the design a
    loop for good**: "the graph must be a DAG" at every change, never worked out again, in the end an
    invalid part. The same with Extrude on the copy's face and with CONSTRUCT planes and axes. The work
@@ -83,7 +83,30 @@ a snap (`sticky_snap`, `grid_held`): read with its unit tests, nothing found.
 
 ## Tests run
 
-(running: filled in at the end)
+On the branch merged with develop fd5cca3c80 (the last merge):
+
+- 159 scenarios of the area (every `sketch*`, `book_sketch*`, `selection_*`, `construction*`, `look*`,
+  `hunt_navigation*`, `view_origin*`), in four parts: "all passed" four times.
+- `test_theme_identity`: OK.
+
+On the branch merged with develop 2aa476d4de (one merge earlier, all fixes in):
+
+- 244 scenarios (the above, components, copies, extrude, timeline, undo, text, view...): 239 PASS, none
+  failed; the other 5 names were misspelt in my list and passed when run by their names.
+- VR: vr_app, vr_beta, vr_controls, vr_menus, vr_panels, vr_pointer, vr_quit: "all passed".
+- Unit: "Ran 6904 tests", "FAILED (failures=5, errors=5, skipped=42)". Run in a copy holding only the
+  module and the tools: 7 of the 10 need the rest of the repository and pass in it.
+  `test_dimension_double_click_quest`: mine, its stand-in for FreeCAD lacked the names FreeCAD gives; put
+  right, with two more cases. `test_theme_identity`: failed on that develop too, right since.
+  `test_presspull_complex_freecad`: only its speed limits (1.06 s, allowed 0.9), the same on plain
+  develop with the machine busy.
+- Headless: "1102 calls, 0 failed"; agent "81 checks, 0 failed"; rebuild "177 checks, 0 failed"; recognize
+  "71 parts, 0 failed"; docs examples "259 items, 6 failed", the same six on plain develop 2aa476d4de.
+- `sketch_value_new_params`: develop 1 of 5 passed; with fix 7, 12 of 12.
+- The sketch and text scenarios with every sketch opened through its component (a throw-away change): two
+  faults found that way (4 and 6), the rest passed.
+
+Not run: the golden models, `xr_check.sh`, and the whole unit suite again after the last merge.
 
 ## Change list
 
