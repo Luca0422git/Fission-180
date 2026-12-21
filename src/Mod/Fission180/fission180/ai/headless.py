@@ -4,9 +4,9 @@ run in-process under FreeCAD's command-line mode, for the command line (fission1
 tools/fission180/fission180-cli) and for the MCP server's --headless mode (fission180_mcp.py).
 
 The tools run through the same executor as in the app (fission180/ai/executor.py), so they
-build exactly what the AI bridge builds; what differs is the host: no person to ask, so a
-file that exists is never replaced unless the host was made with allow_overwrite (the
-command line's --force / --allow-overwrite); saving is a plain FreeCAD save (the app adds
+build exactly what the AI bridge builds; what differs is the host: a file that exists is
+replaced only when the call says overwrite (as in the app) or the host was made with
+allow_overwrite (the command line's --force / --allow-overwrite: every call); saving is a plain FreeCAD save (the app adds
 its version history); the tools that need the window (screenshot, set_view...) answer that
 they need it. Needs FreeCAD (freecadcmd / Fission180Cmd)."""
 

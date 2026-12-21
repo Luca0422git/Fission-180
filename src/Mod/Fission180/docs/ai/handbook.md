@@ -56,8 +56,11 @@ You call tools; each answers in plain sentences, often followed by JSON:
   `physical_properties`, the documentation tools...) never change anything; call them as often
   as you like.
 - In the Fission 180 window, the person is asked once per session whether an AI app may control
-  Fission 180, and every time a file would be overwritten. While a dialog, a sketch or a
-  question is open in Fission 180, changing calls answer that Fission 180 is busy.
+  Fission 180 (unanswered for 5 minutes counts as no, and the next call asks again). A file
+  that is already there is replaced only when the call gives `overwrite: true`; otherwise the
+  call is refused with the file's name, in the window and without it: no tool waits for a
+  person to answer. While a dialog, a sketch or a question is open in Fission 180, changing
+  calls answer that Fission 180 is busy.
 - Without the window (`fission180-cli`, the MCP server's `--headless` mode) the same tools run
   on designs opened there; the few that need the window (`screenshot`, `set_view`, `get_view`,
   PDF drawing export) say so, and `render` draws its pictures with Fission 180's own software

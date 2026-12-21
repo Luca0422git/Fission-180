@@ -1432,8 +1432,8 @@ define(
     "import_export",
     "File > Export",
     "Export the design's bodies to a file: format step (.step / .stp), stl "
-    "or 3mf (for 3D printing). path is a full path; replacing an existing file must be "
-    "confirmed by the person in Fission 180. Also: iges (.igs), stl_ascii, obj, brep, and dxf "
+    "or 3mf (for 3D printing). path is a full path; a file that is already there is "
+    "replaced only with overwrite true (else refused, naming it; nobody is asked). Also: iges (.igs), stl_ascii, obj, brep, and dxf "
     "(one sketch, or one flat face, as 2D curves: give sketch or face). bodies: step ids of "
     "the bodies to write (default every visible body); mesh formats take refinement Low | "
     "Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and "
