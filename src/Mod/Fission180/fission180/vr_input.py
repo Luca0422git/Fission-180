@@ -36,7 +36,8 @@ where the hands are (moved by FIT, the same for grip and aim: where the runtime 
 controllers against where they are, vr_settings_core.controller_fit_m). Smoothing is WEIGHT on what follows the hands (Luca, 2026-12-13: "Instead of
 the controllers being smoothed, the workspace should lag behind the movement of the controller.
 Same thing with the pointer"): the world (vr_math.WorldGrab) and the laser's direction
-(vr_math.WeightedDirection), by the VR setting vr_settings.smoothing().
+(vr_math.SteadyDirection: its weight falls as the hand turns faster), by the VR setting
+vr_settings.smoothing().
 
 Pure Python (no Qt, no FreeCAD): unit tested in Fission180Tests/unit/test_vr_input.py. Tests
 of the whole VR app drive pretend controllers with TEST and the helpers frame_dict / hand_dict.

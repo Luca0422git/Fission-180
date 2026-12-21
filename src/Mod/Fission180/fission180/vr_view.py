@@ -250,7 +250,8 @@ class Laser:
     """The right controller's laser this frame (room space), as drawn: every layer uses it, so
     what the laser lights and what a trigger press picks is what you see. origin: the right aim
     pose's position (on the drawn controller); direction: where the aim points, followed with
-    the smoothing's weight (vr_math.WeightedDirection: it lags a little behind and settles);
+    the smoothing's weight (vr_math.SteadyDirection: heavy while the hand is nearly still, so its
+    tremor does not shake the laser, light when it turns fast, so a big move does not lag);
     both None when the right hand is not seen. distance: where the drawn laser ends (metres;
     DEFAULT_DISTANCE unless a layer claimed it). claimed: None, or the name of the layer that
     owns the laser this frame (a panel it hits); the pointer acts only when nothing claimed it."""
@@ -262,11 +263,11 @@ class Laser:
         self.direction = None
         self.distance = self.DEFAULT_DISTANCE
         self.claimed = None
-        self._swing = m.WeightedDirection()
+        self._swing = m.SteadyDirection()
 
     def aim(self, pose, dt=0.0, weight=0.0):
         """A new frame: the laser from this aim pose (or none), nobody owns it. dt: seconds since
-        the frame before; weight: the laser's (seconds; 0: exactly where the aim points)."""
+        the frame before; weight: the laser's at rest (seconds; 0: exactly where the aim points)."""
         self.claimed = None
         self.distance = self.DEFAULT_DISTANCE
         if pose is None:

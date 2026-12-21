@@ -300,7 +300,7 @@ def press_holds(camera, vp, pixel, start, start_direction, origin, direction, pi
                 on_handle=False):
     """True while a press stays where it went (frozen at `pixel`: a click, not yet a drag),
     judged by the HAND's own aim, never by the drawn laser: the drawn laser has weight
-    (vr_math.WeightedDirection) and may still be catching up with a hand that stopped dead and
+    (vr_math.SteadyDirection) and may still be catching up with a hand that stopped dead and
     pressed; that press is a click (2026-12-13). (start, start_direction): the hand's aim at the
     press; (origin, direction): the hand's aim now (the design's mm). It holds while the hand's
     aim is within SLOP_PX of where it pointed at the press (as the press's camera sees it, at

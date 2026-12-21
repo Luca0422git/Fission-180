@@ -118,9 +118,10 @@ starts: **Start VR** starts it (the box does not come again), **Cancel** starts 
   time, about 0.4 s; your hand may turn up to 1 degree between them) are a double-click, in the
   3D view as on the panels, as with the mouse: change a sketch dimension, select a curve's whole
   chain, end a line chain, edit a sketch text.
-- The laser has **weight** too: it swings slightly behind where the controller points and settles
-  on it, so it holds steady for picking points (lighter than the workspace; **Smoothing** sets
-  both). What it lights up and what the trigger picks is always the laser as you see it. Whether
+- The laser has **weight** too: while your hand is nearly still it is heavy, so your hand's
+  small shake does not make it (or a sketch point it places) twitch; when you swing the
+  controller quickly it gets light and follows at once, so big moves do not lag (**Smoothing**
+  sets how heavy, for the workspace too). What it lights up and what the trigger picks is always the laser as you see it. Whether
   a press is a click or a drag goes by your hand, not by the laser: press as soon as your hand
   stops, while the laser is still catching up, and it is a click (the 2 degrees above are your
   hand's).
@@ -182,8 +183,8 @@ With no panel open, the left trigger held is Shift (above).
   Desktop), presets (green, blue, magenta, black), **Keying** (off by default: a plain dark void;
   while it is on, VR's own colours keep clear of the key), a warning when the look uses a colour
   near the key; the skybox; **Smoothing**: the weight of the workspace and the laser, **Strong**
-  (the default: the workspace trails a quick move by about a seventh of a second, the laser by a
-  tenth), **Normal** (half that) or **Off** (no lag at all; the controllers are never smoothed). A
+  (the default: the workspace trails a quick move by about a seventh of a second; the laser is
+  heavy while your hand is still and light when it moves fast), **Normal** (half that) or **Off** (no lag at all; the controllers are never smoothed). A
   level chosen in 0.1.0-beta.4.3.2.vr.2.2 (when Smoothing smoothed the controllers) is not kept:
   Strong until you choose again. Back or the left trigger return.
 - **Passthrough** (Fission running on the Quest itself, the APK): your **real room around the
@@ -376,10 +377,11 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   controllers' poses (`vr_input` gives the headset's own, moved by `vr_input.FIT`: the runtime's
   own fix plus the VR page's Controller position, `vr_settings_core.controller_fit_m`): the world follows the grab
   (`vr_math.WorldGrab`, `follow_world`: about the hands, settling exactly on the target) and the
-  laser's direction follows the aim (`vr_math.WeightedDirection`, in `vr_view.Laser`: the laser
+  laser's direction follows the aim (`vr_math.SteadyDirection`, the One Euro filter: its weight
+  falls as the hand turns faster, in `vr_view.Laser`: the laser
   as drawn is the one every layer picks with; click or drag is judged by the hand's own aim,
   `vr_pointer.Pointer.hand_ray`, `vr_pointer_core.press_holds`); a first-order lag by the VR
-  frame's time (`vr_math.follow_part`), the weights per level in
+  frame's time (`vr_math.follow_part`), the weights per level (the laser's at rest) in
   `vr_settings_core.SMOOTHING_WEIGHTS`.
 - `vr_scene.py` (the maths in `vr_scene_core.py`): what FreeCAD's desktop viewer does for the 3D
   view's scene and VR's eyes do not, done around each picture (`drawing()`, round
