@@ -23,6 +23,7 @@ Conventions (documented for model authors in Fission180Tests/golden/README.md):
 """
 
 import math
+import re
 
 import FreeCAD as App
 import Part
@@ -650,18 +651,38 @@ class Builder:
         """A user parameter (Change Parameters > +): value may be an expression."""
         from fission180 import parameters
 
-        if step["name"] in parameters.user_names(self.doc):
-            parameters.set_user(self.doc, step["name"], str(step["value"]))
+        name, text = step["name"], str(step["value"])
+        # (hunt 2026-12-21) the unit: the one given, else the one the value is typed in
+        # ("70 deg"), else mm for a new parameter. An existing parameter given another unit
+        # is changed to it first (Fusion's Unit column), as before it was silently kept, so
+        # {"name": "angle", "value": 70, "unit": "deg"} left a 70 mm "angle" and "70 deg"
+        # was refused as "an angle, not a length".
+        unit = step.get("unit")
+        if unit is None:
+            unit = _unit_typed(text)
+        if unit is not None and unit not in core_units():
+            raise BuildError(
+                "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad or "
+                '"" (a plain number)' % unit
+            )
+        if name in parameters.user_names(self.doc):
+            if unit is not None and unit != parameters.unit_of_parameter(self.doc, name):
+                parameters.set_unit(self.doc, name, unit)
+            parameters.set_user(self.doc, name, text)
         else:
             parameters.add_user(
-                self.doc,
-                step["name"],
-                step.get("unit", "mm"),
-                str(step["value"]),
-                step.get("comment", ""),
+                self.doc, name, "mm" if unit is None else unit, text, step.get("comment", "")
             )
-        self.ops[step["name"]] = "parameter"
+        self.ops[name] = "parameter"
         self.doc.recompute()
+        now = parameters.unit_of_parameter(self.doc, name)
+        words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
+        self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
+        if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
+            self.notes.append(
+                "Its name says an angle but it is %s: give unit \"deg\" for an angle."
+                % words.get(now, "in " + now)
+            )
 
     def _edit_shell(self, step, target):
         """A shell's thickness, changed the way the Shell dialog does it (shelling.update): the
@@ -1184,3 +1205,22 @@ def _rescue_shells(builder):
                 builder.objects[key].Name
             except Exception:  # (the old step was removed: the id now names the new one)
                 builder.objects[key] = new
+
+
+_ANGLE_NAME = re.compile(r"(?i)(angle|tilt|taper|draft|slope|lean|incline|deg)")
+_UNIT_TYPED = re.compile(r"^\s*[-+]?[\d.]+(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°)\s*$")
+
+
+def core_units():
+    from fission180 import parameters_core
+
+    return parameters_core.PARAMETER_UNITS
+
+
+def _unit_typed(text):
+    """The unit a plain value is typed in ("70 deg" -> "deg", "10 mm" -> "mm"), else None (a
+    bare number or a formula of other parameters)."""
+    found = _UNIT_TYPED.match(str(text))
+    if not found:
+        return None
+    return "deg" if found.group(1) == "°" else found.group(1)

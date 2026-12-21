@@ -138,7 +138,7 @@ def get_sketch(ctx, args):
             row["name"] = c.Name
         items = []
         for geo, pos in ((c.First, c.FirstPos), (c.Second, c.SecondPos), (c.Third, c.ThirdPos)):
-            if geo is None or geo < -2000:
+            if geo is None or geo <= -2000:  # (-2000: FreeCAD's "no curve")
                 continue
             items.append({"curve": geo, "point": POS_NAMES.get(pos, str(pos))})
         row["items"] = items
