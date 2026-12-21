@@ -1160,7 +1160,7 @@ def _cleared(material, transparency):
 
 
 def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old=False):
-    from . import appearance_draw
+    from . import appearance_draw, shape_id
 
     try:
         shown = bool(vobj.Visibility)
@@ -1170,7 +1170,7 @@ def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old=
         appearance_draw.update(step, [], "")
         return
     groups, text = _patterns(whole, per_face, mapped, see_through, old)
-    appearance_draw.update(step, groups, (shape.hashCode(), len(shape.Faces), text))
+    appearance_draw.update(step, groups, (shape_id.of(shape), len(shape.Faces), text))
 
 
 def sync(doc):

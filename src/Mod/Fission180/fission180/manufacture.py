@@ -1744,8 +1744,9 @@ def segments(op):
     if not text:
         return []
     key = (op.Document.Name, op.Name)
-    # (the text itself, not when it was made: a toolpath made again within the same second,
-    # or a new operation given a deleted one's name, showed the old moves in Simulate)
+    # (the text itself: when it was generated is known to the second only, and a Face cut 1 mm
+    # deep has a text as long as one cut 2 mm deep: generated again within the second, the old
+    # moves were simulated and left 11 mm of stock for 10)
     stamp = (len(text), hash(text))
     found = _SEGMENTS.get(key)
     if found is not None and found[0] == stamp:
@@ -1757,7 +1758,7 @@ def segments(op):
     return made
 
 
-_SEGMENTS = {}  # (design, operation) -> (when generated, its moves): read once per toolpath
+_SEGMENTS = {}  # (design, operation) -> (its toolpath text's stamp, its moves): read once per toolpath
 
 
 def _engine_tool(options):

@@ -15,7 +15,7 @@ before; so is an entry stored before this (no "step").
 
 import FreeCAD as App
 
-from . import refind
+from . import refind, shape_id
 
 NEAR = 1e-5  # mm: a point is on a face
 SAME_WAY = 0.999
@@ -372,7 +372,7 @@ def looks(body, entries, steps=None):
     key = (body.Document.Name, body.Name)
     stamp = (
         json.dumps(entries, sort_keys=True),
-        [(step.Name, step.Shape.hashCode(), str(frame)) for step, _m, frame in steps],
+        [(step.Name, shape_id.of(step.Shape), str(frame)) for step, _m, frame in steps],
     )
     kept = _LOOKS.get(key)
     if kept is not None and kept[0] == stamp:

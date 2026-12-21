@@ -105,6 +105,9 @@ Last run, on d61ec716b0 (this branch merged with `origin/develop` of 21:35 UTC, 
   100 steps instead of 20", theme.py), and will make CI red until settled. Left alone: the test says to fix
   the code, never the fixture.
 - `[Fission 180] golden summary: {'pass': 720, 'xfail': 2}`, before that second merge (not run again).
+- Then `origin/develop` (57afea4d0e) was merged once more: a conflict in appearance.py settled (its
+  `shape_id` is used in `appearance_faces.py` now). After it only `hunt check done 133`, `hunt_face_looks`
+  and `book_looks_faces` were run: all passed. The full suites were not run again on that commit.
 - `hunt check done 133`, no BAD (`test_look_inspect_hunt_freecad`).
 - `check_waits: fixed waits 0 (allowed 0)`.
 - Not run: `--only headless` (the AI tools), `--stress`, `xr_check.sh`.

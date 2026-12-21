@@ -536,6 +536,11 @@ class TextLayer(QtCore.QObject):
         return best[1:] if best is not None else None
 
     def _pressed(self, event):
+        if event.button() != QtCore.Qt.LeftButton and (
+            self._drag is not None or self._resize is not None
+        ):
+            return True  # (another button in the middle of a drag: the drag goes on)
+        self._end_lost_drag()  # (a drag whose release never came)
         self._press = None
         self._drag = None
         self._resize = None
@@ -563,11 +568,11 @@ class TextLayer(QtCore.QObject):
         if self._press is None:
             return False
         if not event.buttons() & QtCore.Qt.LeftButton:
-            if self._resize is not None:
+            if self._resize is not None or self._drag is not None:
                 if pointer.buttons() & QtCore.Qt.LeftButton:
                     return True  # (xvfb now and then sends a move without the held button)
-                resize, self._resize, self._press = self._resize, None, None
-                return self._released_resize(resize)  # the release never came: keep it
+                self._end_lost_drag()  # the release never came: keep it
+                return True
             self._press = None
             return False
         pos = event.position().toPoint()
@@ -655,7 +660,24 @@ class TextLayer(QtCore.QObject):
         self.refresh()
         return True
 
+    def _end_lost_drag(self):
+        """A drag that ended without its release (a dialog took the mouse, the sketch closes):
+        kept as it stands, its undo step closed (it stayed open)."""
+        resize, self._resize = self._resize, None
+        drag, self._drag = self._drag, None
+        if resize is None and drag is None:
+            return
+        self._press = None
+        if resize is not None:
+            self._released_resize(resize)
+        if drag is not None:
+            self._released_move(drag)
+
     def _released(self, event):
+        if event.button() != QtCore.Qt.LeftButton and (
+            self._drag is not None or self._resize is not None
+        ):
+            return True  # (another button in the middle of a drag)
         press, self._press = self._press, None
         drag, self._drag = self._drag, None
         resize, self._resize = self._resize, None
@@ -663,26 +685,29 @@ class TextLayer(QtCore.QObject):
             return False
         if resize is not None:
             return self._released_resize(resize)
-        doc = self.sketch.Document
         if drag is not None:
-            obj = doc.getObject(drag["name"])
-            try:
-                if obj is not None:
-                    _keep_frame_values(obj)
-                    obj.recompute()
-                transactions.close(doc)
-            except Exception as exc:
-                transactions.close(doc, abort=True)
-                warn("move text: %s" % exc)
-            if drag["moved"]:
-                log("text moved")
-            self.refresh()
-            return True
+            return self._released_move(drag)
         # a click: the sketch's area picking takes it (the whole text is one profile)
         pos, modifiers, _name = press
         areas = self.session.areas
         areas.pressed(pos, modifiers)
         areas.released(event.position().toPoint())
+        return True
+
+    def _released_move(self, drag):
+        doc = self.sketch.Document
+        obj = doc.getObject(drag["name"])
+        try:
+            if obj is not None:
+                _keep_frame_values(obj)
+                obj.recompute()
+            transactions.close(doc)
+        except Exception as exc:
+            transactions.close(doc, abort=True)
+            warn("move text: %s" % exc)
+        if drag["moved"]:
+            log("text moved")
+        self.refresh()
         return True
 
     def _double_clicked(self, event):
@@ -756,6 +781,10 @@ class TextLayer(QtCore.QObject):
     def remove(self):
         if self.closed:
             return
+        try:
+            self._end_lost_drag()  # (the sketch closed in the middle of a drag)
+        except Exception as exc:
+            warn("text: %s" % exc)
         dialog = self.dialog
         if dialog is not None:
             try:

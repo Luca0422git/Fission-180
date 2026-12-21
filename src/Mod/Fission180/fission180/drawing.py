@@ -1372,11 +1372,13 @@ def _shift_key(view, parent, line):
     """What an auxiliary view's shift depends on: the two views' axes, scales and turns,
     its edge, and the parts (their shapes and where they stand)."""
     try:
+        from . import shape_id
+
         parts = []
         for src in list(getattr(view, "Source", []) or []):
             if alive(src):
                 parts.append(
-                    (src.Name, src.Shape.hashCode(), str(src.getGlobalPlacement()))
+                    (src.Name, shape_id.of(src.Shape), str(src.getGlobalPlacement()))
                 )
         return (
             tuple(axes_of(view)),

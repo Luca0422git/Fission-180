@@ -1006,7 +1006,7 @@ class ManualExplodePanel(AnimPanel):
         centre = animation.global_centre(self.doc, self.current, local)
         if centre is None:
             return None
-        length = taskui.mm_per_pixel(self.view, centre) * 70.0
+        length = taskui.drawn_mm_per_pixel(self.view, centre) * 70.0
         return {key: centre + V(*vec) * length for key, vec in core.AXES.items()}, centre
 
     def _make_arrows(self):
@@ -1027,7 +1027,7 @@ class ManualExplodePanel(AnimPanel):
                 colour = AXIS_COLOURS[key[0]]
                 self.lines.line(centre, tip, colour, 3.0 if key == chosen else 1.5)
                 dots.append((key, tip, colour))
-            size = taskui.mm_per_pixel(self.view, centre) * 28.0
+            size = taskui.drawn_mm_per_pixel(self.view, centre) * 28.0
             self.arrows = handles3d.PointDots(self.view, dots, self._arrow_clicked, size)
         except Exception as exc:
             warn("Manual Explode: no arrows: %s" % exc)

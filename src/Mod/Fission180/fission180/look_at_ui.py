@@ -14,11 +14,20 @@ for a face; a click on empty space inside a sketch looking at the sketch is Fiss
 
 import FreeCADGui as Gui
 
-from . import log, warn
+from . import log, navigate_ui, warn
 from .compat import QtCore, QtWidgets
 
 HINT = "Look At: click a face or a plane (Esc gives up)"
-_STATE = {"filter": None, "gl": None}
+# "keys": the widget with the keyboard; "dialog": the command open at its start
+_STATE = {"filter": None, "gl": None, "keys": None, "dialog": None}
+
+
+def _keys_widget(gl):
+    """The viewer widget round the drawing area: it has the keyboard, so Esc comes to it."""
+    viewer = gl.parentWidget() if gl is not None else None
+    while viewer is not None and viewer.metaObject().className() != "Gui::View3DInventorViewer":
+        viewer = viewer.parentWidget()
+    return viewer
 
 
 def _active_gl():
@@ -62,7 +71,10 @@ def look_at():
     stop()
     filt = _Filter()
     gl.installEventFilter(filt)
-    _STATE.update(filter=filt, gl=gl)
+    keys = _keys_widget(gl)
+    if keys is not None:
+        keys.installEventFilter(filt)
+    _STATE.update(filter=filt, gl=gl, keys=keys, dialog=navigate_ui._dialog_key())
     gl.setCursor(QtCore.Qt.CrossCursor)
     from . import commands
 
@@ -75,12 +87,17 @@ def waiting():
 
 
 def stop():
-    filt, gl = _STATE["filter"], _STATE["gl"]
-    _STATE.update(filter=None, gl=None)
+    filt, gl, keys = _STATE["filter"], _STATE["gl"], _STATE["keys"]
+    _STATE.update(filter=None, gl=None, keys=None, dialog=None)
     if filt is None:
         return
+    for widget in (gl, keys):
+        try:
+            if widget is not None:
+                widget.removeEventFilter(filt)
+        except RuntimeError:
+            pass
     try:
-        gl.removeEventFilter(filt)
         gl.unsetCursor()
     except RuntimeError:
         pass
@@ -153,12 +170,18 @@ class _Filter(QtCore.QObject):
             if kind == QtCore.QEvent.KeyPress and event.key() == QtCore.Qt.Key_Escape:
                 QtCore.QTimer.singleShot(0, stop)
                 return True
+            if obj is not _STATE["gl"]:
+                return False  # (the viewer: only for its keys)
             if kind in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonDblClick):
                 if event.button() == QtCore.Qt.RightButton:
                     QtCore.QTimer.singleShot(0, stop)
                     return True
                 if event.button() != QtCore.Qt.LeftButton:
                     return False  # (the middle button still pans and orbits)
+                if navigate_ui._dialog_key() != _STATE["dialog"]:
+                    # a command was started (or ended) meanwhile: this click is its pick
+                    QtCore.QTimer.singleShot(0, stop)
+                    return False
                 self.press = QtCore.QPoint(event.position().toPoint())
                 return True
             if kind == QtCore.QEvent.MouseButtonRelease and event.button() == QtCore.Qt.LeftButton:
