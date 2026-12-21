@@ -52,7 +52,7 @@ def a_pipe():
     b.type_text("8")
     b.on_part(0, 10, 0)
     h.settle()
-    b.key("enter")
+    b.finish_with()
 
 
 def a_made():
@@ -69,14 +69,14 @@ def b_plate():
     b.finish()
     b.key("e")
     h.settle()
-    b.type_text("5\n")
+    b.finish_with("5")
 
 
 def b_cut():
     h.check("B it cut the hook (as Fusion does into material)", b.volume() < 2100, b.volume())
     b.step("Extrude 1", twice=True)
     b.choice("Join")
-    b.key("enter")
+    b.finish_with()
 
 
 def c_first():
@@ -87,7 +87,7 @@ def c_first():
     h.settle()
     b.choice("All")
     b.choice("Countersink")
-    b.key("enter")
+    b.finish_with()
 
 
 def c_second():
@@ -96,7 +96,7 @@ def c_second():
     h.settle()
     b.on_part(4, 0, -14)
     h.settle()
-    b.key("enter")
+    b.finish_with()
 
 
 def d_delete():

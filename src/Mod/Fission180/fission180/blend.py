@@ -26,7 +26,7 @@ import contextlib
 import math
 import time
 
-from . import edge_kind
+from . import edge_faces, edge_kind, shape_checks
 
 FILLET = "PartDesign::Fillet"
 CHAMFER = "PartDesign::Chamfer"
@@ -77,10 +77,8 @@ def _unique(shapes):
 
 def faces_of(shape, edge):
     """The faces of `shape` that share `edge`."""
-    import Part
-
     try:
-        faces = shape.ancestorsOfType(edge, Part.Face)
+        faces = edge_faces.around(shape, edge, "Face")
     except Exception:
         faces = [f for f in shape.Faces if any(e.isSame(edge) for e in f.Edges)]
     return _unique(faces)
@@ -132,6 +130,9 @@ def _into_face_slow(face, point, tangent, normal):
 
 def orientation_in(face, edge):
     """ "Forward"/"Reversed": how `edge` runs in `face`'s boundary, or None."""
+    known = edge_faces.big(face)
+    if known is not None:
+        return known.runs(edge)
     for candidate in face.Edges:
         if candidate.isSame(edge):
             return candidate.Orientation
@@ -175,8 +176,12 @@ def frame(shape, edge, faces=None, orientations=None):
     normals = []
     for face in faces:
         try:
-            u, v = face.Surface.parameter(point)
-            normal = face.normalAt(u, v)  # already points out of the solid (feature guide #4)
+            known = edge_faces.big(face)
+            if known is not None:
+                normal = known.normal(point)
+            else:
+                u, v = face.Surface.parameter(point)
+                normal = face.normalAt(u, v)  # already points out of the solid (feature guide #4)
         except Exception:
             return None
         if normal.Length < TOL:
@@ -257,13 +262,11 @@ class ShapeInfo:
         vertex: each new live picture asks for both ends of every picked edge, and each ask
         maps the whole shape again (a map of every vertex up front would cost more than
         most pictures ask)."""
-        import Part
-
         bucket = self._vertex_faces.setdefault(_hash(vertex), [])
         for known, faces in bucket:
             if known.isSame(vertex):
                 return faces
-        faces = self.shape.ancestorsOfType(vertex, Part.Face)
+        faces = edge_faces.around(self.shape, vertex, "Face")
         bucket.append((vertex, faces))
         return faces
 
@@ -325,8 +328,6 @@ def _end_tangent(edge, vertex):
 
 
 def tangent_chain(info, name):
-    import Part
-
     if not info.sharp(name):
         return [name]
     shape = info.shape
@@ -335,7 +336,7 @@ def tangent_chain(info, name):
         current = element(shape, todo.pop())
         for vertex in current.Vertexes:
             try:
-                neighbours = shape.ancestorsOfType(vertex, Part.Edge)
+                neighbours = edge_faces.around(shape, vertex, "Edge")
             except Exception:
                 neighbours = [e for e in shape.Edges if any(v.isSame(vertex) for v in e.Vertexes)]
             here = _end_tangent(current, vertex)
@@ -808,10 +809,8 @@ def reference_face(info, edge_name_, flip=False):
     data = info.frame(edge_name_) if edge is not None else None
     if data is None:
         return 0
-    import Part
-
     try:
-        first = info.shape.ancestorsOfType(edge, Part.Face)
+        first = edge_faces.around(info.shape, edge, "Face")
         ordered = [f for f in first]
     except Exception:
         ordered = data["faces"]
@@ -931,7 +930,7 @@ def trial(kind, info, refs, options):
     # (valid, but with edges at tolerances of millimetres: fillet_robust.blown; or running off
     # the face it lands on into one beyond: fillet_robust.strays)
     if (
-        not result.isValid()
+        not shape_checks.is_valid(result)
         or fillet_robust.blown(result, info.shape)
         or (items and fillet_robust.strays(kind, result, info.shape, items))
     ):

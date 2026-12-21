@@ -416,6 +416,12 @@ def enable():
     except Exception as exc:
         warn("sketch mode: cannot follow sketch editing: %s" % exc)
     try:
+        from . import sketch_eyes
+
+        sketch_eyes.enable()  # Undo after Finish Sketch leaves the design in view
+    except Exception as exc:
+        warn("sketch undo: what is shown: %s" % exc)
+    try:
         from . import sketch_area_pick
 
         # Fusion: a finished sketch's areas come before the face they are drawn on, and
@@ -451,6 +457,12 @@ def disable():
         sketch_companions.disable()
     except Exception as exc:
         warn("sketch curves: %s" % exc)
+    try:
+        from . import sketch_eyes
+
+        sketch_eyes.disable()
+    except Exception as exc:
+        warn("sketch undo: what is shown: %s" % exc)
     for key, remove in (
         ("observer", Gui.removeDocumentObserver),
         ("app_observer", App.removeDocumentObserver),
@@ -716,9 +728,6 @@ class _AppObserver:
     the display options and open the dimension box. Only schedules work."""
 
     def slotChangedObject(self, obj, prop):
-        if prop == "Visibility":
-            _note_eye(obj)
-            return
         session = _state["session"]
         if session is None or session.closed:
             return
@@ -759,7 +768,6 @@ class _AppObserver:
 
     def slotUndoDocument(self, doc):
         self._settled(doc, "undo")
-        _keep_shown(doc)
         _merge_recompute_step(doc, undo=True)
 
     def slotRedoDocument(self, doc):
@@ -787,75 +795,6 @@ GLUED_STEPS = (RECOMPUTE_STEP, INFER_STEP)
 # the lines", with Fission 180's own inferred constraints glued in front of them).
 AUTO_STEP = "Add Auto-Constraints"
 _merging = {"busy": False}
-
-
-# While a sketch is open the part made from it is hidden (show_design_at). Finish Sketch shows
-# it again, and FreeCAD records that inside its "Sketch recompute" step: Ctrl+Z after Finish
-# Sketch took it back too, and the whole part was gone from the view, its eye closed
-# (2026-12-21). What is shown is no part of the sketch's change: it stays as it was.
-_eyes = {
-    "known": {},  # (design, object) -> shown, as FreeCAD last said
-    "flips": [],  # (design, object, shown before) since the last event
-    "armed": False,
-}
-
-
-def _note_eye(obj):
-    """Something was shown or hidden; what an Undo flips comes right before its signal."""
-    try:
-        key, shown = (obj.Document.Name, obj.Name), bool(obj.Visibility)
-        before = _eyes["known"].get(key)  # (FreeCAD also says "changed" to what it was)
-        _eyes["known"][key] = shown
-        if before is None or before == shown:
-            return
-        _eyes["flips"].append(key + (before,))
-        if not _eyes["armed"]:
-            _eyes["armed"] = True
-            QtCore.QTimer.singleShot(0, _forget_eyes)
-    except Exception:
-        pass
-
-
-def _forget_eyes():
-    _eyes["flips"], _eyes["armed"] = [], False
-    if len(_eyes["known"]) > 5000:  # (closed designs' objects)
-        open_now = set(App.listDocuments())
-        _eyes["known"] = {k: v for k, v in _eyes["known"].items() if k[0] in open_now}
-
-
-def _keep_shown(doc):
-    """After an Undo of the step FreeCAD records as a sketch closes: what it showed or hid is
-    shown again as before the Undo. (Only the first flip of an object counts: showing one step
-    of a body hides the one shown before.)"""
-    try:
-        if not doc.RedoNames or doc.RedoNames[0] != RECOMPUTE_STEP:
-            return
-        before = {}
-        for doc_name, name, shown in _eyes["flips"]:
-            if doc_name == doc.Name:
-                before.setdefault(name, shown)
-        _eyes["flips"] = []
-        if before:
-            doc_name = doc.Name
-            QtCore.QTimer.singleShot(0, lambda: _show_as_before(doc_name, before))
-    except Exception as exc:
-        warn("undo: %s" % exc)
-
-
-def _show_as_before(doc_name, before):
-    try:
-        if doc_name not in App.listDocuments():
-            return
-        doc = App.getDocument(doc_name)
-        for wanted in (False, True):  # (the hidden ones first: a body shows one step)
-            for name, shown in before.items():
-                obj = doc.getObject(name)
-                if shown is not wanted or obj is None or obj.ViewObject is None:
-                    continue
-                if bool(obj.ViewObject.Visibility) != shown:
-                    obj.ViewObject.Visibility = shown
-    except Exception as exc:
-        warn("undo: %s" % exc)
 
 
 def _count_splines(sketch):
@@ -1228,6 +1167,9 @@ def view_widget(gl=None):
     return gl
 
 
+TYPED_IN = "Fission180TypedIn"  # (SketchSession.typed_in)
+
+
 def _same(a, b):
     """The same Qt object (Python wrappers of one widget are not always the same)."""
     if a is None or b is None:
@@ -1457,7 +1399,8 @@ class SketchSession:
         try:
             from . import sketch3d_ui
 
-            if sketch3d_ui.starts_on(sketch):  # a sketch with 3D curves opens in 3D
+            again = _state.pop("in_3d", None) == (sketch.Document.Name, sketch.Name)
+            if again or sketch3d_ui.starts_on(sketch):  # a sketch with 3D curves opens in 3D
                 sketch3d_ui.layer(self).set_on(True, quiet=True)
         except Exception as exc:
             warn("3D Sketch: %s" % exc)
@@ -1553,6 +1496,8 @@ class SketchSession:
             QtCore.QTimer.singleShot(0, lambda: self._check_added(before, kind))
         if kind in ("undo", "redo") and self.editor is not None:
             QtCore.QTimer.singleShot(0, self._close_editor_after_undo)
+        if kind in ("undo", "redo") and self.sketch3d is not None:
+            QtCore.QTimer.singleShot(0, self.sketch3d.undone)
         if kind in ("undo", "redo") and self.tool is not None:
             tool = self.tool
             QtCore.QTimer.singleShot(0, lambda: _tool_undone(tool))
@@ -1779,6 +1724,8 @@ class SketchSession:
             self.undo_steps -= 1
             if self.undo_steps < 0:
                 doc_name, name = self.doc_name, self.name
+                if self.sketch3d is not None and self.sketch3d.on:
+                    _state["in_3d"] = (doc_name, name)  # (opened again: still in 3D)
                 QtCore.QTimer.singleShot(0, lambda: _back_into_sketch(doc_name, name))
 
     def _tidy_new(self):
@@ -2268,6 +2215,7 @@ class SketchSession:
             Gui.runCommand("Sketcher_StopOperation")  # quits FreeCAD's tool
         except Exception as exc:
             warn("sketch tool: %s" % exc)
+        self._drop_cursor()
         if spline:
             self._drop_spline()  # a half-drawn spline goes, as with Esc
         _state["polygon"] = None if not self.polygon.active else _state["polygon"]
@@ -2743,6 +2691,7 @@ class SketchSession:
             Gui.runCommand("Sketcher_StopOperation")  # quits FreeCAD's tool
         except Exception as exc:
             warn("sketch OK: %s" % exc)
+        self._drop_cursor()
         if spline:
             self._drop_spline(cancelled=False)  # the empty step opened for a next spline
         log("sketch: tool finished")
@@ -2773,12 +2722,24 @@ class SketchSession:
             Gui.runCommand("Sketcher_StopOperation")  # quits the tool, clears the selection
         except Exception:
             pass
+        self._drop_cursor()
         if spline:
             self._drop_spline()
         try:
             Gui.Selection.clearSelection()
         except Exception:
             pass
+
+    def _drop_cursor(self):
+        """FreeCAD can leave the ended tool's cursor on the view (Project once it projected
+        something), and the cursor tells which tool runs (drawing_cursor): a click after Esc or
+        Enter still went to the ended tool (Project: it projected the face clicked next)."""
+        try:
+            if self.gl is not None and _is_valid(self.gl):
+                if self.gl.cursor().shape() == QtCore.Qt.BitmapCursor:
+                    self.gl.setCursor(QtCore.Qt.ArrowCursor)
+        except Exception as exc:
+            warn("sketch cursor: %s" % exc)
 
     def _focus_changed(self, old, new):
         """A drawing tool's on-screen value field took the keyboard: Enter and Esc typed
@@ -2800,7 +2761,7 @@ class SketchSession:
                 new.destroyed.connect(lambda *_: self._field_gone(at))
             self._fields = [f for f in self._fields if _is_valid(f) and not _same(f, new)]
             self._fields.append(new)
-            if self._typed is not None and not _same(self._typed, new):
+            if self._typed is not None and not self.typed_in(new):
                 self._typed = None  # another field: nothing typed into it yet
         except Exception as exc:
             warn("sketch value field: %s" % exc)
@@ -2813,6 +2774,17 @@ class SketchSession:
                 self._typed = None
         except Exception as exc:
             warn("sketch value field: %s" % exc)
+
+    def note_typed(self, field):
+        """The person types a value into FreeCAD's value box `field`."""
+        self._typed = field
+        field.setProperty(TYPED_IN, True)
+
+    def typed_in(self, field):
+        """True when the person typed into this value box. Told by a mark on the box too: the
+        next shape's box is often made at the address of the one before, just deleted, and
+        was taken for it (a formula typed for the next circle was then dropped)."""
+        return _same(self._typed, field) and bool(field.property(TYPED_IN))
 
     def _is_field(self, widget):
         """One of FreeCAD's on-screen value fields of this 3D view."""
@@ -2862,7 +2834,7 @@ class SketchSession:
             self.names.start(field, event.text()[:1])
             return True
         if _is_value_key(event) or key in (QtCore.Qt.Key_Backspace, QtCore.Qt.Key_Delete):
-            self._typed = field  # the user is typing a value here
+            self.note_typed(field)  # the user is typing a value here
             self._typed_since_commit = True
             return False
         mods = event.modifiers() & ~(QtCore.Qt.ShiftModifier | QtCore.Qt.KeypadModifier)
@@ -2872,11 +2844,11 @@ class SketchSession:
                 event.text()[:1],
                 (
                     "after a value typed here, kept in the field"
-                    if _same(self._typed, field)
+                    if self.typed_in(field)
                     else ("held down" if event.isAutoRepeat() else "a tool key?")
                 ),
             )
-        if letter and not event.isAutoRepeat() and not _same(self._typed, field):
+        if letter and not event.isAutoRepeat() and not self.typed_in(field):
             # Fusion: a tool's key switches tools at any time. FreeCAD would type the
             # letter into the field for two seconds after any value or Enter (a unit);
             # here only after a value typed into this field.
@@ -2956,19 +2928,12 @@ class SketchSession:
         """A double click on a dimension edits it in place (no FreeCAD pop-up). In Quest mode
         the laser on a dimension's text lights nothing (labels_unlit): the dimension is then
         found by where its text is (sketch_dimension_tool.dimension_at)."""
-        try:
-            pre = Gui.Selection.getPreselection()
-            names = list(getattr(pre, "SubElementNames", []) or [])
-            obj = getattr(pre, "Object", None)
-        except Exception:
-            # (nothing lit: FreeCAD's empty preselection raises "Object already deleted")
-            names, obj = [], None
-        if obj is not self.sketch:
-            if not labels_unlit():
-                return False
-            names = []  # (what is lit is not the sketch: look for a dimension's text below)
-        for name in names:
-            short = name.rsplit(".", 1)[-1]
+        from . import sketch_select
+
+        names = sketch_select.lit_names(self.sketch)
+        if not names and not labels_unlit():
+            return False
+        for short in names:
             if short.startswith("Constraint"):
                 try:
                     index = int(short[len("Constraint") :]) - 1
@@ -3211,6 +3176,8 @@ class _ViewFilter(QtCore.QObject):
                 ):
                     start, self.right_pressed = self.right_pressed, None
                     pos = event.globalPosition().toPoint()
+                    if event.buttons() & QtCore.Qt.LeftButton:
+                        return True  # (in the middle of a drag: see below)
                     if start is not None and (pos - start).manhattanLength() <= 6:
                         QtCore.QTimer.singleShot(0, lambda: _open_marking(pos))
                     return True
@@ -3355,6 +3322,10 @@ class _ViewFilter(QtCore.QObject):
                 if event.button() == QtCore.Qt.RightButton and self.right_pressed is not None:
                     start, self.right_pressed = self.right_pressed, None
                     pos = event.globalPosition().toPoint()
+                    if event.buttons() & QtCore.Qt.LeftButton:
+                        # in the middle of a box or a drag no menu opens: it took the left
+                        # button's release, FreeCAD went on with the box and lost the next one
+                        return True
                     if (pos - start).manhattanLength() <= 6:
                         from . import sketch_marking
 
@@ -3494,10 +3465,16 @@ def delete_in_sketch():
     """Delete in an open sketch (Del, the sketch's marking menu, the ribbon's Delete): the
     picked included and 3D curves one by one (sketch_curve_picks; with 3D Sketch on, a 3D
     line or point picked by sketch3d_ui.Layer takes the key itself), projected curves one by
-    one (_delete_projected), a point held at an arc's middle as one constraint
-    (_whole_arc_middles), the rest FreeCAD's own sketch Delete, one undo step. Never
-    raises."""
+    one with whatever else is picked (_delete_projected), a point held at an arc's middle as
+    one constraint (_whole_arc_middles), else FreeCAD's own sketch Delete, one undo step.
+    Never raises."""
     try:
+        refused = _dimensions_in_use()  # (before anything goes: all of it or nothing)
+        if refused:
+            from . import commands
+
+            commands.tell("Delete: %s" % refused)
+            return
         sketch = editing_sketch()
         if sketch is not None:
             from . import sketch_curve_picks
@@ -3507,19 +3484,18 @@ def delete_in_sketch():
             gone, others = sketch_curve_picks.delete_selected(sketch)
             if gone and not others:
                 return
-        if _delete_projected():
-            return  # (only projected curves were selected: done)
         _whole_arc_middles()
         if _only_the_origin():
             from . import commands
 
             commands.tell("Delete: the origin and the axes of a sketch are always there.")
             return
-        refused = _dimensions_in_use()
-        if refused:
+        if _delete_projected():
+            return  # (projected curves were selected: they and the rest are gone)
+        if _only_held_points():
             from . import commands
 
-            commands.tell("Delete: %s" % refused)
+            commands.tell("A curve's own point goes with its curve: click the curve, then Delete.")
             return
         Gui.runCommand("Std_Delete")
     except Exception as exc:
@@ -3536,6 +3512,73 @@ def _only_the_origin():
             return False
         names += [n.rsplit(".", 1)[-1] for n in sel.SubElementNames]
     return bool(names) and set(names) <= {"RootPoint", "H_Axis", "V_Axis"}
+
+
+def _only_held_points():
+    """True when only curves' own points (a circle's centre, a free end, the origin) are
+    selected: Delete takes a corner apart (its Coincident constraints go), but these hold
+    nothing, so it did nothing, without a word, and left an empty undo step."""
+    sketch = editing_sketch()
+    if sketch is None:
+        return False
+    names = []
+    for sel in Gui.Selection.getSelectionEx():
+        if sel.Object is not sketch:
+            return False
+        names += [n.rsplit(".", 1)[-1] for n in sel.SubElementNames]
+    picks = _picks(sketch, names)
+    return bool(picks.points) and not (
+        picks.curves
+        or picks.constraints
+        or picks.projected
+        or any(_joined(sketch, point) for point in picks.points)
+    )
+
+
+class _Picks:
+    """What selection names of a sketch stand for: curves and constraints (their numbers),
+    points [(geo, pos)] of curves, projected points (their ids)."""
+
+    def __init__(self):
+        self.curves, self.points, self.constraints, self.projected = set(), set(), set(), set()
+
+
+def _picks(sketch, names):
+    import Part
+    import Sketcher
+
+    picks = _Picks()
+    for name in names:
+        kind = name.rstrip("0123456789")
+        number = name[len(kind) :]
+        if kind == "RootPoint":
+            picks.points.add((-1, 1))
+        if not number:
+            continue  # (an axis stays)
+        if kind == "Edge":
+            picks.curves.add(int(number) - 1)
+        elif kind == "Constraint":
+            picks.constraints.add(int(number) - 1)
+        elif kind == "Vertex":
+            geo, pos = sketch.getGeoVertexIndex(int(number) - 1)
+            if geo >= len(sketch.Geometry) or -geo > len(sketch.ExternalGeo):
+                continue  # (no such corner)
+            curve = sketch.Geometry[geo] if geo >= 0 else sketch.ExternalGeo[-geo - 1]
+            if not isinstance(curve, Part.Point):
+                picks.points.add((geo, int(pos)))
+            elif geo >= 0:
+                picks.curves.add(geo)
+            else:
+                picks.projected.add(Sketcher.ExternalGeometryFacade(curve).Id)
+    return picks
+
+
+def _joined(sketch, point):
+    """True when a Coincident constraint holds the point (geo, pos)."""
+    return any(
+        c.Type == "Coincident" and point in ((c.First, c.FirstPos), (c.Second, c.SecondPos))
+        for c in sketch.Constraints
+    )
 
 
 def _dimensions_in_use():
@@ -3557,6 +3600,8 @@ def _dimensions_in_use():
                     picked.add(int(short[len("Constraint") :]) - 1)
                 elif short.startswith("Edge"):
                     curves.add(int(short[len("Edge") :]) - 1)
+                elif short.startswith("ExternalEdge"):
+                    curves.add(-int(short[len("ExternalEdge") :]) - 2)
             except ValueError:
                 continue
     gone = []
@@ -3598,9 +3643,12 @@ def _delete_projected():
     and the other three failed with "Not able to delete an external geometry with the
     given index" in the Report view; with one of them selected, all four went. Here only
     the selected curves go (sketch_auto_project.delete_projected: a face's link is split
-    into one link per edge first), in one undo step, and the projected curves are taken
-    out of the selection before FreeCAD's own Delete does the rest. True when nothing
-    else was selected."""
+    into one link per edge first), and whatever else is selected goes first, in the same
+    undo step (_delete_rest). FreeCAD's Delete did the rest after the projected curves until
+    2026-12-21: a projected curve's corner is numbered after the curves' own, so with
+    everything on a face selected it was asked for corners that were gone, and FreeCAD
+    crashed; and a dimension on a projected curve goes with it, so the numbers of the
+    selected ones after it named others. True when projected curves were selected."""
     import Sketcher
 
     from . import sketch_auto_project
@@ -3628,19 +3676,36 @@ def _delete_projected():
         except (ValueError, IndexError):
             continue
     doc = sketch.Document
-    doc.openTransaction("Delete Projected Curves")
+    Gui.Selection.clearSelection()  # (its names stop being right as things go)
+    doc.openTransaction("Delete" if others else "Delete Projected Curves")
     try:
+        wanted |= _delete_rest(sketch, others)
         sketch_auto_project.delete_projected(sketch, wanted)
         sketch.solve()
     except Exception:
         transactions.close(doc, abort=True)
         raise
     transactions.close(doc)
-    Gui.Selection.clearSelection()
-    for name in others:
-        Gui.Selection.addSelection(doc.Name, sketch.Name, name)
-    log("sketch: %d projected curve(s) deleted" % len(wanted))
-    return not others
+    log("sketch: %d projected curve(s) deleted, %d other pick(s)" % (len(wanted), len(others)))
+    return True
+
+
+def _delete_rest(sketch, names):
+    """Delete the curves, points and constraints `names` ("Edge3", "Vertex7", "Constraint2")
+    of a selection that also has projected curves, as FreeCAD's own Delete does (a corner:
+    its Coincident constraints go), inside the caller's undo step. Returns the ids of the
+    projected points among them, which go with the projected curves."""
+    picks = _picks(sketch, names)
+    for index in sorted(picks.constraints, reverse=True):
+        if index < len(sketch.Constraints):
+            sketch.delConstraint(index)
+    for point in picks.points:
+        if _joined(sketch, point):
+            sketch.delConstraintOnPoint(*point)
+    curves = [geo for geo in sorted(picks.curves) if geo < len(sketch.Geometry)]
+    if curves:
+        sketch.delGeometries(curves)
+    return picks.projected
 
 
 def _selected_curves(sketch):
@@ -4479,7 +4544,7 @@ class ProfileShading:
         self.shaded = []  # (face, [(x, y)], triangles) per area: what can be picked
         for face in faces:
             try:
-                verts, tris = face.tessellate(0.05)
+                verts, tris = sketch_regions.triangles(face, 0.05)
             except Exception:
                 continue
             self.shaded.append((face, [(v.x, v.y) for v in verts], tris))

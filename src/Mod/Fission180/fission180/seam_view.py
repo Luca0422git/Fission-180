@@ -24,8 +24,9 @@ LATER_MS = 300
 _STATE = {
     "on": False,
     "observer": None,
-    # (document, object) -> (sensor, the line set's address). No node is kept: a node of a
-    # deleted object would be gone under a kept reference; its sensor detaches by itself.
+    # (document, object) -> (sensor, the line set's address, the display's address). No node is
+    # kept: a node of a deleted object would be gone under a kept reference; its sensor
+    # detaches by itself.
     "sensors": {},
     "pending": set(),  # document names whose objects get sensors soon
     "armed": False,
@@ -216,6 +217,14 @@ def _address(node):
         return id(node)
 
 
+def _root_address(vobj):
+    """The address of an object's whole display, or None."""
+    try:
+        return _address(vobj.RootNode)
+    except Exception:
+        return None
+
+
 def _attached(sensor):
     try:
         return sensor.getAttachedField() is not None
@@ -225,19 +234,24 @@ def _attached(sensor):
 
 def _attach(obj):
     key = (obj.Document.Name, obj.Name)
+    held = _STATE["sensors"].get(key)
+    root = _root_address(obj.ViewObject)
+    if held is not None and root is not None and held[2] == root and _attached(held[0]):
+        return  # the same display, its line set still there: no need to look for it again
+        # (3 ms for each object: 0.2 s after every change of a design of 120 steps)
     node = line_set(obj.ViewObject)
     if node is None:
         return
-    held = _STATE["sensors"].get(key)
     if held is not None:
         if held[1] == _address(node) and _attached(held[0]):
+            _STATE["sensors"][key] = (held[0], held[1], root)
             return
         _detach(key)
     from pivy import coin
 
     sensor = coin.SoFieldSensor(_changed, key)
     sensor.attach(node.coordIndex)
-    _STATE["sensors"][key] = (sensor, _address(node))
+    _STATE["sensors"][key] = (sensor, _address(node), root)
     apply(obj, node)
 
 
@@ -319,6 +333,7 @@ class _Watch:
     def slotDeletedObject(self, obj):
         try:
             _detach((obj.Document.Name, obj.Name))
+            seam_edges.forget_object(obj.Document.Name, obj.Name)
         except Exception:
             pass
 

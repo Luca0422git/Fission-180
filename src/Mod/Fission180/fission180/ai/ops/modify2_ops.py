@@ -6,7 +6,7 @@ Fission180Tests/golden/modify2_schema.py.
 """
 
 from . import selectors
-from .core import _PLANE_ROLE, Builder, BuildError
+from .core import _PLANE_ROLE, Builder, BuildError, sketch_edge
 
 
 def _select_faces(tip, spec, what):
@@ -36,7 +36,8 @@ def _failed(objs, what):
 
 
 def _ref(builder, spec, tip, what, element="faces"):
-    """An origin plane name, {"face": sel}, {"edges": sel}, {"sketch": id[, "edge": n]}."""
+    """An origin plane name, {"face": sel}, {"edges": sel}, {"sketch": id[, "curve": i |
+    "edge": n]}."""
     if isinstance(spec, str):
         if spec not in _PLANE_ROLE:
             raise BuildError("%s: %r is no origin plane" % (what, spec))
@@ -55,7 +56,7 @@ def _ref(builder, spec, tip, what, element="faces"):
         sketch = builder.objects.get(spec["sketch"])
         if sketch is None:
             raise BuildError("%s: unknown sketch %r" % (what, spec["sketch"]))
-        return [(sketch, "Edge%d" % spec["edge"] if "edge" in spec else "")]
+        return [(sketch, sketch_edge(sketch, spec, what))]
     raise BuildError("%s: cannot read %r" % (what, spec))
 
 

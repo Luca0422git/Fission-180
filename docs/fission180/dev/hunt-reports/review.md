@@ -49,6 +49,11 @@ Each has a check that failed on the old code for the reason given.
 11. **Temporary folders left behind** (`087646e2b5`) by each kernel call another program could not answer. Unit test.
     In the same commit, `joints.tidy` failing would have left its undo step open: read, not reproduced.
 
+12. **Where two hunts meet** (`948f4e0ae8`): after a moved step made a blend one of Fission 180's own, the timeline
+    recomputes once more, and what the later steps had picked then was not remembered (timeline-undo's new "remember
+    once settled" meets the older blend rescue). Check: `picks_operation_check` (failed before; it plays the second
+    recompute itself, not a real blend rescue).
+
 ## Read and found sound
 
 - `gc_main_thread` itself: automatic collection off is right for the deadlock; nested event loops and modal dialogs
@@ -61,6 +66,10 @@ Each has a check that failed on the old code for the reason given.
   still exists.
 - Changed expectations in the tests (about 150 lines): those I followed up come from intended changes (Face covers
   the stock, corner reliefs, body names, the inlet round now builds). None was found bent to fit a bug.
+
+- `20ace318..origin/develop`, only where hunts meet: AI values as formulas with parameters, sketch areas mended and
+  followed, held keys, value boxes, timeline operations, VR pointer / panels / grid, Quest's active window, Windows
+  files, every new module global. Not read: the inside of drawing_track, mesh, simulation, manufacture and joints.
 
 ## Found, not fixed
 
@@ -83,6 +92,13 @@ Each has a check that failed on the old code for the reason given.
 
 After the later merge with the twelve hunts (conflicts in manufacture.py and manufacture_core.py settled for
 `develop`'s version): manufacture_moves, manufacture_hunt, shape_id, drawing_track_undo and mesh_stamp checks pass.
+
+Unit suite on `ec282bf3c6` (that merge), in three parts: 2281 OK (skipped as usual), 2380 OK (skipped=17), 2258 with
+3 failures: `test_theme_identity` ('viewer_settings_dark' differs) **fails the same on plain `origin/develop`**;
+`test_neon_panels` (2) passes alone (the split's order). Scenarios, all PASS: sketch_drags_let_go,
+sketch_text_drag_lost, look_at_gives_way, slow_open_finishes, sketch_spline_handles, undo_fast; with the timeline fix
+on top: timeline_browser, _2, _qa, _qa2, _qa3, _qa4, timeline_hunt_fixes, and the headless timeline_undo_hunt check
+(61), lost_references and picks_operation.
 
 On `e8a6c98117` (this branch with `origin/develop` merged):
 

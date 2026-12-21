@@ -68,7 +68,9 @@ def main():
             try:
                 got = read(path)
                 # (a drawing without curves is refused by its dialog)
-                _print(got == 0, "%s: %s: nothing comes in" % (kind, what), got)
+                # A binary STL cut short gives its whole triangles, and says so (READ_NOTE).
+                told = kind == ".stl" and "cut short" in insert.READ_NOTE["text"]
+                _print(got == 0 or told, "%s: %s: nothing comes in unsaid" % (kind, what), got)
             except (exchange_core.ExchangeError, insert.InsertError) as exc:
                 _print(True, "%s: %s: %s" % (kind, what, exc))
             except Exception as exc:

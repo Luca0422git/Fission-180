@@ -540,6 +540,14 @@ def check_once():
         App.closeDocument(doc.Name)
 
 
+def check_empty():
+    """The empty mesh of a step just made: a Zebra on a mesh body asked for its first face and
+    FreeCAD crashed (Smooth with a Zebra on, scenario meshinspect2_inspect)."""
+    print("mesh hunt start empty", flush=True)
+    _print(mesh.facing(Mesh.Mesh()) is None, "an empty mesh has no first face")
+    _print(mesh.facing(Mesh.createBox(1, 1, 1)) is not None, "a box has one")
+
+
 def check_scan():
     """Convert Mesh of a noisy scan: an edge that could not be made beside a flat sliver of two
     triangles gave back the plane of 7,296 triangles on its other side as well (13,482 faces, 67 s)."""
@@ -569,7 +577,8 @@ def check_scan():
 CASES = {"read": check_read, "files": check_files, "repair": check_repair, "cut": check_cut, "smooth": check_smooth,
          "remesh": check_remesh, "convert": check_convert, "groups": check_groups,
          "pieces": check_pieces, "components": check_components,
-         "scale": check_scale, "once": check_once, "scan": check_scan}
+         "scale": check_scale, "once": check_once, "scan": check_scan,
+         "empty": check_empty}
 
 
 def main(names=None):

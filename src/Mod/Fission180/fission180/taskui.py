@@ -882,6 +882,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         self.anchor = None  # widget pixel of the arrow point it sits next to
         self.handle_pixels = None  # (tail, tip, radius) of the handle on the screen, pixels
         self._placed = None  # what the last placement was worked out from (nothing new: skip)
+        self._off_at = None  # where the mouse was last seen off the handle (handle_hovered)
         self._way = None  # the side it went to last time (arrow_box_core.spot_and_way keep)
         self.textEdited.connect(self._typed)
         self.returnPressed.connect(self._enter)
@@ -995,6 +996,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         if self.pos() != QtCore.QPoint(left, top):
             self.move(left, top)
         if not self.isVisible():
+            self._off_at = None  # (seen anew: the mouse has not come to its handle yet)
             self.show()
             self.raise_()
 
@@ -1029,9 +1031,13 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         return self._cover_cache[1]
 
     HOVER_PIXELS = 14.0
+    MOVED_PIXELS = 4  # (a hand's tremble after a click is no move)
 
     def handle_hovered(self):
-        """True while the mouse is over the handle this box belongs to (as last placed)."""
+        """True while the mouse is over the handle this box belongs to (as last placed) and
+        was moved there. A handle that turns up under a mouse at rest was not pointed at: a
+        click on an area put the taper disc under it, and the 10 typed next became a taper of
+        10 degrees, "The distance must not be zero" (2026-12-21)."""
         pixels = self.handle_pixels
         parent = self.parentWidget()
         if pixels is None or parent is None or not self.isVisible():
@@ -1044,7 +1050,10 @@ class ArrowValueBox(QtWidgets.QLineEdit):
                 return False
             tail, tip, radius = pixels
             gap = arrow_box_core._segment_point(tail, tip, (pos.x(), pos.y()))
-            return gap <= radius + self.HOVER_PIXELS
+            if gap > radius + self.HOVER_PIXELS or self._off_at is None:
+                self._off_at = pos
+                return False
+            return (pos - self._off_at).manhattanLength() > self.MOVED_PIXELS
         except Exception:
             return False
 
@@ -2196,6 +2205,8 @@ class Panel:
 
     def finish_layout(self):
         self.layout.addRow(self.message)
+        # once the dialog is built: its own guards (most make them after this) come first
+        QtCore.QTimer.singleShot(0, self._guard_keys)
         if self.DESIGN_UNIT_TEXTS:
             try:  # the dialog's messages say lengths in the design's units
                 from . import design_units
@@ -2203,6 +2214,34 @@ class Panel:
                 design_units.follow_in_labels(self.form, self.doc)
             except Exception as exc:
                 warn("dialog texts in the design's units: %s" % exc)
+
+    def _guard_keys(self):
+        """Esc cancels, Enter is OK and Ctrl+Z cancels, wherever the keyboard focus is, also in
+        a dialog that has no guards of its own (New Component, Move to Component, Create
+        Drawing, Refold, the flat pattern's exports: with the focus in the 3D view neither Esc
+        nor Enter did anything there)."""
+        if self._closed or getattr(self, "_escape_guard", None) is not None:
+            return
+        if callable(getattr(self, "escape", None)):
+            return  # a drawing's dialog: its sheet hands it the keys (drawing_ui)
+        try:
+            from . import preview
+
+            self._key_guards = [
+                preview.EscapeCancels(self),
+                preview.UndoCancels(self),
+                preview.EnterFinishes(self),
+            ]
+        except Exception as exc:
+            warn("the dialog's keys: %s" % exc)
+
+    def _drop_key_guards(self):
+        guards, self._key_guards = getattr(self, "_key_guards", None) or [], None
+        for guard in guards:
+            try:
+                guard.remove()
+            except Exception as exc:
+                warn("the dialog's keys: %s" % exc)
 
     # -- a number typed over the 3D view --------------------------------------------------
     def typing_box(self):
@@ -2500,6 +2539,7 @@ class Panel:
             lambda: self._timer.stop(),
             self.cleanup,
             self._remove_typing,
+            self._drop_key_guards,
         ):
             try:
                 step()
@@ -2549,6 +2589,7 @@ class Panel:
         except Exception as exc:
             warn("could not rebuild the later steps: %s" % exc)
         self._remove_typing()
+        self._drop_key_guards()
         Gui.Control.closeDialog()
         # Fusion clears the selection when a command ends. A selection left behind
         # was picked up by the next command (a second Extrude re-used the first
@@ -2571,3 +2612,4 @@ class Panel:
         if allow is not None:
             allow(True)
         self._remove_typing()
+        self._drop_key_guards()

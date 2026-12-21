@@ -51,7 +51,7 @@ def a_wrong_area():
     h.check("A two shapes that cross: nothing is picked for you", not b.panel().profiles, b.said())
     b.on_part(0, 0, 15)
     h.settle()
-    b.type_text("10\n")
+    b.finish_with("10")
 
 
 def a_sliver():
@@ -63,7 +63,7 @@ def a_sliver():
     b.on_part(-15, 0, 5)
     h.settle()
     h.shot("edit")
-    b.key("enter")
+    b.finish_with()
 
 
 def a_clip():
@@ -96,7 +96,7 @@ def b_same():
     b.on_part(-15, y, 20)
     h.settle()
     b.choice("All")
-    b.key("enter")
+    b.finish_with()
 
 
 def c_hole():

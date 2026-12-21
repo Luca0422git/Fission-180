@@ -1407,6 +1407,7 @@ def make(body, key, refs, values=None, points=None, offset=None):
     if offset is not None:
         values["distance"] = float(offset)
     refs = [normalize_pick(r[0], r[1]) for r in refs if r is not None]
+    refs, points = on_original(body, refs, points)
     compute(key, refs, points, values)  # refuse what cannot be built before adding objects
     body = target_body(refs, body) or body
     if body is None:
@@ -1422,6 +1423,18 @@ def make(body, key, refs, values=None, points=None, offset=None):
 
 
 ORIGIN_ROLES = ("X_Axis", "Y_Axis", "Z_Axis", "XY_Plane", "XZ_Plane", "YZ_Plane", "Origin")
+
+
+def on_original(body, refs, points):
+    """(refs, points) with the picks on a linked copy of the component `body` is in moved to
+    the original (instances.original): built on the copy it was a loop."""
+    from . import components, instances
+
+    home = components.component_of(body) if body is not None else None
+    found = [instances.original(obj, sub, home) for obj, sub in refs]
+    if all(new[0] is old[0] for new, old in zip(found, refs)):
+        return refs, points
+    return found, None  # (the clicked points are the copy's)
 
 
 def _off_hidden_body(body, refs):

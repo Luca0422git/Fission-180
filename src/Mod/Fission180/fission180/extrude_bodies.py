@@ -1558,10 +1558,16 @@ class ExtrudeFollower:
             return
         before = bodies.global_shape(base)
         tool = follower_tool(lead, before)
-        if obj.Operation == "Intersect":
-            result = before.common(tool)
-        else:
-            result = before.cut(tool)
+        from . import boolean_guard
+
+        operation = "intersect" if obj.Operation == "Intersect" else "cut"
+        try:  # checked: a cut never adds material... (tried again, else refused)
+            half = boolean_guard.BUDGET // 2  # (recomputed often: fewer points looked at)
+            result = boolean_guard.run(
+                before, [tool], operation, what="Extrude", pieces=False, budget=half
+            )
+        except boolean_guard.BooleanRefused as exc:
+            raise ExtrudeError(str(exc))
         solids = bodies.solids_of(result)
         if not solids:
             if obj.Operation == "Intersect":
