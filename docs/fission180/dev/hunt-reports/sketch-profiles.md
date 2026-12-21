@@ -47,13 +47,10 @@ New modules and checks: `fission180/sketch_open_ends.py`, headless `sketch_profi
 ## Found, not fixed
 
 - **A Sweep / Loft of a sketch's only area breaks when a line or shape is drawn in that sketch
-  later.** While the sketch holds nothing else the step is FreeCAD's own Pipe / Loft, and that
-  one always takes the whole sketch. Now the timeline says what to do (double-click it, OK: it is
-  rebuilt as Fission 180's own step and stays right from then on; checked). Not repaired by
-  itself: either every sweep / loft of a picked area becomes Fission 180's own step, which
-  `sweep_loft_sweep` and `sweep_loft_qa_loft` (P3) forbid by name, or the step is swapped inside a
-  recompute, which changes its name (tried: it builds, but AI tools hold on to step names). Needs
-  a decision. The AI's sweeps and lofts (step rules 5) break the same way.
+  later.** Fixed on 2026-12-21 (`sketch_profile_keep.py`): the step stays FreeCAD's own Pipe / Loft
+  under its own name and is linked to a hidden object with only the picked area's outline as soon
+  as its sketch has other curves. Checks: `sketch_profile_keep_check`, scenario
+  `sketch_sweep_follow`.
 - **An old design whose extrude took the wrong full disc of fix 6** becomes the crescent (what was
   clicked) the next time its sketch is edited. Opening it changes nothing.
 - After E in a sketch that was opened in an empty design, the camera goes back to where it was
