@@ -19,6 +19,12 @@ F  Decal: what is drawn covers the picture's own area, once. On a round side of 
    every 30 degrees (a thin stripe of the picture was on the far side too), moved round by any
    X Distance (it was cut off at the far side and gone at 90 mm), turned, flipped, almost all
    the way round, on a hole's wall; on top of a box rounded all over (it was on the bottom too).
+G  A look on a face stays on it, as in Fusion: a hole drilled through its middle, the part made
+   taller and shorter, a slot that cuts the face in two (both halves), a fillet on its edge, on
+   a box and on an extruded sketch (it went back to the body's look); one half given another
+   look, taken away again; the whole face cut off: no other face takes it; the same after a
+   save and open; undone and redone; a look stored before (a point only) is still found.
+H  A material's density typed as "nan", "inf" or 1e400 is refused; "0,5" is 0.5.
 Prints "hunt check OK|BAD <what>" per check and "hunt check done <n>".
 """
 
@@ -289,8 +295,148 @@ def _f_decals():
                 App.closeDocument(doc_name)
 
 
+def _face_at(step, x, y, z):
+    at = Part.Vertex(V(x, y, z))
+    return [
+        "Face%d" % i for i, f in enumerate(step.Shape.Faces, 1) if f.distToShape(at)[0] < 1e-6
+    ][0]
+
+
+def _painted(body, step):
+    """{(middle of the face): its look's label} of the faces with a look of their own."""
+    from fission180 import appearance, appearance_faces
+
+    found = appearance_faces.looks(body, appearance.get(body)["faces"])[step.Name]
+    out = {}
+    for face, look in zip(step.Shape.Faces, found):
+        if look:
+            c = face.CenterOfMass
+            out[(round(c.x, 1), round(c.y, 1), round(c.z, 1))] = look["label"]
+    return out
+
+
+def _g_face_looks():
+    import json
+    import os
+    import tempfile
+
+    import Sketcher
+
+    from fission180 import appearance as looks
+
+    red = dict(looks.custom((1, 0, 0)), label="red")
+    blue = dict(looks.custom((0, 0, 1)), label="blue")
+    side = "blue"
+
+    def cut(body, kind, name, at, **sizes):
+        step = body.newObject("PartDesign::Subtractive" + kind, name)
+        for prop, value in sizes.items():
+            setattr(step, prop, value)
+        step.Placement.Base = V(*at)
+        body.Document.recompute()
+        return step
+
+    for kind in ("box", "extrude"):
+        doc = App.newDocument("HuntLooks")
+        doc.UndoMode = 1
+        body = doc.addObject("PartDesign::Body", "Body")
+        if kind == "box":
+            base, height = body.newObject("PartDesign::AdditiveBox", "Base"), "Height"
+            base.Length, base.Width, base.Height = 40, 30, 10
+        else:
+            sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+            corners = [V(0, 0, 0), V(40, 0, 0), V(40, 30, 0), V(0, 30, 0)]
+            for i in range(4):
+                sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+            for i in range(4):
+                sketch.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 4, 1))
+            base, height = body.newObject("PartDesign::Pad", "Base"), "Length"
+            base.Profile, base.Length = sketch, 10
+        doc.recompute()
+
+        def shows(step, want, what):
+            got = _painted(body, step)
+            _print(got == want, "G %s: %s: %s" % (kind, what, got))
+
+        doc.openTransaction("Looks")
+        looks.set_faces(body, base, [_face_at(base, 5, 5, 10)], red)
+        looks.set_faces(body, base, [_face_at(base, 40, 15, 5)], blue)
+        doc.commitTransaction()
+        first = {(20, 15, 10): "red", (40, 15, 5): side}
+        shows(base, first, "the top red, a side blue")
+        doc.undo()
+        shows(base, {}, "undone")
+        doc.redo()
+        shows(base, first, "redone")
+        hole = cut(body, "Cylinder", "Hole", (20, 15, -5), Radius=4, Height=60)
+        shows(hole, first, "a hole through the middle of the top")
+        setattr(base, height, 14)
+        doc.recompute()
+        taller = {(20, 15, 14): "red", (40, 15, 7): side}
+        shows(base, taller, "made taller")
+        shows(hole, taller, "made taller, after the hole")
+        if kind == "box":
+            base.Length = 15
+            hole.Placement.Base = V(7.5, 15, -5)
+            doc.recompute()
+            shows(hole, {(7.5, 15, 14): "red", (15, 15, 7): side}, "made shorter")
+            base.Length = 40
+            hole.Placement.Base = V(20, 15, -5)
+        slot = cut(body, "Box", "Slot", (17, -5, 10), Length=6, Width=60, Height=50)
+        halves = {(8.4, 15, 14): "red", (31.6, 15, 14): "red", (40, 15, 7): side}
+        shows(slot, halves, "a slot across the top: both halves")
+        left = _face_at(slot, 2, 2, 14)
+        looks.set_faces(body, slot, [left], blue)
+        one_blue = dict(halves)
+        one_blue[(8.4, 15, 14)] = "blue"
+        shows(slot, one_blue, "one half blue")
+        gone = looks.remove_faces(body, slot, [left])
+        _print(gone == 1, "G %s: that half cleared: %d look" % (kind, gone))
+        shows(slot, {k: v for k, v in halves.items() if k[0] != 8.4}, "the other half red still")
+        path = os.path.join(tempfile.mkdtemp(), "looks.FCStd")
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        body, base, slot = (doc.getObject(n) for n in ("Body", "Base", "Slot"))
+        setattr(base, height, 16)
+        doc.recompute()
+        shows(slot, {(31.6, 15, 16): "red", (40, 15, 8): side}, "saved, opened, made taller")
+        fillet = body.newObject("PartDesign::Fillet", "Fillet")
+        edges = [
+            "Edge%d" % i
+            for i, e in enumerate(slot.Shape.Edges, 1)
+            if (e.CenterOfMass - V(40, 15, 16)).Length < 1e-6
+        ]
+        fillet.Base, fillet.Radius = (slot, edges), 2
+        doc.recompute()
+        shows(fillet, {(30.6, 15, 16): "red", (40, 15, 7): side}, "a fillet between the two")
+        off = cut(body, "Box", "Off", (-10, -10, 8), Length=100, Width=100, Height=50)
+        shows(off, {(40, 15, 4): side}, "the red face all cut off")
+        data = json.loads(body.Fission180Appearance)
+        for entry in data["faces"]:
+            for key in ("step", "name", "was"):
+                entry.pop(key, None)
+        body.Fission180Appearance = json.dumps(data)
+        kept = {e["look"]["label"] for e in data["faces"] if e["look"]["label"] == side}
+        got = _painted(body, slot).get((40, 15, 8))
+        _print(kept == {side} and got == side, "G %s: stored the old way: still %s" % (kind, got))
+        App.closeDocument(doc.Name)
+
+
+def _h_density():
+    from fission180 import material
+
+    for text in ("nan", "inf", "1e400", "-1", "0", "", "heavy"):
+        try:
+            material._checked_density(text)
+            _print(False, "H a density of %r was taken" % text)
+        except material.MaterialError:
+            _print(True, "H a density of %r is refused" % text)
+    _is(material._checked_density("0,5"), 0.5, "H 0,5")
+
+
 def main():
-    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails, _f_decals):
+    for part in (_a_endless, _b_cones, _b_two_cones, _c_interference, _d_draft, _e_trails, _f_decals, _g_face_looks, _h_density):
         try:
             part()
         except Exception as exc:
