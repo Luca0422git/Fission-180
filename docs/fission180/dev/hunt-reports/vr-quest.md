@@ -85,6 +85,31 @@ gave on develop 42c91b20.
 - Dragging sketch points with the laser first looked broken here; that was my script pressing again within
   FreeCAD's double-click time. At a person's speed corners, rims and centres drag, and Undo takes it back.
 
+## Tests run
+
+On the branch with develop 20ace318 merged in:
+
+- `xr_check.sh`: passed; its Quest check: fake 362 checks, 0 failed; leave-exit 25, 0 failed; leave-again 16,
+  0 failed; flat mode 85, 0 failed. Step 8 (characters on Android) was skipped: a piece is missing here.
+- Unit tests: `Ran 6755 tests in 1720.578s`, `FAILED (failures=1, skipped=16)`: test_ai_docs_review
+  test_boilerplate_does_not_fill_the_results. It failed the same way on develop 20ace318 itself.
+- 25 scenarios (all seven vr_*, the sketch ones around the changed files, inspect_measure, view_workspace,
+  components_basic): `all passed`.
+
+With develop 332e032e merged in: Quest check, fake: 376 checks, 0 failed. Units and scenarios were not run again.
+
+**Open: `quest_mode_check.sh --monado` (the real VR module at about 20 frames a second) fails**, 269 checks, 3
+failed: "QM 3 A press(es) on the design: 1 marking menu open" gives 0, QM 4 gives 1, then the wait after five
+presses runs out. The same three fail on develop 42c91b20, before this branch. Cause not looked for; the third A
+press opens nothing. It stops the run, so the steps after it never run there. On their own
+(`FISSION180_QUEST_ONLY=hunt`) this branch's 44 checks pass on Monado, twice in a row. Before that: QH7's Rename
+timed out in 1 of 2 runs, cause not found, and QH1's rectangle failed because the number pad came between the
+hand and its second point (the points moved to the right hand's side). That can happen to a person too: hunt/vr-laser's
+subject. One earlier Monado run also had an exception in j_tooltip_seen (no tooltip found); it did not come again.
+
+For the parent: one push of this branch ended in a merge without `[skip ci]` (f17454a9) and started CI run 50900852357; it was cancelled. 6569b7f6 is a relabelled copy of develop's
+332e032e (same files).
+
 ## Change list
 
 - VR sketching: the laser snaps to the grid lines you see, and the grid gets finer as you zoom in.

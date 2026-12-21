@@ -391,12 +391,45 @@ def base_shape(body, before=None):
     return shape
 
 
+_EDGE_POINTS = []  # [(a shape, its edges' points)]: of the last shapes, newest first
+EDGE_POINTS_KEPT = 6
+
+
+def _edge_points(obj):
+    """For each edge of the body or sketch `obj`, the points a click snaps to: an arc's
+    centre, an open edge's ends. Remembered for the last big shapes: 0.4 s for a body of 5,000
+    edges, and Box, Cylinder, Sphere... ask for it each time they open or change plane."""
+    import Part
+
+    own = obj.Shape  # (Part.getShape makes a new one every time)
+    for known, found in _EDGE_POINTS:
+        if known.isSame(own):
+            return found
+    shape = Part.getShape(obj)
+    if shape.isNull():
+        return []
+    found = []
+    edges = shape.Edges
+    for edge in edges:
+        points = []
+        curve = getattr(edge, "Curve", None)
+        if isinstance(curve, Part.Circle):  # a circle or an arc of one
+            points.append(curve.Center)
+        if not edge.isClosed():
+            verts = edge.Vertexes  # (a new list each time it is read: once, S10-14)
+            points.append(verts[0].Point)
+            points.append(verts[-1].Point)
+        found.append(points)
+    if len(edges) >= 200:
+        _EDGE_POINTS.insert(0, (own, found))
+        del _EDGE_POINTS[EDGE_POINTS_KEPT:]
+    return found
+
+
 def snap_points(doc, frame, limit=4000):
     """The points a click on the plane snaps to, in the plane's own (x, y): its origin
     first, then the corners, line ends and circle centres of the visible bodies and
     sketches that lie on the plane (Fusion snaps to them while placing a shape)."""
-    import Part
-
     inverse = frame.inverse()
     out = [(0.0, 0.0)]
     seen = {(0.0, 0.0)}
@@ -418,17 +451,9 @@ def snap_points(doc, frame, limit=4000):
                 continue
             if not getattr(obj, "Visibility", True) or is_helper(obj):
                 continue
-            shape = Part.getShape(obj)
-            if shape.isNull():
-                continue
-            for edge in shape.Edges:
-                curve = getattr(edge, "Curve", None)
-                if isinstance(curve, Part.Circle):  # a circle or an arc of one
-                    add(curve.Center)
-                if not edge.isClosed():
-                    verts = edge.Vertexes  # (a new list each time it is read: once, S10-14)
-                    add(verts[0].Point)
-                    add(verts[-1].Point)
+            for points in _edge_points(obj):
+                for point in points:
+                    add(point)
                 if len(out) >= limit:
                     break
         except Exception:

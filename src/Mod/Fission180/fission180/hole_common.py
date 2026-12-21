@@ -175,13 +175,16 @@ def has_solid(doc):
     return False
 
 
-def global_shape(obj, short):
-    """Element `short` of `obj` in global coordinates (a copy), or None."""
+def global_shape(obj, short, copy=True):
+    """Element `short` of `obj` in global coordinates (a copy), or None. copy=False, for a
+    caller that only reads it: an element that needs no move is handed back as it is (a
+    copy of the top of a plate with 280 holes took 0.09 s after every click on it)."""
     try:
         element = obj.Shape.getElement(short)
     except Exception:
         return None
-    element = element.copy()
+    if copy:
+        element = element.copy()
     try:
         parent = obj.getParentGeoFeatureGroup()
     except Exception:
@@ -189,6 +192,8 @@ def global_shape(obj, short):
     if parent is not None and obj.TypeId not in ("App::Plane", "App::Line"):
         place = parent.getGlobalPlacement()
         if not place.isIdentity():
+            if not copy:
+                element = element.copy()
             element.transformShape(place.toMatrix())
     return element
 

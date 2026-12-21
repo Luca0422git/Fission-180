@@ -255,7 +255,10 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 "Click a face of a surface body to push or pull it, or an edge to round it."
             )
         else:
-            self.message.setText("Make a solid first (Create Sketch, then Extrude).")
+            from . import sketch_open_ends
+
+            why = sketch_open_ends.why_nothing(self._open_sketches())
+            self.message.setText(why or "Make a solid first (Create Sketch, then Extrude).")
 
     def _surface_shown(self):
         try:
@@ -277,8 +280,15 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
     def feature(self):
         return self.target
 
-    def _shade_profiles(self):
-        """Visible sketch areas are shaded; clicking one starts Extrude on it (Fusion)."""
+    def _open_sketches(self):
+        """With no solid yet: the shown sketches no step uses, for why there is no area."""
+        from . import sketch_open_ends
+
+        if self.tip is not None and not self.tip.Shape.isNull():
+            return []
+        return sketch_open_ends.unused(self._shown_sketches())
+
+    def _shown_sketches(self):
         from . import profile_pick
 
         sketches = []
@@ -288,6 +298,13 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                     sketches.append(obj)
             except Exception:
                 pass
+        return sketches
+
+    def _shade_profiles(self):
+        """Visible sketch areas are shaded; clicking one starts Extrude on it (Fusion)."""
+        from . import profile_pick
+
+        sketches = self._shown_sketches()
         if not sketches:
             return
         tip = self.tip
@@ -307,6 +324,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                     0, lambda: self._to_extrude([(sketch, sub)])
                 ),
                 occluder=occluder,
+                open_ends=self._open_sketches(),
             )
         except Exception as exc:
             warn("profile shading unavailable: %s" % exc)

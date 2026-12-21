@@ -89,8 +89,11 @@ def export_csv(table, path):
     if not path.lower().endswith(".csv"):
         path += ".csv"
     text = csv_text(table_cells(table))
-    with open(path, "w", encoding="utf-8-sig", newline="") as handle:
-        handle.write(text)
+    from . import export
+
+    with export.whole(path, drawing.DrawingError) as part:
+        with open(part, "w", encoding="utf-8-sig", newline="") as handle:
+            handle.write(text)
     log("table %s written to %s (%d rows)" % (table.Label, path, len(table_cells(table)) - 1))
     return path
 

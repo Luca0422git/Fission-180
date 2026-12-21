@@ -546,7 +546,10 @@ def export_step(fp, path):
     if len(solids) != 1:
         raise FlatPatternError("the flat pattern has no solid to export")
     solid = solids[0].copy()
-    solid.exportStep(path)
+    from . import export
+
+    with export.whole(path, FlatPatternError) as part:
+        solid.exportStep(part)
     log("flat pattern STEP: %s (%.3f mm3)" % (path, solid.Volume))
     return path
 
@@ -557,8 +560,11 @@ def export_dxf(fp, path, options=None):
         path += ".dxf"
     outer, interior, bend_list = dxf_entities(fp, options)
     text = fdxf.write(outer, interior, bend_list, options)
-    with open(path, "w", encoding="ascii", errors="replace") as handle:
-        handle.write(text)
+    from . import export
+
+    with export.whole(path, FlatPatternError) as part:
+        with open(part, "w", encoding="ascii", errors="replace") as handle:
+            handle.write(text)
     log(
         "flat pattern DXF: %s (%d outline, %d interior, %d bends)"
         % (path, len(outer), len(interior), len(bend_list))

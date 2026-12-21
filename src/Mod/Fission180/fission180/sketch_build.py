@@ -18,6 +18,7 @@ import FreeCAD as App
 
 from . import sketch_draw_core as core
 from . import sketch_equal_sides
+from . import sketch_split
 from . import sketch_trim_core as tcore
 
 V = App.Vector
@@ -725,7 +726,7 @@ def open_at(sketch, geo, point):
     from . import sketch_geometry
 
     whole = sketch.Geometry[geo].copy()
-    sketch.split(geo, point)
+    sketch_split.split(sketch, geo, point)
     kinds = {
         "Part::GeomCircle": Part.ArcOfCircle,
         "Part::GeomEllipse": Part.ArcOfEllipse,
@@ -757,7 +758,7 @@ def _break_curve(sketch, geo, point):
     if closed:
         start_cut = cut_points[0]
         open_at(sketch, geo, start_cut)  # one arc
-        sketch.split(geo, cut_points[1])
+        sketch_split.split(sketch, geo, cut_points[1])
         # FreeCAD's split joins the second cut and makes the arcs concentric, but leaves
         # the circle's own seam (the first cut) open. Fusion's pieces are separate curves
         # joined where they were cut: both cuts joined, the centres free (with the
@@ -780,7 +781,7 @@ def _break_curve(sketch, geo, point):
         target = _holding(sketch, [geo, sketch.GeometryCount - 1] if count else [geo], p)
         if target is None:
             continue
-        sketch.split(target, p)
+        sketch_split.split(sketch, target, p)
         exact_pieces(sketch, whole, [geo, sketch.GeometryCount - 1])
         count += 1
     return count

@@ -222,6 +222,9 @@ def _resync_later():
     again, once FreeCAD is done with what it was doing."""
     if _state["resync"]:
         return
+    if not getattr(App, "GuiUp", 0):
+        resync()  # (no window: a call left for later never comes, and crashes FreeCAD as it closes)
+        return
     _state["resync"] = True
     try:
         from .compat import QtCore

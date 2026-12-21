@@ -607,9 +607,6 @@ VIEWER_SETTINGS = [
     # Bodies names the component after its body. FreeCAD would rename the second "Body1"
     # to "Body1001" unless duplicate labels are allowed (its own tree copes with them).
     ("User parameter:BaseApp/Preferences/Document", "Bool", "DuplicateLabels", True),
-    # Undo goes back a whole session's work, as in Fusion: FreeCAD keeps 20 steps, a small
-    # part's worth (a design takes the number when it is made or opened).
-    ("User parameter:BaseApp/Preferences/Document", "Int", "MaxUndoSize", 100),
     # Drawings (drawing_ui.py): opening a drawing keeps Fission 180's window; FreeCAD would
     # switch to its TechDraw workbench and turn the Fission 180 interface off.
     ("User parameter:BaseApp/Preferences/Mod/TechDraw/General", "Bool", "SwitchToWB", False),
@@ -625,6 +622,13 @@ VIEWER_SETTINGS = [
     # A dimension's tolerances (drawing_annot.py) at 0.7 of its text, not half: Fusion
     # writes them nearly as large as the value, so they stay readable on paper.
     ("User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "Float", "TolSizeAdjust", 0.7),
+]
+
+# Kept and given back like VIEWER_SETTINGS, but no part of the look (theme_identity compares
+# that list). Undo goes back a whole session's work, as in Fusion: FreeCAD keeps 20 steps, a
+# small part's worth (a design takes the number when it is made or opened).
+DOCUMENT_SETTINGS = [
+    ("User parameter:BaseApp/Preferences/Document", "Int", "MaxUndoSize", 100),
 ]
 
 _saved_qss = None
@@ -985,6 +989,7 @@ def apply():
     try:
         _view_background_entry()
         keep_and_set(VIEWER_SETTINGS)
+        keep_and_set(DOCUMENT_SETTINGS)
     except Exception as exc:
         warn("theme: could not apply viewer settings: %s" % exc)
     try:
@@ -1024,5 +1029,6 @@ def restore():
         warn("theme: could not restore stylesheet: %s" % exc)
     try:
         give_back(VIEWER_SETTINGS)
+        give_back(DOCUMENT_SETTINGS)
     except Exception as exc:
         warn("theme: could not restore viewer settings: %s" % exc)

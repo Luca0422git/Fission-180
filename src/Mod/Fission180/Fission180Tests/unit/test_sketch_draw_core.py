@@ -40,6 +40,18 @@ class MidpointLineTests(unittest.TestCase):
         near(self, b, (0, 7))
         near(self, a, (0, -7))
 
+    def test_typed_angle_holds_with_the_pointer_behind(self):
+        # angle 45 deg typed, the pointer down and to the left: still a line at 45 deg, as long
+        # as the pointer is away along it (it was no point at all, and the tools then drew
+        # the line to the pointer with whatever angle that had)
+        b = core.direction_point((0, 0), (-20, -10), angle=math.radians(45))
+        near(self, b, (15, 15))
+        a, b = core.midpoint_line((0, 0), (-20, -10), angle=math.radians(45))
+        near(self, b, (15, 15))
+
+    def test_typed_angle_square_to_the_pointer_gives_no_point(self):
+        self.assertIsNone(core.direction_point((0, 0), (0, 5), angle=0.0))
+
     def test_no_line_on_the_middle(self):
         self.assertIsNone(core.midpoint_line((1, 1), (1, 1)))
 
@@ -340,10 +352,22 @@ class FreeCADBoxKeys(unittest.TestCase):
         for key in ("5", "-", ".", " ", "", None, "\t"):
             self.assertFalse(core.field_key_starts_name(key, None), key)
 
-    def test_a_letter_after_a_number_is_its_unit(self):
-        for typed in ("12", "12 ", "2.5", "-3"):
-            self.assertFalse(core.field_key_starts_name("m", typed), typed)
+    def test_a_unit_after_a_number_goes_to_the_text_box(self):
+        # FreeCAD's box keeps its own unit behind what is typed: it left "in" out of "2 in"
+        # and made 2 mm (and "20 mm" 20 in in a design in inches)
+        for typed in ("12", "12 ", "2.5", "-3", "1/2"):
+            for key in ("m", "i", "c", '"', "°"):
+                self.assertTrue(core.field_key_starts_name(key, typed), (key, typed))
             self.assertFalse(core.field_key_starts_name("=", typed), typed)
+
+    def test_a_decimal_comma_goes_to_the_text_box(self):
+        # ("20,5" was 205 mm in FreeCAD's box)
+        self.assertTrue(core.field_key_starts_name(",", "20"))
+        self.assertFalse(core.field_key_starts_name(",", None))
+
+    def test_digits_and_operators_after_a_number_stay(self):
+        for key in ("5", ".", "+", "-", "*", "/", " ", "", None):
+            self.assertFalse(core.field_key_starts_name(key, "12"), key)
 
     def test_after_an_operator_a_formula_goes_on(self):
         for typed in ("2 *", "2*", "10 +", "3 -", "8/", "("):

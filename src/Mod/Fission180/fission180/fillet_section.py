@@ -68,7 +68,7 @@ Fission 180 holds at the largest size that fits (Luca's decision, scenario limit
 
 import math
 
-from . import blend, edge_kind, fillet_core, flat_faces
+from . import blend, edge_faces, edge_kind, fillet_core, flat_faces
 from . import merge_faces
 
 TOL = 1e-6
@@ -511,6 +511,36 @@ def _lands(piece, kind):
     return True
 
 
+def _clearly_on(piece, which, point):
+    """True when `point`, straight across from the middle of the piece's edge into its flat face
+    `which`, is on that face for certain: no other edge of the face comes near the way there.
+    Only looked at for a face with many edges, where measuring the distance to the face takes
+    14 ms (six points for each of 320 holes' edges: 26 s before a chamfer was begun). False:
+    not certain, measure it."""
+    known = edge_faces.big(piece.faces[which])
+    if known is None or known.surface.__class__.__name__ != "Plane":
+        return False
+    start, into = piece.frame["point"], piece.frame["into"][which]
+    way = point - start
+    if way.dot(into) <= 0 or way.cross(into).Length > 1e-7 * max(1.0, way.Length):
+        return False
+    if piece.kind == "circle":
+        # out of the circle, the way never meets it again (into a round face it would)
+        if (start - piece.center).dot(into) <= 0:
+            return False
+    elif piece.kind != "line":
+        return False
+    x0, x1 = min(start.x, point.x), max(start.x, point.x)
+    y0, y1 = min(start.y, point.y), max(start.y, point.y)
+    z0, z1 = min(start.z, point.z), max(start.z, point.z)
+    for edge, box in known.boxes():
+        if x1 < box[0] or x0 > box[1] or y1 < box[2] or y0 > box[3] or z1 < box[4] or z0 > box[5]:
+            continue
+        if not edge.isSame(piece.edge):
+            return False
+    return True
+
+
 def misses(kind, shape, item, edges=None):
     """True when it is certain that the blend of `item` ((edge index, size 1, size 2)) has
     nowhere to land: across the middle of the edge, a point of the strip it would cover
@@ -531,6 +561,8 @@ def misses(kind, shape, item, edges=None):
             return False
         for which, point in points:
             face = piece.faces[which]
+            if _clearly_on(piece, which, point):
+                continue
             vertex = Part.Vertex(point)
             if face.distToShape(vertex)[0] <= ON_FACE:
                 continue

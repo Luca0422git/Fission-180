@@ -24,7 +24,9 @@ import time
 import FreeCAD as App
 
 from .. import log, value_limits, warn
-from . import bridge_core, catalog, formulas, geometry_facts, progress, value_fit
+from . import (
+    bridge_core, catalog, formulas, geometry_facts, plain_errors, progress, value_fit
+)
 
 DEFAULT_IDS = {
     "create_sketch": "Sketch",
@@ -115,10 +117,13 @@ class Host:
 
     def save(self, doc, path=None):
         """Save (path None: where it is). Returns the path saved."""
-        if path:
-            doc.saveAs(path)
-        else:
-            doc.save()
+        from .. import design_save
+
+        try:
+            design_save.save(doc, path or None).done()
+        except design_save.SaveError as exc:
+            design_save.drop_stage(exc.stage)
+            raise UserError("The design was not saved: %s." % exc)
         return doc.FileName
 
     def open_design(self, path):
@@ -525,7 +530,9 @@ def _run(tool, args, host, found=None):
     except Exception as exc:  # never let a tool call end Fission 180
         if not _refusal(exc):  # (a selector or a step that cannot be built is a refusal)
             warn("AI tool %s: %s" % (tool, exc))
-        return bridge_core.error_result("Not done (%s): %s" % (tool, _plain(exc)))
+        return bridge_core.error_result(
+            "Not done (%s): %s" % (tool, plain_errors.plain(exc, _plain(exc)))
+        )
 
 
 def _refusal(exc):
@@ -828,6 +835,7 @@ class Context:
                 )
             elif not _refusal(exc):
                 warn("AI %s: %s" % (self.tool, text))
+                text = plain_errors.plain(exc, text)
             if text.startswith("There is no parameter named"):
                 text = text.rstrip(".") + " (list_parameters lists the parameters there are)."
             return _clean(text), isinstance(exc, _NoChange)

@@ -27,7 +27,7 @@ apart (no tidy-up of faces in one plane: it would merge them again).
 
 import FreeCAD as App
 
-from . import bodies, curves
+from . import bodies, curves, presspull_core
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "SplitFace"
@@ -564,6 +564,88 @@ def direction_of(ref):
     return None
 
 
+def _crossing_edges(face, surface, drawn=None):
+    """Where ``surface`` crosses ``face``. OpenCASCADE's section of two curved surfaces can be a
+    string of straight bits up to 0.12 mm off them (a round tool through a round wall: the
+    split part then failed every check, and its volume was 18 mm3 out). There a sketch's
+    curves (``drawn``: (the curves, the sketch's normal)) are projected onto the face, which is
+    the same line and exact; for other tools a smooth curve is laid through the
+    section's points."""
+    import Part
+
+    edges = list(face.section(surface).Edges)
+    if all(not _broken_line(e) for e in edges):
+        return edges
+    if drawn is not None:
+        try:
+            found = []
+            for curve in drawn[0]:
+                projected = face.makeParallelProjection(curve, drawn[1])
+                if not projected.isNull():
+                    found += list(projected.Edges)
+            if found:
+                return found
+        except Exception:
+            pass
+    return [_smooth_line(e, face, surface) if _broken_line(e) else e for e in edges]
+
+
+def _smooth_line(edge, face, tool):
+    """The smooth curve along a section made of straight bits: points evenly along it, each put
+    on both surfaces (they were up to 0.015 mm off), more of them until the curve between them
+    keeps to both surfaces as well."""
+    import Part
+
+    middle = Part.Vertex(_mid(edge))
+    a = face.Surface
+    b = min(tool.Faces, key=lambda f: f.distToShape(middle)[0]).Surface
+    best = None
+    try:
+        for count in (60, 200, 600):
+            points = edge.discretize(count)
+            if len(points) < 4:
+                break
+            points = [_on_both(p, a, b) for p in points]
+            curve = Part.BSplineCurve()
+            curve.interpolate(points)
+            made = curve.toShape()
+            off = max(
+                (p - s.value(*s.parameter(p))).Length
+                for p in made.discretize(3 * count + 1)
+                for s in (a, b)
+            )
+            if best is None or off < best[0]:
+                best = (off, made)
+            if off < 1e-6:
+                break
+    except Exception:
+        pass
+    if best is None or best[0] > 1e-3:
+        return edge
+    return best[1]
+
+
+def _on_both(point, a, b):
+    """The point of the crossing of surfaces a and b next to ``point`` (projected onto one and
+    the other in turn); ``point`` itself when that leads nowhere."""
+    p = point
+    for _step in range(60):
+        q = b.value(*b.parameter(a.value(*a.parameter(p))))
+        if (q - p).Length < 1e-10:
+            return q if (q - point).Length < 0.1 else point
+        p = q
+    return p if (a.value(*a.parameter(p)) - p).Length < 1e-7 else point
+
+
+def _mid(edge):
+    return edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+
+
+def _broken_line(edge):
+    curve = edge.Curve
+    return type(curve).__name__ == "BSplineCurve" and curve.Degree == 1 and curve.NbPoles > 2
+
+
 def split_edges(faces, options, around):
     """The new edges on ``faces`` (design coordinates) that split them."""
     import Part
@@ -573,17 +655,18 @@ def split_edges(faces, options, around):
     found = []
     if kind == "surface":
         surface = tool_surface(tool, bool(options["extend"]), around)
+        drawn = None
+        if tool[0].TypeId == "Sketcher::SketchObject" and not options["extend"]:
+            drawn = (tool_curves(tool), _sketch_normal(tool[0]))
         for face in faces:
             try:
-                section = face.section(surface)
+                found += _crossing_edges(face, surface, drawn)
             except Exception as exc:
                 raise SplitFaceError("The splitting tool cannot be crossed with a face: %s" % exc)
-            found += list(section.Edges)
     else:
         curves_ = tool_curves(tool)
         if not curves_:
             raise SplitFaceError("The splitting tool has no curves to project.")
-        wire = Part.makeCompound(curves_)
         for face in faces:
             try:
                 if kind == "vector":
@@ -593,15 +676,44 @@ def split_edges(faces, options, around):
                             "Pick the direction: a straight edge, a flat face, a plane or an "
                             "axis."
                         )
-                    projected = face.makeParallelProjection(wire, direction)
+                    # curve by curve: OpenCASCADE projects an edge or a wire, never several
+                    # curves in one compound ("projected shape is neither wire nor edge":
+                    # Along Vector refused everything)
+                    for curve in curves_:
+                        projected = face.makeParallelProjection(curve, direction)
+                        if not projected.isNull():  # (null: it misses the face)
+                            found += list(projected.Edges)
                 else:
-                    projected = face.project(curves_)
+                    found += list(face.project(curves_).Edges)
             except SplitFaceError:
                 raise
             except Exception as exc:
                 raise SplitFaceError("The tool cannot be projected onto a face: %s" % exc)
-            found += list(projected.Edges)
     return [e for e in found if e.Length > 1e-6]
+
+
+def _dividing(base, result):
+    """The drawn edges of ``result`` that divide a face, when some do not: a line that ends in
+    the middle of a face leaves an edge with the same face on both sides, which no later step
+    can work with. None when every drawn edge divides."""
+    import Part
+
+    outline = Part.makeCompound(base.Edges)
+    kept, loose, seen = [], False, []
+    for edge in result.Edges:
+        if edge.Length < 1e-6 or any(edge.isSame(e) for e in seen):
+            continue
+        if outline.distToShape(Part.Vertex(_mid(edge)))[0] < 1e-6:
+            continue
+        seen.append(edge)
+        sides = result.ancestorsOfType(edge, Part.Face)
+        if len(sides) == 1 and not edge.isSeam(sides[0]):
+            loose = True
+        elif sides:
+            kept.append(edge)
+        else:
+            loose = True  # an edge of no face
+    return kept if loose else None
 
 
 def split(base, faces, options):
@@ -615,7 +727,19 @@ def split(base, faces, options):
             "turn on Extend Splitting Tool, or try another Split Type."
         )
     try:
-        result, _map = base.generalFuse([Part.makeCompound(edges)])
+        for _try in range(4):
+            result, _map = base.generalFuse([Part.makeCompound(edges)])
+            dividing = _dividing(base, result)
+            if dividing is None:
+                break
+            edges = dividing  # (again without the loose ends: a stub can hang on a stub)
+            if not edges:
+                raise SplitFaceError(
+                    "The splitting tool ends in the middle of the face, so it does not divide "
+                    "it. Draw it right across, or turn on Extend Splitting Tool."
+                )
+    except SplitFaceError:
+        raise
     except Exception as exc:
         raise SplitFaceError("The faces cannot be split there: %s" % exc)
     if not base.Solids:
@@ -626,6 +750,14 @@ def split(base, faces, options):
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if not out.isValid():
         raise SplitFaceError("Splitting the faces gave an invalid solid. Try another tool.")
+    if any(type(e.Curve).__name__ == "BSplineCurve" for e in edges) and (
+        presspull_core._clean(base) and not presspull_core._clean(out)
+    ):
+        # (a ball or a cone across the seam of a round wall: half of the cut-out face missing)
+        raise SplitFaceError(
+            "OpenCASCADE cannot divide this round face cleanly with that tool. Split with a "
+            "sketch of the outline instead (Along Vector)."
+        )
     if len(out.Faces) <= len(base.Faces):
         raise SplitFaceError(
             "The splitting tool only touches the faces' edges: nothing to split. Pick a tool "

@@ -35,7 +35,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, os_files, warn
+from . import bodies, edge_faces, log, os_files, warn
 from . import manufacture_core as core
 from . import manufacture_leads
 from . import merge_faces
@@ -835,10 +835,9 @@ def find_holes(shape):
             for candidate in face.Edges:
                 curve = candidate.Curve
                 if curve.TypeId == "Part::GeomCircle" and abs(curve.Radius - r) < 1e-4:
-                    for i, other in enumerate(shape.Edges, 1):
-                        if other.isSame(candidate):
-                            edge = "Edge%d" % i
-                            break
+                    number = edge_faces.edge_number(shape, candidate)
+                    if number is not None:
+                        edge = "Edge%d" % number
                 if edge:
                     break
             if edge:
@@ -2410,8 +2409,12 @@ def post_groups(
         folder = os.path.dirname(os.path.abspath(path))
         if not os.path.isdir(folder):
             raise CamError("The output folder does not exist: %s" % folder)
-        with open(path, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(gcode)
+        from . import export
+
+        # (whole or not at all: half a program would stop, or crash, a machine half-way)
+        with export.whole(path, CamError) as part:
+            with open(part, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(gcode)
         out["file"] = os.path.abspath(path)
         log("posted %s (%s, %d lines) to %s" % (label, post, out["check"]["lines"], out["file"]))
     return out
@@ -2664,8 +2667,11 @@ def setup_sheet(setup, path=None):
     }
     text = core.setup_sheet_html(data)
     if path:
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(text)
+        from . import export
+
+        with export.whole(path, CamError) as part:
+            with open(part, "w", encoding="utf-8") as handle:
+                handle.write(text)
         log("setup sheet of %s written to %s" % (setup.Label, path))
     return text
 

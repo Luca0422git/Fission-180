@@ -10458,7 +10458,7 @@
   },
   "note": "the program for a Grbl router, checked",
   "answer": {
-   "text": "Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 106 lines, 2 operations): the checker found no problem. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.\n{\n \"file\": \"/home/me/fission180/plate.nc\",\n \"post\": \"Grbl\",\n \"units\": \"mm\",\n \"program\": \"1001\",\n \"operations\": [\"Face1\", \"2D Contour1\"],\n \"check\": {\n  \"problems\": [],\n  \"notes\": [],\n  \"units\": \"mm\",\n  \"min_z\": -11.0,\n  \"max_z\": 15.0,\n  \"bounds_xy\": [-1.0, -1.0, 105.0, 65.0],\n  \"tools\": [],\n  \"lines\": 106\n }\n}",
+   "text": "Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 108 lines, 2 operations): the checker found no problem. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.\n{\n \"file\": \"/home/me/fission180/plate.nc\",\n \"post\": \"Grbl\",\n \"units\": \"mm\",\n \"program\": \"1001\",\n \"operations\": [\"Face1\", \"2D Contour1\"],\n \"check\": {\n  \"problems\": [],\n  \"notes\": [],\n  \"units\": \"mm\",\n  \"min_z\": -11.0,\n  \"max_z\": 15.0,\n  \"bounds_xy\": [-1.0, -1.0, 105.0, 65.0],\n  \"tools\": [],\n  \"lines\": 108\n }\n}",
    "is_error": false
   }
  },

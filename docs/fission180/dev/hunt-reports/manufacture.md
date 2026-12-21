@@ -128,20 +128,48 @@ and text values.
   Geometry tab". For hole operations the "N of the picks are gone" warning was overwritten; kept now.
 - Commit: 15e84d54.
 
+### 13. The window's Simulate never said when the tool cut into the part
+- **Reproduce:** a Slot along a pocket floor's edges (half the tool in the walls), Simulate, To End:
+  "No rapid move went into the stock, and no shoulder, shaft or holder did." Only the AI's
+  Simulate compared the result with the part.
+- **Fix:** at the end of a simulation the player compares the stock with the part once (the AI's
+  comparison, now shared: `manufacture.part_heights` / `compare_with_part`) and says "The tool cut
+  into the part: up to 5 mm deep over 25.7 mm2, the deepest at (...). Check the operations' picks,
+  heights and stock to leave" (2D Chamfer, Trace and Engrave cut edges on purpose: it says so), or
+  that nothing was cut into the part. The player grows with its message (the safety note under it
+  was cut off). About 0.4 s once, at the end.
+- Commit: d3f27c5d. New GUI scenario `cam_sim_part_check`.
+
+### 14. Slot followed only its first two picks
+- **Reproduce:** Slot with the four top edges of a pocket: one diagonal cut across its corner.
+- **Why:** FreeCAD's Slot reads only the first two picks (one: along it; two: from the middle of one
+  to the other) and drops the rest.
+- **Fix:** each pick is its own slot, along it. Old Slot toolpaths show out of date.
+- Commits: f890e50d, 66782733.
+
+### 15. 2D Contour: FreeCAD's error for one edge; Machine the Other Side into the part
+- **Reproduce:** 2D Contour on one edge of the outline: "Profile.ERROR: Check edge selection and
+  Final Depth requirements for profiling open edge(s)". 2D Contour of the outline (or a hole) with
+  Machine the Other Side ticked: a 20 mm deep cut all round the part, no word.
+- **Fix:** the first says FreeCAD follows an open edge only down from it, and what to do (a lower
+  Bottom Height, or the whole loop); with the Bottom 2 mm lower it is cut on the waste side. The
+  second is refused with why (Fission 180 finds the waste side from the solid).
+- Commit: 65f3cce2.
+
 ## Tests added
 - `Fission180Tests/unit/test_manufacture_hunt.py` (no FreeCAD): the chamfer angle, the drill's
   start height (cycle, safe height, tapping), Tapping's lifted rapid, the impossible numbers.
   7 of its first 8 tests failed on the code before the fixes.
   Later: tool-number clashes of one name, metric-only posts, the tool-change stops (16 tests).
 - `Fission180Tests/headless/manufacture_hunt_check.py`, run by
-  `Fission180Tests/unit/test_manufacture_hunt_freecad.py` (real FreeCAD 1.1.4, no window): 47
+  `Fission180Tests/unit/test_manufacture_hunt_freecad.py` (real FreeCAD 1.1.4, no window): 53
   checks: every bug above made, simulated and compared with the part. Run on the old code (the
   fix taken out): the stale-moves, preceding-setup and dish-rim checks fail.
 - `Fission180Tests/gui/scenarios/book_cam_program.py`: its Grbl program now has one named tool and
   two tool-change stops (was: three "M6 T" comments).
 
 ## Suites run
-- `manufacture_hunt_check`: hunt check done 47, no BAD.
+- `manufacture_hunt_check`: hunt check done 53, no BAD.
 - GUI scenarios (xvfb): ai_workspace_manufacture 45, book_cam_book_projects 69, book_cam_feeds 77,
   book_cam_operations 88, book_cam_orientation 35, book_cam_refusals 50, book_cam_setup 62,
   cam_contour_tabs_comp 41, replay_manufacture 97: PASS; book_cam_program failed on its old count
@@ -155,7 +183,20 @@ and text values.
   245 passed, 6 skipped.
 - The full unit suite (`run_tests.sh --only unit`) ran 5,344 tests OK before the run's 30-minute
   limit in this sandbox stopped it; its only failure was the new check's own case count (fixed).
-- Headless AI tools and documentation examples: see the end of this file.
+- Final round, on the last code (nothing edited while each ran):
+  - headless AI tools (`Fission180Tests/headless/runner.py`, a clean profile): 1099 calls,
+    0 failed, 224 tools called, 0 missing (its workspace_tools includes the parent session's
+    intermittent Setup2 "104 x 64 x 10").
+  - documentation examples (`docs_runner.py`): 259 items, 0 failed. The `cam_post` example was
+    recorded again (FISSION180_DOCS_RECORD=1): its Grbl program is 108 lines, not 106 (the
+    tool-change stop), then `make_ai_docs.py`.
+  - GUI scenarios: ai_workspace_manufacture 45, book_cam_book_projects 69, book_cam_feeds 77,
+    book_cam_operations 88, book_cam_orientation 35, book_cam_program 106, book_cam_refusals 50,
+    book_cam_setup 62, cam_contour_tabs_comp 41, cam_sim_part_check 7, replay_manufacture 97:
+    all PASS.
+  - Not run here: the whole unit suite to its end (over this sandbox's 30-minute limit for one
+    background command; 5,344 tests passed before the stop in the first round) and the GUI
+    scenarios outside Manufacture: CI runs them.
 
 ## Still open
 - Operations on a part whose top is lower than the stock (a boss, a stepped part) still go through
@@ -171,6 +212,14 @@ and text values.
   changed. Centroid's, Marlin's and RRF's programs have no end word (M2 / M30): the checker notes it.
 - Tool changes stop at the Clearance Height (15 mm over the part by default); a person may want to
   raise it to change a tool by hand.
+
+- Trace and Engrave cut 0.5 to 1 mm under the picked edge by design (their default Bottom Height
+  is the selection minus 1 / 0.5 mm): on a model's edge that cuts the part. Documented behaviour,
+  not changed; Simulate now says so when it happens.
+- 2D Contour of a loop whose edges do not make a clean wire (5 edges at a pocket's floor where a
+  dish touches it) fails with "FreeCAD's CAM could not compute it" (FreeCAD: "Failed to create face
+  from wire"). Picked by a click, the loop is chained correctly; only an odd hand-made pick list
+  gets here.
 
 ## CHANGELOG lines
 - Manufacture Drill: holes lower than the part's top (under stock) are drilled from over the stock,
@@ -195,3 +244,8 @@ and text values.
 - Manufacture Parallel: no longer cuts a little into sharp rims (a dish's edge).
 - Manufacture: after a design change takes the picked faces away, Generate says so ("pick again")
   instead of "Nothing is selected".
+
+- Manufacture Simulate: the player says when a toolpath cut into the part, how deep and where.
+- Manufacture Slot: follows every picked edge (it followed only the first two).
+- Manufacture 2D Contour: one edge alone gets a plain reason and what to do; Machine the Other Side
+  on the part's outline is refused instead of cutting into the part.

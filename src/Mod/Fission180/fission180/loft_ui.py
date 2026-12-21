@@ -729,6 +729,8 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         `point`, or None."""
         import Part
 
+        from . import edge_faces
+
         if point is None:
             return None
         view = Gui.ActiveDocument.ActiveView
@@ -740,12 +742,11 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         face = obj.Shape.getElement(short)
         best, near = None, reach
         for edge in face.Edges:
-            for i, candidate in enumerate(obj.Shape.Edges):
-                if not candidate.isSame(edge):
-                    continue
-                d = extrude._to_global(edge, obj).distToShape(Part.Vertex(point))[0]
-                if d <= near:
-                    best, near = "Edge%d" % (i + 1), d
+            d = extrude._to_global(edge, obj).distToShape(Part.Vertex(point))[0]
+            if d <= near:
+                number = edge_faces.edge_number(obj.Shape, edge)
+                if number is not None:
+                    best, near = "Edge%d" % number, d
         return best
 
     def _own_body(self, obj):

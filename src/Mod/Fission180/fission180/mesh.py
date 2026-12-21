@@ -274,12 +274,16 @@ def analyze(mesh, self_intersections=False):
 
 
 def _inside_out(mesh, info):
-    """The analysis' "inside_out": the closed body faces in, and "inside_out_parts": how many
+    """The analysis' "flat" (closed, but the faces lie on each other and enclose nothing),
+    "inside_out": the closed body faces in, and "inside_out_parts": how many
     of its separate parts do when others do not."""
-    info["inside_out"] = bool(info["closed"] and info["volume"] < 0)
+    size = size_of(mesh)
+    info["flat"] = bool(info["closed"] and abs(info["volume"]) <= 1e-9 * size**3)
+    info["inside_out"] = bool(info["closed"] and not info["flat"] and info["volume"] < 0)
     if info["closed"] and info["shells"] > 1:
         parts = list(mesh.getSeparateComponents())
         turn = len(_inside_out_parts(parts))
+        info["flat"] = info["flat"] and all(volume(p) <= 1e-9 * size**3 for p in parts)
         info["inside_out"] = turn == len(parts)
         info["inside_out_parts"] = 0 if info["inside_out"] else turn
 
@@ -1195,7 +1199,8 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
         normal = core.scale(normal, -1.0)
     points, facets = _arrays(mesh)
     height = (points - np.array(origin)) @ np.array(normal)  # above (+) or below the plane
-    eps = 1e-9 * max(1.0, mesh.BoundBox.DiagonalLength)
+    # (nearer than a mesh's own numbers are exact, single precision: a sliver of no volume)
+    eps = max(1e-9, 5e-7 * mesh.BoundBox.DiagonalLength)
     if not (height > eps).any() or not (height < -eps).any():
         raise MeshError(
             "The plane does not cut the body: it lies wholly on one side. Move the plane "
@@ -2757,6 +2762,8 @@ def set_pending(obj, edit):
 def facing(mesh):
     """The first face's direction: turned faces (Reverse Normal, Repair) keep every count, the
     area and the box. (One face copied out: 1 ms on 204,000 faces, mesh.Facets 40.)"""
+    if not mesh.CountFacets:
+        return None  # (a new step's mesh is empty: asked for its first face FreeCAD crashes)
     try:
         n = mesh.meshFromSegment([0]).Facets[0].Normal
         return (round(n[0], 6), round(n[1], 6), round(n[2], 6))

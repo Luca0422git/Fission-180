@@ -528,6 +528,21 @@ def _seam_curve_info(info):
         return None
 
 
+_CORNERS = []  # [(a shape, its corners' points)]: the last ones clicked
+
+
+def _corner_points(shape):
+    """[the point of Vertex1, of Vertex2, ...], remembered for the last shapes (0.1 s for
+    3,400 corners, at every click on the part)."""
+    for known, points in _CORNERS:
+        if known.isSame(shape):
+            return points
+    points = [vertex.Point for vertex in shape.Vertexes]
+    _CORNERS.insert(0, (shape, points))
+    del _CORNERS[2:]
+    return points
+
+
 def _seam_click(view, gl, pos, info):
     """_seam_curve_info for what FreeCAD's click selects here. FreeCAD's click picks within its
     pick radius and points win there, while getObjectInfo at the pixel (even with that radius)
@@ -549,8 +564,8 @@ def _seam_click(view, gl, pos, info):
         x, y = _coin_pixel(gl, pos)
         reach = _pick_radius() * max(gl.devicePixelRatioF(), 1.0)
         outer = obj.getGlobalPlacement().multiply(obj.Placement.inverse())
-        for i, vertex in enumerate(obj.Shape.Vertexes):
-            spot = view.getPointOnViewport(outer.multVec(vertex.Point))
+        for i, point in enumerate(_corner_points(obj.Shape)):
+            spot = view.getPointOnViewport(outer.multVec(point))
             if math.hypot(spot[0] - x, spot[1] - y) > reach:
                 continue
             found = dict(info)
