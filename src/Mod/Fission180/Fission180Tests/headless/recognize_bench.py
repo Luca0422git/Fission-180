@@ -1246,9 +1246,11 @@ def bench_contract():
         if split and os.path.exists(split):
             # its outer wall in 41 pieces was read as a fillet whose defeaturing ran out of
             # memory and crashed FreeCAD; its bore crossed by 13 slots took 3 minutes
-            began = time.time()
+            from Fission180Tests.headless import work_clock
+
+            began = work_clock.start()
             out = answers(Part.read(split).Solids[0])
-            spent = time.time() - began
+            spent = work_clock.since(began)
             check(spent < 30.0, "the split-wall part took %.1f s" % spent)
             radii = [f.get("radius") for f in (out or {}).get("features", [])]
             check(30.0 not in radii, "its split outer wall was read as a fillet")
