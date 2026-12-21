@@ -24,7 +24,9 @@ from . import log, warn
 from . import transactions
 from . import sketch_build as build
 from . import sketch_draw as draw
+from . import sketch_equal_sides
 from . import sketch_infer_core as icore
+from . import sketch_split
 from . import sketch_trim_core as tcore
 
 
@@ -380,8 +382,11 @@ class Extend(_CurveTool):
             from . import sketch_spline_edit
 
             try:
-                return build.extend_curve(self.sketch, geo, plan)
-            except sketch_spline_edit.SplineEditError as exc:
+                uses = _formula_uses(self.sketch)
+                changed = build.extend_curve(self.sketch, geo, plan)
+                _refuse_taken(self.sketch, uses)
+                return changed
+            except (sketch_spline_edit.SplineEditError, TrimRefused) as exc:
                 refused.append(str(exc))
                 return False
 
@@ -434,12 +439,23 @@ class Break(_CurveTool):
             return
         point = press_snap.raw
         result = {"cuts": 0}
+        refused = []
 
         def work():
+            uses = _formula_uses(self.sketch)
             result["cuts"] = build.break_curve(self.sketch, geo, point)
+            try:
+                _refuse_taken(self.sketch, uses)
+            except TrimRefused as exc:
+                refused.append(str(exc))
+                return False
             return result["cuts"] > 0
 
         if not self._edit("Break", work):
+            if refused:
+                self.say("Break: %s." % refused[0])
+                self.preview.clear()
+                return
             self.say("Break: nothing crosses this curve here, so there is nowhere to break it.")
         else:
             self.counted(1)
@@ -764,7 +780,7 @@ def _readd(sketch, old, spec, expression):
     if not old.IsActive:
         sketch.setActive(index, False)
     if expression:
-        path = ".Constraints.%s" % old.Name if old.Name else "Constraints[%d]" % index
+        path = "Constraints[%d]" % index  # (by its name fails for one with a dot)
         try:
             sketch.setExpression(path, expression)
         except Exception as exc:
@@ -772,6 +788,17 @@ def _readd(sketch, old, spec, expression):
                 "Trim: the dimension %s no longer follows %s (%s)"
                 % (old.Name or index, expression, exc)
             )
+
+
+def _partner_of(specs, geo, pos):
+    """The first point coincident with the end (geo, pos) (the one FreeCAD's
+    delConstraintOnPoint moves its ties to), or None. specs: the constraints as _tuple."""
+    for c in specs:
+        if c[0] == "Coincident" and (c[1], c[2]) == (geo, pos):
+            return c[3], c[4]
+        if c[0] == "Coincident" and (c[3], c[4]) == (geo, pos):
+            return c[1], c[2]
+    return None
 
 
 def _cut_back_plan(sketch, geo, pos, point):
@@ -790,14 +817,7 @@ def _cut_back_plan(sketch, geo, pos, point):
     else:
         new.setParameterRange(t, g.LastParameter)
     specs = [_tuple(c) for c in sketch.Constraints]
-    partner = None  # FreeCAD's delConstraintOnPoint: the first point coincident with the end
-    for c in specs:
-        if c[0] == "Coincident" and (c[1], c[2]) == (geo, pos):
-            partner = (c[3], c[4])
-            break
-        if c[0] == "Coincident" and (c[3], c[4]) == (geo, pos):
-            partner = (c[1], c[2])
-            break
+    partner = _partner_of(specs, geo, pos)
 
     def on_removed(_index, ref):
         try:
@@ -836,9 +856,15 @@ def _cut_back(sketch, geo, pos, point):
     Horizontal came back as the last constraint). The end's coincidences move to the point
     that stays there (FreeCAD's delConstraintOnPoint), so the curves meeting there stay
     joined."""
+    new, plan, partner = _cut_back_plan(sketch, geo, pos, point)
+    _change_end(sketch, geo, pos, new, plan, partner)
+
+
+def _change_end(sketch, geo, pos, new, plan, partner):
+    """Curve `geo` becomes `new` (another end `pos`), its constraints as `plan` and `partner`
+    say (_cut_back_plan)."""
     from . import sketch_geometry
 
-    new, plan, partner = _cut_back_plan(sketch, geo, pos, point)
     cons = list(sketch.Constraints)
     replaced = [
         (cons[i], plan[i], _expression(sketch, i, cons[i].Name)) for i in sorted(plan)
@@ -873,13 +899,106 @@ def _coincidences_to_partner(sketch, geo, pos):
             continue
         index = sketch.addConstraint([old])[0]
         if expression:
-            path = ".Constraints.%s" % old.Name if old.Name else "Constraints[%d]" % index
+            path = "Constraints[%d]" % index  # (by its name fails for one with a dot)
             try:
                 sketch.setExpression(path, expression)
             except Exception as exc:
                 warn("Trim: %s no longer follows %s (%s)" % (old.Name or index, expression, exc))
         log("Trim: %s %s kept (FreeCAD's delConstraintOnPoint had dropped it)"
             % (old.Type, old.Name or "#%d" % index))
+
+
+@sketch_equal_sides.kept
+def extend_end(sketch, geo, pos, point, other, increment):
+    """End `pos` of line or arc `geo` grows to `point` ((x, y)) on curve `other` and is tied to
+    it; `increment`: how far (mm, an arc: radians). Nothing else moves. What was joined to the
+    end stays where it is, on the curve that now runs on past it; a length of the line is
+    measured to it, or goes when nothing is there (as a cut end does: _cut_back). FreeCAD's
+    own extend dragged every curve joined to the end along (a polygon's by 11 mm), left a
+    dimensioned line in conflict with its length, and changed the curve outside the undo
+    step, so a refused Extend stayed half done (the bug hunt of 2026-12-21). Raises
+    SplineEditError when another curve would move or the end does not stay there."""
+    import FreeCAD as App
+    import Part
+    import Sketcher
+
+    from . import sketch_geometry
+    from .sketch_spline_edit import SplineEditError
+
+    g = sketch.Geometry[geo]
+    target = App.Vector(point[0], point[1], 0)
+    if g.TypeId == "Part::GeomLineSegment":
+        kind = "line"
+        new = Part.LineSegment(*((target, g.EndPoint) if pos == START else (g.StartPoint, target)))
+    else:
+        kind = "arc"
+        new = g.copy()
+        first, last = g.FirstParameter, g.LastParameter
+        if pos == START:
+            new.setParameterRange(first - increment, last)
+        else:
+            new.setParameterRange(first, last + increment)
+    corner = g.StartPoint if pos == START else g.EndPoint
+    before = snapshot(sketch, skip={geo})
+    sketch.solve()
+    flagged = len(_flagged(sketch, partly=False))
+    met = sketch.Geometry[other] if other >= 0 else list(sketch.ExternalGeo)[-other - 1]
+    joins = [(other, p) for p, q in _ends(met) if (q - target).Length < EXACT] + [(other, 0)]
+    specs = [_tuple(c) for c in sketch.Constraints]
+    partner = _partner_of(specs, geo, pos)
+    plan = tcore.cut_back_plan(specs, geo, pos, kind, partner, lambda _i, _e: False)
+    # a reference dimension holds nothing: it stays and shows the new length
+    plan = {i: new_spec for i, new_spec in plan.items() if sketch.Constraints[i].Driving}
+    _change_end(sketch, geo, pos, new, plan, partner)
+    if partner is not None:
+        spec = Sketcher.Constraint("PointOnObject", partner[0], partner[1], geo)
+        health = _health(sketch)
+        index = sketch.addConstraint([spec])[0]
+        if not tcore.join_fits(index, health, _health(sketch)):
+            sketch.delConstraint(index, True)
+    _join(sketch, geo, pos, joins)
+    code = sketch.solve()
+    if code != 0 or len(_flagged(sketch, partly=False)) > flagged:
+        raise SplineEditError("the constraints on this curve do not let it grow")
+    now = sketch.Geometry[geo]
+    if ((now.StartPoint if pos == START else now.EndPoint) - target).Length > EXACT:
+        raise SplineEditError("this end is held where it is by a constraint: it cannot grow")
+    if moved_curves(sketch, before):
+        raise SplineEditError("extending this curve would move other curves")
+    log(
+        "Extend: curve %d grown from %s to %s" % (geo + 1, _xy_text(corner), _xy_text(target))
+    )
+    return True
+
+
+def _open_circle(sketch, geo, g, t0, t1):
+    """Circle `geo` (`g`) becomes the arc left when its piece from t0 to t1 goes: the same
+    curve, so its diameter, its centre's place, Equal, Tangent... stay on it. Two splits left
+    them on the piece that goes: a trimmed circle had no diameter any more (the bug hunt of
+    2026-12-21). A point held on the stretch that goes is let go, as _cut_back does."""
+    import math
+
+    import Part
+
+    from . import sketch_geometry
+
+    turn = 2.0 * math.pi
+    span = t1 - t0
+
+    def on_removed(_index, ref):
+        try:
+            at = g.parameter(sketch.getPoint(ref[0], ref[1]))
+        except Exception:
+            return False
+        eps = EXACT / g.Radius
+        return eps < (at - t0) % turn < span - eps
+
+    specs = [_tuple(c) for c in sketch.Constraints]
+    plan = tcore.cut_back_plan(specs, geo, END, "arc", None, on_removed)
+    gone = sorted(i for i, spec in plan.items() if spec is None)
+    if gone:
+        sketch.delConstraints(gone, False, True)
+    sketch_geometry.set_geometry(sketch, {geo: Part.ArcOfCircle(g, t1, t0 + turn)})
 
 
 def _index_of(sketch, tag):
@@ -908,15 +1027,8 @@ def _trim_exact(sketch, geo, g, found):
 
     head = tail = None  # (index, pos) of the ends left at p0 / p1
     if closed:
-        # a full circle: split at p0 makes one arc from p0 round to p0; split at p1 then
-        # gives [p0, p1] (the piece, at `geo`) and [p1, p0] (kept)
-        sketch.split(geo, p0)
-        sketch.split(geo, p1)
-        rest = sketch.Geometry[sketch.GeometryCount - 1].Tag
-        sketch.delGeometries([geo])
-        at = _index_of(sketch, rest)
-        if at is not None:
-            head, tail = (at, END), (at, START)
+        _open_circle(sketch, geo, g, t0, t1)  # (from p1 round to p0)
+        head, tail = (geo, END), (geo, START)
     else:
         first, last = g.FirstParameter, g.LastParameter
         c0 = t0 > first + 1e-9
@@ -925,7 +1037,7 @@ def _trim_exact(sketch, geo, g, found):
             sketch.delGeometries([geo])
             return
         if c0 and c1:
-            sketch.split(geo, p1)  # geo = [first, p1], the new last curve = [p1, last]
+            sketch_split.split(sketch, geo, p1)  # geo = [first, p1], the new last curve = [p1, last]
             tail = (sketch.GeometryCount - 1, START)
             _cut_back(sketch, geo, END, p0)
             head = (geo, END)
@@ -1084,15 +1196,47 @@ def _keep_twins_on(sketch, held, pieces):
         log("Trim: kept on the curve it lies along: %s" % ", ".join(made))
 
 
+@sketch_equal_sides.kept
 def trim_piece(sketch, geo, point):
     """_trim_piece, with a point held at the middle of the arc being cut let go first and
     held again only where it is still at the middle of what is left (sketch_arc_middle)."""
     from . import sketch_arc_middle
 
+    uses = _formula_uses(sketch)
     records = sketch_arc_middle.release(sketch, [geo])
     result = _trim_piece(sketch, geo, point)
     sketch_arc_middle.rehold(sketch, records)
+    _refuse_taken(sketch, uses)
     return result
+
+
+def _formula_uses(sketch):
+    """parameters.dimension_uses(sketch), the names kept first (none moves with the trim);
+    {} when it cannot be read."""
+    try:
+        from . import parameters, sketch_dimension_names
+
+        sketch_dimension_names.keep(sketch)
+        return parameters.dimension_uses(sketch)
+    except Exception as exc:
+        warn("Trim: dimensions in formulas: %s" % exc)
+        return {}
+
+
+def _refuse_taken(sketch, uses):
+    """Raise TrimRefused when the trim took away a dimension a formula uses (the hunt of
+    2026-12-21: a line's length named by another dimension's formula; trimming its end
+    dropped the length, the formula broke and the sketch went invalid: "sketch_trim left
+    'Sketch1' invalid"). Delete refuses the same with the same words. A used dimension
+    FreeCAD moved onto what is left keeps its name (parameters.carry_names)."""
+    if not uses:
+        return
+    from . import parameters
+
+    said = parameters.taken_away(sketch, uses)
+    if said:
+        raise TrimRefused("%s; nothing was changed" % said.rstrip("."))
+    parameters.carry_names(sketch, uses)
 
 
 def _trim_piece(sketch, geo, point):
@@ -1331,9 +1475,15 @@ def _helpers_before(sketch, geo):
     from . import sketch_spline_edit
 
     out = {"roles": _helper_roles(sketch, geo), "ties": [], "old": {}, "handles": []}
+    out["curve"] = sketch.Geometry[geo].copy()
+    if not out["roles"] and build.is_rational(sketch, geo):
+        out["roles"] = {"BSplineControlPoint": True}  # (its pieces' weights: _hold_weights)
     found = sketch_spline_edit.handle_lines(sketch, geo)
     out["handle_lines"] = set(found)
     out["handles"] = [(_geometry_id(sketch, line), p) for line, p in found.items()]
+    guides = build.conic_guides(sketch, geo)  # (a conic's: they go with its apex point)
+    out["handle_lines"] |= set(guides)
+    out["guides"] = [_geometry_id(sketch, line) for line in guides]
     if out["roles"]:
         out["ties"] = _helper_ties(sketch, geo)
         try:
@@ -1361,6 +1511,12 @@ def _helpers_after(sketch, before, pieces):
         ties = before["ties"]
         splines = []
         loose = {}
+        # (a conic's pieces: exactly its shape, held so before the next solve)
+        cut = [i for i in (_index_by_id(sketch, g) for g in pieces) if i is not None]
+        exact = {
+            _geometry_id(sketch, i): shape
+            for i, shape in build.exact_pieces(sketch, before["curve"], cut, last=True).items()
+        }
         helpers = build.internal_geometry(sketch)
         for role, gids in before["old"].items():
             at = [i for i in (_index_by_id(sketch, g) for g in gids) if i is not None]
@@ -1379,19 +1535,81 @@ def _helpers_after(sketch, before, pieces):
             if _show_helpers(sketch, at, before["roles"]) and ties:
                 _restore_helper_ties(sketch, at, ties)
                 ties = []  # (one piece takes them: the first left)
+            if gid in exact:  # (showing its helpers solved the sketch and moved it)
+                _exact_again(sketch, at, exact[gid])
+            _hold_weights(sketch, at)
             if sketch.Geometry[at].TypeId == "Part::GeomBSplineCurve":
                 splines.append(_geometry_id(sketch, at))
         if before.get("handles"):
             # the tangent handles go back on the poles beside their fit points (FreeCAD's trim
             # deleted the poles they were joined to); one whose fit point went goes too
             sketch_spline_edit.attach_handles(sketch, before["handles"], splines)
-        if loose:
-            warn(
-                "%d helper curve(s) of the cut curve left loose"
-                % sum(len(v) for v in loose.values())
-            )
+        _drop_old_helpers(sketch, before)
     except Exception as exc:
         warn("helpers of the cut curve's pieces not restored: %s" % exc)
+
+
+def _exact_again(sketch, geo, shape):
+    """Piece `geo` of a cut spline back on its exact `shape`, its control points with it, each
+    circle's radius its weight: FreeCAD shows new ones with another radius, and the solver,
+    putting that right, moved the curve by up to 0.06 mm (the bug hunt of 2026-12-21)."""
+    from . import sketch_draw_helpers as dh
+    from . import sketch_geometry, sketch_spline_edit
+
+    try:
+        sketch_spline_edit.reshape(sketch, geo, shape)
+    except sketch_spline_edit.SplineEditError:
+        sketch_geometry.set_geometry(sketch, {geo: shape})
+    left = list(zip(shape.getPoles(), shape.getWeights()))
+    changes = {}
+    for i in dh.aligned_to(sketch, geo).get("BSplineControlPoint", []):
+        circle = sketch.Geometry[i].copy()
+        k = min(range(len(left)), key=lambda j: (left[j][0] - circle.Center).Length)
+        _pole, circle.Radius = left.pop(k)
+        changes[i] = circle
+    if changes:
+        sketch_geometry.set_geometry(sketch, changes)
+
+
+def _hold_weights(sketch, geo):
+    """Each control point's weight of a cut rational spline (a conic's piece) held by a Weight
+    constraint, not drawn, where nothing holds it: FreeCAD's solver changes a free weight, and
+    the curve's shape with it."""
+    import Sketcher
+
+    from . import sketch_draw_helpers as dh
+
+    if not build.is_rational(sketch, geo):
+        return
+    held = set()
+    for c in sketch.Constraints:
+        if c.Type in ("Weight", "Equal"):
+            held |= {c.First, c.Second}
+    free = [
+        i for i in dh.aligned_to(sketch, geo).get("BSplineControlPoint", []) if i not in held
+    ]
+    if free:
+        made = sketch.addConstraint(
+            [Sketcher.Constraint("Weight", i, sketch.Geometry[i].Radius) for i in free]
+        )
+        dh.hide_constraints(sketch, made)
+
+
+def _drop_old_helpers(sketch, before):
+    """The helpers the curve had before the cut that belong to nothing now go: FreeCAD keeps
+    those another constraint names (a conic's three control points, joined to its two guide
+    lines), so Break and Trim of a conic left three circles and two lines of the whole conic
+    lying there (the bug hunt of 2026-12-21). The pieces have helpers of their own."""
+    helpers = build.internal_geometry(sketch)
+    gone = set()
+    for gids in list(before["old"].values()) + [before.get("guides") or []]:
+        for gid in gids:
+            at = _index_by_id(sketch, gid)
+            if at is not None and at not in helpers:
+                gone.add(at)
+    if gone:
+        sketch.delGeometries(sorted(gone))
+        log("%d helper curve(s) of the curve as it was before the cut removed" % len(gone))
 
 
 def _align_again(sketch, geo, loose):
@@ -1515,7 +1733,7 @@ def _restore_helper_ties(sketch, geo, ties):
                 warn("%s not kept: it no longer fits the sketch" % what.strip())
                 continue
             if expression:
-                path = ".Constraints.%s" % con.Name if con.Name else "Constraints[%d]" % index
+                path = "Constraints[%d]" % index  # (by its name fails for one with a dot)
                 try:
                     sketch.setExpression(path, expression)
                 except Exception as exc:
@@ -1551,7 +1769,18 @@ def _trim_freecad(sketch, geo, g, point, piece):
         # quarters of it (the sketch bug hunt, 2026-12-18)
         sketch.delGeometries([geo])
         return
-    sketch.trim(geo, App.Vector(point[0], point[1], 0))
+    if g.TypeId in ("Part::GeomEllipse", "Part::GeomArcOfEllipse"):
+        # its axes go first (FreeCAD's trim deletes them anyway, _helpers_after gives them
+        # back): the trim stopped at an axis's end, and a sliver of up to 1/48 of the piece
+        # there was left, or the next trim failed (the bug hunt of 2026-12-21)
+        from . import sketch_draw_helpers as dh
+
+        own = sorted({i for ids in dh.aligned_to(sketch, geo).values() for i in ids})
+        if own:
+            gid = _geometry_id(sketch, geo)
+            sketch.delGeometries(own)
+            geo = _index_by_id(sketch, gid)
+    sketch_split.trim(sketch, geo, App.Vector(point[0], point[1], 0))
     if piece is None:
         return  # a whole closed curve: FreeCAD's trim deletes it
     for _ in range(6):
@@ -1562,7 +1791,7 @@ def _trim_freecad(sketch, geo, g, point, piece):
         if not partly:
             return
         index, at = partly[0]
-        sketch.trim(index, at)
+        sketch_split.trim(sketch, index, at)
         log("Trim: the rest of the piece trimmed (FreeCAD's trim stopped at a helper)")
     warn("Trim: part of the piece may be left (FreeCAD's trim kept stopping short)")
 

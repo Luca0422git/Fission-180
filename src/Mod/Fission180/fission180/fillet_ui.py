@@ -1072,8 +1072,11 @@ class BlendPanel(Panel):
             self._accepted = False
             self._timer.stop()
             self.cleanup()
-            if self.doc.HasPendingTransaction:
-                self.doc.abortTransaction()
+            from . import transactions
+
+            # (also when nothing was in it yet: its name stayed the open undo step, and the
+            # next change anywhere was filed under "Fillet")
+            transactions.close(self.doc, abort=True)
             self._close()
             log("%s ended by undo" % self.title)
         except Exception as exc:

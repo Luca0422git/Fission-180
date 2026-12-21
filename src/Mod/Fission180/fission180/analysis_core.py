@@ -89,6 +89,12 @@ NEUTRAL = (0.62, 0.64, 0.68)  # nothing to show here (a flat face in a radius ma
 
 
 # -- Draft Analysis --------------------------------------------------------------------------
+# Degrees. A wall drafted by exactly the asked angle reads 1.9999999999 or 2.0000000001,
+# whichever way it faces: of a box drafted 2 degrees all round, half the walls were red and
+# half green with the range 2 .. 2.
+SAME_ANGLE = 1e-6
+
+
 def draft_angle(normal, pull):
     """Draft angle in degrees of a point whose outward normal is `normal`, for a part pulled
     out of its mould along `pull`: +90 faces straight along the pull, 0 is parallel to it
@@ -108,13 +114,13 @@ def draft_class(angle, start, stop):
       "tolerance-" -stop < angle <= -start (between red and blue)"""
     start, stop = sorted((abs(float(start)), abs(float(stop))))
     if stop > 0:
-        if angle >= stop:
+        if angle >= stop - SAME_ANGLE:
             return "positive"
-        if angle <= -stop:
+        if angle <= -stop + SAME_ANGLE:
             return "negative"
     elif abs(angle) > 1e-9:
         return "positive" if angle > 0 else "negative"
-    if abs(angle) < start or start == stop:
+    if abs(angle) < start - SAME_ANGLE or start == stop:
         return "vertical"
     return "tolerance+" if angle > 0 else "tolerance-"
 

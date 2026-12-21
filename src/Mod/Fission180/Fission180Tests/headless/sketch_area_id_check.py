@@ -18,6 +18,8 @@ revolve   a revolve of one of several areas follows too
 legacy    a design saved without the notes: they are taken before its first change (in
           memory: the design is not changed by being opened) and the extrude follows
 undo      a pitch change undone and redone
+cut       lines drawn across several picked areas, also while a circle is moved: all the
+          pieces stay
 slivers   areas thinner than any real profile are not offered
 reopened  one design with an Extrude (18 areas), a Revolve (2 areas), a Sweep (1 area) and a
           Loft (an area to an area of a second sketch), all of areas of the parametric plate:
@@ -536,9 +538,71 @@ def reopened():
     App.closeDocument(doc.Name)
 
 
+# -- cut and moved ---------------------------------------------------------------------------------
+def cut_and_moved():
+    """Two overlapping circles, the whole left one extruded (its crescent and the lens): lines
+    drawn across both, one more across all the pieces, and a line drawn and a circle moved in
+    one edit (the sketch is computed once, at Finish Sketch). The extrude stays the whole left
+    circle each time (before: pieces dropped without a word)."""
+    doc, body, sk = _doc("areas_cut")
+    sk.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 20), False)
+    sk.addGeometry(Part.Circle(V(24, 0, 0), V(0, 0, 1), 20), False)
+    doc.recompute()
+    names = [n for n, f in extrude.regions(sk)
+             if any(f.isInside(V(x, 3, 0), 1e-6, True) for x in (-12, 12))]
+    pad = extrude.build([(sk, n) for n in names], {"distance": 5.0, "operation": "new_body"})
+    doc.recompute()
+    want = 5 * math.pi * 400
+
+    def said(what):
+        volume = pad.Shape.Volume if not pad.Shape.isNull() else 0.0
+        _print(_valid(pad) and abs(volume - want) < 1e-5 * want,
+               "cut, %s: %.2f, expected %.2f (%s)" % (what, volume, want, pad.Profile[1]))
+
+    def line(*ends):
+        sk.addGeometry(Part.LineSegment(V(*ends[:2], 0), V(*ends[2:], 0)), False)
+
+    said("the left circle")
+    line(12, -25, 13, 25)
+    doc.recompute()
+    said("a line across the lens")
+    line(-25, 2, 60, 3)
+    doc.recompute()
+    said("a line across every piece")
+    line(-25, -9, 60, -4)
+    sk.moveGeometry(1, 3, V(20, 5, 0), 0)
+    doc.recompute()
+    said("another line, and the right circle moved, in one edit")
+    App.closeDocument(doc.Name)
+    # a circle drawn inside the area is a hole in it, as before (not a piece), also with a
+    # line across drawn in the same edit; crossing lines cut out an inner piece: that stays
+    for what, curves, less in (
+        ("a circle drawn inside is a hole", [Part.Circle(V(-8, 0, 0), V(0, 0, 1), 4)], 16),
+        ("a circle inside and a line across in one edit",
+         [Part.Circle(V(-8, 0, 0), V(0, 0, 1), 4),
+          Part.LineSegment(V(5, -30, 0), V(5, 30, 0))], 16),
+        ("four lines that cut out an inner square",
+         [Part.LineSegment(V(x, -30, 0), V(x, 30, 0)) for x in (-5, 5)]
+         + [Part.LineSegment(V(-30, y, 0), V(30, y, 0)) for y in (-5, 5)], 0),
+    ):  # fmt: skip
+        doc, body, sk = _doc("areas_hole")
+        sk.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 20), False)
+        doc.recompute()
+        pad = extrude.build([(sk, "InternalFace1")], {"distance": 5.0, "operation": "new_body"})
+        doc.recompute()
+        sk.addGeometry(curves, False)
+        doc.recompute()
+        want = 5 * math.pi * (400 - less)
+        _print(_valid(pad) and abs(pad.Shape.Volume - want) < 1e-5 * want,
+               "cut, %s: %.2f, expected %.2f (%s)"
+               % (what, pad.Shape.Volume, want, pad.Profile[1]))
+        App.closeDocument(doc.Name)
+
+
 def main():
     sketch_area_fill.install()  # (also installs the follower, as at start-up)
-    for case in (lens, plate, offset, revolved, legacy, undo, slivers, reopened):
+    for case in (lens, plate, offset, revolved, legacy, undo, slivers, reopened,
+                 cut_and_moved):
         try:
             case()
         except Exception as exc:

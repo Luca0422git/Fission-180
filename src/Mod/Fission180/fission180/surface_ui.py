@@ -2983,8 +2983,8 @@ class TrimPanel(SurfacePanel):
         if not tool:
             return None
         obj, sub = tool[0]
-        if sub.startswith("Edge") or obj.TypeId in surface.PLANE_TYPES:
-            return None
+        if sub.startswith("Edge") or obj.TypeId in surface.PLANE_TYPES or curves.is_sketch(obj):
+            return None  # (a whole sketch, as an AI tool picks one, is no body either)
         return bodies.body_of(obj)
 
     def _base_of(self, body):

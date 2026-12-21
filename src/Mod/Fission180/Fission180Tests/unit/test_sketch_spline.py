@@ -51,6 +51,14 @@ class Pending(unittest.TestCase):
         geo = [(LINE, False)] * 4 + [(C, True)] * 3
         self.assertEqual(sp.pending(geo, set(), None, [("Equal", 4, 0, 5, 0)]), [])
 
+    def test_a_point_clicked_twice_counts_once(self):
+        # a double-click on a fit point: no curve goes through it twice in a row, FreeCAD's
+        # tool then lost the whole spline
+        self.assertEqual(sp.once([(5, 5), (5, 5), (30, 20), (30, 20), (30, 20)]), [0, 2])
+        self.assertEqual(sp.once([(5, 5), (5, 5)]), [0])
+        # closed: the first point again at the end is no double-click
+        self.assertEqual(sp.once([(0, 0), (9, 0), (9, 9), (0, 0)]), [0, 1, 2, 3])
+
     def test_kind(self):
         self.assertEqual(sp.kind_of(self.GEO, [5, 6]), "fit")
         geo = [(C, True), (C, True)]

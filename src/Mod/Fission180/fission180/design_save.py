@@ -1,0 +1,497 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Saving a design whole or not at all (files bug hunt, 2026-12-21).
+
+FreeCAD 1.1.4's own save writes "<design>.FCStd.<uuid>" and renames it over the design. It does
+not look whether everything was written: on a full disk (or a network drive that goes away) the
+cut-off file took the design's place, save() raised nothing, and Fission 180 marked the design as
+saved, threw its recovery copy away and kept the cut-off file as a version. A failed saveAs()
+also left the design pointing at the place that had failed.
+
+save() here does it in steps, each checked before the next:
+
+  1. FreeCAD writes the design to a stage (Document.saveCopy, the same bytes): in a hidden
+     folder beside the design, or on this computer's own disk when the design lives on a
+     network drive (FreeCAD writes in tiny pieces: a 60 MB design took minutes there).
+  2. The stage is checked: whole() reads the list at the end of the file and finds every part.
+  3. publish() puts it in the design's place in one move. From this computer to a network
+     drive it is first copied beside the design in big pieces, on a worker thread (`runner`)
+     so the window can show how far it is and be told to stop.
+
+Whatever goes wrong before that last move, the design on disk stays the one saved before, and
+SaveError says in plain words what happened. No Qt here; FreeCAD only through the document given.
+"""
+
+import datetime
+import errno
+import hashlib
+import os
+import re
+import shutil
+import tempfile
+import time
+import uuid
+import zipfile
+
+SUFFIX = ".FCStd"
+STAGE_PREFIX = ".fission180-save-"
+CHUNK = 1 << 20
+REPLACE_TRIES = 40  # another program (a sync app, an antivirus) may hold the file a moment
+REPLACE_PAUSE_S = 0.25
+
+STATE = {"saving": None}  # the name of the document being saved now
+_STAGED = {}  # a stage's path -> the design it will be
+
+
+class SaveError(Exception):
+    """The design was not saved; the message is for the person. `stage`: a whole copy of it
+    on this computer, when there is one (the caller keeps or removes it)."""
+
+    def __init__(self, message, stage=None):
+        super().__init__(message)
+        self.stage = stage
+
+
+class Stopped(SaveError):
+    """The person pressed Stop."""
+
+
+def _key(path):
+    return os.path.normcase(os.path.abspath(str(path)))
+
+
+def is_stage(path):
+    """FreeCAD tells its listeners about every file it writes: is this one only a stage (or a
+    recovery copy), not the design?"""
+    return bool(path) and _key(path) in _STAGED
+
+
+def final_path(path):
+    """The design a stage or recovery copy stands for (paths kept in it are relative to that
+    design's folder); any other path as it is."""
+    return _STAGED.get(_key(path), path) if path else path
+
+
+def saving():
+    return STATE["saving"] is not None
+
+
+# -- is a file whole? -------------------------------------------------------------------------
+def whole(path):
+    """A design file with nothing cut off: the list of its parts at the end is there, names
+    Document.xml, and each part begins where the list says. Reads little (a network drive)."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            infos = archive.infolist()
+            if "Document.xml" not in {info.filename for info in infos}:
+                return False
+            for info in infos:
+                archive.fp.seek(info.header_offset)
+                if archive.fp.read(4) != b"PK\x03\x04":
+                    return False
+        return True
+    except Exception:  # (zipfile raises many kinds for a damaged file)
+        return False
+
+
+_PARTS = re.compile(r'\bfile="([^"/\\]+\.(?:brp|bin|bms))"')
+
+
+def damage(path, full=True):
+    """What is wrong with a design file, in words for a person, or "" when it is whole. FreeCAD
+    opens a file that was cut off or has a hole without a word, with the parts it could not
+    read empty. full: every part is read and its check number compared (seconds for a big
+    file; not over a network)."""
+    try:
+        if not os.path.exists(path):
+            return "it is not there any more"
+        if os.path.getsize(path) == 0:
+            return "it is empty (0 bytes)"
+    except OSError as exc:
+        return "it could not be read (%s)" % words(exc)
+    if not whole(path):
+        return "a part of it is missing: it was cut off, or it is no design"
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = set(archive.namelist())
+            text = archive.read("Document.xml").decode("utf-8", "replace")
+            lost = sorted({name for name in _PARTS.findall(text) if name not in names})
+            if lost:
+                return "%d of its shapes are missing" % len(lost)
+            if full and archive.testzip() is not None:
+                return "a part of it cannot be read"
+    except OSError as exc:
+        return "it could not be read (%s)" % words(exc)
+    except Exception:  # (zlib, zipfile: a hole in the file)
+        return "a part of it cannot be read"
+    return ""
+
+
+def words(exc, folder=""):
+    """Why a file could not be written, for a person."""
+    code = getattr(exc, "errno", None)
+    if code in (errno.ENOSPC, getattr(errno, "EDQUOT", -1), errno.EFBIG):
+        return "the disk is full"
+    if code == errno.EROFS:
+        return "that place can only be read, not written to"
+    if code in (errno.EACCES, errno.EPERM):
+        return "Fission 180 may not write there, or another program holds the file"
+    if code in (errno.ENOENT, errno.ENOTDIR):
+        return "the folder is not there%s" % (" (%s)" % folder if folder else "")
+    if code in (errno.EIO, errno.ENOTCONN, getattr(errno, "ESTALE", -1), errno.ETIMEDOUT):
+        return "the drive stopped answering (is the NAS or network still there?)"
+    if code == errno.ENAMETOOLONG:
+        return "the name is too long"
+    return str(getattr(exc, "strerror", None) or exc)
+
+
+# -- 1 and 2: the stage -------------------------------------------------------------------------
+def write_copy(doc, target, design=""):
+    """FreeCAD's copy of `doc` in the file `target`, checked to be whole. `design`: the file it
+    stands for (final_path, is_stage). Raises SaveError; a broken copy is removed."""
+    if getattr(doc, "Partial", False):
+        raise SaveError(
+            "only a part of this design was read (for another design that uses it): open it "
+            "from its file first"
+        )
+    key = _key(target)
+    _STAGED[key] = design or target
+    problem = None
+    try:
+        doc.saveCopy(target)  # (None in FreeCAD 1.1.4; may raise, may also say nothing)
+    except Exception as exc:
+        problem = words(exc) if getattr(exc, "errno", None) else str(exc)
+    finally:
+        _STAGED.pop(key, None)
+    if problem is None and not whole(target):
+        problem = "it could not be written whole: the disk is full, or the drive went away"
+    if problem is not None:
+        _remove(target)
+        raise SaveError(problem)
+    return target
+
+
+def _remove(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+# -- 3: the stage becomes the design -------------------------------------------------------------
+def copy_in_pieces(source, target, report=None, stopped=None):
+    """Copy a file, telling report(done, total) after each piece; the SHA-1 of what was copied.
+    What was written is on the disk when it returns."""
+    total = os.path.getsize(source)
+    done = 0
+    digest = hashlib.sha1()
+    with open(source, "rb") as src, open(target, "wb") as dst:
+        while True:
+            if stopped is not None and stopped():
+                raise Stopped("it was stopped")
+            piece = src.read(CHUNK)
+            if not piece:
+                break
+            dst.write(piece)
+            digest.update(piece)
+            done += len(piece)
+            if report is not None:
+                report(done, total)
+        dst.flush()
+        try:
+            os.fsync(dst.fileno())
+        except OSError as exc:
+            if exc.errno not in (errno.EINVAL, getattr(errno, "ENOTSUP", errno.EINVAL)):
+                raise
+    if os.path.getsize(target) != total:
+        raise OSError(errno.EIO, "only a part of the file arrived")
+    return digest.hexdigest()
+
+
+def _replace(source, target, stopped=None, pause=time.sleep):
+    """os.replace, tried for some seconds while another program holds the file (Windows)."""
+    for attempt in range(REPLACE_TRIES):
+        if stopped is not None and stopped():
+            raise Stopped("it was stopped")
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == REPLACE_TRIES - 1:
+                raise
+            pause(REPLACE_PAUSE_S)
+
+
+def _backup_name(design):
+    stem = design[: -len(SUFFIX)] if design.lower().endswith(SUFFIX.lower()) else design
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(os.path.getmtime(design)))
+    name = "%s.%s.FCBak" % (stem, stamp)
+    n = 1
+    while os.path.exists(name):
+        name = "%s.%s-%d.FCBak" % (stem, stamp, n)
+        n += 1
+    return name
+
+
+def _prune_backups(design, keep):
+    """FreeCAD's backup files of the design, the newest `keep` of them left."""
+    folder, name = os.path.split(design)
+    stem = name[: -len(SUFFIX)] if name.lower().endswith(SUFFIX.lower()) else name
+    found = []
+    try:
+        for other in os.listdir(folder or "."):
+            middle = other[len(stem) + 1 : -len(".FCBak")]
+            if (
+                other.startswith(stem + ".")
+                and other.lower().endswith(".fcbak")
+                and middle
+                and "." not in middle
+            ):
+                full = os.path.join(folder, other)
+                found.append((os.path.getmtime(full), full))
+    except OSError:
+        return
+    for _when, full in sorted(found, reverse=True)[max(0, keep) :]:
+        _remove(full)
+
+
+def _swap(new, design, backups, stopped):
+    """`new` (in the design's folder) takes the design's place; the old file becomes a backup
+    (FreeCAD's .FCBak) without a moment in which neither is there, where the drive can."""
+    if backups <= 0 or not os.path.exists(design):
+        _replace(new, design, stopped)
+        return
+    backup = _backup_name(design)
+    try:
+        os.link(design, backup)
+        linked = True
+    except (OSError, NotImplementedError, AttributeError):
+        linked = False
+    if linked:
+        try:
+            _replace(new, design, stopped)
+        except BaseException:
+            _remove(backup)
+            raise
+    else:
+        _replace(design, backup, stopped)
+        try:
+            _replace(new, design)
+        except BaseException:
+            _replace(backup, design)  # the design saved before comes back
+            raise
+    _prune_backups(design, backups)
+
+
+def publish(stage, design, beside, direct=False, backups=0, report=None, stopped=None):
+    """The checked `stage` becomes the file `design`. beside: the stage is in the design's own
+    folder (moved, not copied). direct: files cannot be renamed in that folder, the design is
+    written in place. Returns the SHA-1 of the design when it was read on the way, or None.
+    Raises OSError or Stopped with the design as it was (only a design written in place can be
+    left cut off: the stage is whole, and stays)."""
+    if os.path.islink(design):
+        design = os.path.realpath(design)
+    if os.path.exists(design) and not os.access(design, os.W_OK):
+        raise SaveError("the file is marked as read-only")
+    if direct:
+        return copy_in_pieces(stage, design, report, stopped)
+    if beside:
+        try:
+            _swap(stage, design, backups, stopped)
+            return None
+        except PermissionError:
+            return copy_in_pieces(stage, design, report)  # (renames refused: written in place)
+    # The name FreeCAD gives such a file: Home finishes the move if this computer goes down
+    # right before it (versions.finish_save).
+    part = "%s.%s" % (design, uuid.uuid4())
+    try:
+        digest = copy_in_pieces(stage, part, report, stopped)
+        if not whole(part):
+            raise OSError(errno.EIO, "only a part of the file arrived")
+        try:
+            _swap(part, design, backups, stopped)
+        except PermissionError:
+            copy_in_pieces(stage, design, report)
+        return digest
+    finally:
+        _remove(part)
+
+
+def _sweep(folder, days=7, now=None):
+    """Stages a computer that went down left behind, once they are a week old."""
+    now = time.time() if now is None else now
+    try:
+        for name in os.listdir(folder):
+            full = os.path.join(folder, name)
+            if name.startswith(STAGE_PREFIX) and now - os.path.getmtime(full) > days * 86400.0:
+                shutil.rmtree(full, ignore_errors=True)
+    except OSError:
+        pass
+
+
+# -- all of it -----------------------------------------------------------------------------------
+class Saved:
+    """A finished save. `source`: a file on this computer with the same bytes (the design's
+    version is copied from it, not from the network drive), or None; `sha1` of it, or None.
+    done() removes it."""
+
+    def __init__(self, path, source=None, sha1=None, folder=None):
+        self.path, self.source, self.sha1, self._folder = path, source, sha1, folder
+
+    def done(self):
+        if self._folder:
+            shutil.rmtree(self._folder, ignore_errors=True)
+        self._folder = self.source = None
+
+
+def _now():
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _name_it(doc, path, label):
+    old = doc.FileName
+    doc.FileName = path
+    doc.Label = label
+    doc.Uid = doc.Uid  # (as saveAs does: its folder of included files gets a name of its own)
+    here, there = os.path.dirname(old), os.path.dirname(path)
+    if not old or not path or _key(here) == _key(there):
+        return
+    # FreeCAD works a relative path out from the design's file only when that file is there (it
+    # is not yet): a file of ours stands in for it.
+    handle, stand_in = tempfile.mkstemp(prefix=STAGE_PREFIX, suffix=SUFFIX, dir=there)
+    os.close(handle)
+    try:
+        doc.FileName = stand_in
+        links_follow(doc, here, there)
+    finally:
+        doc.FileName = path
+        _remove(stand_in)
+
+
+def links_follow(doc, old, new):
+    """The design goes from folder `old` to `new` (Save As): its links to other designs are
+    kept relative to its own folder, and FreeCAD goes on writing the old ones ("../Wheel.FCStd"
+    from the folder it is no longer in: every inserted design was "not found" when the design
+    was opened again). A link taken off and put back is worked out from the new folder."""
+    for obj in getattr(doc, "Objects", ()):
+        try:
+            touched = "Touched" in obj.State
+            changed = False
+            for prop in obj.PropertiesList:
+                kind = obj.getTypeIdOfProperty(prop)
+                if prop == "Fission180LinkedFile":  # (design_insert.LINKED_FILE)
+                    value = getattr(obj, prop)
+                    if value:
+                        target = os.path.normpath(os.path.join(old, value))
+                        setattr(obj, prop, os.path.relpath(target, new).replace(os.sep, "/"))
+                elif kind.startswith("App::PropertyXLink"):
+                    value = getattr(obj, prop)
+                    if not value or not _outside(doc, value):
+                        continue
+                    setattr(obj, prop, [] if kind.endswith("List") else None)
+                    setattr(obj, prop, value)
+                    changed = True
+            if changed and not touched:
+                obj.purgeTouched()
+        except Exception as exc:  # (another drive on Windows: no relative path there)
+            from . import warn
+
+            warn("the links of %s after Save As: %s" % (getattr(obj, "Label", "?"), exc))
+
+
+def _outside(doc, value):
+    """A link's value (an object, (object, names) or a list of those) is in another design."""
+    if isinstance(value, list):
+        return any(_outside(doc, item) for item in value)
+    if isinstance(value, tuple):
+        return bool(value) and _outside(doc, value[0])
+    other = getattr(value, "Document", None)
+    return other is not None and other.Name != doc.Name
+
+
+def _backups():
+    try:
+        import FreeCAD as App
+
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+        if not group.GetBool("CreateBackupFiles", True):
+            return 0
+        return max(0, group.GetInt("CountBackupFiles", 1))
+    except Exception:
+        return 0
+
+
+def _straight(work):
+    return work(None, None)
+
+
+def save(doc, path=None, remote=False, direct=False, scratch=None, runner=_straight, backups=None):
+    """Save `doc` where it is, or as `path` (the design is that file afterwards, as with
+    saveAs). remote: `path` is on a network drive; direct: files cannot be renamed there;
+    scratch: a folder on this computer for the stage of those two; runner(work): calls
+    work(report, stopped), on a worker thread if it likes. Returns a Saved (call its done()).
+    Raises SaveError with the design on disk, its name and its file name as they were."""
+    if saving():
+        raise SaveError("another save is still running")
+    design = str(path or doc.FileName or "")
+    if not design:
+        raise SaveError("the design has no file yet")
+    if not design.lower().endswith(SUFFIX.lower()):
+        design += SUFFIX
+    folder = os.path.dirname(os.path.abspath(design))
+    before = (doc.FileName, doc.Label, doc.LastModifiedDate)
+    renamed = design != before[0]
+    STATE["saving"] = doc.Name
+    stage_folder = stage = None
+    beside = not remote and not direct
+    try:
+        os.makedirs(folder, exist_ok=True)
+        if beside:
+            try:
+                stage_folder = tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=folder)
+            except OSError as exc:
+                raise SaveError(words(exc, folder)) from exc
+        else:
+            if scratch:
+                os.makedirs(scratch, exist_ok=True)
+                _sweep(scratch)
+            stage_folder = tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=scratch)
+        if renamed:
+            _name_it(doc, design, os.path.basename(design)[: -len(SUFFIX)])
+        tip = getattr(doc, "Tip", None)
+        if tip is not None:
+            doc.TipName = tip.Name
+        doc.LastModifiedDate = _now()
+        stage = write_copy(doc, os.path.join(stage_folder, "design" + SUFFIX), design)
+        keep = _backups() if backups is None else backups
+        digest = runner(
+            lambda report, stopped: publish(stage, design, beside, direct, keep, report, stopped)
+        )
+        if not whole(design):
+            raise OSError(errno.EIO, "only a part of the file arrived")
+        if beside:
+            shutil.rmtree(stage_folder, ignore_errors=True)
+            return Saved(design)
+        return Saved(design, stage, digest, stage_folder)
+    except Exception as exc:
+        try:
+            if renamed:
+                _name_it(doc, before[0], before[1])
+            doc.LastModifiedDate = before[2]
+        except Exception:
+            pass  # (the design was closed meanwhile)
+        left = stage if stage and whole(stage) else None
+        if left is None and stage_folder:
+            shutil.rmtree(stage_folder, ignore_errors=True)
+        if isinstance(exc, SaveError):
+            exc.stage = left
+            raise
+        text = words(exc, folder) if isinstance(exc, OSError) else str(exc)
+        raise SaveError(text, left) from exc
+    finally:
+        STATE["saving"] = None
+
+
+def drop_stage(stage):
+    """Remove the stage a SaveError left."""
+    if stage:
+        shutil.rmtree(os.path.dirname(stage), ignore_errors=True)

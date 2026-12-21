@@ -485,11 +485,11 @@ _MADE = {}  # (document, Split Face) -> (its shape's hash, the lines it drew)
 
 
 def _made(step):
-    from . import split_face
+    from . import shape_id, split_face
 
     key = (step.Document.Name, step.Name)
     try:
-        stamp = (step.Shape.hashCode(), step.BaseFeature.Shape.hashCode())
+        stamp = (shape_id.of(step.Shape), shape_id.of(step.BaseFeature.Shape))
     except Exception:
         stamp = None
     kept = _MADE.get(key)
@@ -506,7 +506,7 @@ def _made(step):
 def _split_stamp(obj):
     """What the split lines of obj's body depend on (cheap: names, shapes' hashes)."""
     try:
-        from . import bodies, split_face
+        from . import bodies, shape_id, split_face
 
         body = bodies.body_of(obj)
         if body is None:
@@ -515,7 +515,7 @@ def _split_stamp(obj):
         for step in body.Group:
             if split_face.is_split_face(step) or getattr(step, split_face.SPLITS, False):
                 out.append(
-                    (step.Name, bool(getattr(step, "Suppressed", False)), step.Shape.hashCode())
+                    (step.Name, bool(getattr(step, "Suppressed", False)), shape_id.of(step.Shape))
                 )
         return tuple(out)
     except Exception:

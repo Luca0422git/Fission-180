@@ -151,7 +151,7 @@ def ensure_helpers(sketch, geos):
     """The splines and conics of `geos` that lack the helper curves their ties need get
     them (FreeCAD's exposeInternalGeometry), hidden (sketch_helpers: the sketch looks as
     before). Returns the helper curves added."""
-    from . import sketch_helpers
+    from . import sketch_helpers, sketch_spline_edit
 
     added = []
     kinds = {}
@@ -168,7 +168,7 @@ def ensure_helpers(sketch, geos):
             if all(role in have for role in roles):
                 continue
             before = len(sketch.Geometry)
-            sketch.exposeInternalGeometry(geo)
+            sketch_spline_edit.expose(sketch, geo)
             new = list(range(before, len(sketch.Geometry)))
             sketch_helpers.hide(sketch, new)
             added += new
@@ -184,11 +184,11 @@ def expose_copy(sketch, original, copy):
     where the original's are; the size constraints FreeCAD puts on new control points
     (Weight, Equal) are taken off again: the copy's weights are tied to the original's.
     (Call it for the copies of splines and conics only: it reads the whole sketch.)"""
-    from . import sketch_helpers
+    from . import sketch_helpers, sketch_spline_edit
 
     first_con = len(sketch.Constraints)
     before = len(sketch.Geometry)
-    sketch.exposeInternalGeometry(copy)
+    sketch_spline_edit.expose(sketch, copy)
     if len(sketch.Geometry) == before:
         return
     constraints = sketch.Constraints

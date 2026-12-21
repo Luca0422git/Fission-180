@@ -51,6 +51,7 @@ KINDS = {
     "MeshRemesh": ("Remesh", "Remesh"),
     "MeshReduce": ("Reduce", "Reduce"),
     "MeshSmooth": ("Smooth", "Smooth"),
+    "MeshScale": ("MeshScale", "Scale"),
     "MeshPlaneCut": ("PlaneCut", "Plane Cut"),
     "MeshSeparate": ("Separate", "Separate"),
     "MeshCombine": ("MeshCombine", "Combine"),
@@ -117,6 +118,15 @@ def rolled_back(obj):
         return False
 
 
+def empty_piece(obj):
+    """A piece its step does not make now (the step is suppressed or cannot be done, or the
+    body has fewer shells): no body, until the step makes it again."""
+    try:
+        return is_piece(obj) and obj.Mesh.CountFacets == 0
+    except Exception:
+        return False
+
+
 def mesh_bodies(doc, include_hidden=True):
     """The mesh bodies of the design as the browser lists them: every mesh object no later
     step uses up (shown or not) and that exists at the history marker."""
@@ -125,7 +135,7 @@ def mesh_bodies(doc, include_hidden=True):
     used = bodies.consumed(doc)
     found = []
     for obj in doc.Objects:
-        if not is_mesh(obj) or obj.Name in used or rolled_back(obj):
+        if not is_mesh(obj) or obj.Name in used or rolled_back(obj) or empty_piece(obj):
             continue
         if not include_hidden and not bodies.is_shown(obj):
             continue
@@ -133,11 +143,29 @@ def mesh_bodies(doc, include_hidden=True):
     return found
 
 
+def container_placement(obj):
+    """Where the component a mesh body is in stands in the design (the identity: none)."""
+    import FreeCAD as App
+
+    try:
+        parent = obj.getParentGeoFeatureGroup()
+        if parent is not None:
+            return parent.getGlobalPlacement()
+    except Exception:
+        pass
+    return App.Placement()
+
+
+def global_placement(obj):
+    """Where a mesh body stands in the design: its own placement in its component's."""
+    return container_placement(obj).multiply(obj.Placement)
+
+
 def global_mesh(obj):
-    """A copy of a mesh body's triangles where they are in the design (its placement built
-    in), with no placement of its own."""
+    """A copy of a mesh body's triangles where they are in the design (its placement and its
+    component's built in), with no placement of its own."""
     mesh = insert.kernel_copy(obj)
-    placement = obj.Placement
+    placement = global_placement(obj)
     if not placement.isIdentity():
         mesh.transform(placement.toMatrix())
     return mesh
@@ -179,11 +207,16 @@ def volume_and_area(mesh):
 
     if mesh is None or mesh.CountFacets == 0:
         return 0.0, 0.0
-    if not hasattr(mesh, "Topology"):  # (a stand-in that only knows its numbers)
+    # (a stand-in that only knows its numbers; asked of the type, as asking the mesh itself
+    # builds the whole Topology, a second for a million faces)
+    if not hasattr(type(mesh), "Topology") and not hasattr(mesh, "Topology"):
         return float(mesh.Volume), float(getattr(mesh, "Area", 0.0))
-    points, facets = mesh.Topology
-    p = np.array([(v.x, v.y, v.z) for v in points], dtype=float).reshape(-1, 3)
-    f = np.array(facets, dtype=np.int64).reshape(-1, 3)
+    return _volume_and_area(*_arrays(mesh))
+
+
+def _volume_and_area(p, f):
+    import numpy as np
+
     p = p - 0.5 * (p.min(axis=0) + p.max(axis=0))
     a, b, c = p[f[:, 0]], p[f[:, 1]], p[f[:, 2]]
     cross = np.cross(b - a, c - a)
@@ -236,14 +269,31 @@ def analyze(mesh, self_intersections=False):
     )
     info["volume"] = core.signed_volume(points, facets) if info["closed"] else None
     # closed but the faces point in: a slicer may print it as a hole
-    info["inside_out"] = bool(info["closed"] and info["volume"] < 0)
+    _inside_out(mesh, info)
     return info
 
 
+def _inside_out(mesh, info):
+    """The analysis' "flat" (closed, but the faces lie on each other and enclose nothing),
+    "inside_out": the closed body faces in, and "inside_out_parts": how many
+    of its separate parts do when others do not."""
+    size = size_of(mesh)
+    info["flat"] = bool(info["closed"] and abs(info["volume"]) <= 1e-9 * size**3)
+    info["inside_out"] = bool(info["closed"] and not info["flat"] and info["volume"] < 0)
+    if info["closed"] and info["shells"] > 1:
+        parts = list(mesh.getSeparateComponents())
+        turn = len(_inside_out_parts(parts))
+        info["flat"] = info["flat"] and all(volume(p) <= 1e-9 * size**3 for p in parts)
+        info["inside_out"] = turn == len(parts)
+        info["inside_out_parts"] = 0 if info["inside_out"] else turn
+
+
 def _analyze_big(mesh, info):
-    """The same analysis from FreeCAD's own checks only, for a big mesh (the full one takes
-    about 11 s for a million faces, this one 2 s): holes counted from the boundary wires,
-    edges with more than two faces only found (True), doubled and empty faces not counted."""
+    """The same analysis from FreeCAD's own checks and numpy, for a big mesh (the full one
+    takes about 11 s for a million faces, this one 2 s): holes counted from the boundary wires,
+    edges with more than two faces only found (True)."""
+    import numpy as np
+
     solid = mesh.isSolid()
     holes = 0
     if not solid:
@@ -261,24 +311,38 @@ def _analyze_big(mesh, info):
     except Exception:
         info["flipped"] = 0
     info["shells"] = int(mesh.countComponents())
-    info["duplicated"] = 0
-    info["degenerate"] = 0
+    points, facets = _arrays(mesh)
+    empty = np.count_nonzero(
+        (facets[:, 0] == facets[:, 1])
+        | (facets[:, 1] == facets[:, 2])
+        | (facets[:, 0] == facets[:, 2])
+    )
+    info["duplicated"] = int(len(facets) - empty - len(core._good_facets(facets)))
+    a, b, c = (points[facets[:, k]] for k in range(3))
+    twice = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    info["degenerate"] = int(np.count_nonzero(0.5 * twice <= 1e-12))
     info["closed"] = solid and not info["non_manifold"] and info["flipped"] == 0
-    info["volume"] = signed_volume(mesh) if info["closed"] else None
-    info["inside_out"] = bool(info["closed"] and info["volume"] < 0)
+    info["volume"] = _volume_and_area(points, facets)[0] if info["closed"] else None
+    _inside_out(mesh, info)
     return info
+
+
+def size_text(box):
+    """"20 x 10 x 5 mm" of a bounding box, in the design's units."""
+    sides = (box.XLength, box.YLength, box.ZLength)
+    try:
+        from . import design_units
+
+        return " x ".join(design_units.length_text(side) for side in sides)
+    except Exception:
+        return "%.4g x %.4g x %.4g mm" % sides
 
 
 def describe(mesh):
     """One line for a dialog: faces, size, closed or what is wrong."""
     info = analyze(mesh)
     box = mesh.BoundBox
-    text = "%d faces, %.1f x %.1f x %.1f mm" % (
-        info["facets"],
-        box.XLength,
-        box.YLength,
-        box.ZLength,
-    )
+    text = "%d faces, %s" % (info["facets"], size_text(box))
     problems = core.analysis_lines(info)
     if info["closed"] and not problems:
         return text + ", closed"
@@ -321,8 +385,11 @@ class _HealthWatch:
             name = doc.Name
             for key in [k for k in _HEALTH if k[0] == name]:
                 _HEALTH.pop(key, None)
+            _COUNTER[0] += 1
+            _CHANGES[name] = _COUNTER[0]
         except Exception:
             _HEALTH.clear()
+            _CHANGES.clear()
 
     def slotCreatedDocument(self, doc):
         self._forget_document(doc)
@@ -340,8 +407,24 @@ class _HealthWatch:
         self._forget_document(doc)
 
 
+# (document, object) -> a number that is new each time that object's mesh changes, and document
+# -> one that is new when it undoes, redoes, opens or closes (MeshStep.execute, _same_as_done)
+_CHANGES = {}
+_COUNTER = [0]
+
+
 def _forget_note(doc_name, name):
     _HEALTH.pop((doc_name, name), None)
+    _COUNTER[0] += 1
+    _CHANGES[(doc_name, name)] = _COUNTER[0]
+
+
+def _mesh_state(obj):
+    """What tells one state of an object's mesh from another in this session, or None."""
+    if not _health_watched():
+        return None
+    doc = obj.Document.Name
+    return _CHANGES.get(doc, 0), _CHANGES.get((doc, obj.Name), 0)
 
 
 def _health_watched():
@@ -403,6 +486,14 @@ def browser_note(obj):
                 "warning",
                 "Inside out (all the faces point inward): MESH > Reverse Normal, or Repair.",
             )
+        elif mesh.countComponents() > 1:
+            turned = len(_inside_out_parts(list(mesh.getSeparateComponents())))
+            if turned:
+                note = (
+                    "warning",
+                    "%d of its separate parts %s inside out (the faces point inward): "
+                    "MESH > Repair." % (turned, "is" if turned == 1 else "are"),
+                )
         if len(_HEALTH) > 500:
             _HEALTH.clear()
         _HEALTH[key] = (stamp, note)
@@ -413,19 +504,116 @@ def browser_note(obj):
 
 # ----------------------------------------------------------------------------- the operations
 def _orient_outward(mesh):
+    """Turns the faces of a closed mesh outward, each of its parts by itself (one part of two
+    could stay inside out); a hollow's inside wall keeps facing in."""
     try:
         mesh.harmonizeNormals()
     except Exception:
         pass
     try:
-        if mesh.isSolid() and signed_volume(mesh) < 0:
-            mesh.flipNormals()
-    except Exception:
-        pass
+        if mesh.isSolid():
+            _turn_outward(mesh)
+    except Exception as exc:
+        log("mesh: the faces could not be turned outward (%s)" % exc)
+
+
+def _turn_outward(mesh):
+    """_orient_outward of a closed mesh whose faces agree. True when it turned any."""
+    import Mesh
+
+    if mesh.countComponents() < 2:
+        if signed_volume(mesh) >= 0:
+            return False
+        mesh.flipNormals()
+        return True
+    parts = list(mesh.getSeparateComponents())
+    turn = _inside_out_parts(parts)
+    if not turn:
+        return False
+    if len(turn) == len(parts):
+        mesh.flipNormals()
+        return True
+    merged = Mesh.Mesh()
+    for i, part in enumerate(parts):
+        if i in turn:
+            part.flipNormals()
+        merged.addMesh(part)
+    mesh.clear()
+    mesh.addMesh(merged)
+    return True
+
+
+def _inside_out_parts(parts):
+    """The parts to turn over so a closed mesh faces out: each outermost part that faces in,
+    with everything inside it (an inside-out hollow body turns as a whole)."""
+    volumes = [signed_volume(p) for p in parts]
+    if all(v >= 0 for v in volumes):
+        return set()
+    around = _containers(parts, volumes)
+    turn = set()
+    for i, outside in enumerate(around):
+        outermost = i if not outside else max(outside, key=lambda j: abs(volumes[j]))
+        if volumes[outermost] < 0:
+            turn.add(i)
+    return turn
+
+
+def _containers(parts, volumes=None):
+    """For each part the indices of the closed parts it lies inside of."""
+    volumes = volumes or [signed_volume(p) for p in parts]
+    boxes = [p.BoundBox for p in parts]
+    # (a box can only lie in one at least as big: the parts by their box's diagonal)
+    order = sorted(range(len(parts)), key=lambda i: -boxes[i].DiagonalLength)
+    found = [[] for _ in parts]
+    for n, i in enumerate(order):
+        box, probe = boxes[i], None
+        for j in order[:n]:
+            other = boxes[j]
+            if (
+                other.XMin > box.XMin or other.XMax < box.XMax
+                or other.YMin > box.YMin or other.YMax < box.YMax
+                or other.ZMin > box.ZMin or other.ZMax < box.ZMax
+                or abs(volumes[j]) < abs(volumes[i])
+                or not parts[j].isSolid()
+            ):
+                continue
+            if probe is None:
+                probe = tuple(parts[i].Points[0].Vector)
+            if _inside(parts[j], probe):
+                found[i].append(j)
+    return found
+
+
+def outward(mesh):
+    """The closed mesh with every part facing out: itself, or a turned copy."""
+    copy = mesh.copy()
+    try:
+        return copy if _turn_outward(copy) else mesh
+    except Exception as exc:
+        log("mesh: the faces could not be turned outward (%s)" % exc)
+        return mesh
+
+
+def lumps(mesh):
+    """The separate parts of a closed mesh that faces out: [(outer shell, [the shells of its
+    hollows])] as meshes of one shell each."""
+    parts = list(mesh.getSeparateComponents())
+    volumes = [signed_volume(p) for p in parts]
+    around = _containers(parts, volumes)
+    found = {i: (parts[i], []) for i, v in enumerate(volumes) if v >= 0 or not around[i]}
+    for i, outside in enumerate(around):
+        if i in found:
+            continue
+        holders = [j for j in outside if j in found]
+        if holders:  # the smallest part round it is the one it is a hollow of
+            found[min(holders, key=lambda j: abs(volumes[j]))][1].append(parts[i])
+    return list(found.values())
 
 
 def _fill_holes(mesh, max_area=0.0):
     """Close every hole; returns how many were filled."""
+    if mesh.isSolid():
+        return 0
     before = len(core.boundary_loops(topology(mesh)[1]))
     if not before:
         return 0
@@ -451,12 +639,36 @@ def _fill_holes(mesh, max_area=0.0):
     return before - len(core.boundary_loops(topology(mesh)[1]))
 
 
+TINY_SHELL = 0.01  # of the body's size: a loose piece smaller than this is a left-over
+
+
 def _remove_tiny_shells(mesh):
-    """Stitch and Remove drops small loose pieces: shells under 0.1 % of the faces (at least
-    3 faces' worth), which are left-overs, not parts of the model."""
+    """Stitch and Remove drops small loose pieces, which are left-overs, not parts of the
+    model: shells of under 0.1 % of the faces (at least 3 faces' worth) that are small too
+    (a hundredth of the body) or are no closed part. A plain 3 mm cube beside a finely
+    detailed ball is few faces, but a part: it stays. Returns how many went."""
+    import Mesh
+
+    if mesh.countComponents() < 2:
+        return 0
     limit = max(3, int(mesh.CountFacets * 0.001))
-    if mesh.countComponents() > 1:
-        mesh.removeComponents(limit)
+    size = mesh.BoundBox.DiagonalLength
+    parts = list(mesh.getSeparateComponents())
+
+    def left_over(part):
+        if part.CountFacets > limit:
+            return False
+        return part.BoundBox.DiagonalLength <= TINY_SHELL * size or not part.isSolid()
+
+    keep = [p for p in parts if not left_over(p)]
+    if len(keep) == len(parts) or not keep:
+        return 0
+    merged = Mesh.Mesh()
+    for part in keep:
+        merged.addMesh(part)
+    mesh.clear()
+    mesh.addMesh(merged)
+    return len(parts) - len(keep)
 
 
 def _inside(container, point):
@@ -509,6 +721,20 @@ def _drop_inner_shells(mesh):
     return dropped
 
 
+NOTHING_LEFT = "Nothing is left after %s: this mesh cannot be repaired."
+
+
+def _nothing_to_repair(info):
+    """A closed body of one shell facing out, no face doubled or empty."""
+    return bool(
+        info.get("closed")
+        and info.get("shells") == 1
+        and not info.get("inside_out")
+        and not info.get("degenerate")
+        and not info.get("duplicated")
+    )
+
+
 def repair_mesh(
     mesh,
     repair_type=core.DEFAULT_REPAIR,
@@ -524,12 +750,18 @@ def repair_mesh(
 
     if mesh.CountFacets == 0:
         raise MeshError("The body has no faces to repair.")
+    if not mesh.Area > 0.0:
+        raise MeshError("The body's faces have no area: there is no shape to repair.")
     if repair_type not in core.REPAIR_TYPES:
         raise MeshError("Unknown repair type: %s" % repair_type)
     before = analyze(mesh)
     work = mesh.copy()
     level = core.REPAIR_TYPES.index(repair_type)
     report = {"before": before}
+    if level <= 1 and _nothing_to_repair(before):
+        # (12-25 s for a million good faces, to change nothing)
+        report.update(filled=0, after=before, advice=core.repair_advice(before, repair_type))
+        return work, report
     if repair_type == "Rebuild":
         _orient_outward(work)
         points, facets = topology(work)
@@ -545,15 +777,20 @@ def repair_mesh(
         if level >= 1:  # Stitch and Remove
             work.removeDuplicatedPoints()
             work.removeDuplicatedFacets()
-            points, facets = topology(work)
-            welded, merged = core.weld_open_edges(points, facets, 1e-4 * max(size_of(work), 1.0))
-            if merged:
-                work = from_topology(*core.compact(points, welded))
+            merged = 0
+            if not work.isSolid():  # (else it has no open edge)
+                points, facets = topology(work)
+                near = 1e-4 * max(size_of(work), 1.0)
+                welded, merged = core.weld_open_edges(points, facets, near)
+                if merged:
+                    work = from_topology(*core.compact(points, welded))
             report["stitched"] = merged
             work.fixDegenerations(1e-6)
+            if work.CountFacets == 0:  # (an empty mesh crashes the next checks)
+                raise MeshError(NOTHING_LEFT % repair_type)
             work.removeNonManifolds()
             work.removeNonManifoldPoints()
-            _remove_tiny_shells(work)
+            report["tiny_shells"] = _remove_tiny_shells(work)
         if level >= 2:  # Wrap
             report["inner_shells"] = _drop_inner_shells(work)
             try:
@@ -571,7 +808,7 @@ def repair_mesh(
         report["filled"] = _fill_holes(work)
         _orient_outward(work)
     if work.CountFacets == 0:
-        raise MeshError("Nothing is left after %s: this mesh cannot be repaired." % repair_type)
+        raise MeshError(NOTHING_LEFT % repair_type)
     after = analyze(work)
     report["after"] = after
     report["advice"] = core.repair_advice(after, repair_type)
@@ -596,7 +833,7 @@ def reduce_mesh(
         work = _reduce_within(mesh, float(tolerance))
     elif reduce_type == "Uniform" and mesh.isSolid():
         edge = math.sqrt(work.Area / (0.4330127018922193 * wanted))
-        work = _uniform_surface(work, edge, sharp=True)
+        work = _uniform_checked(mesh, edge, sharp=True) or mesh.copy()
         if work.CountFacets > wanted:
             work.decimate(int(wanted))
     else:
@@ -615,6 +852,9 @@ def _reduce_within(mesh, tolerance):
     mm" came back 2.1 mm off, a fifth of its volume gone), so the result is measured
     (mesh_distance_core: each mesh's points within the tolerance of the other's surface)
     and, when it strays, fewer faces are taken off (a search over the faces kept)."""
+    core.quadric_tolerance(tolerance)  # (refuses 0 and less)
+    # (more than the body's own size asks for nothing more, and left no faces at all)
+    tolerance = min(tolerance, mesh.BoundBox.DiagonalLength)
     quadric = core.quadric_tolerance(tolerance)
     check = _Deviation(mesh, tolerance)
     work = mesh.copy()
@@ -700,6 +940,25 @@ def _uniform_surface(mesh, edge, sharp=False):
     return work
 
 
+def _uniform_checked(mesh, edge, sharp=False):
+    """_uniform_surface where it keeps the body: closed and within a tenth of its volume. Walls
+    thinner than the new faces fell apart (a hollow ball with 1 mm walls came back open, at
+    two thirds of its volume): then smaller faces are tried, else None."""
+    want = volume(mesh)
+    size = size_of(mesh)
+    for part in (1.0, 0.5, 0.25):
+        if part < 1.0 and size / (edge * part) > 2.0 * core.REBUILD_DENSITY[1]:
+            break
+        try:
+            work = _uniform_surface(mesh, edge * part, sharp=sharp)
+        except MeshError:
+            continue
+        if work.isSolid() and abs(volume(work) - want) <= 0.1 * want:
+            return work
+    log("mesh: even faces do not hold this body's thin walls")
+    return None
+
+
 def remesh_mesh(
     mesh,
     remesh_type="Adaptive",
@@ -725,9 +984,15 @@ def remesh_mesh(
     if wanted > 4000000:
         raise MeshError("That Density would make %d faces: use a lower Density." % wanted)
     closed = mesh.isSolid()
+    if version >= 2 and closed:
+        mesh = outward(mesh)  # (an inside-out ball came back 14 times as big)
+    work = None
     if remesh_type == "Uniform" and closed:
-        work = _uniform_surface(mesh, edge, sharp=sharp)
-    else:
+        if version >= 2:
+            work = _uniform_checked(mesh, edge, sharp=sharp)
+        else:
+            work = _uniform_surface(mesh, edge, sharp=sharp)
+    if work is None:
         work = mesh.copy()
         if wanted > work.CountFacets:
             points, facets = topology(work)
@@ -759,9 +1024,8 @@ def _onto_surface(original, work, edge, closed):
     points, facets = _arrays(original)
     if not len(facets):
         return work
-    surface = distance.Surface(points[facets], max(0.5 * edge, 1e-6))
     mine, faces = _arrays(work)
-    moved = surface.closest(mine)
+    moved = distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6))
     faces_list = [tuple(f) for f in faces.tolist()]
     if closed:
         moved = core.keep_volume(moved.tolist(), faces_list, signed_volume(original))
@@ -792,6 +1056,34 @@ def smooth_mesh(mesh, smoothness=core.DEFAULT_SMOOTHNESS, version=SMOOTH_VERSION
     points, facets = topology(work)
     smoothed = core.taubin_keep_volume(points, facets, rounds)
     return from_topology(smoothed, facets)
+
+
+def scale_mesh(mesh, factors, about=core.SCALE_ABOUT[0], component=None):
+    """Scale: the body made bigger or smaller by a factor along X, Y and Z (of its component,
+    which stands at the placement `component`); `about` says which point stays in place."""
+    import FreeCAD as App
+
+    factors = [float(f) for f in factors]
+    if not all(math.isfinite(f) and f > 0 for f in factors):
+        raise MeshError("The scale factor must be more than 0 (0.5 is half the size, 2 is double).")
+    if mesh.CountFacets == 0:
+        raise MeshError("The body has no faces to scale.")
+    work = mesh.copy()
+    if component is not None and not component.isIdentity():
+        work.transform(component.inverse().toMatrix())
+    box = work.BoundBox
+    fixed = App.Vector()
+    if about != "Origin":
+        low = about == "Middle of its bottom"
+        fixed = App.Vector(box.Center.x, box.Center.y, box.ZMin if low else box.Center.z)
+    grow = App.Matrix()
+    grow.move(-fixed)
+    grow.scale(*factors)
+    grow.move(fixed)
+    work.transform(grow)
+    if component is not None and not component.isIdentity():
+        work.transform(component.toMatrix())
+    return work
 
 
 def reverse_mesh(mesh, groups=None, selected=None):
@@ -884,30 +1176,32 @@ def _untangle(points, facets):
     return [tuple(p) for p in found[0].tolist()], [tuple(f) for f in found[1].tolist()]
 
 
-def _plane_side_counts(points, origin, normal):
-    above = below = 0
-    eps = 1e-9 * max(1.0, core.diagonal(points)) if points else 1e-9
-    for p in points:
-        d = core.dot(core.sub(p, origin), normal)
-        if d > eps:
-            above += 1
-        elif d < -eps:
-            below += 1
-    return above, below
-
-
 def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL, flip=False):
     """Plane Cut. `normal` points to the side Trim removes (Flip removes the other side).
-    Returns (kept mesh, other half or None, face groups or None)."""
+    Returns (kept mesh, other half or None, face groups or None). An inside-out body is cut
+    as if it faced out and turned back after (the cut's fill faced the other way than the
+    rest)."""
+    if cut_type != "Split Faces" and mesh.isSolid():
+        facing = outward(mesh)
+        if facing is not mesh:
+            kept, other, groups = plane_cut_mesh(facing, origin, normal, cut_type, fill, flip)
+            if signed_volume(mesh) < 0:
+                for half in (kept, other):
+                    if half is not None:
+                        half.flipNormals()
+            return kept, other, groups
     import FreeCAD as App
+    import numpy as np
 
     origin = tuple(origin)
     normal = core.unit(tuple(normal))
     if flip:
         normal = core.scale(normal, -1.0)
-    points = [(p.x, p.y, p.z) for p in mesh.Topology[0]]
-    above, below = _plane_side_counts(points, origin, normal)
-    if not above or not below:
+    points, facets = _arrays(mesh)
+    height = (points - np.array(origin)) @ np.array(normal)  # above (+) or below the plane
+    # (nearer than a mesh's own numbers are exact, single precision: a sliver of no volume)
+    eps = max(1e-9, 5e-7 * mesh.BoundBox.DiagonalLength)
+    if not (height > eps).any() or not (height < -eps).any():
         raise MeshError(
             "The plane does not cut the body: it lies wholly on one side. Move the plane "
             "onto the body (drag the arrow or type a Distance)."
@@ -919,11 +1213,11 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
     # points (an edge in the plane: a 0/0 split, a sliver to (0, 0, 0) and points a little
     # off the plane; a 44,700-face ball cut at its equator stayed open). There the halves are
     # trimmed here instead (_trim: points on the plane used as they are).
-    on_plane = _points_on_plane(points, origin, normal, size_of(mesh))
-    if on_plane:
-        facets = [tuple(f) for f in mesh.Topology[1]]
-        kept = _trim(points, facets, origin, normal, on_plane)
-        other = _trim(points, facets, origin, core.scale(normal, -1.0), on_plane)
+    near = 1e-9 * max(size_of(mesh), 1e-9)  # a point this near the plane counts as on it
+    if (np.abs(height) <= near).any():
+        height[np.abs(height) <= near] = 0.0
+        kept = _trim(points, facets, height)
+        other = _trim(points, facets, -height)
     else:
         kept = mesh.copy()
         kept.trimByPlane(base, away)  # keeps the side the normal points away from
@@ -947,26 +1241,18 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
 CUT_STATE = {"minimal_fallbacks": 0}  # (tests: the Minimal net was needed this often)
 
 
-def _points_on_plane(points, origin, normal, size):
-    """The distance within which a point counts as on the plane (a billionth of the body's
-    size) when some of the mesh's points lie on it, else 0."""
-    near = 1e-9 * max(size, 1e-9)
-    for p in points:
-        if abs(core.dot(core.sub(p, origin), normal)) <= near:
-            return near
-    return 0.0
+def _trim(points, facets, side):
+    """The part of the mesh (numpy points and facets) below the plane, cut at it. `side`: each
+    point's height over the plane, 0 for a point on it, which is used as it is; an edge
+    across it gets one new point, shared by both its facets; facets in the plane are left out
+    (the cut's fill closes it). (FreeCAD's trimByPlane where points lie on the plane: see
+    plane_cut_mesh.)"""
+    import numpy as np
 
-
-def _trim(points, facets, origin, normal, near):
-    """The part of the mesh on the side `normal` points away from, cut at the plane: points
-    within `near` of it count as on it and are used as they are; an edge across it gets one
-    new point, shared by both its facets; facets in the plane are left out (the cut's fill
-    closes it). (FreeCAD's trimByPlane where points lie on the plane: see plane_cut_mesh.)"""
-    side = []
-    for p in points:
-        d = core.dot(core.sub(p, origin), normal)
-        side.append(0.0 if abs(d) <= near else d)
-    out_points = list(points)
+    s = side[facets]
+    whole = (s <= 0).all(axis=1) & (s < 0).any(axis=1)
+    cut = (s < 0).any(axis=1) & (s > 0).any(axis=1)
+    out_points = list(map(tuple, points.tolist()))
     made = {}
 
     def crossing(a, b):
@@ -974,31 +1260,29 @@ def _trim(points, facets, origin, normal, near):
         found = made.get(key)
         if found is None:
             t = side[a] / (side[a] - side[b])
-            pa, pb = points[a], points[b]
-            out_points.append(tuple(pa[k] + t * (pb[k] - pa[k]) for k in range(3)))
+            pa, pb = out_points[a], out_points[b]
+            out_points.append(tuple(float(pa[k] + t * (pb[k] - pa[k])) for k in range(3)))
             found = made[key] = len(out_points) - 1
         return found
 
-    out = []
-    for tri in facets:
-        s = [side[i] for i in tri]
-        if all(x <= 0 for x in s):
-            if any(x < 0 for x in s):
-                out.append(tuple(tri))
-            continue  # (all three on the plane: left out)
-        if all(x >= 0 for x in s):
-            continue
+    pieces, places = [], []  # the cut facets' parts, and the facet each comes from
+    for index in np.flatnonzero(cut).tolist():
+        tri = facets[index].tolist()
         poly = []
         for k in range(3):
             a, b = tri[k], tri[(k + 1) % 3]
             if side[a] <= 0:
                 poly.append(a)
-            if (side[a] < 0 < side[b]) or (side[b] < 0 < side[a]):
+            if side[a] * side[b] < 0:
                 poly.append(crossing(a, b))
         for k in range(1, len(poly) - 1):
-            out.append((poly[0], poly[k], poly[k + 1]))
-    out_points, out = core.compact(out_points, core.drop_degenerate(out))
-    return from_topology(out_points, out)
+            pieces.append((poly[0], poly[k], poly[k + 1]))
+            places.append(index)
+    out = np.concatenate([facets[whole], np.array(pieces, dtype=np.int64).reshape(-1, 3)])
+    order = np.argsort(np.concatenate([np.flatnonzero(whole), np.array(places, dtype=np.int64)]),
+                       kind="stable")
+    out = list(map(tuple, out[order].tolist()))
+    return from_topology(*core.compact(out_points, core.drop_degenerate(out)))
 
 
 def _capped(half, origin, normal, fill, closed):
@@ -1729,33 +2013,33 @@ def erase_fill_mesh(mesh, picks, fill="Uniform", density=core.ERASE_DENSITY):
     return result, lost
 
 
+GROUPS_VERSION = 2  # what a new Generate Face Groups step computes (face_groups_of)
+# Accurate stops looking for round surfaces after this many reports of the fitting (200 tried
+# faces each; about half a minute): a noisy scan of 100,000 faces has next to none
+FITTING_REPORTS = 200
+
+
 def face_groups_of(
     mesh,
     method="Fast",
     angle=core.ANGLE_THRESHOLD,
     min_size=core.MIN_GROUP_SIZE,
     tolerance=core.BOUNDARY_TOLERANCE,
+    version=GROUPS_VERSION,
 ):
     """Generate Face Groups: one group number per face. Fast: faces whose normals turn less
-    than `angle` share a group; Accurate: faces fitting one plane, cylinder or sphere (within
-    `tolerance` of the body's size) share a group, the rest by angle."""
+    than `angle` share a group; Accurate: faces fitting one plane, cylinder, cone, sphere or
+    torus (within `tolerance` of the body's size) share a group, the rest by angle. Version 2
+    (from 2026-12-21) finds them as Convert Mesh does (mesh_fit_core); version 1, FreeCAD's
+    search (a hole in several strips, no balls, minutes for a fine one), is kept for steps
+    saved before: later steps know their groups by number."""
     points, facets = topology(mesh)
     if method == "Accurate":
-        groups = [-1] * len(facets)
         deviation = max(float(tolerance), 1e-6) * size_of(mesh)
-        number = 0
-        for surface in ("Plane", "Cylinder", "Sphere"):
-            try:
-                segments = mesh.getSegmentsOfType(surface, deviation, 3)
-            except Exception:
-                segments = []
-            for segment in segments:
-                free = [i for i in segment if groups[i] < 0]
-                if len(free) < 3:
-                    continue
-                for i in free:
-                    groups[i] = number
-                number += 1
+        found = _fitted_groups(points, facets, deviation) if version >= 2 else None
+        groups, number = found or _segment_groups(
+            mesh, len(facets), deviation, ("Plane",) if version >= 2 else ("Plane", "Cylinder", "Sphere")
+        )
         rest = [i for i, g in enumerate(groups) if g < 0]
         if rest:
             sub = core.face_groups(points, [facets[i] for i in rest], angle, 0.0)
@@ -1763,6 +2047,56 @@ def face_groups_of(
                 groups[i] = number + g
         return _renumber(groups, points, facets)
     return core.face_groups(points, facets, angle, min_size)
+
+
+def _fitted_groups(points, facets, deviation):
+    """([group or -1 per face], how many groups) of the surfaces Convert Mesh's fitting finds, or
+    None when it fails or finds too little for the time it takes."""
+    from . import mesh_fit_core
+
+    reports = [0]
+
+    def progress(_fraction):
+        reports[0] += 1
+        return reports[0] <= FITTING_REPORTS
+
+    try:
+        # (its flat pieces found at the fine tolerance of Convert Mesh, and the default
+        # Boundary Tolerance is the fitting's own, 5e-5 of the size: with a looser one a ball
+        # was taken for many strips of cylinders)
+        fine = mesh_fit_core.Mesh(points, facets, None, 1e-4)
+        region, models, _tol, _mesh = mesh_fit_core.segment(fine, None, 0.05 * deviation, progress)
+    except mesh_fit_core.Cancelled:
+        log("Generate Face Groups: too rough for round surfaces; flat areas and angles only")
+        return None
+    except Exception as exc:
+        log("Generate Face Groups: the surfaces could not be fitted (%s)" % exc)
+        return None
+    number, count = {}, 0
+    for r, model in enumerate(models):
+        if model is not None:
+            number[r] = count
+            count += 1
+    return [number.get(r, -1) for r in region.tolist()], count
+
+
+def _segment_groups(mesh, count, deviation, surfaces):
+    """_fitted_groups by FreeCAD's own search."""
+    groups = [-1] * count
+    number = 0
+    for surface in surfaces:
+        try:
+            segments = mesh.getSegmentsOfType(surface, deviation, 3)
+        except Exception:
+            segments = []
+        for segment in segments:
+            free = [i for i in segment if groups[i] < 0]
+            if len(free) < 3:
+                continue
+            for i in free:
+                groups[i] = number
+            number += 1
+    return groups, number
 
 
 def _renumber(groups, points, facets):
@@ -1835,6 +2169,8 @@ def ensure_properties(obj, step_kind):
         "The step's own name in the timeline",
         hidden=True,
     )
+    _add(obj, "App::PropertyPlacement", CONTAINER_AT, "Base",
+         "Where the step's component stood when its picks and plane were set", hidden=True)
     if step_kind == "Tessellate":
         _add(obj, "App::PropertyLink", "Source", group, "The solid body it is made from")
     else:
@@ -1932,6 +2268,14 @@ def ensure_properties(obj, step_kind):
         _add(obj, "App::PropertyVectorList", "Picks", group, "Centres of the faces of the group")
     elif step_kind == "MeshCombineFaceGroups":
         _add(obj, "App::PropertyVectorList", "Picks", group, "A face of each group joined")
+    elif step_kind == "MeshScale":
+        _enum(obj, "ScaleType", group, "The same in all directions, or not",
+              core.SCALE_TYPES, "Uniform")
+        _enum(obj, "About", group, "What stays in place", core.SCALE_ABOUT, core.SCALE_ABOUT[0])
+        _add(obj, "App::PropertyFloat", "Factor", group, "Uniform: 2 is double the size", 1.0)
+        for axis in "XYZ":
+            _add(obj, "App::PropertyFloat", "Factor" + axis, group,
+                 "Non Uniform: along " + axis, 1.0)
     elif step_kind == "MeshPlaneCut":
         _enum(obj, "CutType", group, "Trim, Split Body or Split Faces", core.CUT_TYPES, "Trim")
         _enum(obj, "FillType", group, "How the cut is closed", core.FILL_TYPES, core.DEFAULT_FILL)
@@ -1987,6 +2331,9 @@ def ensure_properties(obj, step_kind):
                 core.ERASE_DENSITY,
             )
     elif step_kind == "MeshFaceGroups":
+        # (a step saved before 2026-12-21 has none: 1; new steps are 2)
+        _add(obj, "App::PropertyInteger", "GroupsVersion", group,
+             "Accurate: 1: FreeCAD's search, 2: Convert Mesh's fitting", 1, hidden=True)
         _enum(obj, "Method", group, "Fast or Accurate", core.FACE_GROUP_METHODS, "Fast")
         _add(
             obj,
@@ -2062,12 +2409,19 @@ class MeshStep:
     def execute(self, obj):
         step_kind = kind(obj)
         try:
+            rebase(obj)
+            asked = _asked(obj, step_kind)
+            if asked is not None and _cache(obj).get("done") == (asked, _mesh_state(obj)):
+                return  # (OK after a preview, or a step touched for nothing: as it is)
+            _cache(obj).pop("done", None)
             result, groups, info = compute(obj, step_kind)
             _set_result(obj, result)
             _set_groups(obj, groups)
             _note(obj, "")
             if obj.StepInfo != (info or ""):
                 obj.StepInfo = info or ""
+            if asked is not None:
+                _cache(obj)["done"] = (asked, _mesh_state(obj))
         except MeshError as exc:
             _pass_through(obj)
             _note(obj, str(exc))
@@ -2075,6 +2429,58 @@ class MeshStep:
             warn("%s: %s" % (obj.Label, exc))
             _pass_through(obj)
             _note(obj, "This step could not be computed (%s)." % exc)
+
+
+# what a step writes itself, and what has no part in its result
+_NOT_ASKED = {
+    "Mesh", "FaceGroups", "FaceColors", "StepInfo", "Label", "Label2", "Visibility", "Proxy",
+    "ExpressionEngine", STEP_LABEL, WARNING, "Source", "Tools", "Plane",
+}
+
+
+def _asked(obj, step_kind):
+    """Everything a step's result comes from: its values, the bodies it reads (which mesh, where,
+    their face groups) and where its component stands. The same again: the same result. None:
+    always worked out (a solid's Tessellate, a piece, which only copies)."""
+    if step_kind in ("Tessellate", PIECE):
+        return None
+
+    def plain(value):
+        if hasattr(value, "toMatrix"):
+            return tuple(value.toMatrix().A)
+        if hasattr(value, "Value"):
+            return float(value.Value)
+        if isinstance(value, (list, tuple)):
+            return tuple(plain(v) for v in value)
+        if hasattr(value, "x") and hasattr(value, "z"):
+            return (value.x, value.y, value.z)
+        return value if isinstance(value, (str, int, float, bool, type(None))) else repr(value)
+
+    def body(source):
+        state = _mesh_state(source)
+        if state is None:
+            raise LookupError("meshes are not watched")
+        groups = tuple(getattr(source, "FaceGroups", []) or [])
+        return source.Name, state, plain(global_placement(source)), hash(groups), len(groups)
+
+    try:
+        values = tuple(
+            (name, plain(getattr(obj, name)))
+            for name in sorted(obj.PropertiesList)
+            if name not in _NOT_ASKED
+        )
+        read = [obj.Source] + (list(obj.Tools) if step_kind == "MeshCombine" else [])
+        return (
+            values,
+            tuple(body(o) for o in read),
+            cut_plane(obj) if step_kind == "MeshPlaneCut" else None,
+            plain(container_placement(obj)),
+            bool(bodies.is_suppressed(obj)),
+            held(obj),
+            repr(pending(obj)),
+        )
+    except Exception:
+        return None
 
 
 def _note(obj, text):
@@ -2092,9 +2498,47 @@ def problem(obj):
     return getattr(obj, WARNING, "") if obj is not None else ""
 
 
+CONTAINER_AT = "ContainerAt"
+
+
+def rebase(obj):
+    """Every step works in design coordinates: the body where its component stands, the picked
+    faces and the cut's plane where they were picked. When the component has moved since
+    (ContainerAt: where it stood), they move with it: picks, edits and the plane of a step stay
+    on the body. (A step of an older file has no ContainerAt: its numbers count in the
+    component, as if it had never moved.)"""
+    if not is_step(obj) or CONTAINER_AT not in obj.PropertiesList:
+        return
+    now, then = container_placement(obj), getattr(obj, CONTAINER_AT)
+    if now.isSame(then, 1e-9):
+        return
+    move = now.multiply(then.inverse())
+    if "Picks" in obj.PropertiesList and len(obj.Picks):
+        obj.Picks = [move.multVec(p) for p in obj.Picks]
+    if "PlaneFrame" in obj.PropertiesList:
+        obj.PlaneFrame = move.multiply(obj.PlaneFrame)
+    if "Edits" in obj.PropertiesList and len(obj.Edits):
+        import FreeCAD as App
+
+        set_direct_edits(obj, [
+            edit_core.moved(
+                edit,
+                lambda p: tuple(move.multVec(App.Vector(*p))),
+                lambda v: tuple(move.Rotation.multVec(App.Vector(*v))),
+            )
+            for edit in direct_edits(obj)
+        ])
+    setattr(obj, CONTAINER_AT, now)
+
+
 def _set_result(obj, mesh):
+    """The step's triangles, worked out in design coordinates, as its component has them."""
     import FreeCAD as App
 
+    container = container_placement(obj)
+    if not container.isIdentity():
+        mesh = mesh.copy()
+        mesh.transform(container.inverse().toMatrix())
     placement = App.Placement(obj.Placement)
     obj.Mesh = mesh
     if not placement.isIdentity():
@@ -2172,6 +2616,9 @@ def compute(obj, step_kind):
             source, obj.RepairType, obj.RebuildType, obj.Density, float(obj.Offset)
         )
         info = "%d -> %d faces. %s" % (before, result.CountFacets, report["advice"])
+        gone = report.get("tiny_shells") or 0
+        if gone:
+            info += " %d tiny loose piece%s removed." % (gone, "" if gone == 1 else "s")
         return result, None, info
     if step_kind == "MeshRemesh":
         result = remesh_mesh(
@@ -2201,6 +2648,11 @@ def compute(obj, step_kind):
             return smooth_groups(source, groups, chosen, obj.Smoothness)
         version = int(getattr(obj, "SmoothVersion", 1) or 1)
         return smooth_mesh(source, obj.Smoothness, version), groups, "%d faces" % before
+    if step_kind == "MeshScale":
+        one = obj.ScaleType == "Uniform"
+        factors = [obj.Factor] * 3 if one else [obj.FactorX, obj.FactorY, obj.FactorZ]
+        result = scale_mesh(source, factors, obj.About, container_placement(obj))
+        return result, _source_groups(obj), size_text(result.BoundBox)
     if step_kind == "MeshDirectEdit":
         return _direct_edit(obj, source)
     if step_kind == "MeshCreateFaceGroup":
@@ -2214,10 +2666,12 @@ def compute(obj, step_kind):
         )
         cache = _cache(obj)
         cache["pieces"] = [kept, other] if other is not None else []
+        cache["pieces_at"] = container_placement(obj)
         return kept, groups, "%d -> %d faces" % (before, kept.CountFacets)
     if step_kind == "MeshSeparate":
         parts = separate_mesh(source, obj.SeparateType, _source_groups(obj), list(obj.Groups))
         _cache(obj)["pieces"] = parts
+        _cache(obj)["pieces_at"] = container_placement(obj)
         return parts[0], None, "%d bodies" % len(parts)
     if step_kind == "MeshCombine":
         tools = [global_mesh(t) for t in obj.Tools if is_mesh(t)]
@@ -2242,6 +2696,7 @@ def compute(obj, step_kind):
             float(obj.AngleThreshold),
             obj.MinimumGroupSize,
             obj.BoundaryTolerance,
+            int(getattr(obj, "GroupsVersion", 1) or 1),
         )
         return source, groups, "%d face groups" % core.group_count(groups)
     raise MeshError("Unknown mesh step: %s" % step_kind)
@@ -2304,9 +2759,20 @@ def set_pending(obj, edit):
         PENDING[key] = edit
 
 
+def facing(mesh):
+    """The first face's direction: turned faces (Reverse Normal, Repair) keep every count, the
+    area and the box. (One face copied out: 1 ms on 204,000 faces, mesh.Facets 40.)"""
+    try:
+        n = mesh.meshFromSegment([0]).Facets[0].Normal
+        return (round(n[0], 6), round(n[1], 6), round(n[2], 6))
+    except Exception:
+        return None
+
+
 def _stamp(mesh, groups):
     box = mesh.BoundBox
     return (
+        facing(mesh),
         mesh.CountFacets,
         mesh.CountPoints,
         round(mesh.Area, 9),
@@ -2465,6 +2931,12 @@ def _piece(obj):
         import Mesh
 
         return Mesh.Mesh(), None, ""
+    if problem(step):
+        # the step cannot be done: the body whole, as it was before it (the old halves stayed)
+        import Mesh
+
+        whole = int(obj.Index) == 0
+        return (global_mesh(step.Source) if whole else Mesh.Mesh()), None, ""
     pieces = _cache(step).get("pieces")
     if pieces is None:
         try:
@@ -2474,8 +2946,14 @@ def _piece(obj):
         pieces = _cache(step).get("pieces") or []
     index = int(obj.Index)
     if index >= len(pieces) or pieces[index] is None:
-        raise MeshError("Its step makes no such piece any more.")
-    return pieces[index].copy(), None, "%d faces" % pieces[index].CountFacets
+        import Mesh
+
+        return Mesh.Mesh(), None, "Its step makes no such piece any more."
+    piece = pieces[index].copy()
+    now, then = container_placement(step), _cache(step).get("pieces_at")
+    if then is not None and not now.isSame(then, 1e-9):  # (the component moved since)
+        piece.transform(now.multiply(then.inverse()).toMatrix())
+    return piece, None, "%d faces" % piece.CountFacets
 
 
 def _tessellate(obj):
@@ -2591,6 +3069,7 @@ ICONS = {
     "MeshRemesh": "mesh_remesh",
     "MeshReduce": "mesh_reduce",
     "MeshSmooth": "mesh_smooth",
+    "MeshScale": "scale",
     "MeshPlaneCut": "mesh_plane_cut",
     "MeshSeparate": "mesh_separate",
     "MeshCombine": "mesh_combine",
@@ -2683,6 +3162,8 @@ def new_step(doc, step_kind, source, label=None):
         obj.SmoothVersion = SMOOTH_VERSION
     if step_kind == "MeshRemesh":
         obj.RemeshVersion = REMESH_VERSION
+    if step_kind == "MeshFaceGroups":
+        obj.GroupsVersion = GROUPS_VERSION
     obj.Source = source
     obj.Label = label or (source.Label if source is not None else name)
     attach_view(obj)
@@ -2692,6 +3173,7 @@ def new_step(doc, step_kind, source, label=None):
             container.addObject(obj)
         except Exception:
             pass
+    setattr(obj, CONTAINER_AT, container_placement(obj))
     _copy_look(source, obj)
     place_at_marker(obj)
     if App.GuiUp:

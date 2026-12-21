@@ -52,7 +52,7 @@ drives, and a dimension it now makes redundant becomes a reference (2026-12-16).
 
 import math
 
-from . import log
+from . import log, sketch_split
 
 UNDEF = -2000  # FreeCAD's GeoUndef
 H, V = "Horizontal", "Vertical"
@@ -1128,7 +1128,7 @@ def merge(sketch, new, guides_too=False):
             far, near = point(hi), point(lo)
             shared = (near, far)
             count = sketch.GeometryCount
-            sketch.split(n, far)
+            sketch_split.split(sketch, n, far)
             if sketch.GeometryCount != count + 1:
                 raise MergeRefused("FreeCAD could not split the new line %d" % n)
             piece = count

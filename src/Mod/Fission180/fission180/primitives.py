@@ -1165,6 +1165,16 @@ def set_formulas(targets):
                 pass
 
 
+def let_go(meta, options, helper, props):
+    """Before a step's hidden helper gets new values: when the step's formulas change, the old
+    ones go first (the new ones are bound at the end). One left on a size put its old value
+    back when the helper was recomputed, so a number typed over a formula in a Pipe's, Coil's
+    or Gear's dialog (or given by an AI) changed nothing (2026-12-21)."""
+    now = {k: v for k, v in (options.get("expressions") or {}).items() if v}
+    if now != (meta.get("formulas") or {}):
+        set_formulas([(helper, prop, "") for prop in props])
+
+
 def term(options, key, owner=None):
     """A length typed in the dialog, inside a composed expression: its formula, else the
     number, always as a length (FreeCAD refuses "ring_d / 2 - 6 / 2": mm minus a plain

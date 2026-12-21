@@ -225,9 +225,8 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         self.centerline.setChecked(sketch_mode.centerline_mode())
         QtCore.QTimer.singleShot(0, sketch_mode.toggle_centerline)
 
-    def _refresh_freedom(self):
-        """The "left to define" note, from what the solver last found (no solve): all that
-        FreeCAD's own solver line says (hidden: SOLVER_LINE), numbered from 0."""
+    def _freedom_now(self):
+        """(the note as it should read, the solver's state): what the solver last found."""
         from . import sketch_explain_core
 
         state = solver_state(self.session.sketch, getattr(self, "solver_label", None))
@@ -240,6 +239,12 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
             partial=state["partial"],
             failed=state["failed"],
         )
+        return text, state
+
+    def _refresh_freedom(self):
+        """The "left to define" note, from what the solver last found (no solve): all that
+        FreeCAD's own solver line says (hidden: SOLVER_LINE), numbered from 0."""
+        text, state = self._freedom_now()
         if text != self.freedom.text():
             self.freedom.setText(text)
             bad = bool(

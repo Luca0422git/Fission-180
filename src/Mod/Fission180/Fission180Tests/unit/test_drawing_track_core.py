@@ -56,6 +56,42 @@ class Find(unittest.TestCase):
         self.assertEqual(core.find(elems, line((0, 0), (1, 1))), [])
 
 
+class Root(unittest.TestCase):
+    """An element's history name without the steps that only passed it on (2026-12-21: a boss
+    added after a hole renumbered the edges, and the hole's dimension said the boss's 6 mm)."""
+
+    HOLE = "Edge3;:M;CUT;:H-8dc:7,E;:H8dc,E;:H8dd,E"
+
+    def test_steps_that_leave_it_alone_do_not_count(self):
+        later = "Edge3;:M;CUT;:H-8dc:7,E;:H8dc,E;:H901,E;:H8dd,E"
+        self.assertEqual(core.root(self.HOLE), core.root(later))
+        self.assertEqual(core.root(""), "")
+
+    def test_two_holes_differ_and_whose_edge_it_was_stays(self):
+        self.assertNotEqual(core.root(self.HOLE), core.root(self.HOLE.replace("-8dc", "-8db")))
+        self.assertEqual(core.root("Edge10;:H281,E;:H282,E"), "Edge10;:H281,E")
+
+    def test_found_whole_trimmed_or_untrimmed_never_cut_in_two(self):
+        bottom = "Edge10;:H281,E"
+        trimmed = bottom + ";:M;FLT;:H284:7,E"
+        self.assertEqual(core.by_root(bottom, {"Edge5": bottom, "Edge6": "Edge1;:H281,E"}), "Edge5")
+        self.assertEqual(core.by_root(bottom, {"Edge4": trimmed}), "Edge4")
+        self.assertEqual(core.by_root(trimmed, {"Edge5": bottom}), "Edge5")
+        cut = {"Edge3": bottom + ";:M2;CUT;:H284:8,E", "Edge7": bottom + ";:M;CUT;:H284:7,E"}
+        self.assertIsNone(core.by_root(bottom, cut))
+        self.assertIsNone(core.by_root("", {"Edge1": ""}))
+
+    def test_one_that_begins_alike_is_another(self):
+        self.assertIsNone(core.by_root("Edge1;:H28,E", {"Edge2": "Edge1;:H281,E"}))
+
+
+class Corners(unittest.TestCase):
+    def test_only_a_length_along_one_edge(self):
+        self.assertTrue(core.corners_do("DistanceX", ["line"]))
+        self.assertFalse(core.corners_do("Diameter", ["circle"]))
+        self.assertFalse(core.corners_do("Distance", ["line", "line"]))
+
+
 class Degenerate(unittest.TestCase):
     def test_a_line_seen_end_on(self):
         self.assertTrue(core.degenerate(line((1, 1), (1, 1))))

@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Saving a design whole or not at all (fission180/design_save.py), with a pretend FreeCAD
+document whose saveCopy writes a small zip. The same in real FreeCAD: scenario files_save_safe."""
+
+import errno
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+import zipfile
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from fission180 import design_save as ds  # noqa: E402
+from fission180 import versions  # noqa: E402
+
+
+class Doc:
+    Name = "Doc"
+    Partial = False
+    Tip = None
+
+    def __init__(self, path="", text="one"):
+        self.FileName, self.Label, self.LastModifiedDate, self.Uid = path, "Mine", "then", "u"
+        self.text, self.cut, self.seen = text, None, []
+
+    def saveCopy(self, path):
+        self.seen.append((ds.is_stage(path), ds.final_path(path)))
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("Document.xml", "<Document>%s</Document>" % self.text)
+            archive.writestr("Box.Shape.brp", self.text * 5000)
+        if self.cut:  # a full disk: FreeCAD says nothing
+            with open(path, "r+b") as handle:
+                handle.truncate(self.cut)
+
+
+def text_of(path):
+    return versions.read_design_xml(path)[len("<Document>") : -len("</Document>")]
+
+
+class Saving(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.design = os.path.join(self.root, "Part.FCStd")
+        self.scratch = os.path.join(self.root, "scratch")
+        self.doc = Doc()
+        ds.save(self.doc, self.design, backups=1).done()
+
+    def left(self):
+        return sorted(n for n in os.listdir(self.root) if n not in ("Part.FCStd", "scratch"))
+
+    def test_first_save(self):
+        self.assertEqual((self.doc.FileName, self.doc.Label), (self.design, "Part"))
+        self.assertNotEqual(self.doc.LastModifiedDate, "then")
+        self.assertTrue(ds.whole(self.design))
+        self.assertEqual(self.left(), [])
+        self.assertEqual(self.doc.seen, [(True, self.design)])
+        self.assertFalse(ds.is_stage(self.design))
+
+    def test_the_older_file_becomes_the_one_backup(self):
+        for text in ("two", "three"):
+            self.doc.text = text
+            ds.save(self.doc, backups=1).done()
+        self.assertEqual(text_of(self.design), "three")
+        self.assertEqual(len(self.left()), 1, self.left())
+        self.assertEqual(text_of(os.path.join(self.root, self.left()[0])), "two")
+
+    def test_no_hard_links_here(self):
+        self.doc.text = "two"
+        with mock.patch.object(ds.os, "link", side_effect=OSError(errno.EPERM, "no")):
+            ds.save(self.doc, backups=1).done()
+            self.assertEqual(text_of(self.design), "two")
+            self.assertEqual(len(self.left()), 1)
+
+    def test_cut_off_by_a_full_disk(self):
+        self.doc.text, self.doc.cut = "two", 300
+        for how in ({}, {"remote": True, "scratch": self.scratch}):
+            with self.assertRaises(ds.SaveError) as caught:
+                ds.save(self.doc, backups=1, **how)
+            self.assertIn("disk is full", str(caught.exception))
+            self.assertIsNone(caught.exception.stage)
+            self.assertEqual(text_of(self.design), "one")
+            self.assertEqual(self.left(), [])
+        self.assertFalse(ds.saving())
+
+    def test_a_failed_save_as_keeps_its_file_and_name(self):
+        with self.assertRaises(ds.SaveError):
+            ds.save(self.doc, os.path.join(self.design, "sub", "Other.FCStd"))
+        self.assertEqual((self.doc.FileName, self.doc.Label), (self.design, "Part"))
+
+    def test_network_drive(self):
+        self.doc.text, seen = "two", []
+
+        def runner(work):
+            return work(lambda done, total: seen.append((done, total)), lambda: False)
+
+        saved = ds.save(self.doc, remote=True, scratch=self.scratch, runner=runner, backups=0)
+        self.assertEqual(text_of(self.design), "two")
+        self.assertEqual(saved.sha1, versions.file_sha1(self.design))
+        self.assertEqual(versions.file_sha1(saved.source), saved.sha1)
+        self.assertEqual(seen[-1][0], seen[-1][1])
+        saved.done()
+        self.assertEqual(os.listdir(self.scratch), [])
+        self.assertEqual(self.left(), [])
+
+    def test_network_drive_goes_away_half_way(self):
+        self.doc.text = "two"
+
+        def gone(done, total):
+            raise OSError(errno.EIO, "gone")
+
+        with self.assertRaises(ds.SaveError) as caught:
+            ds.save(self.doc, remote=True, scratch=self.scratch, runner=lambda w: w(gone, None))
+        self.assertIn("stopped answering", str(caught.exception))
+        self.assertEqual(text_of(self.design), "one")
+        self.assertEqual(text_of(caught.exception.stage), "two")  # (kept on this computer)
+        self.assertEqual(self.left(), [])
+        ds.drop_stage(caught.exception.stage)
+        self.assertEqual(os.listdir(self.scratch), [])
+
+    def test_stopped(self):
+        self.doc.text = "two"
+        with self.assertRaises(ds.Stopped):
+            ds.save(
+                self.doc, remote=True, scratch=self.scratch, runner=lambda w: w(None, lambda: True)
+            )
+        self.assertEqual(text_of(self.design), "one")
+        self.assertEqual(self.left(), [])
+
+    def test_renames_refused(self):
+        self.doc.text = "two"
+        with mock.patch.object(ds.os, "replace", side_effect=PermissionError(13, "held")), (
+            mock.patch.object(ds, "REPLACE_PAUSE_S", 0)
+        ):
+            ds.save(self.doc, backups=1).done()
+            self.assertEqual(text_of(self.design), "two")
+            self.doc.text = "three"
+            ds.save(self.doc, direct=True, scratch=self.scratch).done()
+        self.assertEqual(text_of(self.design), "three")
+        self.assertEqual(self.left(), [])
+
+    def test_no_link_and_the_move_refused_brings_the_old_one_back(self):
+        new = os.path.join(self.root, "new")
+        shutil.copy(self.design, new)
+        real, calls = os.replace, []
+
+        def replace(a, b):
+            calls.append((a, b))
+            if a == new:
+                raise PermissionError(13, "held")
+            real(a, b)
+
+        with mock.patch.object(ds.os, "link", side_effect=OSError), mock.patch.object(
+            ds.os, "replace", replace
+        ), mock.patch.object(ds, "REPLACE_PAUSE_S", 0):
+            with self.assertRaises(PermissionError):
+                ds._swap(new, self.design, 1, None)
+        self.assertEqual(text_of(self.design), "one")
+
+    def test_part_read_for_a_link_is_never_saved(self):
+        self.doc.Partial = True
+        with self.assertRaises(ds.SaveError):
+            ds.save(self.doc)
+        self.assertEqual(text_of(self.design), "one")
+
+    def test_one_save_at_a_time(self):
+        def runner(work):
+            with self.assertRaises(ds.SaveError):
+                ds.save(self.doc)
+            return work(None, None)
+
+        ds.save(self.doc, runner=runner).done()
+        self.assertFalse(ds.saving())
+
+    def test_old_stages_are_swept(self):
+        old = os.path.join(self.scratch, ds.STAGE_PREFIX + "old")
+        os.makedirs(old)
+        os.utime(old, (1000, 1000))
+        ds.save(self.doc, remote=True, scratch=self.scratch).done()
+        self.assertEqual(os.listdir(self.scratch), [])
+
+    def test_whole(self):
+        self.assertTrue(ds.whole(self.design))
+        with open(self.design, "rb") as handle:
+            data = handle.read()
+        for name, bad in (("cut", data[:-30]), ("hole", b"\0" * 400 + data[400:]), ("none", b"")):
+            path = os.path.join(self.root, name)
+            with open(path, "wb") as handle:
+                handle.write(bad)
+            self.assertFalse(ds.whole(path), name)
+
+    def test_damage(self):
+        def made(name, xml, data=b"x" * 3000, method=zipfile.ZIP_STORED):
+            path = os.path.join(self.root, name)
+            with zipfile.ZipFile(path, "w", method) as archive:
+                archive.writestr("Document.xml", xml)
+                archive.writestr("Box.Shape.brp", data)
+            return path
+
+        part = '<Part file="Box.Shape.brp"/><XLink file="../Other.FCStd"/><Part file=""/>'
+        good = made("good.FCStd", part)
+        self.assertEqual(ds.damage(good), "")
+        self.assertEqual(ds.damage(self.design), "")
+        self.assertIn("missing", ds.damage(made("lost.FCStd", part + '<Part file="A.Shape.brp"/>')))
+        self.assertIn("not there", ds.damage(os.path.join(self.root, "none.FCStd")))
+        with open(good, "rb") as handle:
+            data = handle.read()
+        hole = data.replace(b"x" * 200, b"\0" * 200, 1)
+        for name, bad, words in (
+            ("empty.FCStd", b"", "empty"),
+            ("cut.FCStd", data[: len(data) // 2], "cut off"),
+            ("text.FCStd", b"hello", "no design"),
+            ("hole.FCStd", hole, "cannot be read"),
+        ):
+            path = os.path.join(self.root, name)
+            with open(path, "wb") as handle:
+                handle.write(bad)
+            self.assertIn(words, ds.damage(path), name)
+        self.assertEqual(ds.damage(os.path.join(self.root, "hole.FCStd"), full=False), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

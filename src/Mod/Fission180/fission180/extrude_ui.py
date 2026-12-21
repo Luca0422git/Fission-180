@@ -35,7 +35,7 @@ import FreeCADGui as Gui
 
 from . import commands, cut_preview, drag_guard, extrude, log, preview, profile_pick, taskui
 from . import bodies, extrude_bodies, extrude_to_face, protractor, text, ui_icon_path, warn
-from . import extrude_finish, live_shapes, value_limits
+from . import extrude_finish, live_shapes, sketch_open_ends, value_limits
 from . import extrude_bodies_core as bodies_core
 from . import extrude_to_face_core as to_face
 from . import plastic  # plastic rule defaults (plastic-1)
@@ -1246,6 +1246,9 @@ class ExtrudePanel(
             self._recompute()
         else:
             self._refresh_profiles()
+            why = self._why_nothing()
+            if why:
+                self.message.setText("⚠ " + why)
 
     def _tell_lost_areas(self, picked):
         """Say so when FreeCAD could not make an area the sketch shows (extrude.lost_area):
@@ -1305,9 +1308,10 @@ class ExtrudePanel(
             extra.append(self.from_sketch)
         thin = self.kind.currentData() == "thin" if hasattr(self, "kind") else False
         try:
+            sketches = profile_pick.candidate_sketches(self.body, extra)
             self.picker = profile_pick.ProfilePicker(
                 Gui.ActiveDocument.ActiveView,
-                profile_pick.candidate_sketches(self.body, extra),
+                sketches,
                 lambda sketch, sub: QtCore.QTimer.singleShot(
                     0, lambda: self._region_clicked(sketch, sub)
                 ),
@@ -1323,9 +1327,25 @@ class ExtrudePanel(
                     if thin
                     else None
                 ),
+                open_ends=[] if thin else self._offered_sketches(sketches),
             )
         except Exception as exc:
             warn("profile shading unavailable: %s" % exc)
+
+    def _offered_sketches(self, sketches=None):
+        """The sketches a new extrude is meant for: the one E was pressed in, else the shown
+        ones no step uses yet."""
+        if self.from_sketch is not None:
+            return [self.from_sketch]
+        if sketches is None:
+            sketches = profile_pick.candidate_sketches(self.body)
+        return sketch_open_ends.unused(sketches)
+
+    def _why_nothing(self):
+        """Why there is no area to pick (an open outline...), or ""."""
+        if self.editing or self.kind.currentData() == "thin":
+            return ""
+        return sketch_open_ends.why_nothing(self._offered_sketches(), thin=True)
 
     def _occluder(self):
         """The part as it was before this extrude (global): what is in front of a region
@@ -1999,7 +2019,10 @@ class ExtrudePanel(
                 # The arrows (and their value boxes) go with the last profile, also before
                 # any distance was given (no preview yet at 0).
                 self._remove_draggers()
-            self.message.setText("" if not self.editing else "Pick at least one profile.")
+            why = self._why_nothing()
+            self.message.setText(
+                "Pick at least one profile." if self.editing else "⚠ " + why if why else ""
+            )
             self.error = "Pick at least one profile." if self.editing else ""
             self.waiting = ""
             self.info.setText("")
@@ -2585,6 +2608,8 @@ class ExtrudePanel(
             return
         text = _plain(preview.failure(self.target)) or self._followers_failure()
         text = text or self._bodies_problem
+        if not text and not self.profiles and not self.editing:
+            text = self._why_nothing()  # (a distance typed first does not close the gap)
         self.message.setText("⚠ " + text if text else "")
 
     # -- several bodies: the "Bodies to Cut" row (R8) ------------------------------------------
@@ -3401,7 +3426,7 @@ class ExtrudePanel(
     # -- OK / Cancel ----------------------------------------------------------------------------
     def accept(self):
         if not self.profiles:
-            return self.refuse(NO_PROFILE)
+            return self.refuse(self._why_nothing() or NO_PROFILE)
         if self.formula_error:  # Enter right after a typo: Fusion keeps the dialog open
             return self.refuse(self.formula_error)
         self._timer.stop()

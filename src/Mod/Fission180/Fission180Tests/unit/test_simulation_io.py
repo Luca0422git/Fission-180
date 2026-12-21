@@ -254,7 +254,9 @@ class ContactCards(unittest.TestCase):
         self.assertTrue(nonlinear)
         self.assertIn("*SURFACE, NAME=SFCA1, TYPE=ELEMENT\n10,S1", text)
         self.assertIn("*SURFACE, NAME=SFCB1, TYPE=ELEMENT\n11,S1", text)
-        self.assertIn("PRESSURE-OVERCLOSURE=LINEAR\n1e+06", text)
+        # (the second number: the pull an open contact still carries, MPa; without it CalculiX
+        # held several MPa and a body pulled off its contact was solved as if glued)
+        self.assertIn("PRESSURE-OVERCLOSURE=LINEAR\n1e+06,0.01\n", text)
         # node-to-face (face-to-face gave forces that did not balance with 10-node elements),
         # symmetric by default: each body's nodes against the other's faces
         self.assertIn("TYPE=NODE TO SURFACE\nSFCB1,SFCA1", text)

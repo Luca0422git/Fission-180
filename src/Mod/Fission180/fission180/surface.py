@@ -850,7 +850,10 @@ def trim_cutter(step, leader, refs, around):
     obj, sub = tool
     body = bodies.body_of(step)
     own = bodies.body_of(obj) is body and obj.TypeId not in CONSTRUCTION_TYPES
-    if body is not None and own and not sub.startswith("Edge"):  # an origin plane is no body
+    # (an origin plane is no body; nor is a sketch drawn in the surface's own body, picked by
+    # a curve or whole: picked whole it was taken for the surface itself, which cut nothing)
+    curve = sub.startswith("Edge") or curves.is_sketch(obj)
+    if body is not None and own and not curve:
         others = [whole_shape(o) for o, _s in refs[1]]
         if not others:
             raise SurfaceError("Nothing to trim the trim tool itself against.")

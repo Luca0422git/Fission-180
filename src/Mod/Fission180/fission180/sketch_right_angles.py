@@ -34,7 +34,7 @@ on it selects it: sketch_select).
 import bisect
 import math
 
-from . import warn
+from . import pointer, warn
 
 TOUCH = 1e-5  # mm: two ends this close are one corner (a solved Coincident is ~1e-10)
 SQUARE = 1e-6  # |cos| of the angle below this: 90 degrees
@@ -365,6 +365,9 @@ class RightAngleMarks:
 
         session = self.session
         place = session.sketch.getGlobalPlacement()
+        drawn = pointer.drawn_pixel_mm(session.view, place.Base)
+        if drawn:
+            return drawn  # (in the headset; the hidden desktop camera's zoom says nothing there)
         a = session.view.getPointOnViewport(place.multVec(App.Vector(0, 0, 0)))
         b = session.view.getPointOnViewport(place.multVec(App.Vector(10, 0, 0)))
         ratio = (session.gl.devicePixelRatioF() if session.gl is not None else 1.0) or 1.0
@@ -373,6 +376,9 @@ class RightAngleMarks:
 
     def _camera_key(self):
         try:
+            drawn = pointer.drawn_pixel_mm(self.session.view, self.session.sketch.getGlobalPlacement().Base)
+            if drawn:
+                return ("vr", round(math.log(drawn) * 4.0))  # (drawn again when a quarter bigger or smaller)
             camera = self.session.view.getCameraNode()
             key = [tuple(camera.position.getValue().getValue())]
             key.append(tuple(camera.orientation.getValue().getValue()))

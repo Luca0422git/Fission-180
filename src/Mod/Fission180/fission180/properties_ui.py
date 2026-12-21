@@ -170,6 +170,7 @@ def measure(body):
     from . import material
 
     from . import mass_exact
+    from .ai import geometry_facts
 
     try:
         if not bodies.has_solid(body):
@@ -188,7 +189,9 @@ def measure(body):
             volume = props["volume"]
             if volume <= 0:
                 continue
-            box = solid.BoundBox
+            # (FreeCAD's quick BoundBox is that of the triangles on the screen: a cylinder of
+            # 20 mm read 19.85 wide; round a spline wall it is that of its control points)
+            box = geometry_facts.tight_box(solid)
             out.append(
                 {
                     "volume": volume,

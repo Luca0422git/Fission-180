@@ -45,6 +45,14 @@ class Made:
 
 
 # -- reading -----------------------------------------------------------------------------------
+def _iges_has_parts(path):
+    """An IGES file with at least one line of its Directory section (a D in column 73). FreeCAD's
+    IGES reader ends the whole program on a file without one: an empty file, another file
+    renamed .igs, one cut off near its start (files bug hunt, 2026-12-21)."""
+    with open(path, "rb") as handle:
+        return any(line[72:73] == b"D" for line in handle)
+
+
 def read_tree(path, notes=None):
     """The file's top nodes (exchange_core.node), with each part's solids in the file's
     coordinates as (shape, [colours], surface?) and each node's placement in the file.
@@ -58,6 +66,8 @@ def read_tree(path, notes=None):
         raise core.ExchangeError("The file was not found: %s" % (path or "(no file)"))
     if core.file_kind(path) not in ("step", "iges"):
         raise core.ExchangeError("Choose a STEP (.step, .stp) or IGES (.iges, .igs) file.")
+    if core.file_kind(path) == "iges" and not _iges_has_parts(path):
+        raise core.ExchangeError("The file holds no parts: it is empty, cut off or no IGES file.")
     doc, active = insert._temp_document()
     try:
         try:

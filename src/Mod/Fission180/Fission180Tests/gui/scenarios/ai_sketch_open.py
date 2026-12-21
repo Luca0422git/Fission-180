@@ -203,7 +203,8 @@ b_refused.done_what = "Esc ended the Line"
 def b_works_again():
     sk = sketch()
     count = sk.GeometryCount
-    answer = ai.call("add_to_sketch", {"sketch": sk.Name, "curves": [{"line": [60, 10, 80, 10]}]})
+    # (not level: a level line is held level as it is drawn since 2026-12-21, and C levels it)
+    answer = ai.call("add_to_sketch", {"sketch": sk.Name, "curves": [{"line": [60, 10, 80, 12]}]})
     ok("B: after Esc, add_to_sketch works again", answer)
     h.check("B: ... the line is there", sk.GeometryCount == count + 1, sk.GeometryCount)
     s["b_line"] = count  # (its index)

@@ -591,17 +591,33 @@ class ChangedDialog(QtWidgets.QDialog):
 
 
 def remember(doc):
-    """The file as it is now is the one this design was opened from / saved to."""
+    """The file as it is now is the one this design was opened from / saved to. On a network
+    drive its date and size are enough: reading 60 MB again after every opening and save held
+    the window for as long as the drive needed."""
     try:
         if doc.FileName:
-            _fingerprints[doc.Name] = core.fingerprint(doc.FileName)
+            sha1 = _no_reading if is_remote(doc.FileName) else versions.file_sha1
+            _fingerprints[doc.Name] = core.fingerprint(doc.FileName, sha1=sha1)
     except Exception as exc:
         warn("places: %s" % exc)
 
 
-def before_save(doc, proceed):
+def _no_reading(_path):
+    return ""
+
+
+def is_read_only(doc):
+    return doc.Name in _read_only
+
+
+def changed_elsewhere(doc):
+    """The design's file is no longer the one that was opened or saved here."""
+    return bool(doc.FileName) and core.changed_since(_fingerprints.get(doc.Name), doc.FileName)
+
+
+def before_save(doc, proceed, after=None):
     """versions_ui.save_design asks first: True to save as usual; False when a question
-    was shown instead (its answer saves, or not)."""
+    was shown instead (its answer saves, or not; after() once it is saved as a copy)."""
     try:
         name = doc.Name
         if name in _read_only:
@@ -617,7 +633,7 @@ def before_save(doc, proceed):
         dialog = ChangedDialog(path, os.path.getmtime(path))
 
         def chosen():
-            _resolve(name, path, dialog.choice, proceed)
+            _resolve(name, path, dialog.choice, proceed, after)
 
         dialog.accepted.connect(chosen)
         from . import versions_ui
@@ -629,7 +645,7 @@ def before_save(doc, proceed):
         return True
 
 
-def _resolve(name, path, choice, proceed):
+def _resolve(name, path, choice, proceed, after=None):
     try:
         from . import versions_ui
 
@@ -638,11 +654,11 @@ def _resolve(name, path, choice, proceed):
             return
         if choice == core.KEEP_BOTH:
             target = core.copy_name(path, computer())
-            versions_ui._first_save(name, target, save_as=True)
-            commands.tell(
-                "Saved yours as %s. Theirs stays as %s."
-                % (os.path.basename(target), os.path.basename(path))
-            )
+            if versions_ui._first_save(name, target, after, save_as=True):
+                commands.tell(
+                    "Saved yours as %s. Theirs stays as %s."
+                    % (os.path.basename(target), os.path.basename(path))
+                )
         elif choice == core.REPLACE:
             _fingerprints[name] = core.fingerprint(path)  # theirs seen: overwrite it
             proceed()
@@ -828,6 +844,8 @@ class _Watch:
 
     def slotFinishSaveDocument(self, doc, filename):
         try:
+            if not versions.same_path(filename, doc.FileName):
+                return  # a recovery copy or a stage: it says nothing about the design's file
             name = doc.Name
             QtCore.QTimer.singleShot(0, lambda: _saved(name))
         except Exception as exc:

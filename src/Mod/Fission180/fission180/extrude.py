@@ -214,7 +214,9 @@ def _being_edited(sketch):
 
 def _stamp(sketch):
     try:
-        return sketch.Shape.hashCode()
+        from . import shape_id
+
+        return shape_id.of(sketch.Shape)
     except Exception:
         return None
 
@@ -239,6 +241,13 @@ def regions(sketch):
     return found
 
 
+def forget(doc_name):
+    """A design closed: what was kept of its sketches' areas goes (with the shapes held)."""
+    for store in (_EMPTY, _FACE_AREAS, _SLIVERS):
+        for key in [k for k in store if k[0] == doc_name]:
+            store.pop(key, None)
+
+
 _FACE_AREAS = {}  # (document, sketch) -> (shape stamp, {"InternalFaceN"})
 
 
@@ -248,8 +257,10 @@ def face_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _FACE_AREAS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
@@ -274,8 +285,10 @@ def sliver_areas(sketch):
     try:
         if sketch.InternalShape.isNull():
             return set()
+        from . import shape_id
+
         key = (sketch.Document.Name, sketch.Name)
-        stamp = (_stamp(sketch), sketch.InternalShape.hashCode())
+        stamp = (_stamp(sketch), shape_id.of(sketch.InternalShape))
         cached = _SLIVERS.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
@@ -373,6 +386,55 @@ _WHOLE_FACES = {}  # (document, sketch) -> (sketch shape, its faces): the last f
 WHOLE_FACES_KEPT = 8
 
 
+def _closed_by_a_hair(sketch):
+    """The sketch's outlines that miss closing by a hair, closed (sketch_regions.bridges),
+    placed as sketch.Shape is. Only its open lines are looked at: an outline that is closed
+    already is not made a second time when a loose line nearly touches it."""
+    import Part
+
+    from . import sketch_regions
+
+    try:
+        back = sketch.Placement.inverse().toMatrix()
+        edges = [
+            e.transformed(back) for w in sketch.Shape.Wires if not w.isClosed() for e in w.Edges
+        ]
+        closing = sketch_regions.bridges(edges)
+        if not closing:
+            return []
+        chains = [Part.Wire(chain) for chain in Part.sortEdges(edges + closing)]
+        there = sketch.Placement.toMatrix()
+        return [w.transformed(there) for w in chains if w.isClosed()]
+    except Exception:
+        return []
+
+
+def has_open_line(sketch):
+    """True when a curve of the sketch is on no closed outline: FreeCAD's own steps cannot
+    take such a sketch whole."""
+    try:
+        return any(not w.isClosed() for w in sketch.Shape.Wires)
+    except Exception:
+        return False
+
+
+def settle_whole(profiles):
+    """The profiles with a whole sketch that has an open line in it (one beside the outline
+    or across it, or an outline that misses closing by a hair) taken as the areas it covers:
+    FreeCAD's steps fail on such a sketch taken whole ("Wire is not closed")."""
+    found = []
+    for obj, sub in profiles:
+        areas = []
+        if not sub and is_sketch(obj):
+            try:
+                if has_open_line(obj):
+                    areas = [p for p in expand_whole([(obj, sub)]) if p[1]]
+            except Exception:
+                areas = []
+        found += areas or [(obj, sub)]
+    return found
+
+
 def _whole_sketch_faces(sketch):
     """The faces of the sketch's closed wires (FreeCAD's Bullseye face maker). Kept per
     sketch shape: many tools ask again for the same sketch (a preview at every change), and
@@ -389,6 +451,8 @@ def _whole_sketch_faces(sketch):
     except Exception:
         key = None
     wires = [w for w in shape.Wires if w.isClosed()]
+    if len(wires) < len(shape.Wires):
+        wires += _closed_by_a_hair(sketch)
     if not wires:
         return []
     faces = list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
@@ -791,6 +855,8 @@ def check_profiles(profiles, thin=False):
     profiles = normalize(profiles)
     if not profiles:
         raise ExtrudeError("Select a profile: click inside a sketch area or on a flat face.")
+    if not thin:
+        profiles = settle_whole(profiles)
     normal = profile_normal(profiles)
     for obj, sub in profiles:
         if is_curve((obj, sub)):
@@ -809,9 +875,9 @@ def check_profiles(profiles, thin=False):
             continue
         faces = local_faces(obj, sub)
         if not faces:
-            raise ExtrudeError(
-                "%s has no closed area to extrude. Close the sketch's outline." % obj.Label
-            )
+            from .sketch_open_ends import no_area
+
+            raise ExtrudeError(no_area(obj, "extrude"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
                 raise ExtrudeError("Only flat faces can be extruded. Pick a flat face or a sketch.")
@@ -851,12 +917,16 @@ def expand_whole(profiles):
 
 
 def profile_label(profiles):
+    """What is picked, by the names the browser and the timeline show ("Sketch 2", not
+    FreeCAD's "Sketch001")."""
+    from .timeline_ops import shown_label
+
     profiles = normalize(profiles)
     if not profiles:
         return "Nothing selected"
     curves = [p for p in profiles if is_curve(p)]
     if curves:
-        names = sorted({obj.Label for obj, _ in profiles})
+        names = sorted({shown_label(obj) for obj, _ in profiles})
         areas = len(profiles) - len(curves)
         text = "%d curve%s" % (len(curves), "" if len(curves) == 1 else "s")
         if areas:
@@ -865,11 +935,11 @@ def profile_label(profiles):
     if len(profiles) == 1:
         obj, sub = profiles[0]
         if is_sketch(obj):
-            return "%s (whole sketch)" % obj.Label if not sub else "1 profile of %s" % obj.Label
+            return "%s (whole sketch)" % shown_label(obj) if not sub else "1 profile of %s" % shown_label(obj)
         if is_text(obj):
-            return "%s (text)" % obj.Label
-        return "1 face of %s" % obj.Label
-    names = sorted({obj.Label for obj, _ in profiles})
+            return "%s (text)" % shown_label(obj)
+        return "1 face of %s" % shown_label(obj)
+    names = sorted({shown_label(obj) for obj, _ in profiles})
     return "%d profiles (%s)" % (len(profiles), ", ".join(names))
 
 
@@ -2602,14 +2672,10 @@ def _update(feature, body, profiles, options, hide=True):
             "hole_taper": options.get("hole_taper", "fusion"),
         }
     )
-    if [list(p) for p in before_profiles or []] != meta["profiles"]:
-        try:
-            from . import sketch_area_id
+    from . import sketch_area_id
 
-            # (picked again: what it took as a whole sketch no longer says what it is)
-            sketch_area_id.forget_whole(feature)
-        except Exception:
-            pass
+    # (picked again: what it took as a whole sketch no longer says what it is)
+    sketch_area_id.picked_again(feature, before_profiles, meta["profiles"])
     _save_meta(feature, meta)
     if hide:
         hide_sketches(profiles)

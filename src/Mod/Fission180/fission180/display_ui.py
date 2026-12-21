@@ -23,7 +23,7 @@ one set of preferences. Nothing here goes into a design or its undo history.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, nav_core, warn
+from . import bodies, log, nav_core, warn
 from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
@@ -225,7 +225,7 @@ def _owners(doc):
         if sa.owner_of(obj) is not obj:
             continue
         try:
-            if obj.ViewObject is None or not obj.ViewObject.Visibility:
+            if obj.ViewObject is None or not bodies.on_screen(obj):
                 continue
             if obj.Shape.isNull() or not obj.Shape.Faces:
                 continue
