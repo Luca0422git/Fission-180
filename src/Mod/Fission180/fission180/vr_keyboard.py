@@ -327,7 +327,8 @@ class Layer:
             moved = (key != main_key) if before is _UNSEEN else before != _ptr(child)
             seen[key] = _ptr(child)
             candidate = text_field(child)
-            if candidate is not None and key == main_key and not _seen_in_vr(candidate):
+            if (candidate is not None and key == main_key and vp._on_the_quest()
+                    and not _seen_in_vr(candidate)):
                 # (closing the last design gave the keyboard to Home's search box, which the Quest
                 # does not show: the keyboard came for nothing. Once VR shows it, it counts as new)
                 if before is not _UNSEEN:

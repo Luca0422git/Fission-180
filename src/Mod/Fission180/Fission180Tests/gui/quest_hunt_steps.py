@@ -20,6 +20,7 @@ QH9  A wall 15 mm wide can be picked at true size (its edges, 7 mm away, won); t
      round a dialog's values (it left the dialog after the last one).
 QH10 ≡ > Navigation bar > Fit brings the design in front of you (it moved a camera nobody sees); Orbit, Pan,
      Zoom, Look At and the split views are not offered.
+QH11 A press on a button of a dialog that grows at that moment (its field gives its value) clicks it.
 QH7  Browser > Rename: a click elsewhere keeps the name typed (the field never heard it lost the keyboard).
 QH8  Saving says so as good news, not as a refusal; closing the last design brings no keyboard (Home's
      search box, which the Quest does not show, had got the focus).
@@ -64,7 +65,18 @@ def on_widget(widget, point=None, button="trigger"):
     panel = qj.mirrored(widget)
     if not h.check("QH VR shows %s" % h.describe(widget), panel is not None):
         return
-    x, y = panel.panel_pixel(widget.mapTo(panel.widget, point or widget.rect().center()))
+    # (as a person does: the laser onto it, a look whether it is still there, then the trigger; a dialog
+    # that just took a value or a pick is still laying itself out)
+    before = None
+    for _ in range(20):
+        h.wait_for(lambda: panel.digest == panel.desktop_digest(), "VR's picture of the dialog to be up to date")
+        x, y = panel.panel_pixel(widget.mapTo(panel.widget, point or widget.rect().center()))
+        where = (round(x, 3), round(y, 3), panel.region_size(), panel.pose)
+        if where == before:
+            break
+        before = where
+        qj.hands().then(4, right=qj._right_on_panel(panel, x / float(panel.w_px), y / float(panel.h_px)))
+        rest(8)
     on_panel(panel, x, y, button)
 
 
@@ -175,6 +187,14 @@ def qh1_grid():
     circle = h.in_sketch().Geometry[-1]
     h.check("QH1 the grid stays VR's when the 3D view's own camera changes: a small circle has its size",
             circle.TypeId == "Part::GeomCircle" and abs(circle.Radius - 10.0) < 1e-3, circle)
+    count = h.in_sketch().GeometryCount
+    on_design(at(70, -30))
+    on_design(at(71.5, -30))
+    h.check("QH1 a second click on the centre makes no circle of no size", h.in_sketch().GeometryCount == count,
+            h.in_sketch().Geometry[count:])
+    on_design(at(76, -30))
+    h.check("QH1 ... the next one, off it, makes the smallest the grid has",
+            [round(geo.Radius, 2) for geo in h.in_sketch().Geometry[count:]] == [10.0], h.in_sketch().Geometry[count:])
     tap_b()
     world = qj.ctx().world
     vr_math.zoom_about(world, world.to_room((0.0, 0.0, 0.0)), 5.0)
@@ -285,6 +305,44 @@ qh5_capital.done = lambda: QtWidgets.QApplication.activeWindow() is Gui.getMainW
 qh5_capital.done_what = "the dialog closed: Fission's main window is Qt's active one again"
 
 
+def qh11_dialog():
+    """A dialog that grows when its field gives its value, as a command's does."""
+    dialog = H["dialog"] = QtWidgets.QDialog(Gui.getMainWindow())
+    layout = QtWidgets.QVBoxLayout(dialog)
+    H["ok"] = QtWidgets.QPushButton("Go")
+    H["clicked"] = []
+    H["ok"].clicked.connect(lambda: H["clicked"].append(True))
+    field = H["name"] = QtWidgets.QLineEdit("a name")
+    more = H["more"] = QtWidgets.QLabel("\n".join(["what the value changed"] * 14))
+    more.hide()
+    field.editingFinished.connect(lambda: (more.show(), dialog.adjustSize()))
+    for widget in (H["ok"], field, more):
+        layout.addWidget(widget)
+    field.setFocus()
+    dialog.show()
+
+
+qh11_dialog.done = lambda: qj.keyboard().visible() and qj.keyboard().field is H["name"]
+qh11_dialog.done_what = "the dialog shown, its field ready"
+
+
+def qh11_press():
+    keys(qj.keyboard(), ["s"])
+    panel = qj.mirrored(H["ok"])
+    x, y = panel.panel_pixel(H["ok"].mapTo(panel.widget, H["ok"].rect().center()))
+    aimed = qj._right_on_panel(panel, x / float(panel.w_px), y / float(panel.h_px))
+    qj.hands().then(4, right=aimed).then(25, right=dict(trigger=1.0)).then(3, right=dict(trigger=0.0))
+    rest()  # (the trigger held a third of a second, as a finger does)
+    h.check("QH11 the press took the value and the dialog grew", H["more"].isVisible())
+    h.check("QH11 ... and the button under the trigger was still clicked", H["clicked"] == [True], H["clicked"])
+    rest(20)
+    panel = qj.mirrored(H["ok"])
+    h.check("QH11 ... then its panel shows all of it", panel is not None
+            and panel.region_size() == (H["dialog"].width(), H["dialog"].height()),
+            (panel.region_size() if panel is not None else None, H["dialog"].size()))
+    H["dialog"].close()
+
+
 def _properties():
     return next((w for w in QtWidgets.QApplication.topLevelWidgets()
                  if w.isVisible() and type(w).__name__ == "PropertiesDialog"), None)
@@ -345,11 +403,13 @@ def qh9_faces():
     boxes = [w for w in Gui.getMainWindow().findChildren(QtWidgets.QAbstractSpinBox)
              if w.isVisible() and qj.mirrored(w) is not None]
     on_widget(boxes[0])
+    first = (h.describe(QtWidgets.QApplication.focusWidget()), qj.keypad().visible(), qj.mirrored(boxes[0]).region_size())
     seen = []
     for _ in range(len(boxes) + 1):
         seen.append(boxes.index(qj.keypad().field) if qj.keypad().field in boxes else None)
         keys(qj.keypad(), [core.NEXT])
-    h.check("QH9 Next goes round the dialog's values", len(boxes) > 1 and seen == list(range(len(boxes))) + [0], seen)
+    h.check("QH9 Next goes round the dialog's values", len(boxes) > 1 and seen == list(range(len(boxes))) + [0],
+            (seen, h.describe(QtWidgets.QApplication.focusWidget()), first))
     tap_b()
     if qj.task_panel() is not None:  # (B left the field first)
         tap_b()
@@ -468,6 +528,6 @@ def qh_end():
     h.check("QH ran to the end, VR still on", qj.vv().running())
 
 
-STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh6_windows, qh6_measure,
+STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh11_dialog, qh11_press, qh6_windows, qh6_measure,
          qh9_faces, qh10_fit,
          qh7_menu, qh7_rename, qh7_type, qh7_elsewhere, qh7_check, qh8_close, qh8_check, qh_end]
