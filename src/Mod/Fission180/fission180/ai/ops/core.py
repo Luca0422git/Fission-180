@@ -929,7 +929,9 @@ def draw(sketch, geometry, first_index=0, notes=None):
                 ]
                 for k in range(n)
             ]
-            _polyline(sketch, pts)
+            # (its corners joined only: two of a hexagon's six sides held level stay behind as
+            # construction lines when a Fillet uses them up)
+            _lines_closed(sketch, pts)
         elif "slot" in item:
             _slot(sketch, name, *item["slot"])
         elif "line" in item:  # one open line (a line across a face to find its middle)
