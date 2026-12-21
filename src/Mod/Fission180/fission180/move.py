@@ -44,7 +44,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies
+from . import bodies, seam_edges
 
 TYPE = "PartDesign::FeaturePython"
 COPY_TYPE = "Part::FeaturePython"
@@ -760,7 +760,7 @@ def seam_circle(shape, vertex):
                 found = edge
             continue
         faces = shape.ancestorsOfType(edge, Part.Face)
-        if not any(edge.isSeam(f) for f in faces):
+        if not any(seam_edges.is_seam(edge, f) for f in faces):
             return None  # a real edge ends here: a real corner
     return found
 

@@ -23,7 +23,7 @@ pp_slanted_neighbours).
 """
 
 import math
-from . import flat_faces, merge_faces
+from . import flat_faces, merge_faces, seam_edges
 
 TOL = 1e-6
 
@@ -174,7 +174,7 @@ def _closed_solid(shape):
 
 def _whole_torus(face):
     """True for a whole ring (a torus with no edge but its seams): no offset with fill."""
-    return all(edge.isSeam(face) for edge in face.Edges)
+    return all(seam_edges.is_seam(edge, face) for edge in face.Edges)
 
 
 def _torus_slab(face, distance):
@@ -233,7 +233,7 @@ def _sphere_patch_slab(face, distance):
     try:
         solid = Part.makeSphere(r_out, center).cut(Part.makeSphere(r_in, center))
         for edge in face.Edges:
-            if edge.isSeam(face) or edge.Length < TOL:  # a seam, a pole
+            if seam_edges.is_seam(edge, face) or edge.Length < TOL:  # a seam, a pole
                 continue
             if type(edge.Curve).__name__ != "Circle":
                 return None

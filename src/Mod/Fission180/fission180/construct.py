@@ -356,10 +356,9 @@ def seam_face(obj, sub):
     if not faces or any(not f.isSame(faces[0]) for f in faces[1:]):
         return None
     face = faces[0]
-    try:
-        if not edge.isSeam(face):
-            return None
-    except Exception:
+    from . import seam_edges
+
+    if not seam_edges.is_seam(edge, face):
         return None
     for i, candidate in enumerate(shape.Faces, start=1):
         if candidate.isSame(face):

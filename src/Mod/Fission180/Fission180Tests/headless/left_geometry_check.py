@@ -10,6 +10,8 @@ hand, never with the code under test.
    another copy), and it is back on its own when the count is. With another spacing, and in a
    design saved and opened again, it goes along; a face picked again is the one picked.
 3  A pattern whose size follows a parameter that is 0 now names the parameter, in plain words.
+6  The straight edge a round part gets where it is cut in half is an edge like any other: drawn,
+   measured, joined to, closed by Delete Face. A round face's own seam still is none.
 
 Prints "left geometry OK|BAD <what>" per check and "left geometry done <n>".
 """
@@ -317,7 +319,66 @@ def sizes_of_zero():
         App.closeDocument(doc.Name)
 
 
-CASES = [tighter_paths, copies_that_go, copies_that_move, sizes_of_zero]
+# -- 6 --------------------------------------------------------------------------------------------
+def half_round_edges():
+    """A cylinder (OpenCASCADE closes it along a line at angle 0) cut in half right through
+    that line by FreeCAD's Part Cut: a design made in FreeCAD, opened here (and what our own
+    steps cut on the way to their result). A body's shape has the edge made anew: it is no
+    seam to OpenCASCADE there."""
+    import types
+
+    import Part
+
+    from fission180 import construct, delete_heal, drawing_depth, joints, measure, seam_edges
+
+    def straight(face):
+        return [e for e in face.Edges if e.Curve.TypeId == "Part::GeomLine"]
+
+    def middles(edges):
+        points = [e.valueAt((e.FirstParameter + e.LastParameter) / 2.0) for e in edges]
+        return [{"kind": "midpoint", "point": p} for p in points]
+
+    doc = App.newDocument("lgHalf")
+    cylinder, box, cut = (doc.addObject("Part::" + k, k) for k in ("Cylinder", "Box", "Cut"))
+    cylinder.Radius, cylinder.Height = 5.0, 10.0
+    box.Length, box.Width, box.Height = 20.0, 20.0, 20.0
+    box.Placement = App.Placement(V(-10, -20, -5), App.Rotation())
+    cut.Base, cut.Tool = cylinder, box
+    doc.recompute()
+    whole = cylinder.Shape
+    side = next(f for f in whole.Faces if f.Surface.TypeId == "Part::GeomCylinder")
+    _print(
+        len(seam_edges.hidden_of(cylinder)) == 1 and abs(measure.perimeter(side) - 62.832) < 0.01,
+        "a whole round part's seam is no edge: %s hidden" % len(seam_edges.hidden_of(cylinder)),
+    )
+    half = cut.Shape
+    side = next(f for f in half.Faces if f.Surface.TypeId == "Part::GeomCylinder")
+    lines = straight(side)
+    _print(
+        len(lines) == 2 and any(e.isSeam(side) for e in lines),
+        "the half round part has two straight edges, one a seam to OpenCASCADE",
+    )
+    _print(
+        not seam_edges.hidden_of(cut)
+        and not any(seam_edges.is_hidden(cut, "Edge%d" % n) for n in range(1, len(half.Edges) + 1)),
+        "every edge of the half round part can be seen and picked",
+    )
+    around = measure.perimeter(side)
+    _print(abs(around - 51.416) < 0.01, "its round face's perimeter: %.3f" % around)
+    spots = joints._face_keypoints(half, side, middles(side.Edges))
+    _print(len(spots) == 4, "a joint finds the middle of all 4 edges: %d" % len(spots))
+    flat = max((f for f in half.Faces if f.Surface.TypeId == "Part::GeomPlane"), key=lambda f: f.Area)
+    gap = delete_heal._gap(half, [flat])[1]
+    _print(len(gap) == 4, "the gap of a deleted flat side has 4 edges: %d" % len(gap))
+    joins = [drawing_depth._smooth_join(half, side, e) for e in lines]
+    _print(joins == [False, False], "a section view draws both straight edges: %r" % joins)
+    skin = types.SimpleNamespace(Shape=Part.Shell([side]))
+    taken = [construct.seam_face(skin, "Edge%d" % n) for n in range(1, 5)]
+    _print(taken == [None] * 4, "a half round surface's edges are not taken for the face: %r" % taken)
+    App.closeDocument(doc.Name)
+
+
+CASES = [tighter_paths, copies_that_go, copies_that_move, sizes_of_zero, half_round_edges]
 
 
 def main():
