@@ -158,7 +158,7 @@ FreeCAD's way; edited in its dialog it keeps its side (the scenario's last three
 older box on the Front plane lies from -10 to 0, its arrow points to -Y, a new height of 15
 gives -15 to 0).
 
-**The AI's extrude acts on what it reaches** (step rules 7, 0.1.0-beta.4.5.4): a join, cut
+**The AI's extrude acts on what it reaches** (step rules 7, 0.1.0-beta.4.5.3): a join, cut
 or intersect that names no bodies acts on the shown bodies the extrusion passes through (a
 Join: or touches), as the dialog's Bodies to Cut / Join row starts and as Fusion's Extrude
 does; a Join keeps to the bodies of the component the AI works in (rule 4) and makes a new
@@ -174,7 +174,7 @@ the dialogs"): their calls are built with the step language's rules 6
 (the sketch marked as the Extrude dialog marks it), a Box, Cylinder or Coil height (the
 `"front"` note; the call's x / y stay X / Z), a Gear thickness and a Rib's One Side go to +Y.
 `get_sketch` reports as a sketch's normal the side its offset and a new extrude count (+Y on
-XZ; since 0.1.0-beta.4.5.4, before it was the normal as saved, -Y, which the 2026-12-20 report
+XZ; since 0.1.0-beta.4.5.3, before it was the normal as saved, -Y, which the 2026-12-20 report
 found contradicting the sketch's origin and `extrudes_toward`), the saved one as `own_normal`
 when it differs, and `extrudes_toward`: where a new extrude goes. Auto Timeline hands out
 plans in the same way

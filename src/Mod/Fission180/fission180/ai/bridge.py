@@ -19,7 +19,7 @@ The tools themselves are listed in the catalogue (fission180/ai/catalog). Safety
     nothing running is not busy: the sketch tools work in it, any other change finishes it
     first, as clicking that command does (bridge_core.busy_decision, Luca 2026-12-15);
   * a file that is there already is replaced only when the call says overwrite, else it is
-    refused (until 0.1.0-beta.4.5.4 the person was asked: an unattended run waited all night,
+    refused (until 0.1.0-beta.4.5.3 the person was asked: an unattended run waited all night,
     the 2026-12-20 report); there is no "run any code" tool;
   * every call is listed in the AI activity panel (with Undo and Stop).
 A call stuck in work on the window alone (progress.window_work: turning the 3D view, taking
