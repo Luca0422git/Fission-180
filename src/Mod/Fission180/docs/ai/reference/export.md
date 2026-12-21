@@ -6,7 +6,7 @@ Fusion: File > Export. Category: Import and export. Writes files. Needs an open 
 
 ## What it does
 
-Export the design's bodies to a file: format step (.step / .stp), stl or 3mf (for 3D printing). path is a full path; replacing an existing file must be confirmed by the person in Fission 180. Also: iges (.igs), stl_ascii, obj, brep, and dxf (one sketch, or one flat face, as 2D curves: give sketch or face). bodies: step ids of the bodies to write (default every visible body); mesh formats take refinement Low | Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and one_file_per_body. STEP keeps the components (and the colours when Fission 180's window is open); mesh files keep only the triangles. No exchange file keeps the timeline, sketches or parameters. The answer lists, after the file written, what this file does not keep of this design ("Not kept in this file:" and one line each: the timeline steps, sketches, hidden bodies, colours, names, bodies merged into one mesh...), the same facts File > Export's message shows; nothing is listed when nothing is lost.
+Export the design's bodies to a file: format step (.step / .stp), stl or 3mf (for 3D printing). path is a full path; a file that is already there is replaced only with overwrite true (else refused, naming it; nobody is asked). Also: iges (.igs), stl_ascii, obj, brep, and dxf (one sketch, or one flat face, as 2D curves: give sketch or face). bodies: step ids of the bodies to write (default every visible body); mesh formats take refinement Low | Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and one_file_per_body. STEP keeps the components (and the colours when Fission 180's window is open); mesh files keep only the triangles. No exchange file keeps the timeline, sketches or parameters. The answer lists, after the file written, what this file does not keep of this design ("Not kept in this file:" and one line each: the timeline steps, sketches, hidden bodies, colours, names, bodies merged into one mesh...), the same facts File > Export's message shows; nothing is listed when nothing is lost.
 
 ## Arguments
 
@@ -20,6 +20,7 @@ Export the design's bodies to a file: format step (.step / .stp), stl or 3mf (fo
 | `refinement` | `Low` \| `Medium` \| `High` |  | `"Medium"` |  |  |
 | `unit` | `Millimeter` \| `Centimeter` \| `Meter` \| `Inch` \| `Foot` |  | `"Millimeter"` |  |  |
 | `one_file_per_body` | boolean |  | `false` |  | mesh formats: one file per body |
+| `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 

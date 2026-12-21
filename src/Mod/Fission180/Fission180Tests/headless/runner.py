@@ -1558,7 +1558,31 @@ FIX_SESSION = [
         "tool": "export",
         "args": {"format": "stl", "path": "{tmp}/parts.stl", "one_file_per_body": True},
         "expect": "error",
-        "contains": ["already exist", "parts-"],
+        "contains": ["already exist", "parts-", "give overwrite true"],
+    },
+    # the 2026-12-20 report: an export over a file that was there waited all night for a
+    # person; the call says overwrite now, and nobody is asked
+    {
+        "tool": "export",
+        "args": {
+            "format": "stl",
+            "path": "{tmp}/parts.stl",
+            "one_file_per_body": True,
+            "overwrite": True,
+        },
+        "contains": ["parts-"],
+    },
+    {"tool": "export", "args": {"format": "step", "path": "{tmp}/again.step"}},
+    {
+        "tool": "export",
+        "args": {"format": "step", "path": "{tmp}/again.step"},
+        "expect": "error",
+        "contains": ["again.step already exists", "give overwrite true"],
+    },
+    {
+        "tool": "export",
+        "args": {"format": "step", "path": "{tmp}/again.step", "overwrite": True},
+        "contains": ["again.step"],
     },
     # F5 / F6: ~ is the home folder, a relative path is refused (the command line reads it
     # from its folder), and the command line names its own option
