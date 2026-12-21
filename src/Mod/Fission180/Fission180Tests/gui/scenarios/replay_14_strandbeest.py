@@ -372,6 +372,10 @@ def hole_steps(tag, centre, check=None):
         st.esc()
         Gui.Selection.clearSelection()
         S["circles"] = len(r.circles())
+        # (a size typed longer than the window is high puts the slot's end outside it: the
+        # sketch keeps its scale beside other parts. A person brings it into view first.)
+        if not h.gl_widget().rect().contains(h.screen_point(st.g(centre()))):
+            h.fit(iso=False)
         h.press("c")
 
     def draw():

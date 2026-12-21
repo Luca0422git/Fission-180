@@ -54,7 +54,8 @@ def flat_labels(items):
 class LeftOutTest(unittest.TestCase):
     def test_left_out_commands(self):
         for name in ("Fission180_NewDrawing", "Fission180_NewDrawingFromAnimation", "Fission180_VR",
-                     "Fission180_AnimPublishVideo", "Fission180_DrawingExportDWG"):
+                     "Fission180_AnimPublishVideo", "Fission180_DrawingExportDWG",
+                     "Fission180_SelectOther"):
             self.assertTrue(core.left_out_command(name), name)
         for name in ("Fission180_Extrude", "Fission180_CameraPerspective", "Fission180_Export", "Std_Open", ""):
             self.assertFalse(core.left_out_command(name), name)

@@ -285,14 +285,18 @@ def read_and_publish():
 
     asked = []
     before = bridge.ASK
-    bridge.ASK = lambda title, text: asked.append(text) or False  # (the person says No)
+    bridge.ASK = lambda title, text: asked.append(text) or False
     try:
         answer = call("anim_publish_video", {"path": s["avi"]})
     finally:
         bridge.ASK = before
     h.check(
-        "over a file that exists the person is asked, and No keeps the file",
-        answer["is_error"] and len(asked) == 1 and "ai-explode.avi" in answer["text"],
+        # (nobody is asked: the question once waited a whole night for a person asleep)
+        "over a file that exists it is refused by name, and says how to replace it",
+        answer["is_error"]
+        and not asked
+        and "ai-explode.avi" in answer["text"]
+        and "overwrite" in answer["text"],
         (asked, answer["text"][:300]),
     )
     from fission180 import mp4_h264_core

@@ -15,7 +15,7 @@ before; so is an entry stored before this (no "step").
 
 import FreeCAD as App
 
-from . import refind
+from . import refind, shape_id
 
 NEAR = 1e-5  # mm: a point is on a face
 SAME_WAY = 0.999
@@ -367,8 +367,6 @@ def looks(body, entries, steps=None):
     """{step name: [look or None per face]} for every step with faces. Kept until a step's
     solid or the entries change."""
     import json
-
-    from . import shape_id
 
     steps = solid_steps(body) if steps is None else steps
     key = (body.Document.Name, body.Name)
