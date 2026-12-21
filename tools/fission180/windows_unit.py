@@ -41,7 +41,7 @@ KNOWN = {
 
 def run(module, name):
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-    command = [sys.executable, "-m", "unittest", "Fission180Tests/unit/" + name]
+    command = [sys.executable, "-m", "unittest", "-v", "Fission180Tests/unit/" + name]
     started = time.time()
     try:
         done = subprocess.run(
@@ -78,6 +78,9 @@ def main():
         if not known:
             start = text.find("======")
             print(text[start if start >= 0 else 0 :][:6000])
+    for name, _code, text, _seconds in results:
+        if name == "test_windows_files.py":  # (what ran for real: network drives may be missing)
+            print("\n".join(r for r in text.splitlines() if "[Fission 180]" in r or "skipped" in r))
     print("[Fission 180] Windows unit tests: %d files, %d tests, %d files failed, %d of them known"
           % (len(names), tests, len(failed), sum(1 for f in failed if f[3])))  # fmt: skip
     sys.exit(1 if stop else 0)

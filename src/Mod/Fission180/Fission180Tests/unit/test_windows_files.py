@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -390,6 +391,19 @@ class RealWindows(unittest.TestCase):
             [sys.executable, "-c", code], stdout=subprocess.PIPE, check=True, **os_files.no_window()
         )
         self.assertEqual(done.stdout.strip(), b"0")
+
+    def test_a_batch_file_gets_a_name_with_an_ampersand(self):
+        # (what Send to Slicer does with a program picked as a shortcut or batch file)
+        said, bat = os.path.join(self.dir, "said.txt"), os.path.join(self.dir, "my slicer.bat")
+        with open(bat, "w", encoding="ascii", newline="") as handle:
+            handle.write('@echo off\r\n(echo %1)>"%~dp0said.tmp"\r\nmove "%~dp0said.tmp" "%~dp0said.txt"\r\n')
+        path = os.path.join(self.dir, "Arm&Hand 2.stl")
+        os.startfile(bat, "open", slicer_core.windows_arguments([path]))
+        until = time.monotonic() + 30
+        while not os.path.isfile(said) and time.monotonic() < until:
+            time.sleep(0.1)
+        with open(said, encoding="utf-8") as handle:
+            self.assertEqual(handle.read().strip().strip('"'), path)
 
     @unittest.skipUnless(shutil.which("git"), "git is not installed")
     def test_git_on_a_drive_letter_that_stands_for_a_folder(self):
