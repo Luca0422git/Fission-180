@@ -714,12 +714,9 @@ def dimensions_at_hand(sketch):
     except Exception:
         pass
     if not names:
-        try:
-            pre = Gui.Selection.getPreselection()
-            if getattr(pre, "Object", None) is sketch:
-                names += list(getattr(pre, "SubElementNames", []) or [])
-        except Exception:
-            pass
+        from . import sketch_select
+
+        names += sketch_select.lit_names(sketch)
     found = []
     constraints = sketch.Constraints
     for name in names:
