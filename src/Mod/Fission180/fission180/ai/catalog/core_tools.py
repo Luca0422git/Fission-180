@@ -61,7 +61,7 @@ _GEOMETRY_ITEM = {
             "properties": {
                 "center": _POINT2,
                 "radius": dict(_POSITIVE, description="centre to corner, mm"),
-                "sides": {"type": "integer", "minimum": 3},
+                "sides": {"type": "integer", "minimum": 3, "maximum": kit.MOST_SIDES},
                 "rotation": dict(_NUMBER, description="degrees", default=0),
             },
             "required": ["center", "radius", "sides"],
@@ -144,6 +144,7 @@ GEOMETRY_KINDS = (
 def check_geometry(geometry, problems, path="geometry"):
     if not isinstance(geometry, list):
         return
+    named = {}
     for i, item in enumerate(geometry):
         if not isinstance(item, dict):
             continue
@@ -156,34 +157,124 @@ def check_geometry(geometry, problems, path="geometry"):
         value = item[kind]
         if "name" in item and isinstance(item["name"], str) and not kit.NAME.match(item["name"]):
             problems.append("%s.name may only use letters, digits and _" % where)
+        if kind in ("rect", "center_rect", "circle") and isinstance(item.get("name"), str):
+            # (their dimensions are called <name>.width...: twice in one sketch is refused)
+            if item["name"] in named:
+                problems.append(
+                    "%s and %s[%d] have the same name %r: names in a sketch must differ"
+                    % (where, path, named[item["name"]], item["name"])
+                )
+            named.setdefault(item["name"], i)
         if kind == "segments":
             for j, seg in enumerate(value if isinstance(value, list) else []):
-                pieces = {"line", "arc", "spline", "control_spline"}
-                if not isinstance(seg, dict) or len(pieces & set(seg)) != 1:
-                    problems.append(
-                        "%s.segments[%d] must be one line, arc, spline or control_spline"
-                        % (where, j)
-                    )
+                _check_segment(seg, "%s.segments[%d]" % (where, j), problems)
+            continue
+        if kind == "control_spline":
+            _check_control_spline(value, where + ".control_spline", problems)
+            continue
+        if kind in ("polyline", "spline_loop") and kit.are_points(value) and len(value) >= 3:
+            corners = value[:-1] if len(value) > 3 and not kit.apart(value[0], value[-1]) else value
+            kit.check_repeats(corners, "%s.%s" % (where, kind), problems)
+            if kit.in_line(corners):
+                problems.append(
+                    "%s.%s has no area: its points are all in one line" % (where, kind)
+                )
             continue
         if not isinstance(value, list) or not all(is_type(v, "number") for v in value):
             continue  # polygon / polyline / spline, or already reported by the schema check
-        if kind == "circle" and len(value) == 3 and value[2] <= 0:
+        if kind == "line":
+            kit.check_line(value, where + ".line", problems)
+        if kind == "circle" and len(value) == 3 and value[2] <= kit.TINY:
             problems.append("%s.circle radius must be a number above 0" % where)
-        if kind == "center_rect" and len(value) == 4 and (value[2] <= 0 or value[3] <= 0):
+        if kind == "center_rect" and len(value) == 4 and min(value[2:]) <= kit.TINY:
             problems.append("%s.center_rect width and height must be above 0" % where)
-        if kind == "rect" and len(value) == 4 and (value[0] == value[2] or value[1] == value[3]):
+        if (
+            kind == "rect"
+            and len(value) == 4
+            and min(abs(value[0] - value[2]), abs(value[1] - value[3])) <= kit.TINY
+        ):
             problems.append("%s.rect has no area: its corners must differ in x and in y" % where)
         if kind == "slot" and len(value) == 5:
-            if value[4] <= 0:
+            if value[4] <= kit.TINY:
                 problems.append("%s.slot width must be above 0" % where)
-            if value[0] == value[2] and value[1] == value[3]:
+            if not kit.apart(value[:2], value[2:4]):
                 problems.append("%s.slot needs two different centre points" % where)
         if kind == "ellipse" and len(value) == 4:
-            if value[3] <= 0 or value[2] < value[3]:
+            if value[3] <= kit.TINY or value[2] < value[3]:
                 problems.append(
                     "%s.ellipse: the minor radius must be above 0 and the major radius (along "
                     "x) the larger" % where
                 )
+
+
+def _check_segment(seg, where, problems):
+    """One piece of a "segments" chain (its shape was not looked at: "not enough values to
+    unpack (expected 4, got 3)" reached the AI)."""
+    pieces = {"line", "arc", "spline", "control_spline"}
+    if not isinstance(seg, dict) or len(pieces & set(seg)) != 1:
+        problems.append("%s must be one line, arc, spline or control_spline" % where)
+        return
+    kind = (pieces & set(seg)).pop()
+    value = seg[kind]
+    for key in seg:
+        if key != kind and not (kind == "spline" and key == "tangents"):
+            problems.append("%s: %s is not known in a %s segment" % (where, key, kind))
+    if kind == "line":
+        if not kit.are_numbers(value, 4):
+            problems.append("%s.line must be four numbers [x0, y0, x1, y1]" % where)
+        kit.check_line(value, where + ".line", problems)
+    elif kind == "arc":
+        if not kit.are_numbers(value, 5):
+            problems.append("%s.arc must be five numbers [cx, cy, r, a0, a1]" % where)
+        kit.check_arc(value, where + ".arc", problems)
+    elif kind == "spline":
+        if not kit.are_points(value) or len(value) < 2:
+            problems.append("%s.spline must be a list of 2 or more points [x, y]" % where)
+            return
+        kit.check_repeats(value, where + ".spline", problems)
+        if "tangents" in seg:
+            ends = seg["tangents"]
+            if not kit.are_points(ends) or len(ends) != 2:
+                problems.append(
+                    "%s.tangents must be two directions [[tx, ty], [tx, ty]]: at the spline's "
+                    "start and end" % where
+                )
+            elif any(max(abs(t[0]), abs(t[1])) < 1e-12 for t in ends):
+                problems.append("%s.tangents: a tangent of length 0 has no direction" % where)
+    else:
+        _check_control_spline(value, where + ".control_spline", problems)
+
+
+# (what get_sketch says of a spline beside its definition: its row can be given back whole)
+GET_SKETCH_SAYS = ("start", "end", "closed", "poles", "index", "type", "construction")
+
+
+def _check_control_spline(spec, where, problems):
+    if not isinstance(spec, dict):
+        problems.append("%s must be an object {control_points: [[x, y], ...], ...}" % where)
+        return
+    known = (
+        "control_points", "degree", "knots", "multiplicities", "weights", "periodic",
+    )
+    for key in spec:
+        if key not in known and key not in GET_SKETCH_SAYS:
+            problems.append("%s: %s is not known (use %s)" % (where, key, ", ".join(known)))
+    points = spec.get("control_points")
+    if not kit.are_points(points) or len(points) < 2:
+        problems.append("%s.control_points must be a list of 2 or more points [x, y]" % where)
+        return
+    if not any(kit.apart(points[0], p) for p in points[1:]):
+        problems.append("%s: the control points are all in the same place" % where)
+    if "degree" in spec and not (is_type(spec["degree"], "integer") and spec["degree"] >= 1):
+        problems.append("%s.degree must be a whole number of at least 1" % where)
+    for key in ("knots", "multiplicities", "weights"):
+        if spec.get(key) is not None and not (
+            isinstance(spec[key], list) and all(is_type(v, "number") for v in spec[key])
+        ):
+            problems.append("%s.%s must be a list of numbers" % (where, key))
+    weights = spec.get("weights")
+    if isinstance(weights, list) and any(is_type(w, "number") and w <= 0 for w in weights):
+        problems.append("%s.weights must all be above 0" % where)
 
 
 def _extra_create_sketch(args, problems):

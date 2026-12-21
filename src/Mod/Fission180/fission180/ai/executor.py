@@ -24,7 +24,7 @@ import time
 import FreeCAD as App
 
 from .. import log, value_limits, warn
-from . import bridge_core, catalog, geometry_facts, progress, value_fit
+from . import bridge_core, catalog, geometry_facts, plain_errors, progress, value_fit
 
 DEFAULT_IDS = {
     "create_sketch": "Sketch",
@@ -476,7 +476,9 @@ def _run(tool, args, host):
     except Exception as exc:  # never let a tool call end Fission 180
         if not _refusal(exc):  # (a selector or a step that cannot be built is a refusal)
             warn("AI tool %s: %s" % (tool, exc))
-        return bridge_core.error_result("Not done (%s): %s" % (tool, _plain(exc)))
+        return bridge_core.error_result(
+            "Not done (%s): %s" % (tool, plain_errors.plain(exc, _plain(exc)))
+        )
 
 
 def _refusal(exc):
@@ -761,6 +763,7 @@ class Context:
                 )
             elif not _refusal(exc):
                 warn("AI %s: %s" % (self.tool, text))
+                text = plain_errors.plain(exc, text)
             if text.startswith("There is no parameter named"):
                 text = text.rstrip(".") + " (list_parameters lists the parameters there are)."
             return _clean(text), isinstance(exc, _NoChange)

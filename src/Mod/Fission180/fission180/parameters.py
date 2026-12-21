@@ -617,13 +617,32 @@ def _is_constraint_path(path):
     return path.lstrip(".").startswith("Constraints")
 
 
+def _index_path(obj, path):
+    """A sketch dimension's path by its place ("Constraints[4]", no leading dot), also when the
+    design holds it by the dimension's name ("Constraints.base.width": FreeCAD writes the
+    formula of a named one so, however it was bound); the path itself when it is no name."""
+    bare = path.lstrip(".")
+    if not bare.startswith("Constraints."):
+        return bare
+    name = bare[len("Constraints.") :]
+    try:
+        for index, c in enumerate(obj.Constraints):
+            if c.Name == name:
+                return "Constraints[%d]" % index
+    except Exception:
+        pass
+    return bare
+
+
 def expressions_of(obj):
     """{path: formula} of an object's formulas, a sketch dimension's path always spelled
-    `.Constraints[n]` (or `.Constraints.name`), however the design holds it."""
+    `.Constraints[n]`, however the design holds it (a named dimension's by its name: a number
+    typed over its formula left the formula there, and the next recompute put the old value
+    back: 2026-12-21)."""
     out = {}
     for path, expr in obj.ExpressionEngine:
-        if path.startswith("Constraints"):
-            path = "." + path
+        if _is_constraint_path(path):
+            path = "." + _index_path(obj, path)
         out[path] = expr
     return out
 
@@ -636,11 +655,13 @@ def set_expression(obj, path, expr):
     if not _is_constraint_path(path):
         _bind(obj, path, expr)
         return
-    bare = path.lstrip(".")
+    bare = _index_path(obj, path)
     held = dict(obj.ExpressionEngine)
     if "." + bare in held:
         obj.setExpression("." + bare, None)
-    if expr is None and bare not in held:
+    if expr is None and not any(
+        _is_constraint_path(p) and _index_path(obj, p) == bare for p in held
+    ):
         return
     try:
         _bind(obj, bare, expr)
@@ -648,6 +669,7 @@ def set_expression(obj, path, expr):
         if "." + bare in held:  # (refused: the formula it had stays)
             obj.setExpression("." + bare, held["." + bare])
         raise
+    keep_dotted_formulas(obj)
 
 
 def _bind(obj, path, expr):
@@ -675,7 +697,9 @@ def fix_constraint_paths(sketch):
         held = list(sketch.ExpressionEngine)
     except Exception:
         return 0
-    held = [(path, expr) for path, expr in held if path.startswith(".Constraints")]
+    # (".Constraints[n]" only: by its name, ".Constraints.width", is how FreeCAD writes a
+    # named one itself; a name with a dot in it could not even be bound again so)
+    held = [(path, expr) for path, expr in held if path.startswith(".Constraints[")]
     if not held:
         return 0  # nothing to re-bind (most sketches)
     touched = "Touched" in sketch.State  # (read before the first formula is re-bound)
@@ -691,8 +715,94 @@ def fix_constraint_paths(sketch):
     return moved
 
 
+# -- the formula of a dimension called with a dot (base.width) -------------------------------------
+# FreeCAD writes the formula of a named dimension into the file under its name,
+# ".Constraints.base.width", and reads that back as "width" of "base", finds none and drops the
+# formula without a word: the width the AI tools' rectangles have (create_sketch names them so)
+# followed its parameter until the design was saved and opened, and never after (the AI sketch
+# hunt, 2026-12-21). So such formulas are also kept in a hidden property of the sketch, and
+# bound again when the design is opened.
+FORMULAS_PROP = "Fission180Formulas"
+_kept = set()  # the designs whose formulas are the live ones (made, saved or opened here)
+
+
+def _dotted(sketch):
+    """{dimension name: formula} of the sketch's formulas FreeCAD cannot read back."""
+    out = {}
+    for path, expr in sketch.ExpressionEngine:
+        bare = path.lstrip(".")
+        if bare.startswith("Constraints.") and "." in bare[len("Constraints.") :]:
+            out[bare[len("Constraints.") :]] = expr
+    return out
+
+
+def keep_dotted_formulas(sketch):
+    """Write the sketch's formulas on dimensions with a dot in their name into its hidden
+    property. Never raises; the design is not marked as changed by it."""
+    try:
+        wanted = _dotted(sketch)
+        there = FORMULAS_PROP in sketch.PropertiesList
+        if there or wanted:
+            _kept.add(sketch.Document.Name)
+        if dict(getattr(sketch, FORMULAS_PROP)) == wanted if there else not wanted:
+            return
+        gui_doc = _gui_document(sketch.Document)
+        was = bool(gui_doc.Modified) if gui_doc is not None else True
+        if not there:
+            # (hidden 4, an output 8: keeping a formula never makes the sketch recompute)
+            sketch.addProperty(
+                "App::PropertyMap", FORMULAS_PROP, "Fission180", "Formulas of dimensions", 12
+            )
+        setattr(sketch, FORMULAS_PROP, wanted)
+        if gui_doc is not None and not was and gui_doc.Modified:
+            gui_doc.Modified = False
+    except Exception as exc:
+        from . import warn
+
+        warn("parameters: formulas not kept for %s: %s" % (sketch.Name, exc))
+
+
+def _gui_document(doc):
+    if not App.GuiUp:
+        return None
+    import FreeCADGui as Gui
+
+    return Gui.getDocument(doc.Name)
+
+
+def _bind_dotted(sketch):
+    """Bind the kept formulas again that FreeCAD dropped as the design was opened. Returns how
+    many."""
+    if FORMULAS_PROP not in sketch.PropertiesList:
+        return 0
+    kept = dict(getattr(sketch, FORMULAS_PROP))
+    missing = {name: expr for name, expr in kept.items() if name not in _dotted(sketch)}
+    if not missing:
+        return 0
+    touched = "Touched" in sketch.State
+    places = {c.Name: index for index, c in enumerate(sketch.Constraints) if c.Name}
+    bound = 0
+    for name, expr in missing.items():
+        if name not in places:
+            continue
+        try:
+            sketch.setExpression("Constraints[%d]" % places[name], expr)
+            bound += 1
+        except Exception as exc:
+            from . import warn
+
+            warn("parameters: %s of %s no longer follows %s: %s" % (name, sketch.Label, expr, exc))
+    if bound and not touched:
+        try:
+            sketch.purgeTouched()  # (the values are the saved ones: nothing to rebuild)
+        except Exception:
+            pass
+    return bound
+
+
 def fix_document(doc):
-    """fix_constraint_paths for every sketch of a design (when it is opened)."""
+    """fix_constraint_paths and _bind_dotted for every sketch of a design (when it is
+    opened; the kept formulas only then: later the sketch's own are the true ones)."""
     moved = 0
     try:
         # only the sketches are asked, not every object of the design (each activation)
@@ -702,9 +812,13 @@ def fix_document(doc):
     for obj in found:
         if obj.TypeId == "Sketcher::SketchObject":
             try:
+                if doc.Name not in _kept:
+                    moved += _bind_dotted(obj)
                 moved += fix_constraint_paths(obj)
             except Exception:
                 pass
+    if any(FORMULAS_PROP in obj.PropertiesList for obj in found):
+        _kept.add(doc.Name)
     return moved
 
 
@@ -743,14 +857,28 @@ class _Opened:
         """A design made or opened (a closed one's name can come back): not seen yet."""
         try:
             self.seen.discard(doc.Name)
+            _kept.discard(doc.Name)
         except Exception:
             pass
 
     def slotDeletedDocument(self, doc):
         try:
             self.seen.discard(doc.Name)
+            _kept.discard(doc.Name)
         except Exception:
             pass
+
+    def slotStartSaveDocument(self, doc, _filename):
+        """The formulas FreeCAD would not read back go into the file in the sketch's own
+        property (keep_dotted_formulas), as they are now: a dimension may have been renamed or
+        deleted since they were bound."""
+        try:
+            for sketch in doc.findObjects("Sketcher::SketchObject"):
+                keep_dotted_formulas(sketch)
+        except Exception as exc:
+            from . import warn
+
+            warn("parameters: formulas not kept: %s" % exc)
 
     def _rebind(self, doc):
         try:
@@ -910,6 +1038,9 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
     try:
         value = compute(doc, out.freecad)
     except Exception as exc:
+        dotted = _dotted_dimension(doc, typed)
+        if dotted:
+            raise core.ParameterError(dotted)
         raise core.ParameterError("'%s' is not a value here: %s" % (typed, _reason(exc)))
     found = _kind_of_value(value)
     if expect is not None and found != expect:
@@ -1102,6 +1233,30 @@ def _names_in(text):
     return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text or ""))
 
 
+def _dotted_dimension(doc, text):
+    """Why a formula cannot use a sketch dimension called with a dot (base.width, as the AI
+    tools name a shape's), when `text` names one; else "". FreeCAD spells a reference to it
+    Sketch.Constraints.base.width once a constraint is deleted, cannot read that back, and the
+    formula stops following and is gone when the design is opened again (2026-12-21)."""
+    names = re.findall(r"(?<![\w.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+", text or "")
+    if not names:
+        return ""
+    try:
+        for sketch in doc.findObjects("Sketcher::SketchObject"):
+            held = {c.Name for c in sketch.Constraints if c.Name}
+            for name in names:
+                if name in held:
+                    return (
+                        "'%s' is a dimension of %s, and a formula cannot use a name with a dot "
+                        "in it. Make a parameter for that size (MODIFY > Change Parameters), give "
+                        "'%s' the parameter as its value, and use the parameter here."
+                        % (name, sketch.Label, name)
+                    )
+    except Exception:
+        pass
+    return ""
+
+
 def _reason(exc):
     """FreeCAD's words for a formula it cannot compute, in plain language."""
     text = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
@@ -1110,6 +1265,11 @@ def _reason(exc):
         return "its values do not have the same kind of unit (a length with an angle or a number)."
     if "failed to parse" in low or "syntax error" in low:
         return "it is not a formula Fission 180 can read."
+    missing = re.search(r"property '([^']*)' not found in '([^']*)'", text, re.I)
+    if missing:
+        return "there is no parameter, dimension or step called '%s'." % missing.group(2)
+    if "out of bound" in low:
+        return "there is no constraint with that number (get_sketch lists them)."
     if "division by zero" in low or "divide by zero" in low:
         return "it divides by zero."
     return text

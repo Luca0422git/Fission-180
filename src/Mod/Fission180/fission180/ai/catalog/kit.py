@@ -700,6 +700,86 @@ def check_axis_or_pick(spec, path, problems, keys=("edge", "face")):
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
+# -- shapes that are none (the sketch tools; the AI sketch hunt, 2026-12-21) -------------------
+TINY = 1e-6  # mm: a length or a radius below this is none
+MOST_SIDES = 360  # (a polygon of 5000 sides kept the solver busy for more than ten minutes)
+
+
+def are_numbers(value, n):
+    return isinstance(value, list) and len(value) == n and all(is_type(v, "number") for v in value)
+
+
+def are_points(value):
+    return isinstance(value, list) and all(are_numbers(p, 2) for p in value)
+
+
+def apart(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) > TINY
+
+
+def check_repeats(points, path, problems, closed=False):
+    """Points that follow each other must differ (`closed`: the first one may be given again at
+    the end)."""
+    if not are_points(points):
+        return
+    for i in range(len(points) - 1):
+        if not apart(points[i], points[i + 1]):
+            problems.append(
+                "%s: points %d and %d are the same place ([%g, %g]): give each point once"
+                % (path, i + 1, i + 2, points[i][0], points[i][1])
+            )
+            return
+
+
+def in_line(points):
+    """All the points on one straight line (or in one place)."""
+    a = points[0]
+    b = max(points, key=lambda p: math.hypot(p[0] - a[0], p[1] - a[1]))
+    length = math.hypot(b[0] - a[0], b[1] - a[1])
+    if length <= TINY:
+        return True
+    return all(
+        abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / length <= TINY
+        for p in points
+    )
+
+
+def check_line(value, path, problems):
+    if are_numbers(value, 4) and not apart(value[:2], value[2:]):
+        problems.append("%s has no length: its two ends are the same place" % path)
+
+
+def check_arc(value, path, problems):
+    """[cx, cy, r, a0, a1]"""
+    if not are_numbers(value, 5):
+        return
+    if value[2] <= TINY:
+        problems.append("%s radius must be above 0" % path)
+    turn = abs(value[4] - value[3])
+    if turn <= 1e-9:
+        problems.append("%s has no length: a0 and a1 are the same angle" % path)
+    elif abs(turn - 360.0) <= 1e-9:
+        problems.append("%s goes all the way round: draw a circle [cx, cy, r] instead" % path)
+    elif turn > 360.0:
+        problems.append(
+            "%s: a0 and a1 are %g degrees apart, more than one turn (at most 360)" % (path, turn)
+        )
+
+
+def unused(args, uses, what, problems, common=("sketch", "kind", "name"), defaults=None):
+    """A problem for every argument given that this kind of the tool does not use: it was
+    taken without a word and did nothing. `defaults`: {argument: the value that says nothing}."""
+    defaults = defaults or {}
+    for key, value in args.items():
+        if key in uses or key in common:
+            continue
+        if key in defaults and value == defaults[key]:
+            continue
+        problems.append(
+            "%s does not use %s (it takes %s)" % (what, key, ", ".join(uses) or "nothing more")
+        )
+
+
 def exactly_one(args, keys, problems, what=None):
     found = [k for k in keys if k in args]
     if len(found) != 1:
