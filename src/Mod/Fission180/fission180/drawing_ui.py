@@ -219,20 +219,44 @@ def show_design(doc=None):
     area = _area()
     if area is None or doc is None:
         return False
-    for sub in area.subWindowList():
-        widget = sub.widget()
-        if widget is None or widget.metaObject().className() != "Gui::View3DInventor":
-            continue
-        title = sub.windowTitle().replace("[*]", "")
-        if title.split(" : ")[0] == doc.Label or title.startswith(doc.Label):
-            area.setActiveSubWindow(sub)
-            try:
-                widget.setFocus()  # (the keys go to the design, no longer to the sheet)
-            except RuntimeError:
-                pass
-            _later(sync_mode, ms=50)
-            return True
-    return False
+    sub = _design_tab(area, doc)
+    if sub is None:
+        return False
+    area.setActiveSubWindow(sub)
+    try:
+        sub.widget().setFocus()  # (the keys go to the design, no longer to the sheet)
+    except RuntimeError:
+        pass
+    _later(sync_mode, ms=50)
+    return True
+
+
+def _design_tab(area, doc):
+    """The tab of one of the design's own 3D views (the view used last, when it has several),
+    or None. Found through the views, never by the tab's title: "Wheel 2" begins like "Wheel",
+    and two designs can have one name."""
+    try:
+        gdoc = Gui.getDocument(doc.Name)
+        views = list(gdoc.mdiViewsOfType("Gui::View3DInventor"))
+        inside = [view.graphicsView() for view in views]
+        # (ActiveView can be a drawing's page, which has no graphicsView of this kind)
+        last = getattr(gdoc.ActiveView, "graphicsView", None)
+        if last is not None:
+            inside.insert(0, last())
+    except Exception as exc:
+        warn("the tab of %s: %s" % (doc.Label, exc))
+        return None
+    tabs = [
+        sub
+        for sub in area.subWindowList()
+        if sub.widget() is not None
+        and sub.widget().metaObject().className() == "Gui::View3DInventor"
+    ]
+    for view in inside:
+        for sub in tabs:
+            if view is not None and sub.isAncestorOf(view):
+                return sub
+    return None
 
 
 def _click_focus_only(gv):

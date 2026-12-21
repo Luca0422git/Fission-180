@@ -32,3 +32,11 @@ host), so everything here comes from the job logs and from runs in the sandbox.
 - **Shown:** with the palette's timer slowed to 4 s the check fails every time with GitHub's message.
 - **Fix (test):** the harness's "has the app settled" now also waits for the palette's note, as it does
   for the palette's Linetype button. With the 4 s timer the check then waits and passes.
+
+### 3. Open brought the wrong design to the front (found on the way, not a flaky test)
+
+- **What went wrong:** with "Wheel 2" and "Wheel" both open, opening "Wheel" (Data Panel, Home, a linked
+  component's Open) showed "Wheel 2". Two designs of one name from different folders: always the first.
+- **Cause:** `drawing_ui.show_design` looked for the tab whose title *begins* with the design's name.
+- **Fix:** the tab is found through the design's own 3D view.
+- **Check:** `files_open_similar_names` (new; 3 of its 7 checks failed before).
