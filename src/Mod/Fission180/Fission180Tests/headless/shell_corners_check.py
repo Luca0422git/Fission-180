@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Shells of parts whose curved sides end at flat faces, and outside walls of tapered parts, in
+real FreeCAD without a window: run by Fission180Tests/unit/test_shell_corners_freecad.py.
+
+Found 2026-12-21 (the bug hunt), all with everyday parts:
+  * a half-round block (any profile of a curve closed by a straight line, extruded) could be
+    shelled at no thickness: "the kernel cannot offset the faces of this part";
+  * a round post with a flat on its upper half: 1 mm inside came back hollow below and SOLID
+    above (7091 mm3 of walls instead of 2844), and nothing said so;
+  * a cone or a tapered box got no outside wall with sharp corners at any thickness: their
+    corners reach further out than the wall is thick, and the check of the result's box took
+    that for a wall sticking out of the part.
+The volumes are worked out by hand (exact()); where there is no formula (spline sides, a slanted
+cut) random points are asked: nearer to the surface than the wall is thick = in the wall.
+
+Also: a search for the thickest wall (shelling.trial(explain=False)) takes and refuses the same
+walls as the dialog's own build, and does not build a refused wall again as Rounded.
+
+Prints "shell corners OK|BAD <what>" per check, "shell corners done <n> checks, <m> bad"."""
+
+import math
+import random
+
+import FreeCAD as App
+import Part
+
+V = App.Vector
+CHECKS = []
+
+
+def _print(ok, what):
+    CHECKS.append(bool(ok))
+    print("shell corners %s %s" % ("OK" if ok else "BAD", what), flush=True)
+    return ok
+
+
+def _segment(radius, at):
+    """Area of a circle of `radius` left of the chord x = `at` (> 0)."""
+    return radius**2 * (math.pi - math.acos(at / radius)) + at * math.sqrt(radius**2 - at**2)
+
+
+def _facing(shape, z):
+    """The name of the lowest (z -1) or highest (z 1) flat face looking that way."""
+    best = None
+    for i, face in enumerate(shape.Faces, 1):
+        if face.Surface.TypeId != "Part::GeomPlane":
+            continue
+        u0, u1, v0, v1 = face.ParameterRange
+        if face.normalAt((u0 + u1) / 2, (v0 + v1) / 2).z * z < 0.999:
+            continue
+        if best is None or face.CenterOfMass.z * z > best[0]:
+            best = (face.CenterOfMass.z * z, "Face%d" % i)
+    return [best[1]]
+
+
+def _highest(shape):
+    """The name of the flat face whose middle is highest."""
+    flat = [
+        (face.CenterOfMass.z, i)
+        for i, face in enumerate(shape.Faces, 1)
+        if face.Surface.TypeId == "Part::GeomPlane"
+    ]
+    return "Face%d" % max(flat)[1]
+
+
+def _opts(t, direction="inside", kind="sharp"):
+    return {"inside": t, "outside": t, "direction": direction, "shell_type": kind}
+
+
+def _volume(name, shape, names, options, want):
+    from fission180 import shelling
+
+    try:
+        made = shelling.build(shape, names, options)
+    except shelling.ShellError as exc:
+        return _print(False, "%s: %s" % (name, str(exc)[:160]))
+    good = made.isValid() and len(made.Solids) == 1 and abs(made.Volume - want) < 2e-4 * want
+    return _print(good, "%s: %.2f mm3 of walls, %.2f by hand" % (name, made.Volume, want))
+
+
+# -- parts ----------------------------------------------------------------------------------------
+def _halfround():
+    return Part.makeCylinder(10, 40).cut(Part.makeBox(40, 40, 50, V(6, -20, -1))).Solids[0]
+
+
+def _post():
+    return Part.makeCylinder(10, 40).cut(Part.makeBox(40, 40, 30, V(6, -20, 20))).Solids[0]
+
+
+def _spline_block():
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(-30, 0, 0), V(-15, 12, 0), V(0, 15, 0), V(18, 10, 0), V(30, 0, 0)])
+    outline = Part.Wire([curve.toShape(), Part.makeLine(V(30, 0, 0), V(-30, 0, 0))])
+    return Part.Face(outline).extrude(V(0, 0, 30)).Solids[0]
+
+
+def _slanted():
+    half = Part.makeBox(200, 200, 200, V(-100, -100, 0))
+    half.Placement = App.Placement(V(0, 0, 37), App.Rotation(V(1, 0, 0), 25))
+    return Part.makeCylinder(10, 40).cut(half).Solids[0]
+
+
+def _rectangle(x, y, z):
+    corners = [V(-x, -y, z), V(x, -y, z), V(x, y, z), V(-x, y, z)]
+    return Part.makePolygon(corners + corners[:1])
+
+
+def _tapered():
+    """50 x 40 at the foot, 42 x 32 at the top, 25 high."""
+    return Part.makeLoft([_rectangle(25, 20, 0), _rectangle(21, 16, 25)], True).Solids[0]
+
+
+def _frustum(size, z0, z1):
+    """Volume between z0 and z1 of a shape whose section at z is size(z) = area."""
+    middle = (z0 + z1) / 2.0
+    return (z1 - z0) / 6.0 * (size(z0) + 4.0 * size(middle) + size(z1))  # (exact: quadratic)
+
+
+# -- cases ------------------------------------------------------------------------------------
+def case_flats():
+    half, post = _halfround(), _post()
+    whole = _segment(10, 6) * 40
+    for kind in ("sharp", "rounded"):
+        for t in (0.5, 1.0, 3.0):
+            inner = _segment(10 - t, 6 - t)
+            name = "a half-round block, %g mm inside, %s" % (t, kind)
+            _volume(name, half, [], _opts(t, kind=kind), whole - inner * (40 - 2 * t))
+            _volume(
+                name + ", open at the bottom",
+                half,
+                _facing(half, -1),
+                _opts(t, kind=kind),
+                whole - inner * (40 - t),
+            )
+    solid = math.pi * 100 * 20 + _segment(10, 6) * 20
+    for t in (0.5, 1.0, 2.0):
+        inner = math.pi * (10 - t) ** 2 * (20 - 2 * t) + _segment(10 - t, 6 - t) * 20
+        name = "a post with a flat on its upper half, %g mm inside" % t
+        _volume(name, post, [], _opts(t), solid - inner)
+        opened = inner + math.pi * (10 - t) ** 2 * t
+        _volume(name + ", open at the bottom", post, _facing(post, -1), _opts(t), solid - opened)
+        opened = inner + _segment(10 - t, 6 - t) * t
+        _volume(name + ", open at the top", post, [_highest(post)], _opts(t), solid - opened)
+
+
+def case_tapered():
+    cone, box = Part.makeCone(12, 6, 30), _tapered()
+    slope = 6.0 / 30.0
+
+    def cone_area(grown):
+        return lambda z: math.pi * (12 - slope * z + grown * math.hypot(1, slope)) ** 2
+
+    lean = 4.0 / 25.0
+
+    def box_area(grown):
+        out = grown * math.hypot(1, lean)
+        return lambda z: 4 * (25 - lean * z + out) * (20 - lean * z + out)
+
+    for name, shape, area, high in (
+        ("a cone", cone, cone_area, 30.0),
+        ("a tapered box", box, box_area, 25.0),
+    ):
+        inside = _frustum(area(0), 0, high)
+        for t in (0.2, 1.5, 4.0):
+            title = "%s, %g mm outside, sharp" % (name, t)
+            _volume(title, shape, [], _opts(t, "outside"), _frustum(area(t), -t, high + t) - inside)
+            for where, z, z0, z1 in (("top", 1, -t, high), ("bottom", -1, 0, high + t)):
+                want = _frustum(area(t), z0, z1) - inside
+                _volume(
+                    "%s, open at the %s" % (title, where),
+                    shape,
+                    _facing(shape, z),
+                    _opts(t, "outside"),
+                    want,
+                )
+        for t in (1.0, 2.0):
+            want = _frustum(area(t), -t, high + t) - _frustum(area(-t), t, high - t)
+            _volume("%s, %g mm both sides, sharp" % (name, t), shape, [], _opts(t, "both"), want)
+
+
+def case_points():
+    from fission180 import shelling
+
+    for name, shape in (("spline side", _spline_block()), ("slanted cut", _slanted())):
+        for names, where in (([], "closed"), (_facing(shape, -1), "open at the bottom")):
+            for t in (0.8, 2.0):
+                title = "%s, %g mm inside, %s" % (name, t, where)
+                try:
+                    made = shelling.build(shape, names, _opts(t))
+                except shelling.ShellError as exc:
+                    _print(False, "%s: %s" % (title, str(exc)[:160]))
+                    continue
+                kept = Part.Compound(shelling._kept(shape, [shape.getElement(n) for n in names]))
+                box, rng = shape.BoundBox, random.Random(4)
+                wall = room = wrong = 0
+                for _n in range(700):
+                    p = V(
+                        rng.uniform(box.XMin, box.XMax),
+                        rng.uniform(box.YMin, box.YMax),
+                        rng.uniform(box.ZMin, box.ZMax),
+                    )
+                    if not shape.isInside(p, 1e-9, False):
+                        continue
+                    d = kept.distToShape(Part.Vertex(p))[0]
+                    if abs(d - t) < 2e-3:
+                        continue
+                    wall, room = wall + (d < t), room + (d > t)
+                    wrong += made.isInside(p, 1e-9, False) != (d < t)
+                good = wall > 30 and room > 30 and not wrong
+                _print(
+                    good, "%s: %d points in the walls, %d inside, %d wrong" % (title, wall, room, wrong)
+                )
+
+
+def case_search():
+    """The search's plain yes or no against the dialog's build, and its work counted."""
+    from fission180 import shelling, value_limits
+
+    slotted = Part.makeBox(40, 20, 20).cut(Part.makeBox(40, 2, 15, V(0, 9, 5))).Solids[0]
+    plate = Part.makeBox(60, 60, 12)
+    for x in (10, 30, 50):
+        for y in (10, 30, 50):
+            plate = plate.cut(Part.makeCylinder(4, 12, V(x, y, 0)))
+    plate = plate.Solids[0]
+    calls = []
+    plain = shelling._rounded_works
+    for name, shape, names, thickest in (
+        ("a plate with holes", plate, _facing(plate, -1), None),
+        ("a slotted block", slotted, _facing(slotted, 1), None),
+        ("a tapered box", _tapered(), _facing(_tapered(), 1), None),
+        ("a half-round block", _halfround(), [], 7.99),
+    ):
+
+        def works(explain):
+            def run(t):
+                shelling.trial(shape, names, _opts(t), explain=explain)
+                return True
+
+            return run
+
+        slow = value_limits.search(works(True), 0.01, 50.0, 0.01, budget=300)
+        shelling._rounded_works = lambda *a: calls.append(a) or plain(*a)
+        try:
+            fast = value_limits.search(works(False), 0.01, 50.0, 0.01, budget=300)
+        finally:
+            shelling._rounded_works = plain
+        _print(
+            fast == slow and fast[0] is not None and (thickest is None or fast[0] == thickest),
+            "%s: the thickest wall is the same with and without the refusals' words: %s, %s"
+            % (name, fast, slow),
+        )
+    _print(not calls, "no refused wall built again as Rounded during a search (%d)" % len(calls))
+
+
+CASES = (case_flats, case_tapered, case_points, case_search)
+
+
+def main(only=None):
+    for case in CASES:
+        if only and case.__name__ != only:
+            continue
+        try:
+            case()
+        except Exception as exc:
+            _print(False, "%s raised %s: %s" % (case.__name__, type(exc).__name__, exc))
+    print("shell corners done %d checks, %d bad" % (len(CHECKS), CHECKS.count(False)), flush=True)
