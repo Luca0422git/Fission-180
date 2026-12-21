@@ -298,6 +298,17 @@ def normalize_pick(obj, sub):
     return obj, sub
 
 
+def _step_pick(obj, sub):
+    """normalize_pick for what is stored: a face, edge or corner of a whole body is its last
+    step's (as a click gives it). Kept as the body's, the construction in that body was a loop:
+    FreeCAD then computes the two in any order, and the plane, axis or point could stand where
+    the part was one change ago (2026-12-21)."""
+    obj, sub = normalize_pick(obj, sub)
+    if obj is not None and sub and obj.TypeId == "PartDesign::Body" and obj.Tip is not None:
+        return obj.Tip, sub
+    return obj, sub
+
+
 def kinds_of(obj, sub):
     """What a pick can stand for: a set of "plane", "line", "point", "face", "curved",
     "round", "center", "path"."""
@@ -1407,7 +1418,7 @@ def make(body, key, refs, values=None, points=None, offset=None):
     values = dict(default_values(key), **(values or {}))
     if offset is not None:
         values["distance"] = float(offset)
-    refs = [normalize_pick(r[0], r[1]) for r in refs if r is not None]
+    refs = [_step_pick(r[0], r[1]) for r in refs if r is not None]
     refs, points = on_original(body, refs, points)
     compute(key, refs, points, values)  # refuse what cannot be built before adding objects
     body = target_body(refs, body) or body
@@ -1490,7 +1501,7 @@ def _link_list(refs):
 def update(datum, key, refs, values=None, points=None, formulas=None):
     """Put `datum` on `refs` with `values` (the dialog calls this on every change)."""
     values = dict(default_values(key), **(values or {}))
-    refs = [normalize_pick(r[0], r[1]) for r in refs if r is not None]
+    refs = [_step_pick(r[0], r[1]) for r in refs if r is not None]
     points = list(points or [])
     points += [None] * (len(refs) - len(points))
     formulas = formulas or {}
