@@ -39,7 +39,7 @@ from .compat import QtCore, QtGui, QtWidgets
 from .pattern_core import PatternError, default_distance
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
-from .number_box import NumberBox
+from . import curve_pick
 
 PATTERN_TYPES = [
     ("Faces", "faces"),
@@ -806,6 +806,10 @@ class PatternPanel(Panel):
             if spin is not None:  # a count can follow a parameter too (Fusion)
                 self.formula_inputs.append(preview.FormulaInput(self, key, _CountAdapter(spin)))
                 spin.on_step = lambda key=key: self._forget_formula(key)
+        if getattr(self, "start_point", None) is not None:
+            self.formula_inputs.append(
+                preview.FormulaInput(self, "start_point", curve_pick.RatioField(self.start_point))
+            )
         self.pattern_type.currentIndexChanged.connect(self._type_changed)
 
     def _value_fields(self):
@@ -897,10 +901,8 @@ class PatternPanel(Panel):
             self.circular_type.currentIndexChanged.connect(self._circular_type_changed)
         elif self.kind == "path":
             self._selection("path", "Select", "Path")
-            self.start_point = NumberBox()
-            self.start_point.setRange(0.0, 1.0)
-            self.start_point.setDecimals(3)
-            self.start_point.setSingleStep(0.05)
+            # (a parameter or a formula too: "share / 2")
+            self.start_point = curve_pick.RatioBox(0.0, formulas=True)
             self.start_point.setToolTip(
                 "Where along the path the distance is counted from: 0 is the path's start, 1 "
                 "its end (it starts at the point nearest the objects)"
@@ -1037,6 +1039,7 @@ class PatternPanel(Panel):
         "angle": "Total Angle",
         "quantity": "Quantity",
         "quantity2": "Quantity (direction 2)",
+        "start_point": "Start Point",
     }
 
     def show_formulas(self):
@@ -1084,6 +1087,7 @@ class PatternPanel(Panel):
             "angle": self._angle_typed,
             "quantity": self._typed,
             "quantity2": self._typed,
+            "start_point": self._start_point_set,
         }.get(key)
         if handler is not None:
             handler(value)
@@ -2031,7 +2035,11 @@ class PatternPanel(Panel):
         """Fusion's Start Point: a typed share of the path fixes where it starts."""
         if self._quiet or self._closed:
             return
-        self.options["start_point"] = round(float(value), 4)
+        self._forget_formula("start_point")
+        self._start_point_set(round(float(value), 4))
+
+    def _start_point_set(self, value):
+        self.options["start_point"] = float(value)
         self._changed(new_geometry=True)
 
     def _show_start_point(self):
