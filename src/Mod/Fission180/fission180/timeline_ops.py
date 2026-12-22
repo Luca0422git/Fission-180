@@ -603,12 +603,36 @@ class MarkerInserts:
 def steps_after_marker(doc, without=None):
     """Names of the steps after the history marker, in the timeline's order ([] with the
     marker at the end), as it is without the step `without` (being added)."""
-    if not marker_note(doc) and not any(_tip_rolled_back(b) for b in bodies(doc)):
+    if _marker_surely_at_end(doc):
         return []
     features, tips = snapshot(doc, deps=False)
     features = [f for f in features if f["name"] != without]
     tl = core.build(features, tips, marker_note(doc))
     return [i.name for i in tl.items[tl.marker :]]
+
+
+_ADDING = set()  # names of designs that only get steps added now, their marker at the end
+
+
+def _marker_surely_at_end(doc):
+    """Whether the history marker stands at the end, told without reading the timeline."""
+    if doc.Name in _ADDING:
+        return True
+    return not marker_note(doc) and not any(_tip_rolled_back(b) for b in bodies(doc))
+
+
+@contextlib.contextmanager
+def adding(doc):
+    """In this block many steps are added and the marker is not moved (an import): where it
+    stands is asked once, not for each of 300 parts (a file of them took 70 s of it)."""
+    mine = doc.Name not in _ADDING and _marker_surely_at_end(doc)
+    if mine:
+        _ADDING.add(doc.Name)
+    try:
+        yield
+    finally:
+        if mine:
+            _ADDING.discard(doc.Name)
 
 
 def _tip_rolled_back(body):
@@ -2054,6 +2078,8 @@ def place_root_step(obj):
     move) need it."""
     doc = obj.Document
     try:
+        if _marker_surely_at_end(doc):
+            return False
         tl = timeline(doc, deps=False)
     except Exception:
         return False
