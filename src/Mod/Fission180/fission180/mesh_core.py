@@ -2285,14 +2285,47 @@ def rebuild(points, facets, density, kind="Fast"):
             "No inside could be found: the mesh is a surface with no volume (or far too thin "
             "for this Density). Try a higher Density."
         )
-    if kind == "Blocky":
-        out = blocky_surface(inside, grid)
-    else:
-        crossings, normals = ({}, {})
-        if exact:
-            crossings, normals = exact_crossings(points, facets, grid, inside, rays)
-        out = dual_surface(inside, grid, crossings, normals, sharp=(kind == "Preserve Sharp Edges"))
-    return split_shared_edges(out[0], out[1], 1e-4 * rebuild_cell(size, density))
+    crossings, normals = ({}, {})
+    if exact:
+        crossings, normals = exact_crossings(points, facets, grid, inside, rays)
+
+    def surface(cells):
+        if kind == "Blocky":
+            out = blocky_surface(cells, grid)
+        else:
+            out = dual_surface(cells, grid, crossings, normals, kind == "Preserve Sharp Edges")
+        return split_shared_edges(out[0], out[1], 1e-4 * rebuild_cell(size, density))
+
+    made = surface(inside)
+    if any(open_and_non_manifold_edges(made[1])):
+        # (many cells touching along edges round one place, in a torn scan: parting them there
+        # left the body open. The cells between are filled instead: nothing touches so.)
+        made = surface(join_diagonal_cells(inside, grid))
+    return made
+
+
+def join_diagonal_cells(inside, grid):
+    """The cells with those added that part two inside cells touching only along an edge, until no
+    two do."""
+    import numpy as np
+
+    nx, ny, nz = grid.n
+    cells = np.frombuffer(bytes(inside), dtype=np.uint8).reshape(nz, ny, nx).astype(bool)
+    changed = True
+    while changed:
+        changed = False
+        for one, other in ((0, 1), (0, 2), (1, 2)):
+            view = np.moveaxis(cells, (one, other), (0, 1))  # (a view: writing goes to cells)
+            a, b, c, d = view[:-1, :-1], view[1:, :-1], view[:-1, 1:], view[1:, 1:]
+            first = a & d & ~b & ~c
+            if first.any():
+                b |= first
+                changed = True
+            second = b & c & ~a & ~d
+            if second.any():
+                a |= second
+                changed = True
+    return bytearray(cells.astype(np.uint8).tobytes())
 
 
 def split_shared_edges(points, facets, nudge):

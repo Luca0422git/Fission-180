@@ -469,6 +469,47 @@ class RebuildTests(unittest.TestCase):
             self.assertEqual(mc.orientation_conflicts(new_facets), 0, kind)
             self.assertAlmostEqual(mc.signed_volume(new_pts, new_facets), 2000.0, delta=40.0)
 
+    def test_rebuild_of_cells_touching_every_which_way(self):
+        # three small cubes in a corner of each other, touching only along edges, and a fourth
+        # inside: parting them there left 4 open edges; the rebuild fills the cells between
+        inside = bytearray(5 * 5 * 5)
+        grid = mc.Grid((0.0, 0.0, 0.0), (3.0, 3.0, 3.0), 1.0)
+        self.assertEqual(grid.n, (5, 5, 5))
+
+        def at(i, j, k):
+            return i + 5 * (j + 5 * k)
+
+        for cell in ((1, 1, 1), (2, 2, 1), (2, 1, 2), (1, 2, 2)):
+            inside[at(*cell)] = 1
+        joined = mc.join_diagonal_cells(inside, grid)
+        # the eight cells of the 2 x 2 x 2 block: each pair of the four touches along an edge
+        self.assertGreater(joined.count(1), 4)
+        self.assertLessEqual(joined.count(1), 8)
+        for surface in (mc.blocky_surface, mc.dual_surface):
+            points, facets = surface(joined, grid)
+            self.assertEqual(mc.open_and_non_manifold_edges(facets), ([], []))
+        self.assertEqual(mc.join_diagonal_cells(joined, grid), joined)
+
+    def test_rebuild_of_a_torn_scan_is_closed(self):
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball
+
+        # a ball with holes and a second one through it, some faces turned over
+        rng = np.random.default_rng(2)
+        p, f = ball(4)
+        middle = p[f].mean(axis=1)
+        for seed in rng.integers(0, len(f), 12):
+            f = f[np.linalg.norm(p[f].mean(axis=1) - middle[seed], axis=1) > 1.5]
+        turned = rng.random(len(f)) < 0.05
+        f[turned] = f[turned][:, ::-1]
+        points = np.vstack([p, 0.6 * p + (7, 0, 0)])
+        facets = np.vstack([f, f + len(p)])
+        for density in (24, 32, 48, 64):
+            made = mc.rebuild(list(map(tuple, points.tolist())), list(map(tuple, facets.tolist())),
+                              density)
+            self.assertEqual(mc.open_and_non_manifold_edges(made[1]), ([], []), density)
+
     def test_split_shared_edges_pairs_each_solid(self):
         """The split on its own: the edge's four faces paired by solid, nothing else moved."""
         a_pts, a_facets = box(0, 0, 0, 1, 1, 1)
