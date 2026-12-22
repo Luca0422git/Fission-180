@@ -13,9 +13,11 @@ Fusion's behaviour with sources: docs/fission180/dev/research/fusion-simulation.
 """
 
 import math
+import re
 
 from . import browser_core as bcore
 from . import simulation_core as core
+from . import typed_number
 
 # -- New Study -------------------------------------------------------------------------------
 # One line per study type for the New Study dialog (Fission 180's own words; Fusion shows a
@@ -417,32 +419,37 @@ def study_node(study, active):
         study=name,
         tip=study.get("mesh_text") or "Made when the study solves (right-click: Generate Mesh)",
     )
-    children = [
-        bcore._node(
-            "sim_materials:" + name,
-            "Study Materials",
-            "sim_materials",
-            "sim_materials",
-            name,
-            None,
-            study=name,
-            tip=study.get("materials_text", "The material of each body in this study"),
-        ),
-    ] + case_nodes + [
-        bcore._node(
-            "sim_contacts:" + name,
-            "Contacts",
-            "sim_contacts",
-            "sim_contacts",
-            name,
-            None,
-            study=name,
-            tip=study.get(
-                "contacts_text", "Bodies that touch are bonded (glued) automatically when it solves"
+    children = (
+        [
+            bcore._node(
+                "sim_materials:" + name,
+                "Study Materials",
+                "sim_materials",
+                "sim_materials",
+                name,
+                None,
+                study=name,
+                tip=study.get("materials_text", "The material of each body in this study"),
             ),
-        ),
-        mesh,
-    ]
+        ]
+        + case_nodes
+        + [
+            bcore._node(
+                "sim_contacts:" + name,
+                "Contacts",
+                "sim_contacts",
+                "sim_contacts",
+                name,
+                None,
+                study=name,
+                tip=study.get(
+                    "contacts_text",
+                    "Bodies that touch are bonded (glued) automatically when it solves",
+                ),
+            ),
+            mesh,
+        ]
+    )
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,
@@ -676,7 +683,6 @@ QUANTITIES = {
         {
             "n": 1.0,
             "kn": 1000.0,
-            "mn": 0.001,
             "lbf": 4.4482216152605,
             "lb": 4.4482216152605,
             "kgf": 9.80665,
@@ -687,6 +693,8 @@ QUANTITIES = {
         {
             "mpa": 1.0,
             "n/mm2": 1.0,
+            "n/m2": 1e-6,
+            "kn/m2": 1e-3,
             "kpa": 1e-3,
             "pa": 1e-6,
             "gpa": 1000.0,
@@ -701,6 +709,7 @@ QUANTITIES = {
             "nmm": 1.0,
             "nm": 1000.0,
             "knm": 1e6,
+            "ncm": 10.0,
             "lbfin": 112.984829,
             "lbfft": 1355.81795,
             "inlbf": 112.984829,
@@ -729,31 +738,38 @@ def _unit_key(text):
     return key
 
 
+# "5 MN" and "5 mN" differ by a billion: these are read as they are written
+_CASED = {"MN": ("force", 1e6), "mN": ("force", 1e-3), "MNm": ("moment", 1e9)}
+
+
 def parse_quantity(text, family, shown=None):
-    """A value typed in a field ("100", "100 N", "0.5 kN", "2 MPa", "10 lbf") in the unit the
+    """A value typed in a field ("100", "100 N", "0.5 kN", "2*50 N", "10 lbf") in the unit the
     engine works in for `family` (QUANTITIES). A bare number is in `shown`, the unit the field
     shows (the engine's when None). Raises SimulationError with a sentence."""
     unit, factors = QUANTITIES.get(family, ("", {}))
-    raw = str(text or "").strip().replace(",", ".")
+    raw = str(text or "").strip()
     if not raw:
         raise core.SimulationError("Type a value.")
-    number = ""
-    i = 0
-    while i < len(raw) and (raw[i].isdigit() or raw[i] in "+-.eE"):
-        if raw[i] in "eE" and not (
-            i + 1 < len(raw) and (raw[i + 1].isdigit() or raw[i + 1] in "+-")
-        ):
-            break
-        number += raw[i]
-        i += 1
-    rest = raw[i:].strip()
-    try:
-        value = float(number)
-    except ValueError:
+    found = re.match(r"(?:%s|[-+*/()\s])*" % typed_number.NUMBER.pattern, raw)
+    typed, rest = raw[: found.end()], raw[found.end() :].strip()
+    if not typed.strip():
         raise core.SimulationError("%r is not a number." % raw)
+    try:
+        value = typed_number.worked_out(typed)
+    except ValueError as exc:
+        raise core.SimulationError(str(exc))
     if not rest:
         return value * unit_factor(family, shown)
     key = _unit_key(rest)
+    cased = _CASED.get(rest.replace(" ", ""))
+    if cased is not None and cased[0] == family:
+        return value * cased[1]
+    if rest == "mPa":
+        raise core.SimulationError("mPa is a millionth of a kPa: MPa (newton per mm²) is meant.")
+    if family == "force" and key in ("kg", "g"):
+        raise core.SimulationError(
+            "kg is a mass, not a force: %s kgf is what it weighs, or type newtons." % typed.strip()
+        )
     if key in factors:
         return value * factors[key]
     if _unit_key(unit) == key:

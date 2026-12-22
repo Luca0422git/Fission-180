@@ -54,6 +54,7 @@ import time
 import FreeCAD as App
 
 from . import bodies, log, warn
+from . import simulation_balance
 from . import simulation_core as core
 from . import simulation_io as sio
 
@@ -3212,6 +3213,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "step": step_lines,
         "reactions": reactions,
         "held": directions,
+        "points": {n: mesh.point(n) for n in directions},
         "notes": notes,
         "equations": len(merged["equations"]),
     }
@@ -3262,7 +3264,7 @@ def _inject(path, cards):
 HELD_SET = "SFRHELD"  # the node set of every held node (its forces are printed node by node)
 
 
-def _held_reactions(inp_path, dat_path, held, project=()):
+def _held_reactions(inp_path, dat_path, held, project=(), nodes=None):
     """({constraint label: [fx, fy, fz]}, None): the force each constraint takes, from the
     solver's forces at the held nodes less the loads acting right at them, each node shared
     among the constraints that hold it (simulation_core.split_reactions); or (None, the reason
@@ -3276,7 +3278,7 @@ def _held_reactions(inp_path, dat_path, held, project=()):
             return None, "the solver printed no forces at the held nodes"
         with open(inp_path, encoding="utf-8", errors="replace") as handle:
             applied = core.inp_loads_at(handle.read(), set(held))
-        return core.split_reactions(forces, applied, held, project), None
+        return core.split_reactions(forces, applied, held, project, nodes), None
     except Exception as exc:
         return None, str(exc) or exc.__class__.__name__
 
@@ -3694,6 +3696,9 @@ class Job:
         self._subs = {}
         self._input = None
         self._reactions = {}
+        self._meant = {}  # load case -> what was asked (simulation_balance.meant)
+        self._balance = {}  # load case -> whether the constraints took it
+        self._held_points, self._held_moments = {}, {}
         self._held = {}  # held node -> [(constraint label, direction it holds)]
         self._held_forces = None  # constraint label -> its reaction (node by node)
         self._held_error = None
@@ -4054,7 +4059,9 @@ class Job:
                 data = frd_module.read_frd_result(frd)
             finally:
                 frd_module.Console = real
-            self._held_forces, self._held_error = _held_reactions(inp, dat, held, project)
+            nodes = {}
+            self._held_forces, self._held_error = _held_reactions(inp, dat, held, project, nodes)
+            self._held_moments = core.reaction_moments(nodes, self._held_points)
             sets = sio.last_sets(data)
             if data.get("Nodes") and sets:
                 # (the numbers of every node with numpy, here: the window's turns only make
@@ -4327,6 +4334,13 @@ class Job:
             yield
         self._reactions = cards["reactions"]
         self._held = cards.get("held", {})
+        self._held_points = cards.get("points", {})
+        self._held_moments = {}
+        try:
+            self._meant[case] = simulation_balance.meant(self.study, case)
+        except Exception as exc:  # (the solve goes on: only the check is missing)
+            self._meant[case] = None
+            warn("simulation: what was asked could not be added up: %s" % exc)
         many = len(self._cases) > 1
         for note in cards["notes"]:
             if many:
@@ -4493,6 +4507,7 @@ class Job:
         reactions = self._reactions_now()
         self.timings["results"] = self.timings.get("results", 0.0) + time.time() - t
         case = self._cases[self._case_index]
+        self._balance[case] = self._balance_now(case, reactions)
         try:
             if CASE_PROP not in result.PropertiesList:
                 result.addProperty("App::PropertyString", CASE_PROP, "Fission180", "load case")
@@ -4542,7 +4557,24 @@ class Job:
                     "z": fz,
                     "total": (fx * fx + fy * fy + fz * fz) ** 0.5,
                 }
+                turn = self._held_moments.get(label)
+                if split is not None and turn is not None:
+                    reactions[label].update(turn)
         return reactions
+
+    def _balance_now(self, case, reactions):
+        """simulation_balance.compare of what was asked and what the constraints took, or None
+        when either is not known."""
+        asked = self._meant.get(case)
+        took = {k: v for k, v in reactions.items() if "origin" in v}
+        remove = settings(self.study)["remove_rigid"]
+        if asked is None or len(took) != len(reactions) or not (took or remove):
+            return None
+        rows = {
+            k: {"force": [v["x"], v["y"], v["z"]], "moment": v["origin"]} for k, v in took.items()
+        }
+        size = self._model_shape.BoundBox.DiagonalLength
+        return simulation_balance.compare(asked, rows, size, remove and not rows)
 
     def _results_finish_all(self):
         """(results, last turn) every load case solved: the checks, the safety factor, the
@@ -4596,6 +4628,7 @@ class Job:
                 reactions,
                 arrays,
                 save=not many,
+                balance=self._balance.get(case),
             )
         if many:
             done = dict(per_case[self._cases[0]])
@@ -5259,7 +5292,9 @@ def _body_keys(found):
     return out
 
 
-def _finish(study, result, mesh_obj, owners, job, reactions=None, arrays=None, save=True):
+def _finish(
+    study, result, mesh_obj, owners, job, reactions=None, arrays=None, save=True, balance=None
+):
     """Safety factors into the result, and the study's result summary. `arrays`: the numbers
     simulation_io.result_arrays worked out in the background (read from the result object
     otherwise)."""
@@ -5373,7 +5408,8 @@ def _finish(study, result, mesh_obj, owners, job, reactions=None, arrays=None, s
         "bodies": bodies_out,
         "safety_basis": basis,
         "reactions": reactions or {},
-        "notes": list(job.notes),
+        "balance": balance,
+        "notes": [t for t in [simulation_balance.sentence(balance)] if t] + list(job.notes),
         "results_kept": bool(data["settings"]["keep_results"]),
         "adaptive": (
             {
@@ -5395,6 +5431,11 @@ def _finish(study, result, mesh_obj, owners, job, reactions=None, arrays=None, s
         )
     if save:
         _save(study, RESULT_PROP, out)
+    if balance is None or not balance["ok"]:
+        log(
+            "simulation %s: %s"
+            % (study.Label, simulation_balance.sentence(balance) or "loads and reactions not compared")
+        )
     log(
         "simulation %s solved: %d nodes, max von Mises %s MPa, max displacement %s mm"
         % (

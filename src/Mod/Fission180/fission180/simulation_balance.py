@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Did the study carry what was asked? After a solve the loads as the person gave them, worked out
+here from the design's own faces and masses, are held against what the constraints took. The two
+come from different sides (nothing of the mesh or the solver's input is used here), so a load that
+was dropped, counted twice, half covered by another body or in the wrong unit shows, where the
+stresses alone look fine.
+
+    meant(study, case)      [{"label", "kind", "force", "moment"}] about the design's origin
+    compare(loads, took)    what is missing, and whether that matters ({"ok": bool, ...})
+    sentence(found)         what to tell the person ("" when it balances)
+
+Forces in N, moments in N mm. compare and sentence are pure Python."""
+
+from . import simulation_core as core
+
+TOLERANCE = 0.02  # of the loads: a coarse mesh of a round face is off by a per cent
+LOOSE = 0.002  # of the reactions: large ones that cancel each other are rounded
+
+
+def _length(v):
+    return sum(c * c for c in v) ** 0.5
+
+
+def _add(a, b):
+    return [x + y for x, y in zip(a, b)]
+
+
+def compare(loads, took, size, balanced_only=False):
+    """`loads`: rows of meant(); `took`: {constraint: {"force": [3], "moment": [3]}} about the
+    same point; `size`: the model's, to weigh moments against forces. `balanced_only`: Remove
+    rigid body modes (nothing holds the model: the loads must cancel by themselves)."""
+    total, turn = [0.0] * 3, [0.0] * 3
+    scale = 0.0
+    for row in loads:
+        total, turn = _add(total, row["force"]), _add(turn, row["moment"])
+        scale += max(_length(row["force"]), row.get("own_moment", 0.0) / (size or 1.0))
+    held, held_turn, strain = [0.0] * 3, [0.0] * 3, 0.0
+    for part in took.values():
+        held, held_turn = _add(held, part["force"]), _add(held_turn, part["moment"])
+        strain += _length(part["force"])
+    missing, missing_turn = _add(total, held), _add(turn, held_turn)
+    allowed = TOLERANCE * scale + LOOSE * strain + 1e-6
+    ok = _length(missing) <= allowed and _length(missing_turn) <= allowed * (size or 1.0)
+    return {
+        "loads": total,
+        "loads_moment": turn,
+        "reactions": held,
+        "missing": missing,
+        "missing_moment": missing_turn,
+        "ok": bool(ok),
+        "balanced_only": bool(balanced_only),
+        "rows": [dict(row) for row in loads],
+    }
+
+
+def sentence(found, force="N", per=1.0):
+    """What does not add up, in plain words ("" when it does). `force`, `per`: the unit to say
+    it in and how many newtons it is."""
+    if not found or found.get("ok", True):
+        return ""
+
+    def say(vector):
+        return "%s %s" % (core.fmt(_length(vector) / per), force)
+
+    turning = _length(found["missing"]) <= 0.02 * max(_length(found["loads"]), 1e-9)
+    if found.get("balanced_only"):
+        what = (
+            "they still turn the model"
+            if turning
+            else "%s is left over (X %s, Y %s, Z %s)"
+            % ((say(found["missing"]),) + tuple(core.fmt(c / per) for c in found["missing"]))
+        )
+        return (
+            "The loads do not balance: %s, and nothing holds the model. These results are wrong: "
+            "add the load that is missing, or a constraint." % what
+        )
+    if turning:
+        return (
+            "The constraints do not take all the turning the loads give: check each load's place "
+            "and direction, and solve with a finer mesh."
+        )
+    return (
+        "The model carries %s of the %s you put on it: part of a load does not act (a face "
+        "partly covered by another body, or a load right on a constraint). Look at Reaction Force "
+        "and check the loads before you trust these results."
+        % (say(found["reactions"]), say(found["loads"]))
+    )
+
+
+# -- what was asked, from the design ----------------------------------------------------------------
+def meant(study, case=None):
+    from . import simulation
+
+    shapes, rows = {}, []
+    for item in simulation.items(study, "load", case):
+        if item.Suppressed:
+            continue
+        data = simulation.item_data(item)
+        opts = core.options("load", data["kind"], data["options"])
+        force, moment, own = _of_item(item, data["kind"], opts, shapes)
+        rows.append(_row(item.Label, data["kind"], force, moment, own))
+    gravity = simulation.case_gravity(study, case or simulation.active_case(study))
+    if gravity["on"]:
+        rows.append(_gravity(study, gravity, shapes))
+    return rows
+
+
+def _row(label, kind, force, moment, own=0.0):
+    return {
+        "label": label,
+        "kind": kind,
+        "force": [float(c) for c in force],
+        "moment": [float(c) for c in moment],
+        "own_moment": float(own),
+    }
+
+
+def _picked(item, shapes):
+    """[[element, ...]] per pick, in design coordinates (a split face: its pieces)."""
+    from . import simulation
+
+    found = []
+    for obj, names, _moved in simulation.resolve_picks(item):
+        shape = simulation._global_once(obj, shapes)
+        found.append([shape.getElement(n) if n else shape for n in names])
+    return found
+
+
+def _middle(elements):
+    """(size, middle) of faces, edges or corners together."""
+    import FreeCAD as App
+
+    total, middle = 0.0, App.Vector()
+    for e in elements:
+        if e.ShapeType == "Vertex":
+            size, at = 1.0, e.Point
+        else:
+            size, at = (e.Area if e.ShapeType == "Face" else e.Length), e.CenterOfMass
+        total, middle = total + size, middle + at * size
+    return total, middle * (1.0 / total) if total else middle
+
+
+def _outward(face):
+    return face.normalAt(*face.Surface.parameter(face.CenterOfMass))
+
+
+def _pressed(face):
+    """(the sum of n dA, the sum of r x n dA) of a face, n outward: from its triangles, which
+    follow its edges, where a curved face's sum is decided."""
+    import FreeCAD as App
+
+    points, triangles = face.tessellate(max(face.BoundBox.DiagonalLength, 1e-3) * 2e-4)
+    area, turn = App.Vector(), App.Vector()
+    for i, j, k in triangles:  # (wound so that the normal looks out of the solid)
+        a, b, c = points[i], points[j], points[k]
+        n = (b - a).cross(c - a) * 0.5
+        area += n
+        turn += ((a + b + c) * (1.0 / 3.0)).cross(n)
+    return area, turn
+
+
+def _of_item(item, kind, opts, shapes):
+    """(force, moment about the origin, the size of a moment load itself)."""
+    import FreeCAD as App
+
+    V = App.Vector
+    size = float(opts["magnitude"]) * (-1.0 if opts.get("flip") else 1.0)
+    picks = [p for p in _picked(item, shapes) if p]
+    everything = [e for p in picks for e in p]
+    entities = picks if opts.get("per_entity") else [everything]
+    force, moment, own = V(), V(), 0.0
+    if kind == "pressure":
+        for face in everything:
+            area, turn = _pressed(face)
+            force -= area * size
+            moment -= turn * size
+        return force, moment, own
+    if kind == "force":
+        for elements in entities:
+            total, middle = _middle(elements)
+            if opts.get("direction") == "normal":
+                for face in elements:
+                    part = _outward(face) * (-size * face.Area / total)
+                    force += part
+                    moment += face.CenterOfMass.cross(part)
+            else:
+                part = V(*core.unit_vector(opts.get("vector") or [0, 0, -1])) * size
+                force += part
+                moment += middle.cross(part)
+        return force, moment, own
+    if kind == "moment":
+        for elements in entities:
+            if opts.get("direction") == "normal":
+                axis = _outward(elements[0])
+            else:
+                axis = V(*core.unit_vector(opts.get("vector") or [0, 0, 1]))
+            moment += axis * size
+            own += abs(size)
+        return force, moment, own
+    force = V(*core.unit_vector(opts.get("vector") or [0, 0, -1])) * size
+    if kind == "remote_force":
+        at = V(*[float(c) for c in opts["point"]])
+    else:  # (a bearing load acts through the middle of its hole)
+        _total, at = _middle(everything)
+        surface = everything[0].Surface
+        axis = V(surface.Axis)
+        at = surface.Center + axis * (at - surface.Center).dot(axis)
+    return force, at.cross(force), own
+
+
+def _gravity(study, gravity, shapes):
+    """The weight of the bodies: density (t/mm3 in the engine's units) x volume x g."""
+    import FreeCAD as App
+
+    from . import simulation
+
+    pull = App.Vector(*core.unit_vector(gravity["direction"])) * float(gravity["g"])
+    force, moment = App.Vector(), App.Vector()
+    for body in simulation.study_bodies(study):
+        shape = simulation._global_once(body, shapes)
+        _name, props, _source = simulation.study_material(study, body)
+        for solid in shape.Solids:
+            part = pull * (solid.Volume * _tonnes(props))
+            force += part
+            moment += solid.CenterOfMass.cross(part)
+    return _row("Gravity", "gravity", force, moment)
+
+
+def _tonnes(props):
+    """A card's density (kg/m3) in t/mm3: with mm and MPa a force in newtons."""
+    return float(props.get("density") or 0.0) * 1e-12

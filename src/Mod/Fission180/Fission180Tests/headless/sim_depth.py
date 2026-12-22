@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Simulation in depth (report simulation-depth), in real FreeCAD without a window; run by
+Fission180Tests/unit/test_sim_depth_freecad.py. Prints "sim depth BAD <what>" for every failed
+check and "sim depth done <n>" at the end. Every number is worked out by hand in its case."""
+
+import traceback
+
+import FreeCAD as App
+import Part
+
+from fission180 import simulation as sim
+from fission180 import simulation_core as core
+from Fission180Tests.headless.sim_benchmarks import make_body, near, one_face
+
+_count = [0]
+V = App.Vector
+
+
+def check(ok, what, detail=""):
+    _count[0] += 1
+    print("sim depth %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True)
+
+
+def close(got, wanted, what, percent=1.0, floor=1e-6):
+    got = list(got) if hasattr(got, "__iter__") else [got]
+    wanted = list(wanted) if hasattr(wanted, "__iter__") else [wanted]
+    allowed = max(percent / 100.0 * max(abs(w) for w in wanted), floor)
+    off = max(abs(a - b) for a, b in zip(got, wanted))
+    check(off <= allowed, what, "%s, not %s" % (got, wanted))
+
+
+def face(body, axis, at):
+    return (body, one_face(body, lambda f: near(getattr(f.CenterOfMass, axis), at)))
+
+
+def study_of(doc, body, fixed=("x", 0.0)):
+    study = sim.create_study(doc)
+    if fixed:
+        sim.add_item(study, "constraint", "fixed", [face(body, *fixed)])
+    return study
+
+
+def load(study, kind, refs, **opts):
+    return sim.add_item(study, "load", kind, refs, opts)
+
+
+def balance():
+    """A 100 x 20 x 10 mm bar held at x 0, one load of each kind: the constraint takes it, and
+    the moment it takes about its own middle (0, 10, 5) is the hand calculation."""
+    doc = App.newDocument("SimBalance")
+    body = make_body(doc, Part.makeBox(100, 20, 10))
+    end, top = face(body, "x", 100), face(body, "z", 10)
+    cases = [
+        # (kind, picks, options, force on the bar, moment about (0, 10, 5))
+        ("force", [end], {"magnitude": 100, "direction": "vector", "vector": [0, 0, -1]},
+         (0, 0, -100), (0, 10000, 0)),
+        ("force", [end, top], {"magnitude": 60, "direction": "normal", "per_entity": True},
+         (-60, 0, -60), (0, 60 * 50, 0)),
+        # 0.1 MPa on the top, 100 x 20 mm: 200 N down in the middle
+        ("pressure", [top], {"magnitude": 0.1}, (0, 0, -200), (0, 200 * 50, 0)),
+        ("moment", [end], {"magnitude": 500, "direction": "vector", "vector": [1, 0, 0]},
+         (0, 0, 0), (500, 0, 0)),
+        # 50 N along Y acting at (100, 10, 105): 50 x 100 about Z, 50 x 100 about X
+        ("remote_force", [end],
+         {"magnitude": 50, "vector": [0, 1, 0], "point": [100, 10, 105]},
+         (0, 50, 0), (-5000, 0, 5000)),
+    ]
+    for kind, refs, opts, force, moment in cases:
+        study = study_of(doc, body)
+        load(study, kind, refs, **opts)
+        found = sim.solve(study)
+        took = found["reactions"]["Fixed 1"] if "Fixed 1" in found["reactions"] else list(
+            found["reactions"].values())[0]
+        check(found["balance"] and found["balance"]["ok"], "A: %s balances" % kind,
+              found["balance"])
+        close((took["x"], took["y"], took["z"]), [-c for c in force], "A: %s, the force" % kind,
+              1.0, 0.2)
+        close(took["moment"], [-c for c in moment], "A: %s, the moment" % kind, 2.0, 5.0)
+        sim.delete_study(study)
+    study = study_of(doc, body)
+    sim.set_case_gravity(study, sim.active_case(study), {"on": True, "direction": [0, 0, -1]})
+    found = sim.solve(study)
+    check(found["balance"]["ok"], "A: gravity balances", found["balance"])
+    App.closeDocument(doc.Name)
+
+
+def out_of_balance():
+    """What used to pass without a word."""
+    doc = App.newDocument("SimOut")
+    bar = make_body(doc, Part.makeBox(100, 20, 10), "Bar")
+    study = study_of(doc, bar, None)
+    sim.set_settings(study, {"remove_rigid": True})
+    left, right = face(bar, "x", 0), face(bar, "x", 100)
+    load(study, "force", [left], magnitude=100, direction="vector", vector=[-1, 0, 0])
+    load(study, "force", [right], magnitude=100, direction="vector", vector=[1, 0, 0])
+    found = sim.solve(study)
+    check(found["balance"]["ok"], "B: pulled at both ends balances", found["balance"])
+    load(study, "force", [right], magnitude=30, direction="vector", vector=[1, 0, 0])
+    found = sim.solve(study)
+    said = " ".join(found["notes"])
+    check(not found["balance"]["ok"] and "30 N is left over" in said, "B: 30 N too much", said)
+    sim.delete_study(study)
+
+    # a 40 x 10 mm block glued on the bar's top covers 400 of its 2000 mm2: 0.1 MPa on the
+    # top is 200 N, 160 N act
+    block = make_body(doc, Part.makeBox(40, 10, 10, V(30, 5, 10)), "Block")
+    study = study_of(doc, bar)
+    load(study, "pressure", [face(bar, "z", 10)], magnitude=0.1)
+    found = sim.solve(study)
+    said = " ".join(found["notes"])
+    check(not found["balance"]["ok"], "B: a covered pressure does not balance", found["balance"])
+    check("160 N of the 200 N" in said, "B: and it says how much acts", said)
+    App.closeDocument(doc.Name)
+    assert block is not None
+
+
+def main():
+    for step in (balance, out_of_balance):
+        try:
+            step()
+        except Exception as exc:
+            check(False, "%s ran" % step.__name__, "%s\n%s" % (exc, traceback.format_exc()))
+    print("sim depth done %d" % _count[0], flush=True)

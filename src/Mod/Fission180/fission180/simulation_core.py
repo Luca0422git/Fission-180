@@ -1296,6 +1296,27 @@ def inp_loads_at(text, wanted):
     return out
 
 
+def reaction_moments(nodes, points):
+    """{label: {"middle": [x, y, z], "moment": [3], "origin": [3]}}: the moment each
+    constraint's node forces make (split_reactions' `nodes`), about the middle of the nodes it
+    holds and about the origin, N mm."""
+    out = {}
+    for label, forces in nodes.items():
+        known = [n for n in forces if n in points]
+        if not known:
+            continue
+        middle = [sum(points[n][k] for n in known) / len(known) for k in range(3)]
+        about, origin = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+        for n in known:
+            p, f = points[n], forces[n]
+            for total, arm in ((about, _sub(p, middle)), (origin, p)):
+                turn = _cross(arm, f)
+                for k in range(3):
+                    total[k] += turn[k]
+        out[label] = {"middle": middle, "moment": about, "origin": origin}
+    return out
+
+
 def node_forces_from_dat(text, set_name):
     """{node: [fx, fy, fz]} of CalculiX's table "forces (fx,fy,fz) for set NAME and time ..."
     in a .dat file (*NODE PRINT ... RF without totals; the last one printed)."""
@@ -1323,7 +1344,7 @@ def node_forces_from_dat(text, set_name):
     return out
 
 
-def split_reactions(forces, applied, held, project=()):
+def split_reactions(forces, applied, held, project=(), nodes=None):
     """{label: [fx, fy, fz]}: the force each constraint takes. forces: CalculiX's RF at the
     held nodes (the whole external force at a node: the reaction plus the loads acting right
     there), applied: the loads acting right at them (inp_loads_at), held: {node: [(label,
@@ -1333,9 +1354,19 @@ def split_reactions(forces, applied, held, project=()):
     by two: half each), so no reaction is counted twice (CalculiX's totals over node sets
     counted a shared node's whole reaction in every set). `project`: nodes whose force is
     taken along their held directions only, even with one constraint (a Sliding contact's
-    equation puts its own force on a node there)."""
+    equation puts its own force on a node there). `nodes`: a dict that gets each constraint's
+    force node by node ({label: {node: [fx, fy, fz]}}), for the moments they make."""
     project = set(project)
     out = {}
+
+    def give(label, node, part):
+        acc = out.setdefault(label, [0.0, 0.0, 0.0])
+        there = None if nodes is None else nodes.setdefault(label, {}).setdefault(node, [0.0] * 3)
+        for k in range(3):
+            acc[k] += part[k]
+            if there is not None:
+                there[k] += part[k]
+
     for node, owners in held.items():
         f = forces.get(node)
         if f is None or not owners:
@@ -1347,9 +1378,7 @@ def split_reactions(forces, applied, held, project=()):
             if label not in labels:
                 labels.append(label)
         if len(labels) == 1 and node not in project:
-            acc = out.setdefault(labels[0], [0.0, 0.0, 0.0])
-            for k in range(3):
-                acc[k] += r[k]
+            give(labels[0], node, r)
             continue
         # the held directions, parallel ones merged (with every label that holds them)
         dirs = []
@@ -1370,9 +1399,7 @@ def split_reactions(forces, applied, held, project=()):
         alpha = _least_squares([u for u, _l in dirs], r)
         for (u, owners_of), amount in zip(dirs, alpha):
             for label in owners_of:
-                acc = out.setdefault(label, [0.0, 0.0, 0.0])
-                for k in range(3):
-                    acc[k] += amount * u[k] / len(owners_of)
+                give(label, node, [amount * c / len(owners_of) for c in u])
     return out
 
 
