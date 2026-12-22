@@ -696,16 +696,43 @@ def _long(t, rule):
     return t > rule["thickness"] and core.variation_issue(t, rule)
 
 
+def _aslant(rays, samples, thick, rule):
+    """The samples whose reading is off and whose ray left the material through a face it
+    hardly crosses (more than 60 degrees off square to it): beside the edge of a rim under a
+    leaning or curved wall, or where such a wall meets the floor. That length says nothing
+    about the wall (a rim 2 mm wide was called 0.2 mm thin)."""
+    off = [
+        k
+        for k, t in enumerate(thick)
+        if t is not None and (core.thickness_issue(t, rule) or core.variation_issue(t, rule))
+    ]
+    ends = [samples[k][1] - samples[k][2] * thick[k] for k in off]
+    found = rays.nearest_many(ends, [4.0 * rays.tolerance] * len(ends)) if ends else []
+    out = set()
+    for k, end, hit in zip(off, ends, found):
+        try:
+            face = rays.faces[rays.owners[hit[1]]]
+            if abs(_normal(face, end)[0].dot(samples[k][2])) < 0.5:
+                out.add(k)
+        except Exception:
+            continue
+    return out
+
+
 def inscribed(shape, rays, samples, thick, rule):
     """The wall thickness at each sample: the ray's length along the inward normal, unless
     the ray ran along inside a wall (a rim's top, a hole through a wall: halfway along it
     the nearest face is much closer than half the ray); then the wall across there: from the
     nearest face straight through to the face opposite. Where that way across runs along
-    inside a wall again (a point beside the edge where two walls meet), no reading."""
+    inside a wall again (a point beside the edge where two walls meet), no reading; the same
+    where the ray left through a face it hardly crosses (_aslant)."""
     out = list(thick)
+    aslant = _aslant(rays, samples, thick, rule)
     across = []  # (sample, distance to the nearest face, middle, away)
     long_ones = []  # (sample, middle, radius)
     for k, ((_i, point, normal), t) in enumerate(zip(samples, thick)):
+        if k in aslant:
+            out[k] = None
         if _long(t, rule):
             long_ones.append((k, point - normal * (0.5 * t), 0.25 * t))
     nearest = rays.nearest_many([m for _k, m, _r in long_ones], [r for _k, _m, r in long_ones])
