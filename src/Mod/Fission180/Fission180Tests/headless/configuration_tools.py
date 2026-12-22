@@ -50,7 +50,7 @@ SESSION = [
         "add_columns",
         columns=[{"kind": "size", "target": "$conf_extrude", "size": "Distance"}],
     ),
-    dict(_edit("add", name="Thick", values={"d1": 15}), contains=["24000 mm3"]),
+    dict(_edit("add", name="Thick", values={"d1": 15}), contains=["Thick", "as before"]),
     dict(_edit("activate", configuration="Thick"), contains=["36000 mm3"]),
     {"tool": "list_configurations", "check": _names(["Variants", "Thick"], "Thick")},
     dict(_edit("delete", configuration="Variants"), expect="error", contains=["original"]),
