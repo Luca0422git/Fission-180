@@ -1288,6 +1288,24 @@ def _svg_without_percent(path):
     return data[: root.start()] + _SVG_SIZE.sub(b"", root.group(0)) + data[root.end() :]
 
 
+def _svg_ready(path):
+    """The bytes to read instead of the file at `path` (svg_tidy: what FreeCAD's reader gets
+    wrong put right), None when it is fine as it is."""
+    from . import svg_tidy
+
+    fixed = _svg_without_percent(path)
+    try:
+        if fixed is None:
+            with open(path, "rb") as handle:
+                data = handle.read()
+        else:
+            data = fixed
+        return svg_tidy.tidy(data) or fixed
+    except Exception as exc:  # (a damaged file: the reader says so, or reads what it can)
+        warn("Insert SVG: read as it is (%s)" % exc)
+        return fixed
+
+
 class _svg_centimetres:
     """FreeCAD's SVG reader counts a length in cm (a rectangle's width="2cm") a hundred times too
     small: it is given in mm while the file is read."""
@@ -1324,7 +1342,7 @@ def _read_curves_file(path, ext, doc):
 
         folder = None
         try:
-            fixed = _svg_without_percent(path)
+            fixed = _svg_ready(path)
             if fixed is not None:
                 folder = tempfile.mkdtemp(prefix="fission180-svg-")
                 path = os.path.join(folder, "drawing.svg")
