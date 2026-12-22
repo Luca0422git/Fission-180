@@ -947,6 +947,12 @@ class Builder:
         # {"name": "angle", "value": 70, "unit": "deg"} left a 70 mm "angle" and "70 deg"
         # was refused as "an angle, not a length".
         unit = step.get("unit")
+        if unit is not None and step.get("several"):
+            unit = _unit_typed(text) or unit  # (one unit for all of them, but "70 deg")
+        texts = parameters.parameters_text.names(self.doc)
+        if unit == "text" or (unit is None and name in texts):
+            self._text_parameter(name, text, step.get("comment", ""))
+            return
         if unit is None:
             unit = _unit_typed(text)
             if name in parameters.user_names(self.doc):
@@ -955,9 +961,9 @@ class Builder:
                 lengths = parameters.core.LENGTH_UNITS
                 if unit in lengths and now in lengths:
                     unit = None
-        if unit == "text" or (unit is None and name in parameters.parameters_text.names(self.doc)):
-            self._text_parameter(name, text, step.get("comment", ""))
-            return
+            elif unit is None and isinstance(step["value"], str):
+                # (a text without a unit is in the design's units, as in every other tool)
+                unit = parameters.design_unit(self.doc)
         if unit is not None and unit not in core_units():
             raise BuildError(
                 "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad, "
@@ -968,6 +974,8 @@ class Builder:
             if unit is not None and unit != parameters.unit_of_parameter(self.doc, name):
                 parameters.set_unit(self.doc, name, unit)
             parameters.set_user(self.doc, name, text)
+            if "comment" in step:  # (it was dropped without a word)
+                parameters.set_comment(self.doc, name, step["comment"])
         else:
             parameters.add_user(
                 self.doc, name, "mm" if unit is None else unit, text, step.get("comment", "")
@@ -977,16 +985,15 @@ class Builder:
             return
         self.doc.recompute()
         if old and not parameters.users_of(self.doc, name):
-            self.notes.append(
-                'Nothing uses %s yet, so no size changed: give its name as a value ("distance": '
-                '"%s"), or tie a size to it with set_model_parameter or set_sketch_dimension '
-                "(expression)." % (name, name)
-            )
+            self.notes.append(unused_text([name]))
         now = parameters.unit_of_parameter(self.doc, name)
         words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
         words.update({"in": "in inches", "ft": "in feet", "m": "in metres"})
-        if now == "mm" and step.get("several"):
-            pass
+        if step.get("several"):
+            if step.get("unit") is not None:
+                self.notes.append(self._read_as(step["names"]))
+        elif now not in ("mm", "deg", "rad", ""):  # (in inches: the value read, both ways)
+            self.notes.append("%s is %s: %s" % (name, words[now], self._read_as([name])))
         elif not old or now != "mm" or step.get("unit") is not None:
             self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
         if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
@@ -994,6 +1001,26 @@ class Builder:
                 'Its name says an angle but it is %s: give unit "deg" for an angle.'
                 % words.get(now, "in " + now)
             )
+
+    def _read_as(self, names):
+        """'width = 2 in (50.8 mm), n = 4.': what the parameters came to."""
+        from fission180 import parameters
+
+        rows = {row["name"]: row for row in parameters.user_parameters(self.doc)}
+        said = []
+        for name in names[:20]:
+            row = rows[name]
+            text = "%s = %s" % (
+                name,
+                row.get("shown") or parameters.value_text(row["value"], row["unit"]),
+            )
+            said.append(
+                text
+                + (" (%.6g mm)" % row["value"] if row.get("shown") and row["unit"] == "mm" else "")
+            )
+        return (
+            ", ".join(said) + (" and %d more" % (len(names) - 20) if len(names) > 20 else "") + "."
+        )
 
     def _edit_shell(self, step, target):
         """A shell's thickness, changed the way the Shell dialog does it (shelling.update): the
@@ -1793,7 +1820,37 @@ def _rescue_shells(builder):
 
 
 _ANGLE_NAME = re.compile(r"(?i)(angle|tilt|taper|draft|slope|lean|incline|deg)")
-_UNIT_TYPED = re.compile(r"^\s*[-+]?[\d.]+(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°)\s*$")
+_UNIT_TYPED = re.compile(  # (also "1 1/2 in", 3/4")
+    r"^\s*[-+]?[\d.]+(?:\s+\d+/\d+)?(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°|\"|')\s*$"
+)
+
+
+UNUSED = (
+    'Nothing uses %s yet, so no size changed: give its name as a value ("distance": "%s"), '
+    "or tie a size to it with set_model_parameter or set_sketch_dimension (expression)."
+)
+_UNUSED_SAID = re.compile(
+    r" *" + re.escape(UNUSED).replace("%s", r"([^:\"]+?)", 1).replace("%s", r"[^\"]+?")
+)
+
+
+def unused_text(names):
+    """The note for parameters that were changed while nothing uses them."""
+    return UNUSED % (", ".join(names), names[0])
+
+
+def unused_once(rows, still=lambda name: True):
+    """The answers of a run of steps with that note said once, for all the parameters nothing
+    uses at the end of it (`still`): (rows, the note or "")."""
+    names = []
+
+    def take(found):
+        names.extend(n for n in found.group(1).split(", ") if n not in names)
+        return ""
+
+    rows = [_UNUSED_SAID.sub(take, row) for row in rows]
+    names = [n for n in names if still(n)]
+    return rows, unused_text(names) if names else ""
 
 
 def core_units():
@@ -1808,4 +1865,4 @@ def _unit_typed(text):
     found = _UNIT_TYPED.match(str(text))
     if not found:
         return None
-    return "deg" if found.group(1) == "°" else found.group(1)
+    return {"°": "deg", '"': "in", "'": "ft"}.get(found.group(1), found.group(1))

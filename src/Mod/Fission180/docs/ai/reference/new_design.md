@@ -44,6 +44,8 @@ New design 'Bracket' (id 'Bracket') with an empty body 'Body' (units: mm); it is
 
 - a new design called Bracket:
   `{"name": "Bracket"}`
+- a design in inches:
+  `{"name": "Shelf", "units": "in"}`
 
 ## See also
 

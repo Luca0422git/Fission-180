@@ -55,9 +55,15 @@ report = []
 s = {}
 
 
+INCH_SCHEMA = 3  # FreeCAD's unit schema "Imperial decimal"
+INCH_SCALE = 1.27  # 40 mm -> 2 in
+
+
 # -- the design ---------------------------------------------------------------------------------
 def build():
-    """A block with a hole, a sketch nobody used yet, and a component with a block of its own."""
+    """A block with a hole, a sketch nobody used yet, and a component with a block of its own.
+    s["inch"]: a design in inches, a quarter larger: every size a round number of them (the
+    block 2 x 1 1/2 x 1/2 in)."""
     from fission180 import commands, components, extrude, sketch_ui
 
     if s.get("doc") in App.listDocuments():
@@ -76,21 +82,31 @@ def build():
         return
     doc = App.newDocument("Sweep")
     s["doc"] = doc.Name
+    k = 1.0
+    if s.get("inch"):
+        from fission180 import design_units
+
+        design_units.set_units(doc, INCH_SCHEMA)
+        k = INCH_SCALE
     body = commands.ensure_body()
     planes = sketch_ui.origin_planes(body)
     first = sketch_ui.create_sketch(body, (planes["XY_Plane"], ""))
-    h.draw_rectangle(first, 0, 0, 40, 30)
-    h.draw_circle(first, 12, 15, 5)
-    extrude.make(body, first, {"distance": 10.0})
+    h.draw_rectangle(first, 0, 0, 40 * k, 30 * k)
+    h.draw_circle(first, 12 * k, 15 * k, 5 * k)
+    extrude.make(body, first, {"distance": 10.0 * k})
     loose = sketch_ui.create_sketch(body, (planes["XZ_Plane"], ""))
-    h.draw_rectangle(loose, 60, 0, 80, 20)
+    h.draw_rectangle(loose, 60 * k, 0, 80 * k, 20 * k)
     part = components.new_component(doc, "Lid", None)
     components.set_active(part, doc)
     lid = commands.ensure_body()
     sk = sketch_ui.create_sketch(lid, (sketch_ui.origin_planes(lid)["XY_Plane"], ""))
-    h.draw_rectangle(sk, 0, 50, 40, 70)
-    extrude.make(lid, sk, {"distance": 5.0})
+    h.draw_rectangle(sk, 0, 50 * k, 40 * k, 70 * k)
+    extrude.make(lid, sk, {"distance": 5.0 * k})
     components.set_active(None, doc)
+    if s.get("study"):  # (the simulation's dialogs open in a study only)
+        from fission180 import simulation
+
+        simulation.create_study(doc)
     doc.recompute()
     s.update(body=body.Name, sketch=loose.Name, lid=lid.Name, part=part.Name)
     h.fit()
@@ -107,15 +123,16 @@ def build():
 def _shape_name(body, kind):
     """The top face / one of its edges / a corner of the block."""
     shape = body.Shape
+    k = INCH_SCALE if s.get("inch") else 1.0
     if kind == "Face":
         for i, face in enumerate(shape.Faces, 1):
             box = face.BoundBox
-            if box.ZLength < 1e-6 and abs(box.ZMin - 10) < 1e-6:
+            if box.ZLength < 1e-6 and abs(box.ZMin - 10 * k) < 1e-6:
                 return "Face%d" % i
     if kind == "Edge":
         for i, edge in enumerate(shape.Edges, 1):
             box = edge.BoundBox
-            if box.ZMin > 9.9 and abs(box.YMax) < 1e-6 and box.XLength > 39:
+            if box.ZMin > 9.9 * k and abs(box.YMax) < 1e-6 and box.XLength > 39 * k:
                 return "Edge%d" % i
     return "Vertex1"
 

@@ -4629,10 +4629,11 @@ def print_pdf(page, path):
     return path
 
 
-def export_dxf(page, path):
+def export_dxf(page, path, unit=None):
     """The sheet as a DXF (R12): frame and title block, every view (visible, hidden,
-    centre lines on their own layers), dimensions, text, balloons and the parts list."""
-    dxf = core.DxfWriter()
+    centre lines on their own layers), dimensions, text, balloons and the parts list. Its
+    numbers are in the drawing's units (Fusion: an inch drawing's DXF is in inches), or `unit`."""
+    dxf = core.DxfWriter(unit=unit or units_of(page))
     dxf.layer("SHEET", 7)
     dxf.layer("VISIBLE", 7)
     dxf.layer("HIDDEN", 8, "HIDDEN")

@@ -294,6 +294,7 @@ GOALS = (
     ("variants of one design, configurations, sizes S M L, a family of parts",
      ("list_configurations", "edit_configurations", "export_configurations")),
     ("open, save, new design, file", ("open_design", "save", "save_as", "new_design")),
+    ("design units, inches, millimetres, imperial, metric", ("design_units", "new_design")),
     ("export STEP, STL, 3MF, IGES, DXF file", ("export",)),
     ("import a file, insert STEP, STL, DXF, SVG", ("import_file",)),
     ("picture, screenshot, render, look at the part", ("render", "screenshot", "set_view")),
@@ -992,18 +993,19 @@ def _route_edit(text, facts, target):
 
 
 def _new_design_step(facts):
-    """The step a new part's route starts with ([] with an empty design open)."""
+    """The step a new part's route starts with ([] with an empty design open, unless the person
+    works in inches and it is not a design in inches)."""
+    inches = (facts or {}).get("inches")
+    units = {"units": "in"} if inches else None
     if facts is not None and not facts.get("design"):
-        return [_step("new_design", "no design is open: a new one for the part")]
-    if not (facts and facts.get("design") and (facts.get("solids") or facts.get("meshes"))):
-        return []
-    return [
-        _step(
-            "new_design",
-            "a design of its own, unless the person wants it in this one",
-            when="unless it belongs in the open design",
-        )
-    ]
+        return [_step("new_design", "no design is open: a new one for the part", units)]
+    if facts and facts.get("design") and (facts.get("solids") or facts.get("meshes")):
+        why = "a design of its own, unless the person wants it in this one"
+        return [_step("new_design", why, units, when="unless it belongs in the open design")]
+    if inches and facts.get("units") != "in":
+        why = "a design in inches: the person reads and types inches in it"
+        return [_step("new_design", why, units)]
+    return []
 
 
 def _when_not(text, words, when):
@@ -2562,7 +2564,7 @@ def red_words(facts):
 
 def plan(request, facts=None, target=None, tools=None):
     """The approach for a request (module docstring). Never raises for odd input."""
-    facts = dict(facts or {})
+    facts = dict(facts or {}, inches=in_inches(request))
     text = normalise(request)
     goals = _handed_over(_detect(text, facts, target), text, facts)
     parts = []

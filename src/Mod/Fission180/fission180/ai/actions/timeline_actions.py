@@ -1266,6 +1266,7 @@ def list_parameters(ctx, args):
 
     doc = ctx.need_doc()
     out = {
+        **reply.person_unit(doc),
         "user": [
             {k: _round(v) if k == "value" else v for k, v in row.items()}
             for row in parameters.user_parameters(doc)

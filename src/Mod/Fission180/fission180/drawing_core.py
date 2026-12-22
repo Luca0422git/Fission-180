@@ -1832,7 +1832,7 @@ def dxf_words(text):
 
 class DxfWriter:
     """A small DXF writer (AutoCAD R12 / AC1009: no handles, read by every CAD program).
-    Units are millimetres."""
+    Everything is given in millimetres; the file's numbers are in `unit` ("mm", "in"...)."""
 
     LINETYPES = {
         "CONTINUOUS": ("Solid line", []),
@@ -1842,9 +1842,17 @@ class DxfWriter:
 
     # R12 has no header variable for units ($MEASUREMENT and $INSUNITS came with AutoCAD
     # 2000, AC1015): a comment says it for people and for Fission 180's own Insert DXF
-    UNITS_COMMENT = "Fission 180 DXF: units millimetres (1 drawing unit = 1 mm)"
+    UNITS_COMMENT = "Fission 180 DXF: units %s (1 drawing unit = 1 %s)"
+    UNITS = {
+        "mm": ("millimetres", 1.0),
+        "cm": ("centimetres", 10.0),
+        "m": ("metres", 1000.0),
+        "in": ("inches", 25.4),
+        "ft": ("feet", 304.8),
+    }
 
-    def __init__(self, limits=None):
+    def __init__(self, limits=None, unit="mm"):
+        self.unit = unit if unit in self.UNITS else "mm"
         self.layers = {}
         self.entities = []
         self.limits = limits  # (width, height) of the sheet: $LIMMIN / $LIMMAX
@@ -1921,8 +1929,8 @@ class DxfWriter:
         return "%3d\n%s\n" % (code, value)
 
     def extents(self):
-        """(xmin, ymin, xmax, ymax) of what the entities draw, or None when there are none
-        (a text counts by its insertion point)."""
+        """(xmin, ymin, xmax, ymax) in mm of what the entities draw, or None when there are
+        none (a text counts by its insertion point)."""
         xs, ys = [], []
         for kind, codes in self.entities:
             values = {}
@@ -1958,7 +1966,13 @@ class DxfWriter:
     def to_text(self):
         out = []
         p = out.append
-        p(self._pair(999, self.UNITS_COMMENT))
+        words, per = self.UNITS[self.unit]
+
+        def size(code, value):
+            """A length, in the file's unit."""
+            return self._pair(code, float(value) / per)
+
+        p(self._pair(999, self.UNITS_COMMENT % (words, self.unit)))
         p(self._pair(0, "SECTION") + self._pair(2, "HEADER"))
         p(self._pair(9, "$ACADVER") + self._pair(1, "AC1009"))
         p(self._pair(9, "$INSBASE"))
@@ -1966,22 +1980,22 @@ class DxfWriter:
         box = self.extents()
         if box is not None:
             p(self._pair(9, "$EXTMIN"))
-            p(self._pair(10, float(box[0])) + self._pair(20, float(box[1])) + self._pair(30, 0.0))
+            p(size(10, box[0]) + size(20, box[1]) + self._pair(30, 0.0))
             p(self._pair(9, "$EXTMAX"))
-            p(self._pair(10, float(box[2])) + self._pair(20, float(box[3])) + self._pair(30, 0.0))
+            p(size(10, box[2]) + size(20, box[3]) + self._pair(30, 0.0))
         if self.limits:
             p(self._pair(9, "$LIMMIN") + self._pair(10, 0.0) + self._pair(20, 0.0))
             p(self._pair(9, "$LIMMAX"))
-            p(self._pair(10, float(self.limits[0])) + self._pair(20, float(self.limits[1])))
+            p(size(10, self.limits[0]) + size(20, self.limits[1]))
         p(self._pair(0, "ENDSEC"))
         p(self._pair(0, "SECTION") + self._pair(2, "TABLES"))
         p(self._pair(0, "TABLE") + self._pair(2, "LTYPE") + self._pair(70, len(self.LINETYPES)))
         for name, (desc, pattern) in self.LINETYPES.items():
             p(self._pair(0, "LTYPE") + self._pair(2, name) + self._pair(70, 0))
             p(self._pair(3, desc) + self._pair(72, 65) + self._pair(73, len(pattern)))
-            p(self._pair(40, float(sum(abs(x) for x in pattern))))
+            p(size(40, sum(abs(x) for x in pattern)))
             for item in pattern:
-                p(self._pair(49, float(item)))
+                p(size(49, item))
         p(self._pair(0, "ENDTAB"))
         layers = dict(self.layers)
         layers.setdefault("0", (7, "CONTINUOUS"))
@@ -1995,7 +2009,9 @@ class DxfWriter:
         for kind, codes in self.entities:
             p(self._pair(0, kind))
             for code, value in codes:
-                p(self._pair(code, value))
+                # (10 to 39 places, 40 a radius or a text's height, but a spline's knots)
+                length = 10 <= code < 40 or (code == 40 and kind != "SPLINE")
+                p(size(code, value) if length else self._pair(code, value))
         p(self._pair(0, "ENDSEC") + self._pair(0, "EOF"))
         return "".join(out)
 

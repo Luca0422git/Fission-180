@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 238 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 239 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -113,6 +113,7 @@ Fission 180 offers 238 tools to AI apps (through MCP, the built-in chat panel an
 | [`delete_parameter`](fission180://docs/reference/delete_parameter.md) | Delete parameter | Parameters | MODIFY > Change Parameters > a user parameter > Delete | changes the design (one undo step), destructive | an open design |
 | [`set_model_parameter`](fission180://docs/reference/set_model_parameter.md) | Set model parameter | Parameters | MODIFY > Change Parameters > Model Parameters | changes the design (one undo step) | an open design |
 | [`new_design`](fission180://docs/reference/new_design.md) | New design | Designs and files | File > New Design | changes the open designs (not an undo step) | nothing |
+| [`design_units`](fission180://docs/reference/design_units.md) | Design units | Designs and files | Browser > Document Settings > Units > Change Active Units | changes the open designs (not an undo step) | an open design |
 | [`open_design`](fission180://docs/reference/open_design.md) | Open design | Designs and files | File > Open | changes which design is open or active, changes no design | nothing |
 | [`save_as`](fission180://docs/reference/save_as.md) | Save as | Designs and files | File > Save As | writes files | an open design |
 | [`close_design`](fission180://docs/reference/close_design.md) | Close design | Designs and files | File > Close | changes the open designs (not an undo step), destructive | nothing |
@@ -263,6 +264,7 @@ Fission 180 offers 238 tools to AI apps (through MCP, the built-in chat panel an
 - [`redo`](fission180://docs/reference/redo.md): Redo the change undo took back (one AI call or one Fission 180 command at a time; a new change after an undo clears what could be redone).
 - [`save`](fission180://docs/reference/save.md): Save the design.
 - [`new_design`](fission180://docs/reference/new_design.md): Start a new, empty design (with one body) and make it the active one.
+- [`design_units`](fission180://docs/reference/design_units.md): Change the units of the open design: what the person sees and types in every dialog, dimension and list, and what a length given as a text without a unit means.
 - [`open_design`](fission180://docs/reference/open_design.md): Open a design (.FCStd) or a STEP / IGES / SAT file as a new design (its components and bodies kept).
 - [`save_as`](fission180://docs/reference/save_as.md): Save the design under a new name (a full path ending in .FCStd); the design then lives there.
 - [`close_design`](fission180://docs/reference/close_design.md): Close a design (default: the active one).
@@ -375,7 +377,7 @@ Fission 180 offers 238 tools to AI apps (through MCP, the built-in chat panel an
 - [`refold`](fission180://docs/reference/refold.md): Fusion's Refold: fold the bends an unfold laid flat back up, carrying the holes and slots cut while flat onto the walls and bends.
 - [`rip`](fission180://docs/reference/rip.md): Fusion's Rip: open a closed or overlapping sheet (a tube, a box) of the active sheet metal body so it can be laid flat.
 - [`flat_pattern`](fission180://docs/reference/flat_pattern.md): Fusion's Create Flat Pattern: lay a sheet metal body (body; default the active one) flat from a stationary face, every bend developed with the rule's K factor; the flat pattern follows later changes of the folded part (one per component).
-- [`export_flat_pattern`](fission180://docs/reference/export_flat_pattern.md): Write a flat pattern as DXF for a laser or water-jet cutter (Fusion's Export DXF on the FLAT PATTERN tab): the outline and holes on their layers, the bend centre lines (up / down) and extent lines on theirs, with notes.
+- [`export_flat_pattern`](fission180://docs/reference/export_flat_pattern.md): Write a flat pattern as DXF for a laser or water-jet cutter (Fusion's Export DXF on the FLAT PATTERN tab): the outline and holes on their layers, the bend centre lines (up / down) and extent lines on theirs, with notes, in the design's units.
 
 ## Plastic
 
@@ -447,7 +449,7 @@ Fission 180 offers 238 tools to AI apps (through MCP, the built-in chat panel an
 ## Parameters
 
 - [`set_parameter`](fission180://docs/reference/set_parameter.md): Create or change a user parameter (Fission 180's Change Parameters).
-- [`list_parameters`](fission180://docs/reference/list_parameters.md): List the design's parameters, as Change Parameters shows them: user parameters (name, unit, formula, value, comment), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name when it is another (d7: a formula can use it), value, unit when it is not mm, and formula).
+- [`list_parameters`](fission180://docs/reference/list_parameters.md): List the design's parameters, as Change Parameters shows them: user parameters (name, formula, comment, value in mm or degrees; shown: what the person reads, for one in inches), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name when it is another (d7: a formula can use it), value, unit when it is not mm, and formula).
 - [`delete_parameter`](fission180://docs/reference/delete_parameter.md): Delete a user parameter.
 - [`set_model_parameter`](fission180://docs/reference/set_model_parameter.md): Change a model parameter: one value of a step (label as list_parameters shows it: "Distance", "Radius", "Set 1 Size", "Quantity"...) or a sketch dimension (its name or label).
 - [`list_configurations`](fission180://docs/reference/list_configurations.md): The variants (configurations) of the design: each one's name, whether it is the active one (the one the design shows now) and its values by column; the columns with their id, kind and name; and the components here that show a configuration of another design.

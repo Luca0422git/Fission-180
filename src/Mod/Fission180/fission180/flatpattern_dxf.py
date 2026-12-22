@@ -80,11 +80,11 @@ class FlatDxfWriter(DxfWriter):
         self.entities.append(("SPLINE", codes))
 
 
-def write(outer, interior, bends, options=None, up=(), down=()):
-    """The DXF text. outer / interior / up / down: lists of entity tuples. bends: dicts with "up",
+def write(outer, interior, bends, options=None, up=(), down=(), unit="mm"):
+    """The DXF text, its numbers in `unit`. outer / interior / up / down: lists of entity tuples. bends: dicts with "up",
     "centre" [(x, y), (x, y)], "start" and "end" lines, "angle", "radius"."""
     opts = dict(DEFAULT_OPTIONS, **(options or {}))
-    dxf = FlatDxfWriter()
+    dxf = FlatDxfWriter(unit=unit)
     for name, color, linetype in LAYERS:
         dxf.layer(name, color, linetype)
     for layer, items in ((OUTER, outer), (INTERIOR, interior)):
@@ -109,17 +109,17 @@ def write(outer, interior, bends, options=None, up=(), down=()):
                 (x1 + x2) / 2.0,
                 (y1 + y2) / 2.0,
                 2.5,
-                note(bend),
+                note(bend, unit),
                 TEXT,
                 align="center",
             )
     return dxf.to_text()
 
 
-def note(bend):
-    """'UP 90.0%%d R1' style bend note (direction, angle, inner radius); %%d is DXF's own
-    code for the degree sign (an R12 file is plain ASCII)."""
-    radius = ("%.3f" % bend["radius"]).rstrip("0").rstrip(".")
+def note(bend, unit="mm"):
+    """'UP 90.0%%d R1' style bend note (direction, angle, inner radius in `unit`); %%d is DXF's
+    own code for the degree sign (an R12 file is plain ASCII)."""
+    radius = ("%.3f" % (bend["radius"] / DxfWriter.UNITS[unit][1])).rstrip("0").rstrip(".")
     return "%s %.1f%s R%s" % ("UP" if bend["up"] else "DOWN", bend["angle"], "%%d", radius)
 
 

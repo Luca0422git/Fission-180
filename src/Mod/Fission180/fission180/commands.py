@@ -4,6 +4,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import config, icon_path, log, registry, warn
+from . import design_units
 from . import pointer
 from . import vr_beta  # (pure: its texts; FreeCAD and Qt only inside its functions)
 
@@ -182,8 +183,9 @@ def tell(msg):
     """A short message next to the mouse pointer (and in the log), for when a command
     cannot start: silence made it look like the keys and buttons were broken. In VR, where no
     tooltip is seen, the same words show in VR's message line (vr_messages wraps this function
-    while VR runs)."""
+    while VR runs). Its lengths are shown in the design's units."""
     log(msg)
+    msg = design_units.in_design_units(msg)
     try:
         from .compat import QtCore, QtGui, QtWidgets
 

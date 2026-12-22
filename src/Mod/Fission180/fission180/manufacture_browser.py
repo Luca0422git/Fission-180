@@ -16,7 +16,7 @@ Double-click edits. Picking rows draws their toolpaths. Every change is one undo
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, log, ui_icon, warn
+from . import bodies, commands, design_units, log, ui_icon, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 
@@ -107,7 +107,7 @@ def rows(doc):
                     "label": label,
                     "kind": data["kind"],
                     "state": state,
-                    "tip": tip,
+                    "tip": design_units.in_design_units(tip, op.Document),
                     "tool_number": tool["number"] if tool else None,
                 }
             )

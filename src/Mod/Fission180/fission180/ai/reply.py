@@ -96,6 +96,34 @@ def more(left, how):
     return "%d more: %s" % (left, how)
 
 
+# -- a design in inches: every number of an answer stays in mm, the one unit an AI can count
+# on; what a person will be told is said in their unit too -------------------------------------
+def _person(doc):
+    """(the design's length unit, mm per unit); ("mm", 1.0) when unknown."""
+    try:
+        from .. import design_units, parameters_core
+
+        unit = design_units.length_unit(doc)
+        return unit, float(parameters_core.per_unit(unit))
+    except Exception:
+        return "mm", 1.0
+
+
+def person_unit(doc):
+    """{"person_unit": "in (mm / 25.4)"} for an answer full of mm; {} in a mm design."""
+    unit, per = _person(doc)
+    return {} if unit == "mm" else {"person_unit": "%s (mm / %g)" % (unit, per)}
+
+
+def person_reads(doc, value, unit):
+    """" (1.5 in)" after a number in mm, mm2 or mm3; "" in a mm design and for an angle."""
+    power = {"mm": 1, "mm2": 2, "mm3": 3}.get(unit)
+    shown, per = _person(doc)
+    if power is None or shown == "mm":
+        return ""
+    return " (%.5g %s%s)" % (value / per**power, shown, "" if power == 1 else power)
+
+
 def few(values, limit=VALUES):
     """(the first values of a step, how many were left out)."""
     if len(values) <= limit + 2 or _EVERYTHING["on"]:

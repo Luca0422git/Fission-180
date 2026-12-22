@@ -21,6 +21,16 @@ POS_NAMES = {0: "whole", 1: "start", 2: "end", 3: "center"}
 DIMENSION_TYPES = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle")
 
 
+def _value_text(quantity, doc):
+    """A dimension's value as an answer says it: in an inch design with four decimals (FreeCAD
+    writes two: a 5/16 in dimension came back as "0.31 in")."""
+    from ... import design_units
+
+    if quantity.Unit == App.Units.Length and design_units.design_is_inch(doc):
+        return design_units.length_text(quantity.Value, doc, 4)
+    return quantity.UserString
+
+
 def _sketch(ctx, ident):
     obj = ctx.resolve(ident, "sketch")
     if obj.TypeId != "Sketcher::SketchObject":
@@ -1279,7 +1289,7 @@ def sketch_dimension(ctx, args):
             ctx.title,
             index,
             sketch.Name,
-            shown.UserString,
+            _value_text(shown, doc),
             _freedom(sketch),
             "".join(gave_way) + change_notes.moved_words(sketch, were, index),
         ),
@@ -1393,7 +1403,7 @@ def _dimension_change(ctx, sketch, args):
 
     def said():
         name = c.Name or _dimension_name(sketch, index) or "dimension %d" % index
-        return "%s = %s" % (name, sketch.getDatum(index).UserString)
+        return "%s = %s" % (name, _value_text(sketch.getDatum(index), sketch.Document))
 
     return {"index": index, "said": said, "put": put, "conflict": conflict}
 

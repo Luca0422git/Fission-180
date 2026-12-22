@@ -588,19 +588,25 @@ def export_step(fp, path):
 
 
 def export_dxf(fp, path, options=None):
-    """Write the flat pattern as DXF; returns the path written."""
+    """Write the flat pattern as DXF in the design's units; returns the path written."""
     if not path.lower().endswith(".dxf"):
         path += ".dxf"
     found = dxf_profiles(fp, options)
     outer, interior, bend_list = found["outer"], found["interior"], bends(fp)
-    text = fdxf.write(outer, interior, bend_list, options, up=found["up"], down=found["down"])
-    from . import export
+    from . import design_units, export
+
+    # the design's units, as a sketch's Save As DXF (exchange.dxf_unit): a cutter's program
+    # reads the plain numbers, and an inch part was written in millimetres (inch walk)
+    unit = design_units.length_unit(fp.Document)
+    text = fdxf.write(
+        outer, interior, bend_list, options, up=found["up"], down=found["down"], unit=unit
+    )
 
     with export.whole(path, FlatPatternError) as part:
         with open(part, "w", encoding="ascii", errors="replace") as handle:
             handle.write(text)
     log(
-        "flat pattern DXF: %s (%d outline, %d interior, %d bends)"
-        % (path, len(outer), len(interior), len(bend_list))
+        "flat pattern DXF: %s (%d outline, %d interior, %d bends, in %s)"
+        % (path, len(outer), len(interior), len(bend_list), unit)
     )
     return path

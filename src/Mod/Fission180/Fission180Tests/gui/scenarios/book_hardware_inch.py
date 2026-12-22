@@ -205,7 +205,7 @@ def c_click_face():
     h.check("the name", p.name.text() == PAN, p.name.text())
     h.check("Make the hole too is on for a new place", p.make_hole.isChecked())
     h.check("a pan head sits on the face", not p.sink.isChecked())
-    h.check("the hole it will get", "Clearance 4.3 mm" in p.hole_info.text(), p.hole_info.text())
+    h.check("the hole it will get", "Clearance 0.169 in" in p.hole_info.text(), p.hole_info.text())
     h.fit()
     h.click(V(SPOT[0], SPOT[1], TOP))
 

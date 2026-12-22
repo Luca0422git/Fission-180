@@ -18,7 +18,7 @@ stepover, coolant, and Suggest: starting values from the usual formulas), Post P
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, ui_icon, warn
+from . import commands, design_units, log, ui_icon, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
@@ -522,8 +522,8 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
             self.libraries.addItem(item)
         keys = [r["key"] for r in rows]
         if keep not in keys:
-            # a design with tools opens on them, else Fission 180's metric samples
-            keep = "sample:mm"
+            # a design with tools opens on them, else Fission 180's samples in its units
+            keep = "sample:in" if design_units.design_is_inch(self.doc) else "sample:mm"
             try:
                 if self.doc is not None and _lib().tools("document", self.doc):
                     keep = "document"

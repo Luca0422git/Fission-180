@@ -320,7 +320,8 @@ BRIEF = {
     "set_model_parameter": "Change one value of a step or a sketch dimension, to a number or a "
     "formula with user parameters.",
     # -- designs and files --------------------------------------------------------------------
-    "new_design": "Start a new, empty design.",
+    "new_design": "Start a new, empty design in units (in for inches: what the person sees).",
+    "design_units": "Change the open design's units (mm, cm, m, in, ft): no size changes.",
     "open_design": "Open a .FCStd, STEP or IGES file as a design.",
     "save_as": "Save the design under a new name (full path, .FCStd).",
     "close_design": "Close a design. Unsaved changes are refused unless discard_changes.",

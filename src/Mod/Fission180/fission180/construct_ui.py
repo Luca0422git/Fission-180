@@ -22,7 +22,8 @@ import re
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodypick, commands, construct, curve_pick, handles3d, hole_common, log, pickpanel, preview, warn
+from . import bodypick, commands, construct, curve_pick, design_units, handles3d, hole_common
+from . import log, pickpanel, preview, warn
 from . import drag_snap, marker_core, ui_icon_path
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
@@ -391,7 +392,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         self.inputs = self.spec["inputs"]
         self.picks = [None] * len(self.inputs)
         self.active = 0
-        self.values = construct.default_values(key)
+        start = construct.default_values(key)
+        self.values = design_units.start_values(start, ("distance",), doc)
         self.values["extent"] = "distance"  # Offset Plane's Extent (Distance / To Object)
         if datum is None:
             # (extrude-2) a new Offset Plane counts Fusion's way on the Front plane: plus is
@@ -1143,7 +1145,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             s = 0.0
         length = edge.Length
         if self.values["distance_type"] == "physical":
-            self.values["distance"] = round(s, 3)
+            self.values["distance"] = design_units.dragged(s, self.doc)
             self.distance.set_value(self.values["distance"])
             self.formulas.pop("distance", None)
             self.formula_errors.pop("distance", None)

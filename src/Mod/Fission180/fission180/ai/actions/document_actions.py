@@ -272,6 +272,24 @@ def new_design(ctx, args):
     )
 
 
+@action("design_units")
+def design_units_of(ctx, args):
+    """Document Settings > Units > Change Active Units (no Undo step, as in the browser)."""
+    from ... import design_units
+
+    doc = ctx.need_doc()
+    was, units = design_units.length_unit(doc), args["units"]
+    if units != was:
+        design_units.set_units(doc, _UNIT_SCHEMA[units])
+        mark_modified(doc)
+        ctx.host.after_change(doc)
+    return bridge_core.result(
+        "%s is in %s%s: the person reads and types %s; a length given as a text without a unit "
+        "is in %s, a number given to a tool stays millimetres. No size changed."
+        % (doc.Label, units, "" if units != was else " already", units, units)
+    )
+
+
 _UNIT_SCHEMA = {"mm": 0, "cm": 4, "m": 9, "in": 3, "ft": 7}  # (FreeCAD's unit schemas)
 
 

@@ -71,7 +71,7 @@ NEED_WORDS = {
     "reference": "a rebuild going on (start_rebuild)",
 }
 # Tools that change the open designs rather than a design's history: no undo step.
-NOT_UNDO_STEPS = ("new_design", "close_design", "undo", "redo")
+NOT_UNDO_STEPS = ("new_design", "design_units", "close_design", "undo", "redo")
 # Tools that change only what is shown or which body is active: neither is recorded, so they
 # make no undo step and an `undo` after them takes back the step before.
 VIEW_STATE_ONLY = ("show_hide", "activate")

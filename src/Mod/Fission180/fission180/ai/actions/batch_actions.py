@@ -141,10 +141,29 @@ def run_steps(ctx, args):
     )
 
 
+def _unused(doc, rows):
+    """The rows with "Nothing uses X yet" said once, for what nothing uses in the end (ten
+    parameters set again said it ten times)."""
+    from ... import parameters
+    from ..ops import core
+
+    def still(name):
+        return doc is None or not parameters.users_of(doc, name)
+
+    try:
+        return core.unused_once(rows, still)
+    except Exception as exc:
+        warn("AI: the parameters of a run of steps: %s" % exc)
+        return rows, ""
+
+
 def _answer(args, rows, pictures, failed, total, hint, lost):
     picture, earlier = (pictures[-1], pictures[:-1]) if pictures else (None, None)
     doc = App.ActiveDocument
     now = executor.summary(doc) + executor.looks(doc) if doc is not None else ""
+    rows, unused = _unused(doc, rows)
+    if unused:
+        rows.append(unused)
     if failed is None:
         text = "Done: all %d steps. %s%s\n%s%s" % (total, now, lost, "\n".join(rows), hint)
         return bridge_core.result(text, picture, earlier_images=earlier)

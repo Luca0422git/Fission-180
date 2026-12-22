@@ -893,6 +893,32 @@ def is_length(schema_obj, name=None):
     return name in LENGTH_NAMES or bool(_MM_WORD.search(schema_obj.get("description") or ""))
 
 
+# Lists of coordinates (mm) whose description does not say so
+POINT_NAMES = frozenset(
+    (
+        "center", "ellipse", "circle", "spline_loop", "at", "near", "vertex", "point", "points",
+        "corner", "about", "pivot", "inside", "start_points", "align_point", "stationary",
+        "regions", "boundary", "line", "start", "end",
+    )
+)
+
+
+def item_schema(schema_obj, name=None, index=0):
+    """The schema of an array's items. Those of a point ([x, y, z] in mm) are lengths, so a
+    point may be given as texts too (["1 1/2", "3/4", "0"] in an inch design); the schema
+    itself does not say it for each (it would grow every tool's description)."""
+    items = schema_obj["items"]
+    kinds = items.get("type")
+    if kinds not in ("number", ["number"], ["number", "null"]) or is_length(items):
+        return items
+    said = schema_obj.get("description") or ""
+    if name == "arc":  # ([cx, cy, r, a0, a1])
+        return dict(items, description="mm" if index < 3 else "degrees")
+    if (name in POINT_NAMES or _MM_WORD.search(said)) and not _ANGLE_WORD.search(said):
+        return dict(items, description="mm")
+    return items
+
+
 def lengths_take_text(schema_obj, name=None):
     """Every length of a tool's schema also takes a text with its unit (in place)."""
     if not isinstance(schema_obj, dict):
@@ -928,6 +954,62 @@ def other_kind(schema_obj, name=None):
     return None
 
 
+def _is_selector(schema_obj):
+    if id(schema_obj) in _MARKED or "on_faces" in (schema_obj.get("properties") or {}):
+        return True
+    said = schema_obj.get("description") or ""
+    return bool(re.search(r"\bselector\b", said)) and "properties" not in schema_obj
+
+
+def _is_pick(schema_obj):
+    props = schema_obj.get("properties") or {}
+    return "construct" in props and "plane" in props and "axis" in props
+
+
+def selector_lengths(value, read, path="", problems=None):
+    """A selector (or a list of them) with the lengths in it given as a text (at's value, near,
+    radius) made mm by `read`, as lengths_from_text does for the values of a schema."""
+    problems = [] if problems is None else problems
+
+    def length(item, where):
+        if not isinstance(item, str) or item in ("max", "min"):
+            return item
+        try:
+            return float(read(item))
+        except Exception as exc:
+            problems.append("%s: '%s' is not a length (%s)" % (where, item, exc))
+            return item
+
+    if isinstance(value, list):
+        return [
+            selector_lengths(v, read, "%s[%d]" % (path, i), problems) for i, v in enumerate(value)
+        ]
+    if not isinstance(value, dict):
+        return value
+    out = {}
+    for key, item in value.items():
+        where = (path + "." if path else "") + key
+        if key in ("on_faces", "not_on_faces", "any_of", "faces", "edges", "face", "edge"):
+            item = selector_lengths(item, read, where, problems)
+        elif key == "at":
+            many = item if isinstance(item, list) else [item]
+            many = [
+                (
+                    dict(v, value=length(v["value"], where))
+                    if isinstance(v, dict) and "value" in v
+                    else v
+                )
+                for v in many
+            ]
+            item = many if isinstance(item, list) else many[0]
+        elif key == "near" and isinstance(item, list):
+            item = [length(v, where) for v in item]
+        elif key == "radius":
+            item = length(item, where)
+        out[key] = item
+    return out
+
+
 def lengths_from_text(
     schema_obj, value, read, path="", problems=None, name=None, given=None, other=None
 ):
@@ -958,9 +1040,16 @@ def lengths_from_text(
             what = "an angle" if kind == "angle" else "a whole number"
             problems.append("%s: '%s' is not %s (%s)" % (path or "the value", value, what, exc))
             return value, problems
+    if isinstance(value, (dict, list)) and isinstance(schema_obj, dict) and _is_selector(schema_obj):
+        return selector_lengths(value, read, path, problems), problems
     if isinstance(value, dict) and isinstance(schema_obj, dict):
         props = schema_obj.get("properties") or {}
         out = {}
+        if _is_pick(schema_obj):  # (what a face or an edge is picked by)
+            for key in ("face", "edge"):
+                if key in value:
+                    where = (path + "." if path else "") + key
+                    value = dict(value, **{key: selector_lengths(value[key], read, where, problems)})
         for key, item in value.items():
             sub = props.get(key)
             out[key], _ = (
@@ -975,10 +1064,41 @@ def lengths_from_text(
     if isinstance(value, list) and isinstance(schema_obj, dict) and isinstance(
         schema_obj.get("items"), dict
     ):
+        inner = item_name(schema_obj, name)
         return [
             lengths_from_text(
-                schema_obj["items"], item, read, "%s[%d]" % (path, i), problems, None, given, other
+                item_schema(schema_obj, name, i), item, read, "%s[%d]" % (path, i), problems,
+                inner, given, other,
             )[0]
             for i, item in enumerate(value)
         ], problems
     return value, problems
+
+
+def item_name(schema_obj, name):
+    """The name the items of an array go by: a list of points is a list of such points."""
+    kinds = schema_obj["items"].get("type")
+    return name if kinds == "array" or (isinstance(kinds, list) and "array" in kinds) else None
+
+
+_FRACTION = re.compile(r"^\s*(-?)(?:(\d+)[\s-]+)?(\d+)\s*/\s*(\d+)")
+
+
+def rough_lengths(schema_obj, args):
+    """The arguments with a number about as big for every length given as a text: for the checks
+    before the executor (the MCP server, the bridge, the chat), which know no design to read
+    "1 1/2" or "width / 2" in. The executor reads the texts themselves."""
+    count = [0]
+
+    def read(text):
+        found = _FRACTION.match(text)
+        if found and int(found.group(4)):
+            whole = int(found.group(2) or 0) + int(found.group(3)) / float(found.group(4))
+            return -whole if found.group(1) else whole
+        found = re.match(r"^\s*[-+]?\d*\.?\d+", text)
+        if found:
+            return float(found.group(0))
+        count[0] += 1
+        return 1.0 + count[0] / 7.0  # (a parameter: never the same twice, as two points)
+
+    return lengths_from_text(schema_obj, args, read)[0]

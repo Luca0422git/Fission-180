@@ -17,9 +17,9 @@ Make a 2D drawing of the design, kept in the design and updated with it. What it
 | `flat_pattern` | string |  |  |  | a sheet metal body (or its flat pattern) to draw flat |
 | `storyboard` | string |  |  |  | an animation storyboard: every view shows its end, exploded |
 | `configuration` | string |  |  |  | a configuration's name: every view shows it, active or not |
-| `standard` | `ISO` \| `ASME` |  | `"ISO"` |  |  |
+| `standard` | `ISO` \| `ASME` |  |  |  | default: ISO, in an inch design ASME |
 | `sheet` | string |  |  |  | A4, A3, A2, A1, A0 (ISO) or A, B, C, D, E (ASME) |
-| `units` | `mm` \| `in` |  | `"mm"` |  |  |
+| `units` | `mm` \| `in` |  |  |  | default: the design's |
 | `title_block` | boolean |  | `true` |  |  |
 | `label` | string |  |  |  | the drawing's name |
 | `automatic` | boolean |  |  |  | base, two projected and an isometric view, laid out to fit |

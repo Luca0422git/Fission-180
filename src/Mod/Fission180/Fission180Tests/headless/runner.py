@@ -1288,6 +1288,8 @@ SESSION = [
     },
     {"tool": "capture_design_history", "args": {"on": False}},
     {"tool": "capture_design_history", "args": {"on": True}},
+    {"tool": "design_units", "args": {"units": "in"}, "contains": ["is in in", "No size"]},
+    {"tool": "design_units", "args": {"units": "mm"}, "contains": ["is in mm"]},
     {"tool": "switch_design", "args": {"design": "tools"}, "contains": ["tools"]},
     {
         "tool": "close_design",

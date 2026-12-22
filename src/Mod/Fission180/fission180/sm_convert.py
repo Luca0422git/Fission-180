@@ -120,12 +120,13 @@ def _own_rule(doc, rule):
 def rule_for_conversion(doc, choice, thickness, radius=None):
     """The rule the converted body follows (a dict, not saved yet)."""
     if not choice or choice == TEMPLATE:
-        base = core.library_rule(core.DEFAULT_RULE)
-        name = "Converted %s mm" % _format(thickness)
-        values = {"thickness": _format(thickness)}
+        base = core.library_rule(sheetmetal.default_rule_name(doc))
+        scale = core.MM_PER_UNIT[base["units"]]  # (the rule in the design's units)
+        name = "Converted %s %s" % (_format(thickness / scale), base["units"])
+        values = {"thickness": _format(thickness / scale)}
         if radius is not None:
-            values["bend_radius"] = _format(radius)
-        rule = core.make_rule(name, **values)
+            values["bend_radius"] = _format(radius / scale)
+        rule = core.make_rule(name, units=base["units"], **values)
         for key in ("k_factor", "miter_gap", "bend_relief_shape"):
             rule[key] = base[key]
         return _own_rule(doc, rule)
@@ -139,7 +140,7 @@ def rule_for_conversion(doc, choice, thickness, radius=None):
     copy = dict(rule)
     scale = core.MM_PER_UNIT[rule["units"]]
     copy["thickness"] = _format(thickness / scale)
-    copy["name"] = "%s %s mm" % (name, _format(thickness))
+    copy["name"] = "%s %s %s" % (name, _format(thickness / scale), rule["units"])
     return _own_rule(doc, copy)
 
 

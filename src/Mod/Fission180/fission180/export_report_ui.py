@@ -17,6 +17,7 @@ Every entry point catches its own errors: an export that worked never fails beca
 report could not be shown.
 """
 
+from . import design_units
 from . import export_report, log, warn
 from . import export_report_core as core
 
@@ -67,7 +68,9 @@ def hide_current():
 
 def show(title, lead, lines, kind="export"):
     """Show the card (GUI) and remember the report. `lines`: the items' sentences."""
-    entry = {"title": title, "lead": lead, "lines": list(lines), "kind": kind}
+    say = design_units.in_design_units  # ("within 0.1 mm": in inches in an inch design)
+    title, lead, lines = say(title), say(lead), [say(line) for line in lines]
+    entry = {"title": title, "lead": lead, "lines": lines, "kind": kind}
     _state["recent"].append(entry)
     del _state["recent"][:-RECENT_MAX]
     try:

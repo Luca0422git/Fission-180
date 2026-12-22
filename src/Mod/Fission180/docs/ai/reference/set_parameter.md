@@ -7,7 +7,7 @@ It builds the design step(s) `parameter` (the golden models' step language).
 
 ## What it does
 
-Create or change a user parameter (Fission 180's Change Parameters). value is a number or an expression using other parameters, e.g. "width / 4". unit: mm (default), deg, empty for a plain number or text ('Rev ' + version, for a sketch text). Everything that uses the parameter updates.
+Create or change a user parameter (Fission 180's Change Parameters). value is a number or an expression using other parameters, e.g. "width / 4". unit: mm (default for a number), in, deg..., empty for a plain number or text ('Rev ' + version, for a sketch text): the value is in it and the person sees it in it. Everything that uses the parameter updates.
 
 ## Arguments
 
@@ -18,7 +18,7 @@ Create or change a user parameter (Fission 180's Change Parameters). value is a 
 | `unit` | string |  | `"mm"` |  |  |
 | `comment` | string |  |  |  | a note shown in Change Parameters |
 | `keep_through` | boolean |  | `false` |  | holes and cuts that went through still do |
-| `parameters` | object |  |  |  | several at once: {"width": 80, "gap": "width / 4"} |
+| `parameters` | object |  |  |  | several at once, all in unit: {"width": 80, "gap": "width / 4"} |
 
 ## Answer
 
@@ -60,6 +60,8 @@ Done: AI: Parameter thickness = 12. The body's size and place are as before. thi
   `{"name": "width", "value": "depth * 2", "unit": "mm"}`
 - several in one Undo step:
   `{"parameters": {"wall": 3, "gap": "wall / 4"}}`
+- several in inches:
+  `{"parameters": {"width": 4, "depth": 2.5}, "unit": "in"}`
 
 ## See also
 
