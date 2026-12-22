@@ -2176,13 +2176,16 @@ class TangentArc:
         self.end = None  # where its free end is
         self.end_key = None  # a sketch vertex the free end snapped to
         self.guides = []
+        self.last_raw = None  # the pointer at the event before
+        self.held = (None, None, None)  # what its end sat on there: point, Result, grid lines
 
     def reset(self):
         was = self.state
         self.state = None
         self.press = self.start = self.tangent = self.prev = None
-        self.arc = self.end = self.end_key = None
+        self.arc = self.end = self.end_key = self.last_raw = None
         self.guides = []
+        self.held = (None, None, None)
         if was is not None:
             self.infer.overlay.clear()
 
@@ -2269,12 +2272,20 @@ class TangentArc:
         a guide crossing, or the grid."""
         infer = self.infer
         raw = view.raw
+        pick = snap_pixels(view.ratio) * view.px
+        # (the VR laser at rest holds what the end sat on, as every other point does: _plan)
+        hold = pointer.in_event() and not core.moving_on(raw, self.last_raw, pick)
+        held_key, held_result, held_grid = self.held if hold else (None, None, None)
+        self.last_raw, self.held = raw, (None, None, None)
         if ctrl and setting("CtrlFree"):
             return raw, None, []
         verts, _curves, _lines, keyed = infer._geometry()
-        pick = snap_pixels(view.ratio) * view.px
         hit = core.nearest_vertex(raw, verts, pick)
+        if hit is None and held_key in keyed:
+            if core.dist(raw, keyed[held_key]) <= core.RELEASE * pick:
+                hit = (held_key, keyed[held_key])
         if hit is not None and core.dist(hit[1], self.start) > pick:
+            self.held = (hit[0], None, None)
             return hit[1], hit[0], []
         opt = core.Options(
             guide_px=setting("GuidePixels"),
@@ -2282,17 +2293,22 @@ class TangentArc:
             grid=_grid_size(infer.session),
             grid_reach=grid_reach(view.px),
         )
+        reach = opt.grid_reach
+        margin = core.grid_hold_margin(opt.grid, reach, pick)
+        opt.held, opt.held_grid, opt.held_margin = held_result, held_grid, margin
         keys = list(infer.tool_points) + [k for k in infer.acquired if k not in infer.tool_points]
         acquired = [(k, keyed[k]) for k in keys if k in keyed]
         result = core.infer(raw, None, acquired, [], [], [], view.px, opt, (), [self.start])
         if result is not None and result.guides:
+            self.held = (None, result, infer._grid_lines(result, view, opt.grid))
             return result.point, None, list(result.guides)
-        reach = opt.grid_reach
-        return (
-            (core.grid_snap(raw[0], opt.grid, reach), core.grid_snap(raw[1], opt.grid, reach)),
-            None,
-            [],
-        )
+        free = core.grid_held(raw, held_grid, opt.grid, reach, margin)
+        if free is None:
+            at = [core.grid_snap(raw[i], opt.grid, reach) for i in (0, 1)]
+            free = core.Result(tuple(at))
+            free.grid = [(i, at[i]) for i in (0, 1) if at[i] != raw[i]]
+        self.held = (None, None, free.grid)
+        return free.point, None, []
 
     def _place(self, arc, prev, end_key, guides):
         """Add the arc with its tangency (and the constraints of its free end) in one
