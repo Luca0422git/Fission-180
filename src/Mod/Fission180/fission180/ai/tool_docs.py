@@ -384,7 +384,8 @@ def _answer_words(entry, examples):
     if entry["kind"] == "steps":
         return [
             "On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid "
-            "body's volume in mm3 and size in mm>.` (some steps report no id); then `These "
+            "body's volume in mm3 and size in mm>.` (some steps report no id; in a design with "
+            "more than 4 bodies, the bodies that changed and how many are as before); then `These "
             "steps now fail: ...` when the change broke later steps, and `Warning: no solid "
             "changed ...` when it changed no solid at all. On failure nothing changes and the "
             "answer is `Not done (<undo title>): <the reason>`."
@@ -582,7 +583,7 @@ def golden_index(models=None):
         "each op. Read one with docs_read `golden/<id>` (or the resource "
         "fission180://examples/golden/<id>); examples_search finds them by words, op, tool or "
         "tag. Models marked (known gap) document something Fission 180 does not do yet. A "
-        "model without \"rules\" builds with the step language's first rules, as it was "
+        'model without "rules" builds with the step language\'s first rules, as it was '
         "written: on XZ its plus goes to -Y, its automatic operation looks at the current "
         "body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's "
         "Front plane; every shown body counts for the automatic operation)." % len(models),

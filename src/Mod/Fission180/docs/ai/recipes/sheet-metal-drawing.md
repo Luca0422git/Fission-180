@@ -45,7 +45,7 @@ so the two outermost side edges give its length.
    "expect": {"contains": ["(id 'Drawing')", "scale 2:1", "views BaseView"]}},
   {"tool": "get_drawing", "args": {},
    "expect": {"json": {"drawings.0.views.0.orientation": "Top"},
-     "contains": ["\"flat_pattern\": \"FlatPattern"]}},
+     "contains": ["\"flat_pattern\":\"FlatPattern"]}},
   {"tool": "add_drawing_dimension", "args": {"view": "BaseView", "picks": [
     {"kind": "line", "near": [-34.26, 0]}, {"kind": "line", "near": [34.26, 0]}]},
    "expect": {"contains": ["DistanceX 'Dimension': 68.52"]}}
