@@ -62,11 +62,14 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
      its chain follows the curves joined to it round sharp corners too, as Fusion's Chain
      Selection does (curves.path_chain; the sweep is mitred there). Rules 7 and before stop at
      the first corner: only the curves that continue smoothly.
+  9  a closed loft (sf_loft, sf_surface loft) passes smoothly through its first profile, as
+     Fusion's does and as the dialogs build it (loft.py, smooth_close). Rules 8 and before
+     turn a corner there, as OpenCASCADE's loft does.
 
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 8  # what the AI tools' calls are built with
+RULES = 9  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
@@ -74,6 +77,7 @@ KEEPS_AREAS = 5  # the first rules whose whole-sketch profile is the sketch's ar
 FRONT_AWAY = 6  # the first rules that count the Front plane Fusion's way (+Y)
 TOUCHED = 7  # the first rules whose extrude acts on the bodies it reaches
 CORNERS = 8  # the first rules whose sweep and pipe paths chain round sharp corners
+SMOOTH_CLOSE = 9  # the first rules whose closed lofts have no corner at the first profile
 
 
 def of(step):
@@ -102,6 +106,11 @@ def auto_into(step):
 def chains_corners(step):
     """True when a sweep's or pipe's path chains round sharp corners (rules >= 8)."""
     return of(step) >= CORNERS
+
+
+def closes_smoothly(step):
+    """True when a closed loft goes smoothly through its first profile (rules >= 9)."""
+    return of(step) >= SMOOTH_CLOSE
 
 
 def keeps_areas(step):

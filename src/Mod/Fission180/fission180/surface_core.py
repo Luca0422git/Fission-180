@@ -170,6 +170,8 @@ KINDS = {
             "end_weight": 1.0,
             "end_angle": 0.0,
             "edge_alignment": "free",
+            "start_points": [],
+            "smooth_close": True,
             "chain": True,
             "operation": "new_body",
         },
@@ -307,11 +309,13 @@ KINDS = {
 
 # Options a step saved before Fission 180 had them reads as it was built then (a reopened
 # design keeps its shape): an Offset without Offset Type was Rounded, a Revolve without
-# Project Axis used the axis where it is, a rail Sweep ran both curves to their ends.
+# Project Axis used the axis where it is, a rail Sweep ran both curves to their ends, a closed
+# Loft turned a corner at its first profile.
 LEGACY = {
     "offset": {"offset_type": "rounded"},
     "revolve": {"project_axis": False},
     "sweep": {"rail_extent": "full"},
+    "loft": {"smooth_close": False},
 }
 
 # Fission180Type -> kind

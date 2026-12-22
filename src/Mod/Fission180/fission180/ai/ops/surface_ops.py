@@ -30,7 +30,7 @@ imported.
 import FreeCAD as App
 import Part
 
-from . import selectors
+from . import selectors, step_rules
 from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError
 
 REF_KEYS = ("refs", "refs2", "refs3")
@@ -126,6 +126,31 @@ def _finish(builder, step, feature, where, before=()):
     return feature
 
 
+def _loft_starts(builder, step, options, flat, where):
+    """start_points of a surface loft: per profile [x, y, z] (design coordinates) or null."""
+    from fission180 import loft_skin, surface
+
+    spots = options.get("start_points") or []
+    if not spots:
+        return []
+    groups = surface.loft_groups(flat, options["groups"])
+    if len(spots) != len(groups):
+        raise BuildError(
+            "%s: start_points needs one place (or null) per profile: %d for %d profiles"
+            % (where, len(spots), len(groups))
+        )
+    found = []
+    for group, spot in zip(groups, spots):
+        shape = surface.section_shape(group)
+        if spot is None or shape.ShapeType == "Vertex":
+            found.append(None)
+            continue
+        if len(spot) != 3:
+            raise BuildError("%s: a start point is [x, y, z] in the design" % where)
+        found.append(loft_skin.start_at(loft_skin.Profile(shape), App.Vector(*spot)))
+    return found
+
+
 def op_sf_surface(self, step):
     from fission180 import bodies, surface
     from fission180 import surface_core as core
@@ -140,6 +165,8 @@ def op_sf_surface(self, step):
         for spec in step.get("refs") or []:
             groups.append(len(_refs(self, [spec], where)))
         options["groups"] = groups
+        options.setdefault("smooth_close", step_rules.closes_smoothly(step))
+        options["start_points"] = _loft_starts(self, step, options, refs["refs"], where)
     if "remove" in step:
         options["cells"] = [
             [_body(self, r["step"], where).Name, [float(c) for c in r["at"]]]

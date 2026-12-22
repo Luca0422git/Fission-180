@@ -655,6 +655,29 @@ def _c_loft(obj, leader, o, refs):
     return g.loft_surface(shapes, o, rails, centerline, profiles)
 
 
+def loft_start_places(groups, options):
+    """[(profile number, loft_skin.Profile, start point)] of the closed profiles of a surface
+    loft: where somebody put the start point, or where Fission 180 lofts from (the dots of the
+    Loft dialog)."""
+    from . import loft_skin
+    from . import surface_geom as g
+
+    shapes = [section_shape(group) for group in groups]
+    if len(shapes) < 2:
+        return []
+    starts = list(options.get("start_points") or [])
+    if len(starts) != len(shapes):
+        starts = [None] * len(shapes)
+    natural = loft_skin.natural_places(g.skin_profiles(shapes), bool(options.get("closed")))
+    found = []
+    for i, (shape, start, point) in enumerate(zip(g.skin_profiles(shapes), starts, natural)):
+        if not shape.closed:
+            continue
+        share = loft_skin.start_share(shape, start)
+        found.append((i, shape, shape.at(share)[0] if share is not None else point))
+    return found
+
+
 def rail_paths(edges, near=None):
     """Each connected run of rail curves is one rail (a curves.Path)."""
     import Part

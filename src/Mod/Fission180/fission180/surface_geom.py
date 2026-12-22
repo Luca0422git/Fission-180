@@ -1251,12 +1251,21 @@ def loft_surface(items, options, rails=None, centerline=None, profiles=None):
     items = list(items)
     guide_rails = o["guide"] == "rails" and bool(rails)
     guide_line = o["guide"] == "centerline" and centerline is not None
-    if (guide_rails or guide_line) and closed:
-        raise SurfaceError(
-            "A closed loft cannot follow %s. Clear Closed or the %s."
-            % (("rails", "rails") if guide_rails else ("a centerline", "centerline"))
-        )
     _check_loft_items(items, closed)
+    if (
+        (guide_rails and len(rails) > 2)
+        or any(s is not None for s in o.get("start_points") or [])
+        or (closed and (guide_rails or guide_line or o.get("smooth_close")))
+    ):
+        return surface_result(
+            _loft_skin(
+                items,
+                o,
+                rails if guide_rails else None,
+                centerline if guide_line else None,
+                profiles,
+            )
+        )
     if o.get("merge"):
         items = [s if s.ShapeType == "Vertex" else loft_ends.merged_wire(s) for s in items]
     ends = loft_ends.active(o)
@@ -1298,6 +1307,51 @@ def loft_surface(items, options, rails=None, centerline=None, profiles=None):
         return surface_result(_thru_shell(match_corners(items), closed))
     except loft_ends.EndError as exc:
         raise SurfaceError(str(exc))
+
+
+def _loft_skin(items, o, rails, centerline, profiles):
+    """Fission 180's own skin (loft_skin.py): three rails or more, a closed loft (its rails or
+    centerline too), start points."""
+    from . import curves, loft_ends, loft_skin
+
+    closed = bool(o.get("closed"))
+    ends = None
+    try:
+        if loft_ends.active(o):
+            if profiles is None or len(profiles) != len(items):
+                raise SurfaceError("internal: the end conditions need the profiles")
+            loft_ends.check(profiles, o, closed=closed)
+            first = loft_ends._end_rule(profiles[0], profiles[1], o, "start")
+            last = first if closed else loft_ends._end_rule(profiles[-1], profiles[-2], o, "end")
+            ends = (first, last)
+        starts = list(o.get("start_points") or [])
+        if len(starts) != len(items):
+            starts = None
+        return loft_skin.loft(
+            skin_profiles(items, bool(o.get("merge"))),
+            rails,
+            centerline,
+            starts,
+            closed,
+            ends,
+            solid=False,
+        )
+    except (loft_skin.SkinError, loft_ends.EndError, curves.CurveError) as exc:
+        raise SurfaceError(str(exc))
+
+
+def skin_profiles(items, merge=False):
+    """The profiles of a surface loft as loft_skin.py takes them."""
+    from . import loft_skin
+
+    return [
+        (
+            loft_skin.Profile(point=s.Point)
+            if s.ShapeType == "Vertex"
+            else loft_skin.Profile(s, merge=merge)
+        )
+        for s in items
+    ]
 
 
 def _corners_of(wire):
@@ -1453,11 +1507,6 @@ def _rail_stations(items, rails):
 
     if any(s.ShapeType == "Vertex" for s in items):
         raise SurfaceError("Rails need curves as profiles at both ends, not points.")
-    if len(rails) > 2:
-        raise SurfaceError(
-            "Fission 180's loft follows one or two rails (%d picked). Take the others away."
-            % len(rails)
-        )
     base = _thru_shell(items, False)
     faces = list(base.Faces)
     if not faces:
