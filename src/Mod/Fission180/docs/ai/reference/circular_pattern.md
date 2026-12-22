@@ -7,7 +7,7 @@ It builds the design step(s) `circular_pattern` (the golden models' step languag
 
 ## What it does
 
-Fusion's Circular Pattern dialog: repeat features, faces or the whole body around an axis: X | Y | Z, {"edge": selector} (a straight edge) or {"face": selector} (a round face's axis). quantity; type full (360 degrees) | angle (the total angle) | symmetric. (rules: [expressions](fission180://docs/tools.md#help-expressions))
+Fusion's Circular Pattern dialog: repeat features, faces or the whole body around an axis: X | Y | Z, {"edge": selector} (a straight edge) or {"face": selector} (a round face's axis). quantity; type full (360 degrees; the default without an angle) | angle (the total angle) | symmetric. (rules: [expressions](fission180://docs/tools.md#help-expressions))
 
 ## Arguments
 
@@ -60,7 +60,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Circular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25570.8 mm3, 85 x 65 x 15 mm.
+Done: AI: Circular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25570.8 mm3, 85 x 65 x 15 mm from (-25, -25, 0).
 ```
 
 ## More argument examples
@@ -72,5 +72,5 @@ Done: AI: Circular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25570.8 mm3
 
 - Recipe: [flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `pattern_circ_after_primitive_off_origin`, `pattern_circ_faces_bolt_circle`, `pattern_circ_suppressed_bodies`, `pattern_circ_symmetric_holes`
+- Golden models built with its steps (read one with docs_read golden/<id>): `deep_edit_flange`, `pattern_adjust_revolve_to_plane`, `pattern_circ_after_primitive_off_origin`, `pattern_circ_faces_bolt_circle`, `pattern_circ_suppressed_bodies`, `pattern_circ_symmetric_holes`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

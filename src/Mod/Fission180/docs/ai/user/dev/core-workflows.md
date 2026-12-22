@@ -100,13 +100,10 @@ Evidence:
   dialog is open, as Fusion does (`edit_rollback.py`; 19 scenarios updated then).
 
 Why only partly:
-- **No long-history test.** The outline's benchmark "a part edited at step 2 after 20 more
-  steps" does not exist; the longest edit chain tested is about five steps (G-01).
-- **Faces can be lost on big edits** (FreeCAD's topological naming): a later step can lose
-  its face; Fission 180 names the step to re-pick (known-issues.md). Fusion keeps more (G-04).
-- An older sketch edited shows only its own body rolled back (G-12); an edit opened by a
-  double-click in the 3D view does not roll back (G-07; it nearly always opens the last
-  step). Patterns and older revolves edited from the timeline do roll back
+- **A face or edge that is really gone:** a sketch on it turns red, where Fusion keeps it in
+  place with a warning (what is left of G-04). Three real parts edited at step 2 after 20 more
+  steps (`deep_edit_*`) and 60 big edits (`edits_kept_check.py`) keep everything since 2026-12-22.
+- An older sketch edited shows only its own body rolled back (G-12). Patterns and older revolves edited from the timeline do roll back
   (`gaps_edit_rollback.py`, 2026-10-22).
 
 ## 3. Components and joints: partly
@@ -154,10 +151,7 @@ Evidence:
   fix/parity, the drawing is recomputed after such an Undo), `drawing_assembly.py` (parts list and balloons),
   `drawing_export.py` (Export PDF and DXF, files read back), `drawing2_sheets.py`.
 
-Missing: Arrange Dimensions (G-20), hole notes (G-21), Note and weld symbols (G-41),
-exploded views (G-62), one sheet size per drawing (G-24), DWG (G-42), Move / Rotate of a
-view are greyed (drag the view by its frame instead), hole tables and the other drawing
-entries of G-85 / G-86.
+Missing: Arrange Dimensions (G-20) and Create Sketch on a sheet (G-86).
 
 ## 5. STEP round trip: yes
 

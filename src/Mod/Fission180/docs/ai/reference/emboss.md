@@ -55,7 +55,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Emboss. Its id is 'Emboss1'. Bodies now: Body1: 2368.79 mm3, 10 x 10.5 x 30 mm.
+Done: AI: Emboss. Its id is 'Emboss1'. Bodies now: Body1: 2368.79 mm3, 10 x 10.5 x 30 mm from (-5, -5.5, 0).
 ```
 
 ## More argument examples

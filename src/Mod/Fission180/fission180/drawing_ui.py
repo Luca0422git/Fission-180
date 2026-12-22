@@ -65,6 +65,11 @@ def active_page():
     return page_of_window(sub)
 
 
+def _is_hidden_copy(doc):
+    """True for a copy derive._Copy opened hidden (derive_core.copy_name)."""
+    return os.path.basename(doc.FileName or "").startswith(".fission180-")
+
+
 def page_of_window(sub):
     """The drawing shown in an MDI sub-window (TechDraw names the tab after the page)."""
     try:
@@ -78,6 +83,10 @@ def page_of_window(sub):
     docs = [App.ActiveDocument] if App.ActiveDocument is not None else []
     docs += [d for d in App.listDocuments().values() if d not in docs]
     for doc in docs:
+        # (a hidden copy being read holds the same drawing, but has no tab: taken for the page
+        # in front, it ended the dialog open on the real one)
+        if _is_hidden_copy(doc):
+            continue
         for page in drawing.all_pages(doc):
             if page.Label == title:
                 return page
@@ -1004,6 +1013,13 @@ def default_double_click(page, point):
     except Exception as exc:
         warn("revision table: %s" % exc)
     try:
+        from . import drawing_configtable_ui
+
+        if drawing_configtable_ui.edit_at(page, point):
+            return True
+    except Exception as exc:
+        warn("configuration table: %s" % exc)
+    try:
         from . import drawing_breakout_ui
 
         if drawing_breakout_ui.edit_at(page, point):
@@ -1599,6 +1615,10 @@ class CreateDrawingPanel(taskui.Panel):
         self.representation.setObjectName("Fission180DrawingRepresentation")
         if boards:
             self.layout.addRow("Representation", self.representation)
+        # Fusion: Create Drawing of a configured design picks the configuration
+        self.configuration = _configuration_combo(doc, "")
+        if self.configuration.count() > 1:
+            self.layout.addRow("Configuration", self.configuration)
         self.contents = _combo(["Full Assembly", "Visible Only", "Select"])
         self.contents.setObjectName("Fission180DrawingContents")
         self.layout.addRow("Contents", self.contents)
@@ -1695,6 +1715,13 @@ class CreateDrawingPanel(taskui.Panel):
         board = self.representation.currentText()
         if board and board != drawing_exploded.MODEL:
             drawing._add(page, "App::PropertyString", "Fission180Storyboard", board)
+        elif self.configuration.currentData():
+            drawing._add(
+                page,
+                "App::PropertyString",
+                "Fission180Configuration",
+                self.configuration.currentData(),
+            )
         self.doc.recompute()
         ok = super().accept()
         if ok:
@@ -1704,6 +1731,22 @@ class CreateDrawingPanel(taskui.Panel):
             else:
                 _later(start_base_view, page, ms=300)
         return ok
+
+
+def _configuration_combo(doc, chosen):
+    """The configurations a view can show; first the design as it is (the active one)."""
+    from . import drawing_configuration
+
+    combo = QtWidgets.QComboBox()
+    combo.setObjectName("Fission180DrawingConfiguration")
+    combo.addItem("Active (follows the design)", "")
+    try:
+        for row_id, name in drawing_configuration.choices(doc):
+            combo.addItem(name, row_id)
+    except Exception as exc:
+        warn("configurations: %s" % exc)
+    combo.setCurrentIndex(max(0, combo.findData(chosen)))
+    return combo
 
 
 def _design_units(doc):
@@ -1760,7 +1803,8 @@ def automatic_views(page):
         # (a drawing made From Animation: every view shows the storyboard's end; the same
         # code as the AI's create_drawing automatic)
         storyboard = drawing._get(page, "Fission180Storyboard", "")
-        base = drawing.add_automatic_views(page, sources, storyboard)[0]
+        configuration = drawing._get(page, "Fission180Configuration", "")
+        base = drawing.add_automatic_views(page, sources, storyboard, configuration)[0]
         doc.recompute()
         taskui._end_transaction(doc)
     except Exception as exc:
@@ -1813,13 +1857,31 @@ class BaseViewPanel(DrawingPanel):
         # Fusion's Representation: the design as it is (Model) or one of its animation
         # storyboards, shown at its end: an exploded view
         boards = drawing_exploded.storyboards(page.Document)
-        shown = drawing_exploded.storyboard_of(view)
+        shown = drawing_exploded.shown_name(view)
         if shown and shown not in boards:
             boards = boards + [shown]  # (its storyboard cannot be read now: it stays)
         self.representation = _combo([drawing_exploded.MODEL] + boards, shown or None)
         self.representation.setObjectName("Fission180DrawingRepresentation")
         if boards:
             self.layout.addRow("Representation", self.representation)
+        # a view of a configured design: any of its configurations (Fusion's Switch
+        # Configuration on a view)
+        from . import drawing_configuration
+
+        chosen = drawing_configuration.configuration_of(view)
+        if not self.editing:
+            chosen = drawing._get(page, "Fission180Configuration", "")
+        self.configuration = _configuration_combo(page.Document, "" if not self.editing else chosen)
+        if self.configuration.count() > 1:
+            self.layout.addRow("Configuration", self.configuration)
+        # Fusion's Switch Configuration > Scope: this view (with the ones projected from it) or
+        # every view of the drawing
+        self.scope = _combo(["View Set", "Drawing"])
+        self.scope.setObjectName("Fission180DrawingConfigurationScope")
+        if self.configuration.count() > 1 and self.editing:
+            self.layout.addRow("Scope", self.scope)
+        self.configuration.currentIndexChanged.connect(lambda *_: self._configuration())
+        self.scope.currentIndexChanged.connect(lambda *_: self._configuration())
         self.layout.addRow("Orientation", self.orientation)
         self.layout.addRow("Style", self.style)
         self.layout.addRow("Scale", self.scale)
@@ -1845,6 +1907,8 @@ class BaseViewPanel(DrawingPanel):
                     'The design has no storyboard named "%s": the view shows the design '
                     "as it is." % representation
                 )
+        elif chosen and not self.editing:
+            self.configuration.setCurrentIndex(max(0, self.configuration.findData(chosen)))
         self.doc.recompute()
 
     def target_view(self):
@@ -1865,6 +1929,38 @@ class BaseViewPanel(DrawingPanel):
             self.message.setText("The storyboard could not be shown: %s" % exc)
             warn("representation: %s" % exc)
             return
+        if changed:  # (a storyboard shows the design as it is, not one configuration)
+            self.configuration.blockSignals(True)
+            self.configuration.setCurrentIndex(0)
+            self.configuration.blockSignals(False)
+        self._took(changed)
+
+    def _configuration(self):
+        """Another configuration of the design (or the active one, as it is)."""
+        if self._closed:
+            return
+        from . import drawing_configuration
+
+        try:
+            chosen = self.configuration.currentData()
+            if self.scope.currentText() == "Drawing":
+                changed = bool(drawing_configuration.set_for_drawing(self.page, chosen))
+            else:
+                changed = drawing_configuration.set_configuration(self.view, chosen)
+        except drawing.DrawingError as exc:
+            self.message.setText(str(exc))
+            return
+        except Exception as exc:
+            self.message.setText("The configuration could not be shown: %s" % exc)
+            warn("drawing of a configuration: %s" % exc)
+            return
+        if changed:
+            self.representation.blockSignals(True)
+            self.representation.setCurrentIndex(0)
+            self.representation.blockSignals(False)
+        self._took(changed)
+
+    def _took(self, changed):
         self.message.setText("")
         if changed and not self.editing:
             scale = drawing.automatic_scale(
@@ -2528,10 +2624,37 @@ def _auto_mark_rows(panel, view):
         layout.addWidget(box)
         boxes[key] = box
     panel.layout.addRow("Center marks", row)
+    panel.thread_edges = None
+    if view is None or view.TypeId != drawing.DETAIL:  # (TechDraw's details show none)
+        from . import drawing_threads
+
+        box = QtWidgets.QCheckBox("Thread Edges")
+        box.setObjectName("Fission180ThreadEdges")
+        box.setChecked(drawing_threads.shown(view) if view is not None else True)
+        box.toggled.connect(lambda _on, p=panel: _apply_thread_edges(p))
+        panel.layout.addRow(box)
+        panel.thread_edges = box
     return boxes
 
 
+def _apply_thread_edges(panel):
+    """Fusion's Thread Edges: the lines of threads that are not modeled."""
+    try:
+        from . import drawing_threads
+
+        target = panel.target_view()
+        box = panel.thread_edges
+        if target is None or box is None or panel._closed:
+            return
+        if box.isChecked() != drawing_threads.shown(target):
+            drawing_threads.set_shown(target, box.isChecked())
+            panel.schedule()
+    except Exception as exc:
+        warn("thread edges: %s" % exc)
+
+
 def _apply_auto_marks(panel):
+    _apply_thread_edges(panel)
     try:
         target = panel.target_view()
         if target is None or panel._closed:

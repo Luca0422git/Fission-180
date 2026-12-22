@@ -382,6 +382,9 @@ class SplitPiece:
         body = piece_body(obj)
         piece = others[obj.Index - 1]
         obj.Shape = bodies.to_local(piece, body) if body is not None else piece.copy()
+        from . import sheetmetal
+
+        sheetmetal.follow_copied(body, bodies.body_of(split))
 
     def dumps(self):
         return None

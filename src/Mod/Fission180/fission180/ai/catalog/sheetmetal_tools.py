@@ -471,8 +471,32 @@ define(
 _HEM_OPTIONS = ("type", "length", "gap", "radius", "angle", "setback", "position", "flip", "miter")
 
 
+HEM_VALUES = {  # sheetmetal_bend_core.HEM_VALUES (this package stays free of the module's)
+    "flat": ("length",),
+    "open": ("length", "gap"),
+    "rolled": ("radius", "angle"),
+    "teardrop": ("radius", "length", "gap"),
+    "rope": ("length", "gap", "radius"),
+    "double": ("gap", "length", "setback"),
+}
+
+
+def hem_unused(kind, given):
+    """Sentences for the values in `given` that a hem of this type does not use: they were
+    taken without a word and changed nothing."""
+    uses = HEM_VALUES[kind] + (("bend_radius",) if kind == "rope" else ())
+    return [
+        "%s means nothing for a hem of type %s: it takes %s" % (name, kind, ", ".join(uses))
+        for name in ("length", "gap", "radius", "angle", "setback", "bend_radius")
+        if name in given and name not in uses
+    ]
+
+
 def _extra_hem(args, problems):
     check_edges(args.get("edges"), "edges", problems)
+    kind = args.get("type", "open")
+    if kind in HEM_VALUES:
+        problems.extend(hem_unused(kind, args))
 
 
 def _steps_hem(a, sid):
@@ -496,8 +520,10 @@ define(
     "length; open: length, gap; rolled: radius, angle (degrees); teardrop: radius, length, "
     "gap; rope: length, gap, radius; double: gap, length, setback (mm; defaults from the "
     "thickness T: length 4 T, gap T / 2, radius 2 T, angle 270). position inside | outside "
-    "| adjacent | tangent, flip (curl to the other side), miter (default true: two hems "
-    "meeting at a corner are mitred), bend_radius (overrides the rule's). " + SHEET_EDGE_HELP,
+    "| adjacent | tangent, miter (default true: two hems meeting at a corner are "
+    "mitred). It curls over the side of the sheet the picked edge is on (pick the bottom "
+    "face's edge to curl under); flip: the other side. bend_radius: rope only, its second "
+    "bend (instead of the rule's). " + SHEET_EDGE_HELP,
     schema(
         {
             "edges": edges_pick("the sheet edges"),
@@ -510,7 +536,7 @@ define(
             "position": enum(["inside", "outside", "adjacent", "tangent"], default="inside"),
             "flip": boolean(default=False),
             "miter": boolean(default=True),
-            "bend_radius": number("override: the bend's inside radius (mm)", minimum=0),
+            "bend_radius": number("rope: its second bend's inside radius (mm)", minimum=0),
         },
         ["edges"],
     ),

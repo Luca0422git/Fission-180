@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Sheet metal chamfer 3 mm. Its id is 'SheetMetalChamfer1'. Bodies now: Body1: 1482 mm3, 50 x 30 x 1 mm.
+Done: AI: Sheet metal chamfer 3 mm. Its id is 'SheetMetalChamfer1'. Bodies now: Body1: 1482 mm3, 50 x 30 x 1 mm from (0, 0, 0).
 ```
 
 ## More argument examples

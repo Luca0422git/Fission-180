@@ -3609,6 +3609,11 @@ def drive(joint):
     """Drive Joints on one joint (browser right-click)."""
     if not commands.finish_open_dialog():
         return None
+    from . import joint_lock
+
+    if joint_lock.is_locked(joint):
+        commands.tell("%s is locked where it stands. Right-click it > Unlock first." % joint.Label)
+        return None
     try:
         from .bodies_panel import _open
 

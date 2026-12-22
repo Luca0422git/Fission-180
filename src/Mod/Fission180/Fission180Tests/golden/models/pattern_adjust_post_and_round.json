@@ -1,0 +1,129 @@
+{
+  "id": "pattern_adjust_post_and_round",
+  "title": "Posts up to a slanted plane with a rounded edge: every copy has its round on its own top",
+  "tags": [
+    "pattern",
+    "adjust"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            90,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 5
+    },
+    {
+      "op": "construct",
+      "id": "a1",
+      "preset": "PlaneAtAngle",
+      "refs": [
+        {
+          "edge": {
+            "type": "line",
+            "parallel": [
+              0,
+              1,
+              0
+            ],
+            "at": [
+              {
+                "axis": "x",
+                "value": 0
+              },
+              {
+                "axis": "z",
+                "value": 5
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "values": {
+        "angle": 80
+      }
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 5,
+      "geometry": [
+        {
+          "rect": [
+            20,
+            5,
+            26,
+            15
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "extent": "to_object",
+      "to": {
+        "step": "a1"
+      }
+    },
+    {
+      "op": "blend_fillet",
+      "id": "f1",
+      "radius": 1,
+      "edges": {
+        "type": "line",
+        "parallel": [
+          0,
+          1,
+          0
+        ],
+        "at": [
+          {
+            "axis": "x",
+            "value": 26
+          },
+          {
+            "axis": "z",
+            "value": "max"
+          }
+        ],
+        "count": 1
+      }
+    },
+    {
+      "op": "rectangular_pattern",
+      "id": "p1",
+      "features": [
+        "e2",
+        "f1"
+      ],
+      "direction": "X",
+      "quantity": 3,
+      "distance": 50,
+      "compute": "adjust"
+    }
+  ],
+  "expect": {
+    "volume": 10513.892444323226,
+    "note": "Plate 90 x 20 x 5; the plane rises 10 degrees along X from the plate's top left edge. Posts 6 x 10 with their middles at x = 23, 48, 73: 60 tan(10) (23 + 48 + 73). A round r 1 on the 80 degree edge at each post's high side, 10 long, takes 10 (cot(40) - (pi - 80 pi/180) / 2). With an identical copy of the round, the second and third post's would be cut at the first post's height.",
+    "source": "analytic",
+    "solids": 1
+  }
+}

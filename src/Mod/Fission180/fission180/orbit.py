@@ -110,18 +110,23 @@ def turn(q, dx, dy, mode=CONSTRAINED, deg_x=viewcube.ORBIT_DEG_PER_PIXEL, deg_y=
     return orbit_constrained(q, dx, dy, deg_x, deg_y)
 
 
-def orbit_camera(position, q, pivot, dx, dy, mode=CONSTRAINED, deg_x=None, deg_y=None):
+def orbit_camera(
+    position, q, pivot, dx, dy, mode=CONSTRAINED, deg_x=None, deg_y=None, frame=viewcube.STRAIGHT
+):
     """Orbit the camera about `pivot` for a mouse move of (dx, dy) pixels.
 
     `position` and `pivot` are world points, `q` the camera's orientation. Returns the new
     (position, orientation). The orientation turns as in `turn`; the position swings round
     the pivot by the same rotation, so the pivot keeps its place in the camera's eyes (the
     same pixel on screen, the same depth). With the pivot at the point the camera looks at,
-    this is exactly FreeCAD's own orbit."""
+    this is exactly FreeCAD's own orbit. `frame`: how the ViewCube is turned (Set Current View
+    as Front): Constrained turns about the cube's own up."""
     deg_x = viewcube.ORBIT_DEG_PER_PIXEL if deg_x is None else deg_x
     deg_y = deg_x if deg_y is None else deg_y
     q = viewcube.q_unit(q)
-    new_q = turn(q, dx, dy, mode, deg_x, deg_y)
+    new_q = viewcube.out_of_frame(
+        frame, turn(viewcube.in_frame(frame, q), dx, dy, mode, deg_x, deg_y)
+    )
     # The rotation that was applied: new_q = R * q.
     applied = viewcube.q_mul(new_q, viewcube.q_conj(q))
     arm = viewcube.add(position, viewcube.scale(pivot, -1.0))

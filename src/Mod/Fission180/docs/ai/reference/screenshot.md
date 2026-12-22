@@ -13,8 +13,8 @@ Take a picture (PNG) of the design as Fission 180 shows it, to see what you buil
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `view` | `iso` \| `front` \| `back` \| `top` \| `bottom` \| `left` \| `right` |  | `"iso"` |  |  |
-| `width` | integer |  | `1024` | >= 64, <= 4096 | picture width in pixels |
-| `height` | integer |  | `768` | >= 64, <= 4096 | picture height in pixels |
+| `width` | integer |  | `800` | >= 64, <= 4096 | picture width in pixels |
+| `height` | integer |  | `600` | >= 64, <= 4096 | picture height in pixels |
 
 ## Answer
 
@@ -55,8 +55,8 @@ With it, the picture itself: a 800 x 600 PNG (MCP image content).
 
 ## More argument examples
 
-- a top view, 800 x 600:
-  `{"view": "top", "width": 800, "height": 600}`
+- a top view, bigger:
+  `{"view": "top", "width": 1200, "height": 900}`
 
 ## See also
 

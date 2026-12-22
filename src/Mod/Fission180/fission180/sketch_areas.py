@@ -36,11 +36,9 @@ def _waiting():
     """True while a Fission 180 sketch command waits for curves to be clicked (Mirror,
     patterns, Offset...) or the circumscribed polygon runs: clicks are theirs."""
     try:
-        from . import sketch_mode, sketch_pick_ui, sketch_tools_ui
+        from . import sketch_mode, sketch_pick_ui
 
         if sketch_pick_ui._state.get("waiter") is not None:
-            return True
-        if getattr(sketch_tools_ui._WaitForCurve, "current", None) is not None:
             return True
         if sketch_mode._state.get("polygon"):
             return True

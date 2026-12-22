@@ -137,6 +137,7 @@ TIPS = {
         ],
         "tips": [
             "Preserve Sharp Edges keeps creases crisp.",
+            "A body with face groups: click some of them to remesh only those.",
             "Big meshes can take a while: leave Preview off until the values are set.",
         ],
         "picture": "mesh_remesh.png",
@@ -156,6 +157,7 @@ TIPS = {
         ],
         "tips": [
             "Reduce a big scan before Convert Mesh: the solid gets far fewer faces.",
+            "A body with face groups: click some of them to reduce only those.",
         ],
         "picture": "mesh_reduce.png",
     },
@@ -289,7 +291,7 @@ TIPS = {
     "Fission180_MeshDirectEdit": {
         "summary": "Pick single faces of a mesh body and delete, fill, move or smooth them.",
         "what": (
-            "Opens a dialog with a selection brush and edit buttons: Delete, Erase and Fill, "
+            "Opens a dialog and a ribbon tab with edit buttons: Delete, Erase and Fill, "
             "Create Face Group, Reverse Normal, Move, Smooth. All edits made in one session "
             "become one step in the timeline, Mesh Base Feature."
         ),
@@ -298,12 +300,144 @@ TIPS = {
             "Paint over faces (or use Window or Free Form selection).",
             "Click an edit button: Delete, Move, Smooth...",
             "Repeat for other faces; Remove Last Edit takes one back.",
-            "Click Finish Direct Edit.",
+            "Click Finish Direct Editing.",
         ],
         "tips": [
             "Shift+Up / Shift+Down grow or shrink the picked faces.",
+            "Move shows arrows and turn handles: drag one, or type a value.",
             "Esc or Cancel leaves the body as it was.",
         ],
+        "picture": "mesh_direct_edit.png",
+    },
+    "Fission180_MeshDirectGroup": {
+        "summary": "Makes the picked faces of the mesh one face group.",
+        "what": "Face groups can be picked as one later, for example to smooth only them.",
+        "steps": [
+            "Paint over the faces.",
+            "Click Create Face Group.",
+        ],
+        "tips": [],
+        "picture": "mesh_create_face_group.png",
+    },
+    "Fission180_MeshDirectMove": {
+        "summary": "Moves or turns the picked faces with arrows and turn handles.",
+        "what": "The faces around them stretch, so the body stays in one piece.",
+        "steps": [
+            "Paint over the faces.",
+            "Click Move, then drag an arrow or a turn handle, or type a value.",
+            "Click Apply Move.",
+        ],
+        "tips": [],
+        "picture": "mesh_direct_edit.png",
+    },
+    "Fission180_MeshDirectEraseFill": {
+        "summary": "Takes the picked faces away and closes the gap.",
+        "what": "Use it on a spike or a bump: the area is closed with new, even faces.",
+        "steps": [
+            "Paint over the bad faces.",
+            "Click Erase And Fill.",
+        ],
+        "tips": [],
+        "picture": "mesh_erase_fill.png",
+    },
+    "Fission180_MeshDirectDelete": {
+        "summary": "Takes the picked faces away and leaves the hole open.",
+        "what": "Erase And Fill closes the hole at once instead.",
+        "steps": [
+            "Paint over the faces.",
+            "Click Delete (or press Del).",
+        ],
+        "tips": [],
+        "picture": "mesh_delete_faces.png",
+    },
+    "Fission180_MeshDirectSmooth": {
+        "summary": "Smooths the picked faces; their rim stays where it is.",
+        "what": "Smoothness in the dialog says how much.",
+        "steps": [
+            "Paint over the faces.",
+            "Click Smooth.",
+        ],
+        "tips": [],
+        "picture": "mesh_smooth.png",
+    },
+    "Fission180_MeshDirectReverse": {
+        "summary": "Turns the picked faces over.",
+        "what": "Use it on faces that show their inside.",
+        "steps": [
+            "Paint over the faces.",
+            "Click Reverse Normal.",
+        ],
+        "tips": [],
+        "picture": "mesh_reverse_normal.png",
+    },
+    "Fission180_MeshDirectGrow": {
+        "summary": "Picks one more ring of faces around the picked ones.",
+        "what": "A quick way to a bigger area.",
+        "steps": [
+            "Pick faces on the body first.",
+            "Click Grow (or press Shift+Up).",
+        ],
+        "tips": [],
+        "picture": "mesh_direct_edit.png",
+    },
+    "Fission180_MeshDirectShrink": {
+        "summary": "Drops the outermost ring of the picked faces.",
+        "what": "The opposite of Grow.",
+        "steps": [
+            "Pick faces on the body first.",
+            "Click Shrink (or press Shift+Down).",
+        ],
+        "tips": [],
+        "picture": "mesh_direct_edit.png",
+    },
+    "Fission180_MeshDirectInvert": {
+        "summary": "Picks every face that is not picked, and drops the picked ones.",
+        "what": "Pick the small part to keep, then invert.",
+        "steps": [
+            "Pick faces on the body first.",
+            "Click Invert (or press Alt+N).",
+        ],
+        "tips": [],
+        "picture": "mesh_direct_edit.png",
+    },
+    "Fission180_MeshDirectExpandGroups": {
+        "summary": "Picks the whole face groups the picked faces are in.",
+        "what": "The body needs face groups for it.",
+        "steps": [
+            "Pick faces on the body first.",
+            "Click Expand To Face Group (or press Alt+G).",
+        ],
+        "tips": [],
+        "picture": "mesh_direct_edit.png",
+    },
+    "Fission180_MeshDirectExpandConnected": {
+        "summary": "Picks everything joined to the picked faces.",
+        "what": "Use it to take one loose part of a mesh.",
+        "steps": [
+            "Pick faces on the body first.",
+            "Click Expand To Connected (or press Alt+C).",
+        ],
+        "tips": [],
+        "picture": "mesh_direct_edit.png",
+    },
+    "Fission180_MeshDirectClear": {
+        "summary": "Picks nothing.",
+        "what": "A click beside the body does the same.",
+        "steps": [
+            "Pick faces on the body first.",
+            "Click Clear Selection.",
+        ],
+        "tips": [],
+        "picture": "mesh_direct_edit.png",
+    },
+    "Fission180_MeshDirectFinish": {
+        "summary": "Closes Direct Edit and keeps the edits as one timeline step.",
+        "what": "Double-click the step in the timeline to change the edits later.",
+        "steps": [
+            "Make your edits.",
+            "Click Finish Direct Editing.",
+        ],
+        "tips": [],
         "picture": "mesh_direct_edit.png",
     },
     "Fission180_MeshEraseFill": {

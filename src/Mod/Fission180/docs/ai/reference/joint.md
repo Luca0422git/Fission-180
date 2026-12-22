@@ -34,6 +34,9 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 | `flip` | boolean |  | `false` |  |  |
 | `rotate` | `x` \| `y` \| `z` |  |  |  | the rotation axis |
 | `slide` | `x` \| `y` \| `z` |  |  |  | the slide axis |
+| `limits` | object |  |  |  | how far it may move: {"angle": {"min": 0, "max": 180}} |
+| `limits.angle` | object |  |  |  | how far it turns |
+| `limits.slide` | object |  |  |  | how far it slides |
 
 ## Answer
 
@@ -71,7 +74,7 @@ The call:
 The answer:
 
 ```text
-Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [3.19189e-15, 7.4607e-16, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.
+Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).
 ```
 
 ## More argument examples

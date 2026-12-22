@@ -56,6 +56,16 @@ class ToolParts(unittest.TestCase):
         self.assertEqual(found.statistics()["holder_collisions"], len(found.hits))
         self.assertEqual(found.collisions, [])  # (it was a cutting move, not a rapid)
 
+    def test_out_of_a_hole_drilled_through_is_no_crash(self):
+        # the tip 3.5 mm below the stock (Drill Tip Through Bottom), out at rapid speed: before,
+        # "a rapid move into the stock, 3.5 mm deep" for every hole drilled through
+        drill = {"type": "drill", "diameter": 8.0, "tip_angle": 118.0, "flute_length": 40.0}
+        out = {"kind": "rapid", "points": [(20.0, 20.0, -23.5), (20.0, 20.0, 1.0)], "line": 4}
+        self.assertEqual(play([plunge(23.5), out], drill).statistics()["collisions"], 0)
+        # beside the hole it still is one: 5 mm into the material left there
+        side = {"kind": "rapid", "points": [(20.0, 20.0, -5.0), (30.0, 20.0, -5.0)], "line": 5}
+        self.assertEqual(play([plunge(23.5), out, side], drill).statistics()["collisions"], 1)
+
     def test_within_the_flutes_nothing(self):
         self.assertEqual(play([plunge(4.5)]).hits, [])
 
