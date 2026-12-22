@@ -188,6 +188,15 @@ SETUPS = {
             dimensions="none",  # (what these examples add is what is still missing)
         )
     ],
+    "sketch_loose": EMPTY
+    + [
+        call(
+            "create_sketch",
+            plane="XY",
+            dimensions="none",
+            geometry=[{"polyline": [[0, 0], [40, 2], [40, 30]]}],
+        )
+    ],
     "sweep": EMPTY
     + [
         call("create_sketch", plane="XY", geometry=[{"circle": [0, 0, 3]}]),
@@ -452,13 +461,13 @@ EXAMPLES = [
     },
     {
         "tool": "sketch_autoconstrain",
-        "setup": "sketch_lines",
+        "setup": "sketch_loose",
         "args": {"sketch": "Sketch1", "preview": True},
         "note": "what it would add (nothing is changed yet)",
     },
     {
         "tool": "sketch_autoconstrain",
-        "setup": "sketch_lines",
+        "setup": "sketch_loose",
         "args": {"sketch": "Sketch1"},
         "note": "the constraints and dimensions the lines still miss, in one step",
     },

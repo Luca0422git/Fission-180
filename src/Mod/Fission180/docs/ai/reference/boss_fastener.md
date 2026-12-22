@@ -16,7 +16,7 @@ Add the screws to an existing boss (the Boss dialog's Fastener > Create Componen
 | `boss` (required) | string |  |  |  | the boss step (either side) |
 | `head` | `pan` \| `round` \| `flat` \| `hex` \| `hex_washer` |  | `"pan"` |  |  |
 | `length` | number or string |  | `0` | >= 0 | the screw's length (mm), 0 = auto A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `name` | string |  |  |  | a descriptive name for the screws' new body, e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the screws' new body: an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 

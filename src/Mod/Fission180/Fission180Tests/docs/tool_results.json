@@ -535,7 +535,7 @@
   "args": {},
   "note": "everything at once",
   "answer": {
-   "text": "Example: 1 body, 4 steps. Snapshot S1.\n{\"design\":\"Example\",\n\"id\":\"Example\",\n\"file\":null,\n\"units\":\"mm, mm2, mm3, g, degrees\",\n\"active_body\":\"Body\",\n\"bodies\":[\n{\"id\":\"Body\",\"label\":\"Body1\",\"solids\":1,\"faces\":7,\"edges\":15,\"solid\":true,\"volume_mm3\":23497.3452,\"area_mm2\":6950.7964,\"bbox_mm\":{\"min\":[0,0,0],\"max\":[60,40,10],\"size\":[60,40,10]},\"valid\":true,\"center_of_mass_mm\":[30,20,5],\"tip\":\"Hole1\",\"material\":\"Steel (default)\",\"mass_g\":185.629}],\n\"timeline\":[\n{\"id\":\"Sketch1\",\"name\":\"Sketch 1\",\"kind\":\"sketch\",\"body\":\"Body\",\"values\":{\"base.width\":60,\"base.height\":40,\"base.x\":0,\"base.y\":0}},\n{\"id\":\"Extrude1\",\"name\":\"Extrude 1\",\"kind\":\"extrude\",\"body\":\"Body\",\"values\":{\"Distance\":10,\"Taper\":0}},\n{\"id\":\"Sketch2\",\"name\":\"Sketch 2\",\"kind\":\"sketch\",\"body\":\"Body\",\"values\":{\"g0.diameter\":8,\"g0.x\":30,\"g0.y\":20}},\n{\"id\":\"Hole1\",\"name\":\"Hole 1\",\"kind\":\"hole\",\"body\":\"Body\",\"values\":{\"Diameter\":8}}],\n\"history_marker\":{\"after_step\":\"Hole1\",\"slot\":4,\"at_end\":true},\n\"parameters\":[],\n\"sketches\":[{\"id\":\"Sketch1\",\"label\":\"Sketch1\",\"curves\":4,\"closed_areas\":1,\"fully_constrained\":true},{\"id\":\"Sketch2\",\"label\":\"Sketch2\",\"curves\":1,\"closed_areas\":1,\"fully_constrained\":true}],\n\"workspace\":null,\n\"selection\":[],\n\"summary\":{\"bodies\":1,\"solid_bodies\":1,\"steps\":4,\"failed_steps\":[],\"invalid_bodies\":[],\"total_volume_mm3\":23497.3452},\n\"snapshot\":\"S1\"}",
+   "text": "Example: 1 body, 4 steps. Snapshot S1.\n{\"design\":\"Example\",\n\"id\":\"Example\",\n\"file\":null,\n\"units\":\"mm, mm2, mm3, g, degrees\",\n\"active_body\":\"Body\",\n\"bodies\":[\n{\"id\":\"Body\",\"label\":\"Body1\",\"solids\":1,\"faces\":7,\"edges\":14,\"solid\":true,\"volume_mm3\":23497.3452,\"area_mm2\":6950.7964,\"bbox_mm\":{\"min\":[0,0,0],\"max\":[60,40,10],\"size\":[60,40,10]},\"valid\":true,\"center_of_mass_mm\":[30,20,5],\"tip\":\"Hole1\",\"material\":\"Steel (default)\",\"mass_g\":185.629}],\n\"timeline\":[\n{\"id\":\"Sketch1\",\"name\":\"Sketch 1\",\"kind\":\"sketch\",\"body\":\"Body\",\"values\":{\"base.width\":60,\"base.height\":40,\"base.x\":0,\"base.y\":0}},\n{\"id\":\"Extrude1\",\"name\":\"Extrude 1\",\"kind\":\"extrude\",\"body\":\"Body\",\"values\":{\"Distance\":10,\"Taper\":0}},\n{\"id\":\"Sketch2\",\"name\":\"Sketch 2\",\"kind\":\"sketch\",\"body\":\"Body\",\"values\":{\"g0.diameter\":8,\"g0.x\":30,\"g0.y\":20}},\n{\"id\":\"Hole1\",\"name\":\"Hole 1\",\"kind\":\"hole\",\"body\":\"Body\",\"values\":{\"Diameter\":8}}],\n\"history_marker\":{\"after_step\":\"Hole1\",\"slot\":4,\"at_end\":true},\n\"parameters\":[],\n\"sketches\":[{\"id\":\"Sketch1\",\"label\":\"Sketch1\",\"curves\":4,\"closed_areas\":1,\"fully_constrained\":true},{\"id\":\"Sketch2\",\"label\":\"Sketch2\",\"curves\":1,\"closed_areas\":1,\"fully_constrained\":true}],\n\"workspace\":null,\n\"selection\":[],\n\"summary\":{\"bodies\":1,\"solid_bodies\":1,\"steps\":4,\"failed_steps\":[],\"invalid_bodies\":[],\"total_volume_mm3\":23497.3452},\n\"snapshot\":\"S1\"}",
    "is_error": false
   }
  },
@@ -720,7 +720,7 @@
   "args": {},
   "note": "is the design sound",
   "answer": {
-   "text": "Design check: OK, 0 problems, 0 warnings.\n{\"ok\":true,\n\"problems\":[],\n\"warnings\":[],\n\"failed_steps\":[],\n\"interference\":[],\n\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"solids\":1,\"faces\":7,\"edges\":15,\"solid\":true,\"volume_mm3\":23497.3452,\"bbox_mm\":{\"min\":[0,0,0],\"max\":[60,40,10],\"size\":[60,40,10]},\"valid\":true}],\n\"sketches\":{\"fully_constrained\":2,\"others\":[]}}",
+   "text": "Design check: OK, 0 problems, 0 warnings.\n{\"ok\":true,\n\"problems\":[],\n\"warnings\":[],\n\"failed_steps\":[],\n\"interference\":[],\n\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"solids\":1,\"faces\":7,\"edges\":14,\"solid\":true,\"volume_mm3\":23497.3452,\"bbox_mm\":{\"min\":[0,0,0],\"max\":[60,40,10],\"size\":[60,40,10]},\"valid\":true}],\n\"sketches\":{\"fully_constrained\":2,\"others\":[]}}",
    "is_error": false
   }
  },
@@ -864,7 +864,7 @@
   },
   "note": "what the hole did",
   "answer": {
-   "text": "Since the last change: steps added: Hole 1 (Hole1); Body1 volume 24000 -> 23497.3 mm3.\n{\"bodies\":{\"added\":[],\n\"removed\":[],\n\"changed\":[\n{\"id\":\"Body\",\"label\":\"Body1\",\"volume_mm3\":{\"before\":24000,\"after\":23497.345175,\"change\":-502.654825},\"area_mm2\":{\"before\":6800,\"after\":6950.796447,\"change\":150.796447},\"faces\":{\"before\":6,\"after\":7,\"change\":1},\"edges\":{\"before\":12,\"after\":15,\"change\":3},\"vertices\":{\"before\":8,\"after\":10,\"change\":2}}]},\n\"steps\":{\"added\":[{\"id\":\"Hole1\",\"name\":\"Hole 1\",\"kind\":\"hole\"}],\"removed\":[],\"changed\":[]},\n\"parameters\":{\"added\":[],\"removed\":[],\"changed\":[]},\n\"since\":\"last_change\"}",
+   "text": "Since the last change: steps added: Hole 1 (Hole1); Body1 volume 24000 -> 23497.3 mm3.\n{\"bodies\":{\"added\":[],\n\"removed\":[],\n\"changed\":[\n{\"id\":\"Body\",\"label\":\"Body1\",\"volume_mm3\":{\"before\":24000,\"after\":23497.345175,\"change\":-502.654825},\"area_mm2\":{\"before\":6800,\"after\":6950.796447,\"change\":150.796447},\"faces\":{\"before\":6,\"after\":7,\"change\":1},\"edges\":{\"before\":12,\"after\":14,\"change\":2},\"vertices\":{\"before\":8,\"after\":10,\"change\":2}}]},\n\"steps\":{\"added\":[{\"id\":\"Hole1\",\"name\":\"Hole 1\",\"kind\":\"hole\"}],\"removed\":[],\"changed\":[]},\n\"parameters\":{\"added\":[],\"removed\":[],\"changed\":[]},\n\"since\":\"last_change\"}",
    "is_error": false
   }
  },
@@ -894,7 +894,7 @@
   },
   "note": "a 60 x 40 rectangle on XY whose dimensions are named base.width / base.height",
   "answer": {
-   "text": "Done: AI: Sketch on XY. Its id is 'Sketch1': 1 closed area. No solid body yet.",
+   "text": "Done: AI: Sketch on XY. Its id is 'Sketch1': 1 closed area. No solid body yet. Dimensions: base.width 60, base.height 40; at 0: base.x, base.y. Fully locked: nothing can be dragged.",
    "is_error": false
   }
  },
@@ -957,7 +957,7 @@
   },
   "note": "a circle on the plate's top face",
   "answer": {
-   "text": "Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. The body's size and place are as before. It is on the face at x 0 to 60, y 0 to 40, z 10, facing +Z. Its x, y are the body's; an extrude goes +Z, out of the part: a cut needs flip true.",
+   "text": "Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. The body's size and place are as before. It is on the face at x 0 to 60, y 0 to 40, z 10, facing +Z. Its x, y are the body's; an extrude goes +Z, out of the part: a cut needs flip true. Dimensions: g0.diameter 10, g0.x 30, g0.y 20. Fully locked: nothing can be dragged.",
    "is_error": false
   }
  },
@@ -1041,7 +1041,7 @@
   },
   "note": "a named circle inside the rectangle",
   "answer": {
-   "text": "Done: AI: Draw in Sketch1. New curves 4 in Sketch1. No solid body yet.",
+   "text": "Done: AI: Draw in Sketch1. New curves 4 in Sketch1. Dimensions: bore.diameter 12, bore.x 30, bore.y 20. Fully locked: nothing can be dragged. No solid body yet.",
    "is_error": false
   }
  },
@@ -1132,7 +1132,7 @@
   }
  },
  "sketch_autoconstrain#1": {
-  "setup": "sketch_lines",
+  "setup": "sketch_loose",
   "setup_calls": [
    {
     "tool": "new_design",
@@ -1141,28 +1141,28 @@
     }
    },
    {
-    "tool": "create_curve_sketch",
+    "tool": "create_sketch",
     "args": {
      "plane": "XY",
-     "curves": [
+     "dimensions": "none",
+     "geometry": [
       {
-       "line": [
-        0,
-        0,
-        40,
-        2
-       ]
-      },
-      {
-       "line": [
-        40,
-        2,
-        40,
-        30
+       "polyline": [
+        [
+         0,
+         0
+        ],
+        [
+         40,
+         2
+        ],
+        [
+         40,
+         30
+        ]
        ]
       }
-     ],
-     "dimensions": "none"
+     ]
     }
    }
   ],
@@ -1177,7 +1177,7 @@
   }
  },
  "sketch_autoconstrain#2": {
-  "setup": "sketch_lines",
+  "setup": "sketch_loose",
   "setup_calls": [
    {
     "tool": "new_design",
@@ -1186,28 +1186,28 @@
     }
    },
    {
-    "tool": "create_curve_sketch",
+    "tool": "create_sketch",
     "args": {
      "plane": "XY",
-     "curves": [
+     "dimensions": "none",
+     "geometry": [
       {
-       "line": [
-        0,
-        0,
-        40,
-        2
-       ]
-      },
-      {
-       "line": [
-        40,
-        2,
-        40,
-        30
+       "polyline": [
+        [
+         0,
+         0
+        ],
+        [
+         40,
+         2
+        ],
+        [
+         40,
+         30
+        ]
        ]
       }
-     ],
-     "dimensions": "none"
+     ]
     }
    }
   ],
@@ -2702,7 +2702,7 @@
   },
   "note": "round the four vertical corners",
   "answer": {
-   "text": "Done: AI: Fillet 5 mm. Its id is 'Fillet1': 4 edges, at x 0 to 60, y 0 to 40, z 0 to 10. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
+   "text": "Done: AI: Fillet 5 mm. Its id is 'Fillet1': 4 edges, radius 5 mm, at x 0 to 60, y 0 to 40, z 0 to 10. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2753,7 +2753,7 @@
   },
   "note": "a 1 mm chamfer on the four top edges",
   "answer": {
-   "text": "Done: AI: Chamfer 1 mm. Its id is 'Chamfer1': 4 edges, at x 0 to 60, y 0 to 40, z 10. Bodies now: Body1: 23901.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
+   "text": "Done: AI: Chamfer 1 mm. Its id is 'Chamfer1': 4 edges, 1 mm, at x 0 to 60, y 0 to 40, z 10. Bodies now: Body1: 23901.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -4196,7 +4196,7 @@
   },
   "note": "a linked copy of the wheel 40 mm along X",
   "answer": {
-   "text": "Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (25, -15, 20).",
+   "text": "Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1 of Wheel:2: 3534.29 mm3, 30 x 30 x 5 mm from (25, -15, 20).",
    "is_error": false
   }
  },
@@ -4400,7 +4400,7 @@
   },
   "note": "the wheel sits on the base and turns about the joint's axis",
   "answer": {
-   "text": "Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).",
+   "text": "Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).",
    "is_error": false
   }
  },
@@ -4840,7 +4840,7 @@
   },
   "note": "three wheels around Z",
   "answer": {
-   "text": "Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); 2 others as before.",
+   "text": "Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1 of Wheel:2: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1 of Wheel:3: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); 2 others as before.",
    "is_error": false
   }
  },
@@ -4924,7 +4924,7 @@
   },
   "note": "a plate, its hole and rounded corners in one call and one Undo step",
   "answer": {
-   "text": "Done: all 4 steps. Bodies now: Plate: 23282.7 mm3, 60 x 40 x 10 mm from (0, 0, 0).\n1. Sketch1 = Sketch on XY: 1 closed area.\n2. Extrude1 = Extrude 10 mm.\n3. Hole1 = Hole 8 mm: 1 hole, 8 mm across, through. It takes away x 26 to 34, y 16 to 24, z 0 to 10.\n4. Fillet1 = Fillet 5 mm: 4 edges, at x 0 to 60, y 0 to 40, z 0 to 10.",
+   "text": "Done: all 4 steps. Bodies now: Plate: 23282.7 mm3, 60 x 40 x 10 mm from (0, 0, 0).\n1. Sketch1 = Sketch on XY: 1 closed area. Dimensions: g0.width 60, g0.height 40; at 0: g0.x, g0.y. Fully locked: nothing can be dragged.\n2. Extrude1 = Extrude 10 mm.\n3. Hole1 = Hole 8 mm: 1 hole, 8 mm across, through. It takes away x 26 to 34, y 16 to 24, z 0 to 10.\n4. Fillet1 = Fillet 5 mm: 4 edges, radius 5 mm, at x 0 to 60, y 0 to 40, z 0 to 10.",
    "is_error": false
   }
  },
@@ -5126,7 +5126,7 @@
   },
   "note": "make the plate 15 mm thick (the hole follows)",
   "answer": {
-   "text": "Done: AI: Edit Extrude1. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm from (0, 0, 0). Look: Hole1 came out of the part before this change and now stops inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: extent all).",
+   "text": "Done: AI: Edit Extrude1. It is now: 15 mm. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm from (0, 0, 0). Look: Hole1 came out of the part before this change and now stops inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: extent all).",
    "is_error": false
   }
  },
@@ -6360,7 +6360,7 @@
   },
   "note": "insert a STEP file (written first by the setup)",
   "answer": {
-   "text": "Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body1: 1000 mm3, 10 x 10 x 10 mm from (0, 0, 0).",
+   "text": "Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: part: 1000 mm3, 10 x 10 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -6754,7 +6754,7 @@
   "args": {},
   "note": "the sheet and its views",
   "answer": {
-   "text": "{\"drawings\":[\n{\"id\":\"Drawing\",\n\"label\":\"Example Drawing\",\n\"sheet_name\":\"Sheet 1\",\n\"standard\":\"ISO\",\n\"sheet\":\"A3\",\n\"units\":\"mm\",\n\"sheet_size_mm\":[420,297],\n\"title_block\":{\"ApprovedBy\":\"\",\"CheckedBy\":\"\",\"Date\":\"2026-12-22\",\"Description\":\"\",\"DrawnBy\":\"root\",\"Material\":\"Steel\",\"PartNumber\":\"Example\",\"Revision\":\"\",\"Scale\":\"2:1\",\"Sheet\":\"1 / 1\",\"Size\":\"A3\",\"Title\":\"Example\",\"Units\":\"mm\"},\n\"views\":[{\"id\":\"BaseView\",\"label\":\"Base View\",\"kind\":\"BaseView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,216.5],\"half_size_mm\":[60,10],\"style\":\"Visible and Hidden Edges\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView\",\"label\":\"Top View\",\"kind\":\"ProjectedView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,146.5],\"half_size_mm\":[60,40],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Top\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView001\",\"label\":\"Right View\",\"kind\":\"ProjectedView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[145,216.5],\"half_size_mm\":[40,10],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Right\",\"shows\":[\"Body\"]}],\n\"annotations\":[],\n\"sheets\":[{\"id\":\"Drawing\",\"name\":\"Sheet 1\"}],\n\"sizes_not_given\":[\"60 along X\",\"40 along Y\",\"10 along Z\",\"⌀8\"]}]}",
+   "text": "{\"drawings\":[\n{\"id\":\"Drawing\",\n\"label\":\"Example Drawing\",\n\"sheet_name\":\"Sheet 1\",\n\"standard\":\"ISO\",\n\"sheet\":\"A3\",\n\"units\":\"mm\",\n\"sheet_size_mm\":[420,297],\n\"title_block\":{\"ApprovedBy\":\"\",\"CheckedBy\":\"\",\"Date\":\"2026-12-22\",\"Description\":\"\",\"DrawnBy\":\"\",\"Material\":\"Steel\",\"PartNumber\":\"Example\",\"Revision\":\"\",\"Scale\":\"2:1\",\"Sheet\":\"1 / 1\",\"Size\":\"A3\",\"Title\":\"Example\",\"Units\":\"mm\"},\n\"views\":[{\"id\":\"BaseView\",\"label\":\"Base View\",\"kind\":\"BaseView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,216.5],\"half_size_mm\":[60,10],\"style\":\"Visible and Hidden Edges\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView\",\"label\":\"Top View\",\"kind\":\"ProjectedView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,146.5],\"half_size_mm\":[60,40],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Top\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView001\",\"label\":\"Right View\",\"kind\":\"ProjectedView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[145,216.5],\"half_size_mm\":[40,10],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Right\",\"shows\":[\"Body\"]}],\n\"annotations\":[],\n\"sheets\":[{\"id\":\"Drawing\",\"name\":\"Sheet 1\"}],\n\"sizes_not_given\":[\"60 along X\",\"40 along Y\",\"10 along Z\",\"⌀8\"]}]}",
    "is_error": false
   }
  },
@@ -7042,7 +7042,7 @@
   },
   "note": "find how to hollow a part",
   "answer": {
-   "text": "3 of 1205 matching sections (read one with docs_read and its path):\n{\"query\":\"shell open top wall thickness\",\n\"results\":[\n{\"uri\":\"fission180://docs/examples/golden-models.md#shell-22\",\"path\":\"examples/golden-models.md\",\"anchor\":\"shell-22\",\"document\":\"Golden models by feature\",\"section\":\"shell (22)\",\"score\":18.696,\"snippet\":\"... hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] - `sf_shell_outside_sharp`: Box, Shell Outside 1 mm (top taken away), sharp corners ...\"},\n{\"uri\":\"fission180://docs/user/parity/shell-draft-scale.md#shell-modify--shell\",\"path\":\"user/parity/shell-draft-scale.md\",\"anchor\":\"shell-modify--shell\",\"document\":\"Parity spec: Shell, Draft and Scale (outline 7.6)\",\"section\":\"Shell (MODIFY > Shell)\",\"score\":17.45,\"snippet\":\"... and without an error (found by plastic-1): `shelling.build` treats a wall that comes back as the part itself as a failure. Scenario `shell_draft_qa_sharp` | | A box with rounded edges, open where a round meets the opening smoothly (rounded top ...\"},\n{\"uri\":\"fission180://docs/reference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls\",\"path\":\"reference/shell.md\",\"anchor\":\"example-1-hollow-the-plate-open-at-the-top-2-mm-walls\",\"document\":\"`shell`: Shell\",\"section\":\"Example 1: hollow the plate, open at the top, 2 mm walls\",\"score\":17.237,\"snippet\":\"... \\\"geometry\\\": [{\\\"rect\\\": [0, 0, 60, 40], \\\"name\\\": \\\"base\\\"}]}}, {\\\"tool\\\": \\\"extrude\\\", \\\"args\\\": {\\\"profile\\\": \\\"Sketch1\\\", \\\"distance\\\": 10}} ] ``` The call: ```json {\\\"tool\\\": \\\"shell\\\", \\\"args\\\": {\\\"faces\\\": {\\\"normal\\\": [0, 0, 1], \\\"at\\\": {\\\"axis\\\": \\\"z\\\", \\\"value\\\": \\\"max\\\"}, \\\"count\\\": 1}, \\\"thickness\\\": 2}} ``` The answer: ...\"}],\n\"total\":1205}",
+   "text": "3 of 1210 matching sections (read one with docs_read and its path):\n{\"query\":\"shell open top wall thickness\",\n\"results\":[\n{\"uri\":\"fission180://docs/examples/golden-models.md#shell-22\",\"path\":\"examples/golden-models.md\",\"anchor\":\"shell-22\",\"document\":\"Golden models by feature\",\"section\":\"shell (22)\",\"score\":18.641,\"snippet\":\"... hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] - `sf_shell_outside_sharp`: Box, Shell Outside 1 mm (top taken away), sharp corners ...\"},\n{\"uri\":\"fission180://docs/user/parity/shell-draft-scale.md#shell-modify--shell\",\"path\":\"user/parity/shell-draft-scale.md\",\"anchor\":\"shell-modify--shell\",\"document\":\"Parity spec: Shell, Draft and Scale (outline 7.6)\",\"section\":\"Shell (MODIFY > Shell)\",\"score\":17.4,\"snippet\":\"... and without an error (found by plastic-1): `shelling.build` treats a wall that comes back as the part itself as a failure. Scenario `shell_draft_qa_sharp` | | A box with rounded edges, open where a round meets the opening smoothly (rounded top ...\"},\n{\"uri\":\"fission180://docs/reference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls\",\"path\":\"reference/shell.md\",\"anchor\":\"example-1-hollow-the-plate-open-at-the-top-2-mm-walls\",\"document\":\"`shell`: Shell\",\"section\":\"Example 1: hollow the plate, open at the top, 2 mm walls\",\"score\":17.183,\"snippet\":\"... \\\"geometry\\\": [{\\\"rect\\\": [0, 0, 60, 40], \\\"name\\\": \\\"base\\\"}]}}, {\\\"tool\\\": \\\"extrude\\\", \\\"args\\\": {\\\"profile\\\": \\\"Sketch1\\\", \\\"distance\\\": 10}} ] ``` The call: ```json {\\\"tool\\\": \\\"shell\\\", \\\"args\\\": {\\\"faces\\\": {\\\"normal\\\": [0, 0, 1], \\\"at\\\": {\\\"axis\\\": \\\"z\\\", \\\"value\\\": \\\"max\\\"}, \\\"count\\\": 1}, \\\"thickness\\\": 2}} ``` The answer: ...\"}],\n\"total\":1210}",
    "is_error": false
   }
  },
@@ -7068,7 +7068,7 @@
   },
   "note": "examples of a flange with holes around a circle",
   "answer": {
-   "text": "3 of 158 examples (read one with docs_read and its uri; a golden model's steps are design steps, the tools that build them are listed):\n{\"results\":[\n{\"kind\":\"recipe\",\"id\":\"flange-bolt-pattern\",\"title\":\"Recipe: flange with a bolt circle\",\"tags\":[\"flange\",\"bolt-pattern\",\"pcd\",\"revolve\",\"hole\",\"circular_pattern\",\"fillet\",\"chamfer\",\"turned-part\"],\"ops\":[],\"tools\":[\"new_design\",\"create_sketch\",\"revolve\",\"hole\",\"undo\",\"circular_pattern\",\"query_geometry\",\"fillet\",\"chamfer\",\"diff_design\",\"check_design\",\"inspect_design\"],\"note\":\"A pipe flange: a 100 mm disc, 10 mm thick, with a 40 mm hub 30 mm tall, a 20 mm bore, a\",\"calls\":14,\"uri\":\"fission180://docs/recipes/flange-bolt-pattern.md\",\"score\":17.309},\n{\"kind\":\"golden\",\"id\":\"pattern_circ_faces_bolt_circle\",\"title\":\"Disc r40x10: the wall of a hole r4 patterned around Z, Full, 6 (Pattern Type Faces)\",\"tags\":[\"pattern\",\"circular\",\"faces\",\"fusion-dialog\"],\"ops\":[\"sketch\",\"extrude\",\"circular_pattern\"],\"tools\":[\"create_sketch\",\"extrude\",\"circular_pattern\"],\"note\":\"The picked wall is closed with the top and bottom faces into the hole's cylinder, which is cut at 60 degree steps. V = pi*40^2*10 - 6*pi*4^2*10; A = 2*1600pi + 2pi*40*10 - 12*16pi + 6*2pi*4*10 (same as flange_polar_holes).\",\"known_gap\":false,\"uri\":\"fission180://examples/golden/pattern_circ_faces_bolt_circle\",\"score\":13.214},\n{\"kind\":\"recipe\",\"id\":\"threaded-fastener\",\"title\":\"Recipe: threaded fastener (hex bolt M8 x 30)\",\"tags\":[\"bolt\",\"screw\",\"fastener\",\"thread\",\"hexagon\",\"polygon\",\"chamfer\",\"modeled-thread\"],\"ops\":[],\"tools\":[\"new_design\",\"create_sketch\",\"extrude\",\"chamfer\",\"inspect_design\",\"thread\",\"diff_design\",\"check_design\"],\"note\":\"A hex head bolt M8 x 30: a 13 mm across-flats head 5.3 mm high (ISO 4017), a 30 mm shank\",\"calls\":10,\"uri\":\"fission180://docs/recipes/threaded-fastener.md\",\"score\":9.175}],\n\"total\":158}",
+   "text": "3 of 160 examples, best first (docs_read with its path gives all its calls); more with limit:\n- recipes/flange-bolt-pattern.md: flange with a bolt circle. A pipe flange: a 100 mm disc, 10 mm thick, with a 40 mm hub 30 mm tall, a 20 mm bore, a 3 mm fillet where the hub meets the disc, and six 9 mm bolt holes (for M8) on a. Tools: create_sketch, revolve, hole, undo, circular_pattern, query_geometry, fillet, chamfer, ...\n- recipes/threaded-fastener.md: threaded fastener (hex bolt M8 x 30). A hex head bolt M8 x 30: a 13 mm across-flats head 5.3 mm high (ISO 4017), a 30 mm shank of 8 mm with a 0.8 mm chamfer at its end, and a real (modeled) M8 x 1.25 thread. Tools: create_sketch, extrude, chamfer, thread, diff_design\n- golden/pattern_circ_faces_bolt_circle: Disc r40x10: the wall of a hole r4 patterned around Z, Full, 6 (Pattern Type Faces). The picked wall is closed with the top and bottom faces into the hole's cylinder, which is cut at 60 degree steps. Tools: create_sketch, extrude, circular_pattern",
    "is_error": false
   }
  },
@@ -7692,7 +7692,7 @@
   "args": {},
   "note": "solve it",
   "answer": {
-   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.5 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.",
+   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.8 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.",
    "is_error": false
   }
  },
@@ -7791,7 +7791,7 @@
   },
   "note": "three results and the verdict",
   "answer": {
-   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.4,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
+   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.7,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
    "is_error": false
   }
  },
@@ -7924,7 +7924,7 @@
   },
   "note": "the imported plate becomes the reference; Body002 is made for the rebuild",
   "answer": {
-   "text": "Done: AI: Start rebuild of Body001. Body1 is the reference now (id 'RebuildReference': frozen, drawn faint; 7 faces, 23497.35 mm3, 60 x 40 x 10 mm). The new empty body 'Body1 (rebuilt)' is active: build the rebuild there. Its id is 'Body002'. Next: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature, finish_rebuild when it says done. The body's size and place are as before.",
+   "text": "Done: AI: Start rebuild of Body001. plate is the reference now (id 'RebuildReference': frozen, drawn faint; 7 faces, 23497.35 mm3, 60 x 40 x 10 mm). The new empty body 'plate (rebuilt)' is active: build the rebuild there. Its id is 'Body002'. Next: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature, finish_rebuild when it says done. The body's size and place are as before.",
    "is_error": false
   }
  },
@@ -8014,7 +8014,7 @@
   "args": {},
   "note": "the plate's features and a plan of tool calls",
   "answer": {
-   "text": "Body1, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in the active body 'Body1 (rebuilt)', compare_to_reference after each feature.\n{\"reference\":\"RebuildReference\",\n\"original\":\"Body1\",\n\"original_kind\":\"body\",\n\"rebuilt\":\"Body002\",\n\"coordinates\":\"design\",\n\"summary\":{\"volume\":23497.345175,\"area\":6950.796447,\"bbox\":[0,0,0,60,40,10],\"size\":[60,40,10],\"solids\":1,\"faces\":7,\"edges\":15,\"surfaces\":{\"plane\":6,\"cylinder\":1}},\n\"base\":{\"kind\":\"extrude\",\n\"plane\":\"XY\",\n\"direction\":\"Z\",\n\"offset\":0,\n\"distance\":10,\n\"from\":0,\n\"to\":10,\n\"profile\":[[{\"line\":[0,40,0,0]},{\"line\":[0,0,60,0]},{\"line\":[60,0,60,40]},{\"line\":[60,40,0,40]}]],\n\"profile_words\":\"rectangle 60 x 40\",\n\"levels\":[0,10],\n\"steps\":[1,2]},\n\"features\":[{\"id\":\"F1\",\"kind\":\"hole\",\"diameter\":8,\"through\":true,\"axis\":[0,0,-1],\"start\":[30,20,10],\"steps\":[3,4],\"face_count\":1}],\n\"plan\":[\n{\"step\":1,\"tool\":\"create_sketch\",\"args\":{\"plane\":\"XY\",\"geometry\":[{\"rect\":[0,0,60,40],\"name\":\"base\"}],\"name\":\"Base outline\"},\"why\":\"The base profile (rectangle 60 x 40) on the XY plane.\",\"features\":[],\"id\":\"Sketch1\"},\n{\"step\":2,\"tool\":\"extrude\",\"args\":{\"profile\":\"Sketch1\",\"distance\":10},\"why\":\"Extrude it 10 mm: the base shape.\",\"features\":[],\"id\":\"Extrude1\",\"uses\":{\"profile\":1}},\n{\"step\":3,\"tool\":\"create_sketch\",\"args\":{\"plane\":\"XY\",\"offset\":10,\"geometry\":[{\"circle\":[30,20,4],\"name\":\"hole\"}],\"face\":{\"normal\":[0,0,1],\"at\":{\"axis\":\"z\",\"value\":10},\"count\":1},\"name\":\"Hole centres\"},\"why\":\"The centre of the hole d 8 on the XY plane at 10 mm, where the hole starts, on that face (it follows the face).\",\"features\":[],\"id\":\"Sketch2\"},\n{\"step\":4,\"tool\":\"hole\",\"args\":{\"sketch\":\"Sketch2\",\"diameter\":8,\"through_all\":true},\"why\":\"Drill the hole d 8 through the part.\",\"features\":[\"F1\"],\"id\":\"Hole1\",\"uses\":{\"sketch\":3}}],\n\"unrecognized\":[],\n\"confidence\":1,\n\"notes\":[]}",
+   "text": "plate, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in the active body 'plate (rebuilt)', compare_to_reference after each feature.\n{\"reference\":\"RebuildReference\",\n\"original\":\"plate\",\n\"original_kind\":\"body\",\n\"rebuilt\":\"Body002\",\n\"coordinates\":\"design\",\n\"summary\":{\"volume\":23497.345175,\"area\":6950.796447,\"bbox\":[0,0,0,60,40,10],\"size\":[60,40,10],\"solids\":1,\"faces\":7,\"edges\":15,\"surfaces\":{\"plane\":6,\"cylinder\":1}},\n\"base\":{\"kind\":\"extrude\",\n\"plane\":\"XY\",\n\"direction\":\"Z\",\n\"offset\":0,\n\"distance\":10,\n\"from\":0,\n\"to\":10,\n\"profile\":[[{\"line\":[0,40,0,0]},{\"line\":[0,0,60,0]},{\"line\":[60,0,60,40]},{\"line\":[60,40,0,40]}]],\n\"profile_words\":\"rectangle 60 x 40\",\n\"levels\":[0,10],\n\"steps\":[1,2]},\n\"features\":[{\"id\":\"F1\",\"kind\":\"hole\",\"diameter\":8,\"through\":true,\"axis\":[0,0,-1],\"start\":[30,20,10],\"steps\":[3,4],\"face_count\":1}],\n\"plan\":[\n{\"step\":1,\"tool\":\"create_sketch\",\"args\":{\"plane\":\"XY\",\"geometry\":[{\"rect\":[0,0,60,40],\"name\":\"base\"}],\"name\":\"Base outline\"},\"why\":\"The base profile (rectangle 60 x 40) on the XY plane.\",\"features\":[],\"id\":\"Sketch1\"},\n{\"step\":2,\"tool\":\"extrude\",\"args\":{\"profile\":\"Sketch1\",\"distance\":10},\"why\":\"Extrude it 10 mm: the base shape.\",\"features\":[],\"id\":\"Extrude1\",\"uses\":{\"profile\":1}},\n{\"step\":3,\"tool\":\"create_sketch\",\"args\":{\"plane\":\"XY\",\"offset\":10,\"geometry\":[{\"circle\":[30,20,4],\"name\":\"hole\"}],\"face\":{\"normal\":[0,0,1],\"at\":{\"axis\":\"z\",\"value\":10},\"count\":1},\"name\":\"Hole centres\"},\"why\":\"The centre of the hole d 8 on the XY plane at 10 mm, where the hole starts, on that face (it follows the face).\",\"features\":[],\"id\":\"Sketch2\"},\n{\"step\":4,\"tool\":\"hole\",\"args\":{\"sketch\":\"Sketch2\",\"diameter\":8,\"through_all\":true},\"why\":\"Drill the hole d 8 through the part.\",\"features\":[\"F1\"],\"id\":\"Hole1\",\"uses\":{\"sketch\":3}}],\n\"unrecognized\":[],\n\"confidence\":1,\n\"notes\":[]}",
    "is_error": false
   }
  },
@@ -8264,7 +8264,7 @@
   "args": {},
   "note": "the rebuild matches: it takes the original's name and place",
   "answer": {
-   "text": "Done: AI: Finish rebuild. Body1 is now the rebuilt part (id 'Body002') with 4 timeline steps; the original was deleted, the reference removed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
+   "text": "Done: AI: Finish rebuild. plate is now the rebuilt part (id 'Body002') with 4 timeline steps; the original was deleted, the reference removed. Bodies now: plate: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -10805,7 +10805,7 @@
   },
   "note": "the program for a Grbl router, checked",
   "answer": {
-   "text": "Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 110 lines, 2 operations): the checker found no problem in the program itself, but read this first: 2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.\n{\"file\":\"/home/me/fission180/plate.nc\",\n\"post\":\"Grbl\",\n\"units\":\"mm\",\n\"program\":\"1001\",\n\"operations\":[\"Face1\",\"2D Contour1\"],\n\"check\":{\"problems\":[],\n\"notes\":[\"2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps.\"],\n\"units\":\"mm\",\n\"min_z\":-11,\n\"max_z\":15,\n\"bounds_xy\":[-1,-1,111,65],\n\"tools\":[],\n\"lines\":110}}",
+   "text": "Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 84 lines, 2 operations): the checker found no problem in the program itself, but read this first: 2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.\n{\"file\":\"/home/me/fission180/plate.nc\",\n\"files\":[\"/home/me/fission180/plate.nc\"],\n\"post\":\"Grbl\",\n\"units\":\"mm\",\n\"program\":\"1001\",\n\"operations\":[\"Face1\",\"2D Contour1\"],\n\"check\":{\"problems\":[],\n\"notes\":[\"The program stops (M0) for each tool, but Grbl does not know how long a tool is: the next one must reach exactly as low as the one before. Easier: Split File > One file for each tool, and set Z zero before each file.\",\"2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps.\"],\n\"units\":\"mm\",\n\"min_z\":-11,\n\"max_z\":15,\n\"bounds_xy\":[-1,-1,111,65],\n\"tools\":[],\n\"lines\":84}}",
    "is_error": false
   }
  },
@@ -11775,7 +11775,7 @@
   },
   "note": "the route, the questions and the cost for a mesh",
   "answer": {
-   "text": "Plan: turn the mesh into a solid (mesh 'plate': 208 triangles).\nRoute: inspect_mesh -> mesh_prepare (if needed) -> convert_mesh -> check_design; under a second in all.\nAsk the person first, in one message (2 questions, with the defaults): (1) Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough? (2) Keep the original (hidden in the design) or replace it?\nNext: inspect_mesh (its arguments: next.args).\n{\"goals\":[{\"id\":\"mesh_to_solid\",\"goal\":\"turn the mesh into a solid\"}],\n\"workspaces\":[{\"workspace\":\"design\",\"title\":\"DESIGN\",\"tab\":\"mesh\"}],\n\"route\":[\n{\"step\":1,\"tool\":\"inspect_mesh\",\"why\":\"how many triangles, closed or open, flipped or loose triangles: what to repair first\",\"args\":{\"body\":\"MeshBody\"}},\n{\"step\":2,\"tool\":\"mesh_prepare\",\"why\":\"repair: close holes, turn flipped triangles, drop loose pieces\",\"args\":{\"body\":\"MeshBody\",\"kind\":\"repair\"},\"when\":\"only when inspect_mesh says it is open or broken\"},\n{\"step\":3,\"tool\":\"convert_mesh\",\"why\":\"one call: the closed mesh becomes a solid body (prismatic merges the triangles that lie in one plane into single faces; faceted keeps one face per triangle)\",\"args\":{\"body\":\"MeshBody\",\"method\":\"prismatic\"}},\n{\"step\":4,\"tool\":\"check_design\",\"why\":\"one valid, closed solid\"}],\n\"ask_first\":[\n{\"id\":\"editable\",\"question\":\"Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough?\",\"default\":\"a solid now; a timeline can still be made from it later\"},\n{\"id\":\"keep_original\",\"question\":\"Keep the original (hidden in the design) or replace it?\",\"default\":\"keep it, hidden\"}],\n\"cost\":{\"about\":\"under a second\"},\n\"avoid\":[\"Never copy a mesh facet by facet (or triangle by triangle) into sketches and features: thousands of calls for a worse result. convert_mesh makes the solid in one call.\"],\n\"about\":{\"id\":\"MeshBody\",\"label\":\"plate\",\"kind\":\"mesh\",\"triangles\":208,\"closed\":true},\n\"next\":{\"tool\":\"inspect_mesh\",\"args\":{\"body\":\"MeshBody\"}},\n\"design\":{\"open\":true,\"name\":\"Relic\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[{\"id\":\"MeshBody\",\"label\":\"plate\",\"triangles\":208,\"closed\":true}],\"solids\":[]}}",
+   "text": "Plan: turn the mesh into a solid (mesh 'plate': 208 triangles).\nRoute: inspect_mesh -> mesh_prepare (if needed) -> convert_mesh -> check_design; under a second in all.\n(Guessed from the request's words: where it does not fit them, follow the request.)\nNot said yet: ask the person in one message, or take the default and say so (2 questions): (1) Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough? (2) Keep the original (hidden in the design) or replace it?\nNext: inspect_mesh (its arguments: next.args).\n{\"goals\":[{\"id\":\"mesh_to_solid\",\"goal\":\"turn the mesh into a solid\"}],\n\"workspaces\":[{\"workspace\":\"design\",\"title\":\"DESIGN\",\"tab\":\"mesh\"}],\n\"route\":[\n{\"step\":1,\"tool\":\"inspect_mesh\",\"why\":\"how many triangles, closed or open, flipped or loose triangles: what to repair first\",\"args\":{\"body\":\"MeshBody\"}},\n{\"step\":2,\"tool\":\"mesh_prepare\",\"why\":\"repair: close holes, turn flipped triangles, drop loose pieces\",\"args\":{\"body\":\"MeshBody\",\"kind\":\"repair\"},\"when\":\"only when inspect_mesh says it is open or broken\"},\n{\"step\":3,\"tool\":\"convert_mesh\",\"why\":\"one call: the closed mesh becomes a solid body (prismatic merges the triangles that lie in one plane into single faces; faceted keeps one face per triangle)\",\"args\":{\"body\":\"MeshBody\",\"method\":\"prismatic\"}},\n{\"step\":4,\"tool\":\"check_design\",\"why\":\"one valid, closed solid\"}],\n\"ask_first\":[\n{\"id\":\"editable\",\"question\":\"Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough?\",\"default\":\"a solid now; a timeline can still be made from it later\"},\n{\"id\":\"keep_original\",\"question\":\"Keep the original (hidden in the design) or replace it?\",\"default\":\"keep it, hidden\"}],\n\"cost\":{\"about\":\"under a second\"},\n\"avoid\":[\"Never copy a mesh facet by facet (or triangle by triangle) into sketches and features: thousands of calls for a worse result. convert_mesh makes the solid in one call.\"],\n\"about\":{\"id\":\"MeshBody\",\"label\":\"plate\",\"kind\":\"mesh\",\"triangles\":208,\"closed\":true},\n\"next\":{\"tool\":\"inspect_mesh\",\"args\":{\"body\":\"MeshBody\"}},\n\"design\":{\"open\":true,\"name\":\"Relic\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[{\"id\":\"MeshBody\",\"label\":\"plate\",\"triangles\":208,\"closed\":true}],\"solids\":[]}}",
    "is_error": false
   }
  },
@@ -11818,7 +11818,7 @@
   },
   "note": "a Static Stress study, planned",
   "answer": {
-   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\nAsk the person first, in one message (4 questions, with the defaults): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"}},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Fission 180 has Static Stress studies (linear, small deformation): no modal, thermal, buckling or drop tests.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
+   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\n(Guessed from the request's words: where it does not fit them, follow the request.)\nNot said yet: ask the person in one message, or take the default and say so (4 questions): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"}},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Fission 180 has Static Stress studies (linear, small deformation): no modal, thermal, buckling or drop tests.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
    "is_error": false
   }
  },
@@ -12158,7 +12158,7 @@
   "args": {},
   "note": "the mesh, without solving",
   "answer": {
-   "text": "Done: Study 1 - Static Stress meshed (took 0.3 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.3,\n\"shown\":false}",
+   "text": "Done: Study 1 - Static Stress meshed (took 0.2 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.2,\n\"shown\":false}",
    "is_error": false
   }
  },
@@ -12562,7 +12562,7 @@
   },
   "note": "a 1/8 in single-flute end mill in the Local library, tool 12",
   "answer": {
-   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\"library\":\"local:Local\",\n\"tool\":{\"id\":\"2e1bf47d-b9cf-4b60-8103-b5363fe1b69c\",\n\"name\":\"3.175 mm flat end mill\",\n\"number\":12,\n\"type\":\"flat\",\n\"title\":\"Flat end mill\",\n\"diameter\":3.175,\n\"flutes\":1,\n\"flute_length\":9.525,\n\"overall_length\":38,\n\"unit\":\"mm\",\n\"cutting\":{\"spindle_speed\":20050,\"cutting_feed\":510,\"leadin_feed\":510,\"plunge_feed\":170,\"ramp_feed\":260,\"stepdown\":1.587,\"stepover\":1.27,\"coolant\":\"disabled\"}}}",
+   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\"library\":\"local:Local\",\n\"tool\":{\"id\":\"cf46c972-54af-4bf1-be1c-4baf4aa1283a\",\n\"name\":\"3.175 mm flat end mill\",\n\"number\":12,\n\"type\":\"flat\",\n\"title\":\"Flat end mill\",\n\"diameter\":3.175,\n\"flutes\":1,\n\"flute_length\":9.525,\n\"overall_length\":38,\n\"unit\":\"mm\",\n\"cutting\":{\"spindle_speed\":20050,\"cutting_feed\":510,\"leadin_feed\":510,\"plunge_feed\":170,\"ramp_feed\":260,\"stepdown\":1.587,\"stepover\":1.27,\"coolant\":\"disabled\"}}}",
    "is_error": false
   }
  },
@@ -14658,7 +14658,7 @@
   },
   "note": "the follower rides on the cam: drive_joint the cam and it goes up and down",
   "answer": {
-   "text": "Done: 'Tangent Relationship 1' (id 'Tangent'): Follower and Cam touch and stay touching. Follower at [0, -10, 0]; Cam at [0, 0, 0]. Bodies now: Body1: 32000 mm3, 80 x 80 x 5 mm from (-40, -40, 0); Body1: 1884.96 mm3, 20 x 20 x 6 mm from (-6, -10, 5); Body1: 3000 mm3, 50 x 10 x 6 mm from (-25, 10, 5).",
+   "text": "Done: 'Tangent Relationship 1' (id 'Tangent'): Follower and Cam touch and stay touching. Follower at [0, -10, 0]; Cam at [0, 0, 0]. Bodies now: Body1 of Base: 32000 mm3, 80 x 80 x 5 mm from (-40, -40, 0); Body1 of Cam: 1884.96 mm3, 20 x 20 x 6 mm from (-6, -10, 5); Body1 of Follower: 3000 mm3, 50 x 10 x 6 mm from (-25, 10, 5).",
    "is_error": false
   }
  },
@@ -15215,7 +15215,7 @@
   },
   "note": "a second pin in the other hole, joined like the first",
   "answer": {
-   "text": "Done: 1 duplicate of Pin joined like Rigid 1: Pin:2 (id Component004) at [0, -60, 0]. Bodies now: Body1: 100.531 mm3, 4 x 4 x 8 mm from (78, -32, 10); 4 others as before.",
+   "text": "Done: 1 duplicate of Pin joined like Rigid 1: Pin:2 (id Component004) at [0, -60, 0]. Bodies now: Body1 of Pin:2: 100.531 mm3, 4 x 4 x 8 mm from (78, -32, 10); 4 others as before.",
    "is_error": false
   }
  },
@@ -15815,7 +15815,7 @@
   "args": {},
   "note": "everything computed again",
   "answer": {
-   "text": "Compute All: 4 steps in 0.0 s, all computed. The body's size and place are as before.",
+   "text": "Compute All: 4 steps in 0.1 s, all computed. The body's size and place are as before.",
    "is_error": false
   }
  },
@@ -15884,7 +15884,7 @@
   },
   "note": "the faces without draft for a mould opening along Z",
   "answer": {
-   "text": "Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.\n{\"pull\":[0,0,1],\n\"draft_min_deg\":1,\n\"draft_ok_deg\":3,\n\"classes\":{\"along\":\"draft >= draft_ok along the pull (green)\",\n\"against\":\"draft >= draft_ok against the pull: the other mould half (blue)\",\n\"under_min\":\"|draft| < draft_min: no draft, will not release (red)\",\n\"between\":\"draft_min <= |draft| < draft_ok (yellow)\"},\n\"bodies\":[\n{\"body\":\"Body\",\n\"label\":\"Body1\",\n\"faces_by_worst_class\":{\"along\":1,\"against\":1,\"under_min\":5,\"between\":0},\n\"area_mm2_by_class\":{\"along\":2349.735,\"against\":2349.735,\"under_min\":2251.327,\"between\":0},\n\"flagged_faces\":[\n{\"face\":\"Face1\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,-1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face6\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face2\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[-1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face3\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face7\",\"type\":\"cylinder\",\"area_mm2\":251.327,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"cylinder\",\"radius\":4,\"count\":1,\"body\":\"Body\"}}],\n\"more\":0}],\n\"kind\":\"draft\",\n\"seconds\":0.017}",
+   "text": "Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.\n{\"pull\":[0,0,1],\n\"draft_min_deg\":1,\n\"draft_ok_deg\":3,\n\"classes\":{\"along\":\"draft >= draft_ok along the pull (green)\",\n\"against\":\"draft >= draft_ok against the pull: the other mould half (blue)\",\n\"under_min\":\"|draft| < draft_min: no draft, will not release (red)\",\n\"between\":\"draft_min <= |draft| < draft_ok (yellow)\"},\n\"bodies\":[\n{\"body\":\"Body\",\n\"label\":\"Body1\",\n\"faces_by_worst_class\":{\"along\":1,\"against\":1,\"under_min\":5,\"between\":0},\n\"area_mm2_by_class\":{\"along\":2349.735,\"against\":2349.735,\"under_min\":2251.327,\"between\":0},\n\"flagged_faces\":[\n{\"face\":\"Face1\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,-1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face6\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face2\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[-1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face3\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face7\",\"type\":\"cylinder\",\"area_mm2\":251.327,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"cylinder\",\"radius\":4,\"count\":1,\"body\":\"Body\"}}],\n\"more\":0}],\n\"kind\":\"draft\",\n\"seconds\":0.016}",
    "is_error": false
   }
  },

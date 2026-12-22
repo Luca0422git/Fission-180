@@ -82,6 +82,66 @@ def activate(ctx, args):
 
 
 # -- joints -------------------------------------------------------------------------------------
+def _body_with(side, found):
+    """Which of a component's bodies a side means: the one its selector (or corner) picks one
+    element of, else the first."""
+    from ... import joints
+    from ..ops import selectors
+
+    if len(found) == 1:
+        return found[0]
+    for body in found:
+        try:
+            shape, _local = joints.geometry(body)
+            if "vertex" in side:
+                probe, place = App.Vector(*side["vertex"]), body.getGlobalPlacement()
+                if any((place.multVec(v.Point) - probe).Length < 1e-6 for v in shape.Vertexes):
+                    return body
+                continue
+            kind = "faces" if "face" in side else "edges"
+            names = selectors.select(shape, side["face" if "face" in side else "edge"], kind)
+            if len(_one_of(shape, names)) == 1:
+                return body
+        except Exception:
+            continue
+    return found[0]
+
+
+def _one_of(shape, names):
+    """The names, or only the first when all are pieces of one round edge or one round face: a
+    STEP file often has a hole in halves, and either half gives the same middle and axis."""
+    if len(names) < 2:
+        return names
+    first = None
+    try:
+        for name in names:
+            piece = shape.getElement(name)
+            round_one = piece.Surface if name.startswith("Face") else piece.Curve
+            if round_one.TypeId not in ("Part::GeomCircle", "Part::GeomCylinder"):
+                return names
+            axis, middle = App.Vector(round_one.Axis).normalize(), App.Vector(round_one.Center)
+            if first is None:
+                first = (round_one.TypeId, round_one.Radius, axis, middle)
+                continue
+            apart = middle - first[3]
+            if round_one.TypeId == "Part::GeomCylinder":
+                apart = apart - first[2] * apart.dot(first[2])
+            if (
+                round_one.TypeId != first[0]
+                or abs(round_one.Radius - first[1]) > 1e-6
+                or abs(abs(axis.dot(first[2])) - 1.0) > 1e-9
+                or apart.Length > 1e-6
+            ):
+                return names
+    except Exception:
+        return names
+    return names[:1]
+
+
+# a snap point by another word: the middle of a round edge is its "circle", of a line "midpoint"
+_SAME_SNAP = {"centre": ("circle", "midpoint"), "circle": ("centre",), "midpoint": ("centre",)}
+
+
 def _part_and_pick(ctx, side, what):
     from ... import bodies, components, joints
     from ..ops import selectors
@@ -108,21 +168,25 @@ def _part_and_pick(ctx, side, what):
     if components.is_component(part):
         body = obj if bodies.is_body(obj) else None
         if body is None:
-            found = [
+            found = [  # (not a body a join used up: blind round 1, "Box" for the box's body)
                 b
-                for b in components.bodies_in(obj.Document, part, recursive=True)
+                for b in components.present_bodies_in(obj.Document, part, recursive=True)
                 if bodies.has_solid(b)
             ]
             if not found:
                 raise UserError("%s: %s has no solid body." % (what, part.Label))
-            body = found[0]
+            body = _body_with(side, found)
     else:
         body = obj if bodies.is_body(obj) else bodies.body_of(obj) or part
     shape, _local = joints.geometry(body)
     element = ""
     if "face" in side or "edge" in side:
         kind = "faces" if "face" in side else "edges"
-        names = selectors.select(shape, side["face" if "face" in side else "edge"], kind)
+        picked = dict(side["face" if "face" in side else "edge"])
+        wanted = picked.pop("count", None)  # (the pieces of one round edge count as one)
+        names = _one_of(shape, selectors.select(shape, picked, kind))
+        if len(names) != 1 and wanted is not None:
+            names = selectors.select(shape, dict(picked, count=wanted), kind)
         if len(names) != 1:
             raise UserError(
                 "%s: the selector must pick one element of %s (it picked %d)."
@@ -147,7 +211,9 @@ def _part_and_pick(ctx, side, what):
     if not snaps:
         raise UserError("%s: no snap point on that element." % what)
     if "snap" in side:
-        wanted = [s for s in snaps if s["kind"] == side["snap"]]
+        wanted = []
+        for word in (side["snap"],) + _SAME_SNAP.get(side["snap"], ()):
+            wanted = wanted or [s for s in snaps if s["kind"] == word]
         if not wanted:
             raise UserError(
                 "%s: that element has no %s snap (it has %s)."

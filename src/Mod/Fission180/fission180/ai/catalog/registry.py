@@ -7,6 +7,7 @@ of its own) or is an action the executor does itself (fission180/ai/actions). Pu
 """
 
 import copy
+import re
 
 from . import kit
 
@@ -145,6 +146,19 @@ def define(
     TOOLS.append(entry)
     BY_NAME[name] = entry
     return entry
+
+
+_APPS_NAME = re.compile(r"^(?:mcp__[\w-]*?fission[\w-]*?__|fission[ _-]?180[:./ ]+)", re.I)
+
+
+def bare(name):
+    """A tool's name as Fission 180 has it, from the one an AI app shows it under
+    ("mcp__fission180__extrude": Claude Code; blind round 1). Anything else as it is."""
+    if isinstance(name, str) and name not in BY_NAME:
+        rest = _APPS_NAME.sub("", name.strip())
+        if rest in BY_NAME:
+            return rest
+    return name
 
 
 def example(args, note):

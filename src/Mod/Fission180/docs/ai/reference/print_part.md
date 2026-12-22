@@ -28,7 +28,6 @@ A plain sentence, then JSON with: `file`, `format`, `unit`, `triangles`, `bodies
 ## Errors
 
 - Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
-- Called without arguments, the arguments are refused before anything runs: `Not done: send_to "file" needs path: where to save the print file.`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 
@@ -68,5 +67,6 @@ Saved /home/me/fission180/Body1.3mf (3MF, 12 triangles, in mm). Every body is wa
 
 ## See also
 
+- Recipe: [pen cup for the 3D printer](fission180://docs/recipes/pen-cup.md)
 - Recipe: [a plastic enclosure with bosses, a lip and a snap fit (PLASTIC)](fission180://docs/recipes/plastic-enclosure.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

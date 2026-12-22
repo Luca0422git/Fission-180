@@ -306,7 +306,12 @@ class ManagePanel(Panel):
             button = QtWidgets.QPushButton(text)
             button.setObjectName("Fission180Plastic_" + key)
             button.clicked.connect(lambda _=False, k=key: self._button(k))
-            buttons.addWidget(button, i // 4, i % 4)
+            # (the long names two in a row under the four short ones: four wide columns made the
+            # dialog 62 pixels wider than its panel, its right end outside the window)
+            if i < 4:
+                buttons.addWidget(button, 0, i)
+            else:
+                buttons.addWidget(button, 1 + (i - 4) // 2, 2 * (i % 2), 1, 2)
             self.buttons[key] = button
         form.addRow(row)
         self.editor = QtWidgets.QGroupBox("Edit Plastic Rule")

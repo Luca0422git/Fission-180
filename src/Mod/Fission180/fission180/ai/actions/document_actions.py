@@ -104,6 +104,21 @@ def redo(ctx, args):
 
 
 # -- saving -----------------------------------------------------------------------------------
+def usual_folder(doc=None):
+    """Where a file goes when nobody named a folder: beside the design, else the person's
+    Documents, else their home (blind round 1: no text said where to save)."""
+    if doc is not None and doc.FileName:
+        return os.path.dirname(doc.FileName)
+    home = os.path.expanduser("~")
+    documents = os.path.join(home, "Documents")
+    return documents if os.path.isdir(documents) else home
+
+
+def _file_name(label):
+    """A design's name as a file's (without what a file name cannot have)."""
+    return "".join(c for c in str(label) if c.isalnum() or c in " -_.").strip(" .")
+
+
 @action("save")
 def save(ctx, args):
     from ... import versions
@@ -113,8 +128,9 @@ def save(ctx, args):
     if not path:
         if not doc.FileName:
             raise UserError(
-                "This design has never been saved: give a path ending in .FCStd, or the person "
-                "saves it in Fission 180."
+                "This design has never been saved: give path, e.g. %s (or the person saves it in "
+                "Fission 180)."
+                % os.path.join(usual_folder(doc), "%s.FCStd" % (_file_name(doc.Label) or "Design"))
             )
         written = ctx.host.save(doc, None)
         executor.MODIFIED.discard(doc.Name)

@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The AI's steps while the body worked in holds only a sketch (the active one in the window, or
+the one its last sketch went into: a Boundary Fill's, a path's), in a design opened again, in real
+FreeCAD without a window (Fission180Tests/unit/test_ai_reopened_freecad.py runs it). Shell, Hole
+and others were refused ("there is no solid yet") although the part stood in the next body.
+A block of 40 x 30 x 20; volumes worked out by hand.
+
+Prints "ai reopened OK|BAD <what>" and "ai reopened done <n>"."""
+
+import math
+import os
+import tempfile
+import traceback
+
+import FreeCAD as App
+import Part
+
+os.environ.setdefault("FISSION180_AI_NAMES", "off")
+
+V = App.Vector
+TOP = {"normal": [0, 0, 1]}
+UPRIGHT = {"parallel": [0, 0, 1]}
+BLOCK = 40.0 * 30.0 * 20.0
+_state = {"n": 0}
+
+STEPS = (  # (tool, its arguments, the part's volume afterwards)
+    ("shell", {"faces": TOP, "thickness": 2}, BLOCK - 36 * 26 * 18),
+    ("fillet", {"edges": UPRIGHT, "radius": 3}, BLOCK - (4 - math.pi) * 9 * 20),
+    ("chamfer", {"edges": UPRIGHT, "distance": 3}, BLOCK - 4 * 4.5 * 20),
+    (
+        "hole",
+        {"face": TOP, "at": [20, 15, 20], "diameter": 6, "through_all": True},
+        BLOCK - math.pi * 9 * 20,
+    ),
+    ("press_pull", {"faces": TOP, "distance": 5}, BLOCK + 6000),
+)
+
+
+def _print(ok, what):
+    _state["n"] += 1
+    print("ai reopened %s %s" % ("OK" if ok else "BAD", what), flush=True)
+
+
+def _call(doc, tool, args):
+    from fission180.ai import headless
+    from Fission180Tests.headless import runner
+
+    host = runner.Run(tempfile.mkdtemp()).host
+    host.set_active_body(doc.getObject("Body"))  # the one with the sketch
+    return headless.call(tool, args, host)
+
+
+def _opened(blocks):
+    """A sketch alone in the first body, `blocks` blocks in bodies of their own; opened."""
+    doc = App.newDocument()
+    first = doc.addObject("PartDesign::Body", "Body")
+    sketch = first.newObject("Sketcher::SketchObject", "Outline")
+    sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(5, 0, 0)), False)
+    for i in range(blocks):
+        body = doc.addObject("PartDesign::Body", "Block%d" % (i + 1))
+        base = body.newObject("PartDesign::Feature", "Base%d" % (i + 1))
+        base.Shape = Part.makeBox(40, 30, 20, V(60 * i, 0, 0))
+        body.Tip = base
+    doc.recompute()
+    path = os.path.join(tempfile.mkdtemp(), "again.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    App.setActiveDocument(doc.Name)
+    return doc
+
+
+def _volumes(doc):
+    from fission180 import bodies
+
+    return [round(b.Shape.Volume, 4) for b in bodies.solid_bodies(doc)]
+
+
+def one_part():
+    for tool, args, want in STEPS:
+        doc = _opened(1)
+        result = _call(doc, tool, args)
+        got = _volumes(doc)
+        ok = not result["is_error"] and len(got) == 1 and abs(got[0] - want) < 0.01
+        said = "" if ok else ": " + result["text"][:300]
+        _print(ok, "%s on the one part: %s (by hand %.4f)%s" % (tool, got, want, said))
+        App.closeDocument(doc.Name)
+
+
+def two_parts():
+    """Which one is meant is asked, by name, and nothing is changed."""
+    for tool, args, _want in STEPS[:1] + STEPS[3:4]:
+        doc = _opened(2)
+        result = _call(doc, tool, args)
+        asked = all(b in result["text"] for b in ("Block1", "Block2", "activate"))
+        _print(result["is_error"] and asked, "%s with two parts asks which: %s" % (tool, asked))
+        _print(_volumes(doc) == [BLOCK, BLOCK], "...and leaves both alone")
+        App.closeDocument(doc.Name)
+
+
+def no_part():
+    doc = _opened(0)
+    result = _call(doc, *STEPS[0][:2])
+    _print(result["is_error"] and "no solid" in result["text"], "nothing to shell is still said")
+    App.closeDocument(doc.Name)
+
+
+CASES = (one_part, two_parts, no_part)
+
+
+def main():
+    for case in CASES:
+        try:
+            case()
+        except Exception:
+            _print(False, "%s: %s" % (case.__name__, traceback.format_exc()[-600:]))
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+    print("ai reopened done %d" % _state["n"], flush=True)
+
+
+if __name__ == "__main__":
+    main()

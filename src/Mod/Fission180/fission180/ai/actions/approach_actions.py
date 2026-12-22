@@ -11,7 +11,7 @@ import time
 import FreeCAD as App
 
 from ... import log, warn
-from .. import approach_core, bridge_core, catalog
+from .. import approach_core, bridge_core, catalog, out_of_date
 from ..executor import UserError, json_result
 from . import action
 
@@ -207,6 +207,7 @@ def design_facts(doc, host):
         except Exception as exc:
             warn("AI: plan_approach %s: %s" % (body.Name, exc))
     facts["solids"] = [s for s in solids if s["base"] != "empty"]
+    facts["red"] = out_of_date.red_steps(doc)
     counts = {"components": 0, "joints": 0, "flat_patterns": 0}
     rebuild = None
     for obj in doc.Objects:
@@ -378,6 +379,8 @@ def _summary(facts):
     for key in ("studies", "setups", "drawings"):
         if facts.get(key):
             out[key] = [r.get("label") or r.get("id") for r in facts[key]]
+    if facts.get("red"):
+        out["failed_steps"] = [r["id"] for r in facts["red"]]
     if facts.get("rebuild"):
         out["rebuild"] = facts["rebuild"]
     if len(facts.get("solids") or []) > 20:

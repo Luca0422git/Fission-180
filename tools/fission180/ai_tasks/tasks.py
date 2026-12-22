@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""What a beginner types: the ten tasks of ../ai_try.py, from easy to hard.
+"""What a beginner types: the tasks of ../ai_try.py, from easy to hard (the last five are the
+hardest).
 
 The texts name no tool of Fission 180 (Fission180Tests/unit/test_ai_try.py) and never say how
-to do it. `vague`: the person gives no sizes, so the AI has to choose them and say which. How
+to do it. `vague`: the person gives no sizes, so the AI has to choose them and say which.
+`design`: open at the start; `file`: a file of theirs that is not in Fission 180 yet. How
 each is checked stands in checks.py, which the one who plays the model must not read."""
 
 TASKS = [
@@ -85,6 +87,57 @@ TASKS = [
         "text": "Make me a small box for spare batteries, with a lid that swings open on a hinge "
         "at the back. The box and the lid are separate parts, and I want to be able to open and "
         "close the lid on the screen.",
+    },
+    {
+        "id": "jar",
+        "area": "thread",
+        "text": "My jar has a screw thread on its neck, M64 x 4, and 12 mm of the neck goes into "
+        "the lid. Make me a lid for it that I can 3D print and really screw on: closed at the "
+        "top, 3 mm thick there, and with walls that are nowhere thinner than 2.5 mm. On the "
+        "outside it needs grooves or ribs all around, so that wet hands can turn it.",
+    },
+    {
+        "id": "hinge",
+        "area": "import",
+        "file": "Hinge.step",
+        "text": "I got this hinge from a shop as a STEP file: two leaves and a pin. Put it in a "
+        "new design and let me open and close it there: one leaf stays where it is, together "
+        "with the pin, and the other leaf turns around the pin, from lying open flat to closed, "
+        "but no further at either end. And the four screw holes are too small: make them 5 mm "
+        "instead of 4 mm.",
+    },
+    {
+        "id": "inches",
+        "area": "sketch",
+        "text": "I measured an old plate and drew it on paper. Please make it, everything in "
+        "inches: 4 long, 2 1/2 wide and 3/8 thick. Seen from above, the top right corner is cut "
+        "off at 45 degrees, 1/2 along both sides, and the bottom right corner is round with a "
+        "radius of 1/2. On the left are two holes of 17/64 right through, both 1/2 from the left "
+        "side, one 3/4 from the bottom and one 3/4 from the top. On the right is a slot right "
+        "through, lying along the length, 1 1/4 long from end to end and 5/16 wide, its middle "
+        "1 1/4 from the right side and halfway up. When I look up a size later, I want to read "
+        "inches.",
+    },
+    {
+        "id": "tinbox",
+        "area": "sheet metal",
+        "text": "I want to fold a box with a lid from sheet steel of 1 mm. The box is 120 mm "
+        "long, 80 mm wide and 40 mm high on the outside and open at the top, and its corners may "
+        "stay open. The lid goes over it as on a shoe box: a flat top with a side of 12 mm "
+        "hanging down all around, and at most half a millimetre of room between the lid and the "
+        "box on each side. Box and lid are two parts, the lid in its place on the box. For the "
+        "laser cutter I need the flat shape of both, as they are before folding.",
+    },
+    {
+        "id": "winch",
+        "area": "assembly",
+        "text": "Make me a model of a small winch: a base plate of 120 x 80 mm, 8 mm thick; two "
+        "uprights, 8 mm thick, standing on it with 60 mm between them; a round shaft of 10 mm "
+        "that goes through both, with its middle 50 mm above the base plate; a round drum of "
+        "40 mm across on the shaft, between the uprights; and a crank at one end of the shaft, "
+        "outside. That makes six parts. When I turn the crank, the shaft and the drum have to "
+        "turn with it, and everything else stands still. I also need a drawing on A4 with a list of all "
+        "the parts.",
     },
 ]
 BY_ID = {task["id"]: task for task in TASKS}

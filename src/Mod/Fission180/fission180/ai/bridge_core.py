@@ -396,12 +396,17 @@ def decode_request(body):
     return data["tool"], args
 
 
-def result(text, image_png_base64=None, is_error=False):
-    return {
+def result(text, image_png_base64=None, is_error=False, earlier_images=None):
+    """earlier_images: the pictures before the last one (run_steps with several renders)."""
+    out = {
         "text": str(text),
         "image_png_base64": image_png_base64 or None,
         "is_error": bool(is_error),
     }
+    earlier = [i for i in earlier_images or [] if i and isinstance(i, str)]
+    if earlier:
+        out["earlier_images"] = earlier
+    return out
 
 
 def error_result(text):
@@ -412,7 +417,12 @@ def encode_result(answer):
     """Bytes for a result dict (as made by result())."""
     answer = answer if isinstance(answer, dict) else {}
     return json.dumps(
-        result(answer.get("text", ""), answer.get("image_png_base64"), answer.get("is_error"))
+        result(
+            answer.get("text", ""),
+            answer.get("image_png_base64"),
+            answer.get("is_error"),
+            answer.get("earlier_images"),
+        )
     ).encode("utf-8")
 
 
@@ -464,7 +474,13 @@ def decode_result(body):
     if not isinstance(data, dict) or "text" not in data:
         return error_result(UNREADABLE)
     image = data.get("image_png_base64")
-    return result(data.get("text"), image if isinstance(image, str) else None, data.get("is_error"))
+    earlier = data.get("earlier_images")
+    return result(
+        data.get("text"),
+        image if isinstance(image, str) else None,
+        data.get("is_error"),
+        earlier if isinstance(earlier, list) else None,
+    )
 
 
 # -- is Fission 180 still running? ---------------------------------------------------------

@@ -204,7 +204,7 @@ G = guess (the Fission 180 choice when the sources are silent).
 
 ### Known gaps
 
-- **Simplify**: simulation models of their own and Replace with Primitives are not built (see
+- **Simplify**: simulation models of their own are not built (see
   "Simplify" below for what is).
 - **Load cases**: New / Clone / Rename / Delete / Activate from the Load Case row's right-click
   menu (double-click activates); the SETUP commands add to the active case; gravity is shared.
@@ -262,7 +262,8 @@ study needs it, so later design changes reach the study by themselves.
 | Remove Features (small rounds, holes, chamfers... by relative size, a count) | The design's steps, ticked to leave them out; and **Find**: every hole, boss and round with a diameter up to a size (a blind hole's floor with it), on imported bodies too. Chamfers and flat pockets are not found by size: tick their step or click their faces |
 | Remove Faces | Click faces |
 | Esc / Finish Simplify | Cancel / OK (one undo step); a Simplify row under the study: double-click edits, Suppress solves with everything again |
-| Replace with Primitives, several simulation models | Not built |
+| Replace with Primitives | Its own dialog (2026-12-22, `simulation_primitives.py`): click bodies, Shape (Box, Cylinder, Sphere), sizes from the smallest shape round the bodies until one is typed; for a cylinder the axis (best fit: X, Y, Z or a cylindrical face's own). One primitive stands for all the picked bodies, with the first one's study material; loads on a place it covers stay, others are refused in words. Follows the design. Simplify's Replaced list takes one out again. Not there: grips in the view, Components with Replace all occurrences, moving the primitive |
+| Several simulation models | Not built |
 
 What goes is drawn red, in the dialog and in SETUP. Constraints and loads stay on the design's
 faces: a face that grows over a hole taken off is loaded whole; a load on something taken off

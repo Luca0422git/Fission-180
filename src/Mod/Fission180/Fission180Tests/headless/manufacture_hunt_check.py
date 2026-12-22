@@ -443,9 +443,10 @@ def _tool_change_stop(cam, core, setup, body, floor):
         len(stops) == 1
         and lines[stops[0] - 2] == "M5"
         and "put in T2 6 mm flat end mill" in lines[stops[0] - 1]
-        and lines[stops[0] + 1].startswith("M3"),
+        and lines[stops[0] + 1].startswith("G0 Z")  # (up, before the spindle turns)
+        and lines[stops[0] + 2].startswith("M3"),
         "Grbl: the program stops for T2 and starts the spindle again",
-        lines[stops[0] - 3 : stops[0] + 2] if stops else "no M0",
+        lines[stops[0] - 3 : stops[0] + 3] if stops else "no M0",
     )
     cam.delete_operation(face)
     cam.delete_operation(pocket)

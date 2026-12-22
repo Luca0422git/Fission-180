@@ -26,7 +26,7 @@ Fusion's Web: a thin wall from open sketch curves; the web grows out of the sket
 | `flip_pull` | boolean |  | `false` |  |  |
 | `thickness_at` | `bottom` \| `top` |  | `"bottom"` |  |  |
 | `fillet` | number or string |  | `0` | >= 0 | fillet radius where it meets the part (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 

@@ -110,6 +110,25 @@ TIPS = {
         ],
         "picture": "sim_simplify.png",
     },
+    "Fission180_SimReplacePrimitives": {
+        "summary": "A plain box, cylinder or sphere instead of bodies, in the study only.",
+        "what": (
+            "For parts whose own stress does not matter: a motor, a bolt with its nut. The "
+            "study solves much faster, and the primitive still pushes on what it touches. The "
+            "design keeps the bodies."
+        ),
+        "steps": [
+            "Click Replace with Primitives (under SIMPLIFY), then the bodies.",
+            "Choose the Shape. Its sizes come from the bodies; type another one to change it.",
+            "Click OK. The Simplify dialog lists it: untick it to have the bodies back.",
+        ],
+        "tips": [
+            "The message says how much bigger the shape is than the bodies: it is that much "
+            "heavier too.",
+            "Several bodies become one shape, made of the first one's study material.",
+        ],
+        "picture": "sim_primitives.png",
+    },
     "Fission180_SimLinearLoad": {
         "summary": "The whole model speeds up in a straight line, and its own mass pushes on it.",
         "what": (

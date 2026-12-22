@@ -7,7 +7,7 @@ It builds the design step(s) `cam_post` (the golden models' step language).
 
 ## What it does
 
-Write a setup's toolpaths as a G-code program for a controller (Fusion's Post Process) and check it. post: grbl (default) | linuxcnc | mach3_mach4 | fanuc | marlin | centroid | smoothie | rrf | refactored_masso_g3; units mm | in; path: the file to write (a full path; a folder: the program's name with the post's extension is added); program / comment: over the setup's own; operations: only these. Toolpaths that are missing or out of date are generated first. Answers the file's path, the operations in it, and the checker's result: problems (sentences: no units, spindle not started before cutting, a sideways rapid below the safe height, a move below the lowest cut or outside the toolpaths' box, no spindle stop), notes, units, lowest and highest Z, the X / Y box, the tools and the number of lines. An empty problems list does not make a program safe for a particular machine. A program must be checked before it runs on a machine: simulate it, read the G-code, make the first run above the part. A file that exists is not replaced unless the person agrees. setup: the setup's id or name (cam_setup answers it; default: the newest setup).
+Write a setup's toolpaths as a G-code program for a controller (Fusion's Post Process) and check it. post: grbl (default) | linuxcnc | mach3_mach4 | fanuc | marlin | centroid | smoothie | rrf | refactored_masso_g3; units mm | in; path: the file to write (a full path; a folder: the program's name with the post's extension is added); program / comment: over the setup's own; operations: only these; split tool: a file for each tool (best for grbl and marlin, which cannot measure a tool's length: Z zero is set before each file); retract G28 | G53: up to the machine's own position between tools (homed machines only). Toolpaths that are missing or out of date are generated first. Answers the file's path, the operations in it, and the checker's result: problems (sentences: no units, spindle not started before cutting, a sideways rapid below the safe height, a move below the lowest cut or outside the toolpaths' box, no spindle stop), notes, units, lowest and highest Z, the X / Y box, the tools and the number of lines. An empty problems list does not make a program safe for a particular machine. A program must be checked before it runs on a machine: simulate it, read the G-code, make the first run above the part. A file that exists is not replaced unless the person agrees. setup: the setup's id or name (cam_setup answers it; default: the newest setup).
 
 ## Arguments
 
@@ -20,11 +20,13 @@ Write a setup's toolpaths as a G-code program for a controller (Fusion's Post Pr
 | `program` | string |  |  |  | the program's name or number (default: the setup's) |
 | `comment` | string |  |  |  | the program's comment (default: the setup's) |
 | `operations` | array of strings |  |  | at least 1 item(s) | only these operations (ids or names) |
+| `split` | `none` \| `tool` |  | `"none"` |  | one file, or one for each tool |
+| `retract` | `clearance` \| `G28` \| `G53` |  | `"clearance"` |  | how the tool goes up at the start, between tools and at the end |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
 
-A plain sentence, then JSON with: `file`, `post`, `units`, `program`, `operations`, `check`. The example below shows a real one.
+A plain sentence, then JSON with: `file`, `files`, `post`, `units`, `program`, `operations`, `check`. The example below shows a real one.
 
 ## Errors
 
@@ -58,20 +60,21 @@ The call:
 The answer:
 
 ```text
-Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 110 lines, 2 operations): the checker found no problem in the program itself, but read this first: 2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.
+Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 84 lines, 2 operations): the checker found no problem in the program itself, but read this first: 2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.
 {"file":"/home/me/fission180/plate.nc",
+"files":["/home/me/fission180/plate.nc"],
 "post":"Grbl",
 "units":"mm",
 "program":"1001",
 "operations":["Face1","2D Contour1"],
 "check":{"problems":[],
-"notes":["2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps."],
+"notes":["The program stops (M0) for each tool, but Grbl does not know how long a tool is: the next one must reach exactly as low as the one before. Easier: Split File > One file for each tool, and set Z zero before each file.","2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps."],
 "units":"mm",
 "min_z":-11,
 "max_z":15,
 "bounds_xy":[-1,-1,111,65],
 "tools":[],
-"lines":110}}
+"lines":84}}
 ```
 
 ## More argument examples

@@ -58,6 +58,18 @@ def _hole(obj):
     return text
 
 
+def _blend_size(obj):
+    """ "radius 10 mm", "1 mm", "1 x 2 mm" or "1 mm at 30 degrees"."""
+    if obj.TypeId == "PartDesign::Fillet":
+        return "radius %s mm" % _num(obj.Radius)
+    kind = str(_of(obj, "ChamferType", ""))
+    if kind == "Two distances":
+        return "%s x %s mm" % (_num(obj.Size), _num(obj.Size2))
+    if kind == "Distance and Angle":
+        return "%s mm at %s degrees" % (_num(obj.Size), _num(obj.Angle))
+    return "%s mm" % _num(obj.Size)
+
+
 # the one size that says most of a step, for the timeline's rows (a new step's answer has it in
 # its title): type -> (property, what it is)
 _SIZE = {
@@ -94,7 +106,7 @@ def words(obj):
             return _hole(obj)
         if type_id in ("PartDesign::Fillet", "PartDesign::Chamfer"):
             count = len([s for s in obj.Base[1] if s.startswith("Edge")])
-            return "%d edge%s" % (count, "" if count == 1 else "s") if count else ""
+            return "%d edge%s, %s" % (count, "" if count == 1 else "s", _blend_size(obj)) if count else ""
     except Exception as exc:
         warn("AI: the words for %s: %s" % (getattr(obj, "Name", "a step"), exc))
     return ""

@@ -23,7 +23,7 @@ Repeat earlier steps (features: their ids, e.g. a cut or a hole). kind rectangul
 | `spacing2` | number or string |  |  |  | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `axis` | `X` \| `Y` \| `Z` |  |  |  |  |
 | `angle` | number | deg | `360` | > 0, <= 360 |  |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 

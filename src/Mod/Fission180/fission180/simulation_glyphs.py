@@ -26,6 +26,7 @@ HOLD = (0.10, 0.62, 0.66)  # constraints: teal
 HOLD_PART = (0.38, 0.78, 0.82)  # a Fixed that holds only some directions
 JOIN = (0.45, 0.55, 0.62)  # bolt and rigid body connectors: steel grey
 GONE = (0.90, 0.16, 0.12)  # faces Simplify takes off: red
+STAND_IN = (0.25, 0.62, 0.86)  # what stands in for a body (Replace with Primitives): blue
 PUSH = (0.96, 0.52, 0.10)  # forces, moments, bearing loads
 PRESS = (0.90, 0.30, 0.22)  # pressure
 WEIGHT = (0.58, 0.40, 0.88)  # gravity
@@ -829,6 +830,10 @@ def refresh(doc, study, force=False):
         if away:
             content.addChild(_removed(away))
             STATE["counts"]["simplify"] = sum(len(names) for _b, names, _g in away.values())
+        rows = simulation_simplify.replacements(study)
+        if rows:
+            content.addChild(_primitives(doc, rows))
+            STATE["counts"]["primitives"] = len(rows)
         gravity = simulation.settings(study)["gravity"]
         if gravity.get("on"):
             coin = _coin()
@@ -949,6 +954,33 @@ def _removed(plan):
             cut_preview._mesh_node(_coin(), faces, "SimRemoved_" + body.Name, GONE, GONE, 0.4, GONE)
         )
     return sep
+
+
+def _primitives(doc, rows):
+    """The primitives a study has for its bodies (Replace with Primitives), see-through."""
+    from . import cut_preview, simulation_simplify
+
+    sep = _coin().SoSeparator()
+    sep.setName("SimGlyph_primitives")
+    for row in rows:
+        solid = simulation_simplify.primitive(doc, row)
+        name = "SimPrimitive_" + row["bodies"][0]
+        sep.addChild(
+            cut_preview._mesh_node(_coin(), solid, name, STAND_IN, STAND_IN, 0.55, STAND_IN)
+        )
+    return sep
+
+
+def preview_primitive(doc, row):
+    """What an open Replace with Primitives dialog would put in, replacing its preview."""
+    clear_preview()
+    root = _ensure_root(doc) if doc is not None else None
+    if root is None or row is None:
+        return 0
+    holder = _primitives(doc, [row])
+    root.addChild(holder)
+    STATE["preview"], STATE["preview_count"] = holder, 1
+    return 1
 
 
 def preview_removed(doc, plan):

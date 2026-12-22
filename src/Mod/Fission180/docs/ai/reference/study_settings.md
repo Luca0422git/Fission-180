@@ -18,6 +18,7 @@ Read or change a study's settings; with none given it answers them all. mesh_siz
 | `element_order` | `parabolic` \| `linear` |  |  |  | element order |
 | `curved_elements` | boolean |  |  |  | parabolic elements follow curved faces |
 | `simplify` | array of objects |  |  |  | SIMPLIFY: what this study does without (the design keeps it): [{"step": id}, {"face": selector, "of": body}]; [] = nothing |
+| `replace_with_primitives` | array of objects |  |  |  | SIMPLIFY > Replace with Primitives: a plain solid stands for bodies in this study (all its replacements; [] = none) |
 | `gravity` | boolean |  |  |  | switch gravity on or off |
 | `gravity_direction` | array of 3 numbers |  |  |  | which way gravity pulls [x, y, z] |
 | `remove_rigid_body_modes` | boolean |  |  |  | hold free pieces whose loads balance |

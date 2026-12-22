@@ -863,8 +863,7 @@ def local_support(body, feature, ref, helpers, old_helpers):
         )
     binder.Label = "%s plane" % feature.Label
     support = [(obj, (sub,) if sub else ())]
-    if list(binder.Support) != support:
-        binder.Support = support
+    extrude.copy_support(binder, body, support, again=True)
     hide(binder)
     binder.recompute()
     helpers.append(binder)
