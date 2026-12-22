@@ -628,6 +628,21 @@ def _same_surface(a, b, tol):
         return False
 
 
+MANY_EDGES = 60  # of two faces: points tell whether they overlap, their common part takes too long
+
+
+def _overlap(face, other):
+    """Points inside `face` (the middles of its triangles, 60 at most) that are on `other`, a face
+    of the same surface."""
+    points, triangles = face.tessellate(1.0)
+    surface = other.Surface
+    for a, b, c in triangles[:: max(1, len(triangles) // 60)]:
+        middle = (points[a] + points[b] + points[c]) * (1.0 / 3.0)
+        if other.isPartOfDomain(*surface.parameter(middle)):
+            return True
+    return False
+
+
 def _same_face(old, new, tol=1e-6):
     """True if `new` is (a piece of) the same face as `old`: same surface, overlapping."""
     try:
@@ -635,6 +650,14 @@ def _same_face(old, new, tol=1e-6):
             return False
     except Exception:
         return False
+    try:
+        # (the common part of two faces with 400 holes took 51 s; a point on both takes 5 ms)
+        if _overlap(new, old) or _overlap(old, new):
+            return True
+        if len(old.Edges) + len(new.Edges) > MANY_EDGES:
+            return False
+    except Exception:
+        pass
     try:
         if old.distToShape(new)[0] > tol:
             return False
