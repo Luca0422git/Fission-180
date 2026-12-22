@@ -513,7 +513,9 @@ def render(obj, data=None):
     """Draw the annotation: its SVG and its place on the sheet. True when it changed."""
     data = data if data is not None else annotation_data(obj)
     prims = prims_of(obj, data)
-    if not prims and data.get("kind") != "sketch":  # (its last shape may be taken away)
+    # (a sketch's last shape may be taken away, the last tagged hole covered)
+    emptied = data.get("kind") == "sketch" or data.get("tags") == []
+    if not prims and not emptied:
         return False
     svg, centre = ac.svg(prims)
     changed = False

@@ -2817,6 +2817,42 @@ def auto_marks_of(view):
         return {}
 
 
+def round_centres(view):
+    """The centres (view coordinates) of the circles and arcs of its parts a view shows, without
+    what is drawn on it: a hole the design has covered has no circle here any more."""
+    import Part
+
+    found = []
+    i = 0
+    while i < 20000:
+        name = "Edge%d" % i
+        i += 1
+        try:
+            edge = view_edge(view, name)
+            if edge is None:
+                break
+        except Exception:
+            break
+        try:
+            if isinstance(edge.Curve, Part.Circle) and not is_added(view, name, edge):
+                c = edge.Curve.Center
+                found.append((c.x, c.y))
+        except Exception:
+            continue
+    return found
+
+
+def seen_end_on(view, rounds):
+    """Those of `rounds` ((u, v, ...) each) whose hole or boss the view shows. (All of them
+    while TechDraw has not drawn it.)"""
+    if not rounds or not has_geometry(view):
+        return rounds
+    centres = round_centres(view)
+    return [
+        r for r in rounds if any(math.hypot(r[0] - u, r[1] - v) < 1e-3 for u, v in centres)
+    ]
+
+
 def refresh_auto_marks(view, force=False):
     """Make the automatic centre marks and lines again when the design changed them."""
     if "Fission180AutoMarks" not in view.PropertiesList and not force:
@@ -2824,6 +2860,8 @@ def refresh_auto_marks(view, force=False):
     if not has_geometry(view):
         return False
     geometry = auto_mark_geometry(view)
+    # (a hole the design covered kept its cross on the empty face)
+    geometry["marks"] = seen_end_on(view, geometry["marks"])
     geometry["scale"] = scale_of(view) or 1.0  # (the marks reach past their circles on the paper)
     old = auto_marks_of(view)
     if (
