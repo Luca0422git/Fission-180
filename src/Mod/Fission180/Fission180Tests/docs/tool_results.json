@@ -8492,7 +8492,7 @@
   },
   "note": "a 0.5 mm steel rule, the one the next flanges start with",
   "answer": {
-   "text": "Done: AI: Sheet metal rule Steel 0.5. No solid body yet.\n{\"rule\":{\"name\":\"Steel 0.5\",\n\"units\":\"mm\",\n\"thickness\":\"0.5\",\n\"bend_radius\":\"Thickness\",\n\"k_factor\":\"0.44\",\n\"unfold_rule\":\"k_factor\",\n\"miter_gap\":\"Thickness\",\n\"bend_relief_shape\":\"round\",\n\"bend_relief_width\":\"Thickness\",\n\"bend_relief_depth\":\"Thickness / 2\",\n\"bend_relief_remnant\":\"Thickness * 2\",\n\"corner_relief_2bend_shape\":\"round\",\n\"corner_relief_2bend_placement\":\"intersection\",\n\"corner_relief_2bend_size\":\"Thickness * 4\",\n\"corner_relief_3bend_shape\":\"round_with_radius\",\n\"corner_relief_3bend_radius\":\"Thickness * 4\",\n\"in_mm\":{\"thickness\":0.5,\"bend_radius\":0.5,\"miter_gap\":0.5,\"bend_relief_width\":0.5,\"bend_relief_depth\":0.25,\"bend_relief_remnant\":1,\"corner_relief_2bend_size\":2,\"corner_relief_3bend_radius\":2}},\n\"active_rule\":\"Steel 0.5\",\n\"design_rules\":[\"Steel (mm)\",\"Steel 0.5\"],\n\"sheet_metal_bodies\":[]}",
+   "text": "Done: AI: Sheet metal rule Steel 0.5. No solid body yet.\n{\"rule\":{\"name\":\"Steel 0.5\",\"units\":\"mm\",\"thickness\":\"0.5\",\"bend_radius\":\"Thickness\",\"k_factor\":\"0.44\",\"in_mm\":{\"thickness\":0.5,\"bend_radius\":0.5}},\n\"active_rule\":\"Steel 0.5\",\n\"design_rules\":[\"Steel (mm)\",\"Steel 0.5\"],\n\"sheet_metal_bodies\":[]}",
    "is_error": false
   }
  },
