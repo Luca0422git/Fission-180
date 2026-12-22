@@ -25,7 +25,7 @@ FILTERS = {"All": ("points", "edges", "faces"), "Vertex": ("points",), "Edge": (
 WORDS = {"points": ("vertex", "vertices"), "edges": ("edge", "edges"), "faces": ("face", "faces"),
          "bodies": ("body", "bodies")}  # fmt: skip
 SPREADS = (("Grow", "grow", "Shift+Up"), ("Shrink", "shrink", "Shift+Down"), ("Loop", "loop", "Alt+P"),
-           ("Ring", "ring", "Alt+L"), ("Select Next", "next", "Alt+Right"),
+           ("Loop Grow", "loop_grow", "Alt+O"), ("Ring", "ring", "Alt+L"), ("Select Next", "next", "Alt+Right"),
            ("Select Previous", "previous", "Alt+Left"), ("Invert Selection", "invert", "Alt+N"))  # fmt: skip
 _KEPT = {"mode": "All", "space": core.WORLD, "filter": "All"}  # as the person left them
 

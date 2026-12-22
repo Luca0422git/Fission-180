@@ -29,6 +29,36 @@ def picture(cage, hidden=()):
 DOWN = fp.Camera([[0.1, 0, 0, 0], [0, 0.1, 0, 0], [0, 0, -0.01, 0], [0, 0, 0, 1]], 200, 200)
 
 
+class Rows(unittest.TestCase):
+    def setUp(self):
+        self.cage = fc.box(10, 10, 10)  # (2 x 2 x 2 faces)
+
+    def face(self, *place):
+        mid = [self.cage.points[list(f)].mean(0) for f in self.cage.faces]
+        return int(np.argmin(np.linalg.norm(np.array(mid) - np.array(place), axis=1)))
+
+    def test_a_row_goes_round_the_box(self):
+        row = fp.face_row(self.cage, self.face(-2.5, 2.5, 5), self.face(2.5, 2.5, 5))
+        self.assertEqual(len(row), 8)
+        self.assertTrue(all(self.cage.points[list(self.cage.faces[n])].mean(0)[1] == 2.5 for n in row))
+
+    def test_faces_apart_are_no_row(self):
+        one = self.face(-2.5, 2.5, 5)
+        self.assertEqual(fp.face_row(self.cage, one, self.face(2.5, -2.5, 5)), [])
+        self.assertEqual(fp.face_row(self.cage, one, one), [])
+
+    def test_an_open_sheet_ends_at_its_rim(self):
+        lid = [f for f in self.cage.faces if (self.cage.points[list(f)][:, 2] == 5).all()]
+        self.cage = fc.Cage(self.cage.points, lid)
+        self.assertEqual(len(fp.face_row(self.cage, self.face(-2.5, 2.5, 5), self.face(2.5, 2.5, 5))), 2)
+
+    def test_loop_grow_takes_one_more_at_each_end(self):
+        start = fp.loop(self.cage, next(e for e in self.cage.edges()
+                                        if all(self.cage.points[p][0] == 0 for p in e)))  # fmt: skip
+        self.assertEqual(len(start), 8)
+        self.assertEqual(set(fp.loop_grow(self.cage, start[3])), set(start[2:5]))
+
+
 class Under(unittest.TestCase):
     def setUp(self):
         self.cage = fc.box(10, 10, 10)

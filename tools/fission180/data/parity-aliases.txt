@@ -51,3 +51,6 @@ MARKING MENU > Overflow list > Show/Hide = Hide
 Contour Flange = Flange
 Refold Faces = Refold
 PLASTIC > MODIFY > Plastic Rules = Manage Plastic Rules
+
+# A submenu in Fission 180 (Box, Control Frame, Smooth), as in Fusion's dialog
+FORM > UTILITIES > Display Mode = Control Frame
