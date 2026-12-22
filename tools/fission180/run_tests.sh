@@ -160,14 +160,9 @@ fi
 
 run_unit() {
     echo "== [Fission 180] unit tests"
-    (cd "${MODULE}" && python3 -m unittest discover -s Fission180Tests/unit -v) > "${OUT}/unit.log" 2>&1
-    local rc=$?
-    tail -3 "${OUT}/unit.log"
-    if [ $rc -ne 0 ]; then
-        # The failures themselves, so a CI log says which test failed and why
-        sed -n '/^======/,/^Ran [0-9]* tests/p' "${OUT}/unit.log" | head -200
-        FAILED+=("unit")
-    fi
+    # several files at a time; it prints the failures themselves, so a CI log says which test
+    # failed and why (unit.log has everything)
+    python3 "${REPO}/tools/fission180/unit_parallel.py" --log "${OUT}/unit.log" || FAILED+=("unit")
 }
 
 need_freecad() {

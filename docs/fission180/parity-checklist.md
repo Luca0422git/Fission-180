@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 638 / 714 (89.4%)**
+**Fusion commands present: 640 / 714 (89.6%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **638 / 643 (99.2%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **640 / 643 (99.5%)**.
 
 What the number means:
 
@@ -47,7 +47,7 @@ What the number means:
 | **WORKSPACES** | all | **8** | **6** | **75.0%** |
 | | (top level) | 6 | 4 | 66.7% |
 | | Drawing | 2 | 2 | 100.0% |
-| **SOLID** | all | **135** | **129** | **95.6%** |
+| **SOLID** | all | **135** | **130** | **96.3%** |
 | | CREATE | 27 | 25 | 92.6% |
 | | FINISH BASE FEATURE | 1 | 1 | 100.0% |
 | | MODIFY | 21 | 21 | 100.0% |
@@ -55,7 +55,7 @@ What the number means:
 | | CONSTRUCT | 20 | 20 | 100.0% |
 | | INSPECT | 12 | 12 | 100.0% |
 | | INSERT | 10 | 7 | 70.0% |
-| | ASSEMBLE | 14 | 13 | 92.9% |
+| | ASSEMBLE | 14 | 14 | 100.0% |
 | | POSITION | 2 | 2 | 100.0% |
 | | SELECT | 26 | 26 | 100.0% |
 | **SURFACE** | all | **13** | **13** | **100.0%** |
@@ -122,14 +122,14 @@ What the number means:
 | | Ring | 9 | 9 | 100.0% |
 | | Overflow list | 8 | 8 | 100.0% |
 | | While a command runs | 2 | 2 | 100.0% |
-| **BROWSER** | all | **121** | **118** | **97.5%** |
+| **BROWSER** | all | **121** | **119** | **98.3%** |
 | | Design (top node) | 13 | 13 | 100.0% |
 | | Units | 1 | 1 | 100.0% |
 | | Named Views | 1 | 1 | 100.0% |
 | | Named view | 3 | 3 | 100.0% |
 | | Origin | 1 | 1 | 100.0% |
 | | Folder (Bodies, Sketches, Construction...) | 1 | 1 | 100.0% |
-| | Component | 30 | 28 | 93.3% |
+| | Component | 30 | 29 | 96.7% |
 | | Body | 20 | 19 | 95.0% |
 | | Mesh body | 5 | 5 | 100.0% |
 | | Sketch | 11 | 11 | 100.0% |
@@ -173,17 +173,12 @@ What the number means:
 Fusion commands Fission 180 does not have (the entries left out on purpose are at the end).
 "greyed": Fission180's menu already shows the entry, greyed out.
 
-### SOLID (1)
-
-- ASSEMBLE > Tangent Relationship (not sure)
-
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
 
-### BROWSER (3)
+### BROWSER (2)
 
-- Component > Pin (not sure)
 - Component > Display Detail Control (not sure)
 - Body > Display Detail Control (not sure)
 
@@ -256,11 +251,13 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:plastic_rule`: Assign Plastic Rule, Manage Plastic Rules
 - `browser:settings`: Change Active Units
 - `browser:view`: Go to View
+- `browser:direct_feature`: Edit Feature, Rename, Dissolve, Delete
 - `browser:origin`: Create Sketch
 - `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Finish Edit In Place, Get Latest, Switch Configuration, Configure, Move to Component
-- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Paste, Remove Appearance Override, Configure, Move to Component
+- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Pin, Paste, Remove Appearance Override, Configure, Move to Component
 - `browser:joint`: Animate Joint Relationships, Rename
 - `browser:rigid_group`: Rename
+- `browser:tangent`: Edit Tangent Relationship, Suppress, Find in Timeline, Rename, Delete
 - `browser:motion_link`: Edit Motion Link, Suppress, Find in Timeline, Rename, Delete
 - `browser:contact_set`: Edit Contact Set, Suppress, Rename, Delete
 - `browser:motion_study`: Edit Motion Study, Rename, Delete

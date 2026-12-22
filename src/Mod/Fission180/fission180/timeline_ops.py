@@ -1586,7 +1586,9 @@ def joined(doc, title):
 
 
 def end_transaction(doc, abort=False):
-    """Close the undo step _transaction opened (inside `joined`: left to the whole)."""
+    """Close the undo step _transaction opened (inside `joined`: left to the whole. Suppress and
+    Unsuppress closed it themselves: a size changed after them in the same action, a switch of
+    configuration, was in no undo step and stayed when the rest went back, 2026-12-22)."""
     if doc.Name not in _JOINED:
         transactions.close(doc, abort=abort)
 
@@ -2388,10 +2390,10 @@ def suppress(doc, names):
             _add_prop(obj, "App::PropertyString", SUPPRESS_INFO, "Suppressed together with this")
             setattr(obj, SUPPRESS_INFO, info)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return sorted(group - set(names))
 
 
@@ -2439,10 +2441,10 @@ def unsuppress(doc, names):
             if SUPPRESS_INFO in obj.PropertiesList:
                 setattr(obj, SUPPRESS_INFO, "")
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return [n for n in group if n not in names]
 
 

@@ -443,13 +443,7 @@ def fit_to_place(options, place, given=()):
     if standard != o["standard"]:
         o = core.change_standard(o, standard)
     if "size" not in given:
-        size = None
-        for diameter in (place.get("hole_diameter"), place.get("diameter")):
-            if diameter is None or size is not None:
-                continue
-            size = core.size_for_hole(
-                o["standard"], diameter, current=o["size"], is_hole=place["is_hole"]
-            )
+        size = core.size_for_place(o["standard"], place, o["size"])
         if size is not None and size != o["size"]:
             o["size"] = size
             if "thread" not in given:

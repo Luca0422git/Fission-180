@@ -33,6 +33,21 @@ from .kit import (
 )
 from .registry import define, example, mm
 
+# fission180/hole_tables.FASTENER_KEYS, typed again: the catalogue ships without the tables in the
+# Claude extension (a unit test keeps the two alike)
+FASTENER_KEYS = (
+    "socket_head",
+    "hex_head",
+    "button_head",
+    "low_head",
+    "pan_head",
+    "slotted_pan_head",
+    "cheese_head",
+    "hex_flange",
+    "countersunk",
+    "countersunk_machine",
+)
+
 _NUMBER = {"type": "number"}
 _POINT2 = numbers(2)
 _VECTOR3 = numbers(3)
@@ -500,6 +515,10 @@ def _extra_hole(args, problems):
         problems.append("give sketch (a sketch with the hole centres) or face + at")
     if "references" in args and not placed:
         problems.append("references go with a single hole (face + at)")
+    if "concentric" in args:
+        if not placed or args.get("references"):
+            problems.append("concentric goes with a single hole (face + at), without references")
+        kit.check_selector(args["concentric"], "concentric", "edges", problems)
     for i, ref in enumerate(args.get("references") or []):
         if isinstance(ref, dict) and "edge" in ref:
             kit.check_selector(ref["edge"], "references[%d].edge" % i, "edges", problems)
@@ -825,6 +844,8 @@ def _steps_hole(a, step_id):
         step["at"] = list(a["at"])
         if "references" in a:
             step["references"] = copy.deepcopy(a["references"])
+        if "concentric" in a:
+            step["concentric"] = copy.deepcopy(a["concentric"])
         step.update(_fusion_hole_options(a))
         return [step]
     if any(k in a for k in HOLE_FUSION):  # From Sketch with the dialog's options
@@ -1337,11 +1358,12 @@ define(
     "depth or through_all. Optional counterbore {diameter, depth} or countersink {diameter, angle} (angle in degrees, default 90). "
     "Single Hole instead of a sketch: face (the flat face clicked) and at ([x, y, z] on it), "
     "with up to two references [{edge: edge selector, distance}] that place the centre from "
-    "straight edges. All of Fusion's Hole dialog: hole_type simple | counterbore | countersink "
+    "straight edges, or concentric (a round edge: the hole sits at its centre and stays there). "
+    "All of Fusion's Hole dialog: hole_type simple | counterbore | countersink "
     "(cbore_diameter, cbore_depth, csink_diameter, csink_angle), extent distance | all | to "
     "(to: a plane or face), drill_point flat | angle (drill_angle), tap_type simple | "
     "clearance | tapped | taper, standard iso | ansi, size / designation (e.g. M6x1, 1/4-20 "
-    "UNC), fit close | normal | loose, fastener socket_head | hex_head | countersunk, "
+    "UNC), fit close | normal | loose, fastener (its head: see the field), "
     "fastener_head (head pocket sized for it), taper_kind npt | bspt with taper_size, "
     "thread_class, thread_direction right | left, modeled (real thread), full_tap, "
     "tap_depth, flip. " + UNITS,
@@ -1379,6 +1401,10 @@ define(
                 "Single Hole: up to two edges that place the centre",
                 max_items=2,
             ),
+            "concentric": kit.selector(
+                "Single Hole: a round edge level with the face; the hole goes to its centre",
+                "edges",
+            ),
             "hole_type": enum(["simple", "counterbore", "countersink"], default="simple"),
             "cbore_diameter": positive("counterbore diameter (mm)"),
             "cbore_depth": positive("counterbore depth (mm)"),
@@ -1394,8 +1420,9 @@ define(
             "designation": string("thread designation, e.g. M6x1 or 1/4-20 UNC"),
             "fit": enum(["close", "normal", "loose"], "clearance hole fit", default="normal"),
             "fastener": enum(
-                ["socket_head", "hex_head", "countersunk"],
-                "clearance: the " "fastener the hole is for",
+                list(FASTENER_KEYS),
+                "clearance: the fastener the hole is for (countersunk and countersunk_machine for "
+                "a countersink, the others for a counterbore; hex_flange and cheese_head: iso)",
             ),
             "fastener_head": boolean("size the counterbore / countersink for that fastener"),
             "taper_kind": enum(["npt", "bspt"]),

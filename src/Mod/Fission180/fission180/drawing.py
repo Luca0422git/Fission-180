@@ -934,7 +934,7 @@ def automatic_scale(page, sources, orientation="Front"):
     """The scale a new base view starts at: the largest standard scale at which the view
     and a projected view beside and above it fit the sheet. (The Automatic views take
     automatic_plan's scale: with the isometric view counted in.)"""
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = orientation_axes(orientation, sources)
     axes = core.view_axes(direction, xdir)
     width, height, depth = model_extent(sources, axes)
     x0, y0, x1, y1 = core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page))
@@ -947,7 +947,7 @@ def automatic_scale(page, sources, orientation="Front"):
 def automatic_plan(page, sources, orientation="Front"):
     """core.automatic_layout for this sheet and these parts: the scale and the places of
     the base view and the three views Automatic adds (core.AUTO_KINDS)."""
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = orientation_axes(orientation, sources)
     axes = core.view_axes(direction, xdir)
     width, height, depth = model_extent(sources, axes)
     iso_axes = core.view_axes(*core.projected_axes(axes, "FrontTopRight"))
@@ -1015,10 +1015,15 @@ def view_rect(view, margin=0.0):
     return (x - half_w - margin, y - half_h - margin, x + half_w + margin, y + half_h + margin)
 
 
-def orientation_axes(name):
+def orientation_axes(name, sources=()):
+    """(direction, x direction) of a base view of `sources`: its Front is the design's own
+    (Set Current View as Front, front.py); a flat pattern lies on XY whatever that is."""
+    from . import front
+
+    doc = sources[0].Document if sources and kind(sources[0]) != "FlatPattern" else None
     for label, direction, xdir in core.ORIENTATIONS:
         if label == name:
-            return direction, xdir
+            return front.direction(doc, direction), front.direction(doc, xdir)
     return core.ORIENTATIONS[0][1], core.ORIENTATIONS[0][2]
 
 
@@ -1031,7 +1036,7 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
     tangent = tangent or "Full Length"
     if scale is None:
         scale = automatic_scale(page, sources, orientation)
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = orientation_axes(orientation, sources)
     view = doc.addObject(PART_VIEW, "BaseView")
     view.Source = list(sources)
     view.Direction = V(*direction)
@@ -1050,7 +1055,7 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
 
 def set_base_orientation(view, orientation):
     """A base view's orientation; its projected views turn with it."""
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = orientation_axes(orientation, list(view.Source))
     view.Direction = V(*direction)
     view.XDirection = V(*xdir)
     _add(view, "App::PropertyString", "Fission180Orientation", orientation)

@@ -491,7 +491,7 @@ STEP_KEYS["emboss"] = (
     {"id", "sketch", "faces"},
     {"depth", "effect", "h", "v", "angle", "tangent_chain", "comment"},
 )
-STEP_KEYS["hole_at"] = ({"id", "face", "at"}, {"references"} | _HOLE_OPTION_KEYS)
+STEP_KEYS["hole_at"] = ({"id", "face", "at"}, {"references", "concentric"} | _HOLE_OPTION_KEYS)
 STEP_KEYS["hole_points"] = ({"id", "sketch"}, set(_HOLE_OPTION_KEYS))
 STEP_KEYS["thread"] = (
     {"id", "faces"},

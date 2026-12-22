@@ -283,9 +283,9 @@ def load(doc):
     if doc is None:
         return core.empty()
     data = copy.deepcopy(_raw(doc))
-    alive = set(movable_names(doc))
+    numbers = _numbers(doc)
     for board in data["storyboards"]:
-        core.drop_missing(board, alive)
+        core.drop_missing(board, core.alive_in(board, numbers))
     return data
 
 
@@ -293,11 +293,12 @@ def dropped(doc, name=None):
     """How many actions the stored storyboards still hold of components that are gone."""
     if doc is None:
         return 0
-    alive = set(movable_names(doc))
+    numbers = _numbers(doc)
     count = 0
     for board in _raw(doc)["storyboards"]:
         if name is not None and board["name"] != name:
             continue
+        alive = core.alive_in(board, numbers)
         for act in board["actions"]:
             target = act.get("target")
             if act["kind"] != "view" and target and target not in alive:
@@ -483,7 +484,25 @@ def hidden_with(comp):
 def write(doc, data):
     """Store the active configuration's storyboards beside those of the others (no undo step of
     its own: change() makes one)."""
+    numbers = _numbers(doc)
+    for board in data["storyboards"]:
+        board["ids"] = {n: numbers[n] for n in sorted(core.targets(board)) if n in numbers}
     _store(doc, core.with_part(_everything(doc), owner(doc), data))
+
+
+def component_renamed(doc, old, new, number=None):
+    """What the storyboards (of every configuration) say of the component `old` they say of
+    `new` from now on; inside the undo step that changes them (core.renamed)."""
+    if store(doc) is None:
+        return
+    data = _everything(doc)
+    for board in data["storyboards"]:
+        core.renamed(board, old, new, number)
+    _store(doc, data)
+
+
+def _numbers(doc):
+    return {c.Name: c.ID for c in movables(doc)}
 
 
 def forget_configurations(doc, row_ids):
@@ -623,7 +642,7 @@ def _copied(doc, what, words):
             "What was copied is of another design: its components are not in this one."
         )
     data = core.copied_storyboard(kept[1], kept[1]["name"])
-    core.drop_missing(data, movable_names(doc))
+    core.drop_missing(data, core.alive_in(data, _numbers(doc)))
     return data
 
 
