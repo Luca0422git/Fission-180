@@ -36,21 +36,23 @@ POSITION_TOL = 0.01  # mm: how far a rounded position may be from the measured o
 # (wave 8) faces of a faceted solid beyond which its facets are not read one by one when the
 # mesh is not prismatic (the limit describe_reference's defeaturing uses, beta 4.0.3)
 FACETED_LIMIT = 1500
+FACETED_FEW = 300  # up to this many faces it is tried all the same
 
 
-def describe_mesh(mesh, options=None, faceted=None):
+def describe_mesh(mesh, options=None, faceted=None, fitted=None):
     """recognize.describe()'s dict for a mesh (Mesh.Mesh, or an object with a .Mesh).
     faceted: the solid already made from these triangles (insert.solid_from_mesh, a rebuild's
-    reference), in the mesh's coordinates: not made again (beta 3 QA: minutes on a big mesh)."""
+    reference), in the mesh's coordinates: not made again (beta 3 QA: minutes on a big mesh).
+    fitted: the same with true round faces."""
     try:
-        return _describe_mesh(mesh, options, faceted)
+        return _describe_mesh(mesh, options, faceted, fitted)
     finally:
         # the faceted solid and its faces strips() kept for this reading (up to thousands of
         # faces): not kept once the answer is made
         _FACES.clear()
 
 
-def _describe_mesh(mesh, options, faceted):
+def _describe_mesh(mesh, options, faceted, fitted=None):
     options = dict(options or {})
     mesh = getattr(mesh, "Mesh", mesh)
     if mesh is None or getattr(mesh, "CountFacets", 0) == 0:
@@ -71,6 +73,11 @@ def _describe_mesh(mesh, options, faceted):
             "The mesh is not closed (it has holes or loose triangles), so it is no solid and "
             "cannot be read: repair it first (MESH tab > Repair), then try again.",
         )
+    if fitted is not None:
+        # (the reference's own solid read whole: the triangles are not made into another one)
+        out = _read_fitted(mesh, None, dict(options, source="mesh"), list(notes), fitted)
+        if out is not None and not out.get("unrecognized"):
+            return out
     try:
         if faceted is None or faceted.isNull() or not faceted.Solids:
             faceted = insert.solid_from_mesh(mesh, "Prismatic", fit=False)
@@ -91,6 +98,12 @@ def _describe_mesh(mesh, options, faceted):
         clean, measured = None, []
         notes.append("The mesh's round regions could not be fitted (%s)." % exc)
     opts = dict(options, source="mesh")
+    if clean is None:
+        out = _read_fitted(mesh, faceted, opts, notes, fitted)
+        if out is not None:
+            return out
+    if clean is None and _mostly_facets(faceted):
+        return _facets_only(mesh, faceted, notes)
     if clean is None and len(faceted.Faces) > FACETED_LIMIT:
         return _facets_only(mesh, faceted, notes)
     if clean is None:
@@ -107,6 +120,69 @@ def _describe_mesh(mesh, options, faceted):
     out["summary"]["mesh"] = {"triangles": mesh.CountFacets, "volume": round(_mesh_volume(mesh), 6)}
     log("recognize_mesh: %d triangles -> %s" % (mesh.CountFacets, out["base"].get("kind")))
     return out
+
+
+def _mostly_facets(faceted):
+    """Whether most faces of a faceted solid are small facets of round or free-form areas:
+    read one by one they are no features (a knob's 938 faces: 80 s, then no base)."""
+    faces = faceted.Faces
+    if len(faces) <= FACETED_FEW:
+        return False
+    areas = sorted((f.Area for f in faces), reverse=True)
+    small = 0.002 * sum(areas)
+    return sum(1 for a in areas if a < small) > 0.8 * len(areas)
+
+
+def _read_fitted(mesh, faceted, opts, notes, fitted=None):
+    """The answer read from the solid Convert Mesh makes of the mesh (its round areas are true
+    cylinders, cones, spheres and tori: mesh_fit), or None when nothing round could be fitted
+    or no base shape is read from it. A plain lever's STL (two eyes, a web with a slot) was
+    read facet by facet for two minutes: 118 invented chamfers and no plan (2026-12-22)."""
+    from . import insert
+
+    try:
+        if fitted is None:
+            fitted = insert.solid_from_mesh(mesh, "Prismatic", fit=True)
+        flat = sum(1 for f in fitted.Faces if f.Surface.TypeId == "Part::GeomPlane")
+        if flat == len(fitted.Faces) or (
+            faceted is not None and len(fitted.Faces) >= len(faceted.Faces)
+        ):
+            return None  # (nothing round was fitted)
+        out = recognize.describe(fitted, opts)
+    except Exception as exc:
+        log("recognize_mesh: the fitted solid could not be read (%s)" % exc)
+        return None
+    if (out.get("base") or {}).get("kind", "none") == "none" or not out.get("plan"):
+        return None
+    out["plan"] = _tidy(out["plan"])
+    out["base"] = _tidy(out["base"])
+    out["notes"] = (
+        notes[:1]  # (what the other reading could not do says nothing about this one)
+        + [
+            "Read from the solid Convert Mesh makes of it: its round areas are fitted as true "
+            "round faces."
+        ]
+        + out["notes"]
+    )
+    out["summary"]["mesh"] = {"triangles": mesh.CountFacets, "volume": round(_mesh_volume(mesh), 6)}
+    log(
+        "recognize_mesh: %d triangles -> %s, read from %d fitted faces"
+        % (mesh.CountFacets, out["base"].get("kind"), len(fitted.Faces))
+    )
+    return out
+
+
+def _tidy(value):
+    """The numbers without a fit's last digits (a centre at -0.000003 is 0, 57.000004 is 57).
+    The others stay as they are: rounded, an outline's lines and arcs no longer meet."""
+    if isinstance(value, float):
+        near = round(value, 3) + 0.0
+        return near if abs(near - value) <= 1e-5 else value
+    if isinstance(value, dict):
+        return {k: _tidy(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_tidy(v) for v in value]
+    return value
 
 
 def _facets_only(mesh, faceted, notes):

@@ -11,6 +11,7 @@ import math
 import FreeCAD as App
 
 from ... import warn
+from .. import change_notes
 from ..executor import UserError, json_result
 from . import action, sketch_checks
 
@@ -1067,11 +1068,19 @@ def sketch_dimension(ctx, args):
         return index
 
     before = _broken(doc)
+    were = change_notes.sketch_points(sketch)
     index = _changed(ctx, sketch, work)
     shown = sketch.getDatum(index)
     return ctx.done(
-        "Done: %s, constraint %d of %s = %s.%s"
-        % (ctx.title, index, sketch.Name, shown.UserString, _freedom(sketch)),
+        "Done: %s, constraint %d of %s = %s.%s%s"
+        % (
+            ctx.title,
+            index,
+            sketch.Name,
+            shown.UserString,
+            _freedom(sketch),
+            change_notes.moved_words(sketch, were, index),
+        ),
         doc,
         before,
     )
@@ -1184,12 +1193,14 @@ def set_sketch_dimension(ctx, args):
             raise conflict()
 
     before = _broken(doc)
+    were = change_notes.sketch_points(sketch)
     _changed(ctx, sketch, work)
     return ctx.done(
-        "Done: %s = %s."
+        "Done: %s = %s.%s"
         % (
             c.Name or _dimension_name(sketch, index) or "dimension %d" % index,
             sketch.getDatum(index).UserString,
+            change_notes.moved_words(sketch, were, index),
         ),
         doc,
         before,

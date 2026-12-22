@@ -10,7 +10,7 @@ Properties and Interference; here they come back as JSON. Pure Python (the work 
 fission180/ai/actions/verify_actions.py)."""
 
 from . import kit
-from .kit import boolean, enum, integer, obj, schema, selector, step_id, step_ids, string
+from .kit import boolean, enum, integer, number, obj, schema, selector, step_id, step_ids, string
 from .registry import define, example
 
 VIEWS = ("iso", "front", "back", "top", "bottom", "left", "right")
@@ -164,7 +164,9 @@ define(
     "selector, of: step id} marks those faces / edges in orange (check what a selector "
     "picks before using it). renderer: window (Fission 180's own 3D view, as the person sees "
     "it), software (a simple picture of the solids drawn by Fission 180 itself: works without "
-    "the window), auto (default: the window when there is one). Numbers from "
+    "the window), auto (default: the window when there is one). of: draw one body, step or "
+    "rebuild reference alone, also a hidden one. section {plane, offset}: cut the solids open "
+    "there and look inside (walls, bores, pockets). Numbers from "
     "inspect_design / query_geometry are more exact than a picture: use both.",
     schema(
         {
@@ -182,6 +184,15 @@ define(
                 description="faces / edges to mark in orange",
             ),
             "edges": boolean("draw the edges (software renderer)", default=True),
+            "section": obj(
+                {
+                    "plane": enum(("XY", "XZ", "YZ")),
+                    "offset": number("where along z / y / x (mm); default 0"),
+                },
+                ["plane"],
+                description="cut open by this plane: the half toward the camera is left out",
+            ),
+            "of": step_id("draw only this body, step or rebuild reference, hidden or not"),
             "renderer": enum(("auto", "window", "software"), default="auto"),
         }
     ),

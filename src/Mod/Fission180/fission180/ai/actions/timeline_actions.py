@@ -9,7 +9,7 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import warn
-from .. import bridge_core, executor, value_fit
+from .. import bridge_core, change_notes, executor, value_fit
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
 
@@ -469,6 +469,8 @@ def _checked_changes(obj, kind, changes):
     keys = _option_keys(obj, kind)
     if keys is None:
         return changes
+    if kind == "hole":
+        keys = list(keys) + ["fastener_head"]  # (the hole tool's: sizes the head's pocket)
     known = {_norm(k): k for k in keys}
     out = {}
     unknown = []
@@ -694,7 +696,10 @@ def edit_step(ctx, args):
         raise UserError(
             "Not done (%s): %s%s%s" % (ctx.title, text, "" if text.endswith(".") else ".", extra)
         )
-    return ctx.done("Done: %s." % ctx.title, doc, before)
+    words = change_notes.hole_words(obj) if kind == "hole" else ""
+    if kind == "fusion_pattern":
+        words = change_notes.pattern_words(builder.objects.get(obj.Name) or obj)
+    return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 
 
 # Values of a step whose safe side is toward 0 (value_fit, as the dialogs hold them), per
@@ -837,13 +842,52 @@ def _edit_extrude(doc, feature, changes):
     _settle(doc, records)
 
 
+def _hole_changes(feature, old, changes):
+    """The changes with size and designation agreeing, as the hole tool and the dialog make
+    them ("make the holes fit M5": size "M5" alone was ignored, the hole stayed M6 and the
+    answer said Done). A size that cannot count is refused, with what to set instead."""
+    from ..ops import hole_ops
+    from ..ops.core import BuildError
+
+    changes = {k: v for k, v in changes.items() if k != "fastener_head"}
+    tap = changes.get("tap_type", old["tap_type"])
+    named = [k for k in ("size", "designation") if k in changes]
+    if named and tap not in ("clearance", "tapped"):
+        raise UserError(
+            "%s is a %s hole: %s only counts with tap_type clearance (a screw goes through it) "
+            "or tapped (the screw's thread is in it). Set tap_type with it, or set diameter. "
+            "Nothing was changed." % (feature.Label, tap, " and ".join(named))
+        )
+    if (
+        "diameter" in changes
+        and tap in ("clearance", "tapped", "taper")
+        and abs(float(changes["diameter"]) - feature.Diameter.Value) > 1e-6
+    ):
+        raise UserError(
+            "%s is a %s hole for %s: its diameter comes from that size. Set size (or fit), or "
+            "tap_type simple with the diameter. Nothing was changed."
+            % (feature.Label, tap, changes.get("designation") or old["designation"])
+        )
+    if named or "standard" in changes:
+        found = {"standard": changes.get("standard", old["standard"])}
+        found.update({k: changes[k] for k in named})
+        try:
+            hole_ops._size_and_designation(found, {"op": "hole", "id": feature.Name})
+        except BuildError as exc:
+            raise UserError("%s. Nothing was changed." % exc)
+        changes.update(found)
+    return changes
+
+
 def _edit_with(doc, feature, changes, kind):
     from ... import emboss, hole, thread
 
     records = _later(doc, feature)
     if kind == "hole":
         options = hole.read(feature)
-        options.update(changes)
+        options.update(_hole_changes(feature, options, changes))
+        if changes.get("fastener_head"):
+            options = hole.with_fastener_head(options)
         try:
             hole.apply(feature, options)
         except hole.HoleError as exc:
