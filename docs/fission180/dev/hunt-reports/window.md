@@ -2,11 +2,78 @@
 
 ## Next
 
-1. (done) `form_ui.py`: Create Form, the FORM tab, Finish / Cancel Form, undo inside, the registry's dialog
-2. (done) `form_view.py`, `form_look.py`, `form_mouse.py`, `form_pick.py`, all icons, the right-click ring
-3. (done) `form_edit.py` / `form_edit_ui.py`: Edit Form; `form_outside.py`: curves, planes, axes, faces and bodies
-4. (next) arrows for `Option(handle="arrow")`, browser folder, tooltips, Light and Neon, stress, components
-5. the scenarios of the four bodies (mouse, bottle, chair, knob) once C's and D's entries are here
+1. The lines on a finished form (a decision, see "Not done").
+2. Row of faces by face + double click, Alt+O (loop grow), Object Snap in Edit Form.
+3. 30 pictures a second on a real graphics card (cannot be measured here).
+
+## Built
+
+- **The workspace** (`form_ui.py`, `form_draft.py`, `form_visit.py`): SOLID > CREATE > Create Form opens the FORM
+  tab alone, with all its entries, icons, tooltips and pictures; Finish Form, Cancel Form; undo and redo inside
+  and across Finish Form; the timeline's step opens it again. Checks: `form_first`, `form_bodies`.
+- **The view and picking** (`form_view.py`, `form_look.py`, `form_mouse.py`, `form_pick.py`): Box, Control Frame,
+  Smooth (Alt+1, 2, 3); clicks, Ctrl, Shift, window, lasso, loops, Grow, Shrink, Ring, Invert. Checks:
+  `form_first`, `form_looks` (looked at in Dark, Light and Neon).
+- **Edit Form** (`form_edit.py`, `form_edit_ui.py`): the manipulator, Alt+drag, Soft Modification, symmetry.
+  Checks: `form_edit`, `form_arrow`.
+- **The registry** (`form_tools.py`) and picks outside the form (`form_outside.py`). Check: `form_outside`.
+- **The four bodies, only with clicks**: `form_body_mouse`, `form_body_bottle`, `form_body_chair`,
+  `form_body_knob`. Each is made in the form, finished, filleted, cut by a sketch, written for the printer
+  (watertight, volume within 1 %), opened again from the timeline and pulled; fillet and cut follow.
+  `form_body_steps.py` holds what they share. "Only with clicks" has three exceptions: the view is turned by the
+  view's own commands, not on the cube; choices and ticks in the form dialogs are set on the widget; the
+  system's save dialog is stood in for.
+
+Spec and sources: `docs/fission180/parity/form-window.md`.
+
+## Fixed
+
+Found and fixed while building; none was in a released version.
+
+## Closed already
+
+Nothing.
+
+## Not done, not confirmed
+
+- **Lines on a finished form** (for the parent to decide). `seam_view.py` hides joins of free-form faces that bend
+  alike on both sides. On a form that hides most lines, but leaves lone arcs near star points (seen round the
+  bottle's handle) and small black dots where hidden lines end; a hidden line cannot be clicked. Either draw all
+  joins of a form's faces or none. I left the shared rule alone, because I could not find out what Fusion draws.
+- **Speed.** On this machine without a graphics card: own work 3.4 to 4.9 ms for each step of a drag with 96, 486 and
+  1,944 faces, but only 22 to 25 pictures a second with drawing (an unchanged redraw alone takes 25 to 30 ms).
+  The brief's 30 is not shown to be reached; `form_speed` checks our own work only, and now says so.
+- Row of faces, Alt+O, Object Snap: not built. Guesses are marked in the spec.
+- **For C:** Fill Hole on a form with circular symmetry refuses its default way, rightly, but the sentence says "clear
+  the symmetry"; "try Fill Star or Collapse" would help more (the knob does that).
+- **For D:** `test_form_script...test_an_open_rim` fails here and on `form/create` itself: a rim at
+  29.999999999999996 is compared exactly with 30. Torus: a third click for the tube. Ctrl+Z could take back a
+  corner of Face through the panel's `undo_inside`.
+- **For the parent:** `parity-checklist.md` and the AI pages have to be made again (generated, not committed here);
+  the outline's section 0.5 still calls sculpting out of scope. FreeCAD's own files: nothing changed.
+  A shape in `theme_identity.json` did not match earlier (`dw_print.svg`, not touched by this branch).
+
+## Tests run
+
+After the last merge of `form/solid`, `form/create`, `form/modify`:
+
+- GUI: `form_first` PASS (47), `form_edit` PASS (29), `form_modify` PASS (48), `form_create` PASS (19), `form_bodies`
+  PASS (35), `form_looks` PASS (4), `form_speed` PASS (4), `form_body_mouse` PASS (35), `form_body_bottle` PASS (38),
+  `form_body_chair` PASS (32), `form_body_knob` PASS (38).
+- GUI, just before that merge and not since: `form_outside` PASS (15), `form_arrow` PASS (11).
+- GUI, early on and not since: `mesh_direct_tab` PASS (56), `move_pick_direction` PASS (46).
+- `ribbon_sweep`, `command_sweep`: started, no result yet when this was written.
+- Unit: form, tips, ribbon, search, browser, timeline, marking, theme, move, preview, seam: OK, but for
+  `test_an_open_rim` (D's, above). With FreeCAD: `test_form_{ai,convert,modify,solid,step}_freecad`: OK.
+  `test_parity`: only the committed checklist is out of date (generated).
+- `check_waits`: 0. The other AI tests (`test_ai_*`), which failed earlier, were not run again.
+
+## Change list
+
+- New: Create Form. Push and pull a body like clay, then Finish Form turns it into an ordinary body.
+- A form can be opened again from the timeline; fillets and cuts made after it follow.
+- Edit Form: arrows, discs and cubes on whatever is picked; hold Alt to pull new faces out.
+- Three ways to look at a form: Box, Control Frame, Smooth (Alt+1, 2, 3).
 
 ## For A, C and D: how tools plug in
 
