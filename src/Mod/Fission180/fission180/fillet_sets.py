@@ -30,7 +30,7 @@ How it is built (OpenCASCADE through FreeCAD's Python API):
   * Tangent Chain off: OpenCASCADE always rounds the whole tangent chain. The material it
     removes along the chain edges that were not picked is put back (cut at the corner where
     the picked edge meets them);
-  * Full Round: the slab under the centre face, minus a cylinder of half the width between
+  * Full Round of a rib (others: full_round.py): the slab under the centre face, minus a cylinder of half the width between
     the side faces, is cut away;
   * Rule Fillet: the edges are found again from the faces / steps at every compute, so an
     edit that adds edges to them gets those rounded too (Fusion's "rule").
@@ -1001,7 +1001,7 @@ def _plane_normal(face):
     return n
 
 
-def side_faces(shape, center_name):
+def _rib_sides(shape, center_name):
     """(side face name, side face name) next to the centre face: flat, square to it, facing
     away from each other, as far apart as the centre face is wide and at least half that
     tall (the walls of a rib). The pairs along the longest edges are tried first. Raises
@@ -1049,12 +1049,53 @@ def side_faces(shape, center_name):
     raise reason
 
 
-def full_round_size(shape, names):
-    """The radius of a full round (half the width between its side faces), or None."""
+def side_faces(shape, center_name, chain=True):
+    """(side face name, side face name) of a centre face: a rib's two walls (_rib_sides), or
+    what full_round.py can round (leaning, tapering and curved walls, rims; with `chain` the
+    faces that carry on smoothly from it too). Raises SetError with the reason."""
+    from . import full_round as wide
+
+    if blend.element(shape, center_name) is None:
+        raise core.SetError("A face of this full round no longer exists. Pick it again.")
+    if len(wide.centers_of(shape, center_name, chain)) == 1:
+        try:
+            pair = _rib_sides(shape, center_name)
+        except core.SetError:
+            pair = None
+        # (a rib with leaning walls has parallel ends: its long sides are meant)
+        if pair and all(
+            any(name in group for group in wide.Around(shape, [center_name]).sides()[:2])
+            for name in pair
+        ):
+            return pair
+    return wide.find_sides(shape, center_name, chain)
+
+
+def _rib_plan(shape, side1, center, side2, chain):
+    """full_round_plan where the faces are a rib's, or None (full_round.py's work)."""
+    from . import full_round as wide
+
+    if blend.element(shape, center) is not None and chain:
+        if len(wide.centers_of(shape, center, True)) > 1:
+            return None
+    try:
+        return full_round_plan(shape, side1, center, side2)
+    except core.SetError:
+        return None
+
+
+def full_round_size(shape, names, chain=True):
+    """The radius of a full round (half the width between its side faces), 0.0 when it changes
+    along the face, or None."""
+    from . import full_round as wide
+
     if len(names) != 3:
         return None
     try:
-        return full_round_plan(shape, *names)["radius"]
+        plan = _rib_plan(shape, *names, chain)
+        if plan is not None:
+            return plan["radius"]
+        return wide.radius(shape, *names, chain) or 0.0
     except Exception:
         return None
 
@@ -1101,12 +1142,17 @@ def full_round_plan(shape, side1, center, side2):
     }
 
 
-def full_round(shape, side1, center, side2):
+def full_round(shape, side1, center, side2, chain=False):
     """`shape` with the centre face replaced by a half cylinder tangent to both side faces:
-    the slab under the centre face, half the width deep, minus that cylinder, is cut away."""
+    the slab under the centre face, half the width deep, minus that cylinder, is cut away.
+    Anything but a rib's flat top between parallel walls: full_round.py."""
     import Part
 
-    plan = full_round_plan(shape, side1, center, side2)
+    plan = _rib_plan(shape, side1, center, side2, chain)
+    if plan is None:
+        from . import full_round as wide
+
+        return wide.build(shape, side1, center, side2, chain)
     radius, direction, face = plan["radius"], plan["direction"], plan["face"]
     length = face.BoundBox.DiagonalLength * 2.0 + 2.0
     slab = face.extrude(plan["normal"] * -radius)
@@ -1187,11 +1233,12 @@ def _compute(shape, spec, refs, refs2, features, features2):
         elif mode == "full_round":
             result = shape
             done = 0
-            for group in groups:
+            for row, group in zip(spec["sets"], groups):
                 if len(group) != 3:
                     continue
                 try:
-                    result = full_round(result, *_carry(shape, result, group))
+                    chain = bool(row.get("chain", False))
+                    result = full_round(result, *_carry(shape, result, group), chain)
                 except core.SetError:
                     raise
                 except Exception as exc:

@@ -293,7 +293,8 @@ define(
     "Full round fillet",
     "modify",
     "SOLID > MODIFY > Fillet (Type: Full Round Fillet)",
-    "Fusion's Full Round Fillet: each selector picks one centre face (a rib's top, say); it "
+    "Fusion's Full Round Fillet: each selector picks one centre face (the top of a rib, also a "
+    "curved, tapered or drafted one, or a rim of one width between two flat sides); it "
     "is replaced by a round that touches both side faces.",
     schema(
         {"faces": array(kit.selector("one centre face"), "one selector per round", 1)}, ["faces"]

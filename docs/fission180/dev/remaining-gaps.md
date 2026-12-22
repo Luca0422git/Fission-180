@@ -72,7 +72,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 42 | G-42 | drawings | No Export DWG (greyed) | Low | M |
 | 43 | G-43 | drawings | Section depth only on straight cut lines | Low | M |
 | 44 | G-44 | sketch | Suppressing a Move also suppresses a sketch on its face | Low | M |
-| 45 | G-45 | fillet | Full Round only on a straight rib between parallel walls | Low | M |
 | 46 | G-46 | hole-thread | Taper threads (NPT / BSPT) are cosmetic only | Low | M |
 | 47 | G-47 | patterns | Compute Option Adjust only re-runs extrudes | Low | M |
 | 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
@@ -192,3 +191,5 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   face, a plane, a corner or an edge sends the face level with it (`drag_snap.py`).
 - **primitives** (2026-12-22, parity/modify): G-49: placing snaps to middles of edges and to points off
   the plane (their foot on it).
+- **fillet** (2026-12-22, parity/modify): G-45: Full Round on drafted, tapering and curved ribs, rings
+  and rims, with the centre face's smooth neighbours (`full_round.py`).

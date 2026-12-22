@@ -688,6 +688,8 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             own=lambda obj: extrude.owner_body(obj) is body and not extrude.is_sketch(obj),
             base=lambda: before,
             measure=lambda arrow: measure,
+            # never onto a value known not to work (a push that would take the body away)
+            allow=lambda value: self.limits.known(self.limit_key("value"), value) is None,
         )
 
     def _drop_snap(self):

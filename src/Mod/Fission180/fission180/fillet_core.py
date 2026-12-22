@@ -20,7 +20,8 @@ The step's settings ("spec") are a plain dict, saved as JSON on the step:
                   it (Fusion's default; a setting of each set, as in Fusion's API)}
       chamfer    {"count", "chamfer_type": equal|two|angle, "distance", "distance2",
                   "angle", "flip"}
-      full_round {"count": 3}  (side face, centre face, side face)
+      full_round {"count": 3, "chain": true}  (side face, centre face, side face; chain: the
+                 centre's smoothly joined faces too)
                  "count" is how many of the step's picks (in order) belong to the set.
   rule          "all" | "between"   (Rule Fillet: every edge of the faces / features in
                 the first box, or only the edges shared by the two boxes)
@@ -542,7 +543,8 @@ def new_set(kind="fillet", mode="fillet", like=None):
             "flip": False,
         }
     elif mode == "full_round":
-        row = {"count": 0}
+        # "chain": the faces that carry on smoothly from the centre face are rounded with it
+        row = {"count": 0, "chain": True}
     else:
         row = {
             "count": 0,
@@ -659,6 +661,8 @@ def loads(text, kind="fillet"):
     for row in spec.get("sets") or []:
         merged = new_set(spec.get("kind", kind), spec.get("mode", "fillet"))
         merged.update(row if isinstance(row, dict) else {})
+        if spec.get("mode") == "full_round":  # saved before 2026-12-22: the one face alone
+            merged["chain"] = bool(isinstance(row, dict) and row.get("chain", False))
         rows.append(merged)
     spec["sets"] = rows
     return spec

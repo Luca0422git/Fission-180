@@ -510,7 +510,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         self.snap = drag_snap.DragSnap(
             own=lambda obj: extrude.owner_body(obj) in mine and not extrude.is_sketch(obj),
             base=lambda: shape,
-            allow=lambda value: value >= 0.01,
+            allow=lambda value: value >= 0.01,  # (a wall too thick is held, in _dragged)
         )
 
     def _drop_snap(self):

@@ -5,6 +5,7 @@ by Fission180Tests/unit/test_modify_parity_freecad.py. Every number is worked ou
 Prints "modify parity OK|BAD <what>" per check, "modify parity done <n>".
 FISSION180_CASES=snap,round runs only the cases with those names."""
 
+import math
 import os
 import traceback
 
@@ -17,7 +18,8 @@ _checks = {"n": 0}
 
 def check(what, ok, got=None):
     _checks["n"] += 1
-    print("modify parity %s %s%s" % ("OK" if ok else "BAD", what, "" if ok else ": %s" % (got,)), flush=True)
+    words = "" if ok else ": %s" % (got,)
+    print("modify parity %s %s%s" % ("OK" if ok else "BAD", what, words), flush=True)
     return ok
 
 
@@ -98,7 +100,229 @@ def case_placing():
     check("the two nearest to a line of sight", sorted(got) == [1, 2], got)
 
 
-CASES = [case_snap, case_placing]
+# -- Full Round beyond a straight rib (full_round) -------------------------------------------------
+SPANDREL = 1 - math.pi / 4  # a square corner of 1 x 1 less its quarter round
+CENTROID = (10 - 3 * math.pi) / (3 * (4 - math.pi))  # of it, from the corner, along each side
+
+
+def _prism(points, way):
+    return Part.Face(Part.makePolygon(points + points[:1])).extrude(way)
+
+
+def _spandrel(radius, inside):
+    """The area between a corner of the angle `inside` and the round that touches both sides."""
+    t = radius / math.tan(inside / 2)
+    return radius * t - radius * radius * (math.pi - inside) / 2
+
+
+def _top(shape, z=None):
+    found = [
+        i
+        for i, f in enumerate(shape.Faces, 1)
+        if f.Surface.TypeId == "Part::GeomPlane"
+        and f.normalAt(0, 0).z > 0.9
+        and (z is None or near(f.CenterOfMass.z, z))
+    ]
+    return "Face%d" % found[0]
+
+
+def _rounded(what, shape, center, removed, radius, tol=1e-6, faces=None):
+    from fission180 import fillet_sets, merge_faces
+
+    try:
+        a, b = fillet_sets.side_faces(shape, center)
+        got = fillet_sets.full_round(shape, a, center, b, True)
+    except Exception as exc:
+        return check(what, False, exc)
+    gone = shape.Volume - got.Volume
+    check("%s: %.4f mm3 off" % (what, removed), near(gone, removed, tol), gone)
+    size = fillet_sets.full_round_size(shape, [a, center, b])
+    check("%s: radius %g" % (what, radius), near(size, radius), size)
+    check("%s: one valid solid" % what, got.isValid() and len(got.Solids) == 1)
+    if faces is not None:
+        check("%s: %d faces" % (what, faces), len(merge_faces.refined(got).Faces) == faces, len(merge_faces.refined(got).Faces))
+    return got
+
+
+def case_round():
+    pi = math.pi
+    up = V(0, 0, 1)
+    pair = 2 * SPANDREL * 4  # both corners' section at radius 2
+    _rounded("a straight rib", Part.makeBox(40, 4, 20), _top(Part.makeBox(40, 4, 20)), pair * 40, 2.0)
+
+    # walls leaning 10 degrees out: the round touches them where the corner's bisectors meet
+    lean = math.radians(10)
+    d = 20 * math.tan(lean)
+    leaning = _prism([V(0, 0, 20), V(0, 4, 20), V(0, 4 + d, 0), V(0, -d, 0)], V(40, 0, 0))
+    r = 2 * math.tan((pi / 2 + lean) / 2)
+    _rounded("leaning walls", leaning, _top(leaning), 80 * _spandrel(r, pi / 2 + lean), r)
+
+    slant = math.atan2(2, 4)
+    tilted = _prism([V(0, 0, 20), V(0, 4, 22), V(0, 4, 0), V(0, 0, 0)], V(40, 0, 0))
+    top = "Face%d" % [i for i, f in enumerate(tilted.Faces, 1) if f.normalAt(0, 0).z > 0.7][0]
+    both = _spandrel(2, pi / 2 + slant) + _spandrel(2, pi / 2 - slant)
+    _rounded("a slanted top", tilted, top, 40 * both, 2.0)
+
+    # a fin 6 wide at one end, 2 at the other, 40 long: everything shrinks towards the point
+    # where its planes meet, 60 from the wide end. Balls of radius (3 - x/20) cos b on a line
+    fin = _prism([V(0, -3, 0), V(40, -1, 0), V(40, 1, 0), V(0, 3, 0)], V(0, 0, 20))
+    c = math.cos(math.atan(1 / 20.0))
+    way = V(-60, 0, -3 * c)  # from the point to the ball at the wide end (radius 3 c)
+    lean2 = math.asin(3 * c / way.Length)
+    steps, area = 20000, 0.0  # the wide end's section: down from the top to the cone
+    for i in range(steps):
+        y = (i + 0.5) * 3.0 / steps
+        # the depth z where the cone's (-60, y, -z) makes its angle with the axis
+        lo, hi = 0.0, 3 * c
+        for _ in range(40):
+            z = (lo + hi) / 2
+            p = V(-60, y, -z)
+            if p.dot(way) / p.Length / way.Length < math.cos(lean2):
+                lo = z
+            else:
+                hi = z
+        area += 2 * lo * 3.0 / steps
+    _rounded("a fin that gets thinner", fin, _top(fin), area * 60 / 3 * (1 - (20 / 60.0) ** 3), 0.0, 1e-4, 6)
+
+    def ring(section):  # Pappus: (radius of the wall, its corner's side) pairs, r 2
+        return sum(SPANDREL * 4 * (at + side * 2 * CENTROID) for at, side in section)
+
+    rib = Part.makeCylinder(24, 15, V(), up, 90).cut(Part.makeCylinder(20, 15, V(), up, 90))
+    walls = ring([(20, 1), (24, -1)])
+    got = _rounded("a curved rib", rib, _top(rib), walls * pi / 2, 2.0, faces=6)
+    tube = Part.makeCylinder(24, 15).cut(Part.makeCylinder(20, 15))
+    _rounded("a ring", tube, _top(tube), walls * 2 * pi, 2.0, faces=4)
+    boss = Part.makeCylinder(6, 30, V(22, 0, 0))
+    want = rib.fuse(boss).Volume - got.fuse(boss).Volume
+    joined = rib.fuse(boss).removeSplitter()
+    _rounded("a curved rib that runs into a boss", joined, _top(joined, 15.0), want, 2.0, 1e-5)
+
+    disc = Part.makeCylinder(20, 4)
+    side = "Face%d" % [i for i, f in enumerate(disc.Faces, 1) if "Cyl" in f.Surface.TypeId][0]
+    _rounded("a disc's rim", disc, side, ring([(20, -1), (20, -1)]) * 2 * pi, 2.0, faces=3)
+
+    def slot(half, height):
+        box = Part.makeBox(30, 2 * half, height, V(0, -half, 0))
+        ends = [Part.makeCylinder(half, height, V(x, 0, 0)) for x in (0, 30)]
+        return box.fuse(ends).removeSplitter()
+
+    link = slot(10, 4)
+    side = "Face%d" % [i for i, f in enumerate(link.Faces, 1) if f.normalAt(0, 0).y > 0.99][0]
+    _rounded(
+        "a slotted link's outside, its four faces together",
+        link,
+        side,
+        pair * 60 + ring([(10, -1), (10, -1)]) * 2 * pi,
+        2.0,
+    )
+
+    # walls of a ring leaning 10 degrees: the same section turned round (Pappus: its centroid)
+    cone = _prism([V(20, 0, 15), V(24, 0, 15), V(24 + d, 0, -5), V(20 - d, 0, -5)], V(0, 1, 0))
+    flat = [f for f in cone.Faces if near(f.CenterOfMass.y, 0.0)][0]
+    drafted = flat.revolve(V(), up, 360)
+    # the two corners lie the same way from the middle radius 22, so their centroids make 22
+    _rounded("a drafted ring", drafted, _top(drafted), 2 * _spandrel(r, pi / 2 + lean) * 22 * 2 * pi, r)
+
+    turned = rib.copy()
+    turned.Placement = App.Placement(V(5, 6, 7), App.Rotation(V(1, 2, 3), 40))
+    _rounded("the curved rib turned in space", turned, _top(rib), walls * pi / 2, 2.0)
+
+    # a rib along a spline of one width: each corner's section along its own wall (Pappus)
+    c1 = Part.BSplineCurve()
+    c1.interpolate([V(0, 0, 0), V(20, 3, 0), V(40, 0, 0)])
+
+    def beside(u):
+        t = c1.tangent(u)[0]
+        return c1.value(u) + V(-t.y, t.x, 0).normalize() * 3
+
+    a, b = c1.FirstParameter, c1.LastParameter
+    c2 = Part.BSplineCurve()
+    c2.interpolate([beside(a + (b - a) * i / 60.0) for i in range(61)])
+    ends = [Part.makeLine(c1.EndPoint, c2.EndPoint), Part.makeLine(c2.StartPoint, c1.StartPoint)]
+    free = Part.Face(Part.Wire([c1.toShape(), ends[0], c2.toShape(), ends[1]])).extrude(V(0, 0, 15))
+    bend = c1.tangent(a)[0].getAngle(c1.tangent(b)[0])
+    length = c1.length() + c2.length()
+    want = SPANDREL * 2.25 * (length + 1.5 * CENTROID * (-bend + bend))
+    _rounded("a rib along a spline", free, _top(free), want, 1.5, 1e-4)
+
+
+def case_round_holes():
+    """Holes stay holes; a drafted rib whose four walls lean; a T's top is no rib."""
+    lean = math.radians(10)
+    rib = Part.makeBox(40, 4, 20)
+    drilled = rib.cut(Part.makeCylinder(1, 30, V(20, 2, 5)))
+    got = _rounded("a rib with a screw hole", drilled, _top(drilled), _off_rib(1.0), 2.0, 1e-4)
+    check("the hole goes on through", got and not got.isInside(V(20, 2, 19.5), 1e-6, True))
+    # four walls leaning 10 degrees, 40 x 4 on top, 20 high: at the depth h the rib is
+    # 40 + 2 h tan 10 long, so each corner's section grows by its first moment
+    d = 20 * math.tan(lean)
+    low = [V(-d, -d, 0), V(40 + d, -d, 0), V(40 + d, 4 + d, 0), V(-d, 4 + d, 0)]
+    high = [V(0, 0, 20), V(40, 0, 20), V(40, 4, 20), V(0, 4, 20)]
+    tapered = Part.makeLoft([Part.makePolygon(p + p[:1]) for p in (low, high)], True, True)
+    r = 2 * math.tan((math.pi / 2 + lean) / 2)
+    steps, area, moment = 4000, 0.0, 0.0
+    deep = r * (1 - math.sin(lean))  # where the wall is touched
+    for i in range(steps):
+        h = (i + 0.5) * deep / steps
+        wall = 2 + h * math.tan(lean)  # from the middle
+        width = 2 * (wall - math.sqrt(r * r - (r - h) ** 2)) * deep / steps
+        area += width
+        moment += width * h
+    want = area * 40 + moment * 2 * math.tan(lean)
+    _rounded("four leaning walls", tapered, _top(tapered), want, r, 1e-4, 6)
+
+
+def _off_rib(hole):
+    """The straight 4 x 40 rib's round, less what the hole through its middle already took."""
+    steps, inside = 20000, 0.0
+    for i in range(steps):
+        y = (i + 0.5) * hole / steps
+        inside += 4 * (2 - math.sqrt(4 - y * y)) * math.sqrt(hole * hole - y * y) * hole / steps
+    return 2 * SPANDREL * 4 * 40 - inside
+
+
+def case_round_refused():
+    from fission180 import fillet_core, fillet_sets
+
+    def refused(what, shape, center, words):
+        try:
+            fillet_sets.side_faces(shape, center)
+            check(what, False, "taken")
+        except fillet_core.SetError as exc:
+            check(what, words in str(exc), exc)
+
+    plate = Part.makeBox(40, 30, 10)
+    refused("a plate's top", plate, _top(plate), "lower than the round needs")
+    widening = _prism([V(0, 0, 0), V(40, 0, 0), V(40, 6, 0)], V(0, 0, 20))
+    tee = Part.makeBox(40, 8, 10, V(0, 22, 0)).fuse(Part.makeBox(4, 22, 10, V(18, 0, 0)))
+    tee = tee.removeSplitter()
+    refused("the top of a T", tee, _top(tee), "side faces")
+    ball = Part.makeSphere(10)
+    refused("a ball", ball, "Face1", "cannot follow")
+    check("a wedge that runs to a point does not crash", _no_crash(widening, _top(widening)))
+
+
+def _no_crash(shape, center):
+    from fission180 import fillet_core, fillet_sets
+
+    try:
+        fillet_sets.side_faces(shape, center)
+    except fillet_core.SetError:
+        pass
+    return True
+
+
+def case_round_old():
+    """A design saved before keeps its one face: the settings without "chain"."""
+    from fission180 import fillet_core
+
+    old = '{"kind": "fillet", "mode": "full_round", "sets": [{"count": 3}]}'
+    check("an old step: the face alone", fillet_core.loads(old)["sets"][0]["chain"] is False)
+    new = fillet_core.new_set("fillet", "full_round")
+    check("a new step: its smooth neighbours too", new["chain"] is True)
+
+
+CASES = [case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
 
 
 def main():

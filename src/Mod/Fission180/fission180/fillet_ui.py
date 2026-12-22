@@ -75,8 +75,8 @@ RULE_HELP = (
     "also edges a later change adds (Rule)."
 )
 ROUND_HELP = (
-    "Click the face to round: the top of a rib or a wall. Its two side faces are found by "
-    "themselves."
+    "Click the face to round: the top of a rib or a wall, also a curved or tapered one, or a "
+    "rim. Its two side faces are found by themselves."
 )
 VARIABLE_HELP = (
     "Click on a picked edge to add a radius point there (or Add Point); click another edge "
@@ -842,6 +842,8 @@ class BlendPanel(Panel):
             if count != 3:
                 return "%d: click a face" % (i + 1)
             size = self._round_radius(i)
+            if size == 0.0:
+                return "%d: full round, r changes along it" % (i + 1)
             return "%d: full round" % (i + 1) + (", r %s" % self._in_units(size) if size else "")
         picks = "%d pick%s" % (count, "" if count == 1 else "s")
         if self.kind == "chamfer":
@@ -887,7 +889,8 @@ class BlendPanel(Panel):
 
     def _round_radius(self, i):
         try:
-            return fillet_sets.full_round_size(self.info.shape, self.groups[i])
+            chain = bool(self.spec["sets"][i].get("chain", False))
+            return fillet_sets.full_round_size(self.info.shape, self.groups[i], chain)
         except Exception:
             return None
 
@@ -1256,6 +1259,17 @@ class BlendPanel(Panel):
             return self.info.chain(ref)
         return [ref]
 
+    def _round_chain(self, i):
+        """Full Round: the centre faces of row i (the ones joined smoothly to it too)."""
+        from . import full_round
+
+        group = self.groups[i] if i < len(self.groups) else []
+        if self.mode != "full_round" or len(group) != 3:
+            return []
+        return full_round.used_centers(
+            self.info.shape, *group, bool(self.spec["sets"][i].get("chain", False))
+        )
+
     def _display_set(self):
         names = []
         lists = [(i, g) for i, g in enumerate(self.groups)]
@@ -1266,6 +1280,8 @@ class BlendPanel(Panel):
                 for name in self._display_of(ref, self._row_chained(row)):
                     if name not in names:
                         names.append(name)
+            if self.mode == "full_round" and row is not None:
+                names += [n for n in self._round_chain(row) if n not in names]
         return names
 
     def _sync(self):
@@ -1444,6 +1460,7 @@ class BlendPanel(Panel):
         if self.mode == "full_round":
             try:
                 side1, side2 = fillet_sets.side_faces(self.info.shape, name)
+                self.spec["sets"][self.active]["chain"] = True
             except core.SetError as exc:
                 self.help.setText(str(exc))
                 return False
@@ -1469,7 +1486,7 @@ class BlendPanel(Panel):
         changed = False
         for i, group in enumerate(self.groups):
             if self.mode == "full_round":
-                if name in group:
+                if name in group or name in self._round_chain(i):
                     self.groups[i] = []
                     changed = True
                 continue
@@ -3625,12 +3642,15 @@ class FilletPanel(BlendPanel):
         super()._preview()
         if self.mode == "full_round" and hasattr(self, "round_info"):
             sizes = [self._round_radius(i) for i, g in enumerate(self.groups) if len(g) == 3]
+            changes = 0.0 in sizes
             sizes = [s for s in sizes if s]
             self.round_info.setText(
-                "Half the width between the side faces: %s"
+                "Touches the face and both side faces: the radius changes along the face."
+                if changes
+                else "Touches the face and its side faces: %s"
                 % ", ".join(self._in_units(s) for s in sizes)
                 if sizes
-                else "Half the width between the side faces (pick a face)."
+                else "Touches the face and its side faces (pick a face)."
             )
 
     # -- Fusion's Type and Rule ------------------------------------------------------------------
