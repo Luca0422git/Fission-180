@@ -20,7 +20,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import appearance, bodypick, commands, construct, handles3d, hole_common, log, pickpanel
-from . import body_visibility, preview, section, warn
+from . import body_visibility, mesh, preview, section, section_mesh, warn
 from . import ui_icon_path
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField, ValueBoxes
@@ -77,7 +77,7 @@ def _run():
             warn("section display: %s" % exc)
 
 
-DRAWN_WITH = ("App::Part", "PartDesign::Body")  # what places or colours a cut face
+DRAWN_WITH = ("App::Part", "PartDesign::Body", "Mesh::Feature", "Mesh::FeaturePython")  # what places or colours a cut face
 
 
 class _DocWatch:
@@ -102,7 +102,7 @@ class _DocWatch:
 
     def slotDeletedObject(self, obj):
         try:
-            if section.is_section(obj) or obj.TypeId == "PartDesign::Body":
+            if section.is_section(obj) or obj.TypeId in DRAWN_WITH:
                 schedule(obj.Document)
         except Exception:
             pass
@@ -213,8 +213,9 @@ def refresh(doc):
     """Clip planes on every body's solid for the visible sections, cut faces drawn again."""
     if App.GuiUp is False or Gui.getDocument(doc.Name) is None:
         return
+    section.follow(doc)
     shown = visible_sections(doc)
-    for obj in section.clipped_objects(doc):
+    for obj in section.cut_objects(doc):
         own = _root(obj)
         for node in _clip_nodes(own):  # an earlier Fission 180 clipped the whole body
             own.removeChild(node)
@@ -254,12 +255,12 @@ def _placed(obj):
 def cut_shapes(doc):
     """(object, global solid shape) of what the sections cut and is shown."""
     found = []
-    for obj in section.clipped_objects(doc):
+    for obj in section.cut_objects(doc):
         try:
             # (a body on only to draw a sketch of it has its solid hidden: no cut faces)
             if obj.ViewObject is None or not body_visibility.drawn(obj):
                 continue
-            shape = _placed(obj)
+            shape = section_mesh.of(obj) if mesh.is_mesh(obj) else _placed(obj)
             if shape.isNull() or not shape.Solids:
                 continue
             found.append((obj, shape))

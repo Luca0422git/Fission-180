@@ -113,6 +113,31 @@ def clipped_objects(doc):
     return found
 
 
+def cut_objects(doc):
+    """What a section cuts on the screen: clipped_objects, the loose solids standing in a
+    component, and the mesh bodies (Fusion cuts those too)."""
+    from . import mesh
+
+    found = clipped_objects(doc)
+    known = {o.Name for o in found}
+    for obj in doc.Objects:
+        try:
+            if obj.Name in known:
+                continue
+            parent = obj.getParentGeoFeatureGroup()
+            if parent is not None and parent.TypeId != "App::Part":
+                continue
+            if mesh.is_mesh(obj):
+                if not mesh.rolled_back(obj):
+                    found.append(obj)
+            elif parent is not None and not getattr(obj, "Fission180Type", ""):
+                if obj.isDerivedFrom("Part::Feature") and obj.Shape.Solids:
+                    found.append(obj)
+        except Exception:
+            continue
+    return found
+
+
 def _big_face(place, box):
     """A square on the cut plane, larger than the box."""
     import Part
@@ -128,6 +153,8 @@ def cap_faces(shape, place):
     """The faces where the cut plane passes through `shape` (global), [] if it misses."""
     if shape is None or shape.isNull() or not shape.Solids:
         return []
+    if hasattr(shape, "caps"):  # a mesh body (section_mesh.MeshBody)
+        return shape.caps(place)
     try:
         common = shape.common(_big_face(place, shape.BoundBox))
     except Exception:
@@ -268,6 +295,27 @@ def cut_of(obj):
         obj.Flip,
         (obj.PivotU, obj.PivotV),
     )
+
+
+def follow(doc):
+    """The cuts made on a plane or face of a component that has been moved since: they go
+    along, as in Fusion (a plane in a component moves with it). The section links only the
+    plane, whose own component moving changes nothing FreeCAD would work it out again for.
+    True when a cut moved."""
+    moved = False
+    for obj in sections(doc):
+        try:
+            place = cut_of(obj)
+            if obj.CutPlacement.isSame(place, 1e-9):
+                continue
+            waiting = "Touched" in obj.State
+            obj.CutPlacement = place
+            if not waiting:
+                obj.purgeTouched()
+            moved = True
+        except Exception:
+            continue  # its plane is gone: the cut stays (execute says why)
+    return moved
 
 
 def problem(obj):

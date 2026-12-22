@@ -530,6 +530,24 @@ def pull_vector(obj):
     return direction
 
 
+def follow(doc):
+    """The directions picked on something in a component that has been turned since: they turn
+    along (see section.follow: the analysis links the pick, not the component)."""
+    for obj in analyses(doc):
+        try:
+            if not has_direction(obj.Fission180Type):
+                continue
+            vector = pull_vector(obj)
+            if (obj.PullVector - vector).Length <= 1e-12:
+                continue
+            waiting = "Touched" in obj.State
+            obj.PullVector = vector
+            if not waiting:
+                obj.purgeTouched()
+        except Exception:
+            continue  # its direction is gone: execute says so
+
+
 def direction_of(ref):
     from . import construct
 
@@ -869,14 +887,31 @@ def edge_samples(edge, density):
 def combs(curves, density, scale_factor):
     """Combs of curves: [{"base": [points], "teeth": [(point, tip, colour)], "tips": [...]}]
     with one gain for all (so teeth compare across the picked edges)."""
-    sampled = [edge_samples(e, density) for e in curves]
-    every = [k for s in sampled for _p, _c, k in s]
-    box = None
-    for e in curves:
-        box = e.BoundBox if box is None else box.united(e.BoundBox)
-    reference = box.DiagonalLength if box is not None else 1.0
+    return combs_of([(None, curves)], density, scale_factor)[0][1]
+
+
+def combs_of(groups, density, scale_factor):
+    """[(owner, curves)] -> [(owner, combs)], one gain for the edges of every body: each body
+    had its own, and a round of 50 showed teeth ten times those of a round of 5."""
+    every = []
+    reference = 0.0
+    ready = []
+    for owner, curves in groups:
+        sampled = [edge_samples(e, density) for e in curves]
+        every += [k for s in sampled for _p, _c, k in s]
+        box = None
+        for e in curves:
+            box = e.BoundBox if box is None else box.united(e.BoundBox)
+        size = box.DiagonalLength if box is not None else 1.0
+        reference = max(reference, size)
+        ready.append((owner, curves, sampled, size))
     gain = core.comb_gain(every, reference, scale_factor)
     peak = max(every or [0.0])
+    return [(o, _combs(curves, s, gain, peak, size)) for o, curves, s, size in ready]
+
+
+def _combs(curves, sampled, gain, peak, reference):
+    """combs_of for one body, its edges looked at already."""
     out = []
     for edge, samples in zip(curves, sampled):
         teeth = []
@@ -903,8 +938,8 @@ def comb_data(obj):
     for owner, names in targets(obj):
         curves = owner_edges(owner, names)
         if curves:
-            out.append((owner, combs(curves, obj.Density, obj.CombScale)))
-    return out
+            out.append((owner, curves))
+    return combs_of(out, obj.Density, obj.CombScale)
 
 
 def iso_edges(face, kind, count):
@@ -939,20 +974,21 @@ def iso_edges(face, kind, count):
 
 def iso_data(obj):
     """[(owner, [{"base": points, "teeth": [...], "tips": [...]}])] of an Isocurve analysis."""
-    out = []
+    found = []
     count = int(core.clamp(int(obj.IsoCount), 1, 50))
     for owner, names in targets(obj):
         curves = []
         for face in owner_faces(owner, names):
             curves += iso_edges(face, obj.IsoType, count)
-        if not curves:
-            continue
-        if obj.ShowCombs:
-            out.append((owner, combs(curves, obj.Density, obj.CombScale)))
-        else:
-            size = owner.Shape.BoundBox.DiagonalLength
-            plain = [{"base": polyline(e, size), "teeth": [], "tips": []} for e in curves]
-            out.append((owner, plain))
+        if curves:
+            found.append((owner, curves))
+    if obj.ShowCombs:
+        return combs_of(found, obj.Density, obj.CombScale)
+    out = []
+    for owner, curves in found:
+        size = owner.Shape.BoundBox.DiagonalLength
+        plain = [{"base": polyline(e, size), "teeth": [], "tips": []} for e in curves]
+        out.append((owner, plain))
     return out
 
 
