@@ -93,10 +93,13 @@ Stock FreeCAD 1.1.4 in the cloud sandbox (`origin/develop` had nothing new to me
   menu): `all passed`, both halves. The face rule got one more condition afterwards (a boss turned into a
   pocket): 8 of them were run again.
 - All unit tests (3422 + 3618): 11 failures. **2 were mine and are fixed** (`extrude_kind_change`,
-  `no_raw_removesplitter`). 2 are the generated AI docs, to be made after the merge. 7 are not from this
-  branch: the speed limit of `big_part_speed` (27.7 s on the old code here too, 25 allowed) and six in
-  `sketch_chamfer_d`, `sketch_corner_pins`, `sketch_fillet_tab`, `hardware_stack`, which fail with
-  the same messages on `origin/develop` in this sandbox.
+  `no_raw_removesplitter`). 2 are the generated AI docs, to be made after the merge. The other 7 are
+  green now too: six (`sketch_chamfer_d`, `sketch_corner_pins`, `sketch_fillet_tab`, `hardware_stack`) were no fault
+  of `develop` or the sandbox, **as this report first said, but of the shortcut script they were run
+  with**: it lacked `FISSION180_AI_NAMES=off`, which `run_tests.sh` sets. `Fission180Tests/headless/__init__.py` sets
+  it now, so a check run by itself passes as well. The seventh, `big_part_speed`, was really slow (27 s
+  of 25 allowed): `refind._moved_together` compared 29 million places; it looks them up now (2.9 s, limit
+  unchanged).
 
 ## Change list
 
