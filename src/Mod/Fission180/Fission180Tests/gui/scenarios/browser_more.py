@@ -10,7 +10,8 @@ A component Wall (a tall block at x 100) and, at the root, a plate with a round 
   R2 The same from the sketch's step in the timeline; Esc: nothing changed, no undo step.
   S1 Right-click the post's sketch > Show Dimensions: it shows with its dimension drawn, ticked in
      the menu; Show Profile: its area is clear, unticked. Hide the sketch: the drawing goes too.
-  J1 A revolute joint: right-click > Lock, the menu then has Unlock; Drive Joints does not open.
+  J1 A revolute joint: right-click > Lock, the menu then has Unlock; Drive Joints says so.
+  J2 Right-click Wall > Pin, then Unpin.
   T1 The design's own row: Show All Components shows the hidden Wall; Physical Material starts
      with every body of the design; Properties opens on the whole design.
   G1 Right-click Wall > Rigid Group: the dialog starts with Wall in it.
@@ -249,7 +250,32 @@ def j1_locked():
 
 
 def j1_not_driven():
-    h.check("J1 Drive Joints does not open", not t.dialog_open())
+    from fission180 import taskui
+
+    panel = taskui.current()
+    text = panel.message.text() if panel is not None else ""
+    h.check("J1 Drive Joints says it is locked, and does not take it", "is locked" in text and panel.joint is None, text)
+    h.keyboard(QtCore.Qt.Key_Escape)
+
+
+def j2_pin():
+    s["undo"] = undo_count()
+    t.row_menu("Wall", "Pin")
+
+
+def j2_pinned():
+    from fission180 import joints
+
+    wall = k.part("Wall")
+    h.check("J2 Wall is pinned, in one undo step", joints.is_pinned(wall) and undo_count() == s["undo"] + 1)
+    h.shot("j2-pinned")
+    t.row_menu("Wall", "Unpin")
+
+
+def j2_free():
+    from fission180 import joints
+
+    h.check("J2 Unpin frees it", not joints.is_grounded(k.part("Wall")))
 
 
 # -- the design's own row ----------------------------------------------------------------------
@@ -406,6 +432,9 @@ STEPS = [
     j1_lock,
     j1_locked,
     j1_not_driven,
+    j2_pin,
+    j2_pinned,
+    j2_free,
     t1_hide,
     t1_show,
     t1_material,

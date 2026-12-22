@@ -621,9 +621,14 @@ define(
     "Ground / unground",
     "assemble",
     "BROWSER > a component > Ground",
-    "Ground a component (it never moves when joints solve) or unground it (ground: false).",
+    "Ground a component (it never moves when joints solve) or unground it (ground: false). "
+    "pin: true fixes it in the design itself, false unpins it.",
     schema(
-        {"component": step_id("the component or body"), "ground": boolean(default=True)},
+        {
+            "component": step_id("the component or body"),
+            "ground": boolean(default=True),
+            "pin": boolean(),
+        },
         ["component"],
     ),
     own_id=False,

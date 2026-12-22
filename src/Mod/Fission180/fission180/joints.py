@@ -2465,7 +2465,12 @@ def ground(part):
         raise JointError("%s is not a component or body that joints can move." % part.Label)
     found = ground_of(part)
     if found is not None:
+        _hold(part, GROUNDED, True)
         return found
+    return _make_ground(part)
+
+
+def _make_ground(part):
     doc = part.Document
     group = joint_group(doc, create=True)
     obj = group.newObject("App::FeaturePython", "Ground")
@@ -2478,12 +2483,93 @@ def ground(part):
 
 
 def unground(part):
-    found = ground_of(part)
-    if found is None:
+    if not _hold(part, GROUNDED, False):
         return False
-    found.Document.removeObject(found.Name)
     log("%s ungrounded" % part.Label)
     return True
+
+
+# -- Pin (Fusion's old Ground: the component keeps its place in the design itself, whatever is
+# around it; Ground to Parent only ties it to the component it is in, which may move) -------------
+HOLDS = "Fission180Holds"  # on a Ground: why it is there (no such property: grounded to its parent)
+GROUNDED, PINNED, AROUND = "parent", "pin", "around"  # AROUND: it holds a pinned component
+
+
+def _holds(obj):
+    if obj is None:
+        return set()
+    if HOLDS not in obj.PropertiesList:
+        return {GROUNDED}
+    return set(getattr(obj, HOLDS))
+
+
+def _hold(part, reason, on):
+    """Add or take away one reason a component does not move; without any it is free."""
+    obj = ground_of(part)
+    now = _holds(obj)
+    wanted = now | {reason} if on else now - {reason}
+    if wanted == now:
+        return False
+    if not wanted:
+        obj.Document.removeObject(obj.Name)
+        return True
+    if obj is None:
+        obj = _make_ground(part)
+    bodies.add_prop(obj, "App::PropertyStringList", HOLDS, "Fission180")
+    setattr(obj, HOLDS, sorted(wanted))
+    return True
+
+
+def is_pinned(part):
+    return part is not None and PINNED in _holds(ground_of(part))
+
+
+def is_grounded_to_parent(part):
+    return part is not None and GROUNDED in _holds(ground_of(part))
+
+
+def pin(part, on=True):
+    """Pin or unpin a component (the caller holds the undo step). True when that changed it."""
+    if on and not is_part(part):
+        raise JointError("%s is not a component or body that joints can move." % part.Label)
+    changed = _hold(part, PINNED, on)
+    if changed:
+        _hold_around_pinned(part.Document)
+        log("%s %s" % (part.Label, "pinned" if on else "unpinned"))
+    return changed
+
+
+def _hold_around_pinned(doc):
+    """The components a pinned one is in do not move either: it would go along."""
+    pinned = [g.ObjectToGround for g in grounds(doc) if PINNED in _holds(g)]
+    around = {a.Name for p in pinned if p is not None for a in ancestors(p)}
+    for ground_ in grounds(doc):
+        part = ground_.ObjectToGround
+        if part is not None and AROUND in _holds(ground_) and part.Name not in around:
+            _hold(part, AROUND, False)
+    for name in around:
+        _hold(doc.getObject(name), AROUND, True)
+
+
+def held_text(part):
+    """Why a grounded or pinned component does not move, and what to do."""
+    why = _holds(ground_of(part))
+    if PINNED in why:
+        return (
+            "%s is pinned, so it cannot move. Right-click it in the browser > Unpin." % part.Label
+        )
+    if GROUNDED in why:
+        return (
+            "%s is grounded to its parent, so it cannot move. Right-click it in the "
+            "browser > Unground From Parent." % part.Label
+        )
+    inside = [
+        g.ObjectToGround
+        for g in grounds(part.Document)
+        if PINNED in _holds(g) and part in ancestors(g.ObjectToGround)
+    ]
+    name = inside[0].Label if inside else "A component in it"
+    return "%s is pinned, so %s around it cannot move. Unpin it first." % (name, part.Label)
 
 
 def _with_helpers(joint):
@@ -3015,8 +3101,7 @@ def drag_plan(part):
     if is_grounded(part):
         return {
             "kind": "held",
-            "why": "%s is grounded to its parent: it does not move. Right-click it in the "
-            "browser > Unground From Parent to drag it." % part.Label,
+            "why": held_text(part),
         }
     graph = _graph(doc)
     held = {g.ObjectToGround.Name for g in grounds(doc) if g.ObjectToGround is not None}
@@ -3252,6 +3337,7 @@ def _solve_joints(doc, keep=None, hold=None, quiet=False):
     pool, stood = [], []
     held = hold if isinstance(hold, (list, tuple)) else ([hold] if hold is not None else [])
     try:
+        _hold_around_pinned(doc)  # (one was moved into another component, or deleted)
         stood = _standing(doc)
         pool = _hold_free_groups(doc, keep)
         held = list(held) + [j for j in active_links(doc) if is_locked(j) and j not in held]
@@ -5329,6 +5415,7 @@ def reroot(doc):
             new = part_of(target)
             if new is not None and new is not target:
                 g.ObjectToGround = new
+    _hold_around_pinned(doc)
     for group in rigid_groups(doc) + contact_sets(doc):
         members, seen = [], set()
         for m in group.Members:

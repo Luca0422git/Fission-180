@@ -343,11 +343,20 @@ def _is_surface_body(body):
         return False
 
 
-def _grounded_names(doc):
+def _held_names(doc):
+    """(names of the components grounded to their parent, names of the pinned ones)."""
+    grounded, pinned = set(), set()
     try:
-        return {g.ObjectToGround.Name for g in _joints().grounds(doc) if g.ObjectToGround}
+        joints = _joints()
+        for ground in joints.grounds(doc):
+            part = ground.ObjectToGround
+            if part is not None and joints.is_grounded_to_parent(part):
+                grounded.add(part.Name)
+            if part is not None and joints.is_pinned(part):
+                pinned.add(part.Name)
     except Exception:
-        return set()
+        pass
+    return grounded, pinned
 
 
 def _joint_row(row, obj):
@@ -462,7 +471,7 @@ def _selection_set_row(row, obj):
 def _objects(doc):
     rows = []
     used_up = _used_up_bodies(doc)
-    grounded = _grounded_names(doc)
+    grounded, pinned = _held_names(doc)
     marker_hidden = _marker_hidden(doc)
     origins = _origin_index(doc)  # (vex: each Origin looked at once, not per plane)
     try:
@@ -505,6 +514,7 @@ def _objects(doc):
                 # carries its parent component, like any other member.
                 "component": container.Name if container is not None else None,
                 "grounded": obj.Name in grounded,
+                "pinned": obj.Name in pinned,
             }
             if obj.TypeId in SELECTABLE_TYPES:  # Selectable/Unselectable (selectable.py)
                 row["selectable"] = selectable.get(obj)
@@ -2808,6 +2818,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Edit Decal": lambda: _edit_object(obj),
             "Calibrate": lambda: self._run_with(obj, "Fission180_CalibrateCanvas"),
             "Ground to Parent": lambda: _joint_action("toggle_ground", obj),
+            "Pin": lambda: _joint_action("toggle_pin", obj),
             "Rigid Group": lambda: self._rigid_group(obj, targets),
             "Show Profile": lambda: _sketch_show("toggle_profile", obj),
             "Show Dimensions": lambda: _sketch_show("toggle_dimensions", obj),
@@ -2893,6 +2904,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 text = "Exit Isolate"
             if entry == "Ground to Parent" and node.get("grounded"):
                 text = "Unground From Parent"
+            if entry == "Pin" and node.get("pinned"):
+                text = "Unpin"
             if entry == "Lock":
                 if node.get("joint_type") == "rigid":
                     continue  # nothing to lock

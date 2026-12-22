@@ -505,6 +505,49 @@ def lock_joint():
     App.closeDocument(doc.Name)
 
 
+def pin_component():
+    """Pin holds a component in the design itself (the one it is in does not move either);
+    Ground to Parent lets it go along with its parent."""
+    from fission180 import component_move, components, joints, joints_ui
+
+    doc = new_doc("Pin")
+    doc.openTransaction("setup")
+    outer, other = part(doc, "Outer"), part(doc, "Other")
+    a, b = part(doc, "A", outer), part(doc, "B", outer)
+    for i, comp in enumerate((a, b, other)):
+        block(doc, "S%d" % i, comp, at=(30 * i, 0, 0), size=(10, 10), height=5)
+    doc.recompute()
+    doc.commitTransaction()
+    kind = lambda comp: joints.drag_plan(comp)["kind"]
+    joints_ui.toggle_ground(a)
+    check("ground: held in its parent, which moves", (kind(a), kind(outer)) == ("held", "free"))
+    steps = doc.UndoCount
+    check("pin: done", joints_ui.toggle_pin(a) and joints.is_pinned(a), said())
+    check("pin: one undo step", doc.UndoCount == steps + 1, doc.UndoNames[:2])
+    check("pin: the component around it is held too", (kind(a), kind(outer), kind(b)) == ("held", "held", "free"))
+    why = joints.drag_plan(outer)["why"]
+    check("pin: ...and says which one is pinned", "A is pinned" in why and "Outer" in why, why)
+    check("pin: Move says why", "pinned" in component_move.refusal(a), component_move.refusal(a))
+    joints_ui.toggle_pin(a)
+    check("unpin: still grounded to its parent", (kind(a), kind(outer)) == ("held", "free"))
+    joints_ui.toggle_ground(a)
+    check("unground: free", kind(a) == "free")
+    joints_ui.toggle_pin(b)
+    doc.undo()
+    check("pin: undone", (kind(b), kind(outer)) == ("free", "free"))
+    doc.redo()
+    check("pin: redone", (kind(b), kind(outer)) == ("held", "held"))
+    components.place(b, None)
+    joints.solve(doc)
+    check("pin: moved out, the other component is free", (kind(b), kind(outer)) == ("held", "free"))
+    call = ai_caller()
+    text, error = call("ground", {"component": b.Name, "pin": False})
+    check("ai: ground unpins", not error and kind(b) == "free", text)
+    text, error = call("ground", {"component": b.Name, "pin": True})
+    check("ai: ...and pins", not error and joints.is_pinned(b) and "pinned" in text, text)
+    App.closeDocument(doc.Name)
+
+
 def sketch_labels():
     import math
 
@@ -570,7 +613,7 @@ def ai_caller():
     return call
 
 
-CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, lock_joint, sketch_labels]
+CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, lock_joint, pin_component, sketch_labels]
 
 
 def main(only=None):

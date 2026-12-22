@@ -1082,6 +1082,16 @@ def _():
     )
 
 
+@icon("pinned")
+def _():
+    # a body fixed where it is: a drawing pin in it
+    return (
+        block(0, 0, 0, 16, 16, 12, GREY, 22, 32)
+        + line(38, 32, 38, 44, ORANGE, 2.4)
+        + poly([(34, 18), (42, 18), (41, 26), (46, 32), (30, 32), (35, 26)], ORANGE)
+    )
+
+
 @icon("drive_joints")
 def _():
     return (
