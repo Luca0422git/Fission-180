@@ -163,6 +163,11 @@ class _Sheet:
         value = abs(value)
         if dim.Type in ("Radius", "Diameter"):
             self.rounds.append(value * (2.0 if dim.Type == "Radius" else 1.0))
+            from . import drawing_annot, drawing_dim_holes
+
+            unit = 25.4 if drawing.units_of(drawing.page_of(dim)) == "in" else 1.0
+            after = drawing_annot.dimension_settings(dim)["suffix"]
+            self.texts += [n * unit for n in drawing_dim_holes.depths_in(after)]
             return
         view = dim.References2D[0][0]
         if view.TypeId in (drawing.DETAIL, drawing.BROKEN) or drawing.is_isometric(view):

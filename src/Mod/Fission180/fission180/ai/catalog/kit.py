@@ -1114,6 +1114,8 @@ def item_name(schema_obj, name):
 
 
 _FRACTION = re.compile(r"^\s*(-?)(?:(\d+)[\s-]+)?(\d+)\s*/\s*(\d+)")
+_A_NAME = re.compile(r"[A-Za-z_]\w*")
+_UNIT_WORDS = frozenset(("mm", "cm", "m", "um", "in", "inch", "ft", "thou", "mil", "deg", "rad"))
 
 
 def rough_lengths(schema_obj, args):
@@ -1123,6 +1125,11 @@ def rough_lengths(schema_obj, args):
     count = [0]
 
     def read(text):
+        if any(w not in _UNIT_WORDS for w in _A_NAME.findall(text)):
+            # (a parameter: never the same twice, as two points, and never in one line, as three:
+            # an outline with a formula for every coordinate had "no area", blind round 3)
+            count[0] += 1
+            return 1.0 + count[0] / 7.0 + (count[0] * count[0] % 23) / 5.0
         found = _FRACTION.match(text)
         if found and int(found.group(4)):
             whole = int(found.group(2) or 0) + int(found.group(3)) / float(found.group(4))
@@ -1130,7 +1137,6 @@ def rough_lengths(schema_obj, args):
         found = re.match(r"^\s*[-+]?\d*\.?\d+", text)
         if found:
             return float(found.group(0))
-        count[0] += 1
-        return 1.0 + count[0] / 7.0  # (a parameter: never the same twice, as two points)
+        return 1.0
 
     return lengths_from_text(schema_obj, args, read)[0]

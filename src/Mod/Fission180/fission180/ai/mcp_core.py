@@ -364,8 +364,10 @@ def _with_loading(text):
     if SESSION["tools"] == "core" or not core_set.on_demand(SESSION["client"].get("name")):
         return text
     try:
-        route = json.loads(text[text.index("{") :]).get("route") or []
-        names = [n for n in dict.fromkeys(r["tool"] for r in route) if n not in catalog.ALWAYS_LOAD]
+        found = approach_core.tools_to_load(
+            json.loads(text[text.index("{") :]), {t["name"] for t in catalog.TOOLS}
+        )
+        names = [n for n in found if n not in catalog.ALWAYS_LOAD]
         if not names:
             return text
         words = (

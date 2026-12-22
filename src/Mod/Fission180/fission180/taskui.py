@@ -2340,6 +2340,28 @@ class Panel:
         if accept is not None:
             cls.accept = _with_refused_values(accept)
 
+    def _say_first(self):
+        """In a design with nothing in it: what to make first, in the message line, beside the
+        dialog's own words (once it has said them)."""
+        try:
+            from . import commands
+
+            words = commands.first_words()
+            if not words:
+                return
+
+            def say():
+                try:
+                    if self._closed or words in self.message.text():
+                        return
+                    self.message.setText((self.message.text() + " " + words).strip())
+                except RuntimeError:
+                    pass  # (closed at once)
+
+            QtCore.QTimer.singleShot(0, say)
+        except Exception as exc:
+            warn("what to make first: %s" % exc)
+
     def _refused_ok(self):
         """True (and the dialog says why) when this OK or Enter ends the typing of something
         that is no value: the step would be made with the number from before. The next OK
@@ -2397,6 +2419,7 @@ class Panel:
         except Exception as exc:
             warn("parameters made in the dialog: %s" % exc)
         self._closed = False
+        self._say_first()
         set_current(self)
         try:  # an edit rolls the marker to its step (in this undo step); the steps after
             # the marker wait while the dialog is open

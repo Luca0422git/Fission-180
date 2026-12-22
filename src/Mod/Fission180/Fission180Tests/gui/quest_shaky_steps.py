@@ -217,27 +217,26 @@ def vs2_lands():
     h.check("VS2 the line's end is where it was seen", made is not None and before is not None
             and min(math.dist((p.x, p.y), before[:2]) for p in (made.StartPoint, made.EndPoint)) < 1e-6,
             (before, made))
-    # with no grid to land on: what the pull itself moves
+    # with a grid that only pulls near its lines (not every point to a crossing): what the pull itself moves
     App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnapFull", False)
-    snap = S["snap"] = App.ParamGet(sketch_infer.PARAMS).GetBool("GridSnap", True)
-    App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnap", False)
-    off, story = [], []
+    off, jumps, story = [], [], []
     for x, y in ((63, 47), (34, 52), (12, 41), (-17, 33), (-33, 12), (-24, -13)):
         click(on_plane(x - 21, y + 13))  # (the middle; its end is what is measured)
         aim(on_plane(x, y))
         watch()
-        qh.rest(2)
-        end = [d for _e, d in seen() if d is not None][-1][:2]
-        watch()
+        qh.rest(72)  # (one second; a guide's reach ends near some of these spots)
         pull()
+        dots = [d[:2] for _e, d in seen() if d is not None]  # (up to the click, which takes it away)
         got = lines()[-1]
-        off.append(min(math.dist((p.x, p.y), end) for p in (got.StartPoint, got.EndPoint)))
-        if off[-1] >= 0.3:  # (what the laser and the dot did as the trigger was pulled)
-            story.append(((x, y), end, [tuple(got.StartPoint)[:2], tuple(got.EndPoint)[:2]], seen()[:24]))
-    App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnap", snap)
+        off.append(min(math.dist((p.x, p.y), dots[-1]) for p in (got.StartPoint, got.EndPoint)))
+        # (each coordinate may go onto its line or guide, or off it, once as the laser settles)
+        jumps.append(max(sum(1 for a, b in zip(dots, dots[1:]) if abs(a[i] - b[i]) > 1.0) for i in (0, 1)))
+        if off[-1] >= 0.3 or jumps[-1] > 1:
+            story.append(((x, y), dots[-90::9], tuple(got.StartPoint)[:2], tuple(got.EndPoint)[:2]))
     App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnapFull", True)
     say("off the grid", landed_off_mm_mean=round(statistics.mean(off), 3), worst=round(max(off), 3))
     h.check("VS2 off the grid: it lands within 0.3 mm of where it was seen", max(off) < 0.3, (off, story))
+    h.check("VS2 off the grid: at rest it jumps to a guide once at most, never to and fro", max(jumps) <= 1, (jumps, story))
     qh.tap_b()
     qh.tap_b()
 
@@ -505,5 +504,7 @@ STEPS = [vs_start, vs1_still, vs2_lands] + [drawer(*one) for one in SHAPES] + [
     vs4_typed, vs5_extrude, vs5_on_top, vs5_boss, vs6_menu, vs7_space, vs_end]
 if os.environ.get("FISSION180_SHAKY_PART") == "new":
     STEPS = [vs_start] + [drawer(*one) for one in SHAPES[19:]] + [vs_end]
+if os.environ.get("FISSION180_SHAKY_PART") == "lands":
+    STEPS = [vs_start, vs1_still, vs2_lands, vs_end]
 if os.environ.get("FISSION180_SHAKY_PART") == "rest":  # (while working on them)
     STEPS = [vs_start, vs4_typed, vs5_extrude, vs5_on_top, vs5_boss, vs6_menu, vs7_space, vs_end]

@@ -3605,6 +3605,8 @@ def repair_references(doc):
         if ref is None:
             continue
         linked, subs = ref
+        if linked is not None and linked is not base and linked.Name != key[0]:
+            continue  # put on something else since, a plane or another step's face (its dialog): that counts
         state = list(getattr(obj, "State", []))
         lost = any(s.startswith("?") for s in subs)
         broken = "Invalid" in state or "Error" in state
