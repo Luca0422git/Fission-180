@@ -1037,6 +1037,8 @@ behaves during its own long computations.
 - `bridge.py`: `/status` and `/stop` on the bridge's own thread; call ids; a call that comes
   while another runs is answered at once that Fission 180 is busy, with what the long one does.
 - `fission180_mcp.py`: progress notifications, cancels passed on.
+- A call that sits inside OpenCASCADE is stopped by ending the program that calculates; the design
+  comes back as it was before the call: `docs/fission180/dev/hunt-reports/ai-calls-that-hang.md`.
 - The speed fixes (numbers kept per shape, the exact box the quick way, one solve for a sketch's
   circles...): `docs/fission180/sessions/ai-speed.md`, with the benchmark's before / after.
 
