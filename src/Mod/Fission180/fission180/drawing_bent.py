@@ -241,6 +241,38 @@ def _lay_out(section, pieces, lines):
     return along, up
 
 
+def _pieces_of(section, whole):
+    """The pieces of a section with a bent cut line with their solids ([]: none)."""
+    points = line_points(section)
+    if len(points) < 3:
+        return []
+    pieces = (_aligned_pieces if _is_aligned(section) else _offset_pieces)(section, points)
+    for piece in pieces:
+        piece.solids = piece.cut(whole)
+    return pieces if any(piece.solids for piece in pieces) else []
+
+
+def cut_faces(section):
+    """The faces the cut line's runs cut, in the section's own coordinates (for hatching)."""
+    import Part
+
+    whole = depth._whole(depth._sources(section))
+    pieces = _pieces_of(section, whole) if whole is not None else []
+    if not pieces:
+        return []
+    _lay_out(section, pieces, depth.section_lines(section))
+    faces = []
+    for piece in pieces:
+        if piece.uncut:
+            continue
+        for solid in piece.solids:
+            wires = solid.slice(piece.b, piece.n0 + EPS)
+            if wires:
+                face = Part.makeFace(wires, "Part::FaceMakerBullseye")
+                faces.extend(piece.shape(face).Faces)
+    return faces
+
+
 def _met(whole, piece, along, height, reach):
     """(index of the solid, mm behind the cut) of what a piece shows at a point of its cut
     plane, or None when nothing lies there."""
@@ -304,13 +336,8 @@ def hidden_lines(section, lines, whole, mode, value):
     than its depth, only on a cut hole's seam, or only where the line jogs or folds."""
     import Part
 
-    points = line_points(section)
-    if len(points) < 3:
-        return {}
-    pieces = (_aligned_pieces if _is_aligned(section) else _offset_pieces)(section, points)
-    for piece in pieces:
-        piece.solids = piece.cut(whole)
-    if not any(piece.solids for piece in pieces):
+    pieces = _pieces_of(section, whole)
+    if not pieces:
         return {}
     along, up = _lay_out(section, pieces, lines)
 

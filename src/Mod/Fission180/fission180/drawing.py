@@ -327,7 +327,13 @@ def view_extent(view):
         pass
     if not xs:
         return 10.0, 10.0
-    return max(abs(min(xs)), abs(max(xs))), max(abs(min(ys)), abs(max(ys)))
+    half_w, half_h = max(abs(min(xs)), abs(max(xs))), max(abs(min(ys)), abs(max(ys)))
+    if getattr(view, "TypeId", "") == DETAIL:
+        # (its round boundary too: a detail went past the sheet's frame, and its label stood
+        # inside the circle in the DXF)
+        rim = _value(getattr(view, "Radius", 0.0)) * scale_of(view)
+        half_w, half_h = max(half_w, rim), max(half_h, rim)
+    return half_w, half_h
 
 
 def has_geometry(view):
@@ -2001,7 +2007,32 @@ def edge_info(view, name):
             "radius": curve.Radius,
             "name": name,
         }
+    ends = _straight_ends(edge)
+    if ends is not None:
+        return {"kind": "line", "p1": ends[0], "p2": ends[1], "name": name}
     return {"kind": "curve", "name": name}
+
+
+def _straight_ends(edge):
+    """((x, y), (x, y)) of a spline that is a straight line, or None. A circle seen from the side
+    (every end face of a turned part, a hole's rim in a section) comes from TechDraw as such a
+    spline; TechDraw itself measures it as a line, but here it was a "curve" that nothing could
+    be dimensioned to (parity round, the drawing of a bearing housing, 2026-12-22)."""
+    try:
+        if len(edge.Vertexes) < 2:
+            return None
+        a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+        chord = b - a
+        if chord.Length < 1e-6 or abs(edge.Length - chord.Length) > 1e-5 * max(1.0, chord.Length):
+            return None
+        first, last = edge.FirstParameter, edge.LastParameter
+        for k in (0.2, 0.4, 0.6, 0.8):
+            off = edge.valueAt(first + (last - first) * k) - a
+            if off.cross(chord).Length > 1e-4 * chord.Length:
+                return None
+    except Exception:
+        return None
+    return (a.x, a.y), (b.x, b.y)
 
 
 def center_vertex(view, center, tol=1e-4):
@@ -4590,7 +4621,7 @@ def _dxf_view(dxf, view):
         dxf.text(ox, oy - half_h - 7.0, 3.5, label, "TEXT", "center")
     if is_section(view):
         _dxf_section_line(dxf, view)
-        if _get(view, "CutSurfaceDisplay", "") != "Hide" and view.TypeId == SECTION:
+        if _get(view, "CutSurfaceDisplay", "") != "Hide":
             try:
                 for a, b in on_sheet(section_hatch(view)):
                     dxf.line(ox + a[0], oy + a[1], ox + b[0], oy + b[1], "HATCH")
@@ -4607,9 +4638,14 @@ def _dxf_view(dxf, view):
 
 def section_faces(section):
     """The faces a section cuts, in the section view's own coordinates (unscaled, from
-    its centre; the faces lie in a plane square to the view's direction)."""
+    its centre; the faces lie in a plane square to the view's direction; a cut line with
+    bends: those of each of its runs)."""
     import Part
 
+    if section.TypeId == COMPLEX:  # (a cut line with bends had no hatching in the DXF)
+        from . import drawing_bent
+
+        return drawing_bent.cut_faces(section)
     # (TechDraw cuts what the parent view shows)
     parent = _get(section, "BaseView", None)
     sources = [s for s in getattr(parent, "Source", []) if alive(s)] if alive(parent) else []

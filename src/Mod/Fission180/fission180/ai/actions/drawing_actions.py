@@ -275,19 +275,21 @@ def _blocked(page, skip=()):
 
 
 def _place_free(view, page, prefer=None):
-    """A view placed by the AI without a place goes where it covers nothing (Fusion's
-    person drops it on empty paper)."""
-    from ... import drawing
+    """A view placed by the AI without a place goes where it covers nothing and lies within
+    the frame (Fusion's person drops it on empty paper)."""
+    from ... import drawing, drawing_core
 
     rect = drawing.view_rect(view)
     blocked = _blocked(page, skip=(view.Name,))
-    if not any(aicore.overlaps(rect, b, 2.0) for b in blocked):
+    area = drawing_core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
+    inside = all(rect[i] >= area[i] and rect[i + 2] <= area[i + 2] for i in (0, 1))
+    if inside and not any(aicore.overlaps(rect, b, 2.0) for b in blocked):
         return False
     w, h = rect[2] - rect[0], rect[3] - rect[1]
     spot = aicore.free_spot(_area(page), blocked, (w, h), prefer)
     if spot is None:
         return False
-    drawing.set_place(view, *spot)
+    _set_place(view, *spot)
     return True
 
 
@@ -514,7 +516,10 @@ def _beside(parent, view, kind):
         _size1(parent), _size1(view), kind, page.ProjectionType, drawing.scale_of(parent) or 1.0
     )
     px, py = drawing.view_position(parent)
-    _slide_free(view, (px, py), (dx, dy))
+    if not _slide_free(view, (px, py), (dx, dy)) and drawing.is_isometric(view):
+        # (an isometric view is bound to no line of its parent: in a first angle drawing the
+        # one of a base view on the left went off the sheet, though the sheet was half empty)
+        _place_free(view, page)
 
 
 def _slide_free(view, origin, offset, step=5.0, tries=60):
@@ -1298,7 +1303,32 @@ def _texts_taken(view):
         if dim.TypeId == drawing.DIMENSION and dim.References2D:
             if drawing.same(dim.References2D[0][0], view):
                 out.append((drawing._value(dim.X) / s, drawing._value(dim.Y) / s))
+    if str(drawing._get(view, "Caption", "") or ""):
+        # (SECTION A-A stands under the view: a width went right through it)
+        out.append((0.0, -_local_extent(view)[1] - aicore.GAP / s))
     return out
+
+
+def _clear_spot(page, view, start, reach):
+    """Where a symbol or a note placed without `at` goes: `reach` mm out from its edge, or
+    turned aside or further out when a dimension's text or another symbol is there."""
+    from ... import drawing, drawing_annot
+
+    x, y = drawing.view_position(view)
+    s = drawing.scale_of(view) or 1.0
+    taken = [(x + u * s, y + v * s) for u, v in _texts_taken(view)]
+    for obj in drawing.annotations(page):
+        if drawing_annot.is_annotation(obj) and drawing._get(obj, "Fission180Rendered", None):
+            taken.append((drawing._value(obj.X), drawing._value(obj.Y)))
+    first = aicore.outward(drawing.view_rect(view), start, reach)
+    way = math.atan2(first[1] - start[1], first[0] - start[0])
+    for far in (1.0, 1.5, 2.2):
+        for turn in (0.0, 35.0, -35.0, 60.0, -60.0):
+            a = way + math.radians(turn)
+            spot = (start[0] + math.cos(a) * reach * far, start[1] + math.sin(a) * reach * far)
+            if all(abs(spot[0] - t[0]) > 12.0 or abs(spot[1] - t[1]) > 7.0 for t in taken):
+                return spot
+    return first
 
 
 def _refs_for(view, infos, result):
@@ -1698,11 +1728,7 @@ def add_drawing_annotation(ctx, args):
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)
         start = drawing_annot.page_point(view, anchor)
-        at = (
-            tuple(args["at"])
-            if "at" in args
-            else aicore.outward(drawing.view_rect(view), start, 15.0)
-        )
+        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0)
         base = drawing.view_position(view)
         data = {
             "kind": "leader",
@@ -1728,11 +1754,7 @@ def add_drawing_annotation(ctx, args):
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)
         start = drawing_annot.page_point(view, anchor)
-        at = (
-            tuple(args["at"])
-            if "at" in args
-            else aicore.outward(drawing.view_rect(view), start, 15.0)
-        )
+        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0)
         obj = _change(ctx, lambda: drawing_holenote.add_note(page, view, anchor, at), doc)
         return bridge_core.result(
             "Done: hole note %r on %s (%s), at [%g, %g]: %s."
@@ -2093,9 +2115,7 @@ def add_drawing_symbol(ctx, args):
     if "at" in args:
         at = tuple(args["at"])
     else:  # (beside the edge, away from the view's middle, like a person puts it)
-        at = aicore.outward(
-            drawing.view_rect(view), drawing_annot.page_point(view, anchor), SYMBOL_REACH
-        )
+        at = _clear_spot(page, view, drawing_annot.page_point(view, anchor), SYMBOL_REACH)
     base = drawing.view_position(view) if view is not None else (0.0, 0.0)
     data = {
         "kind": {
