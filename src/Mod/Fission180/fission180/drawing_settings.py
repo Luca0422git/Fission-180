@@ -21,6 +21,7 @@ PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Drawing"
 TEXT_HEIGHTS = (1.8, 2.5, 3.5, 5.0, 7.0)  # mm (ISO 3098; Fusion offers 1.8 to 7)
 LINE_WIDTHS = (0.25, 0.35, 0.5, 0.7, 1.0)  # mm of a visible edge; thin lines are half (ISO 128)
 PROJECTIONS = ("First angle", "Third angle")
+BALLOON = 10.0 / 7.0  # an item number is written bigger than a dimension (ISO 6433): 5 to 3.5
 LOWEST, HIGHEST = 1.0, 25.0  # mm, a text height
 DEFAULTS = dict(dc.DOCUMENT, text=3.5, line=0.5, projection="")
 # (a drawing without settings: notes 3.5 mm as they were, dimensions and lines left alone)
@@ -123,7 +124,8 @@ def size_of(obj):
     try:
         return float(drawing._value(obj.ViewObject.Fontsize))
     except Exception:
-        return text_height(drawing.page_of(obj))
+        high = text_height(drawing.page_of(obj))
+        return high * BALLOON if obj.TypeId == drawing.BALLOON else high
 
 
 def apply_looks(page):
@@ -134,7 +136,8 @@ def apply_looks(page):
     now = settings(page)
     for obj in drawing.annotations(page):
         if now["text"] and obj.TypeId in (drawing.DIMENSION, drawing.BALLOON):
-            _set(obj, "Fontsize", now["text"])
+            size = now["text"] * (BALLOON if obj.TypeId == drawing.BALLOON else 1.0)
+            _set(obj, "Fontsize", size)
     if now["line"]:
         for view in drawing.all_views(page):
             _set(view, "LineWidth", now["line"])

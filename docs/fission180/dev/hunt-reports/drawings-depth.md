@@ -2,9 +2,8 @@
 
 ## Next
 
-1. A design that changes after its drawing was made: 20 cases by script, before and after.
-2. What comes out: PDF, DXF, SVG, CSV, print against the sheet.
-3. Golden models and every drawing scenario once on the final code; report to the parent session.
+1. What comes out: PDF, DXF, SVG, CSV, print against the sheet.
+2. Golden models and every drawing scenario once on the final code; report to the parent session.
 
 ## Sources
 
@@ -45,3 +44,20 @@ keeps its look (dimensions 5 mm) until its Document Settings are changed.
 Still different: Fusion's dimension format Fractional / Architectural for inches; the font; text
 height of tables, of view labels and section letters; hole notes keep their own decimals; the AI
 cannot fill a title block field a person added, nor choose a logo; a DXF (R12) has no logo.
+
+## A design that changes after its drawing was made
+
+20 changes on a full sheet (dimensions, ordinate, leader, hole note, centre mark, hole table, front
+view, section with its cut line, detail with a dimension), 20 things looked at after each, against
+numbers worked out by hand (`headless/drawing_changes_check.py`): **378 of 400 right before (9 of
+the 20 changes left something wrong), 400 of 400 after.** What was wrong:
+
+- A detail's circle slid off its hole or corner when the part grew or the hole moved, and the
+  dimension in it was lost. It stays on what it was put on (`drawing_spots.py`).
+- A section through a hole's centre cut beside it once the hole moved. It follows the hole; Fusion's
+  way here is unconfirmed (Inventor's inferred section line does the same).
+- The cut line in the DXF and in what the AI reads stayed where the view's old middle had it.
+- The hole note of a round hole that is no Hole step vanished when the hole moved.
+- Hole notes and hole tables found no hole in a body that was itself moved.
+
+Not covered: a cut line with bends does not follow a hole (its place in the design stays).

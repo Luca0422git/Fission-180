@@ -1712,6 +1712,9 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
             wait_for_detail_cuts()
     if depth is not None and depth[0] != "Full":
         set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
+    from . import drawing_spots
+
+    drawing_spots.record(section)  # (it goes on cutting the hole its line went through)
     return section
 
 
@@ -1958,6 +1961,9 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     _style(detail, style_of(parent), tangent_of(parent))
     detail.Label = detail_caption(detail)
     apply_caption(detail)
+    from . import drawing_spots
+
+    drawing_spots.record(detail)  # (it stays on the hole or corner it was put on)
     return detail
 
 
@@ -4023,6 +4029,12 @@ def refresh(page):
             changed |= _show_with_design(view)
         except Exception as exc:
             warn("view %s: %s" % (view.Label, exc))
+        try:
+            from . import drawing_spots
+
+            changed |= drawing_spots.follow(view)
+        except Exception as exc:
+            warn("place of %s: %s" % (view.Label, exc))
     redrawing = []
     try:
         redrawing = follow_placements(page)

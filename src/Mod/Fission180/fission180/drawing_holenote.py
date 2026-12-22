@@ -254,10 +254,15 @@ def _round_hole(body, move, sight_point, sight_dir, radius):
         inverse = move.inverse()
         sight_point = inverse.multVec(sight_point)
         sight_dir = inverse.Rotation.multVec(sight_dir)
+    from . import drawing_track
+
+    # (body.Shape has the body's own placement in it, and so has getGlobalPlacement: a hole of a
+    # body that was moved itself was looked for where nothing is)
+    shape = drawing_track._own_shape(body)
     place = body.getGlobalPlacement()
     local_point = place.inverse().multVec(sight_point)
     local_dir = place.inverse().Rotation.multVec(sight_dir)
-    for face in body.Shape.Faces:
+    for face in shape.Faces:
         surface = face.Surface
         if getattr(surface, "TypeId", "") != "Part::GeomCylinder":
             continue
@@ -265,9 +270,9 @@ def _round_hole(body, move, sight_point, sight_dir, radius):
             continue
         if not _on_sight(surface.Center, surface.Axis, local_point, local_dir):
             continue
-        info = _round_info(body.Shape, face)
+        info = _round_info(shape, face)
         if info is not None:
-            return _with_steps(body.Shape, face, info), surface.Center, surface.Axis
+            return _with_steps(shape, face, info), surface.Center, surface.Axis
     return None
 
 
@@ -508,7 +513,10 @@ def identify_again(view, ident):
     elif kind == "round":
         centre, axis = V(*ident["centre"]), V(*ident["axis"])
         found, was = None, float(ident.get("radius") or 0.0)
-        for face in body.Shape.Faces:
+        from . import drawing_track
+
+        shape = drawing_track._own_shape(body)
+        for face in shape.Faces:
             surface = face.Surface
             if getattr(surface, "TypeId", "") != "Part::GeomCylinder":
                 continue
@@ -518,9 +526,9 @@ def identify_again(view, ident):
                 continue
             if found is not None and abs(found[1] - was) <= abs(surface.Radius - was):
                 continue  # (a counterbore's note stays on the circle it was put on)
-            info = _round_info(body.Shape, face)
+            info = _round_info(shape, face)
             if info is not None:
-                found = (_with_steps(body.Shape, face, info), surface.Radius)
+                found = (_with_steps(shape, face, info), surface.Radius)
         if found is None:
             return None
         info, radius = found
@@ -538,6 +546,8 @@ def relocate(data, view, elems):
     from . import drawing_annot
 
     found = identify_again(view, data["hole3d"])
+    if found is None:
+        found = _moved_round(data, view, elems)
     if found is None:
         return None
     info, (u, v), radius = found
@@ -562,6 +572,27 @@ def relocate(data, view, elems):
     if anchor != data.get("anchor"):
         data["anchor"] = anchor
     return info
+
+
+def _moved_round(data, view, elems):
+    """A round hole that is no Hole step is known by its place in the part: moved, it is found by
+    the edge the note's arrow is on (drawing_track, as a dimension finds it; the note vanished
+    though the dimension of the same hole followed it). As identify_again, or None."""
+    from . import drawing_track
+
+    if data["hole3d"].get("kind") != "round" or not (data.get("anchor") or {}).get("src"):
+        return None
+    if drawing_track.anchor_gone(view, data["anchor"]):
+        return None
+    new = drawing_track.follow_anchor(view, data["anchor"], elems)
+    sig = (new or {}).get("sig") or []
+    if len(sig) < 3 or new["kind"] not in ("circle", "arc"):
+        return None
+    info, ident = find(view, (sig[0], sig[1]), sig[2])
+    if info is None or ident.get("kind") != "round":
+        return None
+    data["anchor"], data["hole3d"] = new, ident
+    return info, (sig[0], sig[1]), sig[2]
 
 
 def _fmt_for(view):
