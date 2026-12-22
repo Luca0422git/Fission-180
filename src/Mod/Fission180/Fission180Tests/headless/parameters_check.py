@@ -746,6 +746,33 @@ def renamed_dimension_stays_its_parameter(doc):
 
 
 @case
+def fixed_curve_stays(doc):
+    """A size on a fixed line that follows a parameter: a new value would move the line, so the
+    change is refused in words and the line stays; without the Fix it goes through."""
+    import Part
+    import Sketcher
+
+    from fission180 import parameters
+
+    parameters.add_user(doc, "w", "mm", "30")
+    sk = doc.addObject("Sketcher::SketchObject", "Sketch")
+    V = App.Vector
+    sk.addGeometry(Part.LineSegment(V(5, 0, 0), V(35, 0, 0)), False)
+    sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 30))
+    parameters.set_model(doc, parameters.model_parameters(doc)[0], "w")
+    sk.addConstraint(Sketcher.Constraint("Block", 0))
+    doc.recompute()
+    said = change(doc, "w", "50")
+    line = sk.Geometry[0]
+    expect(said and "Fix" in said, said)
+    expect(near(line.StartPoint.x, 5) and near(line.EndPoint.x, 35), (line, said))
+    expect(near(parameters.container(doc).w.Value, 30), "w is put back")
+    sk.delConstraint(1)
+    expect(not change(doc, "w", "50"), "without the Fix")
+    expect(near(sk.Geometry[0].length(), 50), sk.Geometry[0])
+
+
+@case
 def leftward_size(doc):
     """A dimension that measures leftwards is held as a negative number: its size is shown, a
     new one keeps its direction (40 flipped the line), and a formula reads its size ("d1 * 2"

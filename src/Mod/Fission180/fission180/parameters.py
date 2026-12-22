@@ -2568,6 +2568,33 @@ def _sketch_shots(doc):
     return shots
 
 
+def _fixed_moved(doc, shots):
+    """[(sketch name, reason)] of the sketches where a curve with a Fix on it is no longer where
+    `shots` has it: a size that follows the parameter pulled it along, Fix or not (the sketch
+    refuses that in its own dimension box too)."""
+    from . import sketch_explain, sketch_geometry
+
+    out = []
+    for name, shot in shots.items():
+        sketch = doc.getObject(name)
+        try:
+            fixed = [
+                c.First
+                for c in sketch.Constraints
+                if c.Type == "Block" and getattr(c, "IsActive", True)
+            ]
+            if not fixed or len(sketch.Geometry) != len(shot):
+                continue
+            was, now = sketch_geometry.curves(shot), sketch.Geometry
+            moved = [i for i in fixed if not sketch_geometry.same_curve(was[i], now[i], 1e-5)]
+            if moved:
+                label = sketch_explain.names(sketch)[0].get(moved[0], "a curve")
+                out.append((name, "%s has a Fix and would move" % label))
+        except Exception:
+            continue
+    return out
+
+
 def _put_back_sketches(doc, shots):
     """Every sketch's curves where they were before the change (construction flags and ids
     kept); only sketches whose curves moved are touched."""
@@ -2736,6 +2763,8 @@ def change_checked(doc, obj, path, apply, what):
         fresh = [reason for key, reason in found.items() if key not in before.get(name, {})]
         if fresh:
             new.append((name, fresh[0]))
+    broken = {name for name, _reason in new}
+    new += [(name, why) for name, why in _fixed_moved(doc, shots) if name not in broken]
     if not new:
         return ""
     labels = _step_names(doc)

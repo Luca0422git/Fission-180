@@ -53,8 +53,7 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   (parameters._leftward), helper programs' folders left on Windows (os_files.drop_folder), component
   colours after a delete.
 - [ ] **Small leftovers of the hunt (known, not urgent):** a two-direction pattern keeps its left-out copies by
-  number, so they move when a quantity changes (what Fusion does is not confirmed); a parameter changed later
-  can move a fixed curve whose size follows it; box select and Delete leave 3D sketch curves; an angle
+  number, so they move when a quantity changes (what Fusion does is not confirmed); box select and Delete leave 3D sketch curves; an angle
   parameter above 360 in a pattern; Box / Cylinder / Sphere / Torus have rows in Change Parameters only when
   new; no AI tool for constraints on projected curves; the user coordinate system dialog.
 - [ ] **Open, needs a full build (not for a patch):** FreeCAD's Thickness step can crash on half-round shapes

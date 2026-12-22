@@ -72,7 +72,8 @@ itself when a newer one is out.
   polygon's Sides and a conic's Rho. Enter counts while the design is still being computed, and a size
   typed right after a click goes to the size you are dragging.
 - A formula no longer turns a line that runs left or down to the other side.
-- What would move a fixed curve, or shrink a line to nothing, is refused and names it. Symmetry no
+- What would move a fixed curve (a changed parameter too), or shrink a line to nothing, is refused and
+  names it. Symmetry no
   longer leaves a broken sketch.
 - Trim, Break and Extend find curves that end on another curve, work on circles at every angle, keep
   the shape of conics, splines and ellipses, and keep formulas and diameters.
