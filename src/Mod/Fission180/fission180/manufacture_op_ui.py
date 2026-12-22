@@ -191,7 +191,8 @@ _DEPTHS = ["multiple_depths", "stepdown", "even_stepdowns"]
 _STOCK = ["stock_to_leave", "radial_stock", "axial_stock"]
 PASSES = {
     "face": ["tolerance", "pass_angle", "pass_extension", "stepover", "both_ways"] + _DEPTHS,
-    "adaptive2d": ["tolerance", "optimal_load", "direction"] + _DEPTHS + _STOCK,
+    # (no direction: FreeCAD's Adaptive always climb mills, core.CLIMB_ONLY)
+    "adaptive2d": ["tolerance", "optimal_load"] + _DEPTHS + _STOCK,
     "pocket2d": [
         "tolerance",
         "direction",

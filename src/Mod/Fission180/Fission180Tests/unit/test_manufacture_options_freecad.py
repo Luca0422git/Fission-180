@@ -33,7 +33,7 @@ class OptionsInFreeCAD(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"options check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 170, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 190, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"options check BAD (.*)", self.output), [])

@@ -1623,6 +1623,7 @@ DRILL_CYCLES = (
 DRILL_CYCLE_WHY = {
     "boring": "FreeCAD's drilling has no dwell before feeding out (G89).",
 }
+CLIMB_ONLY = ("adaptive2d", "adaptive3d")  # (FreeCAD's Adaptive has no other way)
 DIRECTIONS = (("climb", "Left (climb milling)"), ("conventional", "Right (conventional milling)"))
 RAMPS = (("plunge", "Plunge"), ("helix", "Helix"), ("profile", "Profile"), ("zigzag", "Zig-zag"))
 TAB_SHAPES = (("rectangular", "Rectangular"), ("triangular", "Triangular"))
@@ -2039,6 +2040,8 @@ def op_options(kind, given=None):
         )
     if passes["direction"] not in ("climb", "conventional"):
         raise CamError("The cut direction is climb or conventional.")
+    if kind in CLIMB_ONLY:  # (a design kept while the dialog still offered it)
+        passes["direction"] = "climb"
     if passes["sideways"] not in [k for k, _t in SIDEWAYS]:
         raise CamError("Sideways Compensation is center, left or right.")
     if passes["cycle"] not in [k for k, _t, _b in DRILL_CYCLES]:

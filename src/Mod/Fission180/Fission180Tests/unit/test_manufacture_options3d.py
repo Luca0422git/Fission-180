@@ -6,6 +6,7 @@ Machining Boundary, Rest Machining, paths beside sketch curves, presets of one's
     cd src/Mod/Fission180 && python3 -m unittest Fission180Tests.unit.test_manufacture_options3d
 """
 
+import ast
 import math
 import os
 import sys
@@ -84,6 +85,54 @@ class TopAndSide(unittest.TestCase):
             self.assertIs(made["climb"], climb)
             self.assertEqual(made["plunge"], 222.0)
         self.assertIsNone(plan("parallel", options("parallel"))[0]["limits"]["climb"])
+
+
+class TheDirection(unittest.TestCase):
+    """Sideways Compensation (climb or conventional) changes the path wherever a dialog offers
+    it: 2D Adaptive offered it and did nothing with it."""
+
+    TOOLS = {"chamfer2d": "chamfer", "thread": "thread"}
+
+    def offered(self):
+        path = os.path.join(os.path.dirname(core.__file__), "manufacture_op_ui.py")
+        with open(path, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read())
+        rows = next(
+            node.value
+            for node in tree.body
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "PASSES"
+        )
+        return {
+            key.value
+            for key, value in zip(rows.keys, rows.values)
+            if any(getattr(n, "value", None) == "direction" for n in ast.walk(value))
+        }
+
+    def test_an_adaptive_does_not_offer_it(self):
+        offered = self.offered()
+        self.assertIn("pocket2d", offered)
+        self.assertIn("contour3d", offered)
+        self.assertFalse(offered & set(core.CLIMB_ONLY), offered)
+
+    def test_it_reaches_the_path(self):
+        part = {"side": "outside", "locations": [[10, 10]], "diameter": 20.0, "top": 0, "bottom": -6}
+        for kind in sorted(self.offered()):
+            with self.subTest(kind=kind):
+                tool = self.TOOLS.get(kind, "flat")
+                made = [
+                    plan(
+                        kind,
+                        options(kind, tool, passes={"direction": way, "thread": "M10x1.5"}),
+                        dict(part, **({"side": "inside", "diameter": 8.5} if kind == "thread" else {})),
+                    )
+                    for way in ("climb", "conventional")
+                ]
+                self.assertNotEqual(made[0], made[1])
+
+    def test_a_design_kept_with_it(self):
+        for kind in core.CLIMB_ONLY:
+            kept = options(kind, "flat", passes={"direction": "conventional"})
+            self.assertEqual(kept["passes"]["direction"], "climb")
 
 
 class RestOf(unittest.TestCase):

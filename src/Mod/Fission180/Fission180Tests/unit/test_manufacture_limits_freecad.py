@@ -33,7 +33,7 @@ class LimitsInFreeCAD(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"limits check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 170, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 230, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"limits check BAD (.*)", self.output), [])
