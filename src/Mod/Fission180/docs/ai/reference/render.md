@@ -14,8 +14,8 @@ Take a picture of the design and get the image itself (PNG), to look at what was
 |---|---|---|---|---|---|
 | `view` | `iso` \| `front` \| `back` \| `top` \| `bottom` \| `left` \| `right` |  | `"iso"` |  |  |
 | `direction` | array of 3 numbers |  |  |  | where the camera looks from |
-| `width` | integer |  | `640` | >= 64, <= 2048 | picture width in pixels |
-| `height` | integer |  | `480` | >= 64, <= 2048 | picture height in pixels |
+| `width` | integer |  | `640` | >= 64, <= 2048 | pixels |
+| `height` | integer |  | `480` | >= 64, <= 2048 | pixels |
 | `fit` | boolean |  | `true` |  | frame the whole design |
 | `highlight` | object |  |  |  | faces / edges to mark in orange |
 | `highlight.faces` | object |  |  |  | the faces to mark (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -27,6 +27,10 @@ Take a picture of the design and get the image itself (PNG), to look at what was
 | `section.offset` | number or string |  |  |  | where along z / y / x (mm); default 0 A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `of` | string |  |  |  | draw only this body, step or rebuild reference, hidden or not |
 | `renderer` | `auto` \| `window` \| `software` |  | `"auto"` |  |  |
+| `look` | object |  |  |  | as display_settings, this picture only |
+| `look.visual_style` | string |  |  |  |  |
+| `look.environment` | string |  |  |  |  |
+| `look.effects` | array of strings |  |  |  |  |
 
 ## Answer
 

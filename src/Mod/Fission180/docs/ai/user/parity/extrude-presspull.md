@@ -778,6 +778,14 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
   touching only another component's body joins into it (documented above); Fusion keeps a
   feature's new bodies in the active component (G), where New Body may be the better guess.
 
+## To Object on a point (2026-12-22)
+
+"The 'To Object' in Fusion supports only Face, Body and Vertex" (Autodesk forum, above). With Extent
+To Object a corner of a part, a sketch point or the end of a 3D line is the object: the extrude ends
+level with it and follows it. With Extent Distance a click on a point still sets the height once.
+How: `extrude_to_point.py`, a hidden flat face through the point (FreeCAD's Pad and Pocket end on
+faces only). Tests: `headless/extrude_point_check`, scenario `sketch3d_mirror` C-D.
+
 ## Arrows snap everywhere, Press Pull ends level with a clicked face (branch `parity/modify`, 2026-12-22)
 
 G-18 and G-19. Sources: **Forum** "How to pull face that it aligns / snaps with offset plane?" (Jeff

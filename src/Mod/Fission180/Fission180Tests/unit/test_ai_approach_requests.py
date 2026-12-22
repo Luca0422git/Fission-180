@@ -28,7 +28,7 @@ class Requests(unittest.TestCase):
                 self.assertEqual(data.wrong(row, answer(row)), [])
 
     def test_what_they_do_not_know_they_say(self):
-        for request in UNKNOWN + ("Please engrave my name on the front face, slightly raised",):
+        for request in UNKNOWN + ("Please make my name shine on the front face",):
             plan = approach_core.plan(request, data.OPEN["block"], None, TOOLS)
             if plan.get("single_step"):
                 continue

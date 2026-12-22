@@ -28,7 +28,7 @@ are exact.
 | Sphere | Diameter, Longitude Faces, Latitude Faces; Symmetry as Cylinder | 8, 8 | `sphere`: three-cornered faces at the poles |
 | Torus | Diameter 1, Diameter 1 Faces, Diameter 2, Diameter 2 Faces; Symmetry | 8, 8 | `torus`: Diameter 1 is the circle in the middle of the tube (**Guess**; the page calls it the inner one) |
 | Quadball | Diameter, Span Faces; Symmetry | 2 | `quadball` |
-| Pipe | Path; End Types Open / Square / Spike, also for one end; Segments and Density; Sections (position, angle, diameter); Display Mode | by the bend | `form_pipe.pipe`: four faces round, tubes joined where lines meet. The diameter is the one across its sides; at its corners it is 2.9 % more. A Square end is a flat lid with a creased edge (**Guess**). A section's angle is not there |
+| Pipe | Path; End Types Open / Square / Spike, also for one end; Segments and Density; Sections (position, angle, diameter); Display Mode | by the bend | `form_pipe.pipe`: four faces round, tubes joined where lines meet. The diameter is the one across its sides; at its corners it is 2.9 % more. A Square end is a flat lid with a creased edge (**Guess**). A section's angle is not there; the dialog has one other diameter for the end instead of free sections |
 | Face | Mode Simple (each corner), Edge (an edge, then two corners), Chain (a row of edges) | | `face`, `edge_face`, `chain_faces` |
 | Extrude | Profile, Chain Selection, Spacing Uniform / Curvature, Faces, Distance, Angle, One Side / Two Sides / Symmetric, Front Faces, Keep Creases | 8, 1 | `extrude`: open at both ends |
 | Revolve | Profile, Axis, Full / Angle, Faces, Spacing, Symmetry Circular with Symmetric Faces | 8 round | `revolve` |
@@ -57,9 +57,14 @@ both sides, the first pick leads. **Guess** for the last.
 
 ## Utilities
 
-| Fusion | Here (`form_utilities.py`) |
+| Fusion | Here (`form_utilities.py`, `form_convert.py`) |
 |---|---|
-| Repair Body: star points and T points in yellow, Error Star and Error T in red; Auto Repair welds free edges within Weld Tolerance; can only look | see "Built" in the report |
-| Make Uniform: spreads the angles at star points, faces as even as possible; Convert T Points | |
-| Convert: T-Splines to BRep, BRep Face to T-Splines (Uniform / Curvature spacing by Length and Width), Quad Mesh to T-Splines | |
+| Repair Body: star points and T points in yellow, Error Star and Error T in red; Auto Repair welds free edges within Weld Tolerance; can only look | Same rows. Error Star: a point in which two parts only touch; Error T: a T point off its edge (both **Guess**). Also finds faces that go through another one. Auto Repair welds, takes doubled faces out, turns faces the same way round, takes touching parts apart, smooths a crossing until it is gone, or says that it is not |
+| Make Uniform: spreads the angles at star points, faces as even as possible; Convert T Points | Same: points go to the middle of their faces and back onto the surface there was (**Guess** how; ours has no uneven knots to even out). Edges that are open or creased, held and frozen points stay |
+| Convert: T-Splines to BRep, BRep Face to T-Splines (Uniform / Curvature spacing by Length and Width), Quad Mesh to T-Splines | Faces, a whole body or a mesh into a form. Fusion makes a separate form of each face; ours is one form, joined, with sharp edges as creases, and stays within the Tolerance (by itself a five-hundredth of the body's size, at least 0.01 mm) or says how far off it is. T-Splines to BRep is Finish Form |
 | Enable Better Performance | a display setting; no page says what it changes |
+
+## Placing with the mouse
+
+A plane, a click for the middle, a click for the size, then the height by its arrow or typed (`form_create_ui.py`).
+Fusion's Rectangle Type / 2-Point rows of Box and Plane, and size boxes on the canvas while placing, are not there.
