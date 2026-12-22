@@ -223,6 +223,112 @@ def read_3mf(path):
     return points, np.concatenate(out_facets), facts
 
 
+_TYPES = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n'
+    ' <Default Extension="rels" '
+    'ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n'
+    ' <Default Extension="model" '
+    'ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>\n'
+    "</Types>\n"
+)
+_RELATIONS = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n'
+    ' <Relationship Target="/3D/3dmodel.model" Id="rel0" '
+    'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n'
+    "</Relationships>\n"
+)
+_AT_ONCE = 50000  # rows turned into text at a time
+UNITS_3MF = ("micron", "millimeter", "centimeter", "inch", "foot", "meter")
+
+
+def _quoted(text):
+    """A text as an XML attribute (without the characters XML cannot hold at all)."""
+    text = re.sub("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "", str(text))
+    text = " ".join(text.split())
+    for sign, name in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ('"', "&quot;")):
+        text = text.replace(sign, name)
+    return text
+
+
+def _rows(form, table):
+    for start in range(0, len(table), _AT_ONCE):
+        part = table[start : start + _AT_ONCE]
+        yield ((form * len(part)) % tuple(part.ravel().tolist())).encode("ascii")
+
+
+def colour_word(colour, opacity=1.0):
+    """(r, g, b) from 0 to 1 as 3MF writes it: "#B34D1A", with the opacity when see-through."""
+    parts = list(colour[:3]) + ([opacity] if opacity < 1.0 else [])
+    return "#" + "".join("%02X" % int(round(255.0 * min(1.0, max(0.0, c)))) for c in parts)
+
+
+def write_3mf(path, objects, unit="millimeter"):
+    """Write a 3MF (core specification 1.3): one object for each of `objects`, a dict with
+    "name", "points" (n, 3), "facets" (m, 3) and, when it has colours, "colours" [((r, g, b),
+    opacity)] and "facet_colours" (m: which of them; None: the first for all). The colours are the
+    core's base materials, which need no extension. The numbers have 9 digits: every 32-bit
+    number comes back exactly (FreeCAD's writer keeps 6: a hundredth of a millimetre at 1 m)."""
+    if unit not in UNITS_3MF:
+        raise ValueError("no unit of a 3MF: %s" % unit)
+    palette = []
+    for thing in objects:
+        for colour, opacity in thing.get("colours") or []:
+            word = colour_word(colour, opacity)
+            if word not in palette:
+                palette.append(word)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
+        archive.writestr("[Content_Types].xml", _TYPES)
+        archive.writestr("_rels/.rels", _RELATIONS)
+        with archive.open("3D/3dmodel.model", "w", force_zip64=True) as out:
+
+            def say(text):
+                out.write(text.encode("utf-8"))
+
+            say(
+                '<?xml version="1.0" encoding="UTF-8"?>\n<model unit="%s" xml:lang="en-US" '
+                'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
+                ' <metadata name="Application">Fission 180</metadata>\n <resources>\n' % unit
+            )
+            first = 1
+            if palette:
+                first = 2
+                say('  <basematerials id="1">\n')
+                for word in palette:
+                    say('   <base name="%s" displaycolor="%s"/>\n' % (word, word))
+                say("  </basematerials>\n")
+            for number, thing in enumerate(objects, start=first):
+                colours = [palette.index(colour_word(*c)) for c in thing.get("colours") or []]
+                say(
+                    '  <object id="%d" type="model" name="%s"%s>\n   <mesh>\n    <vertices>\n'
+                    % (
+                        number,
+                        _quoted(thing["name"]),
+                        ' pid="1" pindex="%d"' % colours[0] if colours else "",
+                    )
+                )
+                points = np.asarray(thing["points"], dtype=float)
+                for text in _rows('     <vertex x="%.9g" y="%.9g" z="%.9g"/>\n', points + 0.0):
+                    out.write(text)
+                say("    </vertices>\n    <triangles>\n")
+                facets = np.asarray(thing["facets"], dtype=np.int64)
+                which = thing.get("facet_colours")
+                if colours and which is not None:
+                    each = np.asarray(colours, dtype=np.int64)[np.asarray(which, dtype=np.int64)]
+                    table = np.column_stack((facets, each))
+                    form = '     <triangle v1="%d" v2="%d" v3="%d" pid="1" p1="%d"/>\n'
+                else:
+                    table, form = facets, '     <triangle v1="%d" v2="%d" v3="%d"/>\n'
+                for text in _rows(form, table):
+                    out.write(text)
+                say("    </triangles>\n   </mesh>\n  </object>\n")
+            say(" </resources>\n <build>\n")
+            for number in range(first, first + len(objects)):
+                say('  <item objectid="%d"/>\n' % number)
+            say(" </build>\n</model>\n")
+
+
 # ------------------------------------------------------------------------------------- OBJ
 _MANY_CORNERS = re.compile(rb"^[ \t]*f(?:[ \t]+[^\s#]+){5}", re.M)
 _FOUR_NUMBERS = re.compile(rb"^[ \t]*v(?:[ \t]+[^\s#]+){4}[ \t]*\r?$", re.M)
