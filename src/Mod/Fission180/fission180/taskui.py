@@ -2339,22 +2339,35 @@ class Panel:
         a dialog that has no guards of its own (New Component, Move to Component, Create
         Drawing, Refold, the flat pattern's exports: with the focus in the 3D view neither Esc
         nor Enter did anything there)."""
-        if self._closed or getattr(self, "_escape_guard", None) is not None:
+        if self._closed:
+            return
+        self._keyboard_to_view()
+        if getattr(self, "_escape_guard", None) is not None:
             return
         if callable(getattr(self, "escape", None)):
             return  # a drawing's dialog: its sheet hands it the keys (drawing_ui)
-        if getattr(self, "enter_key", None) is not None:
-            return  # Fillet and Chamfer listen themselves: with both, Enter was OK twice at once
         try:
             from . import preview
 
-            self._key_guards = [
-                preview.EscapeCancels(self),
-                preview.UndoCancels(self),
-                preview.EnterFinishes(self),
-            ]
+            self._key_guards = [preview.EscapeCancels(self), preview.UndoCancels(self)]
+            if getattr(self, "enter_key", None) is None:
+                # (Fillet and Chamfer listen for Enter themselves: with both it was OK twice)
+                self._key_guards.append(preview.EnterFinishes(self))
         except Exception as exc:
             warn("the dialog's keys: %s" % exc)
+
+    def _keyboard_to_view(self):
+        """A dialog opened from the timeline: the step's button there kept the keyboard, so
+        Enter, and a number typed for the arrow, went nowhere until a click in the 3D view."""
+        try:
+            from . import timeline_ui
+
+            if isinstance(QtWidgets.QApplication.focusWidget(), timeline_ui._ItemButton):
+                view = view_widget()
+                if view is not None and view.isVisible():
+                    view.setFocus(QtCore.Qt.OtherFocusReason)
+        except Exception as exc:
+            warn("the dialog's keyboard: %s" % exc)
 
     def _drop_key_guards(self):
         guards, self._key_guards = getattr(self, "_key_guards", None) or [], None
