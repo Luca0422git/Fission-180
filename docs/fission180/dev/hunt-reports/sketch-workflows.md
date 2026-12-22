@@ -10,7 +10,8 @@ run). Then the speed of sketches with 200, 500 and 1000 curves.
 2. How far apart Fusion draws its grid lines is still not confirmed. A click goes to the nearest
    crossing, on ours up to about 40 pixels away: the largest gap left between what was meant and
    what came (the gasket's holes are not evenly spaced, the spanner's handle is 20 wide, not 12).
-3. For the merge: `tools/fission180/parity.py`, THEN `tools/fission180/make_ai_docs.py`.
+3. The preview of an Extrude of a 1000 pole outline still takes 20 to 40 s (the surfboard's fin); not looked into.
+4. For the merge: `tools/fission180/parity.py`, THEN `tools/fission180/make_ai_docs.py`.
 
 ## The twelve
 
@@ -111,7 +112,9 @@ the search for gaps took 8 to 9 s, again after every click. Now 0.2 s, with the 
 - **Guess**, not found for Fusion: the wider reach for curves, a point before a dimension's line,
   a curve before a far grid crossing.
 
-- Five failures below are in other areas (decals, `inspect_design`, a rebuild, a button head screw, the copied lessons page): being compared with plain `develop`.
+- The failures below are the same on plain `develop` (7c95e7df), checked there: `test_slow_steps`
+  (a decal is not drawn), `inspect_design` (`ancestorsOfShape`), the rebuild's free form lever,
+  golden `hardware_button_head_m4`, and the AI's copy of `lessons.md` (`make_ai_docs.py`).
 - The AI checks and examples of `sketch_autoconstrain` got a sketch that is free again
   (`dimensions: none`): the AI's sketches size themselves now, so nothing was left to constrain.
 
