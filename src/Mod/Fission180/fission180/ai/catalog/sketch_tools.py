@@ -381,10 +381,26 @@ define(
 
 
 def _extra_set_dimension(args, problems):
-    if ("constraint" in args) == ("index" in args):
-        problems.append("give constraint (its name) or index, one of them")
-    if ("value" in args) == ("expression" in args):
-        problems.append("give value (a number) or expression (a formula), one of them")
+    if "set" in args:
+        if any(k in args for k in ("constraint", "index", "value", "expression")):
+            problems.append("give set (several dimensions) or one dimension, not both")
+        rows = args["set"] if isinstance(args["set"], list) else []
+        rows = [("set[%d]: " % i, row) for i, row in enumerate(rows) if isinstance(row, dict)]
+    else:
+        rows = [("", args)]
+    for where, row in rows:
+        if ("constraint" in row) == ("index" in row):
+            problems.append(where + "give constraint (its name) or index, one of them")
+        if ("value" in row) == ("expression" in row):
+            problems.append(where + "give value (a number) or expression (a formula), one of them")
+
+
+_ONE_DIMENSION = {
+    "constraint": string("the dimension's name, e.g. base.width or d7"),
+    "index": integer("the constraint's index (get_sketch)", minimum=0),
+    "value": number("mm or degrees"),
+    "expression": string("a formula, e.g. width * 2"),
+}
 
 
 define(
@@ -397,26 +413,40 @@ define(
     "<name>.x, <name>.y; any dimension also by the name Change Parameters gives it, d7, "
     "get_sketch's parameter) or by its index (get_sketch). value in mm / degrees, or expression "
     "(a formula with parameters; an empty expression removes the formula). Everything built "
-    "from the sketch updates; steps that break are named in the answer.",
+    "from the sketch updates; steps that break are named in the answer. set: several "
+    "dimensions of the sketch at once, [{constraint or index, value or expression}, ...]: one "
+    "call, one rebuild, one undo step.",
     schema(
-        {
-            "sketch": kit.step_id("the sketch"),
-            "constraint": string("the dimension's name, e.g. base.width or d7"),
-            "index": integer("the constraint's index (get_sketch)", minimum=0),
-            "value": number("mm or degrees"),
-            "expression": string("a formula, e.g. width * 2"),
-        },
+        dict(
+            _ONE_DIMENSION,
+            sketch=kit.step_id("the sketch"),
+            set=array(obj(dict(_ONE_DIMENSION)), "several dimensions at once", 1),
+        ),
         ["sketch"],
     ),
     ops=["edit"],
     extra=_extra_set_dimension,
     own_id=False,
     title_fn=lambda a: "AI: %s = %s"
-    % (a.get("constraint", "dimension"), a.get("value", a.get("expression", ""))),
+    % (
+        ("%d dimensions" % len(a["set"]), a.get("sketch", ""))
+        if isinstance(a.get("set"), list)
+        else (a.get("constraint", "dimension"), a.get("value", a.get("expression", "")))
+    ),
     examples=[
         example(
             {"sketch": "Sketch1", "constraint": "base.width", "value": 60},
             "make the rectangle 60 mm wide",
+        ),
+        example(
+            {
+                "sketch": "Sketch1",
+                "set": [
+                    {"constraint": "base.width", "value": 60},
+                    {"constraint": "base.height", "value": 35},
+                ],
+            },
+            "both sizes in one rebuild",
         ),
     ],
 )

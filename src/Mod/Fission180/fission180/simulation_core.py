@@ -2328,7 +2328,7 @@ def precheck(summary):
     "safety_basis", "lost": [item labels whose picks are gone], "loose": [bodies held by
     nothing], "overlaps": [(body, body, volume mm3)], "twice": [(item, item)] constrained on
     the same face, "remove_rigid": bool, "order": "parabolic" | "linear", "mesh_nodes": about
-    how many nodes the mesh gets, "held_loads": [load labels] only on faces held completely}"""
+    how many nodes the mesh gets, "moved": a constraint pushes a face some distance, "held_loads": [load labels] only on faces held completely}"""
     out = []
     bodies = summary.get("bodies") or []
     remove_rigid = bool(summary.get("remove_rigid"))
@@ -2380,7 +2380,7 @@ def precheck(summary):
             )
         )
     loads = [c for c in summary.get("loads") or [] if not c[2]]
-    if bodies and not loads and not summary.get("gravity"):
+    if bodies and not loads and not summary.get("gravity") and not summary.get("moved"):
         out.append(("warning", "Nothing pushes on the model: add a load or switch gravity on."))
     for label in summary.get("held_loads") or []:
         out.append(

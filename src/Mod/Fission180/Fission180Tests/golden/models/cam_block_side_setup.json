@@ -49,9 +49,9 @@
       "op": "cam_expect",
       "target": "face",
       "state": "valid",
-      "bounds": [0, 0, -1, 62, 22, 15],
+      "bounds": [0, 0, -1, 69, 22, 15],
       "min_z": -1,
-      "comment": "the 10 mm tool's centre out to the 62 x 22 stock's edges, one pass at the block's side face (Z -1)"
+      "comment": "the 10 mm tool's centre out to the 62 x 22 stock's edges, one pass at the block's side face (Z -1); it goes down 5 + 2 mm beside the stock's end (X 69)"
     },
     {
       "op": "cam_operation",

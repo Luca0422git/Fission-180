@@ -1282,11 +1282,12 @@ def sketch_dimension(ctx, args):
     )
 
 
-@action("set_sketch_dimension")
-def set_sketch_dimension(ctx, args):
+def _dimension_change(ctx, sketch, args):
+    """One change of set_sketch_dimension, checked: {"index", "said", "put", "conflict"}. put()
+    gives the dimension its value or formula (no recompute); conflict() is the refusal in
+    words when the sketch cannot take it."""
     from ... import parameters
 
-    sketch = _sketch(ctx, args["sketch"])
     doc = sketch.Document
     if "constraint" in args:
         found = [i for i, c in enumerate(sketch.Constraints) if c.Name == args["constraint"]]
@@ -1371,8 +1372,7 @@ def set_sketch_dimension(ctx, args):
         text = sketch_explain_core.value_conflict(words)
         return UserError(_explained(ctx, sketch, text, culprits))
 
-    def work():
-        solved_before = sketch.solve() == 0
+    def put():
         if "value" in args:
             parameters.set_expression(sketch, path, None)
             unit = "deg" if c.Type == "Angle" else "mm"
@@ -1384,20 +1384,53 @@ def set_sketch_dimension(ctx, args):
             parameters._set(sketch, path, args["expression"], parameters.user_names(doc))
         else:
             parameters.set_expression(sketch, path, None)
+
+    def said():
+        name = c.Name or _dimension_name(sketch, index) or "dimension %d" % index
+        return "%s = %s" % (name, sketch.getDatum(index).UserString)
+
+    return {"index": index, "said": said, "put": put, "conflict": conflict}
+
+
+def _put_all(changes):
+    """Every change in turn; one that only fits after another waits for it (a width that must
+    grow before the hole's distance in it can)."""
+    waiting = list(changes)
+    while waiting:
+        refused = []
+        for change in waiting:
+            try:
+                change["put"]()
+            except UserError as exc:
+                refused.append((change, exc))
+        if len(refused) == len(waiting):
+            raise refused[0][1]
+        waiting = [change for change, _exc in refused]
+
+
+@action("set_sketch_dimension")
+def set_sketch_dimension(ctx, args):
+    sketch = _sketch(ctx, args["sketch"])
+    doc = sketch.Document
+    wanted = args["set"] if "set" in args else [args]
+    changes = [_dimension_change(ctx, sketch, one) for one in wanted]
+    twice = [c for i, c in enumerate(changes) if c["index"] in [x["index"] for x in changes[:i]]]
+    if twice:
+        raise UserError("%s is given twice in set." % twice[0]["said"]().split(" = ")[0])
+
+    def work():
+        solved_before = sketch.solve() == 0
+        _put_all(changes)
         doc.recompute()
         if "Invalid" in list(sketch.State) or (solved_before and sketch.solve() != 0):
-            raise conflict()
+            raise changes[-1]["conflict"]()
 
     before = _broken(doc)
     were = change_notes.sketch_points(sketch)
     _changed(ctx, sketch, work)
+    moved = change_notes.moved_words(sketch, were, changes[0]["index"]) if len(changes) == 1 else ""
     return ctx.done(
-        "Done: %s = %s.%s"
-        % (
-            c.Name or _dimension_name(sketch, index) or "dimension %d" % index,
-            sketch.getDatum(index).UserString,
-            change_notes.moved_words(sketch, were, index),
-        ),
+        "Done: %s.%s" % (", ".join(c["said"]() for c in changes), moved),
         doc,
         before,
     )

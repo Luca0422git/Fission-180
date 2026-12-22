@@ -558,6 +558,8 @@ TOOL_TYPES = {
 }
 MILLS = ("flat", "ball", "bull", "face")
 TOOL_MATERIALS = ("Carbide", "HSS")
+# the posts that write no coolant codes (FreeCAD 1.1.4's scripts have none)
+NO_COOLANT_POSTS = ("centroid", "smoothie")
 COOLANTS = (("disabled", "Disabled"), ("flood", "Flood"), ("mist", "Mist"))
 MAX_SPINDLE = 24000.0
 TOOL_DEFAULTS = {
@@ -708,6 +710,19 @@ TOOL_SHAPE = (
     "neck_diameter",
     "tip_width",
 )
+
+
+def same_cutter(a, b):
+    """Are two tools the same cutter (every size that shapes it: TOOL_SHAPE)?"""
+    a, b = tool(a), tool(b)
+    return all(
+        (
+            round(float(a[k]), 4) == round(float(b[k]), 4)
+            if isinstance(a[k], (int, float)) and isinstance(b[k], (int, float))
+            else a[k] == b[k]
+        )
+        for k in TOOL_SHAPE
+    )
 
 
 def tool_number_clashes(uses):
@@ -1933,6 +1948,9 @@ def lead_problems(kind, options):
     return out
 
 
+FACE_CLEAR = 2.0  # mm between a face mill's edge and the stock where it goes down
+
+
 def thread_cut(options, diameter, internal):
     """manufacture_thread.cut() of a Thread operation's options, its refusals as CamError."""
     try:
@@ -1944,6 +1962,17 @@ def thread_cut(options, diameter, internal):
 
 def percent(part, whole):
     return int(max(1, min(100, round(100.0 * float(part) / max(float(whole), EPS)))))
+
+
+def _run_out(part, source, diameter, radial):
+    """A pocket's open sides (manufacture._open_sides): the tool runs out over them, so
+    that nothing is left at the open end of a groove. FreeCAD does it with a pocket's
+    Extensions; half a millimetre more than the tool's radius."""
+    if source.get("open"):
+        part["extensions"] = {
+            "edges": [list(e) for e in source["open"]],
+            "length": diameter / 2.0 + abs(radial) + 0.5,
+        }
 
 
 def engine_plan(kind, options, env):
@@ -2016,21 +2045,20 @@ def engine_plan(kind, options, env):
             made["ramp_feed"] = float(speeds["ramp_feed"])
         parts.append(made)
 
-    def ramp_dressup():
-        method = {"helix": "Helix", "profile": "RampMethod1", "zigzag": "RampMethod3"}.get(
-            linking["ramp"]
-        )
-        if method is None:
-            return []
-        angle = max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0)))
-        props = {
-            "Method": method,
-            "Angle": angle,
-            # the Ramp Feedrate (FreeCAD: the ramp's own "Custom" feed rate)
-            "RampFeedRate": "Custom",
-            "CustomFeedRate": "%.6f mm/min" % float(speeds["ramp_feed"]),
+    def ramped():
+        """The last part goes down on ramps of Fission 180's own (manufacture_leads.ramp_rings:
+        FreeCAD's ramp dress-up takes the angle from the vertical, its helix ignores it)."""
+        if linking["ramp"] not in ("helix", "profile", "zigzag"):
+            return
+        wide = stepover(options) if kind != "contour2d" else 0.0
+        parts[-1]["ramps"] = {
+            "kind": linking["ramp"],
+            "angle": max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0))),
+            "feed": float(speeds["ramp_feed"]),  # mm/min
+            "top": float(parts[-1]["props"]["StartDepth"]),
+            "size": d,
+            "near": min(1.5 * float(wide), 0.9 * d),
         }
-        return [{"module": "RampEntry", "props": props}]
 
     if kind == "face":
         over = percent(stepover(options), d)
@@ -2052,6 +2080,12 @@ def engine_plan(kind, options, env):
                 },
                 source,
             )
+            if env.get("stock"):
+                # (down beside the stock, not into it: manufacture_leads.from_outside)
+                parts[-1]["from_outside"] = {
+                    "box": list(env["stock"]),
+                    "reach": d / 2.0 + FACE_CLEAR,
+                }
     elif kind in ("adaptive2d", "adaptive3d"):
         helix = linking.get("helix_diameter")
         for source in given:
@@ -2076,6 +2110,7 @@ def engine_plan(kind, options, env):
                 props["Side"] = "Outside"
                 props["UseOutline"] = False
             part(props, source)
+            _run_out(parts[-1], source, d, radial)
             if kind == "adaptive3d":
                 # (FreeCAD's gives no toolpath while the stock is less than about a sixth of
                 # the tool wider than the part: manufacture_engine._wide_scan)
@@ -2093,8 +2128,9 @@ def engine_plan(kind, options, env):
                     "KeepToolDown": bool(linking.get("keep_down")),
                 },
                 source,
-                ramp_dressup(),
             )
+            ramped()
+            _run_out(parts[-1], source, d, radial)
     elif kind == "contour2d":
         tabs = geometry["tabs"]
         for source in given:
@@ -2129,8 +2165,6 @@ def engine_plan(kind, options, env):
                     }
                 )
             ours = own_leads(kind, options)
-            if not ours:
-                dressups += ramp_dressup()
             finishing = max(0, int(passes.get("finishing_passes") or 0))
             # outside, climb milling goes clockwise around the part (spindle turning
             # clockwise); inside a pocket or hole it goes anticlockwise
@@ -2192,6 +2226,8 @@ def engine_plan(kind, options, env):
             )
             if leads is not None:
                 parts[-1]["leads"] = leads
+            else:
+                ramped()
     elif kind == "slot":
         for source in given:
             part({"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"}, source)
@@ -2498,6 +2534,20 @@ def _arc_points(p0, p1, centre, clockwise, tol=0.02):
         )
     out[-1] = tuple(p1)
     return out, math.hypot(r * sweep, p1[2] - p0[2])
+
+
+def way_in(commands, start):
+    """The rapid moves of a toolpath before its place is fully known (moves() leaves them out:
+    "G0 Z-14.5", then "G0 X20 Y-10"), from the place `start` the tool is at before it: the
+    operation before it ended there."""
+    first, seen = [], set()
+    for command, params, line in commands:
+        first.append((command, params, line))
+        if command in MOTION or command in CYCLES or command == "":
+            seen |= {a for a in "XYZ" if a in params}
+        if len(seen) == 3 or command in CYCLES:
+            break
+    return [m for m in moves(first, start=start) if m["kind"] == "rapid"]
 
 
 def moves(commands, feed_scale=1.0, start=None):

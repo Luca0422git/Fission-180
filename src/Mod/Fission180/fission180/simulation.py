@@ -1861,6 +1861,10 @@ def precheck(study, case="active"):
             # (connectors hold nothing; global loads and point masses act on mass: "gravity")
             row = (d["kind"], len(_picks(item.References)), bool(item.Suppressed))
             summary["constraints" if d["category"] == "constraint" else "loads"].append(row)
+            if d["kind"] == "displacement" and not item.Suppressed:
+                # (a face pushed 2 mm loads the model as a force does)
+                moves = [d["options"].get(axis) for axis in ("x", "y", "z")]
+                summary["moved"] = summary.get("moved") or any(moves)
         if not item.Suppressed and not info.get("built"):
             summary.setdefault("unbuilt", []).append(item.Label)
     slight = []
