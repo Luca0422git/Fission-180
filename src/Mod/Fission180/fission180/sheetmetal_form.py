@@ -439,6 +439,14 @@ def contour_on_edge(
             t0, t1, frame.length, relief["bend_relief_width"], relief["bend_relief_remnant"]
         ):
             cuts.append(_relief(frame, a, b, -cut_back, relief, relief["bend_relief_shape"]))
+        if bent[0]["kind"] == "arc":
+            turn = 1.0 if bent[0]["sweep"] > 0 else -1.0  # (the band lies s0..s1 to its left)
+            inner = max(0.0, min(bent[0]["r"] - turn * s for s in (s0, s1)))
+            along = core.bend_allowance(
+                math.degrees(bent[0]["sweep"]), inner, thickness, relief["k_factor"]
+            )
+            span = (-cut_back, -cut_back + max(inner + thickness, along))
+            cuts.extend(_side_reliefs(shape, [frame], [(t0, t1)], [], [span], relief))
     if cuts:
         base = shape.cut(cuts)
     if solid.common(base).Volume > 1e-3:
@@ -636,25 +644,56 @@ def bend_wall(frame, t0, t1, thickness, radius, angle, length, position="inside"
     )
 
 
-def _relief(frame, a, b, bend_x, rule, shape_name):
-    """The bend relief cut at one end of a flange: from the edge back across the bend zone
-    and Relief Depth more, between a and b along the edge."""
+def _relief(frame, a, b, bend_x, rule, shape_name, out=0.01):
+    """The bend relief cut at one end of a flange: from the edge (or `out` past it) back across
+    the bend zone and Relief Depth more, between a and b along the edge."""
     T = frame.thickness
     depth = rule["bend_relief_depth"]
     x_end = min(bend_x, 0.0) - depth
     if shape_name == "tear":
         width = core.TEAR_SLIT
         a, b = (a, a + width) if b - a > width and a > 0 else (b - width, b)
-        return frame.box(x_end, 0.01, -0.01, T + 0.01, a, b)
-    cut = frame.box(x_end, 0.01, -0.01, T + 0.01, a, b)
+        return frame.box(x_end, out, -0.01, T + 0.01, a, b)
+    cut = frame.box(x_end, out, -0.01, T + 0.01, a, b)
     if shape_name == "round" and b - a > TOL:
         r = (b - a) / 2.0
-        straight = frame.box(x_end + r, 0.01, -0.01, T + 0.01, a, b)
+        straight = frame.box(x_end + r, out, -0.01, T + 0.01, a, b)
         disc = Part.makeCylinder(
             r, T + 0.02, frame.point(x_end + r, -0.01, (a + b) / 2.0), frame.up
         )
         cut = straight.fuse(disc)
     return cut
+
+
+def _beside(shape, frame, end):
+    """True when the sheet goes on past the edge's line beside one end of the edge (`end` 0 or
+    1): the inside corner of an L, the bottom of a notch."""
+    near = 0.1 * frame.thickness
+    t = frame.length + near if end else -near
+    return shape.Solids[0].isInside(frame.point(near, frame.thickness / 2.0, t), TOL, False)
+
+
+def _side_reliefs(shape, frames, ranges, corners, bends, rule):
+    """The bend reliefs where a flange runs to an end of its edge and the sheet goes on beside it
+    (_beside): the bend would tear it, and on the flat pattern the flange and the sheet beside it
+    were one piece with no line to cut along (until 2026-12-22). `bends`: (where it starts,
+    where it ends: frame x, the further of folded and flat) of each flange."""
+    met = set()  # (ends where two of the flanges meet: mitred)
+    for i, j, _point, ta, tb, _m in corners:
+        met.update([(i, 1 if ta > 0.0 else 0), (j, 1 if tb > 0.0 else 0)])
+    width, shape_name = rule["bend_relief_width"], rule["bend_relief_shape"]
+    cuts = []
+    for i, (frame, (t0, t1), (start, stop)) in enumerate(zip(frames, ranges, bends)):
+        for end, at in ((0, t0), (1, t1)):
+            if (i, end) in met or abs(at - end * frame.length) > TOL:
+                continue
+            if not _beside(shape, frame, end):
+                continue
+            a, b = (at, at + width) if end else (at - width, at)
+            cuts.append(_relief(frame, a, b, start, rule, shape_name, max(stop, 0.0) + 0.01))
+    if cuts and len(shape.cut(cuts).Solids) == len(shape.Solids):
+        return cuts
+    return []  # (none, or a tab narrower than the relief: it would be cut off)
 
 
 def _half_space(point, normal, size):
@@ -867,6 +906,10 @@ def edge_flange(shape, edge_names, rule, options=None):
             t0, t1, frame.length, eff["bend_relief_width"], eff["bend_relief_remnant"]
         ):
             cuts.append(_relief(frame, a, b, made.bend_x, eff, eff["bend_relief_shape"]))
+    R = eff["bend_radius"]
+    along = max(R + T, core.bend_allowance(angle, R, T, eff["k_factor"]))
+    spans = [(piece.bend_x, piece.bend_x + along) for piece in pieces]
+    cuts.extend(_side_reliefs(shape, frames, ranges, corners, spans, eff))
     size = 10.0 * (shape.BoundBox.DiagonalLength + length + 10.0 * T + 10.0)
     solids = [p.solid for p in pieces]
     gap = core.seam_gap(eff["miter_gap"])

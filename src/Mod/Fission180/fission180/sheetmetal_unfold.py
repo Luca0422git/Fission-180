@@ -512,6 +512,7 @@ def unfold(
     queue = [first]
     all_bends = bends is None
     picks = [] if bends is None else list(bends)
+    joined = set()  # {two faces with a bend's line between them}
     sharp = []  # SharpBend of every sharp fold unfolded (sharp_radius)
     while queue:
         cur = queue.pop(0)
@@ -535,6 +536,7 @@ def unfold(
                     queue.append(fmap)
                     sharp.append(line)
                     continue
+                joined.add(frozenset((cur.index, other)))
                 if other in maps:
                     _check_loop(cur, maps[other], edge, T)
                     if other != cur.came_from:
@@ -606,6 +608,8 @@ def unfold(
     if len(fused.Solids) != 1:
         raise UnfoldError("the unfolded shape falls apart into %d pieces" % len(fused.Solids))
     result.shape = fused.Solids[0]
+    if not sharp:
+        result.shape = _cut_apart(result.shape, slabs, joined, T)
     result.flat = all(m.kind != "kept" for m in order)
     developed = [m for m in order if m.kind == "bend"]
     result.bends = [_bend_lines(m, T) for m in developed if not _scrap(m, developed)] + sharp
@@ -815,6 +819,53 @@ def _check_loop(cur, other, edge, T):
             "the sheet closes on itself (a closed loop, like a tube or a box): add a Rip "
             "to open it, then unfold"
         )
+
+
+SLIT = sm_core.TEAR_SLIT
+
+
+def _cut_apart(flat, slabs, joined, T):
+    """The flat part with a slit where two pieces that no bend joins lie against each other (a
+    flange laid flat beside the arm of an L-shaped plate). Without one they were a single piece
+    there: nothing on the flat pattern or in its DXF said where to cut."""
+    def room(shape):
+        box = shape.BoundBox
+        box.enlarge(LIN_TOL)
+        return box
+
+    sides = [(fmap.index, room(slab), slab) for fmap, slab in slabs]
+    slits = []
+    kept = {}
+
+    def around(k):
+        if k not in kept:
+            kept[k] = [(f, room(f)) for f in sides[k][2].Faces if is_planar(f)]
+        return kept[k]
+
+    for i in range(len(sides)):
+        for j in range(i + 1, len(sides)):
+            if frozenset((sides[i][0], sides[j][0])) in joined:
+                continue
+            if not sides[i][1].intersect(sides[j][1]):
+                continue
+            for one, box in around(i):
+                n = wall_normal(one)
+                for two, other in around(j):
+                    if not box.intersect(other) or wall_normal(two).dot(n) > -1.0 + 1e-9:
+                        continue
+                    if abs((two.Vertexes[0].Point - one.Vertexes[0].Point).dot(n)) > LIN_TOL:
+                        continue
+                    shared = one.common(two)
+                    if shared.Area > SLIT * T:
+                        slits.extend(
+                            f.translated(n * (-SLIT / 2.0)).extrude(n * SLIT) for f in shared.Faces
+                        )
+    if not slits:
+        return flat
+    cut = flat.cut(slits)
+    if len(cut.Solids) != 1:
+        return flat  # (they hold together nowhere else: left as one piece)
+    return cut.Solids[0]
 
 
 def _opposite_area(solid, start, T, adj):

@@ -376,9 +376,57 @@ def why_it_is_no_sheet():
            "a boss on the sheet: " + _state["text"][:200])
 
 
+# -- a flange beside sheet that stays --------------------------------------------------------------
+def _outline():
+    """How many edges the flat pattern's outline has."""
+    from fission180 import flatpattern
+
+    outer, _interior, _bends = flatpattern.dxf_entities(flatpattern.all_of(_doc())[0])
+    return len(outer)
+
+
+def flange_in_a_notch():
+    """A flange along the whole bottom of a notch, or on an edge that ends at an L's inside
+    corner: its bend was joined to the sheet beside it, and laid flat the flange and that sheet
+    were one piece, with nothing in the DXF to cut along."""
+    # round relief 1 wide, 0.5 past the bend, along the whole bend as it lies flat (+ 0.01)
+    relief = 0.5 + _allowance() + 0.01 - 0.5 + math.pi / 8
+    bent = _ring() + 19 - 2  # per mm of edge: the bend, the wall, the strip it replaces
+    ell = [(0, 0), (100, 0), (100, 60), (60, 60), (60, 100), (0, 100)]
+    notch = [(0, 0), (100, 0), (100, 60), (70, 60), (70, 30), (30, 30), (30, 60), (0, 60)]
+    for name, points, edge, sheet, ends in (
+            ("an L", ell, (80, 60, 1), 8400, 1), ("a notch", notch, (50, 30, 1), 4800, 2)):
+        _call("new_design")
+        _sheet(*points)
+        _edge(edge, height=20)
+        folded = sheet + 40 * bent - ends * relief
+        _near("a flange in %s has its bend reliefs" % name, _shape().Volume, folded)
+        plain = len(points)
+        flat = _flat()
+        _print(flat is not None and _outline() == plain + 8 * ends,
+               "...and its flat pattern a line to cut along: %s edges (%d without)"
+               % (flat and _outline(), plain))
+    _call("unfold", face=BOTTOM, all=True)
+    _cut(({"rect": [45, 25, 55, 35]},), direction="symmetric")
+    _call("refold")
+    # the cut takes 10 mm of the edge: 3 of sheet, the bend, and of the wall what is left of 10
+    wall = 10 - 3 - _allowance()
+    _near("...a cut across the bend folds back", _shape().Volume,
+          folded - 10 * (3 + _ring() + wall))
+    _call("new_design")
+    _sheet(*notch)
+    _call("flange", kind="contour", operation="join", profile=_call(
+        "create_curve_sketch", plane="YZ", offset=30, curves=[{"line": [30, 1, 30, 15]}]))
+    _print(_flat() is not None and _outline() == 24, "a contour flange there too: %s" % _outline())
+    _call("new_design")
+    _sheet((0, 0), (100, 0), (100, 60), (70, 60), (70, 30), (1.2, 30), (1.2, 60), (0, 60))
+    _edge((50, 30, 1), height=20)
+    _near("a tab narrower than the relief is not cut off", _shape().BoundBox.YMax, 60)
+
+
 CASES = [corner_closure_picks, steps_in_between, trimmed_edge_again, its_own_wall_gone,
          copies_are_sheet_metal, pockets_in_the_flat, pocket_unfolded_and_refolded,
-         plate_of_holes, why_it_is_no_sheet]
+         plate_of_holes, why_it_is_no_sheet, flange_in_a_notch]
 
 
 def main():
