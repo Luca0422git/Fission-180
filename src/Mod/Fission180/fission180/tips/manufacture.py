@@ -285,6 +285,80 @@ TIPS = {
         ],
         "picture": "cam_contour3d.png",
     },
+    "Fission180_CamScallop": {
+        "summary": "Finish a whole 3D shape with evenly spaced passes.",
+        "what": (
+            "Runs a ball end mill in rings the same distance apart, measured along the surface: "
+            "steep walls get as many passes as flat areas, so the ridges between them are the "
+            "same height everywhere. Use it after roughing."
+        ),
+        "steps": [
+            "Click Scallop.",
+            "Tool tab: pick a ball end mill.",
+            "Passes tab: set the Cusp Height (how high the ridges may be) or the stepover.",
+            _OP_OK,
+        ],
+        "tips": [
+            "A smaller Cusp Height is smoother and takes longer: a quarter of it takes twice "
+            "as long.",
+        ],
+        "picture": "cam_scallop.png",
+    },
+    "Fission180_CamPencil": {
+        "summary": "Clean the inside corners a finishing pass left.",
+        "what": (
+            "Finds every inside corner where the tool touches the part on two sides, and runs "
+            "along it once. Use it last, with a small ball end mill."
+        ),
+        "steps": [
+            "Click Pencil.",
+            "Tool tab: pick a ball end mill as big as the corners you want.",
+            "Passes tab: add stepovers to clean beside the corner too.",
+            _OP_OK,
+        ],
+        "tips": [
+            "Nothing found? A corner rounder than the tool is no corner for it: pick a bigger "
+            "tool or raise the Overthickness.",
+        ],
+        "picture": "cam_pencil.png",
+    },
+    "Fission180_CamSpiral": {
+        "summary": "Finish a round 3D shape along one long spiral.",
+        "what": (
+            "Runs the tool over the shape on one spiral round a center point, without stops or "
+            "marks from starting again. Best for round, gently curved shapes."
+        ),
+        "steps": [
+            "Click Spiral.",
+            "Tool tab: pick a ball end mill.",
+            "Geometry tab: pick the Center Point (nothing picked: the middle of the part).",
+            "Passes tab: set the stepover, and the limits if only a ring is wanted.",
+            _OP_OK,
+        ],
+        "tips": [
+            "Steep walls finish better with Scallop or Contour.",
+        ],
+        "picture": "cam_spiral.png",
+    },
+    "Fission180_CamRadial": {
+        "summary": "Finish a round 3D shape with passes like spokes.",
+        "what": (
+            "Runs the tool over the shape in straight passes from a center point outwards, a "
+            "small angle apart. Best for rings and shallow round shapes."
+        ),
+        "steps": [
+            "Click Radial.",
+            "Tool tab: pick a ball end mill.",
+            "Geometry tab: pick the Center Point (nothing picked: the middle of the part).",
+            "Passes tab: set the Angular Step and the Inner Limit.",
+            _OP_OK,
+        ],
+        "tips": [
+            "The passes are closest at the center and furthest apart at the outside: choose the "
+            "Angular Step for the outside.",
+        ],
+        "picture": "cam_radial.png",
+    },
     "Fission180_CamDrill": {
         "summary": "Drill holes, with pecking for deep ones.",
         "what": (
