@@ -4,7 +4,7 @@ Std_ViewFitAll framed the grids too and zoomed in on a point in an empty design.
 
 import FreeCADGui as Gui
 
-from . import commands, log, view_fit, warn
+from . import commands, log, ui_icon_path, view_fit, warn
 
 
 class FitCommand:
@@ -33,4 +33,33 @@ class FitCommand:
             warn("Fit failed: %s" % exc)
 
 
-COMMANDS = {"Fission180_Fit": FitCommand}
+def _zoom(text, tip, closer):
+    """Zoom In / Zoom Out: one notch of the wheel at the middle of the view. (FreeCAD's own two
+    send the message to the view with the keyboard focus: after a dialog closed, or a click on
+    the ribbon, none has it and the keys did nothing.)"""
+
+    class Command:
+        def GetResources(self):
+            return {"MenuText": text, "ToolTip": tip, "Pixmap": ui_icon_path("nav_zoom")}
+
+        def IsActive(self):
+            return Gui.ActiveDocument is not None
+
+        def Activated(self):
+            try:
+                view = Gui.ActiveDocument.ActiveView
+                if hasattr(view, "zoomIn"):  # (a drawing's sheet has its own zoom)
+                    view.zoomIn() if closer else view.zoomOut()
+                else:
+                    Gui.runCommand("Std_ViewZoomIn" if closer else "Std_ViewZoomOut")
+            except Exception as exc:
+                warn("%s: %s" % (text, exc))
+
+    return Command
+
+
+COMMANDS = {
+    "Fission180_Fit": FitCommand,
+    "Fission180_ZoomIn": _zoom("Zoom In", "Come closer to the middle of the view (Ctrl++)", True),
+    "Fission180_ZoomOut": _zoom("Zoom Out", "Go back from the middle of the view (Ctrl+-)", False),
+}

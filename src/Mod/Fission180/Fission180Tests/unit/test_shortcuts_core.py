@@ -28,6 +28,13 @@ class Normalise(unittest.TestCase):
         self.assertFalse(core.is_single_key("Ctrl+K, Ctrl+C"))
         self.assertFalse(core.is_single_key(""))
 
+    def test_the_plus_key(self):
+        """Zoom In is Ctrl++: "+" is a key of its own there, not only what joins the others."""
+        self.assertEqual(core.normalise("ctrl++"), "CTRL++")
+        self.assertNotEqual(core.normalise("Ctrl++"), core.normalise("Ctrl"))
+        self.assertTrue(core.is_single_key("Ctrl++"))
+        self.assertTrue(core.is_single_key("Ctrl+-"))
+
 
 class Assign(unittest.TestCase):
     def test_new_key(self):

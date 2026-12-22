@@ -145,6 +145,11 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   does, folder cards dragged; Move / Copy of folders was there since wave 7), G-32 (DWG in and out through a
   free converter, with help to get one), G-33 (value box on the decal's scale arrow), G-60 (decals listed in
   every copy, kept when a face moves and changes shape at once), G-65 but for curved SAT (FBX, USD, flat SAT).
+- **the application around the modelling** (2026-12-22, `next/shell`): G-90 closed (Select Other in the
+  right-click list, on what lies under the spot that was right-clicked; Find in Browser, Find in Window
+  and the sketch menu's Fix/Unfix were there). In the code already, now checked against it: G-11, G-23,
+  G-35 (File > Upload, New Design from File, Save As Latest, New Drawing Template, View; the ViewCube's
+  Front), G-88, G-92 (full screen; the swatches in the timeline's settings). G-91 narrowed.
 - **sketch** (2026-12-22, `parity/sketch`): G-87 AutoConstrain, Finish with AutoConstrain and
   Intersection Curve; G-44 a sketch stays on when its face is there without the suppressed step;
   G-02 the last piece, a driven size between two parallel projected edges (Break Link, sizes to

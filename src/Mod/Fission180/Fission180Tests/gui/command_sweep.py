@@ -31,6 +31,7 @@ V = App.Vector
 # Commands that do their work at once, with nothing to end: what they change stays after Esc.
 AT_ONCE = {
     "Compute All",
+    "Create Configured Design",  # (the design has a table from then on, and it opens)
     "Enable Contact Sets",
     "Enable All Contact",
     "Disable Contact",

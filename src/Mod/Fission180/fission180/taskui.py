@@ -714,13 +714,37 @@ def _with_refused_values(accept):
             return False
         if self._refused_ok():
             return False
+        held = _held_note(self) if not running else None
         running.append(accept)
         try:
-            return accept(self, *args, **kwargs)
+            done = accept(self, *args, **kwargs)
         finally:
             running.remove(accept)
+        if held is not None:
+            _tell_held(self, held)
+        return done
 
     return wrapped
+
+
+def _held_note(dialog):
+    """The dialog's note that a typed number was held at the largest that fits, or ""."""
+    note = getattr(getattr(dialog, "limits", None), "_note", "") or ""
+    return note if " does not fit: limited to " in note else ""
+
+
+def _tell_held(dialog, before):
+    """A number too big typed and Enter at once: the largest that fits was looked for while OK
+    ran, and the dialog closed with the note nobody had seen (80 mm typed, a 10 mm fillet made,
+    no word). It is said next to the pointer then."""
+    try:
+        note = _held_note(dialog)
+        if note and note != before and dialog._closed:
+            from . import commands
+
+            commands.tell(note + ".")
+    except Exception as exc:
+        warn("the size that was made: %s" % exc)
 
 
 def connect_box(widget, name, signature, slot):
@@ -1570,6 +1594,12 @@ def sketch_open():
         return False
 
 
+def _out_of_sight():
+    from . import behind
+
+    return behind.out_of_sight()
+
+
 def _typing_somewhere():
     """True when a text field (a dialog field, a value box) has the keyboard: the keys are
     its, never ours."""
@@ -1641,6 +1671,8 @@ class TypeOverView:
             if panel is None or getattr(panel, "_closed", True):
                 return False
             if not isinstance(event, QtGui.QKeyEvent):
+                return False
+            if _out_of_sight():  # (a "7" typed on Home went into the dialog of the design behind)
                 return False
             if self.on_their_way:
                 return self._follow(event)
