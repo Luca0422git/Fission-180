@@ -251,6 +251,52 @@ class SelectionTests(unittest.TestCase):
         self.assertAlmostEqual(centre[2], 5.0)
 
 
+class AtSize(unittest.TestCase):
+    """On big meshes the slow parts run in numpy: the same answers."""
+
+    def both(self, work):
+        size = mc.MANY_FACETS
+        try:
+            mc.MANY_FACETS = 10**9
+            one = work()
+            mc.MANY_FACETS = 1
+            return one, work()
+        finally:
+            mc.MANY_FACETS = size
+
+    def test_erase_and_fill(self):
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball
+
+        p, f = ball(3)
+        points, facets = list(map(tuple, p.tolist())), list(map(tuple, f.tolist()))
+        groups = [0 if c > 0 else 1 for c in p[f].mean(axis=1)[:, 0].tolist()]
+        which = np.flatnonzero(p[f].mean(axis=1)[:, 2] > 8.5).tolist()
+        for fill in ("Uniform", "Minimal"):
+
+            def work():
+                state = ec.EditState(points, facets, groups)
+                ec.erase_and_fill(state, which, fill, 0.7)
+                return state
+
+            one, many = self.both(work)
+            self.assertEqual(one.facets, many.facets)
+            self.assertEqual(one.groups, many.groups)
+            self.assertTrue(np.allclose(one.points, many.points, atol=1e-12))
+            self.assertTrue(closed(many.facets))
+
+    def test_neighbours_and_groups_that_touch(self):
+        pts, facets = box()
+        three = facets + [(facets[0][0], facets[0][1], len(pts))]  # an edge on three faces
+        for some in (facets, three, facets[:-3]):
+            one, many = self.both(lambda: mc.facet_neighbours(some))
+            self.assertEqual(one, many)
+            groups = [i // 2 for i in range(len(some))]
+            one, many = self.both(lambda: ec.group_adjacency(some, groups))
+            self.assertEqual(one, many)
+
+
 class FaceGroupTests(unittest.TestCase):
     def test_combine_touching_groups(self):
         pts, facets = box()

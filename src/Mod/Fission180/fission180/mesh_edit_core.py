@@ -455,6 +455,9 @@ def erase_and_fill(state, which, fill="Uniform", density=core.ERASE_DENSITY):
     if not patch:
         raise MeshError("The erased area could not be filled: pick a smaller area.")
     start = len(kept)
+    if len(facets) >= core.MANY_FACETS:
+        _joined_many(state, kept, patch, kept_groups + [patch_group] * len(patch), fill, density)
+        return
     joined = kept + patch
     tags = kept_groups + [patch_group] * len(patch)
     points = state.points
@@ -468,6 +471,26 @@ def erase_and_fill(state, which, fill="Uniform", density=core.ERASE_DENSITY):
     joined, tags = _drop_degenerate_tagged(joined, tags)
     state.points, state.facets, state.groups = list(points), joined, tags
     state.compact()
+
+
+def _joined_many(state, kept, patch, tags, fill, density):
+    """erase_and_fill's end on a big mesh (numpy: 11 s one by one for a million faces)."""
+    import numpy as np
+
+    points = np.array(state.points, dtype=float)
+    joined = np.array(kept + patch, dtype=np.int64)
+    tags = np.array(tags, dtype=np.int64)
+    if fill == "Uniform":
+        a, b, c = (points[joined[: len(kept), k]] for k in range(3))
+        mean = 0.5 * float(np.linalg.norm(np.cross(b - a, c - a), axis=1).mean())
+        edge = math.sqrt(core.erase_fill_area(mean, density) / 0.4330127018922193)
+        points, joined, origin = core.split_patch(points, joined, len(kept), edge)
+        tags = tags[origin]
+    good = np.sort(core._good_facets(joined))
+    points, joined = core.compact(points, joined[good])
+    state.points = list(map(tuple, points.tolist()))
+    state.facets = list(map(tuple, joined.tolist()))
+    state.groups = tags[good].tolist()
 
 
 # ----------------------------------------------------------------------------- selection
@@ -624,6 +647,25 @@ def move_vector(direction, distance, normal=None):
 def group_adjacency(facets, groups):
     """{group: {groups sharing an edge with it}}."""
     near = {g: set() for g in set(groups)}
+    if len(facets) >= core.MANY_FACETS:
+        import numpy as np
+
+        f = np.asarray(facets, dtype=np.int64)
+        g = np.asarray(groups, dtype=np.int64)
+        u, v = f.reshape(-1), f[:, (1, 2, 0)].reshape(-1)
+        key = np.minimum(u, v) * (int(f.max()) + 1) + np.maximum(u, v)
+        order = np.argsort(key, kind="stable")
+        key, owner = key[order], np.repeat(g, 3)[order]
+        # (of the facets on an edge, each and the next: with more than two, every pair)
+        for step in range(1, len(key)):
+            same = key[step:] == key[:-step]
+            if not same.any():
+                break
+            a, b = owner[step:][same], owner[:-step][same]
+            for one, other in np.unique(np.column_stack([a, b])[a != b], axis=0).tolist():
+                near[one].add(other)
+                near[other].add(one)
+        return near
     for owners in core.edge_facets(facets).values():
         gs = {groups[f] for f in owners}
         if len(gs) > 1:

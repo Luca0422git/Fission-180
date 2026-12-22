@@ -1505,6 +1505,10 @@ def facets_near(points, facets, seed, radius, neighbours=None):
 
 def facet_neighbours(facets):
     """[[facets sharing an edge with facet i]]."""
+    if len(facets) >= MANY_FACETS:
+        found = _facet_neighbours_many(facets)
+        if found is not None:
+            return found
     found = [[] for _ in facets]
     for owners in edge_facets(facets).values():
         for f in owners:
@@ -1512,6 +1516,22 @@ def facet_neighbours(facets):
                 if f != g:
                     found[f].append(g)
     return found
+
+
+def _facet_neighbours_many(facets):
+    """facet_neighbours with numpy, the same lists; None when an edge has more than two facets."""
+    import numpy as np
+
+    f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    if (_edge_counts(f)[3] > 2).any():
+        return None
+    a, b, _u, _v = facet_pairs(f, int(f.max()) + 1)
+    # (each edge, as it is met, puts b on a's list and a on b's)
+    one = np.column_stack([a, b]).reshape(-1)
+    other = np.column_stack([b, a]).reshape(-1)
+    other = other[np.argsort(one, kind="stable")].tolist()
+    ends = np.cumsum(np.bincount(one, minlength=len(f))).tolist()
+    return [other[start:end] for start, end in zip([0] + ends[:-1], ends)]
 
 
 # ----------------------------------------------------------------------------- refinement
@@ -1616,7 +1636,8 @@ def split_long_edges(
 def split_patch(points, facets, start, max_length):
     """split_long_edges of the facets from `start` on (the patch of an Erase and Fill; numpy
     arrays, arrays back) in a big mesh: only they and the facets beside them are looked at, the
-    rest stays as it is and where it is in the list."""
+    rest stays as it is and where it is in the list. Returns (points, facets, the facet each was a
+    part of)."""
     import numpy as np
 
     patch = np.arange(start, len(facets))
@@ -1639,7 +1660,7 @@ def split_patch(points, facets, start, max_length):
     out = np.vstack([facets[rest], to[np.array(made, dtype=np.int64)]])
     place = np.concatenate([np.flatnonzero(rest), np.array(origin, dtype=np.int64)])
     order = np.argsort(place, kind="stable")
-    return np.vstack([points, new]), out[order]
+    return np.vstack([points, new]), out[order], place[order]
 
 
 # ----------------------------------------------------------------------------- welding

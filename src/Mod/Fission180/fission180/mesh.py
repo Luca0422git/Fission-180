@@ -2322,7 +2322,7 @@ def erase_fill_mesh(mesh, picks, fill="Uniform", density=core.ERASE_DENSITY):
     if fill == "Uniform":
         mean = _volume_and_area(points, kept)[1] / len(kept)
         edge = math.sqrt(core.erase_fill_area(mean, density) / 0.4330127018922193)
-        points, joined = core.split_patch(points, joined, start, edge)
+        points, joined, _from = core.split_patch(points, joined, start, edge)
     result = from_topology(*core.compact(points, core.drop_degenerate(joined)))
     _orient_outward(result)
     return result, lost
