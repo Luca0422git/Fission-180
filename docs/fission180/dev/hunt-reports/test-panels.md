@@ -82,7 +82,29 @@ reader takes any of them). The AI has no tool of its own for it: it sets paramet
 
 ## Tests run
 
-(still running; filled in when they finish)
+- `[Fission 180] golden summary: {'pass': 720, 'xfail': 2}`
+- `run_tests.sh --only headless`:
+
+      [Fission 180] headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing
+      [Fission 180] docs summary: 259 items, 0 failed, 1971 calls
+      [Fission 180] agent summary: 81 checks, 0 failed
+      [Fission 180] rebuild summary: 6 parts, 178 checks, 0 failed
+      [Fission 180] rebuild-mcp summary: 15 checks, 0 failed
+
+- GUI scenarios, 37 different ones, each `PASS`: the new `parameters_csv` (20 checks) and
+  `panels_every_tab` (55); canvas, SVG, DXF, mesh, STEP, reopen, decal and derive; Measure, Interference,
+  Section, Draft and Curvature; `inspect_construct*` and three `construction_*`;
+  `book_params_dialog`, `book_params_units`, `follow_parameters`, `misc_scripts`, `search_workspaces`,
+  `hunt_undo`, `hunt_inspect_components`, `hunt_section_components`, `exchange2_export`. The first 13 of them
+  ran before fixes 12 to 14; `inspect_construct_planes` ran again after them.
+- The whole unit suite, in three parts side by side, started with `python3 -m unittest`: 7044 tests, 7
+  failures (`test_legacy_freecad`, `test_sketch_chamfer_d_freecad`, `test_sketch_arc_fillet_freecad`,
+  `test_sketch_fillet_tab_freecad`). They came from how I started it: without the add-on link and
+  FISSION180_AI_NAMES=off that `run_tests.sh` sets. With both, those four files: `Ran 9 tests`, `OK`; this
+  area's own: `Ran 14 tests`, `OK`. The whole suite was not run again through `run_tests.sh`, and fix 12
+  went in while it ran: worth one run after the merge.
+- `check_waits: fixed waits 0 (allowed 0)`.
+- Not run: `--stress`, `--only sim`, `--only recognize`, `xr_check.sh`.
 
 ## Change list
 
