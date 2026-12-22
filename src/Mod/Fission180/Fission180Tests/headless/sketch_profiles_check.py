@@ -451,6 +451,17 @@ def outline_of_a_loft():
     took = time.monotonic() - started
     _print(len(made) == 1 and took < 4.0,
            "a lofted board's outline: its gap is closed, and quickly (%d, %.1f s)" % (len(made), took))
+    # the lighter copy Extrude's start test cuts the parts with (one cut took 13 s)
+    from fission180 import extrude_bodies
+
+    face = sketch_regions.regions(shape.Edges)[0]
+    light = extrude_bodies._light_face(face)
+    poles = max(getattr(e.Curve, "NbPoles", 0) for e in light.Edges)
+    off = max(light.OuterWire.distToShape(Part.Vertex(p))[0] for p in face.OuterWire.discretize(97))
+    _print(poles < 400 and abs(light.Area - face.Area) < 1e-3 * face.Area and off < 0.01,
+           "Extrude's start test draws it lighter (%d poles, %.4f mm off)" % (poles, off))
+    plain = Part.Face(Part.makePolygon([V(0, 0, 0), V(9, 0, 0), V(9, 9, 0), V(0, 0, 0)]))
+    _print(extrude_bodies._light_face(plain) is plain, "a plain profile is taken as it is")
 
 
 def main():

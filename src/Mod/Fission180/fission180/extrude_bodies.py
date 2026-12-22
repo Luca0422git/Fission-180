@@ -1415,6 +1415,38 @@ def inside_others(profiles, options, lead=None, own=None, names=None):
         return []
 
 
+HEAVY_POLES = 100  # a curve with more is drawn lighter for start_state's slices
+LIGHT_MM = 0.002  # how far the lighter curve may lie beside it
+
+
+def _light_face(face):
+    """The profile with its heavy curves (a lofted board's outline as Intersect draws it: a
+    spline of 1000 points) drawn with fewer points, or `face` itself: start_state asks for 1 %
+    of a slice, and one cut with the outline took 13 s, at every change in the dialog (0.2 s so)."""
+    import Part
+
+    try:
+        if not any(getattr(e.Curve, "NbPoles", 0) > HEAVY_POLES for e in face.Edges):
+            return face
+        wires = []
+        for wire in face.Wires:
+            edges = []
+            for edge in wire.Edges:
+                if getattr(edge.Curve, "NbPoles", 0) > HEAVY_POLES and not edge.isClosed():
+                    curve = Part.BSplineCurve()
+                    curve.interpolate(edge.discretize(Deflection=LIGHT_MM))
+                    edge = curve.toShape()
+                edges.append(edge)
+            wires.append(Part.Wire(Part.__sortEdges__(edges)))
+        light = Part.Face(wires)
+        same_way = light.normalAt(0, 0).dot(face.normalAt(0, 0)) > 0
+        if light.isValid() and abs(light.Area - face.Area) <= 1e-3 * face.Area:
+            return light if same_way else light.reversed()
+    except Exception as exc:
+        log("extrude: the profile's curves stay as they are for the start test (%s)" % exc)
+    return face
+
+
 def start_state(profiles, options, lead=None, inside=None, on=None):
     """(starts inside, starts on) for the automatic operation (extrude_bodies_core):
 
@@ -1454,7 +1486,7 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
         for sign in signs:
             pieces, points = [], []
             for face in _starts(profiles, options):
-                face = face.copy()
+                face = _light_face(face).copy()
                 if abs(offset) > TOL:
                     face.translate(normal * offset)
                 pieces.append(face.extrude(normal * (0.01 * sign)))
