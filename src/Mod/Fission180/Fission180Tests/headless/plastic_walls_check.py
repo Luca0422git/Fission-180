@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Boss, Snap Fit and Lip on walls that are not flat and square to the parting plane, in real
+"""Boss, Snap Fit, Lip, Rest and Web on walls that are not flat and square to the parting plane, in real
 FreeCAD without a window (Fission180Tests/unit/test_plastic_walls_freecad.py runs it): a sloped
 plate, a curved lid (half a round tube), a housing split along an arc, along a step and by a
 sphere. Every part is compared with sizes worked out here by hand; the parts are ready shapes in
@@ -423,6 +423,131 @@ def lip_beside_a_riser():
     _print("runs straight up" in said, "a riser is refused with its reason (%s)" % said)
 
 
+# -- Rest ------------------------------------------------------------------------------------------
+def _rest(body, plane, x0, y0, x1, y1):
+    from fission180 import plastic, plastic_rest
+
+    sketch = _doc().addObject("Sketcher::SketchObject", "Profile")
+    sketch.Placement = plane
+    corners = [V(x0, y0, 0), V(x1, y0, 0), V(x1, y1, 0), V(x0, y1, 0)]
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+    _doc().recompute()
+    options = plastic_rest.default_options(plastic.rule_for_body(body))
+    options.update(thickness=2, draft=0, links={})
+    plastic_rest.make(body, [(sketch, "")], options)
+    _doc().recompute()
+    return body.Shape
+
+
+def rest_in_a_round_wall():
+    """A round tube lying down, R 30 / 28: rests 20 long beside its crown and wholly under its
+    skin. Where the wall bulges past the plane the rest needs walls up to it: without them the
+    cut left a slot into the tube, and on the other side a skirt hung 4.4 mm into it."""
+
+    def outer(y):
+        return math.sqrt(max(0.0, 900 - y * y))
+
+    def inner(y):
+        return math.sqrt(max(0.0, 784 - y * y))
+
+    for y0, y1, z in ((8, 20, 26), (-6, 6, 25)):
+        App.newDocument()
+        tube = Part.makeCylinder(30, 80, V(-40, 0, 0), V(1, 0, 0))
+        tube = tube.cut(Part.makeCylinder(28, 76, V(-38, 0, 0), V(1, 0, 0)))
+        shape = _rest(
+            _body(tube, "Tube"), App.Placement(V(0, 0, z), App.Rotation()), -10, y0, 10, y1
+        )
+        n = 8000
+        step = (y1 - y0 + 4.0) / n
+        want = 0.0
+        for i in range(n):
+            y = y0 - 2 + (i + 0.5) * step
+            pocket = max(0.0, inner(y) - (z - 2))  # (2 mm walls round the profile, up to the skin)
+            if y < y0 or y > y1:
+                want += 24 * pocket * step
+                continue
+            edge = 20 if y < y0 + 2 or y > y1 - 2 else 4
+            want += step * (4 * pocket + edge * (z - min(z - 2, inner(y))) + (20 - edge) * 2)
+            want -= step * 20 * (outer(y) - inner(y))
+        what = "Rest at z %d, y %d to %d" % (z, y0, y1)
+        _near("%s: volume" % what, shape.Volume - tube.Volume, want, 0.02)
+        _print(shape.isValid() and len(shape.Shells) == 2, "%s: the tube stays closed" % what)
+
+
+# -- Web and Rib ------------------------------------------------------------------------------------
+def _web(body, plane, segments, **options):
+    from fission180 import rib
+
+    sketch = _doc().addObject("Sketcher::SketchObject", "Curves")
+    sketch.Placement = plane
+    for x0, y0, x1, y1 in segments:
+        sketch.addGeometry(Part.LineSegment(V(x0, y0, 0), V(x1, y1, 0)))
+    body.addObject(sketch)
+    _doc().recompute()
+    refs = [(sketch, "Edge%d" % (i + 1)) for i in range(len(segments))]
+    before = body.Shape.Volume
+    try:
+        rib.make(refs, dict(dict(kind="web", thickness=1.2), **options))
+    except rib.RibError as exc:
+        return str(exc)
+    _doc().recompute()
+    return body.Shape.Volume - before
+
+
+def webs_meet_curved_and_leaning_walls():
+    """Two crossing webs under a curved lid and in a tray whose walls lean 12 degrees: their
+    ends stopped short of the wall at the top (a gap up to 1.1 mm wide)."""
+
+    def total(height, low, high, n=4000):
+        step = (high - low) / n
+        return sum(height(low + (i + 0.5) * step) for i in range(n)) * step
+
+    def lid_web(draft):
+        lean = math.tan(math.radians(draft))
+
+        def area(z):
+            thick = 1.2 - 2 * (28 - z) * lean
+            half = math.sqrt(784 - z * z)
+            along = min(thick, 2 * half)
+            return 76 * along + thick * 2 * half - thick * along
+
+        return total(area, 0, 28)
+
+    for draft in (0, 1):
+        App.newDocument()
+        lid = _body(_half_tube(), "Lid")
+        got = _web(lid, App.Placement(), ((-20, 0, 20, 0), (0, -15, 0, 15)), draft_angle=draft)
+        if isinstance(got, str):
+            _print(False, "webs under a curved lid: refused (%s)" % got)
+            continue
+        _near("webs under a curved lid, draft %d" % draft, got, lid_web(draft), 0.05)
+        _near("draft %d: nothing out of the lid" % draft, lid.Shape.cut(_skin()).Volume, 0, 1e-6)
+    App.newDocument()
+    lid = _body(_half_tube(), "Lid")
+    got = _web(lid, App.Placement(), ((-20, 0, 20, 0), (0, -15, 0, 15)), fillet=0.5)
+    _print(not isinstance(got, str), "webs under a curved lid take a 0.5 fillet: %s" % got)
+
+    lean = math.tan(math.radians(12))
+
+    def rect(x, y, z):
+        corners = [V(-x, -y, z), V(x, -y, z), V(x, y, z), V(-x, y, z)]
+        return Part.makePolygon(corners + corners[:1])
+
+    def funnel(x, y, z):
+        return Part.makeLoft(
+            [rect(x, y, z), rect(x + 20 * lean, y + 20 * lean, z + 20)], True, True
+        )
+
+    tray = funnel(30, 20, 0).cut(funnel(28 + 2 * lean, 18 + 2 * lean, 2))
+    App.newDocument()
+    body = _body(tray, "Tray")
+    plane = App.Placement(V(0, 0, 15), App.Rotation())
+    got = _web(body, plane, ((-20, 3, 20, 3), (5, -10, 5, 10)))
+    want = total(lambda z: 1.2 * (2 * (28 + z * lean) + 2 * (18 + z * lean)) - 1.44, 2, 15)
+    _near("webs in a leaning tray", got if not isinstance(got, str) else None, want, 0.01)
+
+
 CASES = (
     boss_on_a_slope,
     boss_off_the_crown,
@@ -436,6 +561,8 @@ CASES = (
     lip_on_a_dome,
     lip_on_a_turned_housing,
     lip_beside_a_riser,
+    rest_in_a_round_wall,
+    webs_meet_curved_and_leaning_walls,
 )
 
 

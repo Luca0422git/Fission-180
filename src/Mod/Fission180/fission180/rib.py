@@ -584,6 +584,31 @@ def _drafted_web(refs, options, base, pieces, normal, direction, length, sketch)
     return _fuse(solids), Part.Compound(far)
 
 
+def _wall_ahead(base, point, direction, out, length, reach):
+    """How far the wall ahead of a web's free end is, where it is furthest: looked for along
+    `out` at heights from `point` down to what stops the web. A wall that leans is followed
+    from one height to the next; through a window in it nothing behind it is taken."""
+    deep = min(length, reach)
+    floor = _hit_distance(base, point, direction, deep)
+    if floor is not None and floor > 1e-3:
+        deep = floor
+    found = None
+    last, before = None, 0.0
+    for frac in (0.0, 0.05, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 0.98):
+        step = max(1e-3, deep * frac)
+        hit = _hit_distance(base, point + direction * step, out, reach)
+        if hit is None:
+            continue
+        if last is None or abs(hit - last) <= 4.0 * (step - before) + 1e-3:
+            if frac == 0.0 and hit > 2e-3:
+                hit += 2e-3  # (the wall at the very top, just above the first look)
+            found = hit if found is None else max(found, hit)
+            last, before = hit, step
+        elif hit < last:
+            found, last, before = hit, hit, step  # (what was seen first was behind a window)
+    return found
+
+
 def _web_tool(refs, options, base):
     import Part
 
@@ -609,10 +634,11 @@ def _web_tool(refs, options, base):
         left, right = (0.0, t) if options["flip_side"] else (t, 0.0)
     pieces = list(edges)
     if options["extend"] and base is not None:
-        # Carry free ends on until they meet the part, at the depth the web reaches. Both
-        # sides of the band must reach the wall (a slanted wall is met later on one side), but
-        # no further: a fixed extra length poked the web out through a wall thinner than the
-        # web (sweep_loft_qa_web: 3 thick One Side in a 2 mm tray wall).
+        # Carry free ends on until they meet the part. Both sides of the band must reach the
+        # wall (a slanted wall is met later on one side), and at every height of the web (a
+        # leaning or curved wall is met later higher up), but no further: a fixed extra length
+        # poked the web out through a wall thinner than the web (sweep_loft_qa_web: 3 thick
+        # One Side in a 2 mm tray wall).
         for i, at_start, point, out in _free_ends(edges):
             edge = edges[i]
             param = edge.FirstParameter if at_start else edge.LastParameter
@@ -622,15 +648,9 @@ def _web_tool(refs, options, base):
             side = normal.cross(tangent)
             stretch = None
             for offset in (side * left, App.Vector(), side * -right):
-                hits = []
-                for frac in (0.02, 0.25, 0.5, 0.75, 0.98):
-                    step = min(length, reach) * frac
-                    start = point + offset + direction * step
-                    hit = _hit_distance(base, start, out, reach)
-                    if hit is not None:
-                        hits.append(hit)
-                if hits and (stretch is None or min(hits) > stretch):
-                    stretch = min(hits)
+                hit = _wall_ahead(base, point + offset, direction, out, length, reach)
+                if hit is not None and (stretch is None or hit > stretch):
+                    stretch = hit
             if stretch is not None and stretch > 1e-9:
                 stub = _stub(point, out, stretch)
                 if at_start:
