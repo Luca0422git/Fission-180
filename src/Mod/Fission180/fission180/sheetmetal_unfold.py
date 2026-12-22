@@ -117,6 +117,24 @@ def thickness_at(solid, face, point=None):
     return min(found)
 
 
+def sheet_thickness(solid, face):
+    """The sheet's thickness at a wall's face: what most of a few points of it say, so that a
+    pocket worked into the other side under the first of them is not taken for it."""
+    first = thickness_at(solid, face)
+    u0, u1, v0, v1 = face.ParameterRange
+    found = [first]
+    for i, j in ((0.13, 0.17), (0.87, 0.15), (0.12, 0.84), (0.86, 0.88)):
+        u, v = u0 + (u1 - u0) * i, v0 + (v1 - v0) * j
+        try:
+            if face.isPartOfDomain(u, v):
+                found.append(thickness_at(solid, face, face.Surface.value(u, v)))
+        except Exception:
+            continue
+    votes = {d: sum(1 for other in found if abs(other - d) < 1e-3) for d in found}
+    best = max(votes.values())
+    return first if votes[first] == best else max(d for d, n in votes.items() if n == best)
+
+
 def _edge_key(edge):
     return edge.hashCode()
 
@@ -175,6 +193,7 @@ class FaceMap:
         self.normal_in = None  # into the material at the entry line (bends)
         self.came_from = None  # the face it was reached from
         self.leads_on = False  # another face of the sheet follows it (a bend: its wall)
+        self.worked = None  # a wall with worked holes: its real material (_find_worked)
 
     # angle of a point of the bend from its entry line, >= 0 along the face
     def phi(self, point):
@@ -347,6 +366,8 @@ def develop_face(fmap):
 
 def folded_slab_volume(fmap, thickness):
     """The material under a skin face in the folded solid (exact for walls and bends)."""
+    if fmap.worked is not None:
+        return fmap.worked.Volume
     area = fmap.face.Area
     if fmap.kind == "wall":
         return area * thickness
@@ -457,7 +478,7 @@ def unfold(
         raise UnfoldError(
             "the stationary face must be a flat face of a wall (a top or bottom face)"
         )
-    T = thickness if thickness else thickness_at(solid, start)
+    T = thickness if thickness else sheet_thickness(solid, start)
     if T <= LIN_TOL:
         raise UnfoldError("the sheet has no thickness at that face")
     # a top/bottom face is wider than the thickness; an edge face is as wide as it
@@ -514,6 +535,7 @@ def unfold(
                 order.append(fmap)
                 queue.append(fmap)
     result.maps = order
+    _find_worked(solid, order, T, adj)
     if check and sharp:
         _check_fill_sharp(solid, order, T)
     elif check:
@@ -854,10 +876,93 @@ def _sharp_corner(solid, maps, T):
     return None
 
 
+def _straight_through(face, n, T):
+    """A hole's side: square to the sheet and as deep as it."""
+    surface = face.Surface
+    if is_planar(face):
+        if abs(surface.Axis.dot(n)) > 1e-6:
+            return False
+    elif is_cylinder(face):
+        if abs(abs(surface.Axis.dot(n)) - 1.0) > 1e-6:
+            return False
+    else:
+        return True  # (a free-form side: laid flat from the stationary side, as ever)
+    depths = [v.Point.dot(n) for v in face.Vertexes]
+    return abs(max(depths) - min(depths) - T) < 1e-3
+
+
+def _find_worked(solid, maps, T, adj):
+    """Give every wall with a countersunk or counterbored hole, or a pocket that does not go
+    through, its real material (FaceMap.worked, in the folded part). A slab pushed through
+    from the stationary side makes each hole as wide as it is on that side: a 4.5 mm hole with
+    a 9 mm countersink was laid flat, and cut by the laser, as a 9 mm hole."""
+    faces = solid.Faces
+    walked = set(m.index for m in maps)
+    inside = []  # (face, a point on it): flat floors and cones off the sheet's two sides
+    for i, face in enumerate(faces):
+        if i not in walked and (is_planar(face) or isinstance(face.Surface, Part.Cone)):
+            inside.append(face)
+    for fmap in maps:
+        if fmap.kind != "wall":
+            continue
+        try:
+            fmap.worked = _worked_wall(solid, faces, fmap, T, adj, walked, inside)
+        except Exception:
+            fmap.worked = None  # (as before: the slab from the stationary side)
+
+
+def _worked_wall(solid, faces, fmap, T, adj, walked, inside):
+    wall = fmap.face
+    n = normal_at(wall, inner_point(wall))
+    top = wall.Vertexes[0].Point.dot(n)
+    border = wall.OuterWire
+    windows, holes, worked = [], [], False
+    for wire in wall.Wires:
+        if wire.isSame(border):
+            continue
+        sides = set()
+        for edge in wire.Edges:
+            sides.update(i for i in adj.get(_edge_key(edge), []) if i != fmap.index)
+        if sides & walked:  # (a tab bent out of it: the sheet goes on there)
+            windows.append(wire)
+            continue
+        holes.append(wire)
+        worked = worked or not all(_straight_through(faces[i], n, T) for i in sides)
+    if not worked:
+        box = wall.BoundBox
+        box.enlarge(1e-3)
+        for face in inside:
+            if abs(face.Surface.Axis.dot(n)) < 1.0 - 1e-6:
+                continue
+            depths = [top - v.Point.dot(n) for v in face.Vertexes]
+            if min(depths) < -1e-3 or max(depths) > T + 1e-3:
+                continue
+            if is_planar(face) and not 1e-3 < depths[0] < T - 1e-3:
+                continue
+            c = face.CenterOfMass
+            if box.isInside(c + n * (top - c.dot(n))):
+                worked = True
+                break
+    if not worked:
+        return None
+    limits = [border] + windows
+    filled = Part.makeFace(limits, "Part::FaceMakerBullseye").extrude(n * (-T))
+    edge = Part.Compound(limits)
+    voids = [v for v in filled.cut(solid).Solids if v.distToShape(edge)[0] > 1e-4]
+    if not voids:
+        return None
+    found = Part.Compound(voids)
+    for wire in holes:  # each hole of the wall is one of them, or it would be filled up
+        if wire.distToShape(found)[0] > 1e-4:
+            return None
+    slab = filled.cut(voids)
+    return slab.Solids[0] if len(slab.Solids) == 1 and slab.isValid() else None
+
+
 def _slab(fmap, T):
     if fmap.kind == "wall":
         n = normal_at(fmap.face, inner_point(fmap.face))
-        slab = fmap.face.extrude(n * (-T))
+        slab = fmap.worked if fmap.worked is not None else fmap.face.extrude(n * (-T))
         out = slab.copy()
         out.transformShape(fmap.rigid)
         return out

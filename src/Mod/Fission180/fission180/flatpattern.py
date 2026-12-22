@@ -517,8 +517,84 @@ def _edge_entity(edge, opts):
     return ("polyline", [(p.x, p.y) for p in pts], False)
 
 
-def dxf_entities(fp, options=None):
-    """(outer, interior, bends) of the flat pattern's top face, for flatpattern_dxf.write."""
+def _bottom_face(solid, thickness):
+    """The flat's underside: the largest flat face looking down at z = -thickness."""
+    best = None
+    for f in solid.Faces:
+        if not unfolder.is_planar(f):
+            continue
+        box = f.BoundBox
+        if abs(box.ZMax + thickness) > 1e-4 or abs(box.ZMin + thickness) > 1e-4:
+            continue
+        if unfolder.normal_at(f, unfolder.inner_point(f)).z > -1 + 1e-6:
+            continue
+        if best is None or f.Area > best.Area:
+            best = f
+    return best
+
+
+def _inner_wires(face):
+    if face is None:
+        return []
+    return [w for w in face.Wires if not w.isSame(face.OuterWire)]
+
+
+def _overlap(top_wire, bottom_wire, thickness):
+    """The opening above and the opening below look through to each other."""
+    a, b = top_wire.BoundBox, bottom_wire.BoundBox
+    if min(a.XMax, b.XMax) <= max(a.XMin, b.XMin) or min(a.YMax, b.YMax) <= max(a.YMin, b.YMin):
+        return False
+    near = (a.XMin - b.XMin, a.XMax - b.XMax, a.YMin - b.YMin, a.YMax - b.YMax)
+    if max(abs(v) for v in near) < thickness:
+        return True  # the same hole, its walls square or leaning a little
+    try:
+        up = Part.Face(bottom_wire.copy())
+        up.translate(App.Vector(0, 0, thickness))
+        return Part.Face(top_wire.copy()).common(up).Area > 1e-6
+    except Exception:
+        return True
+
+
+def _inside(inner, outer, gap=0.01):
+    """inner's box lies inside outer's, away from it on all four sides: the narrow end of a
+    countersink or a counterbore in its mouth (a slot cut across a bend while it was folded
+    differs along one direction only)."""
+    a, b = inner.BoundBox, outer.BoundBox
+    return (
+        a.XMin > b.XMin + gap
+        and a.XMax < b.XMax - gap
+        and a.YMin > b.YMin + gap
+        and a.YMax < b.YMax - gap
+    )
+
+
+def hole_wires(solid, thickness):
+    """(through, up, down): the openings of a flat solid, as wires. through: what is cut out of
+    the sheet, a countersunk or counterbored hole at its narrow end; up / down: what is only
+    worked into the top / the underside (a countersink's or counterbore's mouth, a pocket that
+    does not go through)."""
+    top = _inner_wires(unfolder.flat_top_face(solid))
+    bottom = _inner_wires(_bottom_face(solid, thickness))
+    through, up, used = [], [], set()
+    for wire in top:
+        facing = [i for i, w in enumerate(bottom) if _overlap(wire, w, thickness)]
+        narrow = [i for i in facing if _inside(bottom[i], wire)]
+        if not facing:
+            up.append(wire)
+        elif narrow:
+            up.append(wire)
+            through.extend(bottom[i] for i in narrow if i not in used)
+            used.update(narrow)
+        else:
+            through.append(wire)
+            used.update(i for i in facing if not _inside(wire, bottom[i]))
+    down = [w for i, w in enumerate(bottom) if i not in used]
+    return through, up, down
+
+
+def dxf_profiles(fp, options=None):
+    """{"outer", "interior", "up", "down"} entities of the flat pattern: the outline, what is
+    cut through the sheet, and what is only worked into its top / underside."""
     opts = dict(fdxf.DEFAULT_OPTIONS, **(options or {}))
     solid = flat_solid(fp)
     if solid is None:
@@ -526,13 +602,23 @@ def dxf_entities(fp, options=None):
     top = unfolder.flat_top_face(solid)
     if top is None:
         raise FlatPatternError("the flat pattern has no top face")
-    outer = [_edge_entity(e, opts) for e in top.OuterWire.OrderedEdges]
-    interior = []
-    for wire in top.Wires:
-        if wire.isSame(top.OuterWire):
-            continue
-        interior.extend(_edge_entity(e, opts) for e in wire.OrderedEdges)
-    return outer, interior, bends(fp)
+    through, up, down = hole_wires(solid, float(fp.Thickness))
+
+    def entities(wires):
+        return [_edge_entity(e, opts) for wire in wires for e in wire.OrderedEdges]
+
+    return {
+        "outer": entities([top.OuterWire]),
+        "interior": entities(through),
+        "up": entities(up),
+        "down": entities(down),
+    }
+
+
+def dxf_entities(fp, options=None):
+    """(outer, interior, bends) of the flat pattern, for flatpattern_dxf.write."""
+    found = dxf_profiles(fp, options)
+    return found["outer"], found["interior"], bends(fp)
 
 
 def export_step(fp, path):
@@ -558,8 +644,9 @@ def export_dxf(fp, path, options=None):
     """Write the flat pattern as DXF; returns the path written."""
     if not path.lower().endswith(".dxf"):
         path += ".dxf"
-    outer, interior, bend_list = dxf_entities(fp, options)
-    text = fdxf.write(outer, interior, bend_list, options)
+    found = dxf_profiles(fp, options)
+    outer, interior, bend_list = found["outer"], found["interior"], bends(fp)
+    text = fdxf.write(outer, interior, bend_list, options, up=found["up"], down=found["down"])
     from . import export
 
     with export.whole(path, FlatPatternError) as part:
