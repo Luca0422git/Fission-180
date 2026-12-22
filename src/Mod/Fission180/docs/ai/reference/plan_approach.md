@@ -53,7 +53,8 @@ The answer:
 ```text
 Plan: turn the mesh into a solid (mesh 'plate': 208 triangles).
 Route: inspect_mesh -> mesh_prepare (if needed) -> convert_mesh -> check_design; under a second in all.
-Ask the person first, in one message (2 questions, with the defaults): (1) Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough? (2) Keep the original (hidden in the design) or replace it?
+(Guessed from the request's words: where it does not fit them, follow the request.)
+Not said yet: ask the person in one message, or take the default and say so (2 questions): (1) Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough? (2) Keep the original (hidden in the design) or replace it?
 Next: inspect_mesh (its arguments: next.args).
 {"goals":[{"id":"mesh_to_solid","goal":"turn the mesh into a solid"}],
 "workspaces":[{"workspace":"design","title":"DESIGN","tab":"mesh"}],
@@ -95,7 +96,8 @@ The answer:
 ```text
 Plan: find out whether it is strong enough (Static Stress).
 Route: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.
-Ask the person first, in one message (4 questions, with the defaults): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?
+(Guessed from the request's words: where it does not fit them, follow the request.)
+Not said yet: ask the person in one message, or take the default and say so (4 questions): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?
 Next: create_study.
 {"goals":[{"id":"strength","goal":"find out whether it is strong enough (Static Stress)"}],
 "workspaces":[{"workspace":"simulation","title":"SIMULATION","tab":null}],

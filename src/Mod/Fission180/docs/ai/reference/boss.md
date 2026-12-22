@@ -7,7 +7,7 @@ It builds the design step(s) `sf_boss` (the golden models' step language).
 
 ## What it does
 
-Fusion's Boss: screw bosses joining two halves of a plastic part (an enclosure and its lid). points: [[x, y], ...] the boss centres in a sketch on plane (XY | XZ | YZ) moved offset mm along its normal: put it on the parting plane between the halves. Side 1 (the head side, the screw head's counterbored hole, through) grows along the sketch's own normal (get_sketch; -Y on XZ, as in the dialog), Side 2 (the thread side, a pilot hole) against it; flip swaps them; each side finds the body behind it. screw: the screw's size in mm (3 = M3, default) sizes both sides; position: moves the parting plane (mm). side1 / side2: any of the dialog's settings for that side. fastener: true adds a simple screw at every boss in a component of its own (head pan | round | flat | hex | hex_washer, length mm, 0 = to the pilot hole's bottom). Sizes left out follow the plastic rule assigned to the design (plastic_rule; Default (mm): 2 mm walls, 1 degree draft, 0.1 mm clearance) and keep following it when it changes.
+Fusion's Boss: screw bosses joining two halves of a plastic part (an enclosure and its lid). Posts or standoffs in one part (a cover, a tray) are no boss: circles in one sketch, extrude (operation join, to the wall's face), then hole. points: [[x, y], ...] the boss centres in a sketch on plane (XY | XZ | YZ) moved offset mm along its normal: put it on the parting plane between the halves. Side 1 (the head side, the screw head's counterbored hole, through) grows along the sketch's own normal (get_sketch; -Y on XZ, as in the dialog), Side 2 (the thread side, a pilot hole) against it; flip swaps them; each side finds the body behind it. screw: the screw's size in mm (3 = M3, default) sizes both sides; position: moves the parting plane (mm). side1 / side2: any of the dialog's settings for that side. fastener: true adds a simple screw at every boss in a component of its own (head pan | round | flat | hex | hex_washer, length mm, 0 = to the pilot hole's bottom). Sizes left out follow the plastic rule assigned to the design (plastic_rule; Default (mm): 2 mm walls, 1 degree draft, 0.1 mm clearance) and keep following it when it changes.
 
 ## Arguments
 
@@ -24,7 +24,7 @@ Fusion's Boss: screw bosses joining two halves of a plastic part (an enclosure a
 | `fastener` | boolean |  | `false` |  | add the screws (a component of their own) |
 | `head` | `pan` \| `round` \| `flat` \| `hex` \| `hex_washer` |  | `"pan"` |  | fastener: the head |
 | `length` | number or string |  |  | >= 0 | fastener: the screw's length (mm), 0 = auto A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `name` | string |  |  |  | a descriptive name for what this makes: its sketch of the boss points becomes "<name> sketch" (with fastener, the screws' body "<name>"), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for what this makes: its sketch of the boss points becomes "<name> sketch" (with fastener, the screws' body "<name>"): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 

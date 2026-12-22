@@ -17,7 +17,7 @@ Bring a file into the active design: STEP / IGES (one component with the file's 
 | `sketch_plane` | `XY` \| `XZ` \| `YZ` |  | `"XY"` |  | DXF: the plane |
 | `label` | string |  |  |  | the name of what is made |
 | `configuration` | string |  |  |  | FCStd with configurations: the one to insert (its name; default: the active one) |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body1: 1000 mm3, 10 x 10 x 10 mm from (0, 0, 0).
+Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: part: 1000 mm3, 10 x 10 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples
