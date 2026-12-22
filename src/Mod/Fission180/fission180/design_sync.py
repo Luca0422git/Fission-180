@@ -170,10 +170,14 @@ def _linked_file(component):
     return design_insert.source_path(component) or getattr(component, LINKED_FILE)
 
 
-def _set_linked_file(component, path):
-    from . import design_insert
+def set_linked_file(component, path, owner=""):
+    """Note the file of an inserted design by the way there from the design it is in (or from
+    `owner`: the file that design is about to be saved as)."""
+    from . import versions
 
-    setattr(component, LINKED_FILE, design_insert._relative(component.Document, path))
+    owner = owner or component.Document.FileName
+    way = versions.relative_path(owner, path) if owner else path
+    setattr(component, LINKED_FILE, way or path)
 
 
 def _says(obj, prop, names, labels):
@@ -278,7 +282,7 @@ def copy_in(other, component):
                 if new != text:
                     setattr(copied, prop, new)
         if getattr(copied, LINKED_FILE, ""):
-            _set_linked_file(copied, _linked_file(source))
+            set_linked_file(copied, _linked_file(source))
         if components.is_component(copied) or bodies.is_body(copied):
             if copied.Label != source.Label:
                 copied.Label = source.Label  # (Body1 in every component, as in Fusion)
@@ -567,7 +571,7 @@ class _Writer:
         elif _is_link(kind):
             setattr(there, prop, self._linked(here, value))
         elif prop == LINKED_FILE:
-            _set_linked_file(there, _linked_file(here))
+            set_linked_file(there, _linked_file(here))
         elif isinstance(value, str):
             setattr(there, prop, rename_text(prop, value, self.names))
         elif kind == "App::PropertyStringList":

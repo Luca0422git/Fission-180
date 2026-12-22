@@ -338,12 +338,13 @@ def check_in_place_another_body_joint_and_drawing():
         b = made_by_hand.block(wheel, "B", two, at=(60, 0, 0), size=(8, 8), height=5)
         wheel.recompute()
 
-        def pick(part, body):
-            face = made_by_hand.face_towards(body.Tip, (0, 0, 1))
+        def pick(part, body, way):
+            face = made_by_hand.face_towards(body.Tip, (0, 0, way))
             found = joints.Pick(part, body.Tip, face)
             return found, joints.snap_candidates(found)[0]
 
-        joint = joints.create_joint(wheel, "revolute", *pick(two, b), *pick(one, a))
+        joint = joints.create_joint(wheel, "revolute", *pick(two, b, -1), *pick(one, a, 1))
+        joints.solve(wheel)
         page = wheel.addObject("TechDraw::DrawPage", "Page")
         page.Template = wheel.addObject("TechDraw::DrawSVGTemplate", "Template")
         view = wheel.addObject("TechDraw::DrawViewPart", "View")
@@ -353,26 +354,28 @@ def check_in_place_another_body_joint_and_drawing():
         wheel.save()
         high = two.Placement.Base.z
         tied = [joints.part1(joint).Name, joints.part2(joint).Name]
-        name, two = joint.Name, two.Name
+        name, two, a_tip = joint.Name, two.Name, a.Tip.Name  # (the design is read again)
         here = _edit(cart, comp)
         here["Box"].Length = 20
-        here[a.Tip.Name].Length = 9  # (B stands on its top)
+        here[a_tip].Length = 9  # (B stands on its top)
         there = [o.Label for o in cart.Objects if o.TypeId.startswith("TechDraw")]
         _finish(cart, comp)
         wheel, bad = _opened(folder)
         joint = wheel.getObject(name)
+        solved = joints.solve(wheel)
         _out(
             "another body made from it, a joint and a drawing: written back, all still tied",
             not there
             and not bad
             and abs(wheel.Cap.Shape.Volume - 20 * 10 * 3) < 1e-6
-            and wheel.Body.Shape.Volume == 2000
+            and abs(wheel.Body.Shape.Volume - 2000) < 1e-6
             and joint is not None
+            and solved == 0
             and abs(wheel.getObject(two).Placement.Base.z - high - 4) < 1e-6
             and [joints.part1(joint).Name, joints.part2(joint).Name] == tied
             and [o.Name for o in wheel.View.Source] == ["Body"],
-            (there, bad, wheel.Cap.Shape.Volume, joint, wheel.View.Source, high,
-             wheel.getObject(two).Placement),
+            (there, bad, solved, wheel.Cap.Shape.Volume, joint, wheel.View.Source, high,
+             wheel.getObject(two).Placement, wheel.Body.Shape.Volume, tied),
         )
     finally:
         _close_all()
@@ -727,6 +730,112 @@ def check_edit_in_place_saved_and_opened_again():
             and _volume(cart, comp) == 3000,
             (_file_volume(os.path.join(folder, "Wheel.FCStd")), _volume(cart, comp)),
         )
+    finally:
+        _close_all()
+
+
+def check_in_place_in_and_out():
+    """While Wheel is edited in place nothing of this design goes into it or out of it, and it
+    is not copied, saved as a copy or unlinked half changed: each is refused with the reason."""
+    from fission180 import components, design_insert, instances, save_copy_ui
+
+    folder, cart, (comp,) = _project()
+    try:
+        plate = components.new_body_in(cart, None, "Plate")
+        plate.newObject("PartDesign::AdditiveBox", "PlateBox")
+        cart.recompute()
+        body = _edit(cart, comp)["Body"]
+        why = components.why_not_into(comp, [plate])
+        _out("in place: a body of this design does not go in", "edited in place" in why, why)
+        why = components.why_not_into(None, [body])
+        _out("in place: a body of Wheel does not go out", "edited in place" in why, why)
+        _out("in place: other moves are free", not components.why_not_into(None, [plate]))
+        tries = {
+            "copied": lambda: instances.make_instance(comp, None),
+            "saved as a copy": lambda: save_copy_ui.copy_to_design(comp),
+            "unlinked": lambda: design_insert.break_link(comp),
+        }
+        for name, act in tries.items():
+            count = len(cart.Objects)
+            try:
+                act()
+                text = ""
+            except ValueError as exc:
+                text = str(exc)
+            _out(
+                "in place: Wheel is not %s" % name,
+                "Finish Edit In Place" in text and len(cart.Objects) == count,
+                (text, count, len(cart.Objects)),
+            )
+        with open(os.path.join(folder, "Wheel.FCStd"), "rb") as handle:
+            before = handle.read()
+        cart.removeObject(body.Group[0].Name)
+        cart.removeObject(body.Name)
+        cart.recompute()
+        try:
+            design_insert.write_back(comp)
+            text = ""
+        except ValueError as exc:
+            text = str(exc)
+        with open(os.path.join(folder, "Wheel.FCStd"), "rb") as handle:
+            same = handle.read() == before
+        _out("in place: every body deleted: not saved, with the reason", "no body" in text, text)
+        _out("in place: ...Wheel.FCStd is as it was", same)
+        design_insert.end_in_place(comp)
+        shown = design_insert.copy_body(design_insert.copy_features(comp)[0])
+        _out(
+            "in place: ...and Discard shows the wheel again",
+            shown.Visibility and _volume(cart, comp) == 1000,
+            (shown.Visibility, _volume(cart, comp)),
+        )
+        _edit(cart, comp)
+        _out("in place: ...it can be edited again", design_insert.in_place(comp))
+    finally:
+        _close_all()
+
+
+def check_save_copy_of_a_component_with_an_inserted_design():
+    """Save Copy As in a design that has another design inserted: of a component beside it, and
+    of the one it is in; the copy finds the inserted design from the folder it is saved in."""
+    from fission180 import components, design_insert, save_copy_ui
+
+    def held():
+        return {n for n in os.listdir(tempfile.gettempdir()) if n.startswith("fission180-copy-")}
+
+    before = held()
+    folder, cart, (comp,) = _project()
+    try:
+        frame = components.new_component(cart, "Frame", None)
+        body = components.new_body_in(cart, frame, "Bar")
+        body.newObject("PartDesign::AdditiveBox", "BarBox")
+        cart.recompute()
+        cart.save()
+        names = frame.Name, comp.Name
+        path = os.path.join(folder, "Frame.FCStd")
+        save_copy_ui.save_copy_to(frame, path)
+        there, bad = _opened(folder, "Frame")
+        got = [round(b.Shape.Volume) for b in there.Objects if components.is_body(b)]
+        _out("save copy: a component beside an inserted design", got == [1000] and not bad, got)
+
+        cart, bad = _opened(folder, "Cart")
+        frame, comp = [cart.getObject(n) for n in names]
+        components.place(comp, frame)
+        cart.recompute()
+        os.mkdir(os.path.join(folder, "sub"))
+        save_copy_ui.save_copy_to(frame, os.path.join(folder, "sub", "Frame.FCStd"))
+        there, bad = _opened(os.path.join(folder, "sub"), "Frame")
+        linked = design_insert.linked_components(there)
+        _out(
+            "save copy: with an inserted design in it: still inserted there",
+            len(linked) == 1
+            and not bad
+            and os.path.samefile(
+                design_insert.source_path(linked[0]), os.path.join(folder, "Wheel.FCStd")
+            )
+            and _volume(there, linked[0]) == 1000,
+            (linked, bad, [getattr(c, design_insert.LINKED_FILE, "") for c in linked]),
+        )
+        _out("save copy: no file is left behind", held() == before, held() - before)
     finally:
         _close_all()
 
