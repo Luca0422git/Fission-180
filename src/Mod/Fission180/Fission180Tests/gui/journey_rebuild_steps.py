@@ -1549,7 +1549,8 @@ def mesh_steps():
             return
         verdict = box_.verdict.text()
         h.check("it says done (Finish Rebuild)", "Finish Rebuild" in verdict, verdict)
-        h.check("the match", "Match 99.99" in box_.headline.text(), box_.headline.text())
+        # (the mesh's holes are fitted as true cylinders: exact, no longer 99.99 % of facets)
+        h.check("the match", "Match 100 %" in box_.headline.text(), box_.headline.text())
         h.shot("mesh-compare-done")
         wi.click(box_.finish_button)
 

@@ -6,7 +6,7 @@ An AI app making solid parts from what a person really gives it, through the rea
 ## Next
 
 - [x] Eight parts made, rebuilt and changed, on the code as it was and again on the fixed code.
-- [x] The general causes fixed, each with a check (`Fission180Tests/headless/ai_solid_check.py`, 133
+- [x] The general causes fixed, each with a check (`Fission180Tests/headless/ai_solid_check.py`, 138
   checks in 7 s, volumes worked out by hand; `unit/test_ai_solid_freecad.py` runs it).
 - [ ] The AI docs must be made again after the merge (`tools/fission180/make_ai_docs.py`): `render` has two
   new arguments. Not committed here, as the brief says.

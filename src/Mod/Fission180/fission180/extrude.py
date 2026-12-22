@@ -2613,7 +2613,7 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
         )
         if owner_body(feature) is target and same_type:
             _update(feature, target, profiles, options, hide)
-            if _lost_body(feature):
+            if hide and _lost_body(feature):
                 return build(profiles, dict(options, own_join=True), name, feature, hide)
             sync_followers(feature, participants, options)
             if hide:
@@ -2664,7 +2664,7 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
         # Nothing half-made stays behind; the old feature is still there, untouched.
         _remove(new, keep_body=created is None or (feature is not None and before is not None))
         raise
-    if feature is None and created is None and _lost_body(new):
+    if hide and feature is None and created is None and _lost_body(new):
         _remove(new)
         return build(profiles, dict(options, own_join=True), name, None, hide)
     # The other bodies' steps follow the new lead (before the old one goes, with its links).
@@ -2704,7 +2704,8 @@ def _lost_body(feature):
     try:
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             return False
-        feature.recompute()
+        # (the document's own way for one step: what it built counts, it is not built twice)
+        feature.Document.recompute([feature])
         shape = feature.Shape
         return bool(feature.isValid()) and (shape.isNull() or not shape.Solids)
     except Exception:

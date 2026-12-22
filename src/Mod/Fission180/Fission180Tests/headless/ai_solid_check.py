@@ -377,6 +377,23 @@ def case_meshes():
     do("finish_rebuild", {})
     near(shape.Volume, "the lever's volume", 0.5)
     _print(abs(shape.BoundBox.XMax - 65) < 1e-6, "(the lever is 57 + 8 long)")
+    # a plate with 3 mm rounds, finely meshed: the first strips of a round lie within a
+    # thousandth of its flat side, which stays where it is (it came out 59.998 long)
+    import Mesh
+    import Part
+
+    plate = Part.makeBox(60, 40, 10)
+    upright = [e for e in plate.Edges if abs(e.BoundBox.ZLength - 10) < 1e-6]
+    path = os.path.join(os.path.dirname(path), "plate.stl")
+    Mesh.Mesh(plate.makeFillet(3, upright).tessellate(0.005)).write(path)
+    do("new_design", {"name": "Plate"})
+    do("import_file", {"path": path})
+    do("convert_mesh", {"name": "Plate"})
+    near(24000 - (36 - 9 * math.pi) * 10, "the plate", 0.01)
+    body = [o for o in App.ActiveDocument.Objects if o.Label == "Plate" and hasattr(o, "Tip")][0]
+    box = body.Shape.optimalBoundingBox(False, False)
+    ok = abs(box.XLength - 60) < 1e-5 and abs(box.YLength - 40) < 1e-5
+    _print(ok, "60 x 40: %.6f x %.6f" % (box.XLength, box.YLength))
 
 
 def _block():

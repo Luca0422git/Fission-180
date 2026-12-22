@@ -1337,7 +1337,26 @@ def _final(grower, reg):
         rms = float(np.sqrt(np.mean(model.distance(X) ** 2)))
         if rms > (EXACT_FIT if grower.organic else TRUE_FIT) * grower.tol:
             return None
+    if model.kind == "plane" and not grower.organic:
+        own = _own_plane(grower, atoms)
+        if own is not None:
+            return {"model": own[0], "sense": own[1], "kind": "plane", "own": True}
     return {"model": model, "sense": sense, "kind": model.kind}
+
+
+def _own_plane(grower, atoms):
+    """(plane, sense) of a flat region's flat face, when one atom (triangles exactly in one
+    plane) is most of the region, else None. The first strips of a round beside it lie within the tolerance
+    too: with their points in the fit a 60 mm plate came out 59.9977 long (2026-12-22)."""
+    if len(atoms) < 2:
+        return None
+    areas = [float(grower.m.area[np.asarray(grower.m.atoms[a])].sum()) for a in atoms]
+    k = int(np.argmax(areas))
+    if areas[k] < 0.8 * sum(areas):
+        return None
+    X, N, _C, facets = grower._data([atoms[k]])
+    own = fit_plane(X, N)
+    return own, grower._sense(own, facets)
 
 
 # -- tidying the models ----------------------------------------------------------------------
@@ -1397,7 +1416,8 @@ def tidy(mesh, region, models, tol):
         info = models[r]
         model = info["model"]
         X, _facets = _region_points(mesh, region, r)
-        new = _with_axis(model, direction, X)
+        # (a flat face with strips of a round beside it is turned about its own middle)
+        new = _with_axis(model, direction, X[:0] if info.get("own") else X)
         if new is not None and _ring_ok(new) and np.abs(new.distance(X)).max() <= max(
             tol, float(np.abs(model.distance(X)).max()) * 1.5
         ):
