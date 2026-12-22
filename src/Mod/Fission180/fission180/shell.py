@@ -871,7 +871,12 @@ def empty_panel_lets_mouse_through():
         forward = _state.get("panel_forward")
         if forward is None:
             forward = _state["panel_forward"] = _PanelForward()
-        forward.watch(_empty_parts(overlay))
+        parts = _empty_parts(overlay)
+        forward.watch(parts)
+        if dialog:  # (its title drags it: dialog_place.py)
+            from . import dialog_place
+
+            dialog_place.watch(overlay, [t for part in parts for t in dialog_place.titles_in(part)])
     except Exception as exc:
         warn("interface: the Tasks panel: %s" % exc)
 
@@ -900,6 +905,9 @@ def _empty_panel_off():
     if forward is not None:
         forward.release()
     try:
+        from . import dialog_place
+
+        dialog_place.release()
         overlay = _right_overlay()
         if overlay is not None:
             overlay.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, False)
