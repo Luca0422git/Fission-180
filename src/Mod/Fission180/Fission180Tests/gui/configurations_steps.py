@@ -96,3 +96,46 @@ def ok(dialog):
 
 def point(widget):
     return QtCore.QPoint(widget.width() // 2, widget.height() // 2)
+
+
+def drag_row(grid, row_id, onto_row, below=True):
+    """Drag a row by its name: a real drag needs the window system's drop, so the drop itself is
+    sent as Qt sends it, at the place where the hand lets go."""
+    from PySide import QtGui
+
+    front(grid.window())
+    w.click(grid.viewport(), center(grid, row_id))
+    rect = grid.visualItemRect(grid.cell_of(onto_row))
+    y = rect.bottom() - 2 if below else rect.top() + 2
+    data = grid.model().mimeData([grid.model().index(grid.cell_of(row_id).row(), grid.lead - 1)])
+
+    class Drop(QtGui.QDropEvent):
+        def source(self):
+            return grid
+
+    event = Drop(
+        QtCore.QPointF(rect.center().x(), y),
+        QtCore.Qt.MoveAction,
+        data,
+        QtCore.Qt.LeftButton,
+        QtCore.Qt.NoModifier,
+    )
+    grid.dropEvent(event)
+    QtWidgets.QApplication.processEvents()
+
+
+def drag_column(grid, start, end):
+    """Drag the title of column `start` (its number on the screen) onto the one of `end`."""
+    header = grid.horizontalHeader()
+    front(grid.window())
+
+    def spot(section, part):
+        return int(header.sectionViewportPosition(section) + header.sectionSize(section) * part)
+
+    y = header.height() // 2
+    w.drag(
+        header.viewport(),
+        QtCore.QPoint(spot(start, 0.5), y),
+        # (past the middle of the title it is dropped on: there Qt moves it over)
+        header.viewport().mapToGlobal(QtCore.QPoint(spot(end, 0.15 if end < start else 0.85), y)),
+    )

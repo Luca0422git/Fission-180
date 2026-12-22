@@ -700,6 +700,26 @@ def by_ai():
         "edit_configurations", action="switch", component=comp[0].Name, configuration="Long"
     )
     check(not wrong and _volumes(comp[0]) == [500, 2250], "AI: switched to Long", text)
+    columns = [
+        {"kind": "insert", "target": comp[0].Name},
+        {"kind": "part_number"},
+    ]
+    for args in (
+        {"action": "create"},
+        {"action": "add_columns", "columns": columns},
+        {"action": "add", "name": "Small", "values": {"Part Number": "H-1", comp[0].Name: "Arm"}},
+    ):
+        text, wrong = call("edit_configurations", **args)
+        check(not wrong, "AI: assembly: %s" % args["action"], text)
+    steps = len(holder.UndoNames)
+    text, wrong = call("edit_configurations", action="activate", configuration="Small")
+    check(not wrong and _volumes(comp[0]) == [500, 920], "AI: Small has Arm in it", text)
+    check(len(holder.UndoNames) == steps + 1, "AI: one undo step", holder.UndoNames)
+    small = json.loads(call("list_configurations")[0])["configurations"][1]["values"]
+    check(sorted(small.values()) == ["Arm", "H-1"], "AI: listed by name", small)
+    text, wrong = call("create_drawing")
+    text, wrong = call("add_drawing_annotation", kind="configuration_table")
+    check(not wrong and "2 rows" in text, "AI: a configuration table on the drawing", text)
 
 
 def edited_into_another_kind():

@@ -65,6 +65,11 @@ def active_page():
     return page_of_window(sub)
 
 
+def _is_hidden_copy(doc):
+    """True for a copy derive._Copy opened hidden (derive_core.copy_name)."""
+    return os.path.basename(doc.FileName or "").startswith(".fission180-")
+
+
 def page_of_window(sub):
     """The drawing shown in an MDI sub-window (TechDraw names the tab after the page)."""
     try:
@@ -78,6 +83,10 @@ def page_of_window(sub):
     docs = [App.ActiveDocument] if App.ActiveDocument is not None else []
     docs += [d for d in App.listDocuments().values() if d not in docs]
     for doc in docs:
+        # (a hidden copy being read holds the same drawing, but has no tab: taken for the page
+        # in front, it ended the dialog open on the real one)
+        if _is_hidden_copy(doc):
+            continue
         for page in drawing.all_pages(doc):
             if page.Label == title:
                 return page
