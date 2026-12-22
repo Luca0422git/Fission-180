@@ -10,7 +10,8 @@ core.Builder when the package is imported.
   {"op": "sf_shell_edit", "target": "sh1", "set": {"direction": "both", "outside": 1}}
 
   {"op": "sf_draft", "id": "d1", "plane": "XY" | "XZ" | "YZ" | {"face": selector},
-   "faces": selector, "angle": 5, "flip": false}
+   "faces": selector, "angle": 5, "flip": false,
+   "angle_mode": "absolute" (default) | "relative" (from how each face leans now)}
       the fixed plane (an origin plane, or a flat face of the part: its outward side is
       the pull direction), the faces to tilt; positive angles narrow the part toward
       the pull direction
@@ -99,6 +100,7 @@ def op_sf_draft(self, step):
     plane = _draft_plane(self, step, base)
     names = selectors.select(base.Shape, step["faces"], "faces")
     options = {"angle": step.get("angle", 1.0), "flip": bool(step.get("flip", False))}
+    options["angle_mode"] = step.get("angle_mode", "absolute")  # (recipes from before it)
     try:
         # the dialog's checks: the solid the step makes is built first (FreeCAD's Draft, else
         # Fission 180's own), so a draft OpenCASCADE gets wrong without a word (a round face

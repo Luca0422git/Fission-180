@@ -55,7 +55,7 @@ FISSION180_PROPS = {
         ("FactorY", "Y Scale"),
         ("FactorZ", "Z Scale"),
     ],
-    "SketchText": [("TextHeight", "Text Height")],
+    "SketchText": [("TextHeight", "Text Height"), ("CharacterSpacing", "Character Spacing")],
     "Emboss": [
         ("Depth", "Depth"),
         ("HorizontalDistance", "Horizontal Distance"),
@@ -2060,6 +2060,8 @@ def _object_rows(obj, expressions, raw=False):
         return _construction_rows(obj, raw)
     if getattr(obj, "Fission180Type", "") == "Coil":
         return _coil_rows(obj)
+    if getattr(obj, "Fission180Pipe", ""):
+        return _pipe_rows(obj, raw)
     if primitive_sizes.is_primitive(obj):
         return primitive_sizes.rows(obj)
     sizes = _pattern_sizes(obj)
@@ -2254,6 +2256,27 @@ def _construction_rows(datum, raw=False):
         prop, label = "Distance", "Distance"
     expr = dict(helper.ExpressionEngine).get(prop, "")
     return [_row(helper, prop, label, getattr(helper, prop), expr, raw)]
+
+
+def _pipe_rows(feature, raw=False):
+    """A pipe's sizes (Section Size, a hollow one's Thickness, Distance): they are kept on the
+    hidden section and path it is swept from."""
+    from . import pipe
+
+    out = []
+    for helper in pipe.size_holders(feature):
+        for prop, label in (
+            ("SectionSize", "Section Size"),
+            ("Thickness", "Section Thickness"),
+            ("Distance", "Distance (0 to 1)"),
+        ):
+            if prop not in helper.PropertiesList:
+                continue
+            if prop == "Thickness" and not helper.Hollow:
+                continue
+            expr = dict(helper.ExpressionEngine).get(prop, "")
+            out.append(_row(helper, prop, label, getattr(helper, prop), expr, raw))
+    return out
 
 
 def _coil_rows(feature):

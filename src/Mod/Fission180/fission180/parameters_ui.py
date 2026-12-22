@@ -382,6 +382,13 @@ class ParametersDialog(QtWidgets.QDialog):
         self.export_button.setToolTip("Export Parameters: the user parameters into a CSV file")
         self.export_button.setAutoDefault(False)
         self.export_button.clicked.connect(lambda *_: self.ask_export())
+        self.order_button = QtWidgets.QPushButton("Sort in Timeline Order")
+        self.order_button.setObjectName("Fission180ParameterOrderButton")
+        self.order_button.setToolTip("The user parameters in the order they were made again")
+        self.order_button.setAutoDefault(False)
+        self.order_button.setEnabled(False)
+        self.order_button.clicked.connect(lambda *_: self.sort_by(None))
+        head.addWidget(self.order_button)
         head.addWidget(self.add_button)
         head.addWidget(self.remove_button)
         head.addWidget(self.import_button)
@@ -404,6 +411,11 @@ class ParametersDialog(QtWidgets.QDialog):
         self.user.setObjectName("Fission180UserParameters")
         self.user.setHorizontalHeaderLabels(USER_COLUMNS)
         self.user.horizontalHeader().setStretchLastSection(True)
+        # (as in Fusion: a click on a title sorts by it, a second one the other way round; the
+        # next time the dialog opens the list is in timeline order again)
+        self._sort = None  # (column, downwards)
+        self.user.horizontalHeader().setSectionsClickable(True)
+        self.user.horizontalHeader().sectionClicked.connect(self.sort_by)
         self.user.verticalHeader().setVisible(False)
         self.user.setItemDelegate(RowDelegate(self.user, unit_column=1))
         self.user.itemChanged.connect(self._user_changed)
@@ -456,9 +468,29 @@ class ParametersDialog(QtWidgets.QDialog):
         finally:
             self._loading = False
 
+    def sort_by(self, column):
+        """The title of `column` was clicked (None: timeline order)."""
+        try:
+            again = self._sort is not None and self._sort[0] == column and not self._sort[1]
+            self._sort = None if column is None else (column, again)
+            header = self.user.horizontalHeader()
+            header.setSortIndicatorShown(self._sort is not None)
+            if self._sort is not None:
+                header.setSortIndicator(
+                    column, QtCore.Qt.DescendingOrder if again else QtCore.Qt.AscendingOrder
+                )
+            self.order_button.setEnabled(self._sort is not None)
+            self.reload()
+        except Exception as exc:
+            warn("parameters: sorting: %s" % exc)
+
     def _fill_user(self):
         rows = parameters.user_rows(self.doc)
         derived = parameters.derived_rows(self.doc)
+        if self._sort is not None:
+            column, down = USER_COLUMNS[self._sort[0]], self._sort[1]
+            rows = parameters.core.sorted_rows(rows, column, down)
+            derived = parameters.core.sorted_rows(derived, column, down)
         self.user.setRowCount(len(rows) + len(derived))
         grey = QtGui.QBrush(QtGui.QColor("#8a94a6"))
         for r, row in enumerate(rows + derived):

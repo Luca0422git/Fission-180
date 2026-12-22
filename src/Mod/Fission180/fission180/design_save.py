@@ -33,6 +33,8 @@ import time
 import uuid
 import zipfile
 
+from . import crashlog_core
+
 SUFFIX = ".FCStd"
 STAGE_PREFIX = ".fission180-save-"
 CHUNK = 1 << 20
@@ -384,7 +386,9 @@ def broken_off(scratch, alive):
         try:
             with open(path, "r", encoding="utf-8") as handle:
                 entry = json.load(handle)
-            if alive(int(entry["pid"])):
+            if alive(int(entry["pid"])) and not crashlog_core.started_after(
+                entry["pid"], os.path.getmtime(path)
+            ):
                 continue
             entry = {key: entry.get(key) for key in ("design", "label", "stage", "pid", "base")}
             entry["whole"] = bool(entry["stage"]) and whole(entry["stage"])

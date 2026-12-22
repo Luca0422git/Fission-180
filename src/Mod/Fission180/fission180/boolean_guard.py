@@ -323,11 +323,13 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
             if False in found:
                 wrong.append("the intersection holds material outside one of its bodies")
                 break
+        # (an empty shell "holds" every point: with no volume nothing is held)
+        empty = abs(_volume(result, volumes)) <= facts.eps
         for p in points[0]:
             inside = [_deep_in(t, p, budget) for t in facts.tools]
             if None in inside or not all(inside):
                 continue
-            if _holds(result, p, budget) is False:
+            if empty or _holds(result, p, budget) is False:
                 wrong.append("the intersection left out material every body shares")
                 break
     return wrong
@@ -490,6 +492,18 @@ def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET)
         seen.append((how, result, hard, soft))
         if first is None:
             first, first_problems = result, (hard, soft)
+    if operation == "intersect" and len(tools) == 1:
+        # two bodies almost in one place: once more with one moved a hair (as Interference does)
+        from . import analysis
+
+        try:
+            result = analysis._common(base, tools[0])
+            if not judge(result, facts, operation, pieces, budget)[0]:
+                _COUNTS["retried"] += 1
+                _log("%s%s: done with a body moved a hair aside" % (operation, _of(what)))
+                return result
+        except Exception:
+            pass
     # Every way found something. Only suspect (many pieces) and no way wrong: the pieces are
     # real; the answer in the fewest pieces is kept.
     kept = [s for s in seen if s[1] is not None and not s[2]]

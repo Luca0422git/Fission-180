@@ -143,13 +143,31 @@ class UnknownSign(ParameterError):
     """A sign no formula has, in FreeCAD's spelling either ("w!", "5 $")."""
 
 
+def sorted_rows(rows, column, down=False):
+    """The rows of Change Parameters sorted by a column's title as its header is clicked (names as
+    a person counts: d2 before d10; values by their size, texts after the numbers)."""
+
+    def words(text):
+        found = re.split(r"(\d+)", str(text or "").casefold())
+        return [(0, int(w), "") if w.isdigit() else (1, 0, w) for w in found if w]
+
+    def key(row):
+        if column == "Value":
+            value = row["value"]
+            return (1, 0.0, words(value)) if isinstance(value, str) else (0, float(value), [])
+        said = {"Name": "name", "Unit": "unit", "Expression": "shown", "Comment": "comment"}
+        return words(row[said[column]])
+
+    return sorted(rows, key=key, reverse=down)
+
+
 def check_name(name, existing=()):
     """Raise ParameterError unless `name` can be a parameter name."""
     if not name:
         raise ParameterError("Give the parameter a name.")
     if not _IDENT.fullmatch(name) or "\u00b5" in name:
         raise ParameterError(
-            "'%s' is not a valid name: use letters, digits and _, starting with a letter." % name
+            "'%s' is not a valid name: use letters, digits and _, not a digit first." % name
         )
     if keyword.iskeyword(name) or name in RESERVED or name.startswith(MANGLE):
         raise ParameterError("'%s' is a unit or function name; pick another name." % name)

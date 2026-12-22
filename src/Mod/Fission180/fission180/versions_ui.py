@@ -2196,7 +2196,11 @@ class Recovery:
         found = core.list_recovery(self.folder, other_than_session=self.session)
         for entry in found:
             pid = entry["session"].split("-")[0]
-            entry["live"] = pid.isdigit() and crashlog_core.pid_alive(pid)
+            entry["live"] = (
+                pid.isdigit()
+                and crashlog_core.pid_alive(pid)
+                and not crashlog_core.started_after(pid, _written(entry["copy"]))
+            )
             entry["newer"] = _saved_since(entry)
         return found
 
@@ -2353,6 +2357,13 @@ def _copy_to_open(copy, original):
     if folder:
         shutil.rmtree(folder, ignore_errors=True)
     return copy, False
+
+
+def _written(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0.0
 
 
 def recover_entry(entry):

@@ -5261,8 +5261,27 @@ class Job:
         self._getter = self._arrays = None
         for doc_name, name in list(self._made):
             _LIVE_RUNS.discard((doc_name, name))
-        shutil.rmtree(self.work, ignore_errors=True)
+        _clear_folder(self.work, self._thread)
         return state
+
+
+def _clear_folder(folder, thread=None):
+    """The job's folder goes. A program just stopped may still write (and Windows keeps its files
+    a moment longer): then it is tried again beside the work, until it is gone."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if not os.path.isdir(folder) and (thread is None or not thread.is_alive()):
+        return
+
+    def again():
+        if thread is not None:
+            thread.join(30.0)
+        for _try in range(50):
+            shutil.rmtree(folder, ignore_errors=True)
+            if not os.path.isdir(folder):
+                return
+            time.sleep(0.2)
+
+    threading.Thread(target=again, name="Fission 180 folder", daemon=True).start()
 
 
 MESH_ADVICE = (
