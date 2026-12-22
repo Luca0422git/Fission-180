@@ -1306,9 +1306,9 @@ class SketchPicker:
         self.form.setWindowTitle(title)
         self.form.setWindowIcon(ui_icon("sketch_create"))
         layout = QtWidgets.QVBoxLayout(self.form)
-        label = QtWidgets.QLabel("Click a plane or a flat face to sketch on.")
-        label.setWordWrap(True)
-        layout.addWidget(label)
+        self.label = QtWidgets.QLabel("Click a plane or a flat face to sketch on.")
+        self.label.setWordWrap(True)
+        layout.addWidget(self.label)
         self.planes = None
         try:
             self.planes = PlanePicker(

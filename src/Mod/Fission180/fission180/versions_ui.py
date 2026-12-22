@@ -858,6 +858,13 @@ def save_design(doc, after=None):
     if doc is None:
         commands.tell("Nothing to save: no design is open.")
         return
+    try:  # a component edited in place: its changes go to its own design first (Fusion)
+        from . import edit_in_place_ui
+
+        if not edit_in_place_ui.save_before(doc):
+            return  # (the reason was said)
+    except Exception as exc:
+        warn("save: Edit In Place: %s" % exc)
     older = version_of(doc)
     if older:
         path, number = older
@@ -1222,6 +1229,26 @@ def save_version_now(doc, description=""):
         _pending.pop(name, None)
         _pending_milestone.pop(name, None)
     _record(name, doc.Label, path, description or "")
+    return True
+
+
+def save_hidden(doc, path, description=""):
+    """A design made out of sight (a component's Save Copy As) written to `path` as its version
+    1, or as the next version of the design it replaces; recorded before this returns: it is
+    closed next. True when it was saved; else the person was told why not."""
+    name = doc.Name
+    _record_now.add(name)
+    _pending[name] = description
+    try:
+        _write_design(doc, path, "Saving %s…" % core.design_name(path))
+    except Exception as exc:
+        warn("saving %s: %s" % (path, exc))
+        commands.tell("%s could not be saved: %s" % (core.design_name(path), exc))
+        return False
+    finally:
+        _record_now.discard(name)
+        _pending.pop(name, None)
+    _record(name, core.design_name(path), path, description)
     return True
 
 
@@ -3725,7 +3752,7 @@ def _linked_changed(doc, named):
         from . import design_insert
 
         for comp in design_insert.linked_components(doc):
-            if not design_insert.out_of_date(comp):
+            if design_insert.in_place(comp) or not design_insert.out_of_date(comp):
                 continue
             sources = [f.Source for f in design_insert.copy_features(comp) if f.Source]
             other = getattr(sources[0], "Document", None) if sources else None

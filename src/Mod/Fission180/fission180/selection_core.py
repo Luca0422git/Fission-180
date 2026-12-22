@@ -29,6 +29,10 @@ KINDS = (
     "sketch_curves",
     "sketch_points",
     "work_geometry",
+    "components",
+    "joint_origins",
+    "canvases",
+    "decals",
 )
 LABELS = {
     "bodies": "Bodies",
@@ -38,13 +42,21 @@ LABELS = {
     "sketch_curves": "Sketch Curves",
     "sketch_points": "Sketch Points",
     "work_geometry": "Work Geometry",
+    "components": "Components",
+    "joint_origins": "Joint Origins",
+    "canvases": "Canvases",
+    "decals": "Decals",
 }
+# The kinds from before the filters Components, Joint Origins, Canvases and Decals: a priority
+# saved then ("every kind off but one") is still that priority (Filters.decode).
+FIRST_KINDS = KINDS[:7]
 # Fusion's Selection Priority entries: one kind stays on, the others go off.
-PRIORITIES = {"body": "bodies", "face": "faces", "edge": "edges"}
+PRIORITIES = {"body": "bodies", "face": "faces", "edge": "edges", "component": "components"}
 PRIORITY_LABELS = {
     "body": "Select Body Priority",
     "face": "Select Face Priority",
     "edge": "Select Edge Priority",
+    "component": "Select Component Priority",
 }
 
 MODES = ("window", "freeform", "paint")
@@ -133,8 +145,11 @@ class Filters:
 
     @classmethod
     def decode(cls, text, select_through=DEFAULT_SELECT_THROUGH):
-        parts = [p.strip() for p in (text or "").split(",")]
-        return cls([p for p in parts if p in KINDS], select_through)
+        off = {p.strip() for p in (text or "").split(",")} & set(KINDS)
+        on = set(FIRST_KINDS) - off
+        if off < set(FIRST_KINDS) and len(on) == 1 and on <= set(PRIORITIES.values()):
+            off |= set(KINDS) - set(FIRST_KINDS)
+        return cls(off, select_through)
 
     def __eq__(self, other):
         return (
@@ -173,12 +188,21 @@ def element_kind(short):
     return None
 
 
-def kind_of(type_id, short, in_body=False):
+# Fission 180's own objects with a filter of their own (their Fission180Type), and FreeCAD's picture.
+OWN_KINDS = {"JointOrigin": "joint_origins", "Decal": "decals"}
+CANVAS_TYPE = "Image::ImagePlane"
+
+
+def kind_of(type_id, short, in_body=False, own_type=""):
     """The selection filter kind of a pick: `type_id` of the picked object, `short` the
     element ("Face6", "Edge2", "" for the whole object), `in_body` when the object is a
     PartDesign body or one of its features. None: the pick is not filtered (an
-    analysis, a text, a sketch area)."""
+    analysis, a text, a sketch area). `own_type`: the object's Fission180Type."""
     type_id = type_id or ""
+    if own_type in OWN_KINDS:
+        return OWN_KINDS[own_type]
+    if type_id == CANVAS_TYPE:
+        return "canvases"
     if type_id == SKETCH_TYPE:
         if short.startswith("Edge"):
             return "sketch_curves"
@@ -201,7 +225,9 @@ def box_kinds(filters):
     the Body priority, and sketch curves. Vertices only when the user asked for them
     (faces and edges off)."""
     kinds = set()
-    if filters.allows("bodies") and not any(
+    if only_components(filters):
+        kinds.add("components")
+    elif filters.allows("bodies") and not any(
         filters.allows(k) for k in ("faces", "edges", "vertices")
     ):
         kinds.add("bodies")
@@ -224,6 +250,15 @@ def only_bodies(filters):
     """Clicks select whole bodies: the Body priority (or any filter set that leaves no
     face, edge or vertex)."""
     return "bodies" in box_kinds(filters)
+
+
+def only_components(filters):
+    """Clicks select whole components: the Component priority (or any filter set that leaves no
+    body, face, edge or vertex). While one of those is on, a click takes that: a component is
+    picked in the browser."""
+    return filters.allows("components") and not any(
+        filters.allows(k) for k in ("bodies", "faces", "edges", "vertices")
+    )
 
 
 # -- modifiers ---------------------------------------------------------------------------------

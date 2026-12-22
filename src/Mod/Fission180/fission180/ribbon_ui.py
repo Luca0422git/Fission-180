@@ -1043,6 +1043,13 @@ class RibbonWidget(QtWidgets.QWidget):
             action.setProperty("fission180Icon", entry["icon"] or "")
             action.setEnabled(bool(resolved) and is_active(resolved))
             action.triggered.connect(lambda _=False, r=resolved, e=entry: run(r, e["label"]))
+        view = cfg.FILE_VIEW_MENU
+        menu.addSeparator()
+        panels = build_menu(menu, view["submenu"], available)
+        panels.setTitle(view["label"])
+        panels.setIcon(ui_icon(view["icon"]))
+        panels.menuAction().setProperty("fission180Icon", view["icon"])
+        menu.addMenu(panels)
         return menu
 
     # -- customization (Pin to Toolbar, Change Keyboard Shortcut) ------

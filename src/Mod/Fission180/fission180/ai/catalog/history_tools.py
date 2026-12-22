@@ -67,7 +67,8 @@ define(
     "sheet metal flange: height, angle, distance, position, datum, width_type...; bend, hem, "
     "corner closure, lofted flange, snap fit, lip, surface modify: the options get_step "
     "lists). "
-    "A fillet or chamfer also takes add_edges / add_faces (more edges). The steps after it "
+    "A fillet or chamfer also takes add_edges / add_faces (more edges); a sketch takes plane "
+    "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"). The steps after it "
     "update and keep their faces and edges; steps that break are named in the answer. An "
     "option name the step does not have is refused with the names it has (get_step's values "
     "spellings, like Radius, are taken too; a shell takes thickness); an edit that changes "
@@ -356,8 +357,15 @@ define(
     "document",
     "File > Save As",
     "Save the design under a new name (a full path ending in .FCStd); the design then lives "
-    "there. Replacing another existing file must be confirmed by the person in Fission 180.",
-    schema({"path": string("full path ending in .FCStd")}, ["path"]),
+    "there. With component: a copy of that component as a design of its own (Save Copy As); the "
+    "open design stays. Replacing an existing file must be confirmed by the person.",
+    schema(
+        {
+            "path": string("full path ending in .FCStd"),
+            "component": string("only this component, by its id"),
+        },
+        ["path"],
+    ),
     changes=False,
     writes_files=True,
     confirm_overwrite=True,

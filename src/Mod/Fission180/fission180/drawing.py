@@ -609,6 +609,7 @@ def create_drawing(
     label=None,
     contents="",
     layout=None,
+    empty=False,
 ):
     """A new drawing (Fusion: File > New Drawing > From Design) with an empty sheet.
     contents "Full Assembly": the drawing keeps showing every body of the design (one
@@ -619,7 +620,7 @@ def create_drawing(
         raise DrawingError("Choose mm or in.")
     sheet = sheet if sheet in core.sheet_names(standard) else core.DEFAULT_SHEET[standard]
     sources = [s for s in sources if alive(s)]
-    if not sources:
+    if not sources and not empty:  # (empty: a sheet to lay out a title block on)
         raise DrawingError("There is nothing to draw: pick at least one body.")
     import TechDraw  # noqa: F401  (registers the types)
 

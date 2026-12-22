@@ -494,7 +494,28 @@ SELECT = group(
                     toggle="selection_ui:work_geometry_on",
                 ),
                 item(
-                    "Components", None, "new_component", note="Components are not in Fission 180 yet"
+                    "Components",
+                    "Fission180_SelectFilterComponents",
+                    "new_component",
+                    toggle="selection_ui:components_on",
+                ),
+                item(
+                    "Joint Origins",
+                    "Fission180_SelectFilterJointOrigins",
+                    "joint_origin",
+                    toggle="selection_ui:joint_origins_on",
+                ),
+                item(
+                    "Canvases",
+                    "Fission180_SelectFilterCanvases",
+                    "canvas",
+                    toggle="selection_ui:canvases_on",
+                ),
+                item(
+                    "Decals",
+                    "Fission180_SelectFilterDecals",
+                    "decal",
+                    toggle="selection_ui:decals_on",
                 ),
             ],
             "select_filter",
@@ -525,12 +546,37 @@ SELECT = group(
                 ),
                 item(
                     "Select Component Priority",
-                    None,
+                    "Fission180_SelectPriorityComponent",
                     "new_component",
-                    note="Components are not in Fission 180 yet",
+                    note="Only whole components: a click on a body selects its component",
+                    toggle="selection_ui:is_component_priority",
                 ),
             ],
             "select_priority",
+        ),
+        sub(
+            "Selection Tools",
+            [
+                item(
+                    "Invert Selection",
+                    "Fission180_InvertSelection",
+                    "select",
+                    note="Everything of the same kind that is not selected, instead of what is",
+                ),
+                item(
+                    "Select By Size",
+                    "Fission180_SelectBySize",
+                    "measure",
+                    note="The bodies between a smallest and a largest size",
+                ),
+                item(
+                    "Select By Boundary",
+                    "Fission180_SelectByBoundary",
+                    "select_window",
+                    note="The bodies inside or outside a box, a cylinder or a sphere",
+                ),
+            ],
+            "select_filter",
         ),
         SEP,
         item(
@@ -2299,11 +2345,29 @@ FILE_MENU = [
         "dw_new",
         note="An exploded drawing of one of the design's animation storyboards",
     ),
+    item(
+        "New Drawing Template",
+        "Fission180_NewDrawingTemplate",
+        "dw_title_block",
+        note="A title block of your own, offered to every new drawing",
+    ),
     item("Open", ("Fission180_Open", "Std_Open"), "qa_open", "Ctrl+O"),
+    item(
+        "Upload",
+        "Fission180_Upload",
+        "folder",
+        note="Copy designs or STEP / IGES files into the folder the Data Panel shows",
+    ),
     item("Recover Documents", "Fission180_RecoverDocuments", "document"),
     SEP,
     item("Save", ("Fission180_Save", "Std_Save"), "qa_save", "Ctrl+S"),
     item("Save As", ("Fission180_SaveAs", "Std_SaveAs"), "qa_save"),
+    item(
+        "Save As Latest",
+        "Fission180_SaveAsLatest",
+        "qa_save",
+        note="An older version, opened from Version History, becomes the newest",
+    ),
     item("Version History", "Fission180_VersionHistory", "document"),
     SEP,
     item("Export", ("Fission180_Export", "Std_Export"), "export"),
@@ -2333,6 +2397,29 @@ FILE_MENU = [
     SEP,
     item("FreeCAD Tools", "Fission180_FreeCADTools", "freecad_tools", note="FreeCAD's workbenches"),
 ]
+
+# Its View submenu (ribbon_ui adds it at the end; kept apart: VR and the Quest have no such panels).
+FILE_VIEW_MENU = sub(
+    "View",
+    [
+        item(label, command, None, key, toggle="layout_ui:" + shown)
+        for label, command, key, shown in (
+            ("Show Data Panel", "Fission180_DataPanel", "Ctrl+Alt+P", "data_panel_shown"),
+            ("Show Browser", "Fission180_ToggleBrowser", "Ctrl+Alt+B", "browser_shown"),
+            ("Show Text Commands", "Fission180_TextCommands", "Ctrl+Alt+C", "text_commands_shown"),
+            (
+                "Show Navigation Bar",
+                "Fission180_ToggleNavigationBar",
+                "Ctrl+Alt+N",
+                "navigation_bar_shown",
+            ),
+            ("Show ViewCube", "Fission180_ToggleViewCube", "Ctrl+Alt+V", "viewcube_shown"),
+            ("Show Timeline", "Fission180_ToggleTimeline", None, "timeline_shown"),
+        )
+    ]
+    + [SEP, item("Reset to Default Layout", "Fission180_ResetLayout", None, "Ctrl+Alt+R")],
+    "nav_display",
+)
 
 # Quick-access buttons at the top left, like Fusion's application bar.
 QUICK_ACCESS = [
@@ -2603,6 +2690,14 @@ NAV_BAR = [
                 "nav_display",
             ),
             item("Ground Plane Offset", "Fission180_GroundPlaneOffset", "nav_display"),
+            SEP,
+            item(
+                "Enter Full Screen",
+                "Fission180_FullScreen",
+                "nav_fit",
+                "Ctrl+Shift+F",
+                toggle="layout_ui:full_screen",
+            ),
         ],
         "nav_display",
     ),
@@ -2687,6 +2782,9 @@ MARKING_LIST = [
     item("Show All", ("Fission180_ShowAll", "Std_ShowObjects"), "nav_display"),
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
+    SEP,
+    item("Find in Browser", "Fission180_FindInBrowser", "folder"),
+    item("Find in Window", "Fission180_FindInWindow", "nav_zoom"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),

@@ -524,6 +524,53 @@ def control_centre(control):
     return arc_point(control, middle)
 
 
+# -- which way is Front (Set Current View as Front, stored in the design) ------------------------
+# The cube's own directions (its FRONT, TOP...) are turned by `frame` against the design's axes:
+# (0, 0, 0, 1) until someone chooses another front.
+STRAIGHT = (0.0, 0.0, 0.0, 1.0)
+
+
+def frame_for(q, face):
+    """The frame in which the camera orientation `q` is the cube's `face` view."""
+    return q_unit(q_mul(q_unit(q), q_conj(target_orientation(face))))
+
+
+def in_frame(frame, q):
+    """The camera orientation `q` as the turned cube sees it."""
+    return q if frame == STRAIGHT else q_unit(q_mul(q_conj(frame), q))
+
+
+def out_of_frame(frame, q):
+    """The other way: a view of the turned cube as a camera orientation."""
+    return q if frame == STRAIGHT else q_unit(q_mul(frame, q))
+
+
+def nearest_face(q):
+    """The face that looks most at the camera (of equals, as in an isometric view: front, then
+    top)."""
+    view = rotate(q, (0, 0, -1))
+    first = {"front": 0, "top": 1}
+    return min(
+        (round(dot(view, direction), 3), first.get(name, 2), name)
+        for direction, name in FACE_NAMES.items()
+    )[2]
+
+
+def encode_frame(frame):
+    return json.dumps([float(c) for c in frame], separators=(",", ":"))
+
+
+def decode_frame(text):
+    """The frame stored in a document; STRAIGHT when there is none or it cannot be read."""
+    try:
+        frame = tuple(float(c) for c in json.loads(text or ""))
+        if len(frame) == 4 and all(math.isfinite(c) for c in frame) and any(frame):
+            return q_unit(frame)
+    except (ValueError, TypeError):
+        pass
+    return STRAIGHT
+
+
 # -- Home, stored in the design ---------------------------------------------------------------
 
 HOME_VERSION = 1

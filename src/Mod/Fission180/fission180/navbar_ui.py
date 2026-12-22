@@ -3,12 +3,14 @@
 Pan, Zoom, Fit, Display Settings, Grid and Snaps, Viewports (ribbon_config.NAV_BAR; the
 commands in orbit_ui, navigate_ui, display_ui, grid_ui, viewports_ui)."""
 
+import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import neon_shell_paint as neon_paint, registry, ribbon_config as cfg, ui_icon, warn
+from . import log, neon_shell_paint as neon_paint, registry, ribbon_config as cfg, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .ribbon_ui import build_menu, resolve, run
 
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 _bar = None
 HOLOGRAM = "Fission180Hologram"
 # the two kinds of event of the 3D views' area the bar follows, as plain numbers made once (its
@@ -22,6 +24,10 @@ except Exception:  # (a test's stand-in for Qt: the module must still load)
 
 
 class NavBar(QtWidgets.QWidget):
+    def setVisible(self, on):
+        """Shown only while the person wants it (Home and a drawing show it again after them)."""
+        super().setVisible(bool(on) and wanted())
+
     def __init__(self, area):
         super().__init__(area)
         self.setObjectName("Fission180NavBar")
@@ -191,6 +197,26 @@ def hologram_changed():
 def bar():
     """The navigation bar widget (None before Fission 180's interface was first shown)."""
     return _bar
+
+
+def wanted():
+    """Whether the person wants the bar (File > View; remembered like the ViewCube)."""
+    return App.ParamGet(PARAMS).GetBool("ShowNavigationBar", True)
+
+
+def want(on):
+    App.ParamGet(PARAMS).SetBool("ShowNavigationBar", bool(on))
+    log("navigation bar %s" % ("shown" if on else "hidden"))
+    if _bar is None:
+        return
+    if not on:
+        _bar.hide()
+        return
+    from . import home_ui
+
+    if not home_ui.is_active():
+        _bar.show()
+        _bar.place()
 
 
 def show():
