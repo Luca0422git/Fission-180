@@ -424,9 +424,33 @@ def flange_in_a_notch():
     _near("a tab narrower than the relief is not cut off", _shape().BoundBox.YMax, 60)
 
 
+def two_radii_converted():
+    """A second part converted, as thick as the first but bent tighter, took its rule over."""
+    from fission180 import sheetmetal
+
+    def angle(radius):
+        _call("extrude", distance=40, profile=_sketch({"polyline": [
+            [0, 0], [50, 0], [50, 30], [49, 30], [49, 1], [0, 1]]}, plane="XZ"))
+        for x, z, r in ((49, 1, radius), (50, 0, radius + 1)):
+            _call("fillet", radius=r, edges={
+                "type": "line", "parallel": [0, 1, 0], "count": 1,
+                "at": [{"axis": "x", "value": x}, {"axis": "z", "value": z}]})
+        _call("convert_to_sheet_metal", face=BOTTOM)
+
+    for i, radius in enumerate((3, 1.5, 3)):
+        _call("new_component", label="Part %d" % (i + 1))
+        angle(radius)
+    found = [sheetmetal.rule_for_body(b)["bend_radius"] for b in _doc().Objects
+             if b.TypeId == "PartDesign::Body" and sheetmetal.is_sheet_metal_body(b)]
+    names = [r["name"] for r in sheetmetal.design_rules(_doc()) if "Converted" in r["name"]]
+    _print(found == [3, 1.5, 3] and len(names) == 2,
+           "three parts converted keep their own bend radius: %s, rules %s" % (found, names))
+
+
 CASES = [corner_closure_picks, steps_in_between, trimmed_edge_again, its_own_wall_gone,
          copies_are_sheet_metal, pockets_in_the_flat, pocket_unfolded_and_refolded,
-         plate_of_holes, why_it_is_no_sheet, flange_in_a_notch]
+         plate_of_holes, why_it_is_no_sheet, flange_in_a_notch,
+         two_radii_converted]
 
 
 def main():
