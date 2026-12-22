@@ -35,7 +35,6 @@ the first look works them out again, and writes nothing when they are the same.
 """
 
 import json
-import time
 
 import FreeCAD as App
 
@@ -337,63 +336,38 @@ def section_lines(section):
             break
         found.append((i, drawing.unturned(section, edge)))
         i += 1
-    cosmetic = _added(section)
-    due = _DUE.get(_key(section))
-    if due is not None:
-        if len(found) != due[0] + cosmetic and time.monotonic() - due[1] < STALE_S:
-            return []  # (lines taken off are still in TechDraw's drawing: not drawn yet)
-        del _DUE[_key(section)]
-    if cosmetic and not _added_drawn(section, len(found), cosmetic):
-        # (an undo brings a view's added lines back before TechDraw has drawn them)
-        since = _UNDRAWN.setdefault(_key(section), time.monotonic())
-        if time.monotonic() - since < STALE_S:
-            return []
-    else:
-        _UNDRAWN.pop(_key(section), None)
-    return found[: max(len(found) - cosmetic, 0)]
-
-
-def _added_drawn(view, count, cosmetic):
-    """The view's last `cosmetic` lines are the ones added to it, as the view lists them."""
-    if count < cosmetic:
-        return False
-    return all(_is_added(view, "Edge%d" % i) for i in (count - cosmetic, count - 1))
-
-
-def _is_added(view, name):
-    if drawing.cosmetic_of(view, name) is not None:
-        return True
-    try:
-        return view.getCenterLineBySelection(name) is not None
-    except Exception:
-        return False
-
-
-_UNDRAWN = {}  # (document, view) -> since when its added lines are not the ones drawn
-STALE_S = 3.0  # s at most to wait for TechDraw to draw a view again without lines taken off
-_DUE = {}  # (document, view) -> (how many lines of its own it has, when lines were taken off)
-
-
-def _added(view):
-    return len(drawing._get(view, "CosmeticEdges", []) or []) + len(
-        drawing._get(view, "CenterLines", []) or []
-    )
+    # TechDraw lists the lines added to a view after its own, and goes on listing those taken off
+    # (or taken back by an undo) until it has drawn the view again: they looked like lines of
+    # the part meanwhile, and the depth and the hatching were worked out from them.
+    while found and drawing.is_added(section, "Edge%d" % found[-1][0], found[-1][1]):
+        found.pop()
+    return found
 
 
 def take_off(view, tags):
-    """Remove added lines of a view. TechDraw goes on drawing them until it has drawn the view
-    again, and they looked like lines of the part meanwhile: the depth, the whole parts and the
-    hatching were worked out again and again, each from the other's leavings."""
-    own = len(section_lines(view))
-    gone = 0
+    """Remove added lines of a view. True when there were any (draw_again then)."""
+    gone = False
     for tag in tags:
         try:
             view.removeCosmeticEdge(tag)
-            gone += 1
+            gone = True
         except Exception:
             pass
-    if gone and own:
-        _DUE[_key(view)] = (own, time.monotonic())
+    return gone
+
+
+def draw_again(view, gone):
+    """Have TechDraw draw a view whose added lines changed. gone: some were taken off; it shows
+    them until it has drawn the view, and drops a recompute that comes while it is still drawing,
+    so with the window drawing_ui asks until it did (recompute_stale)."""
+    if gone and App.GuiUp:
+        from . import drawing_exploded
+
+        drawing_exploded.STALE.add((view.Document.Name, view.Name))
+    try:
+        view.recompute()
+    except Exception as exc:
+        log("%s not drawn again: %s" % (view.Label, exc))
 
 
 def _signature(lines):

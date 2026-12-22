@@ -16,7 +16,17 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, drawing, drawing_cut, drawing_exploded, log, os_files, taskui, ui_icon_path, warn
+from . import (
+    commands,
+    drawing,
+    drawing_cut,
+    drawing_exploded,
+    log,
+    os_files,
+    taskui,
+    ui_icon_path,
+    warn,
+)
 from . import drawing_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -681,9 +691,15 @@ def _watch_depth(doc_name, step=0, gen=None):
                     drawing.refresh_depth(view)
     except Exception as exc:
         warn("section depth: %s" % exc)
+    if any(d == doc_name for d, _n in drawing_exploded.STALE):
+        recompute_stale(doc_name)  # (lines taken off a section show until it is drawn again)
     if found and step + 1 < len(DEPTH_WATCH_MS):
         _later(
-            _watch_depth, doc_name, step + 1, gen, ms=DEPTH_WATCH_MS[step + 1] - DEPTH_WATCH_MS[step]
+            _watch_depth,
+            doc_name,
+            step + 1,
+            gen,
+            ms=DEPTH_WATCH_MS[step + 1] - DEPTH_WATCH_MS[step],
         )
 
 
@@ -2112,9 +2128,7 @@ class AuxiliaryPanel(DrawingPanel):
                 self._drop_preview()  # (the other side: the view looks the other way)
         if self.preview is None:
             try:
-                self.preview = drawing.add_auxiliary(
-                    self.parent, self.line[0], self.line[1], point
-                )
+                self.preview = drawing.add_auxiliary(self.parent, self.line[0], self.line[1], point)
             except drawing.DrawingError as exc:
                 self.message.setText(str(exc))
                 return

@@ -523,17 +523,14 @@ def refresh(view):
             changed = True
     if text == shown:
         return changed
-    depth.take_off(view, list(drawing._get(view, TAGS, []) or []))
+    gone = depth.take_off(view, list(drawing._get(view, TAGS, []) or []))
     tags = [
         str(drawing.cosmetic_line(view, V(x1, y1, 0), V(x2, y2, 0), style, weight))
         for x1, y1, x2, y2, weight, style in lines
     ]
     drawing._add(view, "App::PropertyStringList", TAGS, tags)
     drawing._add(view, "App::PropertyString", KEY, text)
-    try:
-        view.recompute()
-    except Exception as exc:
-        log("cut parts of %s: %s" % (view.Label, exc))
+    depth.draw_again(view, gone)
     return True
 
 

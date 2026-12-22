@@ -14,7 +14,8 @@ middle of the pin (y = 10), 1:1.
 3 A detail at 4:1 on the pin: hatched on both sides of it only, lines 4 mm apart on the paper; a
   detail of a section with Slice leaves out what the section leaves out.
 4 Leaving every part whole is refused. Saved and opened again: the same lines. One part alone
-  keeps TechDraw's hatching. Hatch lines are not offered to clicks. The DXF has them on HATCH.
+  keeps TechDraw's hatching. Lines added to a view and taken off again never count as the
+  part's. Hatch lines are not offered to clicks. The DXF has them on HATCH.
 """
 
 import os
@@ -204,6 +205,19 @@ def main():
     doc.recompute()
     drawing.refresh(page)
     _print(off > 0 and len(drawing_depth.stored(detail)) > 0, "a slice's detail is a slice", off)
+    # lines taken off a view that TechDraw has not drawn again are not lines of the part
+    own = len(drawing_depth.section_lines(section))
+    make = [(section.makeCosmeticCircle, V(1, 3, 0), 2.0, 1, 0.18)]
+    make += [(section.makeCosmeticCircleArc, V(-1, 3, 0), 2.5, 90.0, 360.0, 1, 0.18)]
+    tags = [drawing.cosmetic_line(section, V(1, 2, 0), V(5, 7, 0), 1, 0.18)]
+    tags = [str(t) for t in tags + [drawing.cosmetic(1, *one) for one in make]]
+    on = len(drawing_depth.section_lines(section))
+    drawing_depth.take_off(section, tags)
+    off = len(drawing_depth.section_lines(section))
+    _print(
+        own > 0 and (on, off) == (own, own), "lines taken off are not the part's", (own, on, off)
+    )
+    drawing_depth.draw_again(section, True)
     drawing_cut.set_hatched(section, False)
     drawing.refresh(page)
     _print(

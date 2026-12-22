@@ -339,9 +339,7 @@ def _with_steps(shape, face, info):
                 continue
             deep = abs(rims[-1][1] - rims[0][1])
             found = dict(info, hole_type="countersink", csink_diameter=2.0 * rims[-1][0])
-            found["csink_angle"] = 2.0 * math.degrees(
-                math.atan2(rims[-1][0] - rims[0][0], deep)
-            )
+            found["csink_angle"] = 2.0 * math.degrees(math.atan2(rims[-1][0] - rims[0][0], deep))
             if not found["through"]:
                 found["depth"] = (high - low) + deep
             return found
@@ -744,7 +742,7 @@ def sync_thread_marks(view):
         return False
     from . import drawing_depth
 
-    drawing_depth.take_off(view, list(drawing._get(view, THREAD_TAGS, []) or []))
+    gone = drawing_depth.take_off(view, list(drawing._get(view, THREAD_TAGS, []) or []))
     tags, complete = [], True
     for u, v, radius, _internal in circles:
         try:
@@ -775,8 +773,5 @@ def sync_thread_marks(view):
     if tags or THREAD_TAGS in view.PropertiesList:
         drawing._add(view, "App::PropertyStringList", THREAD_TAGS, tags)
     drawing._add(view, "App::PropertyString", THREAD_KEY, key if complete else "")
-    try:
-        view.recompute()  # (TechDraw draws a view's cosmetic lines from its last recompute)
-    except Exception as exc:
-        log("thread marks of %s: %s" % (view.Label, exc))
+    drawing_depth.draw_again(view, gone)  # (a view's added lines show from its last recompute)
     return True

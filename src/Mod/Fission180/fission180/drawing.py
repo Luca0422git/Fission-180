@@ -364,9 +364,7 @@ EMPTIED = "Fission180Emptied"  # (on a view: every part it showed is deleted, so
 
 def base_views(page):
     """The drawing's base views (Fusion: the first view placed of the design)."""
-    return [
-        v for v in all_views(page) if kind(v) == "BaseView" and not _get(v, EMPTIED, False)
-    ]
+    return [v for v in all_views(page) if kind(v) == "BaseView" and not _get(v, EMPTIED, False)]
 
 
 def parent_of(view):
@@ -785,6 +783,7 @@ def cosmetic(style, make, *args):
     group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations")
     unset = -99
     before = group.GetInt("CenterLineStyle", unset)
+    _note_added(make, args)
     if before == style:
         return make(*args)
     group.SetInt("CenterLineStyle", style)
@@ -795,6 +794,49 @@ def cosmetic(style, make, *args):
             group.RemInt("CenterLineStyle")
         else:
             group.SetInt("CenterLineStyle", before)
+
+
+_ADDED_LINES = {}  # (document, view) -> the keys (_line_key) of every line ever added to it
+
+
+def _note_added(make, args):
+    view = getattr(make, "__self__", None)
+    if view is None or not args:
+        return
+    second = args[1]
+    if hasattr(second, "x"):
+        key = _line_key((args[0].x, args[0].y), (second.x, second.y))
+    else:
+        key = _line_key((args[0].x, args[0].y), float(second))
+    _ADDED_LINES.setdefault((view.Document.Name, view.Name), set()).add(key)
+
+
+def _line_key(a, b):
+    """What tells one line from another: its two ends, or a circle's centre and radius."""
+    a = (round(a[0], 2) + 0.0, round(a[1], 2) + 0.0)
+    if isinstance(b, float):
+        return (a, round(b, 2))
+    return tuple(sorted((a, (round(b[0], 2) + 0.0, round(b[1], 2) + 0.0))))
+
+
+def is_added(view, name, edge):
+    """An edge of a view that was added to it (a centre mark, a thread, hatching), also one that
+    was taken off since and that TechDraw still lists (it has not drawn the view again)."""
+    if cosmetic_of(view, name) is not None:
+        return True
+    try:
+        if view.getCenterLineBySelection(name) is not None:
+            return True
+    except Exception:
+        pass
+    known = _ADDED_LINES.get((view.Document.Name, view.Name))
+    if not known:
+        return False
+    curve = edge.Curve
+    if hasattr(curve, "Radius") and hasattr(curve, "Center"):
+        return _line_key((curve.Center.x, curve.Center.y), float(curve.Radius)) in known
+    ends = [v.Point for v in edge.Vertexes]
+    return _line_key((ends[0].x, ends[0].y), (ends[-1].x, ends[-1].y)) in known
 
 
 def cosmetic_line(view, start, end, style, weight):
@@ -1088,7 +1130,9 @@ def _part_half(view):
     return (width * c + height * s) / 2.0, (width * s + height * c) / 2.0
 
 
-TURN_BASE = "Fission180TurnBase"  # {"type", "angle"}: what a dimension measures along, and at which turn
+TURN_BASE = (
+    "Fission180TurnBase"  # {"type", "angle"}: what a dimension measures along, and at which turn
+)
 
 
 def turn_dimensions(view, degrees):
@@ -1225,8 +1269,10 @@ def _keep_apart(view, scale):
                         drawing_carry.at_new_scale(obj, half, scale / old)
             elif drawing_annot.is_annotation(obj):
                 data = drawing_annot.annotation_data(obj)
-                if data.get("off") and data.get("anchor") and (
-                    same(drawing_annot.annotation_view(obj, data), view)
+                if (
+                    data.get("off")
+                    and data.get("anchor")
+                    and (same(drawing_annot.annotation_view(obj, data), view))
                 ):
                     data["off"] = list(core.at_new_scale(data["off"], half, scale / old))
                     drawing_annot.save(obj, data)
@@ -1410,9 +1456,7 @@ def _shift_key(view, parent, line):
         parts = []
         for src in list(getattr(view, "Source", []) or []):
             if alive(src):
-                parts.append(
-                    (src.Name, shape_id.of(src.Shape), str(src.getGlobalPlacement()))
-                )
+                parts.append((src.Name, shape_id.of(src.Shape), str(src.getGlobalPlacement())))
         return (
             tuple(axes_of(view)),
             tuple(axes_of(parent)),
@@ -2452,7 +2496,9 @@ def add_centerline(view, first, second):
         mode = 2
     tag = _make_centerline(view, [first, second], mode)
     lines = centerlines_of(view)
-    lines.append({"tag": tag, "mode": mode, "edges": [_line_anchor(view, n) for n in (first, second)]})
+    lines.append(
+        {"tag": tag, "mode": mode, "edges": [_line_anchor(view, n) for n in (first, second)]}
+    )
     _save_centerlines(view, lines)
     return tag
 
@@ -4655,7 +4701,9 @@ def _dxf_view(dxf, view):
     from . import drawing_depth
 
     def deeper(edge):
-        return (is_section(view) or view.TypeId == DETAIL) and drawing_depth.is_hidden(view, edge, s)
+        return (is_section(view) or view.TypeId == DETAIL) and drawing_depth.is_hidden(
+            view, edge, s
+        )
 
     try:
         visible = view.getVisibleEdges(True)
