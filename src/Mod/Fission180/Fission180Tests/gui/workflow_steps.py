@@ -225,6 +225,43 @@ class Job:
         self.place(*at)
         self.step("end_note", lambda: d.panel() and d.key(QtCore.Qt.Key_Escape), 1)
 
+    def centerline(self, view, first, second):
+        self.menu("GEOMETRY", "Centerline")
+        self.click(view, *first)
+        self.click(view, *second)
+        self.step("end_line", lambda: d.panel() and d.key(QtCore.Qt.Key_Escape), 1)
+
+    def hole_table(self, view, corner, at):
+        self.menu("TABLES", "Hole Table")
+        self.click(view, 0.0, 0.0)
+        self.click(view, *corner)
+        self.place(*at)
+        self.step("end_table", lambda: d.panel() and d.ok(), 1)
+
+    def parts_list(self, view, at):
+        self.menu("TABLES", "Parts List")
+        if view is not None:
+            self.step("which", lambda: d.panel().view is None and self._press(view), 1)
+        self.place(*at)
+        self.step("end_table", lambda: d.panel() and d.ok(), 1)
+
+    def _press(self, view):
+        d.click_at(*d.to_page(self.view(view), (0.0, 0.0)))
+
+    def more_base(self, orientation, at, scale, style="Visible Edges", key="more", menu="Base View"):
+        self.menu("CREATE", menu)
+        self.base(orientation, at, scale, style, key)
+
+    def sheet(self, add=True):
+        """The sheet bar's + (a new sheet), then its place is empty."""
+
+        def go():
+            from fission180 import drawing_sheets_ui
+
+            wi.click(drawing_sheets_ui.bar_of(d.page()).sheet_bar.plus)
+
+        self.step("new_sheet", go, 1)
+
     def text(self, a, b, words):
         self.menu("TEXT", "Text")
         self.step("corner", lambda: d.click_at(*a), 1)
