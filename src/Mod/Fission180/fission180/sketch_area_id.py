@@ -1264,6 +1264,7 @@ def install():
     if _follower["observer"] is None:
         _follower["observer"] = Follower()
         App.addDocumentObserver(_follower["observer"])
-        from . import doc_opened
+        if App.GuiUp:  # (its timer needs a window's event loop: FreeCAD crashed as it ended)
+            from . import doc_opened
 
-        doc_opened.on_opened(heal)
+            doc_opened.on_opened(heal)

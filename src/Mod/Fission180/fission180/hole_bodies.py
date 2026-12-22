@@ -36,7 +36,11 @@ def tool(feature, reach=()):
         have = max((solid.BoundBox.getPoint(i) - point).dot(direction) for i in range(8))
         if far > have:
             longer.append(Part.makeCylinder(feature.Diameter.Value / 2.0, far + 1.0, point, direction))
-    return solid.fuse(longer).removeSplitter() if longer else solid
+    if not longer:
+        return solid
+    from . import merge_faces
+
+    return merge_faces.refined(solid.fuse(longer))
 
 
 def reach_of(feature):
