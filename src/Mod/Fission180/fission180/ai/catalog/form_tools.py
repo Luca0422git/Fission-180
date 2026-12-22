@@ -39,7 +39,7 @@ PICKS_HELP = (
     'them anew): pick {"faces": [[x, y, z], ...]} takes the face nearest to each place (edges, points '
     'the same); {"faces": {"box": [x0, y0, z0, x1, y1, z1], "facing": [x, y, z], "within": 45}} all '
     'there; {"edges": {"loop": [x, y, z]}} the line through the edge there, "ring" the edges beside it, '
-    '"rim" the open rim there; {"bodies": [[x, y, z]]}; "all"; "last" what the edit before left picked. '
+    '"rim" the open rim there, {"around": {"facing": [0, 0, -1]}} the outline of those faces; {"bodies": [[x, y, z]]}; "all"; "last" what the edit before left picked. '
     "A tool with two boxes takes each by its name. Curves: a sketch's id, {sketch, near: [x, y, z]} for one of "
     "several, or a row of places [[x, y, z], ...]. Planes: XY, XZ, YZ, {origin, normal}, a plane's id; "
     "axes: X, Y, Z, {origin, direction}."
@@ -116,7 +116,7 @@ define(
         {
             "form": string("the form: its step's or body's id (default: the only one)"),
             "list": enum(("faces", "edges", "points"), "list these with their places"),
-            "where": free_object("only those: box, facing, within, loop, ring, rim, near, count"),
+            "where": free_object("only those: box, facing, within, loop, ring, rim, around, near, count"),
             "about": string('a tool, like "bridge": its picks and rows'),
         }
     ),

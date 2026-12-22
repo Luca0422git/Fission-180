@@ -556,7 +556,7 @@ ARGS = {
     "mirror_duplicate, convert...: get_form about: name lists its rows. "
     'pick by place on the smooth surface: {"faces" | "edges" | "points": [[x, y, z], ...]} the nearest '
     'ones, or {"box": [x0, y0, z0, x1, y1, z1], "facing": [x, y, z]}, edges also {"loop" | "ring" | "rim": '
-    '[x, y, z]}, {"bodies": "all"}, or "last". Two boxes: each by its name.',
+    '[x, y, z]} or {"around": those faces}, {"bodies": "all"}, or "last". Two boxes: each by its name.',
     "edit_form.edits": "as create_form",
     "primitive.plane": '"XY" | "XZ" | "YZ", {"face": selector} or {"construct": plane id}',
     "primitive.x": "",
