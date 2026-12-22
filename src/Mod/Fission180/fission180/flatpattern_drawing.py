@@ -152,7 +152,10 @@ def add_bend_table(page, view, top_left):
     table.Symbol = core.table_svg(layout)
     if top_left is None:
         top_left = drawing_tools.free_corner(
-            page, (layout["width"], layout["height"]), skip=(table.Name,)
+            page,
+            (layout["width"], layout["height"]),
+            skip=(table.Name,),
+            margin=core.BALLOON_GAP + core.BALLOON_SIZE + 2.0,  # (room for the identifiers)
         )
     table.X = top_left[0] + layout["width"] / 2.0
     table.Y = top_left[1] - layout["height"] / 2.0

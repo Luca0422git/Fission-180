@@ -19,6 +19,10 @@ failed check and "workshop check done <n>" at the end.
   hatching in the DXF. A long text placed at the sheet's left edge starts inside the frame.
 4 An exploded view of two boxes: a balloon's arrow lies on its part, not on a line drawn over it;
   the parts list placed by itself on an A3 stays within the frame.
+5 The plate of drawing_changes_check, 80 made 100 long: the view's middle goes 10 mm to the right,
+  so its left edge and its holes go 10 to the left of it, and the texts of their dimensions with
+  them; the length's text stays. One text dragged 5, then 50 made 60 wide: 5 down, from where it
+  was dragged to. Undo: back.
 """
 
 import json
@@ -339,8 +343,53 @@ def assembly():
     App.closeDocument(doc.Name)
 
 
+def texts():
+    from Fission180Tests.headless.drawing_changes_check import Sheet
+
+    sheet = Sheet("Texts")
+    sheet.settle()
+    doc, box = sheet.doc, sheet.doc.getObject("Box")
+    keys = ("length", "height", "hole 1", "hole 2")
+
+    def places():
+        found = {k: sheet.dims[k] for k in keys}
+        return {k: (drawing._value(d.X), drawing._value(d.Y)) for k, d in found.items()}
+
+    def change(prop, value):
+        doc.openTransaction("Change")
+        setattr(box, prop, value)
+        doc.recompute()
+        doc.commitTransaction()
+        sheet.settle()
+
+    def went(before, after):
+        return {
+            k: tuple(round(b - a, 2) + 0.0 for a, b in zip(before[k], after[k])) for k in keys
+        }
+
+    first = places()
+    change("Length", 100.0)
+    second = places()
+    left = (-10.0, 0.0)
+    want = {"length": (0.0, 0.0), "height": left, "hole 1": left, "hole 2": left}
+    _print(went(first, second) == want, "80 to 100: the texts", went(first, second))
+    sheet.dims["hole 1"].X = drawing._value(sheet.dims["hole 1"].X) + 5.0
+    sheet.settle()
+    third = places()
+    _print(went(second, third)["hole 1"] == (5.0, 0.0), "a dragged text stays", third)
+    change("Width", 60.0)
+    fourth = places()
+    down = (0.0, -5.0)
+    want = {"length": down, "height": (0.0, 0.0), "hole 1": down, "hole 2": down}
+    _print(went(third, fourth) == want, "50 to 60: the texts", went(third, fourth))
+    doc.undo()
+    sheet.settle()
+    _print(went(third, places()) == dict.fromkeys(keys, (0.0, 0.0)), "Undo", went(third, places()))
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (housing, shaft, bracket, assembly):
+    for part in (housing, shaft, bracket, assembly, texts):
         try:
             part()
         except Exception as exc:

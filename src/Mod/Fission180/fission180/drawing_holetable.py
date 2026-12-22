@@ -84,7 +84,7 @@ def holes_of(view, elems=None):
         c, r = info["center"], info["radius"]
         known = [h for h in found if math.hypot(h[0] - c[0], h[1] - c[1]) < 1e-3]
         if known:
-            if r < known[0][2]:  # (the drill's circle, not the counterbore's, for its tag)
+            if r > known[0][2]:  # (its outer circle: the tag stood on the counterbore's)
                 found[found.index(known[0])] = (known[0][0], known[0][1], r, known[0][3])
             continue
         hole, _ident = drawing_holenote.find(view, c, r, middle)

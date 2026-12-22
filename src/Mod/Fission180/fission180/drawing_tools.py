@@ -102,15 +102,19 @@ def taken(page, skip=()):
     return rects
 
 
-def free_corner(page, size, skip=()):
+def free_corner(page, size, skip=(), margin=10.0):
     """Where the top left corner of a table of `size` (w, h) goes on empty paper, near the
-    sheet's top left; that corner of the sheet when nothing is free."""
+    sheet's top left and `margin` from anything else (10 when that has no room); that corner of
+    the sheet when nothing is free."""
     from .ai import drawing_core_ai
 
     area = core.drawing_area(
         drawing.standard_of(page), drawing.sheet_of(page), 4.0, drawing.layout_of(page)
     )
-    spot = drawing_core_ai.free_spot(area, taken(page, skip), size)
+    blocked = taken(page, skip)
+    spot = drawing_core_ai.free_spot(area, blocked, size, margin=margin)
+    if spot is None:
+        spot = drawing_core_ai.free_spot(area, blocked, size)
     if spot is None:
         return area[0], area[3]
     return spot[0] - size[0] / 2.0, spot[1] + size[1] / 2.0

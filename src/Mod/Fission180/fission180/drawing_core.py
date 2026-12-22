@@ -1385,12 +1385,12 @@ TABLE_CHAR = 0.66  # a letter's width, as a share of the text height (osifont: 0
 
 def fitted_columns(rows, columns=PARTS_COLUMNS, text=TABLE_TEXT):
     """The columns with each width grown to fit its longest text (and 1.5 mm each side) and
-    its caption (1 mm each side: "K-FACTOR" ran over its column)."""
+    its caption ("K-FACTOR" ran over its column)."""
     out = []
     for key, caption, width in columns:
         longest = max([len(str(row.get(key, ""))) for row in rows] + [0])
         need = max(
-            longest * text * TABLE_CHAR + 3.0, len(caption) * text * TABLE_CHAR + 2.0
+            longest * text * TABLE_CHAR + 3.0, len(caption) * text * TABLE_CHAR + 3.0
         )
         out.append((key, caption, max(width, round(need, 1))))
     return tuple(out)
