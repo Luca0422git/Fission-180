@@ -17,8 +17,8 @@ pocket. Then Box, pick the top face, Cancel: nothing changes; Box, Esc: nothing 
 Hand-derived volumes: 40*20*20 = 16000, 40*20*10 = 8000, 40*20*12 = 9600,
 50*20*12 = 12000, pocket 12000 - 10*10*5 = 11500.
 
-Last, a box an AI started 15 mm out from the Front plane (offset; the dialog has no field for
-it): its preview, its arrow and what OK leaves stay there.
+Last, a box an AI started 15 mm out from the Front plane (its Offset row says 15 mm; before
+2026-12-23 the dialog had no row for it): its preview, arrow and what OK leaves stay there.
 """
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -408,6 +408,7 @@ def raise_height():
     arrow = p.handles.get("height")
     h.check("its arrow stands on the box", arrow is not None and arrow.origin.y > 14.9,
             arrow and arrow.origin)
+    h.check("its Offset says 15", p.offset.widget.isVisible() and near(p.offset.value(), 15.0))
     ui.type_into(p.height.widget, "8")
 
 

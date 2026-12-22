@@ -22,7 +22,7 @@ import FreeCAD as App
 
 from . import appearance, bodies, body_visibility, components, log, material, parameters
 from . import configurations_core as core
-from . import parameters_core, timeline_ops, warn
+from . import parameters_core, primitive_sizes, timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
@@ -209,7 +209,7 @@ def _place(doc, column):
         return None if found is None else (obj, found.split(":", 1)[1])
     if path in obj.PropertiesList or path == parameters.OFFSET_PATH:
         return obj, path
-    if path.startswith(parameters.COIL_PATH):
+    if path.startswith((parameters.COIL_PATH, primitive_sizes.PATH)):
         return obj, path
     # another kind of the step (step_replaced) keeps the same size under another name
     same = [
@@ -539,6 +539,8 @@ def _refuse_size(obj, path, got):
         # shown before it)
         if got.value < 0:
             raise Error("A size of a sketch cannot be less than 0 in a configuration.")
+        return
+    if path not in obj.PropertiesList:  # (a coil's or a box's size: its own check says no)
         return
     if got.plain and "Integer" in obj.getTypeIdOfProperty(path):
         from . import pattern_sizes
