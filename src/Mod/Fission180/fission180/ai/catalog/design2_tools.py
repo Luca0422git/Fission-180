@@ -67,7 +67,7 @@ define(
     "components: the two (a body or step in each works); position (every type but rigid): "
     "{component, face | edge | vertex, snap, point} on one of the two, the joint's origin and "
     "axis (a revolute turns about the axis of the round face or circle picked). Answers the "
-    "joint's id and whether it holds; drive_joint moves it.",
+    "joint's id, axis and whether it holds; limits: how far it moves; drive_joint moves it.",
     schema(
         {
             "type": enum(JOINT_TYPES, default="rigid"),
@@ -373,8 +373,9 @@ define(
     "the design to play back (browser). joints: the joints; keys: [{joint, step, value}] "
     "(degrees or mm; between keys the value goes straight from one to the next; a joint "
     "without a key at 0 starts where it is); mode once | loop | pingpong, speed. report: the "
-    "steps whose component positions the answer gives (default [0, 50, 100]); after it the "
-    "assembly is put back as it was. Checks a mechanism's travel without moving it.",
+    "steps whose component positions and turns the answer gives (default [0, 50, 100]), with "
+    "interference true also the parts that overlap there; after it the assembly is put back as "
+    "it was. Checks a mechanism's travel without moving it.",
     schema(
         {
             "joints": array(step_id(), "the joints it drives", 1),
@@ -382,6 +383,7 @@ define(
             "mode": enum(["once", "loop", "pingpong"], default="once"),
             "speed": positive("playback speed (1: 4 s for 100 steps)", default=1),
             "report": array(number(minimum=0, maximum=100), "steps to report (0..100)", 1, 11),
+            "interference": boolean("look for overlapping parts at each reported step"),
         },
         ["joints", "keys"],
     ),

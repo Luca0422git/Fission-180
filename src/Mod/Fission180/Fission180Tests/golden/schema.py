@@ -1800,7 +1800,7 @@ def _check_fillet2_steps(model):
 # Whole components (golden/component_ops.py; fission180/components.py, component_move.py,
 # instances.py, component_pattern.py: the same code as their dialogs). components-2.
 _COMPONENT_MOVE_KEYS = {"move_type", "dx", "dy", "dz", "rx", "ry", "rz", "pivot", "axis", "angle"}
-STEP_KEYS["components_from_bodies"] = ({"id", "bodies"}, {"label", "comment"})
+STEP_KEYS["components_from_bodies"] = ({"id", "bodies"}, {"label", "parent", "comment"})
 STEP_KEYS["component_move"] = (
     {"id", "components"},
     _COMPONENT_MOVE_KEYS | {"capture", "comment"},

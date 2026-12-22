@@ -232,6 +232,7 @@ BRIEF = {
     "joint": "Joint: the first component moves so its snap point meets the second's. Parts "
     "already in place: as_built_joint. type rigid, revolute, slider, cylindrical, pinslot, "
     "planar, ball.",
+    "edit_joint": "Set a joint's limits (how far it turns or slides), offset, angle or flip.",
     "drive_joint": "Move a joint to an angle and / or slide, within its limits.",
     "tangent_relationship": "Keep a face of one component touching a face of another while they "
     "move (follower on a cam). First give the cam a revolute joint, the follower a slider.",
@@ -356,8 +357,8 @@ BRIEF = {
     "one with docs_read.",
     # -- drawing ------------------------------------------------------------------------------
     "create_drawing": "Make a 2D drawing that follows the design. automatic: true lays out "
-    "base, projected and isometric views; else base_view and projected. Slow on big designs "
-    "(about 15 s a view of 1,000 faces).",
+    "base, projected and isometric views; else base_view and projected. Slow "
+    "on big designs (about 15 s a view of 1,000 faces).",
     "add_drawing_view": "Add a view: base, projected (parent, direction), auxiliary, section "
     "(parent, line: 2 or more points), detail (parent, center, radius), break (parent, start, "
     "end), breakout (parent, boundary) or exploded. Points on a view are its own mm "
@@ -368,11 +369,12 @@ BRIEF = {
     "view takes its dimensions and marks along; a drawing's id deletes it all.",
     "edit_title_block": "Type into the title block: Title, PartNumber, Description, Material, "
     "DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision.",
-    "drawing_sheet": "Add, rename, move or delete a drawing's sheets.",
+    "drawing_sheet": "Add, rename, move or delete a drawing's sheets. A part's workshop sheet: "
+    "add, bodies, dimensions: true.",
     "add_drawing_dimension": "Dimension a view; without type it follows from the picks: a "
     "line (length), circle, arc, two lines / points. A pick is {kind: line | circle | arc | "
     "vertex, near: [x, y]} in the view's own mm (get_drawing edges). Isometric views cannot "
-    "be dimensioned.",
+    "be dimensioned. type auto (no picks): every size a workshop needs.",
     "edit_drawing_dimension": "Change dimensions' text: override, prefix, suffix, precision, "
     "tolerance, fit, basic, reference, place.",
     "add_drawing_annotation": "Add text, a leader, bend_note, parts_list, bend_table, balloon "
@@ -536,6 +538,32 @@ ARGS = {
     "create_curve_sketch.face": 'instead of plane: face selector, e.g. {"normal": [0, 0, 1], '
     '"count": 1}',
     "create_curve_sketch.on": "instead of plane: a construction plane's id",
+    "edit_joint.limits": "{angle: {min, max, rest}, slide}: null switches one off, one left out "
+    "stays; a number or a parameter",
+    "edit_joint.offset": "",
+    "components_from_bodies.parent": 'or "top"',
+    "drive_joint.interference": "say what overlaps there",
+    "motion_study.interference": "",
+    "create_drawing.parts_list": "with balloons",
+    "create_drawing.dimensions": "sizes on every view (one part)",
+    "create_drawing.label": "",
+    "create_drawing.base_view": "",
+    "create_drawing.projected": "",
+    "drawing_sheet.name": "",
+    "drawing_sheet.bodies": "add: the parts it shows",
+    "drawing_sheet.dimensions": "add: with their sizes",
+    "drawing_sheet.standard": "settings",
+    "drawing_sheet.sheet": "settings: A4..A0 (ISO), A..E (ASME)",
+    "drawing_sheet.precision": "lengths",
+    "drawing_sheet.angular_precision": "",
+    "drawing_sheet.alternate_precision": "",
+    "drawing_sheet.alternate_units": "25.4 [1]",
+    "drawing_sheet.show_units": "",
+    "add_drawing_dimension.view": "",
+    "create_drawing.sheet": "A4..A0 (ISO), A..E (ASME)",
+    "create_drawing.bodies": "default: every visible body",
+    "drawing_sheet.leading_zeros": "",
+    "drawing_sheet.trailing_zeros": "",
     "hole.concentric": "a round edge: the hole sits at its centre and stays there",
     "hole.fastener": "clearance: the fastener it is for",
     "more_faces": "with faces: faces of other bodies that move too",

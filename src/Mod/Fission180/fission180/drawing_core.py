@@ -1625,6 +1625,8 @@ def balloon_layout(
                 wanted[i] += aside if wanted[i] < (lo + hi) / 2.0 else -aside
         members.sort(key=lambda i: (wanted[i], i))
         places = spread([wanted[i] for i in members], lo, hi, step)
+        line = {"left": x0 - gap, "right": x1 + gap, "bottom": y0 - gap, "top": y1 + gap}[side]
+        places = _off_the_rest(places, line, upright, step, blocked, area)
         for i, value in zip(members, places):
             if side == "left":
                 spots[i] = (x0 - gap, value)
@@ -1661,6 +1663,32 @@ def _uncrossed(anchors, spots):
         if not moved:
             break
     return spots
+
+
+def _off_the_rest(places, line, upright, size, blocked, area):
+    """A row of balloons longer than its side of the view runs on past the view's corner, there
+    onto a parts list or another view: the whole row moves along, the shortest way, to where it
+    covers nothing. (No such place: as it was.)"""
+    half = size / 2.0
+
+    def clear(shift):
+        ends = (min(places) - half + shift, max(places) + half + shift)
+        rect = (
+            (line - half, ends[0], line + half, ends[1])
+            if upright
+            else (ends[0], line - half, ends[1], line + half)
+        )
+        if area is not None and (
+            rect[0] < area[0] or rect[1] < area[1] or rect[2] > area[2] or rect[3] > area[3]
+        ):
+            return False
+        return not any(rects_overlap(rect, other) for other in blocked)
+
+    for step in range(0, 40):
+        for shift in (2.0 * step, -2.0 * step):
+            if clear(shift):
+                return [p + shift for p in places]
+    return places
 
 
 # ------------------------------------------------------------------ DXF (R12) writer

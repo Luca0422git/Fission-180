@@ -121,7 +121,6 @@ MEANS = {
     "uri": ("path",),
     "url": ("path",),
     "document": ("path",),
-    "file": ("path",),
 }
 # where one of MEANS' readings is wrong for a tool: (tool, argument) -> never read
 NOT_FOR = {

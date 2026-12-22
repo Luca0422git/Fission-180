@@ -2002,6 +2002,12 @@ SETUPS.update(
 )
 EXAMPLES += [
     {
+        "tool": "edit_joint",
+        "setup": "asm_hinged",
+        "args": {"joint": "Joint", "limits": {"angle": {"min": -90, "max": 30}}},
+        "note": "the arm turns from -90 to 30 degrees; drive_joint and drags stop there",
+    },
+    {
         "tool": "as_built_joint",
         "setup": "asm_arm",
         "args": {

@@ -77,7 +77,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0). It adds x 0 to 60, y 0 to 40, z 0 to 10.
 ```
 
 ## Example 2: pull the top face up 5 mm with a 10 degree taper

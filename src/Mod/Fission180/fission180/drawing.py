@@ -886,6 +886,31 @@ def _style(view, style, tangent="Full Length"):
     view.SeamHidden = False
     _add(view, "App::PropertyString", "Fission180Style", style)
     _add(view, "App::PropertyString", "Fission180Tangent", tangent)
+    _quick_lines(view)
+
+
+QUICK_EDGES = 1000  # edges of the parts from which an isometric view is drawn the quick way ...
+QUICK_FLAT_EDGES = 2500  # ... and any other new view
+
+
+def _quick_lines(view):
+    """TechDraw compares every drawn line with every other one to merge those that lie on each
+    other (ScrubCount). Seen from a slant the teeth of a gear are ellipses and splines, slow to
+    compare: the isometric view of a two-stage gearbox was not drawn after five minutes, and is
+    in 4 seconds without; its other views took twice as long with it. Dimensions sit on merged
+    lines: a view that takes them keeps it but for a big assembly, where it is made."""
+    try:
+        slanted = is_isometric(view)
+        if not slanted and page_of(view) is not None:
+            return  # (a style change: its dimensions know its lines by number)
+        count = 0
+        for source in view.Source:
+            count += source.Shape.countElement("Edge")
+        wanted = 0 if count >= (QUICK_EDGES if slanted else QUICK_FLAT_EDGES) else 1
+        if (view.ScrubCount == 0) != (wanted == 0):
+            view.ScrubCount = wanted
+    except Exception as exc:
+        warn("view %s: %s" % (getattr(view, "Label", "?"), exc))
 
 
 def style_of(view):
@@ -953,10 +978,10 @@ def automatic_scale(page, sources, orientation="Front"):
     )
 
 
-def automatic_plan(page, sources, orientation="Front"):
+def automatic_plan(page, sources, orientation="Front", turn=None):
     """core.automatic_layout for this sheet and these parts: the scale and the places of
     the base view and the three views Automatic adds (core.AUTO_KINDS)."""
-    direction, xdir = orientation_axes(orientation, sources)
+    direction, xdir = _turned_axes(orientation, turn, sources)
     axes = core.view_axes(direction, xdir)
     width, height, depth = model_extent(sources, axes)
     iso_axes = core.view_axes(*core.projected_axes(axes, "FrontTopRight"))
@@ -971,13 +996,14 @@ def automatic_plan(page, sources, orientation="Front"):
     )
 
 
-def add_automatic_views(page, sources, storyboard="", configuration=""):
+def add_automatic_views(page, sources, storyboard="", configuration="", part=None):
     """Fusion's Automatic views: a base view (Front; a flat pattern from the top), two
     projected views and an isometric one, laid out on the sheet at the scale at which the
     block of four fits (automatic_plan). storyboard: every view shows its end (a drawing
     made From Animation). Returns the four views; Fission180AutoFits on the page says
-    whether they fit. (Create Drawing's Automatic and the AI's create_drawing automatic.)"""
-    base = add_base_view(page, sources, 0.0, 0.0, "Front", scale=1.0)
+    whether they fit. (Create Drawing's Automatic and the AI's create_drawing automatic.)
+    part: see add_base_view."""
+    base = add_base_view(page, sources, 0.0, 0.0, "Front", scale=1.0, part=part)
     if storyboard:
         from . import drawing_exploded
 
@@ -987,7 +1013,7 @@ def add_automatic_views(page, sources, storyboard="", configuration=""):
 
         drawing_configuration.set_configuration(base, configuration)
     # (the base view's own orientation: a flat pattern is drawn from the top)
-    plan = automatic_plan(page, list(base.Source), orientation_of(base))
+    plan = automatic_plan(page, list(base.Source), orientation_of(base), part_turn(base))
     set_scale(base, plan["scale"])
     base.X, base.Y = plan["views"]["Base"]
     views = [base]
@@ -1036,8 +1062,61 @@ def orientation_axes(name, sources=()):
     return core.ORIENTATIONS[0][1], core.ORIENTATIONS[0][2]
 
 
-def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=None, tangent=None):
-    """The first view of a drawing (Fusion's Base View)."""
+PART_AXES = "Fission180PartAxes"  # on a base view: the component whose own axes it is drawn in
+
+
+def part_turn(view):
+    """How the component a view is drawn square to is turned in the design (a base view made
+    with `part`, and the views projected from it), or None: a sheet for one arm of a lamp
+    shows the arm level whichever way the lamp stands."""
+    seen = 0
+    while view is not None and seen < 20:
+        name = _get(view, PART_AXES, "")
+        if name:
+            part = view.Document.getObject(name)
+            return part.getGlobalPlacement().Rotation if alive(part) else None
+        view, seen = _get(view, "Fission180Parent", None), seen + 1
+    return None
+
+
+def _turned_axes(orientation, turn, sources=()):
+    direction, xdir = orientation_axes(orientation, sources)
+    if turn is None:
+        return direction, xdir
+    out = []
+    for axis in (direction, xdir):
+        v = turn.multVec(V(*axis))
+        out.append(tuple(round(c, 12) for c in (v.x, v.y, v.z)))
+    return tuple(out)
+
+
+def follow_parts(page):
+    """The base views drawn in their part's own axes turn with it when the assembly moves. True
+    when one did."""
+    changed = False
+    for view in all_views(page):
+        if not _get(view, PART_AXES, ""):
+            continue
+        direction, xdir = _turned_axes(orientation_of(view), part_turn(view), list(view.Source))
+        if (V(*direction) - view.Direction).Length < 1e-7:
+            if (V(*xdir) - view.XDirection).Length < 1e-7:
+                continue
+        view.Direction, view.XDirection = V(*direction), V(*xdir)
+        _turn_children(view)
+        changed = True
+        if not App.GuiUp:
+            family = [view] + children_of(view)
+            for one in family:
+                one.recompute()
+            just_drawn(family)
+    return changed
+
+
+def add_base_view(
+    page, sources, x, y, orientation="Front", style=None, scale=None, tangent=None, part=None
+):
+    """The first view of a drawing (Fusion's Base View). part: a component: the view and those
+    projected from it stand square to its own axes (part_turn)."""
     doc = page.Document
     if sources and all(kind(s) == "FlatPattern" for s in sources) and orientation == "Front":
         orientation = "Top"  # a flat pattern lies on XY: drawn from the top (sm-flat)
@@ -1045,8 +1124,11 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
     tangent = tangent or "Full Length"
     if scale is None:
         scale = automatic_scale(page, sources, orientation)
-    direction, xdir = orientation_axes(orientation, sources)
+    turn = part.getGlobalPlacement().Rotation if part is not None else None
+    direction, xdir = _turned_axes(orientation, turn, sources)
     view = doc.addObject(PART_VIEW, "BaseView")
+    if part is not None:
+        _add(view, "App::PropertyString", PART_AXES, part.Name)
     view.Source = list(sources)
     view.Direction = V(*direction)
     view.XDirection = V(*xdir)
@@ -1064,7 +1146,7 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
 
 def set_base_orientation(view, orientation):
     """A base view's orientation; its projected views turn with it."""
-    direction, xdir = orientation_axes(orientation, list(view.Source))
+    direction, xdir = _turned_axes(orientation, part_turn(view), list(view.Source))
     view.Direction = V(*direction)
     view.XDirection = V(*xdir)
     _add(view, "App::PropertyString", "Fission180Orientation", orientation)
@@ -1102,6 +1184,9 @@ def is_isometric(view):
         parent = view.BaseView
         return is_isometric(parent) if alive(parent) else False
     d = view.Direction
+    turn = part_turn(view)
+    if turn is not None:
+        d = turn.inverted().multVec(d)
     big = [abs(c) for c in (d.x, d.y, d.z) if abs(c) > 1e-6]
     return len(big) > 1
 
@@ -3783,7 +3868,7 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
             if not _segment_meets_box(a, b, box):
                 continue
             test = Part.makeLine(a, b)
-            dist, pairs, _info = shape.distToShape(test)
+            dist, pairs, shape = _nearest_to_line(shape, test, a, b, tolerance)
         except Exception:
             continue
         if dist > tolerance or not pairs:
@@ -3800,6 +3885,35 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
         if best is None or depth > best[1] + 1e-6:
             best = (body, depth)
     return best
+
+
+def _nearest_to_line(shape, line, a, b, tolerance):
+    """(distance, [(point on the shape, point on the line)], the faces measured) from a shape
+    to the line a-b, which starts and ends outside it: only the faces whose box the line
+    passes through are measured. A gear has hundreds of faces and takes half a second whole:
+    the balloons of a gearbox's parts list took 40 seconds."""
+    import Part
+
+    faces = shape.Faces
+    if not faces:
+        dist, pairs, _info = shape.distToShape(line)
+        return dist, pairs, shape
+    near = []
+    for face in faces:
+        box = face.BoundBox
+        box.enlarge(tolerance)
+        if _segment_meets_box(a, b, box):
+            near.append(face)
+    if not near:
+        return float("inf"), [], shape
+    dist, pairs = float("inf"), []
+    for face in near:
+        gap, found, _info = face.distToShape(line)
+        if gap < dist - 1e-9:
+            dist, pairs = gap, list(found)
+        elif gap <= dist + 1e-9:
+            pairs += found
+    return dist, pairs, Part.makeCompound(near)
 
 
 def _shown_placement(view, body):
@@ -4021,6 +4135,24 @@ def _techdraw_busy():
         return False
 
 
+def waiting_views(doc):
+    """The views the next recompute of the design draws (new or changed ones)."""
+    return [v for v in doc.Objects if is_view(v) and "Touched" in getattr(v, "State", [])]
+
+
+def just_drawn(views):
+    """Without the window: these views were drawn a moment ago, their parts where they stand.
+    follow_placements drew every new view a second time (a gearbox's four: 40 s more)."""
+    if App.GuiUp:
+        return
+    for view in views:
+        try:
+            if alive(view):
+                _PLACED[(view.Document.Name, view.Name)] = (_placed_key(view), _lines_key(view))
+        except Exception as exc:
+            log("view just drawn: %s" % exc)
+
+
 def follow_placements(page):
     """A view draws its parts where their components stand, but TechDraw draws a view
     again only when a body it links changed: a component moved (Move, a joint, Undo of
@@ -4163,6 +4295,10 @@ def refresh(page):
             changed |= drawing_spots.follow(view)
         except Exception as exc:
             warn("place of %s: %s" % (view.Label, exc))
+    try:
+        changed |= follow_parts(page)
+    except Exception as exc:
+        warn("views in a part's own axes: %s" % exc)
     redrawing = []
     try:
         redrawing = follow_placements(page)

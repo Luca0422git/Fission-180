@@ -2739,9 +2739,51 @@ def move_part(part, transform, joint=None):
 
 
 def move_parts(targets, transform):
-    """Apply a global transform to parts (a part inside another one moves with it)."""
-    for target in top_movers(targets):
+    """Apply a global transform to parts (a part inside another one moves with it, unless its
+    own joints hold it to something that does not move)."""
+    movers = top_movers(targets)
+    held = _held_inside(movers, targets)
+    for target in movers:
         set_global_placement(target, transform * global_placement(target))
+    for part, stood in sorted(held, key=lambda h: _depth(h[0])):
+        set_global_placement(part, stood)
+
+
+def _held_inside(movers, targets):
+    """[(part, its place)] of the parts inside `movers` that do not go along: jointed only to
+    parts that stay. A mirrored finger made into a component inside the finger it came from, on
+    a hinge of its own, was carried round the other finger's hinge, and the solver then put it
+    back on its own at any angle (31 degrees for -30)."""
+    doc = next((m.Document for m in movers), None)
+    if doc is None:
+        return []
+    names = {t.Name for t in targets}
+    moving = {m.Name for m in movers} | names
+    inside = {}
+    links = [(part1(j), part2(j)) for j in active_links(doc)]
+    for pair in links:
+        for part in pair:
+            if part.Name not in moving and any(a.Name in moving for a in ancestors(part)):
+                inside[part.Name] = part
+    held = {}
+    again = bool(inside)
+    while again:
+        again = False
+        for name, part in inside.items():
+            if name in held:
+                continue
+            others = [b if a is part else a for a, b in links if part in (a, b)]
+            goes = [
+                o
+                for o in others
+                if o.Name not in held
+                and (o.Name in moving or any(a.Name in moving for a in ancestors(o)))
+            ]
+            stays = [o for o in others if o not in goes]
+            if stays and not goes:
+                held[name] = part
+                again = True
+    return [(part, App.Placement(global_placement(part))) for part in held.values()]
 
 
 def mates(joint):
@@ -2871,6 +2913,36 @@ def _keep_stand(joint):
         warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
 
 
+def _stays_as_built(joint, old1, old2):
+    """An As-built Joint with a motion joins two components where they stand. One of its joint
+    origins sits on geometry (a hole, the middle of an edge), the other is that same place kept
+    on the second component. When a rebuild moves the geometry (`old1` / `old2`: the joint
+    origins before it), the joint origin goes there and the kept place goes along, so the
+    components stay where they were modelled and the joint keeps its value. It went the other way
+    round: a drawer slide whose members grew from 300 to 400 mm shifted its middle member back
+    by half of that, out of the cabinet member. True when done. (Not for a Rigid one: a screw
+    held on its hole's edge goes with the hole.)"""
+    if getattr(joint, TYPE_PROP, "") != "AsBuiltJoint" or fusion_type(joint) == "rigid":
+        return False
+    records = [_json(joint, PROPS["snap1"], {}), _json(joint, PROPS["snap2"], {})]
+    kept = [i for i in (0, 1) if records[i].get("kind") == "asbuilt" and records[i].get("local")]
+    if len(kept) != 1:
+        return False
+    index = kept[0]
+    refs = (joint.Reference1, joint.Reference2)
+    old = (old1, old2)
+    live = 1 - index
+    was = _utils().getJcsGlobalPlc(old[live], refs[live])
+    stood = _utils().getJcsGlobalPlc(old[index], refs[index])
+    now = jcs_global(joint, live) * (was.inverse() * stood)
+    records[index]["local"] = _plc_list(global_of(refs[index]).inverse() * now)
+    records[index]["frame"] = _plc_list(now)
+    _set_json(joint, PROPS["snap1" if index == 0 else "snap2"], records[index])
+    refresh_placements(joint)
+    log("%s: its joint origin moved with its geometry, the components stay" % joint.Label)
+    return True
+
+
 def follow_geometry(doc, skip=None):
     """After a rebuild: the free component of every joint whose joint origins moved on their
     components goes along, the joint keeping its value (see above). `skip`: a joint left
@@ -2891,6 +2963,9 @@ def follow_geometry(doc, skip=None):
             if same_place(old1, joint.Placement1, 1e-9) and same_place(
                 old2, joint.Placement2, 1e-9
             ):
+                continue
+            if _stays_as_built(joint, old1, old2):
+                mark_seated(joint)
                 continue
             side = None if in_loop(joint) else moving_side(joint)
             if side is not None:
@@ -2932,6 +3007,36 @@ def follow_geometry(doc, skip=None):
             warn("joints: %s" % exc)
         log("joints keep their values: %s moved along" % ", ".join(p.Label for p in moved))
     return moved
+
+
+def after_rebuild(doc):
+    """Without the window: what joints_ui.Watch does a moment after a rebuild (joints find their
+    faces again, parts go along with the geometry they are joined at, the rest is solved). Nobody
+    did it there: a design changed by the command line or an AI kept its parts where they were
+    until the next drive, which then moved them by surprise. Quick when there are no joints."""
+    if App.GuiUp or assembly(doc) is None:
+        return
+    try:
+        if repair_references(doc):
+            doc.recompute()
+        note_lost(doc)
+        follow_geometry(doc)
+        if needs_solve(doc):
+            solve(doc)
+    except Exception as exc:
+        warn("joints after a rebuild: %s" % exc)
+
+
+def own_solver_off():
+    """Without the window: FreeCAD's own solve at every recompute off, as theme.VIEWER_SETTINGS
+    has it in the window. It reads the place of a component inside another as a place in the
+    design and put such a component back turned at random."""
+    try:
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Assembly")
+        if group.GetBool("SolveOnRecompute", True):
+            group.SetBool("SolveOnRecompute", False)
+    except Exception as exc:
+        warn("the Assembly settings: %s" % exc)
 
 
 def _offset_args(joint):
@@ -3280,8 +3385,36 @@ def _nested_solver_parts(doc):
     return sorted(found.values(), key=_depth)
 
 
+def _riding_groups(doc):
+    """[(component, where it stands, [parts])] of the free groups held for this solve (see
+    _hold_free_groups) by a part that sits inside a component: a nut on a screw, both in a
+    clamp's arm. Such a group hangs on nothing but its component, so it goes where that goes."""
+    anchors = [g.ObjectToGround for g in auto_grounds(doc) if g.ObjectToGround is not None]
+    homes = {a.Name: container_of(a) for a in anchors}
+    if not any(homes.values()):
+        return []
+    found = []
+    for members, _links in clusters(doc):
+        home = next((homes[m.Name] for m in members if homes.get(m.Name) is not None), None)
+        if home is None or any(m is home or part_within(home, m) for m in members):
+            continue
+        found.append((home, global_placement(home), members))
+    return sorted(found, key=lambda ride: _depth(ride[0]))
+
+
+def _ride_along(rides, solved):
+    """Put each riding group where its component went (`solved`: {name: place} the solver gave,
+    in design coordinates)."""
+    for home, stood, members in rides:
+        way = global_placement(home) * stood.inverse()
+        for p in sorted(members, key=_depth):
+            set_global_placement(p, way * solved[p.Name])
+
+
 def _run_solver(asm, doc):
     nested = _nested_solver_parts(doc)
+    rides = _riding_groups(doc) if nested else []
+    riding = {p.Name for _home, _stood, members in rides for p in members}
     saved = {p.Name: App.Placement(p.Placement) for p in nested}
     places = {p.Name: global_placement(p) for p in nested}  # before any of them changes
     for p in nested:
@@ -3299,10 +3432,16 @@ def _run_solver(asm, doc):
             return int(asm.solve())
     finally:
         solved = {p.Name: App.Placement(p.Placement) for p in nested}
+        for _home, _stood, members in rides:
+            for p in members:  # (those at the top of the design too)
+                solved.setdefault(p.Name, App.Placement(p.Placement))
         for p in nested:
             p.Placement = saved[p.Name]
-        for p in nested:  # parents first: their own place is final when a child is set
-            set_global_placement(p, solved[p.Name])
+        for _round in range(2 if rides else 1):
+            for p in nested:  # parents first: their own place is final when a child is set
+                if p.Name not in riding:
+                    set_global_placement(p, solved[p.Name])
+            _ride_along(rides, solved)
 
 
 # -- a joint held at its value while the solver closes a loop --------------------------------------

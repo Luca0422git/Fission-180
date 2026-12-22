@@ -12,8 +12,6 @@ summary's (executor.summary)."""
 
 import math
 
-import math
-
 import FreeCAD as App
 
 from . import step_words

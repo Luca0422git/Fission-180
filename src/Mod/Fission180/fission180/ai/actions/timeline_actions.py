@@ -29,6 +29,8 @@ def _values_of(doc):
     found = {}
     try:
         for row in parameters.model_parameters(doc):
+            if _joint_value_off(doc, row):
+                continue
             entry = found.setdefault(row["object"], {})
             value = _round(row["size"])
             entry[row["label"]] = (
@@ -37,6 +39,21 @@ def _values_of(doc):
     except Exception:
         pass
     return found
+
+
+def _joint_value_off(doc, row):
+    """True for a value of a joint that does nothing: a limit that is switched off, and FreeCAD's
+    own Angle / Distance. They read as limits of 0 and took a number ("Done: Angle Max = 0"),
+    and the joint turned on as before."""
+    from ... import joints
+
+    obj = doc.getObject(row["object"])
+    if not joints.is_joint(obj):
+        return False
+    path = row["path"]
+    if path in ("AngleMin", "AngleMax", "LengthMin", "LengthMax"):
+        return not getattr(obj, "Enable" + path, False)
+    return True
 
 
 @action("get_timeline")
@@ -302,10 +319,10 @@ def get_step(ctx, args):
     except Exception:
         pass
     if joints.is_joint(obj):
-        from .assemble_actions import joint_facts
+        from .. import assembly_facts
 
-        info.update(kind="joint", definition=joint_facts(obj))
-        info["note"] = "edit_step changes its limits, offset, angle, flip; drive_joint moves it."
+        info.update(kind="joint", definition=assembly_facts.joint_row(obj))
+        info["note"] = "edit_joint changes its limits, offset, angle, flip; drive_joint moves it."
     elif kind == "sketch":
         info["note"] = "A sketch: read it with get_sketch."
     else:
@@ -1197,7 +1214,7 @@ def list_parameters(ctx, args):
     if derived:
         out["derived"] = derived
     if args.get("model", True) or args.get("step"):
-        found = parameters.model_parameters(doc)
+        found = [r for r in parameters.model_parameters(doc) if not _joint_value_off(doc, r)]
         if args.get("step"):
             step = ctx.resolve(args["step"], "step").Name
             found = [row for row in found if row["object"] == step]
@@ -1264,6 +1281,13 @@ def set_model_parameter(ctx, args):
     doc = ctx.need_doc()
     obj = ctx.resolve(args["step"], "step")
     rows = [r for r in parameters.model_parameters(doc) if r["object"] == obj.Name]
+    if rows and any(_joint_value_off(doc, r) for r in rows):
+        rows = [r for r in rows if not _joint_value_off(doc, r)]
+        if args["label"].lower() not in [r["label"].lower() for r in rows]:
+            raise UserError(
+                "%s is a joint and has no %r that is on: edit_joint sets its limits, drive_joint "
+                "moves it." % (obj.Label, args["label"])
+            )
     if not rows and _older_move(obj):
         from ... import move
 

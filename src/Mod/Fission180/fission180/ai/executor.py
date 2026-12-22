@@ -636,6 +636,10 @@ def settled_recompute(doc):
         from .. import timeline_ops
 
         timeline_ops.recompute(doc)
+        if not App.GuiUp:  # (with the window its watch does this: joints_ui.Watch)
+            from .. import joints
+
+            joints.after_rebuild(doc)
     except Exception as exc:
         warn("AI: settling the design after a change: %s" % exc)
         try:

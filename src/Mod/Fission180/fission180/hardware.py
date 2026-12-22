@@ -252,17 +252,21 @@ def component_of(feature):
     return components.container_of(body_of(feature))
 
 
-def number_of(component):
-    """The part number of a component Insert Hardware made while it has the name it was given
-    then: what it is. (Two M3 x 10 screws of two inserts are the same part to buy; the second
-    component is called "... (2)" and was a row of its own in the parts list.) "" for others."""
+def catalogue_name(component):
+    """The part's own name of a component Insert Hardware made ("M6 x 20 Hex Head Screw"),
+    without the "(2)" a second insert of the same part has in the browser, or "" (not
+    hardware, or named by a person). Four screws put in one by one are one row with Qty 4 in a
+    parts list, as Fusion's Insert Fasteners has them; they were four rows with Qty 1."""
     try:
-        for feature in _features_in(component):
-            meta = load_meta(feature) if is_hardware(feature) else {}
-            if meta.get("label") and meta["label"] == component.Label:
-                return core.name(core.check(meta["options"]))
-    except Exception:
-        pass
+        for body in components.bodies_in(component.Document, component):
+            for step in body.Group:
+                if is_hardware(step):
+                    meta = load_meta(step)
+                    if component.Label != meta.get("label"):
+                        return ""
+                    return core.name(core.with_defaults(meta.get("options", {})))
+    except Exception as exc:
+        log("hardware: part number (%s)" % exc)
     return ""
 
 

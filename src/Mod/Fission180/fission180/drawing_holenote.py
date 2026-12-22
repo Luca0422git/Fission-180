@@ -772,6 +772,14 @@ def sync_thread_marks(view):
     key = json.dumps(key)
     if drawing._get(view, THREAD_KEY, "") == key:
         return False
+    if not circles and not lines and not drawing._get(view, THREAD_TAGS, None):
+        # (nothing drawn and nothing to draw: only noted. The view was drawn a second time for
+        # this, whatever it shows: half the time every new drawing took)
+        waiting = "Touched" in getattr(view, "State", [])
+        drawing._add(view, "App::PropertyString", THREAD_KEY, key)
+        if not waiting:
+            view.purgeTouched()
+        return False
     from . import drawing_depth
 
     gone = drawing_depth.take_off(view, list(drawing._get(view, THREAD_TAGS, []) or []))
