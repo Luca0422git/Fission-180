@@ -104,6 +104,15 @@ ADAPTIVE_RESULTS = ("von_mises", "displacement", "principal_1", "principal_3")
 
 MESH_ORDERS = ("parabolic", "linear")
 SAFETY_BASES = ("yield", "ultimate")
+PER_BODY = "per_body"  # (the summary's basis when the study's bodies differ)
+
+
+def basis_title(basis):
+    """What a safety factor divides, in words."""
+    return {
+        "ultimate": "Ultimate tensile strength",
+        PER_BODY: "Per body (Study Materials)",
+    }.get(basis, "Yield strength")
 
 
 def settings(data=None):
@@ -300,6 +309,10 @@ LOADS = {
             "vector": [0.0, 0.0, -1.0],
             "per_entity": False,
             "flip": False,
+            # Fusion's Limit Target: only the circle of this radius (mm; 0: the whole face)
+            # about `point` on the picked face; for a force with a direction (vector)
+            "limit": 0.0,
+            "point": [0.0, 0.0, 0.0],
         },
         "built": True,
     },
@@ -346,6 +359,23 @@ LOADS = {
             "point": [0.0, 0.0, 0.0],
             "flip": False,
         },
+        "built": True,
+    },
+    "remote_moment": {
+        "title": "Remote Moment",
+        "targets": ("faces",),
+        # N mm about an axis through a point away from the model, carried to the faces: a pure
+        # moment turns the same wherever its axis stands, so no point is asked for
+        "options": {"magnitude": 1000.0, "vector": [0.0, 0.0, 1.0], "flip": False},
+        "built": True,
+    },
+    "hydrostatic": {
+        "title": "Hydrostatic Pressure",
+        "targets": ("faces",),
+        # the size is the fluid's density (kg/m3, water); it pulls along `vector` (down) and
+        # `point` is any point of its surface: density x 9.80665 m/s2 x depth, pushing into the
+        # faces, nothing above the surface
+        "options": {"magnitude": 1000.0, "vector": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 0.0]},
         "built": True,
     },
     # Global loads act on every body (and point mass) by its mass. A pick is only what gives
@@ -403,6 +433,14 @@ LOADS = {
     },
 }
 
+
+def hydrostatic_mpa(density, depth):
+    """The pressure (MPa) `depth` mm under the surface of a fluid of `density` kg/m3."""
+    return max(0.0, depth) * density * 1e-12 * GRAVITY
+
+
+GRAVITY = 9806.65  # mm/s2
+
 # Fusion's Local Mesh Control (SETUP > MANAGE): smaller (or larger) elements on picked faces,
 # edges or whole bodies, blending into the global size.
 MESH_CONTROLS = {
@@ -438,6 +476,8 @@ UNITS = {
     "magnitude:moment": "N mm",
     "magnitude:bearing": "N",
     "magnitude:remote_force": "N",
+    "magnitude:remote_moment": "N mm",
+    "magnitude:hydrostatic": "kg/m^3",
     "magnitude:linear_global": "mm/s^2",
     "size:local": "mm",
     "displacement": "mm",
@@ -460,6 +500,17 @@ NORMAL_NEEDS_FLAT = (
     "normal at the middle of the face's parameters, a direction that has nothing to do with "
     "the part). Give it a direction (vector); to push across a curved face everywhere use a "
     "Pressure, on a hole or shaft a Bearing Load."
+)
+LIMIT_NEEDS_DIRECTION = (
+    "Limit Target needs a direction: choose Direction Type Angle or Vector (as in Fusion)."
+)
+LIMIT_MISSES = (
+    "%s: the circle of its Limit Target does not touch the picked face. Give it a middle on the "
+    "face, or a bigger radius."
+)
+NOTHING_UNDER_WATER = (
+    "%s: the picked faces are all above the fluid's surface, so it pushes on nothing. Move the "
+    "surface point up, or check which way is down."
 )
 FORCE_ONE_KIND = (
     "a force shared by its picks needs picks of one kind: faces (shared by area), edges (by "
@@ -560,14 +611,33 @@ def check(category, kind, opts, picks, roles=None):
                 surfaces = surfaces[:1]
             if any(surface not in (None, "plane") for surface in surfaces):
                 problems.append("%s %s" % (title, NORMAL_NEEDS_FLAT))
-        if "point" in opts:
+        if kind == "hydrostatic" and _number_ok(magnitude) and magnitude < 0:
+            problems.append("Hydrostatic Pressure needs the fluid's density: more than 0.")
+        limit = opts.get("limit") if kind == "force" else None
+        if limit:
+            if not _number_ok(limit) or limit < 0:
+                problems.append("Limit Target needs a radius above 0 mm.")
+            if opts.get("direction") == "normal":
+                problems.append(LIMIT_NEEDS_DIRECTION)
+            if opts.get("per_entity") or len(picks) > 1 or any(e != "faces" for e, _s in picks):
+                problems.append("Limit Target works on one face: make a force for each place.")
+        if "point" in opts and (kind != "force" or limit):
             point = opts.get("point")
             if not (
                 isinstance(point, (list, tuple))
                 and len(point) == 3
                 and all(_number_ok(c) for c in point)
             ):
-                problems.append("%s needs its point: three numbers (mm)." % title)
+                problems.append(
+                    "%s needs %s: three numbers (mm)."
+                    % (
+                        title,
+                        {
+                            "hydrostatic": "a point of the fluid's surface",
+                            "force": "the middle of its circle",
+                        }.get(kind, "its point"),
+                    )
+                )
     if category == "constraint" and kind == "fixed":
         if not any(opts.get(axis) for axis in ("x", "y", "z")):
             problems.append("Fixed holds nothing with X, Y and Z all off: switch one on.")
@@ -1514,6 +1584,31 @@ def inp_loads_at(text, wanted):
     return out
 
 
+def reaction_moments(nodes, points, middles=None):
+    """{label: {"middle": [x, y, z], "moment": [3], "origin": [3]}}: the moment each
+    constraint's node forces make (split_reactions' `nodes`), about the middle of what it
+    holds and about the origin, N mm. `middles`: {label: [x, y, z]} of the held faces; without
+    one it is the mean of the nodes, which lies beside the middle when the mesh is finer on one
+    side (100 N on a post read 14 N mm too much)."""
+    out = {}
+    for label, forces in nodes.items():
+        known = [n for n in forces if n in points]
+        if not known:
+            continue
+        middle = (middles or {}).get(label) or [
+            sum(points[n][k] for n in known) / len(known) for k in range(3)
+        ]
+        about, origin = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+        for n in known:
+            p, f = points[n], forces[n]
+            for total, arm in ((about, _sub(p, middle)), (origin, p)):
+                turn = _cross(arm, f)
+                for k in range(3):
+                    total[k] += turn[k]
+        out[label] = {"middle": middle, "moment": about, "origin": origin}
+    return out
+
+
 def node_forces_from_dat(text, set_name, steps=1):
     """{node: [fx, fy, fz]} of CalculiX's table "forces (fx,fy,fz) for set NAME and time ..."
     in a .dat file (*NODE PRINT ... RF without totals; the last one printed, or the last
@@ -1549,7 +1644,7 @@ def node_forces_from_dat(text, set_name, steps=1):
     return out
 
 
-def split_reactions(forces, applied, held, project=()):
+def split_reactions(forces, applied, held, project=(), nodes=None):
     """{label: [fx, fy, fz]}: the force each constraint takes. forces: CalculiX's RF at the
     held nodes (the whole external force at a node: the reaction plus the loads acting right
     there), applied: the loads acting right at them (inp_loads_at), held: {node: [(label,
@@ -1559,9 +1654,19 @@ def split_reactions(forces, applied, held, project=()):
     by two: half each), so no reaction is counted twice (CalculiX's totals over node sets
     counted a shared node's whole reaction in every set). `project`: nodes whose force is
     taken along their held directions only, even with one constraint (a Sliding contact's
-    equation puts its own force on a node there)."""
+    equation puts its own force on a node there). `nodes`: a dict that gets each constraint's
+    force node by node ({label: {node: [fx, fy, fz]}}), for the moments they make."""
     project = set(project)
     out = {}
+
+    def give(label, node, part):
+        acc = out.setdefault(label, [0.0, 0.0, 0.0])
+        there = None if nodes is None else nodes.setdefault(label, {}).setdefault(node, [0.0] * 3)
+        for k in range(3):
+            acc[k] += part[k]
+            if there is not None:
+                there[k] += part[k]
+
     for node, owners in held.items():
         f = forces.get(node)
         if f is None or not owners:
@@ -1573,9 +1678,7 @@ def split_reactions(forces, applied, held, project=()):
             if label not in labels:
                 labels.append(label)
         if len(labels) == 1 and node not in project:
-            acc = out.setdefault(labels[0], [0.0, 0.0, 0.0])
-            for k in range(3):
-                acc[k] += r[k]
+            give(labels[0], node, r)
             continue
         # the held directions, parallel ones merged (with every label that holds them)
         dirs = []
@@ -1596,9 +1699,7 @@ def split_reactions(forces, applied, held, project=()):
         alpha = _least_squares([u for u, _l in dirs], r)
         for (u, owners_of), amount in zip(dirs, alpha):
             for label in owners_of:
-                acc = out.setdefault(label, [0.0, 0.0, 0.0])
-                for k in range(3):
-                    acc[k] += amount * u[k] / len(owners_of)
+                give(label, node, [amount * c / len(owners_of) for c in u])
     return out
 
 
@@ -1808,6 +1909,27 @@ def bends_that_far(moved, strain, size):
     if not (math.isfinite(moved) and math.isfinite(strain)) or strain <= 0:
         return False
     return moved <= 1.0e4 * strain * size
+
+
+MOVES_SOME, MOVES_FAR = 0.1, 0.2  # of the model's size (a cantilever's tip: 1 % and 4 % off)
+
+
+def moves_far(moved, size):
+    """(why these results are not to be trusted, a remark), either "": a linear study works out
+    every force and arm on the shape before it bends. The tip of a long strip "went" 107 mm
+    down on a length of 300 and no word was said."""
+    if not moved or not size or not math.isfinite(moved) or moved <= MOVES_SOME * size:
+        return "", ""
+    share = "%s mm, %.0f %% of its size" % (fmt(moved), 100.0 * moved / size)
+    if moved > MOVES_FAR * size:
+        return (
+            "The model moves %s: a linear study is wrong for so much movement (it keeps the "
+            "loads and the shape as they were before it bent). Check the size of the loads and "
+            "the thickness; the real part moves differently." % share
+        ), ""
+    return "", (
+        "The model moves %s: a linear study is a few per cent off for that much movement." % share
+    )
 
 
 OVERLOADED = (
@@ -2325,7 +2447,7 @@ def precheck(summary):
 
     `summary`: {"bodies": [names], "materials": {body: (material name, props)},
     "constraints": [(kind, picks count, suppressed)], "loads": [...], "gravity": bool,
-    "safety_basis", "lost": [item labels whose picks are gone], "loose": [bodies held by
+    "safety_basis", "bases": {body: its own basis}, "lost": [item labels whose picks are gone], "loose": [bodies held by
     nothing], "overlaps": [(body, body, volume mm3)], "twice": [(item, item)] constrained on
     the same face, "remove_rigid": bool, "order": "parabolic" | "linear", "mesh_nodes": about
     how many nodes the mesh gets, "moved": a constraint pushes a face some distance, "held_loads": [load labels] only on faces held completely}"""
@@ -2345,7 +2467,7 @@ def precheck(summary):
                     "choose another study material, or switch gravity off." % (body, name),
                 )
             )
-        basis = summary.get("safety_basis", "yield")
+        basis = (summary.get("bases") or {}).get(body) or summary.get("safety_basis", "yield")
         if strength(props, basis) is None:
             out.append(
                 (

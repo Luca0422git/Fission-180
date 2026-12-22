@@ -99,8 +99,8 @@ again) runs in the docs runner.
   Adaptive refinement judges the active case. Engine checks: a cantilever's two cases
   against beam theory (0.3 % each), gravity per case (rho g L in one case, only the pull in
   the other), a report with both cases' loads and reactions.
-- **Hydrostatic pressure, Remote Moment, Remote constraint**: not built (research 9.1 "Later").
-  A remote moment is the same as a Moment on the faces for a deformable link.
+- **Remote constraint**: not built (research 9.1 "Later"). Hydrostatic Pressure, Remote Moment and
+  Limit Target are (`docs/fission180/dev/hunt-reports/simulation-depth.md`).
 - **Moment on several faces**: Fusion's sources disagree (shared vs per face, research 10 Q8);
   Fission 180 shares it about the faces' common middle by default and offers per entity.
 - **Mesh settings without a Gmsh equivalent**: the adjacent size ratio only shapes how local
@@ -174,7 +174,7 @@ G = guess (the Fission 180 choice when the sources are silent).
 | S22 | Browser: Simulation Model, the study (Study Materials, Load Case with Constraints and Loads and Gravity, Contacts, Mesh, Results); Clone Study; Edit / Suppress / Delete; double-click | Same tree (bodies under the model, with Exclude from Study / Include in Study); Activate, Settings, Clone Study, Rename, Delete on a study; Edit (bold), Suppress / Unsuppress, Rename, Delete on an item; double-click: activate a study, edit an item, open Study Materials / Gravity / Contact Manager / Mesh settings / Results; Delete and F2 keys (several rows picked with Ctrl are deleted together, one undo step); a click on a constraint's or load's row lights up what it is on, and a new Structural Constraints / Loads dialog does not start on those faces (only on faces picked in the view); deleting a study whose mesh shows hides it first, so Undo brings it back unshown | A[28] A[46] A[45]; G (mem) |
 | S23 | Undo | Adding, editing, deleting, suppressing, renaming items; settings; materials; gravity; studies (new, clone, delete): one undo step each; Esc / Cancel leave nothing; a solve or a mesh is never in the undo history | outline 2.2 |
 | S24 | A model not held enough fails | CalculiX's "singular" error turns into the engine's sentence; a solve that "worked" with the model moving more than half its size (a mechanism) is not shown as results: the progress says it is not held enough | A[41]; outline 0.8 |
-| S25 | SETUP groups in workflow order (STUDY, SIMPLIFY, MATERIALS, CONSTRAINTS, LOADS, CONTACTS, DISPLAY, MANAGE, SOLVE, INSPECT, SELECT), each with its big button | Same order and members (research 9.2); every group shows a big button; the command not built (Manual Contacts) is greyed with its sentence; original icons for every entry; on / off buttons (Ux, Uy, Uz, Flip Direction, Body Selection) look on when on | A[4]; G (mem) for the order |
+| S25 | SETUP groups in workflow order (STUDY, SIMPLIFY, MATERIALS, CONSTRAINTS, LOADS, CONTACTS, DISPLAY, MANAGE, SOLVE, INSPECT, SELECT), each with its big button | Same order and members (research 9.2); every group shows a big button; original icons for every entry; on / off buttons (Ux, Uy, Uz, Flip Direction, Body Selection) look on when on | A[4]; G (mem) for the order |
 | S26 | Every value field takes a unit override; Simulation follows the document's units (Document Settings > Units) | Same: the fields, the browser's texts, Load Case Attributes, Study Materials' properties and the mesh / contact lengths show N, MPa, N mm and the design's length in a metric design (N m in metres), lbf, psi, lbf in and inches in an inch design (lbf ft and feet in feet); a bare number is in the unit shown, a typed unit wins; the engine keeps N, MPa, mm, and a field left unchanged keeps its exact value | A[23] A[67] F[99] |
 | S27 | In Simulation the right-click marking menu offers the setup's commands; the design's keys do nothing (the design is changed in Design) | The marking menu's ring: Repeat (the last setup command only), Study Materials, Structural Loads, Undo, Structural Constraints, Pre-check, Solve, Settings (OK / Cancel while a dialog is open); its list: Redo, Generate Mesh, Local Mesh Control, DOF View, Hide / Show All / Fit / Look At, orbit centre. Delete, E, Q, F, H, M, J, A, Ctrl+C / Ctrl+V, Ctrl+B and the sketch keys are off while SIMULATION shows (Delete made a Delete Face step from a face picked in the view); the browser still deletes a study item with Delete | G (mem); outline 2.2 |
 | S28 | A load or constraint whose faces were removed is flagged (Load Case Attributes' status icon) | The browser row is marked with "Lost what it was on: edit it and pick again", the pre-check is red, Load Case Attributes says "Lost its faces"; Edit shows the picks as the design is now (a face the engine found again by its shape, under its new name), leaves out the gone ones and says how many to pick again | A[28] |
@@ -208,15 +208,9 @@ G = guess (the Fission 180 choice when the sources are silent).
   "Simplify" below for what is).
 - **Load cases**: New / Clone / Rename / Delete / Activate from the Load Case row's right-click
   menu (double-click activates); the SETUP commands add to the active case; gravity is shared.
-- **Safety factor basis per body**: Fusion chooses it per row of Study Materials; the engine
-  keeps one basis per study, so the dialog has one Safety Factor choice under the table.
-- **Manual contacts** (contacts between faces that do not touch): greyed with a sentence.
+- **Manual Contacts** joins two whole bodies wherever they meet, not two single faces.
   The contact types themselves are in Automatic Contacts and the Contact Manager.
-- **Limit Target** (a force on a circle inside the face) is not in the Structural Loads dialog
-  (the engine loads whole faces); Remote Moment, Hydrostatic Pressure and the Remote constraint
-  are listed greyed with a sentence. An Angle direction is worked out from the face's normal
-  when OK is pressed: a later design change that turns the face does not turn the load (Normal
-  does follow the face).
+- The Remote constraint is listed greyed with a sentence.
 - The Job Status list of earlier solves covers this session only (Fusion's cloud keeps its
   jobs). What Fusion's Repair opens is not known (research 3.10 names the button only):
   Fission 180's goes to the first thing that stops the solve.
@@ -385,8 +379,8 @@ and 3rd principal stress; where the plot opens was not found).
   own colouring of iso-surfaces was not found); several values at once are not offered.
 - **Solver Data**: CalculiX's own output (its log) is not kept by the engine, so it is not shown;
   the timings, mesh statistics and the engine's messages are.
-- **Reaction Moment** (a result type in Fusion's list): the engine reports the force each
-  constraint takes (Reaction Force, its tags and the report's table), not the moment.
+- **Reaction Moment** (a result type in Fusion's list): in the Reaction Force window, about the
+  middle of what each constraint holds; not a plot of its own.
 - **Convergence Plot's place**: where Fusion opens its convergence plots was not found;
   Fission 180 puts it in RESULT TOOLS (greyed for a study solved without adaptive refinement).
 - **The legend's place** (top left of the 3D view) and the safety factor's colours (0 .. 15,

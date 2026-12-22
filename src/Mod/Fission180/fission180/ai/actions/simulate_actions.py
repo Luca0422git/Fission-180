@@ -234,8 +234,10 @@ def add_load(ctx, args):
         opts["per_entity"] = bool(args.get("per_entity", False))
     if "vector" in args:
         opts["vector"] = [float(c) for c in args["vector"]]
-    if kind == "remote_force":
+    if "point" in args:
         opts["point"] = [float(c) for c in args["point"]]
+    if "limit" in args:
+        opts["limit"] = float(args["limit"])
     item, study, text, where = _add(ctx, args, "load", kind, opts)
     return bridge_core.result(
         "Done: %s %r (id %r) in %s, on %s." % (text, item.Label, item.Name, study.Label, where)
@@ -279,7 +281,7 @@ def set_study_material(ctx, args):
     def work():
         sim.set_study_material(study, body, key)
         if args.get("safety_basis"):
-            sim.set_settings(study, {"safety_basis": args["safety_basis"]})
+            sim.set_body_basis(study, body, args["safety_basis"])
 
     try:
         ctx.change(work)
@@ -287,7 +289,7 @@ def set_study_material(ctx, args):
         raise UserError(str(exc))
     name, props, source = sim.study_material(study, body)
     row = _material_row(name, props, source)
-    row["safety_basis"] = sim.settings(study)["safety_basis"]
+    row["safety_basis"] = sim.body_basis(study, body)
     return json_result(
         row, "Done: %s is %s in %s (units MPa, kg/m3)." % (body.Label, name, study.Label)
     )
@@ -404,7 +406,7 @@ def study_settings(ctx, args):
             for a, b, _k in sim.contacts(study)
         ],
         "thin_walls": s["mesh"]["thin_walls"],
-        "safety_basis": s["safety_basis"],
+        "safety_basis": sim.study_basis(study),
         "keep_results": s["keep_results"],
         "adaptive_refinement": s["adaptive"]["level"],
         "local_mesh_controls": [i.Label for i in sim.items(study, "mesh")],
@@ -481,6 +483,14 @@ def precheck_study(ctx, args):
         "cannot solve": "it cannot solve yet",
     }[verdict]
     return json_result(out, "%s: %s." % (study.Label, words))
+
+
+def _doubted(summary, verdict):
+    """The sentence of a solve whose loads and reactions do not add up starts with that."""
+    from ... import simulation_balance
+
+    doubt = simulation_balance.sentence(summary.get("balance")) or summary.get("moves_far")
+    return "NOT TO BE TRUSTED YET: %s As it was solved: %s" % (doubt, verdict) if doubt else verdict
 
 
 def _verdict(stats, bodies_out, target):
@@ -676,6 +686,7 @@ def solve_study(ctx, args):
     summary = job.summary
     stats = summary["stats"]
     low, body, at, verdict = _verdict(stats, summary.get("bodies"), 2.0)
+    verdict = _doubted(summary, verdict)
     vm = stats.get("von_mises", {})
     disp = stats.get("displacement", {})
     text = (
@@ -739,6 +750,7 @@ def study_results(ctx, args):
             "max_at": st.get("max_at"),
         }
     low, body, at, verdict = _verdict(summary["stats"], summary.get("bodies"), target)
+    verdict = _doubted(summary, verdict)
     out = {
         "study": study.Label,
         "id": study.Name,
@@ -749,6 +761,8 @@ def study_results(ctx, args):
         "results": results,
         "bodies": summary.get("bodies", {}),
         "reactions": summary.get("reactions", {}),
+        "loads_total": (summary.get("balance") or {}).get("loads"),
+        "loads_arrived": (summary.get("balance") or {}).get("ok"),
         **({"bolts": summary["bolts"]} if summary.get("bolts") else {}),
         "mesh": summary.get("mesh", {}),
         "safety_basis": summary.get("safety_basis"),
@@ -1254,7 +1268,10 @@ def _item_row(item):
     """A constraint, load or mesh control as Load Case Attributes lists it."""
     sim = _sim()
     data = sim.item_data(item)
-    options = {k: v for k, v in data["options"].items() if v is not None}
+    options = dict(data["options"])
+    if sim.direction_angles(item, options):
+        options["vector"] = sim.current_options(item)["vector"]
+    options = {k: v for k, v in options.items() if v is not None}
     return {
         "id": item.Name,
         "label": item.Label,

@@ -466,6 +466,11 @@ def make_way_for(name):
             warn("%s with a dialog open: %s" % (name, exc))
     if name == "Std_Undo" and _undo_would_leave_sketch():
         return False
+    if name == "Std_Undo":
+        from . import workspace_switch
+
+        if workspace_switch.undo_is_the_designs():
+            return False
     if name in NOTHING_TO and not _active(cmd):
         # (wave 7, sketch-a) Undo or Redo with nothing to take back or bring back: it never
         # ends what is open to "make way". Ctrl+Y pressed once too often inside a sketch
