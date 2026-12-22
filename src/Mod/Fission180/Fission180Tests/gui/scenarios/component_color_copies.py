@@ -150,11 +150,29 @@ def c_cycled():
         drawn(S["copy"]) == drawn(S["arm"]) != S["second"],
         (drawn(S["arm"]), drawn(S["copy"])),
     )
+
+
+# -- D --------------------------------------------------------------------------------------------
+def d_delete():
+    """Another component goes: the ones made after it keep their colours (they moved on)."""
+    S["pin"] = box_in("Pin", "PinBody", (80, 0, 0))
+    S["pin_colour"] = drawn(S["pin"])
+    d = doc()
+    base = S.pop("base")
+    names = [o.Name for o in base.OutListRecursive if o.InListRecursive.count(base)] + [base.Name]
+    d.openTransaction("Delete")
+    for name in names:
+        if d.getObject(name) is not None:
+            d.removeObject(name)
+    d.commitTransaction()
+    d.recompute()
+    h.check("D Pin keeps its colour", drawn(S["pin"]) == S["pin_colour"], drawn(S["pin"]))
     h.check("no pop-ups", not h.popups(), h.popups())
 
 
 h.run(
     "component_color_copies",
-    [setup, a_colors, a_check, b_cycle, b_cycled, b_undone, b_redone, c_cycle, c_cycled],
+    [setup, a_colors, a_check, b_cycle, b_cycled, b_undone, b_redone, c_cycle, c_cycled]
+    + [d_delete],
     paced_by="state",
 )
