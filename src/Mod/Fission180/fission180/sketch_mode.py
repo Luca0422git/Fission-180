@@ -36,7 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, theme, warn
-from . import sketch_geometry
+from . import sketch_geometry, sketch_solved
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -1313,6 +1313,7 @@ class SketchSession:
         self.drag_from = None  # the curves as a press found them (_empty_drag)
         self.editor = None
         self.palette = None
+        self.leaving = False  # Finish Sketch is closing it (finish_sketch)
         self.last_press = None
         self._drawing_cursor = False  # what the view's cursor said last (drawing_cursor)
         self.undo_steps = 0  # steps of the undo list made in this sketch (_count_undo)
@@ -1444,6 +1445,15 @@ class SketchSession:
 
     def _refreshed(self):
         if self.closed:
+            return
+        if self.leaving:  # (Finish Sketch: what is drawn in the open sketch is gone in a moment)
+            from . import sketch3d, sketch_dimension_names
+
+            try:
+                sketch3d.follow_sketch(self.sketch)
+            except Exception as exc:
+                warn("3D Sketch: %s" % exc)
+            sketch_dimension_names.keep(self.sketch)
             return
         try:
             self.shading.update()
@@ -3520,9 +3530,40 @@ def delete_in_sketch():
 
             commands.tell("A curve's own point goes with its curve: click the curve, then Delete.")
             return
+        if _delete_in_big():
+            return
         Gui.runCommand("Std_Delete")
     except Exception as exc:
         warn("Delete: %s" % exc)
+
+
+def _delete_in_big():
+    """Delete in a sketch of many curves as the other sketch tools work: the sketch is solved
+    once and the design waits for Finish Sketch. FreeCAD's Delete solves it twice and then
+    recomputes the whole design (6 s for one line among 1000). True when it is done."""
+    sketch = editing_sketch()
+    if sketch is None or sketch.GeometryCount < sketch_solved.BIG:
+        return False
+    names = []
+    for sel in Gui.Selection.getSelectionEx():
+        if sel.Object is not sketch:
+            return False
+        names += [n.rsplit(".", 1)[-1] for n in sel.SubElementNames]
+    if not names or any(n.startswith("External") for n in names):
+        return False
+    if _picks(sketch, names).projected:
+        return False
+    doc = sketch.Document
+    Gui.Selection.clearSelection()  # (its names stop being right as things go)
+    doc.openTransaction("Delete")
+    try:
+        _delete_rest(sketch, names)
+        sketch_solved.solve(sketch)
+    except Exception:
+        transactions.close(doc, abort=True)
+        raise
+    transactions.close(doc)
+    return True
 
 
 def _only_the_origin():
@@ -3727,7 +3768,7 @@ def _delete_rest(sketch, names):
             sketch.delConstraintOnPoint(*point)
     curves = [geo for geo in sorted(picks.curves) if geo < len(sketch.Geometry)]
     if curves:
-        sketch.delGeometries(curves)
+        sketch.delGeometries(curves, True)  # (the caller solves)
     return picks.projected
 
 
@@ -4110,7 +4151,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         geometry = sketch_geometry.snapshot(sketch)
         try:
             sketch.setDatum(self.index, q)
-            if sketch.solve() != 0:
+            if sketch_solved.solve(sketch) != 0:
                 raise ValueError(CONFLICT)
         except Exception:
             if list(sketch.ConflictingConstraints):
@@ -4338,7 +4379,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                     parameters.set_expression(self.sketch, path, None)
                 scaled = self._scale_at_first(q)
                 self._set_number(q)
-            if self.sketch.solve() != 0:
+            if sketch_solved.solve(self.sketch) != 0:
                 raise ValueError(CONFLICT)
             if not scaled:
                 held = ctools.fixes_moved(self.sketch, geometry)
@@ -4972,7 +5013,15 @@ def finish_sketch():
         warn("finish sketch: %s" % exc)
     _state["polygon"] = None
     label = sketch.Label
-    commands.leave_edit()
+    if session is not None:
+        session.leaving = True
+    try:
+        commands.leave_edit()
+    finally:
+        if session is not None:
+            session.leaving = False
+            if not session.closed:
+                session._refresh.start()  # (it did not close after all: drawn again)
     try:
         Gui.Selection.clearSelection()
     except Exception:

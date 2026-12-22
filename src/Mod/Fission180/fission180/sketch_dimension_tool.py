@@ -35,6 +35,7 @@ Never lets an exception out of an event handler (warn() and carry on).
 import math
 
 from . import log, sketch_at_hand, warn
+from . import sketch_solved
 from . import sketch_build as build
 from . import sketch_constrain_core as ccore
 from . import sketch_constrain_tools as ctools
@@ -655,7 +656,7 @@ class Dimension(draw.DrawTool):
                     if sketch_geometry.moved(sketch, geometry):
                         # (the moment it was driving moved a very tight sketch)
                         sketch_geometry.restore(sketch, geometry)
-                    if sketch.solve() != 0:
+                    if sketch_solved.solve(sketch) != 0:
                         raise ValueError("the sketch does not solve with it")
                 driven = outcome.culprits
             if spec.label is not None:
@@ -757,7 +758,7 @@ def toggle_driven(sketch, indices):
             c = sketch.Constraints[index]
             if c.Driving:
                 sketch.setDriving(index, False)
-                sketch.solve()
+                sketch_solved.solve(sketch)
                 changed += 1
                 continue
             held = ctools._all_fixed(sketch, [c])
@@ -784,7 +785,7 @@ def toggle_driven(sketch, indices):
                             culprits = sorted(set(culprits) | set(found))
                     text, _count = explain.words(sketch, culprits)
                     sketch.setDriving(index, False)
-                    sketch.solve()
+                    sketch_solved.solve(sketch)
                     said.append(
                         "It stays driven: that size is already set by %s."
                         % (text or "other dimensions and constraints")

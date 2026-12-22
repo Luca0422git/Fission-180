@@ -21,6 +21,7 @@ ends the tool (as Esc, Enter or OK in the right-click menu do). They have no val
 """
 
 from . import log, warn
+from . import sketch_solved
 from . import transactions
 from . import sketch_build as build
 from . import sketch_draw as draw
@@ -131,12 +132,12 @@ class _CurveTool(draw.DrawTool):
         try:
             changed = work()
             if changed:
-                sketch.solve()
+                sketch_solved.solve(sketch)
         except Exception as exc:
             transactions.close(doc, abort=True)
             self._applying = False
             try:
-                sketch.solve()
+                sketch_solved.solve(sketch)
             except Exception:
                 pass
             warn("%s: %s" % (self.title, exc))
@@ -145,7 +146,7 @@ class _CurveTool(draw.DrawTool):
             transactions.close(doc)
         else:
             transactions.close(doc, abort=True)
-            sketch.solve()  # (the solver may hold what was just taken back)
+            sketch_solved.solve(sketch)  # (the solver may hold what was just taken back)
         self._applying = False
         self._geometry = None
         if changed:
@@ -224,7 +225,7 @@ class Trim(_CurveTool):
             self.drag_from = None
             self.drag_refused = True
             self._geometry = None
-            self.sketch.solve()
+            sketch_solved.solve(self.sketch)
             self.preview.clear()
             self.say("Trim: %s." % exc)
             return
@@ -278,7 +279,7 @@ class Trim(_CurveTool):
             self._applying = False
             if self.drag_trimmed:
                 transactions.close(self.doc)
-                self.sketch.solve()
+                sketch_solved.solve(self.sketch)
                 log("Trim: %d piece(s) removed by dragging" % self.drag_trimmed)
                 self.counted(self.drag_trimmed)
             else:
@@ -635,7 +636,7 @@ def _flagged(sketch, partly=True):
 
 def _health(sketch):
     """(solve code, flagged constraints) after a solve (sketch_trim_core.join_fits)."""
-    code = sketch.solve()
+    code = sketch_solved.solve(sketch)
     return code, _flagged(sketch)
 
 
@@ -687,7 +688,7 @@ def _join(sketch, geo, pos, joins):
         sketch.delConstraint(index, True)
         if removed:
             sketch.addConstraint(removed)
-    sketch.solve()
+    sketch_solved.solve(sketch)
     log("Trim: the new end of curve %d is left free: no tie to the curves there fits" % geo)
     return None
 
@@ -940,7 +941,7 @@ def extend_end(sketch, geo, pos, point, other, increment):
             new.setParameterRange(first, last + increment)
     corner = g.StartPoint if pos == START else g.EndPoint
     before = snapshot(sketch, skip={geo})
-    sketch.solve()
+    sketch_solved.solve(sketch)
     flagged = len(_flagged(sketch, partly=False))
     met = sketch.Geometry[other] if other >= 0 else list(sketch.ExternalGeo)[-other - 1]
     joins = [(other, p) for p, q in _ends(met) if (q - target).Length < EXACT] + [(other, 0)]
@@ -957,7 +958,7 @@ def extend_end(sketch, geo, pos, point, other, increment):
         if not tcore.join_fits(index, health, _health(sketch)):
             sketch.delConstraint(index, True)
     _join(sketch, geo, pos, joins)
-    code = sketch.solve()
+    code = sketch_solved.solve(sketch)
     if code != 0 or len(_flagged(sketch, partly=False)) > flagged:
         raise SplineEditError("the constraints on this curve do not let it grow")
     now = sketch.Geometry[geo]
@@ -1099,19 +1100,19 @@ def _held_on(sketch, loose, anchor):
     kind = _hold_kind(sketch.Geometry[loose])
     if kind is None or kind != _hold_kind(sketch.Geometry[anchor]):
         return False
-    sketch.solve()
+    sketch_solved.solve(sketch)
     dof = sketch.DoF
     held = True
     for spec in tcore.hold_ties(kind, loose, anchor):
         index = sketch.addConstraint(_hold_constraint(spec))
         try:
-            sketch.solve()
+            sketch_solved.solve(sketch)
             held = sketch.DoF >= dof
         finally:
             sketch.delConstraint(index, True)
         if not held:
             break
-    sketch.solve()
+    sketch_solved.solve(sketch)
     return held
 
 
@@ -1159,7 +1160,7 @@ def _hold(sketch, loose, anchor):
             made.append(spec[0])
             continue
         sketch.delConstraint(index, True)
-    sketch.solve()
+    sketch_solved.solve(sketch)
     return made
 
 
@@ -1181,7 +1182,7 @@ def _keep_twins_on(sketch, held, pieces):
             for b in left_j:
                 if a == b or not build.overlaps(sketch.Geometry[a], sketch.Geometry[b]):
                     continue
-                sketch.solve()
+                sketch_solved.solve(sketch)
                 try:
                     free = {g for g, _pos in sketch.getGeometryWithDependentParameters()}
                 except Exception:
@@ -1281,11 +1282,11 @@ def _trim_piece(sketch, geo, point):
                 for gid in (_geometry_id(sketch, i) for i in range(sketch.GeometryCount))
                 if gid not in known
             ]
-    sketch.solve()
+    sketch_solved.solve(sketch)
     _keep_twins_on(sketch, held, pieces)
     for k, ids in pieces.items():
         _helpers_after(sketch, kept[k], ids)
-    sketch.solve()
+    sketch_solved.solve(sketch)
     moved = moved_curves(sketch, before)
     if moved:
         raise TrimRefused(
@@ -1354,7 +1355,7 @@ def trim_at(sketch, point, tol=1e-3):
     geo = pick_curve(sketch, point, tol)
     if geo is None:
         raise TrimRefused("no curve passes through [%g, %g]" % (point[0], point[1]))
-    sketch.solve()  # (trim_piece compares with what the last solve flagged)
+    sketch_solved.solve(sketch)  # (trim_piece compares with what the last solve flagged)
     group = [geo] + twins(sketch, geo, point)
     ids = [_geometry_id(sketch, i) for i in group]  # (a curve cut back keeps its id, not its tag)
     old = dict(zip(ids, group))
@@ -1632,7 +1633,7 @@ def _align_again(sketch, geo, loose):
         except Exception as exc:
             warn("the %s of curve %d not tied again: %s" % (role, geo + 1, exc))
     if tied:
-        sketch.solve()
+        sketch_solved.solve(sketch)
         log("curve %d: its %s tied to it again" % (geo + 1, ", ".join(sorted(tied))))
     return tied
 
@@ -1654,7 +1655,7 @@ def keeping_helpers(sketch, geo, change):
         if gid not in known
     ]
     _helpers_after(sketch, before, pieces)
-    sketch.solve()
+    sketch_solved.solve(sketch)
     return result
 
 
@@ -1707,7 +1708,7 @@ def _restore_helper_ties(sketch, geo, ties):
     kept = 0
     try:
         single = {role: ids[0] for role, ids in dh.aligned_to(sketch, geo).items() if len(ids) == 1}
-        sketch.solve()
+        sketch_solved.solve(sketch)
         flagged = len(_flagged(sketch, partly=False))
         for con, slots, expression in ties:
             refs = []
@@ -1726,10 +1727,10 @@ def _restore_helper_ties(sketch, geo, ties):
                 continue
             con.First, con.Second, con.Third = refs
             index = sketch.addConstraint(con)
-            sketch.solve()
+            sketch_solved.solve(sketch)
             if len(_flagged(sketch, partly=False)) > flagged:
                 sketch.delConstraint(index)
-                sketch.solve()
+                sketch_solved.solve(sketch)
                 warn("%s not kept: it no longer fits the sketch" % what.strip())
                 continue
             if expression:
