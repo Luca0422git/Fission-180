@@ -210,7 +210,7 @@ def _deep_pass(op, removed):
         return ""
     return (
         "%s cuts %s mm deep in one pass and its tool's stepdown is %s mm: Multiple Depths "
-        "(passes.multiple_depths) takes it in steps." % (op.Label, core.fmt(depth), core.fmt(step))
+        "(Passes tab) takes it in steps." % (op.Label, core.fmt(depth), core.fmt(step))
     )
 
 

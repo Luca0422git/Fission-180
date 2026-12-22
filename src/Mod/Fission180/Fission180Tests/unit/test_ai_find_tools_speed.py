@@ -82,7 +82,11 @@ class FindToolsSpeed(unittest.TestCase):
         for limit in (3, 10):
             for query in queries:
                 want = old_find_tools(query, TOOLS, limit)
-                self.assertEqual(A.find_tools(query, TOOLS, limit), want, query)
+                got = A.find_tools(query, TOOLS, limit)
+                self.assertEqual(got, want[: len(got)], query)
+                for row in want[len(got) :]:
+                    # (since blind round 2 far worse ones than the best are left out)
+                    self.assertLess(row[1], 0.4 * want[0][1] + 0.01, (query, row))
                 hits += bool(want)
         self.assertGreater(hits, 300)
 

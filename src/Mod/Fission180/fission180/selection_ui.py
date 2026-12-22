@@ -2271,6 +2271,7 @@ class _ViewFilter(QtCore.QObject):
         self.timer = QtCore.QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self._long_press)
+        self.due, self.looked = 0.0, False  # when it should come (perf_counter), the last part
         self.last_escape = 0.0
 
     # -- dispatch ------------------------------------------------------------------------
@@ -2355,7 +2356,7 @@ class _ViewFilter(QtCore.QObject):
             seconds = App.ParamGet(VIEW_PARAMS).GetFloat("LongPressTimeout", core.LONG_PRESS_S)
         except Exception:
             seconds = core.LONG_PRESS_S
-        self.timer.start(int(max(0.2, seconds) * 1000))
+        self._hold_for(max(0.2, seconds) - core.LOOK_AGAIN_S, False)
         return False  # FreeCAD and the handles get the press as always
 
     # -- move ----------------------------------------------------------------------------
@@ -2767,10 +2768,17 @@ class _ViewFilter(QtCore.QObject):
             self.busy = False
 
     # -- the long press ------------------------------------------------------------------
+    def _hold_for(self, seconds, looked):
+        self.due, self.looked = time.perf_counter() + seconds, looked
+        self.timer.start(int(seconds * 1000))
+
     def _long_press(self):
         try:
             press = self.press
             if press is None or press.boxing or press.cancelled or press.listed:
+                return
+            if core.look_again(self.looked, self.due, time.perf_counter()):
+                self._hold_for(core.LOOK_AGAIN_S, True)  # (a waiting release is read first)
                 return
             gl = press.gl
             view = _view_for(gl)
@@ -3538,14 +3546,20 @@ class SelectOtherCommand(_Command):
         view = _active_view()
         if view is None:
             return
+        from . import marking_menu
+
         gl = view.graphicsView().viewport()
-        global_pos = pointer.global_pos()
+        global_pos = marking_menu.asked_at() or pointer.global_pos()
         pos = gl.mapFromGlobal(global_pos)
         if not gl.rect().contains(pos):
             pos = gl.rect().center()
             global_pos = gl.mapToGlobal(pos)
         if not show_select_other(
-            gl, QtCore.QPointF(pos), global_pos, "add" if _in_dialog() else "replace"
+            gl,
+            QtCore.QPointF(pos),
+            global_pos,
+            "add" if _in_dialog() else "replace",
+            marking_menu.asked_spot(),
         ):
             _tell("Nothing under the pointer to choose from.")
 

@@ -11,12 +11,14 @@ Fusion's Manual Explode: each picked component moves `distance` mm (times scale)
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `storyboard` | string |  |  |  | the storyboard's name (default: the active one) |
 | `at` (required) | number | mm |  | >= 0 | where the playhead stands (seconds; 0 = the scratch zone) |
 | `picks` (required) | array of objects |  |  | at least 1 item(s) | the components and their directions |
-| `distance` (required) | number or string |  |  | > 0 | how far each moves (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` (required) | number or string |  |  | > 0 | how far each moves (mm) |
 | `scale` | number |  | `1.0` | > 0 | the Explosion Scale: multiplies the distance |
 | `sequential` | boolean |  | `false` |  | one after another instead of all at once |
 | `trails` | boolean |  |  |  | trail lines on (true) or off (false) for the moved components |

@@ -576,6 +576,14 @@ class Steps(unittest.TestCase):
         steps = tools_core.to_steps("set_parameter", {"name": "w", "value": "d / 4"}, "x")
         self.assertEqual(steps, [{"op": "parameter", "name": "w", "value": "d / 4"}])
 
+    def test_several_parameters_in_one_unit(self):
+        """(2026-12-22) `unit` with `parameters` was refused without naming it."""
+        args = {"parameters": {"w": 2, "gap": "w / 4"}, "unit": "in"}
+        steps = tools_core.to_steps("set_parameter", args, "x")
+        self.assertEqual([(s["name"], s["unit"]) for s in steps], [("w", "in"), ("gap", "in")])
+        problems = tools_core.validate("set_parameter", {"parameters": {"w": 2}, "comment": "x"})
+        self.assertIn("comment cannot go with parameters", " ".join(problems))
+
     def test_arguments_are_copied(self):
         args = copy.deepcopy(VALID["fillet"])
         step = tools_core.to_steps("fillet", args, "f1")[0]

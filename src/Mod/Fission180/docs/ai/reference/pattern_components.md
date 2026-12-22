@@ -11,6 +11,8 @@ Pattern a whole component (its copies are linked instances, as Fusion's): kind r
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `component` (required) | string |  |  |  | the component |
@@ -20,8 +22,8 @@ Pattern a whole component (its copies are linked instances, as Fusion's): kind r
 | `direction2` | `X` \| `Y` \| `Z` |  |  |  |  |
 | `quantity` | integer | count | `2` | >= 1 |  |
 | `quantity2` | integer | count |  | >= 1 |  |
-| `distance` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `distance2` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  |  |  | (mm) |
+| `distance2` | number or string |  |  |  | (mm) |
 | `angle` | number | deg | `360` |  | (degrees) |
 | `circular_type` | `full` \| `angle` \| `symmetric` |  | `"full"` |  |  |
 | `distribution` | `extent` \| `spacing` |  | `"extent"` |  |  |

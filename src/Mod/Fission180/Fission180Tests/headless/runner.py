@@ -78,7 +78,12 @@ class Run:
 def json_of(answer):
     text = answer["text"]
     start = text.find("{")
-    return json.loads(text[start:]) if start >= 0 else None
+    data = json.loads(text[start:]) if start >= 0 else None
+    if isinstance(data, dict) and "shape_of" in data:  # (a long list says its keys once)
+        from fission180.ai import reply
+
+        data["elements"] = reply.rows_of(data["elements"], "type")
+    return data
 
 
 def _substitute(value, ids):
@@ -292,7 +297,7 @@ SESSION = [
     {
         "tool": "docs_search",
         "args": {"query": "fillet radius too big", "limit": 3},
-        "check": _json_check(lambda d, r: None if d["results"] else "docs_search found nothing"),
+        "contains": ["matching sections", "fillet"],
     },
     {
         "tool": "docs_read",
@@ -433,7 +438,7 @@ SESSION = [
     {
         "tool": "physical_properties",
         "args": {},
-        "check": _json_check(lambda d, r: None if d["bodies"][0]["valid"] else "not valid"),
+        "check": _json_check(lambda d, r: None if d["bodies"][0].get("valid", True) else "not valid"),
     },
     {
         "tool": "physical_material",
@@ -1181,8 +1186,7 @@ SESSION = [
     {
         "tool": "export_drawing",
         "args": {"format": "pdf", "path": "{tmp}/drawing.pdf"},
-        "expect": "error",
-        "contains": ["window"],
+        "contains": ["Exported ", "drawing.pdf"],  # (without the window too: drawing_pdf_plain)
     },
     # -- the window's tools say they need it --------------------------------------------------------
     {"tool": "screenshot", "args": {}, "expect": "error", "contains": ["window"]},
@@ -1288,6 +1292,8 @@ SESSION = [
     },
     {"tool": "capture_design_history", "args": {"on": False}},
     {"tool": "capture_design_history", "args": {"on": True}},
+    {"tool": "design_units", "args": {"units": "in"}, "contains": ["is in in", "No size"]},
+    {"tool": "design_units", "args": {"units": "mm"}, "contains": ["is in mm"]},
     {"tool": "switch_design", "args": {"design": "tools"}, "contains": ["tools"]},
     {
         "tool": "close_design",

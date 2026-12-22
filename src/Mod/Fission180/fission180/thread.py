@@ -340,7 +340,7 @@ def _helices(points, pitch, grow, sign, s0, s1):
     mults = [full] + [HELIX_MULTIPLICITY] * (spans - 1) + [full]
     out = []
     for r0, z0 in points:
-        poles = []
+        poles, before = [], []
         for k in range(spans):
             span = _span_poles(r0, z0, pitch, grow, sign, knots[k], width)
             if k:  # (the pole over the joint: a knot of multiplicity 9 leaves one of each side's)

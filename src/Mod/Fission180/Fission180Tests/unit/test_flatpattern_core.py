@@ -78,6 +78,21 @@ class DxfTest(unittest.TestCase):
         text.encode("ascii")  # an R12 DXF is plain ASCII
         self.assertTrue(fdxf.note(_bend(False)).startswith("DOWN"))
 
+    def test_an_inch_design_writes_inches(self):
+        """A cutter's program reads the plain numbers: an inch part's file held millimetres
+        (inch walk, 2026-12-22). A spline's knots are no lengths."""
+        bend = dict(_bend(True), radius=1.524)
+        knots = [0, 0, 0, 0, 1, 1, 1, 1]
+        spline = ("spline", 3, knots, [(0, 0), (25.4, 1), (50.8, 1), (76.2, 0)])
+        text = fdxf.write(OUTER, [("circle", 25.4, 12.7, 3.175), spline], [bend], unit="in")
+        self.assertIn("units inches", text.splitlines()[1])
+        found = dict((kind, codes) for kind, codes in fdxf.read_dxf_entities(text))
+        circle = found["CIRCLE"]
+        self.assertEqual([circle[c][0] for c in (10, 20, 40)], ["1", "0.5", "0.125"])
+        self.assertEqual(found["TEXT"][1], ["UP 90.0%sR0.06" % "\u00b0 "])
+        self.assertEqual([float(k) for k in found["SPLINE"][40]], [float(k) for k in knots])
+        self.assertEqual(found["SPLINE"][10], ["0", "1", "2", "3"])
+
 
 class CornerTest(unittest.TestCase):
     """Corner reliefs go where two bends' centre lines cross near their ends."""

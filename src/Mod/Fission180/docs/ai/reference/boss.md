@@ -11,19 +11,21 @@ Fusion's Boss: screw bosses joining two halves of a plastic part (an enclosure a
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `points` (required) | array of arrays |  |  | at least 1 item(s) | the boss centres |
 | `plane` | `XY` \| `XZ` \| `YZ` |  | `"XY"` |  | the sketch plane (an origin plane) |
-| `offset` | number or string |  | `0` |  | the plane moved along its normal (XZ: +Y, as in Fusion) (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `screw` | number or string |  | `3` | > 0 | the screw's diameter (mm): 3 = M3 A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `offset` | number or string |  | `0` |  | the plane moved along its normal (XZ: +Y, as in Fusion) (mm) |
+| `screw` | number or string |  | `3` | > 0 | the screw's diameter (mm): 3 = M3 |
 | `flip` | boolean |  | `false` |  |  |
-| `position` | number or string |  | `0` |  | moves the parting plane (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `position` | number or string |  | `0` |  | moves the parting plane (mm) |
 | `side1` | object |  |  |  | one side's settings (mm, degrees): shape blank \| constant_diameter \| constant_thickness, diameter, wall, draft; hole simple \| counterbore \| countersink, hole_diameter, hole_depth, hole_draft, extent through \| from_top \| from_bottom, major_diameter / major_depth / major_draft (counterbore), countersink_angle; step none \| in \| out (alignment step), step_diameter, step_depth, step_draft; clearance, root_radius, tip_radius; enabled; ribs (true / false), rib_count, rib_total_angle, rib_rotation, rib_thickness, rib_draft, rib_length, rib_extent length \| to_next, rib_offset, rib_profile none \| chamfer \| fillet, rib_cut, rib_chamfer_angle, rib_outer_draft |
 | `side2` | object |  |  |  | one side's settings (mm, degrees): shape blank \| constant_diameter \| constant_thickness, diameter, wall, draft; hole simple \| counterbore \| countersink, hole_diameter, hole_depth, hole_draft, extent through \| from_top \| from_bottom, major_diameter / major_depth / major_draft (counterbore), countersink_angle; step none \| in \| out (alignment step), step_diameter, step_depth, step_draft; clearance, root_radius, tip_radius; enabled; ribs (true / false), rib_count, rib_total_angle, rib_rotation, rib_thickness, rib_draft, rib_length, rib_extent length \| to_next, rib_offset, rib_profile none \| chamfer \| fillet, rib_cut, rib_chamfer_angle, rib_outer_draft |
 | `fastener` | boolean |  | `false` |  | add the screws (a component of their own) |
 | `head` | `pan` \| `round` \| `flat` \| `hex` \| `hex_washer` |  | `"pan"` |  | fastener: the head |
-| `length` | number or string |  |  | >= 0 | fastener: the screw's length (mm), 0 = auto A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `length` | number or string |  |  | >= 0 | fastener: the screw's length (mm), 0 = auto |
 | `name` | string |  |  |  | a descriptive name for what this makes: its sketch of the boss points becomes "<name> sketch" (with fastener, the screws' body "<name>"): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer

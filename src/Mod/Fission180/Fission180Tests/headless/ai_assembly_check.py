@@ -221,7 +221,8 @@ def case_joint_values_that_do_nothing():
     rows = s.data("get_step", step=joint)
     _print("values" not in rows and rows["kind"] == "joint", "get_step lists none that are off")
     rows = s.data("list_parameters")["model"]
-    _print(not [r for r in rows if r["step"] == joint], "nor does list_parameters")
+    steps = list(rows) if isinstance(rows, dict) else [r["step"] for r in rows]
+    _print(joint not in steps, "nor does list_parameters")
     answer = s.raw("edit_step", step=joint, set={"max": 1})
     _print(not answer["is_error"] and "limits up to 1 mm" in answer["text"], "edit_step sets them too: %s" % answer["text"])
 

@@ -10,6 +10,8 @@ Repeat sketch curves with the SKETCH tab's own code; the copies stay tied to the
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch |
@@ -17,10 +19,10 @@ Repeat sketch curves with the SKETCH tab's own code; the copies stay tied to the
 | `curves` (required) | array of integers |  |  | at least 1 item(s) | the curves |
 | `line` | integer |  |  | >= -2 | mirror: the mirror line |
 | `quantity` | integer | count |  | >= 1, <= 500 | how many in all (with the originals) |
-| `distance` | number or string |  |  |  | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  |  |  | mm |
 | `direction` | integer |  |  | >= -2 | rectangular: a line index (-1 x axis) |
 | `quantity2` | integer | count | `1` | >= 1, <= 500 | rectangular: across |
-| `distance2` | number or string |  | `20` |  | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance2` | number or string |  | `20` |  | mm |
 | `direction2` | integer |  |  | >= -2 | a line index (-2 y axis) |
 | `distribution` | `extent` \| `spacing` |  | `"extent"` |  |  |
 | `center` | object |  |  |  | a point of the sketch |
@@ -28,8 +30,8 @@ Repeat sketch curves with the SKETCH tab's own code; the copies stay tied to the
 | `center.point` (required) | `start` \| `end` \| `center` |  |  |  |  |
 | `angle` | number | deg | `360` |  | circular: degrees |
 | `circular_type` | `full` \| `angle` \| `symmetric` |  | `"full"` |  |  |
-| `dx` | number or string |  | `0` |  | move_copy: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `dy` | number or string |  | `0` |  | move_copy: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `dx` | number or string |  | `0` |  | move_copy: mm |
+| `dy` | number or string |  | `0` |  | move_copy: mm |
 | `rotate` | number | deg | `0` |  | move_copy: degrees |
 | `about` | array of 2 numbers |  |  |  | move_copy: the point it turns about |
 | `copy` | boolean |  | `false` |  | move_copy: keep the originals |

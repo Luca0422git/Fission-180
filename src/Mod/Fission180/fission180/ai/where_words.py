@@ -217,6 +217,29 @@ def reach_words(feature):
         return ""
 
 
+def others_words(feature):
+    """ " It also cut Box body (bodies: the ones it may act on)." when an extrude, revolve, sweep
+    or loft went through more than its own body: a lid's bore cut the box too, and the answer
+    named only the lid (blind round 2)."""
+    try:
+        from .. import extrude_bodies
+
+        if not hasattr(feature, "Document") or not extrude_bodies.followers_of(feature):
+            return ""
+        from .. import bodies
+
+        own = bodies.body_of(feature)
+        names = [b.Label for b in extrude_bodies.acted_on(feature) if b is not own]
+        did = {"cut": "cut", "join": "joined", "intersect": "trimmed"}.get(
+            extrude_bodies.lead_operation(feature), "changed"
+        )
+        if not names:
+            return ""
+        return " It also %s %s (bodies names the ones it acts on)." % (did, ", ".join(names))
+    except Exception:
+        return ""
+
+
 def facts(made):
     """What the step is (step_words) with where it is when that is one thing with it: "4 edges,
     at x 0 to 10, y 0 to 40, z 30"."""
@@ -306,20 +329,62 @@ def inch_words(feature):
         return ""
 
 
+def _hollow(face):
+    """Whether a cylinder face is a hole's (its outside points to its axis; the face's own
+    "Reversed" says nothing alone: the hole of an extruded sketch is not)."""
+    u0, u1, v0, v1 = face.ParameterRange
+    u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+    axis = face.Surface.Axis
+    arm = face.valueAt(u, v) - face.Surface.Center
+    arm = arm - axis * arm.dot(axis)
+    return face.normalAt(u, v).dot(arm) < 0
+
+
+def pressed_words(step):
+    """ " The 2 holes are 5 mm across now (they were 4)." when round faces were pressed: a hole
+    grows with a negative distance, and no text said which way (blind round 2)."""
+    try:
+        source, names = step.Faces
+        by, rows = step.Distance.Value, {}
+        for name in names:
+            face = source.Shape.getElement(name)
+            if type(face.Surface).__name__ != "Cylinder":
+                return ""
+            hole = _hollow(face)
+            old = face.Surface.Radius
+            rows.setdefault((hole, round(2 * old, 4)), []).append(name)
+        said = []
+        for (hole, old), found in rows.items():
+            new = old - 2 * by if hole else old + 2 * by
+            what = ("round hole" if hole else "round side") + ("s" if len(found) > 1 else "")
+            said.append(
+                "The %s%s %s %s mm across now (before: %s)."
+                % ("%d " % len(found) if len(found) > 1 else "", what,
+                   "are" if len(found) > 1 else "is", _n(new), _n(old))  # fmt: skip
+            )
+        return " " + " ".join(said[:3])
+    except Exception:
+        return ""
+
+
 def words(tool, made):
     """What the answer of a tool that made this step says about where it is."""
     if tool in ("create_sketch", "create_curve_sketch"):
         return sketch_words(made)
     if tool in ("extrude", "hole"):
-        return reach_words(made) + inch_words(made)
+        return reach_words(made) + others_words(made) + inch_words(made)
     if tool == "construct_plane":
         return plane_words(made)
     if tool in ("fillet", "chamfer"):
         return bevel_words(made)  # (how many, how big and where is said with its id: facts)
     if tool == "revolve":
-        return inch_words(made)
+        return others_words(made) + inch_words(made)
+    if tool in ("sweep", "loft"):
+        return others_words(made)
     if tool == "gear":
         return mesh_words(made)
+    if tool == "press_pull":
+        return pressed_words(made)
     if tool == "thread" and not getattr(made, "Modeled", True):
         return " Drawn only, not cut (modeled true cuts it)."
     if tool in ("thread", "press_pull"):

@@ -518,9 +518,21 @@ def rule_of(body):
         return None
 
 
+def assigned_rule(body):
+    """The rule the body's component has, or None. A finished step follows only that one: with
+    none assigned it followed the default rule of whoever opened the design, and changed shape
+    when another was set as default (2026-12-22; Boss and Rest did not)."""
+    try:
+        return plastic.rule_for_body(body, fallback=False)
+    except Exception:
+        return None
+
+
 def current_options(obj):
     """The feature's options with the rule-linked values from its component's rule."""
-    return core.follow_rule(options_of(obj), rule_of(bodies.body_of(obj)))
+    options = options_of(obj)
+    rule = assigned_rule(bodies.body_of(obj))
+    return options if rule is None else core.follow_rule(options, rule)
 
 
 def _note(obj, text):

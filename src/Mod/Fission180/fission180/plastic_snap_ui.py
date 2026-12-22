@@ -19,6 +19,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, components, curve_pick, extrude, log, plastic, plastic_snap
+from . import design_units
 from . import plastic_core, plastic_hold, preview, profile_pick, ui_icon_path, value_limits, warn
 from . import plastic_snap_core as core
 from .compat import QtCore, QtWidgets
@@ -89,7 +90,6 @@ def _rule_here(doc, feature=None):
 
 
 class SnapFitPanel(Panel):
-    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Snap Fit"
     icon = "pl_snap_fit"
     last = None
@@ -870,7 +870,7 @@ class SnapFitPanel(Panel):
     def _dragged(self, key):
         @safe
         def dragged(distance):
-            value = max(0.1, abs(round(distance, 2)))
+            value = max(0.1, abs(design_units.dragged(distance, self.doc)))
             value = self._held(key, value, "dragged")
             self._quiet = True
             try:

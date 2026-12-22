@@ -10,7 +10,8 @@ run). Then the speed of sketches with 200, 500 and 1000 curves.
 2. How far apart Fusion draws its grid lines is still not confirmed. A click goes to the nearest
    crossing, on ours up to about 40 pixels away: the largest gap left between what was meant and
    what came (the gasket's holes are not evenly spaced, the spanner's handle is 20 wide, not 12).
-3. For the merge: `tools/fission180/parity.py`, THEN `tools/fission180/make_ai_docs.py`.
+3. The preview of an Extrude of a 1000 pole outline still takes 20 to 40 s (the surfboard's fin); not looked into.
+4. For the merge: `tools/fission180/parity.py`, THEN `tools/fission180/make_ai_docs.py`.
 
 ## The twelve
 
@@ -57,6 +58,9 @@ Clicks, keys and seconds are those of the test (it waits for the program, it doe
   first Ctrl+Z takes the click, the second the rectangle, and all its other checks are the same.
 - **A typed circle size** is written beside the circle, not across its middle.
 - **A point under a dimension's line** can be picked and dragged (`sketch_point_first.py`).
+- **Texts in a sketch opened on a busy computer** could not be dragged until it was opened again:
+  their handles looked for the sketch once, 50 ms after it opened. (A scenario that failed once in
+  seven runs; it now makes that delay itself.)
 - **Areas:** curves drawn twice count once; ends a hair too long are not called open.
 - **A sketch on the face a Press Pull moved** stays when that step is suppressed.
 - **AutoConstrain, splines:** a box, "Fix splines in place", holds them where they are.
@@ -88,6 +92,10 @@ before the fixes above.
 The DXF of 400 lines: box selection 3.4 -> 1.0 s, OK in Insert DXF 3.0 -> 2.1 s, areas of a
 360-piece outline with gaps 2.0 -> 0.5 s.
 
+The outline of a lofted board in a sketch (the surfboard of the book, two splines of 1000 poles):
+the search for gaps took 8 to 9 s, again after every click. Now 0.2 s, with the same answer
+(`sketch_regions._beside`; the board's real outline is a fixture of `sketch_profiles_check`).
+
 ## Closed already
 
 - One size too many, in words and as a driven dimension; the first size scales the sketch.
@@ -104,15 +112,34 @@ The DXF of 400 lines: box selection 3.4 -> 1.0 s, OK in Insert DXF 3.0 -> 2.1 s,
 - **Guess**, not found for Fusion: the wider reach for curves, a point before a dimension's line,
   a curve before a far grid crossing.
 
-- Not this branch's, the same on `next/merge` (78ba0c89): scenario `ribbon_customize` (Shift+F
-  counts as taken), golden `pattern_adjust_hole_to_slope`, 4 checks of the AI agent run, and 13 docs
-  examples whose recorded answers are older than the tools.
+- The failures below are the same on plain `develop` (7c95e7df), checked there: `test_slow_steps`
+  (a decal is not drawn), `inspect_design` (`ancestorsOfShape`), the rebuild's free form lever,
+  golden `hardware_button_head_m4`, and the AI's copy of `lessons.md` (`make_ai_docs.py`).
 - The AI checks and examples of `sketch_autoconstrain` got a sketch that is free again
   (`dimensions: none`): the AI's sketches size themselves now, so nothing was left to constrain.
 
 ## Tests run
 
-RESULTS
+On this branch with `develop` of 2026-12-22 18:15 (7c95e7df) merged in:
+
+    Ran 7766 tests in 1258 s (602 files, 4 at a time)
+    FAILED: test_ai_docs_contract.py, test_slow_steps_freecad.py (skipped=25)
+    golden summary: {'pass': 725, 'error': 1, 'xfail': 2}
+    headless summary: 1204 calls, 2 failed, 238 tools called, 0 missing
+    docs summary: 278 items, 0 failed, 2106 calls
+    agent summary: 212 checks, 0 failed
+    rebuild summary: 6 parts, 178 checks, 1 failed
+    rebuild-mcp summary: 15 checks, 0 failed
+    recognize summary: 71 parts, 0 failed
+
+- 22 scenarios PASS there: the twelve `stranger_*`, `sketch_undo_half_way` (493 checks),
+  `sketch_many_curves`, `sketch_autoconstrain`, `sketch_text_edit`, `sketch_text_drag_lost`,
+  `ribbon_customize`, `replay_01`, `_03`, `_13`, `_14`.
+- Before that merge and before the last three fixes (the gaps' speed, texts in a slowly opened
+  sketch, an import): 303 scenarios that use sketches, 301 PASS, two of them at the second try
+  (`replay_08_metric_bolt`: the machine was busy, 2 of 2 alone; `sketch_text_drag_lost`: a real
+  fault, fixed). Failed: `replay_03_surfboard` (too slow, fixed) and `ribbon_customize` (passes now).
+  They were not all run again after the merge.
 
 ## Change list
 
@@ -122,6 +149,7 @@ RESULTS
 - The size of a circle is written beside it, and its middle can be dragged.
 - Points on an axis snap to the grid.
 - Drawings with lines drawn twice and tiny gaps give closed areas.
+- Sketches that show the outline of a lofted part no longer wait seconds after every click.
 - Delete, Trim and dimensions are faster in big sketches; so are selecting many curves and inserting a DXF.
 - AutoConstrain can fix splines in place.
 - A sketch on a face that a Press Pull moved stays when the Press Pull is suppressed.

@@ -66,7 +66,7 @@ bore's top edge is the circle of radius 10 at the top.
    "expect": {"contains": ["Chamfer1"]}},
   {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}},
   {"tool": "inspect_design", "args": {},
-   "expect": {"json": {"bodies.0.solids": 1, "bodies.0.valid": true,
+   "expect": {"json": {"bodies.0.solids": null, "summary.solid_bodies": 1,
      "bodies.0.volume_mm3": [90649.1, 0.5]}}}
 ]
 ```

@@ -179,6 +179,28 @@ preview keeps the last good value (`extrude.check_kind`; Construct's OK waits, t
 "gap / 1 mm" (no unit) is 12 degrees.
 Fillet / Chamfer already refused it (`blend_field`). Scenario `gaps_formula_units.py`.
 
+## A design in inches, everywhere (2026-12-22)
+
+Every dialog, message and AI answer of a design in inches was looked at in one walk; the rules
+that came out of it (`design_units.py`, `design_units_core.py`):
+
+- A new step's starting lengths are round inches (`start_length`: 1 mm is 0.04 in, 2 is 0.08, 3 is
+  1/8, 5 is 1/4, 10 is 1/2, 25 is 1): **Guess**, Fusion's own numbers for each dialog in inches were
+  not found. Boxes and arrows show and step thousandths, and what is shown is what is held.
+- Messages are written in mm in the code; a dialog's labels turn them into the design's units
+  (`follow_in_labels`), `commands.tell` too. Sheets of paper keep mm.
+- A box that is no `DistanceField` is a `length_spin.LengthSpin` (a feedrate: `InchFeedBox`): mm
+  with the code, the design's unit with the person.
+- The first sheet metal and plastic rules of a design in inches are "Steel (in)", "Default (in)".
+- A flat pattern's DXF is in the design's units, a drawing's in the drawing's (**Forum**).
+- The AI's numbers are mm; its texts without a unit ("1 1/2") are the design's units, in points and
+  selectors too. Answers keep mm and add what the person reads.
+- Checks: `golden/runner.py` with inch=True (the same part in inches: volume, box, faces; saved, opened,
+  to mm and back), `headless/ai_inch_check.py` (every AI tool's example the same way), the
+  scenarios `dialogs_inch_*` (texts and starting values of every dialog) and `inch_drags`.
+- Open: FreeCAD's Hole gives clearance and tap diameters rounded to 0.1 mm (up to 0.002 in from
+  ASME's); the material editor's density stays g/cm³.
+
 ## ViewCube (2026-10-12)
 
 Fission 180 draws its own cube (`viewcube.py`: shape and camera maths, no Qt; `viewcube_ui.py`:

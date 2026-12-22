@@ -7,16 +7,17 @@ browser_ui.py asks this module for the tree, the right-click menu, a double-clic
 a rename of a manufacture row (the hooks are the SIMULATION workspace's: these rows' kinds
 start with "sim_cam_"); the tree's shape is manufacture_core.tree_nodes (unit tested).
 
-Right-click: a setup: Edit, Generate, Simulate, Post Process, Setup Sheet, Suppress,
-Duplicate, Rename, Delete; an operation: Edit, Generate, Simulate, Post Process, Suppress,
-Duplicate, Move Up / Down, Rename, Delete; the Setups folder: New Setup, Generate All.
+Right-click: a setup: Edit, Generate, Simulate, Post Process, Setup Sheet, New from Template,
+Suppress, Duplicate, Rename, Delete; an operation: Edit, Generate, Simulate, Post Process, Save as
+Template, Suppress, Duplicate, Move Up / Down, Rename, Delete; the Setups folder: New Setup,
+Generate All.
 Double-click edits. Picking rows draws their toolpaths. Every change is one undo step.
 """
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, log, ui_icon, warn
+from . import bodies, commands, design_units, log, ui_icon, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 
@@ -107,7 +108,7 @@ def rows(doc):
                     "label": label,
                     "kind": data["kind"],
                     "state": state,
-                    "tip": tip,
+                    "tip": design_units.in_design_units(tip, op.Document),
                     "tool_number": tool["number"] if tool else None,
                 }
             )
@@ -459,6 +460,33 @@ def sheet(doc, obj):
     manufacture_post_ui.setup_sheet(doc, obj)
 
 
+def save_template(doc, obj):
+    """The operation, or all the picked ones when it is one of them, as a template."""
+    from . import manufacture_templates_ui
+
+    if obj is None or not commands.finish_open_dialog():
+        return
+    picked = [op for op in picked_ops(doc) or [] if _cam().is_op(op)]
+    ops = picked if obj in picked else [obj]
+    _guarded(manufacture_templates_ui.save_template, doc, ops)
+
+
+def from_template(doc, obj):
+    from . import manufacture_templates_ui
+
+    if obj is not None and commands.finish_open_dialog():
+        _guarded(manufacture_templates_ui.new_from_template, doc, obj)
+
+
+def _guarded(fn, *args):
+    try:
+        fn(*args)
+    except core.CamError as exc:
+        commands.tell(str(exc))
+    except Exception as exc:
+        warn("manufacture browser: %s" % exc)
+
+
 def handlers(widget, node):
     doc = widget._doc
     obj = _object(doc, node)
@@ -468,6 +496,8 @@ def handlers(widget, node):
         "Simulate": lambda: simulate(doc, obj),
         "Post Process": lambda: post(doc, obj),
         "Setup Sheet": lambda: sheet(doc, obj),
+        "Save as Template...": lambda: save_template(doc, obj),
+        "New from Template...": lambda: from_template(doc, obj),
         "Suppress": lambda: suppress(doc, obj),
         "Unsuppress": lambda: suppress(doc, obj),
         "Duplicate": lambda: duplicate(doc, obj),

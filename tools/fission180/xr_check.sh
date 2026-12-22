@@ -41,9 +41,10 @@ if [ "${1:-}" = "--install" ]; then
     DEBIAN_FRONTEND=noninteractive ${sudo} apt-get install -y -qq monado-service libcoin-dev \
         mesa-vulkan-drivers libgl-dev libx11-dev python3-dev cmake g++ xvfb xauth libgl1-mesa-dri >/dev/null
 fi
+case "${1:-}" in -*) echo "usage: xr_check.sh [--install] [OUT_DIR]" >&2; exit 2 ;; esac
 OUT="${1:-${REPO}/.fission180-cache/xr-check}"
-mkdir -p "${OUT}"
-OUT="$(cd "${OUT}" && pwd)"
+mkdir -p -- "${OUT}" || exit 2
+OUT="$(cd -- "${OUT}" && pwd)" || exit 2   # (an empty OUT wrote its files into /)
 SHORT_RUNTIME=""   # (run_with_headset: Monado's folder when OUT is too long for its socket)
 trap '[ -z "${SHORT_RUNTIME}" ] || rm -rf "${SHORT_RUNTIME}"' EXIT
 FREECAD_DIR="${REPO}/.fission180-cache/freecad"

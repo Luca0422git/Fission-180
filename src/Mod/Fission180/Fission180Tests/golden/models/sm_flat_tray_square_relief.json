@@ -89,12 +89,12 @@
       48.52389,
       0
     ],
-    "volume": 2828.96718,
+    "volume": 2828.46814,
     "solids": 1,
-    "faces": 54,
+    "faces": 46,
     "rel_tol": 1e-06,
     "abs_tol": 0.001,
     "source": "baseline-freecad-1.1.4",
-    "note": "bbox as sm_flat_tray (46 + 2 (BA + 9) by 26 + 2 (BA + 9)); the Flange's own corner relief (Square, 3 mm, Intersection) is cut at the four corners instead of the rule's 4 mm Round: 8.566 mm3 taken (the rounds take 15.758), 2837.53325 without reliefs"
+    "note": "bbox as sm_flat_tray (46 + 2 (BA + 9) by 26 + 2 (BA + 9)); the Flange's own corner relief (Square, 3 mm, Intersection) is cut at the four corners instead of the rule's 4 mm Round: 8.566 mm3 taken (the rounds take 15.758), 2837.53325 without reliefs Since 2026-12-22 the relief goes on, straight, to both bends' ends (half the 1 mm gap's diagonal, 0.70711, from the start lines' corner), where the plate's corner stood as a tooth: by hand (the hull of the 3 mm square and those two points, inside both start lines, less the relief) 0.12476 mm3 a corner, was 2828.96718."
   }
 }

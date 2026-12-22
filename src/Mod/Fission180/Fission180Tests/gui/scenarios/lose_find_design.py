@@ -148,12 +148,13 @@ moved_outside.done_what = "the window about the designs not found"
 
 def found_again():
     doc = App.getDocument(s["doc"])
-    h.check("3 both are missing", missing(doc) == [("Axle", 0, 1), ("Wheel", 1, 0)], missing(doc))
+    # (the wheel kept its file name: it was found and connected by itself before the window)
+    h.check("3 only the renamed axle is missing", missing(doc) == [("Axle", 0, 1)], missing(doc))
     h.check("3 the parts keep their shape", volumes(doc) == [500, 1000, 1500], volumes(doc))
     d = vi.dialog("Fission180FindDesignDialog")
     picked = [box.currentData() for box in d.boxes]
-    want = [at("Elsewhere", "Rod.FCStd"), at("Elsewhere", "Deep", "Wheel.FCStd")]
-    h.check("3 both files are found and picked", picked == want, picked)
+    want = [at("Elsewhere", "Rod.FCStd")]
+    h.check("3 its file is found and picked", picked == want, picked)
     h.shot("find_design")
     wi.click(d.connect_button)
 

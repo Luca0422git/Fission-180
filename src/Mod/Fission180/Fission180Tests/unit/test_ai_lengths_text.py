@@ -54,10 +54,64 @@ class LengthText(unittest.TestCase):
                 if "number" in kinds or "integer" in kinds:
                     self.assertNotIn("string", kinds, (entry["name"], name))
 
+    def _read(self, tool, args):
+        """As executor.run reads a call in a design in inches."""
+        args, _notes = catalog.spellings.read(tool, args)
+        args, problems = catalog.lengths_from_text(tool, args, inch_reader)
+        self.assertEqual(problems, [])
+        return args
+
+    def test_a_point_in_inches(self):
+        """["1", "1 1/2"] was 1 mm and 38.1 mm: a whole number given as a text was made a number
+        (of mm) before the lengths were read (the inch walk, 2026-12-22)."""
+        top = {"normal": [0, 0, 1], "count": 1}
+        args = self._read("hole", {"face": top, "at": ["1", "1 1/2", "2"], "diameter": "1"})
+        self.assertEqual(
+            [round(v, 6) for v in args["at"] + [args["diameter"]]], [25.4, 38.1, 50.8, 25.4]
+        )
+        near = {"kind": "line", "near": ["-2", "0"]}
+        args = self._read("add_drawing_dimension", {"view": "V", "picks": [near]})
+        self.assertEqual(args["picks"][0]["near"], [-50.8, 0.0])
+        arc = {"plane": "XY", "curves": [{"arc": ["0", "1", "2", "0", 90]}]}
+        got = self._read("create_curve_sketch", arc)["curves"][0]["arc"]
+        self.assertEqual([float(v) for v in got], [0.0, 25.4, 50.8, 0.0, 90.0])
+        self.assertEqual(self._read("hole", {"face": top, "at": [1, 2, 3]})["at"], [1, 2, 3])
+
+    def test_a_selector_in_inches(self):
+        """{"at": {"axis": "z", "value": "0.5"}} was the faces at 0.5 mm, "1/2" was refused."""
+        z = {"axis": "z", "value": "0.5"}
+        edges = {"type": "line", "at": z, "on_faces": {"near": ["1", "0", "3 mm"]}, "count": 4}
+        args = self._read("fillet", {"edges": edges, "radius": "0.125"})
+        self.assertAlmostEqual(args["edges"]["at"]["value"], 12.7)
+        self.assertEqual(args["edges"]["on_faces"]["near"], [25.4, 0.0, 3.0])
+        args = self._read("query_geometry", {"select": {"at": [z, {"axis": "x", "value": "max"}]}})
+        self.assertAlmostEqual(args["select"]["at"][0]["value"], 12.7)
+        self.assertEqual(args["select"]["at"][1]["value"], "max")
+
+    def test_a_step_value_in_inches(self):
+        """set_model_parameter {"value": "2"} was 2 mm, "1 1/2" was refused as no number."""
+        for text in ("2", "1 1/2", '1/2"', "width / 2"):
+            args = {"step": "Extrude1", "label": "Distance", "value": text}
+            read, problems = catalog.spellings.check("set_model_parameter", args, catalog.validate)
+            self.assertEqual(problems, [])
+            self.assertEqual((read.get("expression"), read.get("value")), (text, None))
+
+    def test_the_doors_before_the_executor_take_them(self):
+        """(the MCP server refused "1 1/2" in a point: 'at[1] must be a number')"""
+        top = {"at": {"axis": "z", "value": "1/2"}, "count": 1}
+        for tool, args in (
+            ("hole", {"face": top, "at": ["1", "1 1/2", "1/2"], "diameter": "1/4", "depth": "1"}),
+            ("query_geometry", {"select": {"near": ["1", "1", "1 1/2 in"]}}),
+        ):
+            read, problems = catalog.spellings.check(tool, args, catalog.validate)
+            self.assertEqual(problems, [])
+            self.assertIn("1 1/2", str(read))  # (the text itself goes on to the executor)
+
     def test_other_types_a_length_took_are_kept(self):
         schema = {"type": ["number", "null"], "description": "x (mm)"}
         kit.lengths_take_text(schema)
         self.assertEqual(schema["type"], ["number", "null", "string"])
+
 
 if __name__ == "__main__":
     unittest.main()

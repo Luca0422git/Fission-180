@@ -118,9 +118,9 @@ def decal_case(folder):
         meshes = [0]
         mesher = decal._face_mesh
 
-        def counted_mesh(f, tolerance):
+        def counted_mesh(f, tolerance, angle):
             meshes[0] += 1
-            return mesher(f, tolerance)
+            return mesher(f, tolerance, angle)
 
         decal._face_mesh = counted_mesh
         try:

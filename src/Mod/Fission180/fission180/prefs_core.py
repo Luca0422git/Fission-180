@@ -763,8 +763,8 @@ OPTIONS = [
             ("none", "No proxy", True, ""),
             ("custom", "Use this proxy", True, ""),
         ],
-        tip="Fission 180 itself never goes online; only the Add-on Manager (Scripts and Add-Ins "
-        "> Get Add-Ons) does.",
+        tip="For the Add-on Manager (Scripts and Add-Ins > Get Add-Ons). The check for updates goes "
+        "through the system's own settings.",
         apply="proxy",
     ),
     _option(

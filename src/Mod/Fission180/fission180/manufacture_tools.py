@@ -115,7 +115,10 @@ def _document_tools(doc):
             tool = manufacture.op_data(op)["options"].get("tool")
             if tool:
                 key = tool.get("id") or "%s|%s" % (tool["number"], tool["name"])
-                found.setdefault(key, tool)
+                first = found.setdefault(key, tool)
+                # (a preset saved in one operation is there for the others)
+                have = [row["name"].lower() for row in first["presets"]]
+                first["presets"] += [r for r in tool["presets"] if r["name"].lower() not in have]
     return list(found.values())
 
 
@@ -189,6 +192,18 @@ def save_tool(key, tool, doc=None):
     _write_list(name, entries)
     log("tool %s kept in library %s" % (core.tool_title(tool), name))
     return tool
+
+
+def keep_presets(tool):
+    """The presets of an operation's tool go to the tool of that id in the local library it came
+    from; the library's name, or "" when it is from none."""
+    for name in local_names():
+        key = "local:" + name
+        if any(e.get("path") == "%s.fctb" % tool.get("id") for e in _read_list(name)):
+            found = find(key, tool["id"])
+            save_tool(key, core.merge(found, {"presets": tool["presets"]}))
+            return name
+    return ""
 
 
 def _save_document_tool(doc, tool):

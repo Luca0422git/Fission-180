@@ -78,6 +78,11 @@ the base: a rigid as-built joint needs no position.
 ]
 ```
 
+Each answer says which way a positive angle or offset goes ("a positive angle turns Arm about
+Z: from here it goes towards +Y"). A lid that would open the wrong way: the same call with
+`"flip": true`, or edit_joint `flip` later. A hinge along an edge or a pin works the same: the
+position is the pin's round edge, `snap` circle.
+
 ## 3. Lock, link, and stop
 
 The cap is part of the arm: a rigid group. A full turn of the arm slides the block 36 mm: a

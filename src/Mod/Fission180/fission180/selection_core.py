@@ -75,6 +75,8 @@ MODE_KEYS = {"1": "window", "2": "freeform", "3": "paint"}  # Fusion's hotkeys
 # took only the edges the view showed (replay-b).
 DEFAULT_SELECT_THROUGH = True
 LONG_PRESS_S = 1.0  # Select Other: Fusion "about a second"; FreeCAD's LongPressTimeout too
+LOOK_AGAIN_S = 0.12  # the last part of the long press: the window must read its events in it
+LATE_S = 0.06  # its timer this late: the window was busy, a release may be waiting
 CLICK_SLOP = 5  # pixels: moving further ends the long press and starts a box
 LASSO_STEP = 3.0  # pixels: a freeform point closer than this to the last one is not kept
 FACE_SAMPLES = 10  # points per curved edge when an element is projected to the screen
@@ -272,6 +274,15 @@ def plan(shift, ctrl, in_dialog):
     if shift or in_dialog:
         return "add"
     return "replace"
+
+
+def look_again(looked, due, now):
+    """Whether the long press waits LOOK_AGAIN_S more when its timer, due at `due`, comes at
+    `now`. It counts after a last moment in which the window read its events (`looked`: this was
+    that moment, and it came in time). While the window is busy (a big mesh is drawn) a quick
+    click's release waits unread and the timer came first: the click opened Select Other and
+    picked nothing."""
+    return not looked or now - due > LATE_S
 
 
 def click_plan(shift, ctrl, in_dialog, already_selected):

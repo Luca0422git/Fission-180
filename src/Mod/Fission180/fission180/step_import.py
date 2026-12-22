@@ -83,7 +83,11 @@ def read_tree(path, notes=None):
                     path, doc.Name, importHidden=False, merge=False, useLinkGroup=True, mode=0
                 )
         except Exception as exc:
-            raise core.ExchangeError("The file could not be read: %s" % exc)
+            log("%s could not be read: %s" % (path, exc))
+            raise core.ExchangeError(
+                "The file could not be read: it is damaged, cut off or no %s file."
+                % ("IGES" if core.file_kind(path) == "iges" else "STEP")
+            )
         doc.recompute()
         colours = {}
         for feature, values in found or []:
@@ -334,7 +338,15 @@ def read(path):
     return read_tree(path, notes), notes
 
 
-def import_file(
+def import_file(doc, path, *args, **options):
+    """_import_file, told that only steps are added meanwhile."""
+    from . import timeline_ops
+
+    with timeline_ops.adding(doc):
+        return _import_file(doc, path, *args, **options)
+
+
+def _import_file(
     doc, path, mode=core.OPEN, parent=None, label=None, reuse=True, tree=None, finish=True
 ):
     """Bring a STEP / IGES file into `doc` with its structure. mode OPEN: the file's top

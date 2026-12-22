@@ -10,6 +10,8 @@ Bring model geometry into a sketch; it follows the model. project: edges / faces
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch |
@@ -25,7 +27,7 @@ Bring model geometry into a sketch; it follows the model. project: edges / faces
 | `with_sketch` | string |  |  |  | intersection_curve: the other sketch |
 | `with_curves` | array of integers |  |  | at least 1 item(s) | intersection_curve: curve indexes of with_sketch |
 | `axis` | string |  |  |  | spun_profile: H or V (the sketch's own horizontal or vertical axis), or the id of a construction or origin axis |
-| `tolerance` | number or string |  |  | >= 0.001, <= 10 | spun_profile: how far the outline may lie from the body, mm (default 0.01) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `tolerance` | number or string |  |  | >= 0.001, <= 10 | spun_profile: how far the outline may lie from the body, mm (default 0.01) |
 | `flip` | boolean |  | `false` |  | spun_profile: the other side of the axis |
 | `along` | `closest` \| `normal` |  | `"closest"` |  | project_to_surface |
 | `direction` | `U` \| `V` |  | `"U"` |  | isoparametric |

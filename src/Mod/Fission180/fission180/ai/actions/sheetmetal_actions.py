@@ -50,9 +50,10 @@ def _done(ctx, doc, before, more=""):
 # -- SHEET METAL --------------------------------------------------------------------------------
 def sheet_rule_row(rule):
     """A sheet metal rule as the AI reads it: every field as typed, the lengths in mm."""
-    from ... import sheetmetal_core as core
+    from ... import sheetmetal_core as core, sheetmetal_formulas as formulas
 
-    row = {key: rule.get(key) for key in core.FIELDS}
+    typed = formulas.of(rule)
+    row = {key: typed.get(key, rule.get(key)) for key in core.FIELDS}
     try:
         values = core.evaluated(rule)
         row["in_mm"] = {key: _r(values[key]) for key in core.LENGTH_FIELDS}
@@ -225,6 +226,13 @@ def flat_pattern(ctx, args):
     fp = builder.objects.get(sid)
     if fp is None:
         raise UserError("Not done (%s): no flat pattern was made." % ctx.title)
+    return _flat_answer(ctx, doc, fp, before)
+
+
+def _flat_answer(ctx, doc, fp, before):
+    """A flat pattern as it is now, after the change that made or edited it."""
+    from ... import flatpattern
+
     facts = flat_facts(fp)
     more = " Its id is %r: flat %s x %s mm, %s." % (
         fp.Name,
@@ -232,7 +240,54 @@ def flat_pattern(ctx, args):
         facts["flat_size_mm"][1],
         _bends_words(facts),
     )
+    wrong = flatpattern.trouble(fp)
+    if wrong:
+        facts["problem"] = wrong
+        more += " " + wrong
     return json_result(facts, _done(ctx, doc, before, more), compact=True)
+
+
+def flat_definition(fp):
+    """What get_step says of a flat pattern: its numbers, and the face it lies on as a pick."""
+    from ... import flatpattern
+    from .. import geometry_facts
+
+    facts = {k: v for k, v in flat_facts(fp).items() if k not in ("id", "label")}
+    name = facts.pop("stationary_face")
+    face = flatpattern.folded_shape(fp.Body).getElement(name)
+    memo = flatpattern.face_memo(face)
+    pick = geometry_facts.stable_refs(fp.Body.Shape, "faces", wanted=(name,)).get(name)
+    facts["face"] = {
+        "name": name,
+        "normal": [_r(v, 4) + 0.0 for v in memo["n"]],
+        "center_mm": [_r(v, 4) + 0.0 for v in face.CenterOfMass],
+        "pick": pick,
+    }
+    wrong = flatpattern.trouble(fp)
+    if wrong:
+        facts["problem"] = wrong
+    return facts
+
+
+def edit_flat(ctx, fp, changes):
+    """edit_step on a flat pattern: laid flat from another face."""
+    from ... import flatpattern
+    from ..ops import flatpattern_ops
+    from ..ops.core import BuildError
+
+    if set(changes) != {"face"} or not isinstance(changes["face"], dict):
+        raise UserError(
+            'A flat pattern takes set {"face": a face selector}: another flat face of the sheet '
+            "to lie on. Its size and bends follow the part."
+        )
+    doc, body = fp.Document, fp.Body
+    before = _broken(doc)
+    try:
+        face = flatpattern_ops.one_face(body, changes["face"])
+        ctx.change(lambda: flatpattern.set_face(fp, face))
+    except (BuildError, flatpattern.FlatPatternError) as exc:
+        raise UserError("Not done (%s): %s." % (ctx.title, _clean(_plain(exc)).rstrip(".")))
+    return _flat_answer(ctx, doc, fp, before)
 
 
 def _flat_of(ctx, doc, ident):
@@ -266,7 +321,7 @@ def _flat_of(ctx, doc, ident):
 
 @action("export_flat_pattern")
 def export_flat_pattern(ctx, args):
-    from ... import flatpattern
+    from ... import design_units, flatpattern
     from .document_actions import _check_overwrite
 
     doc = ctx.need_doc()
@@ -285,9 +340,10 @@ def export_flat_pattern(ctx, args):
     except flatpattern.FlatPatternError as exc:
         raise UserError("Not done: %s." % str(exc).rstrip("."))
     facts = flat_facts(fp)
+    wrong = flatpattern.trouble(fp)
     return bridge_core.result(
         "Exported %s: the flat pattern of %s, %s x %s mm, %s, %d opening%s cut through (outline "
-        "and openings, bend lines on their own layers, in mm).%s"
+        "and openings, bend lines on their own layers, in %s).%s%s"
         % (
             written,
             fp.Body.Label if fp.Body is not None else fp.Label,
@@ -296,7 +352,9 @@ def export_flat_pattern(ctx, args):
             _bends_words(facts),
             facts["openings"]["cut_through"],
             "" if facts["openings"]["cut_through"] == 1 else "s",
+            design_units.length_unit(doc),
             _worked_words(facts),
+            (" " + wrong) if wrong else "",
         )
     )
 
@@ -304,9 +362,10 @@ def export_flat_pattern(ctx, args):
 # -- PLASTIC --------------------------------------------------------------------------------------
 def plastic_rule_row(rule):
     """A plastic rule as the AI reads it: every field as typed, the numbers worked out."""
-    from ... import plastic_core as core
+    from ... import plastic_core as core, sheetmetal_formulas as formulas
 
-    row = {key: rule.get(key) for key in core.FIELDS}
+    typed = formulas.of(rule)
+    row = {key: typed.get(key, rule.get(key)) for key in core.FIELDS}
     try:
         values = core.evaluated(rule)
         row["values"] = {key: _r(values[key]) for key in core.LENGTH_FIELDS + core.NUMBER_FIELDS}
@@ -399,11 +458,12 @@ def design_advice(ctx, args):
     limit = int(args.get("limit", 40))
     results = {"bodies": []}
     shapes = {}
+    known = {}
     for body in owners:
         rule = plastic.rule_for_body(body)
         shape = bodies.global_shape(body)
         shapes[body.Name] = shape
-        data = advice.measure_shape(shape, rule, pull, checks)
+        data = advice.measure_like(shape, rule, pull, checks, known)
         data.update(name=body.Name, label=advice.body_title(body), rule=rule["name"])
         results["bodies"].append(data)
     counts = core.summary(results)

@@ -12,6 +12,7 @@ import tempfile
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from . import length_spin
 from . import log, simulation, taskui, ui_icon, warn
 from . import simulation_core as sim
 from . import simulation_results as results_data
@@ -409,10 +410,8 @@ class SlicePanel:
         self.axis_box.setCurrentIndex(max(0, self.axis_box.findData(spec["axis"])))
         self.axis_box.currentIndexChanged.connect(self._axis_changed)
         layout.addRow("Plane", self.axis_box)
-        self.offset = NumberBox()
+        self.offset = length_spin.LengthSpin(session.doc)
         self.offset.setObjectName("Fission180SimSliceOffset")
-        self.offset.setDecimals(3)
-        self.offset.setSuffix(" mm")
         self.offset.setKeyboardTracking(False)
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.slider.setObjectName("Fission180SimSliceSlider")
@@ -1189,10 +1188,9 @@ class IsoPanel:
         self.result_label.setText(core.result_name(self.key))
         factor = core.convert(1.0, self.unit) or 1.0
         self.value.blockSignals(True)
-        self.value.setRange(
-            min(self.low, self.high) * factor - abs(self.high - self.low) * factor,
-            max(self.low, self.high) * factor + abs(self.high - self.low) * factor,
-        )
+        # (far wider than the result: a value it does not have is taken and said to be nowhere)
+        room = 1000.0 * abs(self.high - self.low) * factor
+        self.value.setRange(self.low * factor - room, self.high * factor + room)
         self.value.setSingleStep(max(abs(self.high - self.low) * factor / 50.0, 1e-6))
         self.value.setSuffix(" " + self.unit if self.unit else "")
         self.value.setValue(core.convert(session.iso_level(self.key), self.unit))

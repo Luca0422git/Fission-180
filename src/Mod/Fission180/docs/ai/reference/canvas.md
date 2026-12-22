@@ -10,13 +10,15 @@ Put a reference picture on a plane (Fusion's Canvas): a photo or drawing to sket
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `image` (required) | string |  |  |  | full path of a PNG, JPEG, BMP, GIF or TIFF image |
 | `plane` (required) | string or object |  |  |  | where it goes: "XY" \| "XZ" \| "YZ" (an origin plane), {"face": selector} (a flat face of the active body; "of": a step id for another body) or {"construct": id} (a construction plane) |
-| `width` | number or string |  |  | > 0 | its width (mm); the height keeps the picture's proportions A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `dx` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `dy` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `width` | number or string |  |  | > 0 | its width (mm); the height keeps the picture's proportions |
+| `dx` | number or string |  | `0` |  | (mm) |
+| `dy` | number or string |  | `0` |  | (mm) |
 | `angle` | number | deg | `0` |  | (degrees) |
 | `opacity` | integer |  | `50` | >= 0, <= 100 | 0 (clear) .. 100 (solid) |
 | `display_through` | boolean |  | `true` |  | seen through the bodies in front |

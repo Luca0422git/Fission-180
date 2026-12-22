@@ -74,16 +74,27 @@ class BossError(ValueError):
     """The boss cannot be built as asked; the message says why and what to try."""
 
 
-def _r(value, places=2):
-    return round(float(value), places)
+# decimals (mm) of a value that follows the rule: 0.004 in is 0.1016 mm, not 0.102
+RULE_PLACES = 5
+SCREW = 3.0
+SCREW_INCH = 0.112 * 25.4  # a #4 screw
+STEP_INCH = 0.001 * 25.4
 
 
-def side_defaults(side, rule, screw=3.0):
+def side_defaults(side, rule, screw=SCREW, inch=False):
     """Default settings of one side for an M`screw` thread-forming screw and a plastic rule
-    (plastic_core.evaluated): Fission 180's own sizing from generic plastics guidance (G)."""
+    (plastic_core.evaluated): Fission 180's own sizing from generic plastics guidance (G).
+    `inch`: sizes in steps of 0.001 in, not of 0.01 mm."""
     t = float(rule["thickness"])
     c = float(rule["clearance"])
     d = float(screw)
+    one = 0.04 * 25.4 if inch else 1.0  # (Fission 180's own small sizes: 1 mm)
+
+    def _r(value, places=2):
+        if places != 2 or not inch:
+            return round(float(value), places)
+        return round(round(float(value) / STEP_INCH) * STEP_INCH, 6)
+
     out = {
         "enabled": True,
         "shape": "constant_diameter",
@@ -95,9 +106,9 @@ def side_defaults(side, rule, screw=3.0):
         "major_draft": 0.0,
         "countersink_angle": 90.0,
         "step_draft": float(rule["draft_angle"]),
-        "clearance": _r(c / 2.0, 3),
+        "clearance": _r(c / 2.0, RULE_PLACES),
         # the rule's Nominal Radius, as the rule link (RULE_LINKS) sets it at every recompute
-        "root_radius": _r(float(rule["nominal_radius"]), 3),
+        "root_radius": _r(float(rule["nominal_radius"]), RULE_PLACES),
         "tip_radius": 0.0,
         "hole_start_radius": 0.0,
         "hole_end_radius": 0.0,
@@ -110,13 +121,13 @@ def side_defaults(side, rule, screw=3.0):
         "rib_total_angle": 360.0,
         "rib_rotation": 0.0,
         "rib_profile": "chamfer",
-        "rib_cut": 1.0,
+        "rib_cut": one,
         "rib_chamfer_angle": 60.0,
         "rib_thickness": _r(0.6 * t),
         "rib_draft": float(rule["draft_angle"]),
         "rib_outer_draft": 0.0,
         "rib_extent": "length",
-        "rib_offset": 1.0,
+        "rib_offset": one,
     }
     if side == 1:
         out.update(
@@ -129,7 +140,7 @@ def side_defaults(side, rule, screw=3.0):
             major_depth=_r(t),
             step="in",
             step_diameter=_r(2.5 * d + 2.0 * c),
-            step_depth=1.0,
+            step_depth=one,
             rib_length=_r(1.5 * d + 2.0 * t),
         )
     else:
@@ -140,16 +151,16 @@ def side_defaults(side, rule, screw=3.0):
             hole_diameter=_r(0.8 * d),
             hole_depth=_r(t / 2.0),
             major_diameter=_r(d + 0.5),
-            major_depth=1.0,
+            major_depth=one,
             step="out",
             step_diameter=_r(2.5 * d),
-            step_depth=_r(1.0 - c),
+            step_depth=_r(one - c),
             rib_length=_r(1.25 * d + 2.0 * t),
         )
     return out
 
 
-def default_options(rule, screw=3.0):
+def default_options(rule, screw=SCREW, inch=False):
     """Every option of a new boss (both sides), every rule-linked field linked."""
     links = {}
     for side in (1, 2):
@@ -159,8 +170,8 @@ def default_options(rule, screw=3.0):
         "screw": float(screw),
         "offset": 0.0,
         "flip": False,
-        "side1": side_defaults(1, rule, screw),
-        "side2": side_defaults(2, rule, screw),
+        "side1": side_defaults(1, rule, screw, inch),
+        "side2": side_defaults(2, rule, screw, inch),
         "links": links,
         "fastener": dict(FASTENER_DEFAULTS),
     }
@@ -180,7 +191,7 @@ def apply_rule(options, rule):
         if value is None:
             continue
         value = float(value) * factor
-        out[side][key] = _r(value, 3)
+        out[side][key] = round(value, RULE_PLACES)
     return out
 
 

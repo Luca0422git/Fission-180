@@ -68,7 +68,8 @@ define(
     "Press pull",
     "modify",
     "SOLID > MODIFY > Press Pull (Q) / Offset Face",
-    "Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in), or give "
+    "Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in: it takes "
+    "material away, so a hole's round face with -0.5 makes the hole 1 mm wider), or give "
     "edges (they get a fillet of that radius), or fillet_face (a face a fillet made: that "
     "fillet's radius becomes distance). offset_type (faces): automatic (default), new (a new "
     "Press Pull step), modify (change the extrude that made the faces, no new step). "
@@ -97,7 +98,13 @@ define(
         if kit.is_type(a.get("distance"), "number")
         else "AI: Press Pull"
     ),
-    examples=[example({"faces": TOP_FACE, "distance": 5}, "pull the top face up 5 mm")],
+    examples=[
+        example({"faces": TOP_FACE, "distance": 5}, "pull the top face up 5 mm"),
+        example(
+            {"faces": {"type": "cylinder", "radius": 2, "count": 4}, "distance": -0.5},
+            "four 4 mm holes become 5 mm",
+        ),
+    ],
 )
 
 

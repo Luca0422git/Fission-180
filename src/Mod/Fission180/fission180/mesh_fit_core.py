@@ -31,6 +31,7 @@ triangles. The result's validity, closedness and volume are checked by the build
 back to the flat-faces conversion when anything is wrong."""
 
 import math
+import time
 
 import numpy as np
 
@@ -528,6 +529,7 @@ class Mesh:
             self.P
         ) else 0.0
         self._edge_facets = None
+        self.free_form = 0.0  # (segment: the share of the area free_form_atoms finds)
         self.atom = (
             atoms
             if atoms is not None
@@ -643,12 +645,13 @@ class Grower:
         self.owner = np.full(len(mesh.atoms), -1, int)
         self.regions = []  # [{"atoms": set, "model": Model or None, "sense": +-1}]
         self.progress = progress
-        self._ticks = 0
+        self._ticked = 0.0
         self.organic = False
 
     def _tick(self, done):
-        self._ticks += 1
-        if self.progress is not None and self._ticks % 50 == 0:
+        now = time.monotonic()  # (by time: one try of a merge can take as long as 50 others)
+        if self.progress is not None and now - self._ticked > 0.1:
+            self._ticked = now
             if self.progress(done) is False:
                 raise Cancelled("Convert Mesh was cancelled")
 
@@ -1266,6 +1269,54 @@ def _absorb_folds(grower, few=4, small=1e-3):
             break
 
 
+FREE_FROM = 1500  # atoms: a smooth piece of a mesh this big is tried at a few places first
+FREE_TRIES = 40
+FREE_COVERED = 0.15  # surfaces grown there cover less than this share of it: a free form
+
+
+def free_form_atoms(mesh, tol, progress=None):
+    """Which atoms belong to a free-form piece, where looking for planes, cylinders, cones...
+    only costs time (a head of 16,000 triangles: two minutes, then one face per triangle all
+    the same). The mesh is taken apart along its sharp edges; in each big piece surfaces are
+    grown from FREE_TRIES places taken at random by area: a machined piece is mostly covered
+    by them (64 % and more in every one tried, noisy scans too), a free form is not (1 %). A
+    hole drilled into it is a piece of its own, so it is still looked for."""
+    out = np.zeros(len(mesh.atoms), bool)
+    if len(mesh.atoms) < FREE_FROM:
+        return out
+    piece = np.full(len(mesh.atoms), -1, int)
+    pieces = []
+    for start in range(len(mesh.atoms)):
+        if piece[start] >= 0:
+            continue
+        piece[start] = len(pieces)
+        members = [start]
+        for a in members:
+            for b, angle in mesh.neighbours[a].items():
+                if piece[b] < 0 and angle <= SOFT:
+                    piece[b] = len(pieces)
+                    members.append(b)
+        pieces.append(np.array(members))
+    rng = np.random.default_rng(1)  # (the same places each time: the same answer)
+    for members in pieces:
+        if len(members) < FREE_FROM:
+            continue
+        weight = mesh.atom_area[members]
+        whole = float(weight.sum())
+        if not whole > 0 or np.count_nonzero(weight) < FREE_TRIES:
+            continue
+        trial = Grower(mesh, tol, progress)
+        for seed in rng.choice(members, FREE_TRIES, replace=False, p=weight / whole):
+            if trial.owner[seed] < 0:
+                trial.grow(int(seed))
+            if progress is not None and progress(0.0) is False:
+                raise Cancelled("Convert Mesh was cancelled")
+        covered = float(mesh.atom_area[members[trial.owner[members] >= 0]].sum())
+        if covered < FREE_COVERED * whole:
+            out[members] = True
+    return out
+
+
 def segment(points, facets, tolerance=None, progress=None, atoms=None, organic=False):
     """The mesh's regions: (region per facet, [model or None per region], tol). A region
     with a model is one fitted surface (plane, cylinder, cone, sphere, torus); a region
@@ -1278,10 +1329,14 @@ def segment(points, facets, tolerance=None, progress=None, atoms=None, organic=F
     order = sorted(range(len(mesh.atoms)), key=lambda a: (-mesh.atom_area[a], a))
     total = float(max(len(order), 1))
     skip = np.zeros(len(mesh.atoms), bool)
+    if not organic:
+        skip |= free_form_atoms(mesh, tol, progress)
+        whole = float(mesh.atom_area.sum())
+        mesh.free_form = float(mesh.atom_area[skip].sum()) / whole if whole > 0 else 0.0
     for k, seed in enumerate(order):
         if grower.owner[seed] >= 0 or skip[seed]:
             continue
-        if progress is not None and k % 200 == 0 and progress(0.8 * k / total) is False:
+        if progress is not None and k % 20 == 0 and progress(0.8 * k / total) is False:
             raise Cancelled("Convert Mesh was cancelled")
         if grower.grow(seed) is None and (organic or grower.smooth_failure):
             # a seed nothing fits, in a neighbourhood that turns smoothly all round (Organic:

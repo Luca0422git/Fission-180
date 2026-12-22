@@ -21,6 +21,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, components, log, plastic, plastic_core as core, ui_icon_path, warn
+from . import sheetmetal_formulas as formulas
 from .compat import QtCore, QtWidgets
 from .taskui import Panel
 
@@ -57,7 +58,7 @@ class RuleTree:
         self.library = QtWidgets.QTreeWidgetItem([LIBRARY, ""])
         self.tree.addTopLevelItem(self.design)
         self.tree.addTopLevelItem(self.library)
-        default = plastic.default_rule_name()
+        default = plastic.default_rule_name(doc)
         chosen = None
         for parent, rules, where in (
             (self.design, plastic.design_rules(doc), "design"),
@@ -161,7 +162,7 @@ class AssignPanel(Panel):
 
     def _fill(self):
         name = plastic.assigned_rule_name(self.doc, self.component)
-        select = name or plastic.default_rule_name()
+        select = name or plastic.default_rule_name(self.doc)
         self.rules.fill(self.doc, select, "design" if name else "library")
         self._show_info()
 
@@ -376,7 +377,7 @@ class ManagePanel(Panel):
                 base = (
                     self._rule(where, name)
                     if name
-                    else plastic.library_rule(plastic.default_rule_name())
+                    else plastic.library_rule(plastic.default_rule_name(self.doc))
                 )
                 rule = dict(base)
                 rule["name"] = plastic.unique_name(self.doc, "New rule", where == "library")
@@ -426,8 +427,9 @@ class ManagePanel(Panel):
             "%s Plastic Rule (%s)"
             % ("Edit" if old else "New", DESIGN if where == "design" else LIBRARY)
         )
+        typed = formulas.of(rule)  # (the lengths that follow a parameter)
         for key, widget in self.fields.items():
-            value = str(rule.get(key, core.FIELDS[key][1]))
+            value = str(typed.get(key, rule.get(key, core.FIELDS[key][1])))
             if isinstance(widget, QtWidgets.QComboBox):
                 i = widget.findText(value)
                 if i >= 0:
@@ -481,6 +483,8 @@ class ManagePanel(Panel):
                 return
             where, old = self.editing
             rule = self.editor_rule()
+            for key in core.LENGTH_FIELDS if where == "design" else ():
+                formulas.put(self.doc, rule, key, rule[key])  # (a parameter: followed)
             problems = core.validate(rule)
             if problems:
                 self.message.setText("⚠ " + problems[0])

@@ -225,8 +225,8 @@ class SmPanel(pickpanel.PickPanel):
         self._row(key, label, field.widget)
         return field
 
-    def add_number(self, key, label, tip="", lo=0.0, hi=1e6, decimals=3):
-        box = NumberBox()
+    def add_number(self, key, label, tip="", lo=0.0, hi=1e6, decimals=3, box=None):
+        box = NumberBox() if box is None else box
         box.setDecimals(decimals)
         box.setRange(lo, hi)
         box.setValue(float(self.options.get(key) or 0.0))
