@@ -33,3 +33,9 @@ mesh-tools, display, files, ai-sheet-plastic, ai-assembly, ai-solid, test-solid,
    catalogue before the AI tools), make the generated files again (`make_ai_docs.py`, `parity.py`), update
    `remaining-gaps.md`, CHANGELOG, MEMORY.md; full run green; then the next release when Luca says so.
 2. Left out on purpose, Luca's to decide: the FORM workspace (T-splines), rendering.
+
+## State at 08:25 UTC, 2026-12-22
+Local branch `next/merge` holds the finished first lists of: parity/ai-solid, ai-sheet-plastic, test-panels,
+configurations, drawings, display, next/parity-browser, next/ai-slim, next/parity-sim. next/ai-use merges
+itself onto `next/integration` (an earlier state of the same). parity/joints comes through next/parity-browser.
+Every helper that finished got a second list by message; it stands in its report's "Next".
