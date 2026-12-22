@@ -121,6 +121,14 @@ class LengthText(unittest.TestCase):
         _read, problems = catalog.spellings.check("create_curve_sketch", curve, catalog.validate)
         self.assertEqual(problems, [])
 
+    def test_a_step_that_deletes_says_what_to_do_instead(self):
+        """"Not in it: deleting" was read over: the refusal says it, with the tool's name."""
+        steps = [{"tool": "delete_parameter", "args": {"name": "a"}}]
+        problems = catalog.validate("run_steps", {"steps": steps})
+        self.assertTrue(problems)
+        self.assertIn("Take it out, run the rest, then call it", problems[0])
+        self.assertIn("delete_parameter", problems[0])
+
     def test_a_start_offset_alone_is_an_offset_start(self):
         """It was dropped without a word: three knuckles in one place (the hinge recipe)."""
         given = {"profile": "Sketch1", "distance": 5, "start_offset": 10}
