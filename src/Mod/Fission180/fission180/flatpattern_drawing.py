@@ -140,12 +140,12 @@ def add_bend_table(page, view, top_left):
     table.Y = top_left[1] - layout["height"] / 2.0
     drawing._add(table, "App::PropertyString", "Fission180Rows", json.dumps(rows))
     balloons = []
-    # each identifier beside the flat at the end of its bend (they stood in a row above it:
+    # each identifier beside the flat at the end of its bend, its arrow on the middle (they stood in a row above it:
     # a tray's front and back lay on each other, the second's leader across the whole part)
-    anchors = bend_ends(view, fp)
+    ends, anchors = bend_ends(view, fp), bend_anchors(view, fp)
     x, y = drawing.view_position(view)
     scale = drawing.scale_of(view) or 1.0
-    on_paper = [(x + (u - x) * scale, y + (v - y) * scale) for u, v in anchors]
+    on_paper = [(x + (u - x) * scale, y + (v - y) * scale) for u, v in ends]
     blocked = [drawing.view_rect(v) for v in drawing.all_views(page) if not drawing.same(v, view)]
     blocked.append((top_left[0], top_left[1] - layout["height"], top_left[0] + layout["width"],
                     top_left[1]))  # fmt: skip
@@ -308,12 +308,11 @@ def _refresh_table(page):
         if obj.TypeId == drawing.BALLOON and getattr(obj, "SourceView", None) is view:
             by_text[obj.Text] = obj
     x, y = drawing.view_position(view)
-    for row, middle, end in zip(rows, bend_anchors(view, fp), bend_ends(view, fp)):
+    for row, anchor in zip(rows, bend_anchors(view, fp)):
         balloon = by_text.get(row["Item"])
         if balloon is None:
             continue
         at_end = bool(drawing._get(balloon, "Fission180BendEnd", False))
-        anchor = end if at_end else middle  # (drawings made before had it at the middle)
         ox, oy = anchor[0] - x, anchor[1] - y
         if abs(balloon.OriginX.Value - ox) > 1e-6 or abs(balloon.OriginY.Value - oy) > 1e-6:
             aside = balloon.X.Value - balloon.OriginX.Value  # (moved aside: add_bend_table)
@@ -321,7 +320,7 @@ def _refresh_table(page):
             balloon.OriginX = ox
             balloon.OriginY = oy
             balloon.X = ox + aside
-            if at_end:
+            if at_end:  # (one made before stands above the flat, whatever its bend's height)
                 balloon.Y = balloon.Y.Value + oy - was
             changed = True
     return changed
