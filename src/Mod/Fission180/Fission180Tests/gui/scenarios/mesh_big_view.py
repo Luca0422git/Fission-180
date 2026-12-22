@@ -9,17 +9,20 @@ B  The same pictures as with FreeCAD's own nodes (mesh_fast off, then on again, 
    a colour for each face, that one with lines; see-through nearly the same (its pieces are
    sorted, not its triangles).
 C  The pointer over the middle: a pick looks at under a tenth of the triangles and finds the
-   body; a click selects it.
+   body; a click selects it. A window round the body takes it, a window over half of it does
+   not, a crossing over a corner of it does.
 D  Close up: the pieces off the screen are not drawn.
 E  Recolour, select, hide, show: nothing is built again. The mesh changed: once. Hidden and
    changed: not until it is shown. Undo of a deleted body: fast again.
 F  The browser's warning comes from the background check: closed: none; with a triangle taken
    out: "1 hole", and the import report counts its three open edges.
 G  Hidden, its browser row hovered: the ghost is made of the same buffers, in its place.
-H  mesh_fast off: FreeCAD's nodes are back in their places, none of ours left.
+H  Saved, closed, opened: ready when the file is read, before the view is drawn once.
+I  mesh_fast off: FreeCAD's nodes are back in their places, none of ours left.
 """
 
 import math
+import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -28,6 +31,7 @@ from PySide import QtGui
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import insert_steps as i
+from Fission180Tests.gui import selection_input as p
 
 V = App.Vector
 R = 20.0
@@ -245,6 +249,30 @@ def c_check():
     Gui.Selection.clearSelection()
 
 
+def corners(size):
+    return [V(x, y, z) for x in (-size, size) for y in (-size, size) for z in (-size, size)]
+
+
+def c_box(points, crossing):
+    def step():
+        Gui.Selection.clearSelection()
+        p.box_around(points, margin=4, crossing=crossing)
+
+    step.__name__ = "c_box_%s" % ("crossing" if crossing else "window")
+    return step
+
+
+def c_boxed(label, taken):
+    def step():
+        chosen = [x.ObjectName for x in Gui.Selection.getSelectionEx()]
+        h.check("%s: %s" % (label, "it is taken" if taken else "it is not"),
+                chosen == (["Ball"] if taken else []), chosen)
+        Gui.Selection.clearSelection()
+
+    step.__name__ = "c_boxed"
+    return step
+
+
 # -- D ----------------------------------------------------------------------------------------
 def d_close():
     camera = h.view().getCameraNode()
@@ -398,6 +426,39 @@ def g_ghost():
 
 
 # -- H ----------------------------------------------------------------------------------------
+class Eye:
+    """Whether the body is ready when FreeCAD, still reading the file, opens its eye: the
+    view may be drawn right after."""
+
+    def __init__(self):
+        self.ready = []
+
+    def slotChangedObject(self, obj, prop):
+        if prop == "Visibility" and obj.Name == "Ball" and obj.Mesh.CountFacets:
+            if obj.Visibility and obj.Document.Restoring:
+                self.ready.append(drawn_fast(obj))
+
+
+def h_reopen():
+    path = os.path.join(i.OUT, "mesh_big_view.FCStd")
+    doc = App.ActiveDocument
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    h.check("a closed design leaves nothing", not fast()._STATE["drawings"],
+            list(fast()._STATE["drawings"]))
+    was = built()
+    eye = Eye()
+    App.addDocumentObserver(eye)
+    try:
+        App.openDocument(path)
+    finally:
+        App.removeDocumentObserver(eye)
+    h.check("ready before its first picture", eye.ready[-1:] == [True], eye.ready)
+    h.check("opened: drawn fast", drawn_fast(), fast().COUNTS)
+    h.check("built once", built() == was + 1, built() - was)
+
+
+# -- I ----------------------------------------------------------------------------------------
 def names(obj):
     from pivy import coin
 
@@ -410,7 +471,7 @@ def names(obj):
     return [paths[k].getTail().getTypeId().getName().getString() for k in range(paths.getLength())]
 
 
-def h_off():
+def i_off():
     body().ViewObject.Coloring = False
     picture()
     fast().disable()
@@ -425,7 +486,10 @@ def h_off():
 h.run(
     "mesh_big_view",
     [i.new_design("MeshBig"), a_make, a_check, b_plain, b_modes, b_section, b_groups, b_clear,
-     c_pick, c_click, c_check, d_close, e_look, e_change, e_delete, f_note, f_holed, f_report,
-     g_ghost, h_off],
+     c_pick, c_click, c_check, c_box(corners(R), False), c_boxed("a window round it", True),
+     c_box([V(0, 0, 0), V(0, 0, 3 * R)], False), c_boxed("a window over half of it", False),
+     c_box([V(0, 0, 0.8 * R), V(0, 0, 3 * R)], True), c_boxed("a crossing over its top", True),
+     d_close, e_look, e_change, e_delete, f_note, f_holed, f_report,
+     g_ghost, h_reopen, i_off],
     paced_by="state",
 )

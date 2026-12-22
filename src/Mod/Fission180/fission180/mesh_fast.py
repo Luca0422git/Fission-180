@@ -475,8 +475,9 @@ def _forget(key):
             warn("fast meshes: %s" % exc)
 
 
-def consider(obj):
-    """A big mesh body gets its fast nodes before the next frame; anything else is left alone."""
+def consider(obj, now=False):
+    """A big mesh body gets its fast nodes before the next frame (`now`: at once); anything
+    else is left alone."""
     try:
         if not _STATE["on"] or obj.TypeId not in MESH_TYPES:
             return
@@ -489,7 +490,10 @@ def consider(obj):
             return
         if drawing is not None:
             if drawing.root == _address(vobj.RootNode):
-                drawing.schedule()
+                if now and drawing.stale:
+                    _later(key, None)
+                else:
+                    drawing.schedule()
                 return
             _forget(key)
         drawing = _Drawing(obj)
@@ -548,7 +552,11 @@ class _Watch:
             if prop not in ("Mesh", "Visibility") or obj.TypeId not in MESH_TYPES:
                 return
             if getattr(obj.Document, "Restoring", False):
-                return  # (_opened)
+                # a design being read: FreeCAD opens the eyes last, and may draw the view
+                # right after, before Coin's sensors run (9 s for 4 million triangles)
+                if prop == "Visibility" and obj.Visibility:
+                    consider(obj, now=True)
+                return
             if prop == "Mesh" or (obj.Document.Name, obj.Name) in _STATE["drawings"]:
                 consider(obj)
         except Exception:
