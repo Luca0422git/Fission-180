@@ -76,28 +76,40 @@ def per_configuration():
     second = conf.add_rows(doc, 1)[0]
     first = conf.load(doc)["rows"][0]["id"]
     conf.activate(doc, second)
-    check(animation.storyboards(doc) == [], "A: another configuration starts empty",
-          animation.storyboards(doc))
+    check(
+        animation.storyboards(doc) == [],
+        "A: another configuration starts empty",
+        animation.storyboards(doc),
+    )
     move(doc, "Storyboard1", lid, (0, 0, 9), 1.0)
     near(place(doc, lid, "Storyboard1"), (0, 0, 19), "A: its own move, 10 + 9")
     animation.new_storyboard(doc)
     check(animation.storyboards(doc) == ["Storyboard1", "Storyboard2"], "A: a second of its own")
     conf.activate(doc, first)
-    check(animation.storyboards(doc) == ["Storyboard1"], "A: the original has one still",
-          animation.storyboards(doc))
+    check(
+        animation.storyboards(doc) == ["Storyboard1"],
+        "A: the original has one still",
+        animation.storyboards(doc),
+    )
     near(place(doc, lid, "Storyboard1"), (0, 0, 60), "A: with its own move, 10 + 50")
     check(animation.load(doc)["active"] == "Storyboard1", "A: and it is the one shown")
     doc.undo()
-    check(animation.storyboards(doc) == ["Storyboard1", "Storyboard2"], "A: Undo of the switch",
-          animation.storyboards(doc))
+    check(
+        animation.storyboards(doc) == ["Storyboard1", "Storyboard2"],
+        "A: Undo of the switch",
+        animation.storyboards(doc),
+    )
     check(animation.load(doc)["active"] == "Storyboard2", "A: the one shown there was the second")
     conf.delete_rows(doc, [second])
     text = getattr(animation.store(doc), animation.PROP)
     check(second not in text and "Storyboard2" not in text, "A: a deleted configuration's go", text)
     check(animation.storyboards(doc) == ["Storyboard1"], "A: the original's stay")
     doc.undo()
-    check(len(animation.storyboards(doc)) == 2, "A: Undo of the deletion brings them back",
-          animation.storyboards(doc))
+    check(
+        len(animation.storyboards(doc)) == 2,
+        "A: Undo of the deletion brings them back",
+        animation.storyboards(doc),
+    )
     App.closeDocument(doc.Name)
 
 

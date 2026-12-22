@@ -60,8 +60,11 @@ def zoom():
     c = a.canvas()
     before, big = c.time_x(1.0), c.pixels_per_second()
     wheel(1.0, 6, QtCore.Qt.ControlModifier)
-    h.check("A: bigger (1.25 six times)", abs(c.pixels_per_second() / big - 1.25**6) < 1e-6,
-            c.pixels_per_second() / big)
+    h.check(
+        "A: bigger (1.25 six times)",
+        abs(c.pixels_per_second() / big - 1.25**6) < 1e-6,
+        c.pixels_per_second() / big,
+    )
     h.check("A: 1 s stays under the mouse", abs(c.time_x(1.0) - before) < 1.0, c.time_x(1.0))
     h.check("A: the scroll bar is there", a.timeline().along.isVisible())
     h.shot("A-zoomed")
@@ -86,8 +89,11 @@ along.done = lambda: a.playhead() == 8.0
 
 def whole():
     c = a.canvas()
-    h.check("A: the playhead is in sight", c.zero_x() <= c.playhead_x() <= c.width(),
-            (c.playhead_x(), c.width()))
+    h.check(
+        "A: the playhead is in sight",
+        c.zero_x() <= c.playhead_x() <= c.width(),
+        (c.playhead_x(), c.width()),
+    )
     wheel(8.0, -8, QtCore.Qt.ControlModifier)
     h.check("A: the whole ruler again", (c.zoom, c.first) == (1.0, 0.0), (c.zoom, c.first))
     h.check("A: no scroll bar", not a.timeline().along.isVisible())

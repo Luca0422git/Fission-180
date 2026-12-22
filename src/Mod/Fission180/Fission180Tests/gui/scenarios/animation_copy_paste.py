@@ -64,8 +64,10 @@ def reversed_once():
     a.click_time(3.0)
     h.check("A: 60 up", a.shown("Lid") == (0.0, 0.0, 60.0), a.shown("Lid"))
     a.click_time(4.0)
-    h.check("A: Paste Reversed", a.right_click_bar(a.actions("transform", "Lid")[0]["id"],
-                                                    "Paste Reversed"))
+    h.check(
+        "A: Paste Reversed",
+        a.right_click_bar(a.actions("transform", "Lid")[0]["id"], "Paste Reversed"),
+    )
 
 
 reversed_once.done = lambda: len(a.actions("transform", "Lid")) == 3
@@ -136,10 +138,16 @@ other.done_what = "the other configuration is active"
 
 
 def empty():
-    h.check("D: its storyboard is empty", a.actions() == [] and a.tabs() == ["Storyboard1"],
-            (a.tabs(), a.actions()))
-    h.check("D: drawn where the design has it", a.shown("Lid") in (None, (0.0, 0.0, 0.0)),
-            a.shown("Lid"))
+    h.check(
+        "D: its storyboard is empty",
+        a.actions() == [] and a.tabs() == ["Storyboard1"],
+        (a.tabs(), a.actions()),
+    )
+    h.check(
+        "D: drawn where the design has it",
+        a.shown("Lid") in (None, (0.0, 0.0, 0.0)),
+        a.shown("Lid"),
+    )
     h.shot("D-empty")
     h.check("D: Paste on the tab", a.right_click_tab("Storyboard1", "Paste"))
 
@@ -164,7 +172,22 @@ def end():
 
 h.run(
     "animation_copy_paste",
-    [a.new_assembly(), enter, record, copy_paste, reversed_once, reversed_twice, home, onto, edit,
-     typed, edited, other, empty, back, end],
+    [
+        a.new_assembly(),
+        enter,
+        record,
+        copy_paste,
+        reversed_once,
+        reversed_twice,
+        home,
+        onto,
+        edit,
+        typed,
+        edited,
+        other,
+        empty,
+        back,
+        end,
+    ],
     paced_by="state",
 )
