@@ -104,6 +104,7 @@ class Clicks:
         self.panel, self.ray, self.places = panel, None, []
 
     def clicked(self, origin, way):
+        self._take()  # (the click before: its edge is picked by now, and its ray is still here)
         self.ray = np.array(origin, dtype=float).reshape(3), np.array(way, dtype=float).reshape(3)
         return False  # (the click picks the edge)
 
@@ -111,16 +112,22 @@ class Clicks:
         return False
 
     def update(self):
+        if self._take():
+            self.panel.schedule()
+
+    def _take(self):
+        """Where the picks that are new were clicked; True when that changed anything."""
         picks = self.panel.picks()
         now = [("edges", e) for e in picks["edges"]] + [("points", p) for p in picks["points"]]
         places = [t for t in self.places if t[:2] in now]
         for kind, one in now:
             if (kind, one) not in [t[:2] for t in places]:
                 places.append((kind, one, self._along(one) if kind == "edges" else 0))
-        if places != self.places:
-            self.places = places
-            self.panel.values["places"] = tuple(places)
-            self.panel.schedule()
+        if places == self.places:
+            return False
+        self.places = places
+        self.panel.values["places"] = tuple(places)
+        return True
 
     def _along(self, e):
         look = self.panel.session.base.look

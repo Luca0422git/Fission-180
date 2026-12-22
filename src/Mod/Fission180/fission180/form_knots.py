@@ -806,23 +806,70 @@ def _sum(parts):
 
 # -------------------------------------------------------------------- for the surface
 def plain(cage):
-    """The Plain cage whose surface is the cage's. Where the lines that end in T points run round the
-    form too often (or cross in a way that cannot be followed), the T points count as corners of the
-    faces they end at instead: a smooth surface too, only not quite the T-spline's (`nearly`). So a
-    form can always be drawn, finished and mended."""
-    try:
+    """The Plain cage whose surface is the cage's. Beside a face that has not four corners the T points
+    count as corners of the faces they end at (_beside_others). Where the lines that end in T points run
+    round the form too often, or cross in a way that cannot be followed, all of them do: a smooth
+    surface too, only not quite the T-spline's (`nearly`). So a form can always be drawn, finished and
+    mended."""
+    if not cage.tees and not cage.knots:
         return _plain(cage)
-    except (fc.FormError, LookupError, ValueError, ArithmeticError, RecursionError):
-        if not cage.tees and not cage.knots or any(s not in cage.edges() for s in cage.tees.values()):
-            raise
+    if any(side not in cage.edges() for side in cage.tees.values()):
+        raise fc.FormError("A T point lies on an edge that is not there.")
     from .form_modify_base import without_tees
 
-    corners = without_tees(cage)
-    corners = corners.copy() if corners is cage else corners
-    corners.knots = {}
-    lines = {e: list(e) for e in cage.edges()}
-    lines.update({(a, b): [a, *on, b] for (a, b), on in cage.split_sides().items()})
-    return Plain(corners, [], np.arange(len(cage.faces)), lines, True)
+    now = cage
+    for _ in range(len(cage.tees)):
+        faces = _beside_others(now)
+        if not faces:
+            break
+        now = without_tees(now, faces)
+    try:
+        made = _plain(now)
+    except (fc.FormError, LookupError, ValueError, ArithmeticError, RecursionError):
+        now = without_tees(cage)
+        now = now.copy() if now is cage else now
+        now.knots = {}
+        made = _plain(now)
+        made.nearly = True
+    if now is not cage:
+        sides, lines = cage.split_sides(), {}
+        for e in cage.edges():
+            line, chain = made.lines.get(e), [e[0], *sides.get(e, ()), e[1]]
+            if line is None:  # (a side whose T points are corners now: its pieces, one after another)
+                line = [e[0]]
+                for a, b in zip(chain, chain[1:]):
+                    piece = made.lines[fc.edge(a, b)]
+                    line += (piece if piece[0] == a else piece[::-1])[1:]
+            lines[e] = line
+        made.lines = lines
+    return made
+
+
+def _beside_others(cage):
+    """The faces with T points on a side whose pieces run on into a face that has not four corners. All
+    sides of such a face count the same, so a piece of a side would count as much as a whole one there,
+    and the lines all along the row would stand unevenly, far away from it too."""
+    odd = [n for n, face in enumerate(cage.faces) if len(face) != 4]
+    if not odd or not cage.tees:
+        return set()
+    edges, tied = cage.edges(), set()
+    todo = [fc.edge(a, b) for n in odd for a, b in zip(cage.faces[n], cage.faces[n][1:] + cage.faces[n][:1])]
+    while todo:  # (across every four-cornered face from there)
+        e = todo.pop()
+        if e in tied:
+            continue
+        tied.add(e)
+        for n in edges[e]:
+            face = cage.faces[n]
+            if len(face) == 4:
+                i = next(i for i in range(4) if fc.edge(face[i], face[(i + 1) % 4]) == e)
+                todo.append(fc.edge(face[(i + 2) % 4], face[(i + 3) % 4]))
+    out = set()
+    for (a, b), on in cage.split_sides().items():
+        chain = [a, *on, b]
+        if any(fc.edge(p, q) in tied for p, q in zip(chain, chain[1:])):
+            out.update(edges[(a, b)])
+    return out
 
 
 def _plain(cage):

@@ -2,6 +2,8 @@
 """Form > MODIFY: what each tool makes, counted and measured by hand."""
 
 import math
+import os
+import time
 import unittest
 
 import numpy as np
@@ -726,6 +728,40 @@ class TPoints(Case):
         far[on[0]] = cage.points[on[1]] * 1.5 - cage.points[on[0]] * 0.5
         self.assertEqual(cage.copy(far).split_sides()[side_], on)
         self.sound((cage.copy(far), fb.picked()))
+
+
+class Local(Case):
+    """What a tool does to one edge or face stays there."""
+
+    def test_far_away_nothing_moves(self):
+        """A box of 8 x 8 x 8 faces, 2.5 mm each: four faces and more away from the change the surface
+        stays where it was. (Bevel's end is a face of six corners: its sides once pulled whole rows
+        round the box along, half a face far.)"""
+        box = fc.box(20, 20, 20, (8, 8, 8))
+        before = fs.Refined(box, 1).points[: len(box.points)]
+        e = (at(box, 0, 0, 10), at(box, 2.5, 0, 10))
+        middle = box.points[list(e)].mean(axis=0)
+        far = np.linalg.norm(box.points - middle, axis=1) > 10
+        for made in (fm.bevel_edge(box, [e], 0.5), fm.bevel_edge(box, [e], 0.5, 2), fm.bevel_edge(box, [e], 0.3, 3),
+                     fm.insert_edge(box, [e], 0.5), fm.subdivide(box, box.edges()[fc.edge(*e)][:1])):  # fmt: skip
+            cage = self.sound(made)[0]
+            self.assertTrue(cage.tees)
+            moved_ = np.linalg.norm(fs.Refined(cage, 1).points[: len(before)] - before, axis=1)
+            self.assertLess(moved_[far].max(), 1e-9)
+            self.assertGreater(moved_.max(), 0.05)
+
+    def test_lines_without_an_end(self):
+        """A form found by the hammer whose T points' lines went round its star points for ever: it is drawn
+        all the same, at once."""
+        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fixtures", "form_endless_lines.json")
+        with open(path, encoding="utf8") as file:
+            cage = fc.Cage.from_text(file.read())
+        self.assertEqual(fb.unsound(cage), [])
+        began = time.perf_counter()
+        made = fs.Refined(cage, 1)
+        self.assertLess(time.perf_counter() - began, 5.0)
+        self.assertTrue(np.isfinite(made.points).all())
+        self.assertEqual(set(made.lines), set(cage.edges()))
 
 
 class Entries(Case):
