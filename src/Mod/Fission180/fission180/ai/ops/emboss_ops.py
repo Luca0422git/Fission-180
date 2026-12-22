@@ -21,14 +21,25 @@ def op_emboss(self, step):
     from fission180 import emboss_core as core
 
     sketch = self.objects.get(step["sketch"])
-    if sketch is None or self.ops.get(step["sketch"]) != "sketch":
-        raise BuildError("emboss %r: 'sketch' must name an earlier sketch" % step["id"])
+    if sketch is None:  # (a text's id: sketch_text's answer names it)
+        sketch = self.doc.getObject(step["sketch"])
+    text = sketch is not None and extrude.is_text(sketch)
+    if sketch is None or not (text or self.ops.get(step["sketch"]) == "sketch"):
+        raise BuildError("emboss %r: 'sketch' must name an earlier sketch or text" % step["id"])
     self.doc.recompute()
     base = self._tip()
     names = selectors.select(base.Shape, step["faces"], "faces")
     if not names:
         raise BuildError("emboss %r: the face selector picked nothing" % step["id"])
-    profiles = [(sketch, name) for name, _face in extrude.regions(sketch)]
+    if text:
+        profiles = [(sketch, "")]
+    else:
+        from fission180 import text as sketch_text
+
+        profiles = [(sketch, name) for name, _face in extrude.regions(sketch)]
+        for obj in sketch_text.texts_of(sketch):
+            # (a name plate's text was left out without a word: only the sketch's shapes sank)
+            profiles.append((obj, ""))
     if not profiles:
         raise BuildError("emboss %r: the sketch has no closed area" % step["id"])
     options = core.default_options()
