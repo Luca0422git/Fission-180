@@ -55,13 +55,14 @@ def _refs(ctx, picks, bodies_too=False):
     from .. import geometry_facts as gf
     from ..ops import selectors
 
-    refs = []
+    refs, counts = _Refs(), []
     for i, pick in enumerate(picks or []):
         where = "on[%d]" % i
         if "body" in pick:
             if not bodies_too:
                 raise UserError("%s: pick faces, edges or corners, not a whole body." % where)
             refs.append((ctx.body_of(pick["body"]), ""))
+            counts.append(1)
             continue
         body = _body(ctx, pick.get("of"))
         tip = getattr(body, "Tip", None)
@@ -84,7 +85,19 @@ def _refs(ctx, picks, bodies_too=False):
                 % (where, body.Name)
             )
         refs += [(body, name) for name in names]
+        counts.append(len(names))
+    refs.counts = counts
     return refs
+
+
+class _Refs(list):
+    """The picks as (body, element) and how many each entry of `on` gave (counts)."""
+
+    counts = ()
+
+
+def _role(pick):
+    return pick.get("as") or ("body" if "body" in pick else "to")
 
 
 def _case(study, name):
@@ -120,10 +133,11 @@ def _add(ctx, args, category, kind, opts, bodies_too=False):
     sim = _sim()
     study = _study(ctx, args.get("study"))
     refs = _refs(ctx, args.get("on"), bodies_too)
+    roles = [w for pick, n in zip(args.get("on") or [], refs.counts) for w in [_role(pick)] * n]
     case = _case(study, args.get("load_case")) if category != "mesh" else None
 
     def work():
-        return sim.add_item(study, category, kind, refs, opts, args.get("label"), case)
+        return sim.add_item(study, category, kind, refs, opts, args.get("label"), case, roles)
 
     try:
         item = ctx.change(work)
@@ -172,10 +186,22 @@ def create_study(ctx, args):
     )
 
 
+def _made(added):
+    item, study, text, where = added
+    return bridge_core.result(
+        "Done: %s %r (id %r) in %s%s."
+        % (text, item.Label, item.Name, study.Label, (", on " + where) if where else "")
+    )
+
+
 @action("add_constraint")
 def add_constraint(ctx, args):
     kind = args["kind"]
     opts = {}
+    if _core().kind_info("constraint", kind).get("family"):
+        opts = dict(args.get("options") or {})
+        opts.update({axis: args[axis] for axis in ("x", "y", "z") if axis in args})
+        return _made(_add(ctx, args, "constraint", kind, opts))
     if kind == "fixed":
         opts = {axis: bool(args.get(axis, True)) for axis in ("x", "y", "z")}
     elif kind == "displacement":
@@ -195,6 +221,13 @@ def add_constraint(ctx, args):
 @action("add_load")
 def add_load(ctx, args):
     kind = args["kind"]
+    if _core().kind_info("load", kind).get("family"):
+        opts = dict(args.get("options") or {}, flip=bool(args.get("flip", False)))
+        for key in ("magnitude", "vector", "point"):
+            if key in args:
+                opts[key] = args[key]
+        opts["direction"] = "vector" if "vector" in args or not args.get("on") else "normal"
+        return _made(_add(ctx, args, "load", kind, opts, bodies_too=True))
     opts = {"magnitude": float(args["magnitude"]), "flip": bool(args.get("flip", False))}
     if kind in ("force", "moment"):
         opts["direction"] = args.get("direction") or ("vector" if "vector" in args else "normal")
@@ -611,6 +644,7 @@ def study_results(ctx, args):
         "results": results,
         "bodies": summary.get("bodies", {}),
         "reactions": summary.get("reactions", {}),
+        **({"bolts": summary["bolts"]} if summary.get("bolts") else {}),
         "mesh": summary.get("mesh", {}),
         "safety_basis": summary.get("safety_basis"),
         "notes": summary.get("notes", []),

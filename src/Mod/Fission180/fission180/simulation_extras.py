@@ -138,6 +138,21 @@ def element_axis(element):
     return None
 
 
+def anchor_place(element):
+    """Where a connector's anchor is on a picked edge or face: the middle of a round edge's
+    circle, on the axis of a round face, the middle of a flat one."""
+    centre = element.CenterOfMass
+    found = element_axis(element)
+    if found is None:
+        return centre
+    p, d = App.Vector(*found[0]), App.Vector(*found[1])
+    if element.ShapeType == "Edge" and "Line" not in element.Curve.TypeId:
+        return p
+    if element.ShapeType == "Face" and element.Surface.TypeId != "Part::GeomPlane":
+        return p + d * (centre - p).dot(d)
+    return centre
+
+
 def pick_element(obj, name):
     return bodies.global_shape(obj, copy=False).getElement(name.split(".")[-1])
 
@@ -454,17 +469,7 @@ def _rigid(out, item, subs):
         anchor = mesh.nodes_of(model, corner[0])[0]
         at = mesh.point(anchor)
     else:
-        found = picks_axis(picks_of(item, "anchor"))
-        element = pick_element(*picks_of(item, "anchor")[0])
-        centre = element.CenterOfMass
-        at = (centre.x, centre.y, centre.z)
-        if found is not None and element.ShapeType == "Edge" and "Line" not in element.Curve.TypeId:
-            at = found[0]  # (a round edge: its middle, also for an arc)
-        elif found is not None and element.ShapeType == "Face":
-            if element.Surface.TypeId != "Part::GeomPlane":  # (a round face: on its axis)
-                p, d = App.Vector(*found[0]), App.Vector(*found[1])
-                q = p + d * (centre - p).dot(d)
-                at = (q.x, q.y, q.z)
+        at = tuple(anchor_place(pick_element(*picks_of(item, "anchor")[0])))
         anchor = None
     nodes = [n for n in nodes if n != anchor]
     if not nodes:

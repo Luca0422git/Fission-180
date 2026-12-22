@@ -17,6 +17,7 @@ bolt      two sleeves clamped by a bolt: the preload is the bolt's force; a load
 kept      undo, save and reopen, the picks' roles after an edit of the design
 """
 
+import json
 import math
 import os
 import tempfile
@@ -441,7 +442,66 @@ def check_kept(doc):
     return again
 
 
+def check_ai(doc):
+    """The same through the AI's tools: two plates 10 mm thick, a hole of 10 mm, a bolt
+    tightened to 5000 N; a rotor's load; a mass; refusals in words."""
+    import Part
+
+    import FreeCAD as App
+    from fission180 import simulation as sim
+    from fission180.ai import headless
+
+    def plate(z, label):
+        box = Part.makeBox(40, 40, 10, App.Vector(-20, -20, z))
+        return _helpers().make_body(doc, box.cut(Part.makeCylinder(5, 10, App.Vector(0, 0, z))), label)
+
+    plate(0, "Low")
+    plate(10, "High")
+    host = headless.HeadlessHost()
+
+    def call(tool, **args):
+        answer = headless.call(tool, args, host)
+        return answer["text"], bool(answer["is_error"])
+
+    def done(what, tool, **args):
+        text, error = call(tool, **args)
+        ok("ai: " + what, not error, text)
+        return text
+
+    def rim(of, z):
+        return {"edge": {"radius": 5, "at": {"axis": "z", "value": z}}, "of": of}
+
+    done("a study", "create_study")
+    sim.set_settings(sim.studies(doc)[0], {"contacts": "separation"})
+    done("held", "add_constraint", kind="fixed", on=[{"face": {"normal": [0, 0, -1], "count": 1}, "of": "Low"}])
+    text = done(
+        "a bolt", "add_constraint", kind="bolt_connector",
+        on=[dict(rim("High", 20), **{"as": "head"}), dict(rim("Low", 0), **{"as": "nut"})],
+        options={"preload": "axial", "force": 5000},
+    )
+    ok("ai: the bolt is named", "Bolt Connector 1" in text, text)
+    done("a rotor", "add_load", kind="angular_global", options={"velocity": 100}, vector=[0, 0, 1], point=[0, 0, 0])
+    done("a push on everything", "add_load", kind="linear_global", magnitude=9806.65, vector=[0, 0, -1])
+    top = {"face": {"normal": [0, 0, 1], "count": 1}, "of": "High"}
+    done("a mass", "add_load", kind="point_mass", options={"mass": 2.0}, point=[0, 0, 50], on=[top])
+    text, error = call("add_load", kind="force", on=[top])
+    ok("ai: a force without a size refused", error and "magnitude" in text, text)
+    text, error = call("add_constraint", kind="bolt_connector", on=[rim("Low", 0)])
+    ok("ai: a pick without its part refused", error and "head" in text, text)
+    text, error = call("add_load", kind="angular_global", options={"speed": 3})
+    ok("ai: an unknown option refused", error and "velocity" in text, text)
+    done("solved", "solve_study")
+    text = done("results", "study_results")
+    found = json.loads(text[text.index("{"):]).get("bolts") or {}
+    near("ai: the bolt's force", (found.get("Bolt Connector 1") or {}).get("axial", 0.0), 5000.0, 1.0)
+    mass = 2 * (40 * 40 * 10 - math.pi * 25 * 10) * 7.9e-6  # (2 % for the steel chosen)
+    study = sim.studies(doc)[0]
+    pull = sim.summary(study)["reactions"]["Fixed 1"]["z"]
+    near("ai: the reaction is the weight of both", pull, (mass + 2.0) * 9.80665, 2.0)
+
+
 CHECKS = {
+    "ai": check_ai,
     "line": check_line,
     "turning": check_turning,
     "mass": check_mass,
