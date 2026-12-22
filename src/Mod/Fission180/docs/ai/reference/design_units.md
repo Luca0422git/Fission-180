@@ -46,7 +46,11 @@ The call:
 The answer:
 
 ```text
+<<<<<<< HEAD
 Example is in inches: the person reads and types that, and a length you give as a text without a unit ("1 1/2") is read in it. A number stays mm. No size changed.
+=======
+Example is in in: the person reads and types in; a length given as a text without a unit is in in, a number given to a tool stays millimetres. No size changed.
+>>>>>>> next/two
 ```
 
 ## More argument examples

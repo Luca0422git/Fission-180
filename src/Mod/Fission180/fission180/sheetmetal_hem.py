@@ -15,7 +15,7 @@ can unfold it. Sources: docs/fission180/dev/research/fusion-sheet-metal.md 2.4, 
 import FreeCAD as App
 
 from . import bodies, log, sheetmetal_bend as sb, sheetmetal_bend_core as core
-from . import merge_faces, sheetmetal_core as sheet_core
+from . import merge_faces, sheetmetal_core as sheet_core, sheetmetal_since
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -52,8 +52,9 @@ def _corner_cuts(frames, gap):
     return cuts
 
 
-def hem_shape(shape, edge_names, options, thickness, rule_radius, miter_gap):
-    """The body's solid with hems on `edge_names`. Raises sb.SheetMetalError."""
+def hem_shape(shape, edge_names, options, thickness, rule_radius, miter_gap, rule=None):
+    """The body's solid with hems on `edge_names`. `rule`: the body's, for the bend reliefs where
+    the sheet goes on beside a hem (None: without). Raises sb.SheetMetalError."""
     if not edge_names:
         raise sb.SheetMetalError("Pick one or more edges of the sheet to hem.")
     values = dict(options)
@@ -71,10 +72,30 @@ def hem_shape(shape, edge_names, options, thickness, rule_radius, miter_gap):
         sheet_core.seam_gap(miter_gap) if options.get("miter", True) else None,
         bool(options.get("flip", False)),
         "This hem",
+        rule,
     )
 
 
-def edge_strips(shape, edge_names, segs, x0, thickness, miter_gap, flip, what):
+def _reliefs(shape, edge_names, segs, x0, thickness, flip, rule):
+    """The bend reliefs at the ends of the strips where the sheet goes on beside them, as a
+    flange's (sheetmetal_form._side_reliefs), not where two picked edges meet."""
+    from . import sheetmetal_form as form
+
+    frames = [form.edge_frame(shape, name, thickness, flip) for name in edge_names]
+    met = []
+    for i, one in enumerate(frames):
+        for j, other in enumerate(frames[i + 1 :], start=i + 1):
+            shared = form._shared_vertex(one, other)
+            if shared is not None:
+                met.append((i, j) + shared + (None,))
+    _kind, angle, inner = segs[0]
+    along = core.bend_allowance(min(angle, 180.0), inner, thickness, rule["k_factor"])
+    span = (x0, x0 + max(inner + thickness, along))
+    ranges = [(0.0, frame.length) for frame in frames]
+    return form._side_reliefs(shape, frames, ranges, met, [span] * len(frames), rule)
+
+
+def edge_strips(shape, edge_names, segs, x0, thickness, miter_gap, flip, what, rule=None):
     """The solid with a strip of sheet (core.walk segments, starting x0 from each edge) added
     along each picked edge, the sheet cut back to x0 first. miter_gap None: no mitres."""
     pieces, _end = core.walk(segs, (x0, -thickness / 2.0), 0.0, thickness)
@@ -109,6 +130,8 @@ def edge_strips(shape, edge_names, segs, x0, thickness, miter_gap, flip, what):
             keep = sb.frame_box(point, normal, ydir, up, 0.0, big, -big, big, -big, big)
             strip = strip.common(keep)
         strips.append(strip)
+    if rule is not None:
+        trims.extend(_reliefs(shape, edge_names, segs, x0, thickness, flip, rule))
     trimmed = shape.cut(trims) if trims else shape
     merged = sb.fuse_all(trimmed, strips)
     return sb.one_solid(merged, what)
@@ -120,6 +143,7 @@ class HemFeature:
     def __init__(self, obj):
         obj.Proxy = self
         self.ensure_properties(obj)
+        sheetmetal_since.made(obj)
 
     @staticmethod
     def ensure_properties(obj):
@@ -157,6 +181,7 @@ class HemFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        sheetmetal_since.opened(obj)
         show_used(obj)
 
     def onChanged(self, obj, prop):
@@ -237,7 +262,8 @@ def build(obj):
     names = list(link[1]) if link else []
     shape = base.Shape.copy()
     shape.Placement = App.Placement()
-    result = hem_shape(shape, names, opts, thickness, radius, float(rule["miter_gap"]))
+    rule = sheetmetal_since.rule_for(obj, rule)
+    result = hem_shape(shape, names, opts, thickness, radius, float(rule["miter_gap"]), rule)
     if obj.Refine:
         try:
             result = merge_faces.refined(result)
@@ -260,6 +286,7 @@ def apply(obj, base, edge_names, options):
     obj.OverrideRadius = bool(options.get("override", False))
     if options.get("radius_override") is not None:
         obj.BendRadius = float(options["radius_override"])
+    sheetmetal_since.made(obj)
 
 
 def make(body, base, edge_names, options=None, name="Hem"):

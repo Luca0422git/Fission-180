@@ -16,16 +16,16 @@ Assign a plastic rule to a component (Fusion's Assign Plastic Rule): the wall th
 | `rule` (required) | string |  |  |  | the rule's name |
 | `set` | object |  |  |  | the design's copy of the rule: fields to change |
 | `set.material` | string |  |  |  | the material's name |
-| `set.thickness` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
-| `set.draft_angle` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
-| `set.nominal_radius` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
-| `set.reveal_height` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
-| `set.clearance` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
-| `set.minimum_thickness` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
-| `set.maximum_thickness` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
-| `set.thickness_variation` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
-| `set.minimum_draft_angle` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
-| `set.knife_edge_threshold` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
+| `set.thickness` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
+| `set.draft_angle` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
+| `set.nominal_radius` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
+| `set.reveal_height` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
+| `set.clearance` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
+| `set.minimum_thickness` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
+| `set.maximum_thickness` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
+| `set.thickness_variation` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
+| `set.minimum_draft_angle` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
+| `set.knife_edge_threshold` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation); a length also takes an expression in Thickness or a parameter (the rule then follows it) |
 | `component` | string |  |  |  | a component, "design" or "all" (default: the active one) |
 
 ## Answer

@@ -37,7 +37,7 @@ BRIEF = {
     "emboss... Shapes inside each other: the inner one is a hole. Sketch on a plane (+ offset), "
     "or on a flat face when it must follow the part. Repeated features: draw them all in one "
     "sketch. A number may be a parameter's name or a formula. Each geometry item has exactly "
-    "one shape.",
+    "one shape; every shape comes fully locked.",
     "extrude": "Extrude a sketch's areas (or a flat face) into a solid, or cut with it. "
     "distance goes along the plane's plus side (XY +Z, XZ +Y, YZ +X); flip goes the other way: "
     "a cut from a sketch on top of the part needs flip: true. Without regions the outer areas "
@@ -51,8 +51,8 @@ BRIEF = {
     "that does not fit is refused with the largest that does.",
     "chamfer": "Bevel edges: distance (equal), distance + distance2, or distance + angle. Pick "
     "edges as for fillet.",
-    "hole": "Drill holes into the part: from a sketch with a small circle at each centre "
-    "(create_sketch on the face where they start), or one hole with face + at. depth or "
+    "hole": "Drill holes into the part: from a sketch with a circle at each centre (of any "
+    "size: diameter or size counts; the posts' own sketch will do), or one hole with face + at. depth or "
     "through_all. Counterbore, countersink, tapped, clearance and pipe-thread holes: hole_type, "
     "tap_type, size (M6x1, 1/4-20 UNC) and fastener.",
     "pattern": "Repeat steps (features) in rows (rectangular: direction, spacing) or around an "
@@ -163,7 +163,8 @@ BRIEF = {
     'insert. size "3" = M3, "1/4", "6202". All: get_help.',
     # -- modify -------------------------------------------------------------------------------
     "press_pull": "Press Pull / Offset Face: push or pull faces by distance (negative pushes "
-    "in), or round edges, or change a fillet through its face.",
+    "in, and makes a hole wider: -0.5 on its round face is 1 mm more across), or round edges, "
+    "or change a fillet through its face.",
     "fillet_sets": "Fillet or chamfer several edge groups with their own sizes in one step; "
     "also chord length, variable radius (start, end, points) and asymmetric fillets.",
     "rule_fillet": "Rule Fillet: round every edge a rule finds, found again when the part "
@@ -549,7 +550,15 @@ ARGS = {
     "stays; a number or a parameter",
     "edit_joint.offset": "",
     "components_from_bodies.parent": 'or "top"',
-    "drive_joint.interference": "say what overlaps there",
+    "print_part.path": "the file or its folder (full path; default: beside the design, else "
+    "the person's Documents)",
+    "drive_joint.interference": "say what overlaps there and at three places on the way",
+    "mesh_modify.op": "",
+    "mesh_modify.thickness": "shell",
+    "mesh_modify.keep_tools": "combine",
+    "mesh_modify.flip": "plane_cut: keep the other side",
+    "mesh_modify.direction": "move: along the normal or an axis",
+    "mesh_modify.angle": "move: turned about the direction",
     "motion_study.interference": "",
     "create_drawing.parts_list": "with balloons",
     "create_drawing.dimensions": "sizes on every view (one part)",
@@ -701,9 +710,11 @@ ARGS = {
     '"point"',
     "reference": "the rebuild (default: the active body's)",
     "flange.edges": "edge: an edge selector, or points [x, y, z], one on each edge",
+    "flange.datum": "height is: outer over all, inner from the inside, tangent above the bend",
+    "flange.position": "inside: outer size stays; outside: a thickness bigger; adjacent: bend on",
     "sheet_edges": "an edge selector, or points [x, y, z], one on each edge",
     "sheet_edge": "an edge selector (one edge) or a point [x, y, z] on it",
-    "plastic_value": "or text in Thickness",
+    "plastic_value": "or text: Thickness, a parameter",
     "boss.side1": "head side, only what differs: shape, diameter, wall, draft, hole (simple | "
     "counterbore | countersink), hole_diameter, hole_depth, extent, step, clearance, ribs, "
     "rib_count, rib_thickness... (all: get_help topic boss)",

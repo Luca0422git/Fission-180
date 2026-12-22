@@ -7,7 +7,7 @@ tooltip names it, a right-click unpins it."""
 
 import FreeCADGui as Gui
 
-from . import log, search_core, warn
+from . import log, search_core, search_words, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 # PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
@@ -64,6 +64,7 @@ def _ribbon_entries(available):
                         "shortcut": item.get("key") or "",
                         "ribbon": True,
                         "note": item.get("note") or "",
+                        "words": search_words.for_command(resolved[0]),
                         "workspaces": {workspace} if workspace else set(),
                         "icon": item.get("icon") or "",
                     }

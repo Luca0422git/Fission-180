@@ -21,6 +21,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, components, log, plastic, plastic_core as core, ui_icon_path, warn
+from . import sheetmetal_formulas as formulas
 from .compat import QtCore, QtWidgets
 from .taskui import Panel
 
@@ -426,8 +427,9 @@ class ManagePanel(Panel):
             "%s Plastic Rule (%s)"
             % ("Edit" if old else "New", DESIGN if where == "design" else LIBRARY)
         )
+        typed = formulas.of(rule)  # (the lengths that follow a parameter)
         for key, widget in self.fields.items():
-            value = str(rule.get(key, core.FIELDS[key][1]))
+            value = str(typed.get(key, rule.get(key, core.FIELDS[key][1])))
             if isinstance(widget, QtWidgets.QComboBox):
                 i = widget.findText(value)
                 if i >= 0:
@@ -481,6 +483,8 @@ class ManagePanel(Panel):
                 return
             where, old = self.editing
             rule = self.editor_rule()
+            for key in core.LENGTH_FIELDS if where == "design" else ():
+                formulas.put(self.doc, rule, key, rule[key])  # (a parameter: followed)
             problems = core.validate(rule)
             if problems:
                 self.message.setText("⚠ " + problems[0])

@@ -185,7 +185,9 @@ class ShortList(unittest.TestCase):
         for name in ("claude-code", "claude-ai", "local-agent-mode-fission180", None, ""):
             instructions, tools = start(name)
             self.assertEqual(len(tools), len(catalog.TOOLS), name)
-            self.assertEqual(instructions, catalog.INSTRUCTIONS)
+            cut = name in ("claude-code", "local-agent-mode-fission180")  # (after 4,096 characters)
+            self.assertEqual(instructions, catalog.ESSENTIALS if cut else catalog.INSTRUCTIONS)
+            self.assertLess(len(instructions), 4096 if cut else 7300)
         for name in ("gemini-cli-mcp-client", "codex-mcp-client", "Cursor"):
             instructions, tools = start(name)
             names = [t["name"] for t in tools]

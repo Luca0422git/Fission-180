@@ -315,7 +315,7 @@ def run(tool, args, host, call_id=None):
     if outer:
         _told(answer)
     if tool in out_of_date.LOOKS_AT_SHAPES and isinstance(answer.get("text"), str):
-        old = out_of_date.line(App.ActiveDocument) if App.ActiveDocument is not None else ""
+        old = out_of_date.line(App.ActiveDocument, args) if App.ActiveDocument is not None else ""
         if old:
             answer = dict(answer, text=old + "\n" + answer["text"])
     if read_as and isinstance(answer.get("text"), str):
@@ -565,6 +565,9 @@ def _run(tool, args, host, found=None, step_name=None):
         finally:
             if entry["changes_design"]:
                 _close_left_transaction(ctx.title, failed)
+        if ctx.formulas and entry["changes_design"] and not answer.get("is_error"):
+            tied = formulas.tied_text(tool, ctx.formulas, ctx.untied)
+            answer = dict(answer, text=answer["text"].rstrip() + tied) if tied else answer
         if ctx.untied and entry["changes_design"] and not answer.get("is_error"):
             answer = dict(answer, text=answer["text"].rstrip() + formulas.left_text(ctx.untied))
         if before is not None and not answer.get("is_error"):
@@ -584,6 +587,8 @@ def _run(tool, args, host, found=None, step_name=None):
                 known = ctx.named_step or naming.body_called(now, args.get("name"))
                 unused = "" if known else naming.unused_note(tool, args.get("name"), made)
                 unused += _name_twice(App.ActiveDocument, args.get("name"), made_before)
+                if isinstance(answer.get("text"), str):  # (the name given, beside the id)
+                    answer = dict(answer, text=naming.with_names(answer["text"], made))
                 if unused and not told and isinstance(answer.get("text"), str):
                     answer = dict(answer, text=answer["text"].rstrip() + unused)
                 if told and isinstance(answer.get("text"), str):  # ("Body2" has its name now)
@@ -900,7 +905,7 @@ class Context:
             warn("AI tool %s: the notes of its answer: %s" % (self.tool, exc))
         told = summary(doc, tl)
         if unchanged and told.endswith(AS_BEFORE):  # (said once, with what it may come from)
-            told = ""
+            told, unchanged = (told, "") if told.startswith("Changed: ") else ("", unchanged)
         text = (told + broke + unchanged + said).strip()
         return bridge_core.result(("Done: %s.%s %s" % (self.title, named, text)).rstrip())
 
@@ -1608,6 +1613,7 @@ def summary(doc, tl=None):
     if _TELLING.get("quiet"):
         return ""
     parts, same = [], 0  # (what is told, how many bodies are as they were told last)
+    inside = []  # (what moved in a body whose size and place stayed)
     seen = _TELLING["seen"].get(doc.Name) or {}
     now = {}
     try:
@@ -1637,8 +1643,13 @@ def summary(doc, tl=None):
                 unit,
             )
         text += " from (%s)" % _corner(box)  # (where it stands: its lowest corner)
-        now[body.Name] = text
-        known = seen.get(body.Name) == text
+        tools = change_notes.tools_at(body)
+        now[body.Name] = (text, tools)
+        was, stood = seen.get(body.Name) or ("", {})
+        known = was == text
+        if known and tools != stood:
+            changed = change_notes.inside_words(doc, stood, tools)
+            inside += ["in %s, %s" % (names[body.Name], changed)] if changed else []
         same += known
         if not known or len(found) <= LISTED:
             parts.append("%s: %s" % (names[body.Name], text))
@@ -1646,7 +1657,11 @@ def summary(doc, tl=None):
     if same and same == len(found) == len(seen):  # (a sketch, a plane: the sizes told last still hold)
         # (size and place: a pin turned about its own axis did move, and is told so elsewhere)
         whose = "The body's size and place" if same == 1 else "The %d bodies' sizes and places" % same
+        if inside:
+            return "Changed: %s. %s%s" % ("; ".join(inside), whose, AS_BEFORE)
         return whose + AS_BEFORE
+    if inside:
+        parts.append("; ".join(inside))
     if same and len(found) > LISTED:
         parts.append("%d other%s as before" % (same, "" if same == 1 else "s"))
     return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."

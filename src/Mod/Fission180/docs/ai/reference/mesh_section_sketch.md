@@ -10,11 +10,13 @@ Make a sketch of where a plane cuts a mesh body (Create Mesh Section Sketch). Fi
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `body` | string |  |  |  | the mesh body: its id (import_file answers it; any step of its history works) or name; default: the only mesh body of the design |
 | `plane` | string |  | `"XY"` |  | XY, XZ, YZ or the id of a construction plane |
-| `distance` | number or string |  | `0` |  | move the plane along its normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  | `0` |  | move the plane along its normal (mm) |
 | `name` | string |  |  |  | the sketch's name (default 'Mesh Section <body>') |
 
 ## Answer

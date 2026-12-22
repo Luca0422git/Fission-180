@@ -6247,7 +6247,11 @@
   },
   "note": "the open design in inches; no size changes",
   "answer": {
+<<<<<<< HEAD
    "text": "Example is in inches: the person reads and types that, and a length you give as a text without a unit (\"1 1/2\") is read in it. A number stays mm. No size changed.",
+=======
+   "text": "Example is in in: the person reads and types in; a length given as a text without a unit is in in, a number given to a tool stays millimetres. No size changed.",
+>>>>>>> next/two
    "is_error": false
   }
  },
@@ -8543,7 +8547,7 @@
   },
   "note": "15 mm walls on the four top edges of a 1 mm plate: an open tray",
   "answer": {
-   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm from (0, 0, 0). Inside bend radius 1 mm (rule Steel (mm), 1 mm thick); the wall is 16 mm high over the outside, 15 mm inside (datum inner).",
+   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3618.96 mm3, 50 x 30 x 16 mm from (0, 0, 0). Inside bend radius 1 mm (rule Steel (mm), 1 mm thick); the wall is 16 mm high over the outside, 15 mm inside (datum inner).",
    "is_error": false
   }
  },
@@ -9618,7 +9622,7 @@
   },
   "note": "the tray laid flat from its floor",
   "answer": {
-   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. The body's size and place are as before.\n{\"id\":\"FlatPattern1\",\n\"label\":\"Flat Pattern\",\n\"body\":\"Body\",\n\"stationary_face\":\"Face5\",\n\"flat_size_mm\":[78.5239,58.5239],\n\"bbox_mm\":[0,0,-1,78.5239,58.5239,0],\n\"thickness_mm\":1,\n\"k_factor\":0.44,\n\"volume_mm3\":3553.4912,\n\"openings\":{\"cut_through\":0},\n\"fold_lines\":4,\n\"bends\":[\n{\"fold_line\":1,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[63.3929,41.7434],[63.3929,16.7805]]},\n{\"fold_line\":2,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[61.7434,15.131],[16.7805,15.131]]},\n{\"fold_line\":3,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[15.131,16.7805],[15.131,41.7434]]},\n{\"fold_line\":4,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[16.7805,43.3929],[61.7434,43.3929]]}]}",
+   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. The body's size and place are as before.\n{\"id\":\"FlatPattern1\",\n\"label\":\"Flat Pattern\",\n\"body\":\"Body\",\n\"stationary_face\":\"Face11\",\n\"flat_size_mm\":[78.5239,58.5239],\n\"bbox_mm\":[0,0,-1,78.5239,58.5239,0],\n\"thickness_mm\":1,\n\"k_factor\":0.44,\n\"volume_mm3\":3553.0953,\n\"openings\":{\"cut_through\":0},\n\"fold_lines\":4,\n\"bends\":[\n{\"fold_line\":1,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[63.3929,41.7434],[63.3929,16.7805]]},\n{\"fold_line\":2,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[61.7434,15.131],[16.7805,15.131]]},\n{\"fold_line\":3,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[15.131,16.7805],[15.131,41.7434]]},\n{\"fold_line\":4,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[16.7805,43.3929],[61.7434,43.3929]]}]}",
    "is_error": false
   }
  },

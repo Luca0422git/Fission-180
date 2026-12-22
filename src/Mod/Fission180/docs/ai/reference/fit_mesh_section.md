@@ -10,12 +10,14 @@ Put real curves on the section lines of a sketch made by mesh_section_sketch (Fi
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` | string |  |  |  | the section sketch's id (default: the newest one with a section) |
 | `type` | `lines_and_arcs` \| `circle` \| `ellipse` \| `closed_spline` |  | `"lines_and_arcs"` |  | what to fit to every section line |
-| `tolerance` | number or string |  |  | > 0 | how far a curve may be from the section (mm; default: a thousandth of the section's size, more on a noisy scan) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `smallest` | number or string |  | `0` |  | leave section lines smaller than this (mm across) out: specks of a scan A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `tolerance` | number or string |  |  | > 0 | how far a curve may be from the section (mm; default: a thousandth of the section's size, more on a noisy scan) |
+| `smallest` | number or string |  | `0` |  | leave section lines smaller than this (mm across) out: specks of a scan |
 
 ## Answer
 

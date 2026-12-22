@@ -3538,8 +3538,10 @@ class SelectOtherCommand(_Command):
         view = _active_view()
         if view is None:
             return
+        from . import marking_menu
+
         gl = view.graphicsView().viewport()
-        global_pos = pointer.global_pos()
+        global_pos = marking_menu.asked_at() or pointer.global_pos()
         pos = gl.mapFromGlobal(global_pos)
         if not gl.rect().contains(pos):
             pos = gl.rect().center()

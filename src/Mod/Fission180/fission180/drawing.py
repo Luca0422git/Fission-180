@@ -458,7 +458,8 @@ def _material_text(sources):
             label = material.effective(body)[0]
         except Exception:
             label = ""
-        label = label.replace(" (default)", "")
+        if label.endswith("(default)"):
+            return ""  # (nobody chose it: "Steel" on a printed part's sheet is wrong)
         if label and label not in names:
             names.append(label)
     return names[0] if len(names) == 1 else ""
@@ -986,6 +987,9 @@ def automatic_plan(page, sources, orientation="Front", turn=None):
     width, height, depth = model_extent(sources, axes)
     iso_axes = core.view_axes(*core.projected_axes(axes, "FrontTopRight"))
     iso_w, iso_h, _iso_d = model_extent(sources, iso_axes)
+    standard, sheet, layout = standard_of(page), sheet_of(page), layout_of(page)
+    x0, y0, x1, y1 = core.frame_rect(standard, sheet)
+    titled = _get(page, "Fission180TitleBlock", True)
     return core.automatic_layout(
         (width, height),
         (width, depth),
@@ -993,6 +997,8 @@ def automatic_plan(page, sources, orientation="Front", turn=None):
         (iso_w, iso_h),
         core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page)),
         _get(page, "ProjectionType", "") or core.projection_of(standard_of(page)),
+        whole=(x0 + 8.0, y0 + 8.0, x1 - 8.0, y1 - 8.0),
+        title=core.title_block_rect(standard, sheet, layout) if titled else None,
     )
 
 
@@ -1020,8 +1026,15 @@ def add_automatic_views(page, sources, storyboard="", configuration="", part=Non
     for kind_name in core.AUTO_KINDS:
         x, y = plan["views"][kind_name]
         views.append(add_projected(base, kind_name, x, y))
+    plain_isometric(views[-1])
     _add(page, "App::PropertyBool", "Fission180AutoFits", bool(plan["fits"]))
     return views
+
+
+def plain_isometric(view):
+    """A new isometric view shows visible edges only: with the hidden ones nobody can read it."""
+    if is_isometric(view) and style_of(view) == "Visible and Hidden Edges":
+        set_view_style(view, "Visible Edges")
 
 
 def set_place(view, x, y):
@@ -1168,6 +1181,15 @@ def _turn_children(view):
         child.Direction = V(*direction)
         child.XDirection = V(*xdir)
         _turn_children(child)
+
+
+def seen_from(view):
+    """What a view looks at, in a word: a projected view's own side ("Top"), a base view's
+    orientation, "" for a section or detail (every projected view said "Front")."""
+    side = _get(view, "Fission180Kind", "")
+    if side:
+        return "Isometric" if core.is_iso_kind(side) else side
+    return orientation_of(view) if kind(view) == "BaseView" else ""
 
 
 def orientation_of(view):
@@ -4626,6 +4648,20 @@ def export_dxf(page, path, unit=None):
         dxf.limits = core.sheet_size(standard, sheet)  # (the paper: $LIMMIN / $LIMMAX)
     except Exception:
         pass
+    write_sheet(dxf, page)
+    from . import export
+
+    with export.whole(path, DrawingError) as part:
+        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
+            handle.write(dxf.to_text())
+    return path
+
+
+def write_sheet(dxf, page):
+    """Everything a sheet shows, given to a writer as lines, circles, arcs, texts and filled
+    arrow heads in page mm on named layers: core.DxfWriter, or drawing_pdf_plain.SheetInk, which
+    also takes the frame's line widths (`pen`) and pictures (`image`)."""
+    standard, sheet = standard_of(page), sheet_of(page)
     values = title(page)
     for prim in core.template_primitives(
         standard,
@@ -4635,15 +4671,18 @@ def export_dxf(page, path, unit=None):
         layout_of(page),
         page.ProjectionType,
     ):
+        dxf.pen = prim[-1] if prim[0] in ("line", "circle") else None
         if prim[0] == "line":
             dxf.line(prim[1], prim[2], prim[3], prim[4], "SHEET")
         elif prim[0] == "circle":
             dxf.circle(prim[1], prim[2], prim[3], "SHEET")
         elif prim[0] == "image":
-            continue  # (a DXF of this kind, R12, holds no pictures)
+            if hasattr(dxf, "image"):  # (a DXF of this kind, R12, holds no pictures)
+                dxf.image(*prim[1:6])
         elif prim[4]:
             align = {"middle": "center", "end": "right"}.get(prim[6], "left")
             dxf.text(prim[1], prim[2], prim[3], prim[4], "SHEET", align)
+    dxf.pen = None
     for view in all_views(page):
         if not _get(view, "Visibility", True):
             continue
@@ -4654,13 +4693,7 @@ def export_dxf(page, path, unit=None):
         try:
             dxf_object(dxf, obj)
         except Exception as exc:
-            warn("DXF: %s: %s" % (getattr(obj, "Label", "?"), exc))
-    from . import export
-
-    with export.whole(path, DrawingError) as part:
-        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
-            handle.write(dxf.to_text())
-    return path
+            warn("sheet: %s: %s" % (getattr(obj, "Label", "?"), exc))
 
 
 def _dxf_edge(dxf, edge, ox, oy, layer):
@@ -4927,7 +4960,7 @@ def dxf_object(dxf, obj):
         # (several lines start under one another, as on the sheet)
         many = len(lines) > 1
         align = "left" if many else "center"
-        left = x - NOTE_CHAR * size * max(map(len, lines)) / 2.0 if many else x
+        left = x - max(text_width(line, size) for line in lines) / 2.0 if many else x
         for i, line in enumerate(lines):
             dxf.text(left, top - i * size * NOTE_LINE, size, line, "TEXT", align)
     elif obj.TypeId == BALLOON:
@@ -5246,6 +5279,57 @@ def _label_size():
     return group.GetFloat("LabelSize", 5.0)
 
 
+_LETTERS = {}  # osifont, read once: {"font": it or None}
+
+
+def text_width(text, high):
+    """How wide a text with capitals `high` mm high is on the sheet (osifont's own letters: a
+    note in capitals started 12 mm too far right in the DXF)."""
+    if "font" not in _LETTERS:
+        try:
+            from . import drawing_pdf_export, drawing_pdf_font
+
+            font, why = drawing_pdf_font.load(drawing_pdf_export.font_path())
+            _LETTERS["font"] = None if why else font
+        except Exception as exc:
+            log("letters of the sheet: %s" % exc)
+            _LETTERS["font"] = None
+    font = _LETTERS["font"]
+    if font is None:
+        return NOTE_CHAR * high * len(text)
+    return font.width(text) / 1000.0 * high * core.FONT_SIZE
+
+
+TOLERANCE = 0.6  # a stacked tolerance's height, x its dimension's (measured on the window's PDF)
+
+
+def _stacked(dxf, dim, middle, angle, high, layer):
+    """A dimension with its upper and lower tolerance over one another, as on the sheet, for a
+    writer that wants them so (SheetInk; a DXF has them in one line). True when done."""
+    if not getattr(dxf, "stacks", False):
+        return False
+    from . import drawing_annot
+
+    texts = drawing_annot.dimension_texts(dim)
+    if not texts or not (texts["over"] or texts["under"]) or texts["framed"] or texts["lines"]:
+        return False
+    small = TOLERANCE * high
+    first = text_width(texts["main"], high)
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+
+    def put(along, up, size, text):
+        x = middle[0] + along * c - up * s
+        y = middle[1] + along * s + up * c
+        dxf.text(x, y, size, text, layer, "left", angle)
+
+    # (TechDraw centres the number itself; its tolerances stand behind it)
+    put(-first / 2.0, -high / 2.0, high, texts["main"])
+    behind = first / 2.0 + 0.3 * high
+    put(behind, 0.12 * high, small, texts["over"] or "0")
+    put(behind, -0.12 * high - small, small, texts["under"] or "0")
+    return True
+
+
 def _dxf_centred(dxf, middle, angle, high, text, layer):
     """A text whose middle is at `middle`, written at an angle (degrees)."""
     a = math.radians(angle)
@@ -5361,7 +5445,8 @@ def _dxf_dimension(dxf, dim):
         dxf.line(a2[0], a2[1], b2[0], b2[1], layer)
         _arrow(dxf, a2, (a2[0] - b2[0], a2[1] - b2[1]), layer)
         _arrow(dxf, b2, (b2[0] - a2[0], b2[1] - a2[1]), layer)
-        _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
+        if not _stacked(dxf, dim, (lx, ly), angle, high, layer):
+            _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
         info = edge_info(view, name if isinstance(name, str) else name[0])

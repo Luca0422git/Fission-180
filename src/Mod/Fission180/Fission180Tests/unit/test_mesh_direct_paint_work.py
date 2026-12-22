@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Direct Edit's paint brush reads the body's mesh once per mouse move (S08-04): each read
-of DirectEditPanel.work() sums the area of every facet for its stamp, and a move read it 3
-or 4 times. A Move applied on the way (the mesh changes) is still read again, and draw_marks
-then shows the new mesh, as before. Runs with a fake FreeCAD and Qt (no window)."""
+"""Direct Edit's paint brush reads the body's mesh once, not once per mouse move, and never sums
+its area to see whether it changed (S08-04: a move did that 3 or 4 times). A Move applied on the
+way (the mesh changes) is read again, and draw_marks then shows the new mesh. Runs with a fake
+FreeCAD and Qt (no window)."""
 
 import os
 import sys
 import types
 import unittest
+
+import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.dirname(__file__))
@@ -55,19 +57,33 @@ class PaintWork(unittest.TestCase):
         from fission180 import mesh_direct_ui as ui
 
         self.ui = ui
-        ui.mesh.global_mesh = lambda step: ("shown", step.Mesh.tag)
-        ui.mesh.edit_state = lambda shown, groups: types.SimpleNamespace(
-            points=[(0, 0, 0)] * 4, facets=[(0, 1, 2)] * 4, groups=[0] * 4, made_from=shown[1]
-        )
-        ui.core.facet_neighbours = lambda facets: {}
-        ui.core.facets_near = lambda points, facets, seed, radius, near: [seed, seed + 1]
+        self.reads = []
+
+        class Near:
+            """What mesh_near reads of a body."""
+
+            def __init__(near, tag):
+                near.made_from, near.faces = tag, [(0, 1, 2)] * 4
+
+            def around(near, seed, radius):
+                return np.array([seed, seed + 1])
+
+        def read(step):
+            self.reads.append(step.Mesh.tag)
+            return Near(step.Mesh.tag)
+
+        ui.mesh_near._read = read
+        ui.mesh_near._place = lambda step: ()
+        ui.mesh.mesh_stamp = lambda step: step.Mesh.tag
+        ui.mesh.groups_stamp = lambda step: 0
         ui._view_for = lambda gl: None
         panel = ui.DirectEditPanel.__new__(ui.DirectEditPanel)
-        panel.step = types.SimpleNamespace(Mesh=FakeMesh("before"), FaceGroups=[])
-        panel._work = None
-        panel._hold_work = False
+        panel.step = types.SimpleNamespace(
+            Mesh=FakeMesh("before"), FaceGroups=[], Name="Step",
+            Document=types.SimpleNamespace(Name="Doc"),
+        )
         panel._move_on = False
-        panel.selected = []
+        panel.selected = ui.Faces()
         panel.brush = types.SimpleNamespace(value=lambda: 1.0)
         panel.back_faces = types.SimpleNamespace(isChecked=lambda: True)
         panel.select_filter = types.SimpleNamespace(currentText=lambda: "Face Groups")
@@ -75,17 +91,9 @@ class PaintWork(unittest.TestCase):
         panel.view = object()
         self.shown_marks = []
         panel.marks = types.SimpleNamespace(
-            show=lambda points, facets, selected: self.shown_marks.append(list(selected))
+            show=lambda near, selected: self.shown_marks.append((near.made_from, list(selected)))
         )
-        self.seen_work = []
-
-        def facet_under(gl, pos, work=None):
-            work = panel.work() if work is None else work
-            self.seen_work.append(work[0].made_from)
-            return 0
-
-        panel._facet_under = facet_under
-        ui.ec.expand_to_groups = lambda groups, found: list(found)
+        panel._facet_under = lambda gl, pos: 0 if panel.work() is not None else None
         self.panel = panel
 
     def tearDown(self):
@@ -96,39 +104,26 @@ class PaintWork(unittest.TestCase):
                 del sys.modules[name]
         sys.modules.update(self._saved_modules)
 
-    def test_one_area_sum_per_move(self):
-        mesh = self.panel.step.Mesh
-        self.assertTrue(self.panel.paint_at(None, None, False))
-        # (before: _facet_under, paint_at, _take with Face Groups and draw_marks: 4)
-        self.assertEqual(mesh.area_reads, 1)
-        self.assertEqual(self.shown_marks, [[0, 1]])
-        self.assertFalse(self.panel._hold_work)
-        self.assertTrue(self.panel.paint_at(None, None, False))
-        self.assertEqual(mesh.area_reads, 2)  # the next move reads it again
+    def test_the_mesh_is_read_once_for_all_moves(self):
+        for _move in range(5):
+            self.assertTrue(self.panel.paint_at(None, None, False))
+        self.assertEqual(self.reads, ["before"])
+        self.assertEqual(self.panel.step.Mesh.area_reads, 0)
+        # (nothing new after the first move: the marks are not drawn again)
+        self.assertEqual(self.shown_marks, [("before", [0, 1])])
 
     def test_a_move_applied_on_the_way_is_read_again(self):
         panel = self.panel
         panel._move_on = True
 
-        def commit_move():  # (Apply Move: the step's mesh changes, _work is dropped)
+        def commit_move():  # (Apply Move: the step's mesh changes)
             panel._move_on = False
             panel.step.Mesh = FakeMesh("after")
-            panel._work = None
 
         panel.commit_move = commit_move
         panel.paint_at(None, None, False)
-        self.assertEqual(self.seen_work, ["before"])
-        self.assertEqual(panel._work[1].made_from, "after")
-        self.assertEqual(panel.step.Mesh.area_reads, 1)
-
-    def test_the_hold_ends_when_the_move_fails(self):
-        def broken(gl, pos, work=None):
-            raise RuntimeError("no view")
-
-        self.panel._facet_under = broken
-        with self.assertRaises(RuntimeError):
-            self.panel.paint_at(None, None, False)
-        self.assertFalse(self.panel._hold_work)
+        self.assertEqual(self.reads, ["before", "after"])
+        self.assertEqual(self.shown_marks, [("after", [0, 1])])
 
 
 if __name__ == "__main__":

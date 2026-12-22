@@ -298,7 +298,7 @@ def _read(obj, kind):
 
 @action("get_step")
 def get_step(ctx, args):
-    from ... import joints, timeline_ops
+    from ... import flatpattern, joints, timeline_ops
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
@@ -323,11 +323,23 @@ def get_step(ctx, args):
         pass
     if joints.is_joint(obj):
         from .. import assembly_facts
+        from .assemble_actions import joint_keys
 
         info.update(kind="joint", definition=assembly_facts.joint_row(obj))
-        info["note"] = "edit_joint changes its limits, offset, angle, flip; drive_joint moves it."
+        info["edit_step_sets"] = list(joint_keys(obj))
+        way = assembly_facts.way_text(obj).strip()
+        info["note"] = "drive_joint moves it." + (" " + way if way else "")
     elif kind == "sketch":
         info["note"] = "A sketch: read it with get_sketch."
+    elif flatpattern.is_flat_pattern(obj):
+        from .sheetmetal_actions import flat_definition
+
+        info["kind"] = "flat_pattern"
+        info["note"] = 'edit_step set {"face": selector} lays it flat from another face.'
+        try:
+            info["definition"] = flat_definition(obj)
+        except Exception as exc:
+            info["definition_error"] = str(exc)
     else:
         try:
             read = _read(obj, kind)
@@ -335,6 +347,10 @@ def get_step(ctx, args):
                 info["definition"] = read
         except Exception as exc:
             info["definition_error"] = str(exc)
+    if not joints.is_joint(obj) and kind != "sketch":
+        keys = _option_keys(obj, kind)
+        if keys:
+            info["edit_step_sets"] = [k for k in keys if k != "expressions"]
     values = _values_of(doc).get(obj.Name)
     if values:
         info["values"] = values
@@ -391,7 +407,10 @@ _EXTRUDE_KEYS = {
     "start_offset": "start_offset",
     "object_offset": "object_offset",
     "object_offset2": "object_offset2",
+    "bodies": "bodies",
 }
+# Steps that act on several bodies: an edit names them as the tool does (ids or names, "auto")
+_TAKES_BODIES = ("extrude", "sf_revolve", "sf_sweep", "sf_loft")
 
 
 def _option_keys(obj, kind):
@@ -658,8 +677,9 @@ def _redefine_sketch_plane(ctx, sketch, plane, offset=0.0):
 
 @action("edit_step")
 def edit_step(ctx, args):
-    from ... import joints
+    from ... import flatpattern, joints
     from .assemble_actions import edit_joint
+    from .sheetmetal_actions import edit_flat
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
@@ -670,6 +690,8 @@ def edit_step(ctx, args):
         raise UserError("also takes no joint and no sketch: change those one at a time.")
     if joints.is_joint(obj):
         return edit_joint(ctx, obj, changes)
+    if flatpattern.is_flat_pattern(obj) and not others:
+        return edit_flat(ctx, obj, changes)
     if step_kind(obj) == "sketch" and changes and set(changes) <= {"plane", "offset"}:
         plane = changes.get("plane") or where_words.own_plane(obj)
         if plane:
@@ -698,6 +720,15 @@ def edit_step(ctx, args):
     return ctx.done("Done: %s and %d more." % (ctx.title, len(edits) - 1), doc, before)
 
 
+def _body_named(ctx, name):
+    from ... import bodies
+
+    found = bodies.body_of(ctx.resolve(name, "body")) if isinstance(name, str) else name
+    if found is None:
+        raise UserError("bodies: %s is not a body. Nothing was changed." % name)
+    return found
+
+
 def _edit_plan(ctx, args, obj):
     """(step, its kind, the changes, work(changes) that makes them, builder) of an edit_step."""
     from ... import parameters_core
@@ -722,6 +753,8 @@ def _edit_plan(ctx, args, obj):
     if (args.get("add_edges") or args.get("add_faces")) and kind != "blend":
         raise UserError("add_edges / add_faces only apply to a fillet or chamfer.")
     changes = _checked_changes(obj, kind, changes)
+    if kind in _TAKES_BODIES and isinstance(changes.get("bodies"), (list, tuple)):
+        changes["bodies"] = [_body_named(ctx, name) for name in changes["bodies"]]
     try:
         changes, typed = formulas.edit_values(doc, changes, _numeric_options(obj, kind, changes))
     except parameters_core.ParameterError as exc:
@@ -775,7 +808,7 @@ def _edit_plan(ctx, args, obj):
                     step[key] = args[key]
             builder.run(step)
         elif kind == "extrude":
-            _edit_extrude(doc, obj, changes)
+            builder.objects[target] = _edit_extrude(doc, obj, changes)
         elif kind == "hole":
             _edit_with(doc, obj, changes, "hole")
         elif kind == "thread":
@@ -838,6 +871,7 @@ def _edit_one(ctx, doc, edit, before):
     facts = step_words.row(obj) if executor._alive(obj) else ""
     facts += where_words.edges_at(obj) if facts and executor._alive(obj) else ""
     words += (" It is now: %s." % facts if facts else "") + change_notes.pattern_words(obj)
+    words += where_words.others_words(obj) if kind in _TAKES_BODIES else ""
     return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 
 
@@ -966,6 +1000,12 @@ def _edit_extrude(doc, feature, changes):
     for key, name in _EXTRUDE_KEYS.items():
         if key in changes:
             options[name] = changes[key]
+    if changes.get("start_offset") and options["start"] == "profile":
+        options["start"] = "offset"  # (the dialog's Start: Offset Plane; the offset did nothing)
+    if "start_offset" in changes:
+        options["expressions"] = {
+            k: v for k, v in (options.get("expressions") or {}).items() if k != "start_offset"
+        }
     if "distance" in changes:
         options["distance"] = sign * abs(float(changes["distance"]))
         options["extent"] = "distance"
@@ -975,10 +1015,11 @@ def _edit_extrude(doc, feature, changes):
         options["extent"] = "all" if changes["through_all"] else "distance"
     records = _later(doc, feature)
     try:
-        extrude.update(feature, profiles, options)
+        feature = extrude.update(feature, profiles, options) or feature
     except extrude.ExtrudeError as exc:
         raise UserError(str(exc))
     _settle(doc, records)
+    return feature  # (made anew when its bodies changed: it stands in the first of them)
 
 
 def _hole_changes(feature, old, changes):

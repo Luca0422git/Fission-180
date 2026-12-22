@@ -44,11 +44,29 @@ class Plan(unittest.TestCase):
         lines, points = _box(100, 40)
         holes = [_circle("Edge4", 10, 10, 3)]
         plan = auto.plan(lines + holes, points + [(10, 10)], scale=0.5)
-        # 10 and 18 mm on the sheet at 1:2 are 20 and 36 mm of the part, above and to the right
+        # 10 and 20 mm on the sheet at 1:2 are 20 and 40 mm of the part, above and to the right
         ys = [d["at"][1] for d in plan["dimensions"] if d["type"] == "DistanceX"]
         xs = [d["at"][0] for d in plan["dimensions"] if d["type"] == "DistanceY"]
-        self.assertEqual(ys, [60, 76])
-        self.assertEqual(xs, [120, 136])
+        self.assertEqual(ys, [60, 80])
+        self.assertEqual(xs, [120, 140])
+
+    def test_a_slot_is_placed_by_its_ends(self):
+        # (a slot from (30, 20) to (60, 20), 10 wide, in a 100 x 40 plate had no size along x)
+        lines, points = _box(100, 40)
+        ends = []
+        for i, x, side in ((4, 30, -1), (5, 60, 1)):
+            ends.append(
+                {
+                    "kind": "arc", "name": "Edge%d" % i, "center": (x, 20), "radius": 5,
+                    "p1": (x, 15), "p2": (x, 25), "side": side,
+                }
+            )  # fmt: skip
+        plan = auto.plan(lines + ends, points + [(30, 20), (60, 20)])
+        self.assertEqual(_values(plan, "DistanceX"), [30, 60, 100])
+        # a rounded corner (a quarter) has no place of its own
+        corner = dict(ends[0], p1=(25, 20))
+        plan = auto.plan(lines + [corner], points + [(30, 20)])
+        self.assertEqual(_values(plan, "DistanceX"), [100])
 
     def test_hidden_lines_count_for_nothing(self):
         lines, points = _box(20, 20)

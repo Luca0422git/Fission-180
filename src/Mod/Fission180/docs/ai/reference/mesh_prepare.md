@@ -10,6 +10,8 @@ Get a mesh body ready, as the PREPARE dialogs do (one undo step, a step in the t
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `kind` (required) | `repair` \| `make_closed` \| `generate_face_groups` \| `create_face_group` \| `combine_face_groups` |  |  |  |  |
@@ -17,10 +19,10 @@ Get a mesh body ready, as the PREPARE dialogs do (one undo step, a step in the t
 | `repair_type` | `close_holes` \| `stitch_and_remove` \| `wrap` \| `rebuild` |  | `"stitch_and_remove"` |  | repair: how far it goes |
 | `rebuild_type` | `fast` \| `preserve_sharp_edges` \| `accurate` \| `blocky` |  |  |  | repair rebuild / make_closed |
 | `density` | integer |  |  | >= 8, <= 256 | rebuild: cells along the longest side |
-| `offset` | number or string |  |  |  | rebuild accurate: grow (+) or shrink (-) the surface (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `offset` | number or string |  |  |  | rebuild accurate: grow (+) or shrink (-) the surface (mm) |
 | `method` | `fast` \| `accurate` |  | `"fast"` |  | generate_face_groups |
 | `angle` | number | deg |  | > 0, <= 90 | generate_face_groups fast: degrees between groups |
-| `min_size` | number or string |  |  | >= 0, <= 1 | generate_face_groups fast: smallest group as a share of the area (0..1) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `min_size` | number or string |  |  | >= 0, <= 1 | generate_face_groups fast: smallest group as a share of the area (0..1) |
 | `tolerance` | number | 0..1 |  | > 0, <= 1 | generate_face_groups accurate: as a share of the body's size (0..1) |
 | `faces` | object |  |  |  | create / combine face groups: the faces. Faces of a mesh are its triangles, named by where they are, never by number: {"groups": [n, ...]} (face groups; inspect_mesh detail groups lists them), {"points": [[x, y, z], ...]} (the face at each point of the surface), {"ray": {"from": [x, y, z], "direction": [x, y, z]}} (the first face along it, like a click), {"box": [x0, y0, z0, x1, y1, z1]} (every face whose centre is inside) or {"all": true}; add "facing": {"normal": [x, y, z], "within": degrees} to keep only faces facing that way. |
 | `groups` | array of integers |  |  | at least 1 item(s) | combine_face_groups: the groups joined |

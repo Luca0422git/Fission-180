@@ -6,7 +6,7 @@ Fusion: BROWSER > a joint > Edit Joint Limits / Edit Joint. Category: Assemble. 
 
 ## What it does
 
-Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slides; drive_joint and drags stop there, a joint outside goes to the nearest one, and a motion link's other joint stops with it), or a joint's offset, angle and flip (not an as-built joint's). Answers the limits, where it stands and what moved.
+Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slides; drive_joint and drags stop there, a joint outside goes to the nearest one, and a motion link's other joint stops with it), or a joint's offset, angle and flip (an as-built joint has no offset; its flip makes a positive angle or slide go the other way, its parts stay). Answers the limits, where it stands and what moved.
 
 ## Arguments
 

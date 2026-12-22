@@ -208,9 +208,11 @@ def _argument_rows(schema, base):
                 _unit(key.split(".")[-1], node),
                 default,
                 _cell(_limits(node)),
-                _cell(node.get("description", ""), base),
+                _cell(kit.without_unit_text(node.get("description")), base),
             )
         )
+    if any(kit.LENGTH_TEXT.strip() in (node.get("description") or "") for _key, node, _r in rows):
+        lines = [kit.LENGTH_ONCE, ""] + lines
     return lines if rows else ["No arguments."]
 
 

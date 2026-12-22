@@ -10,6 +10,8 @@ Write a flat pattern as DXF for a laser or water-jet cutter (Fusion's Export DXF
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `path` (required) | string |  |  |  | the DXF file to write (a full path) |
@@ -17,7 +19,7 @@ Write a flat pattern as DXF for a laser or water-jet cutter (Fusion's Export DXF
 | `center_lines` | boolean |  | `true` |  |  |
 | `extent_lines` | boolean |  | `true` |  |  |
 | `splines_to_polylines` | boolean |  | `false` |  |  |
-| `tolerance` | number or string |  | `0.1` | > 0 | splines_to_polylines: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `tolerance` | number or string |  | `0.1` | > 0 | splines_to_polylines: mm |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
@@ -65,4 +67,5 @@ Exported /home/me/fission180/tray-flat.dxf: the flat pattern of Body1, 78.5239 x
 ## See also
 
 - Recipe: [a laser-cut sheet metal bracket and its flat pattern (SHEET METAL)](fission180://docs/recipes/laser-cut-bracket.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

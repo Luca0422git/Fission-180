@@ -940,8 +940,8 @@ PART = [
     {
         "tool": "export_drawing",
         "args": {"format": "pdf", "path": "{tmp}/plate.pdf"},
-        "expect": "error",
-        "contains": ["PDF export needs the Fission 180 window"],
+        "contains": ["Exported ", "plate.pdf"],
+        "check": _files("plate.pdf"),
     },
     # -- MODIFY > Delete
     {

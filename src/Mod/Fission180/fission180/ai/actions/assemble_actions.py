@@ -5,11 +5,13 @@ Physical Material (material.py) and Appearance (appearance.py)."""
 
 import math
 import re
+import time
 
 import FreeCAD as App
 
 from .. import assembly_facts as facts
 from .. import bridge_core
+from ... import warn
 from ..executor import UserError, json_result
 from . import action
 
@@ -310,6 +312,16 @@ def _limit_words(joint):
 _JOINT_SET = ("limits", "offset", "angle", "flip")
 
 
+def joint_keys(joint):
+    """What an edit of this joint takes: get_step says these, and edit_joint and edit_step take
+    them (get_step offered an as-built joint's flip, and both refused it: blind round 2)."""
+    from ... import joints
+
+    if getattr(joint, "Fission180Type", "") != "AsBuiltJoint":
+        return _JOINT_SET
+    return () if joints.fusion_type(joint) == "rigid" else ("limits", "flip")
+
+
 def edit_joint(ctx, joint, changes):
     """edit_joint, and edit_step on a joint: its limits; its offset, angle and flip (what Edit
     Joint shows)."""
@@ -321,6 +333,20 @@ def edit_joint(ctx, joint, changes):
     slides = joints.has_slide(joint) and not joints.has_angle(joint)
     changes = spellings.joint_changes(changes, slides)
     wrong = [k for k in changes if k not in _JOINT_SET]
+    built = getattr(joint, "Fission180Type", "") == "AsBuiltJoint"
+    not_here = [k for k in changes if k in _JOINT_SET and k not in joint_keys(joint)]
+    if not_here:
+        raise UserError(
+            "%s is an as-built joint: its parts stand where they were put, so it has no %s. %s"
+            % (
+                joint.Label,
+                " and no ".join(not_here),
+                "It holds them still: there is nothing to set."
+                if not joint_keys(joint)
+                else "It takes limits, and flip (a positive angle or slide the other way). "
+                "drive_joint turns or slides it.",
+            )
+        )
     if wrong or not changes:
         raise UserError(
             "%sA joint's set takes limits ({\"angle\": {\"min\": 0, \"max\": 180}}; slide in mm; null "
@@ -351,9 +377,7 @@ def edit_joint(ctx, joint, changes):
         if extra or not given:
             raise UserError("limits takes angle and / or slide, each {min, max, rest}.")
         _check_limits(joints.fusion_type(joint), given)
-    offset = _joint_offset(changes)
-    if offset and getattr(joint, "Fission180Type", "") == "AsBuiltJoint":
-        raise UserError("An as-built joint has no offset: its parts stand where they were put.")
+    offset = {} if built else _joint_offset(changes)
     before = facts.places(doc)
 
     def work():
@@ -362,6 +386,8 @@ def edit_joint(ctx, joint, changes):
                 kept = {k: v for k, v in joints.offset_formulas(joint).items() if k not in offset}
                 joints.set_offset(joint, **offset)
                 joints.set_offset_formulas(joint, kept, joints.offsets(joint))
+            if built and "flip" in changes:
+                joints.turn_axis_over(joint, bool(changes["flip"]))
             if given:
                 _set_limits(joint, given, follow)
             code = joints.align(joint) if offset else joints.solve(doc)
@@ -382,6 +408,8 @@ def edit_joint(ctx, joint, changes):
     )
     problem = joints.solve_message(code)
     text += " " + problem if problem else ""
+    text += facts.way_text(joint) if set(changes) & {"flip", "limits"} else ""
+    text += facts.offset_text(joint) if offset else ""
     return ctx.done(text + facts.moved_text(doc, before), doc)
 
 
@@ -440,6 +468,7 @@ def joint(ctx, args):
     text += " " + (problem or "It holds.")
     if args.get("limits"):
         text += " Limits %s." % facts.limits_text(made)
+    text += facts.way_text(made) + facts.offset_text(made)
     if kind != "rigid" or moved:
         hits = facts.overlaps_between(doc, pick1.part, pick2.part)
         if hits:
@@ -493,6 +522,44 @@ def edit_joint_tool(ctx, args):
     return edit_joint(ctx, joint, {k: v for k, v in args.items() if k != "joint"})
 
 
+_WAY_SECONDS = 4.0
+
+
+def _on_the_way(joint, was):
+    """What overlaps between where the joint stood and where it went (a hinge was clear at 0
+    and at 180, and its leaves went through each other at 135: blind round 2). Leaves the joint
+    where it was."""
+    from ... import joints
+
+    now = facts.joint_value(joint)
+    doc, began, hits, clear = joint.Document, time.monotonic(), [], []
+    there = {(a, b) for a, b, _v in facts.overlaps(doc)}
+    try:
+        for part in (0.5, 0.25, 0.75):
+            if time.monotonic() - began > _WAY_SECONDS:
+                break
+            at = {k: was.get(k, v) + (v - was.get(k, v)) * part for k, v in now.items()}
+            joints.drive(joint, at.get("angle_deg"), at.get("slide_mm"))
+            rows = [r for r in facts.overlaps(doc) if (r[0], r[1]) not in there]
+            (hits if rows else clear).append((at, rows))
+    except Exception as exc:
+        warn("AI: %s on the way: %s" % (joint.Label, exc))
+        return ""
+    finally:
+        joints.drive(joint, now.get("angle_deg"), now.get("slide_mm"))
+
+    def value(at):
+        return "%.4g" % at.get("angle_deg", at.get("slide_mm", 0.0))
+
+    if hits:
+        at, rows = max(hits, key=lambda h: max(r[2] for r in h[1]))
+        return " Warning: on the way there, at %s, %s." % (value(at), facts.overlap_text(rows))
+    if clear:
+        seen = ", ".join(sorted((value(a) for a, _r in clear), key=float))
+        return " On the way (looked at %s) nothing else overlaps." % seen
+    return ""
+
+
 @action("drive_joint")
 def drive_joint(ctx, args):
     from ... import joints
@@ -506,6 +573,7 @@ def drive_joint(ctx, args):
         raise UserError("%s is locked: give lock: false to move it." % obj.Label)
 
     before = facts.places(doc)
+    was, on_the_way = facts.joint_value(obj), []
     values = {j.Name: facts.joint_value(j) for j in joints.joints(doc) if j is not obj}
 
     def work():
@@ -518,6 +586,8 @@ def drive_joint(ctx, args):
                 # (wave 8) the Drive Joints dialog's code: with contact sets on, the parts stop
                 # where they touch (joints.drive_until_contact; plain drive() went through them)
                 got = joints.drive_until_contact(obj, args.get("angle"), args.get("slide"))
+            if args.get("interference") and moves and got[2] is None:
+                on_the_way.append(_on_the_way(obj, was))
             if args.get("lock"):
                 joints.set_locked(obj)
             return got
@@ -555,6 +625,7 @@ def drive_joint(ctx, args):
         text += " Other joints: %s." % "; ".join(others[:8])
     if args.get("interference"):
         text += " There, %s." % facts.overlap_text(facts.overlaps(doc))
+        text += "".join(on_the_way)
     if "lock" in args:
         text += " It is %s." % ("locked there" if joints.is_locked(obj) else "free to move")
     return ctx.done(text, doc)  # (where the moved bodies stand now)
@@ -738,6 +809,8 @@ def as_built_joint(ctx, args):
         def make():
             # (the As-built Joint dialog's apply and OK: joints_ui.AsBuiltPanel)
             joint = joints.create_as_built_joint(doc, kind, parts[0], parts[1], *position)
+            if args.get("flip") and kind != "rigid":
+                joints.turn_axis_over(joint)
             if limits:
                 _set_limits(joint, limits, _limit_formulas_of(ctx))
             code = joints.solve(doc)
@@ -770,7 +843,8 @@ def as_built_joint(ctx, args):
     if args.get("limits"):
         text += " Limits %s." % facts.limits_text(joint)
     if kind != "rigid":
-        text += " Next: drive_joint %s to move it." % joint.Name
+        text += facts.way_text(joint)
+        text += " The other way: edit_joint flip. Next: drive_joint %s to move it." % joint.Name
     text += _whole_component(ctx, args["components"])
     return _told(text + facts.twin_text(joint))
 
