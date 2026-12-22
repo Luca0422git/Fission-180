@@ -868,10 +868,10 @@ def automatic_scale(page, sources, orientation="Front"):
     )
 
 
-def automatic_plan(page, sources, orientation="Front"):
+def automatic_plan(page, sources, orientation="Front", turn=None):
     """core.automatic_layout for this sheet and these parts: the scale and the places of
     the base view and the three views Automatic adds (core.AUTO_KINDS)."""
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = _turned_axes(orientation, turn)
     axes = core.view_axes(direction, xdir)
     width, height, depth = model_extent(sources, axes)
     iso_axes = core.view_axes(*core.projected_axes(axes, "FrontTopRight"))
@@ -886,19 +886,20 @@ def automatic_plan(page, sources, orientation="Front"):
     )
 
 
-def add_automatic_views(page, sources, storyboard=""):
+def add_automatic_views(page, sources, storyboard="", part=None):
     """Fusion's Automatic views: a base view (Front; a flat pattern from the top), two
     projected views and an isometric one, laid out on the sheet at the scale at which the
     block of four fits (automatic_plan). storyboard: every view shows its end (a drawing
     made From Animation). Returns the four views; Fission180AutoFits on the page says
-    whether they fit. (Create Drawing's Automatic and the AI's create_drawing automatic.)"""
-    base = add_base_view(page, sources, 0.0, 0.0, "Front", scale=1.0)
+    whether they fit. (Create Drawing's Automatic and the AI's create_drawing automatic.)
+    part: see add_base_view."""
+    base = add_base_view(page, sources, 0.0, 0.0, "Front", scale=1.0, part=part)
     if storyboard:
         from . import drawing_exploded
 
         drawing_exploded.add_exploded(base, storyboard)
     # (the base view's own orientation: a flat pattern is drawn from the top)
-    plan = automatic_plan(page, list(base.Source), orientation_of(base))
+    plan = automatic_plan(page, list(base.Source), orientation_of(base), part_turn(base))
     set_scale(base, plan["scale"])
     base.X, base.Y = plan["views"]["Base"]
     views = [base]
@@ -942,8 +943,61 @@ def orientation_axes(name):
     return core.ORIENTATIONS[0][1], core.ORIENTATIONS[0][2]
 
 
-def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=None, tangent=None):
-    """The first view of a drawing (Fusion's Base View)."""
+PART_AXES = "Fission180PartAxes"  # on a base view: the component whose own axes it is drawn in
+
+
+def part_turn(view):
+    """How the component a view is drawn square to is turned in the design (a base view made
+    with `part`, and the views projected from it), or None: a sheet for one arm of a lamp
+    shows the arm level whichever way the lamp stands."""
+    seen = 0
+    while view is not None and seen < 20:
+        name = _get(view, PART_AXES, "")
+        if name:
+            part = view.Document.getObject(name)
+            return part.getGlobalPlacement().Rotation if alive(part) else None
+        view, seen = _get(view, "Fission180Parent", None), seen + 1
+    return None
+
+
+def _turned_axes(orientation, turn):
+    direction, xdir = orientation_axes(orientation)
+    if turn is None:
+        return direction, xdir
+    out = []
+    for axis in (direction, xdir):
+        v = turn.multVec(V(*axis))
+        out.append(tuple(round(c, 12) for c in (v.x, v.y, v.z)))
+    return tuple(out)
+
+
+def follow_parts(page):
+    """The base views drawn in their part's own axes turn with it when the assembly moves. True
+    when one did."""
+    changed = False
+    for view in all_views(page):
+        if not _get(view, PART_AXES, ""):
+            continue
+        direction, xdir = _turned_axes(orientation_of(view), part_turn(view))
+        if (V(*direction) - view.Direction).Length < 1e-7:
+            if (V(*xdir) - view.XDirection).Length < 1e-7:
+                continue
+        view.Direction, view.XDirection = V(*direction), V(*xdir)
+        _turn_children(view)
+        changed = True
+        if not App.GuiUp:
+            family = [view] + children_of(view)
+            for one in family:
+                one.recompute()
+            just_drawn(family)
+    return changed
+
+
+def add_base_view(
+    page, sources, x, y, orientation="Front", style=None, scale=None, tangent=None, part=None
+):
+    """The first view of a drawing (Fusion's Base View). part: a component: the view and those
+    projected from it stand square to its own axes (part_turn)."""
     doc = page.Document
     if sources and all(kind(s) == "FlatPattern" for s in sources) and orientation == "Front":
         orientation = "Top"  # a flat pattern lies on XY: drawn from the top (sm-flat)
@@ -951,8 +1005,11 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
     tangent = tangent or "Full Length"
     if scale is None:
         scale = automatic_scale(page, sources, orientation)
-    direction, xdir = orientation_axes(orientation)
+    turn = part.getGlobalPlacement().Rotation if part is not None else None
+    direction, xdir = _turned_axes(orientation, turn)
     view = doc.addObject(PART_VIEW, "BaseView")
+    if part is not None:
+        _add(view, "App::PropertyString", PART_AXES, part.Name)
     view.Source = list(sources)
     view.Direction = V(*direction)
     view.XDirection = V(*xdir)
@@ -970,7 +1027,7 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
 
 def set_base_orientation(view, orientation):
     """A base view's orientation; its projected views turn with it."""
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = _turned_axes(orientation, part_turn(view))
     view.Direction = V(*direction)
     view.XDirection = V(*xdir)
     _add(view, "App::PropertyString", "Fission180Orientation", orientation)
@@ -1008,6 +1065,9 @@ def is_isometric(view):
         parent = view.BaseView
         return is_isometric(parent) if alive(parent) else False
     d = view.Direction
+    turn = part_turn(view)
+    if turn is not None:
+        d = turn.inverted().multVec(d)
     big = [abs(c) for c in (d.x, d.y, d.z) if abs(c) > 1e-6]
     return len(big) > 1
 
@@ -3936,6 +3996,10 @@ def refresh(page):
             changed |= _show_with_design(view)
         except Exception as exc:
             warn("view %s: %s" % (view.Label, exc))
+    try:
+        changed |= follow_parts(page)
+    except Exception as exc:
+        warn("views in a part's own axes: %s" % exc)
     redrawing = []
     try:
         redrawing = follow_placements(page)

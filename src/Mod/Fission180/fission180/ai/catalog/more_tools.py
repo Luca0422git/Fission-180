@@ -448,9 +448,15 @@ define(
     "assemble",
     "BROWSER > a body > Create Components from Bodies",
     "Put bodies into components of their own (one component per body), so joints can move "
-    "them. bodies: step ids; label names the component (one body).",
+    "them. bodies: step ids; label names the component (one body). The component goes where "
+    "its body was (inside the component that holds it), or into parent.",
     schema(
-        {"bodies": step_ids("the bodies"), "label": string("the new component's name")}, ["bodies"]
+        {
+            "bodies": step_ids("the bodies"),
+            "label": string("the new component's name"),
+            "parent": string('a component\'s id, or "top" for the top of the design'),
+        },
+        ["bodies"],
     ),
     op="components_from_bodies",
     id_base="Component",

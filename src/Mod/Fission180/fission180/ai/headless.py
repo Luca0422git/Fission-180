@@ -29,6 +29,9 @@ class HeadlessHost(executor.Host):
         if overwrite_option:
             self.overwrite_option = overwrite_option  # (fission180-cli: --force)
         self.relative_base = relative_base  # (fission180-cli: where the command was typed)
+        from .. import joints
+
+        joints.own_solver_off()
 
 
 def call(tool, args=None, host=None):

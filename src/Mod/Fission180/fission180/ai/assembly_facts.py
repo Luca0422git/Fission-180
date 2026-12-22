@@ -308,6 +308,24 @@ def overlaps(doc, among=None):
     return [(a, b, v) for a, b, v, _s in split_pairs(pairs)[0]]
 
 
+def overlaps_between(doc, one, other):
+    """[(label, label, volume)] of the bodies of two components that go into each other."""
+    from .. import analysis, bodies, components
+
+    def solids(part):
+        if bodies.is_body(part) or not components.is_component(part):
+            found = [part]
+        else:
+            found = components.bodies_in(doc, part, recursive=True)
+        return [(b.Label, bodies.global_shape(b)) for b in found if bodies.has_solid(b)]
+
+    pairs = []
+    for a in solids(one):
+        for b in solids(other):
+            pairs += analysis.interference([a, b])
+    return [(a, b, v) for a, b, v, _s in split_pairs(pairs)[0]]
+
+
 def overlap_text(rows):
     if not rows:
         return "nothing overlaps"

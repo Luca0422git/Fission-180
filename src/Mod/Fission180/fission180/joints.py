@@ -2571,9 +2571,51 @@ def move_part(part, transform, joint=None):
 
 
 def move_parts(targets, transform):
-    """Apply a global transform to parts (a part inside another one moves with it)."""
-    for target in top_movers(targets):
+    """Apply a global transform to parts (a part inside another one moves with it, unless its
+    own joints hold it to something that does not move)."""
+    movers = top_movers(targets)
+    held = _held_inside(movers, targets)
+    for target in movers:
         set_global_placement(target, transform * global_placement(target))
+    for part, stood in sorted(held, key=lambda h: _depth(h[0])):
+        set_global_placement(part, stood)
+
+
+def _held_inside(movers, targets):
+    """[(part, its place)] of the parts inside `movers` that do not go along: jointed only to
+    parts that stay. A mirrored finger made into a component inside the finger it came from, on
+    a hinge of its own, was carried round the other finger's hinge, and the solver then put it
+    back on its own at any angle (31 degrees for -30)."""
+    doc = next((m.Document for m in movers), None)
+    if doc is None:
+        return []
+    names = {t.Name for t in targets}
+    moving = {m.Name for m in movers} | names
+    inside = {}
+    links = [(part1(j), part2(j)) for j in active_links(doc)]
+    for pair in links:
+        for part in pair:
+            if part.Name not in moving and any(a.Name in moving for a in ancestors(part)):
+                inside[part.Name] = part
+    held = {}
+    again = bool(inside)
+    while again:
+        again = False
+        for name, part in inside.items():
+            if name in held:
+                continue
+            others = [b if a is part else a for a, b in links if part in (a, b)]
+            goes = [
+                o
+                for o in others
+                if o.Name not in held
+                and (o.Name in moving or any(a.Name in moving for a in ancestors(o)))
+            ]
+            stays = [o for o in others if o not in goes]
+            if stays and not goes:
+                held[name] = part
+                again = True
+    return [(part, App.Placement(global_placement(part))) for part in held.values()]
 
 
 def mates(joint):
@@ -2795,6 +2837,36 @@ def follow_geometry(doc, skip=None):
             warn("joints: %s" % exc)
         log("joints keep their values: %s moved along" % ", ".join(p.Label for p in moved))
     return moved
+
+
+def after_rebuild(doc):
+    """Without the window: what joints_ui.Watch does a moment after a rebuild (joints find their
+    faces again, parts go along with the geometry they are joined at, the rest is solved). Nobody
+    did it there: a design changed by the command line or an AI kept its parts where they were
+    until the next drive, which then moved them by surprise. Quick when there are no joints."""
+    if App.GuiUp or assembly(doc) is None:
+        return
+    try:
+        if repair_references(doc):
+            doc.recompute()
+        note_lost(doc)
+        follow_geometry(doc)
+        if needs_solve(doc):
+            solve(doc)
+    except Exception as exc:
+        warn("joints after a rebuild: %s" % exc)
+
+
+def own_solver_off():
+    """Without the window: FreeCAD's own solve at every recompute off, as theme.VIEWER_SETTINGS
+    has it in the window. It reads the place of a component inside another as a place in the
+    design and put such a component back turned at random."""
+    try:
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Assembly")
+        if group.GetBool("SolveOnRecompute", True):
+            group.SetBool("SolveOnRecompute", False)
+    except Exception as exc:
+        warn("the Assembly settings: %s" % exc)
 
 
 def _offset_args(joint):

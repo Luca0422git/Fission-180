@@ -64,16 +64,6 @@ def _measure(builder, parts):
     builder.measure_components = [p.Name for p in parts]
 
 
-def _bodies_made_by(step):
-    """The bodies a pattern or mirror of bodies made."""
-    from fission180 import bodies, pattern
-
-    if not pattern.is_body_pattern(step):
-        return []
-    found = [bodies.body_of(c) for c in step.InList if pattern.is_body_copy(c)]
-    return [b for b in found if b is not None]
-
-
 def alone_in(doc, body):
     """The component `body` is the only thing of (no other body, no component inside it),
     else None."""
@@ -100,8 +90,10 @@ def op_components_from_bodies(self, step):
         obj = self.objects.get(step_id)
         body = bodies.body_of(obj)
         if body is None:
-            copies = _bodies_made_by(obj)
-            if len(copies) == 1:  # (a mirror of a body: the one it made)
+            from .pattern_ops import copies_of  # (a mirror or pattern of bodies)
+
+            copies = copies_of(obj)
+            if len(copies) == 1:  # (the one body it made)
                 body = copies[0]
             elif copies:
                 raise BuildError(
@@ -121,13 +113,29 @@ def op_components_from_bodies(self, step):
                 "%s" % (body.Label, alone.Label, alone.Label, alone.Label)
             )
         found.append(body)
-    made = components.from_bodies(self.doc, found)
+    parent = components.KEEP
+    if step.get("parent") == "top":
+        parent = None
+    elif step.get("parent"):
+        parent = _part(self, step["parent"])
+    made = components.from_bodies(self.doc, found, parent=parent)
     if step.get("label") and len(made) == 1:
         made[0].Label = step["label"]
     self.doc.recompute()
     self.objects[step["id"]] = made[0]
     self.ops[step["id"]] = "component"
     _measure(self, made)
+    home = components.container_of(made[0])
+    if home is not None and getattr(self, "notes", None) is not None:
+        self.notes.append(
+            "%s inside the component %s, where %s: %s with it unless joints of %s own hold %s "
+            '(parent "top" puts %s at the top of the design).'
+            % (
+                ("It is", home.Label, "its body was", "it moves", "its", "it", "it")
+                if len(made) == 1
+                else ("They are", home.Label, "their bodies were", "they move", "their", "them", "them")
+            )
+        )
     return made[0]
 
 

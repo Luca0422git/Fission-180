@@ -512,6 +512,14 @@ def _make_room(page, views, args):
         _settle(page.Document)
 
 
+def _only_component(sources):
+    """The one component all the bodies are in, or None."""
+    from ... import components
+
+    homes = {components.component_of(b) for b in sources}
+    return homes.pop() if len(homes) == 1 else None
+
+
 def _part_note(page, sources):
     """The name, material and number of the part a sheet is for, written at its top left: the
     title block is the whole drawing's."""
@@ -573,6 +581,12 @@ def _shown_elements(view):
             ends = [v.Point for v in drawing.view_edge(view, info["name"]).Vertexes]
             if len(ends) > 1:
                 info["p1"], info["p2"] = (ends[0].x, ends[0].y), (ends[-1].x, ends[-1].y)
+        elif info["kind"] == "curve":  # (a round seen from the side: a straight spline)
+            edge = drawing.view_edge(view, info["name"])
+            ends = [v.Point for v in edge.Vertexes]
+            if len(ends) == 2 and edge.Length - (ends[1] - ends[0]).Length < 1e-6:
+                info["kind"] = "line"
+                info["p1"], info["p2"] = (ends[0].x, ends[0].y), (ends[1].x, ends[1].y)
         found.append(info)
     return found
 
@@ -646,20 +660,19 @@ def _dimension_views(ctx, page, views, change=_change):
         "Right": ("depth", "height"),
         "Left": ("depth", "height"),
     }
-    rounds, plans, left, sides = set(), [], [], {}
+    rounds, plans, left = set(), [], []
+    sides = {"width": [], "height": [], "depth": []}
     for view in views:
         kind = drawing._get(view, "Fission180Kind", "")
         if drawing.is_isometric(view) or drawing_core.is_iso_kind(kind) or kind not in ways:
             continue
         across, up = ways[kind]
-        if not kind:  # (the others line up with it: their x or y is its own)
-            shown = _shown_elements(view)
-            sides = {
-                "width": drawing_auto.round_sides(shown, 0),
-                "height": drawing_auto.round_sides(shown, 1),
-            }
-        lined = ((), ()) if not kind else (sides.get(across, ()), sides.get(up, ()))
+        lined = (tuple(sides[across]), tuple(sides[up]))
         found = _auto_plan(view, (along[across], along[up]), lined, kind)
+        shown = _shown_elements(view)  # (seen from the side in the views after it)
+        for way, axis in ((across, 0), (up, 1)):
+            for value in drawing_auto.round_sides(shown, axis):
+                sides[way] += [value, -value] if way == "depth" else [value]
         planned = []
         for one in found["dimensions"]:
             if one["type"] in ("Diameter", "Radius"):
@@ -1411,7 +1424,7 @@ def drawing_sheet(ctx, args):
                 drawing_sheets.rename_sheet(sheet, args["name"])
             if not sources:
                 return sheet, [], ""
-            views = drawing.add_automatic_views(sheet, sources)
+            views = drawing.add_automatic_views(sheet, sources, part=_only_component(sources))
             _part_note(sheet, sources)
             _settle(doc)
             return sheet, views, _finish_sheet(ctx, sheet, views, args)

@@ -225,6 +225,18 @@ def joint(ctx, args):
     text += " " + (problem or "It holds.")
     if args.get("limits"):
         text += " Limits: %s." % facts.limits_text(made)
+    if kind != "rigid" or moved:
+        hits = facts.overlaps_between(doc, pick1.part, pick2.part)
+        if hits:
+            text += (
+                " Warning: %s there. If they should lie against each other, flip: %s (undo, or "
+                "edit_joint) turns %s over, or pick its other side."
+                % (
+                    facts.overlap_text(hits),
+                    "false" if args.get("flip") else "true",
+                    pick1.part.Label,
+                )
+            )
     text += _whole_component(ctx, [args["first"]["component"], args["second"]["component"]])
     return _told(text + facts.twin_text(made))
 
