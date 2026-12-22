@@ -7,7 +7,7 @@ The list is done. What could follow (none is half built):
 1. AutoConstrain on splines: their middle stays free (the panel says so). Sizes on the fit points
    would do it; whether Fusion does that was not found.
 2. A sketch on the very face a Press Pull moved still goes off with that Press Pull.
-3. For the merge: run `tools/fission180/make_ai_docs.py` and `tools/fission180/parity.py` (a new AI tool, new
+3. For the merge: run `tools/fission180/parity.py`, THEN `tools/fission180/make_ai_docs.py` (a new AI tool, new
    menu entries; their output is not committed here, so `test_ai_docs_contract` and `test_parity`
    say "out of date" on this branch).
 
