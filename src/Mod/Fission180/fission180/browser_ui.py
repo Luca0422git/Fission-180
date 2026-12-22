@@ -3530,6 +3530,26 @@ def open_units_panel():
 _state = {"widget": None, "dock": None, "original": None, "title": None}
 
 
+# FreeCAD's own tree lives on, hidden, behind the browser. With its Sync View (on by default) a
+# timer of its brought the design with the selection to the front 0.1 s after every change of the
+# selection, and gave its 3D view the keyboard: a linked component's Open, right after the
+# right-click that selected its row, showed the new design and went back to the old one (scenario
+# exchange_get_latest on GitHub). Off while the browser stands in for that tree.
+TREE_SETTINGS = [("User parameter:BaseApp/Preferences/TreeView", "Bool", "SyncView", False)]
+TREE_BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/TreeBackup"
+
+
+def _tree_sync(on):
+    """on=False: the hidden tree leaves the tabs and the keyboard alone; True: as the user had it."""
+    try:
+        if on:
+            theme.give_back(TREE_SETTINGS, TREE_BACKUP)
+        else:
+            theme.keep_and_set(TREE_SETTINGS, TREE_BACKUP)
+    except Exception as exc:
+        warn("browser: FreeCAD's tree: %s" % exc)
+
+
 def show():
     """Put the browser inside FreeCAD's "Model" dock in place of its tree. The dock
     itself stays visible, so FreeCAD never saves it as hidden."""
@@ -3548,6 +3568,7 @@ def show():
             _state["original"].hide()
         dock.setWidget(_state["widget"])
     _state["dock"] = dock
+    _tree_sync(False)
     _out_of_overlay(dock)
     _watch_overlay(dock)
     dock.setWindowTitle("BROWSER")
@@ -3692,6 +3713,7 @@ def hide():
         if _state["title"]:
             dock.setWindowTitle(_state["title"])
     _title_buttons(dock, False)
+    _tree_sync(True)
     _state["dock"] = None
     guard, guarded = _state.get("overlay_guard"), _state.pop("guarded", None)
     if guard is not None and guarded is not None:

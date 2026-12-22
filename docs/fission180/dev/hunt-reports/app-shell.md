@@ -26,6 +26,10 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 | A sketch open, another design's tab | the sketch waits in its design | the Sketch Palette and the SKETCH tab stood over the design with no sketch | fixed: they go and come back with it (C) |
 | The tab's text | the design's name | "Untitled : 1" (FreeCAD's window number) | fixed: the number only when a design has two windows |
 | Right-click menu's list | Select Other (G-90) | missing | added: what is under the spot that was right-clicked |
+| Open, a tab or Home right after something was selected | it stays in front | within 0.1 s of a selection the old design came back (FreeCAD's hidden tree; `exchange_get_latest` flaky in CI) | fixed (`tab_after_selection`) |
+| The x of a tab that is not in front | the one in front stays | on Home, the last design came to the front | fixed (`tabs_left_behind` D) |
+| Recent files: one that is gone | says so, with a way on | "Not found" on its tile; a double-click says where it was and to Locate or Remove it | ok |
+| Headset scenario `vr_app`, `ai_menu_over_home` and `ai_type` | | the AI panel takes the dock's new size with its next picture; the test aimed before that | test fixed: it waits for the panel to have the dock's size (made slow on purpose: failed at both steps, passes now, 439 checks) |
 | Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
 | Ctrl+W | not in Autodesk's list | nothing | left as it is |
 | `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |
@@ -33,4 +37,11 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 ## Next
 
 (kept up to date, for whoever goes on)
+
+- The S box finds commands by name only: words for what a command does ("subtract", "round", "weight").
+- Save As, live; the ribbon at narrow widths; the marking menu on every kind of thing.
+- Gap rows G-11, G-23, G-35, G-88, G-90, G-91, G-92 against the code; G-68 (floating dialogs): what it takes.
+- Preferences: what each setting does, after a restart too. The 40 mistakes and their messages.
+- `look_unchanged` fails before this branch too (0.65 %: the CONFIGURE panel, the window's own buttons and
+  Press Pull's icon are not in the pictures of the look): new pictures are the owner's call.
 

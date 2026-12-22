@@ -34,7 +34,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
 | 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
 | 6 | G-10 | insert-export | Bodies inside a component come back as Body1, Body2 after a STEP round trip | Medium | S |
-| 7 | G-11 | selection | SELECT > Selection Filters > Components and Select Component Priority are greyed although components exist; no Joint Origins / Canvases filters; no Invert Selection | Medium | S |
 | 9 | G-13 | components | No Mirror of components (also patterns.md) | Medium | M |
 | 10 | G-14 | components | A copy's nested components are flattened | Medium | M |
 | 11 | G-15 | components | Deleting the original freezes its copies | Medium | M |
@@ -43,15 +42,9 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 15 | G-19 | extrude-presspull | No snapping to edges or sketch points while dragging an arrow | Medium | M |
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
-| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
 | 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |
 | 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |
 | 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
-| 32 | G-35 | ui-shell | File menu: no Upload, New Design from File, Save As Latest, New Drawing Template, View submenu (show / hide panels, Reset to Default Layout); ViewCube: no Set Current View as Front / Reset Front | Low | S |
-| 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
-| 37 | G-90 | ui-shell | The marking menu's overflow list has no Find in Browser, Find in Window or Select Other; the sketch marking menu's has no Fix/Unfix | Low | S |
-| 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen; the timeline's settings have no Display Component Color Swatches (it is INSPECT > Component Color Swatch) | Low | S |
-| 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen; the timeline's settings have no Display Component Color Swatches (it is INSPECT > Component Color Swatch) | Low | S |
 | 45 | G-45 | fillet | Full Round only on a straight rib between parallel walls | Low | M |
 | 46 | G-46 | hole-thread | Taper threads (NPT / BSPT) are cosmetic only | Low | M |
 | 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
@@ -64,7 +57,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
 | 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
 | 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
-| 66 | G-91 | browser | A component's right-click menu has no Save Copy As, Open, Edit In Place, Ground to Parent, Rigid Group or Display Detail Control (a body's neither); the Design top node has no Show All Components, Physical Material, Appearance or Properties; a sketch has no Show Profile or Show Dimensions | Low | M |
+| 66 | G-91 | browser | A body's and a component's right-click menus have no Display Detail Control (how fine curved faces are drawn on the screen; what its dialog offers is not in Autodesk's public help) | Low | S |
 | 68 | G-63 | sketch | 3D curves have no constraints, dimensions, arcs or typed length / angle | Low | L |
 | 69 | G-64 | direct-modify | Features in a direct design cannot be edited | Low | L |
 | 70 | G-65 | insert-export | SAT only for bodies with flat faces (how ACIS writes curves is not published); no SMT, SAB, SketchUp, Inventor (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
@@ -181,6 +174,11 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   does, folder cards dragged; Move / Copy of folders was there since wave 7), G-32 (DWG in and out through a
   free converter, with help to get one), G-33 (value box on the decal's scale arrow), G-60 (decals listed in
   every copy, kept when a face moves and changes shape at once), G-65 but for curved SAT (FBX, USD, flat SAT).
+- **the application around the modelling** (2026-12-22, `next/shell`): G-90 closed (Select Other in the
+  right-click list, on what lies under the spot that was right-clicked; Find in Browser, Find in Window
+  and the sketch menu's Fix/Unfix were there). In the code already, now checked against it: G-11, G-23,
+  G-35 (File > Upload, New Design from File, Save As Latest, New Drawing Template, View; the ViewCube's
+  Front), G-88, G-92 (full screen; the swatches in the timeline's settings). G-91 narrowed.
 - **sketch** (2026-12-22, `parity/sketch`): G-87 AutoConstrain, Finish with AutoConstrain and
   Intersection Curve; G-44 a sketch stays on when its face is there without the suppressed step;
   G-02 the last piece, a driven size between two parallel projected edges (Break Link, sizes to

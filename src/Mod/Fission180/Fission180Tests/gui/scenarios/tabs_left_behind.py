@@ -12,10 +12,12 @@ B  Extrude open with its profile and 12, a click on another design's tab: no dia
 C  A sketch open in the first design, the other tab in front: no Sketch Palette, no SKETCH tab, E
    there works on that design and closes the sketch; Cancel there leaves the first design as it
    was, its sketch showing. Its tab in between: palette and SKETCH tab back, the sketch still open.
+D  Home in front, the x of the other design's tab: Home stays in front (it went to the last design).
 """
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtWidgets
 
 from Fission180Tests.gui import blend_steps as bl
 from Fission180Tests.gui import harness as h
@@ -203,8 +205,28 @@ def c_kept():
     h.check("C no step left open", not s["doc"].HasPendingTransaction)
 
 
+def d_close():
+    from fission180 import versions_ui
+
+    bar = h.document_tabs()
+    at = next(i for i in range(bar.count()) if bar.tabText(i).rstrip("*") == "Other")
+    s["doc_count"] = len(App.listDocuments())
+    versions_ui.set_modified(s["other"], False)  # (no question)
+    button = bar.tabButton(at, QtWidgets.QTabBar.RightSide)
+    xi.click(button.mapTo(bar, button.rect().center()), widget=bar)
+
+
+d_close.done = lambda: len(App.listDocuments()) < s["doc_count"] and tab() == "Home"
+d_close.done_what = "the other design closed, Home in front"
+
+
+def d_closed():
+    h.check("D Home is still in front", tab() == "Home", tab())
+
+
 steps = [setup, a_extrude, a_value, to_tab("Home"), a_home, to_tab("Plate"), a_back]
 steps += [to_tab("Other"), b_other, to_tab("Plate"), b_back]
 steps += [to_tab("Other"), b_extrude, b_made, to_tab("Plate"), c_edit, to_tab("Other"), c_other]
 steps += [to_tab("Plate"), c_again, to_tab("Other"), c_extrude, c_cancel, c_kept]
+steps += [to_tab("Home"), d_close, d_closed]
 h.run("tabs_left_behind", steps, paced_by="state")

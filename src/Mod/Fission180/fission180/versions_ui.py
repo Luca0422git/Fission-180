@@ -2879,20 +2879,7 @@ def open_design(path):
         existing = doc_for_file(path)
         # (one read only in part for a design that has it inserted is read whole below)
         if existing is not None and not getattr(existing, "Partial", False):
-            _to_front(existing.Name)
-            try:  # once more after the menu that asked has closed and given the keyboard
-                # back to the tab it came from (which would take the active design back)
-                from .compat import QtCore
-
-                QtCore.QTimer.singleShot(0, lambda name=existing.Name: _to_front(name))
-            except Exception:
-                pass
-            gd = gui_doc(existing)
-            if gd is not None and gd.ActiveView is not None:
-                try:
-                    gd.ActiveView.setFocus()
-                except Exception:
-                    pass
+            _to_front(existing.Name)  # (its view gets the keyboard: drawing_ui.show_design)
             return existing
         from . import save_progress
 
