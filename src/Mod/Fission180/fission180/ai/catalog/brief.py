@@ -531,6 +531,9 @@ BRIEF = {
 # Arguments whose own description is long, in a line. "tool.argument" or, for the same argument
 # of several tools, "argument" (used when the full text starts the same way: wire.py).
 ARGS = {
+    "hole.concentric": "a round edge: the hole sits at its centre and stays there",
+    "hole.fastener": "clearance: the fastener it is for",
+    "more_faces": "with faces: faces of other bodies that move too",
     "create_sketch.face": "instead of plane: a face selector (one flat face). With plane + "
     "offset too: drawn in the plane's axes, and it follows the face",
     "create_sketch.geometry": "the shapes",

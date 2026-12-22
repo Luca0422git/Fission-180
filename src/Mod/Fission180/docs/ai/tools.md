@@ -330,7 +330,7 @@ Fission 180 offers 233 tools to AI apps (through MCP, the built-in chat panel an
 - [`press_pull`](fission180://docs/reference/press_pull.md): Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in), or give edges (they get a fillet of that radius), or fillet_face (a face a fillet made: that fillet's radius becomes distance).
 - [`fillet_sets`](fission180://docs/reference/fillet_sets.md): Fusion's Fillet or Chamfer dialog with several selection sets in one step (the "+" rows): each set picks edges / faces / features and has its own size.
 - [`rule_fillet`](fission180://docs/reference/rule_fillet.md): Fusion's Rule Fillet: round every edge a rule finds, found again whenever the part changes.
-- [`full_round_fillet`](fission180://docs/reference/full_round_fillet.md): Fusion's Full Round Fillet: each selector picks one centre face (a rib's top, say); it is replaced by a round that touches both side faces.
+- [`full_round_fillet`](fission180://docs/reference/full_round_fillet.md): Fusion's Full Round Fillet: each selector picks one centre face (the top of a rib, also a curved, tapered or drafted one, or a rim of one width between two flat sides); it is replaced by a round that touches both side faces.
 - [`draft`](fission180://docs/reference/draft.md): Fusion's Draft: tilt faces by an angle for a mould.
 - [`scale`](fission180://docs/reference/scale.md): Fusion's Scale: make the current body (or bodies: several step ids, one step; or a sketch: its curves and dimensions) bigger or smaller.
 - [`combine`](fission180://docs/reference/combine.md): Fusion's Combine: join, cut or intersect bodies.

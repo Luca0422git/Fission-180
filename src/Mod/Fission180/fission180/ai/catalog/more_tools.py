@@ -563,7 +563,7 @@ _JOINT_SIDE = obj(
         "joint_origin": step_id("a joint origin (joint_origin) instead of an element"),
     },
     ["component"],
-    "one side of a joint: a component and an element of it with a snap point",
+    "a component and an element of it with a snap point",
 )
 
 

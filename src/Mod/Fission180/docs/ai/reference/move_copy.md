@@ -15,6 +15,7 @@ Fusion's Move/Copy. What moves: bodies (step ids), faces (a selector: the faces 
 |---|---|---|---|---|---|
 | `bodies` | array of strings |  |  | at least 1 item(s) | the bodies |
 | `faces` | object |  |  |  | the faces (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `more_faces` | array of objects |  |  |  | with faces: faces of other bodies that move with them |
 | `components` | array of strings |  |  | at least 1 item(s) | the components |
 | `move_type` | `free` \| `translate` \| `rotate` \| `point_to_point` \| `point_to_position` |  |  |  |  |
 | `dx` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
