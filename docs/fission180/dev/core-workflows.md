@@ -66,8 +66,8 @@ Evidence:
 
 Why only partly (2026-10-22: it said yes while the work list ranked G-02 High, "gets in the
 way of a workflow"; by this page's rules a workaround in normal use is partly):
-- (Projected edges, G-02: closed 2026-12-22. They take dimensions, have Break Link, and follow their
-  edge.)
+- Projected edges, the reason it was partly, take dimensions, have Break Link and follow their
+  edge since 2026-12-22.
 
 Also missing (Luca rarely needs them): Fillet G2 / setback /
 asymmetric need the kernel (G-80), FreeCAD's solver has no curvature constraint between a
