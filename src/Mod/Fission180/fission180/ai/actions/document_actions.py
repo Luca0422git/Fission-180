@@ -61,20 +61,28 @@ def _undo_redo(ctx, which):
     names = doc.UndoNames if which == "undo" else doc.RedoNames
     if not names:
         raise UserError("There is nothing to %s." % which)
-    getattr(doc, which)()
+    from ... import undo_groups
+
+    title, count = undo_groups.step(doc, which == "undo")
     _settle_after_undo(doc)
     ctx.host.after_change(doc)
     mark_modified(doc)
-    return bridge_core.result("%s: %s. %s" % (which.capitalize(), names[0], summary(doc)))
+    if count > 1:
+        title += " (%d steps)" % count
+    return bridge_core.result("%s: %s. %s" % (which.capitalize(), title, summary(doc)))
 
 
 def _settle_after_undo(doc):
     """What the timeline does after Ctrl+Z / Ctrl+Y (timeline_ui.after_undo): no rebuild
     when FreeCAD already put back every shape built from the values it restored (undo_fast,
     whose ledger the window keeps), else the design is rebuilt the Fusion way."""
-    from ... import timeline_ops, undo_fast
+    from ... import timeline_ops, undo_fast, undo_links
 
     try:
+        # (FreeCAD forgets what a formula follows on undo + redo; the window links it again
+        # from a timer, without a window nothing did: the next set_parameter changed nothing
+        # and said "Done", 2026-12-22)
+        undo_links.relink(doc)
         stale = bool(undo_fast.touched(doc))  # (the objects timeline_ui.after_undo looks at)
         if not stale or undo_fast.settle_without_rebuild(doc):
             return
@@ -121,8 +129,36 @@ def save(ctx, args):
     return bridge_core.result("Saved as %s." % path)
 
 
+def _save_component(ctx, args):
+    """Right-click a component > Save Copy As."""
+    from ... import components, save_copy_ui, versions
+
+    comp = ctx.resolve(args["component"])
+    if not components.is_component(comp):
+        raise UserError("%s is not a component." % args["component"])
+    path = ctx.full_path(args["path"])
+    if not versions.is_design(path):
+        raise UserError("The path must end in .FCStd.")
+    _check_overwrite(ctx, path, None)
+    try:
+        new, hidden, left = save_copy_ui.copy_to_design(comp)
+    except ValueError as exc:
+        raise UserError(str(exc))
+    try:
+        save_copy_ui.aim_links(new, path)
+        ctx.host.save(new, path)
+    finally:
+        save_copy_ui.drop(new)
+    if not os.path.isfile(path):
+        raise UserError("The copy could not be saved to %s." % path)
+    text = "Saved %s as the design %s; the open design is unchanged." % (comp.Label, path)
+    return bridge_core.result(text + save_copy_ui.notes(hidden, left))
+
+
 @action("save_as")
 def save_as(ctx, args):
+    if args.get("component"):
+        return _save_component(ctx, args)
     return save(ctx, {"path": args["path"]})
 
 
@@ -643,7 +679,15 @@ def import_file(ctx, args):
             if other is None:
                 other = App.openDocument(path, True)
                 App.setActiveDocument(doc.Name)
-            comp = design_insert.insert_linked(doc, other, parent, label)
+            row_id = None
+            if args.get("configuration"):
+                from .configuration_actions import _row
+
+                row_id = _row(other, args["configuration"])
+            try:
+                comp = design_insert.insert_linked(doc, other, parent, label, row_id)
+            except ValueError as exc:
+                raise UserError(str(exc))
             return (
                 "Inserted %s as the linked component %r." % (os.path.basename(path), comp.Name),
                 comp.Name,

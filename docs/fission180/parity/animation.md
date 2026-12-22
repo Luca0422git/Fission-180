@@ -104,6 +104,15 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   every view back on its component's `Placement`. Scrubbing, playing and publishing do not
   mark the design as changed and make no undo step; recording something on a storyboard
   does (it is saved with the design).
+- **Configurations**: each configuration of a configured design has storyboards of its own, as in
+  Fusion ("Animate configurations"). They are all in the one JSON: a storyboard's "configuration" is
+  the row's id (none: the original configuration's), and `animation.load` / `change` see only those of
+  the active one (`animation.owner`, `core.part_of`, `core.with_part`). An exploded view on a drawing
+  keeps what it shows while another configuration is active (`drawing_exploded.follows_now`).
+- **Copy and paste** (`core.clip`, `core.paste`): a move keeps its direction in the design; a turn goes
+  about the same spot of the component, wherever it is by then.
+- **The ruler zooms**: Ctrl+wheel at the mouse, Shift+wheel along it, a scroll bar while zoomed.
+- **Auto Explode leaves out hidden components** the storyboard does not show later.
 - **A pose at a time**: a component starts at its design placement, times the storyboard's
   start offset (what was done in the scratch zone), then every transform action of that
   component in order of start time, each applied for the fraction of it that has passed
@@ -244,7 +253,8 @@ workspace ever having been entered. An unknown storyboard name raises
 | Set Pivot: move the manipulator, confirm with a check | Set Pivot, then one click on the model: the manipulator stands there | One step less |
 | A transform is shown as separate Move and Rotate actions | One bar per component and command, called Move, Rotate or Transform | Fewer bars; Reverse and Edit work on the whole |
 | Callout text shows only on hover in the web viewer and not in the video | The text is drawn in the view and in the video | Forum users ask for exactly that |
-| Storyboard tab: Copy, Paste | Duplicate (one entry: a copy named "... (copy)") | One step instead of two |
+| Storyboard tab: Copy, Paste | The same, and Duplicate (both in one) | Paste also works in another configuration |
+| Actions cannot be copied | Ctrl+C / Ctrl+V, Paste Reversed, onto another component | Asked for on Fusion's forum for years (report `dev/hunt-reports/animation-depth.md`) |
 | Publish Video: cloud save option | Local file only | No cloud |
 | Publish Video: .mp4 | The same (H.264, written by Fission 180 itself), at most 4096 x 2304; AVI and PNG pictures too | What Windows plays |
 | A design of plain bodies: nothing can be picked in Animation | It offers Create Components from Bodies in one click | No silent dead end |

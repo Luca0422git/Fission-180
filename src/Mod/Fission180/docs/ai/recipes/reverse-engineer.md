@@ -199,8 +199,8 @@ compare then has only the rounded edges left, with the fillet call ready in
    "expect": {"contains": ["is now the rebuilt part", "the original was deleted"]}},
   {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}},
   {"tool": "get_timeline", "args": {},
-   "expect": {"contains": ["\"kind\": \"extrude\"", "\"kind\": \"hole\"",
-     "\"kind\": \"fillet\""], "not_contains": ["insert_step"]}},
+   "expect": {"contains": ["\"kind\":\"extrude\"", "\"kind\":\"hole\"",
+     "\"kind\":\"fillet\""], "not_contains": ["insert_step"]}},
   {"tool": "set_parameter", "args": {"name": "thickness", "value": 12},
    "expect": {"contains": ["60 x 40 x 12 mm", "27350.1 mm3"]}},
   {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}}

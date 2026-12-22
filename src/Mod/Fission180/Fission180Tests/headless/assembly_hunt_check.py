@@ -598,7 +598,7 @@ def hole_joint(doc, comp, base, body):
     """The linked component's square bore hinged on the base's top. Returns the joint."""
     from fission180 import components, joints
 
-    linked = components.bodies_in(doc, comp)[0]
+    linked = components.bodies_in(doc, comp, recursive=True)[0]
     for i in range(1, len(linked.Shape.Faces) + 1):
         p = joints.Pick(comp, linked, "Face%d" % i)
         loops = [s for s in joints.snap_candidates(p) if s["kind"] == "loop"]
@@ -620,7 +620,7 @@ def break_link_keeps_joints():
         joint = hole_joint(doc, comp, base, body)
         far, _far_body = component(doc, "Far", (100, 0, 0))
         group = joints.create_rigid_group(doc, [comp, far])
-        linked = components.bodies_in(doc, comp)[0]
+        linked = components.bodies_in(doc, comp, recursive=True)[0]
         ref = components.reference_binder(body, linked.Tip, ["Face3"])
     place, frame = App.Placement(comp.Placement), joints.jcs_global(joint, 0)
     ref_at, solid_at = ref.Shape.BoundBox.Center, bodies.global_shape(linked).BoundBox.Center
@@ -645,7 +645,7 @@ def break_link_keeps_joints():
         check("Break Link: ...and it turns", abs(got[0] - 33) < 1e-3, got)
         joints.drive(joint, angle=0)
     doc.recompute()
-    new = components.bodies_in(doc, comp)[0]
+    new = components.bodies_in(doc, comp, recursive=True)[0]
     check(
         "Break Link: the solid has not moved",
         (bodies.global_shape(new).BoundBox.Center - solid_at).Length < 1e-5,
@@ -674,7 +674,7 @@ def get_latest_brings_and_takes_bodies():
     doc.save()
 
     def labels():
-        return sorted(b.Label for b in components.bodies_in(doc, comp))
+        return sorted(b.Label for b in components.bodies_in(doc, comp, recursive=True))
 
     hub = labels()
     tyre = bodies.new_body(other, "Tyre")

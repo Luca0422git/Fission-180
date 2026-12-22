@@ -16,6 +16,7 @@ import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 
 from . import bodies, warn
 from . import simulation_setup_core as score
@@ -23,6 +24,8 @@ from . import simulation_setup_core as score
 # colours (r, g, b) of each family of glyphs (Fission 180's own palette)
 HOLD = (0.10, 0.62, 0.66)  # constraints: teal
 HOLD_PART = (0.38, 0.78, 0.82)  # a Fixed that holds only some directions
+JOIN = (0.45, 0.55, 0.62)  # bolt and rigid body connectors: steel grey
+GONE = (0.90, 0.16, 0.12)  # faces Simplify takes off: red
 PUSH = (0.96, 0.52, 0.10)  # forces, moments, bearing loads
 PRESS = (0.90, 0.30, 0.22)  # pressure
 WEIGHT = (0.58, 0.40, 0.88)  # gravity
@@ -293,6 +296,8 @@ def _model(name):
         model.addChild(_cone_down(0.0, 0.26, 0.1))
         model.addChild(_cylinder(0.26, 0.42, 0.035))
         model.addChild(_sphere(0.46, 0.07))
+    elif name == "ball":
+        model.addChild(_sphere(0.0, 0.22))
     elif name == "dot":
         model.addChild(_sphere(0.0, 0.07))
     elif name == "dof_arrow":  # DOF View: a long arrow (length 2.2)
@@ -467,8 +472,11 @@ def _spacing(doc):
     return max(size * 1.4, diag / 14.0)
 
 
-def glyphs_for(doc, category, kind, opts, refs, color=None, transparency=0.0, lost=False):
-    """An SoSeparator with the glyphs of one constraint / load, and how many were drawn."""
+def glyphs_for(
+    doc, category, kind, opts, refs, color=None, transparency=0.0, lost=False, roles=None
+):
+    """An SoSeparator with the glyphs of one constraint / load, and how many were drawn.
+    roles: what each pick is for (simulation_extras: a bolt's head and nut)."""
     from . import simulation_core as core
 
     coin = _coin()
@@ -483,6 +491,10 @@ def glyphs_for(doc, category, kind, opts, refs, color=None, transparency=0.0, lo
             sep.addChild(_place(p, App.Vector(0, 0, -1), _model("dot")))
             count += 1
         return sep, count
+    if core.kind_info(category, kind).get("family"):
+        look = LOST if lost else (color or (JOIN if category == "constraint" else PUSH))
+        sep.addChild(_material(look, transparency))
+        return sep, _extra(sep, doc, kind, opts, refs, roles, look)
     if category == "constraint":
         base = HOLD
         if kind == "fixed" and not all(opts.get(a) for a in ("x", "y", "z")):
@@ -565,6 +577,73 @@ def glyphs_for(doc, category, kind, opts, refs, color=None, transparency=0.0, lo
     return sep, count
 
 
+def _extra(sep, doc, kind, opts, refs, roles, color):
+    """The glyphs of a global load (an arrow at the model; the axis it turns about), a point
+    mass (a ball, with a line to its faces), a rigid connector (a ball at the anchor, lines to
+    what it joins) or a bolt (its size)."""
+    from . import simulation, simulation_extras
+
+    picks = simulation._picks(refs)
+    roles = list(roles or [])
+    roles = roles if len(roles) == len(picks) else ["to"] * len(picks)
+    of = lambda role: [p for p, r in zip(picks, roles) if r == role]  # noqa: E731
+    size = STATE["size"] or 5.0
+    if kind == "linear_global":
+        _point, d = simulation_extras.reference_of(opts, picks)
+        return _gravity(sep, doc, d, color)
+    if kind == "angular_global":
+        point, d = simulation_extras.reference_of(opts, picks)
+        point, d = App.Vector(*point), App.Vector(*d)
+        # the axis through the model, the turn's arrow just outside it
+        centre, diag = _model_centre(doc)
+        half = _CENTRE.get("half") or (diag / 2.0,) * 3
+        reach = abs(d.x) * half[0] + abs(d.y) * half[1] + abs(d.z) * half[2] + size * 0.4
+        middle = point + d * (centre - point).dot(d)
+        ends = (middle - d * reach, middle + d * reach)
+        sep.addChild(_polyline([tuple(p) for p in ends], color, 1.5))
+        return _moment(sep, ends[1], d)
+    if kind in ("point_mass", "point_mass_auto"):
+        if kind == "point_mass":
+            at = App.Vector(*opts["point"])
+        else:
+            at = _centroid(of("body"))
+        if at is None:
+            return 0
+        sep.addChild(_place(at, App.Vector(0, 0, -1), _model("ball")))
+        for p, _n, _k in _anchors(of("to"), 1e9, most=1):
+            sep.addChild(_polyline([tuple(at), tuple(p)], color, 1.5))
+        return 1
+    if kind == "rigid_connector":
+        at = None
+        if of("anchor"):
+            element = simulation_extras.pick_element(*of("anchor")[0])
+            at = element.Point if element.ShapeType == "Vertex" else simulation_extras.anchor_place(
+                element
+            )
+            sep.addChild(_place(at, App.Vector(0, 0, -1), _model("ball")))
+        count = int(at is not None)
+        for p, _n, _k in _anchors(of("to"), _spacing(doc), most=3):
+            sep.addChild(_place(p, App.Vector(0, 0, -1), _model("dot")))
+            if at is not None:
+                sep.addChild(_polyline([tuple(at), tuple(p)], color, 1.5))
+            count += 1
+        return count
+    if kind == "bolt_connector" and of("head") and of("nut"):
+        frame = simulation_extras.frame_of(opts, of("head"), of("nut"))
+        coin = _coin()
+        d, length = frame["diameter"], frame["length"]
+        head = frame["head_diameter"] / 2.0
+        model = coin.SoSeparator()
+        model.addChild(_cylinder(0.0, length, d / 2.0))
+        model.addChild(_cylinder(length, length + 0.65 * d, head))
+        if opts.get("subtype") != "threaded":
+            model.addChild(_cylinder(-0.8 * d, 0.0, head))
+        end, axis = App.Vector(*frame["nut"]), App.Vector(*frame["axis"])
+        sep.addChild(_place(end, axis, model, scaled=False))
+        return 1
+    return 0
+
+
 def _inward(point, normal, centre, axis):
     """True when the face normal at `point` points away from the axis (an outer cylinder)."""
     radial = point - centre
@@ -644,7 +723,7 @@ def _moment(sep, centre, axis):
     return 1
 
 
-def _gravity(sep, doc, direction):
+def _gravity(sep, doc, direction, color=None):
     centre, diag = _model_centre(doc)
     d = App.Vector(*direction)
     if d.Length < 1e-12:
@@ -655,7 +734,7 @@ def _gravity(sep, doc, direction):
     half = _CENTRE.get("half") or (diag / 2.0,) * 3
     reach = abs(d.x) * half[0] + abs(d.y) * half[1] + abs(d.z) * half[2]
     point = centre - d * (reach + size * 0.15)
-    sep.addChild(_material(WEIGHT))
+    sep.addChild(_material(color or WEIGHT))
     sep.addChild(_place(point, d, _model("big_arrow")))
     return 1
 
@@ -672,7 +751,7 @@ def _study_key(doc, study):
     except Exception:
         pass
     parts.append(simulation.active_case(study))
-    for item in simulation.items(study, case="active"):
+    for item in simulation.items(study, case="active") + simulation.items(study, "simplify"):
         refs = [(o.Name, s) for o, s in simulation._picks(item.References)]
         parts.append(
             (item.Name, getattr(item, simulation.ITEM_PROP, ""), tuple(refs), item.Suppressed)
@@ -700,7 +779,7 @@ def refresh(doc, study, force=False):
         STATE["counts"] = {}
         if study is None:
             return
-        from . import simulation
+        from . import simulation, simulation_extras, simulation_simplify
 
         lost = {i.Name for i in simulation.lost_items(study)}
         for item in simulation.items(study, case="active"):
@@ -715,6 +794,7 @@ def refresh(doc, study, force=False):
                     data["options"],
                     item.References,
                     lost=item.Name in lost,
+                    roles=simulation_extras.roles_of(item),
                 )
             except Exception as exc:
                 warn("glyphs of %s: %s" % (item.Label, exc))
@@ -722,6 +802,10 @@ def refresh(doc, study, force=False):
             sep.setName("SimGlyph_" + item.Name)
             content.addChild(sep)
             STATE["counts"][item.Name] = count
+        away = simulation_simplify.plan(study)
+        if away:
+            content.addChild(_removed(away))
+            STATE["counts"]["simplify"] = sum(len(names) for _b, names, _g in away.values())
         gravity = simulation.settings(study)["gravity"]
         if gravity.get("on"):
             coin = _coin()
@@ -798,17 +882,24 @@ def shown_in(doc):
 
 
 # -- a dialog's preview --------------------------------------------------------------------------
-def preview(doc, category, kind, opts, refs):
+def preview(doc, category, kind, opts, refs, roles=None):
     """The glyphs of what an open dialog would make (lighter), replacing its previous preview."""
     try:
         clear_preview()
-        if doc is None or not refs or not kind:
+        from . import simulation_core as core
+
+        if doc is None or not kind:
+            return 0
+        if not refs and not core.kind_info(category, kind).get("family"):
             return 0
         root = _ensure_root(doc)
         if root is None:
             return 0
         _set_size(doc)
-        sep, count = glyphs_for(doc, category, kind, opts, refs, transparency=0.25)
+        try:
+            sep, count = glyphs_for(doc, category, kind, opts, refs, transparency=0.25, roles=roles)
+        except core.SimulationError:
+            return 0  # (a bolt or a direction not picked yet: the dialog says so)
         coin = _coin()
         holder = coin.SoSeparator()
         holder.setName("Fission180SimPreview")
@@ -820,6 +911,34 @@ def preview(doc, category, kind, opts, refs):
     except Exception as exc:
         warn("glyph preview: %s" % exc)
         return 0
+
+
+def _removed(plan):
+    """The faces Simplify takes off (simulation_simplify.plan_of), red over the model."""
+    from . import cut_preview
+
+    sep = _coin().SoSeparator()
+    sep.setName("SimGlyph_simplify")
+    for body, names, _groups in plan.values():
+        shape = bodies.global_shape(body, copy=False)
+        faces = Part.makeCompound([shape.getElement(n) for n in names])
+        sep.addChild(
+            cut_preview._mesh_node(_coin(), faces, "SimRemoved_" + body.Name, GONE, GONE, 0.4, GONE)
+        )
+    return sep
+
+
+def preview_removed(doc, plan):
+    """What an open Simplify dialog would take off, replacing its previous preview."""
+    clear_preview()
+    root = _ensure_root(doc) if doc is not None else None
+    count = sum(len(names) for _b, names, _g in plan.values())
+    if root is None or not count:
+        return 0
+    holder = _removed({k: v for k, v in plan.items() if v[1]})
+    root.addChild(holder)
+    STATE["preview"], STATE["preview_count"] = holder, count
+    return count
 
 
 def clear_preview():

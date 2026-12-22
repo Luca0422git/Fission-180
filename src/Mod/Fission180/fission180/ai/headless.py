@@ -17,7 +17,7 @@ import sys
 import FreeCAD as App
 
 from .. import log, warn
-from . import bridge_core, catalog, executor
+from . import bridge_core, catalog, executor, reply
 
 
 class HeadlessHost(executor.Host):
@@ -29,6 +29,11 @@ class HeadlessHost(executor.Host):
         if overwrite_option:
             self.overwrite_option = overwrite_option  # (fission180-cli: --force)
         self.relative_base = relative_base  # (fission180-cli: where the command was typed)
+        # what is kept until the design changes (Manufacture's setups) is kept here too: the
+        # window's panels switch this on, without a window everything was worked out again
+        from .. import doc_epoch
+
+        doc_epoch.install()
 
 
 def call(tool, args=None, host=None):
@@ -76,7 +81,8 @@ def info(path, host=None):
         ("properties", "physical_properties"),
         ("parameters", "list_parameters"),
     ):
-        answer = call(tool, {}, host)
+        with reply.everything():  # (an AI gets the first rows of the long lists)
+            answer = call(tool, {}, host)
         if answer["is_error"]:
             out[key] = {"error": answer["text"]}
             continue

@@ -60,23 +60,14 @@ The answer:
 
 ```text
 Done: a View action on 'Explode' from 0 to 5 s (action id 2); the storyboard is 5 s long.
-{
- "storyboard": "Explode",
- "at": 5.0,
- "looks_from": [0.0, -1.0, 0.0],
- "up": [0.0, 0.0, 1.0],
- "looks_at": [0.0, 0.0, 20.0],
- "fits_box": [-30.0, -30.0, 0.0, 30.0, 30.0, 40.0],
- "camera": {
-  "type": "Orthographic",
-  "position": [0.0, -187.61663, 20.0],
-  "orientation": [0.707106781187, 0.0, 0.0, 0.707106781187],
-  "focal": 187.61663,
-  "height": 68.7927645,
-  "angle": 0.7853981633974483
- },
- "action": {"id": 2, "kind": "view", "what": "View", "start": 0.0, "end": 5.0}
-}
+{"storyboard":"Explode",
+"at":5,
+"looks_from":[0,-1,0],
+"up":[0,0,1],
+"looks_at":[0,0,20],
+"fits_box":[-30,-30,0,30,30,40],
+"camera":{"type":"Orthographic","position":[0,-187.61663,20],"orientation":[0.707106781187,0,0,0.707106781187],"focal":187.61663,"height":68.7927645,"angle":0.7853981633974483},
+"action":{"id":2,"kind":"view","what":"View","start":0,"end":5}}
 ```
 
 ## More argument examples

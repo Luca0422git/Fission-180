@@ -55,12 +55,14 @@ def _iges_has_parts(path):
 
 def read_tree(path, notes=None):
     """The file's top nodes (exchange_core.node), with each part's solids in the file's
-    coordinates as (shape, [colours], surface?) and each node's placement in the file.
+    coordinates as (shape, [colours], surface?, name) and each node's placement in the file.
     `notes` (a dict): filled with what does not come in (loose faces and curves, faces
     sewn into surface bodies, shapes with errors) for export_report.cad_items."""
     import os
 
     import Import
+
+    from . import exchange
 
     if not path or not os.path.isfile(path):
         raise core.ExchangeError("The file was not found: %s" % (path or "(no file)"))
@@ -72,12 +74,14 @@ def read_tree(path, notes=None):
         return _read_sat(path, notes)
     if core.file_kind(path) == "iges" and not _iges_has_parts(path):
         raise core.ExchangeError("The file holds no parts: it is empty, cut off or no IGES file.")
+    body_names = _body_names(path)
     doc, active = insert._temp_document()
     try:
         try:
-            found = Import.insert(
-                path, doc.Name, importHidden=False, merge=False, useLinkGroup=True, mode=0
-            )
+            with exchange.same_names():
+                found = Import.insert(
+                    path, doc.Name, importHidden=False, merge=False, useLinkGroup=True, mode=0
+                )
         except Exception as exc:
             raise core.ExchangeError("The file could not be read: %s" % exc)
         doc.recompute()
@@ -90,7 +94,7 @@ def read_tree(path, notes=None):
         units = [o for o in doc.Objects if o.TypeId not in SKIP_TYPES]
         names = {o.Name for o in units}
         tops = [o for o in units if not any(p.Name in names for p in o.InList if p is not o)]
-        nodes = [_walk(top, top, "", colours, notes) for top in tops]
+        nodes = [_walk(top, top, "", colours, notes, body_names) for top in tops]
         nodes = [n for n in nodes if n is not None]
         if not nodes:
             raise core.ExchangeError("Nothing could be read from the file.")
@@ -101,6 +105,19 @@ def read_tree(path, notes=None):
         return nodes
     finally:
         insert._close_temp(doc, active)
+
+
+def _body_names(path):
+    """The names the file gives its bodies (step_names.Names), or None."""
+    if core.file_kind(path) != "step":
+        return None  # (IGES names curves and faces, not bodies)
+    from . import step_names
+
+    try:
+        return step_names.read_names(path)
+    except Exception as exc:
+        warn("import: the bodies' names were not read (%s)" % exc)
+        return None
 
 
 def _read_sat(path, notes=None):
@@ -144,7 +161,7 @@ def _children_of(obj):
     return []
 
 
-def _walk(top, obj, sub, colours, notes=None):
+def _walk(top, obj, sub, colours, notes=None, names=None):
     """A node for `obj`, reached from `top` by the sub-object path `sub`."""
     link = None
     target = obj
@@ -161,7 +178,7 @@ def _walk(top, obj, sub, colours, notes=None):
     if kids or target.TypeId in ("App::LinkGroup", "App::Part"):
         children = []
         for child in kids:
-            n = _walk(top, child, sub + child.Name + ".", colours, notes)
+            n = _walk(top, child, sub + child.Name + ".", colours, notes, names)
             if n is not None:
                 children.append(n)
         return core.node(
@@ -171,6 +188,12 @@ def _walk(top, obj, sub, colours, notes=None):
     if shape is None:
         return None
     pieces = _pieces(shape, colours.get(target.Name, []))
+    if names is not None and link is None and shape.Solids:
+        try:
+            found = names.of(obj.Label, [len(p[0].Faces) for p in pieces])
+            pieces = [p[:3] + (n,) for p, n in zip(pieces, found)]
+        except Exception as exc:
+            warn("import: the bodies' names of %s were not read (%s)" % (obj.Label, exc))
     if notes is not None and link is None:  # a repeated occurrence was counted once
         from . import export_report
 
@@ -199,7 +222,7 @@ def _shape(top, sub):
 
 
 def _pieces(shape, colours):
-    """[(shape, colours, surface)] of a part: its solids; a file of faces only (IGES often
+    """[(shape, colours, surface, name)] of a part (no name yet: _walk): its solids; a file of faces only (IGES often
     is) is sewn: closed shells become solids, open ones surface bodies."""
     import Part
 
@@ -234,7 +257,7 @@ def _pieces(shape, colours):
         else:
             mine = colours[:1]
         start += count
-        pieces.append((piece, mine, surface and not piece.Solids))
+        pieces.append((piece, mine, surface and not piece.Solids, ""))
     return pieces
 
 
@@ -424,10 +447,10 @@ def _component(doc, n, container, parent_place, origin, made):
 def _bodies(doc, container, pieces, frame, at_root, part_name, made):
     """A body per piece in `container`, its shape moved from the file's coordinates into
     the container's (`frame`: the container's placement in the file)."""
-    labels = core.body_labels(len(pieces), at_root, part_name)
+    labels = core.body_labels(len(pieces), at_root, part_name, [p[3] for p in pieces])
     taken = set()
     inverse = frame.inverse().toMatrix()
-    for (shape, colours, surface), label in zip(pieces, labels):
+    for (shape, colours, _surface, _name), label in zip(pieces, labels):
         if frame.isIdentity() and shape.Placement.isIdentity():
             local = shape  # (read from a document that is closed now: nothing else holds it)
         else:

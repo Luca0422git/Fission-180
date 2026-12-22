@@ -38,6 +38,7 @@ import FreeCAD as App
 from . import bodies, edge_faces, log, os_files, warn
 from . import manufacture_core as core
 from . import manufacture_leads
+from . import manufacture_thread as thread_mill
 from . import merge_faces
 
 SETUP = "CamSetup"
@@ -797,9 +798,10 @@ def _horizontal(face, tol=1e-6):
         return None
 
 
-def find_holes(shape):
+def find_holes(shape, bosses=False):
     """The round holes along the tool axis in `shape` (setup coordinates): [{"center": (x,
-    y), "diameter", "top", "bottom", "faces": [names], "edge": a circular edge's name}]."""
+    y), "diameter", "top", "bottom", "faces": [names], "edge": a circular edge's name}].
+    bosses: the round bosses instead."""
     import math
 
     groups = {}
@@ -816,8 +818,8 @@ def find_holes(shape):
         normal = face.normalAt(u, v)
         centre = surface.Center
         radial = V(point.x - centre.x, point.y - centre.y, 0)
-        if radial.dot(normal) > 0:
-            continue  # the material is inside: a round boss, not a hole
+        if (radial.dot(normal) > 0) != bosses:
+            continue  # (outwards: the material is inside, a round boss, not a hole)
         key = (round(centre.x, 4), round(centre.y, 4), round(surface.Radius, 4))
         group = groups.setdefault(key, {"span": 0.0, "top": -1e99, "bottom": 1e99, "faces": []})
         group["span"] += abs(u1 - u0)
@@ -1015,6 +1017,9 @@ def resolve(op, fr=None):
         for bottom in sorted(parts, reverse=True):
             part = parts[bottom]
             part["base"] = [[i, subs] for i, subs in sorted(part["base"].items())]
+            if part.get("side") == "inside":
+                reach = float((options.get("tool") or {}).get("diameter") or 0.0) / 2.0 + 1.0
+                part["open"] = _open_sides(fr, chosen, bottom, reach)
             out["parts"].append(part)
     elif kind in ("adaptive3d", "parallel", "contour3d"):
         out["parts"] = [{"base": []}]
@@ -1034,6 +1039,85 @@ def resolve(op, fr=None):
             out["parts"] = (
                 [{"base": _group(chosen), "bottom": out["selection"]}] if chosen else []
             )
+    return out
+
+
+def _open_sides(fr, chosen, bottom, reach):
+    """[[model index, "FaceN", "EdgeM"]] of the sides of the picked floors at the height
+    `bottom` where nothing stands: the open end of a groove, a step's outer edges, straight or
+    curved. A side counts only when the part has no material above the floor within `reach`
+    outside it (the tool runs out over it)."""
+    out = []
+    top = max(s.BoundBox.ZMax for s in fr.shapes) + 1.0
+    for index, sub, face in chosen:
+        if not sub.startswith("Face") or _horizontal(face) is None:
+            continue
+        if abs(face.BoundBox.ZMin - bottom) > 1e-4:
+            continue
+        for edge in face.OuterWire.Edges:
+            if edge.Length < 1e-6:
+                continue
+            try:
+                strips = _strips(face, edge, reach)
+                # (most sides have their wall right there: a point tells, a boolean takes 10 ms)
+                if not strips or any(
+                    shape.isInside(probe + V(0, 0, 0.02), 1e-6, False)
+                    for shape in fr.shapes
+                    for _area, probe in strips
+                ):
+                    continue
+                up = V(0, 0, top - bottom)
+                if any(
+                    area.translated(V(0, 0, 1e-3)).extrude(up).common(shape).Volume > 1e-6
+                    for shape in fr.shapes
+                    for area, _probe in strips
+                ):
+                    continue
+            except Exception:
+                continue  # (a side that cannot be judged stays closed: stock is left, safe)
+            shape = fr.shapes[index]
+            name = next((n for n, e in enumerate(shape.Edges, 1) if e.isSame(edge)), None)
+            if name is not None:
+                out.append([index, sub, "Edge%d" % name])
+    return out
+
+
+def _strips(face, edge, reach):
+    """[(flat face, a point just outside the edge)]: what lies within `reach` outside a floor's
+    edge. A curve is taken in halves, each a polygon; [] where the outside turns back on
+    itself (a side curved inwards tighter than `reach`) or the edge lies inside the floor."""
+    import Part
+
+    a, b = edge.ParameterRange
+    straight = edge.Curve.TypeId == "Part::GeomLine"
+    steps = 1 if straight else max(4, int(math.ceil(edge.Length / 0.5)))
+    steps = min(steps, 200)
+    params = [a + (b - a) * k / steps for k in range(steps + 1)]
+    sides = []
+    for u in params:
+        side = edge.tangentAt(u).cross(V(0, 0, 1))
+        side.normalize()
+        sides.append(side)
+    middle = a + (b - a) * 0.5
+    way = edge.tangentAt(middle).cross(V(0, 0, 1))
+    way.normalize()
+    at = edge.valueAt(middle)
+    if face.isInside(at + way * 1e-3, 1e-6, True):
+        if face.isInside(at - way * 1e-3, 1e-6, True):
+            return []
+        way, sides = way * -1.0, [s * -1.0 for s in sides]
+    inner = [edge.valueAt(u) for u in params]
+    outer = [p + s * reach for p, s in zip(inner, sides)]
+    for k in range(steps):
+        if (outer[k + 1] - outer[k]).dot(inner[k + 1] - inner[k]) <= 0.0:
+            return []
+    cuts = [0, steps] if straight else [0, steps // 2, steps]
+    out = []
+    for i, j in zip(cuts, cuts[1:]):
+        ring = inner[i : j + 1] + list(reversed(outer[i : j + 1])) + [inner[i]]
+        k = (i + j) // 2
+        probe = at + way * 0.02 if straight else inner[k] + sides[k] * 0.02
+        out.append((Part.Face(Part.makePolygon(ring)), probe))
     return out
 
 
@@ -1201,6 +1285,20 @@ def _hole_open(fr, hole):
         return True
 
 
+def _check_boss_open(fr, boss, sub):
+    """A boss's thread is reached from above, all round: refused where the part is wider just
+    over the boss (a bolt's shank seen from its head)."""
+    r = boss["diameter"] / 2.0 + 0.05
+    x, y = boss["center"]
+    for dx, dy in ((r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)):
+        if fr.shapes[boss["model"]].isInside(V(x + dx, y + dy, boss["top"] + 0.05), 1e-7, False):
+            raise CamError(
+                "The part is wider just above the %s mm boss (%s): the tool cannot reach it from "
+                "this side. Machine it in a setup from the other side (Setup > Flip Z)."
+                % (core.fmt(boss["diameter"]), sub)
+            )
+
+
 def _check_hole_open(fr, hole, sub):
     """A hole is machined from its top: refused with why when its top is closed (a blind hole
     that opens on the other side of the part: in a setup turned over, Drill went 20 mm through
@@ -1234,7 +1332,11 @@ def _faces_up(kind, chosen):
 
 
 def _resolve_holes(kind, options, fr, chosen):
-    found = holes_of(fr.setup, fr)
+    found = [dict(h, internal=True) for h in holes_of(fr.setup, fr)]
+    if core.op_info(kind).get("bosses"):
+        for index, shape in enumerate(fr.shapes):
+            for boss in find_holes(shape, bosses=True):
+                found.append(dict(boss, model=index, internal=False))
     picked = []
     strangers = 0
     for index, sub, element in chosen:
@@ -1258,14 +1360,17 @@ def _resolve_holes(kind, options, fr, chosen):
         if match is None:
             strangers += 1
         elif match not in picked:
-            _check_hole_open(fr, match, sub)
+            (_check_hole_open if match["internal"] else _check_boss_open)(fr, match, sub)
             picked.append(match)
     if options["geometry"].get("same_diameter") and picked:
-        sizes = {round(h["diameter"], 3) for h in picked}
+        sizes = {(round(h["diameter"], 3), h["internal"]) for h in picked}
         for hole in found:
-            if round(hole["diameter"], 3) in sizes and hole not in picked:
-                if _hole_open(fr, hole):  # (one that opens on the other side is left)
-                    picked.append(hole)
+            if (round(hole["diameter"], 3), hole["internal"]) in sizes and hole not in picked:
+                try:  # (one that is not reached from this side is left)
+                    (_check_hole_open if hole["internal"] else _check_boss_open)(fr, hole, "")
+                except CamError:
+                    continue
+                picked.append(hole)
     out = {
         "parts": [],
         "holes": picked,
@@ -1279,9 +1384,14 @@ def _resolve_holes(kind, options, fr, chosen):
         )
     groups = {}
     for hole in picked:
-        groups.setdefault((hole["top"], hole["bottom"]), []).append(hole)
-    for (top, bottom), holes in sorted(groups.items(), reverse=True):
+        key = (hole["top"], hole["bottom"])
+        if kind == "thread":  # (each size takes a thread of its own)
+            key += (round(hole["diameter"], 6), hole["internal"])
+        groups.setdefault(key, []).append(hole)
+    for (top, bottom, *_size), holes in sorted(groups.items(), reverse=True):
         part = {"top": top, "bottom": bottom, "diameter": min(h["diameter"] for h in holes)}
+        if kind == "thread":
+            part["internal"] = holes[0]["internal"]
         if kind == "drill":
             part["locations"] = [[h["center"][0], h["center"][1]] for h in holes]
             part["base"] = []
@@ -1360,6 +1470,9 @@ def plan(op, fr=None):
                     "The tool (%s mm) does not fit into the %s mm hole: pick a smaller tool."
                     % (core.fmt(tool["diameter"]), core.fmt(part["diameter"]))
                 )
+    notes = []
+    if kind == "thread":
+        notes = _check_thread(op, setup_of(op), options, heights, resolved["parts"], warnings)
     if kind == "drill":
         _check_drill_fits(tool, options, heights, resolved["parts"])
     if kind == "contour2d":
@@ -1367,7 +1480,14 @@ def plan(op, fr=None):
     depth = heights["top"] - heights["bottom"]
     if kind == "drill":
         start = core.drill_start(heights, fr.stock_box)
-        if start > heights["feed"] + 1e-6:
+        if start < fr.stock_box[5] - 1e-6:
+            warnings.append(
+                "The Retract Height (%s mm) is inside the stock (its top is at %s mm): the drill "
+                "goes down to it at rapid speed, into material unless an operation before took "
+                "it away. Raise the Retract Height over the stock."
+                % (core.fmt(heights["retract"]), core.fmt(fr.stock_box[5]))
+            )
+        elif start > heights["feed"] + 1e-6:
             warnings.append(
                 "The Feed Height (%s mm) is inside the stock (its top is at %s mm): each hole "
                 "is drilled from %s mm, so the drill does not go down into material at rapid "
@@ -1405,7 +1525,11 @@ def plan(op, fr=None):
                     word,
                 )
             )
-    if kind not in ("drill", "chamfer2d") and depth > tool["flute_length"] + 1e-6:
+    # (Face in steps: nothing stands beside the tool above the step)
+    stepped = kind == "face" and options["passes"].get("multiple_depths")
+    if stepped:
+        depth = min(depth, core.stepdown(options))
+    if kind not in ("drill", "chamfer2d", "thread") and depth > tool["flute_length"] + 1e-6:
         warnings.append(
             "The cut is %s mm deep but the tool's flutes are %s mm long."
             % (core.fmt(depth), core.fmt(tool["flute_length"]))
@@ -1431,7 +1555,47 @@ def plan(op, fr=None):
         inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
         _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
-    return {"parts": core.engine_plan(kind, options, env), "heights": heights, "warnings": warnings}
+    return {
+        "parts": core.engine_plan(kind, options, env),
+        "heights": heights,
+        "warnings": warnings,
+        "notes": notes,
+    }
+
+
+def _check_thread(op, setup, options, heights, parts, warnings):
+    """Thread: refused with why where the thread mill cannot cut it; a warning when nothing
+    made the hole (or cleared round the boss) before it. Returns what it cuts, in words."""
+    notes = []
+    hs = options["heights"]
+    for part in parts:
+        found = core.thread_cut(options, part["diameter"], part["internal"])
+        top, bottom = heights["top"], heights["bottom"]
+        if hs["top"]["from"] == "hole_top":
+            top = float(part["top"]) + float(hs["top"]["offset"])
+        if hs["bottom"]["from"] in ("hole_bottom", "selection"):
+            bottom = float(part["bottom"]) + float(hs["bottom"]["offset"])
+        said = thread_mill.problems(found, options["tool"], part["diameter"], top - bottom)
+        if said:
+            raise CamError(" ".join(said))
+        note = "%s: pitch %s mm, %s hand, %s mm deep, %s mm long." % (
+            found["label"] or "Custom thread",
+            core.fmt(found["pitch"]),
+            "left" if found["left"] else "right",
+            core.fmt(found["depth"]),
+            core.fmt(top - bottom),
+        )
+        if note not in notes:
+            notes.append(note)
+    order = operations(setup)
+    # (stock taken from a solid or the preceding setup may have the hole already)
+    raw = setup_options(setup)["stock"]["mode"] not in ("solid", "preceding")
+    if raw and op in order and order.index(op) == 0:
+        warnings.append(
+            "A thread mill cuts only the thread: make the hole (Drill, Bore), or clear round "
+            "the boss, with an operation before this one."
+        )
+    return notes
 
 
 def _check_contour_sides(options, heights, parts):
@@ -1672,6 +1836,11 @@ def fingerprint(op, setup=None):
     kind = data.get("kind") if isinstance(data, dict) else None
     if kind in KIND_VERSIONS:
         parts.append("%s-%d" % (kind, KIND_VERSIONS[kind]))
+    if kind in core.RAMP_KINDS:
+        # (Fission 180's own ramps, 2026-12-22: only the toolpaths that have one are made again)
+        options = core.op_options(kind, data.get("options"))
+        if options["linking"].get("ramp") != "plunge" and not core.own_leads(kind, options):
+            parts.append("ramp-2")
     return core.digest(parts)
 
 
@@ -1687,6 +1856,7 @@ ENGINE_VERSION = 2
 # mill: too deep). drill 2: the cycle starts over the stock when the Feed Height is inside it.
 # parallel 3: its heights found every d / 12 (d / 6 cut a dish's rim; manufacture_core
 # parallel_sample). slot 2: each pick its own slot (FreeCAD's Slot read the first two only).
+# face 3: the cutter goes down beside the stock (it went straight down into the stock's edge).
 KIND_VERSIONS = {
     "chamfer2d": 2,
     "drill": 2,
@@ -1696,7 +1866,7 @@ KIND_VERSIONS = {
     "contour2d": 2,
     "bore": 2,
     "circular": 2,
-    "face": 2,
+    "face": 3,
 }
 
 
@@ -1866,7 +2036,8 @@ class Run:
                 if lines:
                     # (another setup's work offset, or a stop before it)
                     text = "\n".join(lines) + "\n" + text
-                items.append({"label": op.Label, "tool": key, "gcode": text})
+                coolant = core.feeds(data["options"]).get("coolant")  # (M7, M8: the post's)
+                items.append({"label": op.Label, "tool": key, "gcode": text, "coolant": coolant})
             job["post"] = {
                 "post": self.post_spec["post"],
                 "args": self.post_spec.get("args") or "--no-show-editor",
@@ -2102,6 +2273,12 @@ def _with_feeds(found, planned_parts):
             leadin=lead,
             before_leads=item.get("before_leads"),
         )
+        if planned.get("from_outside"):
+            spec = planned["from_outside"]
+            text = manufacture_leads.from_outside(text, spec["box"], spec["reach"])
+        if planned.get("ramps"):
+            spec = dict(planned["ramps"], feed=float(planned["ramps"]["feed"]) / 60.0)
+            text = manufacture_leads.ramp_rings(text, spec)
         if planned.get("wall_steps"):
             # (parallel: no straight cut across a wall's edge between two samples)
             text = core.wall_steps(text, planned["wall_steps"])
@@ -2267,10 +2444,20 @@ def post_process(
     )
 
 
-def turn_stop(label):
+def turn_stop(label, tool=None, speed=0.0, coolant=None):
     """The lines that stop the machine before a setup that uses the same work offset as the
-    one before it (the part is turned or moved in the same vise between them)."""
-    return ["(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label), "M0"]
+    one before it (the part is turned or moved in the same vise between them). The spindle is
+    and the coolant are switched off first (M0 alone pauses LinuxCNC with the tool turning, over a person's hands)
+    and started again after Cycle Start."""
+    on = {"flood": "M8", "mist": "M7"}.get(coolant)
+    lines = (["M9"] if on else []) + ["M5"]
+    lines += ["(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label), "M0"]
+    if speed > 0:
+        left = str((tool or {}).get("hand") or "right") == "left"
+        lines.append("%s S%d" % ("M4" if left else "M3", round(speed)))
+    if on:
+        lines.append(on)
+    return lines
 
 
 def _comment_text(text):
@@ -2328,7 +2515,14 @@ def post_groups(
     for index, (setup, ops) in enumerate(groups):
         lines = []
         if index and fixtures[index] == fixtures[index - 1] and setup != groups[index - 1][0]:
-            lines = turn_stop(setup.Label)
+            options = op_data(ops[0])["options"]
+            cutting = core.feeds(options)
+            lines = turn_stop(
+                setup.Label,
+                options.get("tool"),
+                float(cutting["spindle_speed"]),
+                cutting.get("coolant") if post not in core.NO_COOLANT_POSTS else None,
+            )
         for k, op in enumerate(ops):
             # (FreeCAD's post puts the job's offset before every operation)
             own = [fixtures[index]] if fixtures[index] != fixtures[0] else []
@@ -2405,6 +2599,12 @@ def post_groups(
         "operations": [o.Label for o in chosen],
         "check": core.check_gcode(gcode, expect),
     }
+    wet = [o.Label for o in chosen if core.feeds(op_data(o)["options"]).get("coolant") != "disabled"]
+    if wet and post in core.NO_COOLANT_POSTS:
+        out["check"]["notes"] = list(out["check"]["notes"]) + [
+            "%s %s coolant, but this post writes no coolant codes: switch it on at the machine."
+            % (", ".join(wet), "wants" if len(wet) == 1 else "want")
+        ]
     if path:
         folder = os.path.dirname(os.path.abspath(path))
         if not os.path.isdir(folder):
@@ -2552,20 +2752,48 @@ def part_heights(setup, stock):
     return wc.model_heights(stock.box, stock.cell, stock.nx, stock.ny, triangles)
 
 
-def compare_with_part(stock, model):
+def compare_with_part(stock, model, before=None):
     """What a simulation left against the part (ai/workspaces_core.compare_stock): gouges
     (the tool cut into the part) and the stock left on it."""
     from .ai import workspaces_core as wc
 
     return wc.compare_stock(
-        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell)
+        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell), before
     )
 
 
-def playback(setup, ops=None, max_cells=None):
+def _way_in(op, before, box):
+    """How the tool gets to an operation's first place: from where the operation `before` it
+    ended; without one from high over the middle of the stock (the machine may stand anywhere:
+    a program that goes down inside the stock before it goes sideways is a crash)."""
+    made = segments(before) if before is not None else []
+    if made:
+        start = made[-1]["points"][-1]
+    else:
+        start = ((box[0] + box[3]) / 2.0, (box[1] + box[4]) / 2.0, box[5] + 50.0)
+    return core.way_in(core.iter_gcode(toolpath(op)), start)
+
+
+def _sim_tool(op, data, fr):
+    """The cutter Simulate uses. A thread's groove lies under material, which Simulate's
+    stock (heights seen from above) cannot show: the thread mill is taken narrower by the
+    thread's depth, so it runs along the hole's wall instead of taking the thread's whole
+    ring away."""
+    tool = data["options"]["tool"]
+    if data["kind"] != "thread":
+        return tool
+    depth = max(
+        core.thread_cut(data["options"], p["diameter"], p["internal"])["depth"]
+        for p in resolve(op, fr)["parts"]
+    )
+    return dict(tool, diameter=float(tool["diameter"]) - 2.0 * depth)
+
+
+def playback(setup, ops=None, max_cells=None, before=None):
     """Fusion's Simulate for `setup` (or some of its operations): a manufacture_sim.Playback
     of their toolpaths against the setup's stock. Operations without an up-to-date toolpath
-    are refused by name (generate them first)."""
+    are refused by name (generate them first). `before`: the operation the program did just
+    before `ops`, when they are the rest of one."""
     from . import manufacture_sim
 
     chosen = postable(setup, ops)
@@ -2589,10 +2817,12 @@ def playback(setup, ops=None, max_cells=None):
             {
                 "label": op.Label,
                 "name": op.Name,
-                "tool": data["options"]["tool"],
+                "tool": _sim_tool(op, data, fr),
                 "segments": segments(op),
+                "way_in": _way_in(op, before, fr.stock_box),
             }
         )
+        before = op
     kwargs = {"max_cells": max_cells} if max_cells else {}
     round_stock = fr.options["stock"]["mode"] in core.CYLINDER_MODES
     if (fr.rest or round_stock) and fr.stock_solid is not None:

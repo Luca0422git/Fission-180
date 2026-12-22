@@ -14,6 +14,7 @@ Objects made here (all found again by their Fission180Type):
   Canvas       an Image::ImagePlane with the image kept inside the design file.
 """
 
+import contextlib
 import math
 import os
 import re
@@ -268,9 +269,9 @@ def _read_here(path, ext):
     know FBX and USD: InsertError says what is wrong with one)."""
     if ext == ".stl":
         return None
-    import FreeCAD as App
     import Mesh
 
+    from . import mesh as mesh_steps
     from . import mesh_files_core
 
     try:
@@ -288,8 +289,7 @@ def _read_here(path, ext):
             if ext in OWN_READERS[1:]:
                 raise InsertError("The file holds no meshes. %s" % READ_NOTE["text"])
             return None
-        mesh = Mesh.Mesh(([App.Vector(*p) for p in points.tolist()],
-                          list(map(tuple, facets.tolist()))))
+        mesh = mesh_steps.from_topology(points, facets)
         if mesh.CountFacets == len(facets):
             return mesh
         # (a list of points and facets drops the facets at an edge more than two share)
@@ -483,13 +483,20 @@ def placed_bounds(obj, rotation_only=False):
     return mesh_bounds(mesh)
 
 
-def mesh_info(mesh):
-    """What the dialog says about a mesh: triangles, points, watertight, size."""
+def mesh_info(mesh, obj=None, then=None):
+    """What the dialog says about a mesh: triangles, points, watertight, size. Of a big mesh
+    body `obj` the watertight part is None until it is known; `then` is called when it is."""
+    from . import mesh as mesh_mod
+
     (x0, y0, z0), (x1, y1, z1) = mesh_bounds(mesh)
+    if obj is not None and mesh.CountFacets >= mesh_mod.NOTE_BIG:
+        solid = mesh_mod.watertight(obj, then)
+    else:
+        solid = bool(mesh.isSolid())
     return {
         "facets": mesh.CountFacets,
         "points": mesh.CountPoints,
-        "solid": bool(mesh.isSolid()),
+        "solid": solid,
         "size": (x1 - x0, y1 - y0, z1 - z0),
     }
 
@@ -1331,8 +1338,54 @@ def _read_curves_file(path, ext, doc):
         return None
     import importDXF
 
-    with _dxf_dialog_off():
-        return _insert_dxf(importDXF, path, doc.Name)
+    with _dxf_dialog_off(), _tidied(path) as ready:
+        return _insert_dxf(importDXF, ready, doc.Name)
+
+
+@contextlib.contextmanager
+def _tidied(path):
+    """The file to read: `path`, or a copy with what FreeCAD's reader gets wrong put right
+    (dxf_tidy: parts of ellipses, mirrored arcs, blocks), removed again afterwards."""
+    from . import dxf_tidy
+
+    copy = None
+    try:
+        # (latin-1: every byte comes back as it was, whatever letters the file is in)
+        with open(path, "r", encoding="latin-1") as handle:
+            text = dxf_tidy.tidy(handle.read())
+        if text is not None:
+            number, copy = tempfile.mkstemp(suffix=".dxf")
+            with os.fdopen(number, "w", encoding="latin-1") as handle:
+                handle.write(text)
+    except Exception as exc:
+        warn("Insert DXF: read as it is (%s)" % exc)
+        if copy is not None:
+            _forget_file(copy)
+            copy = None
+    try:
+        yield copy or path
+    finally:
+        if copy is not None:
+            _forget_file(copy)
+
+
+def _forget_file(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def _block_definitions(doc):
+    """The names of the objects that only say what a DXF's blocks look like. FreeCAD keeps them
+    in a hidden group; they came in as curves of their own, twice, beside the blocks placed."""
+    names = set()
+    for group in doc.Objects:
+        if group.Name.startswith("_BlockDefinitions"):
+            for block in group.Group:
+                names.add(block.Name)
+                names.update(o.Name for o in block.OutListRecursive)
+    return names
 
 
 def read_curves(path, notes=None):
@@ -1382,7 +1435,10 @@ def read_curves(path, notes=None):
                     layers[obj.Label] = members
         found = {}
         order = []
+        blocks = _block_definitions(doc) if ext == ".dxf" else ()
         for obj in doc.Objects:
+            if obj.Name in blocks:
+                continue
             shape = getattr(obj, "Shape", None)
             if shape is None or shape.isNull() or not shape.Edges:
                 continue
@@ -1521,7 +1577,12 @@ def curves_bounds(edges):
     """((xmin, ymin), (xmax, ymax)) of edges in the XY plane, or None when there are none."""
     box = None
     for edge in edges:
-        b = edge.BoundBox
+        try:
+            # (a spline's plain box goes round its control points: a circle of an SVG counted
+            # 10 % too wide, and the picture's middle was not on the sketch's origin)
+            b = edge.optimalBoundingBox(False, False)
+        except Exception:
+            b = edge.BoundBox
         if box is None:
             box = [b.XMin, b.YMin, b.XMax, b.YMax]
         else:
@@ -1589,9 +1650,12 @@ def sketch_geometry(edge):
             return _arc(edge, circle, first, last)
         if kind == "Part::GeomEllipse":
             ellipse = Part.Ellipse(_flat(curve.Center), curve.MajorRadius, curve.MinorRadius)
-            ellipse.AngleXU = curve.AngleXU
+            along = curve.value(0.0) - curve.Center  # (its long axis)
+            ellipse.AngleXU = math.atan2(along.y, along.x)
             if closed:
                 return ellipse
+            if curve.Axis.z < 0:  # (a mirrored file: it runs the other way round)
+                first, last = -last, -first
             return Part.ArcOfEllipse(ellipse, first, last)
         if kind == "Part::GeomBSplineCurve":
             spline = curve.copy()
@@ -1630,8 +1694,14 @@ def _flat_spline(spline):
 
     poles = [App.Vector(p.x, p.y, 0.0) for p in spline.getPoles()]
     if any(abs(p.z) > 1e-9 for p in spline.getPoles()):
+        # (with its weights: without them a circle drawn as a spline came in 27 % too long)
         spline.buildFromPolesMultsKnots(
-            poles, spline.getMultiplicities(), spline.getKnots(), spline.isPeriodic(), spline.Degree
+            poles,
+            spline.getMultiplicities(),
+            spline.getKnots(),
+            spline.isPeriodic(),
+            spline.Degree,
+            spline.getWeights() if spline.isRational() else None,
         )
     return spline
 
@@ -1844,10 +1914,12 @@ def plane_frame(target):
             face.transformShape(parent.getGlobalPlacement().toMatrix(), True)
     except Exception as exc:
         warn("canvas: the face's component was not taken into account (%s)" % exc)
-    surface = face.Surface
-    rotation = surface.Rotation
     u0, u1, v0, v1 = face.ParameterRange
     normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+    from . import flat_faces
+
+    # (the wall of a loft or a tapered extrude can be a spline surface, flat as it is: its plane)
+    rotation = flat_faces.surface(face).Rotation
     if rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 0:
         rotation = rotation.multiply(App.Rotation(App.Vector(1, 0, 0), 180))
     return App.Placement(face.CenterOfMass, rotation)

@@ -489,6 +489,8 @@ GL_SITES = {
     "simulation_results_panels.py:_pictures": "no pictures on the Quest (the report has none)",
     "neon_shader.py:_render": "never reached on the Quest: neon_shader.check answers 'not tried' "
                               "(Hologram is the flat see-through look)",
+    "view_effects.py:_with_context": "never reached on the Quest: view_effects.refused answers for "
+                                     "it, so no effect is ever attached",
     "neon_selfcheck.py:gpu_string": "answers without a context on the Quest",
     "report_ui.py:_read_gl": "reads the OpenGL strings through VR's own context on the Quest",
     "vr_view.py:_Context.__init__": "VR's own context: the one that may draw Coin",

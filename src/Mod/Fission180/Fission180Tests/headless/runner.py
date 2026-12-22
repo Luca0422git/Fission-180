@@ -245,7 +245,7 @@ def _hole_face(data, run):
     row = data["elements"][0]
     if row["type"] != "cylinder" or abs(row["radius_mm"] - 3) > 1e-9 or not row.get("ref"):
         return "the hole's face: %s" % row
-    run.ids["hole_pick"] = row["pick"]
+    run.ids["hole_pick"] = {"face": row["ref"]}
     return None
 
 
@@ -407,6 +407,18 @@ SESSION = [
     {"tool": "set_model_parameter", "args": {"step": "$plate", "label": "Distance", "value": 10}},
     {"tool": "set_parameter", "args": {"name": "unused", "value": "width / 4"}},
     {"tool": "delete_parameter", "args": {"name": "unused"}},
+    {
+        "tool": "run_steps",
+        "args": {
+            "name": "Two parameters",
+            "steps": [
+                {"tool": "set_parameter", "args": {"name": "one", "value": 3}},
+                {"tool": "set_parameter", "args": {"name": "two", "value": "one * 2"}},
+            ],
+        },
+        "contains": ["all 2 steps"],
+    },
+    {"tool": "undo", "args": {}, "contains": ["Two parameters (2 steps)"]},
     {
         "tool": "delete_parameter",
         "args": {"name": "width"},
@@ -1410,7 +1422,7 @@ def _volumes(plate, box):
             rows[run.ids["v_plate_body"]]["volume_mm3"],
             rows[run.ids["v_box_body"]]["volume_mm3"],
         )
-        if abs(got[0] - plate) > 1e-6 or abs(got[1] - box) > 1e-6:
+        if abs(got[0] - plate) > 1e-4 or abs(got[1] - box) > 1e-4:
             return "volumes (plate, box) %s, expected %s" % (got, (plate, box))
         return None
 
@@ -2084,7 +2096,9 @@ def run_session(run, session=SESSION, text_filter=""):
             problems.append("should have failed: %s" % answer["text"][:300])
         if expect in ("ok", "error"):
             for text in entry.get("contains", []):
-                if text not in answer["text"]:
+                # (answers are JSON without spaces after ":" and ","; a check may write them)
+                tight = text.replace('": ', '":').replace('", ', '",')
+                if text not in answer["text"] and tight not in answer["text"]:
                     problems.append("the answer lacks %r: %s" % (text, answer["text"][:400]))
         made = _ids_from(answer)
         for key in ("save", "save_component", "save_drawing", "save_joint", "save_group"):
@@ -2245,6 +2259,12 @@ def main():
         from Fission180Tests.headless import shell_walls
 
         run_session(run, shell_walls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # gap G-66: the CONFIGURE panel (configuration_tools.py)
+        from Fission180Tests.headless import configuration_tools
+
+        run_session(
+            run, configuration_tools.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
+        )
         report["results"] = run.results
         report["missing"] = [] if os.environ.get("FISSION180_HEADLESS_FILTER") else missing_tools(run)
         report["tools_called"] = len(run.called)

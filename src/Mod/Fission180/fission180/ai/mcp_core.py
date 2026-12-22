@@ -31,6 +31,7 @@ import json
 import threading
 
 from . import approach_core, catalog, docs_core, mcp_resources, tools_core
+from .catalog import core_set, wire
 
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 LATEST = PROTOCOL_VERSIONS[0]
@@ -52,7 +53,17 @@ INSTRUCTIONS = catalog.INSTRUCTIONS
 # a request of ours (MCP elicitation: ask_person's form), the answers we wait for, and the
 # watch on its changing calls (the same small step again and again: approach_core.RepeatWatch).
 ASK_TIMEOUT = 600.0  # seconds the person has to fill in ask_person's form
-SESSION = {"client": {}, "elicitation": False, "sender": None, "cancelled": None}
+# "setting": which tools to list (core_set.SETTINGS; fission180_mcp.py --tools); "tools": the
+# list this AI app gets, "all" or "core"; "told": the tools whose rules it was pointed to.
+SESSION = {
+    "client": {},
+    "elicitation": False,
+    "sender": None,
+    "cancelled": None,
+    "setting": "auto",
+    "tools": "all",
+    "told": set(),
+}
 _PENDING = {}  # our request id -> {"event", "answer"}
 _LOCK = threading.Lock()
 _IDS = itertools.count(1)
@@ -73,8 +84,41 @@ def set_sender(send, cancelled=None):
 
 def reset_session():
     """Forget the AI app (tests; a new initialize)."""
-    SESSION.update(client={}, elicitation=False)
+    SESSION.update(client={}, elicitation=False, tools="all", told=set())
     WATCH.__init__()
+
+
+def set_tools(setting):
+    """Which tools to list: "auto" (by the AI app), "all" or "core" (catalog/core_set.py).
+    Anything else counts as auto; answers what was taken."""
+    word = str(setting or "").strip().lower()
+    SESSION["setting"] = word if word in core_set.SETTINGS else "auto"
+    return SESSION["setting"]
+
+
+def listed_tools():
+    """What tools/list answers this AI app."""
+    if SESSION["tools"] != "core":
+        return tools_core.mcp_tools()
+    return tools_core.mcp_tools(core_set.core()) + core_set.extra_tools()
+
+
+def instructions():
+    """The instructions for this AI app: with the short list, how to reach the other tools."""
+    if SESSION["tools"] != "core":
+        return INSTRUCTIONS
+    return core_set.INSTRUCTION + INSTRUCTIONS.replace(
+        "list_tools with goal", "find_tools with goal"
+    )
+
+
+def called(params):
+    """(tool, arguments) a tools/call is about: what call_tool carries, else the call's own."""
+    name, args = params.get("name"), params.get("arguments", {})
+    if name == core_set.CALL and isinstance(args, dict):
+        inner = args.get("tool", args.get("name"))
+        return inner, args.get("arguments", {})
+    return name, args
 
 
 def _client_elicits(capabilities):
@@ -273,6 +317,12 @@ def _handle(message, call_tool, version, log):
             params.get("clientInfo") if isinstance(params.get("clientInfo"), dict) else {}
         )
         SESSION["elicitation"] = _client_elicits(capabilities)
+        SESSION["tools"] = core_set.choose(SESSION["setting"], SESSION["client"].get("name"))
+        if log and SESSION["tools"] == "core":
+            log(
+                "[Fission 180] MCP: %s gets the short tool list (--tools all lists every tool)"
+                % SESSION["client"].get("name", "this AI app")
+            )
         if log and SESSION["elicitation"]:
             log("[Fission 180] MCP: the AI app can show questions (elicitation)")
         return _result(
@@ -289,13 +339,13 @@ def _handle(message, call_tool, version, log):
                     "title": "Fission 180",
                     "version": str(version),
                 },
-                "instructions": INSTRUCTIONS,
+                "instructions": instructions(),
             },
         )
     if method == "ping":
         return _result(request_id, {})
     if method == "tools/list":
-        return _result(request_id, {"tools": tools_core.mcp_tools()})
+        return _result(request_id, {"tools": listed_tools()})
     if method == "tools/call":
         return _call(request_id, params, call_tool, log)
     if method in ("resources/list", "resources/templates/list", "resources/read"):
@@ -305,26 +355,45 @@ def _handle(message, call_tool, version, log):
     return error_response(request_id, METHOD_NOT_FOUND, "Method not found: %s" % method)
 
 
+def _rules_hint(name):
+    """After a tool's first refusal in a session: where its every rule is (the tool list has
+    the short texts; catalog/wire.py)."""
+    if name in SESSION["told"] or name == "get_help":
+        return ""
+    SESSION["told"].add(name)
+    return " (Every rule and examples: get_help topic %s.)" % name
+
+
 def _call(request_id, params, call_tool, log):
-    name = params.get("name")
-    args = params.get("arguments", {})
+    wrapped = params.get("name") == core_set.CALL
+    name, args = called(params)
     if args is None:
         args = {}
+    if wrapped and not isinstance(name, str):
+        text = 'call_tool needs {"tool": a tool\'s name, "arguments": {...}}.'
+        return _result(request_id, tool_result(text, is_error=True))
     if not isinstance(name, str) or not isinstance(args, dict):
         return error_response(
             request_id, INVALID_PARAMS, "Invalid params: tools/call needs a name and arguments"
         )
-    if tools_core.tool(name) is None:
+    if name == core_set.FIND:
+        text, is_error = core_set.find(args)
+        return _result(request_id, tool_result(text, is_error=is_error))
+    entry = tools_core.tool(name)
+    if entry is None:
+        if wrapped:  # (the call is right, what it asks for is not: the model can correct it)
+            return _result(request_id, tool_result(core_set.unknown(name), is_error=True))
         return error_response(request_id, INVALID_PARAMS, "Unknown tool: %s" % name)
-    problems = tools_core.validate(name, args)
+    read, problems = catalog.spellings.check(name, args, tools_core.validate)  # ("Top" is XY)
     if problems:
         text = "The %s arguments are not right: %s." % (name, "; ".join(problems))
+        text += wire.rules_text(entry, problems) + _rules_hint(name)
         return _result(request_id, tool_result(text, is_error=True))
     if name in docs_core.TOOLS:  # the documentation is read here: works with Fission 180 closed
-        text, is_error = docs_core.tool_answer(name, args)
+        text, is_error = docs_core.tool_answer(name, read)
         return _result(request_id, tool_result(text, is_error=is_error))
     if name == "ask_person":  # (wave 8: the AI app's own form, asked from here)
-        text, is_error = ask_person(args, request_id)
+        text, is_error = ask_person(read, request_id)
         return _result(request_id, tool_result(text, is_error=is_error))
     try:
         answer = call_tool(name, args)
@@ -339,7 +408,9 @@ def _call(request_id, params, call_tool, log):
             request_id, tool_result("Fission 180 gave no answer for %s." % name, is_error=True)
         )
     text = answer.get("text", "")
-    entry = tools_core.tool(name)
+    if answer.get("is_error") and str(text).startswith("Not done ("):  # (refused as it is asked)
+        text = text.rstrip() + ("" if text.rstrip().endswith((".", ")")) else ".")
+        text += _rules_hint(name)
     if entry["changes_design"] and isinstance(text, str):  # (wave 8: the facet-copying guard)
         text += WATCH.note(name, args, True, not answer.get("is_error", False))
     return _result(

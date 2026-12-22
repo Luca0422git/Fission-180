@@ -26,7 +26,7 @@ from .kit import (
     step_ids,
     string,
 )
-from .more_tools import _JOINT_SIDE
+from .more_tools import _JOINT_SIDE, JOINT_LIMITS
 from .registry import define, example
 
 JOINT_TYPES = ("rigid", "revolute", "slider", "cylindrical", "pinslot", "planar", "ball")
@@ -73,6 +73,7 @@ define(
             "type": enum(JOINT_TYPES, default="rigid"),
             "components": array(step_id(), "the two components, as they stand", 2, 2),
             "position": _JOINT_SIDE,
+            "limits": JOINT_LIMITS,
         },
         ["components"],
     ),
@@ -160,6 +161,55 @@ define(
     id_base="RigidGroup",
     title_fn=lambda a: "AI: Rigid group",
     examples=[example({"components": ["Screw", "Nut"]}, "the screw and its nut move as one")],
+)
+
+
+_TANGENT_SIDE = obj(
+    {k: _JOINT_SIDE["properties"][k] for k in ("component", "face", "point")},
+    ["component", "face"],
+    "the component (or body) and its face",
+)
+
+
+def _extra_tangent(args, problems):
+    for key in ("first", "second"):
+        side = args.get(key)
+        _check_side(side, key, problems)
+        if isinstance(side, dict) and "face" not in side:
+            problems.append("%s: give a face" % key)
+
+
+define(
+    "tangent_relationship",
+    "Tangent relationship",
+    "assemble",
+    "ASSEMBLE > Tangent Relationship",
+    "Keep a face of one component touching a face of another while they move (Fusion's Tangent "
+    "Relationship): a flat follower on a cam, a roller on a ramp. first and second: "
+    "{component, face} as in joint. The first component comes to touch the second; faces that "
+    "run on tangentially from the picked one count too. flip: on the other side of the face. "
+    "Give the cam a revolute joint and the follower a slider joint first, then drive_joint the "
+    "cam and check where the follower stands.",
+    schema(
+        {
+            "first": _TANGENT_SIDE,
+            "second": _TANGENT_SIDE,
+            "flip": boolean("the other side of the face", default=False),
+        },
+        ["first", "second"],
+    ),
+    extra=_extra_tangent,
+    id_base="Tangent",
+    title_fn=lambda a: "AI: Tangent relationship",
+    examples=[
+        example(
+            {
+                "first": {"component": "Follower", "face": {"normal": [0, 0, -1], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "the follower rides on the cam",
+        )
+    ],
 )
 
 
@@ -868,6 +918,8 @@ COVERAGE = {
         "Center of Mass": "center_of_mass",
         "Display Component Colors": "component_colors (on)",
         "Component Color Swatch": "component_colors (swatch)",
+        "Display Mesh Face Groups": "no tool: only how mesh bodies look in the window; "
+        "inspect_mesh (detail groups) lists the face groups",
         "Properties": "physical_properties",
     },
     "insert": {
@@ -883,12 +935,18 @@ COVERAGE = {
         "Insert Catalogue Part...": "no tool: it opens a supplier's website in the person's "
         "browser; the STEP file they download comes in with import_file",
     },
+    "configure": {
+        "Create Configured Design": "edit_configurations (create)",
+        "Configuration Table": "list_configurations / edit_configurations",
+        "Export Configurations": "export_configurations",
+    },
     "assemble": {
         "New Component": "new_component",
         "Joint": "joint",
         "As-built Joint": "as_built_joint",
         "Joint Origin": "joint_origin",
         "Rigid Group": "rigid_group",
+        "Tangent Relationship": "tangent_relationship",
         "Duplicate With Joints": "duplicate_with_joints",
         "Drive Joints": "drive_joint",
         "Motion Link": "motion_link",
@@ -970,6 +1028,7 @@ COVERAGE = {
         "Include 3D Geometry": "sketch_project (include_3d)",
         "Project to Surface": "sketch_project (project_to_surface)",
         "Isoparametric Curve": "sketch_project (isoparametric)",
+        "Intersection Curve": "sketch_project (intersection_curve)",
         "Sketch Dimension": "sketch_dimension",
     },
     "k_modify": {
@@ -996,10 +1055,12 @@ COVERAGE = {
         "Curvature": "sketch_constraint (curvature)",
         "Equal": "sketch_constraint (equal)",
         "Symmetry": "sketch_constraint (symmetric)",
+        "AutoConstrain": "sketch_autoconstrain",
     },
     "k_finish": {
         "Finish Sketch": "no tool: the AI's sketch tools never leave a sketch open (each call "
         "draws and closes)",
+        "Finish with AutoConstrain": "sketch_autoconstrain",
         "Toggle Construction": "sketch_modify (toggle_construction)",
     },
 }

@@ -380,9 +380,10 @@ def posted():
         lines[:3],
     )
     # (the contour 3 mm out round the plate, -1 to 115 and -1 to 65; its lead arcs, on a
-    # straight side, 3 mm further)
+    # straight side, 3 mm further; the 10 mm face mill goes down 5 + 2 mm beside the stock, which
+    # ends at 114: 121)
     check = core.check_gcode(
-        text, {"units": "mm", "min_z": -11.0, "safe_z": 0.0, "bounds": [-4, -4, 118, 68]}
+        text, {"units": "mm", "min_z": -11.0, "safe_z": 0.0, "bounds": [-4, -4, 121, 68]}
     )
     h.check(
         "millimetres, spindle on before cutting, safe rapids, inside the box",

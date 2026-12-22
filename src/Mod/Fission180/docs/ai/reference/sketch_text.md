@@ -6,7 +6,7 @@ Fusion: SKETCH > CREATE > Text. Category: Sketch. Changes the design (one undo s
 
 ## What it does
 
-Write text in a sketch (Fusion's sketch Text): its letters become areas you can extrude (profile: the text's id) or emboss. corner is the frame's top-left corner in sketch coordinates, height the letter height (mm); font a font family installed on the computer (default: Fission 180's), bold, italic, angle (degrees), h_align left | center | right, v_align top | middle | bottom, width / frame_height: the text frame (0: fits the text), spacing (extra letter spacing).
+Write text in a sketch (Fusion's sketch Text): its letters become areas you can extrude (profile: the text's id) or emboss. corner is the frame's bottom-left corner in sketch coordinates, height the font's size (mm: capitals are about 0.7 of it); font a font family installed on the computer (default: Fission 180's), bold, italic, angle (degrees), h_align left | center | right, v_align top | middle | bottom, width / frame_height: the text frame (0: fits the text), spacing (extra letter spacing in percent). path writes along a curve of the sketch (Fusion's Text on Path): curve get_sketch's index, side above | below, h_align where along it; corner and the frame are not used then. The answer says where the letters lie. A sketch with only text in it can be the profile itself.
 
 ## Arguments
 
@@ -14,8 +14,8 @@ Write text in a sketch (Fusion's sketch Text): its letters become areas you can 
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch to write in |
 | `text` (required) | string |  |  |  | the text |
-| `height` | number or string |  | `5` | > 0 | letter height (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `corner` | array of 2 numbers | mm |  |  | the frame's top-left corner [x, y] |
+| `height` | number or string |  | `5` | > 0 | the font's size (mm); capitals are about 0.7 of it A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `corner` | array of 2 numbers | mm |  |  | the frame's bottom-left corner [x, y] |
 | `font` | string |  |  |  | a font family |
 | `bold` | boolean |  | `false` |  |  |
 | `italic` | boolean |  | `false` |  |  |
@@ -24,7 +24,10 @@ Write text in a sketch (Fusion's sketch Text): its letters become areas you can 
 | `v_align` | `top` \| `middle` \| `bottom` |  | `"top"` |  |  |
 | `width` | number or string |  |  | >= 0 | frame width (mm, 0: fits the text) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `frame_height` | number or string |  |  | >= 0 | frame height (mm, 0: fits the text) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `spacing` | number or string |  |  |  | extra letter spacing A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `spacing` | number or string |  |  |  | extra letter spacing (percent) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `path` | object |  |  |  | write along a curve: {curve: its index, side: above \| below} |
+| `path.curve` (required) | integer |  |  | >= 0 |  |
+| `path.side` | `above` \| `below` |  | `"above"` |  |  |
 
 ## Answer
 

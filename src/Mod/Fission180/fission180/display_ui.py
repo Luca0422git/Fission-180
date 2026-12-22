@@ -6,9 +6,13 @@ Object Visibility, Camera and Ground Plane Offset.
                     Flat Lines, As Is, Wireframe, Hidden Line), and for the two "with Hidden
                     Edges" styles Fission 180 draws the edges behind the faces dashed (a Coin
                     node per design: lines drawn only where something is in front of them).
-  Environment       the background of the 3D views (Fusion's lit scenes: background only).
-  Effects           Ground Shadow (the bodies' outline straight below them) and Ground
-                    Plane (a light floor under the model), at the Ground Plane Offset.
+  Environment       the background of the 3D views and the lights on the model (lighting_core:
+                    Fission 180's own, by numbers). Theme: FreeCAD's lights.
+  Effects           Ground Plane (a light floor under the model), Ground Shadow (the bodies'
+                    outline straight below them) and Ground Reflection, at the Ground Plane
+                    Offset; Object Shadow (bodies shade each other), Ambient Occlusion (corners
+                    and gaps darker), Anti-Aliasing (smooth edges). view_effects draws the last
+                    four; while they are off nothing of them is in the view.
   Object Visibility kinds of objects hidden in the display only (origins, sketches,
                     construction geometry, analyses, joints, canvases, meshes): a hidden
                     kind is neither drawn nor clickable; the browser's eyes are untouched.
@@ -36,6 +40,9 @@ DEFAULTS = {
     "Camera": nav_core.DEFAULT_CAMERA,
     "GroundShadow": False,
     "GroundPlane": False,
+    "GroundReflection": False,
+    "ObjectShadow": False,
+    "AmbientOcclusion": False,
     "GroundOffset": 0,
 }
 NODE_NAME = "Fission180Display"
@@ -100,9 +107,34 @@ def reset():
     """Fusion's defaults again (the scenarios' harness calls this before each scenario)."""
     for name, value in DEFAULTS.items():
         put(name, value)
+    _set_samples(0)
     _STATE["hidden"] = set()
     if _STATE["on"]:
         apply_all()
+
+
+# Anti-Aliasing is FreeCAD's own setting (also Preferences > Graphics): its number is a kind,
+# not a count. A view takes it when it is made; view_effects makes the switch work at once.
+VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"
+SAMPLES = {2: 2, 3: 4, 5: 6, 4: 8}  # FreeCAD's number -> samples per pixel
+SMOOTH = 3  # what the switch turns on: 4 samples
+
+
+def samples():
+    """Samples per pixel wanted (0: Anti-Aliasing off)."""
+    try:
+        return SAMPLES.get(App.ParamGet(VIEW_PARAMS).GetInt("AntiAliasing", 0), 0)
+    except Exception:
+        return 0
+
+
+def _set_samples(kind):
+    try:
+        group = App.ParamGet(VIEW_PARAMS)
+        if group.GetInt("AntiAliasing", 0) != kind:
+            group.SetInt("AntiAliasing", kind)
+    except Exception as exc:
+        warn("anti-aliasing: %s" % exc)
 
 
 # -- the 3D views --------------------------------------------------------------------------------
@@ -131,6 +163,12 @@ def apply_view(view):
     except Exception as exc:
         warn("visual style: %s" % exc)
     apply_background(viewer)
+    try:
+        from . import view_effects
+
+        view_effects.apply_lights(view, get("Environment"))
+    except Exception as exc:
+        warn("environment: %s" % exc)
     camera = get("Camera")
     try:
         want = camera
@@ -257,6 +295,10 @@ def _detach(doc_name):
 
 def _forget(doc_name):
     _detach(doc_name)
+    _OWN.clear()
+    from . import view_effects
+
+    view_effects.forget(doc_name)
     for key in [k for k in _STATE["hides"] if k[0] == doc_name]:
         for node in _STATE["hides"].pop(key):
             node.unref()
@@ -269,6 +311,10 @@ def draw(doc):
     _detach(doc.Name)
     apply_visibility(doc)
     _draw(doc, coin)
+    try:
+        _effects(doc)
+    except Exception as exc:
+        warn("effects: %s" % exc)
     try:
         from . import surface_analysis_ui as ui
 
@@ -308,6 +354,44 @@ def _draw(doc, coin):
             continue
 
 
+def shaded():
+    """Whether the visual style shows the faces: effects belong to those only."""
+    mode, _hidden, fill = nav_core.style(get("VisualStyle"))
+    return mode != "Wireframe" and not fill
+
+
+def effects_wanted():
+    """What view_effects draws now, or None: nothing."""
+    from . import lighting_core
+
+    faces = shaded()
+    want = {
+        "samples": samples(),
+        "occlusion": faces and get("AmbientOcclusion"),
+        "shadow": faces and get("ObjectShadow"),
+        "mirror": faces and get("GroundReflection") and get("GroundPlane"),
+        "key": lighting_core.key_direction(get("Environment")),
+    }
+    return want
+
+
+def effects_again(doc):
+    """The component colours of `doc` changed: the effects on it follow."""
+    if _STATE["on"] and doc.Name not in _STATE["pending"]:
+        _effects(doc)
+
+
+def _effects(doc):
+    from . import component_colors_ui, view_effects
+
+    want = effects_wanted() if _STATE["on"] else None
+    ground = 0.0
+    if want is not None and want["mirror"]:
+        ground = ground_z(_owners(doc))
+    colours = component_colors_ui.node_of(doc)
+    view_effects.update(doc, want, ground, [colours] if colours is not None else [])
+
+
 def recolour():
     """The hidden edges already drawn, in the colour of the look in use (Neon Lights was
     switched on or off, its colours changed, a save draws its preview picture)."""
@@ -343,33 +427,99 @@ def fill_owners(doc):
     return [o for o in _owners(doc) if o.Name not in analysed]
 
 
+def _drawn(coin, owner):
+    """[(group, faces, edges)] of what shows `owner`: a group that puts things where the body
+    is and holds FreeCAD's own points of it, and the body's face set and edge set. All are the
+    very nodes the body is drawn from, so nothing is worked out again (copying the triangles
+    of 500 parts took two seconds after every change) and what is drawn with them follows the
+    body, live moves too."""
+    from . import view_effects
+
+    found = []
+    try:
+        around = view_effects.moves_of(owner)
+        for shown in view_effects.shown_of(owner):
+            places, points, faces, edges = _own_nodes(coin, shown.ViewObject.RootNode)
+            if points is None:
+                continue
+            group = coin.SoSeparator()
+            root = shown.ViewObject.RootNode
+            cuts = [root.getChild(i) for i in range(root.getNumChildren())]  # (Section Analysis)
+            cuts = [n for n in cuts if n.isOfType(coin.SoClipPlane.getClassTypeId())]
+            for node in around + cuts + places + [points]:
+                group.addChild(node)
+            found.append((group, faces, edges))
+    except Exception as exc:
+        warn("display of %s: %s" % (owner.Label, exc))
+    return found
+
+
+_OWN = {}  # a view provider's scene -> what _own_nodes found (FreeCAD makes them once)
+
+
+def _own_nodes(coin, root):
+    """(transforms, points, face set, edge set) of one view provider's scene."""
+    key = int(root.this)
+    have = _OWN.get(key)
+    if have is not None and root.findChild(have[1]) >= 0:
+        return have
+    places, points = [], None
+    for i in range(root.getNumChildren()):
+        child = root.getChild(i)
+        if child.isOfType(coin.SoTransform.getClassTypeId()):
+            places.append(child)
+        elif points is None and child.isOfType(coin.SoCoordinate3.getClassTypeId()):
+            points = child
+    if points is None:
+        return places, None, None, None
+    have = places, points, _first(coin, root, "SoBrepFaceSet"), _first(coin, root, "SoBrepEdgeSet")
+    if len(_OWN) > 5000:
+        _OWN.clear()
+    _OWN[key] = have
+    return have
+
+
+def _first(coin, root, kind):
+    search = coin.SoSearchAction()
+    search.setType(coin.SoType.fromName(coin.SbName(kind)))
+    search.setInterest(coin.SoSearchAction.FIRST)
+    search.setSearchingAll(True)
+    search.apply(root)
+    path = search.getPath()
+    return path.getTail() if path is not None else None
+
+
+def _plain(node, shape):
+    """`shape` (a plain Coin face or line set) drawing what FreeCAD's set `node` draws."""
+    shape.coordIndex.connectFrom(node.coordIndex)
+    return shape
+
+
 def _fill(coin, owners):
     """The faces in the background's colour, where the model's own faces are (switched off
     meanwhile): they hide what is behind them, only the edges show."""
-    from . import surface_analysis_ui as ui
-
     sep = coin.SoSeparator()
     light = coin.SoLightModel()
     light.model = coin.SoLightModel.BASE_COLOR
     material = coin.SoMaterial()
     material.diffuseColor.setValue(*nav_core.background_of(get("Environment")))
-    sep.addChild(light)
-    sep.addChild(material)
+    hints = coin.SoShapeHints()
+    hints.vertexOrdering = coin.SoShapeHints.UNKNOWN_ORDERING
+    offset = coin.SoPolygonOffset()  # like the model's own faces: its edges stay on top
+    offset.factor.setValue(1.0)
+    offset.units.setValue(1.0)
+    for item in (light, material, hints, offset):
+        sep.addChild(item)
     for owner in owners:
-        m = sa.mesh(owner, (), coarse=True)
-        if not m.triangles:
-            continue
-        group = ui.group_for(coin, owner)
-        faces, _index = ui.surface_nodes(coin, group, m)
-        group.addChild(faces)
-        sep.addChild(group)
+        for group, faces, _edges in _drawn(coin, owner):
+            if faces is not None:
+                group.addChild(_plain(faces, coin.SoIndexedFaceSet()))
+                sep.addChild(group)
     return sep
 
 
 def _hidden_edges(coin, owners):
     """The bodies' edges, drawn dashed only where something is in front of them."""
-    from . import surface_analysis_ui as ui
-
     sep = coin.SoSeparator()
     light = coin.SoLightModel()
     light.model = coin.SoLightModel.BASE_COLOR
@@ -378,6 +528,9 @@ def _hidden_edges(coin, owners):
     depth.getField("test").setValue(True)
     depth.getField("write").setValue(False)
     depth.getField("function").setValue(coin.SoDepthBuffer.GREATER)
+    # a hair nearer than they are: an edge you see is not behind itself (it was drawn dashed
+    # in places over its own dark line)
+    depth.range.setValue(0.0, 1.0 - 2e-5)
     style = coin.SoDrawStyle()
     style.lineWidth.setValue(1.0)
     style.linePattern.setValue(0x0F0F)
@@ -386,33 +539,11 @@ def _hidden_edges(coin, owners):
     material.diffuseColor.setValue(*HIDDEN_EDGE_COLOR)
     for item in (light, depth, style, material):
         sep.addChild(item)
-    from . import seam_edges
-
-    for owner in owners:
-        group = ui.group_for(coin, owner)
-        size = max(1e-3, owner.Shape.BoundBox.DiagonalLength)
-        points, counts = [], []
-        seams = seam_edges.hidden_of(owner)  # no seam line here either (seam_view)
-        for number, edge in enumerate(owner.Shape.Edges, start=1):
-            if number in seams:
-                continue
-            try:
-                pts = edge.discretize(Deflection=size / 1500.0)
-            except Exception:
-                continue
-            if len(pts) < 2:
-                continue
-            points += [(p.x, p.y, p.z) for p in pts]
-            counts.append(len(pts))
-        if not counts:
-            continue
-        coords = coin.SoCoordinate3()
-        coords.point.setValues(0, len(points), points)
-        lines = coin.SoLineSet()
-        lines.numVertices.setValues(0, len(counts), counts)
-        group.addChild(coords)
-        group.addChild(lines)
-        sep.addChild(group)
+    for owner in owners:  # (a hidden seam line is no line in the body's own set either)
+        for group, _faces, edges in _drawn(coin, owner):
+            if edges is not None:
+                group.addChild(_plain(edges, coin.SoIndexedLineSet()))
+                sep.addChild(group)
     return sep
 
 
@@ -467,7 +598,11 @@ def _ground(coin, owners, shadow, plane):
         coords.point.setValues(0, 4, corners)
         face = coin.SoFaceSet()
         face.numVertices.setValue(4)
-        for item in (material, coords, face):
+        # a hair back: at offset 0 it lies on the layout grid's height, and the two flickered
+        back = coin.SoPolygonOffset()
+        back.factor.setValue(1.0)
+        back.units.setValue(2.0)
+        for item in (material, back, coords, face):
             floor.addChild(item)
         sep.addChild(floor)
     if shadow:
@@ -479,26 +614,17 @@ def _ground(coin, owners, shadow, plane):
         offset = coin.SoPolygonOffset()
         offset.factor.setValue(-1.0)
         offset.units.setValue(-1.0)
-        dark.addChild(material)
-        dark.addChild(offset)
+        flat = coin.SoMatrixTransform()  # everything straight down onto the ground
+        flat.matrix.setValue(
+            coin.SbMatrix(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, z + lift, 1)
+        )
+        for item in (material, offset, flat):
+            dark.addChild(item)
         for owner in owners:
-            m = sa.mesh(owner, (), coarse=True)
-            if not m.triangles:
-                continue
-            frame = sa.parent_placement(owner)
-            points = []
-            for p in m.points:
-                q = frame.multVec(App.Vector(*p))
-                points.append((q.x, q.y, z + lift))
-            coords = coin.SoCoordinate3()
-            coords.point.setValues(0, len(points), points)
-            index = []
-            for a, b, c in m.triangles:
-                index += [a, b, c, -1]
-            faces = coin.SoIndexedFaceSet()
-            faces.coordIndex.setValues(0, len(index), index)
-            dark.addChild(coords)
-            dark.addChild(faces)
+            for group, faces, _edges in _drawn(coin, owner):
+                if faces is not None:
+                    group.addChild(_plain(faces, coin.SoIndexedFaceSet()))
+                    dark.addChild(group)
         sep.addChild(dark)
     return sep
 
@@ -531,7 +657,7 @@ def kind_of(obj):
         return "Construction Points"
     if type_id == "Image::ImagePlane":
         return "Canvases"
-    if type_id == "Mesh::Feature":
+    if type_id in ("Mesh::Feature", "Mesh::FeaturePython"):  # (the second: a mesh step's body)
         return "Mesh Bodies"
     return ""
 
@@ -698,6 +824,7 @@ class _Watch:
 
     def slotDeletedObject(self, obj):
         try:
+            _OWN.clear()
             schedule(obj.Document)
         except Exception:
             pass
@@ -750,6 +877,12 @@ def disable():
         _detach(name)
     for key in list(_STATE["hides"]):
         _unhide(key)
+    try:
+        from . import view_effects
+
+        view_effects.all_off()
+    except Exception as exc:
+        warn("display settings: %s" % exc)
     for view in views():
         try:
             view.getViewer().setOverrideMode("As Is")
@@ -833,6 +966,11 @@ is_wireframe_hidden = _style_checked("Wireframe with Hidden Edges")
 is_wireframe_visible = _style_checked("Wireframe with Visible Edges Only")
 is_env_theme = _env_checked("Theme")
 is_env_photo_booth = _env_checked("Photo Booth")
+is_env_river_rubicon = _env_checked("River Rubicon")
+is_env_cool_light = _env_checked("Cool Light")
+is_env_rim_highlights = _env_checked("Rim Highlights")
+is_env_soft_light = _env_checked("Soft Light")
+is_env_sharp_highlights = _env_checked("Sharp Highlights")
 is_env_grey_room = _env_checked("Grey Room")
 is_env_dark_sky = _env_checked("Dark Sky")
 is_env_infinity_pool = _env_checked("Infinity Pool")
@@ -859,6 +997,63 @@ def ground_shadow_on():
 
 def ground_plane_on():
     return get("GroundPlane")
+
+
+def ground_reflection_on():
+    return get("GroundReflection") and get("GroundPlane")
+
+
+def object_shadow_on():
+    return get("ObjectShadow")
+
+
+def ambient_occlusion_on():
+    return get("AmbientOcclusion")
+
+
+def anti_aliasing_on():
+    return samples() > 0
+
+
+def _tell_refused():
+    from . import commands, view_effects
+
+    view_effects.allow_again()
+    why = view_effects.refused()
+    if why:
+        commands.tell("This effect cannot be drawn on this computer: %s." % why)
+
+
+def _toggle_effect(name, text, tip):
+    def run():
+        on = not get(name)
+        put(name, on)
+        if on:
+            _tell_refused()
+        log("%s %s" % (text.lower(), "on" if on else "off"))
+        apply_all()
+
+    return _command(text, tip, "nav_display", run)
+
+
+def toggle_reflection():
+    """The ground plane carries the reflection (Fusion): switched on with it."""
+    on = not ground_reflection_on()
+    put("GroundReflection", on)
+    if on:
+        put("GroundPlane", True)
+        _tell_refused()
+    log("ground reflection %s" % ("on" if on else "off"))
+    apply_all()
+
+
+def toggle_anti_aliasing():
+    on = not anti_aliasing_on()
+    _set_samples(SMOOTH if on else 0)
+    if on:
+        _tell_refused()
+    log("anti-aliasing %s" % ("on" if on else "off"))
+    apply_all()
 
 
 def _command(text, tip, icon, run):
@@ -893,7 +1088,7 @@ def _set_env(name):
         log("environment: %s" % name)
         apply_all()
 
-    return _command(name, "Environment: %s (the 3D view's background)" % name, "nav_display", run)
+    return _command(name, "Environment: %s (the 3D view's background and lights)" % name, "nav_display", run)
 
 
 def _set_cam(name):
@@ -927,6 +1122,11 @@ COMMANDS = {
     "Fission180_StyleWireframeVisible": _set_style("Wireframe with Visible Edges Only"),
     "Fission180_EnvTheme": _set_env("Theme"),
     "Fission180_EnvPhotoBooth": _set_env("Photo Booth"),
+    "Fission180_EnvRiverRubicon": _set_env("River Rubicon"),
+    "Fission180_EnvCoolLight": _set_env("Cool Light"),
+    "Fission180_EnvRimHighlights": _set_env("Rim Highlights"),
+    "Fission180_EnvSoftLight": _set_env("Soft Light"),
+    "Fission180_EnvSharpHighlights": _set_env("Sharp Highlights"),
     "Fission180_EnvGreyRoom": _set_env("Grey Room"),
     "Fission180_EnvDarkSky": _set_env("Dark Sky"),
     "Fission180_EnvInfinityPool": _set_env("Infinity Pool"),
@@ -934,6 +1134,24 @@ COMMANDS = {
     "Fission180_EnvWarmLight": _set_env("Warm Light"),
     "Fission180_GroundShadow": _toggle_pref("GroundShadow", "Ground Shadow"),
     "Fission180_GroundPlane": _toggle_pref("GroundPlane", "Ground Plane"),
+    "Fission180_GroundReflection": _command(
+        "Ground Reflection",
+        "Mirror the bodies in the ground plane",
+        "nav_display",
+        toggle_reflection,
+    ),
+    "Fission180_ObjectShadow": _toggle_effect(
+        "ObjectShadow", "Object Shadow", "Bodies cast shadows on each other"
+    ),
+    "Fission180_AmbientOcclusion": _toggle_effect(
+        "AmbientOcclusion", "Ambient Occlusion", "Corners and narrow gaps are drawn darker"
+    ),
+    "Fission180_AntiAliasing": _command(
+        "Anti-Aliasing",
+        "Draw edges and curves smoothly, without steps",
+        "nav_display",
+        toggle_anti_aliasing,
+    ),
     "Fission180_GroundPlaneOffset": _command(
         "Ground Plane Offset",
         "How far below the model the ground lies",

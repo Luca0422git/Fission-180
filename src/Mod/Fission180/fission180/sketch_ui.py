@@ -11,7 +11,6 @@ If a plane or flat face is already selected, the sketch opens on it at once.
 Esc / Cancel leaves without creating anything.
 """
 
-import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -814,19 +813,13 @@ def _set_upright(sketch, body):
     (a knob's top: the ViewCube's TOP on its head, and text came out on its head too;
     2026-12-21)."""
     try:
+        from . import sketch_upright
+
         frame = body.getGlobalPlacement().Rotation.inverted()
         rotation = frame.multiply(sketch.getGlobalPlacement().Rotation)
-        x, y, normal = (rotation.multVec(App.Vector(*v)) for v in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
-        if abs(normal.z) > 1.0 - 1e-6:
-            wanted = App.Vector(1, 0, 0)
-        else:
-            up = App.Vector(0, 0, 1) - normal * normal.z
-            wanted = up.cross(normal)
-        angle = math.degrees(math.atan2(wanted.dot(y), wanted.dot(x)))
-        if abs(angle) < 1e-6:
+        if sketch_upright.turn(rotation) == 0.0:
             return
-        offset = App.Placement(App.Vector(), App.Rotation(App.Vector(0, 0, 1), angle))
-        sketch.AttachmentOffset = offset
+        sketch.AttachmentOffset = sketch_upright.offset(rotation)
         sketch.Document.recompute()
     except Exception as exc:
         warn("sketch: could not turn it upright: %s" % exc)
@@ -1306,9 +1299,9 @@ class SketchPicker:
         self.form.setWindowTitle(title)
         self.form.setWindowIcon(ui_icon("sketch_create"))
         layout = QtWidgets.QVBoxLayout(self.form)
-        label = QtWidgets.QLabel("Click a plane or a flat face to sketch on.")
-        label.setWordWrap(True)
-        layout.addWidget(label)
+        self.label = QtWidgets.QLabel("Click a plane or a flat face to sketch on.")
+        self.label.setWordWrap(True)
+        layout.addWidget(self.label)
         self.planes = None
         try:
             self.planes = PlanePicker(

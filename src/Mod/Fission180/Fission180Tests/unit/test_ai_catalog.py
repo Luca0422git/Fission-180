@@ -197,6 +197,7 @@ class Described(unittest.TestCase):
 
         self.assertEqual(set(history_tools.HELP_TOPICS), set(catalog.HELP) | {"tools"})
         self.assertIn(catalog.SELECTOR_HELP.replace("\n", " "), catalog.INSTRUCTIONS)
+        self.assertIn(catalog.SHARED_HELP, catalog.ESSENTIALS)
         self.assertEqual(mcp_core.INSTRUCTIONS, catalog.INSTRUCTIONS)
 
 
@@ -517,11 +518,11 @@ class Lists(unittest.TestCase):
         self.assertEqual(tools, tools_core.mcp_tools())
         for item in tools:
             entry = catalog.tool(item["name"])
-            self.assertEqual(
-                item["annotations"]["readOnlyHint"], catalog.is_read_only(item["name"])
-            )
-            self.assertEqual(item["annotations"]["destructiveHint"], entry["destructive"])
-            self.assertEqual(item["description"], entry["description"])
+            hints = item["annotations"]  # (a hint left out: the default of MCP's schema)
+            self.assertEqual(hints.get("readOnlyHint", False), catalog.is_read_only(item["name"]))
+            if not hints.get("readOnlyHint"):
+                self.assertEqual(hints["destructiveHint"], entry["destructive"])
+            self.assertEqual(item["description"], catalog.wire.short(entry))
 
     def test_mcp_protocol_with_every_tool(self):
         calls = []
@@ -541,11 +542,11 @@ class Lists(unittest.TestCase):
         for t in catalog.TOOLS:
             ok = request({"name": t["name"], "arguments": t["examples"][0]["arguments"]})
             self.assertFalse(ok["result"]["isError"], t["name"])
-            bad = request({"name": t["name"], "arguments": {"colour": "red"}})
+            bad = request({"name": t["name"], "arguments": {"wibble": "red"}})
             self.assertTrue(bad["result"]["isError"], t["name"])  # (input validation errors
             text = bad["result"]["content"][0]["text"]  # are tool execution errors)
             self.assertIn("arguments are not right", text)
-            self.assertIn("colour is not a known argument", text)
+            self.assertIn("wibble is not a known argument", text)
         # Bad calls never reach Fission 180; the documentation tools are answered by the MCP
         # server itself (docs_core), so they never reach it either; nor does ask_person (the
         # AI app's own form, wave 8: mcp_core.LOCAL_TOOLS).
@@ -724,6 +725,7 @@ class DesignWorkspace(unittest.TestCase):
             rc.INSPECT,
             rc.INSERT,
             rc.ASSEMBLE,
+            rc.CONFIGURE,
             rc.SURFACE_CREATE,
             rc.SURFACE_MODIFY,
             rc.SKETCH_CREATE,

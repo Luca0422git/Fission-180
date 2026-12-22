@@ -146,5 +146,45 @@ class TextTests(unittest.TestCase):
         self.assertIn("H7", dc.validate({"tolerance": "Fit", "fit": "H7"}))
 
 
+
+class DocumentTests(unittest.TestCase):
+    """The drawing's own settings (drawing_settings.py) and a dimension's before them."""
+
+    def said(self, value, kind="Distance", units="mm", data=None, **document):
+        return dc.texts(value, kind, units, data or {}, document)["main"]
+
+    def test_nothing_set_is_as_before(self):
+        self.assertEqual(self.said(12.5), "12.5")
+        self.assertEqual(self.said(25.4, units="in"), "1")
+
+    def test_precision_and_zeros(self):
+        self.assertEqual(self.said(10, linear="0.123"), "10")
+        self.assertEqual(self.said(10, linear="0.123", trailing=True), "10.000")
+        self.assertEqual(self.said(12.3456, linear="0.1"), "12.3")
+        self.assertEqual(self.said(0.5, leading=False), ".5")
+        self.assertEqual(self.said(-0.5, leading=False), "-.5")
+        self.assertEqual(self.said(0, leading=False), "0")
+        self.assertEqual(self.said(100, linear="0"), "100")
+
+    def test_a_dimensions_own_go_first(self):
+        self.assertEqual(self.said(10, data={"precision": "0.12"}, linear="0"), "10.00")
+        self.assertEqual(self.said(10, data={"trailing": "Hide", "precision": "0.12"}), "10")
+        self.assertEqual(self.said(25.4, data={"alternate": "Hide"}, alternate=True), "25.4")
+        self.assertEqual(self.said(25.4, data={"alternate": "Show"}), "25.4 [1]")
+
+    def test_two_units(self):
+        self.assertEqual(self.said(12.7, units="in", alternate=True), "0.5 [12.7]")
+        self.assertEqual(self.said(12.7, alternate=True, units_shown=True), "12.7 mm [0.5 in]")
+        self.assertEqual(self.said(20, "Diameter", alternate=True), "\u230020 [\u23000.787]")
+        limits = {"tolerance": "Limits", "upper": 0.1, "lower": -0.1}
+        got = self.said(25.4, data=limits, alternate=True)
+        self.assertEqual(got, "25.5 [1.004]\n25.3 [0.996]")
+        self.assertEqual(self.said(25.4, data={"override": "SEE A"}, alternate=True), "SEE A")
+
+    def test_angles(self):
+        self.assertEqual(self.said(45, "Angle", angular="0.1", trailing=True), "45.0\u00b0")
+        self.assertEqual(self.said(45, "Angle", alternate=True, units_shown=True), "45\u00b0")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -52,6 +52,24 @@ class Distance(unittest.TestCase):
         self.assertTrue(md.strays([(0.2, 0.2, 0.2)], tris, 0.1))
         self.assertFalse(md.strays([(0.2, 0.2, 0.05)], tris, 0.1))
 
+    def test_nearest_of_a_few_points_far_out(self):
+        # a sheet of 2 x 100 x 100 little triangles and one big one; a few points some way off:
+        # looked for in a part of the triangles only, the same nearest places
+        x, y = (g.reshape(-1) for g in np.meshgrid(np.arange(100) * 0.1, np.arange(100) * 0.1))
+        o = np.zeros_like(x)
+        first = np.stack([np.column_stack(c) for c in ((x, y, o), (x + 0.1, y, o), (x, y + 0.1, o))], 1)
+        second = np.stack([np.column_stack(c) for c in (
+            (x + 0.1, y, o), (x + 0.1, y + 0.1, o), (x, y + 0.1, o))], 1)
+        big = np.array([[[20.0, 0, 0], [40.0, 0, 0], [20.0, 20, 0]]])
+        tris = np.concatenate([first, second, big])
+        points = np.array([(3.21, 4.56, 0.9), (9.99, 9.99, -0.7), (28.0, 3.0, 0.8), (5, 5, 30.0)])
+        near = md.Nearest(tris)
+        found = near(points, 1.0)
+        self.assertEqual(near.grids, {})  # (no grid of them all was needed)
+        want = points * (1, 1, 0)
+        want[3] = points[3]  # farther than the reach: stays
+        self.assertTrue(np.allclose(found, want))
+
 
 if __name__ == "__main__":
     unittest.main()

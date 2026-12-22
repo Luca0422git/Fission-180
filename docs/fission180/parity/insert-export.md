@@ -72,11 +72,19 @@ Community answer; Guess = no source found, to check in real Fusion)
 
 ### Known gaps of Part 2 (also listed in Known gaps below)
 
-- Body names inside components do not survive a STEP round trip (FreeCAD's STEP writer has
-  no names for the solids of a product): they come back as Body1, Body2 (Fusion keeps them).
-  A component named like its only sub-component folds into one level when read back.
-- An inserted design's own components come in flat (its bodies in one component), like a
-  copy of a component (parity/components.md).
+- Body names inside components survive a STEP round trip since 2026-12-22 (`step_names.py`):
+  FreeCAD writes the name of a solid empty and does not read it, so Export fills in
+  `MANIFOLD_SOLID_BREP('Lid', ...)` afterwards and Open / Insert STEP reads it from any
+  program's file (a part is recognised by its name and its solids' face counts). A second body
+  of the same name in one component is numbered (Body2). Fusion itself: its forum says body
+  names were lost, others that they are in the file; not confirmed.
+- A component named like its only sub-component folds into one level when read back.
+- An inserted design keeps its own component tree since 2026-12-22: a browser row for each of
+  its components, nested, named, placed and with the part number they have there
+  (`design_insert.LINKED_OF`). The rows are locked with the rest (open that design, or Break
+  Link), it moves and is jointed as one part, Get Latest brings rows in line, and Break Link
+  brings the components in with their features. A design inserted before that stays flat
+  until Break Link (its joints keep their faces).
 - Fixed on `feat/selection-sets-external` (2026-12-18): a linked copy is no longer changed in
   this design, and the out-of-date mark and Get Latest are built (Part 4 below).
 - Insert STEP is a one-off import (not linked to the STEP file).
@@ -116,10 +124,27 @@ the row and its menu, activation and Press Pull refused, a file changed by anoth
 the button and the row, Get Latest, save and open again, Open and a change saved there,
 Break Link; 65 checks).
 
-Still open: a component's own sub-components inside the other design still come in flat;
-Fusion's Edit In Place (changing the external component inside this design's context) is not
-built (Open, change it there, Get Latest); New Component > External (an empty component saved
+Still open: New Component > External (an empty component saved
 as its own design) stays greyed.
+
+Edit In Place (2026-12-22, `design_insert.start_in_place` / `write_back`, `edit_in_place_ui.py`):
+right-click an inserted component > Edit In Place: its design's bodies come in with every step,
+the component is active, a bar over the view has Finish Edit In Place (the changes go to that
+design's file as a new version, every copy here follows) and Discard Changes; Ctrl+S saves both.
+Everything the other design is made of comes in (components, bodies, sketches, planes,
+parameters: `design_sync.copy_in`); what each property said is remembered, and only what differs
+is written into the objects it came from (`put_back`), so parameters, other bodies, joints and
+drawings there stay tied. New steps go over in their order, deleted ones go. Change Parameters
+shows the other design's own parameters meanwhile (`parameters.container`). A step that uses
+something of the design around (an edge of the neighbour) takes a fixed, hidden copy of it along.
+Changed there meanwhile: both changes are kept; the same value on both sides: the one made here,
+and it says so. Refused at the start only for a file that is missing, read-only or open with
+changes not saved. Meanwhile no body or component of the design around goes into it or out of it,
+and it is not copied, unlinked or saved as a copy half changed (each says why); with every body
+in it deleted there is nothing to save, and Finish says so. The file is written beside itself, read again, then replaced; put back when
+the save goes wrong. Joints and drawings of the other design are not shown while editing in
+place; what is joined to a part that grew follows at Finish. Tests:
+`external_components_check.py`, scenario `external_edit_in_place`.
 
 ## Part 3 (export-report, 2026-10-21): what an export leaves out, what an import skipped
 
@@ -143,7 +168,7 @@ claim proven by writing the file and reading it back, `golden/export_checks.py`)
 | File | What it does not keep (checked in FreeCAD 1.1.4) |
 |---|---|
 | Every 3D file | the timeline, sketches, construction planes / axes / points, parameters (values built in), joints, physical materials, cosmetic threads, decals and canvases; hidden bodies and surface bodies are not exported |
-| STEP | written body by body (Export > Selected bodies, Export Everything, the AI's STEP export with the window open) it is flat: no components; File > Export of the whole design or a component keeps components, copies and colours (with the window open; FreeCAD's headless writer has none); see-through looks come out opaque; bodies in a component come back Body1, Body2 ... (a single body at the design's root keeps its name); mesh bodies cannot go in |
+| STEP | written body by body (Export > Selected bodies, Export Everything, the AI's STEP export with the window open) it is flat: no components; File > Export of the whole design or a component keeps components, copies, body names and colours (colours with the window open; FreeCAD's headless writer has none); see-through looks come out opaque; a second body of the same name in a component is numbered; mesh bodies cannot go in |
 | IGES | no components, no colours; the body names are in the file (other programs read them) but Fission 180's own reader brings them back as Body1, Body2 ...; mesh bodies cannot go in |
 | STL | one mesh (several bodies merged: no names, no parts), no colours, no unit; curved faces become triangles |
 | 3MF | names, unit and the colours of bodies and faces kept (how see-through too); no components; curved faces become triangles |
@@ -343,7 +368,6 @@ export. Fusion has no such command (its nearest is File > Export, one format at 
 | Fusion behaviour | Why not (yet) |
 |---|---|
 | Insert McMaster-Carr | needs McMaster's online catalogue in the program (Fission 180 is offline): a downloaded STEP goes in with Insert STEP; standard hardware: INSERT > Hardware... (parity/hardware.md). Derive, Decal, Insert Component: their own docs (parity/misc.md, Part 2) |
-| STEP body names inside components after a round trip; an inserted design's own components | Part 2, Known gaps |
 | Convert Mesh "Organic" as one T-spline body | FreeCAD has no T-splines: Organic makes B-spline patches (Fission 180's own fitting), one per smooth area that faces one way |
 | Export: SMT, F3D, SAT with curved faces; DWG without a converter | closed formats; DWG needs the ODA File Converter, LibreDWG or QCAD installed (untested here with the real ones) |
 | 3D Print: Maximum Edge Length, Aspect Ratio, Preview Mesh overlay, Manufacturing preparation | FreeCAD's mesher has no edge length / aspect settings; no CAM |

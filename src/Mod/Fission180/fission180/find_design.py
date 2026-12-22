@@ -167,14 +167,13 @@ def _connect_copies(doc, comp, path):
     """The linked component `comp` repeats the bodies of the design `path`."""
     relative = versions.relative_path(doc.FileName, path) if doc.FileName else None
     setattr(comp, design_insert.LINKED_FILE, relative or path)
-    other = design_insert.open_source(path)
-    features = design_insert.copy_features(comp)
-    known = [design_insert.connect_copy(doc, comp, feature, other) for feature in features]
-    if features and not any(known):
-        raise ValueError(
-            "%s has none of the bodies of %s: it is another design."
-            % (versions.design_name(path), comp.Label)
-        )
-    for feature in features:
-        feature.touch()
-    design_insert.sync_bodies(comp, other)
+    if design_insert.configuration_of(comp) is None:  # (a configured one goes by its row's number)
+        other = design_insert.open_source(path)
+        features = design_insert.copy_features(comp)
+        known = [design_insert.connect_copy(doc, comp, feature, other) for feature in features]
+        if features and not any(known):
+            raise ValueError(
+                "%s has none of the bodies of %s: it is another design."
+                % (versions.design_name(path), comp.Label)
+            )
+    design_insert.get_latest(comp, undo=False)
