@@ -367,6 +367,24 @@ def let_go(obj, keys):
 
 
 # -- the answer -----------------------------------------------------------------------------------
+def tied_text(tool, given, left):
+    """ " It follows: thickness = Wall." for a step's sizes ("Shell 2 mm" said nothing of the
+    parameter it was given: blind round 2). A sketch's dimensions say theirs one by one, and
+    set_parameter and the like are told by themselves."""
+    from . import catalog
+
+    if tool in ("create_sketch", "add_to_sketch", "create_curve_sketch"):
+        return ""
+    if not (catalog.tool(tool) or {}).get("own_id") and tool != "edit_step":
+        return ""
+    parts = [
+        "%s = %s" % (path.rsplit(".", 1)[-1] if path.startswith("set.") else path, formula)
+        for path, (formula, _value) in given.items()
+        if path not in left
+    ]
+    return " It follows: %s." % ", ".join(parts[:6]) if parts else ""
+
+
 def left_text(left):
     """The sentence for values that were worked out once and do not follow ("" for none)."""
     if not left:

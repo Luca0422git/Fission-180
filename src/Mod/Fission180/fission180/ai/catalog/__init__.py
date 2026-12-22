@@ -24,6 +24,7 @@ imports it).
 """
 
 import copy
+import re
 
 from .. import approach_core
 from . import kit, registry, spellings  # noqa: F401  (spellings: arguments as they are meant)
@@ -627,6 +628,9 @@ def tool_help(name):
     args = entry["input_schema"].get("properties") or {}
     needed = entry["input_schema"].get("required") or []
     lines = ["%s (%s): %s" % (name, entry["ribbon"], entry["description"]), "", "Arguments:"]
+    lengths = any(kit.LENGTH_TEXT in str(s.get("description")) for s in args.values())
+    if lengths and kit.UNITS not in entry["description"]:
+        lines[0] += " " + kit.UNITS
     for key, spec in args.items():
         kind = spec.get("type", "")
         kind = " or ".join(kind) if isinstance(kind, list) else kind
@@ -645,6 +649,29 @@ def tool_help(name):
     if entry["examples"]:
         lines += ["", "Examples:"]
         lines += ["  %s  (%s)" % (json.dumps(e["arguments"]), e["note"]) for e in entry["examples"]]
+    return _said_once("\n".join(lines).replace(kit.LENGTH_TEXT, ""))
+
+
+_SENTENCE = re.compile(r"(?<=[.;:])[ ]+(?=\S)")
+
+
+def _said_once(page):
+    """The page without the sentences it has said before: the units on every argument, the
+    shapes of a sketch in its description and again at geometry (blind round 2)."""
+    seen, lines = set(), []
+    for line in page.split("\n"):
+        kept, dropped = [], 0
+        for sentence in _SENTENCE.split(line):
+            known = sentence.strip()
+            if len(known) >= 12 and known in seen:
+                dropped += len(known)
+                if not kept or kept[-1] != "(as above)":
+                    kept.append("(as above)")
+                continue
+            seen.add(known)
+            kept.append(sentence)
+        # (an example stays whole; so does a short text, "[x, y, z] in design coordinates (mm)")
+        lines.append(" ".join(kept) if dropped >= 60 and not line.startswith("  {") else line)
     return "\n".join(lines)
 
 
