@@ -12,7 +12,7 @@ Put a joint origin on a component (Fusion's Joint Origin): a saved snap point wi
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `at` (required) | object |  |  |  | one side of a joint: a component and an element of it with a snap point |
+| `at` (required) | object |  |  |  | a component and an element of it with a snap point |
 | `at.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
 | `at.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `at.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |

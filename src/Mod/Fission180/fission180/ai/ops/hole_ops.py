@@ -200,9 +200,10 @@ def _on_the_face(face, step):
     if selectors.face_type(face) == "plane":
         normal = App.Vector(*selectors.face_normal(face))
         at = at - normal * (at - face.CenterOfMass).dot(normal)
-        # (the wire itself: a new one from its Edges, which come in no order, lost a side and
-        # called the middle of the face "beside it")
-        loose, whole = 0.01, Part.Face(face.OuterWire)
+        # (the face maker turns the outline the right way round: a wall whose outline runs the
+        # other way was "everything outside it", and a hole in its middle was refused)
+        loose = 0.01
+        whole = Part.makeFace([face.OuterWire], "Part::FaceMakerBullseye")
     gap, points = whole.distToShape(Part.Vertex(at))[:2]
     if gap <= loose:
         return

@@ -37,7 +37,7 @@ import math
 import FreeCAD as App
 
 from . import bodies, curves, log, warn
-from . import merge_faces
+from . import merge_faces, plastic_walls
 from .plastic_boss_core import (  # noqa: F401  (the Boss's settings, re-exported)
     SHAPES,
     HOLES,
@@ -149,9 +149,11 @@ class Frame:
         return e
 
 
-def side_shapes(base, frame, s, label="Side"):
+def side_shapes(base, frame, s, label="Side", quick=False):
     """(shapes to add, shapes to cut, root info) of one side at one point. `base` is the
-    side's body (global), `s` the side's resolved settings. Raises BossError."""
+    side's body (global), `s` the side's resolved settings. Raises BossError. `quick`: only
+    whether the settings fit (the dialog looking for the largest value that does): the shank
+    and the ribs are not cut to a sloped or curved wall."""
 
     reach = reach_of(base)
     hits = segments(base, frame.a, frame.d, reach)
@@ -168,10 +170,25 @@ def side_shapes(base, frame, s, label="Side"):
     od = outer_diameter(s)
     adds, cuts = [], []
     shank_len = root - tip
+    deepest = None  # how deep a sloped or curved wall was followed (None: it was not needed)
     if shank_len > 1e-3 and s_in > tip + 1e-4:
         r_tip = od / 2.0
-        r_root = r_tip + shank_len * _tan(s["draft"])
-        shank = _cone(r_tip, r_root, shank_len, frame.at(tip), frame.d)
+
+        def shank_to(end):
+            r_end = r_tip + (end - tip) * _tan(s["draft"])
+            return _cone(r_tip, r_end, end - tip, frame.at(tip), frame.d)
+
+        def shank_foot(end):
+            r_end = r_tip + (end - tip) * _tan(s["draft"])
+            return plastic_walls.disc(frame.a, frame.d, end, r_end)
+
+        if quick:
+            shank = shank_to(root)
+        else:
+            seed = frame.at(tip + 0.5 * min(s_in - tip, 0.01))
+            shank, deepest = plastic_walls.grown(
+                base, shank_to, shank_foot, root, frame.a, frame.d, (s_in, s_out), seed
+            )
         if s["tip_radius"] > TOL:
             shank = _fillet_circle_at(shank, frame.at(tip), r_tip, s["tip_radius"], label, "tip")
         adds.append(shank)
@@ -259,28 +276,61 @@ def side_shapes(base, frame, s, label="Side"):
                 a0, a1 = found[0]
                 length = od / 2.0 + 1e-3 + a0 + (a1 - a0) / 2.0
             rib_settings = s if extent == "length" else dict(s, rib_profile="none")
-            adds.append(_rib(frame, e, rib_settings, s_top, root, length, od, label))
+
+            if quick or s_top >= s_in - 1e-3:
+                rib, deep = _rib(frame, e, rib_settings, s_top, root, length, od, label), None
+            else:
+                side_hit = (
+                    (length - (a1 - a0) / 2.0, length + (a1 - a0) / 2.0)
+                    if (extent == "to_next")
+                    else None
+                )
+                rib, deep = _rib_on_wall(
+                    base,
+                    frame,
+                    e,
+                    rib_settings,
+                    s_top,
+                    root,
+                    length,
+                    od,
+                    label,
+                    (s_in, s_out),
+                    side_hit,
+                )
+            if deep is not None:
+                deepest = deep if deepest is None else max(deepest, deep)
+            adds.append(rib)
             rib_info.append((angle, length))
     # the hole
+    hole_end, mouths = None, []
     if hole:
         r_h = s["hole_diameter"] / 2.0
+
+        def skin(radius):
+            """(least, most) of how far the wall's outside lies within `radius` of the axis
+            (both s_out on a wall square to it)."""
+            return plastic_walls.outside(base, frame.a, frame.d, radius, frame.x, (s_in, s_out))
+
         start = tip - spigot - 0.05
         if s["side"] == 1 or s["extent"] == "through":
-            end = s_out + 0.05
+            end = skin(r_h)[1] + 0.05
         elif s["extent"] == "from_top":
             end = tip + float(s["hole_depth"])
-            if end >= s_out - 1e-4:
+            if end >= skin(r_h)[0] - 1e-4:
                 raise BossError(
                     "%s: the hole depth (%.2f mm) reaches through the part: use Through or a "
                     "smaller depth." % (label, s["hole_depth"])
                 )
         else:
-            end = s_out - float(s["hole_depth"])
+            # (the floor is that thick at its thinnest, under a sloped or curved outside too)
+            end = skin(r_h)[0] - float(s["hole_depth"])
             if end <= tip + 1e-3:
                 raise BossError(
                     "%s: the floor (%.2f mm) leaves no hole: make it thinner."
                     % (label, s["hole_depth"])
                 )
+        hole_end = end
         length = end - start
         r_end = r_h - length * _tan(s["hole_draft"])
         if r_end <= 0.05:
@@ -349,15 +399,18 @@ def side_shapes(base, frame, s, label="Side"):
                         "%s: the counterbore leaves no material under the screw head: make "
                         "its Major Depth smaller than %.2f mm." % (label, s_out - tip)
                     )
-                deep = s_out + 0.05 - floor
+                least, most = skin(r_m + (s_out - floor) * md)
+                deep = most + 0.05 - floor
                 bore = _cone(r_m, r_m + deep * md, deep, frame.at(floor), frame.d)
                 if r_mroot > TOL:
                     bore = _fillet_circle_at(
                         bore, frame.at(floor), r_m, r_mroot, label, "counterbore root"
                     )
                 cuts.append(bore)
-                if r_mtip > TOL:
+                if r_mtip > TOL and most - least < 1e-6:
                     cuts.append(_mouth_round(frame, r_m, s_out, r_mtip, -1.0))
+                elif r_mtip > TOL:
+                    mouths.append((r_m, least, most, r_mtip))
             else:
                 depth = float(s["major_depth"])
                 if tip + depth >= end - 1e-4:
@@ -377,7 +430,8 @@ def side_shapes(base, frame, s, label="Side"):
                 if s_out - sink <= tip + 1e-4:
                     raise BossError("%s: the countersink is deeper than the boss." % label)
                 cuts.append(_cone(r_m, r_h, sink, frame.at(s_out), frame.d * -1.0))
-                cuts.append(_cone(r_m, r_m, 0.05, frame.at(s_out), frame.d))
+                clear = skin(r_m)[1] - s_out + 0.05
+                cuts.append(_cone(r_m, r_m, clear, frame.at(s_out), frame.d))
                 if r_mtip > TOL:
                     raise BossError(
                         "%s: the countersink's mouth is not rounded here: set the counterbore "
@@ -394,7 +448,16 @@ def side_shapes(base, frame, s, label="Side"):
                         "%s: the countersink's mouth is not rounded here: set the counterbore "
                         "tip radius to 0." % label
                     )
-    info = {"s_in": s_in, "s_out": s_out, "tip": tip, "root": root, "ribs": rib_info}
+    info = {
+        "s_in": s_in,
+        "s_out": s_out,
+        "tip": tip,
+        "root": root,
+        "ribs": rib_info,
+        "deepest": deepest,  # (a sloped or curved wall: how deep it was followed)
+        "hole_end": hole_end,
+        "mouths": mouths,  # (counterbore mouths to round on such a wall, once it is cut)
+    }
     return adds, cuts, info
 
 
@@ -519,6 +582,60 @@ def _rib(frame, e, s, s_top, s_bottom, length, od, label):
     return slab.Solids[0]
 
 
+def _rib_foot(frame, e, s, s_top, end, length):
+    """A rib's flat bottom at `end` (_rib's slab)."""
+    import Part
+
+    height = end - s_top
+    outer = length + height * _tan(s["rib_outer_draft"])
+    half = 0.5 * float(s["rib_thickness"]) + height * _tan(s["rib_draft"])
+    w = frame.d.cross(e)
+    w.normalize()
+    corners = [(0.0, -half), (outer, -half), (outer, half), (0.0, half)]
+    points = [frame.at(end) + e * rho + w * side for rho, side in corners]
+    return Part.Face(Part.makePolygon(points + [points[0]]))
+
+
+def _rib_on_wall(base, frame, e, s, s_top, root, length, od, label, hit, side_hit):
+    """(the rib down to the wall under it, how deep that was looked for or None). On a floor
+    square to the axis it ends flat, half way into it; a sloped or curved one stops it along
+    its own inside, and so does the wall a To Next rib runs to (`side_hit`: where the rib's
+    line runs in it)."""
+    import Part
+
+    def rib_to(end, out=length):
+        return _rib(frame, e, s, s_top, end, out, od, label)
+
+    def end_face(out):
+        # the rib's outer end, half way into the side wall
+        half = 0.5 * float(s["rib_thickness"]) + (root - s_top) * _tan(s["rib_draft"])
+        w = frame.d.cross(e)
+        w.normalize()
+        points = [
+            frame.at(sv) + e * out + w * side
+            for sv, side in ((s_top, -half), (hit[0], -half), (hit[0], half), (s_top, half))
+        ]
+        return Part.Face(Part.makePolygon(points + [points[0]]))
+
+    def foot(end):
+        return _rib_foot(frame, e, s, s_top, end, length)
+
+    end = plastic_walls.deep_enough(base, foot, root, frame.a, frame.d, hit)
+    out = None
+    if side_hit is not None:
+        middle = frame.at(0.5 * (s_top + hit[0]))
+        out = plastic_walls.deep_enough(base, end_face, length, middle, e, side_hit)
+    if end is None and out is None:
+        return rib_to(root), None
+    seed = frame.at(s_top + 0.5 * min(hit[0] - s_top, 0.01), 0.25 * od, e)
+    piece = plastic_walls.cut_to_wall(base, rib_to(end or root, out or length), seed)
+    if piece is not None and end is not None:
+        piece = plastic_walls.past_the_edge(base, piece, end, root, frame.a, frame.d, hit, seed)
+    if piece is None:
+        return rib_to(root), None
+    return piece, end if end is not None else root
+
+
 def build_shape(base, frames, side_settings, label="Side", notes=None):
     """The side's body (global solid) with the boss at every frame: shanks, steps and ribs
     joined, the root fillet, then the holes cut. `notes` (a list) receives what was built
@@ -548,9 +665,37 @@ def build_shape(base, frames, side_settings, label="Side", notes=None):
             result = merge_faces.refined(result)
         except Exception:
             pass
+        for frame, info in roots:
+            for mouth in info["mouths"]:
+                result = _round_mouth(result, frame, mouth, label)
     if result.isNull() or not result.Solids or not result.isValid():
         raise BossError("%s: the boss could not be joined to the body." % label)
     return result
+
+
+def _round_mouth(result, frame, mouth, label):
+    """The counterbore's mouth rounded where the wall's outside is sloped or curved (a flat
+    one gets the exact ring of _mouth_round)."""
+    r_m, least, most, radius = mouth
+    edges = []
+    for edge in result.Edges:
+        points = [
+            edge.valueAt(edge.FirstParameter + t * (edge.LastParameter - edge.FirstParameter))
+            for t in (0.0, 0.3, 0.7, 1.0)
+        ]
+        along = [(p - frame.a).dot(frame.d) for p in points]
+        beside = [((p - frame.a) - frame.d * a).Length for p, a in zip(points, along)]
+        if all(abs(r - r_m) < 1e-4 for r in beside) and max(along) - min(along) > 1e-6:
+            if min(along) > least - 1e-4 and max(along) < most + 1e-4:
+                edges.append(edge)
+    try:
+        return _fillet(result, radius, edges)
+    except Exception as exc:
+        log("boss: %s: the counterbore's mouth was not rounded: %s" % (label, exc))
+        raise BossError(
+            "%s: the counterbore tip radius (%.2f mm) could not be made on this sloped or "
+            "curved wall: make it smaller or 0." % (label, radius)
+        )
 
 
 def _fillet(result, radius, edges):
@@ -560,6 +705,21 @@ def _fillet(result, radius, edges):
     return filleted
 
 
+def _faces_axis(base, point, direction):
+    """The face of `base` through `point` is a wall under the boss, not one beside it (a side
+    wall the boss runs down along)."""
+    import Part
+
+    probe = Part.Vertex(point)
+    for face in base.Faces:
+        if face.distToShape(probe)[0] < 1e-5:
+            u, v = face.Surface.parameter(point)
+            normal = App.Vector(face.normalAt(u, v))
+            if abs(normal.dot(direction)) > 0.2 * normal.Length:
+                return True
+    return False
+
+
 def _root_fillet(result, base, roots, radius, s, label, notes=None):
     """Fillet the new edges where the shank (and its ribs) meet the body."""
     import Part
@@ -567,6 +727,11 @@ def _root_fillet(result, base, roots, radius, s, label, notes=None):
     od = outer_diameter(s)
     edges = []
     rib_edges = []  # base edges of the ribs (beyond the shank's root circle)
+    old_edges = []
+    for old in base.Edges:
+        box = old.BoundBox
+        box.enlarge(1e-3)
+        old_edges.append((box, old))
     for edge in result.Edges:
         try:
             mid = edge.valueAt(
@@ -576,10 +741,20 @@ def _root_fillet(result, base, roots, radius, s, label, notes=None):
             continue
         near = False
         on_rib = False
+        leaning = None  # (the axis, where only the wall under the boss counts)
         for frame, info in roots:
             axial = (mid - frame.a).dot(frame.d)
             radial = ((mid - frame.a) - frame.d * axial).Length
             reach = max([od / 2.0 + radius * 3.0] + [r[1] + radius * 3.0 for r in info["ribs"]])
+            if info["deepest"] is not None:
+                # a sloped or curved wall: its inside is not at one depth
+                if radial <= reach and info["tip"] + 1e-3 < axial < info["deepest"]:
+                    near = True
+                    shank_root = od / 2.0 + max(0.0, axial - info["tip"]) * _tan(s["draft"])
+                    on_rib = bool(info["ribs"]) and radial > shank_root + 1e-3
+                    leaning = frame.d
+                    break
+                continue
             if abs(axial - info["s_in"]) < 0.5 * (info["s_out"] - info["s_in"]) + 1e-6:
                 if radial <= reach:
                     near = True
@@ -593,11 +768,15 @@ def _root_fillet(result, base, roots, radius, s, label, notes=None):
             if base.distToShape(Part.Vertex(mid))[0] > 1e-5:
                 continue
             on_old = False
-            for old in base.Edges:
+            for box, old in old_edges:
+                if not box.isInside(mid):
+                    continue  # (with hundreds of edges, measuring each took most of the time)
                 if old.distToShape(Part.Vertex(mid))[0] < 1e-6:
                     on_old = True
                     break
             if on_old:
+                continue
+            if leaning is not None and not _faces_axis(base, mid, leaning):
                 continue
         except Exception:
             continue

@@ -54,6 +54,10 @@ def tool_profile(tool, distance):
     """How far above its tip the tool's cutting surface is at `distance` from its axis (mm);
     None outside the tool."""
     radius = float(tool["diameter"]) / 2.0
+    if tool.get("type") == "tap":
+        # what a tap clears is its thread's core (ISO 68-1: the diameter - 1.0825 pitch): the
+        # thread itself is cut into the wall round the hole, which is no cut into the part
+        radius = max(radius - 0.541266 * float(tool.get("pitch") or 0.0), 0.0)
     d = float(distance)
     if d > radius + 1e-9:
         return None
@@ -189,9 +193,10 @@ class Stock:
         kernel = self._kernel[y0 - (cy - r) : y1 - (cy - r), x0 - (cx - r) : x1 - (cx - r)]
         return (slice(y0, y1), slice(x0, x1)), kernel
 
-    def stamp(self, x, y, z, check=False):
+    def stamp(self, x, y, z, check=False, took=None):
         """The tool with its tip at (x, y, z): the material under it is cut away. With
-        `check`, returns how deep it was in material before (mm; 0 when it touched none)."""
+        `check`, returns how deep it was in material before (mm; 0 when it touched none).
+        `took`: a list [deepest mm, mm3] of what was cut away, added to."""
         found = self._window(x, y)
         if found is None:
             return 0.0
@@ -200,11 +205,17 @@ class Stock:
         cells = self.heights[window]
         depth = 0.0
         if check:
-            # (no lower than the stock's underside: a cell cut right through has no material)
-            over = cells - np.maximum(surface, self.bottom)
+            # (a column cut right through is empty: a drill comes back up out of its own hole)
+            over = np.where(cells > self.bottom + 1e-9, cells - surface, -np.inf)
             over = over[np.isfinite(over)]
             if over.size:
                 depth = max(float(over.max()), 0.0)
+        if took is not None:
+            gone = cells - np.maximum(surface, self.bottom)
+            gone = gone[gone > 1e-6]
+            if gone.size:
+                took[0] = max(took[0], float(gone.max()))
+                took[1] += float(gone.sum()) * self.cell * self.cell
         np.minimum(cells, np.maximum(surface, self.bottom), out=cells)
         return depth
 
@@ -225,13 +236,13 @@ class Stock:
                 continue
             m = mask[y0 - (cy - n) : y1 - (cy - n), x0 - (cx - n) : x1 - (cx - n)]
             cells = self.heights[y0:y1, x0:x1][m]
-            if cells.size:
-                depth = float(cells.max()) - max(z + bottom, self.bottom)
+            if cells.size and float(cells.max()) > self.bottom + 1e-9:
+                depth = float(cells.max()) - (z + bottom)
                 if depth > COLLISION_TOL:
                     out.append((name, depth, (x, y, z)))
         return out
 
-    def cut(self, p0, p1, check=False, contacts=None):
+    def cut(self, p0, p1, check=False, contacts=None, took=None):
         """The tool moved in a straight line from p0 to p1; returns the deepest it was in
         material (with `check`). `contacts`: a list that gets touches() of every place along
         the move, before the cutter takes the material there away."""
@@ -246,7 +257,7 @@ class Stock:
             z = p0[2] + (p1[2] - p0[2]) * t
             if look:
                 contacts.extend(self.touches(x, y, z))
-            depth = self.stamp(x, y, z, check)
+            depth = self.stamp(x, y, z, check, took)
             deepest = max(deepest, depth)
         return deepest
 
@@ -324,9 +335,54 @@ def rest_boxes(stock, cells=REST_CELLS):
     return [b for b in boxes if b[3] - b[0] > 1e-9 and b[4] - b[1] > 1e-9]
 
 
+class Load:
+    """How much one operation's cuts take at once. `pass_`: the worst pass, (mm deep, mm
+    wide, place), that took more than an end mill stands: deeper than 1.25 times its diameter with its
+    whole width in material, or than twice its diameter with near half of it; over at least
+    a third of a diameter of the way. `down`: the deepest it was fed straight down into solid material,
+    (mm, place). Drills and taps have rules of their own (manufacture._check_drill_fits)."""
+
+    STEP = 2.0  # mm of the way looked at together
+
+    def __init__(self, tool):
+        self.d = float(tool["diameter"])
+        self.mill = tool.get("type") in ("flat", "bull", "ball", "face")
+        self.pass_ = None
+        self.down = None
+        self._way = self._deep = self._took = self._over = self._fed = 0.0
+
+    def add(self, kind, a, b, took):
+        if not self.mill:
+            return
+        side = math.hypot(b[0] - a[0], b[1] - a[1])
+        if side < 1e-6:
+            if b[2] < a[2]:
+                area = math.pi * self.d * self.d / 4.0
+                if took[1] > 0.5 * area * min(took[0], a[2] - b[2]):
+                    self._fed += min(took[0], a[2] - b[2])
+                    if self.down is None or self._fed > self.down[0]:
+                        self.down = (self._fed, tuple(b))
+            return
+        self._fed = 0.0
+        self._way += side
+        self._deep = max(self._deep, took[0])
+        self._took += took[1]
+        if self._way < self.STEP:
+            return
+        wide = self._took / (self._deep * self._way) if self._deep > 1e-6 else 0.0
+        limit = 1.25 * self.d if wide > 0.8 * self.d else 2.0 * self.d if wide > 0.45 * self.d else None
+        if limit is not None and self._deep > limit + 0.05:
+            self._over += self._way
+            if self._over >= 0.3 * self.d and (self.pass_ is None or self._deep > self.pass_[0]):
+                self.pass_ = (self._deep, min(wide, self.d), tuple(b))
+        else:
+            self._over = 0.0
+        self._way = self._deep = self._took = 0.0
+
+
 class Playback:
     """The moves of some operations played against a Stock. `operations`: [{"label", "tool":
-    a tool dictionary, "segments": manufacture_core.moves()}]. advance(seconds) cuts what
+    a tool dictionary, "segments": manufacture_core.moves(), "way_in": way_in()}]. advance(seconds) cuts what
     the tool does in that machining time and returns where it is; seek(seconds) jumps (back
     too: the stock starts fresh). `hits`: [{"operation", "label", "line", "part" (shoulder |
     shaft | holder), "point", "depth"}] for every move during which a part of the tool that
@@ -343,9 +399,14 @@ class Playback:
         self.rapid_rate = float(rapid_rate)
         self.operations = operations
         self.steps = []  # (operation index, kind, p0, p1, seconds, line)
+        self.ways = {}  # {step: the way in before it}: checked with it, no moves of their own
         self.cut_length = 0.0
         self.rapid_length = 0.0
         for index, op in enumerate(operations):
+            for seg in op.get("way_in") or []:
+                # (from the operation before, or from over the stock: checked, not timed)
+                a, b = seg["points"][0], seg["points"][-1]
+                self.ways.setdefault(len(self.steps), []).append((index, a, b, seg.get("line")))
             for seg in op["segments"]:
                 rate = self.rapid_rate if seg["kind"] == "rapid" else float(seg.get("feed") or 0.0)
                 points = seg["points"]
@@ -380,6 +441,8 @@ class Playback:
         self.time = 0.0
         self.collisions = []
         self.hits = []  # the shoulder, shaft or holder in material (Stock.touches)
+        self._came = set()  # the steps whose way in was played
+        self.loads = {}  # {operation: Load}: how much material its cuts take at once
         self.position = tuple(self.steps[0][2]) if self.steps else (0.0, 0.0, self.stock.top)
         self.operation = self.steps[0][0] if self.steps else 0
 
@@ -401,6 +464,10 @@ class Playback:
             index, kind, p0, p1, duration, line = self.steps[self.at]
             self.operation = index
             self.stock.set_tool(self.operations[index]["tool"])
+            if self.into <= 0.0 and self.at not in self._came:
+                self._came.add(self.at)
+                for way, a, b, at_line in self.ways.get(self.at) or ():
+                    self._cut(way, "rapid", a, b, at_line)
             remaining = duration - self.into
             if left < remaining and duration > 0:
                 f0 = self.into / duration
@@ -447,7 +514,11 @@ class Playback:
             return
         rapid = kind == "rapid"
         touched = []
-        depth = self.stock.cut(a, b, check=rapid, contacts=touched)
+        took = None if rapid else [0.0, 0.0]
+        depth = self.stock.cut(a, b, check=rapid, contacts=touched, took=took)
+        if took is not None:
+            load = self.loads.setdefault(index, Load(self.operations[index]["tool"]))
+            load.add(kind, a, b, took)
         for part, how_deep, at in touched:
             last = self.hits[-1] if self.hits else None
             if (

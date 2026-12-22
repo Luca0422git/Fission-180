@@ -17,6 +17,8 @@ a countersink a hole of its big diameter, and a pocket in the other face was gon
 import FreeCAD as App
 import Part
 
+from . import merge_faces
+
 TOL = 1e-4
 STRAIGHT = 1e-6
 
@@ -109,6 +111,56 @@ def _far_faces(faces, origin, normal, T, walked):
             yield i, face
 
 
+def _notches(face, faces, adj, index, normal, T, walked):
+    """The edges of the wall's outline where a countersink or a counterbore runs into the sheet's
+    edge: round, their side a cone or a bore that ends inside the sheet."""
+    origin = face.Vertexes[0].Point
+    found = []
+    for edge, side, i in _sides(face.OuterWire, faces, adj, index):
+        curve = edge.Curve
+        if i in walked or not isinstance(curve, Part.Circle):
+            continue
+        if abs(abs(curve.Axis.dot(normal)) - 1.0) > STRAIGHT:
+            continue
+        if isinstance(side.Surface, Part.Cone):
+            if abs(abs(side.Surface.Axis.dot(normal)) - 1.0) < STRAIGHT:
+                found.append(edge)
+        elif isinstance(side.Surface, Part.Cylinder):
+            if abs(abs(side.Surface.Axis.dot(normal)) - 1.0) < STRAIGHT:
+                near, deep = _depths(side, origin, normal)
+                if near > -TOL and TOL < deep < T - TOL:
+                    found.append(edge)
+    return found
+
+
+def _facing(face, normal):
+    """The flat face looking along `normal` (faces that look opposite ways do not merge)."""
+    face = face.copy()
+    if _normal(face, face.Vertexes[0].Point).dot(normal) < 0:
+        face.reverse()
+    return face
+
+
+def _with_far_side(faces, plate, notches, origin, normal, T):
+    """The wall's face with what the sheet's other side has more of it at the notches: a
+    countersink at the edge leaves more of the sheet standing under its mouth."""
+    cut_in = Part.Compound(notches)
+    out = plate
+    for face in faces:
+        if not isinstance(face.Surface, Part.Plane):
+            continue
+        point = face.Vertexes[0].Point
+        if abs((origin - point).dot(normal) - T) > TOL or _normal(face, point).dot(normal) > -0.999:
+            continue
+        for piece in face.translated(normal * T).cut(plate).Faces:
+            if piece.Area > 1e-9 and piece.distToShape(cut_in)[0] < TOL:
+                out = _facing(out, normal).fuse(_facing(piece, normal))
+    if out is plate:
+        return plate
+    out = merge_faces.refined(out)
+    return out.Faces[0] if len(out.Faces) == 1 else plate
+
+
 def wall_pockets(solid, faces, adj, index, normal, T, walked):
     """The Pockets of the wall whose face is faces[index] (outward `normal`), or None."""
     face = faces[index]
@@ -133,7 +185,8 @@ def wall_pockets(solid, faces, adj, index, normal, T, walked):
                 whole = _plane_face([face.OuterWire])
             if whole.isInside(wire.Edges[0].Vertexes[0].Point + normal * T, TOL, True):
                 far.append(wire)
-    if not near and not far:
+    notches = _notches(face, faces, adj, index, normal, T, walked)
+    if not near and not far and not notches:
         return out if out.standing else None
     out.filled = _plane_face([face.OuterWire] + keep) if near else face
     tools = []
@@ -145,6 +198,15 @@ def wall_pockets(solid, faces, adj, index, normal, T, walked):
         lid = _plane_face([wire])
         out.far_area += lid.Area
         tools.append(lid.extrude(normal * T))
+    if notches:
+        plate = _with_far_side(faces, out.filled, notches, origin, normal, T)
+        out.near_area += plate.Area - out.filled.Area
+        out.filled = plate
+        cut_in = Part.Compound(notches)
+        gone = plate.extrude(normal * -T).cut(solid)
+        tools += [v for v in gone.Solids if v.distToShape(cut_in)[0] < TOL]
+    if not tools:
+        return out if out.standing else None
     void = tools[0] if len(tools) == 1 else tools[0].fuse(tools[1:])
     void = void.cut(solid)
     if void.Volume > 1e-9:
@@ -232,7 +294,20 @@ def _openings(solid, wire, T):
             for _w, k in found
         ):
             found.append((loop, c))
-    return [w for w, _box in found]
+    return [_whole_circle(w) for w, _box in found]
+
+
+def _whole_circle(wire):
+    """A circle in pieces (two halves where two countersinks have their seams) as one, so that a
+    cutter gets one circle; any other wire as it is."""
+    edges = wire.Edges
+    if len(edges) < 2 or not all(isinstance(e.Curve, Part.Circle) for e in edges):
+        return wire
+    first = edges[0].Curve
+    for e in edges[1:]:
+        if (e.Curve.Center - first.Center).Length > TOL or abs(e.Curve.Radius - first.Radius) > TOL:
+            return wire
+    return Part.Wire(Part.Circle(first.Center, first.Axis, first.Radius).toShape())
 
 
 def profiles(solid, top, T):
@@ -270,3 +345,33 @@ def profiles(solid, top, T):
     for face in sorted(behind, key=lambda f: f.Area)[:-1]:
         out.far.append(face.OuterWire)
     return out
+
+
+def outline(solid, top, T):
+    """(the wire the sheet is cut out along, edges only in the shown side's outline, edges only in
+    the other side's): a countersink at the sheet's edge has its mouth on one side only."""
+    up = App.Vector(0, 0, 1)
+    below = None
+    for face in solid.Faces:
+        box = face.BoundBox
+        if not isinstance(face.Surface, Part.Plane) or box.ZLength > TOL:
+            continue
+        if abs(box.ZMax + T) < TOL and _normal(face, face.Vertexes[0].Point).dot(up) < -0.999:
+            if below is None or face.Area > below.Area:
+                below = face
+    if below is None:
+        return top.OuterWire, [], []
+    plate = _facing(Part.Face(top.OuterWire), up)
+    more = _facing(Part.Face(below.OuterWire).translated(up * T), up)
+    grows, shrinks = more.cut(plate).Area > 1e-6, plate.cut(more).Area > 1e-6
+    wire = top.OuterWire
+    if grows:
+        whole = merge_faces.refined(plate.fuse(more))
+        if len(whole.Faces) != 1:
+            return wire, [], []
+        wire = whole.Faces[0].OuterWire
+
+    def off(edges):
+        return [e for e in edges if wire.distToShape(Part.Vertex(_mid(e)))[0] > TOL]
+
+    return wire, off(plate.Edges) if grows else [], off(more.Edges) if shrinks else []

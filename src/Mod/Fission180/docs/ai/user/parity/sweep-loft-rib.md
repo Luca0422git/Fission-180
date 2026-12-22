@@ -161,7 +161,7 @@ volume), `sf_loft_rails_ends`, `sf_loft_centerline_ends`, `sf_loft_closed_direct
 | Orientation Perpendicular / Parallel | Same |
 | Taper Angle | Same. A side of the profile at distance R from the path tilts by the angle, so the end section is scaled by 1 + L·tan(angle)/R |
 | Twist Angle | Same. A straight path uses an exact helix guide. A curved path uses a guide built from rotation-minimizing frames. Twist is greyed under Parallel |
-| Guide Rail with Profile Scaling Scale / Stretch / None | Same: the profile grows evenly with the rail, only towards the rail, or not at all (the rail only turns it) |
+| Guide Rail with Profile Scaling Scale / Stretch / None | Same: the profile grows evenly with the rail, only towards the rail, or not at all (the rail only turns it). It meets the rail in its own plane, square to the path, and the sweep stops where the shorter of path and rail ends (2026-12-22; `parity/surface.md`, "Unusual shapes") |
 | Operation Join / Cut / Intersect / New Body / New Component | Same. A new sweep that runs mostly into material starts as Cut, and the first solid is a New Body. Every shown body counts, of any component (2026-12-17; only the profile's own body did, so a sweep pushed into another body stayed New Body or Join): mostly inside shown bodies -> Cut, those bodies under Bodies to Cut; touching a body of the active component -> Join; else New Body (`extrude_bodies_core.operation_into`). A Cut or Intersect that misses the part is explained. New Component: `parity/components.md` |
 | Edit from the timeline | Same |
 

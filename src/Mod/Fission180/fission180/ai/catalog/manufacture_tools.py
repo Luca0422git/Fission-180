@@ -74,7 +74,8 @@ TOOL_HELP = (
     "set (number, flutes, corner_radius, flute_length, pitch (a tap: mm a turn, for Drill with "
     "passes.cycle tapping), cutting {spindle_speed rpm, "
     "cutting_feed, leadin_feed, plunge_feed, ramp_feed mm/min, stepdown, stepover mm}); "
-    "sizes left out follow from the diameter, speeds and feeds from the tool's size."
+    "sizes left out follow from the diameter, speeds and feeds from the tool's size, the number "
+    "is the next free one (the same tool keeps its number)."
 )
 OPTIONS_HELP = (
     "options: the dialog's tabs as nested objects, only what differs from the defaults: "
@@ -89,8 +90,9 @@ OPTIONS_HELP = (
     "inverse_wear: 2D Contour, G41 / G42 for LinuxCNC, Mach3 / Mach4 or Fanuc), stepover, optimal_load, multiple_depths, stepdown, "
     "finishing_passes, finishing_stepover, stock_to_leave, radial_stock, axial_stock, "
     "pass_angle, pass_extension, both_ways, chamfer_width, chamfer_tip_offset, cycle "
-    "drilling | counterboring | chip_breaking | deep_drilling | reaming, peck_depth, dwell, "
-    'tip_through, break_through, pitch; thread: thread auto | custom | "M10x1.5" | '
+    "drilling | counterboring | chip_breaking | deep_drilling | reaming | tapping, peck_depth, "
+    "dwell, tip_through, break_through (mm beyond the hole's bottom), pitch; "
+    'thread: thread auto | custom | "M10x1.5" | '
     '"1/4-20 UNC", hand right | left, thread_passes, custom: thread_pitch, '
     "pitch_diameter_offset}; linking {lead_in, lead_out, lead_radius, "
     "lead_sweep (degrees), lead_linear (mm), entry_points [[x, y, z], ...] (2D Contour: where "
@@ -147,7 +149,9 @@ def _extra_operation(args, problems):
 
 
 def _extra_edit(args, problems):
-    _extra_tool(args, problems)
+    tool = args.get("tool")
+    if not (isinstance(tool, dict) and tool and not {"library", "type"} & set(tool)):
+        _extra_tool(args, problems)  # (sizes alone are laid over the tool the operation has)
     _extra_setup(args, problems)
     keys = ("options", "tool", "stock", "wcs", "post", "bodies", "suppressed", "label")
     keys += ("faces", "edges", "move")
@@ -301,7 +305,9 @@ define(
         {
             "target": step_id("the setup's or the operation's id or name"),
             "options": free_object("an operation's options to change"),
-            "tool": free_object("an operation's new tool"),
+            "tool": free_object(
+                "an operation's new tool, or only the sizes to change of the one it has"
+            ),
             "faces": selector("an operation's faces, picked again", "faces"),
             "edges": selector("an operation's edges, picked again", "edges"),
             "of": step_id("the body the new picks are on (default: the active body)"),

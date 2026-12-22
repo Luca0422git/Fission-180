@@ -679,14 +679,14 @@ class InsertMeshPanel(_InsertPanel):
 
     def _describe(self):
         try:
-            info = insert.mesh_info(insert.kernel_copy(self.obj))
+            info = insert.mesh_info(insert.kernel_copy(self.obj), self.obj, self._checked)
             size = info["size"]
             text = "%d triangles, %s x %s x %s%s" % (
                 info["facets"],
                 _length(size[0]),  # (wave 7: in the design's units)
                 _length(size[1]),
                 _length(size[2]),
-                "" if info["solid"] else "; the mesh is not watertight (open edges)",
+                "; the mesh is not watertight (open edges)" if info["solid"] is False else "",
             )
             for more in (self.read_note, insert.size_hint(size)):
                 if more:
@@ -694,6 +694,11 @@ class InsertMeshPanel(_InsertPanel):
             self.say(text)
         except Exception:
             pass
+
+    def _checked(self):
+        """The background check of a big mesh is done: its answer goes into the text."""
+        if not getattr(self, "_closed", False) and bodies.alive(self.obj):
+            self._describe()
 
     def _apply(self):
         if not bodies.alive(self.obj):
@@ -862,7 +867,7 @@ class InsertMeshPanel(_InsertPanel):
             return False
         _refresh_browser()
         if self.source is not None:
-            report_mesh_import(self.source[0], self.source[1], unit)
+            report_mesh_import(self.source[0], self.source[1], unit, self.obj)
         return True
 
     def reject(self):
@@ -891,14 +896,21 @@ class InsertMeshPanel(_InsertPanel):
         super().cleanup()
 
 
-def report_mesh_import(path, mesh, unit):
+def report_mesh_import(path, mesh, unit, body=None):
     """Say what is wrong with or was left out of an inserted mesh file (export_report:
-    open edges, colours, a 3MF's own unit...). Never raises."""
+    open edges, colours, a 3MF's own unit...). Of a big mesh `body` as soon as its background
+    check is done. Never raises."""
     try:
         from . import export_report, export_report_ui
+        from . import mesh as mesh_mod
 
+        found = None
+        if body is not None and mesh.CountFacets >= mesh_mod.NOTE_BIG and bodies.alive(body):
+            found = mesh_mod.checked(body, lambda: report_mesh_import(path, mesh, unit, body))
+            if mesh_mod.checking(body):
+                return
         export_report_ui.report_import(
-            os.path.basename(path or ""), export_report.mesh_import_items(path, mesh, unit)
+            os.path.basename(path or ""), export_report.mesh_import_items(path, mesh, unit, found)
         )
     except Exception as exc:
         warn("Insert Mesh report: %s" % exc)

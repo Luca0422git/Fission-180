@@ -569,7 +569,7 @@ _JOINT_SIDE = obj(
         "joint_origin": step_id("a joint origin (joint_origin) instead of an element"),
     },
     ["component"],
-    "one side of a joint: a component and an element of it with a snap point",
+    "a component and an element of it with a snap point",
 )
 
 
@@ -784,8 +784,10 @@ define(
     "inspect",
     "INSPECT > Interference",
     "Find where bodies overlap (Fusion's Interference): every pair that overlaps with the "
-    "overlapping volume (mm3). bodies: step ids (default every body); include_coincident: "
-    "count bodies that only touch.",
+    "overlapping volume (mm3) and where: places, the biggest first, each with its box (design "
+    "coordinates), its thinnest side (about how far to move) and the faces of either body that "
+    "bound it. bodies: step ids (default every body); include_coincident: count bodies that "
+    "only touch.",
     schema(
         {
             "bodies": step_ids("the bodies (default: all)"),
