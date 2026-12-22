@@ -720,7 +720,7 @@
   "args": {},
   "note": "is the design sound",
   "answer": {
-   "text": "Design check: OK, 0 problems, 0 warnings. Not saved yet: save (path /root/Documents/Example.FCStd, or the folder they name).\n{\"ok\":true,\n\"problems\":[],\n\"warnings\":[],\n\"failed_steps\":[],\n\"interference\":[],\n\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":7,\"edges\":14,\"volume_mm3\":23497.3452,\"bbox_mm\":{\"min\":[0,0,0],\"max\":[60,40,10],\"size\":[60,40,10]}}],\n\"sketches\":{\"fully_constrained\":2,\"others\":[]}}",
+   "text": "Design check: OK, 0 problems, 0 warnings. Not saved yet: save (path /home/me/Documents/Example.FCStd, or the folder they name).\n{\"ok\":true,\n\"problems\":[],\n\"warnings\":[],\n\"failed_steps\":[],\n\"interference\":[],\n\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":7,\"edges\":14,\"volume_mm3\":23497.3452,\"bbox_mm\":{\"min\":[0,0,0],\"max\":[60,40,10],\"size\":[60,40,10]}}],\n\"sketches\":{\"fully_constrained\":2,\"others\":[]}}",
    "is_error": false
   }
  },

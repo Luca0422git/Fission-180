@@ -17,7 +17,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `sketch` (required) | string |  |  |  | the sketch |
 | `result` | `best` \| `sizes` \| `datum` \| `symmetric` |  | `"best"` |  | which result |
 | `datum` | object |  |  |  | a curve, or one of its points |
-| `datum.curve` (required) | integer |  |  | >= -2 | the curve's index (get_sketch); -1 the sketch's x axis, -2 its y axis; the origin is curve -1 point start |
+| `datum.curve` (required) | integer |  |  |  | the curve's index (get_sketch); -1 the sketch's x axis, -2 its y axis; the origin is curve -1 point start; -3, -4... projected curves (their as_curve) |
 | `datum.point` | `start` \| `end` \| `center` \| `whole` |  | `"whole"` |  | which point of it (whole: the curve itself) |
 | `tolerance` | number or string |  |  | >= 0, <= 5 | Modify Geometry's tolerance in mm (0: no curve moves) |
 | `fix_splines` | boolean |  | `false` |  | fix a spline that stays free where it is |

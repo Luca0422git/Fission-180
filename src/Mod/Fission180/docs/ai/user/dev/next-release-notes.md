@@ -24,6 +24,8 @@ number, move it to the top of `CHANGELOG.md`, check each line against the build,
   connectors, Simplify, and after every solve a check that the supports take what the loads give.
 - **Long designs answer much faster.** Changing an early step of a 90-step design took 5 seconds and takes 1.2; with
   150 steps, 21 seconds became 3.
+- Drawings of gears come up much faster (a view of four gears: 24 seconds became 4), and a design of 300 components
+  opens in 12 seconds instead of 17.
 - **Big meshes and big assemblies** draw, turn and open faster; long mesh steps can be stopped.
 - **Threads you can print and screw together:** pick a looser fit for a modelled thread, and make a nut and bolt,
   or a jar and its lid, that turn on each other. Offset Face on a modelled thread changes its fit; it no longer
@@ -38,13 +40,14 @@ number, move it to the top of `CHANGELOG.md`, check each line against the build,
 ### Added
 
 **Sketch:** AutoConstrain, and Finish with AutoConstrain. Intersection Curve. Spun Profile. Redefine Sketch Plane.
-Project to Surface with a preview. A finished sketch can show its dimensions.
+Project to Surface with a preview. A finished sketch can show its dimensions. In a 3D sketch, drag the balls of the
+manipulator to draw on a slanted plane.
 
-**Solid and surface:** Loft follows any number of rails and can close smoothly; drag the balls on its profiles to
-take out a twist. Patch takes inner curves and a Tangency Weight. Surface Extrude with a taper from a slanted
-face. Sizes of boxes, cylinders, spheres and tori in Change Parameters. Double-click a face to edit the step
-that made it. Fillets and chamfers keep both pieces of an edge cut in two. Display Detail Control. The part follows
-while you type in the box beside an arrow.
+**Solid and surface:** Loft follows any number of rails and can close smoothly; drag the balls on its profiles to take
+out a twist; rails may run into one point. Patch takes inner curves and a Tangency Weight. Surface Extrude with a
+taper from a slanted face. Sizes of boxes, cylinders, spheres and tori in Change Parameters. Double-click a face to
+edit the step that made it. Fillets and chamfers keep both pieces of an edge cut in two. Display Detail Control. The
+part follows while you type in the box beside an arrow.
 
 **Construct and parameters:** patterns and mirrors of construction planes, axes and points. User Coordinate System has
 its own dialog. A text parameter can choose: `if(Length < 20 mm; 'Short'; 'Long')`. Change Parameters sorts, and lists
@@ -60,7 +63,8 @@ and its face can be changed in Edit Flat Pattern. Bend tables and bend notes giv
 **Mesh:** Reduce and Remesh on the face groups you click; Shift+F shows the groups; Direct Edit has its own tab;
 Move/Copy, copy and paste, Curvature Map; Insert Mesh opens PLY. Direct Edit, Erase and Fill and face groups answer
 quickly on meshes with millions of triangles, and Undo no longer works a mesh step out again. A mesh that is too big for
-Convert Mesh is refused with what to do about it; a scan of 4 million triangles, reduced first, now becomes a solid.
+Convert Mesh is refused with what to do about it; a scan of 4 million triangles, reduced first, now becomes a solid. A
+mesh body can have a Physical Material.
 
 **Assemble:** cut and paste into another component, copy a component into another open design, scale a whole
 component, pin a component, mirrored and nested copies that follow, Save Copy As with its joints.
@@ -106,6 +110,7 @@ used in an empty design say in plain words what is missing.
   designs stay as they were until you edit them.
 - A design you opened stays in front; Home stays when another tab is closed.
 - The browser no longer tints a row the mouse is not on, and Home's tab icon changes with the look.
+- Small lengths read in mm: 0.02 mm, not "20.00 µm", in every dialog.
 - "1,000 N" in Simulation was 1 N.
 - Simulate no longer reports a crash for holes drilled right through.
 - DXF: mirrored shapes come in on the right side, blocks once; SVG files at their real size.
@@ -116,24 +121,36 @@ used in an empty design say in plain words what is missing.
 - A box, cylinder or other primitive moved to another plane in its dialog stays there; it went back to its old face,
   while the dialog showed the new plane.
 - The first tapped hole in an inch design is 1/4-20 UNC.
+- Manufacture warns when a Clearance, Retract or Feed Height lies inside the stock, where the tool would go at full
+  speed.
 - 3D Contour touches the wall within its Tolerance, and Climb means climb. Parallel obeys the Top Height and stays
   down between rows. Adaptive's Keep Tool Down no longer rushes through material.
 - A drawing you only opened no longer counts as changed, and its numbers stay where they were.
 - A scan with a lot of noise could come back as a solid with a hole missing. Now it is right, or it stays triangles and
   says so.
 - Thickness refuses the walls that crashed or froze the program, and says what to change.
+- Sketch: mirrors, patterns and circles inside each other keep their shape when you drag or change a size. Drawing a
+  shape twice on the same spot leaves no hidden second one. A selection box takes 3D curves too.
+- Lofts along rails no longer ripple when their profiles are straight. Lofts in saved designs keep their shape.
+- Center of Mass and mass of free-form bodies are exact.
+- A look given to a body or face shows on every copy of its component.
+- Extrude reacts much faster on outlines of lofted parts (23 seconds became 1 on a hard one).
 - Joints come back when a configuration brings their body back.
 - A Derive follows a parameter you rename in its design (renamed from this version on), and a sketch text copied into
   another design brings its parameters.
 - Combine > Intersect could come out empty. Pictures of more than 60 megapixels were refused.
 - A pattern asks before it builds many copies that lie over each other.
 - A mirrored part pasted into another design comes in at the right place.
-- Reduce no longer leaves stray faces that stop a mesh from becoming a solid.
+- Reduce comes to the number of faces you ask for, also on scans with millions of faces, and keeps their shape: it gave
+  77,000 when you asked for 20,000. It leaves no stray faces that stop a mesh from becoming a solid.
+- Erase and Fill closes a gap with even faces instead of thousands of slivers.
 - A quick click while the window is busy no longer opens Select Other.
 - Unstitch is no longer refused with "This cut would remove the whole body", and opens fast on big parts.
 
 ### For AI apps
 
+<!-- CHECK FIRST: stopping a stuck step was never run on Windows (tools/fission180/windows_hang.sh). Without a green
+     run there, switch it off on Windows and take the next line out. -->
 - A step that takes too long can be stopped by the AI or by you, and its change is taken back; the program answers in
   the meantime. After a crash the design comes back up to the last finished step.
 - A STEP file of 300 parts opens in 16 seconds instead of a minute; a drawing of 60 parts in half the time.
@@ -148,4 +165,5 @@ used in an empty design say in plain words what is missing.
   workshop needs, and pictures cut open.
 - A hole that is not on the face it was asked on is refused; answers say which face, from where to where.
 - "Make the holes fit M5" makes them fit M5.
+- When Claude rebuilds a part beside the original, a hole made too early is refused; it was drilled into the original.
 - STL files with round parts come back as true cylinders and holes, equal domes as one dome and a pattern.

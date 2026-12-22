@@ -259,7 +259,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:motion_study`: Edit Motion Study, Rename, Delete
 - `browser:joint_origin`: Rename
 - `browser:sketch_curves`: Edit Feature, Show/Hide, Find in Window, Delete
-- `browser:mesh_body`: Rebuild with Timeline (AI)..., Edit Feature, Selectable/Unselectable, Opacity Control, Find in Timeline, Properties, Rename
+- `browser:mesh_body`: Rebuild with Timeline (AI)..., Edit Feature, Selectable/Unselectable, Opacity Control, Find in Timeline, Physical Material, Properties, Rename
 - `browser:canvas`: Rename
 - `browser:analysis`: Rename
 - `browser:decal`: Find in Window, Rename

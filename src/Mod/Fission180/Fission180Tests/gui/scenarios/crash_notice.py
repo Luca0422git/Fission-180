@@ -21,6 +21,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -136,8 +137,9 @@ def a_session_that_crashed():
             "Windows fatal exception: access violation\n\nThread 0x000013ac (most recent call "
             'first):\n  File "C:\\Users\\Anna\\x.py", line 3 in run\n'
         )
-    # a second Fission 180 window, still running: its marker must not count
-    s["other"] = crashlog_core.begin(s["folder"], 1_790_000_500, os.getpid(), "0.1.0-beta")
+    # a second Fission 180 window, still running: its marker must not count (written now: one from
+    # before this program started is of an ended one whose number was given out again)
+    s["other"] = crashlog_core.begin(s["folder"], time.time(), os.getpid(), "0.1.0-beta")
     found = crashlog.rescan()
     h.check(
         "the session that did not end cleanly is found",
