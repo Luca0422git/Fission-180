@@ -519,9 +519,9 @@ def case_both_sides_and_edges():
     _bracket(t)
     _wall_hole(t, {"countersink": {"diameter": 6, "angle": 90}})
     back = {"normal": [0, 1, 0], "at": {"axis": "y", "value": 50}, "count": 1}
-    args = {"face": back, "at": [40, 50, 30], "diameter": 4, "through_all": True}
+    args = {"face": back, "at": [40, 50, 30], "diameter": 5, "through_all": True}
     said = call("hole", args)  # (the point lies in the first hole: drilled there all the same)
-    _print("x 38 to 42" in said, "on the first hole's centre, not its rim: %s" % said[-130:])
+    _print("x 37.5 to 42.5" in said, "on the first hole's centre, not its rim: %s" % said[-130:])
     call("undo")
     args = {"plane": "XZ", "offset": 50, "geometry": [{"circle": [40, 30, 1]}], "name": "Back"}
     call("create_sketch", args)
