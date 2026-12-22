@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """FORM > MODIFY with real clicks: the six most used tools, each from the ribbon with its picks made in
-the 3D view, its values typed, and OK. A box of 40 mm with 2 faces along each side: 26 points, 24 faces.
+the 3D view, its values typed, and OK. On a box of 40 mm with 2 faces along each side: 26 points, 24 faces.
 
 A  Insert Edge: the line round the middle (a double click picks its 8 edges), at 0.25: 32 faces, the
    new points 5 mm from it; Ctrl+Z takes it back.
-B  Bevel Edge: the same line with 2 segments: 40 faces; Esc leaves nothing; OK keeps it; Ctrl+Z.
+B  Bevel Edge: the same line with 2 segments: 40 faces; Esc leaves nothing; again,
+   with its own 1 segment, OK: 32 faces; Ctrl+Z.
 C  Crease: two edges.
 D  Delete with the key: the four faces of the lid; Fill Hole from one edge: 24 faces, closed again.
 E  Bridge: a face on the right side and the one beside it: refused in words, they touch. With one on
@@ -35,6 +36,17 @@ def message():
 
 def shown():
     return f.session().shown.cage
+
+
+def a_open():
+    h.ribbon("Create Form")
+
+
+def a_put():
+    """The box itself is not what is tried here (form_first and the CREATE scenarios make theirs)."""
+    from fission180 import form_cage
+
+    f.session().edit("Box", form_cage.box(40, 40, 40), {})
 
 
 def a_box():
@@ -96,7 +108,7 @@ def b_ok():
 
 
 def b_undo():
-    h.check("bevelled", sizes() == (42, 40) and f.cage().problems() == [], sizes())
+    h.check("bevelled", sizes() == (34, 32) and f.cage().problems() == [], sizes())
     i.undo()
 
 
@@ -189,12 +201,8 @@ def e_first():
     f.click("faces", f.nearest("faces", -10, -20, -10))
 
 
-def e_second():
-    h.check("one face on side one", len(f.panel().boxes["side one"]["faces"]) == 1, f.panel().boxes)
-    f.click("faces", f.nearest("faces", 20, -10, 10))  # (again: it goes; the far one stays)
-
-
 def e_ok():
+    h.check("one face on each side", [len(b["faces"]) for b in f.panel().boxes.values()] == [1, 1, 0])
     h.check("a tunnel is shown", len(shown().faces) == 26 and shown().is_closed(),
             (len(shown().faces), message(), f.panel().boxes))  # fmt: skip
     h.shot("bridge")
@@ -302,7 +310,7 @@ def g_solid():
 
 
 h.run("form_modify",
-      [i.new_design("FormModify"), *f.box(), a_box, a_loop, a_type, a_ok, a_undo, b_pick, b_segments, b_esc,
+      [i.new_design("FormModify"), a_open, a_put, a_box, a_loop, a_type, a_ok, a_undo, b_pick, b_segments, b_esc,
        b_again, b_ok, b_undo, c_pick, c_click, c_ok, d_lid, d_delete, d_fill, d_edge, d_ok, e_bridge, e_one,
-       e_two, e_touching, e_refused, e_front, e_first, e_second, e_ok, e_undo, f_point, f_clicks, f_ok, f_undo, g_finish, g_done, g_sheet,
+       e_two, e_touching, e_refused, e_front, e_first, e_ok, e_undo, f_point, f_clicks, f_ok, f_undo, g_finish, g_done, g_sheet,
        g_thicken, g_body, g_type, g_ok, g_end, g_solid], paced_by="state")  # fmt: skip

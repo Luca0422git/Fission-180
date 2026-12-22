@@ -730,12 +730,12 @@ class Entries(Case):
     def test_places_of_insert_point(self):
         """Without the order of the clicks: from an edge over a point to the next edge."""
         sheet = fc.sheet(40, 40, (4, 4))
-        picks = {"edges": [(6, 11), (8, 9)], "points": [7]}
+        picks = {"edges": [(6, 11), (8, 13)], "points": [7]}
         places = fm.places_in_order(sheet, picks)
-        self.assertEqual({places[0], places[2]}, {((6, 11), 0.5), ((8, 9), 0.5)})
+        self.assertEqual({places[0], places[2]}, {((6, 11), 0.5), ((8, 13), 0.5)})
         self.assertEqual(places[1][0][int(places[1][1])], 7)
-        clicked = [("edges", (8, 9), 0.25), ("points", 7, 0), ("edges", (6, 11), 0.5)]
-        self.assertEqual(fm.places_in_order(sheet, picks, clicked)[0], ((8, 9), 0.25))
+        clicked = [("edges", (8, 13), 0.25), ("points", 7, 0), ("edges", (6, 11), 0.5)]
+        self.assertEqual(fm.places_in_order(sheet, picks, clicked)[0], ((8, 13), 0.25))
 
     def test_curves_end_to_end(self):
         from fission180 import form_tools as ft
