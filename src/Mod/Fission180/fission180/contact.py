@@ -195,6 +195,10 @@ class _Skin:
         self.low, self.high = self.corners.min(axis=1), self.corners.max(axis=1)
         self.size = float(np.abs(self.corners).max()) * 1.7321 if len(corners) else 0.0
         self.inner = {}
+        low, high = self.low.min(axis=0), self.high.max(axis=0)
+        self.box = np.array(
+            [[(low, high)[i][0], (low, high)[j][1], (low, high)[k][2]] for i, j, k in np.ndindex(2, 2, 2)]
+        )
         middle = 0.5 * (self.corners.min(axis=(0, 1)) + self.corners.max(axis=(0, 1)))
         self.middle = App.Vector(*[float(c) for c in middle])
         self.radius = float(np.linalg.norm(self.corners - middle, axis=2).max())
@@ -227,6 +231,17 @@ class _Skin:
         self.flat_low = np.array([(b[0], b[1]) for b in boxes], dtype=float).reshape(-1, 2)
         self.flat_high = np.array([(b[2], b[3]) for b in boxes], dtype=float).reshape(-1, 2)
         self.up = np.array([(o.low, o.high) for o in self.outline], dtype=float).reshape(-1, 2)
+
+    def level_with(self, other):
+        """Whether anything of the two parts is at one height over the plane: the others slide
+        over each other for good."""
+        mine = [r for r in self.reach if r[1] - r[0] > 1e-6]
+        return any(
+            min(a[1], b[1]) - max(a[0], b[0]) > 1e-6
+            for b in other.reach
+            if b[1] - b[0] > 1e-6
+            for a in mine
+        )
 
     def shrunk(self, index):
         """(the face drawn a little into its part, how much), or None."""
@@ -308,6 +323,7 @@ class _Bump:
         self.one, self.other = one, other  # _Skin
         self.points = []  # (on part 1, on part 2, the way from 1 to 2, all in part 1's frame but
         #                   the second; the room there; the room that is kept)
+        self.seen = None  # (part 2 seen from part 1 when last looked at, what _look_at said)
         self.keep = {}  # (face, face) -> the room kept, less for faces that touched at first
 
 
@@ -341,7 +357,9 @@ class Bumpers:
         self.bumps = [
             _Bump(p, skins[p[0].Name], skins[p[1].Name])
             for p in watch.pairs
-            if p[0].Name in skins and p[1].Name in skins
+            if p[0].Name in skins
+            and p[1].Name in skins
+            and (self.plane is None or skins[p[0].Name].level_with(skins[p[1].Name]))
         ]
         # what is needed of all pairs at once: which parts, the room they had when last looked at,
         # and how far each part has gone since (its odometer): most of 10,000 pairs stay far apart
@@ -356,13 +374,15 @@ class Bumpers:
         self.busy = []
         self.room = 0.0  # how far things may go before any two that were far apart come near
         self.looks = 0
+        self.turn = 0  # (counts look and forget: what `rows` says changes with them)
 
     def __bool__(self):
         return bool(self.bumps)
 
     def forget(self):
-        for bump in self.busy:
-            bump.points = []
+        self.turn += 1
+        for bump in self.bumps:
+            bump.points, bump.seen = [], None
         self.busy = []
         self.had[:] = -float("inf")
 
@@ -400,6 +420,7 @@ class Bumpers:
     def look(self, poses):
         import numpy as np
 
+        self.turn += 1
         places = self.places(poses)
         for k, skin in enumerate(self.skins):
             now, was = places[skin.part.Name], self.last[k]
@@ -410,14 +431,25 @@ class Bumpers:
                 self.gone[k] += way + turned * skin.radius
             self.last[k] = App.Placement(now)
         gone = self.gone[self.first] + self.gone[self.second]
-        left = self.had - (gone - self.then)
+        # (at least as far apart as their boxes are now)
+        low, high = np.empty((len(self.skins), 3)), np.empty((len(self.skins), 3))
+        for k, skin in enumerate(self.skins):
+            m = _matrix(self.last[k])
+            corners = skin.box @ m[:3, :3].T + m[:3, 3]
+            low[k], high[k] = corners.min(axis=0), corners.max(axis=0)
+        one, other = self.first, self.second
+        apart = np.maximum(low[one] - high[other], low[other] - high[one]).max(axis=1, initial=0.0)
+        left = np.maximum(self.had - (gone - self.then), apart)
         near = np.nonzero(left <= self.near)[0]
         good, self.room = True, float(np.min(left, where=left > self.near, initial=np.inf))
         self.busy = []
         for k in near:
             bump = self.bumps[k]
             pa, pb = places[bump.pair[0].Name], places[bump.pair[1].Name]
-            fine, room = self._look_at(bump, pa.inverse() * pb)
+            rel = pa.inverse() * pb
+            if bump.seen is None or not joints.same_place(bump.seen[0], rel, 1e-9):
+                bump.seen = (rel, *self._look_at(bump, rel))
+            _rel, fine, room = bump.seen
             good = good and fine
             self.room = min(self.room, room)
             self.then[k] = gone[k]

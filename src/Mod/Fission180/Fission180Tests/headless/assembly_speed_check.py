@@ -128,6 +128,11 @@ def measure(kind, count, profile=False):
     check("%s: nothing came apart" % name, not joints.broken_joints(doc))
     timed("a drive", limits[3], lambda: joints.drive_until_contact(made[0], angle=10.0))
     timed("Undo", limits[2], doc.undo)
+    if kind == "robot":  # (Enable All Contact: up to 10,000 pairs of parts to keep apart)
+        joints.set_contact_mode(doc, "all")
+        drag = timed("opening a drag with contact", 3 * limits[0], lambda: Drag(arms[-1], tip))
+        timed("five moves with contact", 5 * 5 * limits[1], lambda: [drag.to(g) for g in goals[:5]])
+        joints.set_contact_mode(doc, "off")
     if profile:
         pstats.Stats(profiler).sort_stats("cumulative").print_stats(40)
 

@@ -2780,6 +2780,7 @@ def own_jcs1(joint):
 
 _LAST_GROUNDED = []  # the labels of the two grounded components a joint pulls at, if any
 _LAST_BROKEN = []  # labels of the joints the last solve could not satisfy
+_LAST_RIVALS = []  # labels of the joints those cannot hold together with, when known
 
 
 def satisfied(joint, tol=1e-4, lean=1e-6):
@@ -3220,23 +3221,69 @@ class _holding:
 def say_broken(labels):
     """What solve_message then names as fighting each other."""
     _LAST_BROKEN[:] = sorted(set(labels))
-    _LAST_GROUNDED[:] = []
+    _LAST_GROUNDED[:], _LAST_RIVALS[:] = [], []
+
+
+def _name_the_fight(doc, code):
+    """After a solve that failed, with every part where it was: which joints do not hold there,
+    and which others they cannot hold together with (solve_message)."""
+    from . import mechanism
+
+    try:
+        broken = [b for b in broken_joints(doc) if is_joint(b)]
+        if not broken:
+            return code
+        if code == -1:
+            _LAST_GROUNDED[:] = []
+        _LAST_BROKEN[:] = sorted({b.Label for b in broken})
+        _LAST_RIVALS[:] = [
+            "%s (locked)" % j.Label if is_locked(j) else j.Label
+            for j in mechanism.rivals(doc, broken)
+        ]
+        log("%s cannot hold with: %s" % (", ".join(_LAST_BROKEN), ", ".join(_LAST_RIVALS) or "?"))
+        return -2
+    except Exception as exc:
+        warn("joints: which fight: %s" % exc)
+        return code
+
+
+#: with more joints than this, joints that do not hold are brought together by our own solver
+#: first: FreeCAD's takes 10 s for 60 parts (minutes for 150) to say that they cannot hold, and
+#: the window stands still meanwhile
+SOLVER_LINKS = 16
 
 
 def solve(doc, keep=None, hold=None, quiet=False):
     """Put every component where its joints (_solve_joints) and tangent relationships
     (mechanism.settle) want it; 0 when that worked, see solve_message."""
+    _LAST_RIVALS[:] = []
     if _all_exact(doc):
         code = 0  # (FreeCAD's solver takes 2 s for 150 parts, to move nothing)
         _LAST_BROKEN[:] = []
     else:
-        code = _solve_joints(doc, keep, hold, quiet)
+        code = None
+        held = list(hold) if isinstance(hold, (list, tuple)) else [hold]
+        if keep is None and len(active_links(doc)) > SOLVER_LINKS:
+            from . import mechanism
+
+            _LAST_GROUNDED[:] = []
+            mended = mechanism.mend(doc, held=held)
+            code = 0 if mended else -2 if mended is False else None
+            if code == -2:
+                _LAST_BROKEN[:] = sorted({b.Label for b in broken_joints(doc)})
+                if not quiet:
+                    code = _name_the_fight(doc, code)
+                return code
+        if code is None:
+            code = _solve_joints(doc, keep, hold, quiet)
     if code in (-1, -2) and not quiet:
         from . import mechanism
 
         if mechanism.mend(doc):
             log("the joints hold now")
             code = 0
+        else:
+            code = _name_the_fight(doc, code)
     if code == 0:
         try:
             from . import mechanism, tangent
@@ -3385,7 +3432,7 @@ def solve_message(code):
             "browser > Unground From Parent." % tuple(_LAST_GROUNDED)
         )
     if code == -2:
-        return SOLVE_MESSAGES[-2] % core.fighting(_LAST_BROKEN)
+        return SOLVE_MESSAGES[-2] % core.fighting(_LAST_BROKEN, _LAST_RIVALS)
     return SOLVE_MESSAGES.get(code, "The solver could not place the components (code %s)." % code)
 
 

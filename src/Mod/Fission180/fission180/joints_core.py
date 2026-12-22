@@ -380,14 +380,60 @@ def past_limit(asked, limits, unit):
     )
 
 
-def fighting(names):
+def and_list(names, most=6):
+    """"A", "A and B", "A, B and C"; of a long list the first ones and how many more."""
+    names = list(names)
+    if len(names) > most:
+        names = names[: most - 1] + ["%d more" % (len(names) - most + 1)]
+    return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1])
+
+
+def fighting(names, against=()):
     """(who fights, what to do about it) of the joints the solver could not satisfy, in plain
-    words: for the message under a joint dialog (joints.solve_message)."""
+    words: for the message under a joint dialog (joints.solve_message). `against`: the joints
+    they cannot hold together with (mechanism.rivals), when that is known."""
     names = list(names) or ["a joint"]
-    if len(names) == 1:
-        return "%s fights the others" % names[0], "Change it"
-    who = "%s and %s" % (", ".join(names[:-1]), names[-1])
-    return "%s fight the others" % who, "Change one of them"
+    verb = "fights" if len(names) == 1 else "fight"
+    whom = and_list(against) if against else "the others"
+    advice = "Change it" if len(names) == 1 and not against else "Change one of them"
+    return "%s %s %s" % (and_list(names), verb, whom), advice
+
+
+def between(edges, start, end):
+    """The names of the edges [(name, a, b)] that lie on a way from `start` to `end` which
+    comes nowhere twice: the joints that hold two components to each other."""
+    near = {}
+    for k, (_name, a, b) in enumerate(edges):
+        if a != b:
+            near.setdefault(a, []).append((b, k))
+            near.setdefault(b, []).append((a, k))
+    near.setdefault(start, [])
+    near.setdefault(end, []).append((start, -1))  # (with it, those edges are one ring with it)
+    near[start].append((end, -1))
+    # Tarjan's blocks, from `start` through the edge -1 first
+    seen, low, stack = {start: 0, end: 1}, {start: 0, end: 1}, [-1]
+    way = [(end, -1, iter(near[end]))]
+    while way:
+        node, came, rest = way[-1]
+        for other, k in rest:
+            if k == came:
+                continue
+            if other not in seen:
+                seen[other] = low[other] = len(seen)
+                stack.append(k)
+                way.append((other, k, iter(near[other])))
+                break
+            if seen[other] < seen[node]:
+                stack.append(k)
+                low[node] = min(low[node], seen[other])
+        else:
+            way.pop()
+            if way and low[node] >= seen[way[-1][0]]:
+                while stack.pop() != came:  # (a block that hangs on one component: no way)
+                    pass
+            elif way:
+                low[way[-1][0]] = min(low[way[-1][0]], low[node])
+    return [edges[k][0] for k in sorted(set(stack)) if k >= 0]
 
 
 def normalize_limits(limits):

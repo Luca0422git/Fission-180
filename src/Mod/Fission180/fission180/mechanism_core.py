@@ -128,12 +128,14 @@ class Link:
 class State:
     """Where a mechanism stands for one set of unknowns."""
 
-    __slots__ = ("q", "balls", "poses", "twists", "closures")
+    __slots__ = ("q", "balls", "poses", "twists", "closures", "named", "bumps")
 
     def __init__(self, q, balls):
         self.q = q
         self.balls = balls
         self.closures = None  # (what must hold there, worked out once)
+        self.named = None  # (Mechanism.poses)
+        self.bumps = None  # (Mechanism._bumps: after which look, what it said)
 
 
 class Mechanism:
@@ -347,7 +349,10 @@ class Mechanism:
         return self.state.twists[self.index[body]]
 
     def poses(self, state=None):
-        return {b: (state or self.state).poses[i] for b, i in self.index.items()}
+        state = state or self.state
+        if state.named is None:  # (one dict for each state: it is known by what it is)
+            state.named = {b: state.poses[i] for b, i in self.index.items()}
+        return state.named
 
     @staticmethod
     def _speed(twist, point):
@@ -508,12 +513,15 @@ class Mechanism:
         """[(row, room left, which pair)] of the parts close to each other."""
         if self.bumpers is None:
             return []
+        if state.bumps is not None and state.bumps[0] == self.bumpers.turn:
+            return state.bumps[1]
         out = []
         for room, one, other, point, normal, pair in self.bumpers.rows(self.poses(state)):
             if one in self.index and other in self.index:
                 ta, tb = state.twists[self.index[one]], state.twists[self.index[other]]
                 row = normal @ (self._speed(tb, point) - self._speed(ta, point))
                 out.append((row, room, pair))
+        state.bumps = (self.bumpers.turn, out)
         return out
 
     def _at_bounds(self, state, tol=1e-9):
