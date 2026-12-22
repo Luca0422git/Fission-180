@@ -117,8 +117,8 @@ def called(params):
     name, args = params.get("name"), params.get("arguments", {})
     if name == core_set.CALL and isinstance(args, dict):
         inner = args.get("tool", args.get("name"))
-        return inner, args.get("arguments", {})
-    return name, args
+        return catalog.registry.bare(inner), args.get("arguments", {})
+    return catalog.registry.bare(name), args
 
 
 def _client_elicits(capabilities):

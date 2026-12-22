@@ -118,6 +118,10 @@ MEANS = {
     "properties": ("set",),
     "text": ("request",),
     "goal": ("request",),
+    "uri": ("path",),
+    "url": ("path",),
+    "document": ("path",),
+    "file": ("path",),
 }
 # where one of MEANS' readings is wrong for a tool: (tool, argument) -> never read
 NOT_FOR = {
@@ -886,7 +890,10 @@ def _run_steps(args, _notes):
 def _one_step(step):
     if not isinstance(step, dict):
         return step
-    out = dict(step)
+    out = {registry.bare(k): v for k, v in step.items()}
+    for key in ("tool", "name"):
+        if key in out:
+            out[key] = registry.bare(out[key])
     if "tool" not in out:
         if len(out) == 1 and next(iter(out)) in registry.BY_NAME:
             tool, given = next(iter(out.items()))
@@ -942,7 +949,14 @@ def _create_sketch(args, _notes):
     return dict({k: v for k, v in args.items() if k != "plane"}, on=plane)
 
 
+def _tool_named(args, _notes):
+    """The tool a call asks about, as an AI app names it (mcp__fission180__hole)."""
+    return {k: registry.bare(v) if k in ("tool", "topic") else v for k, v in args.items()}
+
+
 BEFORE = {
+    "get_help": _tool_named,
+    "examples_search": _tool_named,
     "create_sketch": _create_sketch,
     "joint": _joint,
     "as_built_joint": _joint,

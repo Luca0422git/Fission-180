@@ -185,7 +185,7 @@ AI_TOOLS_TO_COME = ()
 
 def tool(name):
     """The tool's entry for this name, or None."""
-    return registry.BY_NAME.get(name)
+    return registry.BY_NAME.get(registry.bare(name))
 
 
 def is_read_only(name):
