@@ -11,8 +11,6 @@ the tolerance."""
 import math
 
 import numpy as np
-import Part
-from FreeCAD import Vector
 
 from . import form_cage as fc, form_create, form_modify_base as base, form_subdiv as fs
 from . import form_utilities as tools
@@ -201,7 +199,7 @@ class _Layout:
         return [want[self.root(e)] for e in range(len(self.edges))]
 
     def _flat(self, f):
-        return isinstance(self.faces[f].Surface, Part.Plane)
+        return self.faces[f].Surface.TypeId == "Part::GeomPlane"
 
     def _is_sharp(self, e):
         there = self.around[e]
@@ -523,6 +521,9 @@ def _cells(spots, loops, edge_of):
 def _off(cage, source, faces, tolerance):
     """(the largest distance from the form's surface to the body, looked at between its corners, the
     faces where it is above the tolerance)."""
+    import Part
+    from FreeCAD import Vector
+
     made = fs.Refined(cage, 2)
     first = {}
     for q, f in zip(made.quads.tolist(), made.source.tolist()):
