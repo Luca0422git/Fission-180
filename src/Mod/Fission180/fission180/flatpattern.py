@@ -528,6 +528,15 @@ def create(body, face, name="FlatPattern"):
     return obj
 
 
+def set_face(fp, face):
+    """Lay the flat pattern from another face 'FaceN' of its body (raises FlatPatternError, and
+    nothing changed)."""
+    check_face(fp.Body, face)
+    fp.Face = face
+    fp.FaceMemo = json.dumps(face_memo(folded_shape(fp.Body).getElement(face)))
+    fp.recompute()
+
+
 def line_kinds(fp):
     """'up' / 'down' / 'extent' of the bend lines drawn after the flat solid's edges, in
     the order execute() adds them."""

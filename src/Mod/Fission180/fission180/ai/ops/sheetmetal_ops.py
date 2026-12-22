@@ -155,6 +155,7 @@ def _read_length(doc):
 def op_sf_sheet_rule(self, step):
     from fission180 import sheetmetal
     from fission180 import sheetmetal_core as core
+    from fission180 import sheetmetal_formulas as formulas
     from fission180 import sheetmetal_rules as rules
 
     where = "sf_sheet_rule %r" % step["name"]
@@ -181,6 +182,9 @@ def op_sf_sheet_rule(self, step):
     try:
         for key, value in changes.items():
             if key in core.LENGTH_FIELDS:
+                formulas.forget(rule, key)
+                if isinstance(value, str) and formulas.put(self.doc, rule, key, value):
+                    continue  # (a parameter of the design: the rule follows it)
                 value = core.rule_text(value, rule["units"], _read_length(self.doc))
             rule[key] = value if isinstance(value, str) else repr(float(value))
         sheetmetal.save_rule(self.doc, rule)

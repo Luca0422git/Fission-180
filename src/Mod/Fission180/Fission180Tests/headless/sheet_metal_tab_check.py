@@ -868,13 +868,163 @@ def two_radii_converted():
            "three parts converted keep their own bend radius: %s, rules %s" % (found, names))
 
 
+def lid_from_either_side():
+    """A shoe box lid laid flat from its outside came out with side walls 121.39 mm wide, from its
+    inside 119.39 (an agent's box, 2026-12-22); get_step did not say which face it lay on, and the
+    flat was deleted and made again to change it."""
+    from fission180 import flatpattern
+
+    _call("create_sketch", plane="XY", offset=40.2, geometry=[{"center_rect": [0, 0, 122.8, 82.8]}])
+    _call("flange", kind="base", profile="Sketch1")
+    _call("flange", kind="edge", height=12, datum="outer", position="inside",
+          edges={"type": "line", "at": {"axis": "z", "value": "min"}, "count": 4})
+    top = {"type": "plane", "normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}
+    under = dict(top, normal=[0, 0, -1])
+
+    def walls():
+        """The widths of the four side walls at their free ends."""
+        flat = flatpattern.flat_solid(flatpattern.all_of(_doc())[0])
+        box = flat.BoundBox
+        return sorted(round(e.Length, 4) for e in flat.Edges if len(e.Vertexes) == 2 and any(
+            all(abs(getattr(v, axis) - at) < 1e-6 for v in e.Vertexes) for axis, at in (
+                ("X", box.XMin), ("X", box.XMax), ("Y", box.YMin), ("Y", box.YMax)))
+            and abs(e.Vertexes[0].Z) < 1e-6 and abs(e.Vertexes[1].Z) < 1e-6)
+
+    sizes = [_flat(face) for face in (top, under)]
+    bend = math.pi / 2 * 1.44
+    want = (82.8 - 4 + 2 * bend + 20, 122.8 - 4 + 2 * bend + 20, 4)
+    _print(all(all(abs(a - b) < 1e-3 for a, b in zip(got, want)) for got in sizes),
+           "a lid laid flat from either side: %s (by hand %s)" % (sizes, want))
+    _call("get_step", step="FlatPattern1")
+    face = _data().get("definition", {}).get("face", {})
+    _print(face.get("normal") == [0, 0, -1] and bool(face.get("pick")),
+           "...get_step says the face: %s" % face)
+    inside = walls()
+    ok = _call("edit_step", step="FlatPattern1", set={"face": top})
+    _print(ok is not None and walls() == inside and len(inside) == 4,
+           "...laid from the other side by edit_step: walls %s, %s" % (walls(), inside))
+    _call("edit_step", step="FlatPattern1", set={"face": face["pick"]})
+    _call("get_step", step="FlatPattern1")
+    _print(_data()["definition"]["face"]["normal"] == [0, 0, -1], "...and back, by what it said")
+    _call("undo")
+    _call("get_step", step="FlatPattern1")
+    _print(_data()["definition"]["face"]["normal"] == [0, 0, 1], "...one Undo step")
+    ok = _call("edit_step", step="FlatPattern1", set={"height": 3})
+    _print(ok is None and "face" in _state["text"], "...what it takes: %s" % _state["text"][:90])
+    _call("edit_step", step="FlatPattern1", set={"face": dict(top, normal=[1, 0, 0], at={
+        "axis": "x", "value": "max"})})
+    side = [round(v, 3) for v in _data()["flat_size_mm"]]
+    _print(sorted(side) == [round(v, 3) for v in want[:2]], "...from a side wall: %s" % side)
+
+
+def rule_follows_a_parameter():
+    """A parameter's name given as a rule's thickness was worked out once: the parameter changed,
+    the sheet stayed 1 mm (an agent's box with a lid, 2026-12-22)."""
+    from fission180 import parameters, params_recompute, sheetmetal, sheetmetal_rules
+
+    def rule(**fields):
+        return _call("sheet_metal_rule", rule="Steel (mm)", set=fields)
+
+    def tray(flange):
+        """The tray's volume with `sheet` thick walls, its bend radius and gap as given."""
+        _doc().recompute()
+        return _shape().Volume if flange else None
+
+    _call("set_parameter", parameters={"sheet": 1, "gap": 0.5})
+    _call("sheet_metal_rule", rule="Steel (mm)", active=True)
+    _plate()
+    _edge((50, 0, 1), (0, 30, 1), height=15)
+    one = tray(True)
+    rule(thickness="sheet", miter_gap="gap * 2")
+    _print(_data()["rule"]["thickness"] == "sheet" and _data()["rule"]["in_mm"]["thickness"] == 1,
+           "a rule's thickness is a parameter: %s" % _data()["rule"]["thickness"])
+    _near("...the same part so far", tray(True), one, 1e-6)
+    _call("set_parameter", name="sheet", value=2)
+    two = tray(True)
+    _print(_errors() == [] and two > one * 1.9, "...2 mm: %.4f, %s" % (two, _errors()))
+    _call("undo")
+    _near("...undone", tray(True), one, 1e-6)
+    _call("set_parameter", name="sheet", value=2)
+    _call("set_parameter", name="gap", value=1)
+    held = sheetmetal.rule_for_body(sheetmetal.sheet_metal_bodies(_doc())[0])
+    _print((held["thickness"], held["miter_gap"]) == (2, 2), "...the gap follows its own")
+    wide = tray(True)
+    # the same with plain numbers
+    rule(thickness=2, miter_gap=1)
+    _near("...as with plain numbers", two, tray(True), 1e-6)
+    left = [p for p in sheetmetal.rules_object(_doc()).PropertiesList
+            if p.endswith(("_thickness", "_miter_gap"))]
+    _print(not left and not parameters.users_of(_doc(), "sheet"),
+           "...a number put in ends it: %s" % left)
+    rule(miter_gap=2)
+    _near("...and the gap", wide, tray(True), 1e-6)
+    # renamed (the parameter, and the rule), saved, opened again
+    rule(thickness="sheet / 2")
+    parameters.rename_user(_doc(), "sheet", "steel")
+    own = sheetmetal.find_rule(_doc(), "Steel (mm)")
+    sheetmetal_rules.save_design_rule(_doc(), dict(own, name="Mine"), old_name="Steel (mm)")
+    path = os.path.join(tempfile.mkdtemp(prefix="sm_rule_"), "rule.FCStd")
+    _call("save_as", path=path)
+    _call("close_design")
+    _call("open_design", path=path)
+    _call("set_parameter", name="steel", value=3)
+    _call("sheet_metal_rule", rule="Mine", active=True)
+    found = _data()["rule"]
+    _print(found["thickness"].replace(" ", "") == "steel/2" and found["in_mm"]["thickness"] == 1.5
+           and _errors() == [], "...renamed, saved and opened: %s" % found["thickness"])
+    _near("...the sheet too", min(e.Length for e in _shape().Edges
+                                  if abs(e.tangentAt(e.FirstParameter).z) > 0.999), 1.5, 1e-6)
+    # what cannot be followed is refused with the reason
+    ok = _call("sheet_metal_rule", rule="Mine", set={"miter_gap": "Thickness * 2 + gap"})
+    _print(ok is None and "both Thickness and a parameter" in _state["text"],
+           "...Thickness and a parameter in one: %s" % _state["text"][:120])
+    ok = _call("sheet_metal_rule", rule="Mine", set={"thickness": "shet"})
+    _print(ok is None and "shet" in _state["text"], "...no such name: %s" % _state["text"][:120])
+    # a bend in a part made sheet metal, with no flange that brings the rule in
+    _call("new_design")
+    _call("set_parameter", parameters={"bend_r": 1})
+    _call("extrude", profile=_sketch({"rect": [0, 0, 60, 20]}), distance=1)
+    _call("convert_to_sheet_metal", face=BOTTOM)
+    name = sheetmetal.body_rule_name(sheetmetal.sheet_metal_bodies(_doc())[0])
+    _call("sheet_metal_rule", rule=name, set={"bend_radius": "bend_r"})
+    line = _sketch({"line": [30, -5, 30, 25]}, offset=1)
+    _call("bend", lines=line, stationary=[5, 10, 1])
+    parameters.set_user(_doc(), "bend_r", "4 mm")
+    params_recompute.settle(_doc())  # (the window does, before each recompute)
+    _doc().recompute()
+    radii = sorted({round(f.Surface.Radius, 6) for f in _shape().Faces
+                    if hasattr(f.Surface, "Radius")})
+    _print(radii == [4, 5], "...a bend with no flange before it: %s" % radii)
+
+
+def plastic_rule_follows_a_parameter():
+    """The same for a plastic rule's wall thickness."""
+    from fission180 import parameters, params_recompute, plastic
+
+    _call("set_parameter", parameters={"wall": 2})
+    _call("plastic_rule", rule="ABS 2 mm", set={"thickness": "wall"})
+    row = _data()["rule"]
+    _print((row["thickness"], row["values"]["thickness"]) == ("wall", 2),
+           "a plastic rule's thickness is a parameter: %s" % row["thickness"])
+    _call("extrude", profile=_sketch({"rect": [0, 0, 60, 40]}), distance=20)
+    _call("shell", faces={"normal": [0, 0, 1], "count": 1}, thickness=2)
+    body = [o for o in _doc().Objects if o.TypeId == "PartDesign::Body"][0]
+    plastic.remember_links(body.Tip, "shell", body)  # (the dialog's OK does)
+    parameters.set_user(_doc(), "wall", "3 mm")
+    params_recompute.settle(_doc())
+    _doc().recompute()
+    _print(plastic.rule_for_body(body)["thickness"] == 3, "...3 mm: the rule follows")
+    _near("...and the shell made with it", _shape().Volume, 60 * 40 * 20 - 54 * 34 * 17, 1e-3)
+
+
 CASES = [corner_closure_picks, steps_in_between, trimmed_edge_again, its_own_wall_gone,
          copies_are_sheet_metal, pockets_in_the_flat, pocket_unfolded_and_refolded,
          plate_of_holes, why_it_is_no_sheet, flange_in_a_notch, hem_in_a_notch,
          one_boss_on_a_big_plate, saved_before_the_reliefs, many_flanges_at_once,
          every_face_free_form, mirrored_component, flat_folds_back, no_teeth_in_a_corner,
          later_steps_follow_a_corner, flat_says_what_is_wrong, sketch_on_the_far_side,
-         two_radii_converted]
+         two_radii_converted, rule_follows_a_parameter,
+         plastic_rule_follows_a_parameter, lid_from_either_side]
 
 
 def main():

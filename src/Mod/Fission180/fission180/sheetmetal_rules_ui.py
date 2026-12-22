@@ -16,6 +16,7 @@ import FreeCADGui as Gui
 
 from . import log, sheetmetal, ui_icon, ui_icon_path, warn
 from . import sheetmetal_core as core
+from . import sheetmetal_formulas as formulas
 from . import sheetmetal_rules as rules
 from .compat import QtCore, QtWidgets
 from . import layout_items
@@ -302,8 +303,8 @@ class RulesDialog(QtWidgets.QDialog):
                     widget = QtWidgets.QLineEdit()
                     if kind == "length":
                         widget.setToolTip(
-                            "A number in the rule's units, or an expression in Thickness "
-                            "(Thickness * 2)"
+                            "A number in the rule's units, a formula in Thickness "
+                            "(Thickness * 2), or a parameter of the design"
                         )
                 if key == "k_factor":
                     widget.setToolTip("K = where the neutral layer lies: its offset ÷ thickness")
@@ -415,6 +416,10 @@ class RulesDialog(QtWidgets.QDialog):
                 rule[field] = widget.currentData()
             elif kind == "length":
                 try:
+                    if self.editing[0] == "design" and formulas.put(
+                        self.doc, rule, field, widget.text()
+                    ):
+                        continue  # (a parameter of the design: the rule follows it)
                     rule[field] = core.parse_length(widget.text(), units)
                 except ValueError as exc:
                     raise ValueError("%s: %s" % (LABELS[field], exc))
