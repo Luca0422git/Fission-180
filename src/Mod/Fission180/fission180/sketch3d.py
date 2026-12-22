@@ -496,6 +496,9 @@ def remove_curves(obj, owners, keep_empty=False):
     owners = set(owners)
     arcs = list(getattr(obj, ARCS, []) or [])
     lone = list(getattr(obj, LONE, []) or [])
+    asked = len(owners)
+    owners |= set(constrain.corners_gone(obj, owners))
+    corners = len(owners) - asked
     before = len(obj.Lines) // 2 + len(obj.Splines) + len(arcs) + len(lone)
     count = len(obj.Points)
     kept, lines, splines, new_arcs, new_lone = core.without(
@@ -507,7 +510,7 @@ def remove_curves(obj, owners, keep_empty=False):
         owners,
         constrain.handle_points(obj, {n for kind, n in owners if kind == "spline"}),
     )
-    gone = before - (len(lines) // 2 + len(splines) + len(new_arcs) + len(new_lone))
+    gone = before - (len(lines) // 2 + len(splines) + len(new_arcs) + len(new_lone)) - corners
     if not gone:
         return 0
     if not lines and not splines and not new_arcs and not new_lone and not keep_empty:

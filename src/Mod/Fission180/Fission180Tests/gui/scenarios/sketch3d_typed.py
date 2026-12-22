@@ -83,6 +83,10 @@ def a_enter():
 
 
 def b_d():
+    palette = st.session().palette
+    palette._refresh_freedom()
+    h.check("A the palette: nothing left", palette.freedom.text() == "Fully constrained",
+            palette.freedom.text())
     h.check("A Enter ended the tool", st.tool() is None, st.tool_title())
     h.press("d")
 
@@ -167,6 +171,10 @@ def f_to():
 def f_enter():
     h.check("F a third line", len(t3.curves().Lines) == 6, list(t3.curves().Lines))
     h.check("F nothing typed: nothing holds it", len(t3.cons()) == 4, t3.cons())
+    palette = st.session().palette
+    palette._refresh_freedom()
+    h.check("F the palette: its end is free", palette.freedom.text() == "3 left to define",
+            palette.freedom.text())
     st.enter()
 
 

@@ -183,7 +183,7 @@ class Marks:
     def _dimension(self, obj, m, c, number, rgb, v):
         coin = self.coin
         lines, at, _middle = solver.layout(m, c)
-        self._lines(lines, rgb)
+        self._lines(lines, rgb, 1.0)
         text = constrain.value_words(obj, c)
         if c.kind == solver.RADIUS:
             text = "R" + text
@@ -193,6 +193,8 @@ class Marks:
             text = "fx: " + text
         if c.driven:
             text = "(%s)" % text
+        half = max(12.0, len(text) * CHAR_PX / 2 + 4)
+        at = self._beside(v, lines[0], at, half)
         sep = coin.SoSeparator()
         colour = coin.SoBaseColor()
         colour.rgb.setValue(*rgb)
@@ -207,7 +209,21 @@ class Marks:
         for node in (colour, move, font, words):
             sep.addChild(node)
         self.content.addChild(sep)
-        self.spots.append((number, "text", at, max(12.0, len(text) * CHAR_PX / 2 + 4)))
+        self.spots.append((number, "text", at, half))
+
+    def _beside(self, v, line, at, half):
+        """The text's place beside its dimension line as seen, not across it."""
+        a, b = v.screen(line[0]), v.screen(line[-1])
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(dx, dy)
+        if n < 1.0:
+            return at
+        nx, ny = -dy / n, dx / n  # square to the line on the screen (y down)
+        if ny > 1e-6 or (abs(ny) <= 1e-6 and nx < 0):
+            nx, ny = -nx, -ny  # above it, or to its right
+        away = abs(nx) * half * 0.9 + abs(ny) * TEXT_PX * 0.55 + 2
+        right, up, mm = v.facing(at)
+        return core.add(at, core.add(core.mul(right, nx * away * mm), core.mul(up, -ny * away * mm)))
 
     def _sign(self, m, c, number, chosen, v, beside):
         from .sketch_right_angles import RightAngleMarks

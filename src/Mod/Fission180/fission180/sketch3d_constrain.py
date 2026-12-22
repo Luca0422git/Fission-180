@@ -713,10 +713,50 @@ def freedom(obj):
     return solver.freedom(model(obj, sketch_companions.owner(obj), current(obj)))
 
 
+def freedom_of(sketch):
+    """How many ways a sketch's 3D curves can still move, or None when it has none (the
+    palette's "left to define" and the padlock ask often: the last answer is kept)."""
+    from . import sketch3d
+
+    try:
+        obj = sketch3d.curves_of(sketch)
+        if obj is None or not (obj.Lines or obj.Splines or getattr(obj, sketch3d.ARCS, None)):
+            return None
+        points = sketch3d.resolved_points(obj, sketch)
+        m = model(obj, sketch, points)
+        key = _key(obj, points, m)
+        kept = getattr(obj.Proxy, "free_as", None)
+        if kept is None or kept[0] != key:
+            kept = obj.Proxy.free_as = (key, solver.freedom(m))
+        return kept[1]
+    except Exception as exc:
+        warn("3D Sketch: %s" % exc)
+        return None
+
+
 # -- curves that go --------------------------------------------------------------------------------
 def handle_points(obj, dropped_splines=()):
     """The points of the handles whose spline stays."""
     return [p for s, _at, p in handles(obj) if s not in dropped_splines]
+
+
+def corners_gone(obj, owners):
+    """[("point", number)] of the lone points that were only there for the curves `owners` that
+    go: a fillet's corner, when both its lines go."""
+    from . import sketch3d
+
+    lone = list(getattr(obj, sketch3d.LONE, []) or [])
+    going = {"%s%d" % ({"line": "l", "arc": "a", "spline": "s"}.get(k, "?"), n) for k, n in owners}
+    out = []
+    for number, i in enumerate(lone):
+        own = [
+            c
+            for c in constraints(obj)
+            if c is not None and c.kind == solver.COINCIDENT and c.refs[0] == "p%d" % i
+        ]
+        if own and all(going & set(c.refs) for c in own):
+            out.append(("point", number))
+    return out
 
 
 def renumbered(obj, kept, owners):

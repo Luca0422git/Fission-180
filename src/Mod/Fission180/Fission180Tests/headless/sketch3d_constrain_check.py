@@ -174,6 +174,13 @@ def one_to_five(doc):
     check("5 the others stay", near(pts(sketch)[0], last[0]) and "Length3" in obj.PropertiesList)
     check("5 what named it is gone", "Length2" not in obj.PropertiesList or any(
         "Length2" in t for t in left), left)
+    check("5 the fillet's corner stays on the other line", len(obj.LonePoints) == 1)
+    doc.openTransaction("y")
+    sketch3d.remove_curves(obj, [("line", 0), ("arc", 0)])
+    doc.commitTransaction()
+    check("5 it goes with the last of its lines", not list(obj.LonePoints), list(obj.LonePoints))
+    check("5 one line and its two points are left", len(obj.Points) == 2, list(obj.Points))
+    doc.undo()
     doc.undo()
     doc.recompute()
     check("5 undone", len(obj.Shape.Edges) == 4 and len(con.texts(obj)) > len(left))
