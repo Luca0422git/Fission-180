@@ -116,6 +116,81 @@ def three_rails():
     d.close()
 
 
+def _dome(d, angles, tip=20.0):
+    """A circle r 20 on XY, a point at z `tip` and quarter ellipses up to it at `angles`."""
+    d("sf_curves", id="c", plane="XY", curves=[{"circle": [0, 0, 20]}])
+    d.doc.addObject("Part::Vertex", "Tip").Placement.Base = V(0, 0, tip)
+    d.doc.recompute()
+    rails = []
+    for k, a in enumerate(angles):
+        out = V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
+        points = [out * (20 * math.cos(math.radians(t))) + V(0, 0, tip * math.sin(math.radians(t)))
+                  for t in range(0, 91)]
+        curve = Part.BSplineCurve()
+        curve.interpolate(points, InitialTangent=V(0, 0, 1), FinalTangent=out * -1.0)
+        rail = d.doc.addObject("Part::Feature", "Rail%d" % k)
+        rail.Shape = curve.toShape()
+        rails.append((rail, "Edge1"))
+    sketch = d.builder.objects["c"]
+    return [(sketch, ""), (d.doc.getObject("Tip"), "Vertex1")], rails
+
+
+def rails_to_a_point():
+    """Rails that come together in a point: a dome is half a ball, 2 / 3 pi r^3, whichever way
+    round it is lofted and with two, three or four rails."""
+    from fission180 import loft
+
+    ball = 2.0 / 3.0 * math.pi * 20.0**3
+    for angles in ((0, 180), (0, 120, 240), (0, 90, 180, 270)):
+        for turned in (False, True):
+            d = Design("Dome")
+            profiles, rails = _dome(d, angles)
+            name = "%d rails to a point%s" % (len(angles), ", from it" if turned else "")
+            s = loft.tool_shape(profiles[::-1] if turned else profiles, rails, [], {"guide": "rails"})
+            _print(s.isValid() and len(s.Solids) == 1, "%s: a valid solid" % name)
+            near(s.Volume, ball, 2e-4, "%s: half a ball" % name)
+            if not turned:
+                from fission180 import surface, surface_geom
+
+                circle = profiles[0][0].Shape.Wires[0]
+                paths = surface.rail_paths([r.Shape.Edges[0] for r, _n in rails])
+                skin = surface_geom.loft_surface([circle, Part.Vertex(0, 0, 20)], {}, paths)
+                near(skin.Area, 2 * math.pi * 400, 2e-3, "%s: the surface loft" % name)
+            d.close()
+    d = Design("DomeOff")
+    profiles, rails = _dome(d, (0, 180))
+    d.doc.getObject("Tip").Placement.Base = V(0, 0, 25)
+    d.doc.recompute()
+    why = ""
+    try:
+        loft.tool_shape(profiles, rails, [], {"guide": "rails"})
+    except loft.LoftError as exc:
+        why = str(exc)
+    _print("does not reach the point" in why, "a rail that misses the point: %s" % why)
+    d.close()
+
+
+def one_and_two_rails_that_turn():
+    """A square turned a quarter round between two arcs, r 20 and r 30: 100 x 25 x pi / 2. With
+    the rules (and in designs) from before it stays the 3889 it was."""
+    turn = 2500 * math.pi / 2
+    for rules, want, tol in ((None, turn, 1e-5), (10, 3889.0, 1e-3)):
+        d = Design("Turning", rules)
+        d("sketch", id="s1", plane="XY", geometry=[{"rect": [20, -5, 30, 5]}])
+        d("sketch", id="s2", plane="YZ", geometry=[{"rect": [-5, 20, 5, 30]}])
+        d("sf_curves", id="r", plane="XZ",
+          curves=[{"arc": [0, 0, 30, 0, 90]}, {"arc": [0, 0, 20, 0, 90]}])
+        rails = [{"sketch": "r", "at": [a, a]} for a in (30 / math.sqrt(2), 20 / math.sqrt(2))]
+        step = d("sf_loft", id="l", profiles=[{"profile": "s1"}, {"profile": "s2"}], rails=rails)
+        name = "two rails that turn, rules %s" % (rules or "now")
+        near(solid_of(step).Volume, want, tol, name)
+        one = d("sf_surface", id="w", kind="loft", refs2=rails,
+                refs=[{"sketch": "s1"}, {"sketch": "s2"}])
+        near(one.Shape.Area, 40 * 25 * math.pi / 2, 1e-5 if rules is None else 0.02,
+             "%s: the surface loft's area" % name)
+        d.close()
+
+
 def rails_edit_and_reopen():
     from fission180 import loft
 
@@ -919,6 +994,8 @@ CASES = (
     patch_curvature_with_a_weight,
     patch_weight_refused,
     three_rails,
+    rails_to_a_point,
+    one_and_two_rails_that_turn,
     rails_edit_and_reopen,
     rails_refused,
     closed_with_guides,

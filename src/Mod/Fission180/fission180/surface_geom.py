@@ -1286,6 +1286,7 @@ def loft_surface(items, options, rails=None, centerline=None, profiles=None):
     _check_loft_items(items, closed)
     if (
         (guide_rails and len(rails) > 2)
+        or (guide_rails and (o.get("fine_rails") or any(s.ShapeType == "Vertex" for s in items)))
         or any(s is not None for s in o.get("start_points") or [])
         or (closed and (guide_rails or guide_line or o.get("smooth_close")))
     ):
@@ -1348,6 +1349,9 @@ def _loft_skin(items, o, rails, centerline, profiles):
 
     closed = bool(o.get("closed"))
     ends = None
+    tips = [s.Point for s in items if s.ShapeType == "Vertex"]
+    if rails and tips:
+        rails = loft_skin.split_at_points(rails, tips)
     try:
         if loft_ends.active(o):
             if profiles is None or len(profiles) != len(items):

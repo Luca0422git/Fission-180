@@ -31,6 +31,7 @@ STEP = math.radians(6.0)  # a curve gets a knot at least every 6 degrees of its 
 LONG_STEP = math.radians(5.0)  # and the loft a section every 5 degrees of a rail's turn
 STATIONS = 14  # sections between two profiles, at least
 MAX_STATIONS = 60
+TIP_STATIONS = 30  # between a profile and the point the loft comes together in
 TOUCH = 1e-3  # a rail this near (x the profile's size) touches it
 
 
@@ -325,6 +326,22 @@ def _crossings(path, point, normal, lo, hi, count=16):
     return found
 
 
+def split_at_points(paths, points):
+    """The rails of a loft to a point: a curve that runs up to the point and down the other
+    side (two rails joined smoothly there, or one arc drawn over it) is two rails."""
+    for point in points:
+        found = []
+        for path in paths:
+            s = 0.0 if path.closed else path.length_at(point)
+            on = (path.point_at(s) - point).Length < TOUCH * max(1.0, path.length)
+            if on and 1e-6 * path.length < s < (1.0 - 1e-6) * path.length:
+                found += [path.sub(0.0, s), path.sub(s, path.length)]
+            else:
+                found.append(path)
+        paths = found
+    return paths
+
+
 class Rail:
     """A rail and where it touches every profile: `shares` on the outlines, `lengths` along the
     rail (growing; on a closed loft one more: the first profile again, once round)."""
@@ -351,8 +368,16 @@ class Rail:
         self.shares, self.points, self.lengths = [], [], []
         wire = self.path.wire()
         for i, p in enumerate(profiles):
-            if p.path is None:
-                raise SkinError("Rails need profiles with an area at both ends (no points).")
+            if p.path is None:  # a point the loft comes together in: the rail runs into it
+                s = self.path.length_at(p.point)
+                if (self.path.point_at(s) - p.point).Length > TOUCH * max(1.0, self.path.length):
+                    raise SkinError(
+                        "%s does not reach the point of the loft. A rail must run through every "
+                        "profile." % self.name
+                    )
+                self.points.append(p.point)
+                self.lengths.append(s)
+                continue
             try:
                 gap, pairs, _info = wire.distToShape(p.path.wire())
             except Exception:
@@ -524,7 +549,7 @@ def rail_sections(profiles, skin, rails, closed):
     order = [i % count for i in range(spans + 1)]
     rows = [skin.rows[i] for i in order]
     touch = [[_tuple(r.points[i]) for r in rails] for i in order]
-    normals = [_way(profiles[i], rails, i) for i in order]
+    normals = [_way(profiles, rails, i) for i in order]
     middles = [_tuple(profiles[i].center) for i in order]
     turns = [
         core.Turn(normals[i], normals[i + 1], middles[i], middles[i + 1]) for i in range(spans)
@@ -546,8 +571,13 @@ def rail_sections(profiles, skin, rails, closed):
         sections.append(Section(vs[i], rows[i], i))
         bend = max(r.turn(r.lengths[i], r.lengths[i + 1]) for r in rails)
         extra = min(MAX_STATIONS, max(STATIONS, int(math.ceil(bend / LONG_STEP)) - 1))
+        tip = profiles[order[i]].path is None or profiles[order[i + 1]].path is None
+        if tip:
+            extra = max(extra, TIP_STATIONS)
         for k in range(1, extra + 1):
             t = k / float(extra + 1)
+            if tip:
+                t = _tip_share(rails[0], i, t, turn)
             middle, normal = turn.middle(t), turn.normal(t)
             there, along = _on_rails(rails, i, t, middle, normal)
             line = _unflat(base.at(vs[i] + along))
@@ -555,7 +585,7 @@ def rail_sections(profiles, skin, rails, closed):
                 line = [before.vector(p, 1.0) for p in line]
             line = [core.add(middle, turn.vector(p, t)) for p in line]
             poles, here = line[: -len(rails)], line[-len(rails) :]
-            fit = core.Fit(here, there, normal, in_line)
+            fit = core.Fit(here, there, normal, in_line, even=tip)
             moved = [fit.apply(p) for p in poles]
             if len(rails) > 2:
                 left = core.Leftover(
@@ -569,9 +599,30 @@ def rail_sections(profiles, skin, rails, closed):
     return sections
 
 
-def _way(profile, rails, index):
-    """The profile's normal, on the side the loft goes to."""
+def _tip_share(rail, i, share, turn):
+    """Where between a profile and a point the section stands that a rail meets at `share` of
+    its own length: a dome's rails run almost level at its top, and sections evenly spaced in
+    height would leave the top out."""
+    if turn.axis is not None:
+        return share
+    a, b = rail.lengths[i], rail.lengths[i + 1]
+    whole = core.dot(core.sub(turn.c1, turn.c0), turn.n0)
+    at = core.dot(core.sub(_tuple(rail.point(a + (b - a) * share)), turn.c0), turn.n0)
+    t = at / whole if abs(whole) > 1e-9 else share
+    return t if 1e-4 < t < 1.0 - 1e-6 else share
+
+
+def _way(profiles, rails, index):
+    """The profile's normal, on the side the loft goes to. A point: the way the rails come in
+    together, or (they meet from all sides, as on a dome) the profile's beside it."""
+    profile = profiles[index]
     way = App.Vector()
+    if profile.path is None:
+        for r in rails:
+            way += r.tangent(r.lengths[index])
+        if way.Length > 0.9 * len(rails):
+            return _tuple(way.normalize())
+        return _way(profiles, rails, 1 if index == 0 else index - 1)
     for r in rails:
         way += r.tangent(r.lengths[index])
     n = profile.normal if profile.normal is not None else way

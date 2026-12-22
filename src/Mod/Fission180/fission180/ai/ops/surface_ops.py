@@ -166,6 +166,7 @@ def op_sf_surface(self, step):
             groups.append(len(_refs(self, [spec], where)))
         options["groups"] = groups
         options.setdefault("smooth_close", step_rules.closes_smoothly(step))
+        options.setdefault("fine_rails", step_rules.fine_rails(step))
         options["start_points"] = _loft_starts(self, step, options, refs["refs"], where)
     if "remove" in step:
         options["cells"] = [

@@ -68,11 +68,14 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
   10 a sweep along a guide rail (sf_sweep) shorter than its path ends square to the path where
      the rail ends (the dialog's Extent, Perpendicular to Path) unless "rail_extent" says
      "full". Rules 9 and before go on to the path's end.
+  11 a loft along one or two rails between profiles that turn (sf_loft), and every surface loft
+     along rails, is built with Fission 180's own skin: exact, where rules 10 and before fit
+     eight sections (up to 1 % off).
 
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 10  # what the AI tools' calls are built with
+RULES = 11  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
@@ -81,6 +84,7 @@ FRONT_AWAY = 6  # the first rules that count the Front plane Fusion's way (+Y)
 TOUCHED = 7  # the first rules whose extrude acts on the bodies it reaches
 CORNERS = 8  # the first rules whose sweep and pipe paths chain round sharp corners
 SMOOTH_CLOSE = 9  # the first rules whose closed lofts have no corner at the first profile
+FINE_RAILS = 11  # the first rules whose lofts follow one or two rails exactly where they turn
 SQUARE_END = 10  # the first rules whose rail sweeps end square where a shorter rail ends
 
 
@@ -115,6 +119,11 @@ def chains_corners(step):
 def closes_smoothly(step):
     """True when a closed loft goes smoothly through its first profile (rules >= 9)."""
     return of(step) >= SMOOTH_CLOSE
+
+
+def fine_rails(step):
+    """True when a loft follows one or two rails with Fission 180's own skin (rules >= 11)."""
+    return of(step) >= FINE_RAILS
 
 
 def rail_extent(step):

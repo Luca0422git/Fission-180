@@ -173,6 +173,7 @@ KINDS = {
             "edge_alignment": "free",
             "start_points": [],
             "smooth_close": True,
+            "fine_rails": True,
             "chain": True,
             "operation": "new_body",
         },
@@ -320,7 +321,7 @@ LEGACY = {
     "offset": {"offset_type": "rounded"},
     "revolve": {"project_axis": False},
     "sweep": {"rail_extent": "full", "rail_square": False},
-    "loft": {"smooth_close": False},
+    "loft": {"smooth_close": False, "fine_rails": False},
     "patch": {"weighted": False},
 }
 

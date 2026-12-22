@@ -293,7 +293,7 @@ def _loft_profile(builder, spec, where):
     return profiles_of(builder, spec, where)[0]
 
 
-LOFT_KEYS = ("guide", "closed", "merge", "smooth_close", "operation") + (
+LOFT_KEYS = ("guide", "closed", "merge", "smooth_close", "fine_rails", "operation") + (
     "start_condition",
     "start_weight",
     "start_angle",
@@ -344,6 +344,7 @@ def op_sf_loft(self, step):
     if "centerline" in step:
         options.setdefault("guide", "centerline")
     options.setdefault("smooth_close", step_rules.closes_smoothly(step))
+    options.setdefault("fine_rails", step_rules.fine_rails(step))
     if step.get("start_points"):
         try:
             options["start_points"] = _start_points(profiles, step["start_points"], where)
