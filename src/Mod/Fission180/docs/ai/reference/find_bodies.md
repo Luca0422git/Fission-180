@@ -18,13 +18,41 @@ The shown bodies of a size (mm, between opposite corners of their box) and / or 
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `count`, `bodies`. The example below shows a real one.
 
 ## Errors
 
 - Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: every body smaller than 50 mm, corner to corner: the wheel, not the base
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "new_component", "args": {"label": "Base"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [-30, -30, 30, 30]}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10}},
+  {"tool": "new_component", "args": {"label": "Wheel"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "offset": 20, "geometry": [{"circle": [0, 0, 15]}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch2", "distance": 5}}
+]
+```
+
+The call:
+
+```json
+{"tool": "find_bodies", "args": {"max_size": 50}}
+```
+
+The answer:
+
+```text
+{"count":1,"bodies":[{"id":"Body002","label":"Body1","size_mm":42.72,"component":"Wheel"}]}
+```
 
 ## More argument examples
 

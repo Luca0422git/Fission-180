@@ -903,6 +903,22 @@ EXAMPLES = [
     },
     {"tool": "ground", "setup": "components", "args": {"component": "Base"}, "note": "fix Base"},
     {
+        "tool": "find_bodies",
+        "setup": "components",
+        "args": {"max_size": 50},
+        "note": "every body smaller than 50 mm, corner to corner: the wheel, not the base",
+    },
+    {
+        "tool": "move_to_component",
+        "setup": "components",
+        "setup_extra": [
+            call("new_body", label="Pin"),
+            call("primitive", kind="cylinder", diameter=4, height=20),
+        ],
+        "args": {"targets": ["Pin"], "component": "Base"},
+        "note": "the pin was made in the wheel; it goes into the base and stays where it stands",
+    },
+    {
         "tool": "pattern_components",
         "setup": "components",
         "args": {"component": "Wheel", "kind": "circular", "axis": "Z", "quantity": 3},

@@ -198,7 +198,9 @@ def _on_the_face(face, step):
     if selectors.face_type(face) == "plane":
         normal = App.Vector(*selectors.face_normal(face))
         at = at - normal * (at - face.CenterOfMass).dot(normal)
-        loose, whole = 0.01, Part.Face(Part.Wire(face.OuterWire.Edges))
+        # (the wire itself: a new one from its Edges, which come in no order, lost a side and
+        # called the middle of the face "beside it")
+        loose, whole = 0.01, Part.Face(face.OuterWire)
     gap, points = whole.distToShape(Part.Vertex(at))[:2]
     if gap <= loose:
         return

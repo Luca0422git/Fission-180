@@ -557,8 +557,8 @@ ARGS = {
     "start",
     "projected": "projected curves, by index in get_sketch's projected",
     "sketch_xyz": "[x, y, z], z off the sketch's plane",
-    "study": "id or name (default: the newest)",
-    "storyboard": "name (default: the active one)",
+    "study": "default: the newest",
+    "storyboard": "default: the active one",
     "playhead": "playhead, seconds (0: the scratch zone)",
     "kept": "kept 3D curves, by name in get_sketch's kept_curves",
     "sketch_project.work": "include_3d: ids of construction points / axes",
@@ -577,7 +577,7 @@ ARGS = {
     'id}, {"plane": "XY"}, {"axis": "Z"}, {"step": id (, "faces" | "edges": selector)}',
     "surface.refs2": "as refs",
     "surface.refs3": "as refs",
-    "snap": "which snap point (default: the nearest to point, else the centre)",
+    "snap": "default: the nearest to point, else the centre",
     "get_help.topic": "",
     "get_help.tool": "",
     "add_drawing_view.side": "1 or -1: the side it looks from",
@@ -596,7 +596,7 @@ ARGS = {
     "flange.edges": "edge: an edge selector, or points [x, y, z], one on each edge",
     "sheet_edges": "an edge selector, or points [x, y, z], one on each edge",
     "sheet_edge": "an edge selector (one edge) or a point [x, y, z] on it",
-    "plastic_value": "number or text in Thickness",
+    "plastic_value": "or text in Thickness",
     "boss.side1": "head side, only what differs: shape, diameter, wall, draft, hole (simple | "
     "counterbore | countersink), hole_diameter, hole_depth, extent, step, clearance, ribs, "
     "rib_count, rib_thickness... (all: get_help topic boss)",

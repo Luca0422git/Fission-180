@@ -64,7 +64,7 @@ The call:
 The answer:
 
 ```text
-Done: 'Tangent Relationship 1' (id 'Tangent'): Follower and Cam touch and stay touching. Follower at [0, -10, 0]; Cam at [0, 0, 0]. Bodies now: Body1: 32000 mm3, 80 x 80 x 5 mm; Body1: 1884.96 mm3, 20 x 20 x 6 mm; Body1: 3000 mm3, 50 x 10 x 6 mm.
+Done: 'Tangent Relationship 1' (id 'Tangent'): Follower and Cam touch and stay touching. Follower at [0, -10, 0]; Cam at [0, 0, 0]. Bodies now: Body1: 32000 mm3, 80 x 80 x 5 mm from (-40, -40, 0); Body1: 1884.96 mm3, 20 x 20 x 6 mm from (-6, -10, 5); Body1: 3000 mm3, 50 x 10 x 6 mm from (-25, 10, 5).
 ```
 
 ## More argument examples
