@@ -419,3 +419,17 @@ def validate(data, value=None, kind="Distance"):
             % (number(-s["upper"]), number(-s["upper"]))
         )
     return ""
+
+
+def text_fits_line(length, off, along, wide, high, arrow):
+    """Whether a level text (`wide` by `high`) has room in its dimension line, between the two
+    arrows (ASME Y14.5 breaks the line for it). length: the line, off: the text's distance from
+    its middle along it, along: its direction (x, y), arrow: an arrow's length; mm on the sheet.
+    Measured on the PDFs of 12 to 22.5 mm lines (2026-12-22): TechDraw runs the line through the
+    text of a shorter one, and lays the text beside such a line in its other ASME way."""
+    x, y = abs(along[0]), abs(along[1])
+    half = min(
+        wide / 2.0 / x if x > 1e-9 else 1e9,
+        high * 1.3 / y if y > 1e-9 else 1e9,
+    )
+    return half + 1.43 * arrow <= length / 2.0 - abs(off) + 1e-9

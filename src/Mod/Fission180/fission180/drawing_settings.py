@@ -9,6 +9,7 @@ these. What new drawings start with is a preference of the user (new_defaults).
 """
 
 import json
+import math
 
 import FreeCAD as App
 
@@ -22,6 +23,7 @@ TEXT_HEIGHTS = (1.8, 2.5, 3.5, 5.0, 7.0)  # mm (ISO 3098; Fusion offers 1.8 to 7
 LINE_WIDTHS = (0.25, 0.35, 0.5, 0.7, 1.0)  # mm of a visible edge; thin lines are half (ISO 128)
 PROJECTIONS = ("First angle", "Third angle")
 BALLOON = 10.0 / 7.0  # an item number is written bigger than a dimension (ISO 6433): 5 to 3.5
+DIGIT = 0.56  # a digit's width by its height in osifont
 LOWEST, HIGHEST = 1.0, 25.0  # mm, a text height
 LAYOUTS = ("", "Aligned", "Level")  # how dimensions are laid out ("": as the standard does)
 STYLES = {"Aligned": "ISO Oriented", "Level": "ASME Inlined"}  # TechDraw's names
@@ -211,8 +213,31 @@ def apply_looks(page):
                 _set(view, prop, now["line"] / 2.0)
 
 
+def _beside(dim):
+    """The level text of this linear dimension has no room in its line: it goes beside it (a
+    0.5 in step had its line through the number)."""
+    if dim.Type not in drawing.core.LINEAR_TYPES:
+        return False
+    try:
+        p, q = dim.getLinearPoints()  # (mm on the sheet from the view's middle, y down)
+        way = {"DistanceX": (1.0, 0.0), "DistanceY": (0.0, 1.0)}.get(dim.Type)
+        if way is None:
+            far = math.hypot(q.x - p.x, q.y - p.y) or 1.0
+            way = ((q.x - p.x) / far, (p.y - q.y) / far)
+        ends = [e.x * way[0] - e.y * way[1] for e in (p, q)]
+        at = drawing._value(dim.X) * way[0] + drawing._value(dim.Y) * way[1]
+        high = size_of(dim)
+        wide = high * DIGIT * max(len(line) for line in drawing.dimension_text(dim).split("\n"))
+        arrow = float(drawing._value(dim.ViewObject.Arrowsize))
+        length, off = abs(ends[0] - ends[1]), at - sum(ends) / 2.0
+        return not dc.text_fits_line(length, off, way, wide, high, arrow)
+    except Exception:
+        return False  # (not drawn yet: the next look)
+
+
 def _lay_out(dim, way):
-    styles = ROUND_STYLES if dim.Type in ("Radius", "Diameter") else STYLES
+    round_one = dim.Type in ("Radius", "Diameter") or (way == "Level" and _beside(dim))
+    styles = ROUND_STYLES if round_one else STYLES
     vo = getattr(dim, "ViewObject", None)
     if vo is not None and "StandardAndStyle" in vo.PropertiesList:
         if vo.StandardAndStyle != styles[way]:

@@ -1559,7 +1559,12 @@ def moved_by_hand(written, now, tol=1e-6):
     return abs(written[0] - now[0]) > tol or abs(written[1] - now[1]) > tol
 
 
-def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BALLOON_SIZE):
+BALLOON_SIDES = ("left", "right", "bottom", "top")  # of two sides as near, the first
+
+
+def balloon_layout(
+    box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BALLOON_SIZE, order=BALLOON_SIDES
+):
     """Where the balloons of one view go so that none sits on another: a list of (x, y),
     one per anchor (page mm; `anchors` are the points the arrows start at, on the view).
 
@@ -1586,12 +1591,11 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
             return False
         return not any(rects_overlap(strip, other) for other in blocked)
 
-    order = ("left", "right", "bottom", "top")
     usable = [side for side in order if free(side)] or list(order)
     chosen = []
     for ax, ay in anchors:
         distance = {"left": ax - x0, "right": x1 - ax, "bottom": ay - y0, "top": y1 - ay}
-        chosen.append(min(usable, key=lambda side: (distance[side], order.index(side))))
+        chosen.append(min(usable, key=lambda side: (round(distance[side], 3), order.index(side))))
     spots = [None] * len(anchors)
     for side in order:
         members = [i for i in range(len(anchors)) if chosen[i] == side]

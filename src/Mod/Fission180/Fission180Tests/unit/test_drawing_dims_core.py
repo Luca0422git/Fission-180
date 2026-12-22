@@ -206,5 +206,28 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(self.said(12.7, "Radius", units="in", fraction="1/8"), "R1/2")
 
 
+class TextInItsLine(unittest.TestCase):
+    """What the PDFs showed (3.5 mm text, 3.5 mm arrows): the line is broken for the text where
+    that was readable, the text goes beside it where the line ran through it."""
+
+    def fits(self, length, along, wide, off=0.0):
+        return dc.text_fits_line(length, off, along, wide, 3.5, 3.5)
+
+    def test_level(self):
+        self.assertFalse(self.fits(16.5, (1.0, 0.0), 6.9))
+        self.assertTrue(self.fits(18.0, (1.0, 0.0), 6.9))
+        self.assertFalse(self.fits(21.0, (1.0, 0.0), 11.5))
+        self.assertTrue(self.fits(22.5, (1.0, 0.0), 11.5))
+
+    def test_upright(self):
+        self.assertFalse(self.fits(12.7, (0.0, 1.0), 6.9))
+        self.assertFalse(self.fits(16.5, (0.0, 1.0), 6.9))
+        self.assertTrue(self.fits(19.5, (0.0, -1.0), 11.5))
+
+    def test_text_moved_to_an_end(self):
+        self.assertTrue(self.fits(76.2, (1.0, 0.0), 6.9, 20.0))
+        self.assertFalse(self.fits(76.2, (1.0, 0.0), 6.9, 45.0))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1911,9 +1911,18 @@ class BaseViewPanel(DrawingPanel):
         shown = drawing_exploded.shown_name(view)
         if shown and shown not in boards:
             boards = boards + [shown]  # (its storyboard cannot be read now: it stays)
-        self.representation = _combo([drawing_exploded.MODEL] + boards, shown or None)
+        # ... or, as the view is placed, a flat pattern of the design (a sheet metal box could
+        # not be shown folded beside its flat pattern: drawing workflows 2026-12-22)
+        from . import flatpattern, flatpattern_drawing
+
+        self.flats = {} if self.editing else {f.Label: f for f in flatpattern.all_of(page.Document)}
+        flat = flatpattern_drawing.flat_of(view)
+        if flat is not None:
+            shown = flat.Label
+        names = [drawing_exploded.MODEL] + list(self.flats) + boards
+        self.representation = _combo(names, shown or None)
         self.representation.setObjectName("Fission180DrawingRepresentation")
-        if boards:
+        if boards or self.flats:
             self.layout.addRow("Representation", self.representation)
         # a view of a configured design: any of its configurations (Fusion's Switch
         # Configuration on a view)
@@ -1972,7 +1981,9 @@ class BaseViewPanel(DrawingPanel):
         if self._closed:
             return
         try:
-            changed = drawing_exploded.set_representation(self.view, text)
+            changed = self._flat_or_folded(text)
+            if text not in self.flats:
+                changed = drawing_exploded.set_representation(self.view, text) or changed
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
             return
@@ -1985,6 +1996,27 @@ class BaseViewPanel(DrawingPanel):
             self.configuration.setCurrentIndex(0)
             self.configuration.blockSignals(False)
         self._took(changed)
+
+    def _flat_or_folded(self, text):
+        """A flat pattern was chosen, or something else while the view shows one. True when
+        the view shows other parts now."""
+        from . import flatpattern_drawing
+
+        now = flatpattern_drawing.flat_of(self.view)
+        flat = self.flats.get(text)
+        if flat is not None:
+            if drawing.same(flat, now):
+                return False
+            drawing_exploded.set_representation(self.view, drawing_exploded.MODEL)
+            flatpattern_drawing.show_flat(self.view, flat)
+            self.orientation.blockSignals(True)
+            self.orientation.setCurrentText("Top")
+            self.orientation.blockSignals(False)
+            return True
+        if now is None or self.editing:
+            return False
+        flatpattern_drawing.show_folded(self.view, self.page)
+        return True
 
     def _configuration(self):
         """Another configuration of the design (or the active one, as it is)."""

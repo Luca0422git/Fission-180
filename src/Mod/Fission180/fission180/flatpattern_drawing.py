@@ -58,6 +58,28 @@ def _ordered(fp):
     return sorted(bends, key=lambda b: (round(mid(b)[0], 6), round(mid(b)[1], 6)))
 
 
+def folded_bodies(page):
+    """The bodies a drawing of flat patterns shows folded (the parts they were made from)."""
+    made_from = []
+    for source in getattr(page, "Fission180Sources", []) or []:
+        body = getattr(source, "Body", None) if flatpattern.is_flat_pattern(source) else source
+        if drawing.alive(body) and not any(drawing.same(body, b) for b in made_from):
+            made_from.append(body)
+    return made_from or drawing.design_bodies(page.Document)
+
+
+def show_flat(view, fp):
+    """A new base view shows the flat pattern `fp`, from the top (Fusion's Representation:
+    Flat Pattern)."""
+    view.Source = [fp]
+    drawing.set_base_orientation(view, "Top")
+
+
+def show_folded(view, page):
+    """A new base view of a flat pattern shows the folded part (Representation: Model)."""
+    view.Source = folded_bodies(page)
+
+
 def bend_rows(fp):
     rows = []
     for i, bend in enumerate(_ordered(fp), start=1):
@@ -142,7 +164,8 @@ def add_bend_table(page, view, top_left):
     ]
     area = core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
     blocked = drawing_tools.taken(page, skip=(view.Name,))
-    spots = core.balloon_layout(drawing.view_rect(view), anchors, blocked, area)
+    sides = ("top", "bottom", "left", "right")
+    spots = core.balloon_layout(drawing.view_rect(view), anchors, blocked, area, order=sides)
     x, y = drawing.view_position(view)
     scale = drawing.scale_of(view) or 1.0
     balloons = [
