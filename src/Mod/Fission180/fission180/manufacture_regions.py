@@ -177,7 +177,7 @@ def rest_region(face, before, now):
         room = _grown(piece, float(now) + 0.1).common(face)
         out += [f for f in room.Faces if inset(f, float(now) / 2.0 - 1e-3)]
     if len(out) > 1:
-        joined = out[0].multiFuse(out[1:]).removeSplitter()
+        joined = merge_faces.splitter(out[0].multiFuse(out[1:]))
         out = list(joined.Faces) or out
     return out, cleared
 
