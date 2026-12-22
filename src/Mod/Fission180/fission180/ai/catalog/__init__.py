@@ -26,7 +26,7 @@ imports it).
 import copy
 
 from .. import approach_core
-from . import kit, registry
+from . import kit, registry, spellings  # noqa: F401  (spellings: arguments as they are meant)
 from . import core_tools  # noqa: F401  (the first sixteen first: tools/list keeps their order)
 
 # wave 8, ai-behaviour: how an AI decides, asks and shows its work (right after the sixteen:
@@ -47,6 +47,7 @@ from . import rebuild_tools  # noqa: F401  (Auto Timeline: rebuild with a timeli
 from . import sheetmetal_tools  # noqa: F401  (the SHEET METAL tab)
 from . import plastic_tools  # noqa: F401  (the PLASTIC tab)
 from . import manufacture_tools  # noqa: F401  (the MANUFACTURE workspace, wave 7)
+from . import wire  # noqa: F401  (what is sent of a tool: the short copy)
 from . import animation_tools  # noqa: F401  (the ANIMATION workspace, wave 7)
 
 # wave 8, ai-workspaces
@@ -59,6 +60,7 @@ from . import design2_tools  # noqa: F401,E402
 from . import mesh_tools  # noqa: F401,E402
 # gap G-66: the CONFIGURE panel (list / edit / export_configurations)
 from . import configuration_tools  # noqa: F401,E402
+from . import batch_tools  # noqa: F401,E402  (run_steps: several calls in one)
 from .kit import (  # noqa: F401  (the shared texts, re-exported)
     BODY_PICK_HELP,
     CURVES_HELP,
@@ -228,28 +230,27 @@ def catalogue():
 ALWAYS_LOAD = ("plan_approach", "ask_person", "list_tools", "get_help", "inspect_design")
 
 
-def mcp_tools():
-    """The tools in MCP "tools/list" shape."""
-    result = []
-    for item in TOOLS:
-        read_only = registry.is_read_only(item)
-        row = {
-            "name": item["name"],
-            "title": item["title"],
-            "description": item["description"],
-            "inputSchema": copy.deepcopy(item["input_schema"]),
-            "annotations": {
-                "title": item["title"],
-                "readOnlyHint": read_only,
-                "destructiveHint": bool(item["destructive"]),
-                "idempotentHint": read_only,
-                "openWorldHint": False,
-            },
-        }
-        if item["name"] in ALWAYS_LOAD:
-            row["_meta"] = {"anthropic/alwaysLoad": True}
-        result.append(row)
-    return result
+def mcp_tool(item):
+    """One tool in MCP "tools/list" shape: the short texts of catalog/wire.py. (A client takes
+    a missing hint as its default: not read-only, destructive, open world.)"""
+    read_only = registry.is_read_only(item)
+    hints = {"readOnlyHint": True} if read_only else {"destructiveHint": bool(item["destructive"])}
+    hints["openWorldHint"] = False
+    row = {
+        "name": item["name"],
+        "title": item["title"],
+        "description": wire.short(item),
+        "inputSchema": wire.schema(item),
+        "annotations": hints,
+    }
+    if item["name"] in ALWAYS_LOAD:
+        row["_meta"] = {"anthropic/alwaysLoad": True}
+    return row
+
+
+def mcp_tools(names=None):
+    """The tools in MCP "tools/list" shape: all of them, or these (in catalogue order)."""
+    return [mcp_tool(item) for item in TOOLS if names is None or item["name"] in names]
 
 
 # After the first sixteen, the tools an AI app that takes only some tools gets first (the
@@ -492,7 +493,8 @@ APPROACH_HELP = (
     "shows them as a form where the AI app can; otherwise ask in your reply), and wait. Never "
     "ask what you can measure or read (sizes, units, what the design has: inspect_design, "
     "measure). 3. Before a step that takes minutes (a big study, a big mesh), say how long it "
-    "will take. Then build one step at a time."
+    "will take. Then build: run_steps takes the steps you already know in one call (one undo "
+    "step; it says which one failed)."
 )
 CHEAPEST_HELP = (
     "Pick the cheapest tool that does the job: a mesh becomes a solid with convert_mesh in one "
@@ -648,43 +650,48 @@ def tool_help(name):
 # What every AI app reads first (MCP "instructions"). Claude Code cuts a server's instructions
 # after 4,096 characters (code.claude.com/docs/en/mcp, "Tool search for MCP server authors"):
 # the essentials come first and fit in ESSENTIAL_LIMIT (a unit test holds it); the full rules
-# follow for the apps that read them all, and are in get_help's topics for those that do not.
+# for picking faces and for sketch planes follow for the apps that read them all, and are in
+# get_help's topics for those that do not. What the tools share is said here, once, and not in
+# every tool (catalog/wire.py).
 ESSENTIAL_LIMIT = 4000
+SHARED_HELP = (
+    "What every tool shares. Lengths are mm, angles degrees; a length may also be a text with "
+    'its unit ("1 1/2 in") or a parameter\'s name or formula ("width / 2"). Steps, '
+    "sketches, bodies and components go by the ids the answers give (Sketch1, Extrude2) or "
+    "the name you gave them; a body also by any step in it. A face or edge selector picks by geometry, never by names "
+    'like "Edge7": {"type", "normal", "parallel", "along", "radius", "on_faces", '
+    '"at": {"axis": "z", "value": "max"}, "near": [x, y, z], "count"}, always with count; query_geometry gives '
+    "one (ref) for each face or edge. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is "
+    "+Y), YZ (Right, plus is +X). Left out: the body is the active one, bodies are all shown "
+    "ones, a study, setup, storyboard or drawing is the newest; operation auto is what the "
+    "dialog would pick. An existing file is refused unless overwrite is true."
+)
 ESSENTIALS = (
-    "Fission 180 is a parametric CAD program (built on FreeCAD) that works like Autodesk "
-    "Fusion. These tools work on the design open in Fission 180 with the same code as its own "
-    "dialogs: each change is one undo step and a timeline step the person can edit. All "
-    "lengths are mm, all angles degrees. "
+    "Fission 180 is a parametric CAD program that works like Autodesk Fusion. These tools "
+    "change the design open in it with the code of its own dialogs: each change is one undo "
+    "step and an editable timeline step. "
     + APPROACH_HELP
     + " "
     + CHEAPEST_HELP
-    + " "
-    + WORKSPACES_HELP
-    + " Work and check: inspect_design first; after each change read the numbers the answer "
-    "gives (volumes, sizes); diff_design since last_change says what a change did; "
-    "query_geometry shows what a selector picks before you fillet, chamfer or shell; "
-    "check_design at the end; render for a picture. Every body and sketch you make must get a "
-    "descriptive name (the name argument, or rename right after); the next change is refused "
-    "until they are named. Errors are plain sentences: fix the arguments and call again. "
-    'Selectors pick faces and edges by geometry, never by names like "Edge7": {"type", '
-    '"normal", "parallel", "along", "radius", "on_faces", "at": {"axis": "z", "value": '
-    '"max"}, "count"}, always with count. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is '
-    "+Y), YZ (Right, plus is +X). The full rules: get_help topics selectors, picks, sketches, "
-    "curves, "
-    "expressions; the documentation: docs_search, docs_read, examples_search (tested recipes)."
+    + " Finding tools: Fission 180 has over 200 (sketch, solid, surface, mesh, sheet metal, "
+    "plastic, assembly and joints, parameters, drawings, stress simulation, milling, "
+    "animation, import and export): list_tools with goal in plain words, or search them by "
+    "Fusion's command name. The list's texts are short: get_help with a tool's name as topic "
+    "has its every rule, argument and examples. Every tool works from any workspace; "
+    "show_workspace only shows one to the person. "
+    + SHARED_HELP
+    + " Checking: a change's answer has the new volumes and sizes, so read it instead of the "
+    "design again; diff_design since last_change says what a change did; check_design at the "
+    "end; render for a picture. Every body and sketch you make must get a descriptive name "
+    "(the name argument, or rename right after); the next change is refused until they are "
+    "named. Errors are plain sentences: fix the arguments and call again. More rules: get_help "
+    "topics selectors, picks, sketches, geometry, curves, expressions; documentation and "
+    "tested recipes: docs_search, docs_read, examples_search."
 )
 INSTRUCTIONS = (
     ESSENTIALS
-    + "\n\nThe full rules (also in get_help). Selectors: "
+    + "\n\nThe full rules. Selectors: "
     + SELECTOR_HELP.replace("\n", " ")
-    + " Picks: "
-    + PICK_HELP
     + " Sketches: "
     + SKETCH_HELP
-    + " Curves: "
-    + CURVES_HELP
-    + " Checking: "
-    + CHECKING_HELP
-    + " Documentation: "
-    + DOCS_HELP
 )

@@ -42,7 +42,7 @@ code: the golden-model builder installs the watcher too.
 
 import FreeCAD as App
 
-from . import curves, log, pattern_copies
+from . import curves, log, pattern_copies, some_picks
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -420,15 +420,15 @@ def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False):
                 taken.setdefault(linked.Name, set()).add(short)
             continue
         lost = sub.startswith("?") or not curves._exists(linked, short)
-        if lost or finder.another_now(finder.pool_of(linked.Shape), short, rec):
+        if lost or finder.another_now(finder.pool_of(linked.Shape, linked), short, rec):
             wrong.append((e, k, linked, short, rec, lost))
         else:
             taken.setdefault(linked.Name, set()).add(short)
     for e, k, linked, short, rec, lost in wrong:
         used = taken.setdefault(linked.Name, set())
-        result = finder.find_again(finder.pool_of(linked.Shape), rec, used)
+        result = finder.find_again(finder.pool_of(linked.Shape, linked), rec, used)
         # (a lost one whose own step went stays lost, whatever is near: the timeline says so)
-        sure = result.why in (finder.SAME, finder.TOGETHER)
+        sure = result.why in (finder.SAME, finder.MADE, finder.TOGETHER)
         if result.name is None or ((strict or (lost and not near)) and not sure):
             continue
         finder.tell(obj, linked, short, result)
@@ -521,6 +521,7 @@ def put_back(doc):
                 for prop, records in before.get(obj.Name, {}).items():
                     if prop != "ExternalGeometry":  # (read-only: refind projects it again)
                         changed = _put_right(obj, prop, records) or changed
+                changed = some_picks.bring_back(obj) or changed
             changed = refind(obj, exact=True) or changed
         except Exception as exc:
             log("%s: its picks stay as they are: %s" % (obj.Label, exc))
@@ -547,6 +548,40 @@ def refind(obj, props=None, exact=False):
         projected = _refind_projected(obj, exact)
     changed = curves.refind(obj, lost, memory=PICKS, exact=exact) if lost else {}
     return bool(changed) or projected
+
+
+def _in_order(obj, prop):
+    """The records of the picks of `prop`, whatever they are called by now (one found again in
+    this recompute has another name than the one remembered), or None."""
+    import json
+
+    rows = json.loads(getattr(obj, PICKS, "") or "{}").get(prop) or []
+    return [row[2] for row in rows] if len(rows) == len(_picks(obj, prop)) else None
+
+
+def how_many(doc, base, more):
+    """`base` was computed: the fillets, chamfers, shells and drafts right behind it take back a
+    pick that is there again, and (`more`: it has more faces or edges now) all the pieces of one
+    that was cut (some_picks.py)."""
+    for user in {user.Name: user for user in base.InList}.values():
+        if not some_picks.handles(user) or user.Base[0] is not base or not watched(user):
+            continue
+        some_picks.bring_back(user)
+        if more and not _lost(_picks(user, "Base")):
+            some_picks.take_pieces(user, _in_order(user, "Base"))
+
+
+def go_on_without(doc):
+    """After a timeline operation: steps that lost some of their picks go on with the others."""
+    changed = False
+    for obj in _steps_of_bodies(doc):
+        if some_picks.handles(obj) and watched(obj):
+            before = ((_DURING.get(doc.Name) or ({}, None))[0].get(obj.Name) or {}).get("Base")
+            records = _records(obj, each=True).get("Base")
+            if not records or not all(records):
+                records = before
+            changed = some_picks.go_on_without(obj, records) or changed
+    return changed
 
 
 def follow_copies(obj):
@@ -587,8 +622,8 @@ def reattach(doc):
                 if not (sub.startswith("?") or not curves._exists(linked, short)):
                     continue
                 rec = next((r for n, s, r in rows if n == linked.Name and s == short), None)
-                found = finder.find_again(finder.pool_of(linked.Shape), rec) if rec else None
-                there = there and found is not None and found.why == "in the same place"
+                found = finder.find_again(finder.pool_of(linked.Shape, linked), rec) if rec else None
+                there = there and found is not None and found.why in (finder.SAME, finder.MADE)
             if there and curves.refind(sketch, [prop], memory=PICKS):
                 changed = True
         except Exception as exc:
@@ -690,8 +725,8 @@ def _refind_projected(sketch, exact=False):
             rec = next((r for n, s, r in memory if n == linked.Name and s == short), None)
             if rec is None:
                 continue
-            result = finder.find_again(finder.pool_of(linked.Shape), rec, taken)
-            if exact and result.why != finder.SAME:
+            result = finder.find_again(finder.pool_of(linked.Shape, linked), rec, taken)
+            if exact and result.why not in (finder.SAME, finder.MADE):
                 continue
             finder.tell(sketch, linked, short, result)
             if result.name is None:
@@ -804,6 +839,8 @@ class Keeper:
                     if doc.Name in self._patterned:
                         on_copy = lambda rec: "p" in rec  # noqa: E731  (_follow's)
                     _renumbered(obj, before, on_copy)
+                    now = _numbering(obj.Shape)
+                    how_many(doc, obj, bool(before and now and now[1:] > before[1:]))
             remember(obj)
         except Exception as exc:
             from . import _remember
@@ -846,6 +883,8 @@ class Keeper:
             target = doc.getObject(item[1])
             if target is not None and target is not just_computed:
                 refind(target, [item[2]])
+                if item[2] == "Base" and _PAUSED[0] == 0 and watched(target):
+                    some_picks.go_on_without(target, _records(target, each=True).get("Base"))
 
 
 _keeper = {"observer": None}

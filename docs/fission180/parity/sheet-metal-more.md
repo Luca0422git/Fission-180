@@ -239,3 +239,10 @@ override's) inner bend radius, so sm-flat's unfolder can lay it flat; the except
   by Bend and Corner Closure refused every other edge of that plate side ('not on a side as
   thick as the sheet'): a side that is as thick as the sheet where the edge is now counts
   (golden `sheetmetal_smm_hem_beside_flange`).
+
+### Hunt pass (2026-12-22, `next/sheet-metal`)
+
+- **Corner Closure gave another corner for another pick**: a flange end has edges on its inner
+  and outer side and either could be picked. At 90 degrees one of them left a third bend in the
+  corner, at 60 degrees the four picks gave four parts, three of which could not be laid flat.
+  Every pick now gives the same corner (`sheet_metal_tab_check`: `corner_closure_picks`).

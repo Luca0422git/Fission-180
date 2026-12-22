@@ -66,8 +66,12 @@ def read_tree(path, notes=None):
 
     if not path or not os.path.isfile(path):
         raise core.ExchangeError("The file was not found: %s" % (path or "(no file)"))
-    if core.file_kind(path) not in ("step", "iges"):
-        raise core.ExchangeError("Choose a STEP (.step, .stp) or IGES (.iges, .igs) file.")
+    if core.file_kind(path) not in core.CAD_KINDS:
+        raise core.ExchangeError(
+            "Choose a STEP (.step, .stp), IGES (.iges, .igs) or SAT (.sat) file."
+        )
+    if core.file_kind(path) == "sat":
+        return _read_sat(path, notes)
     if core.file_kind(path) == "iges" and not _iges_has_parts(path):
         raise core.ExchangeError("The file holds no parts: it is empty, cut off or no IGES file.")
     body_names = _body_names(path)
@@ -114,6 +118,24 @@ def _body_names(path):
     except Exception as exc:
         warn("import: the bodies' names were not read (%s)" % exc)
         return None
+
+
+def _read_sat(path, notes=None):
+    """A SAT file: one part named after the file, its bodies the part's pieces."""
+    from . import export_report, sat_shapes
+
+    try:
+        pieces = [(shape, [], surface) for shape, surface in sat_shapes.read(path)]
+    except sat_shapes.SatError as exc:
+        raise core.ExchangeError("The SAT file could not be read. %s" % _sentence(exc))
+    if notes is not None:
+        export_report.piece_notes(pieces, notes)
+    return [core.node(core.base_name(path), core.PART, key="SAT", pieces=pieces)]
+
+
+def _sentence(exc):
+    text = str(exc).rstrip(".")
+    return text[:1].upper() + text[1:] + "."
 
 
 def _has_pieces(n):

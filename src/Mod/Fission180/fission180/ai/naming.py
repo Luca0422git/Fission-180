@@ -11,6 +11,7 @@ has ("rename", "undo" and reading tools still work). A body or sketch counts as 
 name is no longer the one it was made with.
 """
 
+import contextlib
 import os
 
 from .. import log
@@ -23,9 +24,24 @@ from .catalog import NAMEABLE, SKETCH_TOOLS  # noqa: E402  (the tools that take 
 FORCE = None  # a test of the rule itself: True turns it on whatever the environment says
 
 
+_HELD = {"depth": 0}
+
+
+@contextlib.contextmanager
+def held():
+    """Names are asked for once the whole run of steps is over (run_steps), not between two."""
+    _HELD["depth"] += 1
+    try:
+        yield
+    finally:
+        _HELD["depth"] -= 1
+
+
 def enforced():
     """The rule is on for every AI; Fission 180's own test runs (run_tests.sh) drive the tools
     like scripts and turn it off with FISSION180_AI_NAMES=off, except the tests of the rule."""
+    if _HELD["depth"]:
+        return False
     if FORCE is not None:
         return bool(FORCE)
     return os.environ.get("FISSION180_AI_NAMES", "").strip().lower() != "off"
@@ -150,6 +166,20 @@ def wait_for_solid(doc, tool, made):
             table.pop(name)
             out.append(obj)
     return sorted(out, key=lambda o: o.ID)
+
+
+def fresh(doc, before):
+    """Whether the design has a body or sketch it had not (`before`: snapshot), or an empty
+    body of the AI's that has just got its solid: the call's "name" is that one's."""
+    try:
+        later = _LATER.get(doc.Name) or {}
+        return any(
+            o.Name not in before
+            or (o.Name in later and _kind(o) == "body" and not o.Shape.isNull())
+            for o in _named_kinds(doc)
+        )
+    except Exception:
+        return True
 
 
 def unused_note(tool, name, made):

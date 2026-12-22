@@ -103,6 +103,23 @@ TIPS = {
         ],
         "picture": "drawing_break_view.png",
     },
+    "Fission180_DrawingSketch": {
+        "summary": "Draw lines, rectangles, circles and texts of your own.",
+        "what": "Adds what the design does not show: a frame round a detail, a mark, a word on "
+        "a view. A sketch on a view moves, grows and turns with it; one on the sheet stays "
+        "where it is. It does not change the design.",
+        "steps": [
+            "Click the view to draw on, or an empty place of the sheet.",
+            "Choose Line, Rectangle, Circle or Text and click the points.",
+            "Move and Delete change what is drawn. Click OK.",
+        ],
+        "tips": [
+            "Clicks near an end, a corner or a centre go exactly there; a nearly level line "
+            "becomes level.",
+            "Double-click a line of the sketch to go on with it.",
+        ],
+        "picture": "drawing_sketch.png",
+    },
     "Fission180_DrawingBreakoutView": {
         "summary": "Take material away inside a boundary on a view, to show what lies inside.",
         "what": "Cuts a pocket into a view, inside a boundary you draw, down to a depth you set. "
@@ -166,6 +183,22 @@ TIPS = {
         ],
         "picture": "drawing_title_block_layout.png",
     },
+    "Fission180_DrawingDocumentSettings": {
+        "summary": "Set the text height, decimals and units of the whole drawing.",
+        "what": "What every sheet of the drawing shares: how high its text is, how many decimals "
+        "its dimensions have, whether zeros and units show, a second unit in brackets, the line "
+        "width and the projection. A dimension with settings of its own keeps them.",
+        "steps": [
+            "Click Document Settings (or right-click a sheet's tab).",
+            "Change a setting: the sheet shows it at once.",
+            "Click OK. Tick the last box to start new drawings the same way.",
+        ],
+        "tips": [
+            "Alternate units write millimetres and inches together: 25.4 [1].",
+            "Heights and widths are measured on the paper, whatever the scale of a view.",
+        ],
+        "picture": "drawing_title_block.png",
+    },
     "Fission180_DrawingTitleBlock": {
         "summary": "Fill in the title block: title, part number, drawn by, and more.",
         "what": "The title block fills itself from the design (name, material, scale, date). "
@@ -178,6 +211,7 @@ TIPS = {
         ],
         "tips": [
             "Fields you type show on every sheet of the drawing.",
+            "Logo > Choose... puts a picture of your own in the title block.",
         ],
         "picture": "drawing_title_block.png",
     },
@@ -658,6 +692,21 @@ TIPS = {
             "Make the parts list first (TABLES > Table).",
         ],
         "picture": "drawing_balloon.png",
+    },
+    "Fission180_DrawingArrangeDimensions": {
+        "summary": "Space dimensions evenly, or put them on one line.",
+        "what": "Tidies dimensions that measure in the same direction (or angles about one "
+        "corner). Stack puts them the same distance apart, the shortest nearest the part; "
+        "Align puts them all on the base dimension's line.",
+        "steps": [
+            "Click the base dimension: it stays where it is.",
+            "Click the others; they move at once.",
+            "Choose Stack and its Spacing, or Align. Click OK.",
+        ],
+        "tips": [
+            "Click one again to let it go.",
+        ],
+        "picture": "drawing_arrange_dimensions.png",
     },
     "Fission180_DrawingRenumber": {
         "summary": "Give balloons other item numbers; the parts list sorts to match.",

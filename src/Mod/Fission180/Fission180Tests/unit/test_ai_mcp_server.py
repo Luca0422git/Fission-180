@@ -76,12 +76,12 @@ class FakeBridge:
 
 
 class McpProcess:
-    def __init__(self, bridge_file):
-        env = dict(os.environ)
+    def __init__(self, bridge_file, *arguments, **environment):
+        env = dict(os.environ, **environment)
         env[fission180_mcp.ENV_BRIDGE_FILE] = bridge_file
         env["PYTHONIOENCODING"] = "utf-8"
         self.process = subprocess.Popen(
-            [sys.executable, SCRIPT],
+            [sys.executable, SCRIPT, *arguments],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -151,7 +151,7 @@ class ServerProcess(unittest.TestCase):
             {
                 "protocolVersion": "2025-06-18",
                 "capabilities": {},
-                "clientInfo": {"name": "test", "version": "1"},
+                "clientInfo": {"name": "claude-code-test", "version": "1"},
             },
         )
         self.assertEqual(reply["result"]["protocolVersion"], "2025-06-18")
@@ -175,6 +175,27 @@ class ServerProcess(unittest.TestCase):
         self.assertEqual(self.mcp.receive()["error"]["code"], -32700)
         self.assertEqual(self.mcp.close(), 0)  # EOF: a clean exit
         self.assertTrue(any(line.startswith("[Fission 180]") for line in self.mcp.stderr))
+
+    def test_the_setting_for_a_short_list(self):
+        """--tools core, and FISSION180_AI_TOOLS (catalog/core_set.py): also for Claude."""
+        listed = []
+        for arguments, environment in (
+            (("--tools", "core"), {}),
+            ((), {"FISSION180_AI_TOOLS": "core"}),
+        ):
+            self.mcp.close()
+            self.mcp = McpProcess(self.bridge_file, *arguments, **environment)
+            self.start()
+            tools = self.mcp.request("tools/list")["result"]["tools"]
+            listed.append([t["name"] for t in tools])
+            self.assertIn(
+                '"name":"loft"', self.call("find_tools", {"names": ["loft"]})["content"][0]["text"]
+            )
+            answer = self.call("call_tool", {"tool": "get_design"})
+            self.assertEqual(answer["content"][0]["text"], bridge_core.NOT_RUNNING)
+        self.assertEqual(listed[0], listed[1])
+        self.assertLess(len(listed[0]), 40)
+        self.assertEqual(listed[0][-2:], ["find_tools", "call_tool"])
 
     def test_stale_bridge_file(self):
         child = subprocess.Popen([sys.executable, "-c", "pass"])
@@ -699,7 +720,7 @@ class AskThroughTheApp(unittest.TestCase):
         reply = self.mcp.request(
             "initialize",
             {"protocolVersion": "2025-11-25", "capabilities": {"elicitation": {"form": {}}},
-             "clientInfo": {"name": "test", "version": "1"}},
+             "clientInfo": {"name": "claude-code-test", "version": "1"}},
         )
         self.assertIn("plan_approach", reply["result"]["instructions"][:4096])
         self.mcp.send({"jsonrpc": "2.0", "method": "notifications/initialized"})

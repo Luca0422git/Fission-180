@@ -858,6 +858,13 @@ def save_design(doc, after=None):
     if doc is None:
         commands.tell("Nothing to save: no design is open.")
         return
+    try:  # a component edited in place: its changes go to its own design first (Fusion)
+        from . import edit_in_place_ui
+
+        if not edit_in_place_ui.save_before(doc):
+            return  # (the reason was said)
+    except Exception as exc:
+        warn("save: Edit In Place: %s" % exc)
     older = version_of(doc)
     if older:
         path, number = older
@@ -1222,6 +1229,26 @@ def save_version_now(doc, description=""):
         _pending.pop(name, None)
         _pending_milestone.pop(name, None)
     _record(name, doc.Label, path, description or "")
+    return True
+
+
+def save_hidden(doc, path, description=""):
+    """A design made out of sight (a component's Save Copy As) written to `path` as its version
+    1, or as the next version of the design it replaces; recorded before this returns: it is
+    closed next. True when it was saved; else the person was told why not."""
+    name = doc.Name
+    _record_now.add(name)
+    _pending[name] = description
+    try:
+        _write_design(doc, path, "Saving %s…" % core.design_name(path))
+    except Exception as exc:
+        warn("saving %s: %s" % (path, exc))
+        commands.tell("%s could not be saved: %s" % (core.design_name(path), exc))
+        return False
+    finally:
+        _record_now.discard(name)
+        _pending.pop(name, None)
+    _record(name, core.design_name(path), path, description)
     return True
 
 
@@ -3536,10 +3563,14 @@ def _ask_named(name):
         ask_before_close(doc)
 
 
-def _ask_in_turn(names):
-    """Quitting: ask about each changed design in turn; when none was cancelled, quit."""
+def _ask_in_turn(names, then=None):
+    """Quitting: ask about each changed design in turn; when none was cancelled, quit.
+    `then` (Close All) is run instead of quitting."""
     names = [n for n in names if _document(n) is not None and is_modified(_document(n))]
     if not names:
+        if then is not None:
+            then()
+            return
         _state["quit_asked"] = True
         try:
             _main().close()
@@ -3549,11 +3580,45 @@ def _ask_in_turn(names):
 
     def after(closed):
         if closed:
-            _ask_in_turn(names[1:])
+            _ask_in_turn(names[1:], then)
         else:
-            log("quit cancelled: %s stays open" % names[0])
+            what = "quit" if then is None else "closing the designs"
+            log("%s cancelled: %s stays open" % (what, names[0]))
 
     ask_before_close(_document(names[0]), after)
+
+
+def close_all(keep=None):
+    """Close All: every open design closes the way its own tab does: changes become a version
+    by themselves (Automatic version on close) or Fission 180 asks (CloseDialog), one design
+    after the other; Cancel stops, and what is still open stays open. `keep`: the name of a
+    design that stays (Close Others). (FreeCAD's own Close All asked its own question.)"""
+    if design_save.saving() or not commands.finish_open_dialog():
+        return
+    names = [
+        n
+        for n in App.listDocuments()
+        if n != keep and _document(n) is not None and _has_views(_document(n))
+    ]
+    if not names:
+        commands.tell("No other design is open." if keep else "No design is open.")
+        return
+    ask = [n for n in names if not closing(_document(n))]
+
+    def close():
+        for name in names:
+            doc = _document(name)
+            if doc is not None and not is_modified(doc):
+                close_without_asking(doc)
+        if keep is not None:
+            return
+        for name in list(App.listDocuments()):  # read only for the links of those just closed
+            doc = _document(name)
+            if doc is None or not doc.FileName or _has_views(doc) or is_modified(doc):
+                continue
+            App.closeDocument(name)
+
+    _ask_in_turn(ask, close)
 
 
 def _watch_closes(*_args):
@@ -3574,7 +3639,35 @@ def _watch_closes(*_args):
         warn("close watch: %s" % exc)
 
 
+def _own_close_all():
+    """FreeCAD's File > Close All runs Fission 180's while Fission 180 is on: its menu entry
+    is rewired (the command itself is FreeCAD's C++ and cannot be replaced)."""
+    if _state.get("close_all_hooked"):
+        return
+    try:
+        for action in Gui.Command.get("Std_CloseAllWindows").getAction():
+            # (this form ends FreeCAD's own C++ connection too; action.triggered.disconnect()
+            # and action.disconnect(...) do not take it)
+            if not QtCore.QObject.disconnect(action, QtCore.SIGNAL("triggered(bool)"), None, None):
+                continue
+            action.triggered.connect(lambda _=False: _close_all_entry())
+            _state["close_all_hooked"] = True
+    except Exception as exc:
+        warn("Close All: %s" % exc)
+
+
+def _close_all_entry():
+    try:
+        if _state["on"]:
+            close_all()
+        else:
+            Gui.runCommand("Std_CloseAllWindows")
+    except Exception as exc:
+        warn("Close All: %s" % exc)
+
+
 def _install_close_watch():
+    _own_close_all()
     if _state.get("close_watch") is None:
         _state["close_watch"] = _CloseWatch()
     watch = _state["close_watch"]
@@ -3725,7 +3818,7 @@ def _linked_changed(doc, named):
         from . import design_insert
 
         for comp in design_insert.linked_components(doc):
-            if not design_insert.out_of_date(comp):
+            if design_insert.in_place(comp) or not design_insert.out_of_date(comp):
                 continue
             sources = [f.Source for f in design_insert.copy_features(comp) if f.Source]
             other = getattr(sources[0], "Document", None) if sources else None
@@ -3740,14 +3833,29 @@ def _linked_changed(doc, named):
     return found
 
 
-def get_latest(doc, kinds=("link", "derive")):
-    """Fusion's Get Latest: every inserted design saved again is read again (its links in
-    the design follow), every out-of-date Derive is updated. Returns how many."""
+def _take_linked(doc, other):
+    """Bring `doc`'s linked components that take the design `other` up to date: one undo step,
+    and bodies made or deleted there come and go here, as with Get Latest on the component in
+    the browser (design_insert.get_latest). False when only plain links use it."""
+    from . import design_insert
+
+    for comp in design_insert.linked_components(doc):
+        path = design_insert.source_path(comp)
+        if path and core.same_path(path, other.FileName):
+            design_insert.get_latest(comp)
+            return True
+    return False
+
+
+def get_latest(doc, kinds=("link", "derive"), only=None):
+    """Fusion's Get All Latest: every inserted design saved again is read again (its links in
+    the design follow), every out-of-date Derive is updated. `only`: the (kind, name) of one
+    reference (out_of_date), which alone is taken. Returns how many."""
     if doc is None:
         return 0
     count = 0
     for kind, name, _words in out_of_date(doc):
-        if kind not in kinds:
+        if kind not in kinds or (only is not None and (kind, name) != tuple(only)):
             continue
         try:
             if kind == "link":
@@ -3756,6 +3864,11 @@ def get_latest(doc, kinds=("link", "derive")):
                     continue
                 from . import design_insert
 
+                if _take_linked(doc, other):
+                    _taken_again(doc, other)
+                    count += 1
+                    log("got the latest %s" % other.FileName)
+                    continue
                 active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
                 try:
                     other.restore()  # read from its file again; the links follow it
@@ -3825,15 +3938,34 @@ def out_of_date_icon(size=18):
     return QtGui.QIcon(pixmap)
 
 
+def _reference_name(doc, kind, name):
+    """What the menu calls one out-of-date reference (a name's & stays)."""
+    if kind == "derive":
+        master = doc.getObject(name)
+        text = master.Label if master is not None else name
+    else:
+        other = _document(name)
+        text = core.design_name(other.FileName) if other is not None else name
+    return str(text).replace("&", "&&")
+
+
 def out_of_date_menu(menu, doc):
     """Fill the application bar's Out-of-Date menu for `doc` (ribbon_ui calls this)."""
     items = out_of_date(doc)
-    for kind, _name, words in items:
+    for _kind, _name, words in items:
         action = menu.addAction(str(words).replace("&", "&&"))  # (a name's & stays)
         action.setEnabled(False)
     menu.addSeparator()
-    if any(kind in ("link", "derive") for kind, _n, _w in items):
-        latest = menu.addAction("Get Latest")
+    takeable = [(kind, name) for kind, name, _w in items if kind in ("link", "derive")]
+    if len(takeable) > 1:  # each by itself, then all of them (Fusion's Get All Latest)
+        for kind, name in takeable:
+            one = menu.addAction("Get Latest: %s" % _reference_name(doc, kind, name))
+            one.setObjectName("Fission180GetLatestOne")
+            one.triggered.connect(
+                lambda _=False, ref=(kind, name): _safe(lambda: get_latest(doc, only=ref))()
+            )
+    if takeable:
+        latest = menu.addAction("Get All Latest" if len(takeable) > 1 else "Get Latest")
         latest.setObjectName("Fission180GetLatest")
         latest.triggered.connect(lambda: _safe(lambda: get_latest(doc))())
     if any(kind == "version" for kind, _n, _w in items):
@@ -4029,6 +4161,18 @@ class _Command:
         raise NotImplementedError
 
 
+class CloseAllCommand(_Command):
+    title = "Close All"
+    tip = "Close every open design; changes are kept as versions, or you are asked"
+    icon = "document"
+
+    def IsActive(self):
+        return bool(App.listDocuments())
+
+    def run(self):
+        close_all()
+
+
 class SaveCommand(_Command):
     title = "Save"
     tip = "Save the design as the next version (Ctrl+S)"
@@ -4169,6 +4313,7 @@ class FilesSettingsCommand(_Command):
 COMMANDS = {
     "Fission180_Save": SaveCommand,
     "Fission180_SaveAs": SaveAsCommand,
+    "Fission180_CloseAll": CloseAllCommand,
     "Fission180_RecoverySaveNow": RecoverySaveNowCommand,
     "Fission180_VersionHistory": VersionHistoryCommand,
     "Fission180_RecoverDocuments": RecoverDocumentsCommand,

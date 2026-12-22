@@ -10,8 +10,11 @@ Fission 180's add-ins are folders with a Python file of the same name that defin
 stop(), like Fusion's (the code inside uses FreeCAD's API, not Fusion's).
 """
 
+import contextlib
+import importlib
 import os
 import re
+import sys
 
 SCRIPT_EXTENSIONS = (".FCMacro", ".py")
 SCRIPT = "script"
@@ -30,6 +33,46 @@ def program_code(path):
     "coding" line."""
     with open(path, "rb") as handle:
         return compile(handle.read(), path, "exec")
+
+
+@contextlib.contextmanager
+def own_files_first(folder, others=(), modules=None, path=None):
+    """While a script or add-in in `folder` starts: the Python files beside it are found (first),
+    and as they are now. Afterwards the folder stands last: a script called json.py must not
+    take the place of Python's own json for the rest of the program. Python keeps what was imported once: an add-in stopped, changed and run
+    again went on with its old helper file, and one with a utils.py got the utils.py of the
+    add-in started before it (`others`: the folders scripts and add-ins live in)."""
+    modules = sys.modules if modules is None else modules
+    path = sys.path if path is None else path
+
+    def key(place):
+        return os.path.normcase(os.path.abspath(place))
+
+    home = key(folder)
+    roots = {home} | {key(o) for o in others if o}
+    try:
+        names = {os.path.splitext(n)[0] for n in os.listdir(folder)}
+    except OSError:
+        names = set()
+    for name, module in list(modules.items()):
+        # (a package whose folder has no __init__.py has no file: its first folder)
+        where = getattr(module, "__file__", None)
+        if not where:
+            where = next(iter(getattr(module, "__path__", None) or []), None)
+        if name.split(".")[0] not in names or not isinstance(where, str):
+            continue
+        if any(key(where).startswith(root + os.sep) for root in roots):
+            del modules[name]
+
+    def without():
+        return [p for p in path if not isinstance(p, str) or key(p or ".") != home]
+
+    path[:] = [folder] + without()
+    importlib.invalidate_caches()
+    try:
+        yield
+    finally:
+        path[:] = without() + [folder]
 
 
 def is_script_file(name):

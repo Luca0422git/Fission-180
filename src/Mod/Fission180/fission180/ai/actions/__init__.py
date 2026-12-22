@@ -22,6 +22,7 @@ def action(name):
 from . import document_actions  # noqa: E402,F401
 from . import inspect_actions  # noqa: E402,F401
 from . import sketch_actions  # noqa: E402,F401
+from . import sketch3d_actions  # noqa: E402,F401
 from . import timeline_actions  # noqa: E402,F401
 from . import assemble_actions  # noqa: E402,F401
 from . import drawing_actions  # noqa: E402,F401
@@ -46,3 +47,5 @@ from . import analysis_actions  # noqa: E402,F401
 from . import mesh_actions  # noqa: E402,F401
 # gap G-66: the CONFIGURE panel
 from . import configuration_actions  # noqa: E402,F401
+# (last: it runs all the others)
+from . import batch_actions  # noqa: E402,F401  (run_steps: several calls in one)

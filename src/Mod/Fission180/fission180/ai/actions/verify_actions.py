@@ -14,7 +14,7 @@ import base64
 import copy
 import time
 
-from .. import bridge_core, geometry_facts, progress
+from .. import bridge_core, geometry_facts, progress, reply
 from ..executor import UserError, json_result
 from . import action
 
@@ -340,6 +340,53 @@ def _assembly(doc, info):
         info["drawings"] = [{"id": p.Name, "label": p.Label} for p in pages]
 
 
+# -- the short form of the lists (reply.py says why) -------------------------------------------
+def short_bodies(info, rows, drop=(), named=False):
+    """info["bodies"]: the first bodies without what is usual (shown, closed, one skin for each
+    solid), the others by name. named: the call named these bodies, so all of them."""
+    shown, left = reply.page(rows, len(rows) if named else reply.BODIES)
+    out = []
+    for row in shown:
+        row = reply.usual(row, shown=True, closed=True, shells=row.get("solids"))
+        if row.get("faces"):
+            row.pop("vertices", None)
+        out.append({k: v for k, v in row.items() if k not in drop})
+    info["bodies"] = out
+    if left:
+        info["more_bodies"] = reply.more(
+            left, "inspect_design with bodies tells about them. " + reply.names(rows[len(shown) :])
+        )
+
+
+def short_steps(info, steps):
+    """info["timeline"]: the first steps, their first values, their state when it is not the
+    usual one."""
+    shown, left = reply.page(steps, reply.STEPS)
+    out = []
+    for row in shown:
+        row = reply.usual(row, state="done", status="ok", body=None)
+        row = {k: v for k, v in row.items() if k not in ("index", "type") and v is not None}
+        if row.get("values"):
+            row["values"], cut = reply.few(row["values"])
+            if cut:
+                row["more_values"] = cut
+        out.append(row)
+    info["timeline"] = out
+    if left:
+        info["more_steps"] = reply.more(left, "get_timeline with start: %d" % len(shown))
+
+
+def short_sketches(info):
+    """info["sketches"]: the first sketches; the freedom of those that can still move."""
+    rows = info["sketches"]
+    shown, left = reply.page(rows, reply.STEPS)
+    info["sketches"] = [reply.usual(row, degrees_of_freedom=0) for row in shown]
+    if left:
+        info["more_sketches"] = reply.more(
+            left, "get_sketch reads one. " + reply.names(rows[len(shown) :])
+        )
+
+
 # -- snapshots --------------------------------------------------------------------------------
 def record(doc, numbers=None):
     """A small record of the design for diff_design (cheap: the bodies' solids are kept and
@@ -508,13 +555,18 @@ def inspect_design(ctx, args):
     }
     numbers = {}  # (each body's numbers for the snapshot: it keeps no solid of them)
     rows = [body_row(b, numbers=numbers) for b in _chosen(ctx, args, doc)]
-    info["bodies"] = rows
     steps, marker = _steps(doc, detail)
-    info["timeline"] = steps
+    if detail == "full":
+        info["bodies"], info["timeline"] = rows, steps
+    else:
+        short_bodies(info, rows, named=bool(args.get("bodies")))
+        short_steps(info, steps)
     if marker is not None:
         info["history_marker"] = marker
     info["parameters"] = _parameters(doc)
     info["sketches"] = _sketches(doc)
+    if detail != "full":
+        short_sketches(info)
     _assembly(doc, info)
     from .approach_actions import shown_workspace  # (wave 8, ai-behaviour: what the window shows)
 
@@ -552,6 +604,18 @@ def inspect_design(ctx, args):
 
 
 # -- query_geometry ---------------------------------------------------------------------------
+def _rebuild_reference(obj):
+    """The frozen original's solid when obj is a rebuild's reference, else None. (It is no
+    step with a Shape: "RebuildReference has no shape to look at", while describe_reference
+    tells the AI to look at it with render and query_geometry.)"""
+    from ... import rebuild
+
+    try:
+        return rebuild.reference_shape(obj) if rebuild.is_reference(obj) else None
+    except rebuild.RebuildError as exc:
+        raise UserError(str(exc))
+
+
 def target_shape(ctx, ident=None):
     """(object, shape, words) of what query_geometry / render's highlight look at: a body
     (its tip's solid, the shape the selectors of every tool look at) or a step (the solid
@@ -561,6 +625,9 @@ def target_shape(ctx, ident=None):
     doc = ctx.need_doc()
     if ident:
         obj = ctx.resolve(ident, "body or step")
+        shape = _rebuild_reference(obj)
+        if shape is not None:
+            return obj, obj, shape, "the rebuild's reference %s" % obj.Name
     else:
         obj = ctx.host.find_body(doc)
         if obj is None:
@@ -596,7 +663,7 @@ def query_geometry(ctx, args):
             names = selectors.select(shape, spec, element)
     except (selectors.SelectionError, KeyError, ValueError) as exc:
         raise UserError("The selector does not fit %s: %s." % (words, exc))
-    limit = int(args.get("limit", 60))
+    limit = int(args.get("limit", 40))
     shown = names[:limit]
     from ... import bodies
 
@@ -613,24 +680,25 @@ def query_geometry(ctx, args):
     for name in shown:
         sub = shape.getElement(name)
         row = {"name": name}
-        row.update(gf.facts(sub, element))
-        if element != "vertices":
-            row["ref"] = refs.get(name) if args.get("refs", True) else None
-        pick = gf.pick_of(name, element, row.get("ref"), sub)
-        if pick is not None:
-            row["pick"] = pick
+        row.update(reply.usual(gf.facts(sub, element), closed=False))
+        if element == "vertices":
+            row["pick"] = gf.pick_of(name, element, None, sub)
+        elif args.get("refs", True):
+            row["ref"] = refs.get(name)
         rows.append(row)
     out = {
         "of": obj.Name,
         "shape_of": source.Name,
         "element": element,
         "count": len(names),
-        "shown": len(rows),
         "elements": rows,
-        "note": "name (Face3...) is FreeCAD's number for the element now and changes when "
-        "the model changes; ref is a selector that picks the same element by its geometry: "
-        "use ref (or pick) in other tools. Coordinates are in mm, in %s's own coordinates."
-        % obj.Name,
+        "note": (
+            "use ref in other tools: a selector that finds the element again (as a pick: "
+            '{"%s": ref}); names like Face3 change with the model. mm, in %s\'s own coordinates.'
+            % ("face" if element == "faces" else "edge", obj.Name)
+            if element != "vertices"
+            else "mm, in %s's own coordinates." % obj.Name
+        ),
     }
     try:
         active = ctx.host.find_body(ctx.doc)
@@ -790,6 +858,47 @@ def _being_rebuilt(doc):
         return {}
 
 
+def _threads_biting(doc, solid, pairs):
+    """[(screw's label, other's label)] of the overlaps that are only a screw's thread in the
+    wall of its hole: a ring as wide as the screw outside and wider than its core inside. One
+    without a hole overlaps with its whole body and stays a problem."""
+    from ... import components, hardware, hardware_core
+
+    wide = {}  # label -> the nominal diameters of the hardware bodies of that name
+    for step in hardware.steps(doc):
+        try:
+            screws, options = [hardware.body_of(step)], hardware.load_meta(step).get("options", {})
+            for part in hardware.occurrences(step)[1:]:  # (its further places: linked copies)
+                screws += components.bodies_in(doc, part)
+            across = hardware_core.thread_diameter(options.get("standard"), options.get("size"))
+        except Exception:
+            continue
+        for body in screws:
+            if body in solid and across:
+                wide.setdefault(body.Label, set()).add(round(float(across), 6))
+    found = []
+    for first, second, _volume, common in pairs:
+        for screw, other in ((first, second), (second, first)):
+            if len(wide.get(screw, ())) != 1 or other in wide:
+                continue
+            radius = next(iter(wide[screw])) / 2.0
+            radii = [f.Surface.Radius for f in common.Faces if _is_cylinder(f)]
+            solids = common.Solids or [common]
+            ring = all(any(_inner(f, radius) for f in s.Faces) for s in solids)
+            if radii and ring and max(radii) <= radius * 1.02:
+                found.append((screw, other))
+    return found
+
+
+def _is_cylinder(face):
+    return face.Surface.TypeId == "Part::GeomCylinder"
+
+
+def _inner(face, radius):
+    """A hole's wall between a thread's core and its outside."""
+    return _is_cylinder(face) and 0.7 * radius <= face.Surface.Radius < 0.999 * radius
+
+
 @action("check_design")
 def check_design(ctx, args):
     from ... import analysis, bodies
@@ -860,7 +969,7 @@ def check_design(ctx, args):
                     "Sketch %s has %s constraints (numbers %s)."
                     % (sk["id"], key, ", ".join(str(n) for n in sk[key + "_constraints"]))
                 )
-    overlap = []
+    overlap, notes = [], []
     if args.get("interference", True):
         solid = [b for b in chosen if bodies.has_solid(b)]
         # (beta 3 QA) the original of a rebuild going on lies under its rebuild on purpose
@@ -879,9 +988,24 @@ def check_design(ctx, args):
             try:
                 pairs = analysis.interference([(b.Label, bodies.global_shape(b)) for b in solid])
                 overlap = [{"body1": a, "body2": b, "volume_mm3": _r(v)} for a, b, v, _s in pairs]
+                biting = _threads_biting(doc, solid, pairs)
             except Exception as exc:
+                biting = []
                 warnings.append("Interference could not be checked: %s" % exc)
+            if biting:  # (as it should be: the screw cuts its thread in the hole's wall)
+                notes.append(
+                    "Screws overlap the wall of the smaller hole they screw into by the depth of "
+                    "their thread, as they should: %s."
+                    % ", ".join("%s in %s" % pair for pair in biting)
+                )
+                for pair in overlap:
+                    if (pair["body1"], pair["body2"]) in biting:
+                        pair["thread"] = True
+                    elif (pair["body2"], pair["body1"]) in biting:
+                        pair["thread"] = True
             for pair in overlap:
+                if pair.get("thread"):
+                    continue
                 problems.append(
                     "Bodies %s and %s overlap by %.6g mm3."
                     % (pair["body1"], pair["body2"], pair["volume_mm3"])
@@ -902,20 +1026,29 @@ def check_design(ctx, args):
         "ok": not problems,
         "problems": problems,
         "warnings": warnings,
-        "bodies": rows,
         "failed_steps": [
             {"id": s["id"], "name": s["name"], "message": s.get("message", "")} for s in failed
         ],
         "interference": overlap if args.get("interference", True) else None,
-        "sketches": [
-            {
-                k: v
-                for k, v in s.items()
-                if k in ("id", "fully_constrained", "degrees_of_freedom", "closed_areas")
-            }
-            for s in sketches
+    }
+    short_bodies(
+        out,
+        rows,
+        drop=("area_mm2", "center_of_mass_mm", "tip", "material", "mass_g"),
+        named=bool(args.get("bodies")),
+    )
+    own = {t["id"] for t in steps}  # (not a hole's own sketch, inside its step)
+    sketches = [s for s in sketches if s["id"] in own]
+    loose = [s for s in sketches if s.get("fully_constrained") is False]
+    out["sketches"] = {
+        "fully_constrained": len(sketches) - len(loose),
+        "others": [
+            {k: s.get(k) for k in ("id", "degrees_of_freedom", "closed_areas")}
+            for s in loose[: reply.STEPS]
         ],
     }
+    if notes:
+        out["notes"] = notes
     text = "Design check: %s, %d problem%s, %d warning%s." % (
         "OK" if not problems else "NOT OK",
         len(problems),
@@ -927,9 +1060,14 @@ def check_design(ctx, args):
 
 
 # -- render -------------------------------------------------------------------------------------
+FINE_FACES = 400
+
+
 def _tolerance(shape):
     try:
-        return max(shape.BoundBox.DiagonalLength / 600.0, 0.005)
+        # (a part of few faces in fine steps: an AI measures round things off the picture)
+        fine = 3000.0 if shape.countSubElements("Face") <= FINE_FACES else 600.0
+        return max(shape.BoundBox.DiagonalLength / fine, 0.002)
     except Exception:
         return 0.05
 
@@ -971,7 +1109,11 @@ def face_meshes(shape, tol):
         import MeshPart
 
         mesh = MeshPart.meshFromShape(
-            Shape=shape, LinearDeflection=tol, AngularDeflection=0.5, Relative=False, Segments=True
+            Shape=shape,
+            LinearDeflection=tol,
+            AngularDeflection=0.2 if len(faces) <= FINE_FACES else 0.5,
+            Relative=False,
+            Segments=True,
         )
         if mesh.countSegments() == len(faces):
             verts, facets = mesh.Topology
@@ -1016,7 +1158,53 @@ def _joined(parts):
     return numpy.concatenate(parts) if parts else numpy.zeros((0, 3), dtype=numpy.int64)
 
 
-def scene(ctx, doc, marked, edges=True):
+def _only(ctx, ident):
+    """(object, its solid where it is in the design) for render's `of`."""
+    from ... import bodies
+
+    obj, source, shape, _words = target_shape(ctx, ident)
+    if source is not obj or bodies.is_body(obj):
+        return obj, bodies.global_shape(obj)
+    if _rebuild_reference(obj) is not None:
+        return obj, shape
+    return obj, bodies.global_shape(source)
+
+
+CUT_COLOR = (214, 110, 82)  # the cut faces of a section picture
+
+
+def _cut_open(shape, section, direction):
+    """(the half of `shape` behind the section plane as the camera looks, the plane's normal,
+    its height) for render's `section`."""
+    import FreeCAD as App
+    import Part
+
+    k = {"YZ": 0, "XZ": 1, "XY": 2}[section["plane"]]
+    at = float(section.get("offset", 0.0))
+    box = shape.BoundBox
+    low = [box.XMin - 1, box.YMin - 1, box.ZMin - 1]
+    high = [box.XMax + 1, box.YMax + 1, box.ZMax + 1]
+    if direction[k] > 0:  # (the camera stands on the plus side: that half goes)
+        high[k] = at
+    else:
+        low[k] = at
+    if high[k] - low[k] <= 1e-6 or not (box.DiagonalLength > 0):
+        return None
+    block = Part.makeBox(*[b - a for a, b in zip(low, high)], App.Vector(*low))
+    out = shape.common(block)
+    return None if out.isNull() or not out.Faces else out
+
+
+def _on_cut(face, section):
+    k = {"YZ": 0, "XZ": 1, "XY": 2}[section["plane"]]
+    at = float(section.get("offset", 0.0))
+    box = face.BoundBox
+    low = (box.XMin, box.YMin, box.ZMin)[k]
+    high = (box.XMax, box.YMax, box.ZMax)[k]
+    return abs(low - at) < 1e-4 and abs(high - at) < 1e-4
+
+
+def scene(ctx, doc, marked, edges=True, only=None, section=None, eye=None):
     """(meshes, lines) of the design for render_core: every shown body with a solid or
     faces, the shown sketches as blue lines, and the marked faces / edges in orange."""
     from ... import bodies
@@ -1024,24 +1212,35 @@ def scene(ctx, doc, marked, edges=True):
 
     meshes, lines = [], []
     shown = [b for b in bodies.list_bodies(doc) if bodies.is_shown(b)]
+    if only is not None:  # (one body, step or reference alone, hidden or not)
+        shown = [only[0]]
     source = marked.get("source")
     for n, body in enumerate(shown):
         progress.step("drawing %s" % body.Label, n, len(shown))
         try:
-            if body.Shape.isNull() or not body.Shape.Faces:
+            if only is not None:
+                shape = only[1]
+            elif body.Shape.isNull() or not body.Shape.Faces:
                 continue
-            shape = bodies.global_shape(body)
+            else:
+                shape = bodies.global_shape(body)
         except Exception:
             continue
+        if section is not None:
+            shape = _cut_open(shape, section, eye)
+            if shape is None:
+                continue
         color = render_core.BODY_COLORS[n % len(render_core.BODY_COLORS)]
         tol = _tolerance(shape)
-        mark_here = source is not None and (source is body or getattr(body, "Tip", None) is source)
+        mark_here = section is None and source is not None and (source is body or getattr(body, "Tip", None) is source)
         points, per_face = face_meshes(shape, tol)
-        plain, hot = [], []
+        plain, hot, cut = [], [], []
+        faces = shape.Faces if section is not None else ()
         for i, tris in enumerate(per_face, start=1):
             marked_face = mark_here and ("Face%d" % i) in marked["faces"]
-            (hot if marked_face else plain).append(tris)
-        for parts, tint in ((plain, color), (hot, render_core.HIGHLIGHT)):
+            on_cut = section is not None and _on_cut(faces[i - 1], section)
+            (hot if marked_face else cut if on_cut else plain).append(tris)
+        for parts, tint in ((plain, color), (hot, render_core.HIGHLIGHT), (cut, CUT_COLOR)):
             if parts:  # (one mesh per colour: the renderer draws it in one go)
                 meshes.append({"points": points, "triangles": _joined(parts), "color": tint})
         if edges or mark_here:
@@ -1060,7 +1259,7 @@ def scene(ctx, doc, marked, edges=True):
                         "width": 3 if hot else 1,
                     }
                 )
-    if source is not None and not any(
+    if section is None and source is not None and not any(
         source is b or getattr(b, "Tip", None) is source for b in shown
     ):  # an earlier step (not what the body shows now): its marked faces / edges drawn alone,
         # where that solid is in the design (its body's and component's placement applied)
@@ -1090,7 +1289,7 @@ def scene(ctx, doc, marked, edges=True):
                     "on_top": True,
                 }
             )
-    for obj in doc.Objects:
+    for obj in doc.Objects if only is None and section is None else ():
         if obj.TypeId != "Sketcher::SketchObject" or not _sketch_shown(obj):
             continue
         try:
@@ -1120,20 +1319,49 @@ def _sketch_shown(sketch):
     return not any(o.TypeId not in ("PartDesign::Body", "App::Part") for o in sketch.InList)
 
 
+def _axes(doc, args):
+    """render_core.camera for the call's direction, or its named view of the design (its Front is
+    the one the ViewCube shows: front.py)."""
+    from ... import front
+    from .. import render_core
+
+    if args.get("direction"):
+        return render_core.camera(direction=args["direction"])
+    return render_core.camera("iso", *front.eye(doc, args.get("view") or "iso"))
+
+
 def _software(ctx, doc, args, marked):
     from .. import render_core
 
-    meshes, lines = scene(ctx, doc, marked, bool(args.get("edges", True)))
+    only = _only(ctx, args["of"]) if args.get("of") else None
+    section = args.get("section")
+    eye = None
+    if section is not None:
+        try:
+            forward = render_core.camera(args.get("view", "iso"), args.get("direction"))[2]
+        except render_core.RenderError as exc:
+            raise UserError(str(exc))
+        eye = [-c for c in forward]
+    meshes, lines = scene(ctx, doc, marked, bool(args.get("edges", True)), only, section, eye)
+    if section is not None and not meshes:
+        raise UserError(
+            "Nothing is left to draw behind that section plane: offset is where the %s plane "
+            "cuts (inspect_design gives the part's box)." % section["plane"]
+        )
     if not meshes and not lines:
-        raise UserError("There is nothing shown to draw: the design has no visible body or sketch.")
+        raise UserError(
+            "There is nothing shown to draw: the design has no visible body or sketch. "
+            "of draws one body, step or rebuild reference, hidden or not."
+        )
     try:
         png, info = render_core.render(
             meshes,
             lines,
-            int(args.get("width", 800)),
-            int(args.get("height", 600)),
+            int(args.get("width", 640)),
+            int(args.get("height", 480)),
             args.get("view", "iso"),
             args.get("direction"),
+            axes=_axes(doc, args),
         )
     except render_core.RenderError as exc:
         raise UserError(str(exc))
@@ -1154,9 +1382,9 @@ def _window(ctx, doc, args, marked):
         camera = view.getCamera()
     except Exception:
         camera = None
-    width, height = int(args.get("width", 800)), int(args.get("height", 600))
+    width, height = int(args.get("width", 640)), int(args.get("height", 480))
     try:
-        right, up, forward = render_core.camera(args.get("view", "iso"), args.get("direction"))
+        right, up, forward = _axes(doc, args)
     except render_core.RenderError as exc:
         raise UserError(str(exc))
     from .view_actions import still_camera
@@ -1278,6 +1506,8 @@ def render(ctx, args):
             "renderer window needs the Fission 180 window, and Fission 180 is running without one: "
             "use renderer software (or auto)."
         )
+    if args.get("of") or args.get("section"):
+        renderer = "software"  # (one thing alone: the person's window is left as it is)
     use_window = renderer == "window" or (renderer == "auto" and ctx.host.view(doc) is not None)
     if use_window:
         data, info = _window(ctx, doc, args, marked)
@@ -1299,6 +1529,11 @@ def render(ctx, args):
         text += (
             "; the window could not mark %s (use renderer software to see them in orange)"
             % "; ".join(marked["words"])
+        )
+    if args.get("section"):
+        text += "; cut open at %s = %.6g mm (cut faces in red)" % (
+            {"XY": "z", "XZ": "y", "YZ": "x"}[args["section"]["plane"]],
+            float(args["section"].get("offset", 0.0)),
         )
     if info.get("mm_per_pixel"):
         text += "; 1 pixel = %.4g mm" % info["mm_per_pixel"]

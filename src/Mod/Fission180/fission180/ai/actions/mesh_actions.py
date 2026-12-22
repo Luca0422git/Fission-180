@@ -632,6 +632,7 @@ def mesh_modify(ctx, args):
             ),
             "PreserveSharpEdges": bool(args.get("preserve_sharp_edges", False)),
             "PreserveBoundaries": bool(args.get("preserve_boundaries", False)),
+            "Groups": _groups_of(source, args),
         }
         step_kind = "MeshRemesh"
     elif kind == "reduce":
@@ -641,6 +642,7 @@ def mesh_modify(ctx, args):
             "Proportion": float(args.get("proportion", mesh_core.DEFAULT_PROPORTION)),
             "FaceCount": int(args.get("face_count", 0)),
             "ReduceType": "Uniform" if args.get("reduce_type") == "uniform" else "Adaptive",
+            "Groups": _groups_of(source, args),
         }
         step_kind = "MeshReduce"
     elif kind == "plane_cut":
@@ -783,7 +785,12 @@ def _direct_edits(source, edits):
             ]
             normal = edit_core.mean_normal(state.points, state.facets, which)
             try:
-                params["vector"] = edit_core.move_vector(direction, spec["distance"], normal)
+                params["vector"] = edit_core.move_vector(
+                    direction, spec.get("distance", 0.0), normal
+                )
+                if spec.get("angle"):
+                    params["turn"] = edit_core.move_vector(direction, spec["angle"], normal)
+                    params["centre"] = edit_core.centre_of(state.points, state.facets, which)
             except mesh_core.MeshError as exc:
                 raise UserError("Not done: %s: %s" % (where, exc))
         elif op == "smooth":

@@ -389,9 +389,17 @@ def themes():
 
 
 def _volumes(comp):
-    """(An inserted design's own components keep their bodies: recursive.)"""
-    found = components.bodies_in(comp.Document, comp, recursive=True)
-    return sorted(round(b.Shape.Volume, 6) for b in found)
+    return sorted(round(b.Shape.Volume, 6) for b in _bodies(comp))
+
+
+def _bodies(comp):
+    return components.bodies_in(comp.Document, comp, recursive=True)
+
+
+def _boxes(comp):
+    """Where its bodies stand in the design: [x min, x max] of each, smallest first."""
+    boxes = [bodies.global_shape(b).BoundBox for b in _bodies(comp)]
+    return sorted((round(b.XMin, 3), round(b.XMax, 3)) for b in boxes)
 
 
 def _source(folder):
@@ -837,8 +845,32 @@ def assembly_rows():
     check(left == [], "no copy is left in the folder", left)
     outer = App.newDocument("Outer")
     outer.saveAs(os.path.join(folder, "Outer.FCStd"))
+    comp.Placement = App.Placement(App.Vector(100, 0, 0), App.Rotation())  # (away from the origin)
+    doc.recompute()
+    doc.save()
     whole = design_insert.insert_linked(outer, doc, configuration=large)
     check(_volumes(whole) == [500, 2170], "the assembly inserted as Large", _volumes(whole))
+    rows_in = design_insert.linked_rows(whole)
+    check(len(rows_in) == 1, "with a row for the bracket", [r.Label for r in rows_in])
+    stand = _boxes(whole)
+    there = _boxes(comp)  # (the small one: Large is wider, and starts at the same x)
+    check([b[0] for b in stand] == [b[0] for b in there], "standing as there", (stand, there))
+    outer.recompute()
+    design_insert.refresh(outer)
+    outer.recompute()
+    check(_boxes(whole) == stand, "and after an update", _boxes(whole))
+    design_insert.switch_configuration(whole, small)
+    check(_volumes(whole) == [500, 920], "switched to the small one", _volumes(whole))
+    check(_boxes(whole) == there, "in the same place", (_boxes(whole), there))
+    comp.Placement = App.Placement(App.Vector(300, 0, 0), App.Rotation())
+    doc.recompute()
+    doc.save()
+    path, name = doc.FileName, comp.Name
+    design_insert.get_latest(whole)  # (reads the file again: `doc` and `comp` are gone after it)
+    moved = [(low + 200, high + 200) for low, high in there]
+    check(_boxes(whole) == moved, "Get Latest: moved with it", (_boxes(whole), moved))
+    doc = [d for d in App.listDocuments().values() if d.FileName == path][0]
+    comp = doc.getObject(name)
     App.setActiveDocument(doc.Name)
     design_insert.break_link(comp)
     check(column not in core.resolve(conf.load(doc), small), "Break Link: the Insert column goes")

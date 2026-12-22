@@ -13,7 +13,7 @@ Path L1 (two rails, a Tangent end, a refusal, New Component): SURFACE > Loft; cl
         click the Rails box, then both rails: one face from z 20 down to 0; First Profile
         offers Connected / Tangent / Curvature (an edge of a body): Tangent (G1): the loft
         leaves the wall smoothly (the normals match along the edge); Closed: the dialog says
-        a closed loft cannot follow rails; Closed off again; Operation New Component: the loft
+        a closed loft needs three profiles; Closed off again; Operation New Component: the loft
         body goes into a new component. OK: "Loft 1".
 Path L2 (undo / redo).
 Path L3 (a centerline and a Direction end): Loft, click the two circles, Guide Type
@@ -308,7 +308,7 @@ def l1_tangent():
 def l1_closed_refused():
     st.settle()
     text = st.message()
-    h.check("Closed: the dialog says why", "closed loft cannot follow rails" in text, text)
+    h.check("Closed: the dialog says why", "closed loft needs at least three profiles" in text, text)
     st.toggle_check("closed")
 
 

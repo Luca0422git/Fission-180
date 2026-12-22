@@ -205,6 +205,17 @@ def fmt(value, digits=4):
     return sim.fmt(value, digits)
 
 
+BOLT_COLUMNS = [
+    "Bolt",
+    "Diameter (mm)",
+    "Preload (N)",
+    "Axial force (N)",
+    "Shear force (N)",
+    "Bending moment (N mm)",
+    "Stress in the bolt (MPa)",
+]
+
+
 def clean_reactions(found, tol=1e-6):
     """{label: (fx, fy, fz)} with the solver's rounding noise taken away: a part within
     `tol` of the largest part of them all is 0 (a 50 N reaction showed "Y 1.3e-7, Z -5e-6")."""
@@ -1668,6 +1679,9 @@ def _study_html(data):
                 data["reactions"],
             )
         )
+    if data.get("bolts"):
+        parts.append("<h3>Bolts</h3>")
+        parts.append(_table(BOLT_COLUMNS, data["bolts"]))
     images = data.get("images") or []
     if images:
         parts.append("<h2>Pictures</h2>")

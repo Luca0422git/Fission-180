@@ -1503,12 +1503,13 @@ def open_contact_manager(study):
 # -- Load Case Attributes ------------------------------------------------------------------------
 def _where(item):
     sim = _sim()
+    data = sim.item_data(item)
+    if core.kind_info(data["category"], data["kind"]).get("family") == "global":
+        return "Every body"
     counts = {}
     for obj, sub in sim._picks(item.References):
         name = sub.split(".")[-1]
-        kind = (
-            "face" if name.startswith("Face") else ("edge" if name.startswith("Edge") else "corner")
-        )
+        kind = {"Face": "face", "Edge": "edge", "Vert": "corner"}.get(name[:4], "whole body")
         key = (obj.Label, kind)
         counts[key] = counts.get(key, 0) + 1
     parts = []
@@ -1520,8 +1521,24 @@ def _where(item):
 def _direction_text(data, item=None):
     kept = core.options(data["category"], data["kind"], data["options"])
     opts = kept if item is None else _sim().current_options(item)
-    if data["category"] != "load":
+    if data["category"] != "load" or core.kind_info("load", data["kind"]).get("roles"):
         return ""
+    if data["kind"] == "point_mass":
+        return "At (%s) mm" % ", ".join(core.fmt(c) for c in opts["point"])
+    if core.kind_info("load", data["kind"]).get("family") == "global" and item is not None:
+        try:
+            from . import simulation_extras
+
+            point, d = simulation_extras.reference(item)
+            text = "(%s)" % ", ".join(core.fmt(c, 3) for c in d)
+            if data["kind"] == "angular_global":
+                text = "About %s through (%s) mm" % (
+                    text,
+                    ", ".join(core.fmt(c) for c in point),
+                )
+            return text
+        except core.SimulationError as exc:
+            return str(exc)
     if opts.get("direction") == "normal":
         return "Normal to the faces" + (" (flipped)" if opts.get("flip") else "")
     vector = opts.get("vector")

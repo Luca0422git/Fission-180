@@ -279,6 +279,12 @@ ITEM_ICONS = {
     ("load", "remote_force"): "sim_remote_force",
     ("load", "remote_moment"): "sim_moment",
     ("load", "hydrostatic"): "sim_pressure",
+    ("load", "linear_global"): "sim_global_linear",
+    ("load", "angular_global"): "sim_global_angular",
+    ("load", "point_mass_auto"): "sim_point_mass_auto",
+    ("load", "point_mass"): "sim_point_mass_manual",
+    ("constraint", "rigid_connector"): "sim_rigid_connector",
+    ("constraint", "bolt_connector"): "sim_bolt",
 }
 
 
@@ -287,7 +293,7 @@ def item_icon(category, kind):
         return ITEM_ICONS.get((category, kind), "sim_constraints")
     if category == "load":
         return ITEM_ICONS.get((category, kind), "sim_loads")
-    return "sim_local_mesh"
+    return "sim_simplify" if category == "simplify" else "sim_local_mesh"
 
 
 def _item_node(study_name, item):
@@ -421,37 +427,32 @@ def study_node(study, active):
         study=name,
         tip=study.get("mesh_text") or "Made when the study solves (right-click: Generate Mesh)",
     )
-    children = (
-        [
-            bcore._node(
-                "sim_materials:" + name,
-                "Study Materials",
-                "sim_materials",
-                "sim_materials",
-                name,
-                None,
-                study=name,
-                tip=study.get("materials_text", "The material of each body in this study"),
+    children = [
+        bcore._node(
+            "sim_materials:" + name,
+            "Study Materials",
+            "sim_materials",
+            "sim_materials",
+            name,
+            None,
+            study=name,
+            tip=study.get("materials_text", "The material of each body in this study"),
+        ),
+    ] + [_item_node(name, i) for i in study.get("simplify", [])] + case_nodes + [
+        bcore._node(
+            "sim_contacts:" + name,
+            "Contacts",
+            "sim_contacts",
+            "sim_contacts",
+            name,
+            None,
+            study=name,
+            tip=study.get(
+                "contacts_text", "Bodies that touch are bonded (glued) automatically when it solves"
             ),
-        ]
-        + case_nodes
-        + [
-            bcore._node(
-                "sim_contacts:" + name,
-                "Contacts",
-                "sim_contacts",
-                "sim_contacts",
-                name,
-                None,
-                study=name,
-                tip=study.get(
-                    "contacts_text",
-                    "Bodies that touch are bonded (glued) automatically when it solves",
-                ),
-            ),
-            mesh,
-        ]
-    )
+        ),
+        mesh,
+    ]
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,
@@ -731,6 +732,15 @@ QUANTITIES = {
         {"kg/m3": 1.0, "g/cm3": 1000.0, "kg/l": 1000.0, "lb/ft3": 16.01846337, "lb/in3": 27679.90471},
     ),
     "angle": ("deg", {"deg": 1.0, "°": 1.0, "rad": 180.0 / math.pi}),
+    "angular velocity": (
+        "rad/s",
+        {"rad/s": 1.0, "deg/s": math.pi / 180.0, "rpm": math.pi / 30.0, "rev/s": 2.0 * math.pi},
+    ),
+    "angular acceleration": (
+        "rad/s^2",
+        {"rad/s2": 1.0, "deg/s2": math.pi / 180.0, "rev/s2": 2.0 * math.pi},
+    ),
+    "mass": ("kg", {"kg": 1.0, "g": 0.001, "t": 1000.0, "lb": 0.45359237, "lbm": 0.45359237, "oz": 0.028349523125}),
     "percent": ("%", {"%": 1.0}),
     "number": ("", {}),
 }
@@ -851,6 +861,7 @@ MAGNITUDE_FAMILY = {  # (the other loads: force)
     "pressure": "pressure",
     "moment": "moment",
     "remote_moment": "moment",
+    "linear_global": "acceleration",
     "hydrostatic": "density",
 }
 
@@ -868,6 +879,18 @@ def describe(category, kind, opts, units=None):
     try:
         opts = core.options(category, kind, opts)
         title = core.kind_info(category, kind)["title"]
+        if category == "load" and "magnitude" not in opts:
+            return text  # (rad/s, kg: the same in every design)
+        if category == "constraint" and kind == "bolt_connector":
+            family = {"axial": "force", "torque": "moment"}.get(opts["preload"])
+            if family is None:
+                return title
+            value = opts["force"] if family == "force" else opts["torque"]
+            return "%s (%s %s)" % (
+                title,
+                "preload" if family == "force" else "tightened with",
+                format_quantity(value, family, 4, units.get(family)),
+            )
         if category == "load":
             family = MAGNITUDE_FAMILY.get(kind, "force")
             return "%s %s" % (

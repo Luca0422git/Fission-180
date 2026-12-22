@@ -43,24 +43,7 @@ The call:
 The answer:
 
 ```text
-{
- "designs": [
-  {
-   "id": "Example",
-   "name": "Example",
-   "file": null,
-   "unsaved_changes": true,
-   "active": false
-  },
-  {
-   "id": "Second",
-   "name": "Second",
-   "file": null,
-   "unsaved_changes": true,
-   "active": true
-  }
- ]
-}
+{"designs":[{"id":"Example","name":"Example","file":null,"unsaved_changes":true,"active":false},{"id":"Second","name":"Second","file":null,"unsaved_changes":true,"active":true}]}
 ```
 
 ## More argument examples

@@ -243,6 +243,7 @@ def undo_problems(tool, before, after, answer):
     transaction is left open for the next change to land in."""
     import FreeCAD as App
 
+    from fission180 import undo_groups
     from fission180.ai import catalog, tool_docs
 
     problems = []
@@ -261,6 +262,8 @@ def undo_problems(tool, before, after, answer):
             "made an undo step %r although it %s"
             % (new[:1], "failed" if answer["is_error"] else "is documented as none")
         )
+    elif added > 1 and undo_groups.size(after[0], new) == added:
+        pass  # (run_steps: one Undo takes them all: undo_groups.py)
     elif added > 1 or not new or not new[0].startswith("AI:"):
         problems.append(
             "should make one undo step named 'AI: ...', the undo list is now %r" % (new[:3],)

@@ -53,25 +53,7 @@ The answer:
 
 ```text
 Section: 23497.3 mm3 kept, 0 mm2 of cut faces.
-{
- "plane_point_mm": [
-  0.0,
-  -20.0,
-  0.0
- ],
- "plane_normal": [
-  0.0,
-  -1.0,
-  0.0
- ],
- "bodies": [
-  {
-   "body": "Body",
-   "kept_volume_mm3": 23497.345175,
-   "cut_area_mm2": 0.0
-  }
- ]
-}
+{"plane_point_mm":[0,-20,0],"plane_normal":[0,-1,0],"bodies":[{"body":"Body","kept_volume_mm3":23497.3452,"cut_area_mm2":0}]}
 ```
 
 ## More argument examples

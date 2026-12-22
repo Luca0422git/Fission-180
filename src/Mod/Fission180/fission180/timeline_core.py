@@ -109,6 +109,7 @@ KINDS = {
     "rigid_group": ("Rigid Group", "rigid_group"),
     "position": ("Position", "position"),
     "motion_link": ("Motion Link", "motion_link"),
+    "tangent": ("Tangent Relationship", "tangent_relationship"),
     "other": ("Feature", "workspace_design"),
 }
 
@@ -217,6 +218,7 @@ KIND_BY_FISSION180_TYPE = {
     "RigidGroup": "rigid_group",
     "Position": "position",
     "MotionLink": "motion_link",
+    "Tangent": "tangent",
     "BaseFeature": "base",
     "Remove": "remove",
     "Align": "align",
@@ -250,6 +252,7 @@ NON_SOLID_KINDS = {
     "rigid_group",
     "position",
     "motion_link",
+    "tangent",
     "component_move",
 }
 

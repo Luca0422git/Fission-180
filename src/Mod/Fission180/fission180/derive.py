@@ -88,6 +88,11 @@ def _component_label(obj):
     return part.Label if part is not None else None
 
 
+def _component_key(obj):
+    _place, part = _container_place(obj)
+    return core.item_key("component", part.Name) if part is not None else None
+
+
 def _placements(obj):
     """(where it is in the design, where it is in its own component)."""
     glob = obj.getGlobalPlacement()
@@ -226,6 +231,7 @@ def read_doc(doc):
             internal = [c for c in obj.Constraints if c.Type == "InternalAlignment"]
             items[key] = {
                 "label": obj.Label,
+                "in": _component_key(obj),
                 "geometry": geos,
                 "facades": facades,
                 "internal": internal,
@@ -249,6 +255,7 @@ def read_doc(doc):
             )
             items[key] = {
                 "label": obj.Label,
+                "in": _component_key(obj),
                 "type": DATUM_TYPES[obj.TypeId],
                 "global": glob,
                 "local": local,
@@ -648,6 +655,31 @@ def _set_facades(sketch, facades):
         return False
 
 
+def _put_steps(master, items, made):
+    """The derived sketches and planes where they belong once the components are placed: with
+    their own component derived too, where they are in it (they counted from the design's origin
+    although the body that holds them had moved with its component, 2026-12-22)."""
+    doc = master.Document
+    for key, name in made.items():
+        kind, _name = core.parse_item(key)
+        item = items.get(key)
+        obj = doc.getObject(name) if kind in ("sketch", "construction") else None
+        if item is None or obj is None:
+            continue
+        body = obj.getParentGeoFeatureGroup()
+        part = doc.getObject(made.get(item.get("in") or "", ""))
+        if part is not None:
+            place = part.getGlobalPlacement().multiply(item["local"])
+        elif body is not None and _in_derived_component(master, body):
+            place = _place_for(item, master.PlaceAtOrigin)
+        else:
+            obj.Placement = _place_for(item, master.PlaceAtOrigin)
+            continue
+        if body is not None:
+            place = body.getGlobalPlacement().inverse().multiply(place)
+        obj.Placement = place
+
+
 def _build_sketch(master, data, body):
     sketch = body.newObject("Sketcher::SketchObject", "Sketch")
     sketch.Label = data["label"]
@@ -791,6 +823,7 @@ def build(master, data, keys, target_body=None, component=None):
     results = core.result_map(master.Results)
     results.update(made)
     master.Results = core.result_entries(results)
+    _put_steps(master, data["items"], results)
     current = list(master.Items)
     master.Items = current + [k for k in keys if k not in current]
     master.ItemLabels = sorted(set(labels))
@@ -952,18 +985,14 @@ def update(master, data=None):
         elif kind == "sketch":
             sketch = doc.getObject(name)
             if sketch is not None:
-                sketch.Placement = _place_for(item, master.PlaceAtOrigin)
                 _fill_sketch(sketch, item)
-        elif kind == "construction":
-            datum = doc.getObject(name)
-            if datum is not None:
-                datum.Placement = _place_for(item, master.PlaceAtOrigin)
         elif kind == "parameter" and container is not None:
             try:
                 if getattr(container, name) != item["value"]:
                     setattr(container, name, item["value"])
             except Exception as exc:
                 warn("derive: parameter %s: %s" % (name, exc))
+    _put_steps(master, data["items"], made)
     master.SourceStamp = data["stamp"]
     _add_version(master)
     master.SourceVersion = int(data.get("version", 0) or 0)
@@ -1018,8 +1047,7 @@ def set_place_at_origin(master, on, data):
             holder = _solid_holder(obj)
             if holder is not None:
                 holder.Shape = _solid_shape(item, master.PlaceAtOrigin)
-        else:
-            obj.Placement = _place_for(item, master.PlaceAtOrigin)
+    _put_steps(master, data["items"], results(master))
 
 
 def remove_items(master, keys):
@@ -1109,6 +1137,9 @@ def _remove_parameters(doc, names):
             except Exception:
                 pass
             try:
+                from . import parameters, parameters_core
+
+                parameters.keep_values_without(doc, parameters_core.display_name(name))
                 container.removeProperty(name)
             except Exception as exc:
                 warn("derive: parameter %s stays: %s" % (name, exc))

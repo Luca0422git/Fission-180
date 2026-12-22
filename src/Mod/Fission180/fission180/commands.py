@@ -248,6 +248,30 @@ def finish_open_dialog():
     return True
 
 
+def after_positions(start_it):
+    """A command whose result depends on where the components stand (Create Sketch, a
+    construction plane, Combine...): with components moved since the last captured position,
+    Fusion asks first whether to keep them there (Capture Position) or put them back;
+    `start_it()` runs then. Nothing moved, or no history kept: it runs at once."""
+    doc = App.ActiveDocument
+    try:
+        from . import joints_ui
+
+        if doc is not None and joints_ui.needs_capture(doc):
+            joints_ui.position_prompt(doc, start_it)
+            return
+    except Exception as exc:
+        warn("Capture Position: %s" % exc)
+    start_it()
+
+
+def start_after_positions(start_it, *args):
+    """after_positions for a command that opens a dialog: the open one is finished first (the
+    question is about where things stand then)."""
+    if finish_open_dialog():
+        after_positions(lambda: start_it(*args))
+
+
 def _is_sketch_command(name):
     return name.startswith("Sketcher_") or name.startswith("Fission180_Sketch")
 
@@ -278,6 +302,9 @@ KEEPS_SKETCH_TOOL = (
     "Fission180_SketchDimensionAligned",
     "Fission180_SketchDimensionHorizontal",
     "Fission180_SketchDimensionVertical",
+    "Fission180_Sketch3DDimensionX",
+    "Fission180_Sketch3DDimensionY",
+    "Fission180_Sketch3DDimensionZ",
 )
 
 
@@ -694,7 +721,7 @@ class NewSketch(_Command):
             from . import sketch_ui
 
             if finish_open_dialog():
-                sketch_ui.start()
+                after_positions(sketch_ui.start)
         except Exception as exc:
             warn("Create Sketch failed to start: %s" % exc)
 

@@ -1809,6 +1809,26 @@ class ReactionsDialog(QtWidgets.QDialog):
             if not balance["ok"]:
                 self.sums.setProperty("role", "warning")
             box.addWidget(self.sums)
+        self.bolts = None
+        rows = results_data.bolts(session.study)
+        if rows:
+            bolts = QtWidgets.QTableWidget(len(rows), len(core.BOLT_COLUMNS))
+            bolts.setObjectName("Fission180SimBoltTable")
+            bolts.setHorizontalHeaderLabels(core.BOLT_COLUMNS)
+            bolts.verticalHeader().setVisible(False)
+            bolts.horizontalHeader().setStretchLastSection(True)
+            bolts.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+            for r, (label, b) in enumerate(rows):
+                texts = [label] + [
+                    core.fmt(b[k])
+                    for k in ("diameter", "preload", "axial", "shear", "moment", "stress")
+                ]
+                for c, text in enumerate(texts):
+                    bolts.setItem(r, c, QtWidgets.QTableWidgetItem(text))
+            bolts.resizeColumnsToContents()
+            box.addWidget(QtWidgets.QLabel("What each Bolt Connector carries:"))
+            box.addWidget(bolts)
+            self.bolts = bolts
         hint = QtWidgets.QLabel(
             "Each constraint's total is shown on the model while this is open. A moment is about "
             "the middle of what the constraint holds."

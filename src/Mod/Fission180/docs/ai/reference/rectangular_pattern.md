@@ -65,7 +65,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Rectangular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm.
+Done: AI: Rectangular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm from (0, 0, 0). The pattern: 3 in a row, 20 mm apart (40 mm from first to last).
 ```
 
 ## More argument examples
@@ -77,5 +77,5 @@ Done: AI: Rectangular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 
 
 - Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - Recipe: [parametric mounting plate](fission180://docs/recipes/parametric-plate.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope`, `modify2_pattern_identical_to_slope`, `modify2_pattern_multibody_cut`, `pattern_bodies_in_moved_component`, `pattern_bodies_move_original_after`, `pattern_bodies_rect_new`, `pattern_edit_keeps_later_fillet`, `pattern_edit_quantity_fusion`, `pattern_fission180_extrude` and 7 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `deep_edit_pi5_case`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope`, `modify2_pattern_identical_to_slope`, `modify2_pattern_multibody_cut`, `pattern_adjust_hole_to_slope`, `pattern_adjust_post_and_round`, `pattern_bodies_in_moved_component`, `pattern_bodies_move_original_after`, `pattern_bodies_rect_new` and 10 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

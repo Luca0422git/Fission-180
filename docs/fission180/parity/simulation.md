@@ -99,9 +99,8 @@ again) runs in the docs runner.
   Adaptive refinement judges the active case. Engine checks: a cantilever's two cases
   against beam theory (0.3 % each), gravity per case (rho g L in one case, only the pull in
   the other), a report with both cases' loads and reactions.
-- **Linear / Angular Global Load, Point Mass, Remote constraint, bolt connectors**: not built
-  (research 9.1 "Later"). Hydrostatic Pressure, Remote Moment and Limit Target are
-  (`docs/fission180/dev/hunt-reports/simulation-depth.md`).
+- **Remote constraint**: not built (research 9.1 "Later"). Hydrostatic Pressure, Remote Moment and
+  Limit Target are (`docs/fission180/dev/hunt-reports/simulation-depth.md`).
 - **Moment on several faces**: Fusion's sources disagree (shared vs per face, research 10 Q8);
   Fission 180 shares it about the faces' common middle by default and offers per entity.
 - **Mesh settings without a Gmsh equivalent**: the adjacent size ratio only shapes how local
@@ -175,7 +174,7 @@ G = guess (the Fission 180 choice when the sources are silent).
 | S22 | Browser: Simulation Model, the study (Study Materials, Load Case with Constraints and Loads and Gravity, Contacts, Mesh, Results); Clone Study; Edit / Suppress / Delete; double-click | Same tree (bodies under the model, with Exclude from Study / Include in Study); Activate, Settings, Clone Study, Rename, Delete on a study; Edit (bold), Suppress / Unsuppress, Rename, Delete on an item; double-click: activate a study, edit an item, open Study Materials / Gravity / Contact Manager / Mesh settings / Results; Delete and F2 keys (several rows picked with Ctrl are deleted together, one undo step); a click on a constraint's or load's row lights up what it is on, and a new Structural Constraints / Loads dialog does not start on those faces (only on faces picked in the view); deleting a study whose mesh shows hides it first, so Undo brings it back unshown | A[28] A[46] A[45]; G (mem) |
 | S23 | Undo | Adding, editing, deleting, suppressing, renaming items; settings; materials; gravity; studies (new, clone, delete): one undo step each; Esc / Cancel leave nothing; a solve or a mesh is never in the undo history | outline 2.2 |
 | S24 | A model not held enough fails | CalculiX's "singular" error turns into the engine's sentence; a solve that "worked" with the model moving more than half its size (a mechanism) is not shown as results: the progress says it is not held enough | A[41]; outline 0.8 |
-| S25 | SETUP groups in workflow order (STUDY, SIMPLIFY, MATERIALS, CONSTRAINTS, LOADS, CONTACTS, DISPLAY, MANAGE, SOLVE, INSPECT, SELECT), each with its big button | Same order and members (research 9.2); every group shows a big button; the commands not built (Simplify, Linear / Angular Global Load, Point Mass, Manual Contacts, Bolt / Rigid Body Connector) are greyed with their sentence; original icons for every entry; on / off buttons (Ux, Uy, Uz, Flip Direction, Body Selection) look on when on | A[4]; G (mem) for the order |
+| S25 | SETUP groups in workflow order (STUDY, SIMPLIFY, MATERIALS, CONSTRAINTS, LOADS, CONTACTS, DISPLAY, MANAGE, SOLVE, INSPECT, SELECT), each with its big button | Same order and members (research 9.2); every group shows a big button; the command not built (Manual Contacts) is greyed with its sentence; original icons for every entry; on / off buttons (Ux, Uy, Uz, Flip Direction, Body Selection) look on when on | A[4]; G (mem) for the order |
 | S26 | Every value field takes a unit override; Simulation follows the document's units (Document Settings > Units) | Same: the fields, the browser's texts, Load Case Attributes, Study Materials' properties and the mesh / contact lengths show N, MPa, N mm and the design's length in a metric design (N m in metres), lbf, psi, lbf in and inches in an inch design (lbf ft and feet in feet); a bare number is in the unit shown, a typed unit wins; the engine keeps N, MPa, mm, and a field left unchanged keeps its exact value | A[23] A[67] F[99] |
 | S27 | In Simulation the right-click marking menu offers the setup's commands; the design's keys do nothing (the design is changed in Design) | The marking menu's ring: Repeat (the last setup command only), Study Materials, Structural Loads, Undo, Structural Constraints, Pre-check, Solve, Settings (OK / Cancel while a dialog is open); its list: Redo, Generate Mesh, Local Mesh Control, DOF View, Hide / Show All / Fit / Look At, orbit centre. Delete, E, Q, F, H, M, J, A, Ctrl+C / Ctrl+V, Ctrl+B and the sketch keys are off while SIMULATION shows (Delete made a Delete Face step from a face picked in the view); the browser still deletes a study item with Delete | G (mem); outline 2.2 |
 | S28 | A load or constraint whose faces were removed is flagged (Load Case Attributes' status icon) | The browser row is marked with "Lost what it was on: edit it and pick again", the pre-check is red, Load Case Attributes says "Lost its faces"; Edit shows the picks as the design is now (a face the engine found again by its shape, under its new name), leaves out the gone ones and says how many to pick again | A[28] |
@@ -205,13 +204,11 @@ G = guess (the Fission 180 choice when the sources are silent).
 
 ### Known gaps
 
-- **Simplify** (simulation models, Remove Features, Replace with Primitives) is greyed: a study
-  uses the design as it is; a body is left out with Study Materials' In Study or the browser's
-  Exclude from Study.
+- **Simplify**: simulation models of their own and Replace with Primitives are not built (see
+  "Simplify" below for what is).
 - **Load cases**: New / Clone / Rename / Delete / Activate from the Load Case row's right-click
   menu (double-click activates); the SETUP commands add to the active case; gravity is shared.
-- **Manual contacts** (contacts between faces that do not touch), Bolt and
-  Rigid Body Connectors, Linear / Angular Global Load, Point Mass: greyed with a sentence.
+- **Manual contacts** (contacts between faces that do not touch): greyed with a sentence.
   The contact types themselves are in Automatic Contacts and the Contact Manager.
 - The Remote constraint is listed greyed with a sentence.
 - The Job Status list of earlier solves covers this session only (Fusion's cloud keeps its
@@ -230,6 +227,51 @@ G = guess (the Fission 180 choice when the sources are silent).
   closed by the sim QA (`docs/fission180/sessions/beta3-sim-qa.md`): the engine turns a Bearing
   Load's default across its hole (and refuses a direction along it), and stops a solve whose
   body was deleted with a sentence, for every caller (the AI, scripts), not only the dialog.
+
+## Global loads, point masses and connectors
+
+`simulation_extras_core.py` (the mechanics, no FreeCAD), `simulation_extras.py` (the model of a
+study), `simulation_extras_ui.py` (the dialogs), checked by `Fission180Tests/headless/sim_extras_check.py`
+(real FreeCAD and CalculiX) and `sim_extra_loads` (real clicks). help.autodesk.com could not be
+opened here: Fusion's side comes from search excerpts of its help and forum.
+
+| Fusion | Fission 180 | Checked against |
+|---|---|---|
+| LOADS > Linear Global Load: an acceleration of the whole model (one per study) | Magnitude (m/s^2, or `5 g`) and a direction (typed, or a face or edge); adds to gravity. The arrow is the way the material is pushed, like gravity's: Fusion's own sense was not found, and the dialog says which it is | A bar under its own acceleration: root stress 7.729 MPa, rho a L 7.747; its end moves rho a L^2 / 2E within 0.03 %; the reaction is m a |
+| LOADS > Angular Global Load: velocity and acceleration about an axis | Both, about a picked round face or edge, or a typed point and direction. Velocity pulls outwards (rho w^2 r); acceleration leaves the material behind (-rho a x r) | A thin ring: 75.13 MPa, rho w^2 r^2 75.10; a thick ring inside 77.66 (77.65), outside 72.65 (72.65); a solid disc's middle 8.137 (8.147); the moment to speed it up exact |
+| LOADS > Point Mass (Auto): a body replaced by its mass | The bodies leave the study; their mass, at their centre of mass, pulls on the picked faces | The weight exact; the part bends exactly as under a Remote Force of m g |
+| LOADS > Point Mass (Manual) | A mass at a point on the picked faces | The same |
+| CONSTRAINTS > Rigid Body Connector: Rigid Body, Interpolation | An anchor and the faces, edges or corners joined to it; x, y, z can be left free; Interpolation moves a corner by the average of the picks | A lever on it: the tip moves 0.2311 mm, by hand 0.2320; Interpolation within 0.03 % |
+| CONSTRAINTS > Bolt Connector: with a nut or in a threaded hole, preload as a force or a torque | The hole's edge under the head, then the nut's edge or the threaded hole; the diameter from the hole or typed; six steels; washers (they lengthen the bolt); preload none, axial or torque (F = T / (K d)). Reaction Force and the report list each bolt's axial force, shear, moment and stress | Preload 5000 N exact; under 5000 N more 5517.3 N, P + F kb / (kb + kj) 5518.5; once the joint opens the whole load, exact; without a preload in a gap, a round cantilever, exact |
+
+The bolt is a beam between two rigid circles. In a threaded hole its length ends at the middle
+of the threaded face (Fission 180's choice). The preload is put on in a step of its own, before
+the loads. Give the parts a Separation contact: with a Bonded one the joint cannot open, so
+past that point the bolt's force comes out too small.
+
+### Simplify
+
+Fusion's Simplify is a tab of its own that edits a copy of the design (a simulation model).
+Fission 180 has one dialog, and keeps what the study does without in the study
+(`simulation_simplify.py`): the design's shape is healed without those faces each time the
+study needs it, so later design changes reach the study by themselves.
+
+| Fusion | Fission 180 |
+|---|---|
+| Remove components and bodies | The bodies, ticked or not (the same list as Study Materials > In Study) |
+| Remove Features (small rounds, holes, chamfers... by relative size, a count) | The design's steps, ticked to leave them out; and **Find**: every hole, boss and round with a diameter up to a size (a blind hole's floor with it), on imported bodies too. Chamfers and flat pockets are not found by size: tick their step or click their faces |
+| Remove Faces | Click faces |
+| Esc / Finish Simplify | Cancel / OK (one undo step); a Simplify row under the study: double-click edits, Suppress solves with everything again |
+| Replace with Primitives, several simulation models | Not built |
+
+What goes is drawn red, in the dialog and in SETUP. Constraints and loads stay on the design's
+faces: a face that grows over a hole taken off is loaded whole; a load on something taken off
+is refused in the pre-check. What cannot be healed is refused with its name. Checked by
+`sim_extras_check` (a bar with two holes and a round bends as the plain bar within 0.2 %) and
+the `sim_simplify` scenario.
+
+Not built: a point mass's rotary inertia (it acts as a point under an angular acceleration);
+Remote constraint; Fusion's bolt washers do not spread the head's pressure here.
 
 ## Results
 
@@ -296,7 +338,7 @@ and 3rd principal stress; where the plot opens was not found).
 | Convergence plots after a solve with adaptive mesh refinement (2D, of the result judged: von Mises, displacement, 1st or 3rd principal) | RESULT TOOLS > **Convergence Plot** (greyed for a study solved without adaptive refinement): the judged result's highest value (the 3rd principal's lowest) at each solve on a chart, over a band showing the tolerance around the last solve; a table with each solve's nodes, elements, value and the change from the solve before (the engine's own rule: % of the larger of the two); a sentence: converged within the tolerance, or not and what to do (allow more refinements); the report's mesh section has the same table. Its place in the ribbon is Fission 180's | A[71] A[76], web excerpt (Autodesk blog: "2D convergence plots"); place G |
 | RESULT TOOLS: Compare (up to 4 studies; the canvas splits into views; Finish closes it; no probes in the legacy Compare) | Compare: tick 2 to 4 of the design's studies with results; **the 3D view splits in panes** (two studies: two side by side; three or four: four panes, Navigation bar > Viewports' layouts), each study's result in its own pane, starting from the view's camera, **the panes turning together** (turn, pan or zoom one, the others follow); each pane's tag names its study with its min and max (and says when the study is out of date); an empty fourth pane says so; **one colour scale** and one deformation scale (the same colour is the same value; a bigger bend looks bigger: Fission 180's choice) with one legend; the legend's result and unit, DEFORMATION and Show Mesh work on all; probes, slices and the rest rest meanwhile; **Finish Compare** under the legend, Compare again, FINISH RESULTS, SETUP, another design, Viewports > Single View or a solve that ends (its study's results then show) end it and put the view back as it was (a view that cannot be split shows the studies side by side in it) | A[61] F[86], G |
 | DEFORMATION: Undeformed, Actual, Adjusted x 0.5, Adjusted, x 2, x 5 | Same, ticked in the menu; also in Results Details | A[51] |
-| DISPLAY: Mesh, Wireframe | Show Mesh (element edges); **Undeformed Model** (the unloaded shape see-through: the web viewer's "Show Undeformed model") instead of Wireframe; **Loads and Constraints** (sim-ui's glyphs on the results, off by default) | A[49] A[68], G |
+| DISPLAY: Mesh, Wireframe | Show Mesh (element edges); **Undeformed Model** (the unloaded shape see-through: the web viewer's "Show Undeformed model"); **Wireframe** (the mesh's edges in the result's colours, no faces; probes, slices and Compare work with it; Autodesk's help names the toggle but not its look, so the colours are Fission 180's); **Loads and Constraints** (sim-ui's glyphs on the results, off by default) | A[49] A[68], G |
 | INSPECT: Surface Probes (hovering shows the value under the mouse, a click places a tag; as many as wanted) | The value under the mouse follows it over the result (a lighter tag, gone off the model); a click: a tag with the value of the node under the mouse; as many as wanted; they read the result chosen in the legend; Remove (the one chosen in the list), Clear All; Esc / Close keeps them | A[55], web excerpt |
 | INSPECT: Show Min/Max | Toggle (on by default) | A[80] A[57] |
 | INSPECT: Measure | Fission 180's Measure works on the design's bodies, which the results hide: opening it from RESULTS brings SETUP back with the model shown (and says so) | G |
